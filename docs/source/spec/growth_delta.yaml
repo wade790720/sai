@@ -5,6 +5,6 @@ growth_delta:
   fields: [concepts_added, relations_added, evidence_added, concepts_strengthened, concepts_challenged, galaxies_proposed]
   rule: >
     Accumulated from writes that actually succeeded, never authored by a
-    model. A failed write cannot appear in it. Counts only — no score, no
+    model. A failed write cannot appear in it. Counts only, no score, no
     percentage. Growth UI is NOT built in LIVING-001.
 

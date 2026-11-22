@@ -83,7 +83,7 @@ def test_a_consented_check_writes_the_model_labels(tmp_path):
     claim = out["claims"][0]
     assert (claim["support_count"], claim["quote_only_count"]) == (1, 0)
     assert claim["support"][0]["model"] == "fakeprov/mock-model"
-    assert claim_check.preview(store, router, ROUTE, region_id)["error"] == "nothing_to_check"  # checked once
+    assert claim_check.preview(store, router, ROUTE, region_id)["error"] == "nothing_to_check"
 
 
 def test_a_model_failure_writes_nothing(tmp_path):
@@ -134,7 +134,7 @@ def test_http_support_check_routes(tmp_path, monkeypatch):
         assert status == 200 and body["preview"]["evidence"] == 1
         assert _get(f"{base}/v1/claims/support-check")[1]["error"] == "scope_required"
         assert _get(f"{base}/v1/claims?region_id={region_id}")[0] == 200
-        assert router.requests == []  # reading the page and the preview never calls a model
+        assert router.requests == []
         consent = _consent(body["preview"])
         assert _post(f"{base}/v1/claims/support-check", {"region_id": region_id, "consent": consent},
                      origin="http://evil.example")[0] == 403

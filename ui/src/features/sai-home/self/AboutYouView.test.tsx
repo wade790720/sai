@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * 「關於你」 has two tabs in a tablist; 「Sai 認識的你」 is the default and the keyboard alone can switch.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

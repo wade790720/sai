@@ -10,7 +10,6 @@ async function save(input) {
   if (!r.ok) { $('msg').textContent = r.reason; return; }
   const { runtime } = await chrome.storage.local.get('runtime');
   if ((runtime || DEFAULT_RUNTIME) === r.origin) { $('msg').textContent = t('options_noChange'); return; }
-  // The default address is in the manifest; another loopback port needs the person's grant.
   if (r.origin !== DEFAULT_RUNTIME && !(await chrome.permissions.request({ origins: [`${r.origin}/*`] }))) {
     $('msg').textContent = t('options_denied');
     return;

@@ -45,26 +45,21 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
   const [failed, setFailed] = useState(0)
   useEffect(() => { onBusy(busy); return () => onBusy(false) }, [busy, onBusy])
 
-  // The picks hold option ids, so the sentence is rebuilt in the current language.
   const sentence = (key: ChoiceKey) => {
     const { ids, other } = draft.picks[key]
     const parts = CHOICES[key].options.filter((id) => ids.includes(id)).map((id) => t(`first.context.options.${key}.${id}.fragment`))
     const typed = ids.includes(OTHER) ? withoutPrefix(other, key) : ''
-    // Free text alone has no fragment grammar (no article in English), so it gets its own frame.
     const frame = key === 'profile' && !parts.length ? 'first.context.profileOtherSentence' : `first.context.${key}Sentence`
     if (typed) parts.push(typed)
     if (!parts.length) return ''
     return t(frame, { list: parts.join(t('first.context.join')) })
   }
-  // People often type the whole sentence ("我是插畫家"); drop the frame's own opening so it is not said twice.
   const withoutPrefix = (text: string, key: ChoiceKey) => {
     let out = text.trim()
     const frames = key === 'profile' ? ['first.context.profileSentence', 'first.context.profileOtherSentence'] : [`first.context.${key}Sentence`]
     for (const frame of frames) {
-      // Without its closing colon, so "我現在在做一個 app" matches "我現在在做：" too.
       const prefix = t(frame, { list: '' }).replace(/[\s:：,，]+$/, '')
       const rest = out.slice(prefix.length)
-      // A Latin prefix must end on a word boundary: "I amateur" is not "I am" + "ateur".
       const boundary = !/[a-z]$/i.test(prefix) || !/^[a-z]/i.test(rest)
       if (prefix && boundary && out.toLowerCase().startsWith(prefix.toLowerCase())) out = rest.replace(/^[\s:：,，]+/, '')
     }
@@ -100,7 +95,7 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
           next[f.key] = { id: item.id, content }
         }
       } catch {
-        bad += 1 // the line stays dirty, so a retry repeats only this one
+        bad += 1
       }
     }
     setSaved(next)
@@ -139,7 +134,6 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
                 ))}
               </div>
             ) : (
-              // More than five single choices: a Select. The empty row unpicks, as a second click on a radio did.
               <Select value={pick.ids[0] ?? ''} disabled={busy} label={t(`first.context.${key}`)} placeholder="—"
                 options={[{ value: '', label: '—' }, ...[...options, OTHER].map((id) => ({ value: id, label: t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`) }))]}
                 onChange={(id) => setPick(key, (p) => ({ ...p, ids: id ? [id] : [] }))} />

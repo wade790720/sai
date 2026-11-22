@@ -1,13 +1,8 @@
 """「你認識的你」: the note a person writes about themselves, one per tenant (ADR-119).
 
-The note is Markdown. Each save appends a row; the latest row of a tenant is its
-note. A save names the version it started from, and a stale one is refused, so
-two windows never overwrite each other.
-
-The note is the person's own words, so it is neither a Personal Context item nor
-a claim, and it is never growth or world material. A chat turn may read the
-headed sections that match the question, scored like Personal Context, inside
-markers that say the text is the user's data and can be wrong. A per-tenant setting turns that reading off.
+A save names the version it started from, and a stale one is refused, so two
+windows never overwrite each other. The note is the person's own words, so it is
+neither a Personal Context item nor a claim, and it is never growth or world material.
 
 A tenant is one Workspace (ADR-118). The rows store the value in `tenant_id`,
 the column name of the planned table.
@@ -33,13 +28,11 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 SCHEMA_VERSION = 1
 MAX_CHARS = 20_000
-#: The note text a turn reads, as rendered between the markers (headings, `#` and blank lines included).
 CONTEXT_CHARS = 1_500
 
 NOTE_FILE = "about_you.jsonl"
 SETTINGS_FILE = "about_you_settings.jsonl"
 
-#: Setting keys and their values before the person changes them.
 READING_ENABLED = "reading_enabled"
 #: ADR-120: Sai writes 「Sai 認識的你」 and every chat turn carries its digest.
 PORTRAIT_ENABLED = "portrait_enabled"
@@ -84,7 +77,6 @@ def _row_to_version(row: dict[str, Any]) -> Optional[NoteVersion]:
         version_id=str(row["version_id"]),
         base_version_id=row.get("base_version_id") or None,
         created_at=str(row.get("created_at") or ""),
-        # Rows written before the field existed are version 1.
         schema_version=int(row.get("schema_version") or 1),
     )
 
@@ -94,15 +86,12 @@ class AboutYouRepository:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
-        # World reset holds this while it replaces the note file (same seam as the Personal World stores).
         self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._latest: dict[str, NoteVersion] = {}
         self._settings: dict[tuple[str, str], Any] = {}
         self.reload_from_disk()
-
-    # -- files -----------------------------------------------------------------
 
     @property
     def is_persistent(self) -> bool:
@@ -145,7 +134,6 @@ class AboutYouRepository:
         with self._lock:
             self._latest = latest
             self._settings = settings
-            # Rows of either file this load could not use, for Settings (data_compat).
             self._load_stats = {"skipped_lines": skipped}
 
     def _append(self, path: Path, row: dict[str, Any], what: str) -> None:
@@ -154,11 +142,9 @@ class AboutYouRepository:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise PersistenceError(subsystem="about_you", operation="append", path_category=what,
                                    cause=exc) from exc
-
-    # -- the note ----------------------------------------------------------------
 
     def latest_version(self, tenant_id: str) -> Optional[NoteVersion]:
         if not tenant_id:
@@ -190,8 +176,6 @@ class AboutYouRepository:
                 self._latest[tenant_id] = version
             return version, True
 
-    # -- settings ----------------------------------------------------------------
-
     def setting(self, tenant_id: str, key: str) -> Any:
         if not tenant_id:
             raise ValueError("tenant_id is required")
@@ -212,11 +196,8 @@ class AboutYouRepository:
         return value
 
     def reading_enabled(self, tenant_id: str) -> bool:
-        """Whether chat turns read the note. Off means Sai does not read it at all."""
         return bool(self.setting(tenant_id, READING_ENABLED))
 
-
-# --- what a chat turn reads -------------------------------------------------------
 
 _HEADING = re.compile(r"^(#{1,3})\s+(.*?)\s*#*\s*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
@@ -224,13 +205,12 @@ _FENCE = re.compile(r"^\s*(```|~~~)")
 
 @dataclass(frozen=True)
 class Section:
-    level: int  # 0 for text before the first heading
+    level: int
     title: str
     body: str
 
 
 def split_sections(markdown: str) -> list[Section]:
-    """One section per heading (levels 1 to 3), with the text up to the next heading."""
     sections: list[Section] = []
     level, title, body = 0, "", []
     fenced = False
@@ -265,12 +245,10 @@ NOTE_PROMPT_HEADER = (
 _TRUNCATED = " [truncated]"
 
 
-#: A Markdown backslash escape of ASCII punctuation, or an HTML entity, as the editor writes them.
 _ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
 
 
 def _plain(text: str) -> str:
-    """The text the person typed: escapes and entities decoded, except inside fenced code where they are literal."""
     lines, fenced = [], False
     for line in text.split("\n"):
         if _FENCE.match(line):
@@ -283,7 +261,6 @@ def _plain(text: str) -> str:
 
 def _render(section: Section) -> str:
     head = f"{'#' * section.level} {section.title}" if section.level else ""
-    # Decoding comes first, so an escaped or encoded bracket cannot rebuild a marker after the replace.
     text = _plain("\n".join(p for p in (head, section.body) if p))
     return text.replace("<<<", "‹‹‹").replace(">>>", "›››")
 

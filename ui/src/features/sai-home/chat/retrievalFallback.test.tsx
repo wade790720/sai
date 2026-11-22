@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * A turn that fell back to word matching says so. A hybrid turn and an explicit pick do not.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'

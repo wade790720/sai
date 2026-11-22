@@ -1,9 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * ClaimStore write helpers must notify the star map. The map listens for sai:claims
- * and refetches library claims only.
- */
+/** @vitest-environment happy-dom */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CLAIMS_CHANGED_EVENT, runtimeEssence, runtimeResearchClaimPropose } from './runtimeApi'
 

@@ -1,34 +1,11 @@
-"""Gemini as a transcript provider — official transport, model-derived text.
+"""Gemini as a transcript provider: official transport, model-derived text.
 
-WHY THIS IS NOT "THE OFFICIAL TRANSCRIPT"
------------------------------------------
-The Gemini API accepts a public YouTube URL directly, which is an official,
-documented, keyed capability. It is tempting to conclude that what comes back
-therefore carries official authority. It does not, and the distinction is the
-whole reason this module exists:
+Timestamps from direct YouTube-URL processing drift, a thirty-minute video's
+timestamps running out around seventeen minutes, so this provider does not
+ask for timestamps and discards any the model volunteers.
 
-    OFFICIAL API TRANSPORT  !=  OFFICIAL TRANSCRIPT AUTHORITY
-
-A language model listening to audio and writing down what it heard is not
-YouTube's caption track and is not a human transcriptionist. It can smooth
-disfluencies, drop a passage, or produce a fluent sentence nobody said. So
-every transcript from here is stamped MODEL_DERIVED, names the model that
-produced it, and is never mistaken for PLATFORM_VERIFIED.
-
-TIMESTAMPS ARE DELIBERATELY NOT COLLECTED
------------------------------------------
-Direct YouTube-URL processing is documented and widely reported to drift —
-a thirty-minute video's timestamps running out around seventeen minutes, and
-positions off by five to ten. A citation that points confidently at the wrong
-minute is worse than one that points at the whole transcript, so this
-provider does not ask for timestamps and discards any the model volunteers.
-Segmentation falls back to sentence boundaries, which are real.
-
-PREVIEW CAPABILITY
-------------------
-Public videos only — private and unlisted are not supported. Pricing and
-limits are in preview and will change. Sai does not depend on this: the
-manual `--transcript` path remains the primary one and works with no key.
+The YouTube URL feature is in preview and accepts public videos only, not
+private or unlisted ones.
 """
 
 from __future__ import annotations
@@ -57,20 +34,12 @@ GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
 DEFAULT_MODEL = "gemini-3.8-flash"
 
-# A transcript is not a chat answer. Sai's conversational budget is 4096
-# tokens; a one-hour interview is several times that, and reusing the chat
-# number here would truncate most real videos at about ten minutes.
 TRANSCRIPT_MAX_OUTPUT_TOKENS = 65536
 
-# Transcription is a decoding task, not a creative one.
 TRANSCRIPT_TEMPERATURE = 0.0
 
-# Long enough for the model to watch and transcribe a long interview.
 DEFAULT_TIMEOUT = 900.0
 
-#: What the model is asked to do. Stated as prohibitions because the failure
-#: mode is not refusal — it is a fluent, helpful summary returned in place of
-#: the words, which looks like success.
 TRANSCRIPTION_PROMPT = """Transcribe this video. Write down what is actually said, nothing else.
 
 Rules:
@@ -89,11 +58,7 @@ class GeminiTranscriptError(TranscriptError):
 
 
 class GeminiTranscriptProvider:
-    """Model-derived transcription from a public YouTube URL.
-
-    Implements the existing TranscriptProvider protocol, so the adapter, the
-    envelope and the staging pipeline are untouched.
-    """
+    """Model-derived transcription from a public YouTube URL."""
 
     name = "gemini (model-derived)"
     authority = TranscriptAuthority.MODEL_DERIVED
@@ -115,8 +80,6 @@ class GeminiTranscriptProvider:
         self._transport = transport
         self.max_output_tokens = max_output_tokens
 
-    # -- credentials --------------------------------------------------------
-
     def _key(self) -> Optional[str]:
         if self._api_key_override is not None:
             return self._api_key_override.strip() or None
@@ -124,8 +87,6 @@ class GeminiTranscriptProvider:
 
     def configured(self) -> bool:
         return self._key() is not None
-
-    # -- fetch --------------------------------------------------------------
 
     def fetch(self, video_id: str) -> TranscriptResult:
         key = self._key()
@@ -144,8 +105,7 @@ class GeminiTranscriptProvider:
                 {"type": "text", "text": TRANSCRIPTION_PROMPT},
                 {"type": "video", "uri": canonical_url(video_id)},
             ],
-            # snake_case: the live API rejects "maxOutputTokens" with a 400
-            # naming the correct spelling, whatever the docs example shows.
+            # The Interactions API takes snake_case generation_config fields.
             "generation_config": {
                 "temperature": TRANSCRIPT_TEMPERATURE,
                 "max_output_tokens": self.max_output_tokens,
@@ -180,7 +140,7 @@ class GeminiTranscriptProvider:
 
         try:
             body = response.json()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise GeminiTranscriptError("Gemini returned a non-JSON body") from exc
         if not isinstance(body, dict):
             raise GeminiTranscriptError("Gemini returned an unexpected body")
@@ -200,8 +160,6 @@ class GeminiTranscriptProvider:
 
         return self._to_result(video_id, text, finish=finish, truncated=truncated)
 
-    # -- normalization ------------------------------------------------------
-
     def _to_result(
         self, video_id: str, text: str, *, finish: Optional[str], truncated: bool
     ) -> TranscriptResult:
@@ -210,9 +168,6 @@ class GeminiTranscriptProvider:
         if not cues:
             raise GeminiTranscriptError(f"Gemini output had no usable lines for {video_id}")
 
-        # Any timestamp the model volunteered is discarded rather than trusted.
-        # Direct YouTube-URL processing is documented to drift by minutes, and
-        # a confident citation pointing at the wrong place is worse than none.
         stripped = [
             TranscriptCue(start=None, end=None, text=c.text, speaker=c.speaker) for c in cues
         ]
@@ -246,16 +201,11 @@ class GeminiTranscriptProvider:
         )
 
 
-# ---------------------------------------------------------------------------
-# response shapes
-# ---------------------------------------------------------------------------
-
-
 def _extract_text(body: dict[str, Any]) -> str:
     """Find the generated text.
 
     `output_text` is the documented convenience field. The older
-    `candidates[].content.parts[].text` shape is also accepted — this is a
+    `candidates[].content.parts[].text` shape is also accepted. This is a
     preview API, and failing to read a transcript that did arrive would be a
     worse outcome than reading one from a second known location.
     """
@@ -284,12 +234,7 @@ def _extract_text(body: dict[str, Any]) -> str:
 
 
 def _finish_reason(body: dict[str, Any]) -> Optional[str]:
-    """Why generation stopped — the only defensible truncation signal.
-
-    Returns None when the response does not say, which is not the same as
-    "it finished". A caller that cannot establish completeness must report
-    UNKNOWN rather than assume success.
-    """
+    """Why generation stopped, or None when the response does not say."""
     for key in ("finish_reason", "finishReason", "stop_reason", "stopReason"):
         value = body.get(key)
         if isinstance(value, str) and value:
@@ -317,7 +262,7 @@ def _error_message(response: httpx.Response) -> str:
             error = body.get("error")
             if isinstance(error, dict):
                 detail = str(error.get("message") or "")
-    except Exception:  # noqa: BLE001 — an unreadable error body is not the error
+    except Exception:
         detail = ""
     suffix = f": {redact(detail)}" if detail else ""
     return f"Gemini returned {response.status_code}{suffix}"

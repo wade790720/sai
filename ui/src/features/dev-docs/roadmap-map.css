@@ -1,4 +1,3 @@
-/* ROADMAP v3: the goal × progress map (dev build only). Columns = goals, rows = status bands. */
 .rm { --rm-shipped: #6fcf97; --rm-progress: #6ea8ff; --rm-planned: var(--sai-amber); --rm-future: #8a9099; display: flex; flex-direction: column; gap: var(--sai-space-12); }
 .rm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-12) var(--sai-space-20); }
 .rm-bar h1 { margin: 0; font-size: var(--sai-fs-22); }
@@ -16,7 +15,6 @@
 .rm-horizon__proves { margin: 0; font-size: var(--sai-fs-12-5); line-height: 1.5; color: var(--sai-text-2); }
 .rm-lead { margin: 0; max-width: 78ch; font-size: var(--sai-fs-13); line-height: 1.5; color: var(--sai-text-2); }
 
-/* Goal columns and status bands are plain nodes behind the capabilities. */
 .rm .react-flow__node.rm-goal { padding: 0; border: 1px solid rgb(var(--sai-white-rgb) / 0.09); border-radius: var(--sai-radius-14); background: rgb(var(--sai-white-rgb) / 0.025); box-shadow: none; cursor: default; }
 .rm-goal__head { display: flex; flex-direction: column; gap: var(--sai-space-3); padding: var(--sai-space-10) var(--sai-space-14); text-align: left; }
 .rm-goal__head strong { font-size: var(--sai-fs-13); font-weight: 600; color: var(--sai-text); }
@@ -25,7 +23,6 @@
 .rm .react-flow__node.rm-band { display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: default; }
 .rm-band__label { writing-mode: vertical-rl; font: 500 var(--sai-fs-11) var(--sai-mono); letter-spacing: 0.18em; color: var(--c); }
 
-/* Selecting a node lights its chain: solid frame = built on, dashed frame = paves the way for. */
 .rm .react-flow__node.rm-node.is-dim { opacity: 0.18; filter: grayscale(0.6); }
 .rm .react-flow__node.rm-node.is-focus { outline: 2px solid var(--sai-white); outline-offset: 2px; }
 .rm .react-flow__node.rm-node.is-up { outline: 2px solid var(--c); outline-offset: 2px; }
@@ -33,7 +30,6 @@
 .rm .rm-edge.is-lit path { stroke: rgb(var(--sai-white-rgb) / 0.85); stroke-width: 2; }
 .rm .rm-edge.is-dim path { stroke: rgb(var(--sai-text-rgb) / 0.08); }
 
-/* What is being solved now, under the goal it serves. */
 .rm-now { padding: var(--sai-space-12) var(--sai-space-16); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-12); background: var(--sai-panel); }
 .rm-now h2 { margin: 0 0 var(--sai-space-8); font-size: var(--sai-fs-14); font-weight: 500; }
 .rm-now__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sai-space-10) var(--sai-space-18); }
@@ -52,7 +48,6 @@
 .rm .react-flow__node.rm-node.is-future { opacity: 0.5; border-style: dashed; filter: grayscale(1); }
 .rm .react-flow__node.rm-node { gap: var(--sai-space-6); }
 .rm-node__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Built, not yet accepted by the Owner: blue, with an outline and the 「待驗收」 badge. */
 .rm .react-flow__node.rm-node.is-pending { box-shadow: 0 0 0 2px var(--rm-progress); }
 .rm-badge { flex-shrink: 0; margin-left: var(--sai-space-6); padding: 0 var(--sai-space-6); border: 1px solid currentColor; border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-10); line-height: 16px; color: var(--sai-text-2); white-space: nowrap; }
 .rm-badge.is-pending { color: var(--rm-progress); }

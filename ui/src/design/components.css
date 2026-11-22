@@ -1,13 +1,7 @@
-/* The look of the shared controls (ui/src/components). daisyUI classes carry the prefix d-; classes Sai adds carry sai-.
-   React components and the 星圖 engine's HTML strings use the same classes, so a control looks the same in both.
+/* The daisyUI prefix renames the variables inside a component (--d-size, --d-btn-p) but not the theme variables
+   (--color-*, --size-*, --radius-*, --border, --depth, --noise). These rules are not in a cascade layer, so they win
+   over daisyUI's, which Tailwind puts in @layer utilities. */
 
-   Part 1 is the theme: daisyUI's variables read Sai tokens. It sits on .v84-workspace, not :root, because the --v-*
-   tokens live there and change with [data-theme=light]; one block serves both themes.
-   Part 2 is what the variables cannot express: sizes, the one focus ring, disabled looks, list and dialog surfaces.
-   The prefix also renames the variables inside a daisyUI component (--d-size, --d-btn-p); the theme variables keep
-   their names. These rules are not in a cascade layer, so they win over daisyUI's (which are in @layer utilities). */
-
-/* ── Part 1: theme ── */
 .v84-workspace {
   --color-base-100: var(--v-surface);
   --color-base-200: var(--v-surface2);
@@ -39,10 +33,8 @@
   --noise: 0;
 }
 
-/* ── Part 2: Sai layer ── */
-
-/* One keyboard focus ring for every control. --sai-focus-ring resolves on :root and keeps the dark colour in the
-   light theme (too faint on white), so the ring names the colour token here, where it follows the theme. */
+/* --sai-focus-ring resolves its var() on :root and keeps the dark colour in the light theme, so the ring names the
+   colour token here, where it follows the theme. */
 .d-btn:focus-visible,
 .d-toggle:focus-visible,
 .d-checkbox:focus-visible,
@@ -55,7 +47,6 @@
   outline-offset: var(--sai-focus-offset);
 }
 
-/* A tab and a menu row sit inside a clipped strip or list; their ring is drawn inside the box. */
 .d-tab:focus-visible,
 .d-menu [role='menuitem']:focus-visible,
 .d-menu [role='menuitemcheckbox']:focus-visible {
@@ -68,7 +59,6 @@
   cursor: default;
 }
 
-/* Button: 32px high. daisyUI's own weight is 600. */
 .d-btn {
   --d-size: var(--sai-space-32);
   --d-btn-p: var(--sai-space-14);
@@ -83,7 +73,6 @@
   --d-btn-border: var(--v-line2);
 }
 
-/* Disabled keeps the button's own colour and goes semi-transparent; daisyUI turns it grey. */
 .d-btn:is(:disabled, [aria-disabled='true']) {
   --d-btn-bg: var(--d-btn-color, var(--color-base-200));
   --d-btn-border: var(--d-btn-bg);
@@ -102,25 +91,19 @@
   color: var(--d-btn-color, var(--color-base-content));
 }
 
-/* A shortcut key inside a primary button reads at full strength; a faded key falls below 4.5:1 on the fill. */
 .d-btn.d-btn-primary kbd {
   opacity: 1;
 }
 
-/* A selected icon button (aria-pressed) shows the accent, not only daisyUI's slightly darker ground. */
 .d-btn-ghost[aria-pressed='true'] {
   --d-btn-bg: var(--v-accent-soft);
   color: var(--color-primary);
 }
 
-/* On the light soft ground the accent is 4.3:1; its darker step reads. */
 .v84-workspace[data-theme='light'] .d-btn-ghost[aria-pressed='true'] {
   color: var(--v-accent-2);
 }
 
-/* Switch: 36x20. daisyUI draws an outlined track with a coloured knob; Sai's track is filled. Off: the knob has its
-   own token (the text colour in the dark theme, white in the light theme). On: the primary button colours, one brand
-   colour in both themes (dark: dark knob on the lavender, light: white knob on the purple). */
 .d-toggle {
   --d-size: var(--sai-space-20);
   --d-toggle-p: var(--sai-space-2);
@@ -134,14 +117,13 @@
   color: var(--color-primary-content);
 }
 
-/* The 36x20 switch keeps its look; this invisible layer makes the hit area 44x28. */
 .d-toggle::after {
   content: '';
   position: absolute;
   inset: calc(-1 * var(--sai-space-4));
 }
 
-/* daisyUI empties the knob of a disabled switch and fades it to 0.3; Sai keeps the knob and the colour. */
+/* daisyUI empties the knob of a disabled switch and fades it to 0.3. */
 .d-toggle:disabled {
   opacity: 0.5;
 }
@@ -150,7 +132,6 @@
   background-color: currentColor;
 }
 
-/* Checkbox: 16px, square corners (the selector radius is the pill of the switch). */
 .d-checkbox {
   --d-size: var(--sai-space-16);
   padding: var(--sai-space-2);
@@ -160,7 +141,6 @@
 .d-checkbox:disabled {
   opacity: 0.5;
 }
-/* Radio: the 16px of the checkbox, round. */
 .d-radio {
   --d-size: var(--sai-space-16);
   padding: var(--sai-space-3);
@@ -169,7 +149,6 @@
   opacity: 0.5;
 }
 
-/* Text fields: the 32px row of the button; errors and read-only are read from the attributes. */
 .d-input,
 .d-textarea {
   font-family: inherit;
@@ -185,8 +164,6 @@
   padding: var(--sai-space-8) var(--sai-space-12);
   line-height: 1.5;
 }
-/* A field inside a box that draws the border and the focus (the chat input with its tools below it). The box also
-   sets the padding and the height. */
 .d-textarea.sai-textarea-bare {
   width: 100%;
   border: 0;
@@ -208,8 +185,6 @@
   background-color: var(--color-base-200);
 }
 
-/* Link: a quiet variant for secondary places; a link drawn on a <button> keeps the text's font.
-   daisyUI's link-hover underlines only on hover; a keyboard user gets the same underline with the focus ring. */
 .d-link {
   font: inherit;
 }
@@ -226,7 +201,6 @@
   color: var(--color-base-content);
 }
 
-/* A heading or a name that is also a link: the text's own colour. */
 .sai-link-plain {
   color: inherit;
 }
@@ -235,7 +209,6 @@
   color: var(--color-primary);
 }
 
-/* Row button: a whole list row is the control. Its look is the hover ground and the focus ring, drawn inside the row. */
 .sai-row {
   all: unset;
   box-sizing: border-box;
@@ -247,7 +220,6 @@
 .sai-row:hover {
   background-color: var(--v-hover);
 }
-/* The row of the item that is open now (aria-current): the active ground and the full text colour. */
 .sai-row[aria-current='true'] {
   background-color: var(--v-active);
   color: var(--color-base-content);
@@ -258,20 +230,17 @@
   outline-offset: -2px;
 }
 
-/* Badge: a small label, never a control. */
 .d-badge {
   --d-size: var(--sai-space-20);
   font-size: var(--sai-fs-11-5);
 }
 
-/* A state that is not settled yet (waiting, none): a dashed outline and no ground. */
 .sai-badge-dashed {
   border: 1px dashed var(--v-t3);
   background-color: transparent;
   color: var(--v-t3);
 }
 
-/* A state as plain text after a dot. The dot takes the tone; a dashed dot is a state not settled yet. */
 .sai-badge-dot {
   gap: var(--sai-space-6);
   padding-inline: 0;
@@ -297,7 +266,6 @@
   background: none;
 }
 
-/* Tabs: the 32px row; the selected tab is marked by aria-selected. */
 .d-tabs {
   --d-tab-height: var(--sai-space-32);
 }
@@ -307,7 +275,6 @@
   font-size: var(--sai-fs-13);
 }
 
-/* Card */
 .sai-card {
   padding: var(--sai-space-16);
   border-color: var(--v-line2);
@@ -321,9 +288,6 @@
   background-color: var(--color-base-200);
 }
 
-/* The surface of an open list (dropdown, menu). React decides open and closed and gives the place. The list is
-   fixed from its first frame: before it has a place it would sit in the page flow, and the page would scroll to it.
-   It is above a dialog (z-index 10000 in components/layout), because a dialog can hold a dropdown. */
 .sai-pop {
   position: fixed;
   z-index: 10010;
@@ -336,7 +300,6 @@
   box-shadow: var(--v-shadow);
 }
 
-/* The selected row: accent text on a faint accent ground, not daisyUI's solid neutral. Rows are square. */
 .sai-pop .d-menu {
   --d-menu-active-fg: var(--color-primary);
   --d-menu-active-bg: color-mix(in oklab, var(--color-primary) 10%, transparent);
@@ -356,7 +319,6 @@
   cursor: pointer;
 }
 
-/* The keyboard row of a dropdown: focus stays on the trigger (aria-activedescendant), so :focus never matches a row. */
 .sai-pop .d-menu .d-menu-focus:not(.d-menu-active) {
   background-color: var(--v-hover);
 }
@@ -370,7 +332,6 @@
   color: var(--color-error);
 }
 
-/* Dropdown trigger: a secondary button with the value left and the chevron right. */
 .sai-listbox {
   display: inline-block;
   min-width: 0;
@@ -383,13 +344,11 @@
   text-align: left;
 }
 
-/* The open list: as wide as its longest row, never wider than the window. React gives the trigger's width as the least. */
 .sai-listbox__pop {
   width: max-content;
   max-width: calc(100vw - var(--sai-space-16));
 }
 
-/* The value is one line; a long one is cut, and the caller gives the whole text as the trigger's title. */
 .sai-listbox__value {
   flex: 1;
   min-width: 0;
@@ -398,7 +357,6 @@
   white-space: nowrap;
 }
 
-/* A row of a dropdown: an optional mark, the label, an optional tag at the right. */
 .sai-pop .d-menu [role='option'] {
   display: flex;
   align-items: center;
@@ -410,7 +368,7 @@
   min-width: 0;
 }
 
-/* A group of rows is a list inside the list; it has no indent and no guide line (daisyUI draws both for a submenu). */
+/* daisyUI gives a nested list an indent and a guide line. */
 .sai-pop .d-menu .sai-listbox__group {
   margin: 0;
   padding: 0;
@@ -421,7 +379,6 @@
   content: none;
 }
 
-/* A group heading with the count of its rows. */
 .sai-pop .d-menu .d-menu-title {
   display: flex;
   flex-direction: row;
@@ -432,7 +389,6 @@
   font-weight: 400;
 }
 
-/* The search field stays at the top while the rows scroll. */
 .sai-listbox__search {
   position: sticky;
   top: 0;
@@ -450,7 +406,6 @@
   color: var(--v-t3);
 }
 
-/* The note takes the list's width; its own text must not make the list wider. */
 .sai-listbox__foot {
   position: sticky;
   bottom: 0;
@@ -482,7 +437,6 @@
   display: inline-block;
 }
 
-/* A menu row with an icon or an on/off mark: icon, label, and the mark at the right edge. */
 .sai-pop .d-menu [role='menuitem']:has(.sai-menu-label),
 .sai-pop .d-menu [role='menuitemcheckbox'] {
   display: flex;
@@ -500,9 +454,6 @@
   color: var(--color-primary);
 }
 
-/* Dialog: the panel of components/layout (DialogShell); the drawer variant is a full-height panel on the right. */
-/* Two classes each: these must win over the centred panel in components/layout, whose sheet can load later. */
-/* The light theme dims the page with its own scrim, as the engine's drawers do, not with 70% black. */
 .v84-workspace[data-theme='light'] .sai-dialog-shell__backdrop {
   background: var(--v-scrim);
 }
@@ -527,7 +478,6 @@
   font-weight: 600;
 }
 
-/* Tooltip */
 .sai-tooltip-anchor {
   display: inline-flex;
 }
@@ -558,7 +508,6 @@
   transition: opacity var(--sai-dur-fast) var(--sai-ease);
 }
 
-/* Toast */
 .sai-toast {
   width: fit-content;
   max-width: 100%;
@@ -567,7 +516,6 @@
   font-size: var(--sai-fs-12-5);
 }
 
-/* The one place notices appear, centred on the edge that TOAST_EDGE (Toast.tsx) names. Every motion is transform or opacity. */
 .sai-toast-stack {
   --sai-toast-from: 8px;
   position: fixed;
@@ -582,7 +530,6 @@
   transform: translateX(-50%);
 }
 
-/* Top: in the top bar, newest nearest the edge; it enters from above. */
 .sai-toast-stack[data-edge='top'] {
   --sai-toast-from: -8px;
   top: var(--sai-space-8);
@@ -593,7 +540,6 @@
   bottom: 128px;
 }
 
-/* The provider's live regions: read by screen readers, not drawn. */
 .sai-toast-live {
   position: absolute;
   width: 1px;
@@ -657,7 +603,6 @@
   outline-offset: -2px;
 }
 
-/* Reduced motion, once for each switch: the system setting and Sai's own (class `rm` on the workspace root). */
 .rm :is(.sai-toast--closable, .sai-tooltip) {
   transition: none;
 }
@@ -668,7 +613,6 @@
   }
 }
 
-/* Empty state: a title, one line of explanation, at most one action. */
 .sai-empty {
   display: flex;
   flex-direction: column;
@@ -695,7 +639,6 @@
   margin-top: var(--sai-space-8);
 }
 
-/* Skeleton: daisyUI's box radius is too round for a line of text. */
 .d-skeleton {
   border-radius: var(--sai-radius-6);
 }

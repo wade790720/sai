@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The v8.5 library screens on runtime data (stubbed runtime: fetch is stubbed, no model is called).
- * What is sent to a model goes through a consent the Owner ticks; nothing here sends without it.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -49,7 +46,6 @@ const saved: EssenceResult = {
   ] }],
 }
 
-// A refine/2 draft with every block kind; the sparse and empty tests thin it out.
 const HEAVY = {
   v: 2, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/2', mode: 'rebuild',
   provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED',
@@ -131,7 +127,6 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
       })
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'POST') {
-      // The gate's default (no 「仍要提煉」) keeps the source as its own 不需提煉 draft, as the server does.
       const consent = (init?.body ? JSON.parse(String(init.body)) : {}).consent ?? {}
       if (opts.refinePreview?.mode === 'skipped' && !consent.override) {
         kept = { ...HEAVY, id: 'ref_a', mode: 'as_is', stale: false }
@@ -176,7 +171,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** The store's import state is a real hook, as in useLibraryData. */
 function Host({ lib, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { lib: Omit<LibraryStore, 'imports'>; ctx: Omit<LibraryContext, 'lib'> }) {
   const imports = useCollectionImport(LIBRARY_IMPORT)
   return <LibraryHost {...rest} ctx={{ ...rest.ctx, lib: { ...lib, imports } }} />
@@ -198,12 +192,10 @@ const click = async (el: Element | null | undefined) => {
   expect(el).toBeTruthy()
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
-/** Picks a row of a shared dropdown: opens it by its trigger, then presses the row with this text. */
 const choose = async (trigger: Element | null | undefined, text: string) => {
   await click(trigger)
   await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === text))
 }
-/** A 區域 page row's 「⋯」 menu: opens it, then presses the item with this action key. Returns the dialog, if one opened. */
 const rowAction = async (el: HTMLElement, id: string, action: string) => {
   await click(el.querySelector(`[data-source-id="${id}"] + .lacts [data-testid="v85-row-actions"]`))
   await click(document.querySelector(`[role="menuitem"][data-action="${action}"]`))
@@ -298,7 +290,6 @@ describe('library home', () => {
 
 describe('importing files on the library home', () => {
   type Upload = { path: string; collection: string }
-  /** The runtime's collection intake, MOCK: what each uploaded name answers, then the inventory of what was kept. */
   function intake(calls: Call[], uploads: Upload[], answer: (path: string) => { status: number; code?: string; item?: Record<string, unknown> }) {
     const fallback = globalThis.fetch
     const kept: Record<string, unknown>[] = []
@@ -331,7 +322,6 @@ describe('importing files on the library home', () => {
     Object.defineProperty(input, 'files', { value: files, configurable: true })
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
   }
-  /** Waits until the live region says something that `done` accepts. */
   const settled = async (el: HTMLElement, done = (text: string) => text.startsWith('匯入完成')) => {
     const status = () => el.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent ?? ''
     for (let i = 0; i < 100 && !done(status()); i++) {
@@ -358,14 +348,12 @@ describe('importing files on the library home', () => {
     expect(new Set(uploads.map((u) => u.collection))).toEqual(new Set(['col_1']))
     expect(uploads.map((u) => u.path).sort()).toEqual(['again.md', 'big.pdf', 'note.txt', 'tool.exe'])
     expect(summary(report)).toBe('匯入完成：新增 1 份原件，1 份已在檔案庫，2 份沒有匯入。')
-    // Upload order across the parallel workers is not fixed, so compare as a set.
     expect(new Set(rows(report).map((r) => r.join('|')))).toEqual(new Set([
       'too_large|big.pdf 檔案太大。一份最多 20 MB。請分成較小的檔案再匯入。',
       'added|note.txt 已放進檔案庫，在「未歸屬」。 打開',
       'duplicate|again.md 已經在檔案庫。沒有再存一份。',
       'unsupported|tool.exe 格式不支援。可以匯入 PDF、Markdown、HTML、純文字檔和 zip。',
     ]))
-    // Originals only: the batch is never released, confirmed or activated, and nothing is refined or organised.
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.replace(/^.*\/v1\//, ''))).toEqual(['collections', 'collections/col_1/inventory'])
   })
 
@@ -415,13 +403,10 @@ describe('importing files on the library home', () => {
     const el = await draw({}, store())
     await pick(el, [file('notes.txt'), file('big.pdf')])
     const report = await settled(el)
-    // The runtime makes a loose file of this batch a new original, never a version of an earlier file by name.
     expect(calls.find((c) => c.url.endsWith('/v1/collections'))?.body).toEqual({ name: '', loose_is_new: true })
-    // One polite live region holds the summary and every row, so a failure's reason is read with it.
     const live = report.querySelector('[role="status"]')!
     expect(live.querySelector('[data-testid="v85-lib-import-summary"]')).toBeTruthy()
     expect(live.querySelector('li[data-outcome="too_large"]')?.textContent).toContain('檔案太大')
-    // 打開 goes to the new original's page, where 刪除 is.
     expect(live.querySelector('li[data-outcome="added"] [data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.col_1-0000')
   })
 
@@ -450,7 +435,6 @@ describe('importing files on the library home', () => {
     stub([])
     const el2 = await draw({}, store())
     const home2 = el2.querySelector<HTMLElement>('[data-testid="v85-lib-home"]')!
-    // A folder entry the browser cannot read.
     const broken = { webkitGetAsEntry: () => ({ isFile: true, fullPath: '/x.txt', file: (_ok: unknown, fail: (e: Error) => void) => fail(new Error('NotReadableError')) }) }
     await act(async () => { home2.dispatchEvent(drop([broken])) })
     await act(async () => { await new Promise((r) => setTimeout(r, 10)) })
@@ -518,7 +502,7 @@ describe('region essence', () => {
     expect(calls.some((c) => c.method === 'GET' && c.url.includes('/v1/essence?region_id=dom_sys'))).toBe(true)
     await click(el.querySelector('[data-testid="v85-essence-ask"]'))
     await click(el.querySelector('[data-testid="v85-essence-go"]'))
-    expect(calls.filter((c) => c.method === 'POST')).toEqual([])  // not ticked: nothing is sent
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
     await click(el.querySelector('[data-testid="v85-essence-agree"]'))
     await click(el.querySelector('[data-testid="v85-essence-go"]'))
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ region_id: 'dom_sys', language: 'zh-TW' }])
@@ -615,7 +599,6 @@ describe('region page', () => {
     const go = dialog!.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
     expect(go?.getAttribute('aria-label')).toBe('把「SPEC.yaml」移過去')
     await click(go)
-    // The dialog closes on success and the focus goes back to the row's 「⋯」.
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(document.activeElement).toBe(trigger)
     window.removeEventListener('sai:library', heard)
@@ -830,7 +813,6 @@ describe('source page', () => {
     expect([...el.querySelectorAll('[data-testid="v85-refine-outline"] li')].map((li) => li.getAttribute('data-segment-id')))
       .toEqual(['segment.0002', 'segment.0005'])
     expect(el.querySelector('[data-testid="v85-refine-consent"]')).toBeNull()
-    // Opening the skip keeps the source as 不需提煉: one refine without 仍要提煉.
     const kept = calls.filter((c) => c.method === 'POST' && c.url.includes('/refine'))
     expect(kept).toHaveLength(1)
     expect((kept[0].body as { consent: Record<string, unknown> }).consent.override).toBeUndefined()
@@ -856,7 +838,6 @@ describe('deleting a source', () => {
     expect(open?.textContent).toBe('刪除')
     expect(open?.tagName).toBe('BUTTON')
     await click(open)
-    // The shared blocking dialog: the rest of the page cannot be reached until it closes.
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
     expect(dialog?.textContent).toContain('要刪除「SPEC.yaml」嗎？')
@@ -985,7 +966,6 @@ describe('reorganize', () => {
     const row = el.querySelector('[data-testid="v85-reorg-without"] li')
     expect(row?.getAttribute('data-reason')).toBe('timed_out')
     expect(row?.textContent).toContain('模型逾時')
-    // A provider error keeps its code, and a key or payment error points to Settings.
     const failedRow = el.querySelector('[data-testid="v85-reorg-without"] li[data-code="AUTH_FAILED"]')
     expect(failedRow?.textContent).toContain('金鑰被拒絕（AUTH_FAILED）')
     expect(el.querySelector('[data-testid="v85-reorg-settings-hint"]')?.textContent).toContain('設定')
@@ -1004,7 +984,6 @@ describe('organise screen opened while a run is going', () => {
   })
   it('says a press joined the run another tab started, and revokes the grant it no longer needs', async () => {
     const calls: Call[] = []
-    // The server answers the second press with the job that already moves, under that job's own grant.
     const other: LibraryJob = { id: 'job_9', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_9', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null }
     stub(calls, { job: other })
     const el = await draw({ view: 'reorg' }, store())
@@ -1087,7 +1066,6 @@ describe('提煉稿 actions and the Library layout', () => {
     await click(arrow)
     expect(arrow.getAttribute('aria-expanded')).toBe('false')
     expect(block.querySelector('[data-testid="v85-region-rows"]')).toBeNull()
-    // Folding one region leaves the others open.
     expect(el.querySelector('[data-testid="v85-lib-unplaced"] [data-testid="v85-region-rows"]')).toBeTruthy()
   })
 
@@ -1197,7 +1175,6 @@ describe('提煉稿 actions and the Library layout', () => {
     expect(calls.filter((c) => c.method === 'DELETE').length).toBe(1)
     expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份提煉稿已刪除。')
 
-    // The delete restarts the star map, which mounts this screen again; the server now answers 404 for the draft.
     act(() => root?.unmount())
     const served = globalThis.fetch
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>

@@ -27,7 +27,6 @@ from typing import Any
 
 
 def as_probability(score: float) -> float:
-    """A reranker logit (Qwen3-Reranker) through a sigmoid, so Sai's 0..1 relevance floor applies."""
     score = float(score)
     if 0.0 <= score <= 1.0:
         return score
@@ -35,7 +34,6 @@ def as_probability(score: float) -> float:
 
 
 def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
-    """Cut or zero-pad each vector to the dimension the caller asked for."""
     return [v[:dim] + [0.0] * (dim - len(v)) for v in vectors]
 
 
@@ -46,13 +44,12 @@ def _exit_with(parent: int) -> None:
         import ctypes
 
         kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x00100000, False, parent)  # SYNCHRONIZE; fails once the PID is gone
+        handle = kernel32.OpenProcess(0x00100000, False, parent)
         if handle:
             kernel32.WaitForSingleObject(handle, 0xFFFFFFFF)
     else:
         # Not os.kill(parent, 0): it succeeds on a dead parent nobody has reaped yet (a zombie), and on a
-        # reused PID. A dead parent's child is reparented at once, so getppid() changes. The caller must
-        # pass its own PID; it does (retrieval_service passes os.getpid()).
+        # reused PID. A dead parent's child is reparented at once, so getppid() changes.
         if os.getppid() != parent:
             print(f"--parent-pid {parent} is not this server's parent ({os.getppid()}); exiting", flush=True)
         while os.getppid() == parent:
@@ -90,7 +87,6 @@ def main() -> None:
             device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
 
             def load(kind: Any, name: str) -> Any:
-                # From the cache with no network call; only a model not there yet is downloaded.
                 try:
                     return kind(name, device=device, local_files_only=True)
                 except OSError:
@@ -102,7 +98,7 @@ def main() -> None:
             ready.update(embedder=embedder, reranker=reranker, device=device,
                          dim=int(embedder.get_embedding_dimension()))
             print(f"models ready on {device} in {time.perf_counter() - started:.1f}s", flush=True)
-        except BaseException:  # noqa: BLE001 — nothing can serve; a runtime that needs it starts it again
+        except BaseException:
             traceback.print_exc()
             os._exit(1)
 

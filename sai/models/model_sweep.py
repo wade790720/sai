@@ -1,11 +1,11 @@
 """Check every model in each enabled provider's dropdown, in the background.
 
-The Settings model picker must not say 「尚未檢查」: a person opening it wants
-to know which models work. One round checks every model the picker lists for
-every enabled, configured provider, with the same small request as 測試連線.
+The Settings model picker shows which models work instead of 「尚未檢查」. One
+round sends the same small request as 測試連線 to every model the picker lists
+for every enabled, configured provider.
 
-A round runs at runtime start and each time the UI opens. It never repeats on
-a timer. Results go to route health, so the picker reads them as before.
+A round runs at runtime start and each time the UI opens, never on a timer.
+Results go to route health, which the picker reads.
 """
 
 from __future__ import annotations
@@ -40,11 +40,9 @@ class ModelSweep:
         self.clock = clock
         self._lock = threading.Lock()
         self._running = False
-        self._pending: dict[str, list[str]] = {}  # provider -> models not yet done this round
+        self._pending: dict[str, list[str]] = {}
         self._started_at: Optional[float] = None
         self._finished_at: Optional[float] = None
-
-    # -- what to check -------------------------------------------------------
 
     def _due(self, name: str, model: str) -> bool:
         s = self.router.health.get(name, model)
@@ -71,16 +69,15 @@ class ModelSweep:
                 continue
             if hasattr(p, "configured") and not p.configured():
                 continue
-            # A local model that never answered is not installed; only ask whether it is up now.
             if name == LOCAL and not r.health.ever_succeeded(name):
                 try:
                     if not p.available():
                         continue
-                except Exception:  # noqa: BLE001 - a failed probe means "not running"
+                except Exception:
                     continue
             try:
                 listed = list(self.list_models(name, p))
-            except Exception:  # noqa: BLE001 - one provider's list must not stop the round
+            except Exception:
                 log.exception("model list failed: %s", name)
                 listed = []
             current = str(getattr(p, "model", "") or "")
@@ -89,8 +86,6 @@ class ModelSweep:
             if due:
                 out[name] = due
         return out
-
-    # -- running -------------------------------------------------------------
 
     def start(self) -> bool:
         """Start a round in the background. False when one is already running."""
@@ -110,7 +105,7 @@ class ModelSweep:
                 logging.getLogger(__name__).info(
                     "model check failed: %s/%s %s", name, model, result.get("error_code")
                 )
-        except Exception:  # noqa: BLE001 - one model's crash must not stop the round
+        except Exception:
             logging.getLogger(__name__).exception("model check crashed: %s/%s", name, model)
         finally:
             with self._lock:
@@ -134,11 +129,9 @@ class ModelSweep:
             with self._lock:
                 self._pending = {n: list(ms) for n, ms in plan.items()}
             with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-                # Each provider's current model first: it is the one a turn uses.
                 list(pool.map(lambda n: self._check(n, plan[n][0]), list(plan)))
-                # Then the rest, one queue per provider, so a provider never has two checks at once.
                 list(pool.map(lambda n: self._run_provider(n, plan[n][1:]), list(plan)))
-        except Exception:  # noqa: BLE001 - a crash must never reach the runtime
+        except Exception:
             logging.getLogger(__name__).exception("model sweep crashed")
         finally:
             with self._lock:

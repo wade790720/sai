@@ -23,7 +23,6 @@ export interface MenuItem {
   checked?: boolean
 }
 
-/** Every kind of menu row the keyboard moves through. */
 const ROWS = '[role="menuitem"],[role="menuitemcheckbox"]'
 
 export function Menu({ label, children, items, className, triggerClass, menuClass, icon, disabled, testId }: {
@@ -76,7 +75,6 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
     else if (e.key === 'ArrowUp') go(at - 1)
     else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(all.length - 1)
-    // Escape belongs to the menu: a dialog around it must stay open.
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
     // The shared list sits at the end of the workspace; Tab must go on from the trigger, not from there.
     else if (e.key === 'Tab') { if (!own) trigger.current?.focus(); setOpen(false) }

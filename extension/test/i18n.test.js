@@ -50,7 +50,6 @@ test('no English sentence is left in the shipped UI code', () => {
   }
   for (const f of ['popup.js', 'options.js', 'background.js', 'sticky.js', 'youtube.js', 'lib/api.js', 'lib/address.js', 'lib/selector.js', 'lib/captions.js']) {
     const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l)).join('\n');
-    // A quoted string that reads like a sentence: a capital letter, then words with spaces.
     const hit = code.match(/(['"`])[A-Z][a-z]+(?: [a-z']+){2,}[^'"`]*\1/);
     assert.equal(hit, null, `${f}: ${hit?.[0]}`);
   }
@@ -90,7 +89,6 @@ test('extension colors are Sai Home values, not a fourth palette', () => {
   const tokens = readFileSync(join(ROOT, '..', 'ui', 'src', 'design', 'tokens.css'), 'utf8');
   const hl = readFileSync(join(ROOT, '..', 'ui', 'src', 'features', 'sai-home', 'highlight', 'highlight.css'), 'utf8');
   const tok = (src, name) => src.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
-  // Resolve a CSS value to [r, g, b, a] through var() and rgb(var(--x-rgb) / a) indirection.
   const rgba = (value) => {
     let m = value?.match(/^var\(--([\w-]+)\)$/);
     if (m) return rgba(tok(tokens, m[1]));

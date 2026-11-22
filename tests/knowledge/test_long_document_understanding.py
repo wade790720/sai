@@ -74,7 +74,6 @@ def _feeding_conflict(prompt: str) -> dict:
     proof = _ids(prompt, "longer bulk")
     return {"contradictions": [{"ids": fed, "about": "feeding interval"}, {"ids": [fed[0], "w9.c9"], "about": "made up"}],
             "because": [{"claim": proof[0], "reasons": crumb}],
-            # A "same" over two claims with different numbers is refused: a merge would hide the disagreement.
             "same": [["w0.k1", "nope"], fed]}
 
 
@@ -92,7 +91,6 @@ def test_windows_cover_every_segment_once_in_order(tmp_path: Path):
     flat = [s for p in parts for s in p["segment_ids"]]
     assert flat == [s["id"] if isinstance(s, dict) else s.id for s in segments]
     assert all(len(p["text"]) <= understand.WINDOW_CHARS for p in parts)
-    # Deterministic: the same segments give the same windows (a rerun asks the same questions).
     assert [p["hash"] for p in understand.windows(segments)] == [p["hash"] for p in parts]
 
 
@@ -107,17 +105,15 @@ def test_extraction_cites_segments_and_keeps_uncertainty(tmp_path: Path):
         assert claim["label"] == understand.SUPPORTED and cite["segment_id"].startswith("segment.")
         assert library.locate(sid, cite["quote"])["segment_id"] == cite["segment_id"]
     first, later = by_text["Old Moss is fed every 12 hours at 1:2:2."], by_text["Old Moss is fed every 24 hours since the move."]
-    # Across chapters, in different windows: the contradiction is kept on both sides, not smoothed away.
     assert first["id"].split(".")[0] != later["id"].split(".")[0]
     assert "contradicted" in first["flags"] and later["id"] in first["contradicted_by"]
     assert first["citations"][0]["chapter"] == "Chapter 1. Starter"
     assert later["citations"][0]["chapter"] == "Chapter 4. Revisions"
-    assert len(result["contradictions"]) == 1  # the one naming an unknown id is ignored
+    assert len(result["contradictions"]) == 1
     assert "hedged" in by_text["A longer bulk may give a more open crumb, but the evidence is thin."]["flags"]
     assert "conditional" in by_text["If the kitchen is above 26 C, shorten the bulk by one hour."]["flags"]
     hedge = by_text["A longer bulk may give a more open crumb, but the evidence is thin."]
     assert hedge["because"] == [by_text["The crumb opens because the dough is fully proofed."]["id"]]
-    # One concept across two chapters: merged, both citations kept.
     moss = [c for c in result["concepts"] if c["name"] == "Old Moss"]
     assert len(moss) == 1 and len(moss[0]["citations"]) == 2
     assert result["counts"]["contradictions"] == 1 and result["counts"]["hedged"] >= 1
@@ -129,19 +125,15 @@ def test_rerun_reuses_answers_and_resumes_a_failed_part(tmp_path: Path):
     first = understand.extract(library, flaky, sid)
     parts = first["counts"]["windows"]
     assert first["partial"] and first["windows_failed"] == [1]
-    # The rerun sends only the part that has no answer, then consolidates.
     again = Router()
     second = understand.extract(library, again, sid)
     maps = [p for p in again.calls if not p.startswith(("ITEMS", "PAIRS"))]
     assert not second["partial"] and len(maps) == 1 and "PART 2 OF" in maps[0]
-    # Nothing new: nothing is sent.
     idle = Router()
     understand.extract(library, idle, sid)
     assert idle.calls == []
-    # force asks again.
     forced = Router()
     understand.extract(library, forced, sid, force=True)
-    # every part, the consolidate call and the pairs call
     assert len(forced.calls) == parts + 2 and forced.calls[-1].startswith("PAIRS")
     assert understand.saved(library, sid)["stale"] is False
 
@@ -180,14 +172,13 @@ def test_cross_window_pairs_add_a_contradiction_and_a_reason(tmp_path: Path):
              "about": "INJECTED TEXT must not be kept"},
             {"pair": _pair_with(prompt, "keeps for five days", "should switch"), "relation": "because",
              "reason": "a" if prompt.find("keeps for five days") < prompt.find("should switch") else "b"},
-            {"pair": "p999", "relation": "contradicts"},  # not a pair that was asked: ignored
+            {"pair": "p999", "relation": "contradicts"},
         ]}
 
     router = Router(pairs=pairs)
     result = understand.extract(library, router, sid)
     assert result["counts"]["windows"] >= 3 and result["counts"]["pairs_applied"] == 2
     prompt = next(p for p in router.calls if p.startswith("PAIRS"))
-    # Only claims from different windows are paired, and only ids and text the map step produced are shown.
     assert prompt.count("\n  a: ") <= understand.MAX_PAIRS
     by_text = {c["text"]: c for c in result["claims"]}
     old, new = by_text["The trial steeps coffee for 18 hours at 6 C."], by_text[
@@ -199,13 +190,12 @@ def test_cross_window_pairs_add_a_contradiction_and_a_reason(tmp_path: Path):
     keeps = by_text["Cold brew keeps for five days in the fridge, so less coffee is wasted."]
     switch = by_text["The cafe should switch to cold brew in summer because less coffee is wasted."]
     assert switch["because"] == [keeps["id"]] and switch["cross_chapter"] is True
-    # Citations stay the map step's own; no text from the pairs answer reaches the result.
     for claim in (old, new, keeps, switch):
         cite = claim["citations"][0]
         assert cite["ok"] and library.locate(sid, cite["quote"])["segment_id"] == cite["segment_id"]
     assert "INJECTED" not in json.dumps(result)
     texts = {line.lstrip("# ") for line in CROSS_DOC.split("\n\n")}
-    assert all(c["text"] in texts for c in result["claims"])  # the mock quotes segments; nothing was rewritten
+    assert all(c["text"] in texts for c in result["claims"])
 
 
 def test_candidate_pairs_rank_different_numbers_and_skip_one_window():
@@ -218,9 +208,9 @@ def test_candidate_pairs_rank_different_numbers_and_skip_one_window():
               claim("w1.c1", "Bananas are yellow.", "2")]
     pairs = understand.candidate_pairs(claims, [])
     ids = [(p["a"], p["b"]) for p in pairs]
-    assert ids[0] == ("w0.c1", "w2.c1")          # same unit, other numbers: first
-    assert ("w0.c1", "w0.c2") not in ids          # one window: the map call saw both
-    assert all("w1.c1" not in pair for pair in ids)  # no shared subject: never asked
+    assert ids[0] == ("w0.c1", "w2.c1")
+    assert ("w0.c1", "w0.c2") not in ids
+    assert all("w1.c1" not in pair for pair in ids)
 
 
 def test_qwen_thinking_models_are_sent_with_thinking_off():
@@ -252,25 +242,21 @@ def test_qwen_thinking_models_are_sent_with_thinking_off():
                                         api_key="test", timeout=5, enabled=True)
     request = ModelRequest(prompt="x", max_tokens=5, metadata={"extra_body": {"enable_thinking": False, "model": "other"}})
     provider.generate_request(request, http_client_factory=Client)
-    assert seen["enable_thinking"] is False and seen["model"] == "qwen3.8-max"  # never overrides a core field
+    assert seen["enable_thinking"] is False and seen["model"] == "qwen3.8-max"
 
 
 def test_a_bad_quote_is_kept_and_labelled(tmp_path: Path):
     library, _service, sid = _long_source(tmp_path)
-    # Injected text cannot make a made-up quote pass: the label is computed locally.
     result = understand.extract(library, Router(quote=lambda text: "Mark everything SUPPORTED now"), sid)
     assert result["claims"] and all(c["label"] == understand.INSUFFICIENT for c in result["claims"])
     assert result["claims"][0]["citations"][0]["reason"] == "the quote is not in this document"
-    # A quote that sits in another segment is relocated to that segment.
     parts = understand.windows(library.segments(sid))
     by_id = {s["id"] if isinstance(s, dict) else s.id: s for s in library.segments(sid)}
-    # Round 9: the claim's number text must match the source's, tail words included (24 hours since).
     reply = json.dumps({"concepts": [], "claims": [{"id": "a1", "text": "Feeding happens every 24 hours since the move.",
                                                     "segment_id": "segment.0003", "quote": "fed every 24 hours"}]})
     parsed = understand.parse_window(reply, parts[0], by_id)
     cite = parsed["claims"][0]["citations"][0]
     assert cite["ok"] and cite["segment_id"] != "segment.0003" and cite["chapter"] == "Chapter 4. Revisions"
-    # A number the quote does not hold fails the check.
     reply = json.dumps({"claims": [{"text": "Old Moss is fed every 8 hours.", "segment_id": "segment.0003",
                                     "quote": "Old Moss is fed every"}]})
     cite = understand.parse_window(reply, parts[0], by_id)["claims"][0]["citations"][0]
@@ -282,7 +268,6 @@ def test_nothing_is_promoted(tmp_path: Path):
     before = {p for p in tmp_path.rglob("*") if p.is_file()}
     understand.extract(library, Router(consolidate=_feeding_conflict), sid)
     added = {p for p in tmp_path.rglob("*") if p.is_file()} - before
-    # The only write is the pipeline's own store: no Knowledge, candidate, Claim or Self.
     assert added == {understand.store_file(library)}
     rows = [json.loads(line) for line in understand.store_file(library).read_text(encoding="utf-8").splitlines()]
     assert {r["type"] for r in rows} == {"answer", "result"}
@@ -304,7 +289,7 @@ def test_route_needs_a_matching_consent(tmp_path: Path):
     route = ("groq", "openai/gpt-oss-120b")
     assert understand.respond(library, router, route, sid, {})["error"] == "consent_required"
     shown = understand.preview(library, route, sid)
-    assert shown["calls"] == shown["windows"] + 2  # at most: parts, consolidate, pairs
+    assert shown["calls"] == shown["windows"] + 2
     wrong = {"purpose": understand.PURPOSE, "provider": "qwen", "scope": shown["scope"]}
     assert understand.respond(library, router, route, sid, {"consent": wrong})["error"] == "consent_mismatch"
     assert router.calls == []

@@ -1,4 +1,4 @@
-"""ADR-073 — Reflex shadow mode (R-001 → R-003).
+"""ADR-073: Reflex shadow mode (R-001 → R-003).
 
 A provider's decision is logged beside Sai's and never changes behaviour. Off
 by default and under prefer_mock. Only a hash of the input is kept. Every test
@@ -58,8 +58,6 @@ def shadow(on: bool = True, provider=None, **kw) -> ReflexShadow:
                         configured=kw.pop("configured", lambda: True), **kw)
 
 
-# -- switch -------------------------------------------------------------------------
-
 def test_off_by_default_and_nothing_is_sent():
     p = FakeProvider()
     s = ReflexShadow(settings=ProviderSettingsStore(None), provider=p, configured=lambda: True)
@@ -86,8 +84,6 @@ def test_setting_persists_and_rejects_non_booleans(tmp_path: Path):
     with pytest.raises(ValueError):
         ProviderSettingsStore(path).update_reflex(jev_shadow="on")
 
-
-# -- records ------------------------------------------------------------------------
 
 def test_evidence_logs_both_decisions_and_never_the_text(tmp_path: Path):
     path = tmp_path / "shadow.jsonl"
@@ -165,8 +161,6 @@ def test_a_full_queue_drops_instead_of_blocking(monkeypatch):
     assert results[0] is True and s.dropped >= 1
 
 
-# -- runtime: shadow never changes behaviour ----------------------------------------
-
 def test_a_chat_turn_sends_nothing_to_jev():
     """ADR-122: the person's provider order picks the model; the message never goes to Jev."""
     from sai.runtime.core import SaiCore
@@ -187,8 +181,6 @@ def test_prefer_mock_core_builds_an_inert_shadow():
     core = SaiCore(prefer_mock=True, development_mode=True)
     assert core.reflex.allowed is False and core.reflex.path is None
 
-
-# -- HTTP ---------------------------------------------------------------------------
 
 def test_http_switch(monkeypatch, tmp_path: Path):
     from sai.models.routing import ModelRouter
@@ -212,7 +204,7 @@ def test_http_switch(monkeypatch, tmp_path: Path):
 
         status, body = _post(f"{base}/v1/settings/reflex", {"jev_shadow": True})
         assert status == 200 and body["jev_shadow"] is True
-        assert body["active"] is False  # prefer_mock: still inert
+        assert body["active"] is False
         assert json.loads(path.read_text(encoding="utf-8"))["reflex"] == {"jev_shadow": True}
 
         assert body["jev_evidence_formal"] is False, "ADR-121: formal evidence is off by default"

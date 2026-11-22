@@ -21,12 +21,10 @@ C = make_pdf(["Third content, rewritten again for testing."])
 
 
 def test_older_version_bytes_are_a_restore(tmp_path: Path):
-    # Changed by the coordinator's decision (round 2): the bytes of an older version at the
-    # same path are a restore, the next version, not a duplicate.
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
-    back = _drop(service, {"d/r.pdf": A})["d/r.pdf"]  # new bytes equal version 1
+    back = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     assert "same_bytes_as" not in back
     assert (back["revision_of"], back["revision"], back["restored_from"]) == (_sid(v2), 3, _sid(v1))
     assert back["independence_key"] == v1["independence_key"]
@@ -34,7 +32,6 @@ def test_older_version_bytes_are_a_restore(tmp_path: Path):
     assert (v4["revision_of"], v4["revision"]) == (_sid(back), 4)
     chain = [r["id"] for r in library.page(_sid(v1))["revisions"]]
     assert chain == [_sid(v1), _sid(v2), _sid(back), _sid(v4)]
-    # Bytes equal to the current latest version stay an exact duplicate.
     dup = _drop(service, {"d/r.pdf": C})["d/r.pdf"]
     assert dup["same_bytes_as"] == _sid(v4) and "revision_of" not in dup
 
@@ -52,7 +49,7 @@ def test_two_workspaces_do_not_link(tmp_path: Path):
     same = {i["original_path"]: i for i in service.inventory(cid, WS2)["items"]}["d/r.pdf"]
     assert "same_bytes_as" not in same or same["same_bytes_as"] != _sid(v1)
     assert library.page(_sid(v1))["revisions"] == []
-    assert library.page(_sid(other)) is None  # WS2 source not visible in WS
+    assert library.page(_sid(other)) is None
     assert lib2.page(_sid(v1)) is None
 
 
@@ -64,13 +61,12 @@ def test_backslash_path_is_same_identity(tmp_path: Path):
 
 
 def test_case_difference_is_the_same_source(tmp_path: Path):
-    # Changed after the tester's FAIL: identity paths compare case-insensitively (the Owner is on Windows).
     _library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/Report.pdf": A})["d/Report.pdf"]
     v2 = _drop(service, {"d/report.pdf": B})["d/report.pdf"]
     assert v2["revision_of"] == _sid(v1)
     assert v2["independence_key"] == v1["independence_key"]
-    assert v2["original_path"] == "d/report.pdf"  # the spelling shown stays as uploaded
+    assert v2["original_path"] == "d/report.pdf"
 
 
 def test_blank_middle_page_keeps_page_numbers(tmp_path: Path):

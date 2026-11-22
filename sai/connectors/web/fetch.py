@@ -1,25 +1,13 @@
 """The one way Sai fetches an arbitrary URL (RUNTIME-CHAT-002).
 
-A URL in a chat message is the most attacker-shaped input Sai accepts: it
-can point at localhost, a router admin page, a cloud metadata endpoint, or a
-public name that resolves to any of those. So:
+A URL in a chat message can point at localhost, a router admin page, a cloud
+metadata endpoint, or a public name that resolves to any of those.
 
-  * http/https only, ports 80/443 only, no credentials in the URL
-  * every address a host resolves to must be public (ipaddress.is_global)
-  * the check happens INSIDE the connect call and the socket connects to the
-    very address that was checked — a second DNS answer (rebinding) never
-    gets a chance. TLS still verifies the certificate against the hostname,
-    because httpcore passes the original host as SNI / server_hostname.
-  * every redirect hop is re-checked the same way, at most MAX_REDIRECTS
-  * one overall deadline, a byte cap on the wire AND after decompression
-  * text/html, xhtml, text/plain, markdown only — anything else is refused
-    rather than fed to a model as bytes
-
-httpcore is used directly (it ships with httpx, a declared dependency)
-because it exposes the network backend; it also ignores proxy environment
-variables, so nothing can route around the address check.
-
-Nothing here knows about chat, prompts or models.
+The address check runs inside connect_tcp and the socket connects to the
+checked address, so a second DNS answer cannot redirect it. TLS still checks
+the certificate against the hostname because httpcore passes the original
+host as server_hostname. httpcore is used directly because it exposes the
+network backend and ignores proxy environment variables.
 """
 
 from __future__ import annotations
@@ -41,14 +29,13 @@ import httpcore
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 ALLOWED_PORTS = frozenset({80, 443})
 MAX_REDIRECTS = 5
-MAX_BYTES = 2_000_000  # on the wire
-MAX_DECODED_BYTES = 6_000_000  # after gzip/deflate
+MAX_BYTES = 2_000_000
+MAX_DECODED_BYTES = 6_000_000
 DEFAULT_DEADLINE_S = 15.0
 CONNECT_TIMEOUT_S = 6.0
 
 TEXT_TYPES = frozenset({"text/html", "application/xhtml+xml", "text/plain", "text/markdown", "text/x-markdown"})
 
-# Names that are private by convention even before DNS says so.
 _PRIVATE_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
 
 USER_AGENT = (
@@ -59,9 +46,7 @@ _META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9._:-]
 
 
 class FetchError(Exception):
-    """A read that did not happen, with a stable code the UI and the model
-    can both be told. Deliberately not an OSError, so no network layer
-    re-wraps it into something vaguer."""
+    """A read that did not happen, with a stable `code`."""
 
     def __init__(self, code: str, message: str, *, status: Optional[int] = None) -> None:
         super().__init__(message)
@@ -83,12 +68,9 @@ class FetchResult:
     elapsed_ms: int = 0
 
 
-# -- address policy -------------------------------------------------------------
-
-
 def is_public_ip(value: str) -> bool:
-    """Globally routable unicast only. IPv4-mapped IPv6 is judged as the IPv4
-    it carries, so ::ffff:127.0.0.1 is loopback, not 'some IPv6 address'."""
+    """Globally routable unicast only. An IPv4-mapped IPv6 address is judged
+    as the IPv4 address it carries."""
     try:
         addr = ipaddress.ip_address(value.split("%", 1)[0])
     except ValueError:
@@ -99,8 +81,8 @@ def is_public_ip(value: str) -> bool:
 
 
 def check_url(url: str) -> str:
-    """Structural checks, before any DNS. Returns the normalized URL
-    (fragment dropped — it never reaches a server anyway)."""
+    """Structural checks before any DNS. Returns the normalized URL without
+    its fragment."""
     raw = (url or "").strip()
     try:
         parts = urlsplit(raw)
@@ -136,18 +118,14 @@ def check_url(url: str) -> str:
             raise FetchError("INVALID_URL", "the link's host name is not valid") from exc
     shown = f"[{host}]" if ":" in host else host
     netloc = shown if parts.port is None else f"{shown}:{parts.port}"
-    # Non-ASCII paths (a Chinese slug) are percent-encoded; existing escapes
-    # are left alone.
     path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
     query = quote(parts.query, safe="/%:@!$&'()*+,;=-._~?")
     return urlunsplit((scheme, netloc, path, query, ""))
 
 
 def resolve_public(host: str, port: int) -> str:
-    """Resolve and insist that EVERY answer is public. One private answer
-    among public ones is exactly what a rebinding / split-horizon trick
-    looks like, so it fails the whole host rather than picking the 'good'
-    one."""
+    """Resolve host and return one address. Raises BLOCKED_ADDRESS when any
+    answer is not public."""
     if host.startswith("[") and host.endswith("]"):
         host = host[1:-1]
     try:
@@ -164,14 +142,12 @@ def resolve_public(host: str, port: int) -> str:
     for ip in addresses:
         if not is_public_ip(ip):
             raise FetchError("BLOCKED_ADDRESS", f"{host} resolves to a non-public address")
-    addresses.sort(key=lambda a: ":" in a)  # IPv4 first: fewer broken v6 routes
+    addresses.sort(key=lambda a: ":" in a)
     return addresses[0]
 
 
 class _GuardedBackend(httpcore.SyncBackend):
-    """Connects only to an address `resolve_public` just approved."""
-
-    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):  # type: ignore[override]
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         return super().connect_tcp(
             resolve_public(host, port),
             port,
@@ -181,14 +157,8 @@ class _GuardedBackend(httpcore.SyncBackend):
         )
 
 
-# -- fetching -----------------------------------------------------------------
-
-
 class SafeFetcher:
-    """GET one public URL and return its text, or raise FetchError.
-
-    `backend` is injectable so tests can serve pages without a network.
-    """
+    """GET one public URL and return its text, or raise FetchError."""
 
     def __init__(
         self,
@@ -218,7 +188,7 @@ class SafeFetcher:
         try:
             for _hop in range(self.max_redirects + 1):
                 result = self._one(pool, current, deadline)
-                if isinstance(result, str):  # a redirect target
+                if isinstance(result, str):
                     redirects.append(current)
                     current = check_url(urljoin(current, result))
                     continue

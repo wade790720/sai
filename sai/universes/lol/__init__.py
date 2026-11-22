@@ -1,5 +1,3 @@
-"""LOL Universe — read-only coaching."""
-
 from __future__ import annotations
 
 from typing import Any

@@ -1,4 +1,4 @@
-# RUNTIME-CHAT-003A — controlled attachment intake (ADR-046). Uploaded != read.
+# RUNTIME-CHAT-003A: controlled attachment intake (ADR-046). Uploaded != read.
 attachment_intake:
   status: implemented
   source_task: RUNTIME-CHAT-003A
@@ -6,17 +6,17 @@ attachment_intake:
   package: sai/attachments (models, sniff, store, lifecycle, service); HTTP in sai/runtime/server.py
   flow: "POST /v1/attachments (raw bytes) -> attachment_id; then /v1/chat {input, attachment_ids}. Two stages: bytes never travel inside a JSON body and a chat turn never waits on an upload"
   wire:
-    upload: "POST /v1/attachments — Content-Type: application/octet-stream (required, else 415 upload_content_type_required), X-Sai-Filename: percent-encoded UTF-8 display name, Content-Length (411 without). 201 {ok, attachment:{attachment_id, display_name, kind, mime, size, state, uploaded_at, width?, height?}}"
+    upload: "POST /v1/attachments, Content-Type: application/octet-stream (required, else 415 upload_content_type_required), X-Sai-Filename: percent-encoded UTF-8 display name, Content-Length (411 without). 201 {ok, attachment:{attachment_id, display_name, kind, mime, size, state, uploaded_at, width?, height?}}"
     metadata: "GET /v1/attachments/{id} -> summary; DELETE /v1/attachments/{id} -> REMOVED"
     chat: "/v1/chat accepts attachment_ids: [id, ...]; resolved (format, scope, state, count, combined size) BEFORE any model work; the USER message stores {attachments:[summary...]} in metadata"
   csrf: "the origin guard runs first; application/octet-stream and X-Sai-Filename are both non-simple, so a cross-site page cannot send an upload without a preflight the server refuses"
   accepted_types:  # decided by the BYTES; the extension may only agree with them
-    txt: "text/plain — strict UTF-8, no NUL, bounded control chars, not markup (<svg, <html, <!doctype, <?xml, <script refused)"
-    md: "text/markdown — same checks as txt"
-    pdf: "application/pdf — %PDF- header, %%EOF near the end"
+    txt: "text/plain, strict UTF-8, no NUL, bounded control chars, not markup (<svg, <html, <!doctype, <?xml, <script refused)"
+    md: "text/markdown. Same checks as txt"
+    pdf: "application/pdf, %PDF- header, %%EOF near the end"
     png: "image/png"
     jpeg: "image/jpeg"
-    webp: "image/webp — images decoded header-only by Pillow with a pixel budget, then verify()"
+    webp: "image/webp, images decoded header-only by Pillow with a pixel budget, then verify()"
   refused: "zip/docx/xlsx (PK), gzip, 7z, rar, OLE, executables (MZ/ELF/Mach-O), gif, bmp, tiff, svg, html, csv, any unknown extension; a known extension that disagrees with the bytes -> attachment_type_mismatch"
   limits:
     max_per_message: 4
@@ -31,7 +31,7 @@ attachment_intake:
   storage: "data/attachments/ (gitignored): temp/<random>.part -> SHA-256 while streaming -> validate -> atomic os.replace to blobs/<ab>/<sha256> (dedup: identical bytes stored once) -> registry/attachments.jsonl (append-only, last row per id wins, compacted past 2 MB)"
   identity: "attachment_id = att_ + 24 url-safe random chars (unguessable, never the hash, never a path). A raw blob is NOT a logical attachment: many attachments (different names, workspaces, lifecycles) may share one blob"
   scope: "every attachment belongs to one workspace_id; resolving it from another workspace answers exactly like an unknown id -> 404 attachment_not_found (ADR-062 / OQ-031; the mismatch is an internal log line only)"
-  display_name: "last path segment of X-Sai-Filename only, control chars and NUL removed, leading/trailing dots stripped, <=120 chars; display only — never used to build a path"
+  display_name: "last path segment of X-Sai-Filename only, control chars and NUL removed, leading/trailing dots stripped, <=120 chars; display only, never used to build a path"
   lifecycle:
     states: "UPLOADED -> REFERENCED (sent in a chat) -> EXPIRED | REMOVED"
     unreferenced_ttl: 24h
@@ -50,5 +50,5 @@ attachment_intake:
   model_boundary: "003A sent ZERO attachment bytes to any model. Since 003B (attachment_reading) the extracted TEXT of TXT/MD/PDF attachments reaches the model as fenced, untrusted, bounded excerpts; raw bytes never do, and images are still not read (003C)"
   knowledge_boundary: "an upload never creates Knowledge, a candidate, or a staging run"
   closed: "POST /v1/knowledge/import no longer accepts a browser-supplied source_path: always 403 local_path_import_not_allowed. Local-path ingestion stays with the trusted CLI (scripts/ingest_knowledge.py) and connectors"
-  not_in_scope: "images/vision (003C), UI composer (003D), durable Knowledge provenance pinning (003E), OCR, Office formats — text and PDF reading is attachment_reading (003B)"
+  not_in_scope: "images/vision (003C), UI composer (003D), durable Knowledge provenance pinning (003E), OCR, Office formats. Text and PDF reading is attachment_reading (003B)"
 

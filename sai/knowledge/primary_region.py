@@ -82,7 +82,7 @@ def build_region_index(
         owner = UniverseRef.for_workspace(workspace_id)
         for candidate in candidates.list(owner=owner, limit=10**6):
             if candidate.status == REJECTED_STATUS or candidate.id not in by_ref:
-                continue  # a concept with no placement cannot move a source
+                continue
             for key in dict.fromkeys(candidate_refs(candidate)):
                 concepts_of_key.setdefault(key, []).append(candidate.id)
 
@@ -90,7 +90,6 @@ def build_region_index(
     others: dict[str, tuple[str, ...]] = {}
     owner_placement: dict[str, str] = {}
     for source_id, keys in sources:
-        # A same-bytes copy shares the first copy's key, so only the document's own ids hold its placements.
         own = [p for ref in (versions or {}).get(source_id, [source_id]) for p in by_ref.get(ref, ())]
         refs = {c for key in keys for c in concepts_of_key.get(key, ())}
         found = {p.id: p for p in own}

@@ -1,5 +1,3 @@
-"""Hermes CLI stub provider (optional / often disabled)."""
-
 from __future__ import annotations
 
 import os
@@ -75,7 +73,7 @@ class HermesProvider(ModelProvider):
                 status="ok",
                 metadata={"version": version, "cmd": cmd},
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ModelResponse(
                 text="",
                 provider=self.name,

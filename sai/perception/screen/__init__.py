@@ -1,5 +1,3 @@
-"""Screen capture abstractions."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,7 +17,6 @@ class CaptureResult:
 
 
 def capture_screen(filename: str = "screen_full.png") -> CaptureResult:
-    """Capture full screen to data/cache. Optional for v0.1 loops."""
     try:
         from PIL import ImageGrab
 
@@ -29,12 +26,11 @@ def capture_screen(filename: str = "screen_full.png") -> CaptureResult:
         path = out_dir / filename
         img.save(path)
         return CaptureResult(ok=True, path=str(path), width=img.width, height=img.height)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return CaptureResult(ok=False, error=str(exc))
 
 
 def capture_active_window(filename: str = "screen_active.png") -> CaptureResult:
-    """Capture active window region when possible; else fall back to full screen."""
     try:
         import sys
 
@@ -63,8 +59,7 @@ def capture_active_window(filename: str = "screen_active.png") -> CaptureResult:
         path = out_dir / filename
         img.save(path)
         return CaptureResult(ok=True, path=str(path), width=img.width, height=img.height)
-    except Exception as exc:  # noqa: BLE001
-        # Fallback
+    except Exception as exc:
         result = capture_screen(filename)
         if not result.ok:
             result.error = str(exc)

@@ -1,17 +1,7 @@
-/**
- * State -> rendering parameters for SaiCore (Task 04).
- *
- * SaiCore stays the same entity across states — it never swaps to a
- * different scene/component. Only these semantic parameters change, and
- * SaiCore interpolates toward them smoothly.
- *
- * All five states of the product's state model are defined here so the Core's
- * visual identity is settled in one place. Only `idle` and `reasoning` are
- * wired into Sai Home; the rest carry their appearance ahead of the UI that
- * will eventually drive them.
- *
- * Colour follows the semantic palette: violet = cognition, blue = knowledge,
- * green = confirmed, amber = needs human attention.
+/*
+ * Task 04: SaiCore keeps one scene across states and eases toward these
+ * parameters. Colour follows the semantic palette: violet = cognition,
+ * blue = knowledge, green = confirmed, amber = needs human attention.
  */
 export type SaiCoreState =
   | 'idle'
@@ -25,11 +15,11 @@ export interface SaiCoreParams {
   energy: number
   /** Amplitude of the haze stirring inside the volume, 0..1. */
   turbulence: number
-  /** Vertex displacement scale along the normal, 0..1 (kept small — a presence, not a blob). */
+  /** Vertex displacement scale along the normal, 0..1 (kept small, a presence, not a blob). */
   deformation: number
   /** Multiplier on the ambient breathing cycle speed. */
   breathingSpeed: number
-  /** Strength of the Fresnel rim — the Core's primary light, 0..1. */
+  /** Strength of the Fresnel rim, the Core's primary light, 0..1. */
   rimIntensity: number
   /** Luminosity of the haze suspended in the dark interior, 0..1. */
   innerLight: number
@@ -123,7 +113,7 @@ const TABLE: Record<SaiCoreState, SaiCoreParams> = {
   needs_approval: NEEDS_APPROVAL,
 }
 
-/** Numeric params only — colours are interpolated separately as THREE.Color. */
+/** Numeric params only. Colours are interpolated separately as THREE.Color. */
 export const NUMERIC_PARAM_KEYS = [
   'energy',
   'turbulence',

@@ -1,8 +1,7 @@
-// Calls to the local Sai runtime (pure: fetch is injectable, no chrome.*). Never logs the token.
 import { t } from './i18n.js';
 export const INTENTS = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY'];
 
-const message = (code) => t(`api_${code}`); // repair | offline | timeout | unverified
+const message = (code) => t(`api_${code}`);
 
 export async function callRuntime({ runtime, path, method = 'GET', token, body, timeoutMs = 8000, fetchImpl = globalThis.fetch }) {
   const headers = {};
@@ -23,10 +22,8 @@ export async function callRuntime({ runtime, path, method = 'GET', token, body, 
     clearTimeout(timer);
   }
   let data = null;
-  try { data = await res.json(); } catch { /* empty or non-JSON body */ }
+  try { data = await res.json(); } catch {}
   if (res.ok) return { ok: true, status: res.status, data };
-  // Only Sai's own token refusals mean "pair again"; another 401/403 (a different service on the port,
-  // a Host or origin refusal) must not delete a good token.
   const errCode = typeof data?.error === 'string' ? data.error : '';
   if ((res.status === 401 || res.status === 403) && ['capture_unauthorized', 'forbidden_origin', 'origin_mismatch', 'invalid_code'].includes(errCode)) {
     return { ok: false, code: 'repair', status: res.status, message: message('repair') };
@@ -35,7 +32,6 @@ export async function callRuntime({ runtime, path, method = 'GET', token, body, 
   return { ok: false, code: 'refused', status: res.status, message: t('api_refused', typeof detail === 'string' ? detail : 'HTTP ' + res.status) };
 }
 
-// null when a highlight payload is acceptable, else a sentence for the person.
 export function highlightProblem({ quote, note, intent, anchor } = {}) {
   if (typeof quote !== 'string' || !quote.trim() || quote.length > 500) return t('hl_quote');
   if (note != null && (typeof note !== 'string' || note.length > 2000)) return t('hl_note');
@@ -50,7 +46,6 @@ export function highlightProblem({ quote, note, intent, anchor } = {}) {
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-// HMAC-SHA256(key = sha256(token) bytes, challenge): what the paired runtime answers on /v1/capture/hello.
 export async function helloProof(token, challenge, subtle = globalThis.crypto.subtle) {
   const enc = new TextEncoder();
   const keyBytes = await subtle.digest('SHA-256', enc.encode(token));
@@ -58,8 +53,6 @@ export async function helloProof(token, challenge, subtle = globalThis.crypto.su
   return hex(await subtle.sign('HMAC', key, enc.encode(challenge)));
 }
 
-// Asks the runtime to prove it holds this pairing, sending no token. Never returns code 'repair':
-// a squatter on the port must not make the extension drop a good token.
 export async function verifyRuntime({ runtime, token, fetchImpl, timeoutMs, randomBytes = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n)) }) {
   const challenge = hex(randomBytes(32));
   const res = await callRuntime({ runtime, path: `/v1/capture/hello?challenge=${challenge}`, fetchImpl, timeoutMs });
@@ -68,8 +61,6 @@ export async function verifyRuntime({ runtime, token, fetchImpl, timeoutMs, rand
   return { ok: false, code: 'unverified', message: message('unverified') };
 }
 
-// A token-bearing call, sent only after this runtime proved it holds the pairing. `verified` caches the
-// proof per runtime + token for the caller's life (a service worker or a popup page); any failure clears it.
 export async function callVerified({ verified, runtime, token, ...rest }) {
   const key = `${runtime}
 ${token}`;
@@ -81,7 +72,6 @@ ${token}`;
   const res = await callRuntime({ runtime, token, ...rest });
   if (res.ok) return res;
   verified.delete(key);
-  // 'repair' stands only when the runtime still proves the pairing; then the token truly is refused.
   if (res.code === 'repair') {
     const v = await verifyRuntime({ runtime, token, fetchImpl: rest.fetchImpl, timeoutMs: rest.timeoutMs });
     if (!v.ok) return v;

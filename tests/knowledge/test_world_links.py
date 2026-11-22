@@ -91,6 +91,6 @@ def test_equal_counts_list_the_newest_question_first():
     core = _core(GRAPH)
     t = core.conversations.create_thread(workspace_id="ws1").id
     _ask(core, t, "第一個沒有答案的問題")
-    time.sleep(1.1)  # stored times have one-second resolution
+    time.sleep(1.1)
     _ask(core, t, "第二個沒有答案的問題")
     assert [u["question"] for u in unknowns(core)] == ["第二個沒有答案的問題", "第一個沒有答案的問題"]

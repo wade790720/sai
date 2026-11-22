@@ -1,5 +1,3 @@
-"""Tests for Event Bus."""
-
 from sai.core.event_bus import EventBus, EventType
 
 

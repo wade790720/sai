@@ -1,6 +1,6 @@
 """Contradictions between the Owner's sources, written as counter evidence on the claim contract (ADR-112 §9 item 3).
 
-A pair is a claim and a supporting quote of another claim whose wording shares enough content words with it, in
+A pair is a claim and a supporting quote of another claim whose wording shares enough content words with it,
 in any region. The quote becomes counter evidence only through ClaimStore.add_evidence with counter_quote_check, and it
 counts as a counter only when support.combine says CONTRADICTED. There is no separate confidence.
 
@@ -26,7 +26,6 @@ from sai.runtime import support
 ASK = 0.3
 MIN_SHARED = 2
 
-#: Periods support.claim_guard does not key claims by: seasons, parts of the day, weekdays and weekends.
 _PERIODS = re.compile(
     r"[春夏秋冬](?:天|季)|早上|上午|中午|下午|傍晚|晚上|夜間|夜裡|白天|凌晨|清晨|平日|週末|周末|假日|工作日|"
     r"(?:週|周|星期|禮拜)[一二三四五六日天]|"
@@ -56,7 +55,6 @@ def _has(claim: Claim, ev: EvidenceView) -> bool:
 
 
 def _pairs(claims: list[Claim], region_id: Optional[str] = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
-    """(overlap, claim, other claim, the other's quote), closest first. A source never counters a claim it supports."""
     out = []
     words = {c.id: support._content(c.text) for c in claims}
     for a in claims:
@@ -76,15 +74,12 @@ def _pairs(claims: list[Claim], region_id: Optional[str] = None) -> list[tuple[f
 
 
 def _counter(library: Any, ev: EvidenceView) -> Optional[tuple[Any, dict[str, Any]]]:
-    """The quote as a counter ref and its counter quote check, or None when the quote is no longer in its source."""
     ref = ev.ref.model_copy(update={"origin": "contradiction"})
     check = counter_quote_check(library._text(ref.source_id), ref.quote, source_id=ref.source_id)
     return (ref, check) if check["label"] == SUPPORTED else None
 
 
 def _add(store: ClaimStore, library: Any, claim_id: str, ev: EvidenceView) -> Optional[str]:
-    """Writes the quote as counter evidence on the claim; returns its evidence id, or None when the quote is no
-    longer in its source."""
     got = _counter(library, ev)
     if got is None:
         return None
@@ -115,7 +110,6 @@ def record_local(library: Any) -> dict[str, int]:
 
 
 def _pair_id(claim: Claim, evidence_id: str) -> str:
-    """Binds the claim's current wording too: a correction between preview and consent changes the scope."""
     text_key, _guard, guard_key = claim_keys(claim.text)
     return hashlib.sha256(f"{claim.id}|{text_key}|{guard_key}|{evidence_id}".encode("utf-8")).hexdigest()[:16]
 
@@ -131,7 +125,6 @@ def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
         checks = support.local_checks(a.text, ev.ref.quote, ev.ref.context)
         rows.append({"id": _pair_id(a, ev.id), "text": a.text, "citations": [{"quote": ev.ref.quote}],
                      "support": {"checks": checks}, "pair": (a.id, ev)})
-    # support.to_ask caps one model call at MAX_MODEL_CLAIMS; ask it row by row so the cap does not cut the plan.
     return [r for r in rows if support.to_ask([r])]
 
 

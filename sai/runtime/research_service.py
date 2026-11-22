@@ -1,8 +1,7 @@
-"""LIVING-004B/C/D research, search and consent for one SaiCore.
+"""LIVING-004B/C/D research, search and consent for one SaiCore (CORE-SPLIT-001).
 
-Moved out of SaiCore (CORE-SPLIT-001, step 1). Behavior is unchanged. The
-service holds its SaiCore and reads core state through it at call time, so a
-test that swaps ``core.search_adapter`` after start still takes effect.
+The service reads core state through its SaiCore at call time, so a test that
+swaps ``core.search_adapter`` after start still takes effect.
 """
 
 from __future__ import annotations
@@ -23,10 +22,8 @@ _log = logging.getLogger(__name__)
 
 class ResearchService:
     """Research runs, web search and standing consent. SaiCore forwards its public
-    research methods here; ``handle`` calls the private steps directly."""
+    research methods here."""
 
-    # ponytail: holds the whole core; narrow to explicit deps once tests stop
-    # reassigning core.search_adapter / core.search_config after construction.
     def __init__(self, core: Any) -> None:
         self.core = core
 
@@ -85,7 +82,7 @@ class ResearchService:
         if coord.search_consent is not None:
             coord.planned_queries = research_mod.plan_queries(data, coord.search_consent.max_searches)
         coord.save()
-        if planned:  # events only for stages that actually ran
+        if planned:
             self._research_emit(run, RuntimeEventType.RESEARCH_PLAN_COMPLETED,
                                 research_run_id=rec["research_run_id"], planned=data is not None)
         return coord
@@ -100,7 +97,7 @@ class ResearchService:
                                                     "extra_body": {"response_format": {"type": "json_object"}}})
         try:
             resp = self.core.router.generate_request(req, provider=hint, allow_fallback=self.core.allow_fallback)
-        except Exception as exc:  # a failed decision must never fail the turn
+        except Exception as exc:
             _log.warning("web decision failed: %s", exc)
             return False
         if resp.status != "ok" or resp.error:
@@ -178,8 +175,6 @@ class ResearchService:
                 out.append(rs)
                 continue
             if not self.core.read_now.enabled:
-                # read_now.enabled off (or prefer_mock) means no link is fetched —
-                # research follows the same switch as ordinary Read-Now.
                 self._research_record(coord, **base, failure_code="READING_DISABLED")
                 coord.fail("SOURCE_FAILURE", f"{base['host']}: link reading is turned off")
                 continue
@@ -218,8 +213,6 @@ class ResearchService:
         coord.save()
         return out
 
-    # -- LIVING-004C search --------------------------------------------------
-
     def search_status(self) -> dict:
         """What Settings and the consent card show. Never the key itself."""
         cfg = self.core.search_config
@@ -233,10 +226,9 @@ class ResearchService:
             "enabled": bool(cfg.get("enabled")), "workspace_allowed": allowed, "key_configured": configured,
             "reading_enabled": reading, "provider": cfg["provider"], "egress_host": cfg["egress_host"],
             "max_searches_per_run": int(cfg["max_searches_per_run"]),
-            # the provider's own unit (Tavily: credits); never mixed with model usage
             "budget_unit": str(cfg["budget_unit"]), "cost_per_search": float(cfg["cost_per_search"]),
             "monthly_budget": float(cfg["monthly_budget"]), "spent_this_month": self.core.search_budget.spent(),
-            "key_env": str(cfg["key_env"]),  # the variable NAME, never its value
+            "key_env": str(cfg["key_env"]),
             "standing_consent": self._standing_view(),
         }
 
@@ -253,7 +245,7 @@ class ResearchService:
             try:
                 settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt=None)
             except OSError:
-                pass  # memory holds the revocation (fail closed); the next save writes it
+                pass
             return None
         return rec
 
@@ -286,7 +278,7 @@ class ResearchService:
             return "STANDING_CONSENT_NOT_BOOLEAN", self.search_status()
         settings = self.core.router.settings
         if not grant:
-            settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt=None)  # revoking always works
+            settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt=None)
             return None, self.search_status()
         st = self.search_status()
         if not st["available"]:
@@ -299,7 +291,6 @@ class ResearchService:
         return None, self.search_status()
 
     def _search_gate(self, coord: Any, raw: Any, request: SaiRequest) -> None:
-        """Turn a per-run grant into a consent receipt, or record why not. Fail closed."""
         s = coord.run["search"]
         if raw is None:
             return
@@ -325,15 +316,14 @@ class ResearchService:
         coord.save()
 
     def _private_search_texts(self, request: SaiRequest, file_reads: list) -> list[str]:
-        """Everything a query term must NOT come from (unless the person wrote it now)."""
         texts: list[str] = []
         try:
             texts += [f"{i.title} {i.content}" for i in self.core.personal_context.list_active(workspace_id=self.core.workspace_id)]
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         try:
             texts += [f"{m.title} {m.content}" for m in self.core.memory.list_recent(500, workspace_id=self.core.workspace_id)]
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         try:
             names = []
@@ -352,18 +342,18 @@ class ResearchService:
                     elif isinstance(cur, list):
                         stack.extend(cur)
             texts += names
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         if self.core.growth is not None:
             try:
                 texts += [c.title for c in self.core.growth.candidates.list(owner=self.core.growth.ref, limit=2000)]
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
         try:
             from sai.knowledge.claims import ClaimStore
 
             texts += ClaimStore.for_library(self.core.library).all_wordings()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             _log.warning("claim store unreadable; its terms are not on this run's search block list: %s", type(exc).__name__)
         texts += [str(r.get("request") or "") for r in self.core.research.store.list(workspace_id=self.core.workspace_id, limit=500)
                   if r.get("client_turn_id") != (request.metadata or {}).get("_client_turn_id")]
@@ -374,7 +364,6 @@ class ResearchService:
         return texts
 
     def _research_search(self, coord: Any, run: SaiRun, request: SaiRequest, file_reads: list) -> list:
-        """Run the consented searches. Returns TRANSIENT (url, audit_row) leads."""
         s = coord.run["search"]
         consent = coord.search_consent
         if consent is None or not coord.planned_queries or not coord.enter("SEARCHING"):
@@ -398,15 +387,13 @@ class ResearchService:
         session = search_mod.SearchSession(consent=consent, budget=self.core.search_budget, stop=stop, invoke=invoke,
                                            audit=s["audit"], denied_terms=denied)
         rid = coord.run["research_run_id"]
-        # 1) deterministic Gateway first, so nothing private reaches even the grounding check
         candidates = []
         for query, origin in coord.planned_queries:
             out, why = search_mod.check_query(query, origin, denied_terms=denied, question=request.input or "")
             if out is None and why == "FORGED_ORIGIN" and origin == "USER_ORIGIN":
-                # The planner claimed the person's own words. The lexical check
-                # still says otherwise (check_query is unchanged). Treat it as
-                # RESEARCH_DERIVED so it must pass the same grounding check;
-                # every other refusal stays a refusal (RESEARCH-ORIGIN-FALLBACK-001).
+                # RESEARCH-ORIGIN-FALLBACK-001: a forged USER_ORIGIN is retried as
+                # RESEARCH_DERIVED, so it must still pass grounding; every other
+                # refusal stays a refusal.
                 downgraded, why2 = search_mod.check_query(
                     query, "RESEARCH_DERIVED", denied_terms=denied, question=request.input or "")
                 if downgraded is not None:
@@ -420,7 +407,6 @@ class ResearchService:
                                     reason=f"GATEWAY_{why}")
             else:
                 candidates.append((out, origin))
-        # 2) NORMALIZED / RESEARCH_DERIVED must pass an independent grounding check (fail closed)
         need = [i for i, (_, o) in enumerate(candidates) if o != "USER_ORIGIN"]
         if need:
             verdicts = self._search_grounding(coord, request.input or "", [candidates[i][0] for i in need])
@@ -435,7 +421,6 @@ class ResearchService:
             try:
                 got, why = session.search(self.core.search_adapter, query, origin)
             except search_mod.Abandoned:
-                # the request WAS sent; Sai stopped waiting (ABANDONED_NOT_TERMINATED)
                 coord.stop_reason = "TIME_BUDGET"
                 s["calls"] = coord.run["usage"]["search_calls"] = session.calls
                 s["cost"] = round(sum(r.get("cost") or 0 for r in s["audit"]), 6)
@@ -461,13 +446,11 @@ class ResearchService:
                 if why == "MONTHLY_BUDGET":
                     s["refused"] = why
                 if not why.startswith("GATEWAY_"):
-                    break  # cancel, deadline, run cap or budget: no further search
+                    break
             coord.save()
         return leads
 
     def _search_grounding(self, coord: Any, question: str, queries: list[str]) -> Optional[list[bool]]:
-        """One model call that sees only the question and the candidate queries.
-        Any failure, stop or malformed answer returns None: the caller refuses."""
         if coord.stop_reason in research_mod.HARD_STOPS:
             return None
         prompt = "QUESTION:\n" + question + "\n\nCANDIDATE QUERIES:\n" + "\n".join(
@@ -479,8 +462,6 @@ class ResearchService:
             return None
         n = len(queries)
         if data is None:
-            # This call's own text only. A failed call clears it, so a plan
-            # from the previous stage cannot be read as verdicts.
             return research_mod.parse_verdicts(getattr(coord, "last_model_text", None), n)
         return research_mod.parse_verdicts(data, n)
 
@@ -498,7 +479,7 @@ class ResearchService:
                 continue
             seen.add(key)
             if room <= 0 or link_kind(url) != "web" or coord.stop_reason in research_mod.HARD_STOPS:
-                s["skipped_leads"] += 1  # no fetch: YouTube leads would mean model transcription
+                s["skipped_leads"] += 1
                 continue
             try:
                 coord.check()
@@ -532,8 +513,8 @@ class ResearchService:
             coord.save()
 
     def _research_reinclude(self, item: dict) -> Optional[tuple[dict, str]]:
-        """I2: an earlier run's source, re-registered in THIS run from its immutable
-        content-addressed snapshot — same stored material, not freshly verified."""
+        """I2: an earlier run's source, re-registered in this run from its immutable
+        content-addressed snapshot: the same stored material, not freshly verified."""
         rid, content_hash = item.get("research_run_id"), item.get("content_hash")
         old = self.core.research.store.get(rid) if isinstance(rid, str) else None
         if not old or old.get("workspace_id") != self.core.workspace_id or not isinstance(content_hash, str):
@@ -616,7 +597,6 @@ class ResearchService:
             except research_mod.Stop as stop:
                 coord.stop_reason = stop.reason
             rows, claims = research_mod.evaluate_ledger(data, catalog, materials, included)
-            # ADR-121: who decided each round's evidence (current path or Jev), and why.
             rec["evidence_decision"] = self.core.reflex.evidence_formal(rows, run_id=run.run_id)
             if any(r.get("downgrade_reason") == "JEV_EVIDENCE" for r in rows):
                 claims = research_mod.assess_claims(rows, materials)
@@ -636,9 +616,6 @@ class ResearchService:
         coord.save()
 
     def _research_answer(self, coord: Any, request: SaiRequest, generate: Any) -> ModelResponse:
-        """Synthesis only while the deadline, the call budget and no cancel allow
-        it; otherwise (or when the call outlives the deadline) a deterministic,
-        explicitly incomplete answer in the request's language."""
         if (coord.stop_reason not in research_mod.HARD_STOPS
                 and coord.run["usage"]["model_calls"] >= research_mod.BUDGET["max_model_calls"]):
             coord.stop_reason = "MODEL_CALL_LIMIT"
@@ -675,7 +652,6 @@ class ResearchService:
         rec["state"] = terminal
         rec["terminal_at"] = research_mod._now()
         if model_resp.status == "ok" and not model_resp.error:
-            # a deterministic answer already says why it stopped
             model_resp.text = (model_resp.text or "") + research_mod.limitation_footer(
                 rec, research_mod.answer_is_zh(request.input or ""), include_stop=synthesized)
         event = {"COMPLETED": RuntimeEventType.RESEARCH_COMPLETED, "PARTIAL": RuntimeEventType.RESEARCH_PARTIAL,
@@ -686,7 +662,7 @@ class ResearchService:
                          safe_metadata={"research_run_id": rec["research_run_id"], "stop_reason": stop,
                                         "workspace_id": self.core.workspace_id},
                          source="sai.runtime.SaiCore")
-        if terminal != "CANCELLED":  # the person stopped it, so there is nothing to tell them
+        if terminal != "CANCELLED":
             thread = request.metadata.get("_thread_id")
             self.core.note_job("research", terminal in ("COMPLETED", "PARTIAL"), rec["research_run_id"],
                                {"view": "chats", **({"id": thread} if thread else {})})
@@ -718,7 +694,7 @@ class ResearchService:
 
     def research_claim_preview(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
-        """LIVING-004D: what proposing this claim as Knowledge would mean — read-only.
+        """LIVING-004D: what proposing this claim as Knowledge would mean, read-only.
 
         Everything trusted is derived here from the server-side ResearchRun
         record, never from the client (which sends only the wording): run
@@ -727,7 +703,7 @@ class ResearchService:
         A materially edited wording is the person's own statement
         (USER_STATEMENT); the checked quote and sources stay as lineage
         (revised_from), never as support for the new words. Confirming would
-        mean the person adopted it — never external verification."""
+        mean the person adopted it, never external verification."""
         from sai.cognition.candidates import claim_text_key
 
         rec = self.core.research.store.get(research_run_id)
@@ -740,9 +716,6 @@ class ResearchService:
         search = rec.get("search") or {}
         consent = search.get("consent") if search.get("calls") else "NOT_APPLICABLE"
         reasons = []
-        # v0.1: only a cleanly COMPLETED, finalized run; anything else fails closed
-        # (PARTIAL / CANCELLED / FAILED / TIMED_OUT / running / ambiguous / a sent
-        # search without its consent receipt).
         if (rec.get("state") != "COMPLETED" or rec.get("stop_reason") != "COMPLETED"
                 or not rec.get("terminal_at") or not consent):
             reasons.append("RUN_NOT_ELIGIBLE")
@@ -778,7 +751,7 @@ class ResearchService:
 
             existing = ClaimStore.for_library(self.core.library).find_research_claim(
                 research_run_id, claim_index, text)
-        except Exception:  # noqa: BLE001
+        except Exception:
             existing = None
         can_save = not reasons and getattr(self.core, "library", None) is not None
         return {
@@ -798,7 +771,7 @@ class ResearchService:
 
     def research_claim_propose(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
-        """SAI-320 / ADR-124: save the previewed claim into the claim store —
+        """SAI-320 / ADR-124: save the previewed claim into the claim store,
         only for the person's explicit action on the allowed-origin local seam.
         None when the run/claim is not this Workspace's; ValueError(reason) when
         not eligible."""
@@ -817,7 +790,7 @@ class ResearchService:
 
 def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
     """LIVING-004D / OQ-028: the immutable, finalized ref of an eligible
-    current-run source for this cite — or None (forged cite, historical /
+    current-run source for this cite, or None (forged cite, historical /
     recalled / unacquired source, or no stable identity)."""
     from sai.cognition.candidates import CLAIM_SOURCE_MODES
 
@@ -844,7 +817,7 @@ def _host_of(url: str) -> str:
 
 
 def research_summary(rec: dict) -> dict:
-    """LIVING-004B: what a message keeps about its research run — states,
+    """LIVING-004B: what a message keeps about its research run, states,
     refs and reasons; never page text."""
     keep = ("url", "host", "title", "state", "failure_code", "acquisition_mode", "cite_id", "authority",
             "verification_state", "group", "fetched_at", "original_fetched_at", "included_at",
@@ -855,8 +828,6 @@ def research_summary(rec: dict) -> dict:
         "request": str(rec.get("request") or "")[:300], "created_at": rec.get("created_at"),
         "terminal_at": rec.get("terminal_at"), "limitations": list(rec.get("limitations") or []),
         "sources": [{k: s.get(k) for k in keep if s.get(k) is not None} for s in rec.get("sources") or []],
-        # LIVING-004D: claim-level evidence (checked short quotes, groups, model-derived
-        # relations, limitations) — never page text.
         "claims": [{k: c.get(k) for k in ("claim", "status", "cite_ids", "relation_origin", "external_verification",
                                           "independent_sources", "supporting", "challenging", "context", "unmatched",
                                           "limitations", "unresolved") if k in c}

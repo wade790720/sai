@@ -3,7 +3,6 @@
 Each model call sees at most eight passages. A longer list is split into
 batches, and the batch results are joined without another model call, so the
 join cannot add text the batches did not already take from the sources.
-The catalogue is data. A stance whose source id is not in the catalogue is dropped.
 """
 
 from __future__ import annotations
@@ -52,7 +51,6 @@ ESSENCE_SYSTEM = (
 
 _JSON_OBJECT = re.compile(r"\{.*\}", re.S)
 
-#: The screen language decides the answer language; the sources may be in another one.
 LANGUAGES = {"zh-TW": "Traditional Chinese as used in Taiwan", "en": "English"}
 
 
@@ -64,7 +62,6 @@ def language_rule(language: str | None) -> str:
         rule = f" Write every text and position in {name}, whatever language the sources use."
     else:
         rule = " Write every text and position in the language of the QUESTION; with no question, in the language most of the catalogue uses."
-    # Only a fixed English answer can never be zh-TW; the style rule rides along everywhere else.
     return rule if code == "en" else f"{rule} {ZH_TW_PROSE_STYLE}"
 
 
@@ -107,9 +104,7 @@ def passage_limit(count: int) -> int:
     return max(280, min(PASSAGE_CHARS, 2000 // n))
 
 
-#: One batch may call the model at most this many times (pack shrink + truncate retry).
 ESSENCE_MAX_CALLS = 3
-#: One extraction, batches included, stops here. Sources past the cap are listed, not dropped.
 RUN_MAX_CALLS = 30
 
 
@@ -135,7 +130,6 @@ def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, An
         return [(rows, PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS))]
     if n <= 3:
         return [(rows, 600, (3072, ESSENCE_MAX_TOKENS))]
-    # Three packs, one budget each (truncate retry only burns a leftover call slot).
     return [
         (rows, passage_limit(n), (2048,)),
         (rows[:3], 600, (3072,)),
@@ -198,7 +192,6 @@ def parse(
         if not sentence or not cited:
             logic_dropped += 1
             continue
-        # `_raw` carries kind and support to evidence(); synthesize() removes it.
         logic.append({"text": sentence[:400], "source_ids": cited, "_raw": row})
     if not logic:
         return None
@@ -220,7 +213,7 @@ MAX_SUMMARY = 800
 
 
 def summary_of(text: str) -> str:
-    """Owner 2026-10-28: the narrative summary, one paragraph. Empty when the model gave none."""
+    """The narrative summary as one paragraph. Empty when the model gave none."""
     match = _JSON_OBJECT.search(text or "")
     try:
         data = json.loads(match.group(0)) if match else {}
@@ -264,14 +257,12 @@ def _call_essence(
 
 
 def _truncated_empty(response: Any) -> bool:
-    """True when the model spent its budget without returning usable text (gpt-oss reasoning)."""
     text = (getattr(response, "text", None) or "").strip()
     return (not text) and bool(getattr(response, "truncated", False) or getattr(response, "finish_reason", None) == "length")
 
 
 def _stamp(result: dict[str, Any], *, calls: int, chars_read: int,
            provider: Optional[str], models: Optional[list[str]]) -> dict[str, Any]:
-    """Call count and the passage characters actually sent. Provider stays off the saved row."""
     result["calls"] = calls
     result["chars_read"] = chars_read
     if provider:
@@ -338,7 +329,7 @@ def synthesize(
                 response = _call_essence(
                     router, request, provider=bound_provider, models=bound_models or None,
                 )
-            except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
+            except Exception:
                 return finish(_empty("no_model", used))
             calls += 1
             if bound_provider is None:
@@ -350,7 +341,6 @@ def synthesize(
                 if (getattr(response, "metadata", None) or {}).get("chain_used_up"):
                     return finish(_empty(CHAIN_USED_UP, used))
                 code = getattr(response, "error_code", None)
-                # This provider cannot answer now: stop. Do not re-pick another house.
                 if code in {
                     ProviderErrorCode.RATE_LIMITED.value,
                     ProviderErrorCode.TIMEOUT.value,
@@ -370,11 +360,9 @@ def synthesize(
                     "logic": logic, "stances": stances,
                     "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
                     "evidence": labels, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
-                    # Fewer passages than this batch offered, to fit the route's TPM.
                     "truncated": len(used) < offered,
                 }, chars_read=sum(len(row.get("text") or "") for row in rows))
             last_error = "no_logic"
-            # Reasoning models can burn the budget on hidden tokens; try more room once.
             if index + 1 < len(budgets) and _truncated_empty(response) and calls < cap:
                 continue
             pack_refused = True
@@ -391,7 +379,6 @@ def _unread(source: dict[str, Any], reason: str) -> dict[str, str]:
 
 
 def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
-    """One result from batch results. No model call: a rewrite could add text the sources never held."""
     logic: list[dict[str, Any]] = []
     evidence_rows: list[dict[str, Any]] = []
     stances: list[dict[str, str]] = []
@@ -476,18 +463,10 @@ def read_in_batches(router: Any, sources: list[dict[str, Any]], question: str = 
     return merged
 
 
-# -- WS-D evidence labels (LIBRARY-EVIDENCE-001) -------------------------------------
-#
-# A label says what a local check found, nothing more. SUPPORTED means every cited
-# source has a quote that passes grounding.check_support against the passage that was
-# shown. It is not entailment and not an external fact check. Labels live on this
-# derived result; a SUPPORTED stated sentence of a region essence also becomes a
-# candidate claim with its quotes as evidence (ADR-112, write_claims below). Nothing
-# here writes Knowledge or Self, and nothing reads or changes the B2 flag.
-
 SUPPORTED, INFERRED, INSUFFICIENT = "SUPPORTED", "INFERRED", "INSUFFICIENT"
 CONFLICTED, CONFLICT_UNCONFIRMED = "CONFLICTED", "UNCONFIRMED"
-#: What every label is based on, so no reader takes SUPPORTED for "verified".
+#: LIBRARY-EVIDENCE-001: SUPPORTED means each cited quote passed grounding.check_support on the
+#: shown passage. It is not entailment or an external fact check.
 LABEL_BASIS = "quote_in_shown_passage"
 
 
@@ -559,7 +538,7 @@ def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any
             if sid in ids and position and all(s["source_id"] != sid for s in sides):
                 sides.append({"position": position[:400], **_check(position, sid, side.get("quote"), materials)})
         if len(sides) != 2:
-            dropped += 1  # a conflict needs two different catalogue sources
+            dropped += 1
             continue
         status = CONFLICTED if all(s["ok"] for s in sides) else CONFLICT_UNCONFIRMED
         kept.append({"about": str(row.get("about") or "").strip()[:200], "status": status,
@@ -581,18 +560,13 @@ def locate_quotes(library: Any, result: dict[str, Any]) -> None:
         if check.get("ok") and check.get("quote"):
             try:
                 found = library.locate(check["source_id"], check["quote"])
-            except Exception:  # noqa: BLE001 — a missing locator is not a failed check
+            except Exception:
                 found = None
             if found is not None:
                 check.update(found)
 
 
 def _full_text(core: Any, source_id: str) -> str:
-    """The source's text: active segments, else its staged text (Library._text, scope-checked).
-
-    A staged source used to give an empty passage, so no quote could ever be checked.
-    The passage sent to the model is a slice of this. The result reports both lengths.
-    """
     library = getattr(core, "library", None)
     knowledge = getattr(core, "knowledge", None)
     try:
@@ -601,7 +575,7 @@ def _full_text(core: Any, source_id: str) -> str:
         if knowledge is not None:
             segments = knowledge.get_segments(source_id, scope_id=core.workspace_id)
             return "\n\n".join(str(getattr(seg, "text", "") or "") for seg in segments)
-    except Exception:  # noqa: BLE001 — an unreadable source is absent, not a crash
+    except Exception:
         return ""
     return ""
 
@@ -635,7 +609,6 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         # LIB-IDEAL-002: two versions or two copies of one document are one input, never a conflict.
         wanted = library.one_per_document(wanted)
 
-    # The region's current name picks the passages, as the topic name did; the key stays the id.
     name = library.region_index().names.get(region_id, "") if library is not None and region_id and not has_ids else ""
     query = question or name
     sources: list[dict[str, Any]] = []
@@ -653,8 +626,6 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     router = getattr(core, "router", None)
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question or name, body.get("language"))
-        # A request that names more ids than exist still says so. A real list of at most
-        # eight keeps the old single-call flow, including a tighter pack's truncated flag.
         result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
         result.setdefault("unread", [])
         result.setdefault("partial", False)
@@ -674,7 +645,6 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         result["question"] = question
         result["stale"] = False
         if not question:
-            # A question-driven answer is not a rewrite of the summary.
             why = "first" if prev is None else (prev.get("stale_reason") or "regenerated")
             _quietly(add_version, core, target_key(body), str(result.get("summary") or ""), why,
                      list(result.get("used") or []), str(body.get("language") or ""))
@@ -714,7 +684,7 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
         try:
             if store.propose(str(item.get("text") or ""), refs, checks) is not None:
                 made += 1
-        except Exception:  # noqa: BLE001 — one sentence the store refuses must not cost the rest of the batch
+        except Exception:
             _log.warning("claim proposal failed; the next sentence is still proposed", exc_info=True)
     if made:
         from sai.knowledge.contradictions import record_local
@@ -724,15 +694,12 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
 
 
 def _quietly(fn: Any, *args: Any) -> Any:
-    """A lost version never loses the answer the model already paid for."""
     try:
         return fn(*args)
     except Exception:
         _log.warning("%s failed; the answer is kept", getattr(fn, "__name__", "step"), exc_info=True)
         return None
 
-
-# -- saved results (Owner 2026-10-28: an essence shows again when its region or source opens) --
 
 _SAVE_LOCK = threading.Lock()
 _KEPT = (
@@ -765,8 +732,7 @@ def _file(core: Any) -> Optional[Path]:
     return Path(shelves).parent / "essence.jsonl" if shelves else None
 
 
-#: Bump when the prompt or the parse rules change; a saved result from another version is stale.
-PIPELINE_VERSION = "essence/3"  # 3: evidence labels and conflicts (LIBRARY-EVIDENCE-001)
+PIPELINE_VERSION = "essence/3"
 
 
 def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
@@ -776,7 +742,7 @@ def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         return {}
     key = target_key(body) or ""
     if key.startswith("topic:"):
-        return {}  # a retired topic has no members
+        return {}
     if key.startswith("region:"):
         ids = sorted(region_members(library, key[len("region:"):]))
     else:
@@ -791,9 +757,9 @@ def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
 def stale_reason(core: Any, key: str, saved_deps: Any) -> Optional[str]:
     """None when the saved result still matches its sources; else why not."""
     if key.startswith("topic:"):
-        return "topic_retired"  # history: never re-attached to a region
+        return "topic_retired"
     if not isinstance(saved_deps, dict) or not saved_deps:
-        return "unknown_sources"  # saved before WS-E: what it was made from was not recorded
+        return "unknown_sources"  # WS-E: a row saved before WS-E recorded no deps
     if saved_deps.get("pipeline") != PIPELINE_VERSION:
         return "pipeline_changed"
     body = ({"source_ids": key[len("sources:"):].split(",")} if key.startswith("sources:")
@@ -808,7 +774,6 @@ def stale_reason(core: Any, key: str, saved_deps: Any) -> Optional[str]:
 
 def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], *,
           question: str = "", deps: Optional[dict[str, Any]] = None) -> Optional[str]:
-    """Append one result row. A failed write loses the copy, never the answer."""
     path = _file(core)
     if path is None or key is None:
         return None
@@ -818,7 +783,6 @@ def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], 
     try:
         with _SAVE_LOCK:
             path.parent.mkdir(parents=True, exist_ok=True)
-            # The repository append guard: a torn last line is closed before this row lands.
             append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
     except OSError:
         return None

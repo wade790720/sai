@@ -1,4 +1,4 @@
-"""K-002.3 — Minimal KnowledgeBundle scope contract tests."""
+"""K-002.3: Minimal KnowledgeBundle scope contract tests."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def test_duplicate_ids_inside_one_scope_rejected():
 
 
 def test_same_object_id_in_two_scopes_is_independent():
-    """No global ID registry — same object id may exist in different loaded bundles."""
+    """No global ID registry. Same object id may exist in different loaded bundles."""
     a = parse_knowledge_dict(
         _minimal_workspace_bundle(
             id="bundle.a",

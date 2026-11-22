@@ -97,7 +97,6 @@
 
 .docs-reading__sources-icon { display:none; }
 @media(max-width:700px) { .docs-reading__sources { margin-left:auto; } .docs-reading__sources-label { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } .docs-reading__sources-icon { display:block; } .docs-reading__sources>summary { width:44px; justify-content:center; list-style:none; } .docs-reading__sources>summary::-webkit-details-marker { display:none; } }
-/* Architecture uses the same ground, text and cognition selection as Home. */
 .docs-reading .docs-arch { --docs-ink:var(--sai-text); --docs-ink-2:var(--sai-text-secondary); --docs-ink-3:var(--sai-text-secondary); --docs-rule:var(--sai-hairline-strong); --docs-rule-soft:var(--sai-hairline); }
 .docs-reading .docs-arch__canvas { background:var(--sai-bg); }
 .docs-reading .react-flow__node.docs-archnode-shell { background:var(--sai-bg); border-left-width:1px; }

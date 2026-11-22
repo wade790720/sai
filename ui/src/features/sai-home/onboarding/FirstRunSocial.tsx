@@ -12,11 +12,9 @@ export function FirstRunSocial({ onNext, imported, onImported, onBusy }: { onNex
   const input = useRef<HTMLInputElement>(null)
   const summary = imp.collection?.summary
   const months = summary?.readable ?? 0
-  // An import confirmed before a trip back is remembered by the parent; this hook starts empty again.
   const confirmed = imp.collection?.status === 'CONFIRMED' || imported !== null
   const busy = imp.phase === 'uploading' || imp.phase === 'inventory' || imp.phase === 'confirming'
   const code = imp.failedUploads[0]?.code ?? imp.error
-  // A failed confirm leaves the inventory in place, so retry confirms it again instead of asking for the zip.
   const canConfirm = imp.phase === 'ready' && months > 0 && !confirmed && !imp.failedUploads.length
   const failed = Boolean(code) || (imp.phase === 'ready' && months === 0 && !confirmed)
   const candidates = summary?.personal.length ?? 0

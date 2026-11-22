@@ -1,5 +1,3 @@
-/* The dropdown look from before the shared controls (components/Listbox, shared=false). It goes when its last screen is converted. */
-
 .sai-picker {
   position: relative;
 }
@@ -34,7 +32,6 @@
 .sai-picker__id {
   flex: 1;
   min-width: 0;
-  /* A model id is key information: wrap it, never cut it. */
   overflow-wrap: anywhere;
   font-family: var(--sai-mono);
   font-size: var(--sai-fs-13);
@@ -66,7 +63,6 @@
   animation: sai-picker-in var(--sai-dur-fast) var(--sai-ease);
 }
 
-/* In document.body, placed by components/Listbox placePop: above every panel and inside the viewport. */
 .sai-picker__pop.is-fixed {
   position: fixed;
   z-index: 1000;
@@ -74,13 +70,11 @@
   color: var(--sai-text);
 }
 
-/* The list shrinks to the room placePop gives the popup. */
 .sai-picker__pop.is-fixed .sai-picker__list {
   flex: 1 1 auto;
   min-height: 0;
 }
 
-/* The shared Select (components/Listbox): plain text, not model ids. */
 .sai-select {
   min-width: 0;
 }

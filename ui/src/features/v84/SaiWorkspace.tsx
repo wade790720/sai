@@ -46,12 +46,9 @@ const shellT = i18n.getFixedT(null, 'saiShell')
 const currentLanguage = () => i18n.language
 const PANEL_TITLE: Record<ReplicaPanel, string> = { review: 'nav.pendingReview' }
 const TOPICS_PER_DOMAIN = 6
-/** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
-/** Engine pages whose body is a React screen: the five Library screens, 關於你, the conversation and settings. */
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
-/** The engine pages drawn by the Library screens. */
 const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
@@ -66,17 +63,11 @@ type Loaded = {
   history: WorldSnapshot[] | null
   together: Together | null
   you: YouClaim[] | null
-  /** Library ClaimStore rows for this workspace. null when that read did not answer. */
   claims: TopicClaim[] | null
-  /** World-graph knowledge nodes. null when that read did not answer. Wider than the universe list. */
   graphNodes: StockGraphNode[] | null
-  /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
-  /** True only when the library answered and holds no source. */
   libraryEmpty: boolean
-  /** A concept's store id and its payload id (concept.<slug>) → its store id. Highlights and search name a concept by either. */
   canon: Map<string, string>
-  /** The reload this data came from (the reloadData counter it was read for). */
   seq: number
 }
 
@@ -96,12 +87,10 @@ function when(iso: string) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(i18n.language, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-/** The real sections of today's letter, as escaped HTML in the prototype's own classes. */
 function todayHTML(data: Loaded, topics: Set<string>) {
   const section = (title: string, inner: string) => `<h3 class="sh">${title}</h3>${inner}`
   const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
   const failed = `<p class="empty">${T('letter.failed')}</p>`
-  // Captures are the only week activity Sai still records; plans and reviews have no screen.
   const week = data.week === null ? failed : rows(
     data.week.filter((d) => d.captures).map((d) => `<li><b>${esc(T('today.captures', { count: d.captures }))}</b><span>${esc(d.date)}</span></li>`),
     T('today.noWeek'))
@@ -114,7 +103,6 @@ function todayHTML(data: Loaded, topics: Set<string>) {
   return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
 
-/** The Library regions a concept's sources sit in, once each; null until the Library has loaded. */
 function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
   if (!lib.tree || !lib.sources) return null
   const regions = new Map<string, string>()
@@ -142,24 +130,18 @@ function Frame() {
   const engine = useRef<ReplicaHandle | null>(null)
   const [data, setData] = useState<Loaded | null>(null)
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
-  // The page the engine shows. The conversation and settings pages are React, drawn over the stage.
   const [page, setPage] = useState<string | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const shownPage = useRef<string | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
-  // First run writes context and sources; bumping this reloads what 今天 shows.
   const [reloadData, setReloadData] = useState(0)
-  // The letter may wait on a model, so it loads apart from the page and is patched in when it arrives.
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
   letterRef.current = letter
   const letterDrafts = useRef(new Map<number, string>())
   const lib = useLibraryData(i18n.language)
-  // The engine reads the library synchronously (breadcrumb, ⌘ K, star map), so it reads the latest copy.
   const libRef = useRef<LibraryStore>(lib)
   libRef.current = lib
-  // A finished 「匯入檔案」 result belongs to that visit: leaving 檔案庫 clears it. A running batch keeps going.
-  // Left means another page on screen for a second: a data change remounts the engine, which draws today's page first.
   useEffect(() => {
     if (!page || LIBRARY_PAGES.has(page)) return
     const timer = setTimeout(() => {
@@ -168,26 +150,18 @@ function Frame() {
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [page])
-  // A new region, a moved source or a changed refined document restarts the map. Essence reads do not, because they leave both alone.
   const regionSig = regionSignature(lib.tree, lib.sources)
   const [libHost, setLibHost] = useState<HTMLElement | null>(null)
   const [libRoute, setLibRoute] = useState<LibraryRoute | null>(null)
   const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
-  // Links the person rejected here; the universe drops them on its next read.
   const rejectedLinks = useRef(new Set<string>())
-  // The concept page's actions. The engine redraws the page's HTML at will, so React draws into its own node and moves it into each new slot.
   const [conceptEl] = useState(() => document.createElement('div'))
   const [conceptId, setConceptId] = useState<string | null>(null)
   const [conceptNotice, setConceptNotice] = useState<{ id: string; text: string } | null>(null)
-  // True while a concept action runs or its dialog is open: a restart then would drop the action with the page.
   const [conceptHeld, setConceptHeld] = useState(false)
-  // After a concept action the map restarts from the data read after it (seq), draws this concept even where its 區域 is full,
-  // opens its page and shows what the action did there (a merge opens the one kept).
   const openAfterStart = useRef<{ cid: string; seq: number; done: string } | null>(null)
-  // The route that shows a concept on the map now drawn.
   const conceptRouteRef = useRef<(cid: string) => string>(() => 'city')
 
-  // The orbs show one state, read from the conversation and from what is new. It lives here, not in a panel, so it holds on every page.
   const [seen, setSeen] = useState(readSeen)
   // Another tab may have seen something since: read it again when it writes and when this tab shows (R2-S1).
   useEffect(() => {
@@ -204,7 +178,6 @@ function Frame() {
   placeRef.current = place
   useEffect(() => watchJobEvents((job) => {
     setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
-    // Ended on the screen that shows it: the person saw it happen, so there is nothing to remind.
     if (onJobScreen(job.open, placeRef.current)) {
       setSeen(writeSeen({ jobs: [job] }))
     }
@@ -217,8 +190,6 @@ function Frame() {
   const orbRef = useRef({ orb, orbText })
   orbRef.current = { orb, orbText }
   useEffect(() => { engine.current?.setOrb(orb, orbText) }, [orb, orbText])
-  // Today's page shows the letter and the pending knowledge; the review panel shows the pending knowledge.
-  // Seen means on screen for a second: at start the engine draws today's page briefly before it opens the page in the URL.
   useEffect(() => {
     if (!data || (!onToday && panel !== 'review')) return
     const timer = setTimeout(() => {
@@ -227,7 +198,6 @@ function Frame() {
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [onToday, panel, letter, data, seen])
-  // A job's screen on screen for a second sees its ending. The key keeps a re-render from restarting the second.
   const hereKey = unseen.jobs.filter((j) => onJobScreen(j.open, place)).map((j) => j.id).join(' ')
   useEffect(() => {
     if (!hereKey) return
@@ -238,18 +208,13 @@ function Frame() {
     return () => clearTimeout(timer)
   }, [hereKey, ended])
 
-  // A restart redraws every page and so unmounts the React screen in it, with its state: a 已接受 row, the scroll, an open menu, typed text.
-  // While such a screen shows, the map keeps the data it was started with and restarts once the person leaves it.
-  // The first start never waits: before it there is no map, and a panel has no place to show.
   const [started, setStarted] = useState({ data, regionSig })
   const held = started.data !== null && (panel !== null || conceptHeld || (page !== null && REACT_PAGES.has(page)))
-  // A move to the map, or to a region the map does not have yet, restarts it at once from this data (adapter stale/restart).
   const staleRef = useRef<typeof started | null>(null)
   staleRef.current = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
   useEffect(() => {
     if (held || (started.data === data && started.regionSig === regionSig)) return
     let alive = true
-    // A page change still in progress has not reached the URL yet, and a restart opens the page in the URL.
     void (engine.current?.idle() ?? Promise.resolve()).then(() => { if (alive) setStarted({ data, regionSig }) })
     return () => { alive = false }
   }, [held, data, regionSig, started])
@@ -258,14 +223,11 @@ function Frame() {
 
   useEffect(() => {
     let alive = true
-    // scope=library is this runtime's ClaimStore. Personal Context is a separate scope and is not read here.
     void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, w, k, q, z, h, o, y, cl]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const graph = g.status === 'fulfilled' ? g.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
-      // The universe list stops at 200 rows. The world graph carries every knowledge node, so a heavy map still has
-      // both ends of its links; a row the universe sent wins.
       const listed = new Set(universe?.candidates.map((c) => c.id))
       const wide = universe && graph ? { ...universe, candidates: [...universe.candidates, ...(graph.knowledge_nodes ?? []).filter((n) => !listed.has(n.id))] } : universe
       const ix = wide ? buildKnowledgeIndex({
@@ -336,7 +298,6 @@ function Frame() {
     if (body) body.innerHTML = parts.html
   }, [letter])
 
-  // Text typed in the prototype's composer is sent once the new, empty conversation is in place, so it never lands in the previous thread.
   const [pendingSend, setPendingSend] = useState<string | null>(null)
   useEffect(() => {
     if (pendingSend === null || threadId !== null) return
@@ -351,14 +312,11 @@ function Frame() {
     const root = rootRef.current
     const { data } = started
     if (!data || !root) return
-    // The engine changes its markup as it runs, so every start begins from a fresh copy. Only the engine's own
-    // nodes are replaced: layers React portals into the root (first run, notices, open lists) stay.
     drawn.current.forEach((node) => node.remove())
     const fresh = document.createElement('template')
     fresh.innerHTML = MARKUP
     drawn.current = [...fresh.content.childNodes]
     root.prepend(fresh.content)
-    // ?view=settings (older links, the About you page without a shell) opens the settings page.
     const query = new URLSearchParams(location.search)
     if (query.get('view') === 'settings') {
       query.delete('view')
@@ -372,10 +330,8 @@ function Frame() {
     const ix = data.ix
     const tree = libRef.current.tree
     const links = ix ? conceptLinks(ix, rejectedLinks.current) : []
-    // Link ends are drawn first, cross-region ends before the rest, so the links have both ends on the map.
     const linked = new Map<string, number>()
     for (const l of links) for (const id of [l.from, l.to]) linked.set(id, Math.max(linked.get(id) ?? 0, l.cross ? 2 : 1))
-    // Data read before the action does not show its result yet: an earlier restart leaves the pending page for the next one.
     const after = openAfterStart.current && data.seq >= openAfterStart.current.seq ? openAfterStart.current : null
     if (after) linked.set(after.cid, 3)
     const perRegion = ix ? regionConcepts(ix) : null
@@ -450,8 +406,6 @@ function Frame() {
       openPanel: (kind) => setPanel(kind),
       stale: () => staleRef.current !== null,
       restart: () => { const next = staleRef.current; if (next) setStarted(next) },
-      // The engine reports every redraw, also of the page already showing (data arriving, a restart).
-      // Only a change of page closes the panel, so a panel opened by a link or ?view= stays open.
       onView: (shown) => {
         setPage(shown)
         setOnToday(shown === 'letter')
@@ -511,7 +465,6 @@ function Frame() {
       const basis = holder?.matches('.para') ? holder.nextElementSibling : holder?.querySelector('.v84r-basis')
       if (!(basis instanceof HTMLElement)) return
       const refs = sent.dataset.refs ?? ''
-      // The panel closes only when the same sentence is clicked again; another sentence swaps its basis in.
       const same = !basis.hidden && basis.dataset.refs === refs
       basis.dataset.refs = refs
       basis.innerHTML = basisHTML(refs.split(' ').filter(Boolean), state.evidence, when)
@@ -537,7 +490,6 @@ function Frame() {
     }
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
-    // The engine does not redraw when its page is already showing, so a click on its own navigation closes the panel here.
     const closeOnNav = (e: Event) => {
       const target = e.target as HTMLElement
       if (target.closest('#side .navs .nav, #ladder button, #v84history button')) setPanel(null)
@@ -571,7 +523,6 @@ function Frame() {
     conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     openChatPage()
   }
-  // Region ids drawn on the star map, so a region page links there only when the map has it.
   const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: 0, concepts: [] })), lib.tree, null, '').filter((d) => !d.unplaced).map((d) => d.id))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
@@ -582,14 +533,12 @@ function Frame() {
       return n + 1
     })
   }, [])
-  // The result line belongs to one visit of the concept page: once it was on screen, leaving the page clears it.
   const noticeShown = useRef(false)
   useEffect(() => {
     if (!conceptNotice) { noticeShown.current = false; return }
     if (page === 'topic' && conceptId === conceptNotice.id) noticeShown.current = true
     else if (noticeShown.current) setConceptNotice(null)
   }, [conceptNotice, page, conceptId])
-  // ?go=concept:<id> (global search) names a concept by its store id or its payload id.
   const goRoute = (route: string) => {
     if (!route.startsWith('concept:')) return route
     const id = route.slice('concept:'.length)
@@ -601,8 +550,6 @@ function Frame() {
 
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
-      // data-map: the Library or a reload of the map data is still being read (either can restart the map), the map runs
-      // on the latest data, holds older data under a screen it must not remount, or restarts soon.
       ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : staleRef.current === null ? 'current' : held ? 'held' : 'restarting'} />
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
@@ -614,7 +561,6 @@ function Frame() {
     {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} />, selfHost)}
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
-    {/* host sits in the drawn workspace root; its root, not one read at render, takes the inspector. */}
     <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
     {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} canon={started.data.canon} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
     {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onGo={(route) => { void engine.current?.go(goRoute(route)) }} />}
@@ -622,12 +568,6 @@ function Frame() {
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
 }
 
-/**
- * ?thread=<id>, ?highlight=<id> and ?go=<engine route> (global search, older links) open here once the workspace is drawn.
- * ?view=knowledge (the retired knowledge map) opens the star map.
- * A ?go= route names a region by its own id, so the engine opens it even after the map redraws from newer data.
- * The parameter is dropped so a reload does not reopen it; the engine's history state and hash stay.
- */
 function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
   const { inspect } = useHighlights()
@@ -648,12 +588,10 @@ function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (
     if (highlight) inspect(highlight)
     if (go) onGo(go)
     else if (knowledge) onGo('city')
-    // Each navigation (a new key) is read once; the callbacks change every render and are left out on purpose.
   }, [key, inspect])
   return null
 }
 
-/** The library inside the highlight store, so a citing answer opens through the same path as a highlight. */
 function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
   const { openSource } = useHighlights()
   return <LibraryHost {...rest} ctx={{ ...ctx, onOpenAnswer: (threadId, messageId) => openSource({ thread_id: threadId, message_id: messageId }) }} />

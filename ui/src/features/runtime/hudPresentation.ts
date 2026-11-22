@@ -2,7 +2,6 @@ import { summaryTokens, type RuntimeTrace, type SummaryToken, type TraceStep } f
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
-/** Human presentation of recorded facts only; no text from a turn or context item. */
 export function summaryText(token: SummaryToken, t: Translate): string {
   switch (token.key) {
     case 'personal': case 'knowledge': case 'sources': case 'addedKnowledge': case 'read':
@@ -37,7 +36,6 @@ export function answerSummary(trace: RuntimeTrace | null, t: Translate): string 
   ].filter(Boolean).join(' · ')
 }
 
-/** Existing recorded identity without detailed steps is not an active wait. */
 export function timelineEmptyMessage(trace: RuntimeTrace | null, t: Translate): string {
   return t(trace ? 'circuit.noDetailedRecords' : 'circuit.waiting')
 }
@@ -48,7 +46,6 @@ export function contextSummary(trace: RuntimeTrace | null, t: Translate): string
   const parts = summaryTokens(trace).filter((token) => keys.has(token.key)).map((token) => summaryText(token, t))
   const counts = trace.inputCounts
   if (counts?.personal === 0 && counts.knowledge === 0) parts.push(t('circuit.noPersonalKnowledge'))
-  // This is the Knowledge source input, not a claim that no page was read.
   if (counts?.sources === 0 && counts.knowledge !== 0) parts.push(t('circuit.noKnowledgeSources'))
   if (counts?.conversation) parts.push(t('circuit.conversationCount', { n: counts.conversation }))
   if (counts?.memory) parts.push(t('circuit.memoryCount', { n: counts.memory }))
@@ -61,7 +58,6 @@ export function backgroundSummary(trace: RuntimeTrace | null, t: Translate): str
   return [t(`circuit.background.${trace.background}`), ...known.map((token) => summaryText(token, t))].join(' · ')
 }
 
-/** Individual known counts may be rendered even when their sibling is unknown. */
 export function stepDetail(step: TraceStep, trace: RuntimeTrace, t: Translate): string {
   const amount = (key: string, count: number | undefined) => count === undefined ? null : t(`circuit.count.${key}`, { n: count })
   switch (step.module) {

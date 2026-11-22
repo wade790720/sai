@@ -1,4 +1,4 @@
-"""LIB-IDEAL-003. Number spans in a claim, for the long-document pipeline only (round 10).
+"""LIB-IDEAL-003. Number spans in a claim, for the long-document pipeline only.
 
 No number is converted to a value. A text's numbers are compared as the exact text they are written in.
 
@@ -54,7 +54,6 @@ twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth ninetee
 fiftieth sixtieth seventieth eightieth ninetieth hundredth thousandth millionth billionth tens dozens hundreds
 thousands millions billions trillions once twice thrice halves zeroes zeros fourscore fortnight fortnights
 twelvemonth firstly secondly thirdly""".split())
-#: Number-word stems of 3 or more letters; a word that holds one and no span covers fails closed.
 _STEMS = re.compile("|".join(sorted((w for w in _BASE | {"half", "first", "second", "third", "fifth", "twelf",
                                                           "once", "twice", "thrice", "zero", "dozen", "score"}
                                      if len(w) >= 3), key=len, reverse=True)))
@@ -93,7 +92,6 @@ def _skip_spaces(text: str, i: int, limit: int = 3, newlines: bool = False) -> i
 
 
 def _ascii_word(text: str, i: int) -> int:
-    """End of the ASCII word starting at i (i when there is none)."""
     j = i
     while j < len(text) and text[j].isascii() and text[j].isalpha():
         j += 1
@@ -101,7 +99,6 @@ def _ascii_word(text: str, i: int) -> int:
 
 
 def _number_word_at(text: str, i: int) -> int:
-    """End of the English number word at i (a / an only before a scale word), else i."""
     if i and text[i - 1].isascii() and text[i - 1].isalpha():
         return i
     k = _ascii_word(text, i)
@@ -116,7 +113,6 @@ def _number_word_at(text: str, i: int) -> int:
 
 
 def _numeral_run(text: str, i: int) -> int:
-    """End of the run of numerals at i, joiners included (i when there is none)."""
     j, n = i, len(text)
     while j < n and is_numeral(text[j]):
         j += 1
@@ -130,7 +126,7 @@ def _numeral_run(text: str, i: int) -> int:
             if text.startswith(joiner, j) and k < n and is_numeral(text[k]):
                 j = k
                 break
-        else:  # 10 - 20 or 10 ~ 20: a spaced range joiner
+        else:
             a = _skip_spaces(text, j)
             if a > j and a < n and (_is_dash(text[a]) or text[a] == "~"):
                 b = _skip_spaces(text, a + 1)
@@ -140,7 +136,6 @@ def _numeral_run(text: str, i: int) -> int:
 
 
 def _word_run(text: str, i: int) -> int:
-    """End of a run of English number words at i (i when there is none)."""
     end = _number_word_at(text, i)
     if end == i:
         return i
@@ -202,8 +197,6 @@ _FRACTIONS = {chr(cp) for cp in list(range(0x00BC, 0x00BF)) + list(range(0x2150,
 
 
 def _char(ch: str, previous: str = "") -> str:
-    """One character as the reader sees it: superscripts and subscripts marked (a run of them keeps one mark, so
-    10⁻³ is 10^-3), vulgar fractions written with /, else NFKC and lowercase."""
     if ch in _SUPER:
         return _SUPER[ch][1:] if previous in _SUPER else _SUPER[ch]
     if ch in _SUB:
@@ -213,10 +206,8 @@ def _char(ch: str, previous: str = "") -> str:
     return unicodedata.normalize("NFKC", ch).lower()
 
 
-#: ASCII Roman numerals (round 13). Case is lost after _char, so they are found in the original text: an uppercase
-#: word of 2 or more letters from IVXLCDM that is a valid numeral, or a single I, V or X right after a word that
-#: numbers things (Phase I, World War I), so the pronoun I is never read. Each letter is read as the Unicode small
-#: Roman numeral of the same value, which is a numeral, so Phase III and Phase II are different spans.
+#: Unicode gives the small Roman numerals U+2170 to U+217F numeric values, so an ASCII Roman letter read as one
+#: is a numeral.
 _ROMAN_VALID = re.compile(r"M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
 _ROMAN_WORD = re.compile(r"(?<![A-Za-z])[IVXLCDM]{2,}(?![A-Za-z])")
 _ROMAN_SINGLE = re.compile(r"(?i:\b(?:phase|type|stage|grade|class|chapter|part|section|article|volume|book|act|level"
@@ -226,7 +217,6 @@ _ROMAN_CHARS = {"I": "\u2170", "V": "\u2174", "X": "\u2179", "L": "\u217c", "C":
 
 
 def _roman_letters(text: str) -> dict[int, str]:
-    """Index in `text` of each letter of an ASCII Roman numeral, and the numeral character it is read as."""
     found: dict[int, str] = {}
     for m in _ROMAN_WORD.finditer(text):
         if _ROMAN_VALID.fullmatch(m.group()):
@@ -242,9 +232,6 @@ def _normalize(text: str) -> str:
 
 
 def _number_stem(word: str) -> bool:
-    """An ASCII word that starts with or contains a number-word stem of 3 or more letters (tenths, sixties,
-    twentyone, fourscore, firstly). Fail closed: the caller flags it unless a span covers it or it is listed in
-    STEM_ALLOWLIST."""
     if word in _WORDS or word in _BASE or _STEMS.search(word):
         return True
     for suffix, add in (("ieths", "y"), ("ieth", "y"), ("ies", "y"), ("ths", ""), ("th", ""), ("fold", ""),
@@ -258,11 +245,6 @@ def _number_stem(word: str) -> bool:
 
 @lru_cache(maxsize=16384)
 def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...]]:
-    """(spans, stray) of one text, read once and cached.
-
-    spans: (first, last) index in the original text and the span. stray: characters with a Unicode numeric value,
-    and ASCII words built on a number word, that no span covers (fail closed).
-    """
     chars: list[str] = []
     origin: list[int] = []
     source = text or ""
@@ -277,7 +259,7 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
     for start, end, _span in found:
         covered[start:end] = b"\x01" * (end - start)
     stray_items: list[str] = []
-    covered_origin = {origin[k] for k in range(len(raw)) if covered[k]}  # a character is read if any part of it is
+    covered_origin = {origin[k] for k in range(len(raw)) if covered[k]}
     seen_origin: set[int] = set()
     for k, c in enumerate(raw):
         if origin[k] in covered_origin or origin[k] in seen_origin:
@@ -320,7 +302,6 @@ def spans_in(text: str, start: int, end: int) -> list[str]:
 
 
 def _tail(raw: str, j: int) -> tuple[str, int]:
-    """(tail, end): Unicode letters after a number, at most 4 non-ASCII letters or 2 ASCII words."""
     n = len(raw)
     parts: list[str] = []
     words = letters = 0
@@ -331,7 +312,7 @@ def _tail(raw: str, j: int) -> tuple[str, int]:
                 break
             k = _ascii_word(raw, j)
             if _word_run(raw, j) > j and raw[j:k] not in _SCALES:
-                break  # a number word starts the next span; a scale word (5 million) stays in the tail
+                break
             parts.append(raw[j:k])
             words += 1
             end = j = k
@@ -348,13 +329,11 @@ def _tail(raw: str, j: int) -> tuple[str, int]:
 
 
 def _scan(raw: str) -> list[tuple[int, int, str]]:
-    """(start, end, span) of every number span in an already normalized, lowercased text."""
     out: list[tuple[int, int, str]] = []
     i, n = 0, len(raw)
     while i < n:
         start = i
         parts: list[str] = []
-        # 1. a sign word (any whitespace up to 8 characters may follow it), or a dash with no number before it
         for sign in _SIGN_WORDS:
             if raw.startswith(sign, i) and not (sign.isascii() and i and raw[i - 1].isalpha()):
                 j = _skip_spaces(raw, i + len(sign), limit=8, newlines=True)
@@ -368,7 +347,6 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
                 if _starts_number(raw, j):
                     parts.append(raw[i])
                     i = j
-        # 2. a superscript or subscript mark with no number before it (s⁻² is s^-2), a currency sign or #
         if i < n and raw[i] in "^_":
             k = i + 2 if i + 1 < n and raw[i + 1] in "+-" else i + 1
             if k < n and is_numeral(raw[k]):
@@ -379,7 +357,6 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
             if j < n and (is_numeral(raw[j]) or _word_run(raw, j) > j):
                 parts.append(raw[i])
                 i = j
-        # 3. the numerals
         if i < n and is_numeral(raw[i]):
             end = _numeral_run(raw, i)
         elif i < n and raw[i].isascii() and raw[i].isalpha():
@@ -387,14 +364,13 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
         else:
             end = i
         if end == i:
-            if parts:  # a sign or a currency sign with no number: not a span
+            if parts:
                 i = start + 1
                 continue
             i = _ascii_word(raw, i) if raw[i].isascii() and raw[i].isalpha() else i + 1
             continue
         parts.append("".join(raw[i:end].split()))
         i = end
-        # 4. a symbol after it, or a superscript or subscript sign with no digit after it (10⁺)
         if raw.startswith(("^+", "^-", "_+", "_-"), i):
             parts.append(raw[i:i + 2])
             i += 2
@@ -402,7 +378,6 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
         if j < n and (raw[j] in _AFTER or _is_sc(raw[j])):
             parts.append(raw[j])
             i = j + 1
-        # 5. the tail; a dash right between the number and letters joins them (4-week, five-star)
         if i + 1 < n and _is_dash(raw[i]) and _is_letter(raw[i + 1]):
             tail, tail_end = _tail(raw, i + 1)
             if tail:
@@ -420,7 +395,6 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
 
 @lru_cache(maxsize=8192)
 def _spans(text: str) -> tuple[str, ...]:
-    """The sorted multiset of spans plus stray numeric characters, cached: a merge never reads a text twice."""
     return tuple(sorted(tokens(text) + stray(text)))
 
 

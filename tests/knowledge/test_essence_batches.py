@@ -41,7 +41,6 @@ def _rows(prompt: str) -> list[dict]:
 
 
 def _reply(prompt: str) -> str:
-    """Quotes only the catalogue passage. One stated, one inferred, one unquoted sentence."""
     rows = _rows(prompt)
     logic = []
     for row in rows:
@@ -75,8 +74,6 @@ def _reply(prompt: str) -> str:
 
 
 class _Mock:
-    """The mock provider. No other house is on this router, so a call cannot leave it."""
-
     def __init__(self, *, fail_on: int | None = None) -> None:
         self.fail_on = fail_on
         self.prompts: list[str] = []

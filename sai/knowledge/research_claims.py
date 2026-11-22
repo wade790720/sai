@@ -1,7 +1,7 @@
-"""Research Save → claim store (SAI-320 / ADR-124).
+"""Research Save writes to the claim store (SAI-320 / ADR-124).
 
 The person's explicit Save on a research claim writes a ClaimStore candidate with
-EvidenceRef.origin=research. CandidateKind.CLAIM is gone.
+EvidenceRef.origin=research.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ from sai.knowledge.claims import Claim, ClaimStore, EvidenceRef, ResearchBlock, 
 
 
 def _quote_check(entry: dict[str, Any], *, source_id: str, for_current: bool) -> dict[str, Any]:
-    """Reuse the research row's quote_found as a store quote_check shape."""
     ok = bool(entry.get("quote_found")) and for_current
     quote = str(entry.get("quote") or "")
     return {
@@ -74,7 +73,6 @@ def propose_from_research(store: ClaimStore, preview: dict[str, Any]) -> dict[st
     add("counter", list(preview.get("challenging") or []), sources)
 
     if not refs:
-        # Edited with no attachable evidence, or empty: still open a candidate with a lineage pointer.
         block = ResearchBlock(
             research_run_id=rid, claim_index=idx, cite_id=None,
             evidence_status=preview.get("status"),
@@ -104,7 +102,6 @@ def _result(claim: Claim, *, existing: bool) -> dict[str, Any]:
     return {
         "claim": body,
         "existing": existing,
-        # Compatibility for the research dialog and older tests that read candidate.id.
         "candidate": {
             "id": claim.id,
             "kind": "CLAIM",

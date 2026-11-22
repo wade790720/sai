@@ -2,7 +2,7 @@
 
 Owner 2026-10-30 「回答那一家」: world routing runs after the answer, so it walks only the
 answering provider's model chain. It never moves to another provider or to mock. A
-timeout ends the walk (ADR-087). Mock providers and a provider spy only.
+timeout ends the walk (ADR-087).
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ class WorldSpy:
                          allow_fallback: bool = True, model: Any = None, only_providers: Any = None,
                          **_: Any) -> ModelResponse:
         if self.barrier is not None:
-            self.barrier.wait()  # both chats are in world routing at the same time
+            self.barrier.wait()
         name = provider or "beta"
         self.calls.append({"provider": provider, "model": model, "allow_fallback": allow_fallback,
                            "only_providers": only_providers, "thread": threading.current_thread().name})
@@ -62,17 +62,17 @@ def assert_only(spy: WorldSpy, provider: str) -> None:
 
 
 def core_answered_by(tmp_path: Path, spy: WorldSpy, provider: Optional[str], *, prefer_mock: bool = True) -> Any:
-    core, _g, _w = build_core(tmp_path, growth_enabled=False)  # only world routing calls a model
+    core, _g, _w = build_core(tmp_path, growth_enabled=False)
     core.world.router = spy
     core.prefer_mock = prefer_mock
     handle = core.handle
 
     def answered(request: SaiRequest) -> Any:
         response = handle(request)
-        response.provider = provider  # the provider that answered this turn
+        response.provider = provider
         return response
 
-    core.handle = answered  # type: ignore[method-assign]
+    core.handle = answered
     return core
 
 
@@ -82,7 +82,7 @@ def test_used_up_chain_fails_world_routing_and_never_calls_another_provider(tmp_
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
-    assert response.status != "error" and response.text  # the answer is returned normally
+    assert response.status != "error" and response.text
     world = response.metadata["world"]
     assert world["ok"] is False and "model_chain_used_up at alpha" in world["error"]
     assert [c["model"] for c in spy.calls] == ["a1", "a2"]
@@ -113,7 +113,7 @@ def test_background_world_routing_binds_to_the_provider_on_the_job(tmp_path: Pat
 
 def test_an_unintended_mock_answer_skips_world_routing(tmp_path: Path) -> None:
     spy = WorldSpy()
-    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)  # every real provider failed
+    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -126,7 +126,7 @@ def test_an_unknown_provider_skips_world_routing(tmp_path: Path) -> None:
     core = core_answered_by(tmp_path, spy, "alpha")
     job = core.cognition_jobs.enqueue(run_id="run_old", thread_id="t", workspace_id=core.workspace_id,
                                       universe_id="u", user_text=TURN_TEXT, assistant_text="X is Y")
-    assert job.provider is None  # a job saved before this ticket
+    assert job.provider is None
 
     done = CognitionWorker(core=core).process_job(job)
 
@@ -166,5 +166,5 @@ def test_a_timeout_does_not_move_to_a_second_model(tmp_path: Path) -> None:
     assert response.text
     world = response.metadata["world"]
     assert world["ok"] is False and f"{TIMEOUT} at alpha" in world["error"]
-    assert [c["model"] for c in spy.calls] == ["a1"]  # a request is never paid twice
+    assert [c["model"] for c in spy.calls] == ["a1"]
     assert_only(spy, "alpha")

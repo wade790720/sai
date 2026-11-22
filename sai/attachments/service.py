@@ -1,11 +1,11 @@
-"""Attachment intake (RUNTIME-CHAT-003A) — the use case between HTTP and disk.
+"""Attachment intake (RUNTIME-CHAT-003A): the use case between HTTP and disk.
 
     bounded network stream -> server-named temp file (+ SHA-256 while it
     streams) -> type from the bytes -> per-type byte / pixel limits ->
     atomic, content-addressed finalize -> scoped attachment record
 
 Uploaded != read. Nothing here opens a document for its meaning, calls a
-model, or touches Knowledge: an attachment is a handle to bytes, nothing more.
+model, or touches Knowledge.
 """
 
 from __future__ import annotations
@@ -65,17 +65,14 @@ class AttachmentService:
         self.store = AttachmentStore(persist=persist, root=root)
         self.lifecycle = Lifecycle(self.store, limits)
         self._slots = threading.BoundedSemaphore(limits.concurrent_uploads)
-        # RUNTIME-CHAT-003B: extracted text, keyed by blob + extractor version.
         self.snapshots = extract.SnapshotStore(lambda: self.store.root)
         self._pdf_slots = threading.BoundedSemaphore(limits.pdf_workers)
-        # RUNTIME-CHAT-003C: set by SaiCore (it owns the ModelRouter). None =
-        # images are not read at all.
+        # RUNTIME-CHAT-003C: SaiCore sets this because it owns the ModelRouter.
+        # None means images are not read.
         self.vision: Any = None
         self._last_lifecycle = 0.0
         if persist or root is not None:
-            self._maybe_lifecycle(force=True)  # restart: sweep what a crash left
-
-    # -- upload -------------------------------------------------------------------
+            self._maybe_lifecycle(force=True)
 
     def upload(self, stream: StreamFn, *, declared_length: int, filename: str, workspace_id: str) -> AttachmentRecord:
         if declared_length <= 0:
@@ -87,7 +84,7 @@ class AttachmentService:
             self._maybe_lifecycle()
             if self.lifecycle.live_blob_bytes() + declared_length > self.limits.blob_budget_bytes:
                 self._last_lifecycle = time.monotonic()
-                self.lifecycle.run(reserve=declared_length)  # LRU makes room; pins never go
+                self.lifecycle.run(reserve=declared_length)
                 if self.lifecycle.live_blob_bytes() + declared_length > self.limits.blob_budget_bytes:
                     raise AttachmentError(507, "attachment_storage_full", "attachment storage is full")
             name = display_name(filename)
@@ -97,8 +94,6 @@ class AttachmentService:
             state: dict[str, Any] = {"kind": None}
 
             def early_check() -> None:
-                # Decide as soon as the first bytes arrive, so an oversized
-                # file of a smaller-limit type is refused mid-stream.
                 kind = sniff.detect_binary(bytes(head))
                 if kind is None:
                     if declared_length > self.limits.text_bytes:
@@ -155,8 +150,6 @@ class AttachmentService:
             self.store.discard_temp(temp)
             self._slots.release()
 
-    # -- handles --------------------------------------------------------------------
-
     def resolve(self, attachment_id: Any, workspace_id: str) -> AttachmentRecord:
         if not valid_attachment_id(attachment_id):
             raise AttachmentError(400, "invalid_attachment_id", "not a valid attachment id")
@@ -177,7 +170,7 @@ class AttachmentService:
         return rec
 
     def resolve_for_message(self, ids: Any, workspace_id: str) -> list[AttachmentRecord]:
-        """Validate a chat message's attachment_ids — before any model work."""
+        """Validate a chat message's attachment_ids, before any model work."""
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
             raise AttachmentError(400, "invalid_attachment_id", "attachment_ids must be a list of ids")
         if len(set(ids)) != len(ids):
@@ -212,8 +205,6 @@ class AttachmentService:
         self.lifecycle.collect_blobs([rec.sha256])
         return rec
 
-    # -- extraction (RUNTIME-CHAT-003B) --------------------------------------------------
-
     def is_image(self, rec: AttachmentRecord) -> bool:
         return KINDS[rec.kind][1] == "image"
 
@@ -236,9 +227,8 @@ class AttachmentService:
         return self.snapshots.get(rec.sha256, extract.version_for(rec.kind))
 
     def extract(self, rec: AttachmentRecord, approved: Optional[list[dict[str, Any]]] = None) -> extract.Snapshot:
-        """Extract now. Deterministic outcomes are cached; a timeout or a busy
-        reader is not, so the next use simply tries again (same bytes, same
-        snapshot — retries are idempotent)."""
+        """Extract now. Deterministic outcomes are cached. A timeout or a busy
+        reader is not, so the next use tries again on the same bytes."""
         blob = self.store.blob_path(rec.sha256)
         if self.is_image(rec):
             snap = self.vision.extract(blob, rec.sha256, rec.kind, approved=approved)
@@ -250,7 +240,7 @@ class AttachmentService:
             try:
                 self.snapshots.put(snap)
             except OSError:
-                pass  # still usable for this turn; extracted again next time
+                pass
         return snap
 
     def receipt(self, rec: AttachmentRecord) -> dict[str, Any]:
@@ -262,22 +252,22 @@ class AttachmentService:
             state = snap.summary() if snap else {"status": "PENDING"}
         out = {**rec.summary(), "extraction": state}
         if self.is_image(rec) and self.vision is not None:
-            # RUNTIME-CHAT-003C: BEFORE anything is sent — which provider,
-            # model and host would receive this image (None: none can).
+            # RUNTIME-CHAT-003C: disclose which provider, model and host would
+            # receive this image before anything is sent. None means none can.
             routes = self.vision.eligible()
             out["vision_egress"] = routes[0] if routes else None
-            # RUNTIME-CHAT-003D: declared fallbacks that would ALSO need the
-            # person's approval, and the engine that would receive the text
-            # derived from the image (a different company is possible).
+            # RUNTIME-CHAT-003D: fallbacks also need the person's approval, and
+            # the answer engine that receives the image's text may belong to
+            # a different company.
             out["vision_fallbacks"] = routes[1:]
             out["answer_route"] = self.vision.router.predicted_answer_route()
         return out
 
     def material_for(self, basis: dict[str, Any], workspace_id: str) -> Optional[str]:
         """KNOWLEDGE-TRUST-002 resolver: exactly the excerpt a turn showed the
-        model, re-read from the immutable snapshot — or None (then nothing
-        can be grounded in it). Scope is checked on the attachment record;
-        an expired attachment's snapshot still resolves within its grace."""
+        model, re-read from the immutable snapshot, or None (then nothing
+        can be grounded in it). Scope is checked on the attachment record.
+        An expired attachment's snapshot resolves while lifecycle keeps it."""
         rec = self.store.records.get(str(basis.get("attachment_id") or ""))
         if rec is None or rec.workspace_id != workspace_id:
             return None
@@ -302,8 +292,6 @@ class AttachmentService:
                 return None
             parts.append(body[start:end])
         return "\n…\n".join(parts) or None
-
-    # -- housekeeping ------------------------------------------------------------------
 
     def _maybe_lifecycle(self, *, force: bool = False) -> None:
         if force or time.monotonic() - self._last_lifecycle > _LIFECYCLE_EVERY_S:

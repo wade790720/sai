@@ -9,11 +9,7 @@ import type { AttachmentsApi } from './useAttachments'
 import type { Chip, EgressRoute } from './model'
 import './attachments.css'
 
-/**
- * The composer's attachment row (RUNTIME-CHAT-003D): one chip per file, its
- * true state in words (never colour alone), remove / retry per chip, and — when
- * an uploaded image would leave this machine — who would receive what.
- */
+/* RUNTIME-CHAT-003D: each chip states its state in words, never colour alone. */
 
 function size(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -129,7 +125,6 @@ export function AttachmentTray({ api }: { api: AttachmentsApi }) {
   const { t } = useTranslation('home')
   return (
     <div className="sai-att">
-      {/* One polite line, rewritten per change — never a stream of announcements. */}
       <span className="sai-att__sr" aria-live="polite">{api.announcement}</span>
       <DeliveryBanner api={api} />
       {api.chips.length > 0 && (

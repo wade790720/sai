@@ -1,10 +1,6 @@
 /**
- * Model picker for an AI engine (RUNTIME-SETTINGS-MODELS-002).
- *
- * A plain list cannot say which models work. Each row here carries what Sai actually
- * observed for that route (provider + model): a successful call, a quota the
- * provider refused, a model it no longer serves — or nothing yet. Sai cannot
- * see a console's free-quota table; it learns a model's state the first time a
+ * RUNTIME-SETTINGS-MODELS-002: each row shows what Sai observed for that route (provider + model).
+ * Sai cannot see a console's free-quota table; it learns a model's state the first time a
  * call (or 「測試連線」) meets it, and remembers it across restarts.
  */
 

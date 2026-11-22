@@ -1,4 +1,4 @@
-"""Instagram "Download your information" archive -> post text for a collection.
+"""Instagram "Download your information" archive to post text for a collection.
 
 Covered: the JSON export (`posts_N.json`, `archived_posts.json`) and the HTML
 export (`posts_N.html`), under `your_instagram_activity/media/` (2024+) or
@@ -145,7 +145,7 @@ def _html_posts(data: bytes, origin: str) -> list[dict[str, Any]]:
         try:
             when: Optional[str] = datetime.strptime(stamp, _HTML_DATE).strftime("%Y-%m-%d %H:%M")
         except ValueError:
-            when = stamp[:60] or None  # a localized date is kept as written, not guessed
+            when = stamp[:60] or None
         posts.append({"text": _clean(row.get("caption")), "time": when, "link": _clean(row.get("link")) or None,
                       "origin": origin})
     return posts
@@ -156,7 +156,7 @@ def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, budget: int, c
         raise InstagramImportError(400, "archive_encrypted", "the zip is password protected")
     limit = min(cap, budget)
     with archive.open(info) as fh:
-        data = fh.read(limit + 1)  # the header's size is not trusted
+        data = fh.read(limit + 1)
     if len(data) > limit:
         raise InstagramImportError(413, "archive_too_large", "a posts file in the zip is larger than Sai accepts")
     return data

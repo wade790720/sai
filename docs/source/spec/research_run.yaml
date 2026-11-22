@@ -1,4 +1,4 @@
-# LIVING-004B — bounded, user-directed Research Run (no search)
+# LIVING-004B: bounded, user-directed Research Run (no search)
 research_run:
   status: implemented
   source_task: LIVING-004B
@@ -24,7 +24,7 @@ research_run:
     timeout today, so none is passed. The run ends TIMED_OUT / TIME_BUDGET with a deterministic, explicitly
     incomplete answer: quote-checked ledger items with this run's [S#], or a localized not-enough-evidence
     message. Model calls are counted when they start; model_usage_refs record COMPLETED or ABANDONED_AT_DEADLINE.
-  reading_switch: "research reads links only when read_now.enabled is on (off under prefer_mock) — the same switch as Read-Now; otherwise READING_DISABLED"
+  reading_switch: "research reads links only when read_now.enabled is on (off under prefer_mock), the same switch as Read-Now; otherwise READING_DISABLED"
   states: "CREATED -> PLANNING -> ACQUIRING -> ANALYZING -> SYNTHESIZING -> COMPLETED | PARTIAL | CANCELLED | TIMED_OUT | FAILED"
   stop_reasons: "URL_LIMIT, MODEL_CALL_LIMIT, TIME_BUDGET, CANCELLED, SOURCE_FAILURE, UNSUPPORTED_CONTENT, MODEL_FAILURE, RUNTIME_RESTART, COMPLETED"
   ledger: >
@@ -32,7 +32,7 @@ research_run:
     external_verification (always NOT_PERFORMED).
     Model-proposed claims checked by check_support against this run's catalog: TEXTUALLY_SUPPORTED_MULTI_GROUP,
     TEXTUALLY_SUPPORTED_SINGLE_SOURCE, TEXTUALLY_CHALLENGED, CONTESTED, INSUFFICIENT, QUOTE_MISMATCH,
-    MODEL_INFERENCE. relation_origin MODEL_DERIVED. There is no VERIFIED state — statuses describe source
+    MODEL_INFERENCE. relation_origin MODEL_DERIVED. There is no VERIFIED state, statuses describe source
     text, not truth. Independence group = registrable publisher domain (approximate suffix list),
     YouTube channel, or Workspace independence_key.
   persistence: "data/research/runs.jsonl, append-only, last row per id wins; no page text; a run left open by a restart becomes FAILED/RUNTIME_RESTART"

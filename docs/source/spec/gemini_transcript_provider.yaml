@@ -1,4 +1,4 @@
-# LIVING-002C-LIVE-003 — Gemini as a model-derived transcript provider
+# LIVING-002C-LIVE-003: Gemini as a model-derived transcript provider
 gemini_transcript_provider:
   status: implemented
   source_task: LIVING-002C-LIVE-003
@@ -10,7 +10,7 @@ gemini_transcript_provider:
   why: >
     The Gemini API accepts a public YouTube URL directly, which is an
     official, documented, keyed capability. What comes back is still a
-    language model's account of what it heard — it can smooth disfluencies,
+    language model's account of what it heard. It can smooth disfluencies,
     drop a passage, or produce a fluent sentence nobody said. Concluding that
     an official transport confers official authority is exactly the mistake
     LIVE-001 corrected for user-supplied files.
@@ -31,7 +31,7 @@ gemini_transcript_provider:
     value: NONE
     reason: >
       Direct YouTube-URL processing is documented and widely reported to
-      drift — a 30-minute video's timestamps running out near 17 minutes,
+      drift, a 30-minute video's timestamps running out near 17 minutes,
       positions off by 5 to 10. A citation pointing confidently at the wrong
       minute is worse than one pointing at the whole transcript. The provider
       does not ask for timestamps and DISCARDS any the model volunteers, so
@@ -43,7 +43,7 @@ gemini_transcript_provider:
       A successful API response is NOT evidence of a complete transcript.
       INCOMPLETE requires a finish reason reporting the output limit; COMPLETE
       requires coverage against a known duration. Without either, UNKNOWN is
-      the correct and final answer — no confidence percentage is invented.
+      the correct and final answer, no confidence percentage is invented.
     observed_live: UNKNOWN (no timestamps means no coverage denominator)
   output_budget:
     max_output_tokens: 65536
@@ -55,7 +55,7 @@ gemini_transcript_provider:
     The documented example shows generation_config.maxOutputTokens; the live
     API rejects it with a 400 naming max_output_tokens. Snake_case is used.
   constraints:
-    - public videos only — private and unlisted are rejected
+    - public videos only. Private and unlisted are rejected
     - preview capability; pricing and limits will change
     - free tier has a finite daily allowance of YouTube hours
   not_mandatory: >

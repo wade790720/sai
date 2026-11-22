@@ -1,6 +1,6 @@
 """The one zh-TW writing-style rule. Every prompt that writes Traditional Chinese for the person appends it.
 
-Models paste English cadence into zh-TW ("這不是失敗——而是…", half-width commas, filler openers).
+Models paste English cadence into zh-TW ("這不是失敗，而是…", half-width commas, filler openers).
 The rule is prompt-only: no post-process rewrites the answer, and quoted source text stays verbatim.
 It only governs style; what an answer may say (grounding, citations, uncertainty) lives in each prompt.
 """

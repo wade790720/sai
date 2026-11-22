@@ -1,20 +1,10 @@
-"""GrowthDelta — what actually changed in the universe (LIVING-001 §8).
+"""GrowthDelta: what actually changed in the universe (LIVING-001 §8).
 
-The UI will eventually want to say "this conversation added 2 concepts and 3
-relations". The honest version of that sentence needs a number that came from
-the writes themselves, not from a model's summary of what it thinks it did.
+The capability layer adds to a GrowthDelta as each write succeeds, so neither
+a failed write nor a write a model only claimed can count.
 
-So a GrowthDelta is never authored. It is accumulated by the capability layer
-as each write succeeds, which means a failed write cannot appear in it and a
-claimed write that never happened cannot either.
-
-    Conversation / Source ──► capability writes ──► GrowthDelta ──► future UI
-
-`concepts_challenged` counts evidence whose stance disagrees with what it
-attaches to. It is separate from `evidence_added` because growth that only
-ever confirms is the failure mode this product is supposed to avoid.
-
-No dashboard is built here.
+`concepts_challenged` is separate from `evidence_added` because growth that
+only ever confirms is the failure this product must avoid.
 """
 
 from __future__ import annotations
@@ -40,11 +30,10 @@ def _utcnow() -> str:
 
 
 class GrowthDelta(BaseModel):
-    """Counts of cognitive change. Additive, never negative.
+    """Counts of cognitive change, never negative.
 
-    Nothing here is a percentage or a score. A maturity number that nobody
-    can derive from the data is the kind of invented metric LIVING-001 §7
-    forbids, and a count is the only claim this layer can actually support.
+    No percentages or scores: LIVING-001 §7 forbids a metric nobody can
+    derive from the data.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -74,9 +63,8 @@ class GrowthDelta(BaseModel):
 class GrowthEvent(BaseModel):
     """One recorded episode of growth, owned by a universe.
 
-    `candidate_ids` is what makes the event checkable: the delta says three
-    things changed, and these are the three rows that changed, in a store
-    that cannot be rewritten.
+    `candidate_ids` names the rows the delta counts, in an append-only store,
+    so the event can be checked.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -122,7 +110,7 @@ class GrowthEventStore:
             for row in rows:
                 try:
                     self._events.append(GrowthEvent.model_validate(row))
-                except Exception:  # noqa: BLE001
+                except Exception:
                     parse_skipped += 1
             self._load_stats = {
                 "total_lines": stats["total_lines"],
@@ -135,7 +123,7 @@ class GrowthEventStore:
             try:
                 line = json.dumps(event.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="growth_event_store",
                     operation="append",
@@ -157,28 +145,18 @@ class GrowthEventStore:
         return events[:limit]
 
     def total_for(self, owner: UniverseRef) -> GrowthDelta:
-        """Everything this universe has grown, summed."""
         total = GrowthDelta()
         for event in self.list(owner=owner, limit=10_000):
             total = total + event.delta
         return total
 
     def for_run(self, owner: UniverseRef, run_id: str) -> Optional[GrowthEvent]:
-        """The event recording a successful growth pass for this exact run,
-        if one exists (LIVING-003-LIVE-003B).
+        """The newest event for this run, the durable "already grown" marker
+        `GrowthService` checks (LIVING-003-LIVE-003B).
 
-        This is the durable "already grown" marker `GrowthService` checks
-        before invoking extraction again: `record_growth()` only ever writes
-        an event when the delta it is closing is non-empty, so a run with no
-        event here has never durably written anything — whether because it
-        was never activated, or because a previous attempt failed before any
-        write landed. Either way, that is a real "not yet grown" state, not
-        a false negative.
-
-        Newest first, matching `list()` — under the normal one-event-per-run
-        invariant there is only ever one match, but a store written before
-        this method existed could hold more than one for the same run_id,
-        and the most recent is the one that should win.
+        `record_growth()` writes an event only for a non-empty delta, so no
+        event means the run never wrote anything. A store from before this
+        method can hold several events for one run_id; the newest wins.
         """
         if not run_id:
             return None

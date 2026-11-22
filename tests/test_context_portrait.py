@@ -20,9 +20,9 @@ from sai.runtime.self_portrait import (
     Section,
     Sentence,
 )
-from tests.test_self_portrait import WS, item, say, stores  # noqa: F401 — the fixture
+from tests.test_self_portrait import WS, item, say, stores
 
-QUESTION = "請推薦一部電影"  # no word in common with anything below
+QUESTION = "請推薦一部電影"
 
 
 def _version(stores: dict[str, Any], sections: tuple[Section, ...]) -> PortraitVersion:
@@ -55,7 +55,7 @@ def _prompt(core: SaiCore, text: str = QUESTION):
     return core.assembler.assemble(SaiRequest(input=text), core.session)
 
 
-def test_the_digest_goes_in_without_a_word_match_in_order_and_without_cites(stores):  # noqa: F811
+def test_the_digest_goes_in_without_a_word_match_in_order_and_without_cites(stores):
     _article(stores)
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     assembled = _prompt(core)
@@ -68,7 +68,7 @@ def test_the_digest_goes_in_without_a_word_match_in_order_and_without_cites(stor
     assert RELEVANCE_LINE in assembled.prompt
 
 
-def test_the_digest_stays_within_1000_characters_dropping_whole_pieces_from_the_end(stores):  # noqa: F811
+def test_the_digest_stays_within_1000_characters_dropping_whole_pieces_from_the_end(stores):
     settled = item(stores, "沉澱", "決策前需要時間沉澱")
     pc = Cite("pc", id=settled.id)
     _version(stores, (Section("sec_a", "h", AUTHOR_SAI, 1, tuple(_s(f"{n:02d}" + "句" * 150 + "。", pc)
@@ -81,21 +81,21 @@ def test_the_digest_stays_within_1000_characters_dropping_whole_pieces_from_the_
     assert all(line.endswith("。") for line in lines)
 
 
-def test_one_long_section_of_the_person_is_cut_to_the_limit(stores):  # noqa: F811
+def test_one_long_section_of_the_person_is_cut_to_the_limit(stores):
     _version(stores, (Section("sec_b", "h", AUTHOR_USER, 1, (), "長" * 1500),))
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     assembled = _prompt(core)
     assert assembled.portrait_used["chars"] == CONTEXT_CHARS and "長" * 999 + "…" in assembled.prompt
 
 
-def test_a_deleted_chat_leaves_the_digest_at_once(stores):  # noqa: F811
+def test_a_deleted_chat_leaves_the_digest_at_once(stores):
     refs = _article(stores)
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     core.delete_thread(refs["msg"].thread_id)
     assert "對話句一" not in _prompt(core).prompt
 
 
-def test_switch_off_leaves_the_digest_out(stores):  # noqa: F811
+def test_switch_off_leaves_the_digest_out(stores):
     _article(stores)
     stores["about_you"].set_setting(WS, PORTRAIT_ENABLED, False)
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
@@ -104,19 +104,18 @@ def test_switch_off_leaves_the_digest_out(stores):  # noqa: F811
     assert RELEVANCE_LINE not in assembled.prompt
 
 
-def test_the_digest_is_not_something_found_for_the_question(stores):  # noqa: F811
+def test_the_digest_is_not_something_found_for_the_question(stores):
     """ADR-110 point 4: with only the digest, the model still answers from its own knowledge."""
     _version(stores, (Section("sec_b", "h", AUTHOR_USER, 1, (), "使用者寫的段落。"),))
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     assembled = _prompt(core)
     assert "使用者寫的段落。" in assembled.prompt and GROUNDING_OWN_KNOWLEDGE in assembled.system
-    # The own-knowledge text says no user data is here, so one more clause names the digest as background only.
     assert GROUNDING_PORTRAIT_BACKGROUND in assembled.system
     stores["about_you"].set_setting(WS, PORTRAIT_ENABLED, False)
     assert GROUNDING_PORTRAIT_BACKGROUND not in _prompt(core).system
 
 
-def test_cite_markers_never_reach_the_digest(stores):  # noqa: F811
+def test_cite_markers_never_reach_the_digest(stores):
     settled = item(stores, "沉澱", "決策前需要時間沉澱")
     pc = Cite("pc", id=settled.id)
     _version(stores, (Section("sec_a", "h", AUTHOR_SAI, 1, (_s("確認句（c1、p3）。", pc), _s("另一句[c1, m2]。", pc),
@@ -126,7 +125,7 @@ def test_cite_markers_never_reach_the_digest(stores):  # noqa: F811
     assert block.splitlines() == ["確認句。", "另一句。", "第三句。"]
 
 
-def test_a_chat_turn_records_that_it_carried_the_digest(stores):  # noqa: F811
+def test_a_chat_turn_records_that_it_carried_the_digest(stores):
     _article(stores)
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     response, _ = core.chat(SaiRequest(input=QUESTION))

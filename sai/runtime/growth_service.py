@@ -1,23 +1,6 @@
-"""Where Live Knowledge Growth is switched on, and where it is contained.
+"""Live Knowledge Growth, switched by `growth.enabled` in config/sai.yaml.
 
-One object owns the candidate store, the growth store, the plane factory and
-the engine, so `SaiCore` gains a field rather than a subsystem. Every entry
-point goes through `run()`, which is the only place that decides whether a
-growth pass happens at all.
-
-FAILURE IS CONTAINED HERE
--------------------------
-A growth pass runs after the person already has their answer. If extraction
-breaks, the answer is still correct and still theirs; losing it because
-cognition fell over would be the worst trade in the product. So `run()`
-catches everything and reports, and the two callers — a conversation turn and
-a source activation — treat a failed pass as a footnote rather than an error.
-
-THE SWITCH
-----------
-`growth.enabled` in config/sai.yaml. Real-usage quality is unknown until it
-has been used, and the person needs to be able to stop automatic growth
-without stopping Sai.
+`run()` is the only entry to a growth pass.
 """
 
 from __future__ import annotations
@@ -63,24 +46,17 @@ from sai.runtime.candidate_recall import (
     retrieve_candidates,
 )
 
-#: LIB-ACTIVATE-GROWTH-GRANT-001: why an activated source was not grown when no Owner grant paid for it.
+#: LIB-ACTIVATE-GROWTH-GRANT-001: the no_change_reason when no Owner grant paid for an activated source.
 GRANT_MISSING = "grant_missing"
 
-#: How much existing material the extractor is shown so it can reuse an id
-#: instead of inventing a second spelling.
 MAX_EXISTING_CONTEXT = 24
 
 
 def growth_enabled_from_config() -> bool:
-    """Default ON for the current single-user mode, OFF the moment it is set.
-
-    A missing key means "not configured", and the product is in real-usage
-    mode where growth is the point — so the default is on. Turning it off is
-    one line in config/sai.yaml.
-    """
+    """True unless config growth.enabled is false. A missing key or an unreadable config means on."""
     try:
         config = load_sai_config() or {}
-    except Exception:  # noqa: BLE001 — an unreadable config must not break startup
+    except Exception:
         return True
     section = config.get("growth")
     if not isinstance(section, dict):
@@ -93,7 +69,7 @@ def conversation_growth_enabled_from_config() -> bool:
     config growth.conversation is true. A missing key means off."""
     try:
         section = (load_sai_config() or {}).get("growth")
-    except Exception:  # noqa: BLE001 — an unreadable config must not break startup
+    except Exception:
         return False
     return isinstance(section, dict) and section.get("conversation") is True
 
@@ -129,33 +105,24 @@ class GrowthService:
         # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
         self.key_resolver: Optional[Callable[[], KeyResolver]] = None
         self.model = model
-        # WORLD-001B: optional — None means "no domain formation wired in
-        # yet", identical in spirit to self.knowledge/self.growth being
-        # optional above (behaviour-identical to pre-WORLD-001B for any
-        # existing caller that does not pass one).
         self.domain_formation = domain_formation
-        # KNOWLEDGE-TRUST-002: content_hash -> the text a turn actually read
-        # (Read-Now store). None: only excerpts in the basis are material.
+        # KNOWLEDGE-TRUST-002: maps a content_hash to the text a turn read (Read-Now store).
+        # None: only excerpts in the basis are material.
         self.material_resolver: Optional[Callable[[Optional[str]], Optional[str]]] = None
-        # RUNTIME-CHAT-003B: attachment basis row -> the excerpt text shown.
+        # RUNTIME-CHAT-003B: maps an attachment basis row to the excerpt text shown.
         self.attachment_resolver: Optional[Callable[[dict[str, Any]], Optional[str]]] = None
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
         self.conversation_enabled = (
             conversation_growth_enabled_from_config() if conversation_enabled is None else bool(conversation_enabled)
         )
-        # LIVING-003-LIVE-003B, then AUDIT-010: the lock covers the whole
-        # "already grown? -> maybe extract -> record" sequence. A fixed stripe
-        # table (same idea as turns.turn_lock) so the table cannot grow with
-        # every run_id. Two different run ids that land on one stripe wait;
-        # the same run_id always takes the same stripe. One process only.
+        # LIVING-003-LIVE-003B, AUDIT-010: one lock per run_id covers check, extract and record.
+        # A fixed stripe table cannot grow with run ids. One process only.
         self._run_locks = [threading.Lock() for _ in range(64)]
         self._claims_lock = threading.Lock()  # OQ-028: one row per explicit proposal
 
     def _lock_for_run(self, run_id: str) -> threading.Lock:
         digest = hashlib.sha256(run_id.encode()).digest()
         return self._run_locks[digest[0] % len(self._run_locks)]
-
-    # -- passes -------------------------------------------------------------
 
     def run(self, growth_input: GrowthInput, *, provider: Optional[str] = None,
             models: Optional[list[str]] = None) -> GrowthOutcome:
@@ -179,7 +146,7 @@ class GrowthService:
             engine = KnowledgeGrowthEngine(plane, router=self.router, model=self.model,
                                            provider=provider, models=models)
             return engine.grow(growth_input, existing=self.existing_context(growth_input.text))
-        except Exception as exc:  # noqa: BLE001 — the caller's flow must survive
+        except Exception as exc:
             return GrowthOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
 
     def from_conversation(
@@ -197,30 +164,15 @@ class GrowthService:
         GROWTH-PROVIDER-BIND-001 (Owner 2026-10-30): `provider` is the provider that
         answered the turn. Growth walks only its chain and never moves to another one.
 
-        Both halves are given to the extractor because a durable idea is
-        usually in the exchange rather than in either message: the person
-        states a constraint and Sai names the principle behind it.
-
-        WORLD-001E.2: structurally idempotent per run_id, same discipline
-        from_activated_source() already had (LIVING-003-LIVE-003B) — a real
-        gap this ticket found: until now, only the source-activation path
-        checked "already grown for this run_id" before extracting again.
-        Under purely synchronous single-call operation that gap was inert
-        (each chat turn gets a fresh run_id), but WORLD-001E.2's background
-        job can legitimately retry/resume the SAME run_id after a crash or
-        a downstream phase failure, and without this check a retry would
-        re-run extraction and could create a second, duplicate Knowledge
-        concept for the same turn. Same per-run_id lock as the source path,
-        so two callers racing on the same run_id cannot both pass the check
-        before either has written (single-process only — see the lock's own
-        docstring in __init__).
+        WORLD-001E.2: idempotent per run_id under the run lock. The background job
+        can retry a run_id after a crash, and a second extraction would duplicate concepts.
         """
         if not self.conversation_enabled:
             return GrowthOutcome(ran=False, no_change_reason="conversation growth is switched off")
         with self._lock_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
             # TRACK-A A3: a partial event (the pass raised mid-apply) is not
-            # "already grown" — extraction runs again; A1 makes re-apply idempotent.
+            # "already grown". Extraction runs again; A1 makes re-apply idempotent.
             if existing is not None and not existing.metadata.get("partial"):
                 return GrowthOutcome(
                     ok=True,
@@ -254,7 +206,7 @@ class GrowthService:
         hash through `material_resolver`); a title-only video by its title and
         channel and nothing else; retrieved Workspace Knowledge by the excerpt
         retrieval returned. Growth still never reads a page as an activated
-        source — the material is only what claims are checked against.
+        source. The material is only what claims are checked against.
         """
         out: list[SourceMaterial] = []
         for b in basis:
@@ -262,8 +214,6 @@ class GrowthService:
             if not ref:
                 continue
             if b.get("attachment"):
-                # The exact excerpt the answer saw, re-read from the immutable
-                # snapshot. Gone (or tampered) -> no material -> nothing grounded.
                 text = (self.attachment_resolver(b) if self.attachment_resolver else None) or ""
                 # RUNTIME-CHAT-003C: an image's OCR stays MODEL_DERIVED text; its
                 # description is an interpretation that grounds nothing.
@@ -314,34 +264,18 @@ class GrowthService:
         no_change_reason "grant_missing": nothing is sent, and it never falls to the normal
         KNOWLEDGE_EXTRACTION routing or to mock. The activation itself is unaffected.
 
-        `source_ref` is provider:external_id — the independence boundary. Two
-        transcript variants of one video share it, so nothing downstream can
-        count them as two agreeing witnesses. Two ingestion RUNS of the same
-        video (different `run_id`) are still legitimate, separately
-        activatable artifacts — that identity question is `source_ref`'s,
-        not this method's.
+        `source_ref` is provider:external_id, the independence boundary: two
+        transcript variants of one video share it and count as one witness.
 
-        LIVING-003-LIVE-003B: structurally idempotent per run_id. One
-        successful pass durably writes a GrowthEvent (`record_growth` only
-        fires when the delta it closes is non-empty); every call after that
-        for the SAME run_id returns that event back — same run_id, model
-        or not, is skipped — without a second model call, second proposal,
-        or second write. The whole check-then-act sequence runs under a
-        per-run_id lock, so two activations racing on the same run_id cannot
-        both pass the check before either has written (single-process only —
-        see the lock's own docstring in `__init__`).
-
-        A run with NO event yet is genuinely "not grown" — whether it was
-        never activated, or a previous attempt failed before anything
-        durable landed — and that is exactly the state a retry should be
-        allowed to run again through this same, ordinary path.
+        LIVING-003-LIVE-003B: idempotent per run_id under the run lock. A run_id
+        with a recorded GrowthEvent returns that event with no second model call.
         """
         provider = (grant or {}).get("provider")
         models = grant_models(grant) if grant else []
         with self._lock_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
             # TRACK-A A3: a partial event (the pass raised mid-apply) is not
-            # "already grown" — extraction runs again; A1 makes re-apply idempotent.
+            # "already grown". Extraction runs again; A1 makes re-apply idempotent.
             if existing is not None and not existing.metadata.get("partial"):
                 return GrowthOutcome(
                     ok=True,
@@ -368,31 +302,20 @@ class GrowthService:
                 provider=provider,
                 models=models,
             )
-            # WORLD-001B: deterministic, zero-extra-model-call domain signals
-            # from the CONCEPT candidates this pass just created — never a
-            # rescan of the raw source text (see domain_formation.py's own
-            # docstring). None means "not wired in" — a no-op, same as
-            # self.knowledge being None elsewhere in this class.
+            # WORLD-001B: domain signals come from this pass's CONCEPT candidates, with no
+            # extra model call and no rescan of the source text.
             if self.domain_formation is not None:
                 self.domain_formation.evaluate_source_growth(outcome, source_ref=source_ref, run_id=run_id)
             return outcome
 
-    # -- reading ------------------------------------------------------------
-
     def existing_context(self, request_text: str) -> list[dict[str, Any]]:
-        """What the extractor is shown so it can say "already have this".
-
-        Candidates first because they are the things most likely to be
-        duplicated, then activated knowledge for the same reason.
-        """
+        """What the extractor is shown so it can say "already have this": candidates, then activated concepts."""
         rows: list[dict[str, Any]] = []
         for candidate in retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
             limit=MAX_EXISTING_CONTEXT,
-            # Recall-biased: a near-match the extractor never sees becomes a
-            # second spelling of an idea it already had.
             min_score=DEDUP_MIN_SCORE,
         ):
             stored = self.candidates.get(candidate.id)
@@ -441,7 +364,7 @@ class GrowthService:
         """Raw candidate rows (including REINFORCEMENT bookkeeping).
 
         Prefer `list_knowledge_nodes` for anything a person sees as Emerging
-        Knowledge — reinforcement records are not Knowledge objects.
+        Knowledge. Reinforcement records are not Knowledge objects.
         """
         kind_enum = CandidateKind(kind) if kind else None
         return [
@@ -454,13 +377,9 @@ class GrowthService:
     def list_knowledge_nodes(
         self, *, status: Optional[str] = None, limit: int = 200
     ) -> list[dict[str, Any]]:
-        """Projected Personal Universe: durable objects only, REJECTED
-        excluded, each carrying its lifecycle (PROVISIONAL / CONFIRMED) and
-        placement — a confirmed object is the same row it always was, just
-        read back after `set_status` moved it forward (see projection.py).
-
-        REINFORCEMENT (and any other growth-event record) stays in the store
-        and in GrowthDelta / GrowthEvent — it does not become a node.
+        """Projected Personal Universe: durable objects only, REJECTED excluded,
+        each with its lifecycle (PROVISIONAL or CONFIRMED) and placement.
+        REINFORCEMENT and other growth-event records never become nodes.
         """
         rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
         live = [c for c in rows if not (c.metadata or {}).get("merged_into")]
@@ -484,8 +403,6 @@ class GrowthService:
             # LIB-IDEAL-004: versions of one document and an old folder ref count once.
             node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
             return node
-        # Growth-event records remain readable for diagnostics, but carry
-        # governable=False so Confirm/Reject never attach to them in UI.
         data = candidate.to_safe_dict()
         data["title"] = project_knowledge_node(candidate, all_candidates=peers)["title"]
         data["display_title"] = data["title"]
@@ -493,19 +410,11 @@ class GrowthService:
         data["growth_history"] = []
         return data
 
-    # -- human decisions ----------------------------------------------------
-    #
-    # Confirm and reject are NOT capabilities. They live here, on the service
-    # the HTTP layer calls for a person, and `CognitivePlane` neither exposes
-    # nor can reach them — the model cannot confirm its own proposal.
-
     def confirm(
         self, candidate_id: str, *, by: str = "user", expected_revision: Optional[int] = None
     ) -> dict[str, Any]:
-        """Governance, not growth: `approve_candidate` is a `set_status` on
-        the existing row (LIVING-003-LIVE-002 rule 8) — it touches no
-        GrowthEvent and adds nothing to GrowthDelta. The returned dict is the
-        same identity the candidate always had, now with lifecycle CONFIRMED."""
+        """LIVING-003-LIVE-002 rule 8: confirming is a `set_status` on the existing
+        row. It writes no GrowthEvent and returns the same identity, now CONFIRMED."""
         self._assert_owned(candidate_id)
         self._assert_governable(candidate_id)
         # KNOWLEDGE-GOV-001: with expected_revision the person confirms exactly
@@ -543,7 +452,6 @@ class GrowthService:
         return self._node(updated)
 
     def _node(self, candidate: KnowledgeCandidate) -> dict[str, Any]:
-        """The projected node a governance response returns, with the same count get_candidate gives."""
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         node = project_knowledge_node(candidate, all_candidates=peers)
         node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
@@ -562,7 +470,6 @@ class GrowthService:
             for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000):
                 if c.status != REJECTED_STATUS and " ".join(str(c.payload.get("canonical_name") or c.title).split()).casefold() == key:
                     return {"candidate": self.get_candidate(c.id), "existing": True}
-            # The same payload shape the plane proposes: a later rename (revise) re-validates it as a Concept.
             concept = Concept(id=f"concept.{_slug(text)}", canonical_name=text, status="CANDIDATE")
             found = self.candidates.append(KnowledgeCandidate(
                 kind=CandidateKind.CONCEPT, owner=self.ref, title=text, payload=concept.model_dump(mode="json"),
@@ -575,13 +482,9 @@ class GrowthService:
         if candidate is None:
             raise KeyError(candidate_id)
         if not candidate.owner.matches(self.ref):
-            # Same discipline as every other scoped read in the runtime: a
-            # foreign-universe object is invisible, not merely unauthorized.
             raise KeyError(candidate_id)
 
     def _assert_governable(self, candidate_id: str) -> None:
-        """Confirm/Reject attach only to Knowledge objects, never to
-        reinforcement / growth-event records."""
         candidate = self.candidates.get(candidate_id)
         if candidate is None or not is_knowledge_node(candidate):
             raise KeyError(candidate_id)

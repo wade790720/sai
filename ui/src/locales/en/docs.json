@@ -30,7 +30,7 @@
     "sourceOfTruth": "Canonical sources",
     "title": "Understand Sai. Then go deeper.",
     "intro": "Sai is a personal cognitive operating system. Start with its purpose, then explore how it works and what has actually been implemented.",
-    "start": "Start with “What is Sai?”",
+    "start": "Start with \"What is Sai?\"",
     "introSource": "Reading guide · based on the existing Sai Handbook; not a specification.",
     "paths": "Choose your next reading step",
     "knowHint": "Purpose, boundaries and the ideas behind Sai.",
@@ -68,7 +68,7 @@
     "consequences": "Consequences",
     "architecture": "Architecture",
     "designed": "Designed structure from SPEC.yaml",
-    "implemented": "Recorded implementation from CURRENT_STATE.json — not live telemetry",
+    "implemented": "Recorded implementation from CURRENT_STATE.json, not live telemetry",
     "stateHeading": "Current state",
     "views": {
       "development": "Development",

@@ -1,4 +1,4 @@
-"""Sai Knowledge Universe — typed data model v0.1."""
+"""Sai Knowledge Universe: typed data model v0.1."""
 
 from __future__ import annotations
 

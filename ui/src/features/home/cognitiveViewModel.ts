@@ -1,17 +1,5 @@
-/**
- * The single adapter between Sai's backend schemas and the UI
- * (PHASE2-FOUNDATION-001 Task E).
- *
- * Components render these view models and never reach into raw run_summary
- * shapes themselves. Backend names stay canonical on the wire; the
- * product-facing vocabulary lives here and nowhere else:
- *
- *   Personal Context    -> You
- *   Workspace Knowledge -> Knowledge
- *   Learned Experience  -> Past experience
- *   Runtime History     -> Trace
- *
- * Absence is never asserted: when a run's history is not COMPLETE, an empty
+/*
+ * PHASE2-FOUNDATION-001 Task E: when a run's history is not COMPLETE, an empty
  * provenance list means "we cannot tell", not "nothing was used", and
  * `historyComplete` carries that distinction to the UI.
  */
@@ -32,7 +20,6 @@ export interface ProvenanceGroup {
 
 export interface CognitiveRunView {
   runId: string
-  /** ok | degraded | error | in_progress | unknown */
   status: string
   provider?: string
   model?: string
@@ -51,7 +38,6 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-/** Personal Context arrives as bare item ids. */
 function mapContext(summary: Record<string, unknown>): ProvenanceItem[] {
   const ids = asArray(summary.personal_context_used).filter(
     (v): v is string => typeof v === 'string',
@@ -66,7 +52,6 @@ function mapContext(summary: Record<string, unknown>): ProvenanceItem[] {
   }))
 }
 
-/** Knowledge arrives as scope-safe structured refs (FOUNDATION-CORR-001 §9). */
 function mapKnowledge(summary: Record<string, unknown>): ProvenanceItem[] {
   return asArray(summary.knowledge_used).map((raw, i) => {
     const ref = (raw ?? {}) as Record<string, unknown>
@@ -76,7 +61,6 @@ function mapKnowledge(summary: Record<string, unknown>): ProvenanceItem[] {
   })
 }
 
-/** Learned Experience arrives as {id, kind, status} refs (MVP-004 §17). */
 function mapMemory(summary: Record<string, unknown>): ProvenanceItem[] {
   return asArray(summary.memory_used).map((raw, i) => {
     const ref = (raw ?? {}) as Record<string, unknown>
@@ -87,7 +71,6 @@ function mapMemory(summary: Record<string, unknown>): ProvenanceItem[] {
   })
 }
 
-/** CASE/PATTERN/PROCEDURE are engineering names; the user sees these. */
 const KIND_LABELS: Record<string, string> = {
   CASE: 'experience',
   PATTERN: 'learning',

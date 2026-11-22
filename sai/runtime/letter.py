@@ -113,7 +113,6 @@ def _sentence(raw: Any, labels: dict[str, str]) -> Optional[dict[str, Any]]:
         return None
     refs = [r for r in dict.fromkeys(raw.get("refs") or []) if isinstance(r, str) and r in labels][:MAX_REFS]
     text = " ".join(raw["text"].split())[:MAX_SENTENCE]
-    # A number the cited labels do not contain is a number the model made up.
     cited = " ".join(labels[r] for r in refs)
     if not text or not refs or any(n not in cited for n in re.findall(r"\d+", text)):
         return None
@@ -166,7 +165,6 @@ def public(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _within(at: Any, since: str, until: str) -> bool:
-    """`until` is exclusive and the next window starts there, so nothing is counted twice."""
     try:
         when = _moment(str(at))
     except (ValueError, OverflowError):
@@ -175,9 +173,6 @@ def _within(at: Any, since: str, until: str) -> bool:
 
 
 def _contradictions(library: Any, since: str, until: str) -> int:
-    """Contradictions the Owner still has to decide (the topic page's list) whose counter became counted in the
-    window. A model can turn old evidence into a counter, so the label's time decides, not the evidence's. Two
-    claims that counter each other hold one counter each and are one contradiction."""
     claims, _integrity = ClaimStore.for_library(library).read()
     supporters: dict[tuple[str, str], set[str]] = {}
     for c in claims:
@@ -193,7 +188,6 @@ def _contradictions(library: Any, since: str, until: str) -> int:
     against = {c.id: {h for e in counters(c) for h in holders(e)} for c in claims}
 
     def other_side(c: Any, e: Any) -> str:
-        # One quote can support several claims; the other side is the one that counters this claim back.
         return min({h for h in holders(e) if c.id in against[h]} or holders(e) or {e.id})
 
     return len({frozenset({c.id, other_side(c, e)})
@@ -202,7 +196,6 @@ def _contradictions(library: Any, since: str, until: str) -> int:
 
 
 def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, since: str, until: str) -> int:
-    """Jobs that finished their work in the window. A chat job whose every phase was switched off did no work."""
     chat = [j for j in cognition_jobs.list_recent(workspace_id=workspace_id, limit=1_000_000)
             if j.status == JOB_SUCCEEDED and any(p.get("status") == PHASE_SUCCEEDED for p in j.phases.values())
             and _within(j.completed_at, since, until)]
@@ -214,7 +207,7 @@ def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, 
 def _count(read: Callable[[], int]) -> Optional[int]:
     try:
         return read()
-    except Exception as exc:  # noqa: BLE001 — a store that cannot be read shows no number, not a false zero or an error page
+    except Exception as exc:
         _log.warning("daily letter count not read: %s", exc)
         return None
 
@@ -251,7 +244,6 @@ def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context
         question = questions[index]
         if question.get("context_id"):
             return public(row)
-        # The title goes to a model even for a candidate (world routing), so the answer stays in the content only.
         item = context_store.create(
             category=PersonalContextCategory.PREFERENCE.value, title=question["text"],
             content=scrub_secrets(f"問：{question['text']}／答：{answer}"),
@@ -275,7 +267,6 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
             return public(today)
         written = [r for r in store.rows(tenant_id) if r.get("status") == WRITTEN]
         since = today["since"] if today else (written[-1]["through"] if written else "")
-        # `until` is exclusive and the next window starts at `through`, so no change is lost or counted twice.
         through = _iso(now)
         found = ChangeLogStore().query(since=since, until=through, tenant_id=tenant_id)
         changes = found["changes"]
@@ -283,8 +274,6 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
                 **tally(since, through)}
         if not changes:
             return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
-        # Counts keep every change. The model only sees a Personal Context change whose item is confirmed
-        # and still active, so a candidate or a deleted title never reaches a prompt or a stored label.
         confirmed = {i.id for i in context}
         rejected = {c.get("subject_id") for c in changes if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
         window = [c for c in changes if c.get("subject_id") not in rejected
@@ -307,14 +296,14 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
             used = {r for p in body["paragraphs"] for s in p for r in s["refs"]}
             used |= {r for s in [body["insight"], *body["questions"]] if s for r in s["refs"]}
             row.update(body, status=WRITTEN, evidence=_evidence(used, window, context))
-        except Exception as exc:  # noqa: BLE001 — a failed letter shows the counts and "not written", never an error page
+        except Exception as exc:
             _log.warning("daily letter not written: %s", exc)
             row["error"] = re.sub(r"\s+", " ", str(exc))[:120] or type(exc).__name__
         return public(store.append(scrub_secrets(row)))
 
 
 def router_writer(router: Any) -> Writer:
-    """One router call. The mock provider echoes its prompt, so its answer is not a letter."""
+    """A Writer that makes one router call. A mock answer counts as no answer."""
     def write(system: str, prompt: str) -> tuple[Optional[str], str, dict[str, Any]]:
         with call_scope(stage="daily_letter"):
             resp = router.generate(prompt, task_type="daily_letter", system=system, capability=Capability.FAST.value,

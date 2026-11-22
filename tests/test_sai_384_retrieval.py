@@ -26,8 +26,6 @@ def world(corpus, fixture):
     return h.build_world(corpus, fixture)
 
 
-# ------------------------------------------------------------ fixture
-
 def test_fixture_names_real_passages_and_questions(corpus, fixture):
     passages = set(corpus["passage_region"])
     assert set(fixture["relevant"]) == {q["id"] for q in corpus["questions"]}
@@ -47,8 +45,6 @@ def test_one_claim_per_passage_whose_quote_finds_its_passage(corpus, world):
         ev = claim["evidence"][0]
         assert ref.locate(ev["quote"], corpus) == ev["passage"], claim["id"]
 
-
-# ------------------------------------------------------------ status rules
 
 def test_rule1_confirmed_is_owner_adopted_not_true(world):
     note, why = h.gate_claim(world["claims"]["clm-stoic-1#P2"], world)
@@ -134,8 +130,6 @@ def test_gate_violations_catch_each_broken_rule(world):
     assert any("candidate shown as owner_adopted" in v for v in lines)
 
 
-# ------------------------------------------------------------ the walk
-
 def _graph(corpus):
     def c(cid, passage):
         return {"id": cid, "name": cid, "description": "", "status": "CANDIDATE",
@@ -154,9 +148,9 @@ def test_walk_reaches_two_steps_attaches_claims_and_gates(corpus, world):
     got = h.semantic_walk({"k1": 0.8, "k4": 0.1, "clm-psych-2#P2": 0.7}, graph, world, floor=0.45)
     assert [s["ref"] for s in got["seeds"]] == ["k1", "clm-psych-2#P2"]
     kinds = [(n["kind"], n["ref"]) for n in got["notes"]]
-    assert ("concept", "k3") in kinds  # two steps out
+    assert ("concept", "k3") in kinds
     assert ("link", "r1") in kinds and ("link", "r2") in kinds
-    assert ("claim", "clm-chess-2#P2") in kinds  # attached by passage
+    assert ("claim", "clm-chess-2#P2") in kinds
     assert {"ref": "clm-psych-2#P2", "reason": "rejected"} in got["excluded"]
     assert h.gate_violations(got["notes"], world) == []
 
@@ -174,8 +168,6 @@ def test_chat_recall_uses_the_production_recall(corpus, world):
     assert any(n["ref"] == "k1" for n in got["notes"])
     assert h.chat_recall("天氣好熱", graph, world, store, owner, back)["notes"] == []
 
-
-# ------------------------------------------------------------ scoring
 
 def test_score_question_counts_evidence_only(corpus, world):
     note, _ = h.gate_claim(world["claims"]["clm-chess-2#P2"], world)
@@ -197,7 +189,7 @@ def test_verdict_uses_the_median_and_needs_three_runs():
     runs = [_run(0.6), _run(0.2), _run(0.7)]
     v = h.arm_verdict(runs, baseline_recall=0.0)
     assert v["median"]["recall"] == 0.6 and v["pass"]
-    assert not h.arm_verdict(runs, baseline_recall=0.6)["pass"]  # must beat chat recall
+    assert not h.arm_verdict(runs, baseline_recall=0.6)["pass"]
     assert h.arm_verdict(runs[:2], 0.0)["blocked"] and not h.arm_verdict(runs[:2], 0.0)["pass"]
     assert not h.arm_verdict([_run(0.6, unrelated=2)] * 3, 0.0)["pass"]
     assert not h.arm_verdict([_run(0.6, violations=1)] * 3, 0.0)["pass"]

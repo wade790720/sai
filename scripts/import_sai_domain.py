@@ -28,12 +28,11 @@ from pathlib import Path
 from typing import Any, NamedTuple, Optional
 
 REPO = Path(__file__).resolve().parents[1]
-# The runtime accepts a read of an original only from a UI origin.
 ORIGIN = "http://localhost:5173"
 RUN_PREFIX = "source.ingest."
 
 sys.path.insert(0, str(REPO))
-from sai.models.secrets import _SECRET_PATTERNS  # noqa: E402  the key shapes the runtime already redacts
+from sai.models.secrets import _SECRET_PATTERNS
 
 _TAIL = r"[A-Za-z0-9_\-]{16,}"
 _LABEL = r"(?:api[_-]?key|secret|passw(?:or)?d|token|密碼|金鑰|密鑰|憑證|令牌)\w*"
@@ -49,7 +48,6 @@ SECRET_RULES = {
     "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "github_token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),
     "private_key_block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    # A label, a colon or equals (half or full width), then 8 or more printable ASCII characters.
     "credential_assignment": re.compile(
         r"(?i)" + _LABEL + r"[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"),
 }
@@ -109,7 +107,6 @@ def load_manifest(manifest: Path, repo: Path = REPO) -> tuple[list[Entry], list[
 
 
 def _decode(entry: Entry) -> str:
-    """A UTF-16 file would hide every rule from a byte-wise scan, so decode it or refuse a file with NUL bytes."""
     raw = entry.file.read_bytes()
     if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         return raw.decode("utf-16", errors="replace")
@@ -119,7 +116,6 @@ def _decode(entry: Entry) -> str:
 
 
 def scan_secrets(entries: list[Entry]) -> list[tuple[str, str]]:
-    """(label, rule name) for each file that matches a rule. Never the matched text."""
     hits = []
     for entry in entries:
         text = _decode(entry)
@@ -149,7 +145,6 @@ def _upload_path(entry: "Entry") -> str:
 
 
 def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
-    """label -> source id, for each entry whose exact bytes are active in its own source folder."""
     found: dict[str, str] = {}
     listed = api(base, "GET", "/v1/library/sources")["sources"]
     hashes: dict[str, Optional[str]] = {}
@@ -158,13 +153,13 @@ def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
         folder = posixpath.dirname(_upload_path(entry))
         for source in listed:
             if source.get("source_folder") != folder or not source.get("active"):
-                continue  # a file still waiting on its card was never imported
+                continue
             sid = source["id"]
             if sid not in hashes:
                 try:
                     hashes[sid] = hashlib.sha256(_request(base, "GET", f"/v1/library/sources/{urllib.parse.quote(sid, safe='')}/original")).hexdigest()
                 except Failure as exc:
-                    if exc.http != 404:  # only "no original stored" means not imported; anything else is a real fault
+                    if exc.http != 404:
                         raise
                     hashes[sid] = None
             if hashes[sid] == want:
@@ -174,7 +169,6 @@ def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
 
 
 def regions(base: str) -> dict[str, str]:
-    """Active region name (display name, else label) -> region id."""
     return {str(d.get("display_name") or d.get("label")): d["id"] for d in api(base, "GET", "/v1/world/domains")["domains"]}
 
 
@@ -185,7 +179,6 @@ def _why(label: str, item: dict[str, Any]) -> str:
 
 
 def import_new(base: str, entries: list[Entry]) -> dict[str, str]:
-    """Upload, release, then the Owner move to the named region. Returns label -> source id."""
     cid = api(base, "POST", "/v1/collections", {"name": "Sai domain import"})["collection"]["id"]
     for entry in entries:
         _request(base, "POST", "/v1/attachments", entry.file.read_bytes(), {
@@ -201,7 +194,7 @@ def import_new(base: str, entries: list[Entry]) -> dict[str, str]:
             continue
         api(base, "POST", f"/v1/library/sources/{urllib.parse.quote(ids[entry.label], safe='')}/region",
             {"region_id": known[entry.domain]})
-    if kept:  # the Owner decides a Personal file on its card; place the rest first so a rerun adds nothing twice
+    if kept:
         raise Failure("not activated: " + ", ".join(_why(e.label, by_path.get(_upload_path(e), {})) for e in kept), 1)
     return ids
 

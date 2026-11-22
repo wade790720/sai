@@ -2,24 +2,19 @@
 /* The v8.4 prototype engine names classes like "ring" and "grow"; they must not become Tailwind utilities. */
 @source not "./features/v84/replica";
 @import "./design/tokens.css";
-/* The class library under the shared controls (ui/src/components): daisyUI with the prefix d-, no daisyUI theme and
-   no JavaScript. `include` lists only the parts in use; without it daisyUI adds global base styles.
-   Dropdown lists and menus use `menu`; daisyUI's `dropdown` has no effect on a list React positions itself. */
+/* Without `include`, daisyUI also adds its global base styles. */
 @plugin "daisyui" {
   prefix: "d-";
   themes: false;
   logs: false;
   include: button, toggle, menu, checkbox, radio, input, textarea, badge, tab, card, link, alert, loading, skeleton;
 }
-/* Every d-* class the shared controls write. Tailwind builds a class only when it has seen the name, and it does
-   not read the 星圖 engine (the `@source not` above), so a class used only in an engine string would have no CSS.
-   This list builds them all, whether or not a React file uses them. design/sharedClasses.test.ts fails when a
-   shared component or an engine string writes a d-* class that is not here. */
+/* Tailwind builds a class only when it has seen the name, and the `@source not` above hides the 星圖 engine's
+   strings, so every d-* class the shared controls write is listed here. design/sharedClasses.test.ts checks it. */
 @source inline("d-alert d-alert-{soft,error} d-badge d-badge-{soft,primary,success,warning,error} d-btn d-btn-{primary,secondary,ghost,error,square} d-card d-card-border d-checkbox d-checkbox-primary d-radio d-radio-primary d-input d-link d-link-{primary,hover} d-loading d-loading-{spinner,xs,sm,md} d-menu d-menu-{active,disabled,focus,title} d-skeleton d-tab d-tabs d-tabs-border d-textarea d-toggle d-toggle-accent");
 @import "./design/components.css";
 @import "./features/home/home.css";
-/* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.
-   Lazy routes must not re-import either sheet and change the cascade order. */
+/* Lazy routes must not import home.css or homeUx.css again: a second import changes the cascade order. */
 @import "./features/home/homeUx.css";
 
 * {
@@ -55,7 +50,7 @@ body {
   background: rgb(var(--sai-sage-rgb) / 0.25);
 }
 
-/* UIUX-FIX-A11Y-001 (T-9): V4 shell landmark and skip link. <main> adds no box: its views stay positioned against .sn-root. */
+/* UIUX-FIX-A11Y-001 (T-9): <main> adds no box, so its views stay positioned against .sn-root. */
 .sn-main {
   display: contents;
 }

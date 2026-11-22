@@ -1,14 +1,8 @@
-"""WORLD-001E.1 — Safe Personal World Reset & Recovery.
+"""WORLD-001E.1: Safe Personal World Reset & Recovery.
 
-Unlike every other WORLD-001 test file in this repo, the stores here are
-constructed with persist=True and a pytest tmp_path, not persist=False.
-PersonalWorldResetService deliberately refuses to operate against
-persist=False stores (see sai/runtime/world_reset.py's own docstring):
-file_path() resolves to a real on-disk path regardless of the persist flag,
-so a persist=False store here would let this reset machinery read/write a
-real file that has nothing to do with the test's in-memory state. Every
-fixture below is fully isolated under tmp_path; none of this ever touches
-the real user's data/context or data/world.
+The stores here use persist=True under tmp_path. PersonalWorldResetService
+refuses persist=False stores, because file_path() resolves to a real on-disk
+path whatever the persist flag says.
 """
 
 from __future__ import annotations
@@ -47,9 +41,8 @@ def _concept(name: str) -> KnowledgeCandidate:
 
 
 def _write_legacy_row(pc: PersonalContextStore, *, item_id: str, workspace_id: str = WORKSPACE) -> None:
-    """Simulates a pre-WORLD-001A row: written directly to the raw JSONL
-    file with NO lifecycle key at all, matching what real code from before
-    that schema change actually produced."""
+    """Writes a pre-WORLD-001A row straight to the JSONL file, with no
+    lifecycle key, as code from before that schema change did."""
     row = {
         "id": item_id,
         "workspace_id": workspace_id,
@@ -125,11 +118,6 @@ def _seed_world_data(stores):
     return w1, w2, d1, d2
 
 
-# =====================================================================
-# 1-6. Reset scope: WORLD cleared, legacy preserved
-# =====================================================================
-
-
 def test_world_self_rows_cleared_legacy_preserved(service, stores):
     w1, w2, _d1, _d2 = _seed_world_data(stores)
     result = service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
@@ -159,7 +147,7 @@ def test_domain_placements_cleared(service, stores):
 
 def test_debug_formation_state_reflects_reset(service, stores):
     """No separate persisted 'formation state' exists beyond the four
-    stores above — GET /v1/world/debug is computed live from them. Proving
+    stores above. GET /v1/world/debug is computed live from them. Proving
     preview() reports zero/legacy-only after reset is the correct
     equivalent check here."""
     _seed_world_data(stores)
@@ -172,11 +160,6 @@ def test_debug_formation_state_reflects_reset(service, stores):
         "domain_placements": 0,
     }
     assert preview.preserve["personal_context_legacy"] == 1
-
-
-# =====================================================================
-# 7-13. Preserved categories
-# =====================================================================
 
 
 def test_knowledge_candidates_preserved(service, stores):
@@ -195,15 +178,13 @@ def test_knowledge_candidates_preserved(service, stores):
 
 def test_confirmed_knowledge_preserved_structurally():
     """reset()/restore() never hold a write-capable reference to
-    WorkspaceKnowledgeStore — only list_sources() (read-only) is ever
+    WorkspaceKnowledgeStore, only list_sources() (read-only) is ever
     called, and only from preview()'s display-only _preserved_counts()."""
     import inspect
 
     from sai.runtime import world_reset
 
     source = inspect.getsource(world_reset)
-    # the only method name from WorkspaceKnowledgeStore's write surface
-    # that could plausibly appear here if this were ever accidentally wired
     for forbidden in ("promote_bundle", "activate_source", ".delete_source"):
         assert forbidden not in source
 
@@ -224,7 +205,7 @@ def test_growth_events_preserved(service, stores):
 
 
 def test_activated_sources_and_provenance_untouched(service, stores):
-    """No source was ever activated in this isolated fixture — the
+    """No source was ever activated in this isolated fixture. The
     strongest available proof here is that WorkspaceKnowledgeStore's file
     is never created/written by a reset at all."""
     _seed_world_data(stores)
@@ -236,7 +217,7 @@ def test_activated_sources_and_provenance_untouched(service, stores):
 
 def test_service_never_references_chat_or_provider_stores():
     """Structural guarantee: chat history (ConversationStore) and provider
-    settings/config are never imported into world_reset.py at all — there
+    settings/config are never imported into world_reset.py at all. There
     is no code path in this module capable of touching them."""
     import inspect
 
@@ -245,11 +226,6 @@ def test_service_never_references_chat_or_provider_stores():
     source = inspect.getsource(world_reset)
     for forbidden in ("ConversationStore", "ProviderSettingsStore", "sai.yaml", "provider_settings"):
         assert forbidden not in source
-
-
-# =====================================================================
-# 14-16. Snapshot / atomicity
-# =====================================================================
 
 
 def test_snapshot_created_before_mutation(service, stores):
@@ -272,7 +248,6 @@ def test_snapshot_failure_aborts_reset(service, stores, monkeypatch):
     with pytest.raises(WorldResetError):
         service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
 
-    # nothing was mutated -- WORLD data still present
     assert stores["cand"].list_all(workspace_id=WORKSPACE) != []
 
 
@@ -287,7 +262,7 @@ def test_reset_failure_recoverable_via_snapshot(service, stores, monkeypatch):
 
     def _flaky_replace(path, content):
         call_count["n"] += 1
-        if call_count["n"] == 3:  # fail partway through the 4 file replaces
+        if call_count["n"] == 3:
             raise OSError("simulated mid-reset failure")
         return real_atomic_replace(path, content)
 
@@ -302,11 +277,6 @@ def test_reset_failure_recoverable_via_snapshot(service, stores, monkeypatch):
     service.restore(snapshot_id=snapshot_id, actor="tester")
     assert len(stores["cand"].list_all(workspace_id=WORKSPACE)) == 2
     assert len(stores["place"].list_all(workspace_id=WORKSPACE)) == 2
-
-
-# =====================================================================
-# 17-19. Restore
-# =====================================================================
 
 
 def test_restore_recreates_reset_state(service, stores):
@@ -343,13 +313,7 @@ def test_repeated_reset_on_empty_world_is_safe(service, stores):
     result2 = service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     assert result2.counts["personal_context_world_owned"] == 0
     assert result2.counts["domain_signals"] == 0
-    # legacy row still untouched after two resets
     assert stores["pc"].get("ctx_legacy0001") is not None
-
-
-# =====================================================================
-# 20. Cross-workspace
-# =====================================================================
 
 
 def test_cross_workspace_reset_blocked(service, stores, tmp_path):
@@ -379,26 +343,15 @@ def test_cross_workspace_restore_blocked(service, stores, tmp_path):
         other_service.restore(snapshot_id=result.snapshot_id, actor="tester")
 
 
-# =====================================================================
-# 23. Typed confirmation
-# =====================================================================
-
-
 def test_typed_confirmation_enforced(service, stores):
     _seed_world_data(stores)
     with pytest.raises(WorldResetError):
         service.reset(actor="tester", confirm="")
     with pytest.raises(WorldResetError):
-        service.reset(actor="tester", confirm="reset")  # case-sensitive, no fuzzy accept
+        service.reset(actor="tester", confirm="reset")
     with pytest.raises(WorldResetError):
         service.reset(actor="tester", confirm="yes")
-    # WORLD data still present after every refusal
     assert len(stores["cand"].list_all(workspace_id=WORKSPACE)) == 2
-
-
-# =====================================================================
-# Persistence safety guard (world_reset.py's own core safety property)
-# =====================================================================
 
 
 def test_refuses_non_persistent_stores():

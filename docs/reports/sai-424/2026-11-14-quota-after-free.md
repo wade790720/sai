@@ -1,4 +1,4 @@
-# SAI-424 — 免費額度結束後的向量與重排
+# SAI-424：免費額度結束後的向量與重排
 
 查詢日：2026-11-14。控制台截圖由 Owner 提供。核准前不改 `config/models.yaml`，不做付費 DashScope 呼叫。
 
@@ -18,7 +18,7 @@
 
 與 repo 註解（`config/models.yaml` 聊天模型 2026-12-14）一致。向量與重排**各自**到期日已確認，不是沿用聊天模型推測。SAI-368 舊文「約 12/17」在 repo 無出處；以控制台 **2026-12-14** 為準。
 
-**Free quota only = ON 的含義：** 額度用完或到期後，供應商拒絕呼叫，不會悄悄計費。Sai 會在 `hybrid_retriever.retrieve()` 收到錯誤後回 `mode: lexical`（`provider_error`），目前畫面不出聲（見 SAI-425）。
+**Free quota only = ON 的含義。**額度用完或到期後，供應商拒絕呼叫，不會悄悄計費。Sai 會在 `hybrid_retriever.retrieve()` 收到錯誤後回 `mode: lexical`（`provider_error`），目前畫面不出聲（見 SAI-425）。
 
 ## 2. 付費價格
 
@@ -74,7 +74,7 @@ Sai 預設 `qwen.base_url` 為國際站（Singapore）：`https://dashscope-intl
 - 暫時關掉這兩個模型的 Free quota only，付費續用雲端直到自架上線；或
 - 接受過渡期字面比對（與 Owner「字面不是替代方案」衝突，不建議當正式方案）。
 
-**不做的選項：** 換別家雲端 embedding／rerank 當長期主路徑。介面雖是 OpenAI 相容，但要重編索引、重量門檻，和做 368 的工作量同量級，卻仍綁雲端。
+**不做的選項。**換別家雲端 embedding／rerank 當長期主路徑。介面雖是 OpenAI 相容，但要重編索引、重量門檻，和做 368 的工作量同量級，卻仍綁雲端。
 
 ## 5. 核准狀態與任務邊界
 

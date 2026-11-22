@@ -1,4 +1,4 @@
-"""LIVING-004C Phase B — governed search inside ResearchRun (MOCK provider only).
+"""LIVING-004C Phase B: governed search inside ResearchRun (MOCK provider only).
 
 The owner-approved rules (ADR-054), end to end through SaiCore: separate
 per-run consent, Workspace permission, the Query Gateway on exact outbound
@@ -34,8 +34,6 @@ pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
 
 class Scripted(_Scripted):
-    """Also answers the privacy-gate grounding check: ALLOW every candidate."""
-
     def generate_request(self, request, **kw):
         if (request.metadata or {}).get("research_stage") == "query_check":
             self.calls.append(("query_check", request.prompt, request.system))
@@ -51,7 +49,7 @@ PAGES = {**TEXTS,
          LEAD_A: ("Lead A", "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields."),
          LEAD_B: ("Lead B", "Pigs are amplifying hosts for Japanese encephalitis virus.")}
 Q1 = {"query": "Japanese encephalitis transmission", "origin": "NORMALIZED"}
-Q2 = {"query": "JEV Culex vector", "origin": "RESEARCH_DERIVED"}  # "vector" is not the person's word
+Q2 = {"query": "JEV Culex vector", "origin": "RESEARCH_DERIVED"}
 
 
 class FakeBrave(S.MockSearchAdapter):
@@ -89,23 +87,20 @@ def _run(core) -> dict:
     return run
 
 
-# ------------------------------------------------------------------ 1-3 consent and scope
-
-
 def test_1_research_without_search_consent_makes_zero_search_calls(tmp_path: Path) -> None:
     brave, router = FakeBrave(), Scripted(plan=_plan(Q1))
     core = _core(tmp_path, brave=brave, router=router)
     _go(core, consent=None)
     run = _run(core)
     assert brave.queries == [] and run["usage"]["search_calls"] == 0 and run["search"]["requested"] is False
-    assert "search_queries" not in next(s for st, _, s in router.calls if st == "plan")  # never asked for queries
+    assert "search_queries" not in next(s for st, _, s in router.calls if st == "plan")
     assert "NO_SEARCH" in run["limitations"]
 
 
 def test_2_consent_without_a_research_trigger_does_nothing(tmp_path: Path) -> None:
     brave = FakeBrave()
     core = _core(tmp_path, brave=brave)
-    _go(core, text="日本腦炎 JEV Culex", key="k-srch-noresearch")  # no instruction, no switch
+    _go(core, text="日本腦炎 JEV Culex", key="k-srch-noresearch")
     assert _runs(core) == [] and brave.queries == []
 
 
@@ -150,11 +145,8 @@ def test_3c_approved_search_runs_within_scope_and_run_budget(tmp_path: Path) -> 
     executed = [r for r in run["search"]["audit"] if r["query"]]
     assert [r["query"] for r in executed][0] == Q1["query"] and executed[0]["source_refs"]
     assert run["search"]["cost"] == pytest.approx(0.025)
-    assert run["usage"]["model_calls"] <= R.BUDGET["max_model_calls"]  # incl. one grounding check
+    assert run["usage"]["model_calls"] <= R.BUDGET["max_model_calls"]
     assert "SEARCH_LEADS_ONLY" in run["limitations"] and "NO_SEARCH" not in run["limitations"]
-
-
-# ------------------------------------------------------------------ 4-6 replay, cancel, failure
 
 
 def test_4_same_turn_retry_repeats_no_search(tmp_path: Path) -> None:
@@ -196,7 +188,7 @@ def test_5b_deadline_abandons_a_slow_search_and_bills_unknown(tmp_path: Path, mo
     finally:
         gate.set()
     time.sleep(0.3)
-    assert _run(core) == run  # the late result changes nothing
+    assert _run(core) == run
     assert resp.metadata["citations"] == []
 
 
@@ -206,11 +198,8 @@ def test_6_provider_failure_is_truthful_partial(tmp_path: Path) -> None:
     run = _run(core)
     assert run["state"] == "PARTIAL" and run["stop_reason"] == "SEARCH_FAILURE"
     assert {r["status"] for r in run["search"]["audit"] if r["query"]} == {"ERROR"}
-    assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]  # the person's own link still works
+    assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
     assert "SEARCH_FAILED" in run["limitations"]
-
-
-# ------------------------------------------------------------------ 7-8 leads are not evidence
 
 
 def test_7_search_results_cite_nothing_without_governed_inclusion(tmp_path: Path) -> None:
@@ -228,13 +217,10 @@ def test_8_historical_ids_are_never_current_evidence(tmp_path: Path) -> None:
     core = _core(tmp_path, router=Scripted(plan=_plan(Q1), answer="Old [S1]."))
     _, thread = _go(core, key="k-srch-old")
     old = _run(core)
-    core.search_adapter = FakeBrave()  # the second run finds nothing
+    core.search_adapter = FakeBrave()
     resp, _ = _go(core, text="幫我研究 日本腦炎 再看一次", key="k-srch-new", thread=thread["id"],
                   research_references=[old["research_run_id"]])
     assert resp.metadata["citations"] == []
-
-
-# ------------------------------------------------------------------ 9 privacy boundary
 
 
 def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
@@ -250,13 +236,13 @@ def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
     CognitivePlane(UniverseRef.for_workspace(WS), candidates=cands, growth=grow, run_id=CONV_RUN).propose_concept(
         canonical_name="Nightjar protocol", provenance={"origin": "USER_STATEMENT", "run_id": CONV_RUN})
     svc = GrowthService(workspace_id=WS, candidates=cands, growth=grow, enabled=True)
-    bad = [{"query": "JEV Kaohsiung marathon", "origin": "RESEARCH_DERIVED"},     # Personal Context
-           {"query": "JEV Heronfield clinic", "origin": "NORMALIZED"},            # Memory
-           {"query": "JEV Nightjar protocol", "origin": "RESEARCH_DERIVED"},      # saved Candidate
-           {"query": "JEV Tainan dengue", "origin": "RESEARCH_DERIVED"},          # a past ResearchRun
-           {"query": "JEV sk-ant-api03-" + "A" * 40, "origin": "USER_ORIGIN"},    # secret
-           {"query": "JEV wade@example.com", "origin": "USER_ORIGIN"},            # email
-           {"query": "JEV Culex", "origin": "SOMETHING"}]                         # no allowed origin
+    bad = [{"query": "JEV Kaohsiung marathon", "origin": "RESEARCH_DERIVED"},
+           {"query": "JEV Heronfield clinic", "origin": "NORMALIZED"},
+           {"query": "JEV Nightjar protocol", "origin": "RESEARCH_DERIVED"},
+           {"query": "JEV Tainan dengue", "origin": "RESEARCH_DERIVED"},
+           {"query": "JEV sk-ant-api03-" + "A" * 40, "origin": "USER_ORIGIN"},
+           {"query": "JEV wade@example.com", "origin": "USER_ORIGIN"},
+           {"query": "JEV Culex", "origin": "SOMETHING"}]
     brave = FakeBrave()
     core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(*bad, Q1)), growth=svc)
     core.personal_context.create(category="GOAL", title="Kaohsiung marathon", content="Training for Kaohsiung marathon",
@@ -269,7 +255,7 @@ def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
                               "request": "Tainan dengue outbreak 2024", "sources": []})
     _go(core, key="k-srch-priv")
     run = next(r for r in _runs(core) if r["client_turn_id"] == "k-srch-priv")
-    assert brave.queries == [Q1["query"]]  # only the clean translation left Sai
+    assert brave.queries == [Q1["query"]]
     refused = [r["error_code"] for r in run["search"]["audit"] if r["status"] == "REFUSED"]
     assert refused.count("GATEWAY_PRIVATE_TERM") >= 3 and "GATEWAY_SECRET" in refused
     assert "GATEWAY_PERSONAL_DATA" in refused and "GATEWAY_BAD_ORIGIN" in refused
@@ -298,9 +284,6 @@ def test_9b_attachment_body_terms_never_leave(tmp_path: Path) -> None:
                                                               "_client_turn_id": "k-srch-att",
                                                               "_search_consent": GRANT}))
     assert brave.queries == [Q1["query"]]
-
-
-# ------------------------------------------------------------------ 10-12 reading, ADR-049, accounting
 
 
 def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:
@@ -332,7 +315,7 @@ def test_12_search_spend_is_separate_from_model_usage(tmp_path: Path) -> None:
     _go(core, key="k-srch-acct")
     run = _run(core)
     assert run["usage"]["search_calls"] == 2 and run["search"]["cost"] == pytest.approx(0.01)
-    assert "cost" not in json.dumps(run["model_usage_refs"])  # search spend never in model usage
+    assert "cost" not in json.dumps(run["model_usage_refs"])
     assert core.search_budget.spent() == pytest.approx(0.01)
     assert all(r.get("outcome") for r in run["model_usage_refs"])
 
@@ -345,9 +328,6 @@ def test_monthly_ceiling_stops_search_before_sending(tmp_path: Path) -> None:
     assert brave.queries == [] and _run(core)["search"]["refused"] == "MONTHLY_BUDGET"
 
 
-# ------------------------------------------------------------------ storage policy (Brave §3(b))
-
-
 def test_unfetched_leads_titles_and_ranks_are_never_persisted(tmp_path: Path) -> None:
     import os
 
@@ -358,12 +338,9 @@ def test_unfetched_leads_titles_and_ranks_are_never_persisted(tmp_path: Path) ->
     _go(core, key="k-srch-store")
     roots = [tmp_path, Path(os.environ["SAI_ROOT"])]
     blob = "".join(f.read_text("utf-8", errors="ignore") for r in roots for f in r.rglob("*") if f.is_file())
-    assert "unfetched-sentinel" not in blob  # a Brave result URL Sai never fetched
-    assert LEAD_A in blob  # the page Sai fetched itself is a Source
+    assert "unfetched-sentinel" not in blob
+    assert LEAD_A in blob
     assert '"rank"' not in blob
-
-
-# ------------------------------------------------------------------ HTTP
 
 
 def test_http_consent_sanitizing_and_settings(monkeypatch, tmp_path: Path) -> None:
@@ -384,14 +361,12 @@ def test_http_consent_sanitizing_and_settings(monkeypatch, tmp_path: Path) -> No
         view = json.loads(urllib.request.urlopen(urllib.request.Request(f"{base}/v1/settings/research-search",
                                                                         headers=h), timeout=10).read())
         assert view["workspace_allowed"] is False and view["available"] is False
-        # the variable NAME is shown so the owner knows where the key goes; no key value ever is
         assert view["key_env"] == "BRAVE_SEARCH_API_KEY" and not any(
             str(v).startswith(("tvly-", "sk-", "BSA")) for v in view.values())
         assert _post(f"{base}/v1/settings/research-search", {"workspace_allowed": True}, origin="https://evil.example")[0] == 403
         status, view = _post(f"{base}/v1/settings/research-search", {"workspace_allowed": True})
         assert status == 200 and view["workspace_allowed"] is True and view["available"] is True
         assert view["max_searches_per_run"] == 5 and view["monthly_budget"] == 5.0 and view["budget_unit"] == "usd"
-        # a client cannot smuggle an internal consent; only the top-level field counts
         _post(f"{base}/v1/chat", {"input": "幫我研究 日本腦炎 JEV Culex", "client_turn_id": "k-http-srch-1",
                                   "metadata": {"_search_consent": GRANT, "search_consent": GRANT}})
         assert brave.queries == []
@@ -400,9 +375,6 @@ def test_http_consent_sanitizing_and_settings(monkeypatch, tmp_path: Path) -> No
         assert status == 200 and brave.queries and body["response"]["metadata"]["research"]["search"]["calls"] >= 1
     finally:
         httpd.shutdown()
-
-
-# ------------------------------------------------------------------ UI (static)
 
 
 def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
@@ -415,9 +387,9 @@ def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
     assert zh["search"]["existing"] == "只用現有資料" and en["search"]["web"] == "Allow web search this run"
     panel = (root / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
     assert 'role="radiogroup"' in panel and "searchStatus?.available" in panel
-    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+    # V4-M1: SaiHome's conversation logic lives in useConversation.ts.
     home = (root / "features" / "home" / "useConversation.ts").read_text("utf-8")
-    assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home  # consumed at send
+    assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home
     common = [json.loads((root / "locales" / loc / "common.json").read_text("utf-8"))["settings"]["webSearch"]
               for loc in ("zh-TW", "en")]
     assert set(common[0]) == set(common[1])

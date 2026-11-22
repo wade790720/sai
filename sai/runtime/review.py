@@ -1,7 +1,7 @@
-"""Self Review — evidence-based observation about past runs (MVP-005).
+"""Self Review: evidence-based observation about past runs (MVP-005).
 
 A SelfReviewRecord is what Sai concluded from inspecting its own trustworthy
-Runtime History/Outcome/Memory evidence — kept separate from all of:
+Runtime History/Outcome/Memory evidence, kept separate from all of:
   RuntimeEvent (sai.runtime.stream)   = what execution did
   OutcomeRecord (sai.runtime.outcome) = how the user judged a run
   MemoryRecord (sai.runtime.memory)   = reusable learned experience
@@ -49,9 +49,6 @@ class SelfReviewRecord:
     created_at: str = field(default_factory=_utcnow)
     source_run_ids: list[str] = field(default_factory=list)
     outcome_ids: list[str] = field(default_factory=list)
-    # One of sai.runtime.self_review's deterministic review classes
-    # (REPEATED_FAILURE|ROUTING_ISSUE|CONTEXT_ISSUE|WORKFLOW_PATTERN), or
-    # None when review_status is SKIPPED/INSUFFICIENT_EVIDENCE.
     review_type: Optional[str] = None
     observation: str = ""
     evidence: dict[str, Any] = field(default_factory=dict)
@@ -85,16 +82,12 @@ def _row_to_record(row: dict[str, Any]) -> Optional[SelfReviewRecord]:
             review_status=str(row["review_status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
 class SelfReviewStore:
-    """Append-oriented, JSONL-backed SelfReviewRecord store. No DB, no rewrite.
-
-    A review is a historical record of reasoning, not a workflow item — it
-    has no status-transition seam (unlike AdjustmentProposal).
-    """
+    """Append-oriented, JSONL-backed SelfReviewRecord store. No DB, no rewrite."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
@@ -133,14 +126,13 @@ class SelfReviewStore:
             }
 
     def append(self, record: SelfReviewRecord) -> SelfReviewRecord:
-        # AUDIT-CORR-001 F04: persist BEFORE publishing to the in-memory index.
-        # Mutating RAM first meant a failed durable write left the record
-        # readable until restart and gone afterwards - two truths at once.
+        # AUDIT-CORR-001 F04: persist before publishing to the in-memory index, so a
+        # failed write never leaves a record readable until restart and gone after.
         if self._persist:
             try:
                 line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="review_store", operation="append", path_category="reviews", cause=exc
                 ) from exc

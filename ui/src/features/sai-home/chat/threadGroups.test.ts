@@ -11,7 +11,6 @@ const th = (id: string, updated: Date | string, title = id): ConversationThread 
   status: 'ACTIVE',
 })
 
-// Local time on purpose: groups follow the user's own midnight.
 const NOW = new Date(2026, 9, 23, 15, 0, 0)
 const at = (dayOffset: number, h = 0, m = 0, s = 0, ms = 0) => new Date(2026, 9, 23 - dayOffset, h, m, s, ms)
 const keysOf = (groups: ReturnType<typeof groupThreads>) =>

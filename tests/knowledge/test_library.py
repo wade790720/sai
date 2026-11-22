@@ -106,7 +106,7 @@ def test_region_groups_counts_and_search(tmp_path: Path):
     assert (detail["primary_region"], detail["also_in"]) == (None, [])
     assert detail["source_folder"] == "課/週/章"
     loose = next(item for path, item in staged.items() if path.endswith("loose.html"))
-    assert library.page(f"source.ingest.{loose['run_id']}")["source_folder"] == "outer"  # the dropped folder
+    assert library.page(f"source.ingest.{loose['run_id']}")["source_folder"] == "outer"
     assert all("domain" not in row and "topic" not in row and row["v"] == 2 for row in _rows(library))
 
 
@@ -120,7 +120,6 @@ def test_owner_row_survives_a_later_sai_row_and_old_rows_load(tmp_path: Path):
     library.on_staged(type("Run", (), {"artifact_dir": str(library.staging_root / item["run_id"])})(), workspace_id=WS)
     assert [row for row in _rows(library) if row["source_id"] == source_id] == owned
 
-    # A version-1 row (no `v`, with a domain and a topic) still loads; its names classify nothing.
     append_jsonl_line(library.file, json.dumps({
         "source_id": source_id, "domain": "被蓋掉", "topic": "被蓋掉", "by": "sai",
         "at": "2026-10-26T00:00:00+00:00", "reason": "late",
@@ -153,7 +152,7 @@ def test_a_source_from_a_conversation_says_so_from_its_own_envelope(tmp_path: Pa
         library.add(source)
     assert library.page(noted.id)["original"] == {"uri": None, "location": "CONVERSATION"}
     assert library.page(filed.id)["original"] == {"uri": None, "location": "LOCAL_FILE"}
-    assert all(set(row) <= {"v", "source_id", "by", "at", "reason"} for row in _rows(library))  # nothing classifies the row
+    assert all(set(row) <= {"v", "source_id", "by", "at", "reason"} for row in _rows(library))
 
 
 def test_domain_placement_concept_and_citations(tmp_path: Path):
@@ -190,7 +189,6 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     detail = library.page(via.id)
     assert [item["title"] for item in detail["concepts"]] == ["定價概念"]
     assert [item["title"] for item in detail["candidates"]] == ["一則證據"]
-    # Owner 2026-10-28: a relation shows as two readable names and a type.
     candidates.append(KnowledgeCandidate(
         kind=CandidateKind.RELATION, owner=UniverseRef.for_workspace(WS), source_refs=[via.id],
         title="concept.三步驟週期 RELATED_TO concept.漏斗",
@@ -239,7 +237,7 @@ def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch)
         thread_id="t", role="assistant", content="答", workspace_id=WS,
         metadata={"citations": [{"source_id": note}], "post_turn_basis": [{"source_ref": note}]},
     )
-    library.list_sources()  # the document index is cached per shelf state; this request builds it
+    library.list_sources()
 
     reads: dict[str, int] = {}
     real = library_module.read_jsonl_safe
@@ -423,7 +421,7 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         status, still = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('獨特全文標記')}")
         assert status == 200 and still["count"] == 1
         reasons = [row["reason"] for row in _rows(core.library) if row["source_id"] == source_id]
-        assert reasons == ["intake"]  # promote adds no row: the region is read, not copied
+        assert reasons == ["intake"]
 
         status, missing = _post(f"{base}/v1/library/sources/{source_id}/region", {"region_id": "dom_none"})
         assert status == 404 and missing["error"] == "region_not_found"
@@ -448,7 +446,7 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         assert status == 404 and hidden == {"ok": False, "error": "not_found"}
         assert WS not in json.dumps(hidden)
         status, _abroad = _post(f"{base}/v1/library/sources/{source_id}/region", {"region_id": domain.id})
-        assert status == 400  # this foreign view has no region store at all
+        assert status == 400
         assert _rows(other) == []
     finally:
         httpd.shutdown()
@@ -472,7 +470,7 @@ def test_inventory_after_an_interruption_stages_each_file_once(monkeypatch, tmp_
 
     def killed_at_three(request, **kwargs):
         if len(calls) == 3:
-            (staging / request.run_id).mkdir(parents=True)  # the killed file left a half-written folder
+            (staging / request.run_id).mkdir(parents=True)
             (staging / request.run_id / "normalized.txt").write_text("half", encoding="utf-8")
             raise KeyboardInterrupt
         calls.append(request.run_id)
@@ -678,7 +676,6 @@ def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp
         )
         message.created_at = f"2026-11-{i + 1:02d}T00:00:00+00:00"
     conversations.update_thread(gone.id, status="DELETED")
-    # Not counted, not listed: a question, an answer citing something else, an answer in another Workspace.
     conversations.append_message(thread_id=thread.id, role="user", content="問", workspace_id=WS,
                                  metadata={"citations": [{"source_id": src.id}]})
     conversations.append_message(thread_id=thread.id, role="assistant", content="別的", workspace_id=WS,
@@ -696,7 +693,6 @@ def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp
     assert rows[0] == {"thread_id": thread.id, "message_id": rows[0]["message_id"], "title": "定價的對話",
                        "created_at": "2026-11-24T00:00:00+00:00", "deleted": False}
     assert "content" not in rows[0]
-    # The full list matches the count; a deleted thread's answer is listed without its title.
     full = library._cited_rows(library._answers_citing(src.id))
     assert len(full) == page["citation_count"]
     assert full[-1] == {"thread_id": gone.id, "message_id": full[-1]["message_id"], "title": "",

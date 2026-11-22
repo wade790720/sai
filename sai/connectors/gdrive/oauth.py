@@ -4,16 +4,16 @@
                                                                         │
                                               refresh token ─► .env.local only
 
-A Desktop-app OAuth client the Owner creates in their own Google Cloud
-project. Authorization code + PKCE (S256) + a one-time `state`; the redirect
-is loopback, so nothing is exposed beyond this machine.
+The Owner creates a Desktop-app OAuth client in their own Google Cloud
+project. Sign-in uses an authorization code with PKCE (S256) and a one-time
+`state`, and the redirect is loopback.
 
-Scope is `drive.file` only: Sai can open exactly the files the person picks in
-Google Picker, nothing else in their Drive.
+Scope is `drive.file`, so Sai opens only the files the person picks in Google
+Picker.
 
-Only the refresh token is persisted, in `.env.local` beside the model keys.
-The access token lives in memory. Neither is ever logged or returned, except
-the short-lived access token the Picker itself needs (see `picker_session`).
+Only the refresh token is persisted, in `.env.local`. The access token lives
+in memory. Neither is logged or returned, except the short-lived access token
+the Picker needs (`picker_session`).
 """
 
 from __future__ import annotations
@@ -43,12 +43,11 @@ API_KEY_ENV = "GOOGLE_DRIVE_API_KEY"
 APP_ID_ENV = "GOOGLE_DRIVE_APP_ID"
 
 STATE_TTL_S = 600
-# Refresh a minute early so a token never expires mid-request.
 _EXPIRY_MARGIN_S = 60
 
 
 class DriveError(RuntimeError):
-    """Every Drive connector failure: a stable `code` and a hint a person can act on."""
+    """A Drive connector failure with a stable `code` and a `hint` a person can act on."""
 
     def __init__(self, code: str, message: str, *, hint: str = "", status: int = 400) -> None:
         super().__init__(redact(message))
@@ -67,8 +66,8 @@ def _pkce_pair() -> tuple[str, str]:
 
 
 class DriveOAuth:
-    """Connect, keep an access token fresh, disconnect. Thread-safe: the
-    runtime serves each request on its own thread."""
+    """Connect, refresh the access token and disconnect. Thread-safe, because
+    the runtime serves each request on its own thread."""
 
     def __init__(
         self,
@@ -81,10 +80,8 @@ class DriveOAuth:
         self._clock = clock
         self._timeout = timeout
         self._lock = threading.Lock()
-        self._pending: dict[str, tuple[str, str, float]] = {}  # state -> (verifier, redirect_uri, expires)
+        self._pending: dict[str, tuple[str, str, float]] = {}
         self._access: Optional[tuple[str, float]] = None
-
-    # -- status -------------------------------------------------------------
 
     def configured(self) -> bool:
         return bool(get_api_key(CLIENT_ID_ENV) and get_api_key(CLIENT_SECRET_ENV))
@@ -96,15 +93,13 @@ class DriveOAuth:
         return bool(get_api_key(API_KEY_ENV) and get_api_key(APP_ID_ENV))
 
     def status(self) -> dict[str, Any]:
-        """Booleans only — never a value."""
+        """Setup and connection flags and the scope, never a secret value."""
         return {
             "configured": self.configured(),
             "picker_configured": self.picker_configured(),
             "connected": self.connected(),
             "scope": SCOPE,
         }
-
-    # -- connect ------------------------------------------------------------
 
     def begin(self, redirect_uri: str) -> str:
         if not self.configured():
@@ -128,7 +123,8 @@ class DriveOAuth:
                 "state": state,
                 "code_challenge": challenge,
                 "code_challenge_method": "S256",
-                # offline + consent: Google returns a refresh token every time.
+                # Google returns a refresh token only with access_type=offline,
+                # and on a repeat sign-in only with prompt=consent.
                 "access_type": "offline",
                 "prompt": "consent",
             }
@@ -157,8 +153,6 @@ class DriveOAuth:
         upsert_env_local(REFRESH_TOKEN_ENV, refresh)
         self._remember(data)
 
-    # -- use ----------------------------------------------------------------
-
     def access_token(self) -> str:
         with self._lock:
             if self._access and self._access[1] > self._clock():
@@ -170,7 +164,7 @@ class DriveOAuth:
             data = self._token({"grant_type": "refresh_token", "refresh_token": refresh})
         except DriveError as exc:
             if exc.code == "invalid_grant":
-                # Revoked at Google's side: the local token is dead, so stop claiming "connected".
+                # Google answers invalid_grant for a revoked or expired refresh token.
                 remove_env_local(REFRESH_TOKEN_ENV)
                 raise DriveError("not_connected", "Google revoked this connection", hint="connect it again in Settings", status=409) from exc
             raise
@@ -178,7 +172,8 @@ class DriveOAuth:
 
     def picker_session(self) -> dict[str, str]:
         """What the browser-side Google Picker needs. The access token is
-        short-lived and drive.file-scoped; the refresh token never leaves."""
+        short-lived and drive.file-scoped, and the refresh token never leaves
+        the server."""
         if not self.picker_configured():
             raise DriveError(
                 "picker_not_configured",
@@ -192,7 +187,7 @@ class DriveOAuth:
         }
 
     def disconnect(self) -> dict[str, Any]:
-        """Revoke at Google, then forget locally — the local delete happens even
+        """Revoke at Google, then forget locally. The local delete happens even
         when the revoke call fails, and the answer says which happened."""
         refresh = get_api_key(REFRESH_TOKEN_ENV)
         revoked = False
@@ -210,8 +205,6 @@ class DriveOAuth:
             "removed_locally": bool(refresh),
             "hint": "" if revoked or not refresh else "also remove Sai at https://myaccount.google.com/permissions",
         }
-
-    # -- internals ----------------------------------------------------------
 
     def _token(self, form: dict[str, str]) -> dict[str, Any]:
         body = {

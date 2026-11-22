@@ -1,8 +1,6 @@
 """RESEARCH-GROUNDING-PARSE-001.
 
-The 2026-10-31 isolated live run (scratch root, Groq openai/gpt-oss-120b)
-stored model_usage_refs for query_check but not the model text. The shapes
-below are the ones the ticket names. A count that does not match, or text
+The shapes below are the ones the ticket names. A count that does not match, or text
 with no verdicts, still returns None.
 """
 
@@ -35,7 +33,6 @@ def test_verdicts_string_parses() -> None:
 
 
 def test_text_whose_first_brace_is_not_the_verdict_object_parses() -> None:
-    # parse_json takes the first '{' through the last '}' and this does not load.
     raw = '<think>{"note": 1}</think>\n{"verdicts": ["ALLOW", "REJECT"]}'
     assert parse_json(raw) is None
     assert parse_verdicts(raw, N) == [True, False]
@@ -46,7 +43,6 @@ def test_wrong_count_and_garbage_stay_closed() -> None:
     assert parse_verdicts(parse_json('{"verdicts": ["ALLOW"]}'), N) is None
     assert parse_verdicts(parse_json('{"verdicts": ["MAYBE", "ALLOW"]}'), N) is None
     assert parse_verdicts("not json", N) is None
-    # a verdicts field with the wrong count is not rescued by nearby words
     raw = 'ALLOW REJECT\n{"verdicts": ["ALLOW"]}'
     assert parse_verdicts(raw, N) is None
 

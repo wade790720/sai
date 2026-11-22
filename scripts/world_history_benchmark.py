@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 WS = "workspace.local-default"
-ORIGIN = "http://localhost:5173"  # a header the runtime's origin check accepts; nothing connects to it
+ORIGIN = "http://localhost:5173"
 
 
 def _ms(start: float) -> float:
@@ -70,12 +70,10 @@ def breakdown(root: Path) -> dict:
 
 
 def http(base: str, runs: int, out: Path | None) -> list[dict]:
-    # The route writes today's snapshot, so never aim it at the Owner runtime.
     if urllib.parse.urlsplit(base).port in (8787, 80, 443, None):
         raise SystemExit(f"refusing {base}: point --base at an isolated runtime")
     results, body = [], b""
     for _ in range(runs):
-        # Asks for gzip the way a browser does; `bytes` is what crossed the wire.
         req = urllib.request.Request(base.rstrip("/") + "/v1/world/history",
                                      headers={"Origin": ORIGIN, "Accept-Encoding": "gzip"})
         t = time.perf_counter()

@@ -30,7 +30,6 @@ def _claim(cid, text, **kw):
             "merged": [], "modality": kw.get("modality", "asserted"), "ambiguous": kw.get("ambiguous")}
 
 
-# -- 1. a because on a concept id -------------------------------------------------------------
 
 def test_a_because_on_a_concept_is_ignored_and_a_rerun_does_not_crash(tmp_path):
     library, _s, sid = _long_source(tmp_path)
@@ -40,14 +39,13 @@ def test_a_because_on_a_concept_is_ignored_and_a_rerun_does_not_crash(tmp_path):
         claim = next(line.split(" | ")[0] for line in prompt.splitlines() if " | claim | " in line)
         return {"because": [{"claim": concept, "reasons": [claim]}, {"claim": claim, "reasons": [concept]}]}
 
-    for _ in range(2):  # the second run reuses the stored consolidate answer
+    for _ in range(2):
         result = understand.extract(library, Router(consolidate=answer), sid)
         assert result["ok"] and result["consolidated"]
         assert all(not c["because"] or all(".c" in b for b in c["because"]) for c in result["claims"])
     assert not understand._RUNNING
 
 
-# -- 2. an answer with neither list --------------------------------------------------------------
 
 @pytest.mark.parametrize("body", [{"result": {"concepts": [], "claims": [{"id": "a1", "text": "x"}]}},
                                   {"answer": "sorry"}, {}])
@@ -58,7 +56,7 @@ def test_an_answer_with_no_concepts_or_claims_fails_and_is_asked_again(tmp_path,
     assert first["partial"] and first["windows_failed"]
     router.calls.clear()
     understand.extract(library, router, sid)
-    assert router.calls  # asked again, never reused
+    assert router.calls
 
 
 def test_an_explicit_empty_part_is_a_valid_answer(tmp_path):
@@ -67,7 +65,6 @@ def test_an_explicit_empty_part_is_a_valid_answer(tmp_path):
     assert result["windows_failed"] == [] and not result["partial"]
 
 
-# -- 3. numbers in other notations ------------------------------------------------------------------
 
 @pytest.mark.parametrize("a,b", [("fed every 12 h", "fed every 24 hours"), ("a 12-hour feed", "a 24-hour feed"),
                                  ("ratio 1:2", "ratio 1:5"), ("12–18 小時", "12–24 小時"), ("每十二小時", "每二十四小時"),
@@ -106,7 +103,6 @@ def test_a_concept_merge_keeps_both_definitions(tmp_path, d12, d24):
     assert d12 in shown and d24 in shown
 
 
-# -- 4. a failed run does not hide a good one -------------------------------------------------------
 
 def test_a_failed_run_does_not_hide_the_last_good_result(tmp_path):
     library, _s, sid = _long_source(tmp_path)
@@ -121,12 +117,11 @@ def test_a_failed_run_does_not_hide_the_last_good_result(tmp_path):
     assert shown["at"] == good["at"] and shown["claims"]
     assert shown["newer_failed"] == {"at": failed["at"], "error": "windows_failed"}
     rows = [json.loads(line) for line in understand.store_file(library).read_text(encoding="utf-8").splitlines()]
-    assert sum(1 for r in rows if r["type"] == "result") == 2  # the failed run stays as a record
+    assert sum(1 for r in rows if r["type"] == "result") == 2
     understand.extract(library, Router(), sid, force=True)
     assert understand.saved(library, sid)["newer_failed"] is None
 
 
-# -- 5. a merge keeps the absorbed claim's reasons and marks -------------------------------------
 
 def test_a_merge_keeps_because_modality_and_ambiguity():
     claims = [_claim("w0.c1", "Same claim."),
@@ -141,14 +136,13 @@ def test_a_merge_keeps_because_modality_and_ambiguity():
     assert merged["ambiguous"] == "unclear subject | two readings"
 
 
-# -- 6. thinking off when the route names no model -----------------------------------------------
 
 def test_thinking_off_resolves_the_model_the_router_will_use():
     router = SimpleNamespace(providers={"qwen": SimpleNamespace(model="qwen3.8-max"),
                                         "other": SimpleNamespace(model="qwen-plus")})
     assert understand.thinking_off("qwen", None, router)
     assert not understand.thinking_off("qwen", None, SimpleNamespace(providers={"qwen": SimpleNamespace(model="qwen-max")}))
-    assert understand.thinking_off("qwen", None, None)  # unknown model on Qwen: send thinking off
+    assert understand.thinking_off("qwen", None, None)
     assert not understand.thinking_off("other", None, router)
 
 
@@ -168,7 +162,6 @@ def test_a_run_with_no_model_records_the_model_used(tmp_path):
     assert router.extra == {"enable_thinking": False}
 
 
-# -- 7. JSON is read from the first { -----------------------------------------------------------------
 
 def test_json_is_read_from_the_first_brace_only():
     assert understand._json('Sure: {"pairs": []} and also {"pairs": [1]}') == {"pairs": []}
@@ -176,7 +169,6 @@ def test_json_is_read_from_the_first_brace_only():
     assert understand._json("no json here") is None
 
 
-# -- the run guard is released on every path ------------------------------------------------------------
 
 def test_the_guard_is_released_after_an_error(tmp_path, monkeypatch):
     library, _s, sid = _long_source(tmp_path)

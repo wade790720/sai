@@ -1,4 +1,4 @@
-"""LIVING-004D — static UI checks: bilingual copy for every new code, the
+"""LIVING-004D, static UI checks: bilingual copy for every new code, the
 evidence view's accessibility contract, and a preview that can never save."""
 
 from __future__ import annotations
@@ -48,9 +48,8 @@ def test_every_new_code_has_zh_and_en_copy() -> None:
 
 def test_evidence_view_is_keyboard_and_screen_reader_friendly() -> None:
     src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
-    # The preview is the shared Dialog: it is a named modal, Escape closes it and the focus goes back on close.
     assert "aria-expanded" in src and "<Dialog open onClose={onClose} title=" in src and 'aria-live="polite"' in src
-    assert ".focus()" in src  # evidence jumps to its source
+    assert ".focus()" in src
     panel = (UI / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
     assert "tabIndex={s.cite_id ? -1 : undefined}" in panel and "sourceAnchor(" in panel
 
@@ -59,7 +58,6 @@ def test_preview_never_writes_through_governance_routes_and_keeps_wording_out_of
     src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
     api = (UI / "lib" / "runtimeApi.ts").read_text("utf-8")
     assert "runtimeResearchClaimPreview" in src
-    # found in the smoke: an edited wording must not read as if the old counts support it
     assert "p.edited && " in src and "research.proposal.originalEvidence" in src
     for forbidden in ("/confirm", "/revise", "growth/candidates", "runtimeConfirm", "method: 'PUT'"):
         assert forbidden not in src, forbidden
@@ -69,13 +67,11 @@ def test_preview_never_writes_through_governance_routes_and_keeps_wording_out_of
 
 
 def test_blocked_queries_are_not_reported_as_no_search(tmp_path) -> None:
-    """Found in the 004D smoke: a consented run whose every query was blocked said 'Sai
-    does not search the web' — stale since 004C and not what happened."""
+    """A consented run whose every query was blocked does not say 'Sai does not search the web'."""
     from tests.test_living_004c_search import FakeBrave, Scripted, _core, _go, _plan, _run
 
-    # An address is still a hard refusal. A USER_ORIGIN whose only fault is
-    # extra words is downgraded into grounding (RESEARCH-ORIGIN-FALLBACK-001),
-    # so it no longer stands in for "every query was blocked".
+    # An address is still a hard refusal; a USER_ORIGIN with only extra words goes
+    # to grounding instead (RESEARCH-ORIGIN-FALLBACK-001).
     core = _core(tmp_path, brave=FakeBrave(), router=Scripted(plan=_plan({"query": "JEV wade@example.com", "origin": "USER_ORIGIN"})))
     _go(core, key="k-4d-blocked")
     run = _run(core)
@@ -86,8 +82,8 @@ def test_blocked_queries_are_not_reported_as_no_search(tmp_path) -> None:
 
 
 def test_proposal_dialog_keeps_focus_across_parent_rerenders() -> None:
-    """Found in the Epic smoke: the effect depended on the inline onClose, so every
-    parent re-render refetched the preview and pulled focus out of the dialog."""
+    """The preview effect does not depend on the inline onClose, so a parent re-render
+    neither refetches the preview nor pulls focus out of the dialog."""
     src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
     assert "}, [run.research_run_id, index])" in src
     assert "}, [run.research_run_id, index, onClose])" not in src

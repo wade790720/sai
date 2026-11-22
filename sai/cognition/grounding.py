@@ -1,26 +1,12 @@
 """SOURCE_GROUNDED admission (KNOWLEDGE-TRUST-002).
 
-Source presence in a turn is not grounding. Citation presence is not
-grounding. Assistant output is not source evidence. A proposed item may keep
-origin SOURCE_GROUNDED only when it names the source material it came from
-AND quotes a short passage that is really in that material:
+A source in the turn, a citation, or Sai's own answer is not grounding. An
+item keeps SOURCE_GROUNDED only when it names an acquired material, quotes a
+passage that is in it, and every figure in the claim is in the quote, because
+a real but irrelevant quote would otherwise carry a fabricated number.
 
-  * the quote must occur in the material (normalized: case, width, spaces
-    and punctuation ignored — nothing semantic)
-  * every figure in the claim (a year, a count, an amount) must occur in the
-    quote, because a fabricated number is exactly what a real-but-irrelevant
-    quote would otherwise launder
-
-That is a deterministic check against what Sai actually acquired, not a
-judgement of truth: the source itself can still be wrong, and its authority
-(MODEL_DERIVED transcript, unverified web page…) travels unchanged. Anything
-that fails is not dropped by this module — the caller downgrades it to
-ASSISTANT_INFERENCE, which may still be a concept but never evidence.
-
-Adapter-neutral: a material is just (id, ref, title, authority, kind, text).
-Web pages, transcripts, title-only video metadata, retrieved Workspace
-excerpts, and later PDFs, OCR or vision output all arrive the same way, each
-with its own authority.
+The check does not judge truth. The material's authority travels unchanged,
+and the caller downgrades a failure to ASSISTANT_INFERENCE.
 """
 
 from __future__ import annotations
@@ -31,9 +17,8 @@ from dataclasses import dataclass, replace
 from typing import Any, Optional
 
 #: How much source text one growth pass may be shown, across all materials.
-MATERIAL_BUDGET_CHARS = 12_000  # = the Read-Now prompt budget: growth sees what the answer saw
+MATERIAL_BUDGET_CHARS = 12_000
 MIN_QUOTE_CHARS = 4
-#: Material kinds that may inform growth but can never support SOURCE_GROUNDED.
 NON_GROUNDING_KINDS = frozenset({"vision_description"})
 MAX_QUOTE_CHARS = 400
 
@@ -44,19 +29,18 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 class SourceMaterial:
     """What a source actually contained, as shown to the extractor."""
 
-    id: str  # M1, M2… — the handle the extractor must cite
-    ref: str  # provider:external_id / source id — what provenance records
+    id: str
+    ref: str
     title: str
     authority: str
-    kind: str  # web | youtube | youtube_metadata | workspace | file …
+    kind: str
     text: str
-    #: RUNTIME-CHAT-003B: the PDF page this material IS (all pages share one
-    #: file-level ref). None for anything without pages — or, on a returned
-    #: support, when the quote is on several pages and no single one is proven.
+    #: RUNTIME-CHAT-003B: the PDF page this material is; all pages share one
+    #: file-level ref. None without pages, or on a returned support whose
+    #: quote is on several pages.
     page: Optional[int] = None
-    #: RUNTIME-CHAT-003E: which immutable snapshot representation this text is
-    #: ({attachment_id, snapshot_version, text_hash, representation}) — what a
-    #: durable Candidate keeps so its provenance stays resolvable. Attachments only.
+    #: RUNTIME-CHAT-003E: the immutable snapshot this text came from, kept by a
+    #: durable Candidate so its provenance stays resolvable. Attachments only.
     snapshot: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -78,10 +62,10 @@ def normalize(text: str) -> str:
     return "".join(ch for ch in folded if not unicodedata.category(ch)[0] in ("Z", "P", "S", "C"))
 
 
-# R-001: words in the same sentence, just before a quote, that make it someone's
-# claim, a myth, a question or a condition — not what the source asserts.
-# shortcut: a fixed cue list (en/zh), prefix only; a framing cue inside the quote
-# itself or after it ("…, but trials found no benefit") is not seen.
+# R-001: a cue earlier in the same sentence makes the quote someone's claim, a
+# myth, a question or a condition, not what the source asserts.
+# shortcut: a fixed en/zh cue list checked before the quote only; a cue inside or
+# after the quote ("..., but trials found no benefit") is missed.
 _FRAMING = re.compile(
     r"\b(?:claims?|claimed|alleges?|alleged|myths?|rumou?rs?|whether|if|insists?|insisted|supposedly|"
     r"purportedly)\b|宣稱|聲稱|號稱|據說|傳言|謠言|迷思|是否|如果|假如|假設", re.I)
@@ -89,9 +73,8 @@ _SENTENCE_END = re.compile(r"[.!?;。！？；\n]")
 
 
 def _framed(text: str, nq: str) -> bool:
-    """Every occurrence of the normalized quote `nq` in `text` follows a framing cue."""
     chars: list[str] = []
-    raw_at: list[int] = []  # raw index of each normalized char
+    raw_at: list[int] = []
     for i, ch in enumerate(text or ""):
         for c in normalize(ch):
             chars.append(c)
@@ -99,7 +82,7 @@ def _framed(text: str, nq: str) -> bool:
     flat = "".join(chars)
     starts = [m.start() for m in re.finditer(re.escape(nq), flat)]
     if not starts:
-        return False  # per-char folding differs from the whole-text one: no evidence of framing
+        return False
     for s in starts:
         before = text[:raw_at[s]]
         tail = before[max((m.end() for m in _SENTENCE_END.finditer(before)), default=0):]
@@ -120,10 +103,9 @@ def check_support(
 ) -> tuple[Optional[SourceMaterial], Optional[str]]:
     """(the supporting material, None) or (None, why it is not supported).
 
-    Page-specific provenance requires page-specific support (RUNTIME-CHAT-003B):
-    naming one page's material (M2) searches that page only; naming the file
-    ref searches every page, and the returned material keeps a page only when
-    the quote is on exactly one of them — otherwise page is None (file-level).
+    RUNTIME-CHAT-003B: naming one page's material (M2) searches that page only.
+    Naming the file ref searches every page, and the returned material keeps a
+    page only when the quote is on exactly one of them.
     """
     if not materials:
         return None, "no source material was acquired for this pass"
@@ -132,8 +114,8 @@ def check_support(
         [m for m in materials if wanted and wanted == m.ref]
     if not named:
         return None, f"names no acquired source ({wanted or 'none given'})"
-    # RUNTIME-CHAT-003C: a model's description of an image is its own
-    # interpretation. Quoting it back is self-corroboration, never support.
+    # RUNTIME-CHAT-003C: quoting a model's image description back is
+    # self-corroboration, never support.
     named = [m for m in named if m.kind not in NON_GROUNDING_KINDS]
     if not named:
         return None, "a model's visual description is an interpretation, not a source"
@@ -151,8 +133,6 @@ def check_support(
     if missing:
         return None, f"figures not in the quote: {', '.join(missing[:5])}"
     if len({m.page for m in found}) > 1:
-        # The same words on several pages: the file supports it, no page does
-        # uniquely. Never let the first match stand in for a page.
         return replace(found[0], id="|".join(m.id for m in found), page=None), None
     return found[0], None
 

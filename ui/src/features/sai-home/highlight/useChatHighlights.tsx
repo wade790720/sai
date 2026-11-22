@@ -14,14 +14,12 @@ import './highlight.css'
 /** SPEC excerpt.fields: a quote is the short passage only. */
 const QUOTE_MAX = 500
 
-/** Fixed position just above (or below) a rect for a box of width w. */
 function placeNear(rect: DOMRect, w: number): CSSProperties {
   const left = Math.min(Math.max(12, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - 12)
   return rect.top > 60 ? { left, top: rect.top - 10, transform: 'translateY(-100%)' } : { left, top: rect.bottom + 10 }
 }
 
 
-/** The rendered body of one message: Sai's Markdown or the person's plain text. */
 function bodyIn(wrap: Element | null | undefined): HTMLElement | null {
   return wrap?.querySelector<HTMLElement>(':scope > .sai-msg > .sai-prose, :scope > .sai-msg > .sai-msg__body') ?? null
 }
@@ -33,7 +31,6 @@ const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
 const rangeAnchor = (get: () => Range | undefined, i = -1) => followRange(get, '.sai-prose, .sai-msg__body', i)
 const elementAnchor = (el: Element) => followElement(el, '[data-message-id]')
 
-/** A selection inside one message body that has a server id, or null. */
 function readSelection(): Selected | null {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) return null
@@ -41,7 +38,6 @@ function readSelection(): Selected | null {
   const wrap = elOf(range.startContainer)?.closest<HTMLElement>('[data-message-id]')
   const body = bodyIn(wrap)
   if (!wrap || !body || !body.contains(range.startContainer) || !body.contains(range.endContainer)) return null
-  // The end-of-answer source list is drawn by the page, not part of what Sai said.
   if (elOf(range.startContainer)?.closest('.sai-cite-summary') || elOf(range.endContainer)?.closest('.sai-cite-summary')) return null
   // Not sel.toString(): that keeps citation chips and joins blocks without the source's line breaks.
   const quote = quoteText(range.cloneContents())
@@ -67,11 +63,9 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const ranges = useRef(new Map<string, Range>())
   const closeTimer = useRef<number | undefined>(undefined)
   const flashTimers = useRef<number[]>([])
-  // Its own timer: a highlight flash that starts meanwhile clears flashTimers, not this.
   const outlineTimer = useRef<number | undefined>(undefined)
   const mine = useMemo(() => items.filter((e): e is Excerpt & { anchor: ChatAnchor } => Boolean(threadId) && e.anchor?.kind === 'chat' && e.anchor.thread_id === threadId), [items, threadId])
 
-  // Offsets first, then the first occurrence; a quote that is gone draws nothing.
   useLayoutEffect(() => {
     const map = new Map<string, Range>()
     const byName = new Map<HlName, Range[]>()
@@ -99,10 +93,8 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     window.clearTimeout(outlineTimer.current)
     window.clearTimeout(closeTimer.current)
   }, [])
-  // Leaving the conversation view closes a note that floats over it.
   useEffect(() => () => view(null), [view])
 
-  // Another conversation: nothing selected or open from the previous one survives.
   const [shownThread, setShownThread] = useState(threadId)
   if (shownThread !== threadId) {
     setShownThread(threadId)
@@ -111,8 +103,6 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     setPeek(null)
   }
 
-  // Open at source. Waits until the message is on screen, and runs after
-  // openThread's own scroll-to-bottom frame.
   useEffect(() => {
     if (!focus || !wrapOf(rootRef.current, focus.messageId)) return
     const id = window.setTimeout(() => {
@@ -124,7 +114,6 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
         flashTimers.current.forEach((x) => window.clearTimeout(x))
         flashTimers.current = [0, 1, 2, 3, 4].map((k) => window.setTimeout(() => paint('sai-hl-flash', k % 2 === 0 && k < 4 ? [r] : []), 350 + k * 380))
       } else if (wrap) {
-        // No mark to flash: the whole message is what was asked for.
         window.clearTimeout(outlineTimer.current)
         rootRef.current?.querySelectorAll('.is-focus').forEach((el) => el.classList.remove('is-focus'))
         wrap.classList.add('is-focus')
@@ -148,7 +137,6 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const keepPeek = () => window.clearTimeout(closeTimer.current)
   const dropPeek = () => {
     window.clearTimeout(closeTimer.current)
-    // Long enough to move the pointer from the mark onto the note.
     closeTimer.current = window.setTimeout(() => setPeek(null), 260)
   }
   const showPeek = (id: string, rect: DOMRect, live: LiveAnchor) => {
@@ -159,12 +147,10 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
 
   const handlers = {
     onMouseUp: (e: React.MouseEvent) => {
-      // The layer is portaled, but React still bubbles its events here. Clicking
-      // "Highlight" must not re-read the selection: the note's textarea clears it.
+      // React bubbles events from the portaled layer here; the note's textarea has cleared the selection by then.
       if (editing || fromLayer(e)) return
       window.setTimeout(() => setPending(readSelection()), 0)
     },
-    // Shift+arrow selections (keyboard users) show the same Highlight button.
     onKeyUp: (e: React.KeyboardEvent) => {
       if (editing || fromLayer(e) || !e.shiftKey) return
       window.setTimeout(() => setPending(readSelection()), 0)
@@ -196,7 +182,6 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     window.getSelection()?.removeAllRanges()
   }
 
-  /** One pin per highlight of this message, in the margin. */
   const pins = (messageId: string) => {
     const list = mine.filter((e) => e.anchor.message_id === messageId)
     if (!list.length) return null

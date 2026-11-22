@@ -1,4 +1,4 @@
-"""LIB-IDEAL-004: score the local support checks against the hand-labelled pairs. No model, no network.
+"""LIB-IDEAL-004: score the local support checks against the hand-labelled pairs. Without --live: no model, no network.
 
     python scripts/eval_support.py [--fixture tests/fixtures/support_pairs/pairs.yaml] [--json]
     python scripts/eval_support.py --live --spawn --env-file PATH [--provider qwen] [--batch 51] [--json]
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sai.runtime import support  # noqa: E402
+from sai.runtime import support
 
 FIXTURE = ROOT / "tests" / "fixtures" / "support_pairs" / "pairs.yaml"
 GOLD = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL)
@@ -76,18 +76,15 @@ def render(r: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-# -- --live: the real support model check on the same pairs ---------------------------------------------------
 
-#: Only these keys reach the child; every other secret-like variable is removed.
 KEY_NAMES = ("DASHSCOPE_API_KEY", "GROQ_API_KEY")
 SCORED = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL, support.UNCHECKED)
 
 
 def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
-    """Every pair goes to the model (so the model has its own matrix), in calls of `batch` claims, through
-    support.model_check: the product's ModelRouter, provider pin and model chain (ADR-087). The combined label is
-    what the product would show: a pair with a firm local failure is never sent there, so its model label is
-    dropped; otherwise support.combine. Needs an isolated root (run through --spawn)."""
+    """Every pair goes to the model, in calls of `batch` claims, so the model gets its own matrix. The combined
+    label is what the product shows (ADR-087): the product never sends a pair with a firm local failure, so its
+    model label is dropped."""
     import yaml
     from sai.models.routing import ModelRouter
     from sai.paths import assert_isolated_root
@@ -109,7 +106,7 @@ def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
         labels.update(got)
         calls.append(record)
         if record.get("error") == "model_chain_used_up":
-            break  # the whole chain is used up: stop, report what answered
+            break
     model_m = {g: {o: 0 for o in SCORED} for g in GOLD}
     final_m = {g: {o: 0 for o in SCORED} for g in GOLD}
     rows = []
@@ -150,9 +147,6 @@ def render_live(r: dict[str, Any]) -> str:
 
 
 def spawn(argv: list[str], env_file: Path) -> int:
-    """Reruns this script with a new scratch SAI_ROOT (a copy of config/, an empty data/),
-    SAI_REQUIRE_ISOLATED_ROOT=1, every secret-like variable removed and only KEY_NAMES added from env_file.
-    Keys are never written to a file or printed. No server, no port."""
     import shutil
     import subprocess
     import tempfile
@@ -162,7 +156,6 @@ def spawn(argv: list[str], env_file: Path) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai-lib004-root-"))
     shutil.copytree(ROOT / "config", root / "config")
     (root / "data").mkdir()
-    # Same rule as library_benchmark.secret_name: drop anything that looks like a secret.
     def secret(name: str) -> bool:
         n = name.upper()
         return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")

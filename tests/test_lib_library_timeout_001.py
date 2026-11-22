@@ -101,7 +101,7 @@ class SlowThinker(CaptureTimeout):
 
     def __init__(self) -> None:
         super().__init__()
-        self.timeout = 60.0  # the adapter default: qwen timeout_seconds in config/models.yaml
+        self.timeout = 60.0
 
     def generate_request(self, req: ModelRequest, **kwargs: Any) -> ModelResponse:
         self.timeouts.append(kwargs.get("timeout"))
@@ -124,8 +124,6 @@ def _growth_router() -> tuple[ModelRouter, SlowThinker]:
 @pytest.mark.parametrize("origin", ["CONVERSATION", "ACTIVATED_SOURCE"])
 @pytest.mark.parametrize("bound", [True, False])
 def test_growth_extraction_waits_for_a_thinking_model(origin: str, bound: bool) -> None:
-    # Source-activation growth (grant-bound) and conversation growth (bound to the answering
-    # provider) share one engine; a 96 s answer must not die at the 60 s chat timeout.
     from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine
 
     r, slow = _growth_router()
@@ -141,7 +139,6 @@ def test_growth_floor_leaves_chat_and_library_alone() -> None:
     assert r.library_call_timeout_seconds("knowledge_extraction") == 180.0
     assert r.library_call_timeout_seconds("library") == 120.0
     assert r.library_call_timeout_seconds("essence") == 120.0
-    # The chat answer keeps qwen's own 60 s.
     assert r.library_call_timeout_seconds("default") is None
     assert r.library_call_timeout_seconds("chat") is None
     slow = SlowThinker()

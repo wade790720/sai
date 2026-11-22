@@ -18,13 +18,12 @@ _SPEC = importlib.util.spec_from_file_location(
 imp = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(imp)
 
-UNUSED_PORT = "1"  # a request to it would raise, so a pass proves nothing was sent
+UNUSED_PORT = "1"
 BODIES = {
     "strategy.md": ("商業策略", "# 策略\n\n長期護城河來自使用者自己的資料。護城河 MOATTOKEN4410。\n"),
     "pricing.md": ("商業策略", "# 定價\n\n訂閱定價分三級。\n"),
     "architecture.md": ("整體架構", "# 架構\n\n資料各自存放在自己的邊界內。\n"),
 }
-# The triage reads a plan in the name and a first-person voice as Personal; the Owner decides on the card.
 PERSONAL_FILE = {"home/plan.md": ("開發流程", "# 計畫\n\n" + "我先寫測試，我再改程式，我會跑完整套。" * 8 + "\n")}
 
 
@@ -33,7 +32,7 @@ def server(tmp_path: Path):
     from tests.test_audit_corr_001 import _serve
 
     httpd, core, base = _serve(tmp_path)
-    _region(core, "Sai")  # region formation made it; the import only moves files into it
+    _region(core, "Sai")
     yield core, int(base.rsplit(":", 1)[1])
     httpd.shutdown()
 
@@ -65,7 +64,6 @@ def get(core_port: int, path: str) -> dict:
 
 
 def sai_topics(port: int) -> dict[str, int]:
-    """Latest version per document, counted by source folder, in the Sai region."""
     region = next(g["region_id"] for g in get(port, "/v1/library")["groups"] if g["name"] == "Sai")
     counts: dict[str, int] = {}
     for source in get(port, f"/v1/library/sources?region_id={region}")["sources"]:
@@ -107,7 +105,6 @@ def test_a_secret_stops_the_run_and_the_report_has_no_value(tmp_path, capsys):
     assert imp.main(["--manifest", str(manifest), "--check"]) == 2
 
 
-# Built from parts so this file never holds a working-looking secret.
 LEAKS = {
     "short password": "password: Sai2026" + "x!",
     "upper short password": "PASSWORD=abcd1234" + "efgh",
@@ -191,7 +188,7 @@ def test_a_changed_file_is_imported_again_and_the_rest_are_not(server, tmp_path,
     capsys.readouterr()
     assert imp.main(argv) == 0
     assert "already imported: 2, to import: 1" in capsys.readouterr().out
-    assert sai_topics(port)["商業策略"] == 2  # a new version of one document, not a third document
+    assert sai_topics(port)["商業策略"] == 2
 
 
 def test_questions_report_whether_the_expected_source_is_in_the_top_five(server, tmp_path, capsys):
@@ -211,7 +208,7 @@ def test_a_personal_file_stays_on_its_card_and_the_others_are_placed_once(server
     assert imp.main(argv) == 1
     err = capsys.readouterr().err
     assert "home/plan.md (Personal signals: " in err and "first_person" in err
-    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}  # the activated files were placed before the stop
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
     assert len(sai_sources(port)) == len(BODIES)
 
     assert imp.main(argv) == 1

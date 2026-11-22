@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-19-pr5-chief-review\`
 
-# Chief Architect review and browser smoke — PR #5
+# Chief Architect review and browser smoke: PR #5
 
 Review baseline: `739c86b38c74e85cc4f7b5424a108f6119cdefb4`.
 Code follow-up: `2977b17e2519002ec2c8dc568cf9371cee78b221`.
@@ -23,7 +23,7 @@ One additional concurrent key-save defect was reproduced during this review: two
 - UI production build: **PASS**; existing chunk-size advisory remains non-blocking.
 - Canonical documentation validation: **PASS**.
 
-## Browser smoke — PASS
+## Browser smoke: PASS
 
 Used the actual Sai UI on localhost:5173 and real HTTP runtime on localhost:8895 with an isolated scratch SAI_ROOT and SAI_REQUIRE_ISOLATED_ROOT=1. Synthetic assistant text passed through the production Python citation finalizer, persisted in the normal conversation store, loaded through the real conversation APIs, and rendered by the production MarkdownMessage/CitationMark components. No live provider calls, real keys, owner data, or deployment were used.
 

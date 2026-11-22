@@ -1,7 +1,4 @@
-"""Model Router — Sai is not tied to any single model.
-
-RUNTIME-001: Anthropic Messages + OpenAI Responses adapters via ModelRouter.
-"""
+"""Model Router (RUNTIME-001): Anthropic Messages and OpenAI Responses adapters behind ModelRouter."""
 
 from __future__ import annotations
 

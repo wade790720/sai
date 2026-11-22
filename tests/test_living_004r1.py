@@ -1,8 +1,8 @@
-"""LIVING-004R.1 — Workspace Knowledge Retrieval Parity.
+"""LIVING-004R.1: Workspace Knowledge Retrieval Parity.
 
 sai.runtime.knowledge_retriever (activated Workspace Knowledge, the [S#]
 catalog) is a separate path from Candidate Recall. It must:
-- score without English stopwords (scoring only — text, quotes, ids untouched);
+- score without English stopwords (scoring only, text, quotes, ids untouched);
 - let one real term pass (a technical name in the title, or a one-term
   question) but not one common word buried in unrelated text;
 - match a Concept through its existing, governed `aliases` field;
@@ -41,18 +41,17 @@ CONCEPTS = [
     ("concept.cash_flow", "Cash Flow", ["現金流"], "Money in and out over time.", "source.cash"),
 ]
 
-#: query -> the item keys that SHOULD come back (source id for a segment, object id for a concept)
 EVAL = [
-    ("is it on the list", set()),                                      # stopwords + 'it' only
-    ("what should I do about the weather", set()),                     # generic, unrelated
-    ("can you help me change my password", set()),                     # one common word per unrelated doc
-    ("Kubernetes", {"source.k8s"}),                                    # one technical name
+    ("is it on the list", set()),
+    ("what should I do about the weather", set()),
+    ("can you help me change my password", set()),
+    ("Kubernetes", {"source.k8s"}),
     ("PostgreSQL", {"source.pg"}),
     ("how do I scale Kubernetes", {"source.k8s"}),
-    ("rolling updates", {"source.k8s"}),                               # multiword phrase
+    ("rolling updates", {"source.k8s"}),
     ("React state", {"source.react"}),
-    ("Kubernetes 怎麼滾動更新", {"source.k8s"}),                        # mixed zh + technical name
-    ("蒼鷺田野調查應該從哪裡開始？", {"concept.heron_field_research"}),    # zh question, English concept, real alias
+    ("Kubernetes 怎麼滾動更新", {"source.k8s"}),
+    ("蒼鷺田野調查應該從哪裡開始？", {"concept.heron_field_research"}),
     ("現金流是什麼", {"source.cash", "concept.cash_flow"}),
     ("which floor is the team lunch on", {"source.lunch"}),
 ]
@@ -63,7 +62,6 @@ def _key(item) -> str:
 
 
 def build_workspace(root: Path, *, scope_id: str = WS, concepts=CONCEPTS, sources=SOURCES) -> Path:
-    """Schema-valid synthetic bundles + segments, laid out exactly as the store loads them."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=scope_id)
     bundle = KnowledgeBundle(
         id="bundle.eval", scope=scope, created_at="2026-09-25T00:00:00+00:00",
@@ -102,9 +100,6 @@ def evaluate(retriever: KnowledgeRetriever) -> dict:
             "recall": tp / (tp + fn) if tp + fn else 1.0, "rows": rows}
 
 
-# ------------------------------------------------------------------ quality
-
-
 @pytest.mark.parametrize("query,expected", EVAL)
 def test_each_evaluation_query(tmp_path: Path, query: str, expected: set) -> None:
     got = {_key(i) for i in _retriever(tmp_path).retrieve(request_text=query, workspace_id=WS)}
@@ -116,12 +111,9 @@ def test_evaluation_set_precision_and_recall(tmp_path: Path) -> None:
     assert result["precision"] == 1.0 and result["recall"] == 1.0, result["rows"]
 
 
-# ------------------------------------------------------------------ invariants
-
-
 def test_scoring_only_the_excerpt_and_ids_are_untouched(tmp_path: Path) -> None:
     [item] = [i for i in _retriever(tmp_path).retrieve(request_text="Kubernetes", workspace_id=WS)]
-    assert item.excerpt == SOURCES["source.k8s"][1]  # 'use', 'the'… still in the text the model sees
+    assert item.excerpt == SOURCES["source.k8s"][1]
     assert item.source_id == "source.k8s" and item.scope_id == WS and item.bundle_id == "bundle.eval"
 
 
@@ -140,7 +132,7 @@ def test_no_fake_aliases_without_the_field(tmp_path: Path) -> None:
     root = build_workspace(tmp_path / "ws", concepts=concepts)
     retriever = KnowledgeRetriever(WorkspaceKnowledgeStore(persist_dir=root))
     got = {_key(i) for i in retriever.retrieve(request_text="蒼鷺田野調查應該從哪裡開始？", workspace_id=WS)}
-    assert "concept.heron_field_research" not in got  # no alias -> no invented translation
+    assert "concept.heron_field_research" not in got
 
 
 def test_catalog_and_authority_unchanged(tmp_path: Path) -> None:

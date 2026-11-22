@@ -9,8 +9,6 @@
   color: var(--sai-text);
 }
 
-/* --- quiet navigation rail ------------------------------------------------ */
-
 .sai-home__rail {
   display: flex;
   flex-direction: column;
@@ -45,8 +43,6 @@
   color: var(--sai-sem-cognition-soft);
   background: rgb(var(--sai-sem-cognition-rgb) / 0.12);
 }
-
-/* --- frame ---------------------------------------------------------------- */
 
 .sai-home__body {
   display: flex;
@@ -83,8 +79,6 @@
   color: var(--sai-muted);
   font-variant-numeric: tabular-nums;
 }
-
-/* --- reasoning phases (real backend RuntimeState, not fabricated steps) ---- */
 
 .sai-home__phases {
   list-style: none;
@@ -138,8 +132,6 @@
   box-shadow: 0 0 0 4px rgb(var(--sai-sem-cognition-rgb) / 0.14);
 }
 
-/* --- dev-only Core states preview ----------------------------------------- */
-
 .sai-core-preview {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -186,8 +178,6 @@
   aspect-ratio: 1;
   margin-top: var(--sai-space-6);
 }
-
-/* --- history drawer -------------------------------------------------------- */
 
 .sai-home__history {
   width: 236px;
@@ -301,8 +291,6 @@
   color: var(--sai-sem-critical);
 }
 
-/* --- why this response ----------------------------------------------------- */
-
 .sai-why {
   display: flex;
   flex-direction: column;
@@ -401,24 +389,12 @@
   }
 }
 
-/* =========================================================================
-   UI-HCI-001 — persistent presence + adaptive conversation surface
-
-   The stage is one positioned area. Sai Core is mounted once inside it and
-   never conditionally rendered; every mode change is a CSS transition on the
-   same elements, so the WebGL context, the breathing phase and the eased
-   state parameters all survive. Modes are discrete by design — no drag
-   resize, so the layout stays predictable.
-   ========================================================================= */
-
 .sai-stage {
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
-
-/* --- persistent Sai Core -------------------------------------------------- */
 
 .sai-presence {
   position: absolute;
@@ -429,8 +405,6 @@
   justify-content: center;
   gap: var(--sai-space-10);
   padding: var(--sai-space-16) var(--sai-space-24);
-  /* Padding is what moves the Core aside as the surface grows: the element
-     itself never moves in the tree, so nothing remounts. */
   transition:
     padding var(--sai-dur) var(--sai-ease),
     opacity var(--sai-dur) var(--sai-ease);
@@ -448,8 +422,6 @@
     transform var(--sai-dur) var(--sai-ease);
 }
 
-/* Composer focused: Sai steadies and draws a fraction closer. Deliberately
-   almost imperceptible — attentive, not animated at the user. */
 .sai-presence__orb.is-attentive {
   transform: scale(1.022);
 }
@@ -502,8 +474,6 @@
   color: var(--sai-text-secondary);
 }
 
-/* --- Core presence per mode ----------------------------------------------- */
-
 .sai-stage--compact .sai-presence {
   padding-right: var(--sai-space-452);
 }
@@ -522,8 +492,6 @@
   height: min(190px, 24vh);
 }
 
-/* Full conversation covers the Core but never unmounts it — returning to the
-   workspace resumes the same object rather than building a new one. */
 .sai-stage--full .sai-presence {
   opacity: 0;
   pointer-events: none;
@@ -547,10 +515,6 @@
   left: 50%;
   transform: translateX(-50%);
 }
-
-/* --- conversation surface -------------------------------------------------- */
-
-/* --- stream ---------------------------------------------------------------- */
 
 .sai-stream {
   flex: 1;
@@ -580,8 +544,6 @@
 .sai-stream__inner--full {
   max-width: 720px;
 }
-
-/* --- composer -------------------------------------------------------------- */
 
 .sai-composer {
   flex: 0 0 auto;
@@ -636,8 +598,6 @@
   opacity: 0.45;
 }
 
-/* --- why: compact summary line --------------------------------------------- */
-
 .sai-why__summary {
   margin: 0;
   font-size: var(--sai-fs-meta);
@@ -659,17 +619,15 @@
   color: var(--sai-muted);
 }
 
-/* --- narrow widths: the surface becomes a sheet ----------------------------- */
-
 @media (max-width: 900px) {
   .sai-stage--compact .sai-presence,
   .sai-stage--expanded .sai-presence {
     padding-right: var(--sai-space-24);
     padding-bottom: 58%;
   }
-  /* WORLD-UI-003: stack from the top so the Core, its state line and the
-     runtime circuit's current step stay above the sheet. Centred, they sat
-     behind it (padding % is relative to width, not height). */
+  /* WORLD-UI-003: stack from the top so the Core, its state line and the runtime circuit's
+     current step stay above the sheet; centred, they sat behind it, because padding % follows
+     width, not height. */
   .sai-stage--compact .sai-presence {
     justify-content: flex-start;
     padding-top: var(--sai-space-20);
@@ -707,22 +665,11 @@
   }
 }
 
-/* =========================================================================
-   UI-HCI-002 — conversation reading + writing quality
-
-   Assistant Markdown is styled as conversational prose, not as a docs page:
-   headings are barely larger than body, spacing is rhythm rather than air.
-   ========================================================================= */
-
-/* --- message rhythm -------------------------------------------------------- */
-
 .sai-stream__inner {
   gap: var(--sai-space-26);
 }
 
 .sai-msg {
-  /* Text in the conversation must always be selectable — the Core canvas and
-     the drag-free panel must never swallow a selection. */
   user-select: text;
   -webkit-user-select: text;
   /* Flex items default to min-width:auto, which lets a wide table or code
@@ -736,10 +683,7 @@
   overflow-wrap: anywhere;
 }
 
-/* REALUSE-CORR-001 A: a truncated answer says so, quietly. Same weight as the
-   action row beneath it — a notice, not an alarm. */
-/* RUNTIME-CHAT-002 — what happened to a link, stated by the runtime: one
-   quiet line per link above the answer. Shape + words, never colour alone. */
+/* RUNTIME-CHAT-002: one quiet line per link above the answer, in shape and words, never colour alone. */
 .sai-read {
   display: flex;
   flex-direction: column;
@@ -791,7 +735,6 @@
   opacity: 0.85;
 }
 
-/* MODEL-CHAIN-001: "qwen3.8-max 額度用完，改用 deepseek-v4-pro" — same footnote register. */
 .sai-msg__switch {
   margin: var(--sai-space-10) 0 0;
   font-size: var(--sai-fs-11-5);
@@ -800,9 +743,8 @@
   opacity: 0.85;
 }
 
-/* WORLD-001E.2 — quiet, non-blocking background-cognition state. Same
-   restrained register as .sai-msg__truncated above: a footnote, never a
-   card, never anything that could read as the answer itself failing. */
+/* WORLD-001E.2: a footnote like .sai-msg__truncated, never a card, so it cannot read as the
+   answer itself failing. */
 .sai-msg__cognition-status {
   margin: var(--sai-space-8) 0 0;
   font-size: var(--sai-fs-11);
@@ -823,14 +765,10 @@
   margin-top: var(--sai-space-10);
 }
 
-/* --- assistant prose ------------------------------------------------------- */
-
 .sai-prose {
   min-width: 0;
   max-width: 100%;
   font-size: var(--sai-fs-body);
-  /* CJK needs more leading than Latin at the same size; long Chinese answers
-     were the specific thing that read as a wall of text. */
   line-height: 1.85;
   color: var(--sai-text);
   overflow-wrap: anywhere;
@@ -848,8 +786,6 @@
   margin: 0 0 var(--sai-space-14);
 }
 
-/* Conversational headings: weight and colour carry the hierarchy, not size.
-   A model writing "### 1." should not produce a billboard mid-chat. */
 .sai-prose h1,
 .sai-prose h2,
 .sai-prose h3,
@@ -915,7 +851,6 @@
   color: var(--sai-muted);
 }
 
-/* GFM task lists */
 .sai-prose li input[type='checkbox'] {
   margin-right: var(--sai-space-8);
   accent-color: var(--sai-sem-cognition);
@@ -945,7 +880,6 @@
   text-decoration-color: currentColor;
 }
 
-/* Claim-level citations (RUNTIME-CHAT-001 / 001.1) — quiet, line-aligned. */
 .sai-cite {
   position: relative;
   display: inline;
@@ -959,7 +893,6 @@
   background: transparent;
   color: var(--sai-muted);
   font-family: var(--sai-mono);
-  /* Compact but not a math superscript — sit on the Chinese text line. */
   font-size: 0.82em;
   font-weight: 500;
   line-height: inherit;
@@ -991,7 +924,7 @@
   width: min(280px, 70vw);
   padding: var(--sai-space-10) var(--sai-space-12);
   border: 1px solid var(--sai-hairline-strong);
-  /* opaque: the answer text must not show through the preview (001.1) */
+  /* RUNTIME-CHAT-001.1: opaque, so the answer text never shows through the preview */
   background: var(--sai-surface);
   color: var(--sai-text);
   box-shadow: var(--sai-shadow-1);
@@ -1073,7 +1006,6 @@
   overflow-wrap: anywhere;
 }
 
-/* A wide table scrolls in its own box; it must never widen the panel. */
 .sai-prose__table-scroll {
   margin: 0 0 var(--sai-space-14);
   max-width: 100%;
@@ -1084,7 +1016,6 @@
 
 .sai-prose table {
   border-collapse: collapse;
-  /* Intrinsic width so nowrap cells scroll the wrapper rather than squashing. */
   width: max-content;
   min-width: 100%;
   font-size: var(--sai-fs-meta);
@@ -1108,8 +1039,6 @@
   border-bottom: none;
 }
 
-/* --- code surface ---------------------------------------------------------- */
-
 .sai-code {
   margin: 0 0 var(--sai-space-14);
   max-width: 100%;
@@ -1120,7 +1049,6 @@
   overflow: hidden;
 }
 
-/* In the light theme 34% black turns into a grey slab; the second surface reads as a code panel. */
 .v84-workspace[data-theme='light'] .sai-code {
   background: var(--v-surface2);
 }
@@ -1154,10 +1082,6 @@
   tab-size: 2;
 }
 
-/* --- readable measure ------------------------------------------------------ */
-
-/* Compact is narrow enough to be its own measure. Expanded and Full get an
-   explicit limit so prose never runs the full width of a wide window. */
 .sai-stream__inner--expanded .sai-msg--sai,
 .sai-stream__inner--full .sai-msg--sai {
   max-width: 68ch;
@@ -1166,8 +1090,6 @@
 .sai-stream__inner--compact .sai-msg--sai {
   max-width: 100%;
 }
-
-/* --- multi-line composer --------------------------------------------------- */
 
 .sai-composer__inner {
   align-items: flex-end;
@@ -1180,12 +1102,10 @@
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  /* No horizontal scrolling — long unbroken strings wrap instead. */
   overflow-x: hidden;
 }
 
-/* --- Live Knowledge Growth receipt (LIVING-003) ------------------------- */
-/* Restrained on purpose: the Universe communicates growth, not a badge. */
+/* LIVING-003: restrained on purpose; the Universe shows growth, not a badge. */
 
 .sai-growth {
   margin: var(--sai-space-14) 0 var(--sai-space-4);
@@ -1250,7 +1170,6 @@
   color: var(--sai-text-secondary);
 }
 
-/* Outline, not filled: a candidate is not confirmed knowledge. */
 .sai-growth__dot {
   width: 5px;
   height: 5px;
@@ -1265,8 +1184,6 @@
   color: var(--sai-muted);
 }
 
-/* LIVING-004B — minimal Research UI */
-/* LIVING-004B.1: the banner sits above the input, like the attachment tray. */
 .sai-composer:has(> .sai-research__live) {
   flex-direction: column;
 }
@@ -1331,7 +1248,6 @@
   font-family: var(--sai-mono);
 }
 
-/* LIVING-004C — per-run web-search choice and consent card */
 .sai-research__search {
   position: absolute;
   z-index: 29;
@@ -1345,9 +1261,6 @@
   color: var(--sai-text-secondary);
 }
 
-/* The + menu, the history panel and the search choice all open above the composer's left edge, and at 1024 there
-   is no room side by side. One shows at a time: while the menu or the history is open the search choice steps
-   aside, keeping the choice made, and it comes back when they close. */
 .sai-composer:has([data-testid='composer-plus'][aria-expanded='true'], .sai-research__history) .sai-research__search {
   display: none;
 }
@@ -1366,7 +1279,6 @@
   color: var(--sai-muted);
 }
 
-/* LIVING-004D — claim-to-evidence view and read-only proposal preview */
 .sai-research__claims ul {
   margin: var(--sai-space-4) 0 0;
   padding-left: 0;
@@ -1412,7 +1324,6 @@
   margin-top: var(--sai-space-6);
 }
 
-/* The body of the shared Dialog that previews a claim as a Knowledge Candidate. */
 .sai-research__dialog {
   width: min(460px, calc(100vw - 96px));
   font-size: var(--sai-fs-12);
@@ -1432,8 +1343,8 @@
   color: var(--sai-sem-attention);
 }
 
-/* LIVING-004D smoke: the search choice and research history float above the whole
-   composer — anchored to the tools row they covered the text box and ate its clicks. */
+/* LIVING-004D smoke: the search choice and research history anchor to the whole composer;
+   anchored to the tools row, they covered the text box and ate its clicks. */
 .sai-composer__inner {
   position: relative;
 }

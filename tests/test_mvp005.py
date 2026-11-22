@@ -1,4 +1,4 @@
-"""MVP-005 — Self Review -> evidence-based Adjustment Proposal.
+"""MVP-005: a Self Review yields an evidence-based Adjustment Proposal.
 
 Restart is simulated the same way MVP-001..004 do: drop the object graph,
 construct fresh stores pointed at the same directories.
@@ -117,7 +117,6 @@ def _two_repeated_rejections(core: SaiCore):
     return r1, r2
 
 
-# 1. trusted evidence creates SelfReview.
 def test_trusted_evidence_creates_self_review(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     run_id, _ = _outcome_run(core, "do a task", "SUCCESS", "")
@@ -126,7 +125,6 @@ def test_trusted_evidence_creates_self_review(tmp_path: Path):
     assert result["review"]["review_status"] in {"COMPLETED", "INSUFFICIENT_EVIDENCE"}
 
 
-# 2/19. untrusted-only evidence skips review; trust gate enforced per run.
 def test_untrusted_only_evidence_skips_review(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="hello"))
@@ -155,11 +153,10 @@ def test_mixed_trust_only_trustworthy_runs_contribute(tmp_path: Path):
 
     reloaded = _reload_core(dirs)
     result = reloaded.run_self_review(source_run_ids=[r1, r2])
-    assert result["review"]["source_run_ids"] == [r1]  # r2 excluded — its history is untrustworthy
-    assert result["proposal"] is None  # a lone non-explicit REJECTED case is not enough evidence
+    assert result["review"]["source_run_ids"] == [r1]
+    assert result["proposal"] is None
 
 
-# 3/6/7. repeated rejected cases generate a PROPOSED, requires_approval proposal.
 def test_repeated_rejected_cases_generate_proposal(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)
@@ -173,7 +170,6 @@ def test_repeated_rejected_cases_generate_proposal(tmp_path: Path):
     assert proposal["target_scope"] == "WORKFLOW"
 
 
-# 4. a single, non-explicit, weak case does not automatically propose.
 def test_single_weak_ambiguous_case_does_not_propose(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, _ = _outcome_run(core, "do a task", "REJECTED", "", user_confirmed=False)
@@ -182,7 +178,6 @@ def test_single_weak_ambiguous_case_does_not_propose(tmp_path: Path):
     assert result["review"]["review_status"] == "INSUFFICIENT_EVIDENCE"
 
 
-# 5. explicit user correction alone may generate a proposal.
 def test_explicit_user_correction_generates_proposal(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, _ = _outcome_run(
@@ -195,7 +190,6 @@ def test_explicit_user_correction_generates_proposal(tmp_path: Path):
     assert proposal["confidence"] == 0.60  # MVP-005 §9: single explicit correction
 
 
-# 8/9/10/11. proposal generation never mutates config, source, Personal Context, or Knowledge.
 def test_proposal_generation_never_mutates_config_source_context_or_knowledge(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     config_path = _REPO_ROOT / "config" / "sai.yaml"
@@ -209,13 +203,12 @@ def test_proposal_generation_never_mutates_config_source_context_or_knowledge(tm
     result = core.run_self_review(source_run_ids=[r1, r2])
     assert result["proposal"] is not None
 
-    assert config_path.stat().st_mtime == before_config_mtime  # 8. config untouched
-    assert hashlib.sha256(source_path.read_bytes()).hexdigest() == before_source_hash  # 9. source untouched
-    assert [i.to_safe_dict() for i in core.personal_context.list_active()] == before_pc  # 10.
-    assert [s.id for s in core.knowledge.list_sources()] == before_knowledge  # 11.
+    assert config_path.stat().st_mtime == before_config_mtime
+    assert hashlib.sha256(source_path.read_bytes()).hexdigest() == before_source_hash
+    assert [i.to_safe_dict() for i in core.personal_context.list_active()] == before_pc
+    assert [s.id for s in core.knowledge.list_sources()] == before_knowledge
 
 
-# 12. APPROVED records status only — no execution side effects.
 def test_approved_records_status_only(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)
@@ -232,10 +225,9 @@ def test_approved_records_status_only(tmp_path: Path):
 
     assert config_path.stat().st_mtime == before_mtime
     assert [i.to_safe_dict() for i in core.personal_context.list_active()] == before_pc
-    assert core.prefer_mock == before_prefer_mock  # no ModelRouter/provider mutation
+    assert core.prefer_mock == before_prefer_mock
 
 
-# 13. APPLIED cannot be set through the MVP-005 endpoint.
 def test_applied_cannot_be_set_through_mvp_endpoint(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)
@@ -244,10 +236,9 @@ def test_applied_cannot_be_set_through_mvp_endpoint(tmp_path: Path):
 
     with pytest.raises(ValueError):
         core.update_proposal_status(proposal_id, "APPLIED")
-    assert core.get_proposal(proposal_id)["status"] == "PROPOSED"  # unchanged
+    assert core.get_proposal(proposal_id)["status"] == "PROPOSED"
 
 
-# 14. a REJECTED proposal persists.
 def test_rejected_proposal_persists(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)
@@ -260,7 +251,6 @@ def test_rejected_proposal_persists(tmp_path: Path):
     assert proposal["status"] == "REJECTED"
 
 
-# 15. workspace isolation.
 def test_workspace_isolation_for_reviews_and_proposals(tmp_path: Path):
     core_a, dirs = _build_core(tmp_path, workspace_id="workspace.A")
     r1, r2 = _two_repeated_rejections(core_a)
@@ -272,7 +262,6 @@ def test_workspace_isolation_for_reviews_and_proposals(tmp_path: Path):
     assert core_b.reviews.list_recent(workspace_id="workspace.B") == []
 
 
-# 16/17. duplicate proposal suppression, evidence refs merged/preserved.
 def test_duplicate_proposal_suppression_and_evidence_merge(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)
@@ -286,11 +275,11 @@ def test_duplicate_proposal_suppression_and_evidence_merge(tmp_path: Path):
     result2 = core.run_self_review(source_run_ids=[r1, r2, r3])
     proposal_id_2 = result2["proposal"]["id"]
 
-    assert proposal_id_1 == proposal_id_2  # merged, not a new duplicate
+    assert proposal_id_1 == proposal_id_2
     proposals = core.list_proposals(status="PROPOSED")
     assert len(proposals) == 1
     assert set(proposals[0]["source_run_ids"]) == {r1, r2, r3}
-    # review_ids is internal metadata (PROPOSAL-ZH-TW-001 allow-list): read it from the store
+    # PROPOSAL-ZH-TW-001: review_ids is internal metadata outside the allow-list, so read it from the store
     stored = core.proposals.get(proposals[0]["id"]).metadata
     assert review_id_1 in stored["review_ids"]
     assert result2["review"]["id"] in stored["review_ids"]
@@ -314,7 +303,6 @@ def test_evidence_refs_preserved_on_proposal(tmp_path: Path):
     assert set(proposal["evidence"]["outcome_ids"]) == {o1["outcome"]["id"], o2["outcome"]["id"]}
 
 
-# 18. review/proposal restart persistence.
 def test_review_and_proposal_restart_persistence(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)
@@ -334,7 +322,6 @@ def test_review_and_proposal_restart_persistence(tmp_path: Path):
     assert set(proposal["source_run_ids"]) == {r1, r2}
 
 
-# 24. status exposes counts only, never evidence content.
 def test_status_exposes_counts_only(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)

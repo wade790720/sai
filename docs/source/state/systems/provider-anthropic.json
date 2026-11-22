@@ -1,6 +1,6 @@
 {
   "status": "verified",
   "maturity": "IMPLEMENTED / UNVERIFIED_EXTERNAL",
-  "note": "Key configured; live smoke hit real Anthropic API but PROVIDER_ERROR (credit balance too low) — not VERIFIED. V1-1-CLOSEOUT-001 exit prototype：tests/test_providers_exit_prototype.py（mock HTTP：金鑰錯誤跳整條鏈，額度／限流／暫時錯誤換下一個模型，INVALID_REQUEST 直接回錯）。",
+  "note": "Key configured; live smoke hit real Anthropic API but PROVIDER_ERROR (credit balance too low), not VERIFIED. V1-1-CLOSEOUT-001 exit prototype：tests/test_providers_exit_prototype.py（mock HTTP：金鑰錯誤跳整條鏈，額度／限流／暫時錯誤換下一個模型，INVALID_REQUEST 直接回錯）。",
   "accepted": "ACCEPTED 2026-10-31 by Owner: 測試連線 on /?view=settings showed 可用 (PROVIDERS-HEALTH-001 route sentence)"
 }

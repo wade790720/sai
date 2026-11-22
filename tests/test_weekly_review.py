@@ -47,9 +47,9 @@ def _get(base, week="2026-11-04", offset=0):
 
 def test_the_week_uses_the_person_local_boundaries(api):
     core, base = api
-    _change(core, "2026-11-08T17:00:00+00:00")  # Monday 01:00 local in UTC+8: next week
-    _change(core, "2026-11-01T17:00:00+00:00")  # Monday 01:00 local in UTC+8: this week
-    assert _get(base, offset=0)["numbers"]["changes"] == 1  # in UTC the first is Sunday 11-08 and the second is last week
+    _change(core, "2026-11-08T17:00:00+00:00")
+    _change(core, "2026-11-01T17:00:00+00:00")
+    assert _get(base, offset=0)["numbers"]["changes"] == 1
     taipei = _get(base, offset=480)
     assert taipei["week"] == {"start": "2026-11-02", "end": "2026-11-08"}
     assert [e["id"] for e in taipei["evidence"]] == ["chg_2026-11-01T17:00:00+00:00"]
@@ -90,7 +90,7 @@ def test_summary_keeps_only_cited_sentences_stores_once_and_goes_stale(api):
     assert body["summary"]["sentences"] == [{"text": "這週匯入了一份睡眠筆記。", "cites": ["chg_2026-11-03T10:00:00+00:00"]}]
     assert body["summary"]["stale"] is False
     assert _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})[0] == 200
-    assert core.router.calls == 1  # same evidence: the stored summary is returned
+    assert core.router.calls == 1
     row = json.loads(WeeklyStore().path.read_text("utf-8").splitlines()[0])
     assert (row["version"], row["tenant_id"], row["week"]) == (1, core.workspace_id, "2026-11-02")
     _change(core, "2026-11-05T10:00:00+00:00", summary="New concept")
@@ -118,7 +118,7 @@ def test_bad_input_is_rejected(api):
     assert _call("GET", f"{base}/v1/reviews/weekly?week=yesterday")[0] == 400
     assert _call("GET", f"{base}/v1/reviews/weekly?tz_offset_minutes=9999")[0] == 400
     assert _call("POST", f"{base}/v1/reviews/weekly", {"tz_offset_minutes": "x"})[0] == 400
-    assert _call("GET", f"{base}/v1/reviews/weekly")[0] == 200  # default: the current local week
+    assert _call("GET", f"{base}/v1/reviews/weekly")[0] == 200
 
 
 def test_a_heavy_week_counts_every_change_but_sends_only_the_newest_evidence(api):
@@ -180,7 +180,7 @@ def test_a_week_at_the_edge_of_the_calendar_is_a_400_not_a_500(api):
     for week in ("9999-12-30", "0001-01-01"):
         for offset in (-840, 840):
             got = _call("GET", f"{base}/v1/reviews/weekly?week={week}&tz_offset_minutes={offset}")[0]
-            assert got in (200, 400), (week, offset, got)  # was a 500 (OverflowError) at the edges
+            assert got in (200, 400), (week, offset, got)
             seen[got] = seen.get(got, 0) + 1
     assert seen.get(400)
 
@@ -210,7 +210,7 @@ def test_a_foreign_origin_is_refused_on_both_routes(api):
     assert _call("GET", f"{base}/v1/reviews/weekly", origin="https://evil.example") == (403, {"ok": False, "error": "forbidden_origin"})
     assert _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"}, origin="https://evil.example")[0] == 403
     assert core.router.calls == 0
-    assert _get(base)["numbers"]["changes"] == 1  # the UI origin still works
+    assert _get(base)["numbers"]["changes"] == 1
 
 
 def test_a_rejected_name_never_reaches_the_model_but_an_accepted_one_does(api):
@@ -248,7 +248,7 @@ def _review(core, day):
 
 def test_latest_ended_week_is_null_without_records_or_with_only_this_week(api, monkeypatch):
     core, base = api
-    _at(monkeypatch, "2026-11-11T10:00:00+00:00")  # Wednesday
+    _at(monkeypatch, "2026-11-11T10:00:00+00:00")
     assert _latest(base) is None
     _change(core, "2026-11-10T10:00:00+00:00")
     assert _latest(base) is None
@@ -263,7 +263,7 @@ def test_latest_ended_week_is_last_week_when_it_has_a_record(api, monkeypatch):
 
 def test_an_older_week_counts_when_last_week_is_blank(api, monkeypatch):
     core, base = api
-    _at(monkeypatch, "2026-11-18T10:00:00+00:00")  # last week 11-09 has nothing
+    _at(monkeypatch, "2026-11-18T10:00:00+00:00")
     _review(core, "2026-11-03")
     core.daily.save_recall(core.workspace_id, "2026-11-04", "exc_1", "USED")
     assert _latest(base) == "2026-11-02"
@@ -280,9 +280,9 @@ def test_a_record_in_a_later_week_wins_and_other_tenants_are_ignored(api, monkey
 
 def test_sunday_night_in_the_persons_zone_has_not_ended_the_week(api, monkeypatch):
     core, base = api
-    _change(core, "2026-11-08T10:00:00+00:00")  # Sunday 18:00 in UTC+8
-    _at(monkeypatch, "2026-11-08T15:00:00+00:00")  # Sunday 23:00 in UTC+8, Sunday 15:00 UTC
+    _change(core, "2026-11-08T10:00:00+00:00")
+    _at(monkeypatch, "2026-11-08T15:00:00+00:00")
     assert _latest(base, offset=480) is None
-    _at(monkeypatch, "2026-11-08T16:30:00+00:00")  # Monday 00:30 in UTC+8: the week just ended
+    _at(monkeypatch, "2026-11-08T16:30:00+00:00")
     assert _latest(base, offset=480) == "2026-11-02"
-    assert _latest(base, offset=0) is None  # still Sunday in UTC
+    assert _latest(base, offset=0) is None

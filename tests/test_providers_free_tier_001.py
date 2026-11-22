@@ -1,4 +1,4 @@
-"""PROVIDERS-FREE-TIER-001 — multi-key rotation and the NVIDIA / Cerebras free-tier slots.
+"""PROVIDERS-FREE-TIER-001: multi-key rotation and the NVIDIA / Cerebras free-tier slots.
 
 Fake HTTP transport only: no network, no real keys, no paid calls.
 """
@@ -24,7 +24,6 @@ RATE = (429, {"error": {"code": "rate_limit_exceeded", "message": "rate limit"}}
 
 
 class FakeHTTP:
-    """Answers per key: `script[key]` is "ok", "timeout", "5xx" or a (status, body) pair."""
 
     def __init__(self, script: dict[str, Any]):
         self.script = script
@@ -65,7 +64,7 @@ def test_key1_quota_exhausted_then_key2_answers_and_stays_first() -> None:
     assert http.keys == ["key-one-aaaa", "key-two-bbbb"]
     assert res.metadata["key_rotations"] == 1
     assert "key-one-aaaa" not in str(res.metadata) and "key-two-bbbb" not in str(res.metadata)
-    p.generate("q", http_client_factory=http)  # sticky: the key that answered goes first
+    p.generate("q", http_client_factory=http)
     assert http.keys[-1] == "key-two-bbbb" and len(http.keys) == 3
 
 
@@ -80,7 +79,7 @@ def test_timeout_and_5xx_do_not_switch_key(failure: str, code: str) -> None:
     p, http = provider("k1-aaaaaaaa", "k2-bbbbbbbb"), FakeHTTP({"k1-aaaaaaaa": failure, "k2-bbbbbbbb": "ok"})
     res = p.generate("q", http_client_factory=http)
     assert (res.status, res.error_code) == ("error", code)
-    assert http.keys == ["k1-aaaaaaaa"]  # may already have been served: never resent
+    assert http.keys == ["k1-aaaaaaaa"]
 
 
 def test_every_key_refused_returns_the_refusal_so_the_model_chain_moves_on() -> None:
@@ -91,8 +90,8 @@ def test_every_key_refused_returns_the_refusal_so_the_model_chain_moves_on() -> 
 
 def test_keys_come_from_name_and_numbered_suffixes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NVIDIA_API_KEY", "nv-first-11111111")
-    monkeypatch.setenv("NVIDIA_API_KEY_3", "nv-third-33333333")  # a gap at _2 is skipped
-    monkeypatch.setenv("NVIDIA_API_KEY_4", "nv-first-11111111")  # a duplicate is dropped
+    monkeypatch.setenv("NVIDIA_API_KEY_3", "nv-third-33333333")
+    monkeypatch.setenv("NVIDIA_API_KEY_4", "nv-first-11111111")
     assert get_api_keys("NVIDIA_API_KEY") == ["nv-first-11111111", "nv-third-33333333"]
     assert "nv-third-33333333" not in redact("error with nv-third-33333333 inside")
 
@@ -104,11 +103,11 @@ def _router(monkeypatch: pytest.MonkeyPatch) -> ModelRouter:
     r = ModelRouter(config=yaml.safe_load(REPO_CONFIG.read_text(encoding="utf-8")))
     for name in list(r.providers):
         if name not in ("nvidia", "cerebras", "local_openai_compatible", "mock"):
-            del r.providers[name]  # only the slots under test; no paid provider is reachable
+            del r.providers[name]
     for name in ("nvidia", "cerebras"):
         monkeypatch.setattr(r.providers[name], "available", lambda: True)
     monkeypatch.setattr(r.providers["local_openai_compatible"], "available", lambda: True)
-    r._availability_cache.clear()  # probes cached at construction would hide the patch
+    r._availability_cache.clear()
     return r
 
 
@@ -136,10 +135,9 @@ def test_router_call_rotates_nvidia_key_inside_one_model(monkeypatch: pytest.Mon
     res = r.generate_request(ModelRequest(prompt="q"), task_type="library", provider="nvidia",
                              privacy_requirement="local_only", allow_fallback=False,
                              only_providers=frozenset({"nvidia"}))
-    assert res.status == "error" and len(http.keys) == 2  # local_only never reaches NVIDIA
+    assert res.status == "error" and len(http.keys) == 2
 
 
 def test_empty_key_list_is_not_configured() -> None:
-    # Regression: an empty list once fell back to the adapter's "ollama" default and probed the network.
     p = OpenAICompatibleProvider(name="kimi", base_url="https://fake.invalid/v1", model="m", api_keys=[])
     assert not p.configured() and not p.available() and p.key_count == 0

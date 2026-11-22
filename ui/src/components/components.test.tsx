@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The shared controls: keyboard operation, ARIA and the disabled state of each one, and the class contract with
- * the 星圖 engine (an HTML string with the shared classes carries the same class list as the React component).
  */
 import { readFileSync } from 'node:fs'
 import { act, useState, type ReactNode } from 'react'
@@ -58,7 +55,7 @@ describe('Switch', () => {
     const onChange = vi.fn()
     draw(<Switch checked={false} onChange={onChange} label="Notify" />)
     const el = q<HTMLButtonElement>('[role=switch]')
-    expect(el.tagName).toBe('BUTTON') // a native button: Space and Enter press it, Tab reaches it
+    expect(el.tagName).toBe('BUTTON')
     expect(el.type).toBe('button')
     expect(el.getAttribute('aria-checked')).toBe('false')
     expect(el.getAttribute('aria-label')).toBe('Notify')
@@ -92,7 +89,7 @@ describe('Button', () => {
     click(busy)
     expect(onClick).not.toHaveBeenCalled()
     expect(off.disabled).toBe(true)
-    expect(busy.disabled).toBe(false) // stays focusable, so the focus does not jump while it works
+    expect(busy.disabled).toBe(false)
     expect(busy.getAttribute('aria-busy')).toBe('true')
     expect(busy.getAttribute('aria-disabled')).toBe('true')
     expect(busy.querySelector('.d-loading')?.getAttribute('aria-hidden')).toBe('true')
@@ -152,8 +149,8 @@ describe('Select', () => {
     expect(list.getAttribute('aria-label')).toBe('Region')
     expect(q('[role=option][aria-selected=true]').textContent).toBe('A')
     expect(q('[role=option][aria-disabled=true]').textContent).toBe('C')
-    key(trigger, 'ArrowDown') // B
-    key(trigger, 'ArrowDown') // skips C (disabled) and lands on D
+    key(trigger, 'ArrowDown')
+    key(trigger, 'ArrowDown')
     expect(q(`#${CSS.escape(trigger.getAttribute('aria-activedescendant')!)}`).textContent).toBe('D')
     key(trigger, 'Enter')
     expect(onChange).toHaveBeenCalledWith('d')
@@ -202,7 +199,6 @@ describe('Select', () => {
       expect(trigger.querySelector('[data-mark="1"]')).not.toBeNull()
       expect(trigger.querySelector('.d-badge')?.textContent).toBe('ok')
       click(trigger)
-      // Each group is a named group of options for assistive tech; the count is not in the name.
       const groups = [...document.querySelectorAll('[role=listbox] [role=group]')]
       const name = (g: Element) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent
       expect(groups.map(name)).toEqual(['Ready', 'Unchecked'])
@@ -240,12 +236,12 @@ describe('Select', () => {
       })
       expect([...document.querySelectorAll('[role=option]')].map((o) => o.querySelector('.sai-listbox__label')!.textContent)).toEqual(['Model 7'])
       expect(q('[role=group] [aria-hidden]').textContent).toBe('1')
-      key(search, ' ') // a space is text in the search field, not a pick
+      key(search, ' ')
       expect(onChange).not.toHaveBeenCalled()
       key(search, 'Enter')
       expect(onChange).toHaveBeenCalledWith('m-7')
       expect(document.querySelector('[role=listbox]')).toBeNull()
-      expect(document.activeElement).toBe(q('[role=combobox]')) // the field is gone; the focus is not lost
+      expect(document.activeElement).toBe(q('[role=combobox]'))
     })
 
     it('says so when nothing matches, and Escape gives the focus back to the trigger', () => {
@@ -289,7 +285,7 @@ describe('Menu', () => {
     expect((document.activeElement as HTMLElement).dataset.action).toBe('rename')
     key(document.activeElement!, 'ArrowDown')
     expect((document.activeElement as HTMLElement).dataset.action).toBe('delete')
-    key(document.activeElement!, 'ArrowDown') // wraps
+    key(document.activeElement!, 'ArrowDown')
     expect((document.activeElement as HTMLElement).dataset.action).toBe('rename')
     key(document.activeElement!, 'End')
     click(document.activeElement!)
@@ -314,13 +310,11 @@ describe('Menu', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(document.querySelector('[role=dialog]')).not.toBeNull()
     expect(document.activeElement).toBe(q('[aria-haspopup=menu]'))
-    key(document.activeElement!, 'Escape') // with the menu closed, Escape is the dialog's again
+    key(document.activeElement!, 'Escape')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('Tab from the open list closes it and goes on from the trigger', () => {
-    // The shared list is drawn at the end of the workspace. The browser moves the focus from where it is when
-    // Tab is pressed, so the trigger must have the focus before the default action runs.
     draw(<><Menu label="More" items={items(() => undefined)}>More</Menu><button id="next">next</button></>)
     click(q('[aria-haspopup=menu]'))
     const item = document.activeElement!
@@ -333,7 +327,7 @@ describe('Menu', () => {
     })
     expect(document.querySelector('[role=menu]')).toBeNull()
     expect(document.activeElement).toBe(q('[aria-haspopup=menu]'))
-    expect(prevented).toBe(false) // the browser's own Tab then moves to the next control
+    expect(prevented).toBe(false)
   })
 
   it('a disabled item stays in the list, keeps the arrow keys, and does nothing when picked', () => {
@@ -483,7 +477,6 @@ describe('Tabs', () => {
     const panel = q('[role=tabpanel]')
     expect(selected.getAttribute('aria-controls')).toBe(panel.id)
     expect(panel.getAttribute('aria-labelledby')).toBe(selected.id)
-    // One tab stop: the selected tab.
     expect([...document.querySelectorAll<HTMLElement>('[role=tab]')].map((t) => t.tabIndex)).toEqual([0, -1, -1, -1])
   })
 
@@ -493,9 +486,9 @@ describe('Tabs', () => {
     key(strip, 'ArrowRight')
     expect(q('[role=tabpanel]').textContent).toBe('two')
     expect(document.activeElement?.textContent).toBe('Two')
-    key(strip, 'ArrowRight') // skips the disabled tab
+    key(strip, 'ArrowRight')
     expect(q('[role=tabpanel]').textContent).toBe('four')
-    key(strip, 'ArrowRight') // wraps
+    key(strip, 'ArrowRight')
     expect(q('[role=tabpanel]').textContent).toBe('one')
     key(strip, 'ArrowLeft')
     expect(q('[role=tabpanel]').textContent).toBe('four')
@@ -550,7 +543,7 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(first)
     key(first, 'Tab', { shiftKey: true })
     expect(document.activeElement).toBe(last)
-    q('#behind').focus() // e.g. after a press on the panel's empty space
+    q('#behind').focus()
     key(document.activeElement!, 'Tab')
     expect(document.activeElement).toBe(first)
   })
@@ -579,7 +572,7 @@ describe('Dialog', () => {
     const onClose = vi.fn()
     draw(<Dialog open title="T" closeLabel="Close" onClose={onClose}><Select value="a" options={OPTIONS} label="Region" onChange={() => undefined} /></Dialog>)
     click(q('[role=combobox]'))
-    expect(q('[role=listbox]').closest('[role=dialog]')).toBeNull() // in the layer root, not clipped by the panel
+    expect(q('[role=listbox]').closest('[role=dialog]')).toBeNull()
     key(q('[role=combobox]'), 'Escape')
     expect(document.querySelector('[role=listbox]')).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
@@ -592,7 +585,6 @@ describe('Dialog', () => {
 })
 
 describe('Tooltip', () => {
-  // The first hint waits TOOLTIP_DELAY_MS; the warm-up itself is tested in toastTooltip.test.tsx.
   beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }) })
   afterEach(() => { vi.advanceTimersByTime(TOOLTIP_WARM_MS + 1); vi.useRealTimers() })
 
@@ -643,10 +635,6 @@ describe('the controls with no interaction', () => {
   })
 })
 
-/**
- * The 星圖 engine builds HTML strings and cannot use React components. Each string here is what the engine writes;
- * its class list must be the one the React component renders, so the two look the same.
- */
 describe('the engine class contract', () => {
   const noop = () => undefined
   const CASES: [string, ReactNode, string][] = [
@@ -703,7 +691,6 @@ describe('the engine class contract', () => {
   })
 
   it('every shared class list in an engine HTML string is the class list of a React component', () => {
-    // The engine and its shell write controls as strings; each `class="d-…"` there must be exactly what a case above writes.
     const allowed = new Set(CASES.map(([, node]) => {
       const el = draw(node).firstElementChild!
       act(() => root?.unmount())
@@ -714,7 +701,6 @@ describe('the engine class contract', () => {
     const lists = found.filter((c) => !c.includes('${')).map((c) => c.split(/\s+/).sort().join(' '))
     expect(lists.length).toBeGreaterThan(25)
     expect(lists.filter((c) => !allowed.has(c))).toEqual([])
-    // The one list built from a template (the 週回顧 filter) is d-btn plus the primary or the secondary variant.
     expect(found.filter((c) => c.includes('${'))).toEqual(["d-btn ${id===WK.f?'d-btn-primary':'d-btn-secondary'}"])
   })
 

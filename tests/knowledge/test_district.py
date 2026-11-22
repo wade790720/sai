@@ -80,7 +80,6 @@ def test_concepts_new_and_tidy_count_this_domains_concepts_only_in_the_window(tm
     out = districts(core, now=now)
     assert out["d1"]["month"]["concepts_new"] == 1 and out["d1"]["tidy"] == 1
     assert out["d2"]["month"]["concepts_new"] == 1 and out["d2"]["tidy"] == 0
-    # Sixty days on, the same rows are neither this month nor the last 30 days.
     later = districts(core, now=now.replace(year=now.year + 1))
     assert later["d1"]["month"]["concepts_new"] == 0 and later["d1"]["tidy"] == 0
 
@@ -89,7 +88,6 @@ def test_a_change_just_before_local_midnight_belongs_to_the_local_day(tmp_path):
     core = _core(tmp_path)
     record_change(CONCEPT_CREATED, subject_kind="concept", subject_id="k1", summary="x", tenant_id="ws1")
     at = datetime.fromisoformat(json.loads(open(_changes_path(), encoding="utf-8").readline())["at"])
-    # 23:30 UTC on the last day of a month is already the next month in UTC+8.
     last = at.replace(month=1, day=31, hour=23, minute=30)
     lines = [json.loads(line) for line in open(_changes_path(), encoding="utf-8")]
     lines[0]["at"] = last.isoformat(timespec="seconds")
@@ -113,7 +111,7 @@ def test_goals_are_confirmed_goals_that_share_a_concept_name_with_the_domain(tmp
     ctx.create(category="PROJECT", title="年底半馬訓練", content="", workspace_id="ws1")
     ctx.create(category="GOAL", title="還沒確認的配速目標", content="", origin="INFERRED", workspace_id="ws1")
     out = districts(core, now=NOW)
-    assert out["d1"]["goals"] == ["年底半馬訓練"]  # 配速 has 2 characters, too short to claim a goal
+    assert out["d1"]["goals"] == ["年底半馬訓練"]
     assert out["d2"]["goals"] == []
 
 
@@ -184,7 +182,6 @@ def test_the_setting_is_stored_survives_a_reload_and_only_three_levels_exist(tmp
     assert store.set_automation("nope", level="tell") is None
     again = DomainCandidateStore(persist=True, persist_dir=tmp_path)
     assert again.get(dom.id).metadata["automation"] == "do"
-    # A later reinforcement keeps the setting.
     again.form_or_reinforce(workspace_id="ws1", label="木工", observation=DomainObservation(
         observation_ref="o2", support_kind=SupportKind.DURABLE_KNOWLEDGE_SUPPORT, knowledge_ref="k2", independence_key="s2"))
     assert again.get(dom.id).metadata["automation"] == "do"

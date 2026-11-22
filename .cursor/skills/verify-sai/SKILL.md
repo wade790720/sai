@@ -1,6 +1,6 @@
 ---
 name: verify-sai
-description: "Drive Sai's V4 web UI against an isolated local runtime (never :8787, never real data/) the way a user does — launch, doctor, ask on home, navigate dock views — and capture proof. Use when proving a UI or runtime behavior change in this repo."
+description: "Drive Sai's V4 web UI against an isolated local runtime (never :8787, never real data/) the way a user does, launch, doctor, ask on home, navigate dock views, and capture proof. Use when proving a UI or runtime behavior change in this repo."
 ---
 
 # verify-sai
@@ -29,7 +29,7 @@ What it does:
 
 1. Creates `$TEMP/sai-verify-$VERIFY_RUN_ID` as `SAI_ROOT` (empty data).
 2. Starts `python -m sai.runtime.server --port $VERIFY_RUNTIME_PORT --mock` with `SAI_REQUIRE_ISOLATED_ROOT=1` and `SAI_ALLOWED_ORIGINS` including the UI origin.
-3. Starts Vite: `VITE_SAI_API=http://127.0.0.1:$VERIFY_RUNTIME_PORT npx vite --port $VERIFY_UI_PORT --strictPort` in `ui/` (autostart off — you already started the runtime).
+3. Starts Vite: `VITE_SAI_API=http://127.0.0.1:$VERIFY_RUNTIME_PORT npx vite --port $VERIFY_UI_PORT --strictPort` in `ui/` (autostart off, you already started the runtime).
 4. Writes PIDs and paths to `$SAI_ROOT/.verify/run.env`.
 5. Waits until `GET http://127.0.0.1:$VERIFY_RUNTIME_PORT/v1/status` returns JSON with `"ok": true` **and** the UI answers on `$VERIFY_UI_PORT`.
 

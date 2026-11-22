@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { MOCK_REPLY } from './fakeModel.mjs'
 import { skipFirstRun } from './firstRun'
 
-// The isolated runtime answers at once (MOCK model); the chat reveals the answer, and the orb shows 回答中 until it ends.
 test('送出後 orb 經過思考中、回答中，再回到原本的狀態', async ({ page }) => {
   await skipFirstRun(page)
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
@@ -11,7 +10,6 @@ test('送出後 orb 經過思考中、回答中，再回到原本的狀態', asy
   await expect(root).toHaveAttribute('data-orb', /idle|new/, { timeout: 30_000 })
   const before = await root.getAttribute('data-orb')
 
-  // Every orb state the page shows, sampled in the page, so a short state is not missed between polls.
   await page.evaluate(() => {
     const w = window as unknown as { orbSeen: string[] }
     w.orbSeen = []

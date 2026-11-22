@@ -1,20 +1,13 @@
-"""WORLD-001A — Personal World Data Model & Semantic Boundaries.
+"""WORLD-001A: Personal World Data Model & Semantic Boundaries.
 
 SELF != KNOWLEDGE != DOMAIN_SIGNAL != TRANSIENT. Being stored does not make a
 Self item externally verified; a Domain Signal is not a Domain; a Sai
 inference about the user must stay marked as one and never silently become
 user fact.
 
-Isolated temp stores, FakeRouter (reused from test_living_003 — it just
-echoes whatever JSON payload it is given back as the model's text, so the
-same class works for a self_items/domain_signals payload as well as a
-concepts/relations one). No real data touched, no paid call.
-
-Items 16 (LIVING-003 regressions), 17 (KNOWLEDGE-TRUST-001 regressions) and
-18 (docs validation) from WORLD-001A's test scope are verified by running the
-existing suites (`pytest -q`, unaffected by this file) and
-`scripts/validate_docs.py`, not duplicated here as redundant tests — see the
-WORLD-001A report, Section E.
+Items 16 to 18 of the WORLD-001A test scope (LIVING-003 and KNOWLEDGE-TRUST-001
+regressions, docs validation) run as the existing suites and
+`scripts/validate_docs.py`, not here.
 """
 
 from __future__ import annotations
@@ -57,9 +50,7 @@ def _turn(user_text: str = "我正在做一個 AI 個人品牌課程", assistant
     )
 
 
-# =====================================================================
 # 1-3. explicit preference / goal / project -> Self
-# =====================================================================
 
 
 def test_explicit_preference_becomes_self_item() -> None:
@@ -110,15 +101,13 @@ def test_explicit_project_becomes_self_item() -> None:
     assert len(items) == 1
 
 
-# =====================================================================
 # 4. reusable factual principle -> Knowledge path unchanged (pin)
-# =====================================================================
 
 
 def test_knowledge_path_is_a_separate_pipeline_world_router_never_touches(tmp_path: Path) -> None:
     """PersonalWorldRouter never imports growth_engine/capabilities, and a
-    real GrowthService pass — the "reusable factual principle -> Knowledge"
-    path — works completely unaffected by anything in this file existing."""
+    real GrowthService pass, the "reusable factual principle -> Knowledge"
+    path, works completely unaffected by anything in this file existing."""
     import ast
 
     tree = ast.parse(Path("sai/runtime/world_router.py").read_text(encoding="utf-8"))
@@ -141,9 +130,7 @@ def test_knowledge_path_is_a_separate_pipeline_world_router_never_touches(tmp_pa
     assert len(outcome.created) == 1
 
 
-# =====================================================================
 # 5. mixed turn -> Self + DomainSignal together (Knowledge stays separate)
-# =====================================================================
 
 
 def test_mixed_turn_produces_self_and_domain_signal_together() -> None:
@@ -166,9 +153,7 @@ def test_mixed_turn_produces_self_and_domain_signal_together() -> None:
     assert {s.label for s in signals.list_recent(workspace_id=WORKSPACE)} == {"Branding", "Design"}
 
 
-# =====================================================================
 # 6. transient debug turn -> no durable world pollution, no model call
-# =====================================================================
 
 
 def test_transient_debug_turn_never_calls_the_model() -> None:
@@ -177,7 +162,7 @@ def test_transient_debug_turn_never_calls_the_model() -> None:
 
     payload = {"self_items": [{"category": "PROJECT", "title": "x", "content": "x", "origin": "USER_STATEMENT"}], "domain_signals": []}
     context, signals, world = _router(payload)
-    router: FakeRouter = world.router  # type: ignore[assignment]
+    router: FakeRouter = world.router
 
     outcome = world.route(WorldRouterInput(workspace_id=WORKSPACE, thread_id="t", run_id="r", user_text=debug_text, assistant_text="fixed"))
 
@@ -187,9 +172,7 @@ def test_transient_debug_turn_never_calls_the_model() -> None:
     assert signals.list_recent(workspace_id=WORKSPACE) == []
 
 
-# =====================================================================
 # 7. repeated same preference -> no duplicate explosion
-# =====================================================================
 
 
 def test_repeated_preference_reinforces_not_duplicates() -> None:
@@ -207,9 +190,7 @@ def test_repeated_preference_reinforces_not_duplicates() -> None:
     assert items[0].metadata.get("observation_count") == 3
 
 
-# =====================================================================
 # 8. conflicting preference/state remains auditable
-# =====================================================================
 
 
 def test_conflicting_self_statements_both_stay_visible() -> None:
@@ -221,9 +202,7 @@ def test_conflicting_self_statements_both_stay_visible() -> None:
     assert len(items) == 2, "no silent overwrite — both remain inspectable"
 
 
-# =====================================================================
 # 9-10. inference vs explicit statement stay distinguishable
-# =====================================================================
 
 
 def test_assistant_inference_is_marked_and_excluded_from_default_selection() -> None:
@@ -267,9 +246,7 @@ def test_declared_and_inferred_items_are_distinguishable() -> None:
     assert items["PREFERENCE"].provenance != items["VALUE"].provenance
 
 
-# =====================================================================
 # 11. domain signal never auto-creates a permanent Domain
-# =====================================================================
 
 
 def test_domain_signal_has_no_promotion_path() -> None:
@@ -280,9 +257,7 @@ def test_domain_signal_has_no_promotion_path() -> None:
     assert "domain_id" not in signal_fields and "galaxy_id" not in signal_fields
 
 
-# =====================================================================
 # 12. failure in world extraction does not fail chat
-# =====================================================================
 
 
 def test_world_extraction_failure_is_contained() -> None:
@@ -313,9 +288,7 @@ def test_chat_survives_world_router_failure() -> None:
     assert response.metadata["world"]["ok"] is False
 
 
-# =====================================================================
 # 13. owner/workspace/universe isolation
-# =====================================================================
 
 
 def test_world_isolation_across_workspaces() -> None:
@@ -332,9 +305,7 @@ def test_world_isolation_across_workspaces() -> None:
     assert {s.label for s in signals.list_recent(workspace_id="workspace.b")} == {"Marketing"}
 
 
-# =====================================================================
 # 14. rejected Self item excluded from active context
-# =====================================================================
 
 
 def test_rejected_self_item_excluded_from_active_context() -> None:
@@ -350,9 +321,7 @@ def test_rejected_self_item_excluded_from_active_context() -> None:
     assert selected == []
 
 
-# =====================================================================
 # 15. no sensitive durable inference from an indirect fixture
-# =====================================================================
 
 
 def test_no_sensitive_inference_recorded() -> None:
@@ -370,7 +339,7 @@ def test_no_sensitive_inference_recorded() -> None:
 
 
 def test_explicit_sensitive_statement_from_user_is_allowed_with_strong_provenance() -> None:
-    """The privacy guard applies only to ASSISTANT_INFERENCE — an explicit
+    """The privacy guard applies only to ASSISTANT_INFERENCE. An explicit
     user statement about themselves is preserved with EXPLICIT_USER_STATEMENT
     provenance, per the ticket's own carve-out."""
     payload = {

@@ -20,10 +20,10 @@ from tests.test_living_004r1 import build_workspace
 
 
 @pytest.mark.parametrize("window, budget", [
-    (None, DEFAULT_CHAR_BUDGET),       # no capability data: today's 1,500
-    (32_000, DEFAULT_CHAR_BUDGET),     # small window: never below 1,500
-    (272_000, 5_440),                  # 2 % of the window
-    (1_000_000, MAX_CHAR_BUDGET),      # large window: the ceiling
+    (None, DEFAULT_CHAR_BUDGET),
+    (32_000, DEFAULT_CHAR_BUDGET),
+    (272_000, 5_440),
+    (1_000_000, MAX_CHAR_BUDGET),
 ])
 def test_budget_by_window(window, budget):
     assert char_budget_for(window) == budget
@@ -38,7 +38,6 @@ ROWS = {"models": [
 
 
 def _prints(stdout: str, returncode: int = 0):
-    """A fake `codex debug models` run: it writes into the file the provider hands it."""
     def run(*a, **k):
         k["stdout"].write(stdout.encode("utf-8"))
         return subprocess.CompletedProcess(a, returncode)
@@ -56,7 +55,7 @@ def test_codex_window_comes_from_the_cli_model_list(monkeypatch):
     p = _codex(monkeypatch, json.dumps(ROWS))
     assert p.list_models() == ["gpt-big", "gpt-mid", "gpt-blank"]
     assert p.context_window("gpt-big") == 500_000
-    assert p.context_window("") == 272_000  # the CLI default: the smallest listed window
+    assert p.context_window("") == 272_000
     assert p.context_window("gpt-hidden") is None
     assert p.context_window("gpt-blank") is None
     assert p.context_window("gpt-unknown") is None
@@ -84,11 +83,11 @@ def test_codex_window_is_cached_and_expires(monkeypatch):
     monkeypatch.setattr(codex_cli.time, "monotonic", lambda: now[0])
     assert p.context_window("gpt-big") == 500_000
     assert p.context_window("gpt-mid") == 272_000
-    assert len(calls) == 1  # the second turn spawns no subprocess
-    assert calls[0]["timeout"] <= 5  # a cold read never holds the turn long
+    assert len(calls) == 1
+    assert calls[0]["timeout"] <= 5
     now[0] += p.ROWS_CACHE_S + 1
     assert p.context_window("gpt-big") == 500_000
-    assert len(calls) == 2  # the cache expired
+    assert len(calls) == 2
 
 
 def test_codex_window_failure_and_timeout_give_the_default_budget(monkeypatch):
@@ -98,7 +97,7 @@ def test_codex_window_failure_and_timeout_give_the_default_budget(monkeypatch):
         p, calls = _counting_codex(monkeypatch, run)
         assert p.context_window("") is None
         assert char_budget_for(p.context_window("")) == DEFAULT_CHAR_BUDGET
-        assert len(calls) == 1  # a failed read is not retried on the next turn
+        assert len(calls) == 1
 
 
 LONG = " ".join(f"compost layer {i} keeps the heap warm and moist." for i in range(400))
@@ -119,15 +118,15 @@ def test_turn_records_budget_and_truncates(tmp_path, window, budget):
     core = _core(tmp_path, window)
     request = SaiRequest(input="what do my compost notes say about the heap", metadata={"provider": "fake"})
     assembled = core.assembler.assemble(request, ConversationSession())
-    assert "[truncated]" in assembled.prompt  # the last item cut at the budget still says so
+    assert "[truncated]" in assembled.prompt
     resp = core.handle(request)
-    trace = core.run_summary(resp.run_id)["retrieval"]  # the turn's record
+    trace = core.run_summary(resp.run_id)["retrieval"]
     assert trace == assembled.retrieval
     assert trace["char_budget"] == budget
     assert trace["budget_provider"] == "fake" and trace["budget_model"] == "m1"
     assert trace["context_window"] == window
     assert 0 < trace["chars_used"] <= budget
-    assert budget - trace["chars_used"] < 100  # the long segment filled the budget
+    assert budget - trace["chars_used"] < 100
 
 
 def test_mock_turn_keeps_the_old_budget(tmp_path):
@@ -138,7 +137,6 @@ def test_mock_turn_keeps_the_old_budget(tmp_path):
 
 
 class _Answering(MockProvider):
-    """Answers like mock, under its own name and window."""
 
     def __init__(self, name, window):
         super().__init__()

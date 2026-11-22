@@ -1,4 +1,4 @@
-"""AUDIT-002 — a failed bundle write or a reload must not drop live knowledge.
+"""AUDIT-002: a failed bundle write or a reload must not drop live knowledge.
 
 Three regressions from the 2026-10-30 audit (findings 3, 12 and 6). Each test
 fails on the pre-fix code for the reason the ticket names. Temp directories
@@ -91,7 +91,7 @@ def test_reload_reader_never_sees_a_cleared_dict(tmp_path: Path, monkeypatch: py
         for _ in range(30):
             try:
                 seen.append(tuple(sorted(source.title for source in store.list_sources(scope_id=scope))))
-            except Exception as exc:  # noqa: BLE001 — the test is that iteration must not raise
+            except Exception as exc:
                 errors.append(exc)
                 break
     finally:

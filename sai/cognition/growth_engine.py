@@ -1,40 +1,15 @@
-"""The Knowledge Growth Engine — where Sai starts to visibly learn.
+"""The Knowledge Growth Engine.
 
-    GrowthInput  ──►  extraction (a model)  ──►  GrowthProposal
-                                                      │
-                                                 validation
-                                                      │
-                                              CognitivePlane
-                                                      │
-                                        writes that actually succeeded
-                                                      │
-                                                 GrowthDelta
+A model proposes, this module validates, and only `CognitivePlane` writes
+(LIVING-001). The delta comes from writes that returned, so a refused or
+malformed proposal cannot inflate it.
 
-THE MODEL PROPOSES. IT DOES NOT WRITE.
---------------------------------------
-Everything here is arranged around one separation. A model reads a
-conversation or a source and says what it thinks changed; this module decides
-whether any of that is allowed, and `CognitivePlane` is the only thing that
-touches storage. The model never authors a count either — the delta is
-accumulated from writes that returned, so a refused or malformed proposal
-cannot inflate it.
+"No durable change" is the normal result of an ordinary turn, and the
+per-pass bounds are small, because a concept per greeting turns the universe
+into noise.
 
-That is why LIVING-001 built the plane before anything needed it.
-
-NOT EVERY CONVERSATION IS KNOWLEDGE
------------------------------------
-The most likely failure of a feature like this is not that it learns wrong
-things. It is that it learns constantly — a Concept per greeting, thirty
-nodes from one paragraph — until the universe is noise and the person stops
-trusting any of it. So "no durable change" is the expected result of an
-ordinary turn, it is a first-class outcome rather than a failure, and the
-bounds are deliberately small.
-
-STAGING NEVER GROWS
--------------------
-Growth runs on what a human activated, never on what a connector imported.
-Import → inspect → activate → grow. That governance was built in LIVING-002A
-and this module does not get to route around it.
+Growth reads only what a person activated, never what a connector staged
+(LIVING-002A).
 """
 
 from __future__ import annotations
@@ -61,29 +36,18 @@ from sai.cognition.growth import GrowthDelta, GrowthEvent
 from sai.cognition.projection import project_receipt_created
 from sai.models.schema import Capability, ModelRequest
 
-# Conservative per-pass bounds. A model producing thirty concepts from one
-# paragraph is a failure, not growth, and the cost of being too strict here is
-# only that a genuinely rich turn contributes less than it could — which the
-# next turn can still do.
 MAX_CONCEPTS = 5
 MAX_RELATIONS = 8
 MAX_EVIDENCE = 8
 MAX_STRENGTHEN = 5
 MAX_CHALLENGE = 5
 
-# Extraction is a reading task, not a writing one.
 EXTRACTION_TEMPERATURE = 0.0
 
-# Structured extraction is not a chat answer, and it is not a transcript
-# either. Enough for a bounded JSON object, nowhere near the chat budget.
 EXTRACTION_MAX_OUTPUT_TOKENS = 8192
 
-# How much existing knowledge to show the extractor so it can say "this is
-# already concept.scarcity" instead of inventing a fourth spelling of it.
 MAX_EXISTING_SHOWN = 24
 
-# A growth pass reads the current turn and a bounded slice of context — never
-# an entire conversation history.
 MAX_INPUT_CHARS = 12000
 
 
@@ -95,26 +59,22 @@ class GrowthOrigin(str, Enum):
 class GrowthError(RuntimeError):
     """Raised when a growth pass cannot run at all.
 
-    Never allowed to reach the user's conversation — see `GrowthOutcome`.
+    Never allowed to reach the user's conversation, see `GrowthOutcome`.
     """
 
 
 @dataclass
 class GrowthInput:
-    """What a growth pass is allowed to read.
-
-    Bounded on purpose: `text` is the current turn or one source's segments,
-    not the whole thread. Growth that re-reads 50,000 characters every turn is
-    a cost problem before it is a quality problem.
-    """
+    """What a growth pass may read: the current turn or one source's
+    segments, never the whole thread."""
 
     origin: GrowthOrigin
     text: str
     #: Thread id, or the ingestion run id of the activated source.
     reference: str
     run_id: Optional[str] = None
-    #: provider:external_id of the source, when there is one. This is the
-    #: INDEPENDENCE boundary — see `independence_key`.
+    #: provider:external_id of the source, when there is one; the independence
+    #: boundary (see `independence_key`).
     source_ref: Optional[str] = None
     source_authority: Optional[str] = None
     source_origin: Optional[str] = None
@@ -128,12 +88,8 @@ class GrowthInput:
 
 @dataclass
 class GrowthOutcome:
-    """What a growth pass did. Never raises into the caller's flow.
-
-    `ok` false with `error` set is how a failed pass reports itself: the
-    conversation that triggered it is still valid, and the answer the person
-    is reading must not disappear because extraction fell over.
-    """
+    """What a growth pass did. `ok` false with `error` set reports a failed
+    pass, so the answer the person is reading survives a failed extraction."""
 
     ok: bool = True
     ran: bool = False
@@ -142,12 +98,11 @@ class GrowthOutcome:
     created: list[KnowledgeCandidate] = field(default_factory=list)
     no_change_reason: Optional[str] = None
     rejected: list[dict[str, Any]] = field(default_factory=list)
-    #: KNOWLEDGE-TRUST-002: items the model labelled SOURCE_GROUNDED whose
-    #: support could not be found in the acquired material — kept as
-    #: ASSISTANT_INFERENCE (or refused, for evidence), with the reason.
+    #: KNOWLEDGE-TRUST-002: SOURCE_GROUNDED items whose support is not in the
+    #: acquired material, kept as ASSISTANT_INFERENCE (evidence is refused).
     downgraded: list[dict[str, Any]] = field(default_factory=list)
-    #: SEMANTIC-EXTRACTION-002. Quotes that were not in the corresponding
-    #: segment. Those items are not written.
+    #: SEMANTIC-EXTRACTION-002: items whose quote was not in their segment,
+    #: which are not written.
     quotes_discarded: int = 0
     error: Optional[str] = None
     latency_ms: Optional[float] = None
@@ -155,12 +110,9 @@ class GrowthOutcome:
     output_chars: int = 0
     provider: Optional[str] = None
     model: Optional[str] = None
-    #: True only for the structural idempotency short-circuit
-    #: (LIVING-003-LIVE-003B): a GrowthEvent already exists for this run_id,
-    #: so no extraction ran and nothing new was written. `delta` on this
-    #: outcome is empty by construction — it reports what THIS call
-    #: contributed, which is nothing; `event` still points at the original,
-    #: durable event for traceability.
+    #: LIVING-003-LIVE-003B: a GrowthEvent already exists for this run_id, so
+    #: nothing ran. `delta` is empty because this call added nothing; `event`
+    #: points at the original event.
     already_grown: bool = False
 
     @property
@@ -168,21 +120,14 @@ class GrowthOutcome:
         return not self.delta.is_empty()
 
     def receipt(self) -> Optional[dict[str, Any]]:
-        """What the UI shows after a turn — or nothing.
-
-        Returns None when nothing durable happened, because a receipt for an
-        empty delta would be a claim of growth that did not occur. That is the
-        one thing this feature must never do.
-        """
+        """What the UI shows after a turn. None when nothing durable happened:
+        a receipt for an empty delta would claim growth that did not occur."""
         if not self.changed:
             return None
         return {
             "delta": self.delta.model_dump(mode="json"),
             "event_id": self.event.id if self.event else None,
-            # Knowledge nodes only — reinforcement/challenge records stay in
-            # the delta counts, never as duplicate "created" list items.
             "created": project_receipt_created(list(self.created)),
-            # ADR-087: the provider and model that answered.
             "provider": self.provider,
             "model": self.model,
         }
@@ -209,12 +154,7 @@ class GrowthOutcome:
         }
 
 
-# ---------------------------------------------------------------------------
-# Provenance
-# ---------------------------------------------------------------------------
-
-#: What the extractor is allowed to claim about where something came from.
-#: Refinements of the three coarse origins already in ProvenanceOrigin.
+#: What the extractor may claim about where something came from.
 EXTRACTION_ORIGINS: dict[str, ProvenanceOrigin] = {
     "USER_STATEMENT": ProvenanceOrigin.USER_STATEMENT,
     "PERSONAL_OBSERVATION": ProvenanceOrigin.PERSONAL_OBSERVATION,
@@ -222,19 +162,16 @@ EXTRACTION_ORIGINS: dict[str, ProvenanceOrigin] = {
     "SOURCE_GROUNDED": ProvenanceOrigin.SOURCE_GROUNDED,
 }
 
-#: Origins that cannot produce Evidence. Sai saying something is not evidence
-#: that it is true — an inference may raise a Concept for later checking, but
-#: it may not become an external observation supporting one.
+#: Origins that cannot produce Evidence: Sai saying something is not evidence
+#: that it is true. An inference may still raise a Concept.
 NON_EVIDENTIAL_ORIGINS = frozenset({ProvenanceOrigin.ASSISTANT_INFERENCE})
 
 
 def independence_key(source_ref: Optional[str]) -> Optional[str]:
-    """What counts as ONE source for corroboration purposes.
+    """What counts as one source for corroboration: `provider:external_id`.
 
-    `provider:external_id`. Two transcript variants of one video are two
-    artifacts of the SAME source, and counting them as two agreeing witnesses
-    would manufacture consensus out of a filing decision — the same mistake
-    duplicate paths caused in F02.
+    Two transcripts of one video are one source. Counting them twice would
+    manufacture consensus, the mistake duplicate paths caused in F02.
     """
     ref = (source_ref or "").strip()
     return ref or None
@@ -276,10 +213,10 @@ RULES
 
 
 def extraction_system_prompt() -> str:
-    """The contract, with the bounds filled in.
+    """The extraction contract with the bounds filled in.
 
-    A plain replace rather than str.format: the prompt shows the model a JSON
-    skeleton, and every brace in it would be read as a format field.
+    Uses replace, not str.format, because str.format reads every brace in the
+    JSON skeleton as a format field.
     """
     bounds = (
         f"{MAX_CONCEPTS} concepts, {MAX_RELATIONS} relations, "
@@ -307,20 +244,16 @@ class KnowledgeGrowthEngine:
         self.router = router
         self.model = model
         self.max_output_tokens = max_output_tokens
-        # GROWTH-PROVIDER-BIND-001: the provider this pass is bound to (the one that
-        # answered the turn, or a library grant's). None: the normal extraction routing.
+        # GROWTH-PROVIDER-BIND-001: the provider that answered the turn, or a
+        # library grant's. None uses the normal extraction routing.
         self.provider = provider
         self.models = models
-
-    # -- the pass -----------------------------------------------------------
 
     def grow(
         self, growth_input: GrowthInput, *, existing: Optional[list[dict[str, Any]]] = None
     ) -> GrowthOutcome:
-        """Run one growth pass. Never raises — a failure is reported, not thrown.
-
-        The caller is a conversation turn or a source activation, and neither
-        may fail because cognition extraction did.
+        """Run one growth pass. Never raises: the caller is a conversation
+        turn or a source activation, and neither may fail because extraction did.
         """
         started = datetime.now(timezone.utc)
         outcome = GrowthOutcome(input_chars=len(growth_input.bounded_text()))
@@ -342,7 +275,7 @@ class KnowledgeGrowthEngine:
             outcome.no_change_reason = proposal.get("no_change_reason") or None
             self._apply(proposal, growth_input, outcome, existing or [])
 
-        except Exception as exc:  # noqa: BLE001 — growth must never break the caller
+        except Exception as exc:
             outcome.ok = False
             outcome.error = f"{type(exc).__name__}: {exc}"
             outcome.provider = outcome.provider or self.provider
@@ -350,19 +283,14 @@ class KnowledgeGrowthEngine:
             outcome.latency_ms = (
                 datetime.now(timezone.utc) - started
             ).total_seconds() * 1000.0
-            # The delta is whatever the plane actually wrote, including after a
-            # partial failure. A pass that created two concepts and then blew
-            # up still grew by two.
             outcome.delta = self.plane.delta
             if not outcome.delta.is_empty():
-                # TRACK-A A3: a pass that wrote some rows and then raised is
-                # recorded as partial, so GrowthService lets a retry re-run it.
+                # TRACK-A A3: a pass that wrote rows and then raised is marked
+                # partial, so GrowthService lets a retry re-run it.
                 if not outcome.ok:
                     self.plane.event_metadata.update(partial=True, error=outcome.error)
                 outcome.event = self.plane.record_growth(summary=_summary_for(growth_input))
         return outcome
-
-    # -- extraction ---------------------------------------------------------
 
     def _extract(self, growth_input: GrowthInput, existing: list[dict[str, Any]]) -> Any:
         prompt = build_extraction_prompt(growth_input, existing)
@@ -377,7 +305,7 @@ class KnowledgeGrowthEngine:
             return self.router.generate_request(
                 request, task_type="knowledge_extraction", model=self.model
             )
-        # GROWTH-PROVIDER-BIND-001: only the bound provider's chain; never another provider or mock.
+        # GROWTH-PROVIDER-BIND-001: only the bound provider's chain, never another provider or the mock.
         from sai.models.provider_chain import CHAIN_USED_UP, provider_chain, used_up, walk
 
         from sai.runtime.understand import thinking_off
@@ -394,8 +322,6 @@ class KnowledgeGrowthEngine:
             raise GrowthError(f"{reason} at {self.provider}: {getattr(response, 'error', '') or ''}".strip())
         return response
 
-    # -- application --------------------------------------------------------
-
     def _apply(
         self,
         proposal: dict[str, Any],
@@ -403,11 +329,6 @@ class KnowledgeGrowthEngine:
         outcome: GrowthOutcome,
         existing: Optional[list[dict[str, Any]]] = None,
     ) -> None:
-        """Walk the proposal, writing what is allowed and recording what is not.
-
-        Order matters: concepts first, so a relation or a piece of evidence in
-        the same response can refer to something this pass just created.
-        """
         created_names: dict[str, str] = {}
         segments = _source_segments(growth_input)
 
@@ -415,10 +336,8 @@ class KnowledgeGrowthEngine:
             name = _text(item.get("canonical_name"))
             existing_ref = _text(item.get("use_existing"))
             if existing_ref:
-                # The model recognised this as something already known. That
-                # is a success, not a no-op — it is what stops four spellings
-                # of one idea becoming four nodes. K-003B: only when the id is
-                # a Concept this workspace really has; otherwise say so.
+                # K-003B: use_existing counts only for a Concept this workspace
+                # has; any other id is rejected.
                 problem = self.plane.use_existing_problem(existing_ref)
                 if problem:
                     outcome.rejected.append(
@@ -528,13 +447,6 @@ class KnowledgeGrowthEngine:
         kind: str,
         segments: Optional[list[Any]] = None,
     ) -> Optional[CognitiveProvenance]:
-        """Build provenance, or refuse the item.
-
-        Two refusals happen here rather than in the plane, because both are
-        about what the EXTRACTOR claimed rather than about the write itself:
-        an item with no stated reason to be durable, and an assistant
-        inference trying to become evidence.
-        """
         rationale = _text(item.get("rationale"))
         if not rationale:
             outcome.rejected.append({"kind": kind, "reason": "no rationale for durability"})
@@ -564,12 +476,9 @@ class KnowledgeGrowthEngine:
         support: Optional[str] = None
         locator: Optional[str] = None
         grounded_in = None
-        # KNOWLEDGE-TRUST-002: in an exchange, the model's SOURCE_GROUNDED
-        # label is a claim, checked here against the material Sai actually
-        # acquired. A source being present in the turn, or the answer citing
-        # [1], proves nothing — only a verbatim quote that is in the material
-        # (with the claim's figures in it) does. Failing that, the item is
-        # Sai's inference, and the evidence rule below applies to it.
+        # KNOWLEDGE-TRUST-002: in an exchange the model's SOURCE_GROUNDED label
+        # is a claim. Only a verbatim quote in the acquired material, holding
+        # the claim's figures, keeps it; otherwise the item is Sai's inference.
         if (
             growth_input.origin is GrowthOrigin.CONVERSATION
             and origin is ProvenanceOrigin.SOURCE_GROUNDED
@@ -582,12 +491,9 @@ class KnowledgeGrowthEngine:
                 outcome.downgraded.append({"kind": kind, "claim": claim[:160], "reason": why})
             else:
                 refs = [material.ref]
-                # A model-derived material (an image's OCR) says so in the
-                # support line, so recall never presents it as the pixels.
                 tag = f" [{material.kind}, {material.authority}]" if material.authority == "MODEL_DERIVED" else ""
                 support = f"{material.id} {material.ref}{tag}: {_text(item.get('support'))[:300]}"
-                # RUNTIME-CHAT-003B: a page only when validation established
-                # it; file-level support never manufactures one.
+                # RUNTIME-CHAT-003B: a page only when validation proved one.
                 locator = f"page:{material.page}" if material.page else None
                 grounded_in = material
         elif (
@@ -595,8 +501,8 @@ class KnowledgeGrowthEngine:
             and origin is ProvenanceOrigin.SOURCE_GROUNDED
             and require_quote_for_activated_source()
         ):
-            # TRACK-A B2 (flagged): the activated text the extractor read is the
-            # material; an item with no verbatim quote in it is Sai's inference.
+            # TRACK-A B2 (flagged): the activated text is the material, and an
+            # item without a verbatim quote from it is Sai's inference.
             source = SourceMaterial(
                 id="M1", ref=growth_input.source_ref or growth_input.reference, title=growth_input.title or "",
                 authority=growth_input.source_authority or "UNKNOWN", kind="activated_source",
@@ -614,7 +520,7 @@ class KnowledgeGrowthEngine:
             and quote
             and not require_quote_for_activated_source()
         ):
-            # B2 is off. The quote already passed quote_in_segment, so keep it.
+            # TRACK-A B2 off: the quote already passed quote_in_segment.
             segment_id = _segment_id_for(item, segments or [])
             label = segment_id or _text(growth_input.source_ref) or _text(growth_input.reference)
             if label:
@@ -647,13 +553,7 @@ class KnowledgeGrowthEngine:
         )
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
-
-
 def _source_segments(growth_input: GrowthInput) -> list[Any]:
-    """Segments of the text this pass read. A caller may pass them ready-made."""
     supplied = growth_input.metadata.get("segments")
     if isinstance(supplied, list) and supplied:
         return list(supplied)
@@ -662,7 +562,6 @@ def _source_segments(growth_input: GrowthInput) -> list[Any]:
 
 
 def _segment_id_for(item: dict[str, Any], segments: list[Any]) -> Optional[str]:
-    """A segment id only when it is one of this pass's segments."""
     real = set()
     for seg in segments:
         sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", None)
@@ -680,9 +579,8 @@ MAX_ALIAS_CHARS = 60
 
 
 def _aliases(raw: Any, name: str) -> list[str]:
-    """LIVING-004R: the extractor's other names for a concept — bounded, text
-    only, never the canonical name again. Model-derived (the capability says so
-    in the candidate's metadata) and governed like the rest of the candidate."""
+    """LIVING-004R: aliases are model-derived, and the capability marks them
+    so in the candidate's metadata."""
     out: list[str] = []
     for a in raw if isinstance(raw, list) else []:
         text = a.strip() if isinstance(a, str) else ""
@@ -716,8 +614,8 @@ def build_extraction_prompt(
         parts.append(f"  transcript authority: {growth_input.source_authority}")
     materials = growth_input.metadata.get("source_material") or []
     if growth_input.origin is GrowthOrigin.CONVERSATION and materials:
-        # KNOWLEDGE-TRUST-002: what the sources actually contained, kept apart
-        # from what the user and Sai said about them.
+        # KNOWLEDGE-TRUST-002: source material stays apart from what the user
+        # and Sai said about it.
         parts.append(
             "SOURCE MATERIAL (what Sai actually acquired this turn — the ONLY basis for "
             "SOURCE_GROUNDED; what it says is not established fact):"
@@ -746,7 +644,6 @@ def build_extraction_prompt(
 
 
 def _claim_text(item: dict[str, Any], kind: str) -> str:
-    """The words of an item that make a claim about the world."""
     fields = {
         "concept": ("canonical_name", "description"),
         "relation": ("notes",),
@@ -759,9 +656,8 @@ def _claim_text(item: dict[str, Any], kind: str) -> str:
 def parse_proposal(raw: str) -> dict[str, Any]:
     """Read the model's JSON, tolerating a code fence and surrounding prose.
 
-    A malformed proposal raises: a growth pass that cannot read its own
-    extractor should report a failure, not quietly grow nothing and look like
-    an ordinary no-change turn.
+    A malformed proposal raises, so it reports a failure instead of passing
+    for an ordinary no-change turn.
     """
     text = (raw or "").strip()
     fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
@@ -773,7 +669,7 @@ def parse_proposal(raw: str) -> dict[str, Any]:
             text = text[start : end + 1]
     try:
         data = json.loads(text)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise GrowthError(f"extractor did not return usable JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise GrowthError("extractor returned something that is not an object")
@@ -783,8 +679,6 @@ def parse_proposal(raw: str) -> dict[str, Any]:
 def _bounded(
     items: Any, limit: int, outcome: GrowthOutcome, kind: str
 ) -> list[dict[str, Any]]:
-    """Cap a list and say so. A model that proposed thirty concepts from one
-    paragraph has failed, and silently keeping five would hide that."""
     rows = [i for i in (items or []) if isinstance(i, dict)]
     if len(rows) > limit:
         outcome.rejected.append(
@@ -794,11 +688,6 @@ def _bounded(
 
 
 def _shown_names(existing: list[dict[str, Any]]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
-    """(names, aliases): normalized text -> ids, for the rows the prompt showed.
-
-    Only the shown rows: the extractor can name only what it was given. The
-    printed label ("name (STATUS)") counts as a name, because models copy it.
-    """
     names: dict[str, set[str]] = {}
     aliases: dict[str, set[str]] = {}
     for row in existing[:MAX_EXISTING_SHOWN]:
@@ -814,13 +703,6 @@ def _shown_names(existing: list[dict[str, Any]]) -> tuple[dict[str, set[str]], d
 
 
 def _resolver(created: dict[str, str], shown: tuple[dict[str, set[str]], dict[str, set[str]]]):
-    """ref -> (id, problem). A name of this response wins, then a shown name,
-    then a shown alias.
-
-    The prompt asks for ids, but models answer with names. Two shown concepts
-    with the same name (or, without a name match, the same alias) are refused,
-    never resolved to the first one.
-    """
     def resolve(ref: str) -> tuple[str, Optional[str]]:
         key = _norm(ref)
         if key in created:
@@ -834,12 +716,6 @@ def _resolver(created: dict[str, str], shown: tuple[dict[str, set[str]], dict[st
 
 
 def _norm(text: str) -> str:
-    """Conservative label normalization for deduplication.
-
-    Case and separators only. Nothing semantic: "Loss Aversion" and "People
-    hate losing things" stay two candidates, because merging them is a
-    judgement this layer is not entitled to make.
-    """
     return re.sub(r"[\s_\-]+", "", str(text or "")).lower()
 
 
@@ -848,10 +724,10 @@ def _text(value: Any) -> str:
 
 
 def require_quote_for_activated_source() -> bool:
-    """TRACK-A B2 flag `growth.require_quote_for_activated_source` — default OFF."""
+    """TRACK-A B2 flag `growth.require_quote_for_activated_source`, default OFF."""
     try:
         section = (load_sai_config() or {}).get("growth")
-    except Exception:  # noqa: BLE001 — an unreadable config never changes behaviour
+    except Exception:
         return False
     return isinstance(section, dict) and bool(section.get("require_quote_for_activated_source", False))
 

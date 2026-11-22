@@ -15,11 +15,9 @@ import unicodedata
 
 from sai.text_fold import fold_script
 
-# `+` and `#` right after a letter or digit carry meaning (C++, C#, F#) and stay.
 _PUNCT = re.compile(r"(?<![\w+#])[+#]+|[^\w+#]+", re.UNICODE)
 
 
-# Each group collapses to the normalized form of its first member.
 _SYNONYM_GROUPS: tuple[tuple[str, ...], ...] = (
     ("人工智慧", "人工智能", "ai"),
     ("定價", "价格", "pricing"),

@@ -64,16 +64,15 @@ def test_fourteen_day_rule(served):
     assert _recall(base, _d()) is None
     old = _hl(core, "old enough", 14)
     assert _recall(base, _d())["recall_id"] == old
-    # Cited in an answer 5 days ago: recalled recently, so not asked.
     t = core.conversations.create_thread(workspace_id=WS, title="t")
     m = core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="a", workspace_id=WS,
                                           metadata={"excerpts_used": [{"excerpt_id": old}]})
     core.conversations._messages[m.id] = replace(m, created_at=f"{_d(-5)}T09:00:00+00:00")
     assert _recall(base, _d()) is None
-    assert _recall(base, _d(1))["recall_id"] == young  # 14 days old tomorrow
+    assert _recall(base, _d(1))["recall_id"] == young
     core.excerpts.delete(young, workspace_id=WS, expected_revision=1)
-    assert _recall(base, _d(8)) is None  # 13 days after that answer
-    assert _recall(base, _d(9))["recall_id"] == old  # 14 days after it
+    assert _recall(base, _d(8)) is None
+    assert _recall(base, _d(9))["recall_id"] == old
 
 
 
@@ -91,7 +90,6 @@ def test_priority_plan_or_project_then_unfiled_then_oldest(served):
     status, body = _call("PUT", f"{base}/v1/daily/{_d()}", {"status": "CONFIRMED", "expected_revision": 0, "items": [
         {"text": "do it", "source": {"kind": "EXCERPT", "ref": planned}}]})
     assert status == 200, body
-    # Both tier 0: the one longest since recalled (linked, 20 days) beats planned (15 days).
     assert _recall(base, _d())["recall_id"] == linked
     assert oldest_filed not in {_recall(base, _d())["recall_id"]}
 
@@ -103,12 +101,10 @@ def test_one_per_day_and_never_asked_again(served):
     assert _recall(base, _d())["recall_id"] == a
     status, body = _call("POST", f"{base}/v1/daily/{_d()}/recall", {"answer": "NOT_USED", "recall_id": a})
     assert status == 200, body
-    assert _recall(base, _d()) is None  # the day was asked
+    assert _recall(base, _d()) is None
     status, body = _call("POST", f"{base}/v1/daily/{_d()}/recall", {"answer": "USED"})
     assert status == 409 and body["error"] == "recall_already_answered"
-    # The next day asks about another one: `a` was just recalled.
     assert _recall(base, _d(1))["recall_id"] == b
-    # A restart reads the same answer back.
     again = DailyStore(persist=True, persist_dir=core.daily._dir)
     assert again.get_recall(WS, _d())["recall_id"] == a
 
@@ -138,7 +134,6 @@ def test_each_answer_lands_in_its_fields(served, answer, recalled, decided, arch
     assert body["recall"] == {"recall_id": eid, "answer": answer}
     assert body["review"]["metadata"] == {"recall": {"recall_id": eid, "answer": answer}}
     assert body["review"]["revision"] == 2
-    # A later edit of the review keeps the answer.
     status, body = _call("POST", f"{base}/v1/daily/{_d()}/review", {**REVIEW, "energy": 4, "expected_revision": 2})
     assert body["review"]["metadata"]["recall"]["answer"] == answer
     after = _call("GET", f"{base}/v1/metrics/north-star")[1]
@@ -183,15 +178,12 @@ def test_word_link_reaches_only_todays_plan_items_and_projects_active_in_30_days
     core.personal_context._current[stale.id] = replace(stale, updated_at=old)
     filed = _hl(core, "the studio website needs a launch checklist", 20, concept="concept.x")
     unfiled = _hl(core, "unrelated and unfiled", 15)
-    # The only project sharing words was last touched 40 days ago: no link, so unfiled wins.
     assert _recall(base, _d())["recall_id"] == unfiled
-    # A plan item whose TEXT shares the words links it (its source is an unrelated active project).
     other = core.personal_context.create(category="PROJECT", title="Taxes", content="file taxes", workspace_id=WS)
     status, body = _call("PUT", f"{base}/v1/daily/{_d()}", {"status": "CONFIRMED", "expected_revision": 0, "items": [
         {"text": "write the studio website launch checklist", "source": {"kind": "PROJECT", "ref": other.id}}]})
     assert status == 200, body
     assert _recall(base, _d())["recall_id"] == filed
-    # The same plan does not link on another day: only today's plan counts.
     assert _recall(base, _d(1))["recall_id"] == unfiled
 
 
@@ -202,16 +194,14 @@ def test_local_date_boundary_at_2330(served):
     eligible = _hl(core, "made at 23:30 local, 14 days before", 0)
     too_new = _hl(core, "made at 00:30 local, 13 days before", 0)
     core.excerpts._current[eligible] = replace(core.excerpts._current[eligible],
-                                               created_at="2026-10-10T15:30:00+00:00")  # local 10-10 23:30
+                                               created_at="2026-10-10T15:30:00+00:00")
     core.excerpts._current[too_new] = replace(core.excerpts._current[too_new],
-                                              created_at="2026-10-10T16:30:00+00:00")  # local 10-11 00:30
+                                              created_at="2026-10-10T16:30:00+00:00")
     status, body = _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=480")
     assert status == 200 and body["recall"]["recall_id"] == eligible
     core.excerpts.delete(eligible, workspace_id=WS, expected_revision=1)
-    # By UTC date too_new is 10-10 (14 days); by local date it is 10-11 (13 days).
     assert _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=480")[1]["recall"] is None
     assert _call("GET", f"{base}/v1/daily/{day}/recall?tz_offset_minutes=0")[1]["recall"]["recall_id"] == too_new
-    # An answer that cited it at 23:30 local on 10-24 is a recall on local 10-24, not 10-24 UTC + 1.
     t = core.conversations.create_thread(workspace_id=WS, title="t")
     m = core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="a", workspace_id=WS,
                                           metadata={"excerpts_used": [{"excerpt_id": too_new}]})

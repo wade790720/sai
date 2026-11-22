@@ -20,11 +20,6 @@ import './chat.css'
 
 const noop = () => undefined
 
-/**
- * The V4 conversation (plan §2.2, M1): history on the left, the stream and a
- * sticky composer on the right. All send, retry and ownership rules stay in
- * useConversation; this file only decides what the person sees.
- */
 export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; onComposerFocusChange: (focused: boolean) => void }) {
   const { t } = useTranslation('saiChat')
   const toast = useToast()
@@ -32,13 +27,11 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const { scrollRef, messages, reasoning, phase, error, attachments } = conv
   const idOf = useMessageIds(conv.threadId, messages, reasoning)
   const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
-  // Only the newest answer can be revealing; how much of it shows comes from the same store the orbs read.
   const last = messages[messages.length - 1]
   const { reveal } = conv
   const revealShown = useSyncExternalStore(reveal.subscribe, () => (last ? reveal.shown(last.id) : null))
   const revealOn = revealShown !== null
 
-  // Any key shows the whole answer at once.
   useEffect(() => {
     if (!revealOn) return
     const skip = () => reveal.finish()
@@ -46,20 +39,15 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
     return () => window.removeEventListener('keydown', skip)
   }, [revealOn, reveal])
 
-  // Transient (plan §1 principle 4): a failure is a toast. UIUX-FIX-COPY-001: it says what
-  // went wrong (unreachable, refused, not found), so it is the conversation's own text.
   useEffect(() => {
     if (error) toast(error, 'error')
   }, [error, toast])
 
-  // Follow the newest turn only when the reader is already near the bottom (as ConversationStream).
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
   }, [messages, reasoning, attachments.delivery, scrollRef, revealShown])
 
-  // A drop on the composer is already handled there; one sent while a reply is
-  // pending would be marked sent with that reply, so it is refused like the '+' button.
   const drop = {
     onDragOver: (e: React.DragEvent) => {
       if (reasoning || !Array.from(e.dataTransfer.types).includes('Files')) return
@@ -90,7 +78,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
           <div className="sn-chat-stream">
             {messages.length === 0 && !reasoning && !attachments.delivery && <EmptyState title={t('main.empty')} />}
             {messages.map((m, i) => {
-              // Only a message with its server id can be highlighted (the anchor stores that id).
               const sid = idOf(m)
               return m.role === 'USER' ? (
                 <div key={m.id} className="sn-hl-msg is-user" data-message-id={sid ?? undefined}>
@@ -98,7 +85,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                   {sid && hl.pins(sid)}
                 </div>
               ) : m === last && revealOn ? (
-                // Sighted readers see the text grow and can click to see it all; screen readers get the full answer once.
                 <div key={m.id} className="sn-chat-turn sn-hl-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
                   <div aria-hidden>
                     <AssistantMessage message={{ ...m, content: [...m.content].slice(0, revealShown).join('') }} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
@@ -117,7 +103,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
             {reasoning && <PhaseLine phase={phase} />}
             <UnsentMessage conv={conv} />
           </div>
-          {/* Delivery state is drawn on the unsent message above, so the tray's own banner is turned off here. */}
           <AttachmentsProvider value={{ ...attachments, delivery: null }}>
             <div className="sn-chat-composer">
               <ChatComposer
@@ -142,7 +127,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   )
 }
 
-/** Truthful runtime state while waiting (no fabricated streaming). Also drawn on the Home answer card. */
 export function PhaseLine({ phase }: { phase: number }) {
   const { t } = useTranslation('saiChat')
   const label = phase === -2 ? t('phase.failed') : phase < 0 ? t('phase.sending') : t(`phase.${PHASES[phase].key}`)
@@ -154,19 +138,12 @@ export function PhaseLine({ phase }: { phase: number }) {
   )
 }
 
-/** Not sent is an error; still being checked is neutral; the rest (may be saved, no answer yet) need a look. */
 const UNSENT_TONE: Partial<Record<string, BadgeTone>> = { failed: 'error', not_delivered: 'error', checking: 'neutral' }
 
-/**
- * A send that did not land stays on screen as the person's own message
- * (plan §1 principle 3). Retry calls submit() with the same text, which reuses
- * the same client_turn_id, so the runtime cannot save the turn twice.
- */
 function UnsentMessage({ conv }: { conv: Conversation }) {
   const { t } = useTranslation('saiChat')
   const d = conv.attachments.delivery
   if (!d) return null
-  // 'unknown' / 'checking': the turn may already be saved, so no resend until reconcile settles.
   const canRetry = d.kind === 'failed' || d.kind === 'unanswered' || d.kind === 'not_delivered'
   const busy = conv.reasoning || conv.attachments.busy
   return (

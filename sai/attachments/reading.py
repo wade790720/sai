@@ -2,11 +2,11 @@
 
 Same path as a link read in the chat (RUNTIME-CHAT-002): one shared
 12,000-character budget for every acquired source, one [S#] catalog, the same
-per-turn nonce fence, the same knowledge_basis -> growth material resolver.
+per-turn nonce fence, the same resolver from knowledge_basis to growth material.
 What differs is only how the text was acquired and how it is located:
 
   * a PDF excerpt is one catalog entry PER PAGE, so a [n] citation names the
-    physical page whose extracted text was shown — never a guessed page;
+    physical page whose extracted text was shown, never a guessed page;
   * TXT / Markdown have no locator at all.
 
 Uploaded != read: only a READY snapshot contributes text or citations. A
@@ -23,8 +23,8 @@ from sai.attachments.extract import NO_TEXT, READY, REASONS, Snapshot
 from sai.runtime.lexical_bridge import tokenize
 
 READ = "READ"
-UNREAD = "UNREAD"  # extraction failed / no text / not available
-IMAGE = "IMAGE"  # 003C
+UNREAD = "UNREAD"
+IMAGE = "IMAGE"
 
 CHUNK_CHARS = 1500
 _PAGE_MENTION = re.compile(r"第\s*(\d{1,3})\s*[頁页]|\bp(?:age|g|\.)?\s*(\d{1,3})\b", re.I)
@@ -35,12 +35,13 @@ class Excerpt:
     start: int
     end: int
     page: Optional[int] = None
-    #: RUNTIME-CHAT-003C: which body the span is in — "text" (a file, or an
-    #: image's OCR "ocr") or "vision_description" (the model's interpretation).
+    #: RUNTIME-CHAT-003C: the body the span is in. "text" is a file's text,
+    #: "ocr" an image's transcription, "vision_description" the model's
+    #: interpretation of the image.
     rep: str = "text"
 
 
-#: RUNTIME-CHAT-003C — an image's two MODEL_DERIVED representations.
+#: RUNTIME-CHAT-003C, an image's two MODEL_DERIVED representations.
 IMAGE_REPS = {
     "ocr": ("模型文字辨識", "text a vision model transcribed from the image — it can misread characters and numbers"),
     "vision_description": ("模型視覺解析", "the vision model's description of the image — an interpretation, "
@@ -60,11 +61,11 @@ class FileRead:
     attachment_id: str
     display_name: str
     kind: str
-    ref: str  # file:<blob sha256[:16]> — one source per byte content
-    status: str  # READ | UNREAD | IMAGE
+    ref: str
+    status: str
     failure_code: Optional[str] = None
     snapshot: Optional[Snapshot] = None
-    reused: bool = False  # snapshot from the cache, not extracted this turn
+    reused: bool = False
     excerpts: list[Excerpt] = field(default_factory=list)
 
     @property
@@ -80,7 +81,6 @@ class FileRead:
         return {
             "attachment_id": self.attachment_id, "display_name": self.display_name, "kind": self.kind,
             "status": self.status, "failure_code": self.failure_code,
-            # RUNTIME-CHAT-003C: who received the image, and what came back
             **({"vision": {k: vision.get(k) for k in ("provider", "model", "egress_host", "image_kind", "ocr_state",
                                                       "description_state", "attempts")},
                 "representations": sorted({e.rep for e in self.excerpts})} if vision else {}),
@@ -112,9 +112,6 @@ def unavailable(summary: dict[str, Any], code: str) -> FileRead:
                     kind=str(summary.get("kind") or ""), ref="", status=UNREAD, failure_code=code)
 
 
-# -- budget + selection ---------------------------------------------------------------------
-
-
 def share_budget(lengths: list[int], budget: int) -> list[int]:
     """Fair shares of one budget: short sources take what they need and give
     the rest back; no single source can take everything by default."""
@@ -130,8 +127,6 @@ def share_budget(lengths: list[int], budget: int) -> list[int]:
 def _chunks(snap: Snapshot) -> list[Excerpt]:
     if snap.pages is not None:
         return [Excerpt(s, e, n) for n, (s, e) in enumerate(snap.pages, 1) if e > s]
-    # Text: paragraphs (normalized text separates them with exactly "\n\n"),
-    # merged up to CHUNK_CHARS; a Markdown heading always starts a section.
     out: list[Excerpt] = []
     pos = 0
     for part in snap.text.split("\n\n"):
@@ -149,11 +144,10 @@ def _chunks(snap: Snapshot) -> list[Excerpt]:
 
 def select(snap: Snapshot, question: str, share: int) -> list[Excerpt]:
     """Deterministic excerpt choice within `share` characters, in document
-    order. Everything fits -> everything. Otherwise pages the question names
+    order. If everything fits, everything. Otherwise pages the question names
     first, then lexical overlap, ties by position (so a question with no
     overlap, like 「摘要一下」, gets the beginning)."""
     if snap.vision:
-        # An image: its transcription first, then the description, in the share.
         out, left = [], share
         for rep_name in ("ocr", "vision_description"):
             n = min(len(_body(snap, rep_name)), left)
@@ -184,9 +178,6 @@ def select(snap: Snapshot, question: str, share: int) -> list[Excerpt]:
     return sorted(picked, key=lambda e: e.start)
 
 
-# -- catalog + prompt --------------------------------------------------------------------------
-
-
 def catalog_entries(reads: list[FileRead], start: int) -> list[dict[str, Any]]:
     """[S#] entries for what was actually shown: one per PDF page, one per
     text file. Shape matches Read-Now / Workspace entries (finalize_citations
@@ -215,8 +206,8 @@ def catalog_entries(reads: list[FileRead], start: int) -> list[dict[str, Any]]:
                           else f"{r.display_name} · 第 {page} 頁" if page else r.display_name),
                 "snippet": text[group[0].start:group[0].end][:240].strip(),
                 "url": None, "provider": "Attachment", "source_kind": "ATTACHMENT",
-                # The file is the person's; an image's text/description is a
-                # model's reading of it (RUNTIME-CHAT-003C) — MODEL_DERIVED.
+                # RUNTIME-CHAT-003C: a file is USER_SUPPLIED, but an image's text
+                # and description are a model's reading of it, MODEL_DERIVED.
                 "authority": (Authority.MODEL_DERIVED if image else Authority.USER_SUPPLIED).value,
                 "verification_state": VerificationState.UNVERIFIED.value,
                 "independence_key": r.ref,
@@ -226,7 +217,6 @@ def catalog_entries(reads: list[FileRead], start: int) -> list[dict[str, Any]]:
                 "representation": rep_name,
                 "attachment": True, "attachment_id": r.attachment_id, "page": page, "file_kind": r.kind,
                 "read_status": READ,
-                # growth resolver: the exact spans shown, in an immutable snapshot
                 "snapshot_version": r.snapshot.version,
                 "text_hash": r.snapshot.description_hash if rep_name == "vision_description" else r.snapshot.text_hash,
                 "spans": [[e.start, e.end] for e in group],
@@ -308,7 +298,7 @@ _SENTENCE_END = re.compile(r"[。！？!?\n]")
 
 def _claim_before(segment: str) -> str:
     """The sentence a citation marker closes: the last non-empty piece of the
-    text since the previous marker ("…486 萬元。 [S3]" -> "…486 萬元")."""
+    text since the previous marker (for "…486 萬元。 [S3]" it is "…486 萬元")."""
     pieces = [p.strip() for p in _SENTENCE_END.split(segment) if p.strip()]
     return pieces[-1] if pieces else ""
 
@@ -323,7 +313,7 @@ def repoint_page_citations(
     Deterministic and conservative: only when the claim's figures (numbers of
     2+ characters) are NOT in the cited page's shown text, and ARE in exactly
     one other shown page of the same file, is the marker moved to that page.
-    Anything ambiguous — no figures, several candidate pages, figures nowhere —
+    Anything ambiguous (no figures, several candidate pages, figures nowhere)
     is left as the model wrote it. Runs on the raw answer, before
     finalize_citations, on both [S#] and bare [n] markers."""
     from sai.cognition.grounding import figures
@@ -344,9 +334,9 @@ def repoint_page_citations(
         segment = text[prev_end:m.start()]
         prev_end = m.end()
         if segment.strip():
-            claim = _claim_before(segment)  # adjacent markers ([S2][S3]) share one claim
+            claim = _claim_before(segment)
         entry = by_n.get(m.group(2))
-        if not entry or not entry.get("page") or entry.get("attachment_id") not in pages:  # PDFs only
+        if not entry or not entry.get("page") or entry.get("attachment_id") not in pages:
             continue
         wanted = {f for f in figures(claim) if len(f) >= 2}
         siblings = pages[entry["attachment_id"]]
@@ -367,7 +357,7 @@ def repoint_page_citations(
 
 def basis_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """knowledge_basis rows: enough for background growth to re-read the
-    shown text from the snapshot — no text, no path."""
+    shown text from the snapshot, no text, no path."""
     keep = ("title", "cite_id", "display_id", "attachment_id", "page", "snapshot_version", "text_hash",
             "spans", "authority", "source_kind", "read_status", "representation")
     return [{"object_id": None, "source_id": e["source_ref"], "type": "ATTACHMENT", "excerpt": e["snippet"],

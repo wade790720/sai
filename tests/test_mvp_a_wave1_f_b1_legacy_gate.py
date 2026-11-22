@@ -1,4 +1,4 @@
-"""SAI-MVP-A-WAVE1-MERGE-CLOSEOUT-001 — F-B1 legacy gate.
+"""SAI-MVP-A-WAVE1-MERGE-CLOSEOUT-001: F-B1 legacy gate.
 
 Rows confirmed before F-B1 carry no confirmed_claim. Before F-B1 an edit copied
 confirmed_by/confirmed_at onto the new row, so an inherited confirmation can
@@ -33,13 +33,9 @@ def _row(item_id: str, content: str, created: str, confirmed: str, supersedes: s
 
 
 ROWS = [
-    # a real confirm() in the same second the row was created: still trusted
     _row("ctx_direct_same_second", "likes dark themes in interfaces", T1, T1),
-    # inherited by an edit in the same second as the confirmation
     _row("ctx_inherited_same_second", "likes bright light themes in interfaces", T1, T1, supersedes="ctx_old_a"),
-    # inherited after a clock step back: confirmed_at looks later than created_at
     _row("ctx_inherited_clock_step", "likes light pastel themes in interfaces", T0, T1, supersedes="ctx_old_b"),
-    # an edited row a person confirmed later: real, but not provable from the row alone
     _row("ctx_edit_then_confirmed", "likes light grey themes in interfaces", T0, T1, supersedes="ctx_old_c"),
 ]
 UNPROVABLE = ("ctx_inherited_same_second", "ctx_inherited_clock_step", "ctx_edit_then_confirmed")
@@ -60,7 +56,7 @@ def test_unprovable_old_confirmations_fail_closed(tmp_path: Path) -> None:
     assert not pc.get("ctx_direct_same_second").needs_reconfirmation
     prompt = _prompt(pc, LIGHT)
     assert "bright light" not in prompt and "pastel" not in prompt and "light grey" not in prompt
-    assert path.read_text("utf-8") == before  # read-only
+    assert path.read_text("utf-8") == before
 
 
 def test_reconfirmation_restores_and_is_append_only(tmp_path: Path) -> None:

@@ -28,8 +28,6 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Canonical append-only log. The local mirror under data/dev/ is no longer tracked
-# (Workspace machine data); CI and fresh checkouts use the frozen fixture instead.
 LOG = "docs/source/LOG.jsonl"
 MIRROR = "data/dev/executions.jsonl"
 MIRROR_FIXTURE = "tests/fixtures/log_corrections_executions.jsonl"
@@ -38,9 +36,6 @@ REQUIRED = ("file", "row", "task_id", "timestamp", "sha256", "hash_method")
 METHOD = "sha256 of git blob line bytes, line feed excluded, no JSON re-serialization"
 SUPERSEDES = "supersedes_metadata_of"
 
-# Corrections declared by records written before a machine-readable declaration
-# field existed. Keyed by sha256 of the claiming row's exact bytes, so a forged or
-# edited record cannot use them. Source: that row's own `changes` text.
 DECLARATIONS = {
     # DOCS-STATE-SYNC-001-FIX02C (LOG row 191 / executions row 154): "Adds the missing
     # timestamp ... to the references of LOG row 189 / executions row 152".
@@ -63,7 +58,6 @@ def _lines_from_bytes(raw: bytes) -> list[bytes]:
 
 
 def _mirror_bytes(root: Path) -> bytes:
-    """Working-tree mirror, else the frozen fixture used when the mirror is gitignored."""
     path = root / MIRROR
     if path.is_file():
         return path.read_bytes()
@@ -88,7 +82,6 @@ def load_rev(rev: str, root: Path = ROOT) -> dict[str, list[bytes]]:
             ["git", "-C", str(root), "show", f"{rev}:{p}"], capture_output=True,
         )
         if proc.returncode != 0 and p == MIRROR:
-            # After the mirror left git, historical correction checks use the fixture.
             out[p] = _lines_from_bytes(_mirror_bytes(root))
             continue
         proc.check_returncode()
@@ -146,7 +139,6 @@ def ref_findings(ref: dict, rows: dict[str, list[bytes]], host: tuple[str, int])
 
 
 def _cycle_nodes(edges: dict) -> set:
-    """Nodes that lie on a directed cycle."""
     on_cycle, state = set(), {}
 
     def visit(n, stack):
@@ -171,7 +163,6 @@ def verify(rows: dict[str, list[bytes]], declarations: dict | None = None) -> di
     entries = {(p, i + 1): (line, json.loads(line)) for p in rows for i, line in enumerate(rows[p])}
     findings, claims = [], []
 
-    # A. every reference, every field
     for host, (line, e) in entries.items():
         for idx, ref in enumerate(e.get("verification") or []):
             if not is_ref(ref):
@@ -182,13 +173,12 @@ def verify(rows: dict[str, list[bytes]], declarations: dict | None = None) -> di
             if ref.get("role") == SUPERSEDES:
                 claims.append((host, idx, ref))
 
-    # B. supersession claims
     bad_hosts = {f["host"] for f in findings}
     edges = {}
     for host, _, ref in claims:
         edges.setdefault(host, set()).add((ref.get("file"), ref.get("row")))
     cyclic = _cycle_nodes(edges)
-    valid = []  # (claiming host, target host)
+    valid = []
     for host, idx, ref in claims:
         target = (ref.get("file"), ref.get("row"))
         line, e = entries[host]
@@ -217,7 +207,6 @@ def verify(rows: dict[str, list[bytes]], declarations: dict | None = None) -> di
         else:
             valid.append((host, target))
 
-    # C. clear only declared, actually corrected defects
     for f in findings:
         f["status"] = "BLOCKING"
         for host, target in valid:

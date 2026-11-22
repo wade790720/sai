@@ -135,7 +135,6 @@ describe('SettingsView model providers', () => {
     await vi.waitFor(() => {
       expect(document.querySelector('.sai-chain__row')).toBeTruthy()
     })
-    // The page is the chain list only: the key form sits behind each row's 編輯.
     expect(document.querySelector('.sai-engine-card')).toBeNull()
     expect(document.querySelector('.sai-engines .sn-set-key')).toBeNull()
     expect(document.querySelector('section[aria-labelledby="sai-engines-title"]')).toBeTruthy()
@@ -144,7 +143,6 @@ describe('SettingsView model providers', () => {
     const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
     expect(drawer.querySelectorAll('.sn-set-key')).toHaveLength(1)
 
-    // API Key: masked until 編輯; 取消 hides the input again and sends nothing.
     expect(drawer.querySelector('.sn-set-key input')).toBeNull()
     const editKey = drawer.querySelector<HTMLButtonElement>('[aria-label="編輯 OpenAI 金鑰"]')!
     expect(editKey.textContent).toBe('編輯')

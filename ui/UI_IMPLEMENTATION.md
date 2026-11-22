@@ -1,13 +1,13 @@
-# Sai UI — Cognitive Map Redesign
+# Sai UI: Cognitive Map Redesign
 
 **Project path:** `C:\Users\Wade_TPE\Documents\Sai\ui`
 
 ## Technology
 
 - React 19 + TypeScript + Vite
-- `@xyflow/react` — cognitive map viewport / pan / zoom / custom nodes & edges
-- `motion/react` — inspector & command layer transitions
-- Lucide — icon-only controls
+- `@xyflow/react`: cognitive map viewport / pan / zoom / custom nodes & edges
+- `motion/react`: inspector & command layer transitions
+- Lucide: icon-only controls
 - Existing `src/lib/api.ts` mock abstraction preserved
 
 ## Dependencies added

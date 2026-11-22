@@ -53,7 +53,6 @@ export interface LibraryContext {
   onOpenAnswer: (threadId: string, messageId: string) => void
 }
 
-/** Rows a Library home block shows before 「全部」 opens the region page. */
 const ROWS_PER_BLOCK = 8
 
 const kindLabel = (t: TFunction, kind: string | null) =>
@@ -63,7 +62,6 @@ const placeName = (t: TFunction, place: Pick<Place, 'region'>) => place.region?.
 
 /** The library screen for one route, drawn into the element the engine gave. */
 export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; route: LibraryRoute; ctx: LibraryContext; onDrawn: () => void }) {
-  // Screens load their own data, so any change under the host moves the margin notes and the breadcrumb (one frame later).
   useEffect(() => {
     let frame = requestAnimationFrame(onDrawn)
     const watch = new MutationObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(onDrawn) })
@@ -109,7 +107,6 @@ function SourceRow({ s }: { s: LibrarySource }) {
   )
 }
 
-/** 「移到區域」: one Owner placement. Lists only the regions that exist now; the current one is not offered. */
 function MoveToRegion({ source, regions, onMoved }: {
   source: Pick<LibrarySource, 'id' | 'title' | 'primary_region'>
   regions: readonly RegionRef[]
@@ -126,9 +123,7 @@ function MoveToRegion({ source, regions, onMoved }: {
     setBusy(true); setFailed(null)
     try {
       await runtimeLibraryMoveRegion(source.id, regionId)
-      // Cleared at once, so the button cannot send the same move again while the screens reload.
       setChoice('')
-      // The star map and every Library screen read the same placements, so both reload.
       window.dispatchEvent(new Event('sai:library'))
       onMoved()
     } catch (err) {
@@ -137,7 +132,6 @@ function MoveToRegion({ source, regions, onMoved }: {
   }
   return (
     <span className="lmove">
-      {/* Choosing a region alone never moves the source; 「移動」 does. */}
       <Select testId="v85-move-region" label={t('library.move.label', { title: source.title })} value={choice} disabled={busy}
         placeholder={t('library.move.menu')} options={others.map((r) => ({ value: r.id, label: r.name }))} onChange={setChoice} />
       <Button data-testid="v85-move-go" aria-label={t('library.move.goLabel', { title: source.title })} disabled={busy || !choice} onClick={() => void move(choice)}>{t('library.move.go')}</Button>
@@ -148,7 +142,6 @@ function MoveToRegion({ source, regions, onMoved }: {
 
 type RefinedFlag = LibrarySource['refined']
 
-/** 「不需提煉」 on a source with no valid 提煉稿; 「取消「不需提煉」」 on one whose valid 提煉稿 is the source as it is. No model call. */
 function useKeepAsIs(sourceId: string, refined: RefinedFlag, onDone?: () => void) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -186,11 +179,6 @@ function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: Re
   )
 }
 
-/**
- * A 區域 page row's actions in one 「⋯」 menu. Inline they need about 300px, half of the widest row, and push the
- * row onto two lines below a 1300px window; the menu keeps the row on one line at every width.
- * 「移到區域…」 opens a dialog with the region list (smaller than a submenu, which Menu does not have).
- */
 function RowActions({ source, regions, onMoved }: { source: LibrarySource; regions: readonly RegionRef[]; onMoved: () => void }) {
   const { t } = useTranslation('saiShell')
   const keep = useKeepAsIs(source.id, source.refined)
@@ -212,7 +200,6 @@ function RowActions({ source, regions, onMoved }: { source: LibrarySource; regio
   )
 }
 
-/** 「刪除」 a 提煉稿 after one confirmation. The server appends a tombstone; nothing is rewritten. */
 function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: RefinedDocument | null) => void }) {
   const { t } = useTranslation('saiShell')
   const [asking, setAsking] = useState(false)
@@ -238,7 +225,6 @@ function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: Refined
   )
 }
 
-/** Source rows of one place; with `regions`, each row has a 「⋯」 menu with 「不需提煉」 and 「移到區域」. */
 function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void }) {
   return (
     <div className="lrows">
@@ -249,7 +235,6 @@ function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]
   )
 }
 
-/** 「這個區域全部不需提煉」: every source of the place with no valid 提煉稿, in one call. */
 function KeepPlaceAsIs({ list }: { list: readonly LibrarySource[] }) {
   const { t } = useTranslation('saiShell')
   const [busy, setBusy] = useState(false)
@@ -282,8 +267,6 @@ function EssenceTag({ essence }: { essence: EssenceResult | null | undefined }) 
 
 const regionsOf = (tree: LibraryTree) => tree.regions.map((g) => g.region)
 
-/* ───────── 檔案庫首頁 ───────── */
-
 function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | null }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib, atlas } = ctx
@@ -306,7 +289,6 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   }, [q])
 
   const ready = lib.tree !== null && lib.sources !== null
-  // From the star map: open on that region's block.
   useLayoutEffect(() => {
     if (!ready || !domain) return
     root.current?.querySelector(`[data-dom="${CSS.escape(domain)}"]`)?.scrollIntoView({ block: 'start' })
@@ -323,7 +305,6 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
   }, t)
   const unplaced = inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id)))
-  // A region block is a heading card with its source rows indented under it; the arrow folds the rows away.
   const fold = (key: string, name: string) => {
     const open = !closed.has(key)
     return {
@@ -402,7 +383,6 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
           <div className="ldh">
             {arrow}
             <Link variant="plain" data-testid="v85-region-name" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></Link><span className="n">{t('library.count.sources', { count: unplaced.length })}</span>
-            {/* Pending suggestions already lead to the organise screen through 「需要你」. */}
             {lib.proposals.length === 0 && <Link data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link>}
           </div>
           {open && <div className="ldb" data-testid="v85-region-rows">
@@ -434,8 +414,6 @@ function Header() {
   </>
 }
 
-/* ───────── 區域頁（未歸屬也用這頁） ───────── */
-
 function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib, atlas } = ctx
@@ -456,7 +434,6 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
       {place.region && atlas.has(place.region.id) && <div className="libacts"><Link data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</Link></div>}
       {place.region && <Essence regionId={place.region.id} count={list.length} ctx={ctx} />}
       {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
-      {/* Pending suggestions already lead to the organise screen through 「需要你」. */}
       {!place.region && list.length > 0 && lib.proposals.length === 0 && <div className="libacts"><Link data-testid="v85-region-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link></div>}
       {!place.region && <p className="why" data-testid="v85-unplaced-no-record">{t('library.region.unplacedNoRecord')}</p>}
       <section className="sec" data-n="lsrcs">
@@ -476,7 +453,6 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
   )
 }
 
-/** The region's summary versions and claims, keyed by region id. A new essence run writes a version and may propose claims, so both reload when its time changes. */
 function RegionRecord({ regionId, ctx }: { regionId: string; ctx: LibraryContext }) {
   const { i18n } = useTranslation('saiShell')
   const stamp = ctx.lib.essences.get(regionId)?.at ?? undefined
@@ -488,7 +464,6 @@ function RegionRecord({ regionId, ctx }: { regionId: string; ctx: LibraryContext
 
 type Ess = EssenceResult | null
 
-/** The region's essence, keyed by region id: a rename keeps it, and two regions with one name never share it. */
 function Essence({ regionId, count, ctx }: { regionId: string; count: number; ctx: LibraryContext }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
@@ -502,7 +477,6 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
   const [open, setOpen] = useState<Set<number>>(() => new Set())
   const [left, setLeft] = useState<{ id: string; title?: string }[]>([])
 
-  // The saved essence is read again here, so a result made elsewhere since shows.
   useEffect(() => {
     let live = true
     runtimeEssenceSaved({ region_id: regionId, language: i18n.language })
@@ -515,7 +489,6 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
     if (!agree) { setNeedAgree(true); return }
     setBusy(true); setError(null); setAsking(false)
     try {
-      // Same call and messages as the library panel: the answer follows the screen language.
       const result = await runtimeEssence({ region_id: regionId, language: i18n.language })
       setLeft(result.unread ?? [])
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) { setError(result.error || 'failed'); return }
@@ -597,7 +570,6 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
                     <blockquote key={`${check.source_id}:${j}`}>
                       <b>{title(check.source_id)}{quoteLocator(check, t) && ` · ${quoteLocator(check, t)}`}</b>
                       {check.quote ? t('library.quote', { text: check.quote }) : ''}
-                      {/* An inference needs no quote, so a missing one is not shown as a failure. */}
                       {!check.ok && ev.label !== 'INFERRED' && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
                     </blockquote>
                   ))
@@ -633,9 +605,6 @@ function toggle(set: Set<number>, i: number) {
   return next
 }
 
-/* ───────── 來源頁 ───────── */
-
-/** The answers that cite a source, newest first. Title and time only, never the answer's text. */
 function CitedBy({ rows, total, onOpen }: { rows: readonly LibraryCitedBy[]; total: number; onOpen: LibraryContext['onOpenAnswer'] }) {
   const { t, i18n } = useTranslation('saiShell')
   const when = (iso: string) => {
@@ -682,9 +651,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [refineBusy, setRefineBusy] = useState(false)
   const [refineError, setRefineError] = useState<string | null>(null)
   const [refineAgree, setRefineAgree] = useState(false)
-  // 「仍要提煉」: the person overrides the clear-structure default; the consent then names the full call count.
   const [refineOverride, setRefineOverride] = useState(false)
-  // Delete: the impact preview is read first; nothing is written until the Owner confirms.
   const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
@@ -693,8 +660,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const deleteOpen = useRef<HTMLButtonElement>(null)
   const deleteWasOpen = useRef(false)
   const { notePage } = lib
-  // Focus goes to 取消 when the confirmation opens (the shared Dialog alone would pick its close button, the body
-  // has no control), and back to 刪除 when it closes without a delete.
   useEffect(() => {
     if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
     else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
@@ -709,7 +674,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       setPage(next)
       notePage(next)
     }, () => { if (live) { setPage(null); setFailed(true) } })
-    // The narrative summary from an essence of this one source, when there is one.
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
       .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
     runtimeLibraryRefineGet(id).then((body) => {
@@ -724,8 +688,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const refinedFlag: RefinedFlag = refineResult ? { id: refineResult.id, stale: Boolean(refineResult.stale), as_is: refineResult.mode === 'as_is' } : null
   const openRefine = () => {
     setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false)
-    // A source the gate skips is kept as its own 不需提煉 draft, so its region does not count it as waiting.
-    // If that save fails, the 不需提煉 button stays in the panel and does the same.
     if (id && refinePreview?.mode === 'skipped' && !(refinedFlag && !refinedFlag.stale)) {
       void runtimeLibraryRefine(id, refinePreview).then(() => {
         window.dispatchEvent(new Event('sai:library'))
@@ -807,7 +769,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       setAlias(''); setAliasing(false)
     } catch { setAliasError(true) }
   }
-  // Activation and growth go through ActivateConsent: a grant only when the Owner ticked it.
   const activate = async (grantId?: string) => {
     if (!run) return
     setConsentOpen(false); setGrowBusy(true); setGrowNote(null)
@@ -938,7 +899,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
                 setRefineBusy(true); setRefineError(null)
                 void runtimeLibraryRefine(id, refinePreview, refineOverride).then((doc) => {
                   setRefineBusy(false)
-                  // A skip reply makes no model draft: the skip panel stays, with what the server just reported.
                   if (doc.mode === 'skipped') {
                     setRefinePreview({ ...refinePreview, mode: 'skipped', calls: 0, override_calls: refinePreview.windows, rule: doc.rule, outline: doc.outline })
                     setRefineOverride(false)
@@ -1062,12 +1022,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   )
 }
 
-/* ───────── 提煉稿 ───────── */
-
-/**
- * 提煉稿 deleted while this page is open, with their source id. A delete restarts the star map, which mounts this
- * screen again, and the server no longer returns a deleted draft, so the screen reads 「已刪除」 from here.
- */
 const removedRefined = new Map<string, string>()
 
 function RefinedScreen({ refinedId }: { refinedId: string | null }) {
@@ -1101,7 +1055,7 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
 
   const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
   const sections = doc.body?.sections ?? []
-  const paras = doc.body?.paragraphs ?? []  // a refine/1 draft (stale) still reads
+  const paras = doc.body?.paragraphs ?? []
   const points = doc.key_points ?? []
   const refs = doc.references ?? []
   const omitted = doc.omitted ?? []
@@ -1206,8 +1160,6 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   )
 }
 
-/* ───────── 新進來源 ───────── */
-
 function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib } = ctx
@@ -1257,8 +1209,6 @@ function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
   )
 }
 
-/* ───────── 整理提議 ───────── */
-
 function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib } = ctx
@@ -1285,7 +1235,6 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     }
   }, [])
   useEffect(() => { void loadPreview() }, [loadPreview])
-  // The latest organise run comes back when the page opens (for example after a reload). Older one-call jobs do not.
   useEffect(() => {
     let gone = false
     runtimeLibraryJobs()
@@ -1296,12 +1245,11 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       .catch(() => undefined)
     return () => { gone = true }
   }, [])
-  // Follow a moving run. Each finished batch shows its suggestions; when the run ends, the next press covers the rest.
   const finished = job ? batchProgress(job).done : 0
   useEffect(() => {
     if (!job || finished === 0) return
     runtimeLibraryProposals().then(setProposals).catch(() => undefined)
-  }, [job?.id, finished, setProposals]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [job?.id, finished, setProposals])
   useEffect(() => {
     if (!job || !jobActive(job)) return
     const id = window.setTimeout(() => {
@@ -1324,8 +1272,6 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     try {
       const grant = await runtimeLibraryGrant(preview)
       const started = await runtimeLibraryJobStart(grant.id)
-      // The server hands back a run that already moves (another tab pressed first). That run pays under its own
-      // grant, so this press's grant would only wait to expire: revoke it now.
       const join = started.grant_id !== grant.id
       setJoined(join)
       setJob(started)
@@ -1348,7 +1294,6 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       setDecided((list) => [...list, { p, v }])
       if (v === 'accept') refresh()
     } catch (err) {
-      // 409: the source changed after the suggestion, or the region cap is full; the server applied nothing.
       const why = err instanceof RuntimeHttpError && err.code === 'region_full' ? err.code : 'stale'
       setBlocked((prev) => ({ ...prev, [p.id]: why }))
     }

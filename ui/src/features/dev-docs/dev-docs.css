@@ -1,7 +1,6 @@
-/* DEV-DOCS-PORTAL-001: the docs portal inside the V4 shell (dev build only). */
 .sn-docs {
   position: fixed;
-  /* UIUX-FIX-DOCS-001: start below the breadcrumb, and 16px clear of the dock (it ends at 70px). */
+  /* UIUX-FIX-DOCS-001: below the breadcrumb and 16px clear of the dock, which ends at 70px. */
   inset: 92px 0 0 86px;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -39,7 +38,6 @@
 .sn-docs__toc a.is-active { color: var(--sai-white); background: rgb(var(--sai-violet-4-rgb) / 0.16); }
 .sn-docs__tag {
   margin: 0 0 var(--sai-space-8);
-  /* Same inset as the links below. */
   padding: 0 var(--sai-space-8);
   font: 500 var(--sai-fs-10) var(--sai-mono);
   letter-spacing: 0.08em;
@@ -56,7 +54,6 @@
 }
 .sn-docs__main:focus { outline: none; }
 
-/* The page's source file, then "open in editor" and "copy path" beside it and beside each heading. */
 .sn-docs__page {
   display: flex;
   align-items: center;
@@ -88,7 +85,6 @@
 .sn-docs__src button:hover { color: var(--sai-text); border-color: rgb(var(--sai-white-rgb) / 0.18); }
 .sn-docs__src a:focus-visible,
 .sn-docs__src button:focus-visible { outline: var(--sai-focus-ring); outline-offset: 1px; }
-/* Heading buttons show on hover or focus, so they do not crowd the text. */
 .sn-docs__main :is(h1, h2, h3, h4) .sn-docs__src { opacity: 0; transition: opacity 120ms ease; }
 .sn-docs__main :is(h1, h2, h3, h4):hover .sn-docs__src,
 .sn-docs__main :is(h1, h2, h3, h4) .sn-docs__src:focus-within { opacity: 1; }
@@ -101,7 +97,6 @@
 }
 
 @media (max-width: 640px) {
-  /* The dock moves to the bottom on phones. */
   .sn-docs { inset: 92px 0 72px 0; }
   .sn-docs__toc { padding-left: var(--sai-space-8); }
 }

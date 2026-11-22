@@ -59,12 +59,10 @@ export function ActivateConsent({ runIds, busy, growOnly = false, actions = 'ful
       if (live) setPreview(err instanceof RuntimeHttpError && err.code === 'staging_run_not_found' ? 'staging_gone' : 'unavailable')
     })
     return () => { live = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runIds is compared by its content
   }, [key])
 
   const offer = preview && typeof preview === 'object' && preview.ok && preview.provider && preview.count > 0 ? preview : null
   const defaultCap = offer ? (offer.max_tokens ?? offer.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE) : 0
-  // The Owner can only lower the default: whatever is typed is held to 1..default.
   const effectiveCap = tokenCap === null || !Number.isFinite(tokenCap) ? defaultCap : Math.min(Math.max(Math.floor(tokenCap), 1), defaultCap)
 
   useEffect(() => {
@@ -78,7 +76,7 @@ export function ActivateConsent({ runIds, busy, growOnly = false, actions = 'ful
     try {
       onConfirm((await runtimeActivateGrowthGrant(offer, { max_tokens: effectiveCap })).id)
     } catch {
-      setFailed(true) // for example the sources changed: show it, and let the Owner activate without growth
+      setFailed(true)
     } finally {
       setWorking(false)
     }

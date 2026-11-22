@@ -13,8 +13,6 @@ import { RelatedBlock } from './RelatedBlock'
 import { retrievalFallback } from '../../../lib/retrievalFallback'
 import { relateOf } from './relate'
 
-/** Workspace Knowledge citations, one per note. A link Sai read this turn
- *  (`read_now`), an attached file (`attachment`) or a highlight (`excerpt`) is not one of the user's notes. */
 function knowledgeNotes(citations: readonly Citation[]): Citation[] {
   const seen = new Set<string>()
   return citations.filter((c) => {
@@ -28,10 +26,8 @@ function knowledgeNotes(citations: readonly Citation[]): Citation[] {
 
 type Recalled = { excerpt_id: string; thread_id?: string | null; message_id?: string | null; snippet?: string | null }
 
-/** The person's highlights this turn used (SPEC excerpt.recall), one per highlight.
- *  `excerpts_used` lists every highlight recall put into the prompt, whether or
- *  not the model wrote an [S#] for it; excerpt citations fill in the quote.
- *  A relate layer does not change this count. */
+/** SPEC excerpt.recall: every highlight recall put into the prompt counts,
+ *  whether or not the model cited it; excerpt citations fill in the quote. */
 export function highlightsFor(message: { metadata?: StreamMessage['metadata'] }): Recalled[] {
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   return recalledHighlights(message.metadata?.excerpts_used, citations)
@@ -50,11 +46,6 @@ function recalledHighlights(used: unknown, citations: readonly Citation[]): Reca
   return rows
 }
 
-/**
- * What one reply used, one line each while collapsed (plan §1 principle 2):
- * "Used n of your notes" and "Read n web pages". Full provenance stays one
- * click away in the existing WhyPanel.
- */
 export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
   const { items, inspect, openSource } = useHighlights()
@@ -66,13 +57,10 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const highlights = highlightsFor(message)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
-  // ADR-068: the skills whose full text this turn loaded.
   const skills = Array.isArray(message.metadata?.skills_used)
     ? (message.metadata.skills_used as { skill_id?: string; name?: string }[]).filter((s) => s?.skill_id && s.name)
     : []
-  // ADR-119: this turn read the person's own note (「你認識的你」).
   const aboutYou = message.metadata?.about_you_used as { headings?: string[] } | undefined
-  // ADR-120: this turn carried the digest of 「Sai 認識的你」.
   const portrait = Boolean(message.metadata?.portrait_used)
   const aboutYouHeadings = Array.isArray(aboutYou?.headings) ? aboutYou.headings.filter((h) => typeof h === 'string' && h) : []
   const discovery = Array.isArray(message.metadata?.discovery)
@@ -100,7 +88,6 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           </ul>
         </div>
       )}
-      {/* Amber and first: the person's own highlights are the most prominent thing (plan §1). */}
       {highlights.length > 0 && (
         <div className="sn-chat-used-row">
           <Button variant="text" className="is-hl" aria-expanded={open === 'highlights'} onClick={() => toggle('highlights')}>
@@ -117,16 +104,14 @@ export function UsedLine({ message }: { message: StreamMessage }) {
                   {ex || (c.thread_id && c.message_id) ? (
                     <Link
                       onClick={() => {
-                        // A deleted source cannot be opened; the highlight itself still can.
                         if (ex?.source_state === 'SOURCE_DELETED') inspect(ex.id)
-                        // The loaded highlight knows its kind (chat, video, web); a citation only knows a chat place.
                         else openSource(ex ?? { thread_id: c.thread_id!, message_id: c.message_id!, excerpt_id: c.excerpt_id })
                       }}
                     >
-                      “{quote}”
+                      "{quote}"
                     </Link>
                   ) : (
-                    `“${quote}”`
+                    `"${quote}"`
                   )}
                 </li>
                 )
@@ -198,7 +183,6 @@ export function UsedLine({ message }: { message: StreamMessage }) {
         </div>
       )}
       {message.run_id && <Feedback runId={message.run_id} />}
-      {/* The one way into full provenance here: ChatView hides AssistantMessage's own Why toggle. */}
       {message.run_id && (
         <Link variant="quiet" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
           {whyOpen ? t('used.hideDetail') : t('used.detail')}

@@ -13,7 +13,7 @@ export function v4DocsHref(to: string): string {
   if (!prefix) return to
   const hashAt = to.indexOf('#')
   const inner = (hashAt < 0 ? to : to.slice(0, hashAt)).slice(prefix.length)
-  if (inner && !/^[/?]/.test(inner)) return to // /docsfoo is not a docs path
+  if (inner && !/^[/?]/.test(inner)) return to
   const doc = inner.startsWith('?') ? `/${inner}` : inner || '/'
   return `${HOME_NEXT_PATH}?view=docs&doc=${encodeURIComponent(doc)}${hashAt < 0 ? '' : to.slice(hashAt)}`
 }

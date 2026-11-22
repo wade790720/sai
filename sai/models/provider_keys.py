@@ -1,7 +1,7 @@
 """Allowlisted provider API-key slots for local Workspace configuration.
 
 UI may collect masked values and POST them to the local runtime only.
-Values are written to `.env.local` — never YAML, LOG, Knowledge, or Templates.
+Values are written to `.env.local`, never YAML, LOG, Knowledge, or Templates.
 """
 
 from __future__ import annotations
@@ -17,13 +17,12 @@ class ProviderKeySlot:
     id: str
     label: str
     env: str
-    tier: str  # paid | free
-    provider: str  # ModelRouter provider name
+    tier: str
+    provider: str
     docs_url: str
     note: str = ""
 
 
-# Fixed slots for the Settings UI (do not invent additional secret sinks here)
 PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
     ProviderKeySlot(
         id="openai",
@@ -70,7 +69,6 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         docs_url="https://home.qwencloud.com/",
         note="DashScope intl OpenAI-compatible (CN: set QWEN_BASE_URL)",
     ),
-    # PROVIDERS-FREE-TIER-001: free-tier OpenAI-compatible providers.
     ProviderKeySlot(
         id="nvidia",
         label="NVIDIA NIM",
@@ -89,7 +87,6 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         docs_url="https://cloud.cerebras.ai/",
         note="Free daily tokens · data goes to Cerebras (api.cerebras.ai)",
     ),
-    # Web search, not a model: no router provider has this name. Same file, same rules.
     ProviderKeySlot(
         id="tavily",
         label="Tavily",
@@ -136,10 +133,6 @@ def list_key_status() -> list[dict[str, Any]]:
     return out
 
 
-# --- Provider Control Center (RUNTIME-SETTINGS-002) -------------------------
-
-# What each provider's authoritative usage would need, and why Sai does not
-# show it. Stated rather than guessed: no bar is drawn without a denominator.
 _USAGE_CAPABILITY = {
     "openai": "Organization Usage/Costs API requires an admin key; Sai holds an inference key only.",
     "anthropic": "Usage & Cost Admin API requires an Admin API key; Sai holds an inference key only.",
@@ -152,12 +145,10 @@ _USAGE_CAPABILITY = {
     "codex_subscription": "The plan's remaining allowance has no API; see ChatGPT settings → Usage.",
 }
 
-# id -> (label, kind) for providers with no key slot.
 _CARD_META = {
     "local_openai_compatible": ("Local model", "local"),
     "codex_subscription": ("ChatGPT 訂閱（Codex）", "subscription"),
 }
-# Env switches that fix a provider on or off, so Settings cannot.
 _ENABLED_FORCED_BY = {"codex_subscription": "SAI_CODEX_SUBSCRIPTION"}
 
 
@@ -252,7 +243,6 @@ def control_view(router: Any) -> dict[str, Any]:
                 "kind": kind,
                 "billing": billing(name),
                 "fallback": router.fallback_allowed(name),
-                # Leads whatever order is saved; the list does not let it move.
                 "pinned_first": router.pinned_first(name),
                 "configured": configured,
                 "enabled": not router.route_disabled(name),
@@ -275,7 +265,6 @@ def control_view(router: Any) -> dict[str, Any]:
                 "env_var": src.get("env_var"),
                 "env_model": src.get("env_model"),
                 "config_model": src.get("config_model"),
-                # Settings beat the environment; say so instead of hiding it.
                 "env_overridden": source == "settings"
                 and bool(src.get("env_model"))
                 and src.get("env_model") != model,
@@ -289,7 +278,6 @@ def control_view(router: Any) -> dict[str, Any]:
                 "usage_observed": [u for u in usage if u["provider"] == name],
                 "usage_provider_reported": None,
                 "usage_capability": _USAGE_CAPABILITY.get(name, "No usage API integrated."),
-                # MODEL-CHAIN-001: [] when the provider has no model_chain.
                 "model_chain": chains,
                 "chain_next": chain_next,
             }
@@ -298,18 +286,16 @@ def control_view(router: Any) -> dict[str, Any]:
     def predicted(c: dict[str, Any]) -> Optional[dict[str, Any]]:
         if not (c["configured"] and c["enabled"]):
             return None
-        if c["chain_next"] is not None:  # a chain: the first model routing would call now
+        if c["chain_next"] is not None:
             nxt = c["chain_next"]
             return {"provider": c["id"], "model": nxt["model"], "chain_position": nxt["position"],
                     "chain_length": nxt["length"]}
         if any(ch["capability"] == "GENERAL" and len(ch["models"]) > 1 for ch in c["model_chain"]):
-            return None  # every model of the chain is cooling down
+            return None
         if c["health"] in ("BLOCKED", "DEGRADED"):
             return None
         return {"provider": c["id"], "model": c["model"]}
 
-    # What the next ordinary request would try first: configured, on, not
-    # cooling down, and allowed by the fallback rule. Predicted, not promised.
     usable = set(router._drop_no_fallback([c["id"] for c in cards]))
     next_route = next((r for r in (predicted(c) for c in cards if c["id"] in usable) if r is not None), None)
     last = router.last_success
@@ -323,7 +309,6 @@ def control_view(router: Any) -> dict[str, Any]:
             1 for c in cards if c["enabled"] and c["health"] in ("BLOCKED", "DEGRADED")
         ),
         "providers": cards,
-        # The background model check (model_sweep): which models are still waiting this round.
         "check_all": sweep.state() if (sweep := getattr(router, "model_sweep", None)) else None,
         "generated_at": _iso(now),
     }
@@ -347,7 +332,6 @@ def save_keys(updates: dict[str, str]) -> dict[str, Any]:
         if not value:
             skipped.append(slot.id)
             continue
-        # Reject accidental placeholders
         if value in {"••••", "****", "********", "<set>", "REDACTED"}:
             skipped.append(slot.id)
             continue

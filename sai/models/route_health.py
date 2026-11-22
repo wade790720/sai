@@ -6,7 +6,7 @@ answering fine. A provider-level cooldown would have switched off the one
 model that worked.
 
 Persisted when given a path (the live runtime: data/settings/route_health.json):
-the Settings model picker shows what each model last did — a free quota the
+the Settings model picker shows what each model last did. A free quota the
 console calls "Exhausted" is invisible to Sai until a call meets it, and
 forgetting it on every restart would make the picker lie
 (RUNTIME-SETTINGS-MODELS-002). Tests and throwaway routers stay in memory.
@@ -27,32 +27,20 @@ from sai.models.schema import ProviderErrorCode, error_category
 
 E = ProviderErrorCode
 
-# Seconds. Bounded everywhere: nothing here disables a route permanently.
-# An account problem will not fix itself in a minute, so those wait long
-# enough to stop costing every turn; Settings changes and Recheck clear them.
 _BLOCKING = {
     E.AUTH_FAILED.value: 6 * 3600,
     E.BILLING_REQUIRED.value: 30 * 60,
     E.QUOTA_EXHAUSTED.value: 30 * 60,
     E.INVALID_MODEL.value: 60 * 60,
 }
-# Transient: exponential from the base, capped.
 _TRANSIENT = {
     E.RATE_LIMITED.value: (20, 300),
     E.NETWORK.value: (15, 120),
     E.PROVIDER_ERROR.value: (15, 120),
     E.UNKNOWN.value: (15, 120),
 }
-# A model that hung until the timeout will most likely hang again, and each
-# retry costs a whole timeout (60 s for a cloud call). A short exponential
-# cooldown had already expired by the next call of the same turn, so the
-# Librarian waited for the model the answer had just given up on. Flat and
-# long instead; config `timeout_cooldown_seconds` sets it.
 DEFAULT_TIMEOUT_COOLDOWN_S = 300.0
-# INVALID_REQUEST, MALFORMED, NOT_CONFIGURED: no cooldown. The first two are
-# about one request, not the route; the last never made a network call.
 
-# What the recheck report may say. Four buckets, never the raw enum.
 _CHECK_REASON = {
     E.RATE_LIMITED.value: "rate_limit",
     E.QUOTA_EXHAUSTED.value: "quota",
@@ -83,11 +71,10 @@ class RouteState:
     last_checked_at: Optional[float] = None
     last_latency_ms: Optional[float] = None
     last_error_code: Optional[str] = None
-    last_provider_error_code: Optional[str] = None  # the provider's own code
+    last_provider_error_code: Optional[str] = None
     last_safe_error_message: Optional[str] = None
     cooldown_until: Optional[float] = None
     consecutive_failures: int = 0
-    # Set when a model was saved without a test (Home's model switch); the next real call clears it.
     unverified_since: Optional[float] = None
 
     def health(self, now: float) -> str:
@@ -121,7 +108,6 @@ class RouteHealth:
         self.timeout_cooldown_s = DEFAULT_TIMEOUT_COOLDOWN_S
         self._routes: dict[tuple[str, str], RouteState] = {}
         self.path = path
-        # Reentrant: each public writer holds it across its change and the save that follows.
         self._lock = threading.RLock()
         if path is not None:
             try:
@@ -130,7 +116,7 @@ class RouteHealth:
                     s = RouteState(**{k: v for k, v in row.items() if k in names})
                     self._routes[(s.provider, s.model)] = s
             except (OSError, ValueError, TypeError, AttributeError):
-                pass  # a missing or corrupt file only means "nothing observed yet"
+                pass
 
     def _save(self) -> None:
         if self.path is None:
@@ -141,11 +127,10 @@ class RouteHealth:
                 tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
                 tmp.write_text(json.dumps({"routes": [asdict(s) for s in self._routes.values()]}), encoding="utf-8")
                 tmp.replace(self.path)
-            except Exception:  # noqa: BLE001
-                pass  # health is advisory; a failed write must never fail a turn
+            except Exception:
+                pass
 
     def _get(self, provider: str, model: str) -> RouteState:
-        """Caller holds self._lock: an insert outside it races a save iterating the routes."""
         key = (provider, model)
         if key not in self._routes:
             self._routes[key] = RouteState(provider=provider, model=model)
@@ -188,7 +173,7 @@ class RouteHealth:
         retry_after_s: Optional[float] = None,
     ) -> None:
         if code == E.NOT_CONFIGURED.value:
-            return  # nothing was called; the route has no health to speak of
+            return
         with self._lock:
             s = self._get(provider, model)
             now = self._clock()
@@ -208,8 +193,6 @@ class RouteHealth:
                 base, cap = _TRANSIENT[code]
                 wait = min(cap, base * 2 ** (s.consecutive_failures - 1))
             if code == E.RATE_LIMITED.value and retry_after_s is not None:
-                # A provider can ask for a day. The transient cap already bounds
-                # every other rate-limit wait; Retry-After does not get to exceed it.
                 _, cap = _TRANSIENT[E.RATE_LIMITED.value]
                 wait = min(retry_after_s, cap)
             s.cooldown_until = now + wait if wait else None
@@ -223,7 +206,7 @@ class RouteHealth:
         return None
 
     def clear(self, provider: Optional[str] = None, model: Optional[str] = None) -> None:
-        """Lift cooldowns — one route, one provider, or all. History stays, so
+        """Lift cooldowns, one route, one provider, or all. History stays, so
         the page can still say what went wrong last time."""
         with self._lock:
             for (p, m), s in self._routes.items():

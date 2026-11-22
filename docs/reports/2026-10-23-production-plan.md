@@ -7,11 +7,11 @@
 > 一頁批准表：[`2026-10-23-2026-10-23-production-plan-approval.md`](2026-10-23-2026-10-23-production-plan-approval.md)。
 
 狀態用語（不混用）：
-- **有**：正式 app 已有，可直接用。
-- **部分**：有後端或有畫面，但不完整，或形狀不同。
-- **無**：要新做。
-- **MOCK**：原型裡只是假的。
-- **待批准**：需要 Owner 決定，批准前不實作。
+- **有。**正式 app 已有，可直接用。
+- **部分。**有後端或有畫面，但不完整，或形狀不同。
+- **無。**要新做。
+- **MOCK。**原型裡只是假的。
+- **待批准。**需要 Owner 決定，批准前不實作。
 
 ---
 
@@ -30,8 +30,8 @@
 1. **回覆不是串流。** 交接文件寫「`runtimeTurn`（串流）」不正確。`POST /v1/chat` 一次回整段；`runtimeTurn` 是「我送出的訊息到了沒」的對帳查詢。等待時 SaiHome 每 450 ms 輪詢 run events 顯示階段。M1 沿用這個做法，不需要改契約。真串流列為決策 I（可延後）。
 2. **沒有 feature flag 機制、沒有 toast、沒有首次設定、沒有整頁錯誤畫面。** 只有 `VITE_SAI_API` 和幾個 localStorage key。
 3. **`ui/` 沒有任何測試檔與測試工具。** 只有 `ui/scripts/check-*.mjs` 斷言腳本。Python 有 117 個測試檔。
-4. **已有但 UI 沒用的後端：** `/v1/outcomes`、`/v1/runs/{id}/outcome`、`/v1/reviews`（Self Review）、`/v1/proposals`、`/v1/context`（Self／PROJECT 項目，GET/POST/PATCH/DELETE）、`/v1/knowledge/search`、`/v1/growth/candidates`（清單）。M4、M6 可以直接用。
-5. **完全沒有後端：** Excerpt／Highlight、錨點、Daily Plan、晚間覆盤、年度活動、Frontier。
+4. **已有但 UI 沒用的後端。**`/v1/outcomes`、`/v1/runs/{id}/outcome`、`/v1/reviews`（Self Review）、`/v1/proposals`、`/v1/context`（Self／PROJECT 項目，GET/POST/PATCH/DELETE）、`/v1/knowledge/search`、`/v1/growth/candidates`（清單）。M4、M6 可以直接用。
+5. **完全沒有後端。**Excerpt／Highlight、錨點、Daily Plan、晚間覆盤、年度活動、Frontier。
 6. **Outcome 綁定 run。** `OutcomeRecord` 以 `run_id` 為鍵。覆盤的「學到的事」沒有 run，要進 Experience 需要契約擴充（決策 E）。
 7. **Projects 已存在，形式是 Personal Context 的 `PROJECT` 類別**（`sai/runtime/personal_context.py:61`）。Daily Plan 可以從這裡草擬，不必新建 Projects 模型。
 8. **ADR-059 Hybrid C（SQLite）只是目標架構，還沒有實作，切換要另外授權。** 新資料先用現行 JSONL 寫法（append-only、狀態變更寫新列、workspace 戳記），欄位設計成之後能搬進 SQLite。
@@ -126,7 +126,7 @@
 
 ### A. 新物件 Excerpt（重點）
 
-- **問題：** SPEC 沒有「使用者畫的重點」這種物件。OQ-022（Mention／SourceAnchor）仍 OPEN。
+- **問題。**SPEC 沒有「使用者畫的重點」這種物件。OQ-022（Mention／SourceAnchor）仍 OPEN。
 - **選項：**
   1. Excerpt 是獨立紀錄，不進 KnowledgeBundle。Knowledge 畫面用「投影」把它顯示在概念旁。
   2. 存檔時直接轉成 Claim／Evidence／Hypothesis（依 intent）。
@@ -138,103 +138,103 @@
   - intent 對應 Claim／Evidence(CHALLENGES)／Hypothesis／Case 只是顯示用的投影，不寫入 Knowledge 真相模型。
   - 儲存：先用 JSONL（`data/highlights/`，append-only，修改寫新列），欄位對齊之後的 Hybrid C 表。
   - 著作權：只存短引文與錨點，不存整頁。
-- **影響：** 憲章 §13（Knowledge 真相模型）架構審查；SPEC 升版 v0.5，新增 `excerpt` 段；新 ADR；部分回答 OQ-022。
+- **影響。**憲章 §13（Knowledge 真相模型）架構審查；SPEC 升版 v0.5，新增 `excerpt` 段；新 ADR；部分回答 OQ-022。
 
 ### B. 使用者親手畫線＝建立當下即確認
 
-- **問題：** SPEC 與 ADR-060／063：Sai 寫入的都是 CANDIDATE，只有人能 confirm。V4 拿掉審核收件匣。
+- **問題。**SPEC 與 ADR-060／063：Sai 寫入的都是 CANDIDATE，只有人能 confirm。V4 拿掉審核收件匣。
 - **建議：**
   - 使用者建立的 Excerpt（quote＋note＋intent）建立時即 CONFIRMED，`confirmation_means = USER_AUTHORED`。這不違反「模型不能確認自己的提案」，因為作者是人。
   - 歸檔：存檔時使用者選定的概念 = 使用者的決定（CONFIRMED）。Sai 預選的建議若沒被改動就存檔，也算使用者採納。
   - Sai 的連結與推測：維持 CANDIDATE，以琥珀虛線顯示，可就地移除；使用者明確採納才轉成自己的筆記。
   - 確認不會提高權威：CONFIRMED = 人採納了它，不是外部驗證（沿用 CLAIM 的語意）。
-- **B2（附帶）— 對話自動成長：** 原則 1 與 SPEC `knowledge_growth` 的 CONVERSATION 輸入衝突。選項：
+- **B2（附帶）對話自動成長。**原則 1 與 SPEC `knowledge_growth` 的 CONVERSATION 輸入衝突。選項：
   1. 關掉對話自動提案；Knowledge 只從 Excerpt 與使用者啟用的來源成長。
   2. 保留自動提案，但不顯示在首頁，只當「假設」被喚回。
   3. 維持現狀。
   - **建議選項 1**，以設定開關實作（預設關），舊 Candidate 原樣保留、唯讀可見。理由：SPEC 自己寫明這功能最可能的失敗是「一直學，學到變雜訊」。
-- **影響：** SPEC `knowledge_growth` 加一條人工建立規則；B2 改 CONVERSATION 輸入預設；新 ADR（或併入 A 的 ADR）。憲章 §6「Sai 主動保存」改為「Sai 從你標記的地方保存，並負責整理與連結」（原型筆記 §5，Owner 決定）。
+- **影響。**SPEC `knowledge_growth` 加一條人工建立規則；B2 改 CONVERSATION 輸入預設；新 ADR（或併入 A 的 ADR）。憲章 §6「Sai 主動保存」改為「Sai 從你標記的地方保存，並負責整理與連結」（原型筆記 §5，Owner 決定）。
 
 ### C. 自動上網
 
-- **問題：** SPEC `research_search`：預設 OFF；每次研究要本人同意；研究只能由本人啟動；Read-Now 不主動提議搜尋。V4：首次同意一次，Sai 自己決定何時上網。
+- **問題。**SPEC `research_search`：預設 OFF；每次研究要本人同意；研究只能由本人啟動；Read-Now 不主動提議搜尋。V4：首次同意一次，Sai 自己決定何時上網。
 - **選項：**
   1. 常設同意：首次設定同意一次（可撤回、存成收據），之後 Sai 可自己啟動受治理的研究。
   2. 半自動：Sai 判斷需要時，在回覆中提出「要不要查網路？」，一鍵同意這次。
   3. 維持現狀（使用者說「幫我查」才研究）。
-- **建議：** 原則上採選項 1，但 **M1、M2 先維持現狀（選項 3）**，選項 1 排在 M3 之後。理由：自動觸發要改兩條 SPEC 硬規則，風險高，又不是首頁與畫重點迴圈的前提。
+- **建議。**原則上採選項 1，但 **M1、M2 先維持現狀（選項 3）**，選項 1 排在 M3 之後。理由：自動觸發要改兩條 SPEC 硬規則，風險高，又不是首頁與畫重點迴圈的前提。
   - 選項 1 實作時保留：Query Gateway、隱私閘、每次 ≤5 次搜尋、月上限、搜尋結果不保存。
   - 首次設定的網搜開關預設 **OFF**（不同於 V4 原型）。
   - 有上網的回覆標「讀了 n 個網頁」；網路內容不自動進 Knowledge，但使用者可以畫重點收錄（`quote_origin = WEB_PAGE`）。
-- **影響：** 改 `research_run.trigger`（目前「No autonomous research」）與 `research_search.consent`（目前每次同意）；需 ADR＋SPEC 升版。與 OQ-025 相關。
+- **影響。**改 `research_run.trigger`（目前「No autonomous research」）與 `research_search.consent`（目前每次同意）；需 ADR＋SPEC 升版。與 OQ-025 相關。
 
 ### D. 新首頁取代 `/`
 
-- **問題：** 現行 `/` 是 SaiHome；AGENTS.md 禁止第四個平行世界。
+- **問題。**現行 `/` 是 SaiHome；AGENTS.md 禁止第四個平行世界。
 - **建議：**
   - 新模組 `ui/src/features/sai-home/`。M1 期間掛在暫時路由 `/next`（不需要新的 flag 機制），驗收後 `/` 改指向它，`/next` 移除。暫時路由是遷移路徑，不是第四個世界。
   - Knowledge 是首頁的縮放層級（`/?view=knowledge` 可深連）。M3 完成後，`/knowledge` 轉址到首頁的 Knowledge 層；3D Lens 是否保留另議。
   - `/docs`、`/map`、`/settings` 不變。首頁零件之後可讀 `/map` 的 scene graph（不寫死在元件裡）。
   - 舊 SaiHome 的 Research 面板、compact／full、Runtime Circuit 不移植；程式在 `/` 切換後移除。
-- **影響：** SPEC `ui.routes` 與 AGENTS.md「三個路由」敘述更新；新 ADR。不改後端。
+- **影響。**SPEC `ui.routes` 與 AGENTS.md「三個路由」敘述更新；新 ADR。不改後端。
 
 ### E. Daily Sync、覆盤、年度活動的資料歸屬
 
 - **建議：**
-  - **計畫：** 新 `DailyPlan` 紀錄（日期、≤3 項、每項連到一個 `PROJECT` 項目或 Excerpt、狀態）。Sai 只能從既有 PROJECT 與 Excerpt 草擬；沒有來源就不草擬。使用者確認後才算數。
-  - **覆盤：** 新 `DailyReview` 紀錄（完成、延後、卡在哪、學到的事、精力）。
-  - **學到的事 → Outcome：** Outcome 目前綁 `run_id`。擴充 Outcome 允許 `origin = DAILY_REVIEW`＋`review_id`（取代 run）。
-  - **年度方格：** 不另建打卡表；從 Excerpt、計畫、覆盤的時間戳推算。只另存「休息日」標記。
-  - **推論（例：週二常延誤）：** 寫成 Personal Context `INFERRED`＋`CANDIDATE`，附來源（哪幾次覆盤），沿用 ADR-060／063 的確認、修改、刪除。不默默推論。
-  - **打卡規則：** 週末與休息日不中斷；斷了不懲罰；不推播。
-- **影響：** SPEC 新增 `daily_sync` 段與 Outcome 擴充；ADR；碰到 OQ-008（Self Model 隱私）與 OQ-006（成長指標）。憲章 §10 反目標要檢查：計畫必須連到專案或重點，不能是通用待辦。
+  - **計畫。**新 `DailyPlan` 紀錄（日期、≤3 項、每項連到一個 `PROJECT` 項目或 Excerpt、狀態）。Sai 只能從既有 PROJECT 與 Excerpt 草擬；沒有來源就不草擬。使用者確認後才算數。
+  - **覆盤。**新 `DailyReview` 紀錄（完成、延後、卡在哪、學到的事、精力）。
+  - **學到的事 → Outcome。**Outcome 目前綁 `run_id`。擴充 Outcome 允許 `origin = DAILY_REVIEW`＋`review_id`（取代 run）。
+  - **年度方格。**不另建打卡表；從 Excerpt、計畫、覆盤的時間戳推算。只另存「休息日」標記。
+  - **推論（例：週二常延誤）。**寫成 Personal Context `INFERRED`＋`CANDIDATE`，附來源（哪幾次覆盤），沿用 ADR-060／063 的確認、修改、刪除。不默默推論。
+  - **打卡規則。**週末與休息日不中斷；斷了不懲罰；不推播。
+- **影響。**SPEC 新增 `daily_sync` 段與 Outcome 擴充；ADR；碰到 OQ-008（Self Model 隱私）與 OQ-006（成長指標）。憲章 §10 反目標要檢查：計畫必須連到專案或重點，不能是通用待辦。
 
 ### F. 啟動即開
 
-- **建議：** 只適用於未來的打包版。開發期規則不變（TEST-ISOLATION-001／002、`npm run dev` 是 Owner 專用）。正式 UI 不放 Runtime 開關；Sai 起不來時顯示整頁狀態與重試。目前沒有打包版（Companion 已封存），所以本項現在只是原則。
-- **影響：** 無 SPEC 變更（現在）。打包時另開 ADR。
+- **建議。**只適用於未來的打包版。開發期規則不變（TEST-ISOLATION-001／002、`npm run dev` 是 Owner 專用）。正式 UI 不放 Runtime 開關；Sai 起不來時顯示整頁狀態與重試。目前沒有打包版（Companion 已封存），所以本項現在只是原則。
+- **影響。**無 SPEC 變更（現在）。打包時另開 ADR。
 
 ### G. 瀏覽器擴充元件（capture surface）
 
-- **建議：** 方向同意，細節延到 M5 開始前另寫 ADR。先定三條底線：
+- **建議。**方向同意，細節延到 M5 開始前另寫 ADR。先定三條底線：
   - 只存短引文（建議上限 500 字元，Owner 可改）＋錨點，不存整頁。
   - 擴充元件只送到本機 runtime（loopback），沿用既有 origin 檢查。
   - 權限只要求目前分頁，不要求「所有網站」常駐。
-- **影響：** 新子系統；ADR＋SPEC 升版（M5）。
+- **影響。**新子系統；ADR＋SPEC 升版（M5）。
 
 ### H. Frontier（建議，不是知識）
 
-- **建議：** 延後到 M6 之後。正式版 Knowledge 先不顯示 Frontier 環。若要做，獨立 Suggestion 模型，不進 KnowledgeBundle，不用「未解鎖 = 你不會」的語言。
-- **影響：** 現在無。
+- **建議。**延後到 M6 之後。正式版 Knowledge 先不顯示 Frontier 環。若要做，獨立 Suggestion 模型，不進 KnowledgeBundle，不用「未解鎖 = 你不會」的語言。
+- **影響。**現在無。
 
 ### I. 回覆串流（附加，可延後）
 
-- **問題：** V4 的體驗暗示串流；現行 `/v1/chat` 不串流。
-- **建議：** M1 不做；沿用輪詢階段。等實際使用覺得慢再開。串流要新 HTTP 契約（SSE），屬契約變更。
-- **影響：** 現在無。
+- **問題。**V4 的體驗暗示串流；現行 `/v1/chat` 不串流。
+- **建議。**M1 不做；沿用輪詢階段。等實際使用覺得慢再開。串流要新 HTTP 契約（SSE），屬契約變更。
+- **影響。**現在無。
 
 ### J. 前端測試工具（附加，需要新套件）
 
-- **問題：** 交接 §7 要求單元測試與 E2E；`ui/` 沒有任何測試工具。
-- **建議：** 加 dev 套件 `vitest`（單元：client 介面、錨點邏輯）與 `@playwright/test`（M1、M2 各一條 E2E，跑隔離 runtime）。不加 testing-library，元件測試先不做。
-- **影響：** `ui/package.json` 新增兩個 devDependency。無 SPEC 變更。
+- **問題。**交接 §7 要求單元測試與 E2E；`ui/` 沒有任何測試工具。
+- **建議。**加 dev 套件 `vitest`（單元：client 介面、錨點邏輯）與 `@playwright/test`（M1、M2 各一條 E2E，跑隔離 runtime）。不加 testing-library，元件測試先不做。
+- **影響。**`ui/package.json` 新增兩個 devDependency。無 SPEC 變更。
 
 
 ### N. M6b 成長迴圈（2026-10-24 新增，待批准）
 
-- **問題：** M6a 盤點發現，Outcome → Case → Pattern → Skill 這條路在 UI 上走不通：
+- **問題。**M6a 盤點發現，Outcome → Case → Pattern → Skill 這條路在 UI 上走不通：
   - 沒有列出 Case／Pattern／Procedure 的 API（確認／拒絕的 API 有，但拿不到 id）；
   - 介面上沒有地方記錄回覆的 Outcome，所以 Case 永遠不會產生；
   - 沒有 Skill 物件；
   - 覆盤不能變成 Case（ADR-065 明定禁止）；
   - Self Review 只能手動 POST。
 - **建議（五小項，可分開回答）：**
-  - **N1 唯讀清單 API：** `GET /v1/memory?kind=CASE|PATTERN|PROCEDURE&status=`（workspace 範圍、唯讀），讓成長頁能接上既有的確認／拒絕。只加讀取，不改語意。
-  - **N2 回覆的「有用／沒用」：** 用既有的 `POST /v1/runs/{id}/outcome`。這也是北極星指標「被用在決定上」的訊號（§6）。既有的學習規則照常運作（Outcome → Case 由現行信任門檻決定）。
-  - **N3 Skill ＝ 已確認的 Procedure：** 不新建物件。確認的 Pattern → Sai 從相關 Case 提出 Procedure 候選（既有 `POST /v1/memory/procedure`）→ 你確認後在首頁顯示為 Skill。Sai 不會自己確認。
+  - **N1 唯讀清單 API。**`GET /v1/memory?kind=CASE|PATTERN|PROCEDURE&status=`（workspace 範圍、唯讀），讓成長頁能接上既有的確認／拒絕。只加讀取，不改語意。
+  - **N2 回覆的「有用／沒用」。**用既有的 `POST /v1/runs/{id}/outcome`。這也是北極星指標「被用在決定上」的訊號（§6）。既有的學習規則照常運作（Outcome → Case 由現行信任門檻決定）。
+  - **N3 Skill ＝ 已確認的 Procedure。**不新建物件。確認的 Pattern → Sai 從相關 Case 提出 Procedure 候選（既有 `POST /v1/memory/procedure`）→ 你確認後在首頁顯示為 Skill。Sai 不會自己確認。
   - **N4 覆盤 → Case：只能由你按鈕觸發。** 在覆盤的「學到的事」旁加「當成一個 Case」；建立 OBSERVED 的 CASE 候選，origin DAILY_REVIEW，獨立性以日期為單位；永不自動。這會修改 ADR-065 第 (2) 點，需要新 ADR。
-  - **N5 Self Review：** 成長頁加一個「請 Sai 檢討最近的表現」按鈕（既有 `POST /v1/reviews`），不自動、不排程。
-- **影響：** N1 加一條 SPEC 讀取路由；N4 需 ADR 並修改 ADR-065；其餘沿用既有契約。全部不碰程式碼、設定或權限（憲章 §8）。
+  - **N5 Self Review。**成長頁加一個「請 Sai 檢討最近的表現」按鈕（既有 `POST /v1/reviews`），不自動、不排程。
+- **影響。**N1 加一條 SPEC 讀取路由；N4 需 ADR 並修改 ADR-065；其餘沿用既有契約。全部不碰程式碼、設定或權限（憲章 §8）。
 
 ---
 
@@ -441,10 +441,10 @@ export interface ProfileClient {       // M4
 
 1. **V4 單檔過大**（`KnowledgeHome4.tsx` 824 行管所有狀態）。移植時拆成上面的目錄，不整檔搬。
 2. **V2 `kh2` 是 import 副作用註冊**。移植時改成正常的 i18n 資源檔。
-3. **規模**：幾千筆時首頁點陣與 L2 要 Canvas 或聚合（原型筆記 §8）。M3 驗收第 4 條處理。
-4. **錨點漂移**：對話訊息內容不變，chat 錨點穩定；網頁與 PDF 可能找不到原文，要有「找不到原處」狀態。
+3. **規模。**幾千筆時首頁點陣與 L2 要 Canvas 或聚合（原型筆記 §8）。M3 驗收第 4 條處理。
+4. **錨點漂移。**對話訊息內容不變，chat 錨點穩定；網頁與 PDF 可能找不到原文，要有「找不到原處」狀態。
 5. **SEC-HTTP-CONNECTION-CLOSE-001（P1）仍在審查**。新增端點沿用同一個 handler，不影響本計畫，但 M2 後端合併前要確認它的狀態。
-6. **Notion 工單**：這項工作目前沒有 Notion 工單，要不要建由 Owner 決定。
+6. **Notion 工單。**這項工作目前沒有 Notion 工單，要不要建由 Owner 決定。
 
 ---
 
@@ -452,12 +452,12 @@ export interface ProfileClient {       // M4
 
 請審查以下關卡（M0 只交文件，沒有程式變更）：
 
-1. **G-A Excerpt 物件**：獨立紀錄＋投影，而不是寫入 Knowledge 真相模型，是否足以通過憲章 §13？`quote_origin = SAI_REPLY` 永不成為 Evidence 的規則是否完整？
-2. **G-B 人工建立即確認**：`USER_AUTHORED` 確認是否與 ADR-060／063 的「人確認的是主張，不是 id」一致？B2 關閉對話自動成長是否需要遷移既有 Candidate？
-3. **G-C 自動上網**：延到 M3 之後的分期是否可接受？常設同意如何與 ADR-054 的「每次同意」相容？
-4. **G-D 路由**：`/next` 暫時路由是否違反「不建第四個世界」？
-5. **G-E Outcome 擴充**：`origin = DAILY_REVIEW` 取代 `run_id` 是否會破壞 Case／Pattern 的獨立性計算（目前以 `source_run_ids` 去重）？
-6. **G-J 測試工具**：新增 vitest＋@playwright/test 是否可接受？
-7. **盤點正確性**：「回覆不是串流」、「Outcome 綁 run」、「Hybrid C 未實作」三項事實請獨立確認。
+1. **G-A Excerpt 物件。**獨立紀錄＋投影，而不是寫入 Knowledge 真相模型，是否足以通過憲章 §13？`quote_origin = SAI_REPLY` 永不成為 Evidence 的規則是否完整？
+2. **G-B 人工建立即確認。**`USER_AUTHORED` 確認是否與 ADR-060／063 的「人確認的是主張，不是 id」一致？B2 關閉對話自動成長是否需要遷移既有 Candidate？
+3. **G-C 自動上網。**延到 M3 之後的分期是否可接受？常設同意如何與 ADR-054 的「每次同意」相容？
+4. **G-D 路由。**`/next` 暫時路由是否違反「不建第四個世界」？
+5. **G-E Outcome 擴充。**`origin = DAILY_REVIEW` 取代 `run_id` 是否會破壞 Case／Pattern 的獨立性計算（目前以 `source_run_ids` 去重）？
+6. **G-J 測試工具。**新增 vitest＋@playwright/test 是否可接受？
+7. **盤點正確性。**「回覆不是串流」、「Outcome 綁 run」、「Hybrid C 未實作」三項事實請獨立確認。
 
 狀態：M0 文件 **已完成**；V4 試跑 **已完成**；所有決策 **待批准**；M1 **未開始**；沒有 commit、沒有 push。

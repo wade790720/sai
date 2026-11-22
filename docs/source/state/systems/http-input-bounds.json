@@ -7,7 +7,7 @@
     "environment": "AdGuard (AdguardSvc/Adguard.exe) proxies loopback HTTP on this host",
     "malformed_content_length_and_half_close": "test_4_5 x5 and test_16 half-close: Sai answers 400 invalid_content_length / 400 incomplete_body when driven in-memory; over TCP the reply is AdGuard's own blocking-pages HTML (no SaiRuntime Server header). Environment, not Sai.",
     "slow_body": "test_16 408 body_timeout is correct over TCP and in-memory",
-    "oversize_refusal_delivery": "DEFECT (non-security): declared-oversize 413 with the body still unread is lost over TCP 22-30/40 tries (status 0); 40/40 delivered when no body bytes are unread; 5/5 in-memory. Cause: Connection: close with unread request bytes resets the connection (SPEC http_input_bounds.connection). The body is never read or processed, so the refusal itself holds. Fix (bounded drain / lingering close) changes the SPEC connection contract and needs approval — proposal only, not implemented.",
+    "oversize_refusal_delivery": "DEFECT (non-security): declared-oversize 413 with the body still unread is lost over TCP 22-30/40 tries (status 0); 40/40 delivered when no body bytes are unread; 5/5 in-memory. Cause: Connection: close with unread request bytes resets the connection (SPEC http_input_bounds.connection). The body is never read or processed, so the refusal itself holds. Fix (bounded drain / lingering close) changes the SPEC connection contract and needs approval, proposal only, not implemented.",
     "vite_autostart_tests": "test_vite_autostart_fails_closed: Vite refuses correctly (409 with the expected reason); random loopback resets (also against a plain stdlib Python server: 4-8/15) make the 3-request test flaky (6 or 7 of 7 cases fail per run). Environment.",
     "smuggle_501_with_body": "tests/test_runtime_net_001.py::test_501_with_body_does_not_smuggle (501 with an unread NON-ZERO body): in the tested cases the pipelined inner POST did not run (marker count 0 after 40 TCP + 5 in-memory tries). In-memory Sai replies 501 with Connection: close; over TCP the reply is lost 40/40 (unread-bytes-at-close, SEC-HTTP-OVERSIZE-DELIVERY-001). This covers only this case; it does NOT show that request smuggling is excluded (see security_assessment).",
     "summary": "15 full-suite failures on this host, classified per test (environment: AdGuard interception x6, loopback resets x7; reply-delivery defect: 413 and 501 with unread body). Classification is not a security clearance: see security_assessment.",
@@ -17,13 +17,13 @@
         "Malformed Content-Length is answered 400 invalid_content_length in-memory; over TCP on this host AdGuard answers first."
       ],
       "observed_limitation": [
-        "Over TCP the 413/501 reply can be lost when request bytes remain unread at close (reliability) — SEC-HTTP-OVERSIZE-DELIVERY-001.",
+        "Over TCP the 413/501 reply can be lost when request bytes remain unread at close (reliability), SEC-HTTP-OVERSIZE-DELIVERY-001.",
         "Independent Work review reproduced, in-memory and over TCP: after a 501 that declares Connection: close, a following request on the same connection is still executed when the first request has Content-Length: 0 or no Content-Length. Pre-existing; not introduced by commits 1eb4cde/886df1d/c98a5f2."
       ],
       "security_impact_not_yet_established": "No Origin or authentication bypass has been shown. Request smuggling / desync is neither proven nor excluded. No statement that all security tests pass or that no vulnerability exists is made.",
       "required_followup": {
-        "SEC-HTTP-CONNECTION-CLOSE-001": "P1 — fix implemented on branch claude/sec-http-connection-close-001, in independent review — see http-input-bounds.connection_close_fix_2026_10_14",
-        "SEC-HTTP-OVERSIZE-DELIVERY-001": "P2 Todo — separate reliability fix (bounded lingering close); SPEC change needs approval"
+        "SEC-HTTP-CONNECTION-CLOSE-001": "P1, fix implemented on branch claude/sec-http-connection-close-001, in independent review, see http-input-bounds.connection_close_fix_2026_10_14",
+        "SEC-HTTP-OVERSIZE-DELIVERY-001": "P2 Todo, separate reliability fix (bounded lingering close); SPEC change needs approval"
       }
     }
   },
@@ -42,14 +42,14 @@
       "scope": "HTTP-focused subset chosen by the independent Work reviewer (exact file list not stated in the review record)",
       "base": "candidate HEAD c98a5f2",
       "environment": "Work reviewer's run; host details not stated in the review record",
-      "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review — full Owner-provided report, 2026-10-13'"
+      "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review, full Owner-provided report, 2026-10-13'"
     },
     "work_independent_knowledge_sandbox": {
       "result": "94 passed, 1 skipped",
       "scope": "Knowledge and sandbox-guard tests (TEST-ISOLATION-003 scope)",
       "base": "candidate HEAD c98a5f2",
       "environment": "Work reviewer's run; knowledge.bundle.json hash unchanged before/after",
-      "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review — full Owner-provided report, 2026-10-13'"
+      "evidence": "Notion DOCS-STATE-SYNC-001, section 'Independent Work Review, full Owner-provided report, 2026-10-13'"
     },
     "historical_closeout_full_suite": {
       "result": "1720 passed, 13 failed, 1 skipped",
@@ -66,7 +66,7 @@
     "status": "FIX + TOKEN FOLLOW-UP IMPLEMENTED on branch claude/sec-http-connection-close-001 - awaiting independent re-review (Executor SUCCESS != Chief Architect FINAL PASS)",
     "root_cause": "stdlib send_error (400/414/431/501/505) sends Connection: close and sets close_connection; SaiRuntimeHandler.handle_one_request then re-decided keep-alive from the body boundary alone and set close_connection = False when there was no body (no Content-Length / 0), or from the previous request's stale headers after a bad request line. The next buffered request was parsed, routed and executed.",
     "fix": "SaiRuntimeHandler.send_header: a response header Connection: close sets _force_close, so _want_keepalive() is False and the connection ends. No other runtime change. SPEC/ADR-052 unchanged (Chief Architect bounded approval 2026-10-14).",
-    "evidence": "tests/test_sec_http_connection_close_001.py (23 tests; server-side per-connection log because AdGuard rewrites loopback TCP on this host). Before (main deff47b): 12 failed / 11 passed — 501 CL:0 / no CL / HEAD then a pipelined GET or POST /v1/context ran and persisted; GET->400->GET and GET->414->GET ran the later GET (414 left-over line bytes parsed as two new request lines). After: 23 passed. Keep-alive A/B in one process, 40 interleaved runs each: before 40/40 served 3, 0 early closes; after 40/40, 0 early closes. TCP keep-alive test 15/15 after the fix.",
+    "evidence": "tests/test_sec_http_connection_close_001.py (23 tests; server-side per-connection log because AdGuard rewrites loopback TCP on this host). Before (main deff47b): 12 failed / 11 passed, 501 CL:0 / no CL / HEAD then a pipelined GET or POST /v1/context ran and persisted; GET->400->GET and GET->414->GET ran the later GET (414 left-over line bytes parsed as two new request lines). After: 23 passed. Keep-alive A/B in one process, 40 interleaved runs each: before 40/40 served 3, 0 early closes; after 40/40, 0 early closes. TCP keep-alive test 15/15 after the fix.",
     "full_suite": "Full suite after the fix (worktree, this host): 1761 passed, 8 failed, 12 skipped, 1 deselected (the known 501-with-body TCP reply loss). The same 8 fail with the fix stashed: 7 in tests/test_sec_runtime_input_001.py (AdGuard intercepts malformed/slow requests; TCP reply loss) and tests/ui/test_attachment_composer_003d.py (ui/node_modules absent in the worktree). No new failure.",
     "known_preexisting_failure": "tests/test_runtime_net_001.py::test_501_with_body_does_not_smuggle fails on main too: the 501 reply is lost over TCP (unread body at close, SEC-HTTP-OVERSIZE-DELIVERY-001); its no-smuggle marker assertion passes.",
     "not_claimed": "No Origin/auth bypass was found; no claim that request smuggling is excluded or that HTTP security fully passes.",

@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-12-sai-ux\`
 
-# SAI-UX-001 — Design contract and selection
+# SAI-UX-001: Design contract and selection
 
 Date: 2026-10-12 (Asia/Taipei). Executor artifact, not canonical machine truth.
 
@@ -37,7 +37,7 @@ Both alternatives contain exactly the same visible content and controls in each 
 
 ## Selection: A
 
-Choose **A — centered presence with input within reach**, with chat beside the same Core and DOM HUD summary → timeline → optional 3D. The user authorized autonomous comparison and selection. The root executor performs the internal artifact inspection before starting production implementation; this is not a new Owner approval gate.
+Choose **option A, centered presence with input within reach**, with chat beside the same Core and DOM HUD summary → timeline → optional 3D. The user authorized autonomous comparison and selection. The root executor performs the internal artifact inspection before starting production implementation; this is not a new Owner approval gate.
 
 | Objective gate | A | B |
 |---|---|---|

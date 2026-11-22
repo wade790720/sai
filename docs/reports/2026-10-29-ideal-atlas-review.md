@@ -1,6 +1,6 @@
-# 「最終理想 Sai — Architecture Atlas」審閱
+# 「最終理想 Sai：Architecture Atlas」審閱
 
-**狀態標籤：** 審閱紀錄，2026-10-29，Fable。對象是桌面的 `Sai-Ideal-Architecture-Atlas.html`（Codex 2026-10-29 匯出；它自述以 7bc5f1a 盤點、以 cce4d63 核對版本規劃，不改 SPEC 與 ROADMAP）。比對基準：origin/main cce4d63、SPEC 0.20、ROADMAP 66 個節點。
+**狀態標籤。**審閱紀錄，2026-10-29，Fable。對象是桌面的 `Sai-Ideal-Architecture-Atlas.html`（Codex 2026-10-29 匯出；它自述以 7bc5f1a 盤點、以 cce4d63 核對版本規劃，不改 SPEC 與 ROADMAP）。比對基準：origin/main cce4d63、SPEC 0.20、ROADMAP 66 個節點。
 
 ## 一句話
 

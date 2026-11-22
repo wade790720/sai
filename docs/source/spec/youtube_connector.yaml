@@ -1,4 +1,4 @@
-# LIVING-002C — YouTube Source + NotebookLM Bridge
+# LIVING-002C: YouTube Source + NotebookLM Bridge
 youtube_connector:
   status: implemented
   source_task: LIVING-002C
@@ -13,11 +13,11 @@ youtube_connector:
     connector keeps them apart instead of papering over the gap.
   metadata:
     official_surfaces:
-      - oEmbed (https://www.youtube.com/oembed) — no key, public, documented. Title and channel name.
-      - YouTube Data API videos.list with YOUTUBE_API_KEY — adds channel id, publish date, duration, language.
+      - oEmbed (https://www.youtube.com/oembed), no key, public, documented. Title and channel name.
+      - YouTube Data API videos.list with YOUTUBE_API_KEY, adds channel id, publish date, duration, language.
     rule: >
       Neither is required. Without an answer a video still imports with its id
-      and canonical URL, and the missing fields stay missing — a title invented
+      and canonical URL, and the missing fields stay missing, a title invented
       from a URL slug would be a fabricated fact about someone's video.
     failure_policy: a metadata failure is a warning, never an import failure
   transcript:
@@ -48,7 +48,7 @@ youtube_connector:
         PLATFORM_VERIFIED is never derived from a filename, an extension or a
         user claim. TranscriptResult refuses construction as PLATFORM_VERIFIED
         without `verified_by` naming what performed the verification, and
-        FileTranscriptProvider rejects the value outright — reading a file off
+        FileTranscriptProvider rejects the value outright, reading a file off
         a disk is not the platform verifying it. Today nothing can grant it.
       claimed_origin: >
         An optional free-text user claim (e.g. youtube_transcript_panel),
@@ -74,7 +74,7 @@ youtube_connector:
     speakers: preserved when the file has them, never inferred from turn-taking
     completeness: >
       coverage_ratio = last cue end / video duration. None when the duration is
-      unknown — a completeness claim without a denominator is not a
+      unknown. A completeness claim without a denominator is not a
       measurement, so `complete` is a tri-state.
     no_summarization: >
       A Source contains what was actually said. Once a summary is stored as the

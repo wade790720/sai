@@ -56,32 +56,23 @@ from typing import Any, Optional
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import yaml  # noqa: E402
+import yaml
 
-from sai.cognition.grounding import normalize, segment_id_for_quote  # noqa: E402
+from sai.cognition.grounding import normalize, segment_id_for_quote
 
 CORPUS = ROOT / "tests" / "fixtures" / "cross_region" / "corpus.yaml"
-#: The generation provider; main() sets it from --provider. Embeddings use the configured retrieval engine.
 PROVIDER = "qwen"
 GEN_PROVIDERS = ("qwen", "codex_subscription")
 DEFAULT_MODEL = "qwen3.8-max"
 
-#: Existing concepts each new concept brings to the link pass, and the cap per pass.
 LINK_NEIGHBOURS = 5
 LINK_SHOWN_MAX = 16
-#: Rerank arms: the embedding pool each new concept sends to the reranker, and the floor.
-#: Qwen3-Reranker-0.6B scores concept pairs near 0 or near 1, a scale unlike the retired cloud
-#: reranker's: on the pairs SAI-403 reranked, 0.1 keeps 15 of 37 expected-link pairs among 38
-#: kept, 0.5 keeps 8 among 21 (docs/reports/sai-500/). Those pairs come from the retired cloud
-#: embedder's candidate pool, and 0.1 was chosen on the same expected pairs (in-sample); re-check
-#: on the first real harness run. Production's RELEVANCE_MIN is for
-#: question-to-passage and does not carry over.
+#: SAI-403: Qwen3-Reranker-0.6B scores concept pairs near 0 or near 1. On the pairs SAI-403 reranked,
+#: 0.1 keeps 15 of 37 expected-link pairs among 38 kept, 0.5 keeps 8 among 21 (docs/reports/sai-500/).
+#: 0.1 was chosen in-sample on the retired cloud embedder's pool; re-check on the first real harness run.
+#: Production's RELEVANCE_MIN is for question-to-passage and does not carry over.
 RERANK_POOL = 10
 RERANK_MIN = 0.1
-#: approach -> how its link pass runs; None is the production baseline.
-#: mechanism: the mechanism prompt; rerank: the rerank floor; drop_growth_cross: growth's
-#: cross-region relations leave the store; verify: a second, strict call checks each
-#: proposed relation; neighbours / shown_max: the embedding pool per new concept and the cap.
 _ARM = {"mechanism": False, "rerank": False, "drop_growth_cross": False, "verify": False,
         "neighbours": LINK_NEIGHBOURS, "shown_max": LINK_SHOWN_MAX}
 APPROACHES: dict[str, Optional[dict[str, Any]]] = {
@@ -90,21 +81,16 @@ APPROACHES: dict[str, Optional[dict[str, Any]]] = {
     "link_only": {**_ARM, "drop_growth_cross": True},
     "verified": {**_ARM, "drop_growth_cross": True, "verify": True, "neighbours": 10, "shown_max": 30},
 }
-#: The judging sheet is shuffled with this seed, so it can be rebuilt in the same order.
 SHEET_SEED = 409
-#: An arm passes on the median of at least this many runs.
 MIN_RUNS = 3
-#: Answer notes: start points (the production recall budget), then the walk.
 SEEDS = 4
 WALK_STEPS = 2
 NOTES_MAX = 12
 
-#: Waits before retrying a failed call (rate limits, a resting route). A used-up quota never retries.
 RETRY_WAITS = (20, 60, 120)
 STOP_CODES = frozenset({"QUOTA_EXHAUSTED", "BILLING", "AUTH", "AUTHENTICATION", "INVALID_MODEL"})
 
-#: SAI-422/429: enable_thinking sent on every Qwen call of a phase ("growth", "link", "answer");
-#: None sends nothing extra, so the call keeps what production sends (growth: off since SAI-428).
+#: SAI-422/429: None sends no enable_thinking, so the phase keeps what production sends (growth: off since SAI-428).
 THINKING: dict[str, Optional[bool]] = {"growth": None, "link": None, "answer": None}
 
 THRESHOLDS = {"precision": 0.70, "max_violations": 1, "recall": 0.50, "mean_regions": 2.0, "answers_multi_region": 4}
@@ -150,7 +136,6 @@ ANSWER_SYSTEM = """你是 Sai。用繁體中文回答使用者的問題。
 筆記不夠時，可以用你自己的知識，但不要為它標編號。回答控制在 400 字以內。"""
 
 
-# -- corpus -----------------------------------------------------------------
 
 def load_corpus(path: Path = CORPUS) -> dict[str, Any]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -164,12 +149,10 @@ def load_corpus(path: Path = CORPUS) -> dict[str, Any]:
 
 
 def locate(quote: str, corpus: dict[str, Any]) -> Optional[str]:
-    """The passage a quote comes from, with the same folding as the growth quote check."""
     return segment_id_for_quote(corpus["passages"], quote) if quote else None
 
 
 def quote_of(provenance: Optional[dict[str, Any]]) -> str:
-    """The verbatim part of a provenance support line ("<label>: <quote>")."""
     support = str((provenance or {}).get("support") or "")
     return support.split(": ", 1)[1] if ": " in support else support
 
@@ -181,7 +164,6 @@ def source_of(refs: list[str]) -> Optional[str]:
     return None
 
 
-# -- the graph as plain rows (what score reads) ------------------------------
 
 def snapshot(store: Any, owner: Any, corpus: dict[str, Any]) -> dict[str, Any]:
     from sai.cognition.candidates import CandidateKind
@@ -212,7 +194,6 @@ def snapshot(store: Any, owner: Any, corpus: dict[str, Any]) -> dict[str, Any]:
     return {"concepts": concepts, "relations": relations}
 
 
-# -- scoring (pure) ----------------------------------------------------------
 
 def link_key(a: Optional[str], b: Optional[str]) -> str:
     return "|".join(sorted([str(a), str(b)]))
@@ -220,7 +201,6 @@ def link_key(a: Optional[str], b: Optional[str]) -> str:
 
 def score_links(graph: dict[str, Any], corpus: dict[str, Any],
                 judgments: Optional[dict[str, Any]] = None) -> dict[str, Any]:
-    """Every relation as a row, plus the three link numbers of section 3."""
     expected = {link_key(e["a"], e["b"]): e["id"] for e in corpus["expected_links"]}
     banned = {link_key(a, b) for a, b in corpus["must_not_link"]}
     judgments = judgments or {}
@@ -268,7 +248,6 @@ CITE = re.compile(r"\[K(\d+)\]")
 
 
 def cited_regions(answer: str, notes: list[dict[str, Any]]) -> list[str]:
-    """Regions of the notes an answer cites; a number that is not a note does not count."""
     regions: set[str] = set()
     for n in {int(m) for m in CITE.findall(answer or "")}:
         if 1 <= n <= len(notes):
@@ -291,7 +270,6 @@ def verdict(links: dict[str, Any], answers: list[dict[str, Any]]) -> dict[str, A
             "checks": checks, "pass": all(checks.values())}
 
 
-# -- notes for an answer -----------------------------------------------------
 
 def concept_note(c: dict[str, Any]) -> dict[str, Any]:
     text = f"概念：{c['name']}。{c['description']}"
@@ -308,8 +286,6 @@ def relation_note(rel: dict[str, Any], graph: dict[str, Any]) -> dict[str, Any]:
 
 def walk_notes(seeds: list[str], graph: dict[str, Any], steps: int = WALK_STEPS,
                cap: int = NOTES_MAX) -> list[dict[str, Any]]:
-    """Seed concepts, then the grounded relations around them, one and two steps out.
-    A hypothesis (an end without a passage) is never walked."""
     concepts = graph["concepts"]
     grounded = [r for r in graph["relations"]
                 if (concepts.get(str(r["source"])) or {}).get("passage")
@@ -353,10 +329,8 @@ def answer_prompt(question: str, notes: list[dict[str, Any]]) -> str:
     return "\n".join(lines + ["", f"問題：{question}"])
 
 
-# -- model calls -------------------------------------------------------------
 
 class Meter:
-    """Counts every chat and embedding call, by phase."""
 
     def __init__(self) -> None:
         self.phase = "setup"
@@ -404,7 +378,6 @@ def counted_router(meter: Meter) -> Any:
             if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None):
                 return response
             code = str(getattr(response, "error_code", "") or "")
-            # A used-up quota stops the run: the Owner allows Qwen's free quota only.
             if code in STOP_CODES or wait is None:
                 raise SystemExit(f"provider failed ({meter.phase}): {code} {getattr(response, 'error', '')}")
             meter.add(retries=1)
@@ -412,7 +385,6 @@ def counted_router(meter: Meter) -> Any:
                   f"{json.dumps(getattr(response, 'metadata', None) or {}, ensure_ascii=False, default=str)[:300]}",
                   flush=True)
             time.sleep(wait)
-            # The router rests a route after an error; the retry is the recheck (as check_route does).
             state = router.health.get(PROVIDER, kwargs.get("model"))
             if state is not None:
                 state.cooldown_until = None
@@ -437,7 +409,7 @@ class Embeddings:
 
     def vectors(self, texts: list[str]) -> list[list[float]]:
         missing = [t for t in dict.fromkeys(texts) if t not in self.cache]
-        for i in range(0, len(missing), 10):  # ten inputs per call
+        for i in range(0, len(missing), 10):
             batch = missing[i:i + 10]
             out = self.embedder.embed(batch)
             self.meter.add(embed_calls=1, embed_tokens=out.tokens)
@@ -445,7 +417,6 @@ class Embeddings:
         return [self.cache[t] for t in texts]
 
     def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
-        """(document index, score), best first."""
         out = self.embedder.rerank(query, documents)
         self.meter.add(rerank_calls=1, rerank_tokens=out.tokens)
         return list(out.scores)
@@ -460,10 +431,8 @@ def concept_text(c: dict[str, Any]) -> str:
     return f"{c['name']}：{c['description']} {c.get('quote') or ''}".strip()
 
 
-# -- the candidate link pass (harness only) ----------------------------------
 
 def quote_problem(item: dict[str, Any], src: dict[str, Any], tgt: dict[str, Any]) -> Optional[str]:
-    """Why a mechanism-arm relation fails its own evidence rule, or None."""
     if not str(item.get("mechanism") or "").strip():
         return "no mechanism"
     for side, concept in (("source", src), ("target", tgt)):
@@ -478,7 +447,6 @@ def concept_line(key: str, c: dict[str, Any]) -> str:
 
 
 def verify_prompt(items: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]) -> str:
-    """One block per proposed relation, V1..Vn: both concepts and the type, not the proposer's notes."""
     return "\n\n".join(
         "\n".join([f"V{n}", concept_line("  SOURCE", src),
                    f"  RELATION: {item.get('relation_type') or 'RELATED_TO'}", concept_line("  TARGET", tgt)])
@@ -486,14 +454,11 @@ def verify_prompt(items: list[tuple[dict[str, Any], dict[str, Any], dict[str, An
 
 
 def verify_checks(parsed: dict[str, Any], count: int) -> list[Optional[dict[str, Any]]]:
-    """The verifier's entry for V1..V<count>, None where it gave none."""
     by_id = {str(c.get("id")): c for c in (parsed.get("checks") or []) if isinstance(c, dict)}
     return [by_id.get(f"V{n}") for n in range(1, count + 1)]
 
 
 def ask_json(router: Any, model: str, system: str, prompt: str) -> tuple[Optional[dict[str, Any]], list[str]]:
-    """Ask, and ask once more when the answer is not usable JSON.
-    Returns (the parsed object or None, every raw answer)."""
     from sai.cognition.growth_engine import GrowthError, parse_proposal
 
     raws: list[str] = []
@@ -508,11 +473,6 @@ def ask_json(router: Any, model: str, system: str, prompt: str) -> tuple[Optiona
 
 def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: dict[str, Any],
               source_id: str, new_ids: list[str], arm: dict[str, Any]) -> dict[str, Any]:
-    """Compare each new concept with every concept grown before, by embedding, and let
-    the model name the relation type. Writes through CognitivePlane.propose_relation.
-    `rerank` sends each new concept's embedding pool through the reranker and keeps the
-    ones over the floor; `mechanism` asks for the shared mechanism and a quote per side;
-    `verify` sends every proposed relation to a second call with the mechanism rules."""
     from sai.cognition.capabilities import CognitivePlane, CognitiveProvenance, ProvenanceOrigin
 
     mechanism, rerank = arm["mechanism"], arm["rerank"]
@@ -541,14 +501,13 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
                 kept += 1
                 picked[pool[i]["id"]] = max(picked.get(pool[i]["id"], 0.0), score)
     shown = [unique[cid] for cid in sorted(picked, key=lambda k: -picked[k])[:arm["shown_max"]]]
-    if not shown:  # the reranker kept nothing: no model call
+    if not shown:
         return {"shown": 0, "proposed": 0, "written": 0, "rejected": [], "reranked": reranked}
     ids = {f"N{i}": c for i, c in enumerate(new, start=1)} | {f"X{i}": c for i, c in enumerate(shown, start=1)}
     prompt = "\n".join(["NEW CONCEPTS:"] + [concept_line(k, c) for k, c in ids.items() if k[0] == "N"]
                        + ["", "EXISTING CONCEPTS:"] + [concept_line(k, c) for k, c in ids.items() if k[0] == "X"])
     proposal, raws = ask_json(router, model, MECHANISM_SYSTEM if mechanism else LINK_SYSTEM, prompt)
     raw = raws[-1]
-    # Unusable JSON twice: this source gets no link-pass relations, the run goes on.
     failed = {"shown": len(shown), "proposed": 0, "written": 0, "rejected": [], "reranked": reranked,
               "prompt": prompt, "raw": raw, "parse_retries": raws[:-1]}
     if proposal is None:
@@ -587,8 +546,6 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
                            run_id=f"link-{source_id}")
     written = 0
     for item, src, tgt in valid:
-        # The mechanism and verified arms' notes carry the mechanism only, so the judging sheet
-        # reads the same for every arm; quotes and the proposer's notes stay in the run file.
         notes = str(item.get("mechanism") if mechanism or arm["verify"] else item.get("notes") or "").strip()
         try:
             plane.propose_relation(
@@ -600,7 +557,7 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
                                                note=str(item["rationale"])[:400]),
             )
             written += 1
-        except Exception as exc:  # noqa: BLE001 — recorded, the run continues
+        except Exception as exc:
             rejected.append({"item": item, "reason": f"{type(exc).__name__}: {exc}"})
     return {"shown": len(shown), "shown_regions": [c.get("region") for c in shown],
             "proposed": len(proposal.get("relations") or []), "written": written,
@@ -610,8 +567,6 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
 
 def drop_growth_cross(store: Any, owner: Any, corpus: dict[str, Any],
                       created_ids: list[str]) -> list[dict[str, Any]]:
-    """Take the cross-region relations one growth pass wrote out of the store, so they are
-    neither scored nor shown to later growth passes. Returns what was dropped."""
     graph = snapshot(store, owner, corpus)
     created, dropped = set(created_ids), []
     for rel in graph["relations"]:
@@ -620,7 +575,6 @@ def drop_growth_cross(store: Any, owner: Any, corpus: dict[str, Any],
         if rel["id"] in created and ra and rb and ra != rb:
             dropped.append({**rel, "a": a["name"], "b": b["name"], "a_passage": a.get("passage"),
                             "b_passage": b.get("passage")})
-    # shortcut: the store is append-only with no delete; this works only on the harness's in-memory store.
     with store._lock:
         for rel in dropped:
             store._by_id.pop(rel["id"], None)
@@ -628,7 +582,6 @@ def drop_growth_cross(store: Any, owner: Any, corpus: dict[str, Any],
     return dropped
 
 
-# -- run ---------------------------------------------------------------------
 
 def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str = "") -> dict[str, Any]:
     from sai.cognition.candidates import CandidateKind
@@ -722,15 +675,11 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
 
 
 def save(path: Path, data: dict[str, Any]) -> None:
-    """Writes a run file. run() saves <name>.partial.json after every source, so a run
-    stopped by the provider (a used-up quota) keeps what it grew; scoring skips partials."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def funnel(result: dict[str, Any], links: dict[str, Any], corpus: dict[str, Any]) -> list[dict[str, Any]]:
-    """Per expected link, how far it got: a grounded concept on each passage, the pair
-    shown together in one link-pass prompt (candidate only), linked."""
     by_passage: dict[str, list[dict[str, Any]]] = {}
     for c in {c["id"]: c for c in result["graph"]["concepts"].values()}.values():
         if c.get("passage"):
@@ -747,14 +696,12 @@ def funnel(result: dict[str, Any], links: dict[str, Any], corpus: dict[str, Any]
     return rows
 
 
-#: Growth rejection reasons, by the words the production code writes.
 REJECTION_REASONS = (("unknown relation_type", "unknown type"), ("does not exist", "does not exist"),
                      ("quote is not in the segment", "quote not in segment"), ("ambiguous", "ambiguous"),
                      ("to itself", "self relation"), ("duplicate relation", "duplicate"))
 
 
 def rejection_counts(result: dict[str, Any]) -> dict[str, dict[str, int]]:
-    """Rejected items per stage ("growth" or "link") and reason, "<kind>: <reason>"."""
     out: dict[str, dict[str, int]] = {"growth": {}, "link": {}}
     for p in result["passes"]:
         for stage, items in (("growth", p.get("rejected") or []), ("link", (p.get("link") or {}).get("rejected") or [])):
@@ -767,25 +714,19 @@ def rejection_counts(result: dict[str, Any]) -> dict[str, dict[str, int]]:
 
 
 def run_files(out: Path) -> list[Path]:
-    """Run outputs in --out: every <approach>[-<run>].json."""
     return sorted(p for p in out.glob("*.json")
                   if p.stem.split("-", 1)[0] in APPROACHES and not p.name.endswith(".partial.json"))
 
 
 def judge_key(row: dict[str, Any]) -> str:
-    """One distinct link: its two passages (no direction) and its type, as score_links looks it up."""
     return f"{link_key(row['a_passage'], row['b_passage'])}|{row['type']}"
 
 
-#: Ids the link-pass prompts use (N1, X3, V2); in a note they tell a judge which step wrote the link.
 PROMPT_ID = re.compile(r"(?<![A-Za-z0-9])[NXV]\d+(?![0-9])")
 
 
 def judging_sheet(out: Path | list[Path], corpus: dict[str, Any],
                   seed: Optional[int] = SHEET_SEED) -> list[dict[str, Any]]:
-    """Every distinct link that needs a hand judgment, from every run in `out` (one folder or
-    several), shuffled. An item says nothing about the approach, run or folder it came from:
-    two passages, the type, and the distinct statements the model wrote for it."""
     text = {p["id"]: p["text"] for p in corpus["passages"]}
     items: dict[str, dict[str, Any]] = {}
     for path in (p for o in ([out] if isinstance(out, Path) else out) for p in run_files(o)):
@@ -829,8 +770,6 @@ def run_summary(result: dict[str, Any], corpus: dict[str, Any], judgments: dict[
 
 
 def arm_verdict(runs: list[dict[str, Any]]) -> dict[str, Any]:
-    """An approach passes when the median of each number over its runs meets the threshold.
-    A run with no cross-region link has precision "none", counted as 0."""
     values = {
         "precision": [r["links"]["precision"] or 0.0 for r in runs],
         "violations": [r["links"]["violations"] for r in runs],
@@ -926,11 +865,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not key:
             raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
         os.environ["DASHSCOPE_API_KEY"] = key
-        os.environ["SAI_ROOT"] = str(scratch_root())  # router logs and health go here, never to data/
+        os.environ["SAI_ROOT"] = str(scratch_root())
         global PROVIDER
         PROVIDER = args.provider
         if PROVIDER == "codex_subscription":
-            os.environ["SAI_CODEX_SUBSCRIPTION"] = "1"  # the route is off until switched on
+            os.environ["SAI_CODEX_SUBSCRIPTION"] = "1"
         for phase in THINKING:
             value = getattr(args, f"{phase}_thinking")
             THINKING[phase] = None if value is None else value == "on"

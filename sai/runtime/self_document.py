@@ -1,4 +1,4 @@
-"""SELF-DOCUMENT-001: "Sai 怎麼看我" — the Self document and its narratives.
+"""SELF-DOCUMENT-001: "Sai 怎麼看我": the Self document and its narratives.
 
 The document is a projection of Personal Context items, built on each read
 and never stored. The only new data is a SelfNarrative: one short text per
@@ -72,7 +72,6 @@ def _row_to_narrative(row: dict[str, Any]) -> Optional[SelfNarrative]:
             return None
         return SelfNarrative(
             id=str(row["id"]),
-            # Every row is stamped; an unstamped one belongs to the legacy Workspace only.
             workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
             category=str(row["category"]),
             text=str(row.get("text") or ""),
@@ -85,7 +84,7 @@ def _row_to_narrative(row: dict[str, Any]) -> Optional[SelfNarrative]:
             created_at=str(row.get("created_at") or ""),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — an odd row is skipped, not fatal
+    except Exception:
         return None
 
 
@@ -120,7 +119,7 @@ class SelfNarrativeStore:
             if self._persist:
                 try:
                     append_jsonl_line(self._file(), json.dumps(narrative.to_safe_dict(), ensure_ascii=False))
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     raise PersistenceError(subsystem="self_narrative_store", operation="append",
                                            path_category="context_narratives", cause=exc) from exc
             self._latest[(narrative.workspace_id, narrative.category)] = narrative
@@ -129,9 +128,6 @@ class SelfNarrativeStore:
     def latest(self, workspace_id: str, category: str) -> Optional[SelfNarrative]:
         with self._lock:
             return self._latest.get((workspace_id, str(category).upper()))
-
-
-# --- the cites check (spec §3) ------------------------------------------------
 
 _CITE = re.compile(r"\[(ctx_[0-9a-f]+)\]")
 _CITE_TAIL = re.compile(r"\s*\[[^\]\n]{1,80}\]")
@@ -158,7 +154,6 @@ def split_sentences(text: str) -> list[str]:
             continue
         buf += ch
         i += 1
-        # "." ends a sentence only before a space, a cite or the end: "3.5" is one number.
         if ch in _ENDS or (ch == "." and (i >= n or text[i] in " \n[")):
             while i < n and text[i] in _ENDS + ".":
                 buf += text[i]
@@ -199,12 +194,9 @@ def check_cites(text: str, allowed_ids: set[str], *, max_chars: int = MAX_NARRAT
         used += len(clean)
         cites.extend(c for c in ids if c not in cites)
     joined = ""
-    for s in kept:  # a space between Latin sentences, none between Chinese ones
+    for s in kept:
         joined += (" " if joined and joined[-1].isascii() and s[0].isascii() else "") + s
     return CiteCheck(text=joined, cites=cites, kept=len(kept), dropped=dropped)
-
-
-# --- the document (spec §2, §6, §8, §9) ---------------------------------------
 
 CHANGES_DAYS = 30
 
@@ -309,9 +301,6 @@ def build_document(core: Any) -> dict[str, Any]:
             "route": generation_route(core)}
 
 
-# --- writing a narrative (spec §3, §5) -----------------------------------------
-
-
 class NarrativeError(Exception):
     def __init__(self, status: int, code: str, **extra: Any) -> None:
         super().__init__(code)
@@ -343,7 +332,7 @@ NARRATIVE_PROMPT_HEAD = "Section: "
 
 
 def narrative_prompt(category: str, items: list[Any]) -> str:
-    """§3 input: this section's settled items and their quotes only — no guesses,
+    """§3 input: this section's settled items and their quotes only, no guesses,
     no other section, no conversation history."""
     lines = [f"{NARRATIVE_PROMPT_HEAD}{category}", "Items:"]
     for i in items:
@@ -378,7 +367,6 @@ def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> 
     if resp.status != "ok":
         raise NarrativeError(502, "model_failed")
     if resp.mock:
-        # The mock echoes its prompt, so its "sentences" carry the item ids and would pass the cites check.
         raise NarrativeError(503, "no_model_available")
     check = check_cites(resp.text or "", {i.id for i in items})
     if not check.kept:

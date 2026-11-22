@@ -11,9 +11,7 @@ const StandaloneDevDocs = DEV_MODE
   ? lazy(() => import('./features/dev-docs/StandaloneDevDocs').then((m) => ({ default: m.StandaloneDevDocs })))
   : null
 
-/** Views the workspace opens itself; any other ?view= is an old link. */
 const WORKSPACE_VIEWS = ['settings', 'knowledge']
-/** Parameters of screens that no longer exist; a link that carries one lands on a clean /. */
 const GONE_PARAMS = ['legacy', 'video', 'skill', 'grow']
 
 function DevDocs() {
@@ -49,7 +47,6 @@ function RouteFallback() {
   )
 }
 
-/** /next and /next/* land on / and keep the query and hash. */
 function LegacyNextRedirect() {
   const { search, hash } = useLocation()
   return <Navigate to={{ pathname: '/', search, hash }} replace />

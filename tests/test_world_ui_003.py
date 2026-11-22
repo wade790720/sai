@@ -1,4 +1,4 @@
-"""WORLD-UI-003 — the one backend change behind Home's runtime circuit.
+"""WORLD-UI-003: the one backend change behind Home's runtime circuit.
 
 GET /v1/cognition/jobs?run_id=… returns the (at most one) cognition job
 for a turn, so a replay or a reload can pair a message's run_id with its
@@ -45,14 +45,12 @@ def test_cognition_jobs_filter_by_run_id(tmp_path: Path) -> None:
         job = data["jobs"][0]
         assert job["id"] == mine.id and job["run_id"] == "run_a"
         assert "phases" in job and "status" in job
-        # the summary view never carries the turn's text
         assert "user_text" not in job and "assistant_text" not in job
         assert "private" not in json.dumps(job)
 
         none = _get(f"{base}/v1/cognition/jobs?run_id=run_missing")
         assert none == {"ok": True, "count": 0, "jobs": []}
 
-        # the unfiltered listing is unchanged
         listed = _get(f"{base}/v1/cognition/jobs?limit=5")
         assert listed["count"] == 2
     finally:

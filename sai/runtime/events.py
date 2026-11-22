@@ -1,7 +1,6 @@
 """Canonical Runtime Event contract (RUNTIME-003).
 
-Observable execution facts — not hidden chain-of-thought.
-Published through the existing EventBus (EventType.RUNTIME_EVENT).
+Observable execution facts, not hidden chain-of-thought.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ class RuntimeEventType(str, Enum):
     MODEL_REQUEST_STARTED = "model.request.started"
     MODEL_REQUEST_COMPLETED = "model.request.completed"
     MODEL_REQUEST_FAILED = "model.request.failed"
-    # After the answer: the Librarian looks for related notes. Provider, model,
+    # The Librarian's search for related notes after the answer. Provider, model,
     # latency and outcome only, never text.
     LIBRARIAN_STARTED = "librarian.started"
     LIBRARIAN_COMPLETED = "librarian.completed"
@@ -35,12 +34,11 @@ class RuntimeEventType(str, Enum):
     CORE_RUN_DEGRADED = "core.run.degraded"
     CORE_RUN_FAILED = "core.run.failed"
     CORE_RUN_COMPLETED = "core.run.completed"
-    # RUNTIME-CHAT-002 — emitted only when a link was actually fetched.
+    # RUNTIME-CHAT-002, emitted only when a link was actually fetched.
     SOURCE_READ_STARTED = "source.read.started"
     SOURCE_READ_COMPLETED = "source.read.completed"
     SOURCE_READ_FAILED = "source.read.failed"
-    # RUNTIME-CHAT-003B: an attachment's text extracted DURING this run (a
-    # snapshot reused from the cache emits nothing — nothing ran).
+    # RUNTIME-CHAT-003B: only for text extracted during this run. A cached snapshot emits nothing.
     SOURCE_EXTRACT_STARTED = "source.extract.started"
     SOURCE_EXTRACT_COMPLETED = "source.extract.completed"
     SOURCE_EXTRACT_FAILED = "source.extract.failed"
@@ -61,15 +59,14 @@ class RuntimeEventType(str, Enum):
     RESEARCH_CANCELLED = "research.cancelled"
     RESEARCH_TIMED_OUT = "research.timed_out"
     RESEARCH_FAILED = "research.failed"
-    # LIVING-004C: counts, status and provider only — never the query text
+    # LIVING-004C: counts, status and provider only, never the query text
     RESEARCH_SEARCH_COMPLETED = "research.search.completed"
     RESEARCH_SEARCH_FAILED = "research.search.failed"
     RESEARCH_SEARCH_REFUSED = "research.search.refused"
-    # LIVING-004D: a stage that really started (the Research circuit lights from these)
+    # LIVING-004D: emitted only when the stage really starts.
     RESEARCH_EVIDENCE_STARTED = "research.evidence.started"
     RESEARCH_SYNTHESIS_STARTED = "research.synthesis.started"
-    # ACTIVITY-REAL-EVENTS: facts outside a chat run, on the same feed, so Home's
-    # Recent activity shows that Sai grows. Counts only, never a title or a quote.
+    # ACTIVITY-REAL-EVENTS: facts outside a chat run, on the same feed. Counts only, never a title or a quote.
     GROWTH_CANDIDATES_CREATED = "growth.candidates.created"
     GROWTH_DOMAIN_FORMED = "growth.domain.formed"
     HIGHLIGHT_SAVED = "highlight.saved"
@@ -82,9 +79,7 @@ class RuntimeEventType(str, Enum):
 
 @dataclass
 class EntityRef:
-    """Future Architecture Graph node reference."""
-
-    type: str  # core_module | model_provider | universe | agent | skill | tool
+    type: str
     id: str
 
     def to_safe_dict(self) -> dict[str, str]:
@@ -126,7 +121,6 @@ def new_event_id() -> str:
     return f"evt_{uuid4().hex[:12]}"
 
 
-# Map domain events → observable RuntimeState (single truth direction: events → views)
 EVENT_TO_STATE: dict[str, str] = {
     RuntimeEventType.CORE_REQUEST_RECEIVED.value: "RECEIVING",
     RuntimeEventType.CORE_CONTEXT_ASSEMBLED.value: "UNDERSTANDING",

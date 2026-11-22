@@ -8,7 +8,6 @@ export const TOOLTIP_DELAY_MS = 500
 /** For this long after a hint closes, the next hint shows at once (the hints are "warm"). */
 export const TOOLTIP_WARM_MS = 300
 
-// One clock for every Tooltip: moving from one control to the next keeps the hints warm.
 let lastClosed = Number.NEGATIVE_INFINITY
 
 /**
@@ -25,7 +24,6 @@ export function Tooltip({ label, side = 'top', children }: {
   const wait = useRef<number | undefined>(undefined)
   const anchor = useRef<HTMLSpanElement>(null)
   const id = useId()
-  // ponytail: the hint starts at the control's left edge (placePop); centre it if a design asks for that.
   const { width: _w, maxHeight: _h, ...style } = usePopStyle(open, anchor, side === 'top' ? 'up' : 'down')
 
   const show = () => {

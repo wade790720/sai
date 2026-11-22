@@ -1,4 +1,4 @@
-"""RUNTIME-003 — Sai Runtime Event Stream."""
+"""RUNTIME-003: Sai Runtime Event Stream."""
 
 from __future__ import annotations
 
@@ -45,7 +45,6 @@ def test_ordered_events_for_mock_run():
     assert RuntimeEventType.CORE_RESPONSE_COMPLETED.value in types
     assert RuntimeEventType.CORE_RUN_DEGRADED.value in types
     assert RuntimeEventType.CORE_RUN_COMPLETED.value in types
-    # development_fallback marked on relevant events
     assert any(e.safe_metadata.get("development_fallback") for e in events)
 
 
@@ -129,7 +128,6 @@ def test_subscribe_unsubscribe_live():
     core.handle(SaiRequest(input="again"))
     assert len(seen) == before
 
-    # Also via EventBus RUNTIME_EVENT
     bus_seen = []
 
     def bus_listener(event):
@@ -156,7 +154,6 @@ def test_entity_activity_seam():
     core = _core()
     resp = core.handle(SaiRequest(input="Hello"))
     events = core.events.get_events_for_run(resp.run_id)
-    # After completed run, provider.mock should not still be "active"
     assert entity_is_active(EntityRef(type="model_provider", id="provider.mock"), events) is False
 
 

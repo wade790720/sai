@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-12-sai-ux\`
 
-# Sai Core + Contextual HUD — initial published revision
+# Sai Core + Contextual HUD: initial published revision
 
 Owner accepted the current UI and explicitly authorized an initial commit/push on 2026-10-13. This revision covers SAI-UX-001 → 002 → 003 only. Independent Chief Architect review remains pending; the tickets remain Review, not Done or FINAL PASS.
 
@@ -20,9 +20,9 @@ This Git snapshot contains code, the sprint's canonical documentation changes, r
 
 ## Before and after
 
-![Desktop before/after — labelled baseline and actual idle](evidence/gallery-desktop-before-after.png)
+![Desktop before/after, labelled baseline and actual idle](evidence/gallery-desktop-before-after.png)
 
-![Mobile before/after — labelled baseline and actual idle](evidence/gallery-mobile-before-after.png)
+![Mobile before/after, labelled baseline and actual idle](evidence/gallery-mobile-before-after.png)
 
 ## HUD
 

@@ -1,5 +1,3 @@
-"""Tests for Interrupt Manager scoring."""
-
 from sai.core.interrupt_manager import Decision, InterruptLevel, InterruptManager
 from sai.world.world_state import Interruptibility, UserState, WorldState
 

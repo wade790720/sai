@@ -25,7 +25,6 @@ def _labels(domains) -> list[str]:
     return sorted(d.label for d in domains.list_active(workspace_id=WORKSPACE))
 
 
-# Round 3 regression guard: the independent check found these wrong joins (one shared head word).
 WRONG_JOINS = [
     ("機器學習", "語言學習"),
     ("Machine Learning", "Language Learning"),
@@ -51,9 +50,9 @@ def test_two_subjects_that_share_one_word_stay_two_candidate_labels(first, secon
 
 
 @pytest.mark.parametrize("first, second", [
-    ("酸種麵包", "酸種麵包配方"),  # shared words
+    ("酸種麵包", "酸種麵包配方"),
     ("Sourdough Starter", "sourdough starter feeding"),
-    ("人工智慧", "AI"),  # the concept-key synonym table
+    ("人工智慧", "AI"),
 ])
 def test_a_near_synonym_grown_later_joins_the_first_candidate_label(first, second):
     _context, signals, domains, formation = _service()
@@ -72,7 +71,7 @@ def test_a_word_that_several_domains_carry_does_not_pull_a_new_name_in():
     for label in ("Tomato grafting protocol", "Sourdough starter protocol"):
         domains.form_or_reinforce(workspace_id=WORKSPACE, label=label, observation=DomainObservation(
             support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL, observation_ref=label))
-    _grow(formation, "Bacterial wilt protocol", "a", "b")  # "protocol" names no subject here
+    _grow(formation, "Bacterial wilt protocol", "a", "b")
     assert "Bacterial wilt protocol" in _signal_labels(signals)
     _grow(formation, "Tomato grafting healing", "c", "d")
     assert signals.find_by_label(workspace_id=WORKSPACE, label="Tomato grafting healing") is None

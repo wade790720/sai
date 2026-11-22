@@ -1,6 +1,6 @@
 # Sai UI v0.1
 
-Human interface shell for Sai — a window into Sai's mind (Demo / mock data).
+Human interface shell for Sai, a window into Sai's mind (Demo / mock data).
 
 ## Dev
 

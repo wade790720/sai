@@ -75,8 +75,8 @@ def _router(script: Optional[dict[str, str]] = None) -> ModelRouter:
 
 
 def _others_untouched(r: ModelRouter) -> None:
-    assert r.providers["local_openai_compatible"].calls == []  # never another provider
-    assert r.providers["mock"].calls == []  # never mock
+    assert r.providers["local_openai_compatible"].calls == []
+    assert r.providers["mock"].calls == []
 
 
 def _html(title: str, body: str) -> bytes:
@@ -104,9 +104,6 @@ def _consent(reorg: LibraryReorg, **extra: Any) -> dict[str, Any]:
     return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"], **extra}
 
 
-# -- the consent ----------------------------------------------------------------------
-
-
 def test_the_preview_names_the_provider_and_lists_its_chain(tmp_path):
     jobs, reorg = _setup(tmp_path, _router())
     view = reorg.preview()
@@ -117,16 +114,13 @@ def test_the_preview_names_the_provider_and_lists_its_chain(tmp_path):
     assert organise(reorg, other)["error"] == "consent_mismatch"
 
 
-# -- moving along the chain -----------------------------------------------------------
-
-
 def test_quota_moves_to_the_next_model_of_the_same_provider(tmp_path):
     r = _router({"qwen-a": "QUOTA_EXHAUSTED"})
     _jobs, reorg = _setup(tmp_path, r)
     out = organise(reorg, _consent(reorg, chain=CHAIN))
     assert out["ok"] and len(out["proposals"]) == 2
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
-    assert {p["model"] for p in out["proposals"]} == {"qwen-b"}  # the model that answered is recorded
+    assert {p["model"] for p in out["proposals"]} == {"qwen-b"}
     _others_untouched(r)
 
 
@@ -150,13 +144,11 @@ def test_a_used_up_chain_fails_with_its_reason_and_never_reaches_another_provide
     jobs, reorg = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     done = jobs.process(jobs.create(grant["id"])["id"])
-    # Every model refused before answering (no free quota): the run stops and says so.
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "no_free_quota"
     assert done["batches"][0]["reason"] == "no_free_quota"
     assert r.providers["qwen"].calls == CHAIN
     _others_untouched(r)
     assert reorg.pending() == []
-    # The next preview names the provider that can answer now: a new consent, never a silent switch.
     assert reorg.preview()["provider"] == "local_openai_compatible"
 
 
@@ -171,9 +163,6 @@ def test_another_error_ends_the_walk(tmp_path):
     _others_untouched(r)
 
 
-# -- budgets across switches ----------------------------------------------------------
-
-
 def test_the_grant_is_read_again_before_each_next_model(tmp_path):
     r = _router({"qwen-a": "QUOTA_EXHAUSTED"})
     jobs, reorg = _setup(tmp_path, r)
@@ -181,7 +170,7 @@ def test_the_grant_is_read_again_before_each_next_model(tmp_path):
     r.providers["qwen"].on_call = lambda model: jobs.revoke(grant["id"]) if model == "qwen-a" else None
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "grant_revoked"
-    assert r.providers["qwen"].calls == ["qwen-a"]  # qwen-b never sent
+    assert r.providers["qwen"].calls == ["qwen-a"]
     assert done["batches"][0]["reason"] == "grant_revoked"
     _others_untouched(r)
 
@@ -192,7 +181,6 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
     r = _router({"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "RATE_LIMITED"})
     jobs, reorg = _setup(tmp_path, r)
     tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
-    # Room for one request: the switch from qwen-a to qwen-b to qwen-c costs nothing more.
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=2, max_tokens=tokens + 10,
                        max_cost_usd=tokens * 1.5 / 1_000_000, price_per_mtok_usd=1.0)
     first = jobs.process(jobs.create(grant["id"])["id"])
@@ -201,11 +189,8 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
     assert (paid["used_calls"], paid["used_tokens_est"]) == (1, tokens)
     second = jobs.process(jobs.create(grant["id"])["id"])
     assert second["state"] == WAITING_APPROVAL and second["reason"].startswith("token_budget")
-    assert r.providers["qwen"].calls == CHAIN  # the second job sent nothing
+    assert r.providers["qwen"].calls == CHAIN
     _others_untouched(r)
-
-
-# -- grants written before ADR-087 ----------------------------------------------------
 
 
 def test_a_one_model_grant_keeps_its_one_model(tmp_path):
@@ -220,9 +205,6 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "no_free_quota"
     assert r.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(r)
-
-
-# -- growth and essence ---------------------------------------------------------------
 
 
 def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
@@ -252,9 +234,8 @@ def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
                            growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "g"), run_id="run_test")
     outcome = KnowledgeGrowthEngine(plane, router=r).grow(
         GrowthInput(origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="thr_1", run_id="run_1"))
-    assert r.providers["openai"].calls == ["oa-a"]  # the first configured route of the old order
-    assert outcome.ok and outcome.provider not in ("openai", "mock")  # the old fallback moved to another provider
-    # Exactly what the plain router call does, unchanged by ADR-087.
+    assert r.providers["openai"].calls == ["oa-a"]
+    assert outcome.ok and outcome.provider not in ("openai", "mock")
     r.providers["openai"].calls.clear()
     from sai.models.schema import Capability
     plain = r.generate_request(ModelRequest(prompt="x", capability=Capability.KNOWLEDGE_EXTRACTION.value),
@@ -274,7 +255,7 @@ def test_essence_walks_the_chain_and_never_reaches_mock():
 
 
 def test_a_budget_that_is_not_a_finite_positive_number_is_refused(tmp_path):
-    """Verifier finding: a NaN cap or a negative price passed every later comparison."""
+    """A NaN cap or a negative price would pass every later comparison."""
     import pytest
 
     from sai.knowledge.library_reorg import ReorgError

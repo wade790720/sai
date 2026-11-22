@@ -68,15 +68,12 @@ class VectorIndex:
     def __init__(self, root: Path, *, provider: str, model: str, dim: int) -> None:
         self.provider, self.model, self.dim = provider, model, dim
         self.file = Path(root) / f"{_slug(provider)}__{_slug(model)}__{dim}" / "index.bin"
-        #: (rows, vectors), replaced as one value so a search never sees half an update.
         self._data: tuple[list[dict], array] = self._load()
 
-    # -- storage ------------------------------------------------------------
     def _header(self, rows: list[dict]) -> dict:
         return {"version": INDEX_VERSION, "provider": self.provider, "model": self.model, "dim": self.dim, "rows": rows}
 
     def _load(self) -> tuple[list[dict], array]:
-        """A missing, unreadable or foreign index is an empty one: it is rebuilt."""
         vectors = array("f")
         try:
             head, _, raw = self.file.read_bytes().partition(b"\n")
@@ -105,7 +102,6 @@ class VectorIndex:
             if other.is_dir() and other != self.file.parent:
                 shutil.rmtree(other, ignore_errors=True)
 
-    # -- build --------------------------------------------------------------
     def __len__(self) -> int:
         return len(self._data[0])
 
@@ -153,7 +149,6 @@ class VectorIndex:
                 self._save()
         return SyncReport(embedded=embedded, kept=len(keep), dropped=dropped, pending=len(missing) - embedded)
 
-    # -- search -------------------------------------------------------------
     def search(self, query: Sequence[float], top_n: int) -> list[tuple[Key, float]]:
         """Cosine similarity, best first."""
         rows, vectors = self._data

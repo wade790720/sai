@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-002 — URL awareness & Read-Now. No test touches the network:
+"""RUNTIME-CHAT-002: URL awareness & Read-Now. No test touches the network:
 pages come from httpcore.MockBackend or a fake fetcher, DNS from a patched
 getaddrinfo."""
 
@@ -78,9 +78,6 @@ def _meta(title: str | None = "A talk", channel: str | None = "Channel X"):
     return lambda vid: SimpleNamespace(title=title, channel_name=channel, warnings=[])
 
 
-# -- C. intent --------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "text,reason",
     [
@@ -103,9 +100,6 @@ def test_c_intent_strips_punctuation_and_bounds_urls() -> None:
     assert intent.urls == ["https://a.example/x", "https://b.example/y"]
 
 
-# -- D. network safety ----------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "url,code",
     [
@@ -124,7 +118,6 @@ def test_c_intent_strips_punctuation_and_bounds_urls() -> None:
         ("http://[::1]/", "BLOCKED_ADDRESS"),
         ("http://[::ffff:127.0.0.1]/", "BLOCKED_ADDRESS"),
         ("http://[fd00::1]/", "BLOCKED_ADDRESS"),
-        # a local address on a non-web port is reported as local, the more meaningful reason
         ("http://127.0.0.1:8787/v1/status", "BLOCKED_ADDRESS"),
     ],
 )
@@ -158,7 +151,7 @@ def test_d_one_private_answer_among_public_fails_the_host(monkeypatch) -> None:
 
 def test_d_guarded_backend_checks_at_connect_time(monkeypatch) -> None:
     """The address is checked inside connect_tcp, and the socket would go to
-    that checked address — no window for a second DNS answer."""
+    that checked address, no window for a second DNS answer."""
     monkeypatch.setattr(socket, "getaddrinfo", _dns("169.254.169.254"))
     connected: list[str] = []
     monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", lambda self, host, port, **kw: connected.append(host))
@@ -222,9 +215,6 @@ def test_d_gzip_and_charset() -> None:
     assert "中文內容" in result.text and result.charset == "big5"
 
 
-# -- E. extraction --------------------------------------------------------------------
-
-
 def test_e_extraction_keeps_the_article_and_drops_the_chrome() -> None:
     page = extract_page(PAGE)
     assert page.title == "Big Mario Marketing"
@@ -249,9 +239,6 @@ def test_e_long_pages_are_bounded_and_marked() -> None:
     assert page.truncated and len(page.text) <= 5000 and page.total_chars > 5000
 
 
-# -- F. youtube ---------------------------------------------------------------------------
-
-
 def test_f_youtube_without_transcript_is_metadata_only() -> None:
     svc = ReadNowService(youtube_metadata=_meta(), transcript_lookup=lambda vid: None)
     s = svc.read("https://youtu.be/lO1XvvsV5rE")
@@ -259,14 +246,13 @@ def test_f_youtube_without_transcript_is_metadata_only() -> None:
     entries = catalog_entries([s])
     block = format_read_block([s], entries)
     assert "no transcript" in block and "never invent a transcript, quote or timestamp" in block
-    # what is NOT known is spelled out, so a model does not fill in a length/date/views
     assert "length, upload date, view count or description" in block
     assert "status=" not in block and "METADATA_ONLY" not in block
     assert entries[0]["snippet"].startswith("（只有 YouTube")
 
 
 def test_f_youtube_with_imported_transcript_keeps_its_authority() -> None:
-    lookup = lambda vid: {"text": "# Talk\n\n他說了這些話。", "method": "GEMINI_YOUTUBE",  # noqa: E731
+    lookup = lambda vid: {"text": "# Talk\n\n他說了這些話。", "method": "GEMINI_YOUTUBE",
                           "authority": "MODEL_DERIVED", "variant": None, "import_run_id": "ingest-1"}
     s = ReadNowService(youtube_metadata=_meta(), transcript_lookup=lookup).read(
         "https://www.youtube.com/watch?v=lO1XvvsV5rE")
@@ -287,9 +273,6 @@ def test_f_model_transcription_is_opt_in(monkeypatch) -> None:
     monkeypatch.setattr(gemini.GeminiTranscriptProvider, "fetch", lambda self, vid: pytest.fail("not opted in"))
     s = ReadNowService(youtube_metadata=_meta(), transcript_lookup=lambda v: None).read("https://youtu.be/lO1XvvsV5rE")
     assert s.status == METADATA_ONLY
-
-
-# -- G/H. provenance, prompt, citations -----------------------------------------------------
 
 
 def test_g_web_read_carries_provenance_and_is_not_verified(tmp_path: Path) -> None:
@@ -326,9 +309,6 @@ def test_h_failed_read_is_not_citable() -> None:
     s = ReadNowService(fetcher=FakeFetcher(error=FetchError("TIMEOUT", "slow"))).read("https://slow.example/")
     assert s.status == FAILED and catalog_entries([s]) == []
     assert "[NOT READ]" in format_read_block([s], []) and "reason: slow" in format_read_block([s], [])
-
-
-# -- J. the runtime: events only around a real fetch -------------------------------------
 
 
 def _core(fetcher: FakeFetcher) -> SaiCore:
@@ -376,9 +356,6 @@ def test_j_read_now_is_off_under_mock_by_default() -> None:
     assert core.read_now.enabled is False
 
 
-# -- I. knowledge growth: source-grounded knowledge stays traceable ------------------------
-
-
 def test_i_source_grounded_growth_points_back_at_the_read_link(tmp_path: Path) -> None:
     """KNOWLEDGE-TRUST-002: only a claim with a quote found in what was read
     carries the link's ref; Sai's own take in the same turn does not."""
@@ -406,9 +383,6 @@ def test_i_metadata_only_read_grounds_nothing(tmp_path: Path) -> None:
     assert all(not c.get("source_refs") for c in svc.list_candidates())
 
 
-# -- RUNTIME-CHAT-002-VERIFY-001 -----------------------------------------------------------
-
-
 def test_v_priority_rule_is_about_acquisition_not_truth() -> None:
     from sai.runtime.context import GROUNDING_READ_NOW
 
@@ -417,7 +391,7 @@ def test_v_priority_rule_is_about_acquisition_not_truth() -> None:
     assert "not whether the source's content is true" in text and "it stays unverified" in text
     assert "what is true for this turn" not in text
     assert "Fetched does not mean true, current or verified" in text
-    assert "never offer to search" in text  # Read-Now is acquisition, not Research
+    assert "never offer to search" in text
 
 
 def test_v_secret_bearing_url_parts_never_reach_records(tmp_path: Path) -> None:
@@ -433,7 +407,6 @@ def test_v_secret_bearing_url_parts_never_reach_records(tmp_path: Path) -> None:
     written = (tmp_path / "sources.jsonl").read_text(encoding="utf-8")
     for leak in ("SECRET1", "SECRET2", "frag"):
         assert leak not in written and leak not in json.dumps(s.summary()) and leak not in entry["url"]
-    # identity survives redaction: another signature, same source
     other = svc.read(signed.replace("SECRET1", "OTHER"), run_id="r2", workspace_id="w")
     assert other.ref == s.ref
 
@@ -471,10 +444,6 @@ def test_v_storage_is_bounded(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_v_text_cache_bound_holds_when_mtimes_tie(tmp_path: Path, monkeypatch) -> None:
-    # WSL often gives files written in quick succession the same mtime. Force
-    # that: every file, including the one just touched, gets the same stamp.
-    # Each file takes a turn as the touched one, so one turn has it first in
-    # the sort, which is the order that used to keep one file too many.
     import os
 
     import sai.runtime.read_now as rn
@@ -508,8 +477,8 @@ def test_v_read_now_storage_is_gitignored() -> None:
 
     from sai.paths import get_sai_root
 
-    # Where the cache lives relative to a Sai root (tests run in a sandboxed
-    # root, TEST-ISOLATION-001) — checked against the real repository's .gitignore.
+    # Tests run in a sandboxed Sai root (TEST-ISOLATION-001), so the cache path is
+    # taken relative to it and checked against the real repository's .gitignore.
     repo = Path(__file__).resolve().parent.parent
     root = connector_cache_dir("read_now").relative_to(get_sai_root())
     for rel in ("sources.jsonl", "text/abc.md"):
@@ -534,10 +503,10 @@ def test_v_reread_link_drops_stale_exchange_from_context() -> None:
     assembled = ContextAssembler().assemble(
         SaiRequest(input="這部影片在講什麼？ https://youtu.be/dQw4w9WgXcQ"), session, read_sources=[s])
     assert "2009" not in assembled.prompt and "15 億" not in assembled.prompt
-    assert "行銷要講顧客" in assembled.prompt  # unrelated exchanges stay
+    assert "行銷要講顧客" in assembled.prompt
     assert "left out" in assembled.prompt
     plain = ContextAssembler().assemble(SaiRequest(input="繼續"), session)
-    assert "2009" in plain.prompt  # nothing is dropped when no link is re-read
+    assert "2009" in plain.prompt
 
 
 def test_v_internal_read_labels_never_reach_the_answer() -> None:
@@ -549,7 +518,6 @@ def test_v_internal_read_labels_never_reach_the_answer() -> None:
     for leak in ("status=", "authority=", "verification=", "METADATA_ONLY", "READ-NOW SOURCES"):
         assert leak not in text
     assert "只取得標題與頻道" in text and "本次讀取的連結" in text
-    # ordinary prose with the same words in lower case is left alone
     assert finalize_citations("the status = ok, read it", [])[0] == "the status = ok, read it"
 
 
@@ -579,6 +547,6 @@ def test_y_model_transcript_is_made_once_per_video(tmp_path: Path, monkeypatch) 
     assert first.status == READ and first.authority == "MODEL_DERIVED"
     again = ReadNowService(youtube_metadata=_meta(), transcript_lookup=lambda v: None, model_transcript=True,
                            store=ReadNowStore(persist=True, root=tmp_path)).read("https://youtu.be/mU_pKPr6SPI")
-    assert again.status == READ and calls == ["mU_pKPr6SPI"]  # second read reused it
+    assert again.status == READ and calls == ["mU_pKPr6SPI"]
     entry = catalog_entries([again])[0]
     assert entry["source_label"] == "模型轉錄"

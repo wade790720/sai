@@ -1,4 +1,3 @@
-// "Sai · transcript" sidebar on youtube.com/watch. Classic content script; safe to inject twice.
 (async () => {
   if (window.__saiYt) return;
   window.__saiYt = true;
@@ -51,7 +50,7 @@
   @media (prefers-reduced-motion: reduce) { .line { transition: none; } }
   `;
 
-  let s = null; // { id, host, root, sheet, list, lines, rows, active, hlBtn, pending }
+  let s = null;
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -116,7 +115,7 @@
     hlBtn.addEventListener('click', openSticky);
 
     const column = await waitFor('#secondary');
-    if (s?.host !== host) return; // navigated away while waiting
+    if (s?.host !== host) return;
     if (column) column.prepend(host);
     else {
       host.style.cssText = 'position:fixed;right:16px;top:72px;width:380px;z-index:2000;';
@@ -188,7 +187,6 @@
     s.rows[s.active]?.classList.remove('active');
     s.rows[i].classList.add('active');
     s.active = i;
-    // Scroll only the list, never the page, and only when the line left the view.
     const row = s.rows[i], list = s.list;
     if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = row.offsetTop - list.clientHeight / 3;

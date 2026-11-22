@@ -1,4 +1,4 @@
-"""LIB-IDEAL-005 — Library cross-language / synonym search (no embeddings)."""
+"""LIB-IDEAL-005: Library cross-language / synonym search (no embeddings)."""
 
 from __future__ import annotations
 
@@ -59,7 +59,6 @@ def test_chinese_query_rewrite_hits_english_body(tmp_path: Path, monkeypatch: py
         body="Members turn the pile every 3 days and aim for a core temperature of 55 to 65 C.",
     )
     rewriter = _FixedRewriter({"熱堆肥": ["compost", "pile", "turn"]})
-    # Pure Chinese — no English title words — so direct substring cannot hit.
     found = search_sources(library, q="熱堆肥多久翻一次堆？", rewriter=rewriter)
     assert found.rewritten is True
     assert found.fallback == "query_rewrite"
@@ -116,8 +115,7 @@ def test_query_rewriter_import_for_server_wiring() -> None:
     assert QueryRewriter is not None
 
 
-# Gold expansions for LIB-IDEAL-001 cross_language Q26–Q31 (Library search path, not chat QA).
-# Terms are taken from the support quotes so a correct rewrite can hit the English/Chinese body.
+# Gold expansions for the LIB-IDEAL-001 cross_language questions Q26 to Q31, taken from their support quotes.
 _BASELINE_EXPAND = {
     "Q26": ("熱堆肥", ["compost", "pile", "turn"]),
     "Q27": ("跑鞋", ["Running shoes", "600", "km"]),
@@ -193,8 +191,6 @@ def test_baseline_cross_lang_library_search_recall_precision(tmp_path: Path, mon
         assert precision >= 0.5, (q["id"], rows[-1])
 
     assert len(rows) == 6
-    # Q26 embeds Latin proper nouns so direct/token can hit; pure script-mismatch
-    # questions (e.g. Q29–Q31) must exercise query_rewrite.
     assert any(r["fallback"] == "query_rewrite" for r in rows)
     mean_recall = sum(r["recall"] for r in rows) / 6
     mean_precision = sum(r["precision"] for r in rows) / 6

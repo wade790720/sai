@@ -39,7 +39,6 @@ PURPOSE = understand.PURPOSE
 #: Items per model call. Smaller calls answer sooner and let the screen count calls.
 BATCH = 10
 FILE_NAME = "claim_checks.jsonl"
-#: Version of a claim_checks.jsonl row.
 RESULT_VERSION = 1
 #: What one asked item came to, for the result box: the label the claim now carries from this answer.
 SUPPORTS, NOT_SUPPORTED, OPPOSITE, UNCLEAR, NO_ANSWER = "supports", "not_supported", "opposite", "unclear", "no_answer"
@@ -159,7 +158,7 @@ def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optiona
            "calls": calls, "planned_calls": shown["calls"], "asked": len(results),
            "labelled": sum(1 for r in results if r["model_label"]), "results": results, "error": error,
            "cancelled": cancelled}
-    if not (cancelled and calls == 0):  # a cancel before any call must not replace the last real check
+    if not (cancelled and calls == 0):
         append_jsonl_line(_path(store), json.dumps(row, ensure_ascii=False))
     return row
 
@@ -179,7 +178,6 @@ def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str
 
 
 INDEX_NAME = "claim_checks.index.json"
-#: Version of the index file; any other version, or a file that does not parse, is rebuilt from the log.
 INDEX_VERSION = 1
 _index_lock = threading.Lock()
 
@@ -199,7 +197,7 @@ def _scan(f, start: int, rows: dict[str, int]) -> int:
         try:
             row = json.loads(raw)
         except ValueError:
-            row = None  # a malformed line is skipped, as read_jsonl_safe does
+            row = None
         if isinstance(row, dict) and row.get("v") == RESULT_VERSION:
             rows[_key(row.get("tenant_id"), row.get("kind"), row.get("region_id"))] = end
         end += len(raw)
@@ -238,7 +236,7 @@ def _index(store: ClaimStore, rebuild: bool = False) -> dict[str, int]:
                 try:
                     tmp.write_text(json.dumps(idx), encoding="utf-8")
                     os.replace(tmp, index_path)
-                except OSError:  # the index is a cache: the next read scans again
+                except OSError:
                     logging.getLogger(__name__).warning("claim check index not written", exc_info=True)
                     tmp.unlink(missing_ok=True)
         return idx["rows"]
@@ -269,12 +267,8 @@ def last(store: ClaimStore, region_id: str, kind: str = "support") -> Optional[d
     return None
 
 
-# -- the job: the same run in a thread, with a status the screen polls ------------------------------------------
-
 _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
-#: Finished jobs kept for status reads. shortcut: jobs live in memory and a restart forgets a running one (its
-#: answers already written stay, and `last` has every finished run); persist jobs if checks grow long.
 KEEP_FINISHED = 20
 
 
@@ -325,7 +319,7 @@ def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
     def work() -> None:
         try:
             _hold(item, store, router, route, shown, asked)
-        except Exception:  # noqa: BLE001 — the job reports the failure; the screen says so
+        except Exception:
             logging.getLogger(__name__).exception("claim check job failed")
 
     try:

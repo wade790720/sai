@@ -1,4 +1,4 @@
-"""SELF-DOCUMENT-001 — "Sai 怎麼看我", the editable Self document.
+"""SELF-DOCUMENT-001: "Sai 怎麼看我", the editable Self document.
 
 Spec: SAI_SELF_DOCUMENT_SPEC_zh-TW.md §2–§11. Mock or stub providers only;
 no real data, no network. W1: two Workspaces share one synthetic SAI_ROOT.
@@ -36,7 +36,6 @@ A, B = "workspace.a", "workspace.b"
 
 @pytest.fixture()
 def shared() -> dict[str, Any]:
-    """Durable stores under the test's own SAI_ROOT, shared by two Workspaces (W1)."""
     return dict(personal_context=PersonalContextStore(persist=True), narratives=SelfNarrativeStore(persist=True),
                 conversations=ConversationStore(persist=False))
 
@@ -48,7 +47,6 @@ def cores(shared) -> dict[str, SaiCore]:
 
 @pytest.fixture()
 def http(monkeypatch):
-    """call(core, method, path, body=None) -> (status, json) on a loopback ephemeral port."""
     from sai.runtime import server as srv
 
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
@@ -75,9 +73,6 @@ def _section(doc: dict, category: str) -> dict:
     return next(s for s in doc["sections"] if s["category"] == category)
 
 
-# ------------------------------------------------- a. store + cites check
-
-
 def test_store_appends_to_its_own_file_and_latest_per_workspace_category_wins():
     store = SelfNarrativeStore()
     first = store.append(SelfNarrative(workspace_id=A, category="PROFILE", text="one [ctx_aaaaaaaaaaaa]"))
@@ -85,13 +80,12 @@ def test_store_appends_to_its_own_file_and_latest_per_workspace_category_wins():
     second = store.append(SelfNarrative(workspace_id=A, category="PROFILE", text="two", supersedes=first.id))
     path = get_sai_root() / "data" / "context" / "narratives.jsonl"
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    assert [r["text"] for r in rows] == ["one [ctx_aaaaaaaaaaaa]", "b's", "two"]  # append-only
+    assert [r["text"] for r in rows] == ["one [ctx_aaaaaaaaaaaa]", "b's", "two"]
     assert all(r["workspace_id"] in (A, B) for r in rows)
     reloaded = SelfNarrativeStore()
     assert reloaded.latest(A, "PROFILE").id == second.id
     assert reloaded.latest(B, "PROFILE").text == "b's"
     assert reloaded.latest(A, "GOAL") is None
-    # Not the Personal Context file.
     assert not (path.parent / "items.jsonl").exists()
 
 
@@ -105,7 +99,7 @@ def test_split_sentences_keeps_trailing_cites_with_their_sentence():
     ]
 
 
-def test_cites_check_drops_uncited_and_unknown_ids():  # §10 test 2 (unit part)
+def test_cites_check_drops_uncited_and_unknown_ids():
     allowed = {"ctx_aaaaaaaaaaaa", "ctx_bbbbbbbbbbbb"}
     text = ("你重視安靜。[ctx_aaaaaaaaaaaa] 這句沒有引用。"
             "這句只引用了別段的項目。[ctx_cccccccccccc] 你喜歡早起[ctx_bbbbbbbbbbbb][ctx_cccccccccccc]。")
@@ -131,10 +125,7 @@ def test_owner_rows_round_trip():
     assert (n.author, n.provenance, n.lifecycle) == ("OWNER", "manual", "CONFIRMED")
 
 
-# ------------------------------------------------------ b. GET /v1/self/document
-
-
-def test_document_holds_only_this_workspace(cores, shared, http):  # §10 test 1
+def test_document_holds_only_this_workspace(cores, shared, http):
     pc = shared["personal_context"]
     mine = pc.create(category="PROFILE", title="A-me", content="A secret", workspace_id=A)
     guess = pc.create(category="PROFILE", title="A-guess", content="maybe", origin="INFERRED",
@@ -152,7 +143,6 @@ def test_document_holds_only_this_workspace(cores, shared, http):  # §10 test 1
     assert profile["narrative"] is None
     text = json.dumps(body, ensure_ascii=False)
     assert "B secret" not in text and "B narrative" not in text and theirs.id not in text
-    # B sees its own, and only its own.
     _, body = http(cores[B], "GET", "/v1/self/document")
     profile = _section(body["document"], "PROFILE")
     assert [i["id"] for i in profile["confirmed"]] == [theirs.id] and profile["narrative"]["text"] == "B narrative"
@@ -177,7 +167,7 @@ def test_document_shows_the_source_and_the_change_list(cores, shared, http):
     assert doc["route"]["provider"] == "mock"
 
 
-def test_source_turn_quotes_the_persons_own_words(cores, shared, http):  # PC-EVIDENCE-001
+def test_source_turn_quotes_the_persons_own_words(cores, shared, http):
     core, pc, conv = cores[A], shared["personal_context"], shared["conversations"]
     thread = core.new_thread(title="t")
     conv.append_message(thread_id=thread["id"], role="USER", content="我  其實每天\n早上跑步" + "。" * 200, workspace_id=A)
@@ -198,24 +188,19 @@ def test_source_turn_quotes_the_persons_own_words(cores, shared, http):  # PC-EV
     assert turn["message_id"] and turn["at"]
     assert by_id[lost.id]["turn"] == {"state": "missing"}
     assert (by_id[daily.id]["daily_review"], by_id[daily.id]["turn"]) == (True, None)
-    # Another Workspace never reads this thread's words.
     pc.create(category="GOAL", title="x", content="x", origin="INFERRED", workspace_id=B,
               provenance="future_inference_proposal", source_run_ids=["run_x"], metadata={"source_thread_id": thread["id"]})
     other = http(cores[B], "GET", "/v1/self/document")[1]["document"]
     assert _section(other, "GOAL")["candidates"][0]["source"]["turn"] == {"state": "missing"}
 
 
-# ------------------------------------------------- c. POST /v1/context/{id}/correct
-
-
 def _assembled_ids(core: SaiCore, text: str) -> list[str]:
     return core.assembler.assemble(SaiRequest(input=text), core.session).personal_context_ids
 
 
-def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):  # §10 test 3
+def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):
     pc = shared["personal_context"]
     old = pc.create(category="PREFERENCE", title="咖啡", content="你喜歡咖啡", workspace_id=A)
-    # A shared word recalls the item, with or without 我的; no shared word recalls nothing.
     assert _assembled_ids(cores[A], "我的咖啡") == [old.id]
     assert _assembled_ids(cores[A], "咖啡") == [old.id]
     assert _assembled_ids(cores[A], "今天天氣如何") == []
@@ -228,13 +213,12 @@ def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):  # �
     retired = pc.get(old.id)
     assert retired.status == "archived" and retired.lifecycle == "CONFIRMED"
     assert retired.metadata["archived_reason"] == "owner_corrected"
-    assert retired.content == "你喜歡咖啡"  # never rewritten in place
+    assert retired.content == "你喜歡咖啡"
     assert _assembled_ids(cores[A], "我的咖啡") == [new["id"]]
-    # The superseded version cannot be corrected again.
     assert http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "x"})[0] == 404
 
 
-def test_correcting_a_guess_rejects_it(cores, shared, http):  # §10 test 4
+def test_correcting_a_guess_rejects_it(cores, shared, http):
     pc = shared["personal_context"]
     guess = pc.create(category="GOAL", title="跑馬拉松", content="你想跑馬拉松", origin="INFERRED",
                       provenance="future_inference_proposal", workspace_id=A)
@@ -264,16 +248,14 @@ def test_document_items_name_their_claim_and_act_through_it(cores, shared, http)
     assert status == 200 and body["claim"]["version"] == 2
     assert doc_claim("VALUE") == {"id": root.id, "version": 2}
     assert [i.title for i in pc.list_all(workspace_id=A) if i.status == "active" and i.category == "VALUE"] == [
-        "你重視資料的邊界"]  # chat matches and renders the title, so the old one must not stay live
+        "你重視資料的邊界"]
     _, listed = http(cores[A], "GET", "/v1/claims?scope=personal_context:VALUE")
     assert [(c["id"], c["version"], c["text"]) for c in listed["claims"]] == [(root.id, 2, "你重視資料的邊界")]
-    # The version the person saw is checked before anything is written.
     assert http(cores[A], "POST", f"/v1/claims/{root.id}/reject", {"version": 1})[1]["error"] == "stale_version"
     status, _ = http(cores[A], "POST", f"/v1/claims/{guess.id}/reject", {"version": doc_claim("GOAL")["version"]})
     assert status == 200
     gone = {c["item_id"]: c["kind"] for c in http(cores[A], "GET", "/v1/self/document")[1]["document"]["changes"]}
-    assert gone[guess.id] == "rejected"  # crossed out, and the old version stays readable in the change list
-    # Another Workspace sees none of it.
+    assert gone[guess.id] == "rejected"
     assert http(cores[B], "GET", "/v1/claims?scope=personal_context")[1]["claims"] == []
 
 
@@ -285,7 +267,7 @@ def test_correct_leaves_the_old_item_unchanged_when_a_step_fails(shared, monkeyp
 
     pc = shared["personal_context"]
     old = pc.create(category="VALUE", title="誠實", content="你重視誠實", workspace_id=A)
-    real = pc._append_and_index  # noqa: SLF001
+    real = pc._append_and_index
 
     def inject(item):
         hit = item.supersedes == old.id if failing_step == "write_new" else item.id == old.id
@@ -299,17 +281,14 @@ def test_correct_leaves_the_old_item_unchanged_when_a_step_fails(shared, monkeyp
     monkeypatch.undo()
     kept = pc.get(old.id)
     assert (kept.status, kept.lifecycle, kept.content, kept.metadata) == ("active", "CONFIRMED", "你重視誠實", {})
-    assert PersonalContextStore().get(old.id).status == "active"  # no retire row reached the file
+    assert PersonalContextStore().get(old.id).status == "active"
 
 
-def test_correct_refuses_a_foreign_item_and_empty_content(cores, shared, http):  # W1
+def test_correct_refuses_a_foreign_item_and_empty_content(cores, shared, http):
     theirs = shared["personal_context"].create(category="VALUE", title="B", content="B value", workspace_id=B)
     assert http(cores[A], "POST", f"/v1/context/{theirs.id}/correct", {"content": "stolen"}) ==         http(cores[A], "POST", "/v1/context/ctx_nope/correct", {"content": "stolen"})
     assert shared["personal_context"].get(theirs.id).status == "active"
     assert http(cores[B], "POST", f"/v1/context/{theirs.id}/correct", {"content": "  "})[0] == 400
-
-
-# ------------------------------------- d. generate, rewrite and confirm a narrative
 
 
 class _Stub(MockProvider):
@@ -331,7 +310,7 @@ def _stub_core(shared, reply: str, ws: str = A, **kw) -> tuple[SaiCore, _Stub]:
     return SaiCore(router=router, prefer_mock=True, development_mode=True, workspace_id=ws, **shared, **kw), stub
 
 
-def test_generate_keeps_cited_sentences_only(shared, http):  # §10 test 2 (route)
+def test_generate_keeps_cited_sentences_only(shared, http):
     pc = shared["personal_context"]
     item = pc.create(category="VALUE", title="沉澱", content="你在決策前需要時間沉澱", workspace_id=A,
                      metadata={"quote_span": "情緒權威"})
@@ -346,10 +325,8 @@ def test_generate_keeps_cited_sentences_only(shared, http):  # §10 test 2 (rout
     assert (n["author"], n["lifecycle"], n["provenance"], n["route"]) == (
         "SAI", "CANDIDATE", "future_inference_proposal", "mock/stub-v1")
     assert n["metadata"]["dropped_sentences"] == 2 and n["id"].startswith("nar_")
-    # §3 input: this section's settled items and quotes only.
     prompt = stub.prompts[0]
     assert item.id in prompt and "情緒權威" in prompt and guess.id not in prompt and other.id not in prompt
-    # All sentences uncited: nothing is stored.
     bare, _ = _stub_core(shared, "沒有任何引用的一句。")
     status, body = http(bare, "POST", "/v1/self/narrative/VALUE/generate", {})
     assert (status, body["error"], body["dropped_sentences"]) == (422, "no_usable_narrative", 1)
@@ -366,7 +343,7 @@ def test_generate_with_the_plain_mock_stores_nothing(cores, shared, http):
     assert http(cores[A], "POST", "/v1/self/narrative/PROJECT/generate", {})[0] == 404
 
 
-def test_owner_rewrite_is_not_overwritten_without_consent(shared, http):  # §10 test 5
+def test_owner_rewrite_is_not_overwritten_without_consent(shared, http):
     item = shared["personal_context"].create(category="GOAL", title="g", content="跑半馬", workspace_id=A)
     core, _ = _stub_core(shared, f"你想跑半馬。[{item.id}]")
     first = http(core, "POST", "/v1/self/narrative/GOAL/generate", {})[1]["narrative"]
@@ -380,7 +357,6 @@ def test_owner_rewrite_is_not_overwritten_without_consent(shared, http):  # §10
     assert shared["narratives"].latest(A, "GOAL").id == mine["id"]
     status, body = http(core, "POST", "/v1/self/narrative/GOAL/generate", {"overwrite": True})
     assert status == 200 and body["narrative"]["supersedes"] == mine["id"]
-    # Editing the narrative never touches a Self item.
     assert [i.id for i in shared["personal_context"].list_active(workspace_id=A)] == [item.id]
 
 
@@ -390,49 +366,45 @@ def test_confirm_marks_the_same_narrative_confirmed(shared, http):
     n = http(core, "POST", "/v1/self/narrative/LANGUAGE/generate", {})[1]["narrative"]
     status, body = http(core, "POST", "/v1/self/narrative/LANGUAGE", {"confirm": True})
     assert status == 200 and body["narrative"]["id"] == n["id"] and body["narrative"]["lifecycle"] == "CONFIRMED"
-    assert SelfNarrativeStore().latest(A, "LANGUAGE").lifecycle == "CONFIRMED"  # durable
+    assert SelfNarrativeStore().latest(A, "LANGUAGE").lifecycle == "CONFIRMED"
     assert http(core, "POST", "/v1/self/narrative/LANGUAGE", {"confirm": "yes"})[0] == 400
 
 
-def test_narrative_routes_stay_in_their_workspace(cores, shared, http):  # W1
+def test_narrative_routes_stay_in_their_workspace(cores, shared, http):
     item = shared["personal_context"].create(category="VALUE", title="v", content="B 的價值", workspace_id=B)
     core_b, _ = _stub_core(shared, f"你重視誠實。[{item.id}]", ws=B)
     assert http(core_b, "POST", "/v1/self/narrative/VALUE/generate", {})[0] == 200
     b_narrative = shared["narratives"].latest(B, "VALUE")
-    # A cannot see, confirm or generate from B's section.
     assert http(cores[A], "POST", "/v1/self/narrative/VALUE", {"confirm": True})[0] == 404
     assert http(cores[A], "POST", "/v1/self/narrative/VALUE/generate", {})[1]["error"] == "no_confirmed_items"
-    # A's own text starts A's section; it neither supersedes nor cites B's narrative.
     status, body = http(cores[A], "POST", "/v1/self/narrative/VALUE", {"text": "A 自己寫的"})
     assert status == 200 and body["narrative"]["supersedes"] is None and body["narrative"]["cites"] == []
     assert shared["narratives"].latest(B, "VALUE") == b_narrative and b_narrative.lifecycle == "CANDIDATE"
     assert "A 自己寫的" not in json.dumps(http(cores[B], "GET", "/v1/self/document")[1], ensure_ascii=False)
 
 
-def test_owner_may_write_a_section_first(cores, shared, http):  # decision 3
+def test_owner_may_write_a_section_first(cores, shared, http):
     status, body = http(cores[A], "POST", "/v1/self/narrative/INTEREST", {"text": "我對城市散步和老建築有興趣。"})
     assert status == 200
     n = body["narrative"]
     assert (n["author"], n["lifecycle"], n["provenance"], n["cites"], n["supersedes"], n["route"]) == (
         "OWNER", "CONFIRMED", "manual", [], None, "")
     assert _section(http(cores[A], "GET", "/v1/self/document")[1]["document"], "INTEREST")["narrative"]["id"] == n["id"]
-    assert shared["personal_context"].list_active(workspace_id=A) == []  # no Self item was made
-    # Confirm still needs a narrative to confirm.
+    assert shared["personal_context"].list_active(workspace_id=A) == []
     assert http(cores[A], "POST", "/v1/self/narrative/GOAL", {"confirm": True})[0] == 404
 
 
-def test_narratives_never_reach_growth_or_world(shared, http):  # §10 test 7
+def test_narratives_never_reach_growth_or_world(shared, http):
     import pathlib
 
     import sai
 
     item = shared["personal_context"].create(category="INTEREST", title="i", content="管理", workspace_id=A)
     core, _ = _stub_core(shared, f"你對管理有興趣。[{item.id}]")
-    seen = lambda: (core.growth.candidates.stats(), [i.id for i in shared["personal_context"].list_active()])  # noqa: E731
+    seen = lambda: (core.growth.candidates.stats(), [i.id for i in shared["personal_context"].list_active()])
     before = seen()
     assert http(core, "POST", "/v1/self/narrative/INTEREST/generate", {})[0] == 200
     assert seen() == before
-    # No growth or world module names the narrative store or its file.
     root = pathlib.Path(sai.__file__).parent
     readers = [*root.glob("cognition/*.py"), *root.glob("runtime/growth*.py"), *root.glob("runtime/world*.py"),
                *root.glob("runtime/domain*.py")]

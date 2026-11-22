@@ -94,7 +94,7 @@
 
 - 線索檢查只讀跟主張最相符的子句（共同字詞最多的那一句）。主張可能跨兩句，所以共同字詞超過最高分一半的子句也一起看。
 - 只說「不是什麼」的子句不算：「X, not Y」、「rather than Y」、「，不是 Y」、「而不是 Y」、「並非 Y，而是 X」、「不從 Y」。數字檢查也不讀這種子句，所以「18 小時」對「12 小時，不是 18 小時」仍是 CONTRADICTED。
-- 不算否定的詞：不只、不僅、不錯、不斷、非常、非但、無論、無疑、毫無疑問、毋庸置疑、避免、以免、不能不、not only、no doubt、without a doubt、never mind、no matter、nothing but、cannot be anything but、雙重否定（not untrue）。
+- 不算否定的詞：不只、不僅、不錯、不斷、非常、非但、無論、無疑、毫無疑問、毋庸置疑、避免、以免、不能不、not only、no doubt、without a doubt、never mind、no matter、nothing but、cannot be anything but、雙重否定（not untrue）。 <!-- unslop: ignore (word list) -->
 - 「without」、「無」、「非」多半是構詞（without notice、無人看守、非洲），只有它們不一致時，結果是「不確定」。
 - 不確定的否定：最相符的幾句彼此不一致，或主張被否定的那一段對不到引文的任何子句。結果是 NEUTRAL，標 `uncertain`，主張仍會送給模型；模型回答後，以模型的標記為準。確定的失敗不會送給模型，因為模型無法把它往上調。
 - 單位檢查只讀最相符的子句。條件檢查讀最相符的子句，加上它前面的條件子句（「If …，…」）。

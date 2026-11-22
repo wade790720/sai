@@ -1,4 +1,4 @@
-"""NotebookLM bridge (LIVING-002C) — the curation, not the conclusions.
+"""NotebookLM bridge (LIVING-002C): the curation, not the conclusions.
 
 Consumer NotebookLM has no public API. Nothing here reverse-engineers one:
 the bridge reads material the person exports, builds a SourceCollection from

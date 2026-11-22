@@ -6,20 +6,15 @@ import { Link } from '../../../components/Link'
 import { Switch } from '../../../components/Switch'
 import { MarkdownEditor } from './MarkdownEditor'
 
-/** Where the note stands against the runtime. Only `dirty` waits for the 5-second pause. */
 type Status = 'saved' | 'dirty' | 'saving' | 'failed' | 'conflict' | 'tooLong'
 
 export const SAVE_PAUSE_MS = 5000
 const SUGGESTED = ['personality', 'faith', 'beliefs', 'goals', 'manifest', 'movies'] as const
 
-/** Characters as the runtime counts them (code points, not UTF-16 units). */
 const chars = (s: string) => [...s].length
 
-// Leaving 關於你 inside the app fires no beforeunload, and a refused save cannot run on the way out,
-// so unsaved text also lives in this tab's sessionStorage. Storage may be blocked; the page works without it.
+// In-app navigation fires no beforeunload, so unsaved text also lives in sessionStorage, which may be blocked.
 const draftKey = (tenant: string) => `sai.aboutYou.draft.${tenant}`
-// Drafts offered back and not yet answered move here, newest last, so new typing (kept under the draft key)
-// never replaces one. Each page open moves an unsaved draft onto this list; 恢復 or 捨棄 answers the newest.
 const offeredKey = (key: string) => `${key}.offered`
 const readOffers = (key: string): Draft[] => {
   let raw: string | null
@@ -34,7 +29,6 @@ const readOffers = (key: string): Draft[] => {
   const one = readDraft(offeredKey(key))
   return one === null ? [] : [one]
 }
-/** False when storage refused the write, so the caller keeps the draft where it is. */
 const writeOffers = (key: string, drafts: Draft[]): boolean => {
   try {
     if (drafts.length === 0) sessionStorage.removeItem(offeredKey(key))
@@ -43,10 +37,6 @@ const writeOffers = (key: string, drafts: Draft[]): boolean => {
   } catch { return false }
 }
 
-/**
- * Unsaved text and the version it started from. `base_version_id` absent: not known (a draft stored as a
- * plain string before the base was kept), so restoring it can never save over another window unasked.
- */
 type Draft = { markdown: string; base_version_id?: string | null }
 
 const readDraft = (key: string): Draft | null => {
@@ -81,14 +71,11 @@ export function AboutYouNote() {
   const [maxChars, setMaxChars] = useState(20000)
   const [picked, setPicked] = useState(0)
   const [offer, setOffer] = useState<Draft | null>(null)
-  // Timers and unload handlers read these, so they never see a stale render. `base` is the version the editor
-  // text started from; undefined (not known) only comes from a restored draft and only in the conflict state.
   const live = useRef({ value: '', saved: '', base: null as string | null | undefined, status: 'saved' as Status, key: '', offer: null as Draft | null })
   const timer = useRef<number | null>(null)
 
   const show = (next: Status) => { live.current.status = next; setStatus(next) }
 
-  /** The draft holds the editor text while it differs from the saved text. */
   const remember = useCallback(() => {
     const l = live.current
     if (!l.key) return
@@ -96,7 +83,6 @@ export function AboutYouNote() {
     else writeDraft(l.key, l.base === undefined ? { markdown: l.value } : { markdown: l.value, base_version_id: l.base })
   }, [])
 
-  /** Answers the offered draft shown now; the next older one, if any, is offered after it. */
   const answerOffer = () => {
     const key = live.current.key
     const rest = key ? readOffers(key).slice(0, -1) : []
@@ -105,10 +91,6 @@ export function AboutYouNote() {
     live.current.offer = next; setOffer(next)
   }
 
-  /**
-   * `offerDraft`: on opening the page, a draft that differs from the saved page is offered back, never saved.
-   * Loading the other window's version keeps an open offer: only 恢復 or 捨棄 answers it.
-   */
   const load = useCallback(async (offerDraft: boolean) => {
     try {
       const data = await runtimeAboutYou()
@@ -163,8 +145,6 @@ export function AboutYouNote() {
     timer.current = window.setTimeout(() => void save(), SAVE_PAUSE_MS)
   }
 
-  // Leaving the page (closing the tab, reloading, or leaving 關於你) saves what is unsaved. A save that is
-  // running, refused or too large for a keepalive request may not land, so the browser asks first.
   useEffect(() => {
     const flush = () => void save(true)
     const hidden = () => { if (document.visibilityState === 'hidden') flush() }
@@ -184,7 +164,6 @@ export function AboutYouNote() {
     }
   }, [save])
 
-  /** Keep my text: save it on top of the version the other window wrote. */
   const keepMine = async () => {
     try {
       const data = await runtimeAboutYou()
@@ -193,18 +172,15 @@ export function AboutYouNote() {
       show('dirty')
       await save()
     } catch {
-      // Stay in the conflict state so its choices can be tried again; a failed state here could not save.
       show('conflict')
     }
   }
 
   const restoreDraft = () => {
     const draft = live.current.offer
-    // Restoring replaces the editor, so it waits until what was typed since opening is saved and no save runs.
     if (draft === null || live.current.value !== live.current.saved || live.current.status !== 'saved') return
     answerOffer()
     if (draft.base_version_id === live.current.base) { onChange(draft.markdown); return }
-    // Another window saved since this text was written (or the draft does not say): ask, never save over it.
     live.current.value = draft.markdown
     live.current.base = draft.base_version_id
     setValue(draft.markdown)

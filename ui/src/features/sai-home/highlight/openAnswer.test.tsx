@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * Opening an answer with no highlight in it (the library's 「引用過它的回答」): the thread opens,
- * the answer scrolls into view, and the whole answer is outlined for a moment.
  */
 import { act, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -82,7 +79,6 @@ it('lets the outline go even when a highlight opens before it fades', async () =
   await act(async () => { open('t1', 'm2') })
   await act(async () => { await vi.advanceTimersByTimeAsync(200) })
   expect(host.querySelector('[data-message-id="m2"]')!.classList.contains('is-focus')).toBe(true)
-  // Within the 2.4 s outline, a highlight in the same thread opens and flashes.
   await act(async () => { open('t1', 'm1', 'ex1') })
   await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
   expect(host.querySelector('.is-focus')).toBeNull()

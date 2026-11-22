@@ -1,4 +1,4 @@
-"""Memory Manager — facade over five memory types."""
+"""Memory Manager: facade over five memory types."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ class MemoryManager:
         try:
             recent = self.episodic.list_recent(1)
             ok = True
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             recent = []
             ok = False
             return {"ok": ok, "error": str(exc)}

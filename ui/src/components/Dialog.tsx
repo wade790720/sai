@@ -28,7 +28,6 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
     if (!open) return
     const opener = document.activeElement as HTMLElement | null
     const el = panel.current
-    // The first field or button of the body; the close button (in the header) only when the body has none.
     const first = el?.querySelector<HTMLElement>(`.sai-dialog-shell__body :is(${FOCUSABLE})`) ?? el?.querySelector<HTMLElement>(FOCUSABLE)
     first?.focus()
     return () => opener?.focus?.()
@@ -47,7 +46,6 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
       if (e.key !== 'Tab') return
       const all = [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
       const at = all.indexOf(document.activeElement as HTMLElement)
-      // Between the two ends the browser's own Tab order applies.
       if (at > 0 && at < all.length - 1) return
       if (at === 0 && !e.shiftKey && all.length > 1) return
       if (at === all.length - 1 && e.shiftKey && all.length > 1) return

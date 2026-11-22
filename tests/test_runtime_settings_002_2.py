@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-002.2 — Provider UX polish contracts.
+"""RUNTIME-SETTINGS-002.2: Provider UX polish contracts.
 
 No paid calls. Pins Qwen console URL, toggle wiring, select CSS, and
 enable/disable persistence through the existing settings endpoint.
@@ -27,16 +27,13 @@ def test_qwen_console_url_is_qwencloud_home():
     slot = next(s for s in PROVIDER_KEY_SLOTS if s.id == "qwen")
     assert slot.docs_url == "https://home.qwencloud.com/"
     assert "bailian.console.aliyun.com" not in KEYS.read_text(encoding="utf-8")
-    # The URL comes from credential.docs_url metadata, never hard-coded in the UI.
     assert "home.qwencloud.com" not in _read_ui("ProviderControl.tsx")
 
 
 def test_toggle_calls_existing_settings_endpoint():
     ctrl = _read_ui("ProviderControl.tsx")
-    # The shared Switch (role="switch") hands the new state to onChange.
     assert "runtimeProviderSettings(card.id, { enabled })" in ctrl
     assert "<Switch" in ctrl
-    # Failure path surfaces an error; the switch shows the saved state (card.enabled).
     assert "softError" in ctrl
 
 
@@ -44,13 +41,12 @@ def test_toggle_ui_reflects_saved_and_busy_state():
     ctrl = _read_ui("ProviderControl.tsx")
     assert "checked={card.enabled}" in ctrl
     assert "disabled={busy !== null || !!card.enabled_forced_by}" in ctrl
-    # The look (on, focus) is the shared switch's; the page defines none of its own.
     assert "sai-engine-switch" not in _read_ui("settings.css")
 
 
 def test_chain_row_edit_remains_keyboard_accessible():
     row = _read_ui("ChainOrder.tsx")
-    assert "<Button" in row  # the shared Button: a native button, reached with Tab
+    assert "<Button" in row
     assert "aria-label" in row
     assert "onEdit(c)" in row
 
@@ -75,7 +71,7 @@ def test_settings_store_enable_disable_roundtrip(tmp_path: Path):
 
 
 def test_control_view_enabled_follows_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    """Toggle persistence is the RUNTIME-SETTINGS-002 store — not a second path."""
+    """Toggle persistence is the RUNTIME-SETTINGS-002 store, not a second path."""
     from tests.test_runtime_settings_002 import _router
 
     store = ProviderSettingsStore(tmp_path / "providers.json")

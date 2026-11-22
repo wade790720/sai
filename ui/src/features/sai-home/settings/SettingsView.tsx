@@ -19,7 +19,7 @@ import './sai-setup.css'
 
 type KeyCard = ProviderCard & { id: KeyId }
 
-// DEV-DOCS-PORTAL-001: the editor choice for "open in editor"; a static condition, so a production build drops it.
+// DEV-DOCS-PORTAL-001: a static condition, so a production build drops it.
 const EditorSetting = DEV_MODE
   ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
   : null
@@ -32,7 +32,6 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
       <h1>{t('settings.title')}</h1>
       <DataSkips />
 
-      {/* The key form sits in each provider's editor, behind 編輯. */}
       <ProviderControl
         lead={t('keys.lead')}
         renderKey={(card, reload) =>

@@ -1,4 +1,4 @@
-"""RUNTIME-KEYS-001 — local provider key Settings seam."""
+"""RUNTIME-KEYS-001: local provider key Settings seam."""
 
 from __future__ import annotations
 
@@ -25,8 +25,6 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         "KIMI_API_KEY",
         "DASHSCOPE_API_KEY",
         "QWEN_API_KEY",
-        # Model overrides too: a real .env.local that sets QWEN_MODEL leaks
-        # into os.environ the first time anything loads dotenv.
         "QWEN_MODEL",
         "KIMI_MODEL",
         "GROQ_MODEL",
@@ -52,7 +50,7 @@ def test_save_keys_allowlist_and_status_hint(isolated_env: Path, monkeypatch: py
             "openai": "sk-test-openai-abcdefgh",
             "kimi": "ms-kimi-test-key-zzzz",
             "unknown_slot": "should-ignore",
-            "anthropic": "",  # skip empty
+            "anthropic": "",
         }
     )
     assert "openai" in result["written"]
@@ -65,7 +63,6 @@ def test_save_keys_allowlist_and_status_hint(isolated_env: Path, monkeypatch: py
     assert status["openai"]["hint"] == "···efgh"
     assert status["anthropic"]["configured"] is False
 
-    # Never leak full secrets through scrubbed payloads
     dumped = json.dumps(scrub_secrets(result))
     assert "sk-test-openai-abcdefgh" not in dumped
     assert "ms-kimi-test-key-zzzz" not in dumped

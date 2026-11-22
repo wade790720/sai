@@ -1,8 +1,7 @@
 /**
- * Every test file runs in the product's default UI language, whatever the
- * machine's locale. Node 21+ derives navigator.languages from the OS locale,
- * so without this the suite passed on a zh-TW computer and failed on an
- * en-US one (CI). A test that needs English changes the language itself.
+ * Node 21+ derives navigator.languages from the OS locale, so every test file
+ * starts in the product's default UI language instead. A test that needs
+ * English changes the language itself.
  */
 import { DEFAULT_LOCALE } from '../i18n/locales'
 

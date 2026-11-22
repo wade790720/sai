@@ -60,10 +60,7 @@ def test_require_runtime_stopped_checks_only_the_given_port(busy_port, free_port
     with pytest.raises(SystemExit) as exc:
         bk.require_runtime_stopped(busy_port)
     _stopped(exc, busy_port)
-    bk.require_runtime_stopped(free_port)  # another port listening does not block
-
-
-# -- purge_records ------------------------------------------------------------
+    bk.require_runtime_stopped(free_port)
 
 
 @pytest.fixture
@@ -103,9 +100,6 @@ def test_purge_records_dry_run_is_read_only_and_not_blocked(purge_root, busy_por
     assert _tree(root) == before
 
 
-# -- claims_check --backfill ----------------------------------------------------
-
-
 def test_claims_backfill_stops_while_its_sai_listens(tmp_path, busy_port):
     root = tmp_path / "root"
     with pytest.raises(SystemExit) as exc:
@@ -118,10 +112,7 @@ def test_claims_backfill_runs_when_nothing_listens_and_check_is_not_blocked(tmp_
     root = tmp_path / "root"
     cc = _script("claims_check")
     assert cc.main(["--root", str(root), "--backfill", "--port", str(free_port)]) == 0
-    assert cc.main(["--root", str(root), "--port", str(busy_port)]) == 0  # the read-only check
-
-
-# -- ingest_knowledge -------------------------------------------------------------
+    assert cc.main(["--root", str(root), "--port", str(busy_port)]) == 0
 
 
 def _source(tmp_path: Path) -> Path:
@@ -146,18 +137,12 @@ def test_ingest_runs_when_nothing_listens(tmp_path, free_port):
     assert any(staging.rglob("*"))
 
 
-# -- cleanup_test_data uses the shared check ---------------------------------------
-
-
 def test_cleanup_guard_uses_the_shared_check_on_its_port(busy_port, free_port):
     ctd = _script("cleanup_test_data")
     assert ctd.runtime_listening is bk.runtime_listening
     with pytest.raises(SystemExit, match=f"127.0.0.1:{busy_port}. Stop the runtime first"):
         ctd.guard_runtime_stopped(busy_port)
     ctd.guard_runtime_stopped(free_port)
-
-
-# -- backup_data restore --replace-live ---------------------------------------------
 
 
 def test_backup_restore_replace_live_checks_only_its_port(busy_port, free_port, tmp_path):
@@ -172,9 +157,6 @@ def test_backup_restore_replace_live_checks_only_its_port(busy_port, free_port, 
     assert not list(data.parent.glob("data.before-restore-*"))
     assert bd.main(["restore", str(archive), "--replace-live", "--port", str(free_port)]) == 0
     assert list(data.parent.glob("data.before-restore-*"))
-
-
-# -- the sai CLI's writing commands ---------------------------------------------------
 
 
 def _cli(*args: str):
@@ -198,4 +180,4 @@ def test_cli_writing_commands_stop_while_their_sai_listens(command, busy_port):
 def test_cli_writing_command_runs_when_nothing_listens(free_port):
     result = _cli("record-outcome", "no-such-episode", "positive", "--port", str(free_port))
     assert "Stop Sai first" not in result.output
-    assert "Episode not found" in result.output  # reached the normal path
+    assert "Episode not found" in result.output

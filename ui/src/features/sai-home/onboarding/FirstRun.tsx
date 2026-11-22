@@ -26,14 +26,11 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [provider, setProvider] = useState<KeyId>('anthropic')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
-  // An import that left candidates ends in the list where the person decides on them.
   const [imported, setImported] = useState<number | null>(null)
-  // Lifted here because each step unmounts when the person goes back.
   const [contextDraft, setContextDraft] = useState<ContextDraft>(emptyContextDraft)
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
   const [stepBusy, setStepBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
-  // A key already set (this tenant's, or the runtime's) needs no key step.
   const hasKey = cards.some((c) => c.credential && c.configured)
   const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
   const name = steps[Math.min(step, steps.length - 1)]
@@ -68,10 +65,6 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     onDone((imported ?? 0) > 0)
   }
 
-  // A real modal for keyboard and screen-reader users: the page behind is inert,
-  // focus starts inside on each step, and Escape skips setup (Settings can reopen it).
-  // The modal sits in the workspace layer, so it takes the theme. What comes before it there (the engine's markup,
-  // redrawn when the data arrives) is held inert; lists and notices opened later land after it, above it and live.
   useEffect(() => {
     const modal = modalRef.current
     const layer = modal?.parentElement
@@ -93,7 +86,6 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
 
   return createPortal(
     <div ref={modalRef} className="sn-set-modal" onKeyDown={(e) => {
-      // Keys stay in the dialog: the workspace's window shortcuts (/, ?, Ctrl+K) would open their layers above it.
       e.stopPropagation()
       if (e.key === 'Escape') finish()
     }}>

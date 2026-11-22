@@ -20,7 +20,6 @@ const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim()
 export const filedAs = (ex: Excerpt): ConceptOption | null =>
   ex.filing.concept_ref ? { id: ex.filing.concept_ref, label: ex.filing.label || ex.filing.concept_ref, confirmed: true } : null
 
-/** 0 = label starts with the query, 1 = a word starts with it, 2 = it is inside, -1 = no match. */
 function rank(label: string, q: string): number {
   const l = norm(label)
   if (l.startsWith(q)) return 0
@@ -92,7 +91,6 @@ export function saveErrorKey(err: unknown): string {
     case 'link_not_found':
       return `error.code.${code}`
     default:
-      // invalid_intent, anchor_*, invalid_* and any new code: the request itself was malformed.
       return 'error.invalid'
   }
 }

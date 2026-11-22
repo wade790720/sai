@@ -40,7 +40,6 @@ ClaimEvent = Literal[
 ]
 SupportLabel = Literal["ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"]
 ACTIONS = ("confirm", "correct", "edit", "reject", "retire", "archive", "restore")
-#: The op events after which "disputed" starts over; archive and restore are not among them.
 REVIEW_EVENTS = frozenset({"confirmed", "reviewed", "corrected", "rejected", "retired"})
 SUPPORTED, FAILED = "SUPPORTED", "FAILED"
 
@@ -326,8 +325,6 @@ class ClaimStore:
         build = getattr(self.library, "region_index", None)
         return build() if build is not None else RegionIndex()
 
-    # -- reading -------------------------------------------------------------------------------------------
-
     def _load(self) -> _State:
         state = _State()
         raw, stats = read_jsonl_safe(self.file)
@@ -335,7 +332,7 @@ class ClaimStore:
         for row in raw:
             try:
                 op = ClaimOp.model_validate(row)
-            except Exception as exc:  # noqa: BLE001 — a row that is not an op is counted, never raised
+            except Exception as exc:
                 state.integrity["invalid_ops"] += 1
                 state.invalid.append({"op_id": str(row.get("op_id") or "?"), "reason": f"not an op: {type(exc).__name__}"})
                 continue
@@ -538,8 +535,6 @@ class ClaimStore:
         return {"ok": not any(state.integrity.values()), "integrity": state.integrity, "invalid": state.invalid,
                 "ops": state.count, "claims": len(state.versions), "evidence": len(state.evidence)}
 
-    # -- writing -------------------------------------------------------------------------------------------
-
     def _commit(self, kind: str, op_id: str, *, claims: list[ClaimVersion] = (), evidence: list[ClaimEvidence] = (),
                 supports: list[ClaimSupport] = ()) -> None:
         op = ClaimOp(op_id=op_id, tenant_id=self.tenant_id, kind=kind, claims=list(claims),
@@ -547,9 +542,7 @@ class ClaimStore:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps(op.model_dump(mode="json"), ensure_ascii=False))
         if kind != "owner_event":
-            return  # Sai's proposals, evidence and labels are not changes the Owner made
-        # The op is the truth; a lost change-log row is only logged (same as versions.py). The summary carries no
-        # claim text: the daily letter reads this log, and an unconfirmed candidate must not reach its prompt.
+            return
         row = claims[0]
         record_change(CLAIM_CHANGED, subject_kind="claim", subject_id=row.id, summary=f"Claim {row.event}: {row.id}",
                       refs=[op_id], tenant_id=self.tenant_id)
@@ -558,7 +551,6 @@ class ClaimStore:
         """The id of a claim whose current wording is this one and whose status is not rejected."""
         for cid, rows in state.versions.items():
             cur = rows[-1]
-            # text_key does not depend on the guard rules, so a different one can never match; skip the re-key.
             if (cid != exclude and cur.status != REJECTED and cur.text_key == text_key
                     and (text_key, guard_key) in state.keys_of(cur)):
                 return cid
@@ -721,7 +713,6 @@ class ClaimStore:
                 return self._view(ev.claim_id, state, self._regions())
             checks = list(cur.checks) if cur else []
             if cur is None or cur.support_version != support.SUPPORT_VERSION:
-                # The new row carries the current version, so older local checks must not ride along unchanged.
                 checks = self._local_checks(ev, state) or checks
             row = ClaimSupport(evidence_id=evidence_id, tenant_id=self.tenant_id, checks=checks,
                                model_label=model_label, model=model, support_version=support_version, at=_now())
@@ -760,7 +751,6 @@ class ClaimStore:
                     raise ClaimError("duplicate_of", 409, duplicate_of=twin)
                 status, event = CONFIRMED, "corrected"
             elif action == "edit" and cur.status == CANDIDATE:
-                # SAI-320: edit while reviewing keeps the claim a candidate (does not adopt).
                 if not new_text:
                     raise ClaimError("text_empty", 400)
                 text_key, guard, guard_key = claim_keys(new_text)
@@ -811,11 +801,10 @@ def counter_quote_check(source_text: str, quote: Any, *, source_id: str = "") ->
     return {"label": SUPPORTED if reason is None else FAILED, "basis": COUNTER_BASIS, "checks": [check]}
 
 
-# -- Personal Context, read as claims (ADR-107; nothing is stored here) ----------------------------------------
+# Personal Context read as claims (ADR-107): nothing is stored here.
 
 PERSONAL_SCOPE = "personal_context"
 _PC_STATUS = {CANDIDATE_STATUS: CANDIDATE, CONFIRMED_STATUS: CONFIRMED, REJECTED_STATUS: REJECTED}
-#: §5 for Personal Context: the statuses each action may start from. Confirming a confirmed item writes nothing.
 _PC_FROM = {"confirm": {CANDIDATE, CONFIRMED}, "correct": {CANDIDATE, CONFIRMED, REJECTED},
             "reject": {CANDIDATE, CONFIRMED}, "archive": {CANDIDATE, CONFIRMED}}
 
@@ -844,7 +833,7 @@ def _pc_status(head: Any) -> str:
         return REJECTED
     if head.status != "active":
         return ARCHIVED
-    if head.needs_reconfirmation:  # its confirmation is about an earlier text, so confirm must record a fresh one
+    if head.needs_reconfirmation:
         return CANDIDATE
     return _PC_STATUS.get(head.lifecycle, CANDIDATE)
 
@@ -890,7 +879,7 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
     if action in ("retire", "restore"):
         raise ClaimError("not_supported_for_personal_context", 400)
     new_text = _clean_text(text) if action == "correct" else None
-    with store._write:  # the version check and the store write are one step, as in the claim store
+    with store._write:
         chain = _pc_chains(store, workspace_id).get(claim_id)
         if chain is None:
             raise ClaimError("not_found", 404)
@@ -907,7 +896,7 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
                 store.confirm(head.id)
         elif action == "correct":
             try:
-                store.correct(head.id, content=new_text, title=new_text)  # a claim is its text
+                store.correct(head.id, content=new_text, title=new_text)
             except KeyError:
                 raise ClaimError("bad_transition", 409, current=status) from None
         elif action == "reject":

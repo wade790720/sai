@@ -50,8 +50,6 @@ MAX_CLAIMS = 20
 MAX_OUTPUT_TOKENS = 4000
 CONSOLIDATE_OUTPUT_TOKENS = 4000
 
-# Local backstop for uncertainty the model does not mark. shortcut: a fixed en/zh cue
-# list; a hedge said without one of these words is left to the model.
 _HEDGE = re.compile(
     r"\b(?:may|might|could|perhaps|probably|possibly|likely|unlikely|seems?|appears?|suggests?|roughly|"
     r"approximately|usually|often|sometimes|unclear|uncertain)\b|"
@@ -118,7 +116,6 @@ def windows(segments: list[Any], limit: int = WINDOW_CHARS) -> list[dict[str, An
         lines, ids, size = [], [], 0
 
     for seg in segments:
-        # A lone surrogate in the source is replaced here, so a window always encodes.
         sid, body = str(_field(seg, "id") or ""), _safe_text(str(_field(seg, "text") or "").strip())
         if not sid or not body:
             continue
@@ -134,11 +131,10 @@ def windows(segments: list[Any], limit: int = WINDOW_CHARS) -> list[dict[str, An
     return out
 
 
-MAX_JSON_DEPTH = 32  # the deepest valid answer is about 5 levels
+MAX_JSON_DEPTH = 32
 
 
 def _too_deep(text: str, start: int) -> bool:
-    """Nesting deeper than MAX_JSON_DEPTH, counted outside strings, before anything is parsed."""
     depth, in_string, escaped = 0, False, False
     for ch in text[start:]:
         if in_string:
@@ -179,7 +175,7 @@ def _json(text: str) -> Optional[dict[str, Any]]:
 @lru_cache(maxsize=16384)
 def _located(segment_text: str) -> tuple[str, tuple[int, ...]]:
     """The segment as grounding.normalize sees it (width and case folded, spaces and punctuation dropped), with
-    the original index of every kept character. Built once per text, so a run never normalizes a segment twice."""
+    the original index of every kept character."""
     from sai.cognition.grounding import normalize
 
     chars: list[str] = []
@@ -205,8 +201,7 @@ def _source_range(segment_text: str, quote: str) -> Optional[tuple[int, int]]:
 
 
 def _segment_for_quote(segments: list[Any], quote: str) -> Optional[str]:
-    """The id of the first segment holding the quote, with grounding's quote-length rules; segments are
-    normalized once per run (cached), so the fallback over a whole document stays linear."""
+    """The id of the first segment holding the quote, with grounding's quote-length rules."""
     from sai.cognition.grounding import MAX_QUOTE_CHARS, MIN_QUOTE_CHARS, normalize
 
     wanted = normalize(quote)
@@ -246,14 +241,11 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
             held = Counter(numbers.spans_in(text, start, end))
             need = Counter(numbers.tokens(item_text))
             absent = [span for span, count in sorted(need.items()) for _ in range(count - held.get(span, 0))]
-            # Fail closed: a numeric character the span reader did not read is never supported.
             absent += [f"unread numeral {ch}" for ch in numbers.stray(item_text)]
             reason = f"figures not in the source text: {', '.join(absent[:5])}" if absent else None
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None
     page = _field(seg, "page") if seg is not None else None
-    # Only raw source text is ever saved as the quote. A quote that maps to no source text is saved empty, with
-    # unmapped: true, and the item is INSUFFICIENT; the model's own wording is never kept as evidence.
     cite = {"segment_id": sid, "page": page if isinstance(page, int) else None,
             "chapter": _safe_text(_field(seg, "heading")) or None if seg is not None else None,
             "quote": source_quote[:400] if source_quote else None, "ok": reason is None, "reason": reason}
@@ -269,8 +261,8 @@ def _framed(cite: dict[str, Any], by_id: dict[str, Any]) -> bool:
     if seg is None or not cite.get("quote"):
         return False
     text = str(_field(seg, "text") or "")
-    at = text.find(cite["quote"])  # the citation quote is raw source text, so it is found as is
-    if at >= 0:  # only its own sentence matters: read a bounded slice, not the whole segment
+    at = text.find(cite["quote"])
+    if at >= 0:
         text = text[max(0, at - 400):at + len(cite["quote"])]
     return bool(framed(text, normalize(cite["quote"])))
 
@@ -331,7 +323,6 @@ _SCALAR = (str, int, float, type(None))
 
 
 def _rows_ok(rows: Any, fields: dict[str, tuple]) -> bool:
-    """rows is a list of objects whose named fields, when present, have one of the allowed types."""
     if rows is None:
         return True
     if not isinstance(rows, list):
@@ -344,7 +335,6 @@ def _map_shape_ok(data: dict[str, Any]) -> bool:
     concepts = {"name": _SCALAR, "definition": _SCALAR, "segment_id": _SCALAR, "quote": _SCALAR}
     claims = {"id": _SCALAR, "text": _SCALAR, "segment_id": _SCALAR, "quote": _SCALAR, "modality": _SCALAR,
               "ambiguous": _SCALAR, "conditions": (list,), "because": (list,)}
-    # An answer with neither list (a wrapper such as {"result": ...} or {"answer": "sorry"}) is not an empty part.
     present = isinstance(data.get("concepts"), list) or isinstance(data.get("claims"), list)
     return present and _rows_ok(data.get("concepts"), concepts) and _rows_ok(data.get("claims"), claims)
 
@@ -386,18 +376,12 @@ def answer_ok(phase: str, text: Any) -> bool:
 
 
 def _numbers_agree(a: str, b: str) -> bool:
-    """The merge rule: the same multiset of number spans. Items with different number text never merge."""
     return numbers.values_equal(a, b)
 
 
 def _concepts_fit(keep: dict[str, Any], other: dict[str, Any]) -> bool:
     """other may join keep's group only when the name spans are equal and the definition spans are equal,
-    each compared on its own (or each empty on both sides). Tier 2 / week 3 and Tier 3 / week 2 never merge.
-
-    A member joins only with spans equal to the group's, so every member of a group holds the same spans and
-    one comparison with the first member is the transitive check. Spans are cached per text, so a merge
-    loop never reads a name or a definition twice.
-    """
+    each compared on its own (or each empty on both sides). Tier 2 / week 3 and Tier 3 / week 2 never merge."""
     return numbers.values_equal(keep.get("name") or "", other.get("name") or "") and \
         numbers.values_equal(keep.get("definition") or "", other.get("definition") or "")
 
@@ -416,13 +400,12 @@ def _norm_name(name: str) -> str:
 def _absorb(keep: dict[str, Any], other: dict[str, Any]) -> None:
     have = {c.get("segment_id") for c in keep["citations"]}
     keep["citations"] += [c for c in other["citations"] if c.get("segment_id") not in have]
-    # The absorbed wording stays readable; the label stays the kept item's own (its text is what is shown).
     absorbed = {"id": other["id"], "text": other.get("text") or other.get("definition") or other.get("name")}
-    if "definition" in other:  # a concept: its own definition and where it came from stay on the survivor
+    if "definition" in other:
         absorbed.update(name=other.get("name"), definition=other.get("definition"),
                         citation=(other.get("citations") or [None])[0])
     keep["merged"] = keep.get("merged", []) + [absorbed] + other.get("merged", [])
-    for field in ("flags", "conditions", "because"):  # claims only; a merge never drops a mark or a reason
+    for field in ("flags", "conditions", "because"):
         if field in keep:
             keep[field] += [v for v in other.get(field, []) if v not in keep[field]]
     if "modality" in keep and other.get("modality") and other["modality"] != keep["modality"]:
@@ -446,7 +429,7 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
     """
     data = _json(text)
     if data is not None and not _consolidate_shape_ok(data):
-        data = None  # a malformed answer changes nothing
+        data = None
     items = {c["id"]: c for c in concepts + claims}
     alias: dict[str, str] = {}
 
@@ -462,8 +445,6 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
         ids = [root(str(i)) for i in group if str(i) in items] if isinstance(group, list) else []
         ids = list(dict.fromkeys(ids))
         for other in ids[1:]:
-            # Two claims with different numbers are never one claim: merging them would hide a disagreement.
-            # A member that conflicts with the group so far is skipped and stays its own item.
             if other != ids[0] and kind(other) == kind(ids[0]) and (
                     _concepts_fit(items[ids[0]], items[other]) if kind(other) == "concept"
                     else numbers.values_equal(items[other]["text"], items[ids[0]]["text"])):
@@ -481,12 +462,12 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
                 x["contradicted_by"].append(y["id"])
             if "contradicted" not in x["flags"]:
                 x["flags"].append("contradicted")
-        contradictions.append({"ids": ids, "via": "consolidate"})  # ids only: no model-written text is kept
+        contradictions.append({"ids": ids, "via": "consolidate"})
     for row in (data or {}).get("because") or []:
         if not isinstance(row, dict) or str(row.get("claim")) not in items:
             continue
         if kind(root(str(row["claim"]))) != "claim":
-            continue  # only a claim has reasons
+            continue
         target = items[root(str(row["claim"]))]
         for r in row.get("reasons") or []:
             rid = root(str(r))
@@ -505,8 +486,6 @@ def _mark_cross_chapter(claims: list[dict[str, Any]]) -> None:
         claim["cross_chapter"] = any(chapter.get(b) != chapter.get(claim["id"]) for b in claim["because"])
 
 
-# -- the cross-window step (round 2): local candidate pairs, one call that only labels them ----
-
 MAX_PAIRS = 40
 #: At most this many claims of one bucket (one content word or concept) are compared with each other.
 BUCKET_CAP = 40
@@ -521,7 +500,7 @@ class _NameFinder:
         self.goto: list[dict[str, int]] = [{}]
         self.fail: list[int] = [0]
         self.own: list[Optional[str]] = [None]
-        self.link: list[int] = [0]  # the nearest state on the fail chain that ends a name
+        self.link: list[int] = [0]
         for name in sorted(names):
             state = 0
             for ch in name:
@@ -560,7 +539,7 @@ class _NameFinder:
             state = self.goto[state].get(ch, 0)
             t = state if self.own[state] is not None else self.link[state]
             while t:
-                found.add(self.own[t])  # type: ignore[arg-type]
+                found.add(self.own[t])
                 t = self.link[t]
         return found
 PAIRS_OUTPUT_TOKENS = 2000
@@ -580,12 +559,10 @@ PAIRS_SYSTEM = (
 def _content(text: str) -> set[str]:
     from sai.runtime.lexical_bridge import tokenize
 
-    # shortcut: no stopword list; short Latin words and bare numbers carry no subject.
     return {t for t in tokenize(text) if not t.isdigit() and (len(t) > 3 or not t.isascii())}
 
 
 def _quantities(text: str) -> tuple[str, ...]:
-    """The claim's number spans, sorted (cached in understand_numbers)."""
     return numbers._spans(text)
 
 
@@ -598,8 +575,6 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
     """
     from sai.cognition.grounding import normalize
 
-    # Each name is normalized once; one Aho-Corasick pass over a claim finds every name it holds, so the cost
-    # grows with the claim's length and the names it holds, not with claims x names or distinct name lengths.
     named = _NameFinder({n for n in (normalize(c.get("name") or "") for c in concepts) if len(n) >= 2})
 
     facts = []
@@ -608,16 +583,12 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
         facts.append({"claim": c, "window": c["id"].split(".")[0], "words": _content(text),
                       "qty": _quantities(text), "neg": bool(_NEGATION.search(text)),
                       "end": bool(_CONCLUSION.search(text)), "concepts": named.find(normalize(text))})
-    # An inverted index from a content word or a concept to the claims that hold it: only claims that share a
-    # bucket are compared. A bucket is capped (BUCKET_CAP), so a word every claim holds costs a bounded amount.
     buckets: dict[tuple[str, str], list[int]] = {}
     for index, fact in enumerate(facts):
         for word in fact["words"]:
             buckets.setdefault(("w", word), []).append(index)
         for name in fact["concepts"]:
             buckets.setdefault(("c", name), []).append(index)
-    # Rarer buckets first (a word few claims share says more), and at most MAX_CANDIDATES pairs in all, so a run
-    # never scores more than a fixed number of pairs; those are ranked as before and MAX_PAIRS are asked.
     candidates: set[tuple[int, int]] = set()
     for _key, members in sorted(buckets.items(), key=lambda item: (len(item[1]), item[0])):
         if len(candidates) >= MAX_CANDIDATES:
@@ -634,12 +605,12 @@ def candidate_pairs(claims: list[dict[str, Any]], concepts: list[dict[str, Any]]
     for i, j in candidates:
         a, b = facts[i], facts[j]
         if a["window"] == b["window"]:
-            continue  # inside one window the map call already saw both
+            continue
         shared = len(a["words"] & b["words"])
         concept = bool(a["concepts"] & b["concepts"])
         if shared < 2 and not concept:
             continue
-        numbers = bool(a["qty"] and b["qty"] and a["qty"] != b["qty"])  # both hold numbers, written differently
+        numbers = bool(a["qty"] and b["qty"] and a["qty"] != b["qty"])
         score = shared + 2 * concept + 4 * numbers + 3 * (a["neg"] != b["neg"]) + 2 * (a["end"] or b["end"])
         first, second = (a, b) if i < j else (b, a)
         scored.append((score, first["claim"]["id"], second["claim"]["id"]))
@@ -688,8 +659,6 @@ def apply_pairs(text: str, pairs: list[dict[str, Any]], claims: list[dict[str, A
     return applied
 
 
-# -- the store: understand.jsonl next to shelves.jsonl ---------------------------------
-
 _LOCK = threading.Lock()
 
 
@@ -715,7 +684,7 @@ def _safe_text(value: Any) -> str:
 
 def _clean(value: Any) -> Any:
     """A copy that encodes as UTF-8 JSON: strings fixed with _safe_text, containers walked, anything else that
-    JSON cannot hold written as its text. Every row of understand.jsonl and every result passes through it."""
+    JSON cannot hold written as its text."""
     if isinstance(value, str):
         return _safe_text(value)
     if isinstance(value, dict):
@@ -733,7 +702,7 @@ def _digest(text: str) -> str:
 
 def _append(library: Any, row: dict[str, Any]) -> None:
     path = store_file(library)
-    line = json.dumps(_clean(row), ensure_ascii=False)  # one encodable check for every row; it never raises
+    line = json.dumps(_clean(row), ensure_ascii=False)
     with _LOCK:
         path.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(path, line)
@@ -794,7 +763,7 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
     sets it, and only when the consent says support_check: true; without it every support label stays local.
 
     One run per source at a time in this process: a second request while one runs would pay twice,
-    so it gets already_running. shortcut: in-process only; a second runtime on the same root is not seen.
+    so it gets already_running.
     """
     guard = (str(store_file(library)), source_id)
     with _RUNNING_LOCK:
@@ -838,25 +807,24 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
             return hit["text"]
         try:
             response, ms = _call(router, system, prompt, budget, provider, model)
-        except Exception as exc:  # noqa: BLE001 — a model problem is a failed part, not a crash
+        except Exception as exc:
             calls.append({"phase": phase, "cached": False, "error": type(exc).__name__})
             return None
         if getattr(response, "status", "ok") != "ok" or (provider and getattr(response, "provider", provider) != provider):
             calls.append({"phase": phase, "cached": False, "error": getattr(response, "error_code", None) or "provider_error",
-                          "detail": str(getattr(response, "error", "") or "")[:200]})  # the router redacts keys
+                          "detail": str(getattr(response, "error", "") or "")[:200]})
             return None
         text = getattr(response, "text", "") or ""
         row = {"type": "answer", **key, "phase": phase, "hash": digest, "text": text,
                "usage": getattr(response, "usage", None), "latency_ms": getattr(response, "latency_ms", None) or ms,
                "answered_model": getattr(response, "model", None), "truncated": bool(getattr(response, "truncated", False)),
                "thinking_off": thinking_off(provider, model, router), "at": _now()}
-        # A cut-off or malformed answer is kept for the record but marked bad, so a rerun asks again.
         good = answer_ok(phase, text)
         if not good:
             row["bad"] = True
-            if not _encodable(text):  # a raw lone surrogate: keep a readable copy, never fail the write
+            if not _encodable(text):
                 row["text"] = text.encode("utf-8", "backslashreplace").decode("utf-8")
-        _append(library, row)  # stored before the next call: a crash loses at most this one answer
+        _append(library, row)
         calls.append({"phase": phase, "cached": False, **{k: row[k] for k in ("usage", "latency_ms", "answered_model", "truncated")},
                       **({} if good else {"error": "bad_answer"})})
         return text if good else None
@@ -874,19 +842,15 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
 
     # Measured on Qwen: a model often puts a chapter's facts only into concept definitions. A definition
     # with a number is a claim too, so the later steps can see it (for example 18 hours vs 12 hours).
-    # This runs before any concept merge, so a merge can never hide a definition's number.
     quoted = {c["citations"][0].get("quote") for c in claims}
     for c in concepts:
         cite = c["citations"][0]
-        # Every definition with a number becomes a claim, with the concept's own label: an unsupported
-        # number is shown as INSUFFICIENT, never dropped.
         if numbers.tokens(c["definition"]) and cite.get("quote") not in quoted:
             claims.append({"id": f"{c['id']}.c", "text": c["definition"], "citations": [dict(cite)], "label": c["label"],
                            "modality": "asserted", "conditions": [], "ambiguous": None,
                            "flags": [f for f, hit in (("hedged", _HEDGE.search(c["definition"] + " " + (cite.get("quote") or ""))),
                                                       ("conditional", _CONDITION.search(cite.get("quote") or ""))) if hit],
                            "because": [], "contradicted_by": [], "merged": [], "from_concept": c["id"]})
-    # Same concept name in two parts is one concept, only when their definitions hold the same numbers.
     merged_concepts: list[dict[str, Any]] = []
     for c in concepts:
         keep = next((m for m in merged_concepts if _norm_name(m["name"]) == _norm_name(c["name"])
@@ -905,7 +869,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
                      CONSOLIDATE_SYSTEM, prompt, CONSOLIDATE_OUTPUT_TOKENS)
         if answer is not None:
             concepts, claims, contradictions, consolidated = apply_consolidation(answer, concepts, claims)
-    # Round 2: pairs built here, labelled by one call. Measured before: contradictions 0/1, reasons 0/3.
+    # Round 2: measured before this step, contradictions 0/1 and reasons 0/3.
     pairs = candidate_pairs(claims, concepts)
     paired = None
     if pairs:
@@ -917,8 +881,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     for claim in claims:
         claim.setdefault("cross_chapter", False)
         if claim["label"] == INSUFFICIENT and claim["citations"][0].get("reason") == "no supporting quote given":
-            claim["label"] = INFERRED  # no quote at all: the model's reading, shown as such
-    # LIB-IDEAL-004: support is a second label beside the quote label; local checks first, a model only by consent.
+            claim["label"] = INFERRED
     support.apply(claims, by_id)
     if support_check and provider and claims:
         labels, record = support.model_check(router, claims, provider=provider, purpose=PURPOSE,
@@ -943,11 +906,10 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
         "concepts": concepts, "claims": claims, "contradictions": contradictions, "counts": counts, "calls": calls,
         "support_version": support.SUPPORT_VERSION, "support_basis": support.BASIS, "at": _now(),
     }
-    result = _clean(result)  # what is returned is what is stored: always encodable
+    result = _clean(result)
     try:
         _append(library, {"type": "result", **key, "result": result, "at": result["at"]})
     except (UnicodeError, ValueError, TypeError):
-        # A row that cannot be encoded is stored as a failed run; the caller gets a failed result, never a raise.
         result = {"ok": False, "error": "result_not_encodable", "source_id": source_id, "content_hash": content_hash,
                   "pipeline": PIPELINE_VERSION, "provider": provider, "model": model, "status": "unconfirmed",
                   "partial": True, "windows_failed": list(range(len(parts))), "consolidated": False,
@@ -1015,7 +977,7 @@ def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id:
     return {"ok": provider is not None and bool(parts), "error": None if provider else "no_model",
             "purpose": PURPOSE, "provider": provider, "model": model, "source_id": source_id,
             "windows": len(parts), "chars": sum(len(p["text"]) for p in parts),
-            "calls": len(parts) + 2,  # at most: every part, consolidate, pairs
+            "calls": len(parts) + 2,
             "support_calls": 1,  # LIB-IDEAL-004: only with consent {support_check: true}
             "scope": scope(source_id, page.get("content_hash"))}
 
@@ -1034,7 +996,7 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     if consent.get("provider") != shown["provider"] or consent.get("scope") != shown["scope"] or \
             ("model" in consent and consent.get("model") != shown["model"]):
         return {"ok": False, "error": "consent_mismatch"}
-    for field in ("windows", "calls"):  # the Owner agreed to this many calls; a new preview must say the same
+    for field in ("windows", "calls"):
         if field in consent and consent.get(field) != shown[field]:
             return {"ok": False, "error": "consent_mismatch", "reason": f"{field}_changed",
                     "consented": consent.get(field), "now": shown[field]}

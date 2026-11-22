@@ -1,4 +1,3 @@
-// Service worker: the only place that sends captures to Sai. Content scripts ask it by message.
 import { callVerified, highlightProblem } from './lib/api.js';
 import { DEFAULT_RUNTIME } from './lib/address.js';
 import { buildTextQuoteSelector, pageUrl } from './lib/selector.js';
@@ -6,7 +5,7 @@ import { MAX_META_CHARS } from './lib/captions.js';
 import { t } from './lib/i18n.js';
 
 const NOT_PAIRED = t('bg_notPaired');
-const verified = new Set(); // runtimes that proved the pairing during this service-worker life
+const verified = new Set();
 
 // The token stays out of content scripts (Chrome 102+; older Chrome has no setAccessLevel).
 chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch?.(() => {});
@@ -23,7 +22,6 @@ async function post(path, body) {
     return { ok: false, code: 'unpaired', message: NOT_PAIRED };
   }
   const res = await callVerified({ verified, runtime, path, method: 'POST', token, body });
-  // 'repair' comes back only after the runtime proved the pairing (see callVerified).
   if (res.code === 'repair') await chrome.storage.local.remove('token');
   return res;
 }
@@ -70,7 +68,7 @@ async function handle(msg) {
   return { ok: false, message: t('bg_unknown') };
 }
 
-// Runs in the page (activeTab): the selection plus the text right before and after it.
+// Runs in the page (activeTab).
 function readSelection() {
   const sel = getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return null;

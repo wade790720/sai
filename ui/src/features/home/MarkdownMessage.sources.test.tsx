@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The citation list under an answer names itself in the UI language.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'

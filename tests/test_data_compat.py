@@ -30,7 +30,6 @@ from tests.test_reset_context_workspace import _serve
 
 FIXTURES = Path(__file__).parent / "fixtures" / "data_compat"
 LOCALES = Path(__file__).parent.parent / "ui" / "src" / "locales"
-#: Fixture name -> the fields its store keeps; the writer's other fields are checked in _fresh.
 KEEPS_ONLY = {"about_you_settings.jsonl": ("tenant_id", "key", "value")}
 WS, SECOND = "workspace.local-default", "workspace.fixture-second"
 
@@ -38,18 +37,17 @@ WS, SECOND = "workspace.local-default", "workspace.fixture-second"
 def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any]], Any]]]:
     """Fixture name -> (what the store kept, through its own write shape; the field(s) naming one row)."""
     c = core
-    safe = lambda objs: [o.to_safe_dict() for o in objs]  # noqa: E731
-    by_id = lambda r: r.get("id")  # noqa: E731
+    safe = lambda objs: [o.to_safe_dict() for o in objs]
+    by_id = lambda r: r.get("id")
     settings = copy.copy(c.router.settings)
     settings.path = Path(tempfile.mkdtemp()) / "providers.json"
-    settings.workspace_id = settings.file_workspace_id  # the Workspace the store read from the file
+    settings.workspace_id = settings.file_workspace_id
     settings._persist()
-    if settings.chain_saved():  # the stored chain is a plain dict: save what get_chain() reads back from it
+    if settings.chain_saved():
         settings.update_chain(**settings.get_chain())
     return {
         "conversations-threads.jsonl": (safe(c.conversations._threads.values()), by_id),
         "conversations-messages.jsonl": (safe(c.conversations._messages.values()), by_id),
-        # the write path is scrub_secrets(asdict(item)): to_safe_dict adds a read-time label
         "personal_context.jsonl": ([scrub_secrets(asdict(i)) for i in c.personal_context._current.values()], by_id),
         "about_you.jsonl": ([asdict(v) for v in c.about_you._latest.values()], lambda r: r.get("tenant_id")),
         "about_you_settings.jsonl": ([{"tenant_id": ws, "key": k, "value": v} for (ws, k), v in c.about_you._settings.items()],
@@ -89,7 +87,6 @@ def _fresh(core) -> dict[str, dict[str, Any]]:
     about_you.set_setting(ws, READING_ENABLED, False)
     return {"changes.jsonl": change, "letters.jsonl": rows[-1], "shelves.jsonl": shelf,
             "about_you_settings.jsonl": read_jsonl_safe(about_you.settings_path())[0][0],
-            # one top-level key per Workspace, each holding one pairing
             "extension_pairing.json": next(iter(capture._read(capture._dir / "pairing.json").values()))}
 
 
@@ -162,14 +159,11 @@ def test_todays_rows_load_with_zero_skips() -> None:
 
 
 def test_todays_rows_come_back_with_every_field() -> None:
-    # A renamed field often loads as its default with 0 skipped: only a round trip shows the loss.
     core, _ = _core_with_fixtures()
     assert round_trip_mismatches(core) == []
 
 
 def test_each_workspace_reads_only_its_own_rows() -> None:
-    # A reader that renames workspace_id or tenant_id falls back to the default Workspace:
-    # the second Workspace's rows then read as the default's, with 0 skipped.
     _core_with_fixtures()
     changes = read_jsonl_safe(ChangeLogStore().path)[0]
     letters = read_jsonl_safe(LetterStore().path)[0]
@@ -181,8 +175,6 @@ def test_each_workspace_reads_only_its_own_rows() -> None:
 
 
 def test_the_second_workspace_reads_its_own_rows_back(monkeypatch) -> None:
-    # A store with one file per Workspace (second-<name>) never shows a reader that falls back to the default id
-    # on the default Workspace's file alone.
     _core_with_fixtures()
     monkeypatch.setenv("SAI_WORKSPACE_ID", SECOND)
     first = srv._build_core(True)
@@ -203,7 +195,7 @@ def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:
     with first.conversations._messages_file().open("a", encoding="utf-8") as f:
         f.write("not json\n")
     core = srv._build_core(True)
-    assert len(core.conversations._messages) == 40  # the other messages still load
+    assert len(core.conversations._messages) == 40
     httpd, base = _serve(monkeypatch, core)
     try:
         with urllib.request.urlopen(f"{base}/v1/settings/data-skips") as resp:
@@ -255,9 +247,8 @@ def test_saving_settings_keeps_the_unreadable_file(monkeypatch) -> None:
     core.router.settings.update("qwen", enabled=True)
     assert [p.read_bytes() for p in _kept_copies(path)] == [broken]
     assert json.loads(path.read_text("utf-8"))["providers"]["qwen"] == {"enabled": True}
-    restarted = srv._build_core(True)  # a second start with the saved file adds no copy
+    restarted = srv._build_core(True)
     assert len(_kept_copies(path)) == 1
-    # The saved file loads again, and Settings still points at the old bytes.
     assert data_compat.skipped(restarted) == {}
     assert data_compat.kept(restarted) == {"provider_settings": str(_kept_copies(path)[0])}
     httpd, base = _serve(monkeypatch, core)
@@ -275,7 +266,7 @@ def test_settings_of_the_wrong_shape_start_sai_and_are_kept(broken: bytes) -> No
     path = srv._build_core(True).router.settings.path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(broken)
-    core = srv._build_core(True)  # TypeError while loading must not stop Sai
+    core = srv._build_core(True)
     assert data_compat.skipped(core) == {"provider_settings": 1}
     core.router.settings.update("qwen", enabled=True)
     assert [p.read_bytes() for p in _kept_copies(path)] == [broken]
@@ -328,7 +319,7 @@ def test_a_refused_save_does_not_erase_a_save_that_waited_for_it(tmp_path: Path)
     real_write, lock = store._write, store._persist_lock
     a_writing, b_waiting = threading.Event(), threading.Event()
 
-    class Spy:  # tells A when B reaches the lock
+    class Spy:
         def __enter__(self):
             if threading.current_thread().name == "B":
                 b_waiting.set()
@@ -368,7 +359,7 @@ def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> Non
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b'{"providers": {')
     core = srv._build_core(True)
-    core.capture = None  # its lookup raises
+    core.capture = None
     assert data_compat.kept(core) == {"provider_settings": str(_kept_copies(path)[0])}
 
 

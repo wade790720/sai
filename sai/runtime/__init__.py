@@ -1,5 +1,3 @@
-"""Sai Core conversation / task runtime (RUNTIME-002 / RUNTIME-003)."""
-
 from sai.models.schema import Capability
 from sai.runtime.classify import classify_capability
 from sai.runtime.context import ContextAssembler

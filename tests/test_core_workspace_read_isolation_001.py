@@ -1,4 +1,4 @@
-"""CORE-WORKSPACE-READ-ISOLATION-001 — one runtime reads only its own Workspace.
+"""CORE-WORKSPACE-READ-ISOLATION-001: one runtime reads only its own Workspace.
 
 Three Workspaces share every store (one data/ dir, per-row workspace_id):
 workspace.a, workspace.b and the legacy workspace.local-default. Each test
@@ -44,7 +44,6 @@ A, B, D = "workspace.a", "workspace.b", DEFAULT_WORKSPACE_ID
 LEGACY_RUN = "run_legacy_unstamped"
 
 
-# --------------------------------------------------------------- fixtures
 
 
 @pytest.fixture(autouse=True)
@@ -74,17 +73,13 @@ def world() -> dict[str, Any]:
     )
     cores = {ws: SaiCore(prefer_mock=True, development_mode=True, workspace_id=ws, **shared) for ws in (A, B, D)}
 
-    # Own record first, then more foreign ones: an unfiltered "newest N"
-    # would return only B's rows to A.
     a_run = cores[A].handle(SaiRequest(input="A private task")).run_id
     b_runs = [cores[B].handle(SaiRequest(input=f"B private task {i}")).run_id for i in range(3)]
-    # A legacy run: events with no workspace stamp at all.
     shared["events"].emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_REQUEST_RECEIVED, safe_metadata={})
     shared["events"].emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_RUN_COMPLETED, safe_metadata={})
 
     out_a = cores[A].record_outcome(a_run, outcome_type="FAILURE", feedback="A-secret-feedback")["outcome"]
     out_b = [cores[B].record_outcome(r, outcome_type="SUCCESS", feedback="B-secret")["outcome"] for r in b_runs]
-    # A legacy outcome row (no workspace_id on disk maps to local-default).
     legacy_out = shared["outcomes"].append(OutcomeRecord(run_id=LEGACY_RUN, feedback="legacy-feedback"))
 
     review = {ws: shared["reviews"].append(SelfReviewRecord(workspace_id=ws, observation=f"{ws}-review"))
@@ -96,7 +91,7 @@ def world() -> dict[str, Any]:
               for ws in (A, B)}
     context = {ws: shared["personal_context"].create(category="GOAL", title=f"{ws}-goal", content="secret",
                                                      workspace_id=ws) for ws in (A, B)}
-    domain = {ws: shared["domain_candidates"]._append_and_index(  # noqa: SLF001
+    domain = {ws: shared["domain_candidates"]._append_and_index(
         DomainCandidate(workspace_id=ws, label=f"{ws}-domain", normalized_label=f"{ws}-domain")) for ws in (A, B)}
     placement = {ws: shared["domain_placements"].attach(workspace_id=ws, knowledge_ref=f"k-{ws}",
                                                         domain_ref=domain[ws].id) for ws in (A, B)}
@@ -141,7 +136,6 @@ def _ids(rows: list[dict], key: str = "id") -> set:
     return {r[key] for r in rows}
 
 
-# ---------------------------------------------------------------- outcomes
 
 
 def test_outcomes_list_only_own_and_limit_after_filter(world, http):
@@ -150,7 +144,6 @@ def test_outcomes_list_only_own_and_limit_after_filter(world, http):
     status, body = http(a, "GET", "/v1/outcomes?limit=1")
     assert status == 200 and _ids(body["outcomes"]) == {world["out_a"]["id"]}
     assert "A-secret-feedback" not in json.dumps(http(b, "GET", "/v1/outcomes?limit=50")[1])
-    # A client-chosen workspace is ignored, never honoured.
     status, body = http(b, "GET", f"/v1/outcomes?limit=50&workspace_id={A}")
     assert _ids(body["outcomes"]) == {o["id"] for o in world["out_b"]}
 
@@ -161,7 +154,6 @@ def test_foreign_run_outcome_reads_as_missing(world, http):
     assert http(b, "GET", f"/v1/runs/{world['a_run']}/outcome") == http(b, "GET", "/v1/runs/run_nope/outcome")
 
 
-# ------------------------------------------------------------ runs / events
 
 
 def test_runs_list_only_own_and_limit_after_filter(world, http):
@@ -191,7 +183,6 @@ def test_foreign_run_events_and_summary_read_as_missing(world, http):
     assert status == 200 and foreign["summary"]["event_count"] == 0
     foreign["summary"]["run_id"] = missing["summary"]["run_id"]
     assert foreign == missing
-    # The owner still sees its own run.
     assert world["cores"][A].run_summary(a_run)["event_count"] > 0
 
 
@@ -199,7 +190,6 @@ def test_status_and_home_never_derive_from_a_foreign_run(world, http):
     fresh_b = SaiCore(prefer_mock=True, development_mode=True, workspace_id=B, events=world["shared"]["events"])
     fresh_c = SaiCore(prefer_mock=True, development_mode=True, workspace_id="workspace.c",
                       events=world["shared"]["events"])
-    # B has runs of its own; C has none and must look idle, not like A/B.
     assert fresh_b.safe_status()["derived_from_events"] is True
     assert fresh_c.safe_status()["derived_from_events"] is False
     assert fresh_c.safe_status()["last_event_type"] is None
@@ -215,7 +205,6 @@ def test_foreign_run_writes_answer_404_without_owner_names(world, http):
     assert status == 404 and A not in json.dumps(body)
 
 
-# ------------------------------------------------------ reviews / proposals
 
 
 def test_reviews_and_proposals_by_id(world, http):
@@ -240,7 +229,6 @@ def test_foreign_proposal_and_memory_patch_read_as_missing(world, http):
     assert world["shared"]["memory"].get(world["memory"][B].id).status == "CANDIDATE"
 
 
-# ------------------------------------------- personal context / world / jobs
 
 
 def test_personal_context_and_world_lists_are_scoped(world, http):
@@ -270,12 +258,10 @@ def test_foreign_ids_read_as_missing_on_world_routes(world, http):
     for body in ({"reject": True}, {"confirm": True}, {"title": "stolen"}):
         assert http(a, "PATCH", f"/v1/context/{c_b}", body) == http(a, "PATCH", "/v1/context/x", body)
     assert http(a, "DELETE", f"/v1/context/{c_b}") == http(a, "DELETE", "/v1/context/x")
-    # Nothing of B's moved.
     assert world["shared"]["domain_candidates"].get(d_b).label == f"{B}-domain"
     assert world["shared"]["domain_candidates"].get(d_b).lifecycle == world["domain"][B].lifecycle
     assert world["shared"]["domain_placements"].get(p_b).lifecycle == world["placement"][B].lifecycle
     assert world["shared"]["personal_context"].get(c_b).status == "active"
-    # The owner still can.
     assert http(world["cores"][B], "GET", f"/v1/world/domains/{d_b}")[0] == 200
 
 
@@ -291,12 +277,10 @@ def test_knowledge_activate_refuses_another_workspace_scope(world, http):
     assert status == 400 and body["error"] == "workspace_id does not match this runtime's active workspace"
 
 
-# ----------------------------------------------------------------- legacy
 
 
 def test_legacy_unstamped_rows_belong_to_local_default_only(world, http):
     a, d = world["cores"][A], world["cores"][D]
-    # Runs/events with no owner stamp.
     assert LEGACY_RUN in _ids(d.list_runs(50), "run_id")
     assert LEGACY_RUN not in _ids(a.list_runs(50), "run_id")
     assert d.get_events_for_run(LEGACY_RUN) and a.get_events_for_run(LEGACY_RUN) == []
@@ -304,12 +288,10 @@ def test_legacy_unstamped_rows_belong_to_local_default_only(world, http):
     assert a.run_summary(LEGACY_RUN)["event_count"] == 0
     assert LEGACY_RUN in {e["run_id"] for e in d.recent_events(1000)}
     assert LEGACY_RUN not in {e["run_id"] for e in a.recent_events(1000)}
-    # Outcome row with no workspace_id (loads as local-default).
     assert world["legacy_out"].id in _ids(d.list_outcomes(50))
     assert world["legacy_out"].id not in _ids(a.list_outcomes(50))
     assert d.get_outcome(LEGACY_RUN)["feedback"] == "legacy-feedback"
     assert a.get_outcome(LEGACY_RUN) is None
-    # Same through HTTP.
     _, body = http(a, "GET", f"/v1/runs/{LEGACY_RUN}/summary")
     assert body["summary"]["event_count"] == 0
     _, body = http(d, "GET", f"/v1/runs/{LEGACY_RUN}/summary")

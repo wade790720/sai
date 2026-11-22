@@ -50,7 +50,6 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   const [portrait, setPortrait] = useState<Portrait | null>(null)
   const all = model?.statements
   const cited = useMemo(() => new Set(portrait?.sections.flatMap((s) => s.items) ?? []), [portrait])
-  // Claims a section cites sit under that section; the rest stay below, as 其他依據.
   const statements = useMemo(() => (all ?? []).filter((s) => !s.item || !cited.has(s.item.id)), [all, cited])
   const basis = useCallback((section: PortraitSection) => {
     const mine = (all ?? []).filter((s) => s.item && section.items.includes(s.item.id))
@@ -114,7 +113,6 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   )
 }
 
-/** One sentence. Only the person's own action changes it; the confidence number is never shown. */
 function StatementRow({ statement: { claim, item }, act }: { statement: Statement; act: Act }) {
   const { t } = useTranslation('saiSelf')
   const [editing, setEditing] = useState<string | null>(null)
@@ -148,7 +146,6 @@ function StatementRow({ statement: { claim, item }, act }: { statement: Statemen
       <div className="sn-g-actions">
         {claim.status === 'candidate' && <Button variant="primary" onClick={() => void run('confirm', 'review.confirmed')}>{t('review.confirm')}</Button>}
         <Button onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</Button>
-        {/* 劃掉 and 收起來 sit in 「⋯」 so the row stays one line at 1024 with 32px buttons. */}
         <Menu icon label={t('item.actions', { title: claim.text })} items={[
           { key: 'reject', label: t('review.notMe'), onSelect: () => void run('reject', 'claim.rejected') },
           { key: 'archive', label: t('review.putAway'), onSelect: () => void run('archive', 'item.archived') },

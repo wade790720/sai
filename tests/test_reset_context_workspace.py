@@ -2,7 +2,7 @@
 
 Found in the clean-slate preparation: the real data held `workspace.mvp-e2e`
 test records because the route trusted a `workspace_id` in the request body.
-The trusted Workspace is the runtime's own (`core.workspace_id`) — the same
+The trusted Workspace is the runtime's own (`core.workspace_id`), the same
 contract the WORLD-001E.1 reset routes already enforce. Tests that need another
 Workspace build their own core with it (the existing TEST-ISOLATION seam).
 """
@@ -48,7 +48,7 @@ def test_client_cannot_write_into_another_workspace(monkeypatch, tmp_path: Path)
     finally:
         httpd.shutdown()
     assert status == 400 and body["ok"] is False
-    assert _rows(tmp_path) == []  # fail closed: nothing written, in any Workspace
+    assert _rows(tmp_path) == []
 
 
 def test_legitimate_context_writes_still_work(monkeypatch, tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ def test_legitimate_context_writes_still_work(monkeypatch, tmp_path: Path) -> No
     try:
         s1, _ = _post(f"{base}/v1/context", {"category": "GOAL", "title": "g", "content": "Ship it."})
         s2, _ = _post(f"{base}/v1/context", {"category": "GOAL", "title": "h", "content": "Ship more.",
-                                             "workspace_id": core.workspace_id})  # explicit and matching
+                                             "workspace_id": core.workspace_id})
     finally:
         httpd.shutdown()
     assert s1 in (200, 201) and s2 in (200, 201)

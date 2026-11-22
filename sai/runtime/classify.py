@@ -1,5 +1,3 @@
-"""Deterministic first-pass capability classification (RUNTIME-002)."""
-
 from __future__ import annotations
 
 import re

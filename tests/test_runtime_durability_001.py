@@ -1,4 +1,4 @@
-"""RUNTIME-DURABILITY-001 — one intentional send = one durable logical turn.
+"""RUNTIME-DURABILITY-001: one intentional send = one durable logical turn.
 
 Deterministic, in-process failure injection at every durable boundary
 (USER append -> answer -> ASSISTANT append -> cognition enqueue), restarts as
@@ -6,7 +6,7 @@ a fresh SaiCore over the same stores, and real threads for concurrency. HTTP
 wiring is driven through the real request handler over an in-memory socket:
 no TCP, so RUNTIME-NET-001 (loopback resets on this machine) cannot make a
 correctness result pass or fail. Every case counts messages, answer-model
-calls, jobs and downstream effects — not only status codes.
+calls, jobs and downstream effects, not only status codes.
 """
 
 from __future__ import annotations
@@ -38,8 +38,6 @@ KEY = "ctid_0001-aaaa"
 
 
 def core_at(tmp_path: Path, **kwargs: Any):
-    """A core whose transcript and job queue persist under tmp_path — calling
-    it twice is a process restart over the same durable state."""
     core, growth_router, world_router = build_core(tmp_path, **kwargs)
     core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conversations")
     return core, growth_router, world_router
@@ -78,9 +76,6 @@ def effects(core) -> tuple[int, int, int]:
             len(core.domain_candidates.list_active(workspace_id=WORKSPACE)))
 
 
-# -- 1-5, 16, 22: key contract ----------------------------------------------------------------
-
-
 def test_1_first_send_is_one_turn_with_stable_ids(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
     calls = spy_answers(core, monkeypatch)
@@ -98,7 +93,7 @@ def test_2_16_same_key_retries_replay_without_a_model_call(tmp_path, monkeypatch
     first, thread = send(core)
     CognitionWorker(core=core).process_job(core.cognition_jobs.get(first.metadata["cognition"]["job_id"]))
     before = effects(core)
-    for _ in range(5):  # 16: N retries
+    for _ in range(5):
         again, again_thread = send(core)
         t = again.metadata["turn"]
         assert again.text == first.text and again.run_id == first.run_id and again_thread["id"] == thread["id"]
@@ -109,9 +104,9 @@ def test_2_16_same_key_retries_replay_without_a_model_call(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("change", [
-    {"text": TURN_TEXT + "?"},                                   # 3 different text
-    {"provider": "someone-else"},                                # 5 different model/provider selection
-    {"vision_consent": [{"provider": "x", "model": "y", "egress_host": "z"}]},  # changed image route
+    {"text": TURN_TEXT + "?"},
+    {"provider": "someone-else"},
+    {"vision_consent": [{"provider": "x", "model": "y", "egress_host": "z"}]},
 ])
 def test_3_5_same_key_different_payload_is_a_conflict(tmp_path, monkeypatch, change):
     core, *_ = core_at(tmp_path)
@@ -126,12 +121,12 @@ def test_4_same_key_different_attachments_is_a_conflict(tmp_path, monkeypatch):
     core = isolated_core(tmp_path)
     a = up(core.attachments, b"first file", "a.txt")
     b = up(core.attachments, b"second file", "b.txt")
-    req = lambda recs: SaiRequest(input="看附件", metadata={"attachments": [r.summary() for r in recs]})  # noqa: E731
+    req = lambda recs: SaiRequest(input="看附件", metadata={"attachments": [r.summary() for r in recs]})
     _, thread = core.chat(req([a]), async_cognition=True, client_turn_id=KEY, attachment_records=[a])
     with pytest.raises(turns.TurnConflict):
         core.chat(req([a, b]), async_cognition=True, client_turn_id=KEY, attachment_records=[a, b])
     assert counts(core, thread["id"]) == (1, 1)
-    assert core.attachments.resolve(b.attachment_id, core.workspace_id).state == "UPLOADED"  # untouched
+    assert core.attachments.resolve(b.attachment_id, core.workspace_id).state == "UPLOADED"
 
 
 def test_22_no_key_is_the_old_behavior(tmp_path, monkeypatch):
@@ -154,9 +149,6 @@ def test_key_format_is_bounded(bad):
     assert not turns.valid_client_turn_id(bad)
 
 
-# -- 6, 7, 12: failures before the answer is saved --------------------------------------------
-
-
 def test_6_7_failure_before_answer_resumes_without_a_second_user_message(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
     calls = spy_answers(core, monkeypatch)
@@ -177,11 +169,10 @@ def test_12_restart_after_user_persisted_resumes_once(tmp_path, monkeypatch):
     monkeypatch.setattr(core, "handle", lambda request: (_ for _ in ()).throw(RuntimeError("process died")))
     with pytest.raises(RuntimeError):
         send(core)
-    restarted, *_ = core_at(tmp_path)  # a new process over the same stores
+    restarted, *_ = core_at(tmp_path)
     calls = spy_answers(restarted, monkeypatch)
     resp, thread = send(restarted)
     assert counts(restarted, thread["id"]) == (1, 1) and len(calls) == 1
-    # the model saw the user's message once, not the saved copy plus the resend
     assert calls[0].count(TURN_TEXT) == 1
     assert [t.role for t in restarted.session.turns] == ["user", "assistant"]
 
@@ -204,9 +195,6 @@ def test_error_answer_is_a_saved_answer(tmp_path, monkeypatch):
     assert counts(core, thread["id"]) == (1, 1)
 
 
-# -- 8, 9-11, 13, 14, 24: failures after the answer is saved -----------------------------------
-
-
 def test_8_failure_after_the_answer_is_saved_still_returns_it(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
     monkeypatch.setattr(core.conversations, "update_thread",
@@ -221,7 +209,7 @@ def _fail_enqueue(core, monkeypatch, *, after_write: bool = False):
 
     def broken(**kw):
         if after_write:
-            real(**kw)  # 11: the job is written, the acknowledgement is lost
+            real(**kw)
         raise PersistenceError(subsystem="cognition_job_store", operation="append",
                                path_category="cognition_jobs", cause=OSError("disk"))
 
@@ -235,7 +223,7 @@ def test_9_10_enqueue_failure_is_partial_success_and_retry_adds_only_the_job(tmp
     real = _fail_enqueue(core, monkeypatch)
     resp, thread = send(core)
     t = resp.metadata["turn"]
-    assert resp.status != "error" and resp.text  # the visible answer is not lost
+    assert resp.status != "error" and resp.text
     assert t["state"] == turns.POST_TURN_FAILED and t["post_turn_status"] == "enqueue_failed"
     assert t["reconciliation_needed"] and resp.metadata["cognition"]["status"] == "ENQUEUE_FAILED"
     assert jobs(core) == 0
@@ -246,7 +234,7 @@ def test_9_10_enqueue_failure_is_partial_success_and_retry_adds_only_the_job(tmp
     assert counts(core, thread["id"]) == (1, 1) and len(calls) == 1 and jobs(core) == 1
     assert job.assistant_text == resp.text and job.run_id == resp.run_id and job.user_text == TURN_TEXT
     CognitionWorker(core=core).process_job(job)
-    send(core)  # 25: a further retry adds nothing downstream
+    send(core)
     assert jobs(core) == 1 and len(growth_router.requests) == 1
 
 
@@ -265,7 +253,7 @@ def test_13_24_restart_between_answer_and_enqueue_reconciles_once(tmp_path, monk
     _fail_enqueue(core, monkeypatch)
     resp, thread = send(core)
     restarted, *_ = core_at(tmp_path)
-    status = restarted.turn_status(KEY)  # 24: the partial state is visible after restart
+    status = restarted.turn_status(KEY)
     assert status["state"] == turns.POST_TURN_FAILED and status["post_turn_status"] == "missing"
     assert status["reconciliation_needed"] and status["assistant_message_id"]
     calls = spy_answers(restarted, monkeypatch)
@@ -284,12 +272,9 @@ def test_14_15_restart_after_job_queued_and_worker_retry_add_no_effects(tmp_path
     job = restarted.cognition_jobs.get(resp.metadata["cognition"]["job_id"])
     worker.process_job(job)
     before = effects(restarted)
-    worker.process_job(restarted.cognition_jobs.get(job.id))  # a crash/retry of the same job
+    worker.process_job(restarted.cognition_jobs.get(job.id))
     send(restarted)
     assert effects(restarted) == before and len(g2.requests) == 1 and len(w2.requests) == 1
-
-
-# -- 17: concurrency --------------------------------------------------------------------------
 
 
 def test_17_concurrent_duplicates_converge_on_one_turn(tmp_path, monkeypatch):
@@ -298,7 +283,7 @@ def test_17_concurrent_duplicates_converge_on_one_turn(tmp_path, monkeypatch):
     real = core.handle
 
     def slow(request):
-        time.sleep(0.3)  # both requests are in flight together
+        time.sleep(0.3)
         return real(request)
 
     monkeypatch.setattr(core, "handle", slow)
@@ -328,15 +313,12 @@ def test_concurrent_enqueue_is_atomic(tmp_path):
     assert len(set(got)) == 1 and jobs(core) == 1
 
 
-# -- 19, 20: attachments, vision, citations ---------------------------------------------------
-
-
 def test_19_20_image_turn_replay_sends_nothing_and_keeps_its_receipts(tmp_path, monkeypatch):
     fake = FakeVision()
     core = isolated_core(tmp_path, vision=fake)
     real = core.router.generate_request
 
-    def citing(request, **kw):  # an answer that cites the image's OCR
+    def citing(request, **kw):
         resp = real(request, **kw)
         resp.text = "圖上寫著「範例文字 42」[S1]。"
         return resp
@@ -348,7 +330,7 @@ def test_19_20_image_turn_replay_sends_nothing_and_keeps_its_receipts(tmp_path, 
     first, thread = core.chat(req, async_cognition=True, client_turn_id=KEY, attachment_records=[rec])
     assert len(fake.calls) == 1
     again, _ = core.chat(req, async_cognition=True, client_turn_id=KEY, attachment_records=[rec])
-    assert len(fake.calls) == 1  # no second image egress, no second extraction
+    assert len(fake.calls) == 1
     for field in ("citations", "attachment_reads"):
         assert again.metadata[field] == first.metadata[field] and first.metadata[field]
     assert counts(core, thread["id"]) == (1, 1)
@@ -362,22 +344,17 @@ def test_attachments_are_referenced_once_the_user_message_is_saved(tmp_path, mon
     with pytest.raises(RuntimeError):
         core.chat(SaiRequest(input="看", metadata={"attachments": [rec.summary()]}), async_cognition=True,
                   client_turn_id=KEY, attachment_records=[rec])
-    # the saved user message points at it, so it must not expire under the retry
     assert core.attachments.resolve(rec.attachment_id, core.workspace_id).state == "REFERENCED"
-
-
-# -- 21: scope --------------------------------------------------------------------------------
 
 
 def test_21_keys_are_scoped_to_thread_and_workspace(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
     _, a = send(core)
     b = core.new_thread(title="other")
-    other, _ = send(core, thread_id=b["id"])  # same key, another thread: another turn, no collision
+    other, _ = send(core, thread_id=b["id"])
     assert not other.metadata["turn"]["replayed"] and counts(core, b["id"]) == (1, 1)
     assert core.turn_status(KEY, a["id"])["thread_id"] == a["id"]
     assert core.turn_status(KEY, b["id"])["thread_id"] == b["id"]
-    # the new-thread send is also reachable once its thread is known
     assert core.turn_status(KEY)["thread_id"] == a["id"]
     foreign, *_ = core_at(tmp_path)
     foreign.workspace_id = "workspace.someone-else"
@@ -392,9 +369,6 @@ def test_private_turn_fields_never_leave_the_runtime(tmp_path):
     for m in core.get_thread(thread["id"])["messages"]:
         assert "turn_fingerprint" not in m["metadata"] and "post_turn_basis" not in m["metadata"]
     assert any(m["metadata"].get("client_turn_id") == KEY for m in core.get_thread(thread["id"])["messages"])
-
-
-# -- 23 + HTTP wiring (in-memory socket, no TCP) ----------------------------------------------
 
 
 class _Sock:
@@ -440,7 +414,7 @@ def test_23_http_lost_response_retry_returns_the_saved_answer(served, monkeypatc
     calls = spy_answers(served, monkeypatch)
     body = {"input": TURN_TEXT, "client_turn_id": KEY}
     s1, r1 = http("POST", "/v1/chat", body)
-    s2, r2 = http("POST", "/v1/chat", body)  # the first response "never arrived"
+    s2, r2 = http("POST", "/v1/chat", body)
     assert s1 == s2 == 200 and len(calls) == 1
     assert r2["turn"]["replayed"] and r2["events"] == [] and r1["events"]
     assert r2["response"]["text"] == r1["response"]["text"]
@@ -464,13 +438,10 @@ def test_http_enqueue_failure_is_200_with_partial_state(served, monkeypatch):
     real = _fail_enqueue(served, monkeypatch)
     s, r = http("POST", "/v1/chat", {"input": TURN_TEXT, "client_turn_id": KEY})
     assert s == 200 and r["ok"] and r["turn"]["state"] == turns.POST_TURN_FAILED
-    assert "disk" not in json.dumps(r)  # no internal exception text
+    assert "disk" not in json.dumps(r)
     monkeypatch.setattr(served.cognition_jobs, "enqueue", real)
     s, r = http("POST", "/v1/chat", {"input": TURN_TEXT, "client_turn_id": KEY})
     assert s == 200 and r["turn"]["post_turn_status"] == "queued" and jobs(served) == 1
-
-
-# -- H: upload-level idempotency is NOT provided (v0.1 decision B) -----------------------------
 
 
 def test_lost_upload_response_leaves_a_bounded_orphan_that_never_takes_the_real_one(tmp_path):

@@ -2,22 +2,16 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// UIUX-FIX-TOKENS-001: colors and font sizes come from design/tokens.css.
-// LEFT counts the one-off colors still written in place (each used once or twice; folding them
-// would change how they look). A count may only go down: lower it when you move a color to a token.
-//
-// UIUX-SPACING-LINT-001: padding / gap / margin / border-radius raw px use SPACE_LEFT the same way.
-// width / height / top / left and other layout px stay out of this gate.
+// UIUX-FIX-TOKENS-001: LEFT counts the one-off colors still written in place; folding them into tokens would
+// change how they look. UIUX-SPACING-LINT-001: SPACE_LEFT does the same for padding, gap, margin and radius px.
 const SRC = join(__dirname, '..')
 const LEFT: Record<string, number> = {
-  'features/dev-docs/roadmap-map.css': 8, // the roadmap status colors and node fills
+  'features/dev-docs/roadmap-map.css': 8,
   'features/docs/docs.css': 20,
   'features/docs/sai-flow.css': 14,
   'features/runtime/runtimeCircuit.css': 9,
 }
 
-// The style files the new interface (the workspace, its screens and the shared controls) draws with: no colour
-// literal at all, so the light theme reaches every one of them through the tokens.
 const NEW_UI = [
   'components/',
   'design/components.css',
@@ -37,7 +31,6 @@ const NEW_UI = [
 ]
 
 const SPACE_LEFT: Record<string, number> = {
-  // SAI-369 cleared replica.css. Keep the map for future one-off residuals.
 }
 
 const SPACE_PROP =
@@ -53,7 +46,6 @@ function cssFiles(dir: string): string[] {
 const files = cssFiles(SRC)
   .map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'), text: readFileSync(p, 'utf8') }))
   .filter((f) => f.rel !== 'design/tokens.css')
-  // comments and url() bodies (inline SVG) are not styles
   .map((f) => ({ ...f, text: f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\([^)]*\)/g, '') }))
 
 function colorLiterals(css: string): number {

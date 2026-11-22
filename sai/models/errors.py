@@ -1,11 +1,9 @@
 """One classifier for provider HTTP failures (RUNTIME-SETTINGS-002).
 
-Each adapter used to map status codes on its own, and all three got the same
-real case wrong: DashScope answers an exhausted free tier with HTTP 403, so
-`AllocationQuota.FreeTierOnly` became AUTH_FAILED — a perfectly good key
-reported as broken. HTTP status is the weakest signal a provider sends; the
-native error code and type are read first, the message second, the status
-only when neither says anything.
+DashScope answers an exhausted free tier with HTTP 403 and
+`AllocationQuota.FreeTierOnly`, so a status-only mapping reported a good key
+as AUTH_FAILED. The native error code and type are read first, the message
+second, the status only when neither says anything.
 """
 
 from __future__ import annotations
@@ -19,7 +17,6 @@ from sai.models.secrets import redact
 
 E = ProviderErrorCode
 
-# Checked against the provider's structured code/type, in order.
 _NATIVE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
     # Bare "quota" is last: DashScope's rate-limit code is Throttling.RateQuota,
     # and matching "quota" first classified that burst as an exhausted allocation.
@@ -32,7 +29,6 @@ _NATIVE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
     (("overloaded", "server_error", "api_error", "internalerror"), E.PROVIDER_ERROR),
 )
 
-# Checked against the human message when the structured fields said nothing.
 # Billing before quota: "credit balance is too low" is money, not allocation.
 _MESSAGE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
     (("credit balance", "no credits", "billing", "purchase credits"), E.BILLING_REQUIRED),
@@ -73,7 +69,7 @@ def _native(r: httpx.Response) -> tuple[str, str]:
     `{"error": {"type", "message"}}`, and bare `{"code", "message"}`."""
     try:
         payload = r.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return "", redact(r.text[:300])
     err: Any = payload.get("error") if isinstance(payload, dict) else None
     if isinstance(err, str):

@@ -23,7 +23,7 @@
       "id": "OQ-004",
       "topic": "Principle promotion criteria",
       "status": "OPEN",
-      "note": "Includes promotion from Workspace discovery to Pack/shared knowledge — not automatic Kernel truth (ADR-021)."
+      "note": "Includes promotion from Workspace discovery to Pack/shared knowledge, not automatic Kernel truth (ADR-021)."
     },
     {
       "id": "OQ-005",
@@ -44,7 +44,7 @@
       "id": "OQ-008",
       "topic": "exact Self Model privacy / retention policy",
       "status": "OPEN",
-      "note": "WORLD-001A (ADR-034) added a v0.1 keyword-heuristic guard refusing ASSISTANT_INFERENCE self_items about medical/religion/political ideology/sexual orientation/race/criminal history — a stopgap for the narrower Personal Context extension it built, not a resolution of this question and not a privacy platform."
+      "note": "WORLD-001A (ADR-034) added a v0.1 keyword-heuristic guard refusing ASSISTANT_INFERENCE self_items about medical/religion/political ideology/sexual orientation/race/criminal history, a stopgap for the narrower Personal Context extension it built, not a resolution of this question and not a privacy platform."
     },
     {
       "id": "OQ-009",
@@ -143,7 +143,7 @@
       "topic": "should Read-Now transcribe YouTube videos with a model by default (read_now.youtube_model_transcript)",
       "status": "DECIDED",
       "context": "RUNTIME-CHAT-002 keeps it off, matching the connector rule that model transcription is opt-in: it spends GEMINI_API_KEY quota, can take a minute inside a chat turn, and yields MODEL_DERIVED text without timestamps. Off means most YouTube links answer 'title and channel only' unless a transcript was imported.",
-      "decision": "2026-09-24, user: turn it on (config read_now.youtube_model_transcript: true). Transcripts are MODEL_DERIVED, made once per video and cached in data/connectors/read_now/transcripts/ (bounded 200), gemini-3.8-flash with fallback to gemini-3.5-flash on 503/429. Live: ~10-minute video took 104 s to transcribe inside the chat turn — a response-first (background) transcription is the natural next step if the wait is too long. 2026-09-25 RUNTIME-SETTINGS-003: default ON is now also the code default, and the person controls it in Settings > General (persisted in data/settings/providers.json, applied live); OFF keeps imported/cached transcripts, otherwise title/channel only."
+      "decision": "2026-09-24, user: turn it on (config read_now.youtube_model_transcript: true). Transcripts are MODEL_DERIVED, made once per video and cached in data/connectors/read_now/transcripts/ (bounded 200), gemini-3.8-flash with fallback to gemini-3.5-flash on 503/429. Live: ~10-minute video took 104 s to transcribe inside the chat turn, a response-first (background) transcription is the natural next step if the wait is too long. 2026-09-25 RUNTIME-SETTINGS-003: default ON is now also the code default, and the person controls it in Settings > General (persisted in data/settings/providers.json, applied live); OFF keeps imported/cached transcripts, otherwise title/channel only."
     },
     {
       "id": "OQ-025",

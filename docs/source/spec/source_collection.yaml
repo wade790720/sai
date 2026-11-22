@@ -4,7 +4,7 @@ source_collection:
   module: sai/cognition/collection.py
   definition: >
     A provider-neutral named group of sources. The valuable thing about a
-    NotebookLM notebook is rarely its generated answer — it is the curation:
+    NotebookLM notebook is rarely its generated answer. It is the curation:
     someone decided these ten interviews and three PDFs are about one subject.
   hard_rule: >
     Membership is organization and provenance. It is NOT evidence that the

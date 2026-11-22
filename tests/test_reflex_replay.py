@@ -48,7 +48,7 @@ class FakeJev:
 
     def ask(self, state, questions):
         self.states.append(state)
-        self.last_usage = None  # as JevProvider: a failed call leaves no usage behind
+        self.last_usage = None
         if self.fail_on and self.fail_on in str(state):
             raise TimeoutError("down")
         self.last_usage = {"input_tokens": 100, "output_tokens": 10}
@@ -60,7 +60,7 @@ class FakeJev:
 def test_replay_measures_jev_and_current_path_against_expected(tmp_path):
     s = write_set(tmp_path)
     out = tmp_path / "out"
-    ledger = lambda system, prompt: '{"entries": [{"claim": "c", "relation": "CHALLENGES"}]}'  # noqa: E731
+    ledger = lambda system, prompt: '{"entries": [{"claim": "c", "relation": "CHALLENGES"}]}'
     jev = FakeJev()
     ra.replay(out, jev, ledger, set_dir=s)
     r = ra.replay_report(out, set_dir=s)
@@ -159,7 +159,7 @@ def test_ledger_relation_uses_the_production_prompt_and_retries_once():
 
 
 def test_ledger_relation_applies_the_ledger_figure_downgrade():
-    answer = lambda system, prompt: '{"entries": [{"claim": "c", "relation": "SUPPORTS"}]}'  # noqa: E731
+    answer = lambda system, prompt: '{"entries": [{"claim": "c", "relation": "SUPPORTS"}]}'
     assert ra.ledger_relation("A has 5 rooms", "A has 5 rooms", answer) == "SUPPORTS"
     assert ra.ledger_relation("A has 5 rooms", "A has several rooms", answer) == "INSUFFICIENT"
     assert ra.ledger_relation("c", "q", lambda s, p: "not json") is None, "an unusable answer is no answer"
@@ -238,7 +238,7 @@ def test_chain_generate_skips_exhausted_models_and_raises_on_other_errors():
     answers = {"a": NS(status="error", error_code="QUOTA_EXHAUSTED", text=""),
                "b": NS(status="ok", error_code=None, text="fine"),
                "c": NS(status="error", error_code="AUTH_FAILED", text="")}
-    make = lambda model: NS(generate=lambda prompt, **kw: answers[model])  # noqa: E731
+    make = lambda model: NS(generate=lambda prompt, **kw: answers[model])
     gen = ra.chain_generate(["a", "b"], make)
     assert gen("sys", "p") == "fine" and gen.models == {"b"}
     with pytest.raises(RuntimeError):

@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-001 — Source Citation Presentation.
+"""RUNTIME-CHAT-001: Source Citation Presentation.
 
 Provenance stays structured. Citations are presentation.
 """
@@ -150,7 +150,6 @@ def test_candidate_block_is_not_s_catalog() -> None:
             )
         ]
     )
-    # Item lines keep kind/status labels — they are not [S#] source citations.
     item_lines = [ln for ln in block.splitlines() if ln.startswith("[CONCEPT")]
     assert item_lines
     assert all("[S" not in ln for ln in item_lines)
@@ -199,9 +198,9 @@ def test_context_assembler_emits_catalog_not_source_pipe() -> None:
     ("[status=CANDIDATE] 這是提案", "這是提案"),
     ("見 [CONCEPT | status=CANDIDATE | 風險等級] 的說明", "見 的說明"),
     ("關聯 [RELATION, 雲端] 成立 [S1]", "關聯 成立 [S1]"),
-    ("我的 [GOAL] 是跑馬拉松", "我的 [GOAL] 是跑馬拉松"),       # a person's word, not Sai's vocabulary
-    ("[Concept] 是概念", "[Concept] 是概念"),                   # not upper case
-    ("陣列 a[CASE] 與 b[SOURCE]", "陣列 a[CASE] 與 b[SOURCE]"),  # code indexing
+    ("我的 [GOAL] 是跑馬拉松", "我的 [GOAL] 是跑馬拉松"),
+    ("[Concept] 是概念", "[Concept] 是概念"),
+    ("陣列 a[CASE] 與 b[SOURCE]", "陣列 a[CASE] 與 b[SOURCE]"),
     ("預算 486 萬元 [3]。", "預算 486 萬元 [3]。"),
 ])
 def test_bare_internal_labels_are_stripped(dirty: str, clean: str) -> None:

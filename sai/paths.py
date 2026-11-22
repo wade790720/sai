@@ -1,5 +1,3 @@
-"""Shared paths and config loading for Sai."""
-
 from __future__ import annotations
 
 import os
@@ -8,12 +6,10 @@ from typing import Any
 
 import yaml
 
-# The checkout that holds this package (parent of sai/). SAI_ROOT overrides it.
 DEFAULT_SAI_ROOT = Path(__file__).resolve().parent.parent
 
 
 def get_sai_root() -> Path:
-    """Resolve Sai project root from env or default."""
     env = os.environ.get("SAI_ROOT")
     if env:
         return Path(env).expanduser().resolve()
@@ -25,7 +21,6 @@ def get_data_dir() -> Path:
 
 
 def _canonical(path: Path) -> str:
-    # realpath follows junctions/symlinks; normcase makes C:\SAI == c:\sai
     return os.path.normcase(os.path.realpath(path))
 
 

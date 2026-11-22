@@ -1,4 +1,4 @@
-"""LIVING-002A — Notion Source Connector.
+"""LIVING-002A: Notion Source Connector.
 
 Every request in here is served by an httpx MockTransport. No network, no
 real token, no writes to real user data.
@@ -52,11 +52,6 @@ PAGE_ID = "11112222-3333-4444-5555-666677778888"
 PAGE_ID_COMPACT = PAGE_ID.replace("-", "")
 
 
-# =====================================================================
-# fixtures / fakes
-# =====================================================================
-
-
 def rt(text: str, href: Optional[str] = None) -> list[dict[str, Any]]:
     return [{"type": "text", "plain_text": text, "href": href, "text": {"content": text}}]
 
@@ -85,7 +80,6 @@ def notion_page(**overrides: Any) -> dict[str, Any]:
 
 
 class FakeNotion:
-    """Routes httpx requests to canned responses, and records what was asked."""
 
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
@@ -105,7 +99,6 @@ class FakeNotion:
         )
 
     def set_children(self, block_id: str, *pages: list[dict[str, Any]]) -> None:
-        """Each positional argument is one page of results, in order."""
         self.children[block_id] = list(pages)
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -161,11 +154,6 @@ def adapter(fake: FakeNotion, tmp_path: Path) -> NotionAdapter:
     )
 
 
-# =====================================================================
-# 1. Authentication / config
-# =====================================================================
-
-
 def test_a_missing_token_is_actionable_not_a_crash(fake: FakeNotion) -> None:
     client = NotionClient(StaticNotionCredentials(None), transport=fake.transport())
     assert not client.configured()
@@ -175,7 +163,7 @@ def test_a_missing_token_is_actionable_not_a_crash(fake: FakeNotion) -> None:
 
 
 def test_b_credentials_are_behind_a_seam(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Local env today, per-user OAuth later — without touching the client."""
+    """Local env today, per-user OAuth later, without touching the client."""
     creds = EnvNotionCredentials("NOTION_TOKEN_TEST_ONLY")
     monkeypatch.delenv("NOTION_TOKEN_TEST_ONLY", raising=False)
     assert creds.token() is None
@@ -188,7 +176,6 @@ def test_b_credentials_are_behind_a_seam(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_c_the_token_never_leaves_the_authorization_header(
     adapter: NotionAdapter, fake: FakeNotion
 ) -> None:
-    """The single most important assertion in this file."""
     fake.set_children(PAGE_ID, [block("paragraph", rich_text=rt("secret-adjacent text"))])
     result = adapter.import_page(PAGE_ID)
 
@@ -202,13 +189,7 @@ def test_c_the_token_never_leaves_the_authorization_header(
         if file.is_file():
             assert FAKE_TOKEN not in file.read_text(encoding="utf-8", errors="ignore"), file
 
-    # It was, of course, sent — in the header and nowhere else.
     assert any(r.headers.get("Authorization") == f"Bearer {FAKE_TOKEN}" for r in fake.requests)
-
-
-# =====================================================================
-# 2. URL parsing
-# =====================================================================
 
 
 @pytest.mark.parametrize(
@@ -218,8 +199,7 @@ def test_c_the_token_never_leaves_the_authorization_header(
         f"https://notion.so/{PAGE_ID_COMPACT}",
         f"https://wade.notion.site/Some-Page-{PAGE_ID_COMPACT}",
         f"https://www.notion.so/workspace/{PAGE_ID_COMPACT}?v=abc&pvs=4",
-        # LIVING-002A-LIVE-001: app.notion.com is where Notion puts internal
-        # pages now. The live smoke failed on exactly this shape.
+        # LIVING-002A-LIVE-001: Notion now serves internal pages from app.notion.com.
         f"https://app.notion.com/p/wadezhu/EMBA-{PAGE_ID_COMPACT}",
         f"https://app.notion.com/p/wadezhu/{PAGE_ID_COMPACT}",
         f"https://app.notion.com/p/wadezhu/EMBA-{PAGE_ID}",
@@ -236,7 +216,7 @@ def test_d_accepted_page_references(value: str) -> None:
 
 
 def test_d2_the_live_url_from_the_smoke_test_parses_exactly() -> None:
-    """The real URL that failed, with its real id — not a fixture.
+    """The real URL that failed, with its real id, not a fixture.
 
     Asserted against the literal 32-hex string rather than a round trip,
     because the earlier bug produced an id that was well-formed, plausible,
@@ -255,7 +235,6 @@ def test_d3_a_slug_ending_in_hex_does_not_steal_the_id() -> None:
     for slug in ("EMBA", "Cafe", "Decade", "Beef", "ACED", "f"):
         url = f"https://app.notion.com/p/wadezhu/{slug}-{PAGE_ID_COMPACT}"
         assert parse_page_ref(url) == PAGE_ID, slug
-    # And with no separator at all between slug and id.
     assert parse_page_ref(f"https://app.notion.com/p/w/Cafe{PAGE_ID_COMPACT}") == PAGE_ID
 
 
@@ -294,9 +273,6 @@ def test_e2_the_host_check_is_equality_not_a_suffix() -> None:
     switches to endswith("notion.com") fails here rather than in the wild."""
     import sai.connectors.notion.adapter as mod
 
-    # Comment lines are stripped first: the module explains why a suffix rule
-    # would be wrong, and a naive scan matches that explanation instead of the
-    # code it warns about.
     code = "\n".join(
         line for line in Path(mod.__file__).read_text(encoding="utf-8").splitlines()
         if not line.lstrip().startswith("#")
@@ -304,14 +280,8 @@ def test_e2_the_host_check_is_equality_not_a_suffix() -> None:
     assert 'endswith("notion.com")' not in code
     assert 'endswith(".notion.com")' not in code
     assert '"notion.com" in host' not in code
-    # The one suffix rule that exists carries a leading dot.
     assert mod._NOTION_HOST_SUFFIX.startswith(".")
     assert all("*" not in h and h.count(".") >= 1 for h in mod._NOTION_HOSTS)
-
-
-# =====================================================================
-# 3. HTTP contract
-# =====================================================================
 
 
 def test_f_every_request_carries_the_api_version(adapter: NotionAdapter, fake: FakeNotion) -> None:
@@ -367,7 +337,7 @@ def test_i_http_errors_map_to_distinguishable_types(
 
 
 def test_j_permission_failure_never_reads_as_emptiness(fake: FakeNotion) -> None:
-    """403 must not become 'your Notion is empty'. Trust depends on this."""
+    """403 must not become 'your Notion is empty'."""
     fake.routes["/v1/pages/"] = lambda _r: httpx.Response(
         403, json={"code": "restricted_resource", "message": "no access"}
     )
@@ -431,11 +401,6 @@ def test_n_a_non_json_response_is_not_silently_empty(fake: FakeNotion) -> None:
         fake.client().retrieve_page(PAGE_ID)
 
 
-# =====================================================================
-# 4. Pagination and traversal
-# =====================================================================
-
-
 def test_o_block_children_beyond_the_first_page_are_read(
     adapter: NotionAdapter, fake: FakeNotion
 ) -> None:
@@ -470,7 +435,6 @@ def test_p_nested_blocks_are_followed(adapter: NotionAdapter, fake: FakeNotion) 
 
 
 def test_q_depth_is_capped_and_says_so(fake: FakeNotion, tmp_path: Path) -> None:
-    # A block whose child is itself: unbounded depth without a guard.
     fake.set_children(PAGE_ID, [block("toggle", id="loop", has_children=True, rich_text=rt("L0"))])
     fake.set_children(
         "loop", [block("toggle", id="loop2", has_children=True, rich_text=rt("L1"))]
@@ -494,7 +458,7 @@ def test_r_a_block_cycle_terminates(fake: FakeNotion, tmp_path: Path) -> None:
     fake.set_children("a", [block("toggle", id="a", has_children=True, rich_text=rt("A again"))])
 
     adapter = NotionAdapter(fake.client(), cache_dir=tmp_path / "c", staging_root=tmp_path / "s")
-    fetched = adapter.fetch_page(PAGE_ID)  # must return, not hang
+    fetched = adapter.fetch_page(PAGE_ID)
     assert "A" in fetched.markdown
 
 
@@ -524,11 +488,6 @@ def test_t_child_pages_are_referenced_not_crawled(
     assert "Some Other Page" in fetched.markdown
     assert "SHOULD NOT APPEAR" not in fetched.markdown
     assert not any("/blocks/cp1/" in str(r.url) for r in fake.requests)
-
-
-# =====================================================================
-# 5. Normalization
-# =====================================================================
 
 
 def test_u_rich_text_uses_plain_text_and_ignores_styling() -> None:
@@ -604,11 +563,6 @@ def test_z_cjk_content_survives_normalization(adapter: NotionAdapter, fake: Fake
     assert result.run.segment_count >= 1
 
 
-# =====================================================================
-# 6. SourceEnvelope mapping
-# =====================================================================
-
-
 def test_aa_envelope_carries_provider_identity_and_ownership(
     adapter: NotionAdapter, fake: FakeNotion
 ) -> None:
@@ -654,11 +608,6 @@ def test_ac_a_scope_lookup_failure_does_not_stop_an_import(
     assert env.external_id == PAGE_ID
 
 
-# =====================================================================
-# 7. Ingestion into STAGING
-# =====================================================================
-
-
 def test_ad_a_notion_page_reaches_staging(adapter: NotionAdapter, fake: FakeNotion) -> None:
     fake.set_children(
         PAGE_ID,
@@ -697,7 +646,7 @@ def test_ae_import_never_activates(adapter: NotionAdapter, fake: FakeNotion, tmp
 def test_af_import_creates_no_knowledge_candidates(
     adapter: NotionAdapter, fake: FakeNotion, tmp_path: Path
 ) -> None:
-    """Extraction is LIVING-003. This ticket builds the food pipe only."""
+    """Extraction is LIVING-003. This ticket only imports."""
     fake.set_children(PAGE_ID, [block("paragraph", id="p", rich_text=rt("body"))])
     adapter.import_page(PAGE_ID)
     assert not (tmp_path / "cognition").exists()
@@ -707,11 +656,6 @@ def test_af_import_creates_no_knowledge_candidates(
     source = Path(mod.__file__).read_text(encoding="utf-8")
     for banned in ("propose_concept", "propose_relation", "record_growth", "CognitivePlane"):
         assert banned not in source, f"the connector must not reach {banned}"
-
-
-# =====================================================================
-# 8. Stable identity and re-import
-# =====================================================================
 
 
 def test_ag_the_same_page_keeps_one_external_identity(
@@ -725,8 +669,6 @@ def test_ag_the_same_page_keeps_one_external_identity(
     assert first.envelope.external_ref() == second.envelope.external_ref()
     assert second.reimport_of == first.run.run_id
     assert second.unchanged, "identical content must be recognisable as unchanged"
-    # Unchanged means nothing was staged — not a second copy of the same page,
-    # and not a crash about colliding run ids.
     assert second.run is None
     assert second.summary()["status"] == "UNCHANGED"
     assert second.summary()["run_id"] == first.run.run_id
@@ -765,11 +707,6 @@ def test_ai_the_fetched_text_is_inspectable_on_disk(
     assert "exact words" in result.content_path.read_text(encoding="utf-8")
 
 
-# =====================================================================
-# 9. Data source awareness (architecture only — import deferred)
-# =====================================================================
-
-
 def test_aj_a_database_is_a_container_of_data_sources(fake: FakeNotion) -> None:
     """2026-03-11: `database.properties` is NOT the schema location."""
     fake.routes["/v1/databases/"] = lambda _r: httpx.Response(
@@ -795,11 +732,6 @@ def test_ak_the_connector_makes_no_legacy_database_schema_assumption() -> None:
         source = Path(mod.__file__).read_text(encoding="utf-8")
         assert 'database["properties"]' not in source
         assert 'database.get("properties")' not in source
-
-
-# =====================================================================
-# 10. LIVING-001 stays intact
-# =====================================================================
 
 
 def test_al_cognitive_plane_is_unchanged() -> None:
@@ -830,7 +762,6 @@ def test_an_a_notion_import_cannot_target_another_universe(
     assert result.envelope.owner.matches(other)
     assert result.run.requested_destination_scope.id == "workspace.someone-else"
 
-    # And a page claiming to belong elsewhere changes nothing.
     fake.page = notion_page(workspace_id="someone-elses-workspace", owner_id="attacker")
     again = NotionAdapter(
         fake.client(), cache_dir=tmp_path / "c2", staging_root=tmp_path / "s2"

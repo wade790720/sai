@@ -1,4 +1,4 @@
-"""LIVING-004C — governed search discovery (ADR-054, provider per ADR-055).
+"""LIVING-004C: governed search discovery (ADR-054, provider per ADR-055).
 
 Owner-approved v0.1 (2026-09-27): a search provider behind this Query Gateway
 (Tavily by owner decision ADR-055; the Brave adapter stays available);
@@ -21,11 +21,11 @@ Per exact query:
                       Workspace's private material that the person did not
                       write in this question (Controlled Semantic Expansion)
   monthly budget   -> atomic local reservation before the call, settled after,
-                      in the provider's own unit (Tavily credits, Brave USD) —
+                      in the provider's own unit (Tavily credits, Brave USD),
                       a LOCAL ceiling, not a provider billing guarantee
   adapter          -> provider-neutral; returns transient leads (URL + rank)
   audit            -> sanitized query, origin, provider, time, status, billing
-                      outcome — never provider titles, snippets, rankings, raw
+                      outcome, never provider titles, snippets, rankings, raw
                       payloads or result URLs; only Sources Sai later fetched
                       itself are persisted (owner storage policy; Brave API
                       terms §3(b))
@@ -65,7 +65,7 @@ PROVIDERS: dict[str, dict[str, Any]] = {
 }
 
 
-def _now() -> datetime:  # test hook
+def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
@@ -84,7 +84,7 @@ def search_config() -> dict[str, Any]:
         from sai.paths import load_yaml
 
         raw = dict(((load_yaml("config/sai.yaml") or {}).get("research") or {}).get("search") or {})
-    except Exception:  # noqa: BLE001
+    except Exception:
         raw = {}
     provider = str(raw.get("provider") or DEFAULTS["provider"])
     per = dict((raw.get("providers") or {}).get(provider) or {})
@@ -102,9 +102,6 @@ def build_adapter(cfg: dict[str, Any]) -> Any:
                                timeout=float(cfg["timeout_seconds"]))
 
 
-# -- consent ------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class SearchConsent:
     """One person's explicit grant for ONE logical ResearchRun."""
@@ -114,7 +111,7 @@ class SearchConsent:
     provider: str
     egress_host: str
     max_searches: int
-    scope: str  # the consented research question, verbatim
+    scope: str
     granted_at: str
     source: str = "UI_EXPLICIT"
 
@@ -137,17 +134,13 @@ def consent_from_request(raw: Any, *, config: dict[str, Any], research_run_id: s
                          provider=config["provider"], egress_host=config["egress_host"], max_searches=asked,
                          scope=scope.strip()[:1000], granted_at=_now().isoformat(timespec="seconds"))
 
-
-# -- query gateway ------------------------------------------------------------------
-
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_PHONE = re.compile(r"\+?\d[\d().-]{7,}\d")  # 9+ digits, no spaces: a date (8 digits) passes
+_PHONE = re.compile(r"\+?\d[\d().-]{7,}\d")
 _PATH = re.compile(r"(?:[A-Za-z]:\\|\\\\|(?:^|\s)/(?:home|users|etc|var|tmp)/)", re.I)
 _URL = re.compile(r"https?://", re.I)
 
 
 def _terms(text: str) -> set[str]:
-    """Distinctive terms: Latin words of 4+ letters (no stopwords) and CJK bigrams."""
     from sai.runtime.lexical_bridge import scoring_tokens
 
     return {t for t in scoring_tokens(text or "") if (len(t) >= 4 if t.isascii() else len(t) >= 2)}
@@ -195,20 +188,14 @@ def check_query(query: str, origin: Any, *, denied_terms: set[str],
     return q, None
 
 
-# -- monthly budget -----------------------------------------------------------------
-
-
 class SearchBudget:
     """A LOCAL monthly ceiling for ONE provider's search spend, in that
-    provider's unit (Tavily credits, Brave USD) — model usage is accounted
+    provider's unit (Tavily credits, Brave USD). Model usage is accounted
     elsewhere. Reserved before each search at `cost_per_search`, settled after
     it (at the provider-reported amount when it reports one). Reserved, billed
     and unknown outcomes (abandoned / timed out) all count as spent; only a
     provider-confirmed unbilled failure releases. It cannot stop a provider from
-    billing a request already sent.
-
-    ponytail: one process, one lock, append-only JSONL. A second runtime on the
-    same data would need a file lock."""
+    billing a request already sent."""
 
     def __init__(self, path: Optional[Path], *, monthly_limit: float, cost_per_search: float,
                  unit: str = "credits", provider: str = "tavily",
@@ -219,11 +206,10 @@ class SearchBudget:
         self._rows: dict[str, dict[str, Any]] = {}
         self.load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         if path is not None:
-            # TRACK-A A6: a torn tail line is skipped and counted, never fatal.
             rows, self.load_stats = read_jsonl_safe(path)
             for row in rows:
                 if "id" in row:
-                    row.setdefault("workspace_id", DEFAULT_WORKSPACE_ID)  # pre-stamp rows; the file is not rewritten
+                    row.setdefault("workspace_id", DEFAULT_WORKSPACE_ID)
                     self._rows[row["id"]] = row
 
     def _write(self, row: dict[str, Any]) -> None:
@@ -261,7 +247,7 @@ class SearchBudget:
         with self._lock:
             row = dict(self._rows[reservation_id])
             if row["state"] != "RESERVED":
-                return float(row["cost"]) if row["state"] != "NOT_BILLED" else 0.0  # a late result changes nothing
+                return float(row["cost"]) if row["state"] != "NOT_BILLED" else 0.0
             if outcome == "BILLED" and actual is not None and actual >= 0:
                 row["cost"] = float(actual)
             row.update(state=outcome, settled_at=_now().isoformat(timespec="seconds"))
@@ -269,12 +255,9 @@ class SearchBudget:
             return 0.0 if outcome == "NOT_BILLED" else float(row["cost"])
 
 
-# -- adapters -----------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class SearchLead:
-    """A discovered URL — TRANSIENT, never persisted and never evidence. It
+    """A discovered URL: TRANSIENT, never persisted and never evidence. It
     becomes a Source only after Sai fetches it itself (Read-Now / SafeFetcher)."""
 
     url: str
@@ -283,11 +266,11 @@ class SearchLead:
 
 @dataclass
 class SearchResponse:
-    status: str  # OK | EMPTY | ERROR
+    status: str
     leads: list[SearchLead] = field(default_factory=list)
-    billed: Optional[bool] = None  # None = the provider did not say
+    billed: Optional[bool] = None
     error_code: Optional[str] = None
-    cost: Optional[float] = None  # provider-reported, in its own unit (Tavily usage.credits)
+    cost: Optional[float] = None
 
 
 class SearchAdapter(Protocol):
@@ -327,8 +310,6 @@ class BraveSearchAdapter:
     def search(self, query: str, time_range: Optional[str] = None) -> SearchResponse:
         import httpx
 
-        # ponytail: Brave has no time filter wired here; a domain report on Brave searches without a window.
-
         key = self._key()
         if key is None:
             return SearchResponse("ERROR", billed=False, error_code="NOT_CONFIGURED")
@@ -345,7 +326,6 @@ class BraveSearchAdapter:
             results = ((r.json() or {}).get("web") or {}).get("results") or []
         except ValueError:
             return SearchResponse("ERROR", billed=True, error_code="BAD_JSON")
-        # URL + rank only; titles, snippets and the payload are dropped here.
         leads = [SearchLead(url=str(x["url"]), rank=i) for i, x in enumerate(results)
                  if isinstance(x, dict) and str(x.get("url", "")).startswith(("https://", "http://"))]
         return SearchResponse("OK" if leads else "EMPTY", leads=leads, billed=True)
@@ -405,7 +385,6 @@ class TavilySearchAdapter:
             return SearchResponse("ERROR", billed=True, error_code="BAD_JSON")
         credits = (data.get("usage") or {}).get("credits") if isinstance(data.get("usage"), dict) else None
         cost = float(credits) if isinstance(credits, (int, float)) and not isinstance(credits, bool) else None
-        # URL + rank only; titles, content, scores and the payload are dropped here.
         leads = [SearchLead(url=str(x["url"]), rank=i) for i, x in enumerate(results)
                  if isinstance(x, dict) and str(x.get("url", "")).startswith(("https://", "http://"))]
         return SearchResponse("OK" if leads else "EMPTY", leads=leads, billed=True, cost=cost)
@@ -437,9 +416,6 @@ class MockSearchAdapter:
         hits = self.results.get(query, [])
         return SearchResponse("OK" if hits else "EMPTY", billed=True,
                               leads=[SearchLead(url=u, rank=i) for i, u in enumerate(hits)])
-
-
-# -- session ------------------------------------------------------------------------
 
 
 class Abandoned(Exception):
@@ -475,7 +451,7 @@ class SearchSession:
         reason = self.stop()
         if reason:
             return [], reason
-        if self.calls >= c.max_searches:  # total for the run: retries and switches included
+        if self.calls >= c.max_searches:
             return [], "RUN_SEARCH_LIMIT"
         outbound, why = check_query(query, origin, denied_terms=self.denied_terms, question=c.scope)
         if outbound is None:
@@ -488,10 +464,10 @@ class SearchSession:
         try:
             resp = self.invoke(lambda: adapter.search(outbound))
         except Abandoned:
-            self.budget.settle(reservation, "UNKNOWN")  # sent; may still be billed
+            self.budget.settle(reservation, "UNKNOWN")
             self.audit.append(self._row(outbound, origin, "ABANDONED", reservation, "UNKNOWN", "TIME_BUDGET"))
             raise
-        except Exception:  # noqa: BLE001 — sent, outcome unknown: counted as spent
+        except Exception:
             self.budget.settle(reservation, "UNKNOWN")
             self.audit.append(self._row(outbound, origin, "ERROR", reservation, "UNKNOWN", "ADAPTER_EXCEPTION"))
             return [], "PROVIDER_FAILURE"
@@ -511,7 +487,7 @@ class SearchSession:
         """The planner said USER_ORIGIN; the words are not the person's.
 
         The query continues as RESEARCH_DERIVED and still has to pass grounding.
-        Its text is not kept here — only an executed search stores a query.
+        Its text is not kept here, only an executed search stores a query.
         """
         if self.consent is not None:
             self.audit.append(self._row(None, origin, "DOWNGRADED", None, None, "GATEWAY_ORIGIN_DOWNGRADED"))
@@ -523,7 +499,7 @@ class SearchSession:
         if cost is None:
             cost = self.budget.price if outcome in ("BILLED", "UNKNOWN") else 0.0
         return {
-            "query": query,  # None when refused: a refused query never left and is not kept
+            "query": query,
             "origin": origin if isinstance(origin, str) and origin in ORIGINS else None, "provider": c.provider,
             "status": status, "error_code": error, "reservation_id": reservation, "billing_outcome": outcome,
             "cost": cost, "unit": self.budget.unit,

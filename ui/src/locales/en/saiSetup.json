@@ -25,7 +25,7 @@
       "today": "Today",
       "todayBody": "This week's activity, today's plan, and knowledge waiting for your decision.",
       "privacy": "Your data",
-      "privacyBody": "Your data stays on this computer. Sai uses the model you chose to write “As Sai knows you”; you can turn this off in Settings. Sai asks before it searches the web."
+      "privacyBody": "Your data stays on this computer. Sai uses the model you chose to write \"As Sai knows you\"; you can turn this off in Settings. Sai asks before it searches the web."
     },
     "social": {
       "title": "Connect social",
@@ -195,8 +195,8 @@
     "reflexNoKey": "No TypeSafe key on this computer. Add TYPESAFE_API_KEY to .env.local, then restart Sai.",
     "reflex_jev_domain_shadow": "Let Jev check region placement",
     "reflex_jev_domain_shadowLead": "When on, Sai sends each new piece of knowledge (title and summary, up to 1,200 characters) and the names of your regions to TypeSafe's Jev. Jev says which regions it fits, on the side. Only the comparison is logged. It never moves your knowledge. Only a hash is kept on this computer, never the text.",
-    "portrait": "“As Sai knows you”",
-    "portraitLead": "Sai uses the model you chose to read your personal context, what you said and “As you know yourself”, and writes an article. Every chat carries a short version. Off: no model call, and chats do not carry it.",
+    "portrait": "\"As Sai knows you\"",
+    "portraitLead": "Sai uses the model you chose to read your personal context, what you said and \"As you know yourself\", and writes an article. Every chat carries a short version. Off: no model call, and chats do not carry it.",
     "searchKey": "Tavily key",
     "searchKeyPlaceholder": "Paste your Tavily API key",
     "searchKeyEdit": "Edit Tavily key",

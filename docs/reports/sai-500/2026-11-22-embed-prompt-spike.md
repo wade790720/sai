@@ -1,4 +1,4 @@
-# SAI-500 — 檔案庫段落要不要帶 Qwen3-Embedding 的 query 提示
+# SAI-500：檔案庫段落要不要帶 Qwen3-Embedding 的 query 提示
 
 量測日：2026-11-22。機器：RTX 3060 Ti 8GB，Windows。引擎：`sai/retrieval_server.py`（main 45cebc3b）在 127.0.0.1:18871，`Qwen/Qwen3-Embedding-0.6B`（1024 維）加 `Qwen/Qwen3-Reranker-0.6B`，權重取自既有的 Hugging Face 快取。資料：只有合成語料（`tests/fixtures/library_benchmark`、`tests/fixtures/cross_region`）。不呼叫生成模型。
 
@@ -7,8 +7,8 @@
 1. **前提要更正。** 段落沒有帶 query 提示，問題也沒有。`Qwen3-Embedding-0.6B` 的 `config_sentence_transformers.json` 裡 `default_prompt_name` 是 `null`，所以 `encode` 對兩邊都不加提示（已用同一句比對向量確認）。伺服器啟動時印的「Default prompt name is set to 'query'」來自重排模型 `Qwen3-Reranker-0.6B`，那是重排的指令，用法正確。
 2. **檔案庫檢索：三種做法的數字一樣。** recall@1、recall@8、MRR、跨語言 recall 完全相同。只差一題的「全部支持」。原因是最後的排序由重排決定，向量只影響候選池，而這份 40 題的基準在候選池這一層已經接近天花板。
 3. **建議：正式程式現在不改。** 數字沒有支持改動。等加入用餘弦門檻的功能（例如 SAI-384 的語意種子）時，再讓問題帶 query 提示。只改問題那一邊，段落向量不變，所以不用重建索引，`RELEVANCE_MIN`（重排分數）也不受影響。
-4. **SAI-384 的種子門檻：** 自架引擎上，不帶提示時 0.55 仍落在相關與不相關之間，沒有門檻能通過全部條件。問題帶 query 提示時，間距變寬，0.50 通過全部條件。這是在同一組 22 題上選的，屬事後分析。
-5. **SAI-392／403 的重排門檻：** 自架重排的分數尺度和雲端不同（幾乎只有接近 0 或接近 1）。概念對概念時，0.1 比 0.5 多留一倍的預期連結，留下的配對裡預期連結的比例差不多。harness 的 `RERANK_MIN` 改成 0.1。向量候選數 `LINK_NEIGHBOURS = 5` 維持不變。
+4. **SAI-384 的種子門檻。**自架引擎上，不帶提示時 0.55 仍落在相關與不相關之間，沒有門檻能通過全部條件。問題帶 query 提示時，間距變寬，0.50 通過全部條件。這是在同一組 22 題上選的，屬事後分析。
+5. **SAI-392／403 的重排門檻。**自架重排的分數尺度和雲端不同（幾乎只有接近 0 或接近 1）。概念對概念時，0.1 比 0.5 多留一倍的預期連結，留下的配對裡預期連結的比例差不多。harness 的 `RERANK_MIN` 改成 0.1。向量候選數 `LINK_NEIGHBOURS = 5` 維持不變。
 
 ## 1. 段落帶不帶提示（檔案庫基準）
 
@@ -44,7 +44,7 @@
 
 門檻 0.1 到 0.7 的結果幾乎一樣（見 `prompt-arms.md` 的門檻表），所以 `RELEVANCE_MIN` 不用改。無答案題的提示在三種做法都不是空的（0/6），與 SAI-426 相同，靠門檻解決不了。
 
-**雜訊：** none/none 與 query/none 另跑一次（同一台機器），每個數字都相同。
+**雜訊。**none/none 與 query/none 另跑一次（同一台機器），每個數字都相同。
 
 ## 2. SAI-384 的種子門檻（概念與主張的餘弦）
 

@@ -9,21 +9,9 @@ import { AttachmentTray } from '../../home/attachments/AttachmentTray'
 import { ACCEPT } from '../../home/attachments/model'
 import { useAttachments } from '../../home/attachments/useAttachments'
 
-/**
- * The sticky composer inside the V4 chat panel. The + menu at the left holds
- * the tools (add a file, research mode, research history), so the right side
- * keeps only send and a new tool has a place. The research parts need
- * ResearchProvider above (SaiHomeNext).
- */
-
-/** Auto-grow bounds. Beyond MAX the textarea scrolls internally rather than
- *  eating the transcript it belongs to. */
 const MIN_H = 22
 const MAX_H = 184
 
-/** Coarse pointer ≈ touch keyboard, where Enter must insert a newline and the
- *  send button is the way to send. Requiring Shift+Enter on a phone would be
- *  unusable. */
 function useSoftKeyboard(): boolean {
   const [soft, setSoft] = useState(() =>
     typeof window === 'undefined' ? false : window.matchMedia('(pointer: coarse)').matches,
@@ -55,11 +43,9 @@ export function ChatComposer({
   const { t } = useTranslation('home')
   const ref = useRef<HTMLTextAreaElement>(null)
   const softKeyboard = useSoftKeyboard()
-  // A CJK IME fires keydown with isComposing while the candidate window is
-  // open. Some browsers also report keyCode 229 instead. Both are checked,
-  // because sending someone's half-typed 注音 is unforgivable.
+  // A CJK IME fires keydown with isComposing while its candidate window is open;
+  // some browsers report keyCode 229 instead. Either way the Enter is the IME's.
   const composing = useRef(false)
-  // RUNTIME-CHAT-003D: attachments, when the page provides them.
   const att = useAttachments()
   const fileRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -83,15 +69,12 @@ export function ChatComposer({
   const send = useCallback(() => {
     if (!canSend) return
     onSubmit()
-    // Keep the caret where the user is already typing.
     requestAnimationFrame(() => ref.current?.focus())
   }, [canSend, onSubmit])
 
-  // Files only: a pasted screenshot becomes an attachment, pasted text stays text.
   const onPaste = useCallback(
     (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
       const files = Array.from(e.clipboardData?.files ?? [])
-      // While a reply is pending, markSent() would claim new uploads for it.
       if (!att || disabled || !files.length) return
       e.preventDefault()
       att.addFiles(files)
@@ -122,7 +105,7 @@ export function ChatComposer({
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.key !== 'Enter') return
       if (composing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
-      if (e.shiftKey || softKeyboard) return // newline
+      if (e.shiftKey || softKeyboard) return
       e.preventDefault()
       send()
     },
@@ -169,7 +152,6 @@ export function ChatComposer({
         <div className="sai-composer__controls">
           <div className="sai-composer__tools">
             {att && (
-              // The browser's file picker has no shared control: this input is never seen, the + menu opens it.
               <input
                 ref={fileRef}
                 className="sai-att__file"

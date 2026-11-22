@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The ⌘ K dialog is built from shared controls and stays usable by keyboard: the focus starts in the field,
- * Tab reaches the close button and the rows' arrow keys pick, Enter opens, Esc closes. No model is called.
  */
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -40,7 +37,6 @@ describe('GlobalSearchDialog keyboard', () => {
     const options = () => [...document.querySelectorAll('#sai-search-results [role=option]')]
     const selected = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true')
 
-    // Arrows move the active row (clamped at both ends) and aria-activedescendant follows.
     expect(selected()).toBe(0)
     await key(input, 'ArrowDown')
     expect(selected()).toBe(1)
@@ -50,19 +46,16 @@ describe('GlobalSearchDialog keyboard', () => {
     await key(input, 'ArrowUp')
     expect(selected()).toBe(0)
 
-    // Tab wraps both ways: last row to the field, field (shift) to the last row.
     const last = rows[rows.length - 1]
     last.focus()
     await key(last, 'Tab')
     expect(document.activeElement).toBe(input)
     await key(input, 'Tab', { shiftKey: true })
     expect(document.activeElement).toBe(last)
-    // Forward order inside the dialog is field, close button, rows.
     const order = [...document.querySelectorAll<HTMLElement>('.sai-search input, .sai-search button')]
     expect(order.slice(0, 2)).toEqual([input, close])
     expect(order.slice(2)).toEqual([...rows])
 
-    // Enter opens the active row: the second row is the docs page.
     await key(input, 'ArrowDown')
     await key(input, 'Enter')
     expect(onClose).toHaveBeenCalledTimes(1)

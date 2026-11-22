@@ -2,7 +2,7 @@ provider_control:
   status: implemented
   source_task: RUNTIME-SETTINGS-002
   core_rule: "ACTIVE = LAST ROUTE THAT ANSWERED; NO BAR WITHOUT A DENOMINATOR"
-  route_identity: "(provider, model) — never provider alone"
+  route_identity: "(provider, model), never provider alone"
   error_classification:
     module: sai/models/errors.py
     order: [native code/type, message, HTTP status]
@@ -40,11 +40,11 @@ provider_control:
     store: data/settings/providers.json (gitignored; also holds the read_now preference, RUNTIME-SETTINGS-003)
     precedence: [settings, environment, models.yaml]
     applies: next request, no restart
-    secrets: never — keys stay in .env.local
+    secrets: never, keys stay in .env.local
     settings_check: "HOME-FEEDBACK (d0c6f57): POST /v1/providers/{id}/settings {model, check: false} saves the model and makes no provider request; the route health is UNVERIFIED (unverified_since) until the next real call succeeds (AVAILABLE) or fails (normal rules); the reply is verified: false, check: null. Without check (Settings) the route is tested at once, as before. Home's model switch uses check: false."
   usage:
     sai_observed: data/usage/observed.jsonl (gitignored), requests and tokens per route
-    provider_reported: none — OpenAI and Anthropic need admin keys Sai does not hold; DashScope documents no per-key allocation API
+    provider_reported: none. OpenAI and Anthropic need admin keys Sai does not hold; DashScope documents no per-key allocation API
   subscription:
     source_task: CODEX-SUB-SETTINGS-001 (ADR-097)
     provider: codex_subscription (sai/models/providers/codex_cli.py), the official `codex exec` CLI with the Owner's ChatGPT sign-in

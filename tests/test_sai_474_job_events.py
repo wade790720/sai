@@ -74,7 +74,7 @@ def test_an_organise_run_that_fails_and_one_that_succeeds_each_end_once(tmp_path
         core.library_reorg.router = core.router = FakeRouter(_reply([sid]))
         core.library_jobs.retry(failed["id"])
         assert core.library_jobs.process(failed["id"])["state"] == "SUCCEEDED"
-        core.library_jobs.process(failed["id"])  # a finished job does nothing, and says nothing again
+        core.library_jobs.process(failed["id"])
         events = core.job_events()
         assert [(e["safe_metadata"]["job"], e["safe_metadata"]["result"]) for e in events] == [
             ("reorganise", "failed"), ("reorganise", "done")]
@@ -94,11 +94,11 @@ def test_the_stream_pushes_an_ending_and_a_reconnect_misses_none(tmp_path: Path)
         assert replayed["safe_metadata"] == {"job": "refine", "result": "done", "open": {"view": "src", "id": "src-1"},
                                              "workspace_id": core.workspace_id}
         threading.Timer(0.2, core.note_job, ("import", False, "col-1", {"view": "lib"})).start()
-        pushed = first.next()  # arrives while the connection waits: nothing polls
+        pushed = first.next()
         assert (pushed["safe_metadata"]["job"], pushed["safe_metadata"]["result"]) == ("import", "failed")
         first.close()
 
-        core.note_job("research", True, "rr-1", {"view": "chats", "id": "thread-1"})  # ends while cut off
+        core.note_job("research", True, "rr-1", {"view": "chats", "id": "thread-1"})
         again = Stream(base)
         ids = [again.next()["event_id"] for _ in range(3)]
         again.close()
@@ -145,7 +145,7 @@ def test_a_refine_that_ran_reports_its_end_and_a_refusal_does_not(tmp_path: Path
         try:
             conn.getresponse().read()
         except ConnectionError:
-            assert outcome == "raise"  # an uncaught error drops the connection, as before
+            assert outcome == "raise"
         conn.close()
         ended = [(e["safe_metadata"]["job"], e["safe_metadata"]["result"], e["safe_metadata"]["open"])
                  for e in core.job_events()]
@@ -170,7 +170,7 @@ def test_an_ending_is_replayed_after_more_than_the_recent_feed_of_other_events(t
     httpd, core, _base = _serve(tmp_path)
     try:
         core.note_job("reorganise", True, "j-1", {"view": "reorg"})
-        for n in range(1001):  # one more than the shared recent feed holds
+        for n in range(1001):
             core.note_event(f"chat:{n}", "core.turn.completed")
         assert all(e.event_type != "job.finished" for e in core.events.store.recent(None))
         assert [e["run_id"] for e in core.job_events()] == ["job:reorganise:j-1"]

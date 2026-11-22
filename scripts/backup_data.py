@@ -22,11 +22,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai.backup import (  # noqa: E402
+from sai.backup import (
     DEFAULT_KEEP, BackupError, check_data, create_backup, default_backup_dir, list_backups, read_manifest,
     restore_backup, verify_backup,
 )
-from sai.paths import get_data_dir  # noqa: E402
+from sai.paths import get_data_dir
 
 
 def main(argv=None) -> int:

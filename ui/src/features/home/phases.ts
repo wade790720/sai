@@ -1,4 +1,3 @@
-/** Real backend RuntimeState values, grouped into the phases we surface. */
 export const PHASES = [
   { key: 'understanding', states: ['RECEIVING', 'UNDERSTANDING'] },
   { key: 'routing', states: ['ROUTING'] },
@@ -8,18 +7,15 @@ export const PHASES = [
 ] as const
 
 export function phaseIndexFor(runtimeState: string | null): number {
-  // UI-only sentinels: -2 is an observed terminal failure, -1 is unknown.
-  // Neither is a fabricated return to the Understanding phase.
   if (runtimeState === 'ERROR') return -2
   if (!runtimeState) return -1
   const idx = PHASES.findIndex((p) => (p.states as readonly string[]).includes(runtimeState))
   return idx < 0 ? -1 : idx
 }
 
-/** Mirror of sai/runtime/events.py EVENT_TO_STATE (single truth direction:
- *  events -> views). WORLD-UI-003 drives the phases from the run's own
- *  events: /v1/status probes every provider over HTTP and takes seconds,
- *  so its answer usually arrived after the turn it was meant to describe. */
+/** Mirror of sai/runtime/events.py EVENT_TO_STATE. WORLD-UI-003: phases come
+ *  from the run's own events because /v1/status probes every provider over
+ *  HTTP and answers seconds after the turn it describes. */
 const EVENT_TO_STATE: Record<string, string> = {
   'core.request.received': 'RECEIVING',
   'core.context.assembled': 'UNDERSTANDING',

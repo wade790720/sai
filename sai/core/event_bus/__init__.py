@@ -27,7 +27,7 @@ class EventType(str, Enum):
     SYSTEM_STARTED = "SYSTEM_STARTED"
     SYSTEM_STOPPED = "SYSTEM_STOPPED"
     ERROR = "ERROR"
-    # RUNTIME-003 — domain runtime facts (payload carries RuntimeEvent fields)
+    # RUNTIME-003: the payload carries RuntimeEvent fields.
     RUNTIME_EVENT = "RUNTIME_EVENT"
 
 
@@ -45,8 +45,6 @@ Listener = Callable[[Event], None]
 
 
 class EventBus:
-    """Simple sync + async-aware pub/sub bus for v0.1."""
-
     def __init__(self) -> None:
         self._listeners: DefaultDict[EventType, List[Listener]] = defaultdict(list)
         self._any_listeners: List[Listener] = []
@@ -60,7 +58,7 @@ class EventBus:
             self._listeners[event_type].append(listener)
 
     def subscribe_all(self, listener: Listener) -> None:
-        """Receive every published Event (used by runtime observers / SSE later)."""
+        """Receive every published Event."""
         with self._lock:
             self._any_listeners.append(listener)
 
@@ -85,7 +83,7 @@ class EventBus:
         for listener in listeners + any_listeners:
             try:
                 listener(event)
-            except Exception as exc:  # noqa: BLE001 — never crash bus
+            except Exception as exc:
                 logger.exception("Event listener failed for %s: %s", event_type, exc)
         return event
 
@@ -98,5 +96,4 @@ class EventBus:
             self._history.clear()
 
 
-# Process-wide default bus
 default_bus = EventBus()

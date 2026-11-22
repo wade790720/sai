@@ -23,7 +23,6 @@ export function SearchShortcut() {
     }
   }, [])
 
-  // Inside the workspace (layerRoot), so the dialog follows the light theme like every other shared layer.
   return open ? createPortal(
     <Suspense fallback={null}>
       <GlobalSearchDialog onClose={() => setOpen(false)} />

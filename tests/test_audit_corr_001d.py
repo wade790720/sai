@@ -1,4 +1,4 @@
-"""AUDIT-CORR-001-D — the three blockers from the final reliability gate.
+"""AUDIT-CORR-001-D: the three blockers from the final reliability gate.
 
 F01 (frontend half): a late response must not be applied after the user
      starts a new conversation. threadId alone cannot express this, because
@@ -7,9 +7,6 @@ F09: a provider that is privacy-allowed but NOT available must never be
      called. "exists in the registry" is not "can serve a request".
 F15: a REPEAT activation publishes two live files with two independent
      replaces, so a failure between them leaves old bundle + new segments.
-
-Everything here runs against temp directories, an isolated workspace root and
-fake providers — nothing may touch real Sai user data or call a paid provider.
 """
 
 from __future__ import annotations
@@ -29,15 +26,11 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import CONFIGURATION_ERRORS, ModelRequest, ModelResponse
 from sai.paths import get_sai_root
 
-# =====================================================================
-# F09 — privacy-allowed but unavailable
-# =====================================================================
 
 CLOUD = {"anthropic", "openai", "kimi", "groq", "qwen", "cloud_openai_compatible"}
 
 
 class _FakeProvider:
-    """A provider that records every generation attempt made against it."""
 
     def __init__(self, name: str, *, available: bool) -> None:
         self.name = name
@@ -63,7 +56,7 @@ class _FakeProvider:
 
 def _router_with(providers: dict[str, _FakeProvider], *, local_allow: list[str]) -> ModelRouter:
     router = ModelRouter()
-    router.providers = dict(providers)  # type: ignore[assignment]
+    router.providers = dict(providers)
     router.config = {
         "privacy_preference": {
             "local_only": {"allow": list(local_allow)},
@@ -77,20 +70,13 @@ def _router_with(providers: dict[str, _FakeProvider], *, local_allow: list[str])
 
 
 def test_f09_allowed_but_unavailable_local_provider_is_never_called() -> None:
-    """Contract: eligibility is privacy AND availability.
-
-    Counterexample: the local provider is in the local_only allowlist and in
-    the registry, but available() is False. It stayed in the executable
-    fallback chain and generate_request() called it anyway.
-    """
+    """Contract: eligibility is privacy AND availability."""
     local = _FakeProvider("local_openai_compatible", available=False)
     cloud_a = _FakeProvider("anthropic", available=True)
     cloud_o = _FakeProvider("openai", available=True)
     mock = _FakeProvider("mock", available=True)
     providers = {p.name: p for p in (local, cloud_a, cloud_o, mock)}
 
-    # mock deliberately excluded from local_only, so the ONLY allowed
-    # provider is the unavailable local one.
     router = _router_with(providers, local_allow=["local_openai_compatible"])
 
     response = router.generate_request(
@@ -154,22 +140,10 @@ def test_f09_allowlist_naming_an_unknown_provider_still_fails_cleanly() -> None:
     assert response.error_code in {c.value for c in CONFIGURATION_ERRORS}
 
 
-# =====================================================================
-# F15 — repeat activation must be all-or-nothing
-# =====================================================================
-
 SCOPE = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id="workspace.activation")
 
 
 def _stage(tmp_path: Path, name: str, text: str) -> Path:
-    """A K-003A-shaped staging dir with one source and one segment.
-
-    The staging directory NAME is fixed, because promote_bundle derives the
-    activated bundle id (and therefore the destination filename) from it:
-    `bundle.{kind}.{stage_dir.name}`. Re-staging into the same directory is
-    what makes the second promotion a genuine REPEAT activation that
-    overwrites the live files, rather than a second independent bundle.
-    """
     stage = tmp_path / "stage_activation"
     stage.mkdir(parents=True, exist_ok=True)
     doc = {
@@ -191,7 +165,6 @@ def _stage(tmp_path: Path, name: str, text: str) -> Path:
 
 
 def _live(workspace_root: Path) -> tuple[list[str], str]:
-    """(bundle titles, all segment text) as a fresh reader sees them."""
     store = WorkspaceKnowledgeStore(persist=True, persist_dir=workspace_root)
     bundles = store.list_bundles(scope_id=SCOPE.id)
     text = " ".join(
@@ -214,12 +187,12 @@ def test_f15_first_activation_failure_leaves_nothing_active(tmp_path: Path) -> N
             raise OSError("injected: segment write failed")
         return real_write(self, data, *a, **kw)
 
-    Path.write_text = failing  # type: ignore[method-assign]
+    Path.write_text = failing
     try:
         with pytest.raises(OSError):
             promote_bundle(stage, destination_scope=SCOPE, workspace_root=ws)
     finally:
-        Path.write_text = real_write  # type: ignore[method-assign]
+        Path.write_text = real_write
 
     assert [p.name for p in ws.rglob("*") if p.is_file()] == []
     titles, _ = _live(ws)
@@ -227,12 +200,7 @@ def test_f15_first_activation_failure_leaves_nothing_active(tmp_path: Path) -> N
 
 
 def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path: Path) -> None:
-    """Contract: a failed activation leaves the live view exactly as it was.
-
-    Counterexample: publication was two independent replace() calls. With the
-    segments replaced and the bundle replace failing, live Knowledge became
-    old bundle metadata + NEW segments — a state that was never activated.
-    """
+    """Contract: a failed activation leaves the live view exactly as it was."""
     ws = tmp_path / "ws"
     ws.mkdir()
 
@@ -244,13 +212,10 @@ def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path:
 
     stage_b = _stage(tmp_path, "b", "VERSION_B_TEXT beta content")
 
-    # Fail the SECOND live publication step, after the first has landed.
     real_replace = Path.replace
     state = {"publishes": 0}
 
     def failing_replace(self: Path, target):
-        # Only count publications into the live scope directory, not the
-        # backup/staging moves the implementation may make.
         is_publish = Path(target).parent == (ws / SCOPE.id) and self.suffix == ".tmp"
         if is_publish:
             state["publishes"] += 1
@@ -258,12 +223,12 @@ def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path:
                 raise OSError("injected: second live publish failed")
         return real_replace(self, target)
 
-    Path.replace = failing_replace  # type: ignore[method-assign]
+    Path.replace = failing_replace
     try:
         with pytest.raises(OSError):
             promote_bundle(stage_b, destination_scope=SCOPE, workspace_root=ws)
     finally:
-        Path.replace = real_replace  # type: ignore[method-assign]
+        Path.replace = real_replace
 
     assert state["publishes"] >= 2, (
         "the probe never reached the second live publish — it did not exercise "
@@ -297,10 +262,6 @@ def test_f15_successful_repeat_activation_replaces_both(tmp_path: Path) -> None:
     assert "VERSION_A_TEXT" not in text, "stale segments survived a successful activation"
     assert [p.name for p in ws.rglob("*") if p.suffix in (".tmp", ".bak")] == []
 
-
-# =====================================================================
-# F01 — frontend conversation ownership
-# =====================================================================
 
 _UI = get_sai_root() / "ui"
 _GUARD_TS = _UI / "src" / "features" / "home" / "conversationOwnership.ts"
@@ -376,17 +337,7 @@ console.log('ok');
 
 def test_f01_ui_conversation_ownership_guard(tmp_path: Path) -> None:
     """Contract: a response may only update the visible conversation when it
-    still owns it — same request, same conversation generation, same thread.
-
-    Counterexample: the guard compared requestSeq and threadId only. Sending
-    the first message from a blank conversation captures threadId = null; the
-    blank conversation created by "New" is ALSO null, so null == null let an
-    abandoned thread be restored into it.
-
-    No browser harness exists in this repo, so the production guard is a pure
-    module and is exercised directly under node, transpiled with the pinned
-    TypeScript that already ships in ui/node_modules.
-    """
+    still owns it, same request, same conversation generation, same thread."""
     typescript = _UI / "node_modules" / "typescript" / "lib" / "typescript.js"
     node = "node"
     if not typescript.is_file():
@@ -408,21 +359,15 @@ def test_f01_ui_conversation_ownership_guard(tmp_path: Path) -> None:
 def test_f01_ui_send_handler_uses_the_ownership_guard() -> None:
     """The extracted guard is worthless if the component does not call it.
 
-    AUDIT-CORR-001-E replaced the three loose refs this used to inspect with
-    ConversationLifecycle, which owns the same tokens plus the pending
-    request. The structural assertions therefore moved to
+    AUDIT-CORR-001-E moved the structural assertions to
     test_audit_corr_001e.py::test_f01_sai_home_delegates_the_lifecycle_to_the_
-    tested_object, where they are checked against that object AND backed by a
-    test that drives the real request lifecycle rather than only reading the
-    source. What is kept here is the part that is still this file's own: the
-    component must not hand-roll ownership beside the shared predicate.
+    tested_object. This file keeps one check: the component must not hand-roll
+    ownership beside the shared predicate.
     """
     home = _UI / "src" / "features" / "home"
     # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
     source = (home / "useConversation.ts").read_text(encoding="utf-8")
 
-    # dispositionFor is still the predicate — it is now reached through the
-    # lifecycle object rather than called inline.
     lifecycle = (_UI / "src" / "features" / "home" / "conversationOwnership.ts").read_text(
         encoding="utf-8")
     assert "dispositionFor(" in lifecycle, "the shared predicate must still exist"
@@ -432,8 +377,6 @@ def test_f01_ui_send_handler_uses_the_ownership_guard() -> None:
 
     assert "ConversationLifecycle" in source, "SaiHome must use the shared ownership object"
 
-    # No hand-rolled ownership state alongside it, and no effect-based
-    # mirroring — effect timing is what made the original guard unreliable.
     for legacy in ("requestSeqRef", "conversationEpochRef", "activeThreadRef"):
         assert legacy not in source, f"{legacy} duplicates state the lifecycle owns"
     assert "activeThreadRef.current = threadId" not in source

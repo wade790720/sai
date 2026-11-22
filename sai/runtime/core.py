@@ -1,4 +1,4 @@
-"""Sai Core interaction runtime — owns semantics; ModelRouter owns providers."""
+"""Sai Core interaction runtime: owns semantics; ModelRouter owns providers."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
 from sai.runtime.read_now import ReadNowService, link_kind, read_now_config, youtube_transcript_setting
 from sai.runtime import research as research_mod
-from sai.runtime.research_service import ResearchService, research_summary  # noqa: F401 — server imports research_summary from here
+from sai.runtime.research_service import ResearchService, research_summary
 from sai.runtime import search as search_mod
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
@@ -89,7 +89,6 @@ DEV_FALLBACK_PROVIDERS = frozenset({"mock"})
 
 
 def _detect_git_commit() -> Optional[str]:
-    """Best-effort, computed once per process — never blocks startup."""
     try:
         import subprocess
 
@@ -104,7 +103,7 @@ def _detect_git_commit() -> Optional[str]:
         )
         commit = result.stdout.strip()
         return commit or None
-    except Exception:  # noqa: BLE001 — version visibility must never break startup
+    except Exception:
         return None
 
 
@@ -117,22 +116,19 @@ def _detect_spec_version() -> Optional[str]:
         if not spec_path.exists():
             return None
         return load_spec(spec_path).get("system", {}).get("version")
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
 def _about_you_used(value: Optional[dict]) -> dict[str, Any]:
-    """The `about_you_used` metadata key, present only when the turn read the person's note."""
     return {"about_you_used": value} if value else {}
 
 
 def _portrait_used(value: Optional[dict]) -> dict[str, Any]:
-    """The `portrait_used` metadata key, present only when the turn carried the digest of 「Sai 認識的你」."""
     return {"portrait_used": value} if value else {}
 
 
 def _shown_retrieval(trace: Any) -> dict[str, Any]:
-    """The retrieval key on a chat turn, present only for quota, a missing key, or a timeout."""
     notice = retrieval_notice(trace)
     return {"retrieval": notice} if notice else {}
 
@@ -144,8 +140,6 @@ _REVIEW_CASE_LOCK = threading.Lock()
 
 
 class SaiCore:
-    """Reusable conversation/task loop foundation for Sai Core UI + CLI."""
-
     def __init__(
         self,
         *,
@@ -227,9 +221,7 @@ class SaiCore:
         self.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
         self.workspace_id = workspace_id
         self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
-        # Live Knowledge Growth (LIVING-003). Owns its own candidate and growth
-        # stores and borrows this runtime's router, so a growth pass costs a
-        # model call on the same routing rules as everything else.
+        # LIVING-003: growth borrows this runtime's router, so a growth pass follows the same routing rules.
         self.growth = (
             growth
             if growth is not None
@@ -237,11 +229,6 @@ class SaiCore:
                 workspace_id=self.workspace_id,
                 knowledge=self.knowledge,
                 router=self.router,
-                # Development mode answers with a canned mock, and a mock
-                # cannot produce a knowledge proposal — a growth pass there
-                # spends a model call to fail parsing. Off unless asked for
-                # explicitly, which keeps the test suite from paying for it
-                # on every single turn.
                 enabled=(
                     growth_enabled
                     if growth_enabled is not None
@@ -250,22 +237,11 @@ class SaiCore:
                 persist=persist_knowledge,
             )
         )
-        # Domain Formation (WORLD-001B) — turns Domain Signals into
-        # conservative, PROVISIONAL DomainCandidates. Shares self.world's own
-        # enabled flag: one kill switch for the whole Personal World pipeline
-        # (world.enabled in config/sai.yaml), not a second one to keep in
-        # sync. domain_candidates gets its own store (own JSONL file), same
-        # persist_world flag as domain_signals below. Built before self.world
-        # so PersonalWorldRouter can hold a read-only reference to it
-        # (WORLD-001E: existing-label dedup in the routing prompt).
+        # WORLD-001B: domain formation shares self.world's enabled flag, one kill switch for the
+        # Personal World pipeline. Built before self.world for WORLD-001E's existing-label dedup.
         self.domain_candidates = (
             domain_candidates if domain_candidates is not None else DomainCandidateStore(persist=persist_world)
         )
-        # Personal World Router (WORLD-001A) — Self items + Domain signals
-        # from a completed turn, reusing this runtime's PersonalContextStore
-        # and router exactly the way GrowthService reuses them above. Off by
-        # default (world.enabled in config/sai.yaml) — see
-        # world_enabled_from_config's own docstring for why.
         self.world = (
             world
             if world is not None
@@ -280,8 +256,6 @@ class SaiCore:
                 ),
             )
         )
-        # WORLD-001C: the many-to-many Knowledge<->Domain bridge. Its own
-        # store, same persist_world flag as its Personal-World siblings.
         self.domain_placements = (
             domain_placements if domain_placements is not None else DomainPlacementStore(persist=persist_world)
         )
@@ -298,9 +272,6 @@ class SaiCore:
                 enabled=self.world.enabled,
             )
         )
-        # WORLD-001C: read-only projection combining Self + Domains +
-        # Knowledge + Placements — the one thing a future UI should read
-        # instead of five raw stores.
         self.world_graph = PersonalWorldGraphService(
             workspace_id=self.workspace_id,
             personal_context=self.personal_context,
@@ -308,16 +279,11 @@ class SaiCore:
             domain_placements=self.domain_placements,
             knowledge_candidates=self.growth.candidates,
         )
-        # ADR-119: 「你認識的你」, the person's own note (its own file; not Personal Context).
         self.about_you = about_you if about_you is not None else AboutYouRepository(persist=persist_about_you)
-        # ADR-120: 「Sai 認識的你」, the article Sai writes (its own files; not Personal Context).
         self.portrait = PortraitService(self, portrait if portrait is not None
                                         else PortraitStore(persist=persist_portrait))
-        # WORLD-001E.1: the one safe way to restart Personal World formation
-        # if early real-use data becomes polluted. Read-only construction —
-        # no filesystem write happens until an actual snapshot/reset/
-        # restore call, so building a SaiCore with persist_world=False
-        # (every test's default) never leaves a stray directory behind.
+        # WORLD-001E.1: restarts Personal World formation if real-use data gets polluted.
+        # Construction writes nothing to disk.
         self.world_reset = PersonalWorldResetService(
             workspace_id=self.workspace_id,
             personal_context=self.personal_context,
@@ -330,41 +296,23 @@ class SaiCore:
             about_you=self.about_you,
             portrait=self.portrait.store,
         )
-        # WORLD-001E.2: durable post-turn cognition job ledger. Constructing
-        # this never starts a worker — see CognitionWorker's own docstring
-        # for why activation is a separate, explicit step the live server
-        # alone takes, same "construction != activation" discipline as
-        # world_reset above.
+        # WORLD-001E.2: constructing the job ledger or the worker starts nothing; only the live server starts the worker.
         self.cognition_jobs = (
             cognition_jobs
             if cognition_jobs is not None
             else CognitionJobStore(persist=persist_cognition_jobs)
         )
-        # The worker itself — owns the background thread that actually
-        # processes cognition_jobs. Constructing it does nothing (no thread,
-        # no I/O); only the live server's own startup code ever calls
-        # .start(), matching cognition_jobs' own construction-vs-activation
-        # split above.
         self.cognition_worker = CognitionWorker(core=self)
         # TRACK-A A10: a running worker is paused around a world reset/restore.
         self.world_reset.worker = self.cognition_worker
-        # Wire source-activated growth to domain formation too, unless the
-        # caller already configured self.growth's own (e.g. a test wanting
-        # them kept apart) — never clobber an explicit choice.
         if self.growth.domain_formation is None:
             self.growth.domain_formation = self.domain_formation
-        # SAI-V4-PRODUCTION-M2 (ADR-064): the person's highlights.
         self.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
-        # SAI-V4-PRODUCTION-M5 (ADR-067): extension pairing and person-sent transcripts.
         self.capture = capture if capture is not None else CaptureStore(persist=persist_capture)
-        # SAI-V4-PRODUCTION-M4 (ADR-065): Daily Sync plans and reviews.
         self.daily = daily if daily is not None else DailyStore(persist=persist_daily)
-        # SAI-V4-PRODUCTION-M6b (ADR-068): the person's Skills (instruction-only).
         self.skills = skills if skills is not None else SkillStore(persist=persist_skills)
-        # SELF-DOCUMENT-001: Sai's narratives about the person (its own file; not a Self item).
         self.narratives = narratives if narratives is not None else SelfNarrativeStore(persist=persist_narratives)
-        # ADR-061: one alias store shared by search and chat. The supplier is
-        # set on the write route, never taken from the client.
+        # ADR-061: search and chat share one alias store. The write route sets the supplier, never the client.
         self.source_aliases = SourceAliasStore(persist=persist_knowledge)
         self.assembler = assembler or ContextAssembler(
             personal_context=self.personal_context,
@@ -374,17 +322,13 @@ class SaiCore:
             growth=self.growth,
             excerpts=self.excerpts,
             skills=self.skills,
-            # ADR-071: off under prefer_mock (the test default), like Read-Now.
             query_rewriter=None if prefer_mock else QueryRewriter(self.router),
             about_you=self.about_you,
             portrait=self.portrait,
-            # The Librarian's second layer: config runtime.answer_then_relate, default ON.
             answer_then_relate=(answer_then_relate if answer_then_relate is not None
                                 else librarian.answer_then_relate_from_config()),
         )
-        # RUNTIME-CHAT-002: Read-Now. Off under prefer_mock (the test
-        # default) so no test ever touches the network by accident; the live
-        # server reads config/sai.yaml read_now.
+        # RUNTIME-CHAT-002: Read-Now is off under prefer_mock, so no test touches the network.
         if read_now is None:
             cfg = read_now_config()
             read_now = ReadNowService(
@@ -394,8 +338,7 @@ class SaiCore:
                 persist=persist_read_now,
             )
         self.read_now = read_now
-        # ADR-073: Reflex shadow (R-001). Logs a provider's decision beside ours and
-        # never changes behaviour. Off under prefer_mock and unless the person turns it on.
+        # ADR-073: the Reflex shadow logs a provider's decision beside ours and never changes behavior.
         if reflex is None:
             from sai.runtime import reflex as reflex_mod
 
@@ -403,18 +346,17 @@ class SaiCore:
                                              allowed=not prefer_mock,
                                              path=reflex_mod.default_path() if persist_reflex else None)
         self.reflex = reflex
-        self.domain_formation.reflex = reflex  # ADR-074 shadow placement (own switch)
+        self.domain_formation.reflex = reflex
         # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
         self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
-        # INTAKE-COLLECTION-001: folder / zip / multi-file intake, staged through K-003A.
         from sai.knowledge.ingestion.collection import CollectionService
 
         self.collections = CollectionService(persist=persist_attachments)
-        # LIVING-004B: ResearchRun history. Constructing it closes any run a
-        # previous process left unfinished — research never resumes by itself.
+        # LIVING-004B: construction closes any run a previous process left unfinished.
+        # Research never resumes by itself.
         self.research = research_mod.ResearchService(research_store, persist=persist_research)
-        # LIVING-004C (ADR-054): governed web search. Off unless config enables it, the
-        # Workspace permits it, a key is configured AND the person consents per run.
+        # LIVING-004C (ADR-054): web search runs only when config enables it, the Workspace
+        # permits it, a key is configured and the person consents per run.
         self.search_config = dict(search_config) if search_config is not None else search_mod.search_config()
         cfg = self.search_config
         self.search_adapter = search_adapter if search_adapter is not None else search_mod.build_adapter(cfg)
@@ -430,16 +372,14 @@ class SaiCore:
         # against the text Read-Now actually acquired.
         if self.growth.material_resolver is None:
             self.growth.material_resolver = self.read_now.store.text_for
-        # RUNTIME-CHAT-003B: …and against the attachment excerpts a turn showed.
+        # RUNTIME-CHAT-003B: growth also checks them against the attachment excerpts a turn showed.
         if self.growth.attachment_resolver is None:
             self.growth.attachment_resolver = lambda b: self.attachments.material_for(b, self.workspace_id)
         # RUNTIME-CHAT-003E: snapshot cleanup asks what durable state still
         # rests on a snapshot (Candidates of every status, unfinished jobs).
         self.attachments.lifecycle.snapshot_protectors.append(self._referenced_snapshots)
-        # RUNTIME-CHAT-003C: images are read through the router's declared
-        # vision routes (config vision:); none declared -> images stay unread.
-        # Off under prefer_mock (the test default), like Read-Now: no test may
-        # send an image to a real provider by accident.
+        # RUNTIME-CHAT-003C: images go only to the router's declared vision routes. Off under
+        # prefer_mock, so no test sends an image to a real provider.
         if (self.attachments.vision is None and not prefer_mock
                 and (self.router.config.get("vision") or {}).get("enabled")):
             from sai.attachments.vision import VisionExtractor
@@ -459,7 +399,6 @@ class SaiCore:
         from sai.knowledge.ingestion.pipeline import default_staging_root
         from sai.knowledge.library import Library
 
-        # Callers: server._build_core, CLI, tests constructing SaiCore. Existing SaiCore wiring.
         self.library = Library(
             self.workspace_id,
             root=self.knowledge.root,
@@ -481,17 +420,14 @@ class SaiCore:
             if found is None:
                 return None
             blob, name = found
-            return name, blob  # content-addressed: new bytes get a new path, so the export reads it only on change
+            return name, blob
 
         # ADR-116: optional copy of originals. Off until Settings turns it on.
         self.library.archive_export = ArchiveExport(self.library, _archive_upload)
-        # Region names and placements decide the export's first folder level, so their writes sync it too.
         self.domain_candidates.on_change = self.library.archive_export.request_sync
         self.domain_placements.on_change = self.library.archive_export.request_sync
-        # A placed concept gives the sources it cites a region, so its reject or new source_refs count too.
         if getattr(self.library.candidates, "on_change", False) is None:
             self.library.candidates.on_change = self.library.archive_export.request_sync
-        # Catch up on a change made just before the last exit; a no-op unless export was set up.
         self.library.archive_export.request_sync()
         # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
         self.domain_formation.key_resolver = self.key_resolver
@@ -508,14 +444,12 @@ class SaiCore:
         # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
         # the worker starts from a library route, never here.
         self.library_jobs = LibraryJobs(self.library_reorg)
-        # Done once every batch ran. A PARTIAL that stopped on a request with no answer did not finish: it waits for a retry.
         self.library_jobs.on_finish = lambda job: self.note_job(
             "reorganise",
             job["state"] == "SUCCEEDED" or (job["state"] == "PARTIAL" and job.get("reason") == "batches_failed"),
             job["id"], {"view": "reorg"})
         from sai.knowledge.domain_report import DomainReports
 
-        # DOMAIN-REPORT-P0-001 (ADR-096): report jobs run inside LibraryJobs under an Owner grant.
         from sai.models import embedding
 
         # ADR-108: lexical plus embedding candidates, reranked, under a Library grant. The lexical
@@ -531,25 +465,20 @@ class SaiCore:
         self.assembler.retrieval_budget = self._retrieval_budget
         self.domain_reports = DomainReports(self, self.library_jobs)
         self.library_jobs.domain_reports = self.domain_reports
-        # CORE-SPLIT-001: research, search and consent live in their own module.
         self.research_service = ResearchService(self)
         try:
             self.library_jobs.recover()
-        except Exception:  # noqa: BLE001 — a damaged jobs file must not stop the runtime
+        except Exception:
             import logging
 
             logging.getLogger(__name__).exception("library job recovery failed")
-        # The thread the in-memory ConversationSession currently mirrors.
         self.active_thread_id: Optional[str] = None
-        # AUDIT-CORR-001 F01: model context is owned by a thread, not by
-        # "whatever is active when a request happens to finish". One session
-        # object per thread means a late completion appends to the session it
-        # started with, even if the user has since opened another thread.
+        # AUDIT-CORR-001 F01: one session per thread, so a late completion appends to the session
+        # it started with, even after the user opens another thread.
         self._sessions: dict[str, ConversationSession] = {}
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
-        # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
-        # which process they're actually hitting when several are running.
+        # FOUNDATION-CORR-001 §19: tells a reviewer which process answered when several run.
         self._pid = os.getpid()
         self._started_at = _utcnow()
         self._git_commit = _detect_git_commit()
@@ -575,9 +504,7 @@ class SaiCore:
             request_id=run.request_id,
             status=status,
             entity_ref=entity_ref,
-            # AUDIT-CORR-001 F03: a run had no owner of its own, so any
-            # workspace could claim any run_id. Stamping the workspace makes
-            # ownership derivable from history, including after a restart.
+            # AUDIT-CORR-001 F03: the stamp makes run ownership derivable from history after a restart.
             safe_metadata={**safe_metadata, "workspace_id": self.workspace_id},
             source="sai.runtime.SaiCore",
         )
@@ -597,7 +524,7 @@ class SaiCore:
     def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
         """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
         review, a growth pass) on the same feed Home reads. The id it is about
-        stands as its run id; the workspace stamp keeps it visible to its owner only.
+        is its run id; the workspace stamp keeps it visible to its owner only.
         shortcut: these ids show up in list_runs() as runs of their own, filter them there when History grows a feed of its own."""
         self.events.emit(run_id=about_id, event_type=event_type, status="ok", source="sai.runtime.SaiCore",
                          safe_metadata={**safe_metadata, "workspace_id": self.workspace_id})
@@ -614,7 +541,7 @@ class SaiCore:
         store = self.events.store
         ends = [e for run in store.job_run_ids() if self._run_visible(run)
                 for e in store.get_events_for_run(run) if e.event_type == done]
-        ends.sort(key=lambda e: e.timestamp)  # shortcut: whole-second stamps, endings in one second may swap; add a counter if that matters
+        ends.sort(key=lambda e: e.timestamp)
         return [e.to_safe_dict() for e in ends[-limit:]]
 
     def watch_jobs(self, listener: Any) -> Any:
@@ -694,7 +621,6 @@ class SaiCore:
             # up to 8 of the person's links instead of Read-Now's 2.
             research = self.research_service._research_begin(run, request)
             if research is not None:
-                # attachments first: their text feeds the search Gateway's private-term check
                 file_reads = self._read_attachments(run, request)
                 read_sources = self.research_service._research_acquire(research, run, request, file_reads)
             else:
@@ -756,7 +682,6 @@ class SaiCore:
             run.state_trace.append(RuntimeState.ROUTING.value)
 
             provider_hint: Optional[str] = None
-            # Explicit request provider always wins (e.g. UI asks for openai)
             if request.metadata.get("provider"):
                 provider_hint = str(request.metadata["provider"])
             elif self.prefer_mock:
@@ -800,7 +725,6 @@ class SaiCore:
                         model=info.get("model"),
                         preferred_provider=info.get("preferred_provider"),
                         capability=capability,
-                        # MODEL-CHAIN-001: the move from the previous model of this provider.
                         **({"model_switch": info["model_switch"]} if info.get("model_switch") else {}),
                     )
                     self._emit_event(
@@ -840,7 +764,7 @@ class SaiCore:
             if research is not None:
                 # LIVING-004B.1: synthesis is inside the research deadline too.
                 def live_attempt(info: dict[str, Any]) -> None:
-                    if not research.abandoned:  # an abandoned call reports nothing afterwards
+                    if not research.abandoned:
                         on_attempt(info)
 
                 model_resp = self.research_service._research_answer(research, request, lambda: self.router.generate_request(
@@ -862,7 +786,7 @@ class SaiCore:
                 response.metadata["research"] = self.research_service._research_summary(research, response)
             return response
 
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             from sai.models.secrets import redact
 
             run.status = RuntimeState.ERROR.value
@@ -887,8 +811,6 @@ class SaiCore:
 
     def _relate(self, run: Any, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
                 provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
-        """The Librarian for one turn, or None with the flag off. It judges this turn's
-        catalogue (an empty catalogue needs no call)."""
         if not getattr(self.assembler, "answer_then_relate", False):
             return None
         catalog = list(getattr(assembled, "relate_catalog", None) or [])
@@ -908,8 +830,6 @@ class SaiCore:
                          latency_ms=round((time.perf_counter() - t0) * 1000),
                          outcome="ran" if result.get("ran") else "skipped", reason=result.get("reason"))
         return result
-
-    # -- LIVING-004B/C/D research: public seam, body in research_service.py --
 
     def search_status(self) -> dict:
         return self.research_service.search_status()
@@ -934,14 +854,10 @@ class SaiCore:
         return self.research_service.research_claim_propose(research_run_id, claim_index, wording)
 
     def _retrieval_budget(self, request: SaiRequest) -> dict[str, Any]:
-        """The chat retrieval budget for the model expected to answer. The prompt is built before
-        routing, so this is the route the router would pick now; it calls no model."""
         name = (request.metadata or {}).get("provider") or ("mock" if self.prefer_mock else None)
         model = None
         if not name:
             pick = getattr(self.router, "active_answer_route", None)
-            # No task_type: the answer call routes by the GENERAL capability order first,
-            # which is the order active_answer_route uses without one ("default" would not be).
             route = (pick() if callable(pick) else None) or {}
             name, model = route.get("provider"), route.get("model")
         provider = (getattr(self.router, "providers", None) or {}).get(name) if name else None
@@ -953,13 +869,8 @@ class SaiCore:
                 "char_budget": char_budget_for(window)}
 
     def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
-        """RUNTIME-CHAT-002: fetch the link(s) the user asked Sai to read.
-
-        Events are emitted only around a real fetch attempt, so the runtime
-        circuit lights "source reading" exactly when the network was touched
-        — a link merely mentioned emits nothing. Safe metadata only: host,
-        kind, status, sizes, timings; never the page text.
-        """
+        """RUNTIME-CHAT-002: events fire only around a real fetch, so a link merely
+        mentioned emits nothing. They carry safe metadata, never the page text."""
         if self.read_now is None:
             return []
         intent = self.read_now.detect(request.input or "")
@@ -998,15 +909,8 @@ class SaiCore:
         return sources
 
     def _read_attachments(self, run: SaiRun, request: SaiRequest) -> list:
-        """RUNTIME-CHAT-003B: the attachments on this message, as sources.
-
-        Each id is resolved again here (scope, state), whoever called. Text
-        comes from the snapshot cache when these bytes were already
-        extracted; otherwise it is extracted now, and only then are
-        source.extract.* emitted — the circuit never shows work that did not
-        run in this turn. Events carry kind, status, sizes and timing; never
-        a file name or any of its text.
-        """
+        """RUNTIME-CHAT-003B: each id is resolved again here, whoever called. source.extract.*
+        events fire only for an extraction this turn ran, and never carry a file name or its text."""
         reads = []
         for summary in (request.metadata or {}).get("attachments") or []:
             try:
@@ -1046,17 +950,13 @@ class SaiCore:
         return reads
 
     def _read_image(self, run: SaiRun, rec: Any, request: SaiRequest) -> Any:
-        """RUNTIME-CHAT-003C: send one image to the declared vision route.
-        No eligible route -> an honest unread image, and no event (nothing
-        ran). Events name the provider, model and egress host that received
-        the image — never its bytes, EXIF or a path."""
+        """RUNTIME-CHAT-003C: with no eligible route the image stays unread and no event fires.
+        Events name the provider, model and egress host that got the image, never its bytes, EXIF or a path."""
         egress = self.attachments.vision.disclosure()
         if egress is None:
             return file_reading.file_read(rec, None, reused=False, failure="VISION_PROVIDER_UNAVAILABLE")
-        # RUNTIME-CHAT-003D: the image leaves this machine only for a route the
-        # person approved for this message (provider + model + host). No
-        # approval, or one for a route that has since changed: nothing is
-        # sent, nothing runs, no event.
+        # RUNTIME-CHAT-003D: the image leaves this machine only for a route the person approved for
+        # this message. Without that approval, or if the route changed since, nothing is sent.
         consent = (request.metadata or {}).get("vision_consent")
         approved = self.attachments.vision.approved_routes(self.attachments.vision.eligible(), consent)
         if not approved:
@@ -1124,7 +1024,6 @@ class SaiCore:
             if self.development_mode and not provider_pinned and final not in DEV_FALLBACK_PROVIDERS:
                 mock = self.router.providers.get("mock")
                 if mock is not None:
-                    # Emit explicit fallback attempt
                     self._emit_event(
                         run,
                         RuntimeEventType.MODEL_PROVIDER_SELECTED,
@@ -1159,9 +1058,8 @@ class SaiCore:
                         "Configured cloud providers are currently unavailable; "
                         "using development fallback."
                     )
-                    # The router's account of why every real route failed
-                    # survives the hop to mock (RUNTIME-SETTINGS-002) — it is
-                    # the only thing that explains a mock answer.
+                    # RUNTIME-SETTINGS-002: the router's account of why every real route failed is the
+                    # only thing that explains a mock answer, so it carries over.
                     carried = {
                         k: meta[k]
                         for k in ("attempts", "attempted_providers", "failure_code", "failed_provider")
@@ -1256,11 +1154,8 @@ class SaiCore:
         )
 
         text = model_resp.text or ""
-        # RUNTIME-CHAT-001: provenance stays on knowledge_basis; citations are
-        # presentation. Rewrite [S#] → [n], drop fabricated ids, strip leaked
-        # [SOURCE | …] so the stored transcript and the UI never show RAG syntax.
-        # RUNTIME-CHAT-003B: a PDF page citation must name the page the
-        # claim's figures are on (conservative; see repoint_page_citations).
+        # RUNTIME-CHAT-001: provenance stays on knowledge_basis, so the transcript and the UI never show RAG syntax.
+        # RUNTIME-CHAT-003B: a PDF page citation must name the page the claim's figures are on.
         text, repointed = file_reading.repoint_page_citations(
             text, list(run.citation_catalog or []),
             lambda e: self.attachments.material_for(e, self.workspace_id),
@@ -1271,7 +1166,7 @@ class SaiCore:
                 + ", ".join(f"{m['from']}(p.{m['page_from']})->{m['to']}(p.{m['page_to']})" for m in repointed[:8])
             )
         text, follow_ups = split_follow_ups(text)
-        if model_resp.truncated:  # a cut-off trailer is not a question list
+        if model_resp.truncated:
             follow_ups = []
         text, citations, rejected_cites = finalize_citations(
             text, list(run.citation_catalog or [])
@@ -1281,9 +1176,7 @@ class SaiCore:
                 "dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8])
             )
 
-        # Append to the session captured when this run began (F01). Using
-        # self.session here would write into whichever thread the user has
-        # since opened, leaking one conversation's turns into another.
+        # F01: self.session may now be another thread's, which would leak this turn into it.
         session = owning_session if owning_session is not None else self.session
         session.append("user", request.input, run_id=run.run_id)
         session.append("assistant", text, run_id=run.run_id)
@@ -1333,10 +1226,7 @@ class SaiCore:
         run.state_trace.append(final_state.value)
         self._emit_state(final_state, run_id=run.run_id, development_fallback=development_fallback)
 
-        # REALUSE-CORR-001: an answer the provider cut off is not a normal
-        # completion. The runtime must not present an output-budget
-        # termination as a finished reply — the user asked for five sections
-        # and got one, with nothing on screen saying so.
+        # REALUSE-CORR-001: an answer the provider cut off must not look like a finished reply.
         if model_resp.truncated:
             warnings.append(
                 "回答因長度限制中止 — the model reached its output budget before finishing."
@@ -1365,8 +1255,6 @@ class SaiCore:
                     "error_code": model_resp.error_code,
                     "latency_ms": model_resp.latency_ms,
                     "usage": model_resp.usage,
-                    # Enough to debug a future truncation report without
-                    # storing anything the user did not see.
                     "finish_reason": model_resp.finish_reason,
                     "truncated": bool(model_resp.truncated),
                     "max_tokens": request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
@@ -1380,17 +1268,14 @@ class SaiCore:
                     **_about_you_used(run.about_you_used),
                     **_portrait_used(run.portrait_used),
                     "citations": citations,
-                    # A mock fallback answer cites nothing real, so it has no mix to show.
                     **({} if development_fallback else {"source_mix": source_mix(citations)}),
                     **({"follow_ups": follow_ups} if follow_ups and not development_fallback else {}),
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
-                    # RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer, kept apart
-                    # from `citations` (those are the model's own [S#] in the answer).
+                    # RUNTIME-ANSWER-THEN-RELATE-001: kept apart from `citations`, the model's own [S#].
                     **({"relate": relate} if relate else {}),
                     # TRIGGERED-DISCOVERY-001: at most two cross-domain hints. No model call.
                     **({"discovery": _discovery} if _discovery else {}),
-                    # MODEL-CHAIN-001: {provider, from, to, reason} for each model switch this turn.
                     **({"model_switches": run.metadata["model_switches"]} if run.metadata.get("model_switches") else {}),
                     **_shown_retrieval(run.metadata.get("retrieval")),
                 }
@@ -1399,7 +1284,7 @@ class SaiCore:
         )
 
     def safe_status(self) -> dict[str, Any]:
-        """Safe runtime status — prefer derivation from RuntimeEvents when available.
+        """Safe runtime status, prefer derivation from RuntimeEvents when available.
 
         Never waits on a provider probe: `available` is the router's last probe
         result (None until the first one finishes), refreshed in the background.
@@ -1409,9 +1294,8 @@ class SaiCore:
             try:
                 configured = p.configured() if hasattr(p, "configured") else False
                 enabled = p.enabled() if hasattr(p, "enabled") else True
-                # Off or keyless providers answer False without a probe.
                 available = self.router.cached_available(name) if configured and enabled else False
-            except Exception:  # noqa: BLE001
+            except Exception:
                 configured, available, enabled = False, False, False
             entry = {
                 "enabled": enabled,
@@ -1513,7 +1397,7 @@ class SaiCore:
         return [e.to_safe_dict() for e in self.events.get_events_for_run(run_id)]
 
     def recent_events(self, limit: int = 100) -> list[dict[str, Any]]:
-        """The recent feed, this Workspace's runs only — filtered before the limit."""
+        """The recent feed, this Workspace's runs only, filtered before the limit."""
         return [e.to_safe_dict() for e in self._visible_recent_events()[-limit:]]
 
     def run_summary(self, run_id: Optional[str] = None) -> dict[str, Any]:
@@ -1521,21 +1405,17 @@ class SaiCore:
         if not rid:
             return {}
         if not self._run_visible(rid):
-            # A foreign run reads exactly like one that never existed ("" has no events).
             return {**self.events.run_summary(""), "run_id": rid}
         summary = self.events.run_summary(rid)
         calls = getattr(self.router, "calls", None)
-        if isinstance(calls, CallLog):  # a test double may carry its own `calls` list
-            # Every model attempt this run made: the answer, rewrite, Librarian, research, post-turn phases.
+        if isinstance(calls, CallLog):
             summary["model_calls"] = summarize_calls(calls.for_run(rid))
         return summary
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Compact, safe summaries of recent runs — history drill-down stays at run_summary()."""
+        """Compact, safe summaries of recent runs. History drill-down stays at run_summary()."""
         run_ids = [r for r in self.events.store.list_run_ids(None) if self._run_visible(r)]
         return [self.events.run_summary(r) for r in run_ids[:limit]]
-
-    # --- MVP-004: Outcome capture -> trust-gated Case/Pattern learning -----
 
     def record_outcome(
         self,
@@ -1551,7 +1431,7 @@ class SaiCore:
         """Persist an Outcome for `run_id`, then attempt trust-gated learning.
 
         The Outcome is always stored, even when the run's history turns out
-        to be untrustworthy — only learning generation (CASE/PATTERN) stops
+        to be untrustworthy, only learning generation (CASE/PATTERN) stops
         in that case (MVP-004 §4/§21).
         """
         self._assert_run_owned(run_id)
@@ -1566,7 +1446,7 @@ class SaiCore:
             user_confirmed=bool(user_confirmed),
             metadata=dict(metadata or {}),
         )
-        self.outcomes.append(record)  # PersistenceError propagates — caller must not report false success
+        self.outcomes.append(record)
 
         history = self.events.history_integrity(run_id)
         trustworthy = history["status"] == "COMPLETE"
@@ -1586,12 +1466,11 @@ class SaiCore:
             try:
                 record = self.outcomes.append(replace(record, metadata={**record.metadata, "learning_pending": True}))
             except PersistenceError:
-                reason = "outcome stored; pending flag not persisted"  # the same disk — still never a raise
+                reason = "outcome stored; pending flag not persisted"
             result_payload = {"learning_status": "PENDING", "reason": reason, "case_id": None, "pattern_id": None}
         return {"outcome": record.to_safe_dict(), **result_payload}
 
     def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
-        # Reading across workspaces is a leak too — report as simply absent.
         record = self.outcomes.get_latest_for_run(run_id, workspace_id=self.workspace_id)
         return record.to_safe_dict() if record else None
 
@@ -1599,19 +1478,15 @@ class SaiCore:
         return [o.to_safe_dict() for o in self.outcomes.list_recent(limit, workspace_id=self.workspace_id)]
 
     def confirm_memory(self, record_id: str, status: str) -> dict[str, Any]:
-        """MVP-004 §16 — the only allowed status transition seam. Raises
+        """MVP-004 §16, the only allowed status transition seam. Raises
         KeyError (not found) / ValueError (bad status or kind); caller maps
         those to 404/400."""
         existing = self.memory.get(record_id)
-        if existing is None:  # missing and foreign answer before the status is validated
+        if existing is None:
             raise KeyError(record_id)
         self._assert_record_owned(existing, kind=f"memory record {record_id}")
         record = learning.confirm_or_reject_memory(self.memory, record_id, status)
         return record.to_safe_dict()
-
-    # --- PHASE2: persistent conversation transcript -----------------------
-
-    # --- AUDIT-CORR-001 F03: ownership validation --------------------------
 
     def run_workspace_id(self, run_id: str) -> Optional[str]:
         """Which workspace a run belongs to, or None for a run that predates
@@ -1636,11 +1511,8 @@ class SaiCore:
             raise PermissionError("run not found")
 
     def _assert_record_owned(self, record: Any, *, kind: str) -> None:
-        """An id existing globally is not proof of ownership."""
         if not self._owns(getattr(record, "workspace_id", None)):
             raise PermissionError(f"{kind.split()[0]} not found")
-
-    # --- CORE-WORKSPACE-READ-ISOLATION-001: read-side ownership ---------------
 
     def _owns(self, owner: Optional[str]) -> bool:
         """Read and write (OQ-030). Unstamped legacy data belongs to the default
@@ -1691,8 +1563,6 @@ class SaiCore:
         return out
 
     def _derive_core_status(self, run_id: Optional[str]) -> dict[str, Any]:
-        """derive_core_status without its global recent-feed fallback: with no
-        run of our own, read our latest visible run, never another Workspace's."""
         if run_id is None:
             own = self._visible_recent_events()
             if not own:
@@ -1701,11 +1571,6 @@ class SaiCore:
         return self.events.derive_core_status(run_id=run_id)
 
     def _visible_thread(self, thread_id: str):
-        """A thread this workspace may act on, or None.
-
-        Foreign-workspace and deleted threads are both reported as simply
-        absent, so the API leaks no existence information either way.
-        """
         thread = self.conversations.get_thread(thread_id)
         if thread is None or thread.workspace_id != self.workspace_id:
             return None
@@ -1714,14 +1579,8 @@ class SaiCore:
         return thread
 
     def _sync_session_to_thread(self, thread_id: str, *, exclude_message_id: Optional[str] = None) -> None:
-        """Rebuild the bounded ConversationSession from a thread's recent tail.
-
-        The visible transcript may be arbitrarily long; the model's active
-        context stays bounded by ConversationSession.max_turns. Only the tail
-        is replayed — never the whole lifetime of the thread.
-        """
-        # A resumed turn (RUNTIME-DURABILITY-001) rebuilds without its own
-        # already-saved user message, which handle() adds back exactly once.
+        # RUNTIME-DURABILITY-001: a resumed turn rebuilds without its saved user message, which
+        # handle() adds back once.
         if self.active_thread_id == thread_id and exclude_message_id is None:
             return
         session = self._sessions.get(thread_id)
@@ -1737,8 +1596,6 @@ class SaiCore:
                 continue
             role = "user" if message.role == MessageRole.USER.value else "assistant"
             session.append(role, message.content, run_id=message.run_id)
-        # Rebinding (not mutating) is what keeps an in-flight request's own
-        # session reference intact.
         self.session = session
         self.active_thread_id = thread_id
 
@@ -1758,16 +1615,10 @@ class SaiCore:
         appended. Raises KeyError for an unknown or foreign-workspace thread
         so the caller can 404 rather than silently starting a new one.
 
-        WORLD-001E.2: `async_cognition` defaults to False, so every existing
-        caller (tests, the CLI) gets EXACTLY today's synchronous behavior —
-        this parameter changes nothing unless a caller explicitly opts in.
-        The live HTTP server is the one caller that passes True: instead of
-        running run_post_turn_cognition() inline (which is what made a real
-        turn take ~40s median — see ADR), it durably enqueues a
-        CognitionJob and returns immediately. response.metadata["cognition"]
-        then carries {job_id, status} instead of {growth, world,
-        domain_formation}; a background CognitionWorker (started once at
-        server startup, not per-request) processes the queue.
+        WORLD-001E.2: with `async_cognition` False, post-turn cognition runs inline. With
+        True, a CognitionJob is enqueued durably and the call returns at once;
+        response.metadata["cognition"] then carries {job_id, status} instead of
+        {growth, world, domain_formation}, and a CognitionWorker processes the queue.
 
         RUNTIME-DURABILITY-001: with `client_turn_id`, every retry of the same
         send converges on one logical turn (sai.runtime.turns): an answer
@@ -1792,7 +1643,7 @@ class SaiCore:
             if user.metadata.get("turn_fingerprint") != fp:
                 raise turns.TurnConflict()
             if self._visible_thread(user.thread_id) is None:
-                raise KeyError(user.thread_id)  # the turn's thread was deleted since
+                raise KeyError(user.thread_id)
             if assistant is None:
                 return self._run_turn(request, thread_id=user.thread_id, async_cognition=async_cognition,
                                       attachment_records=attachment_records, resume=user)
@@ -1830,22 +1681,20 @@ class SaiCore:
                 role=MessageRole.USER.value,
                 content=request.input,
                 workspace_id=self.workspace_id,
-                # RUNTIME-CHAT-003A: safe summaries only — no bytes, no paths.
+                # RUNTIME-CHAT-003A: safe summaries only, no bytes, no paths.
                 metadata={**({"attachments": attachments} if attachments else {}), **(key or {})},
             )
         if attachment_records:
-            # The saved user message references them now; idempotent on resume/replay.
             self.attachments.mark_referenced(attachment_records, thread.id)
 
-        # LIVING-004B: which thread / send a research run belongs to (internal
-        # keys; the HTTP layer strips any client-supplied "_" key).
+        # LIVING-004B: internal keys; the HTTP layer strips any client-supplied "_" key.
         request.metadata["_thread_id"] = thread.id
         if key:
             request.metadata["_client_turn_id"] = key.get("client_turn_id")
         response = self.handle(request)
 
-        # LIVING-004D: research findings never flow into Knowledge on their own —
-        # a research turn runs no post-turn growth; proposing is an explicit act.
+        # LIVING-004D: research findings never flow into Knowledge on their own.
+        # A research turn runs no post-turn growth; proposing is an explicit act.
         research_turn = bool(response.metadata.get("research"))
         async_post = async_cognition and response.status != "error" and not research_turn
         try:
@@ -1866,8 +1715,7 @@ class SaiCore:
                     "skills_used": list(response.metadata.get("skills_used") or []),
                     **_about_you_used(response.metadata.get("about_you_used")),
                     **_portrait_used(response.metadata.get("portrait_used")),
-                    # RUNTIME-CHAT-002: what was (or could not be) read, so the
-                    # message keeps its read receipt after a reload.
+                    # RUNTIME-CHAT-002: the message keeps its read receipt after a reload.
                     "read_sources": list(response.metadata.get("read_sources") or []),
                     # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                     "attachment_reads": list(response.metadata.get("attachment_reads") or []),
@@ -1887,18 +1735,15 @@ class SaiCore:
                 },
             )
         except PersistenceError as exc:
-            # TRACK-A A8: handle() already emitted core.run.completed, so no
-            # further RuntimeEvent (it would break the integrity counts);
-            # the finalized integrity record is annotated instead. The caller
-            # still gets the error (HTTP 500, durable False).
-            self.events.integrity_store.annotate(response.run_id, transcript_persisted=False)  # never raises
+            # TRACK-A A8: handle() already emitted core.run.completed, and another RuntimeEvent would
+            # break the integrity counts, so the integrity record is annotated instead.
+            self.events.integrity_store.annotate(response.run_id, transcript_persisted=False)
             raise
-        # From here on the answer is durable: nothing below may turn it into
-        # "the send failed" (audit H5).
+        # Audit H5: the answer is durable now, and nothing below may report the send as failed.
         try:
             thread = self.conversations.update_thread(thread.id)
         except PersistenceError:
-            pass  # only updated_at; the transcript itself is written
+            pass
 
         job = None
         enqueue_failed = False
@@ -1913,7 +1758,7 @@ class SaiCore:
                         user_text=request.input,
                         assistant_text=response.text,
                         knowledge_basis=response.metadata.get("knowledge_basis") or [],
-                        provider=response.provider,  # GROWTH-PROVIDER-BIND-001: the one that answered
+                        provider=response.provider,
                     )
                     response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
                 except PersistenceError:
@@ -1926,7 +1771,7 @@ class SaiCore:
                     user_text=request.input,
                     assistant_text=response.text,
                     knowledge_basis=response.metadata.get("knowledge_basis") or [],
-                    provider=response.provider,  # GROWTH-PROVIDER-BIND-001: the one that answered
+                    provider=response.provider,
                 )
                 response.metadata.update(cognition)
 
@@ -1938,8 +1783,6 @@ class SaiCore:
     def _replay_turn(
         self, user: Any, assistant: Any, *, async_cognition: bool, attachment_records: Optional[list[Any]] = None
     ) -> tuple[SaiResponse, dict[str, Any]]:
-        """The saved answer, as it was — no model call, no new message, no
-        runtime events (nothing ran). Only a missing cognition job is made up."""
         thread = self._visible_thread(user.thread_id)
         if attachment_records:
             self.attachments.mark_referenced(attachment_records, thread.id)
@@ -2006,13 +1849,7 @@ class SaiCore:
         return turns.turn_view(user, assistant, job, replayed=False)
 
     def _referenced_snapshots(self) -> set[tuple[str, str]]:
-        """(blob sha256, snapshot version) of every attachment snapshot that a
-        durable Candidate's provenance or an unfinished cognition job needs.
-        Computed from the stores themselves each pass — no second index."""
         records = self.attachments.store.records
-        # Durable snapshots judged by a throwaway candidate/job store (a core
-        # built without persist_knowledge / persist_cognition_jobs) would all
-        # look unreferenced: refuse, and the lifecycle then keeps everything.
         if self.attachments.store.persist and not (
             getattr(self.growth.candidates, "_persist", True) and getattr(self.cognition_jobs, "_persist", True)
         ):
@@ -2033,12 +1870,8 @@ class SaiCore:
         return out
 
     def _turn_growth(self, *, provider: Optional[str], **turn: Any) -> GrowthOutcome:
-        """GROWTH-PROVIDER-BIND-001: a chat turn's growth, bound to the provider that answered.
-
-        It never crosses providers. An unknown provider (a job or message saved before this
-        ticket) and a mock answer in a run that did not ask for mock (prefer_mock off) skip
-        growth with a reason and call no provider.
-        """
+        """GROWTH-PROVIDER-BIND-001: growth uses only the provider that answered. An unknown
+        provider, or a mock answer with prefer_mock off, skips growth and calls no provider."""
         reason = self._unbound_turn(provider)
         if reason:
             return GrowthOutcome(ran=False, no_change_reason=reason)
@@ -2053,7 +1886,6 @@ class SaiCore:
         return self.world.route(routed_input)
 
     def _unbound_turn(self, provider: Optional[str]) -> Optional[str]:
-        """Why a post-turn phase may not call a model for this turn, or None."""
         if not provider:
             return "provider_unknown"
         if provider in DEV_FALLBACK_PROVIDERS and not self.prefer_mock:
@@ -2091,27 +1923,12 @@ class SaiCore:
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
         provider: Optional[str] = None,
     ) -> dict[str, Any]:
-        """Knowledge Growth -> Personal World routing -> Domain formation +
-        placement, in that order — an existing semantic dependency, not an
-        arbitrary one: DomainFormationService.evaluate_turn cross-products
-        THIS turn's freshly-written domain signals against THIS turn's
-        newly-grown Knowledge, so growth must finish first.
-
-        Extracted verbatim from chat()'s own former inline body (WORLD-001E.2)
-        so both the synchronous default path (chat(async_cognition=False),
-        every existing caller) and CognitionWorker's background path call
-        the exact same code — behavior is identical either way, only the
-        TIMING relative to the HTTP response differs. Never raises: each
-        phase already contains its own failures (LIVING-003 / WORLD-001A's
-        established discipline) — an exception escaping this method would be
-        a bug in one of those phases, not an expected outcome here.
-        """
+        """Growth runs first: DomainFormationService.evaluate_turn pairs this turn's new domain
+        signals with this turn's new Knowledge. WORLD-001E.2: chat() and CognitionWorker
+        both call this. Each phase contains its own failures (LIVING-003, WORLD-001A)."""
         result: dict[str, Any] = {}
 
-        # LIVING-003: growth runs AFTER the answer is persisted, and its
-        # failure is a footnote rather than an error. The person already has a
-        # correct reply; losing it because knowledge extraction fell over
-        # would be the worst trade this product could make.
+        # LIVING-003: the answer is already persisted, so a growth failure must never cost the reply.
         outcome = self._turn_growth(
             thread_id=thread_id,
             run_id=run_id,
@@ -2125,8 +1942,7 @@ class SaiCore:
         if receipt is not None:
             result["growth_receipt"] = receipt
 
-        # WORLD-001A: same failure containment as growth above — the
-        # answer is already persisted, so a routing failure is a footnote.
+        # WORLD-001A: a routing failure must never cost the reply either.
         world_outcome = self._turn_world(
             WorldRouterInput(
                 workspace_id=self.workspace_id,
@@ -2139,18 +1955,14 @@ class SaiCore:
         )
         result["world"] = world_outcome.to_dict()
 
-        # WORLD-001B/C: consumes only THIS turn's freshly-written signals
-        # — never a history rescan. Same failure containment as above.
-        # `outcome.created` (WORLD-001C) is this SAME turn's newly grown
-        # Knowledge — the shared-run placement bridge (see
-        # DomainFormationService.evaluate_turn's own docstring).
+        # WORLD-001B/C: only this turn's new signals and Knowledge, never a history rescan.
         formation_result = self.domain_formation.evaluate_turn(
             world_outcome, run_id=run_id, knowledge_created=outcome.created
         )
         result["domain_formation"] = formation_result.to_dict()
         try:  # ADR-074: shadow only; this method never raises
             self.domain_formation.shadow_place(outcome.created, formation_result, run_id=run_id)
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
         return result
@@ -2163,15 +1975,8 @@ class SaiCore:
         thread = self.conversations.create_thread(
             workspace_id=self.workspace_id, title=title or "New conversation"
         )
-        # AUDIT-CORR-001-C F01: bind through the same canonical per-thread
-        # path every other entry point uses. This used to call
-        # `self.session.clear()` — mutating whichever thread's session was
-        # bound, i.e. the previous one — and then set active_thread_id
-        # without registering a session for the new thread. The next
-        # _sync_session_to_thread(new) therefore early-returned and left the
-        # PREVIOUS thread's session bound, so a request still in flight
-        # finalized into it and the new conversation's first prompt was
-        # assembled from another conversation's turns.
+        # AUDIT-CORR-001-C F01: clearing self.session here would empty the previous thread's
+        # session and leave it bound for the new thread's first prompt.
         self._sync_session_to_thread(thread.id)
         self._emit_state(RuntimeState.IDLE, event="thread_created")
         return thread.to_safe_dict()
@@ -2179,25 +1984,8 @@ class SaiCore:
     def list_threads(
         self, *, status: Optional[str] = None, limit: int = 50, include_empty: bool = False
     ) -> list[dict[str, Any]]:
-        """Conversations that actually contain something.
-
-        A thread with no messages is not a conversation the user had — it is
-        an artifact of something having called create_thread. Listing those
-        turns the history into a pile of identical "New conversation" rows,
-        so an empty thread stays out of the list until it has a first message
-        (the behaviour people expect from every other chat product).
-
-        `include_empty` exists for diagnostics; the UI never asks for it.
-        """
-        # Widen until the page is full or the store is exhausted.
-        #
-        # This used to over-fetch by a fixed 4x, which is a guess about how
-        # many empty threads sit in front of the real ones. Clicking "new
-        # conversation" without typing leaves an empty thread every time, so
-        # the guess fails exactly when someone uses the product normally — and
-        # then history silently drops conversations that exist. A latent
-        # version of this passed only because a test created everything inside
-        # one timestamp second.
+        """Threads with at least one message. `include_empty` is for diagnostics;
+        the UI never asks for it."""
         wanted = limit or 0
         fetch = max(wanted * 4, 20) if wanted else 0
         seen = 0
@@ -2213,8 +2001,6 @@ class SaiCore:
                 out.append({**t.to_safe_dict(), "message_count": count})
                 if wanted and len(out) >= wanted:
                     return out
-            # Page is short: either there is genuinely nothing more, or the
-            # window was too narrow to see past the empties.
             if not wanted or len(threads) <= seen or len(threads) < fetch:
                 return out
             seen = len(threads)
@@ -2253,7 +2039,7 @@ class SaiCore:
         thread = self._visible_thread(thread_id)
         if thread is None:
             return None
-        self.active_thread_id = None  # force a rebuild even if ids match
+        self.active_thread_id = None
         self._sync_session_to_thread(thread_id)
         return self.get_thread(thread_id)
 
@@ -2277,7 +2063,7 @@ class SaiCore:
         The rows stay on disk (append-only store, and learned memory may still
         cite this thread's run_ids), but every read path treats a DELETED
         thread as absent. If it was the open thread, the bounded session is
-        cleared too — the model must not keep talking about a conversation the
+        cleared too. The model must not keep talking about a conversation the
         user just deleted.
         """
         if self._visible_thread(thread_id) is None:
@@ -2292,8 +2078,6 @@ class SaiCore:
             self.session.clear()
             self.active_thread_id = None
         return updated.to_safe_dict()
-
-    # --- SAI-V4-PRODUCTION-M2: the person's highlights ---------------------
 
     def excerpt_view(self, exc: Any, labels: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """The stored row plus read-time-only fields: the filed concept's label
@@ -2340,7 +2124,6 @@ class SaiCore:
             if not excerpts_mod.quote_in_message(quote, message.content):
                 raise ExcerptError("quote_not_in_message")
         if via_capture:
-            # A capture token proves the paired extension, not a person filing or linking in Sai.
             filing, link_ids, basis = excerpts_mod.filing_for(None), [], "CAPTURE_TOKEN"
         else:
             link_ids = data.get("link_ids") or []
@@ -2381,19 +2164,13 @@ class SaiCore:
             "links": [{"excerpt_id": e.id, "quote": e.quote[:120]} for _, e in links[: excerpts_mod.MAX_SUGGESTED_LINKS]],
         }
 
-    # --- SAI-V4-PRODUCTION-M4: Daily Sync (ADR-065) ------------------------
-
     def _daily_projects(self) -> list[Any]:
-        """Active PROJECT items the person stands behind: DECLARED, or a
-        CONFIRMED inference whose confirmation still holds."""
         return [i for i in self.personal_context.list_by_category("PROJECT", workspace_id=self.workspace_id,
                                                                   limit=10_000)
                 if i.origin == "DECLARED" or (i.lifecycle == "CONFIRMED" and not i.needs_reconfirmation)]
 
     def _daily_source(self, kind: str, ref: str) -> Any:
-        """The eligible PROJECT item or ACTIVE highlight of this workspace, else None."""
         if kind == "PROJECT":
-            # An edit archives the item and creates a successor (`supersedes`): follow it to the live one.
             succ = {i.supersedes: i.id for i in self.personal_context.list_by_category(
                 "PROJECT", workspace_id=self.workspace_id, active_only=False, limit=10**9) if i.supersedes}
             seen = {ref}
@@ -2429,7 +2206,7 @@ class SaiCore:
         plan = self.daily.save_plan(self.workspace_id, day, items=items, status=status,
                                     expected_revision=data.get("expected_revision"))
         if plan.status == "CONFIRMED" and (stored is None or stored.status != "CONFIRMED"):
-            self.note_event(plan.id, RuntimeEventType.DAILY_PLAN_CONFIRMED)  # a later edit is not a new confirmation
+            self.note_event(plan.id, RuntimeEventType.DAILY_PLAN_CONFIRMED)
         return {"plan": plan.to_dict()}
 
     def set_daily_item_done(self, day: str, item_id: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -2452,31 +2229,26 @@ class SaiCore:
                                         expected_revision=data.get("expected_revision"),
                                         record_learned=lambda rid, text: self.record_review_outcome(rid, text).id)
         if review.revision == 1:
-            self.note_event(review.id, RuntimeEventType.DAILY_REVIEW_SAVED)  # edits keep the first save's event
+            self.note_event(review.id, RuntimeEventType.DAILY_REVIEW_SAVED)
         try:
             inferences, pending = self._recompute_daily_inferences(), False
         except PersistenceError:
-            inferences, pending = [], True  # the review is stored; the observations wait for the next review
+            inferences, pending = [], True
         return {"review": review.to_dict(), "inferences": inferences, "inferences_pending": pending}
 
     def _recompute_daily_inferences(self) -> list[dict[str, Any]]:
-        """Write or refresh at most two observations as INFERRED CANDIDATE
-        Personal Context items. One the person confirmed, edited, rejected or
-        deleted is never written again."""
         ws, pc = self.workspace_id, self.personal_context
         plans = {p.date: p for p in self.daily.list_plans(ws)}
         out = []
         for obs in daily_mod.observations(self.daily.list_reviews(ws), plans):
             meta = {"inference_key": obs["inference_key"], "sources": obs["sources"], "counts": obs["counts"],
                     "inferred_by": "daily_sync"}
-            # One lock: two review saves at once must not create two versions of one observation.
             with _INFERENCE_LOCK:
                 versions = pc.with_inference_key(ws, obs["inference_key"])
                 if not versions:
                     item = pc.create(category="PROFILE", title=obs["title"], content=obs["content"], origin="INFERRED",
                                      provenance="future_inference_proposal", workspace_id=ws, metadata=meta)
                 elif len(versions) == 1 and (versions[0].content, versions[0].metadata) == (obs["content"], meta):
-                    # Unchanged: report it only while it is still live (a deleted or rejected one stays gone).
                     live = versions[0].status == "active" and versions[0].lifecycle != "REJECTED"
                     item = versions[0] if live else None
                 elif len(versions) == 1:
@@ -2513,8 +2285,6 @@ class SaiCore:
         today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
         return {"since": min(days).isoformat() if days else None, "today": today.isoformat(),
                 "conversations": len(threads)}
-
-    # --- SAI-V4-PRODUCTION-M6b: growth loop (ADR-068) -----------------------
 
     def memory_list(self, *, kind: Optional[str], status: Optional[str], limit: int) -> list[dict[str, Any]]:
         """N1: read-only, this Workspace, newest first, bounded content."""
@@ -2599,7 +2369,6 @@ class SaiCore:
         plan = self.daily.get_plan(self.workspace_id, day)
         items = plan.items if plan else []
         refs = {i["source"].get("ref") for i in items if i["source"].get("kind") == "EXCERPT"}
-        # The word-overlap link only reaches today's plan items and projects active in the last 30 days.
         projects = daily_mod.active_projects(self._daily_projects(), now=_utcnow(), limit=10_000)
         texts = [i["text"] for i in items] + [f"{p.title} {p.content}" for p in projects]
         return daily_mod.pick_recall(highlights, day=daily_mod.parse_date(day), last_recalled=last,
@@ -2656,8 +2425,6 @@ class SaiCore:
         review = self.daily.save_recall(self.workspace_id, day, exc.id, answer)
         return {"recall": {"recall_id": exc.id, "answer": answer}, "review": review.to_dict() if review else None}
 
-    # --- SAI-V4-PRODUCTION-M6b: Skills (ADR-068) ---------------------------
-
     def _confirmed_pattern(self, pattern_id: Any) -> Any:
         rec = self.memory.get(pattern_id) if isinstance(pattern_id, str) else None
         if rec is None or rec.kind != "PATTERN" or not self._owns(rec.workspace_id):
@@ -2706,10 +2473,8 @@ class SaiCore:
         return skills_mod.trial_cases(sk, self.memory.list_by_kind("CASE", workspace_id=self.workspace_id,
                                                                     limit=100_000))
 
-    # --- PHASE2: cognitive surfaces for the UI ----------------------------
-
     def attention_summary(self) -> dict[str, Any]:
-        """Counts only — enough for a badge, not an attention centre."""
+        """Counts only, enough for a badge, not an attention centre."""
         proposals = self.proposals.list_by_status(
             "PROPOSED", workspace_id=self.workspace_id, limit=200
         )
@@ -2722,8 +2487,7 @@ class SaiCore:
         }
 
     def cognitive_home_state(self) -> dict[str, Any]:
-        """One neutral seam for future Home/Core UI, so it doesn't have to
-        fish across unrelated APIs. Counts and safe refs only."""
+        """One seam for the Home and Core UI. Counts and safe refs only."""
         last_run_id = self.last_run.run_id if self.last_run else None
         summary = self.events.run_summary(last_run_id) if last_run_id else {}
         derived = self._derive_core_status(last_run_id)
@@ -2758,7 +2522,7 @@ class SaiCore:
         evidence_case_ids: list[str],
         metadata: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
-        """MVP-004 §10 — explicit, minimal seam. Never invoked automatically."""
+        """MVP-004 §10, explicit, minimal seam. Never invoked automatically."""
         record = learning.create_procedure_candidate(
             memory=self.memory,
             workspace_id=self.workspace_id,
@@ -2769,8 +2533,6 @@ class SaiCore:
         )
         return record.to_safe_dict()
 
-    # --- MVP-005: Self Review -> evidence-based Adjustment Proposal --------
-
     def run_self_review(
         self,
         *,
@@ -2778,7 +2540,7 @@ class SaiCore:
         outcome_ids: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """Deterministic, trust-gated Self Review. Never mutates source code,
-        config, ModelRouter, Personal Context, or Knowledge — see
+        config, ModelRouter, Personal Context, or Knowledge, see
         sai.runtime.self_review module docstring. Proposal, not execution."""
         run_ids: list[str] = list(source_run_ids or [])
         for rid in run_ids:
@@ -2825,11 +2587,11 @@ class SaiCore:
         return _proposal_view(record) if record and record.workspace_id == self.workspace_id else None
 
     def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
-        """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
+        """MVP-005 §14/§15, the only allowed transition (APPROVED/REJECTED).
         Raises KeyError (not found) / ValueError (bad status, including
-        APPLIED — that requires a future executor system, not this seam)."""
+        APPLIED, that requires a future executor system, not this seam)."""
         existing = self.proposals.get(proposal_id)
-        if existing is None:  # missing and foreign answer before the status is validated
+        if existing is None:
             raise KeyError(proposal_id)
         self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
         record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)

@@ -19,11 +19,8 @@ export async function quoteHash(quote: string): Promise<string> {
 
 const isWs = (ch: string) => /\s/.test(ch)
 
-/** The text a citation chip draws ("[5]"): not part of what was said, and the
- *  runtime drops it too. Ignored when locating a quote, like whitespace. */
 const CHIP = /\[\d{1,3}\]/g
 
-/** For each code unit of text: is it whitespace or chip text? */
 function ignored(text: string): boolean[] {
   const out = Array.from({ length: text.length }, (_, i) => isWs(text[i]))
   for (const m of text.matchAll(CHIP)) out.fill(true, m.index, m.index + m[0].length)
@@ -63,7 +60,6 @@ export function locateQuote(text: string, quote: string, start?: number, end?: n
   return at < 0 ? null : { start: map[at], end: map[at + needle.length - 1] + 1 }
 }
 
-/** Page decorations inside a message body that are not what was said. */
 const DECORATION = '.sai-cite, button, [aria-hidden="true"]'
 const BLOCK = /^(P|LI|H[1-6]|BLOCKQUOTE|PRE|TR|TD|TH|DIV|UL|OL|TABLE|DT|DD)$/
 
@@ -116,7 +112,6 @@ export function matchServerIds(local: ConversationMessage[], server: Conversatio
   return out
 }
 
-// ── DOM helpers (browser only) ──
 
 function textNodes(root: Node): Text[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -145,10 +140,8 @@ export function rangeFor(root: Node, start: number, end: number): Range | null {
   return r
 }
 
-// ── Live anchors: where a sticky note's mark is now (chat and video) ──
 
 const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
-/** A Range's rect now (its line `i` when given), or null once its text has left the page. */
 const rangeRect = (r: Range | undefined, i = -1) => (r && !r.collapsed && r.startContainer.isConnected ? (r.getClientRects()[i] ?? r.getBoundingClientRect()) : null)
 /** Follows a Range; `get` is re-read each time, so a repainted mark keeps working. `body` selects the element whose reflow moves it. */
 export const followRange = (get: () => Range | undefined, body: string, i = -1): LiveAnchor => {

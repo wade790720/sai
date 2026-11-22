@@ -16,19 +16,19 @@ Maintained source for verifying user-facing Sai behavior. Read this index, then 
 - Prefer role + accessible name over CSS or coordinates.
 - Treat commands as literal.
 - Browser actions: Playwright against `http://127.0.0.1:$VERIFY_UI_PORT`.
-- After mutations, restore disposable state or rely on temp `SAI_ROOT` deletion at cleanup — keep proof artifacts.
+- After mutations, restore disposable state or rely on temp `SAI_ROOT` deletion at cleanup, keep proof artifacts.
 
 ## Proof and skip reporting
 
 - Capture action + resulting state (ARIA + screenshot).
 - Mutation proof includes a second view of the stored/visible value.
 - Record feature ID and entry point in `meta.json`.
-- An unreachable entry point is a failure with the unmet precondition — do not claim another path verified it.
+- An unreachable entry point is a failure with the unmet precondition, do not claim another path verified it.
 
 ## Features
 
-- [Ask on home](./ask-on-home.md) — home textbox → answer panel → full chat rename/delete path.
-- [Dock and legacy routes](./dock-and-legacy-routes.md) — main navigation + `/next` and retired routes.
-- [Knowledge view](./knowledge-view.md) — Knowledge dock → Map / Library tabs.
-- [Search palette](./search-palette.md) — Ctrl+K / Search dock.
-- [Settings surface](./settings-surface.md) — Settings dock sections without paid provider calls.
+- [Ask on home](./ask-on-home.md): home textbox → answer panel → full chat rename/delete path.
+- [Dock and legacy routes](./dock-and-legacy-routes.md): main navigation + `/next` and retired routes.
+- [Knowledge view](./knowledge-view.md): Knowledge dock → Map / Library tabs.
+- [Search palette](./search-palette.md): Ctrl+K / Search dock.
+- [Settings surface](./settings-surface.md): Settings dock sections without paid provider calls.

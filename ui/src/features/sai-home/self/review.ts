@@ -1,7 +1,6 @@
 import { runtimeClaimAct, type ClaimAction, type SelfDocItem, type SelfDocument } from '../../../lib/runtimeApi'
 import { loadSelfModel, SELF_CATEGORIES } from './claims'
 
-/** PC-REVIEW-001: the simple review screen for Personal Context candidates. */
 export type ReviewGroup = { category: string; items: SelfDocItem[] }
 
 /** CANDIDATE items only, in the document's category order; empty categories are left out. */
@@ -34,7 +33,6 @@ export function claimsSource(): ReviewSource {
       return SELF_CATEGORIES
         .map((category) => ({
           category,
-          // The claim's text is the statement; the item gives its evidence and dates.
           items: statements.filter((s) => s.category === category && s.item).map((s) => ({ ...s.item!, id: s.claim.id, title: s.claim.text, content: s.claim.text })),
         }))
         .filter((g) => g.items.length > 0)

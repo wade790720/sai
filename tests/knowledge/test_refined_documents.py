@@ -55,7 +55,7 @@ class Router:
         for sid, chapter, text in usable:
             quote = "this quote is not in the source at all" if self.bad_quote else text[:60]
             claim = text + " It took 99 hours." if self.bad_figure else text
-            if self.bad_quote:  # reworded too: a verbatim span of the segment would need no quote
+            if self.bad_quote:
                 claim = "In short, " + claim
             cite = [{"segment_id": sid, "quote": quote}]
             if not sections or sections[-1]["heading"] != (chapter or "Part"):
@@ -159,7 +159,6 @@ def test_partial_rerun_skips_answered_windows(tmp_path: Path):
     before = len(again.calls)
     second = refine.respond(library, again, ("mock", "mock-a"), sid, _consent(library, again, sid))
     assert second["ok"] and not second.get("partial")
-    # Only the failed window is resent; cached windows do not call the model.
     assert len(again.calls) == before + len(first["windows_failed"])
     assert all(phase.startswith("window:") for phase in answered)
 
@@ -175,7 +174,7 @@ def test_source_change_marks_stale_without_rewrite(tmp_path: Path):
     def forged(source_id: str):
         return None if real_hash(source_id) is None else "deadbeef" * 8
 
-    library.content_hash = forged  # type: ignore[method-assign]
+    library.content_hash = forged
     saved = refine.saved(library, sid)
     assert saved and saved["stale"] is True and saved["stale_reason"] == "source_changed"
     assert saved["id"] == first["id"]
@@ -218,7 +217,6 @@ def test_refined_is_not_written_as_knowledge(tmp_path: Path):
     library, _service, sid = _source(tmp_path, SHORT)
     router = Router()
     refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
-    # The refine store is its own file; shelves and knowledge paths stay empty of refined rows.
     text = refine.store_file(library).read_text(encoding="utf-8")
     assert '"type": "result"' in text
     shelves = Path(library.file).read_text(encoding="utf-8")
@@ -239,7 +237,6 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "refine"
 
 
 class NoCallRouter:
-    """Fails the test if any model is called."""
 
     providers = {"mock": SimpleNamespace(model="mock-a")}
 
@@ -270,7 +267,6 @@ def test_gate_skips_a_finished_document_without_any_model_call(tmp_path: Path):
     assert shown["outline"] and all(segs[o["segment_id"]]["heading"] == o["text"] for o in shown["outline"])
     got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert got["ok"] and got["mode"] == "skipped" and got["calls"] == [] and got["outline"] == shown["outline"]
-    # The skip is kept as its own 不需提煉 draft, so the region count reads it as refined.
     kept = refine.saved(library, sid)
     assert kept["mode"] == refine.AS_IS and not kept["stale"] and got["refined_id"] == kept["id"]
     again = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
@@ -284,7 +280,7 @@ def test_override_runs_refine_with_the_normal_call_count(tmp_path: Path):
     shown = refine.preview(library, router, ("mock", "mock-a"), sid, override=True)
     assert shown["mode"] == "rebuild" and shown["calls"] == shown["windows"] >= 1
     body = _override(library, router, sid)
-    del body["consent"]["override"]  # no 「仍要提煉」: the gate's default holds
+    del body["consent"]["override"]
     assert refine.respond(library, router, ("mock", "mock-a"), sid, body)["mode"] == "skipped"
     assert router.calls == []
     got = refine.respond(library, router, ("mock", "mock-a"), sid, _override(library, router, sid))
@@ -293,7 +289,6 @@ def test_override_runs_refine_with_the_normal_call_count(tmp_path: Path):
 
 
 def test_draft_never_has_fewer_headings_lists_or_tables_than_its_source(tmp_path: Path):
-    # The mock writes only paragraphs: every source list and table must be carried as a cited copy.
     library, sid = _fixture(tmp_path, "finished_guide.md")
     router = Router(omit_last=False)
     got = refine.respond(library, router, ("mock", "mock-a"), sid, _override(library, router, sid))
@@ -314,7 +309,6 @@ def test_key_points_need_three_passing_citations(tmp_path: Path):
     got = refine.respond(library, Router(points=3), ("mock", "mock-a"), sid, _consent(library, Router(), sid))
     assert 3 <= got["counts"]["key_points"] <= 5
     assert all(p["citations"] and p["label"] == "ok" for p in got["key_points"])
-    # Two lists in the source: both kept, as carried copies when the model wrote prose.
     assert got["structure"]["draft"]["lists"] >= got["structure"]["source"]["lists"] == 2
     library2, sid2 = _fixture(tmp_path / "few", "loose_notes.md")
     few = refine.respond(library2, Router(points=2), ("mock", "mock-a"), sid2, _consent(library2, Router(), sid2))
@@ -392,18 +386,18 @@ def test_a_number_keeps_the_character_after_it_and_its_currency_sign():
     def label(claim: str) -> str:
         return refine._checked(claim, cite, set(by_id), by_id)["label"]
 
-    assert label("營地費用 7200 元，由宗翰先墊。") == "SUPPORTED"  # same unit, space folded
+    assert label("營地費用 7200 元，由宗翰先墊。") == "SUPPORTED"
     assert label("營地費用 7200元。") == "SUPPORTED"
-    assert label("營地費用 7200美元。") == "INSUFFICIENT"  # a unit no list holds
+    assert label("營地費用 7200美元。") == "INSUFFICIENT"
     assert label("營地費用 7200人。") == "INSUFFICIENT"
-    assert label("訂了 3 箱。") == "INSUFFICIENT"  # 盒 became 箱
-    assert label("共 15 人報名。") == "SUPPORTED"  # 15 人 and 15人 are the same
-    assert label("共15報名。") == "INSUFFICIENT"  # a dropped unit
-    assert label("營收成長了15。") == "INSUFFICIENT"  # a dropped percent sign
-    assert label("報名的有 5 人。") == "INSUFFICIENT"  # 15 became 5
-    assert label("備註是 42。") == "SUPPORTED"  # a bare number stays bare
-    assert label("報價 $30。") == "INSUFFICIENT"  # US$ became $
-    assert label("共１２０５位。") == "SUPPORTED"  # full-width digits, thousands comma folded
+    assert label("訂了 3 箱。") == "INSUFFICIENT"
+    assert label("共 15 人報名。") == "SUPPORTED"
+    assert label("共15報名。") == "INSUFFICIENT"
+    assert label("營收成長了15。") == "INSUFFICIENT"
+    assert label("報名的有 5 人。") == "INSUFFICIENT"
+    assert label("備註是 42。") == "SUPPORTED"
+    assert label("報價 $30。") == "INSUFFICIENT"
+    assert label("共１２０５位。") == "SUPPORTED"
 
 
 def test_a_number_at_a_sentence_end_matches_a_source_number_followed_by_a_word():
@@ -413,9 +407,9 @@ def test_a_number_at_a_sentence_end_matches_a_source_number_followed_by_a_word()
     def label(claim: str) -> str:
         return refine._checked(claim, cite, set(by_id), by_id)["label"]
 
-    assert label("怡君先轉了 600。") == "SUPPORTED"  # the source has a word after 600, not a unit
-    assert label("怡君先轉了 600 元。") == "INSUFFICIENT"  # a unit the source does not write
-    assert label("好市多 3480 由雅婷付。") == "INSUFFICIENT"  # two different words after it: stays strict
+    assert label("怡君先轉了 600。") == "SUPPORTED"
+    assert label("怡君先轉了 600 元。") == "INSUFFICIENT"
+    assert label("好市多 3480 由雅婷付。") == "INSUFFICIENT"
 
 
 @pytest.mark.parametrize("source, claim", [

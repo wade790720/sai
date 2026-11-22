@@ -1,10 +1,10 @@
 """What of a source's location may leave the runtime (SEC-SOURCE-PATH-001).
 
 Inside Sai a local Knowledge source keeps its exact path (Source.uri, stored
-messages) — that is provenance. Outside, over HTTP, a location is either a
+messages). That is provenance. Outside, over HTTP, a location is either a
 real web link a browser may open, or nothing: `url` is http(s) with a host,
-else None. An allowlist, not a denylist, so every local form — Windows,
-POSIX, UNC, file:, percent-encoded, relative, ~ — and every other scheme
+else None. An allowlist, not a denylist, so every local form, Windows,
+POSIX, UNC, file:, percent-encoded, relative, ~, and every other scheme
 (javascript:, data:, smb:…) falls out the same way.
 
 `outward()` is applied once, at the HTTP serialization boundary, so records

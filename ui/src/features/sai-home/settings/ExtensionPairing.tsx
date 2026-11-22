@@ -28,7 +28,6 @@ export function ExtensionPairing() {
   ), [])
   useEffect(() => { void read() }, [read])
 
-  // While a code is shown: count down each second, and check every 3 s whether the extension used it.
   useEffect(() => {
     if (!code) return
     const tick = window.setInterval(() => setNow(Date.now()), 1000)

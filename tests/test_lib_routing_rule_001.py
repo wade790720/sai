@@ -1,4 +1,4 @@
-"""LIB-ROUTING-RULE-001 — library uses resolve via routing_rules.library (qwen first).
+"""LIB-ROUTING-RULE-001: library uses resolve via routing_rules.library (qwen first).
 
 Synthetic providers only: no network, no keys, no paid calls.
 Callers: pytest only. No production importer. No data-file schema.
@@ -30,8 +30,6 @@ def _router_with(monkeypatch, configured: tuple[str, ...]) -> ModelRouter:
     keyed = set(configured)
     for name in router.providers:
         if name != "mock":
-            # Stub available too: openai-compatible available() probes the
-            # network once configured() is True (sandbox refuses egress).
             monkeypatch.setattr(
                 router.providers[name], "configured", lambda _n=name: _n in keyed, raising=False,
             )
@@ -45,7 +43,6 @@ def test_library_rule_order_in_config() -> None:
     rules = ModelRouter().config.get("routing_rules") or {}
     # PROVIDERS-FREE-TIER-001 (ADR-091): the free-tier slots follow qwen.
     assert rules["library"] == ["qwen", "cerebras", "nvidia", "groq", "kimi", "openai", "anthropic"]
-    # chat / knowledge_extraction unchanged
     assert rules["default"][0:5] == ["anthropic", "openai", "kimi", "groq", "qwen"]
     assert rules["knowledge_extraction"] == ["anthropic", "openai", "kimi", "qwen", "mock"]
     assert CAPABILITY_ROUTES[Capability.GENERAL.value][0:5] == [
@@ -67,7 +64,6 @@ def test_library_purposes_map_to_library_rule() -> None:
 def test_qwen_and_groq_keyed_library_preview_picks_qwen(tmp_path: Path, monkeypatch) -> None:
     library, *_ = _setup(tmp_path, FILES)
     router = _router_with(monkeypatch, ("qwen", "groq", "openai", "anthropic", "kimi"))
-    # Chat / GENERAL still prefers anthropic when keyed.
     assert router.active_answer_route()["provider"] == "anthropic"
     assert router.active_answer_route(task_type="library")["provider"] == "qwen"
     assert LibraryReorg(library, router=router).preview()["provider"] == "qwen"
@@ -95,7 +91,6 @@ def test_chat_default_order_unchanged_when_library_prefers_qwen(monkeypatch) -> 
     router = _router_with(monkeypatch, ("qwen", "groq", "openai", "anthropic", "kimi"))
     assert router.active_answer_route()["provider"] == "anthropic"
     assert router.predicted_answer_route()["provider"] == "anthropic"
-    # eligible chat / knowledge_extraction still lead with anthropic
     assert router.eligible_providers(task_type="default")[0] == "anthropic"
     assert router.eligible_providers(task_type="knowledge_extraction")[0] == "anthropic"
     assert router.eligible_providers(task_type="library")[0] == "qwen"

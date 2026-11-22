@@ -1,4 +1,4 @@
-"""SEC-HTTP-CONNECTION-CLOSE-001 — a response that declares `Connection: close`
+"""SEC-HTTP-CONNECTION-CLOSE-001, a response that declares `Connection: close`
 ends the connection: no later pipelined request is parsed or dispatched.
 
 Root cause (before the fix): the stdlib `send_error` (501 unsupported method,
@@ -247,9 +247,6 @@ def test_in_memory_mixed_pipeline_stops_at_close(monkeypatch, tmp_path, wire) ->
     assert _marker_count(core) == 0
 
 
-# -- Unchanged behaviour ------------------------------------------------------
-
-
 def test_tcp_legit_keepalive_pipeline(server, wire) -> None:
     core, port = server
     conns = _tcp(port, _GET + _inner_post() + _GET, wire)
@@ -296,12 +293,6 @@ def test_tcp_incomplete_body_then_eof_no_side_effect(server, wire) -> None:
     assert _marker_count(core) == 0
     assert _dispatches(wire) == ["do_POST /v1/context"], wire
 
-
-# -- Outgoing Connection header forms (Independent Work review, 2026-10-14) ---
-#
-# Today every response says exactly "close" or "keep-alive". These tests inject
-# other forms of the outgoing header to prove the latch is a token check, not
-# an exact-string check.
 
 CLOSE_FORMS = {
     "trailing_space": ["close "],
@@ -377,7 +368,6 @@ def test_header_name_is_case_insensitive_and_latch_is_sticky(keyword) -> None:
     assert other._force_close is False
 
 
-# SAI-487: an unhandled exception in a route answers a JSON 500, logs, and closes; before, the socket just dropped.
 _LEAK = "C:/Users/someone/private-note.md"
 
 

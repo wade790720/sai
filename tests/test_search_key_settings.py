@@ -51,9 +51,9 @@ def test_without_a_key_no_search_leaves_the_computer(env: Path, tavily) -> None:
     adapter, calls = tavily
     core = _core(env / "core", brave=adapter, config=CFG)
     assert core.search_status()["key_configured"] is False and core.search_status()["available"] is False
-    _go(core, consent=GRANT)  # research search, per-run grant
+    _go(core, consent=GRANT)
     assert _run(core)["search"]["refused"] == "NOT_CONFIGURED"
-    assert core.set_standing_consent(True)[0] == "NOT_CONFIGURED"  # automatic search
+    assert core.set_standing_consent(True)[0] == "NOT_CONFIGURED"
     assert adapter.search("anything").error_code == "NOT_CONFIGURED"
     assert calls == []
 
@@ -65,8 +65,8 @@ def test_saved_key_applies_at_once_and_removal_turns_search_off(env: Path, tavil
     result = save_keys({"tavily": KEY})
     assert result["written"] == ["tavily"]
     assert f"TAVILY_API_KEY={KEY}" in (env / ".env.local").read_text(encoding="utf-8")
-    assert KEY not in json.dumps(scrub_secrets(result))  # the response the UI gets
-    assert core.search_status()["key_configured"] is True  # same core, no restart
+    assert KEY not in json.dumps(scrub_secrets(result))
+    assert core.search_status()["key_configured"] is True
     assert KEY not in json.dumps(core.search_status())
 
     assert remove_keys(["tavily"]) == ["tavily"]
@@ -109,4 +109,4 @@ def test_http_save_then_remove_never_returns_the_key(env: Path) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
-        srv.reset_core()  # stops the process-wide worker the handler started
+        srv.reset_core()

@@ -1,4 +1,4 @@
-"""Sai doctor — non-fatal environment checks."""
+"""Sai doctor: non-fatal environment checks."""
 
 from __future__ import annotations
 
@@ -21,19 +21,15 @@ def run_doctor() -> dict[str, Any]:
     checks: list[dict[str, str]] = []
     root = get_sai_root()
 
-    # Python
     checks.append(_check("Python", "ok", sys.version.split()[0]))
 
-    # Git
     git = shutil.which("git")
     checks.append(_check("Git", "ok" if git else "warn", git or "not found"))
 
-    # Hermes — out of scope for v0.1 (ignore / do not block)
     checks.append(
         _check("Hermes", "warn", "ignored for v0.1 - out of scope, not a blocker")
     )
 
-    # Project directories
     required = [
         root / "config",
         root / "sai",
@@ -52,14 +48,12 @@ def run_doctor() -> dict[str, Any]:
         )
     )
 
-    # Permissions config
     try:
         perms = load_permissions_config()
         checks.append(_check("Permissions", "ok" if perms else "warn", "loaded" if perms else "empty"))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("Permissions", "fail", str(exc)))
 
-    # SQLite
     try:
         db = root / "data" / "memory" / "sai_memory.db"
         db.parent.mkdir(parents=True, exist_ok=True)
@@ -67,10 +61,9 @@ def run_doctor() -> dict[str, Any]:
         conn.execute("SELECT 1")
         conn.close()
         checks.append(_check("SQLite", "ok", str(db)))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("SQLite", "fail", str(exc)))
 
-    # Active window
     try:
         from sai.perception.windows import get_active_window
 
@@ -85,10 +78,9 @@ def run_doctor() -> dict[str, Any]:
                     f"{win.process_name} | {win.title[:60]}",
                 )
             )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("Active window", "fail", str(exc)))
 
-    # Screen capture
     try:
         from sai.perception.screen import capture_screen
 
@@ -96,10 +88,9 @@ def run_doctor() -> dict[str, Any]:
         checks.append(
             _check("Screen capture", "ok" if cap.ok else "warn", cap.path or cap.error or "")
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("Screen capture", "warn", str(exc)))
 
-    # LOL API
     try:
         from sai.perception.api import fetch_lol_live_client_data, summarize_lol_data
 
@@ -116,10 +107,9 @@ def run_doctor() -> dict[str, Any]:
                     f"unavailable (fallback={src}): {data.get('_error', '')}",
                 )
             )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("LOL API", "warn", str(exc)))
 
-    # Local model endpoint
     try:
         from sai.models import ModelRouter
 
@@ -136,16 +126,14 @@ def run_doctor() -> dict[str, Any]:
                     local.get("error") or "not reachable — mock fallback active",
                 )
             )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("Local model endpoint", "warn", str(exc)))
 
-    # Env vars (presence only — never print values)
     env_notes = []
     for key in ("SAI_ROOT", "SAI_LOCAL_BASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         env_notes.append(f"{key}={'set' if os.environ.get(key) else 'unset'}")
     checks.append(_check("Environment variables", "ok", "; ".join(env_notes)))
 
-    # Cloud provider configuration (no live smoke in doctor)
     try:
         from sai.models import ModelRouter
 
@@ -159,10 +147,9 @@ def run_doctor() -> dict[str, Any]:
                 checks.append(_check(f"Provider {name}", "ok", f"configured model={getattr(p, 'model', '?')}"))
             else:
                 checks.append(_check(f"Provider {name}", "warn", "NOT_CONFIGURED"))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("Cloud providers", "warn", str(exc)))
 
-    # Config load
     try:
         cfg = load_sai_config()
         models = load_models_config()
@@ -173,7 +160,7 @@ def run_doctor() -> dict[str, Any]:
                 f"sai.yaml keys={len(cfg)} models.yaml keys={len(models)}",
             )
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         checks.append(_check("Config files", "fail", str(exc)))
 
     fails = sum(1 for c in checks if c["status"] == "fail")

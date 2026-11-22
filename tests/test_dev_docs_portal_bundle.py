@@ -78,7 +78,6 @@ def test_markdown_headings_skip_fences_and_match_the_ui_outline():
     ]
 
 
-# Product names and version numbers (v1) may stay in Latin letters; every other nav word is Chinese.
 _NAV_PRODUCT_NAMES = ("Sai", "Google Drive")
 
 

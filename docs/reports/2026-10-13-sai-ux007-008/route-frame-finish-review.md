@@ -2,7 +2,7 @@
 
 disposition: fix
 
-# Cross-route frame regression — fresh finish review
+# Cross-route frame regression: fresh finish review
 
 Scope: the user's reported rail/sidebar compression when navigating Home → Knowledge → Docs → Settings → Home, and the shared frame cascade affected by its repair. This is a fresh evidence review, not a new whole-page score, Owner acceptance, or FINAL PASS. No UI edits, recaptures, or second detector were performed by this reviewer.
 
@@ -40,7 +40,7 @@ Disposition **fix** for one remaining shared-header cascade defect. The reported
 
 disposition: ship
 
-# Bounded verdict — shared-header language cascade
+# Bounded verdict: shared-header language cascade
 
 This verdict addresses only the remaining language-control finding in `route-frame-finish-review.md`. That original report is preserved. No new defect hunt, detector, browser run, UI edit, or whole-page scoring was performed. Ship means the reviewed frame correction is resolved; it does not confer Owner acceptance, FINAL PASS, or certification of all SAI-UX-007/008 behavior.
 
@@ -48,6 +48,6 @@ This verdict addresses only the remaining language-control finding in `route-fra
 
 Opened the ten final built-UI screenshots comprising full Home → Knowledge → Docs → Settings → Home sequences at 1790px zh-TW and 390px en (`evidence/route-frame-final-production/1790-zh-TW-1.png` through `-5.png`, and `390-en-1.png` through `-5.png`). Every header has the intended borderless language group and violet active button, including return Home. Settings' in-content language group retains its own treatment. The header again matches the borderless violet treatment in the user's original Home image, rather than the bordered teal/gray intermediate repair. The roomy rail and full-width mobile dock remain intact throughout these sequences.
 
-Read `route-frame-final-dev/result.json` and `route-frame-final-production/result.json`: both report PASS for all six contexts and 30 real-click steps, preserving desktop 72px rail / 56×58px links / 64px topbar and mobile 390×66px dock / 64×54px links / 60px topbar. Executor additionally supplies six-context end-frame computed language evidence: border 0, padding 0, active background `rgb(36, 35, 53)` and text `rgb(195, 184, 255)`; this is supplied evidence, not a measurement performed by this reviewer. The reported 1.54s successful post-fix build is likewise executor evidence.
+Read `route-frame-final-dev/result.json` and `route-frame-final-production/result.json`: both report PASS for all six contexts and 30 real-click steps, preserving desktop 72px rail / 56×58px links / 64px topbar and mobile 390×66px dock / 64×54px links / 60px topbar. Executor also supplies six-context end-frame computed language evidence: border 0, padding 0, active background `rgb(36, 35, 53)` and text `rgb(195, 184, 255)`; this is supplied evidence, not a measurement performed by this reviewer. The reported 1.54s successful post-fix build is likewise executor evidence.
 
 No further material fix remains in the named language finding. The earlier rail/dock resolution survives this bounded confirmation. Evidence limits remain: API responses are explicitly MOCK, mobile is viewport emulation, reduced motion is enabled, and this pass does not establish live Runtime/provider behavior, scene readiness, normal-motion timing, physical-phone behavior, or comprehensive accessibility coverage.

@@ -9,7 +9,7 @@ never reaches mock.
 
 JOB-RETRY-TIMEOUT-001: timeout / 5xx / disconnect may already have been billed. The
 walk stops (they are not CHAIN_SWITCH). A later retry of the same job must wait for
-the next round after cooldown — see may_have_been_served / next_round_not_before —
+the next round after cooldown, see may_have_been_served / next_round_not_before,
 and must never hop to the next model while the timed-out route is still cooling.
 """
 
@@ -50,16 +50,14 @@ def routing_task_type(task_type: str) -> str:
     """Map a library purpose onto the shared `library` routing rule; leave others alone."""
     return LIBRARY_ROUTE if task_type in LIBRARY_USES else task_type
 
-#: The request may already have been served — stop; next round after cooldown, no model hop.
-#: Same set ModelRouter / route_health treat as transient (TIMEOUT, NETWORK, PROVIDER_ERROR).
+#: The request may already have been served, stop; next round after cooldown, no model hop.
 MAY_HAVE_BEEN_SERVED = frozenset({
     ProviderErrorCode.TIMEOUT.value,
     ProviderErrorCode.NETWORK.value,
     ProviderErrorCode.PROVIDER_ERROR.value,
 })
 
-#: Match route_health._TRANSIENT for TIMEOUT/NETWORK/PROVIDER_ERROR — shared next-round wait.
-_NEXT_ROUND_WAIT = (15, 120)  # base, cap — seconds; exponential on consecutive failures
+_NEXT_ROUND_WAIT = (15, 120)
 
 
 def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optional[str], Optional[str]]:
@@ -90,7 +88,7 @@ def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optio
         if found and found.get("provider"):
             return str(found["provider"]), (str(found["model"]) if found.get("model") else None)
         if any(n != "mock" for n in names):
-            return None, None  # network engines exist, none can answer now
+            return None, None
         break
     if not names:
         return None, None
@@ -121,7 +119,7 @@ def switches(response: Any) -> bool:
 
     Only a refusal-before-answer (CHAIN_SWITCH), including a cooldown whose last
     error was one of those. A cooldown left by TIMEOUT / NETWORK / PROVIDER_ERROR
-    does not switch — that earlier request may already have been served
+    does not switch. That earlier request may already have been served
     (JOB-RETRY-TIMEOUT-001); the caller waits for the next round instead.
     """
     return getattr(response, "error_code", None) in CHAIN_SWITCH
@@ -132,7 +130,6 @@ def may_have_been_served(code_or_text: Optional[str]) -> bool:
 
     Accepts a bare code or a growth/world error string such as
     ``growth phase failed: GrowthError: TIMEOUT at alpha: …``.
-    Shared by cognition-job next-round deferral and activate-growth callers.
     """
     if not code_or_text:
         return False
@@ -167,7 +164,7 @@ def served_error_code(code_or_text: Optional[str]) -> Optional[str]:
 
 
 def next_round_wait_s(code: str = ProviderErrorCode.TIMEOUT.value, *, consecutive_failures: int = 1) -> float:
-    """Seconds until a next-round retry may run — same transient backoff as route_health."""
+    """Seconds until a next-round retry may run."""
     base, cap = _NEXT_ROUND_WAIT
     n = max(1, int(consecutive_failures))
     return float(min(cap, base * 2 ** (n - 1)))
@@ -246,7 +243,6 @@ def walk(router: Any, request: Any, *, provider: str, models: list[str], task_ty
             stop = before(model)
             if stop:
                 return response, attempts, stop
-        # Skip known-dead free-tier / account routes without paying another failed call.
         refuse = None
         if model and hasattr(router, "route_refusal"):
             refuse = router.route_refusal(provider, model)
@@ -263,7 +259,6 @@ def walk(router: Any, request: Any, *, provider: str, models: list[str], task_ty
             attempts.append({"model": model, "ok": False, "error_code": refuse, "skipped_known": True})
             continue
         if refuse and refuse not in CHAIN_SWITCH:
-            # Cooling from TIMEOUT/NETWORK etc.: do not hop (may-have-been-served).
             response = ModelResponse(
                 text="",
                 provider=provider,
@@ -317,7 +312,6 @@ def walk_json(
     """
     response: Any = None
     attempts: list[dict[str, Any]] = []
-    #: Next model call needs a fresh grant charge (not_json path). Quota switches stay False.
     next_billable = False
     chain = list(models) if models else [None]
     i = 0
@@ -343,11 +337,10 @@ def walk_json(
             if switches(response):
                 i += 1  # quota: next model unpaid (ADR-087)
                 continue
-            return response, attempts, None, None  # timeout / 5xx / disconnect: stop
+            return response, attempts, None, None
         got = parse_fn(getattr(response, "text", "") or "")
         if got is not None:
             return response, attempts, None, got
-        # not_json: same model once, then next model like quota (each call billable).
         attempts[-1]["error_code"] = NOT_JSON
         attempts[-1]["ok"] = False
         if charge is not None:

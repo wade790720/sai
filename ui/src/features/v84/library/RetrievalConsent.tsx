@@ -10,7 +10,6 @@ import { Link } from '../../../components/Link'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 
-/** A service on this computer: the consent says the text does not leave it. */
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
 const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed']
 
@@ -35,8 +34,6 @@ export function RetrievalConsent() {
   const preview = view !== null && typeof view === 'object' ? view : null
   const on = preview !== null && preview.grant !== null && preview.problem === null
   const pending = on ? preview.index.pending : 0
-  // The first build runs in the background after the grant: show it filling, and stop after three polls
-  // in a row add nothing (one embed batch can outlast a single poll).
   const lastPending = useRef<number | null>(null)
   const idlePolls = useRef(0)
   const [stalled, setStalled] = useState(false)
@@ -59,7 +56,6 @@ export function RetrievalConsent() {
     if (!preview) return
     setBusy(true); setNote(null)
     try { await runtimeLibraryRetrievalGrant(preview); setAgree(false); await load() } catch (err) {
-      // The service changed since the person read it: show the new details and ask again, never resend.
       if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); setAgree(false); await load() } else setNote('failed')
     } finally { setBusy(false) }
   }
@@ -101,7 +97,6 @@ export function RetrievalConsent() {
         </>}
         {grant && <div className="opts"><Button data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</Button></div>}
       </>}
-      {/* Not installed: a consent that can never work is not offered. */}
       {!on && fallback !== 'not_installed' && (preview || view === 'missing') && <>
         <label className="tg"><Checkbox data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
           onChange={(on) => { setAgree(on); setNote(null) }} /> {t('library.retrieval.agree')}</label>

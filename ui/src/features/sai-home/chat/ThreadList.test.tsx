@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * Deleting a conversation asks first in a blocking dialog: the safe answer has the focus; Escape, ✕ and the
- * backdrop keep the conversation; only 刪除 inside the dialog removes it, and the focus never falls to the page.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -83,7 +80,6 @@ describe('deleting a conversation', () => {
     await act(async () => danger.click())
     expect(removeThread).toHaveBeenCalledWith('t1')
     expect(document.querySelector('[role=dialog]')).toBeNull()
-    // The deleted row's 「⋯」 is gone; the focus goes to 新對話, not to the page.
     expect(document.activeElement?.textContent).toBe('list.new')
   })
 })

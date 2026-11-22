@@ -1,9 +1,4 @@
-"""OpenAI-compatible HTTP provider (local Ollama / legacy Chat Completions).
-
-COMPATIBILITY NOTE (RUNTIME-001):
-  Local endpoints and the legacy `cloud_openai_compatible` config still use
-  `/chat/completions`. The first-class `openai` provider uses the Responses API.
-"""
+"""OpenAI-compatible HTTP provider (local Ollama / legacy Chat Completions)."""
 
 from __future__ import annotations
 
@@ -85,8 +80,6 @@ class OpenAICompatibleProvider(ModelProvider):
     def available(self) -> bool:
         if not self._enabled or not self.configured():
             return False
-        # One path only: when the host does not answer, a second path just
-        # waits out a second timeout.
         try:
             with httpx.Client(timeout=2.0) as client:
                 r = client.get(
@@ -111,23 +104,17 @@ class OpenAICompatibleProvider(ModelProvider):
                 break
         assert response is not None
         if step:
-            # Which key slot answered is not a secret; the key itself never leaves here.
             response.metadata = {**(response.metadata or {}), "key_rotations": step}
         return response
 
     def _generate_once(self, prompt: str, api_key: str, **kwargs: Any) -> ModelResponse:
         import time
 
-        # AUDIT-CORR-001 F12: ModelRequest.system and .max_tokens arrive here
-        # as kwargs from base.generate_request, and this adapter used to drop
-        # both on the floor. Since it backs Qwen/Kimi/Llama/local, providers
-        # were not interchangeable: the same normalized request produced a
-        # systemless, unbounded call on those and a correct one on OpenAI.
+        # AUDIT-CORR-001 F12: ModelRequest.system and .max_tokens arrive as kwargs from
+        # base.generate_request; dropping them made Qwen/Kimi/local calls systemless and unbounded.
         system = kwargs.get("system")
         messages: list[dict[str, Any]] = []
         if system:
-            # A real system role — never folded into the user turn, which
-            # changes how every one of these models weights the instruction.
             messages.append({"role": "system", "content": str(system)})
         images = kwargs.get("images") or []
         if images:
@@ -141,8 +128,6 @@ class OpenAICompatibleProvider(ModelProvider):
         else:
             messages.append({"role": "user", "content": prompt})
 
-        # The model actually sent, so a per-call override is reported (and
-        # cooled down) as itself rather than as the provider's default.
         model = kwargs.get("model") or self.model
         payload: dict[str, Any] = {
             "model": model,
@@ -161,7 +146,6 @@ class OpenAICompatibleProvider(ModelProvider):
                 continue
             payload[key] = value
 
-        # Injectable transport so the payload contract is testable offline.
         client_factory = kwargs.get("http_client_factory") or httpx.Client
         # LIB-LIBRARY-TIMEOUT-001: ModelRouter may pass a higher floor for library jobs.
         call_timeout = kwargs.get("timeout")
@@ -189,9 +173,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 data = r.json()
                 choice = (data.get("choices") or [{}])[0]
                 text = choice.get("message", {}).get("content") or ""
-                # REALUSE-CORR-001: finish_reason sits right here and used to be
-                # discarded, so an answer the model was cut off mid-sentence
-                # reached the user looking exactly like a finished one.
+                # REALUSE-CORR-001: without finish_reason a cut-off answer looked finished.
                 finish_reason = choice.get("finish_reason")
                 return ModelResponse(
                     text=text,
@@ -225,7 +207,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 error_code=ProviderErrorCode.NETWORK.value,
                 latency_ms=(time.perf_counter() - started) * 1000,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ModelResponse(
                 text="",
                 provider=self.name,

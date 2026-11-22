@@ -38,7 +38,7 @@ works the same at every address.
   The current line follows the video. Click a timestamp to seek. Select text in a line, click
   **畫重點** (Highlight), add a note and pick **為什麼重要** (intent), click **存到知識庫** (Save).
   The transcript itself stays in the browser; Sai keeps only the highlights you save.
-- **Any other page**: select text, then right-click → **用 Sai 畫重點** (Highlight with Sai), or click the toolbar
+- **Any other page.** Select text, then right-click → **用 Sai 畫重點** (Highlight with Sai), or click the toolbar
   button → **替選取的文字畫重點** (Highlight the selected text). A note card opens on the page. Quotes longer than
   500 characters are refused with a message.
 

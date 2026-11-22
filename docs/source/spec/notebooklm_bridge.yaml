@@ -6,7 +6,7 @@ notebooklm_bridge:
     Consumer NotebookLM has no public API. The programmatic surface that
     exists belongs to the Enterprise / pre-GA product. This bridge
     reverse-engineers nothing, scrapes nothing, automates no browser and reads
-    no cookies — asserted by a test that inspects the module's imports.
+    no cookies, asserted by a test that inspects the module's imports.
   inputs: [a folder of exported .md/.txt sources, one manifest file listing sources]
   produces:
     - a SourceCollection for the notebook
@@ -15,7 +15,7 @@ notebooklm_bridge:
     - UNRESOLVED members for other URLs
   synthesis_rule: >
     A NotebookLM summary of an interview is NOT the interview. Synthesis must
-    be named explicitly by the person (--note), never guessed from a filename —
+    be named explicitly by the person (--note), never guessed from a filename, 
     a heuristic that is right most of the time is how the one that matters gets
     mislabelled. The flag travels into the staged Source metadata as
     is_generated_synthesis, because that is the boundary where the distinction

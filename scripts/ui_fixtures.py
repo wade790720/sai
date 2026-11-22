@@ -41,12 +41,10 @@ SCENARIOS: dict[str, dict[str, int]] = {
     "3y": dict(days=1095, domains=25, sources=1200, concepts=400, threads=1800, context=150, unknowns=3, claims=200),
     "10y": dict(days=3650, domains=60, sources=4000, concepts=1200, threads=6000, context=400, unknowns=3, claims=600),
 }
-#: The label a fixture writes where a consented model would. Named so nobody reads it as a real model's answer.
 FIXTURE_MODEL = "fixture/no-model"
-#: Sources 0 and 1 (on two topics) disagree on a figure; the local contradiction pass finds it, no model involved.
 CONTRADICTION = ("老苔酵種每 12 小時餵一次", "老苔酵種每 24 小時餵一次")
 LANGUAGE = "zh-TW"
-BATCH = 100  # CollectionService saves its whole state per staged file, so one big collection is quadratic.
+BATCH = 100
 MAX_LETTERS = 120
 
 _WORDS_ZH = "行銷 心理學 設計 資料 模型 學習 專案 習慣 閱讀 研究 寫作 時間 預算 健康 旅行 語言 投資 流程 團隊 品牌".split()
@@ -93,8 +91,6 @@ class _Clock(_REAL_DATETIME, metaclass=_ClockMeta):
 
 @contextmanager
 def _moved_clock(seed: int) -> Iterator[None]:
-    # The stores stamp rows from datetime.now() and name them from uuid4(), so history is written by moving those two.
-    # Modules bound them at import, some under an alias, so the swap goes by value.
     ids = random.Random(seed)
 
     def seeded_uuid4() -> uuid.UUID:
@@ -130,11 +126,11 @@ def _title(rng: random.Random, i: int) -> str:
     if pick == 1:
         return f"{en} 與 {zh} の{ja} {rng.choice(_EMOJI)}"
     if pick == 2:
-        return f"{zh}" * 40 + f"（第 {i} 版）"  # one unbroken CJK run, the worst case for wrapping
+        return f"{zh}" * 40 + f"（第 {i} 版）"
     if pick == 3:
         return " ".join(rng.choice(_WORDS_EN) for _ in range(30)) + f" #{i}"
     if pick == 4:
-        return "年度回顧"  # the same title on many sources
+        return "年度回顧"
     if pick == 5:
         return f"{rng.choice(_EMOJI)}{rng.choice(_EMOJI)} {zh}筆記"
     return f"{zh}{en} {i:04d}"
@@ -145,7 +141,7 @@ def _body(rng: random.Random, i: int) -> str:
                  f" About {rng.choice(_WORDS_EN)} and {rng.choice(_WORDS_EN)}。{rng.choice(_WORDS_JA)}についてのメモ。"
                  for n in range(1 + (i % 4))]
     if i % 25 == 0:
-        sentences.append("很長的一段文字" * 400)  # one paragraph of ~2,800 characters
+        sentences.append("很長的一段文字" * 400)
     if i < len(CONTRADICTION):
         sentences.append(CONTRADICTION[i] + "。")
     return "".join(f"<p>{s}</p>" for s in sentences)
@@ -192,7 +188,6 @@ def _write_sources(rng: random.Random, spec: dict[str, int], moments: list[datet
     """Stage the sources; returns source id -> (domain, topic) to shelve."""
     from sai.knowledge.ingestion import collection as col_mod
 
-    # Collection ids come from secrets; seed them so source ids repeat between runs.
     real_secrets = col_mod.secrets
     col_mod.secrets = types.SimpleNamespace(token_hex=lambda n: rng.randbytes(n).hex())
     try:
@@ -210,7 +205,6 @@ def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime]
     done = 0
     stage = service._stage
 
-    # inventory() stages a whole batch at once; without this every file in it shares one date.
     def stage_at_its_moment(cid: str, n: int, path: str, *args: Any, **kwargs: Any) -> Any:
         _Clock.at(moments[int(Path(path).stem)])
         return stage(cid, n, path, *args, **kwargs)
@@ -259,8 +253,6 @@ def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datet
 
 
 def _write_concepts(rng: random.Random, count: int, source_ids: list[str]) -> None:
-    """Writes the bundle file directly: WorkspaceKnowledgeStore has no public add-concept call.
-    Same shape as its _write_bundle; these concepts write no change-log rows."""
     import yaml
 
     from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind
@@ -307,7 +299,6 @@ def _write_context(rng: random.Random, moments: list[datetime], store: Any) -> N
         title = f"{zh}偏好 {n}" if n % 9 else f"{zh}" * 30
         content = f"我在{zh}上的第 {n} 條脈絡。" * (1 + n % 6)
         if n % 3 == 2:
-            # What an Instagram import writes: an inference waiting for the person's decision.
             store.create(category=("INTEREST", "VALUE", "PREFERENCE")[n // 3 % 3], title=title, content=content, origin="INFERRED", provenance="imported",
                          workspace_id=WS, metadata={"source": "collection_intake", "signals": ["instagram_export"],
                                                     "collection_path": f"instagram/instagram-2024-{1 + n % 12:02d}.md"})
@@ -397,7 +388,7 @@ def _write_relations(candidates: Any, plan: list[list[int]], moments: list[datet
             approve_candidate(candidates, row.id, approved_by="fixture")
             confirmed += 1
         total += 1
-        cross += not set(plan[n]) & set(plan[target])  # the star map's rule: the two ends share no region
+        cross += not set(plan[n]) & set(plan[target])
     return {"relations": total, "cross_region_relations": cross, "confirmed_relations": confirmed}
 
 
@@ -455,7 +446,6 @@ def _write_snapshots(days: int, as_of: datetime, library: Any, world: dict[str, 
         return 0
     graph = {"domains": [], "placements": []}
     core = types.SimpleNamespace(library=library, workspace_id=WS, world_graph=types.SimpleNamespace(build=lambda: graph))
-    # The duplicate check re-reads the whole file per call, and this loop writes each day once.
     read_rows, versions._rows = versions._rows, lambda _path: []
     try:
         for back in range(days, -1, -1):
@@ -518,7 +508,6 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
         versions += add_version(core, f"region:{region_ids[first[0]]}", texts[n], whys[n], same, LANGUAGE) is not None
 
     def ref(sid: str, origin: str) -> tuple[EvidenceRef, str]:
-        # Staged segments are dicts, active ones objects. The first segment with a comma is a body sentence.
         texts = [str((s.get("text") if isinstance(s, dict) else getattr(s, "text", "")) or "") for s in library.segments(sid)]
         text = next((t for t in texts if "，" in t), texts[-1])
         quote = text.split("，")[0][:60]
@@ -537,7 +526,7 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
     for n in range(count - made):
         _Clock.at(moments[made])
         evidence, _text = ref(same[n % len(same)], "essence")
-        mark = "".join("甲乙丙丁戊己庚辛壬癸"[int(d)] for d in str(n))  # a numeral would fail the figure check
+        mark = "".join("甲乙丙丁戊己庚辛壬癸"[int(d)] for d in str(n))
         text = f"{evidence.quote}（{mark}）"
         if n % 6 == 5:
             text = (text + "，" + "這是一條很長的主張" * 60)[:MAX_TEXT]
@@ -580,12 +569,10 @@ def generate(scenario: str, root: Path, *, force: bool = False, as_of: datetime 
             raise SystemExit(f"refusing: {root / 'data'} exists and is not a fixture root (no {MARKER})")
         shutil.rmtree(root / "data")
     root.mkdir(parents=True, exist_ok=True)
-    # An interrupted run leaves this partial stamp, so the next run rebuilds instead of refusing.
     marker.write_text(json.dumps({**stamp, "incomplete": True}), encoding="utf-8")
     os.environ["SAI_ROOT"] = str(root)
     os.environ["SAI_REQUIRE_ISOLATED_ROOT"] = "1"
-    # Loads every store now, so no class is built while the stand-in datetime is in place.
-    import sai.runtime.core  # noqa: F401
+    import sai.runtime.core
 
     with _moved_clock(SEED + 2):
         return _generate(scenario, root, spec, stamp, marker, as_of or _REAL_DATETIME.now(timezone.utc))
@@ -607,7 +594,6 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     times = random.Random(SEED + 3)
     _Clock.at(as_of - timedelta(days=days))
     ensure_data_dirs()
-    # The provider shell: the settings file exists with no key and nothing enabled.
     provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=WS).update_chain(
         order=[], fallback={})
     knowledge = WorkspaceKnowledgeStore(persist=True)

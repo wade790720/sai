@@ -14,7 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai import docs_source  # noqa: E402  (split sources + reading budget, DOCS-CONTEXT-BUDGET-001)
+from sai import docs_source
 _vlc_spec = importlib.util.spec_from_file_location("verify_log_corrections", ROOT / "scripts" / "verify_log_corrections.py")
 log_corrections = importlib.util.module_from_spec(_vlc_spec)
 _vlc_spec.loader.exec_module(log_corrections)
@@ -31,7 +31,6 @@ STATUS_HINTS = {
     "not-implemented",
     "available",
     "prototype",
-    # Retired v0.1 modules and surfaces keep their entry for history; the docs README defines the LEGACY tag.
     "legacy",
 }
 
@@ -56,14 +55,14 @@ def validate_log_corrections() -> list[str]:
 
 
 def validate_handbook() -> list[str]:
-    """Optional narrative handbook — paths must exist when index.yaml is present."""
+    """Optional narrative handbook. Paths must exist when index.yaml is present."""
     errors: list[str] = []
     index_path = HANDBOOK / "index.yaml"
     if not index_path.exists():
         return errors
     try:
         index = yaml.safe_load(index_path.read_text(encoding="utf-8")) or {}
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return [f"handbook/index.yaml parse error: {exc}"]
     if not isinstance(index, dict):
         return ["handbook/index.yaml root must be object"]
@@ -94,11 +93,8 @@ def validate_handbook() -> list[str]:
 
 
 ROADMAP_STATUSES = {"shipped", "in_progress", "planned", "future"}
-# owner_pending: built, Owner has not accepted. fable_verified: accepted on Owner delegation (tests + isolated
-# sandbox), needs accepted_on + acceptance_note. live_pending: needs a real key or browser; never shipped.
 ROADMAP_ACCEPTANCE = {"owner_pending", "fable_verified", "live_pending"}
 ROADMAP_MATURITY = {"prototype"}
-# "OWNER ACCEPTANCE PENDING" / "OWNER ACCEPTANCE WITH REAL DATA PENDING": built, not accepted, so not shipped.
 OWNER_PENDING = re.compile(r"owner acceptance[^;]*pending")
 
 
@@ -140,7 +136,6 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
     layer_ids = [str(layer.get("id")) for layer in layers if isinstance(layer, dict) and layer.get("id")]
     if len(layer_ids) != len(set(layer_ids)):
         errors.append("ROADMAP.yaml: duplicate layer ids")
-    # ROADMAP v3: goals are what the Owner wants; every node serves at least one and says why it exists.
     goals = roadmap.get("goals")
     if not isinstance(goals, list) or not goals:
         errors.append("ROADMAP.yaml: missing goals (ROADMAP v3)")
@@ -156,7 +151,6 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
                 errors.append(f"ROADMAP.yaml goal '{goal['id']}': missing '{key}'")
     if len(goal_ids) != len(set(goal_ids)):
         errors.append("ROADMAP.yaml: duplicate goal ids")
-    # ROADMAP v3.1: horizons are the approved version plan; every node names the version that delivers it.
     horizons = roadmap.get("horizons")
     horizon_ids: list[str] = []
     if isinstance(horizons, list) and horizons:
@@ -233,7 +227,6 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
             if key in referenced:
                 errors.append(f"ROADMAP.yaml node '{nid}': state_key '{key}' is already on another node")
             referenced.add(key)
-            # Mapping rule 2: the map never claims more than CURRENT_STATE records.
             if status == "shipped" and (current.startswith(("partial", "planned")) or OWNER_PENDING.search(current)):
                 errors.append(f"ROADMAP.yaml node '{nid}': shipped, but CURRENT_STATE {key} is '{current.split(';')[0]}'")
             elif status == "shipped" and current.startswith("implemented") and "owner" not in current:
@@ -249,7 +242,6 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
             errors.append(f"ROADMAP.yaml: exempt key '{key}' is not in CURRENT_STATE.json")
         if key in referenced:
             errors.append(f"ROADMAP.yaml: exempt key '{key}' is also on a node")
-    # Mapping rule 1: every capability CURRENT_STATE records is on the map, unless it is exempt.
     for key in sorted(capability_keys(state) - referenced - set(exempt)):
         errors.append(f"ROADMAP.yaml: CURRENT_STATE key '{key}' has no node (state_key) and is not exempt")
     return errors
@@ -325,7 +317,7 @@ def main() -> int:
             version = str(spec.get("system", {}).get("version", ""))
             if not re.match(r"^\d+\.\d+", version):
                 errors.append(f"SPEC.yaml invalid system.version: {version}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         errors.append(f"SPEC.yaml parse error: {exc}")
 
     try:
@@ -343,7 +335,7 @@ def main() -> int:
                         st = str(meta.get("status", "")).lower()
                         if st and st not in STATUS_HINTS:
                             errors.append(f"Unknown system status '{st}' for {name}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         errors.append(f"CURRENT_STATE.json parse error: {exc}")
 
     try:
@@ -357,7 +349,6 @@ def main() -> int:
                     errors.append("DECISIONS.json entry missing id")
                     continue
                 ids.append(d["id"])
-                # A retired ADR has no file: it is deleted and DECISIONS.json keeps one line for it.
                 if d.get("status") not in {"accepted", "proposed"}:
                     errors.append(f"Invalid decision status for {d.get('id')}: {d.get('status')!r} "
                                   f"(to retire it: python scripts/ctx.py retire adr {d.get('id')})")
@@ -365,7 +356,7 @@ def main() -> int:
                 errors.append("Duplicate decision IDs")
             index = json.loads(decisions_path.read_text(encoding="utf-8"))
             errors.extend(check_adr_scan_fields(decisions, {r.get("id") for r in index if isinstance(r, dict)}))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         errors.append(f"DECISIONS.json parse error: {exc}")
 
     try:
@@ -389,7 +380,7 @@ def main() -> int:
             ts = str(obj.get("timestamp", ""))
             if not re.search(r"[+-]\d{2}:\d{2}$|Z$", ts):
                 errors.append(f"LOG.jsonl line {i}: timestamp missing timezone: {ts}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         errors.append(f"LOG.jsonl read error: {exc}")
 
     for extra in ("ROADMAP.yaml", "OPEN_QUESTIONS.json"):
@@ -406,7 +397,7 @@ def main() -> int:
                     data = load_json(path)
                     if not isinstance(data, dict):
                         errors.append(f"{extra} root must be object")
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 errors.append(f"{extra} parse error: {exc}")
 
     roadmap_path = SOURCE / "ROADMAP.yaml"
@@ -414,12 +405,12 @@ def main() -> int:
         try:
             roadmap = yaml.safe_load(roadmap_path.read_text(encoding="utf-8"))
             errors.extend(validate_roadmap(roadmap, docs_source.load_state(state_path)))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             errors.append(f"ROADMAP.yaml mapping check error: {exc}")
 
     try:
         errors.extend(validate_split_and_budget())
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         errors.append(f"split sources / reading budget check error: {exc}")
     errors.extend(validate_handbook())
     errors.extend(validate_log_corrections())

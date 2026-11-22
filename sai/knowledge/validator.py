@@ -73,7 +73,6 @@ def validate_knowledge_bundle(bundle: KnowledgeBundle) -> None:
             errors.append(f"{where}: unresolved reference '{ref}'")
             return
         if expected_prefix and not ref.startswith(expected_prefix):
-            # Soft convention check only when prefix convention is used.
             pass
 
     def require_many(refs: Iterable[str], where: str) -> None:
@@ -109,14 +108,14 @@ def validate_knowledge_bundle(bundle: KnowledgeBundle) -> None:
 
 
 def _validate_scope(bundle: KnowledgeBundle) -> list[str]:
-    """Bundle-level KnowledgeScope checks (K-002.3).
+    """KnowledgeScope checks (K-002.3).
 
-    Missing scope is rejected by Pydantic before this runs. Forbidden kinds
-    (kernel/template) are not enum members; we still reject if raw values leak.
+    Pydantic rejects a missing scope before this runs. KERNEL and TEMPLATE are
+    not enum members; this still rejects them if raw values leak through.
     """
     errors: list[str] = []
     scope = bundle.scope
-    if scope is None:  # pragma: no cover — required field
+    if scope is None:
         errors.append("missing scope: KnowledgeBundle.scope is required")
         return errors
 
@@ -147,7 +146,6 @@ def _validate_hypothesis(hyp: Hypothesis, known: set[str], errors: list[str]) ->
         for ref in getattr(hyp, attr):
             if ref not in known:
                 errors.append(f"hypothesis {hyp.id}: unresolved {attr} '{ref}'")
-    # Semantic safety: stored hypothesis must remain provisional family
     if hyp.status not in {
         HypothesisStatus.PROVISIONAL,
         HypothesisStatus.UNDER_REVIEW,
@@ -156,7 +154,6 @@ def _validate_hypothesis(hyp: Hypothesis, known: set[str], errors: list[str]) ->
     }:
         errors.append(f"hypothesis {hyp.id}: invalid status {hyp.status}")
     if hyp.status == HypothesisStatus.PROVISIONAL and not hyp.needs_verification:
-        # Allowed but note — not an error; needs_verification may be false after review.
         pass
 
 
@@ -171,12 +168,9 @@ def _validate_relation(rel: Relation, known: set[str], errors: list[str]) -> Non
     for ref in rel.context_refs:
         if ref not in known:
             errors.append(f"relation {rel.id}: unresolved context_ref '{ref}'")
-    # Semantic safety: ANALOGOUS_TO is not equivalence
     if rel.relation_type == RelationType.ANALOGOUS_TO:
         if rel.status is None:
-            # Default expectation documented: treat missing as weak/provisional
             pass
-        # Forbid pretending analogy is identity via notes keyword abuse — keep minimal
         if rel.notes and "SAME_AS" in rel.notes.upper().replace(" ", ""):
             errors.append(
                 f"relation {rel.id}: ANALOGOUS_TO must not be treated as SAME_AS"

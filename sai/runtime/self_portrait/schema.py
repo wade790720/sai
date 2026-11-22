@@ -12,7 +12,6 @@ from uuid import uuid4
 
 SCHEMA_VERSION = 1
 
-# --- input limits (characters) ----------------------------------------------------
 CONFIRMED_CHARS = 6_000
 GUESS_CHARS = 2_000
 ITEM_CHARS = 240
@@ -22,7 +21,6 @@ PAGE_CHARS = 4_000
 PAGE_SECTION_CHARS = 400
 PREVIOUS_CHARS = 3_000
 
-# --- output limits ----------------------------------------------------------------
 MAX_SECTIONS = 8
 MAX_SENTENCES = 8
 SENTENCE_CHARS = 200
@@ -37,7 +35,6 @@ MAX_TOKENS = 6_000
 #: What every chat turn carries (ADR-120 point 6).
 CONTEXT_CHARS = 1_000
 
-# --- timing -----------------------------------------------------------------------
 WRITE_EVERY = timedelta(hours=24)
 FAILURE_COOLDOWN = timedelta(hours=1)
 CHECK_EVERY_S = 600.0

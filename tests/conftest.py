@@ -15,28 +15,22 @@ from tests.sandbox import SANDBOX, make_test_root
 SANDBOX.install()
 _DETECTED: list[tuple[str, str]] = []
 
-# TEST-SPEED-001: ModelRouter's local provider probes SAI_LOCAL_BASE_URL on
-# every fresh router. On this Windows host a closed port hangs for the full
-# httpx 2s timeout (twice per probe ≈ 4s). Point every test at a tiny loopback
-# sink that answers 503 immediately so available() returns False without a
-# product-code change. Each xdist worker gets its own session-scoped sink.
+# TEST-SPEED-001: ModelRouter's local provider probes SAI_LOCAL_BASE_URL on every fresh router, and on
+# Windows a connect to a closed port waits out the full httpx 2s timeout, twice per probe. Tests point it
+# at a loopback sink that answers 503 at once, so available() returns False.
 _LOCAL_PROBE_BASE: str | None = None
 
-# Curated developer subset (pytest -m quick). All AUDIT-* files, all docs
-# portal / validate-adjacent tests, plus one representative file per major
-# area. Kept short enough for ≤ 5 minutes after the probe-sink speedup.
 _QUICK_RELPATHS = frozenset(
     {
-        # docs / living docs
         "test_dev_docs_portal_bundle.py",
         "test_dev_docs_portal_roadmap.py",
         "test_devlog_spec_version.py",
         "test_devlog_mirror.py",
         "test_docs_context_budget.py",
         "test_terminology.py",
+        "test_prose_style.py",
         "test_data_safety_001.py",
         "test_scripts_runtime_guard.py",
-        # one file per top-level area
         "test_event_bus.py",
         "test_interrupt.py",
         "test_model_router.py",
@@ -74,11 +68,11 @@ _QUICK_RELPATHS = frozenset(
 
 
 class _LocalProbeSink(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_GET(self):
         self.send_response(503)
         self.end_headers()
 
-    def log_message(self, *_args):  # silence per-request noise
+    def log_message(self, *_args):
         return
 
 
@@ -104,7 +98,6 @@ def pytest_configure(config):
 
 @pytest.fixture(scope="session", autouse=True)
 def _local_probe_sink():
-    """Session sink for SAI_LOCAL_BASE_URL (TEST-SPEED-001 clue 1)."""
     global _LOCAL_PROBE_BASE
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _LocalProbeSink)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -123,9 +116,8 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
     """Every test: its own SAI_ROOT (temp data root), writes into real data
     refused, network egress refused unless explicitly opted in.
 
-    Its own MonkeyPatch, not the test's: a test calling monkeypatch.undo()
-    (003B/003C helpers do) must not be able to put SAI_ROOT back on the real
-    root mid-test — seen during TEST-ISOLATION-001, caught by assert_isolated."""
+    Its own MonkeyPatch, not the test's (TEST-ISOLATION-001): a test that calls
+    monkeypatch.undo() must not put SAI_ROOT back on the real root mid-test."""
     monkeypatch = pytest.MonkeyPatch()
     root = make_test_root(tmp_path, SANDBOX.protected)
     monkeypatch.setenv("SAI_ROOT", str(root))
@@ -135,10 +127,6 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
         pytest.skip("real-provider test: opt in with SAI_TEST_REAL_PROVIDERS=1")
     SANDBOX.allow_egress = real
     if not real:
-        # No real credential in a normal test, whatever the shell or an earlier
-        # dotenv load put in os.environ; the sandbox root has no .env to reload.
-        # credential_env can include SAI_LOCAL_BASE_URL when it appears in
-        # .env* — strip first, then point probes at the session sink below.
         for name in SANDBOX.credential_env:
             monkeypatch.delenv(name, raising=False)
         # A proxy on loopback (a local Clash or company proxy, a cloud agent proxy)
@@ -148,15 +136,9 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
         from sai.models import secrets
 
         secrets.reset_dotenv_cache_for_tests()
-        # Fast-fail local provider probes (TEST-SPEED-001). Only for non-
-        # real_provider tests — a live probe must still hit the real local URL.
-        # After credential strip so a .env SAI_LOCAL_BASE_URL is not deleted.
         monkeypatch.setenv("SAI_LOCAL_BASE_URL", _local_probe_sink)
-        # The shipped retrieval engine is Sai's own server on 127.0.0.1:8091, where the Owner may
-        # run the real one; a test that sends retrieval text without its own fake reaches the sink.
         monkeypatch.setenv("SAI_RETRIEVAL_BASE_URL", _local_probe_sink)
         monkeypatch.delenv("SAI_RETRIEVAL_PROVIDER", raising=False)
-        # Codex detection runs PowerShell and `codex login status` on the host; codex tests opt back in.
         monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", "0")
     before = len(SANDBOX.violations)
     try:
@@ -189,15 +171,14 @@ def pytest_collection_modifyitems(config, items):
         if name.startswith("test_audit") or rel in _QUICK_RELPATHS:
             item.add_marker(pytest.mark.quick)
         if item.get_closest_marker("serial") is not None:
-            # Same group → one worker; within a worker they still run in series.
             item.add_marker(pytest.mark.xdist_group(name="serial"))
 
 
 @pytest.fixture(autouse=True)
 def _no_real_image_egress(monkeypatch):
-    """RUNTIME-CHAT-003C: no test may send image bytes to a real provider
-    (belt and braces with the socket guard). Fakes are unaffected; a test that
-    needs the real wire format injects its own HTTP client."""
+    """RUNTIME-CHAT-003C: no test may send image bytes to a real provider, on top of
+    the socket guard. Fakes are unaffected; a test that needs the real wire format
+    injects its own HTTP client."""
     from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 
     real = OpenAICompatibleProvider.generate

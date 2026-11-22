@@ -1,4 +1,4 @@
-# LIVING-002A-LIVE-001 / -002 — findings from the first real imports
+# LIVING-002A-LIVE-001 / -002: findings from the first real imports
 notion_connector_live_findings:
   status: implemented
   source_tasks: [LIVING-002A-LIVE-001, LIVING-002A-LIVE-002]
@@ -6,7 +6,7 @@ notion_connector_live_findings:
     accepted: [app.notion.com, notion.so, www.notion.so, notion.site, "*.notion.site"]
     rule: >
       Exact host equality, plus one suffix rule that carries a leading dot.
-      Never endswith("notion.com") — that accepts attacker-app.notion.com and
+      Never endswith("notion.com"). That accepts attacker-app.notion.com and
       notion.com.evil.example alike. Plain notion.com is NOT a page host and
       was deliberately not added.
     id_extraction: >
@@ -21,7 +21,7 @@ notion_connector_live_findings:
     rules:
       - width is the WIDEST row, not table_width and not the first row, so a malformed export loses no cell
       - has_column_header true puts the delimiter after row 1; false emits an empty header so no data row is promoted
-      - has_row_header changes no text — Markdown cannot express it, and inventing bold syntax would put formatting where meaning belongs
+      - has_row_header changes no text, Markdown cannot express it, and inventing bold syntax would put formatting where meaning belongs
       - pipes are escaped, newlines become spaces, empty cells are preserved
       - a table renders its own rows, so the generic child walk is skipped for it
   child_pages:
@@ -35,7 +35,7 @@ notion_connector_live_findings:
       cite the parent, which is the wrong page for most of the text.
     discovery: >
       A `child_page` block's own id IS the page id, so discovery costs no
-      extra call — and finding children this way rather than by searching is
+      extra call, and finding children this way rather than by searching is
       what keeps traversal inside the selected subtree. Containment is
       structural: there is no search call to escape through.
     guards:
@@ -55,7 +55,7 @@ notion_connector_live_findings:
     report: ImportReport with imported / unchanged / failed / skipped / limit_reached
     rule: >
       One unreadable child does not discard its siblings, and a partial
-      traversal is never reported as success — `ImportReport.ok` is false and
+      traversal is never reported as success, `ImportReport.ok` is false and
       the CLI exits non-zero. Calling it SUCCESS would have someone activate
       a bundle believing it holds material it does not.
   encoding:

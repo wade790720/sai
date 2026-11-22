@@ -35,7 +35,6 @@ async function mount(start: ProviderCard[] = base()) {
     const body = JSON.parse(String(init?.body))
     posts.push(body)
     const byId = Object.fromEntries(start.map((c) => [c.id, c]))
-    // Like the runtime: a row pinned first stays first, whatever order was sent.
     const ids = [...start.filter((c) => c.pinned_first).map((c) => c.id), ...body.order]
     return { ok: true, status: 200, json: async () => view(ids.map((id: string) => ({ ...byId[id], fallback: body.fallback[id] }))) }
   }))
@@ -86,11 +85,11 @@ describe('model chain order', () => {
     expect(host.textContent).toContain('ChatGPT 訂閱開啟時固定排第一，先用訂閱回答。')
     const rows = host.querySelectorAll('li')
     expect([...rows].map((li) => li.getAttribute('draggable'))).toEqual(['false', 'true', 'true', 'true'])
-    await act(async () => {  // the subscription onto another row
+    await act(async () => {
       rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
       rows[2].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
     })
-    await act(async () => {  // another row onto the subscription
+    await act(async () => {
       rows[3].dispatchEvent(new Event('dragstart', { bubbles: true }))
       rows[0].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
     })

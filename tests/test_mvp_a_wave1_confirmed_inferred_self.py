@@ -35,7 +35,7 @@ def test_confirmed_inferred_item_is_selected() -> None:
     pc = PersonalContextStore(persist=False)
     item = _inferred(pc)
     assert item.lifecycle == CANDIDATE_STATUS
-    assert select_relevant_context([item], request_text=ASK) == []  # unconfirmed: out
+    assert select_relevant_context([item], request_text=ASK) == []
     confirmed = pc.confirm(item.id)
     assert confirmed.origin == "INFERRED" and confirmed.metadata["confirmed_by"] == "user"
     assert _ids(select_relevant_context([confirmed], request_text=ASK)) == [item.id]
@@ -44,7 +44,6 @@ def test_confirmed_inferred_item_is_selected() -> None:
 def test_unconfirmed_lifecycles_stay_out() -> None:
     pc = PersonalContextStore(persist=False)
     observed = _inferred(pc, lifecycle=OBSERVED_STATUS)
-    # CONFIRMED with no recorded human confirmation (never via confirm()): not trusted.
     unrecorded = _inferred(pc, lifecycle=CONFIRMED_STATUS)
     assert "confirmed_by" not in unrecorded.metadata
     assert select_relevant_context([observed, unrecorded], request_text=ASK) == []
@@ -73,7 +72,7 @@ def test_confirmation_survives_restart_and_history_is_kept(tmp_path: Path) -> No
     assert [(r["lifecycle"], r["origin"], r["provenance"]) for r in rows] == [
         (CANDIDATE_STATUS, "INFERRED", "future_inference_proposal"),
         (CONFIRMED_STATUS, "INFERRED", "future_inference_proposal"),
-    ]  # append-only: the CANDIDATE row is kept, provenance unchanged
+    ]
     assert rows[1]["metadata"]["confirmed_by"] == "user" and rows[1]["metadata"]["confirmed_at"]
 
 
@@ -86,7 +85,7 @@ def test_prompt_marks_the_item_as_a_confirmed_inference() -> None:
     line = next(x for x in assembled.prompt.splitlines() if "likes dark themes" in x)
     assert "Sai inferred" in line and "confirmed" in line
     lang = next(x for x in assembled.prompt.splitlines() if "Prefer Traditional Chinese" in x)
-    assert "Sai inferred" not in lang  # a declared item keeps its plain line
+    assert "Sai inferred" not in lang
 
 
 def test_foreign_workspace_confirmed_inference_stays_out() -> None:

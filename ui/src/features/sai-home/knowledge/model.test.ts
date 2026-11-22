@@ -110,7 +110,6 @@ describe('buildKnowledgeIndex', () => {
     expect(ix.counts('d1').highlights).toBe(3)
     expect(ix.counts(UNPLACED).highlights).toBe(1)
     expect(ix.unfiled.map((h) => h.id)).toEqual(['h5', 'h6'])
-    // Every highlight is in exactly one place.
     const placed = [...ix.highlightsOf.values()].reduce((n, l) => n + l.length, 0)
     expect(placed + ix.unfiled.length).toBe(ix.totals.highlights)
   })

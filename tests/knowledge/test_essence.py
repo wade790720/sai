@@ -275,7 +275,7 @@ def test_target_key_treats_the_same_sources_as_one_target():
     assert target_key({"source_ids": "b,a"}) == "sources:a,b"
     assert target_key({"source_ids": ["a"], "region_id": "dom_a"}) == "sources:a"
     assert target_key({"region_id": " dom_a ", "topic": "t"}) == "region:dom_a"
-    assert target_key({"topic": " t "}) == "topic:t"  # a retired key, read back as history only
+    assert target_key({"topic": " t "}) == "topic:t"
     assert target_key({}) is None
 
 

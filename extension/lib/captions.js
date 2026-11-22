@@ -1,4 +1,3 @@
-// YouTube caption helpers (pure, no chrome.*, no DOM).
 import { t } from './i18n.js';
 export const MAX_LINE_CHARS = 500;
 export const MAX_META_CHARS = 200;
@@ -12,7 +11,6 @@ export function videoIdFromUrl(href) {
   } catch { return null; }
 }
 
-// Reads `ytInitialPlayerResponse = {...};` out of a watch page's HTML.
 export function extractPlayerResponse(html) {
   const at = html.indexOf('ytInitialPlayerResponse');
   if (at < 0) return null;
@@ -43,7 +41,6 @@ export function pickCaptionTrack(tracks, lang = 'en') {
   return human.find(inLang) || human[0] || tracks.find(inLang) || tracks[0];
 }
 
-// The json3 URL for a track; null unless it stays on www.youtube.com.
 export function json3Url(baseUrl) {
   try {
     const u = new URL(baseUrl, 'https://www.youtube.com');
@@ -53,7 +50,6 @@ export function json3Url(baseUrl) {
   } catch { return null; }
 }
 
-// json3: {events:[{tStartMs, segs:[{utf8}]}]} -> [{t (seconds), text}], sorted, no blanks.
 export function parseJson3(data) {
   const lines = [];
   for (const ev of data?.events || []) {
@@ -64,7 +60,6 @@ export function parseJson3(data) {
   return lines.sort((a, b) => a.t - b.t);
 }
 
-// Index of the last line that started at or before `time` (0 before the first line, -1 if no lines).
 export function currentLineIndex(lines, time) {
   if (!lines.length) return -1;
   let lo = 0, hi = lines.length - 1, ans = 0;

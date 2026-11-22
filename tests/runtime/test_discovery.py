@@ -69,8 +69,6 @@ class _Candidate:
 
 
 class _CandidateStore:
-    """Returns every row. Workspace filtering belongs to discovery."""
-
     def __init__(self, rows):
         self.rows = rows
 

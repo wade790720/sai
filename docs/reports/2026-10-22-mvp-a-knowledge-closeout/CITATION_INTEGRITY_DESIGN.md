@@ -1,4 +1,4 @@
-# RUNTIME-CHAT-001 — Citation Integrity 設計（只有規格，不改 Runtime）
+# RUNTIME-CHAT-001：Citation Integrity 設計（只有規格，不改 Runtime）
 
 工單：SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 Task C。基準：`main@56ac2d6`。本文不修改任何 Citation Runtime 程式碼。
 
@@ -50,7 +50,7 @@
 
 ## 4. 建議的後續最小工單（提案，尚未實作）
 
-**RUNTIME-CHAT-001-L2（提案，建議 P1）— 聊天回答的 Quote integrity**
+**RUNTIME-CHAT-001-L2（提案，建議 P1）：聊天回答的 Quote integrity**
 - 狀態：只有本設計，沒有任何程式碼。不可描述為已完成或已驗證。
 - 範圍：模型可為每個 `[S#]` 附一段短引文（結構化欄位，不進正文）。`finalize_citations` 之後用現有 `check_support` 核對。失敗時 `[n]` 保留 L1 意義，citation entry 標 `quote_check: FAILED` 與原因，UI 顯示「引文未在來源中找到」。沒附引文時標 `quote_check: NOT_PROVIDED`。
 - 不做：L3 語意判斷、自動刪句、新模型呼叫、新 schema 表。

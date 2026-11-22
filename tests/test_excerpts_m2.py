@@ -69,7 +69,7 @@ def test_http_create_list_update_delete_with_revisions(monkeypatch, tmp_path):
         assert status == 201, body
         exc = body["excerpt"]
         assert exc["id"].startswith("exc_") and len(exc["id"]) == 16
-        assert exc["quote_origin"] == "USER_TEXT"  # derived, the client value is ignored
+        assert exc["quote_origin"] == "USER_TEXT"
         assert exc["anchor"]["quote_hash"] == quote_hash("cash flow discipline matters")
         assert exc["filing"] == {"concept_ref": "cand_cash", "status": "CONFIRMED", "origin": "USER",
                                  "label": "cash flow discipline"}
@@ -107,7 +107,6 @@ def test_http_create_list_update_delete_with_revisions(monkeypatch, tmp_path):
         assert _call("GET", f"{base}/v1/highlights")[1]["count"] == 1
     finally:
         httpd.shutdown()
-    # replay from disk: last row per id wins
     reloaded = ExcerptStore(persist=True, persist_dir=tmp_path / "highlights")
     assert [e.id for e in reloaded.list(workspace_id=core.workspace_id)] == [exc["id"]]
     assert reloaded.get(sec["id"]).status == "DELETED" and reloaded.get(sec["id"]).revision == 4
@@ -120,7 +119,7 @@ def test_http_refusals(monkeypatch, tmp_path):
     foreign = other.excerpts.create(workspace_id="workspace.other", quote="q", note="", intent="INSIGHT",
                                     anchor={"kind": "chat", "thread_id": "thr_x", "message_id": "msg_x"},
                                     quote_origin="USER_TEXT", filing={"concept_ref": None}, link_ids=[])
-    core.excerpts._current[foreign.id] = foreign  # same store file, other Workspace
+    core.excerpts._current[foreign.id] = foreign
     httpd, base = _serve(monkeypatch, core)
     try:
         assert _post(f"{base}/v1/highlights", _body(tid, uid), origin="https://evil.example")[0] == 403
@@ -173,7 +172,7 @@ def test_delete_thread_marks_source_deleted(tmp_path):
     assert after.source_state == "SOURCE_DELETED" and after.status == "ACTIVE" and after.revision == 2
     assert after.anchor["thread_id"] == tid
     with pytest.raises(Exception):
-        core.create_excerpt(_body(tid, uid))  # the thread is gone now
+        core.create_excerpt(_body(tid, uid))
 
 
 def test_recall_block_citation_and_never_growth_material(tmp_path):
@@ -193,10 +192,8 @@ def test_recall_block_citation_and_never_growth_material(tmp_path):
     assert entry["authority"] == "USER_SUPPLIED"
     _, cited, rejected = finalize_citations(f"As you noted [{entry['cite_id']}].", assembled.citation_catalog)
     assert not rejected and cited[0]["excerpt"] is True and cited[0]["excerpt_id"] == theirs.id
-    # never growth material
     assert not any("excerpt:" in str(b.get("source_id")) for b in assembled.knowledge_basis)
     assert core.growth.source_material(assembled.knowledge_basis) == []
-    # unrelated request recalls nothing
     assert "The person's highlights" not in core.assembler.assemble(SaiRequest(input="weather today"),
                                                                      core.session).prompt
 
@@ -211,7 +208,6 @@ def test_malformed_lines_are_skipped(tmp_path):
     again = ExcerptStore(persist=True, persist_dir=tmp_path)
     assert again.get(exc.id) is not None
     assert again.stats()["skipped_lines"] == 2 and again.stats()["degraded"] is True
-
 
 
 def test_quote_across_list_items_and_table_cells_matches():
@@ -238,21 +234,15 @@ OWNER_LIST = OWNER_HEADING.replace("### 6. 損失厭惡（Loss Aversion）", "6.
 
 @pytest.mark.parametrize("content", [OWNER_HEADING, OWNER_LIST])
 @pytest.mark.parametrize("quote", [
-    # heading + paragraph (a heading keeps its "6."; an <ol> item does not)
     "6. 損失厭惡（Loss Aversion）\n說明：人對失去的痛苦感受遠大於獲得的快感。",
     "損失厭惡（Loss Aversion）\n說明：人對失去的痛苦",
-    # from the previous section into the heading: "6." starts a line mid-quote
     "前一段的結尾。\n6. 損失厭惡（Loss Aversion）\n說明：人",
-    # paragraph with chips, as Selection.toString() gives them and as the UI builder gives them
     "兩倍」[5]，視覺則以哭泣與微笑的對比呈現 [6]。行銷應用：",
     "兩倍」，視覺則以哭泣與微笑的對比呈現 。行銷應用：",
-    # across list items, nested list included
     "行銷應用：\n\n使用「錯過即失」的語句，例如「最後 3 天」\n限時優惠倒數\n第二點",
     "例如「最後 3 天」 限時優惠倒數 第二點 [7]",
-    # what the UI's quoteText() returned in Chrome for heading → into the nested list
     "6. 損失厭惡（Loss Aversion）\n說明：人對失去的痛苦感受遠大於獲得的快感。文字說「丟 100 塊的痛苦，是撿到 100 塊快樂的兩倍」，"
     "視覺則以哭泣與微笑的對比呈現 。行銷應用：\n使用「錯過即失」的語句，例如「最後 3 天」\n限時優惠",
-    # the whole block, joined without separators (Range.toString / textContent)
     "6. 損失厭惡（Loss Aversion）說明：人對失去的痛苦感受遠大於獲得的快感。文字說「丟 100 塊的痛苦，是撿到 100 塊快樂的兩倍」[5]，"
     "視覺則以哭泣與微笑的對比呈現 [6]。行銷應用：使用「錯過即失」的語句，例如「最後 3 天」限時優惠倒數",
 ])
@@ -264,10 +254,10 @@ def test_owner_selection_across_heading_paragraph_and_lists_matches(content, quo
 
 
 @pytest.mark.parametrize("quote", [
-    "損失厭惡（Loss Aversion）說明：人對獲得的痛苦",  # changed word
-    "說明：人對失去的痛苦感受遠大於獲得的快感。視覺則以",  # text skipped in the middle
+    "損失厭惡（Loss Aversion）說明：人對獲得的痛苦",
+    "說明：人對失去的痛苦感受遠大於獲得的快感。視覺則以",
     "限時優惠倒數 第三點",
-    "[5]",  # only a chip: nothing left to match
+    "[5]",
     "6.",
 ])
 def test_quote_not_in_owner_message_is_still_refused(quote):
@@ -304,13 +294,10 @@ def test_non_ascii_digits_are_a_400_not_a_500(monkeypatch, tmp_path):
     assert status == 400 and body["ok"] is False
 
 
-# -- B2 -----------------------------------------------------------------------
-
-
 def test_b2_conversation_growth_is_off_by_default_and_runs_when_on(tmp_path):
     from tests.test_living_003 import FakeRouter, concept, proposal
 
-    assert conversation_growth_enabled_from_config() is False  # sandbox copy of config/sai.yaml
+    assert conversation_growth_enabled_from_config() is False
     off = GrowthService(workspace_id="ws", router=FakeRouter(proposal(concepts=[concept("Runway")])), enabled=True)
     out = off.from_conversation(thread_id="thr_1", run_id="run_1", user_text="u", assistant_text="a")
     assert out.ok and not out.ran and out.no_change_reason == "conversation growth is switched off"
@@ -349,7 +336,7 @@ def test_turn_records_excerpts_used_without_a_citation(tmp_path):
     exc = core.create_excerpt(_body(tid, uid))
     response, thread = core.chat(SaiRequest(input="Remind me about cash flow discipline for my studio"), thread_id=tid)
     expected = [{"excerpt_id": exc.id, "thread_id": tid, "message_id": uid, "quote_origin": "USER_TEXT"}]
-    assert "[S" not in response.text  # the mock provider cites nothing
+    assert "[S" not in response.text
     assert response.metadata["excerpts_used"] == expected
     stored = core.conversations.list_messages(thread["id"], workspace_id=core.workspace_id)[-1]
     assert stored.role == "ASSISTANT" and stored.metadata["excerpts_used"] == expected

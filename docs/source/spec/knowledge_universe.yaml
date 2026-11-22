@@ -22,7 +22,7 @@ knowledge_universe:
       role: provenance_material
       summary: >
         Books, papers, articles, videos, transcripts, websites, user observations,
-        experiments. Sources are provenance — not the primary semantic structure.
+        experiments. Sources are provenance, not the primary semantic structure.
     - id: CASE
       role: concrete_examples
       summary: >
@@ -49,7 +49,7 @@ knowledge_universe:
     - id: PRINCIPLE
       role: higher_level_explanatory_model
       summary: >
-        Most stable current model available — not absolute truth. Survives broader evidence.
+        Most stable current model available, not absolute truth. Survives broader evidence.
   concept_resolution:
     merge_when: genuine_same_concept
     preserve:

@@ -10,7 +10,7 @@ export function SaiFlow({ kind, english }: { kind: FlowKind; english: boolean })
   const stages: { icon: LucideIcon; title: string; detail: string; boundary?: boolean }[] = library ? [
     { icon: UploadCloud, title: pick('使用者匯入文件', 'Import your documents'), detail: 'PDF / HTML / Collection' },
     { icon: BrainCircuit, title: pick('Sai 自主理解、分類、建立關聯', 'Sai understands, classifies and connects'), detail: '02 Understand + 03 Classify + 04 Connect' },
-    { icon: ShieldCheck, title: pick('資訊治理與授權檢查', 'Information governance and consent'), detail: pick('05 Govern — 貫穿整個流程', '05 Govern — across the entire flow'), boundary: true },
+    { icon: ShieldCheck, title: pick('資訊治理與授權檢查', 'Information governance and consent'), detail: pick('05 Govern：貫穿整個流程', '05 Govern: across the entire flow'), boundary: true },
     { icon: Library, title: pick('產生整理好的智慧檔案庫', 'An organized intelligent archive'), detail: pick('區域、文件、證據與知識連結', 'Regions, documents, evidence and knowledge links') },
   ] : [
     { icon: MessagesSquare, title: pick('長期對話與真實回饋', 'Long-term interaction and real feedback'), detail: pick('表達、選擇、否定、修正、經歷', 'Statements, choices, objections, corrections and experience') },
@@ -24,7 +24,7 @@ export function SaiFlow({ kind, english }: { kind: FlowKind; english: boolean })
     { icon: RefreshCw, title: 'Maintain', detail: pick('持續更新與維護', 'Keep reviewing and maintaining') },
   ] : []
   return <figure className={`sai-flow${library ? '' : ' sai-flow--memory'}`} aria-labelledby={`${id}-title`}>
-    <figcaption id={`${id}-title`}>{library ? pick('Sai 最終理想的使用體驗流程', 'Sai’s ideal end-to-end experience') : pick('Personal Understanding Engine|個人理解引擎', 'Personal Understanding Engine')}</figcaption>
+    <figcaption id={`${id}-title`}>{library ? pick('Sai 最終理想的使用體驗流程', "Sai's ideal end-to-end experience") : pick('Personal Understanding Engine|個人理解引擎', 'Personal Understanding Engine')}</figcaption>
     <ol className="sai-flow__stages">{stages.map(({icon: Icon, title, detail, boundary}, index) => <li key={title}>
       {index > 0 && <ArrowDown className="sai-flow__arrow" size={16} aria-hidden="true" />}
       <div className={`sai-flow__stage${boundary ? ' is-boundary' : ''}`}>

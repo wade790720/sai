@@ -36,16 +36,14 @@ def test_removing_a_thread_removes_its_message_annotations_only(tmp_path: Path) 
     b = store.append_message(thread_id=kept.id, role="ASSISTANT", content="b", workspace_id=WS, run_id="run_b")
     notes = conv / "message_annotations.jsonl"
     with notes.open("a", encoding="utf-8") as f:
-        # Rows an earlier version wrote (nothing writes this file now) ...
         for message, cite in ((a, "S1"), (b, "S2")):
             f.write(json.dumps({"message_id": message.id, "workspace_id": WS,
                                 "metadata": {"relate": {"related_ids": [cite]}}}) + "\n")
-        # ... and the same message id in another workspace: never touched.
         f.write(json.dumps({"message_id": a.id, "workspace_id": "workspace.other", "metadata": {"relate": {}}}) + "\n")
 
     purge = _purge_module()
-    assert purge.purge(tmp_path, {"threads": [gone.id]}, apply=False) == 3  # thread, message, annotation
-    assert len(_rows(notes)) == 3  # a dry run changes nothing
+    assert purge.purge(tmp_path, {"threads": [gone.id]}, apply=False) == 3
+    assert len(_rows(notes)) == 3
     assert purge.purge(tmp_path, {"threads": [gone.id]}, apply=True) == 3
 
     left = _rows(notes)

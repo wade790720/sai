@@ -10,7 +10,7 @@
     "Canonical YAML bundles must declare scope",
     "export_knowledge_ui preserves scope in generated Knowledge bundle JSON",
     "K-003 must pass explicit destination_scope",
-    "Principle.scope remains applicability text — not ownership"
+    "Principle.scope remains applicability text, not ownership"
   ],
   "area": "knowledge"
 }

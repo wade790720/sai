@@ -1,37 +1,12 @@
-/**
- * Who owns the conversation a response is about to be written into.
+/*
+ * AUDIT-CORR-001-D F01: a thread id cannot tell two blank conversations apart
+ * (null === null), and a React effect cannot update a ref in time for a promise
+ * that is already resolving, so navigation bumps its own generation counter
+ * synchronously in the handler that leaves the conversation.
  *
- * AUDIT-CORR-001-D F01 (frontend half). The backend guarantees a run appends
- * to the thread it started in; the UI has to make the matching promise about
- * what the user is *looking at*. Comparing the request sequence and the
- * thread id is not enough:
- *
- *   blank conversation (threadId === null)
- *     -> user sends the first message   (captured threadId === null)
- *     -> user presses "New" before the reply arrives
- *     -> the new blank conversation ALSO has threadId === null
- *     -> null === null, so the abandoned thread was restored into it
- *
- * A thread id cannot distinguish two different blank conversations, and a
- * React effect cannot update a ref in time for a promise that is already
- * resolving. So navigation carries its own generation counter, incremented
- * synchronously inside the action handler that abandons the conversation.
- *
- * AUDIT-CORR-001-E. That guard alone then broke the ordinary send loop,
- * because it has to serve two jobs at once:
- *
- *   A. reject a response whose conversation the user has left
- *   B. let a SUCCESSFUL first message adopt the thread the backend just
- *      created for it — null -> "thr_A" is the same conversation continuing,
- *      not a conversation change
- *
- * Treating (B) as a conversation change left `reasoning` true forever and
- * disabled the composer after the very first reply. So ownership is now held
- * by ConversationLifecycle, which models the whole request lifecycle in one
- * place instead of leaving the component to recombine the pieces correctly.
- *
- * Pure and dependency-free on purpose: this is the part that has to be
- * testable without a browser.
+ * AUDIT-CORR-001-E: a successful first message adopting the thread the backend
+ * just created (null -> "thr_A") is the same conversation continuing; treating it
+ * as a change left the composer disabled after the first reply.
  */
 
 export interface ConversationOwnership {
@@ -81,19 +56,16 @@ export function dispositionFor(
 /**
  * The visible conversation's request lifecycle.
  *
- * SaiHome holds exactly one of these and routes every ownership decision
- * through it, so "is this response still ours?" and "is the screen still
- * waiting?" cannot drift apart. `isReasoning()` is derived from whether an
- * owning request is outstanding rather than tracked separately — which is
- * what makes a stranded spinner unrepresentable: every path that abandons a
- * conversation drops the pending request in the same call that bumps the
- * generation.
+ * Hold exactly one per screen and route every ownership decision through it,
+ * so "is this response still ours?" and "is the screen still waiting?" cannot
+ * drift apart. `isReasoning()` is derived from whether an owning request is
+ * outstanding: every path that abandons a conversation drops the pending
+ * request in the same call that bumps the generation.
  */
 export class ConversationLifecycle {
   private requestSeq = 0
   private conversationEpoch = 0
   private threadId: string | null = null
-  /** The in-flight request that still owns the visible conversation. */
   private pending: ConversationOwnership | null = null
 
   /** Ownership of the conversation on screen right now. */
@@ -123,12 +95,9 @@ export class ConversationLifecycle {
   }
 
   /**
-   * The same request adopting the thread the backend created for it.
-   *
-   * This is job (B): a first message sent from a blank conversation comes
-   * back with a server-assigned thread id, and both the screen and the
-   * request's own identity move to it together. Refusing this is what broke
-   * the send loop. A request that has already lost ownership adopts nothing.
+   * The same request adopting the thread the backend created for it
+   * (AUDIT-CORR-001-E): the screen and the request's own identity move to the
+   * server-assigned id together. A request that has lost ownership adopts nothing.
    */
   adopt(owned: ConversationOwnership, threadId: string): ConversationOwnership {
     if (!this.owns(owned)) return owned
@@ -149,7 +118,7 @@ export class ConversationLifecycle {
   }
 
   /**
-   * The user moved to another conversation — new, opened, or deleted the one
+   * The user moved to another conversation, new, opened, or deleted the one
    * they were looking at. Anything in flight loses ownership here, and the
    * screen is no longer the one waiting for it.
    */

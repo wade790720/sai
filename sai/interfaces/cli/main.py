@@ -19,7 +19,6 @@ from sai.backup import require_runtime_stopped
 from sai.paths import ensure_data_dirs, get_sai_root
 
 console = Console()
-# Commands that write data/ stop while the Sai that owns it listens on this port.
 _port_option = click.option("--port", default=8787, show_default=True, type=int,
                             help="Port of the Sai that owns this data; the command stops while it listens")
 
@@ -31,7 +30,7 @@ def _print_json(data: Any) -> None:
 @click.group()
 @click.version_option(version="0.1.0", prog_name="sai")
 def cli() -> None:
-    """Sai — Personal Cognitive OS (v0.1)"""
+    """Sai, Personal Cognitive OS (v0.1)"""
     from sai.paths import assert_isolated_root
 
     assert_isolated_root()  # TEST-ISOLATION-002: before ensure_data_dirs creates anything
@@ -73,7 +72,6 @@ def status() -> None:
     from sai.core.universe_router import UniverseRouter
 
     orch = DecisionOrchestrator()
-    # Refresh perception for status without full record spam? Still one light sense:
     ws = build_world_state(include_processes=False)
     UniverseRouter().apply(ws)
     orch.context.update(ws)
@@ -213,7 +211,7 @@ def record_outcome(episode_id: str, outcome: str, note: str, port: int) -> None:
 
 @cli.group("notion")
 def notion() -> None:
-    """Notion Source Connector (LIVING-002A) — read-only, manual import."""
+    """Notion Source Connector (LIVING-002A), read-only, manual import."""
 
 
 @notion.command("status")
@@ -345,15 +343,13 @@ def notion_import(
             "not imported — pass --include-child-pages to bring them in.[/dim]"
         )
 
-    # A partial traversal must not exit 0. A script that only checks the exit
-    # code would otherwise treat "three pages failed on permissions" as done.
     if not report.ok:
         sys.exit(1)
 
 
 @cli.group("youtube")
 def youtube() -> None:
-    """YouTube Source Connector (LIVING-002C) — transcripts into STAGING."""
+    """YouTube Source Connector (LIVING-002C), transcripts into STAGING."""
 
 
 @youtube.command("import")
@@ -416,9 +412,6 @@ def youtube_import(
     provider = None
     if auto_transcript:
         if transcript is not None:
-            # A file the person chose outranks a machine transcription, and
-            # silently preferring one over the other would hide which text
-            # actually became the Source.
             console.print(
                 "[red]--auto-transcript and --transcript are mutually exclusive[/red]"
             )
@@ -478,7 +471,7 @@ def youtube_import(
 
 @cli.group("notebooklm")
 def notebooklm() -> None:
-    """NotebookLM bridge (LIVING-002C) — import a curated collection."""
+    """NotebookLM bridge (LIVING-002C), import a curated collection."""
 
 
 @notebooklm.command("import")
@@ -499,7 +492,7 @@ def notebooklm_import(
     """Import an exported NotebookLM notebook as a SourceCollection.
 
     PATH is a folder of exported sources, or one manifest file listing them.
-    Consumer NotebookLM has no public API, so Sai reads what you export — it
+    Consumer NotebookLM has no public API, so Sai reads what you export. It
     does not log in, scrape, or automate a browser.
 
     Use --note for anything NotebookLM WROTE (a summary, a study guide). Those

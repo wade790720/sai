@@ -1,4 +1,4 @@
-"""KNOWLEDGE-GOV-001 — Edit Before Confirm.
+"""KNOWLEDGE-GOV-001: Edit Before Confirm.
 
 A person may reword an undecided Knowledge Candidate and then, separately,
 confirm it. The edit is a governed human action on the existing candidate
@@ -58,7 +58,7 @@ def test_edit_then_explicit_confirm(tmp_path: Path) -> None:
     store, _, plane, svc = _setup(tmp_path)
     c = _concept(plane)
     edited = svc.revise(c.id, fields={"description": "Probably starts near the north ridge."}, expected_revision=0)
-    assert edited["status"] == "CANDIDATE"  # an edit is never a confirmation
+    assert edited["status"] == "CANDIDATE"
     assert edited["payload"]["description"] == "Probably starts near the north ridge."
     assert edited["metadata"]["revision"] == 1 and edited["metadata"]["user_edited"] is True
     [entry] = edited["metadata"]["revisions"]
@@ -78,16 +78,14 @@ def test_grounded_wording_edit_does_not_inherit_the_source(tmp_path: Path) -> No
     assert prov.get("support") is None and prov.get("locator") is None and prov.get("source_authority") is None
     assert prov["revised_from"] == {"origin": "SOURCE_GROUNDED", "support": GROUNDED["support"], "locator": "page:2",
                                     "source_authority": "USER_SUPPLIED", "representation": "file"}
-    assert prov["source_refs"] == ["attachment:att_1"] and prov["source_snapshot"] == SNAP  # kept, not claimed
+    assert prov["source_refs"] == ["attachment:att_1"] and prov["source_snapshot"] == SNAP
     assert edited["source_refs"] == c.source_refs
     assert edited["metadata"]["revisions"][0]["grounding"] == "SUPERSEDED"
-    assert edited["payload"]["id"] == c.payload["id"]  # relations keep pointing at it
-    # recall no longer calls it source-grounded
+    assert edited["payload"]["id"] == c.payload["id"]
     from sai.runtime.candidate_recall import format_candidates, retrieve_candidates
 
     text = format_candidates(retrieve_candidates(request_text="Heron survey", owner=svc.ref, store=store))
     assert "from a file the user supplied" not in text
-    # the original row is still in the append-only log
     rows = [json.loads(l) for l in (tmp_path / "cand" / "candidates.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["provenance"]["origin"] for r in rows if r["id"] == c.id] == ["SOURCE_GROUNDED", "USER_STATEMENT"]
 
@@ -118,7 +116,7 @@ def test_evidence_and_relation_edit_only_their_text(tmp_path: Path) -> None:
     with pytest.raises(CandidateError):
         svc.revise(a.id, fields={"description": "x" * 2001}, expected_revision=0)
     with pytest.raises(CandidateError):
-        svc.revise(a.id, fields={"description": 5}, expected_revision=0)  # type: ignore[dict-item]
+        svc.revise(a.id, fields={"description": 5}, expected_revision=0)
 
 
 def test_cancel_and_no_op_write_nothing(tmp_path: Path) -> None:
@@ -128,14 +126,13 @@ def test_cancel_and_no_op_write_nothing(tmp_path: Path) -> None:
     before = path.read_bytes()
     same = svc.revise(c.id, fields={"description": "Starts on the north ridge."}, expected_revision=0)
     assert same["metadata"].get("revision", 0) == 0 and path.read_bytes() == before
-    # Cancel is the UI not sending anything: the candidate is exactly as proposed.
     assert svc.get_candidate(c.id)["payload"] == c.payload
 
 
 def test_confirm_and_reject_unchanged_and_decided_candidates_are_locked(tmp_path: Path) -> None:
     _, _, plane, svc = _setup(tmp_path)
     a, b = _concept(plane, name="A1"), _concept(plane, name="B1")
-    assert svc.confirm(a.id)["status"] == "CONFIRMED"  # no expected_revision: old clients still work
+    assert svc.confirm(a.id)["status"] == "CONFIRMED"
     assert svc.reject(b.id, reason="wrong")["status"] == "REJECTED"
     for cid in (a.id, b.id):
         with pytest.raises(CandidateError):
@@ -162,7 +159,7 @@ def test_version_conflict_and_confirm_of_a_stale_view(tmp_path: Path) -> None:
         svc.revise(c.id, fields={"description": "second tab"}, expected_revision=0)
     assert exc.value.current_revision == 1
     with pytest.raises(RevisionConflict):
-        svc.confirm(c.id, expected_revision=0)  # the person saw the old wording
+        svc.confirm(c.id, expected_revision=0)
     assert svc.get_candidate(c.id)["status"] == "CANDIDATE"
 
 
@@ -191,20 +188,19 @@ def test_retry_replay_and_restart(tmp_path: Path) -> None:
     store, growth, plane, svc = _setup(tmp_path)
     c = _concept(plane)
     first = svc.revise(c.id, fields={"description": "revised"}, expected_revision=0)
-    again = svc.revise(c.id, fields={"description": "revised"}, expected_revision=0)  # retried send
+    again = svc.revise(c.id, fields={"description": "revised"}, expected_revision=0)
     assert again["metadata"]["revision"] == 1 == first["metadata"]["revision"]
     lines = (tmp_path / "cand" / "candidates.jsonl").read_text(encoding="utf-8").splitlines()
-    assert sum(1 for l in lines if json.loads(l)["id"] == c.id) == 2  # proposal + one edit
+    assert sum(1 for l in lines if json.loads(l)["id"] == c.id) == 2
     events_before = len(growth.list(limit=1000))
-    # restart: new stores over the same files
     store2 = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
     svc2 = GrowthService(workspace_id=WS, candidates=store2,
                          growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "grow"), enabled=True)
     after = svc2.get_candidate(c.id)
     assert after["payload"]["description"] == "revised" and after["metadata"]["revision"] == 1
     assert svc2.confirm(c.id, expected_revision=1)["status"] == "CONFIRMED"
-    assert len(svc2.list_candidates()) == len(svc.list_candidates())  # no duplicate candidate
-    assert len(growth.list(limit=1000)) == events_before  # no Growth side effect
+    assert len(svc2.list_candidates()) == len(svc.list_candidates())
+    assert len(growth.list(limit=1000)) == events_before
 
 
 def test_the_plane_cannot_edit() -> None:
@@ -239,7 +235,7 @@ def test_http_revise_confirm_and_guards(monkeypatch, tmp_path: Path) -> None:
         status, body = _post(f"{base}/confirm", {"by": "user", "expected_revision": 1})
         assert status == 200 and body["candidate"]["status"] == "CONFIRMED"
         status, _ = _post(f"{base}/revise", {"fields": {"description": "late"}, "expected_revision": 1})
-        assert status == 400  # decided: locked
+        assert status == 400
         status, _ = _post(f"http://127.0.0.1:{httpd.server_address[1]}/v1/growth/candidates/cand_nope/revise",
                           {"fields": {"description": "x"}, "expected_revision": 0})
         assert status == 404

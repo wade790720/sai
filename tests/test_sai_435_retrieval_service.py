@@ -139,7 +139,7 @@ def test_stop_during_the_first_build_wait_starts_no_new_server(no_start, tmp_pat
 
 
 class _Slow(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_GET(self) -> None:
         time.sleep(5)
 
     def log_message(self, *_args) -> None:
@@ -225,7 +225,7 @@ def test_when_the_runtime_that_started_it_exits_the_other_runtime_starts_it_on_i
 class _Health(BaseHTTPRequestHandler):
     status, body = 503, {}
 
-    def do_GET(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_GET(self) -> None:
         raw = json.dumps(self.body).encode()
         self.send_response(self.status)
         self.send_header("Content-Length", str(len(raw)))
@@ -395,4 +395,4 @@ def test_probe_of_an_unused_port_answers_well_before_the_old_two_seconds() -> No
     engine = _local()
     started = time.monotonic()
     assert retrieval_service.probe(engine) == "free"
-    assert time.monotonic() - started < 1.5  # the old refused-connect wait was ~2 s; 1.5 s leaves room for a busy runner
+    assert time.monotonic() - started < 1.5

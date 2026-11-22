@@ -34,9 +34,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sai.knowledge.concept_key import concept_key  # noqa: E402
+from sai.knowledge.concept_key import concept_key
 
-from scripts.library_benchmark import (  # noqa: E402
+from scripts.library_benchmark import (
     Bench,
     Runtime,
     cost,
@@ -50,7 +50,6 @@ from scripts.library_benchmark import (  # noqa: E402
 FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
 EVIDENCE = Path(r"C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive")
 
-# Five corpus topics with ≥3 docs (for essence). Five Owner source groups below.
 CORPUS_ESSENCE = [
     {"id": "C-E01", "question": "這幾篇對老麵種餵養間隔有什麼共同的邏輯與分歧？",
      "docs": ["D001", "D002", "D003"], "from": "corpus"},
@@ -331,7 +330,7 @@ def citations_only(rt: Runtime, corpus: dict[str, Any], questions: list[dict[str
     """Criterion 4 alone. The corpus is imported and activated without a growth grant, so
     activation grows nothing and costs nothing; then Qwen answers the three questions."""
     bench = Bench(rt, corpus, questions, ["qwen"], log=log)
-    bench._growth_grant = lambda folder: {"id": None, "provider": None, "chain": None}  # no grant: no growth
+    bench._growth_grant = lambda folder: {"id": None, "provider": None, "chain": None}
     for name in ("import", "activate"):
         bench.stage(name, getattr(bench, f"do_{name}"))
         if bench.stages[name]["error"]:
@@ -339,7 +338,7 @@ def citations_only(rt: Runtime, corpus: dict[str, Any], questions: list[dict[str
     index = None
     if hybrid:
         index = bench.stage("index", bench.do_index)
-        if bench.stages["index"]["error"]:  # never report a "hybrid" run that is lexical
+        if bench.stages["index"]["error"]:
             raise SystemExit(f"index: {bench.stages['index']['error']}")
     rows = measure_citations(rt, bench)
     out.parent.mkdir(parents=True, exist_ok=True)

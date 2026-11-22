@@ -1,10 +1,10 @@
 """Live model lists for the Settings picker (RUNTIME-SETTINGS-GROQ-001).
 
-A hardcoded `known_models` list goes stale the day a provider retires a
-model (live: Groq dropped Llama 4 Scout, and the picker kept offering it).
-The picker now asks the provider's own `/models` with the configured key,
-keeps only chat models, caches the answer briefly, and falls back to the
-config list — saying which one it is showing.
+A hardcoded `known_models` list goes stale when a provider retires a model
+(Groq dropped Llama 4 Scout and the picker kept offering it). The picker asks
+the provider's own `/models` with the configured key, keeps only chat models,
+caches the answer for CACHE_S, and falls back to the config list, saying
+which one it is showing.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ import httpx
 
 CACHE_S = 600.0
 
-#: Not chat models: speech, TTS, safety classifiers, embeddings, images.
-#: ponytail: id heuristic — providers expose no uniform "chat" flag.
+#: Ids of models that are not chat models: speech, TTS, safety classifiers, embeddings, images.
+#: It matches ids because provider `/models` lists carry no uniform chat flag.
 _NOT_CHAT = re.compile(
     r"whisper|tts|orpheus|playai|prompt-guard|safeguard|llama-guard|embed|moderation|rerank|"
     r"dall-e|gpt-image|image|wanx|audio|transcribe|realtime|search-preview",
@@ -42,7 +42,7 @@ def _key(provider: Any) -> str:
 def fetch_models(provider: Any, *, timeout: float = 8.0) -> list[str]:
     """Chat model ids the provider says this key can use. Raises CatalogError."""
     lister = getattr(provider, "list_models", None)
-    if callable(lister):  # a CLI provider lists its own models; it has no key or /models URL
+    if callable(lister):
         return lister()
     key = _key(provider)
     if not key:
@@ -92,8 +92,6 @@ class ModelCatalog:
             "models": models,
             "source": source,
             "current_model": current,
-            # live list without the configured model = the provider no longer serves it;
-            # "" (the CLI's own default) is never in a list
             "current_listed": current in models if source == "live" and current else None,
             "error": error,
         }

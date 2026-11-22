@@ -56,7 +56,6 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
   const ids = idsOf(shown)
   const current = focus && ids.includes(focus) ? focus : ids[0] ?? null
 
-  /** One action on one item, then reload; focus goes to the item that took its place. */
   const act = async (id: string, run: () => Promise<unknown>, done: string) => {
     setBusy(true)
     try {
@@ -70,7 +69,6 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
       return true
     } catch (e) {
       setActionError(claimErrorKey(e))
-      // The list moved on elsewhere: show what is there now.
       await load().catch(() => undefined)
       return false
     } finally {
@@ -99,8 +97,6 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
     toast(failures ? t('review.batchPartial', { count: chosen.length - failures, failed: failures }) : t('review.batchDone', { count: chosen.length }))
   }
 
-  // Keyboard on the view root, so keys act only while focus is inside it: ↑ ↓ move, Y confirm, N 劃掉, E 更正.
-  // Off while a 更正 form is open or an action runs.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (draft || busy || !current) return
     const k = reviewKey(e)
@@ -113,7 +109,6 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
     else if (item) startRewrite(item)
   }
 
-  // Keep the focused row on screen and in the browser's focus, so a screen reader follows it.
   useEffect(() => {
     if (!current || draft) return
     const row = listRef.current?.querySelector<HTMLElement>(`[data-review-id="${CSS.escape(current)}"]`)

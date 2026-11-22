@@ -77,7 +77,6 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
         await Promise.all(Array.from({ length: PARALLEL }, worker))
         if (ctl.signal.aborted) return
         setPhase('inventory')
-        // Inventory only: release waits for 「確認分流」 so growth consent can travel with it.
         const inventoried = await runtimeCollectionInventory(created.id)
         setCollection(inventoried)
         setPhase('ready')
@@ -100,9 +99,8 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
     run('confirming', async () => {
       const released = await runtimeReleaseCollection(collection.id, grantId)
       setActivateFailures(released.failed ?? [])
-      // Only when Knowledge was shelved without a grant (growth rows exist and none ran under consent).
       setGrowthSkipped(!grantId && (released.growth?.length ?? 0) > 0)
-      // Personal split after Knowledge is on the shelf (same order as INTAKE-ONEFLOW release-then-confirm).
+      // INTAKE-ONEFLOW: Personal routes are confirmed only after Knowledge is on the shelf.
       return runtimeConfirmCollection(collection.id, routes)
     })
   }, [collection, run])

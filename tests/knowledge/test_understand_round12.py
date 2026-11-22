@@ -41,7 +41,7 @@ def test_span_text():
     assert numbers.tokens("a 4-week trial") == ["4-weektrial"]
     assert numbers.tokens("10⁻³ g") == ["10^-3g"]
     assert numbers.tokens("¼ mile") == ["1/4mile"]
-    assert numbers.values_equal("a 4-week trial", "the 4-week trial")  # the same text still matches
+    assert numbers.values_equal("a 4-week trial", "the 4-week trial")
 
 
 @pytest.mark.parametrize("word", ["twentyone", "halves", "zeroes", "fourscore", "firstly", "fortnight",
@@ -53,7 +53,7 @@ def test_no_number_word_escapes(word):
 
 
 def test_the_stem_allowlist_is_short_and_holds_no_number_word():
-    assert len(numbers.STEM_ALLOWLIST) <= 80  # measured words only (see the report)
+    assert len(numbers.STEM_ALLOWLIST) <= 80
     assert not numbers.STEM_ALLOWLIST & numbers._WORDS
     assert numbers.stray("Someone often sent money over the network.") == []
     assert numbers.stray("the eighteenth batch") or numbers.tokens("the eighteenth batch")
@@ -75,7 +75,7 @@ def _library(tmp_path, segs):
 
 def _all_rows_encode(tmp_path):
     for line in (tmp_path / "understand.jsonl").read_bytes().splitlines():
-        json.loads(line.decode("utf-8"))  # strict UTF-8: a lone surrogate would fail here
+        json.loads(line.decode("utf-8"))
 
 
 def test_lone_surrogates_in_usage_and_source_never_raise(tmp_path):
@@ -154,14 +154,14 @@ def _run(tmp_path, size):
             for n in range(8):
                 counter[0] += 1
                 sid, body = lines[(n + 3) % len(lines)]
-                k = 2 + (counter[0] * 7) % 119  # many distinct name lengths
+                k = 2 + (counter[0] * 7) % 119
                 concepts.append({"name": (joined * 2)[n * 30:n * 30 + k], "definition": body[:50],
                                  "segment_id": sid, "quote": body[:50]})
             return SimpleNamespace(status="ok", provider=kw.get("provider"),
                                    text=json.dumps({"concepts": concepts, "claims": claims}))
 
     (tmp_path / str(size)).mkdir()
-    start = clock()  # CPU time of this process: other processes on a busy machine do not count
+    start = clock()
     result = understand.extract(_library(tmp_path / str(size), segs), Router(), "src", provider="mock", force=True)
     assert result["ok"]
     return clock() - start
@@ -170,4 +170,4 @@ def _run(tmp_path, size):
 def test_400k_characters_grow_near_linearly(tmp_path):
     small = _run(tmp_path, 100_000)
     big = _run(tmp_path, 400_000)
-    assert big < 8 * small + 10  # linear is 4x; a loose bound so a slow machine does not flake
+    assert big < 8 * small + 10

@@ -5,7 +5,6 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// MOCK runtime: every answer is 120 characters, so a reveal lasts 2 s, unless a test sets `mockReply`.
 const mock = vi.hoisted(() => ({ reply: null as null | Record<string, unknown> }))
 vi.mock('../../lib/runtimeApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/runtimeApi')>()
@@ -57,7 +56,6 @@ describe('the reveal follows the conversation', () => {
     const first = result.current.messages.at(-1)!
     await act(async () => { await result.current.submit('MOCK second') })
     expect(result.current.reveal.shown(first.id)).toBeNull()
-    // the second answer reveals on its own, the first is in full
     expect(result.current.reveal.shown(result.current.messages.at(-1)!.id)).not.toBeNull()
     unmount()
   })

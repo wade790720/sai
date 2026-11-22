@@ -3,7 +3,7 @@ import { extend } from '@react-three/fiber'
 import type { ThreeElement } from '@react-three/fiber'
 import * as THREE from 'three'
 
-/** Ashima Arts simplex noise (3D) — shared by the vertex and fragment stages. */
+/** Ashima Arts simplex noise (3D), shared by the vertex and fragment stages. */
 const SIMPLEX = /* glsl */ `
   vec3 mod289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec4 mod289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -54,23 +54,6 @@ const SIMPLEX = /* glsl */ `
   }
 `
 
-/**
- * Sai Core surface — a backlit glass volume, not a lit ball.
- *
- * The defining read is "dark centre, luminous rim": light collects at the
- * silhouette where the view ray travels furthest through the body, while the
- * core stays deep and partly transparent. Lighting the centre brightly (a
- * conventional key-light + specular setup) is exactly what makes a sphere
- * read as plastic.
- *
- *   - Fresnel is the primary light source, in two bands (broad + hot edge)
- *   - the interior is dark and alpha-thin, so the background shows through
- *   - suspended haze gives the volume something to catch light on
- *   - a faint key-light term keeps it from being a symmetric ring
- *   - one small glint for glassiness, deliberately not a highlight
- *
- * Geometry stays a plain icosahedron; all sophistication lives here.
- */
 export const CoreMaterial = shaderMaterial(
   {
     uTime: 0,
@@ -185,13 +168,6 @@ export const CoreMaterial = shaderMaterial(
   `,
 )
 
-/**
- * Light escaping around the core — stands in for a bloom pass without a
- * postprocessing pipeline. Three terms anchored to the sphere's silhouette:
- * a bright line hugging the rim, a mid bloom, and a wide ambient wash. A
- * single center-peaked gradient would put all its energy behind the sphere
- * where none of it is visible.
- */
 export const HaloMaterial = shaderMaterial(
   {
     uOpacity: 0.22,

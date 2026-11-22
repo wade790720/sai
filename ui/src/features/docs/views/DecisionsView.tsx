@@ -31,7 +31,6 @@ export function DecisionsView() {
   const [selected, setSelected] = useReadingChoice('decision', list[0]?.id ?? '')
 
   const decision = list.find((d) => d.id === selected)
-  // Dev portal only: open DECISIONS.json at the selected ADR.
   const sourceActions = useDocsSourceActions()
   const adrLine = bundle.sources?.['docs/source/DECISIONS.json']?.headings.find((h) => h.title === decision?.id)?.line
 

@@ -249,7 +249,7 @@
     "removeLabel": "Remove {{name}}",
     "reattach": "Attach again",
     "reattachLabel": "Attach {{name}} to this message again",
-    "expired": "Expired — upload it again",
+    "expired": "Expired. Upload it again",
     "kind": {
       "text": "Text",
       "pdf": "PDF",
@@ -275,7 +275,7 @@
       "attachment_empty": "The file is empty",
       "attachment_expired": "The attachment has expired",
       "attachment_invalid": "The file could not be recognised",
-      "attachment_limit_exceeded": "Too many uploads — try again shortly",
+      "attachment_limit_exceeded": "Too many uploads. Try again shortly",
       "attachment_not_found": "No such attachment",
       "attachment_protected": "The attachment is still used by a message",
       "attachment_scope_mismatch": "The attachment belongs to another workspace",
@@ -291,10 +291,10 @@
       "none": "No vision model is available: images are only stored on this machine and will not be read.",
       "image": "Image pixels (EXIF/GPS removed) go to {{route}} for text recognition and a visual description.",
       "fallback": "If that fails, a fallback exists: {{routes}} (each needs its own approval).",
-      "text": "Recognised text goes to the answering model {{route}} (predicted — a fallback engine may answer instead).",
+      "text": "Recognised text goes to the answering model {{route}} (predicted; a fallback engine may answer instead).",
       "textLocal": "Recognised text goes to the local answering model {{route}}.",
       "textUnknown": "Recognised text goes to the answering model (which one cannot be predicted right now).",
-      "changed": "The vision route has changed — please confirm again.",
+      "changed": "The vision route has changed. Please confirm again.",
       "approve": "Allow sending these images to the vision service above",
       "notApproved": "Not approved: the images stay attached, but will not be read this time."
     },
@@ -302,10 +302,10 @@
       "failed": "Not sent: {{reason}}. Your draft and attachments are still here.",
       "unknown": "Delivery unconfirmed: it may or may not have been sent.",
       "checking": "Checking with Sai whether this message was saved…",
-      "notDelivered": "Sai has not received this message yet. Sending again is safe — the same message is never saved twice. Your draft and attachments are still here.",
+      "notDelivered": "Sai has not received this message yet. Sending again is safe. The same message is never saved twice. Your draft and attachments are still here.",
       "check": "Check again",
       "resend": "Send again",
-      "unanswered": "Your message arrived but has no answer yet. Sending again continues it — nothing is duplicated."
+      "unanswered": "Your message arrived but has no answer yet. Sending again continues it. Nothing is duplicated."
     },
     "announce": {
       "added": "Added {{count}} attachments, {{rejected}} rejected",
@@ -313,8 +313,8 @@
       "failed": "{{name}} failed to upload",
       "removed": "Removed {{name}}",
       "reattached": "Attached {{name}} again",
-      "expired": "{{name}} has expired — upload it again",
-      "reattachFailed": "Could not reach Sai to attach {{name}} again — try once more"
+      "expired": "{{name}} has expired. Upload it again",
+      "reattachFailed": "Could not reach Sai to attach {{name}} again. Try once more"
     },
     "read": {
       "aria": "What was read from the attachments",
@@ -371,7 +371,7 @@
     "history": "Research history",
     "active": "Researching",
     "cancel": "Cancel research",
-    "cancelRequested": "Cancel requested — research stops after the current step…",
+    "cancelRequested": "Cancel requested. Research stops after the current step…",
     "title": "Research",
     "close": "Close",
     "back": "Back",
@@ -422,7 +422,7 @@
       "PDF_UNSUPPORTED": "PDF links can't be read yet.",
       "CACHE_REINCLUDED": "Some material was re-included from an earlier run's stored copy; it was not re-read.",
       "INFLIGHT_ABANDONED": "A call still running at the time limit was abandoned; its result was not used.",
-      "SEARCH_LEADS_ONLY": "With your consent this research used web search; results were only leads — only pages Sai read itself are sources.",
+      "SEARCH_LEADS_ONLY": "With your consent this research used web search; results were only leads. Only pages Sai read itself are sources.",
       "SEARCH_NOT_AVAILABLE": "You asked for web search, but it couldn't be used this time; no query was sent.",
       "SEARCH_FAILED": "Some web searches failed; the answer rests only on what was read.",
       "SEARCH_QUERIES_BLOCKED": "You allowed web search, but Sai's privacy checks blocked every query; nothing was sent."
@@ -541,7 +541,7 @@
       }
     },
     "evidenceLimit": {
-      "NO_CORROBORATION": "Only one independent source — no corroboration",
+      "NO_CORROBORATION": "Only one independent source, no corroboration",
       "COPIED_REPORTING": "Several sites copied the same report; counted as one source",
       "SAME_PUBLISHER": "Several items from the same publisher; counted as one source",
       "DIFFERENT_PERIODS": "The sources describe different periods",
@@ -558,18 +558,18 @@
     "proposal": {
       "button": "Propose as Knowledge Candidate",
       "title": "Knowledge Candidate proposal preview",
-      "readOnly": "Nothing is written until you press “Save as Knowledge Candidate”.",
+      "readOnly": "Nothing is written until you press \"Save as Knowledge Candidate\".",
       "loading": "Preparing the preview…",
       "wording": "Claim wording (editable)",
       "update": "Update preview",
       "origin": {
         "SOURCE_GROUNDED": "Source: a checked quote from this research run",
         "USER_STATEMENT": "Reworded, it becomes your statement; the original quote stays as history, not support",
-        "MODEL_INFERENCE": "No usable source — Sai's own inference"
+        "MODEL_INFERENCE": "No usable source, so this is Sai's own inference"
       },
       "lineage": "Original claim: {{claim}}",
       "counts": "{{s}} supporting · {{c}} challenging",
-      "confirmMeans": "Confirming later means you adopt this claim — not that Sai verified it is true.",
+      "confirmMeans": "Confirming later means you adopt this claim, not that Sai verified it is true.",
       "reason": {
         "RUN_NOT_ELIGIBLE": "This research was cancelled or failed; it cannot be proposed",
         "NO_ELIGIBLE_EVIDENCE": "No checked supporting quote from this research run"
@@ -577,7 +577,7 @@
       "blocked": {
         "KNOWLEDGE_UNAVAILABLE": "Knowledge is unavailable right now; it cannot be saved."
       },
-      "originalEvidence": "The status and counts below belong to the original claim — kept as history, not as support for your new wording.",
+      "originalEvidence": "The status and counts below belong to the original claim. They are kept as history, not as support for your new wording.",
       "save": "Save as Knowledge Candidate",
       "saved": "Saved as a Knowledge Candidate (not confirmed). Confirm, edit or reject it in the star map.",
       "savedExisting": "This wording is already a Knowledge Candidate; nothing new was created.",

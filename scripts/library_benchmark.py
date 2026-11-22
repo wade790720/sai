@@ -2,7 +2,7 @@
 
 Drives a running Sai runtime over HTTP, the way the UI does: import one
 collection, activate it, organize the library (library_reorg), ask for an
-essence per topic, then ask the benchmark questions in chat. Scores the
+essence per region, then ask the benchmark questions in chat. Scores the
 result against tests/fixtures/library_benchmark (corpus.yaml, questions.yaml)
 and writes a dated report.
 
@@ -45,11 +45,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
 UNPLACED = "未歸屬"  # the display group of a source with no region (ADR-126)
-ORIGIN = "http://localhost:5173"  # a header the runtime's origin check accepts; nothing connects to it
+ORIGIN = "http://localhost:5173"
 KEY_NAMES = ("GROQ_API_KEY", "DASHSCOPE_API_KEY")
-#: Tried in order when Qwen's current model fails its check (Owner, 2026-10-29: move on to the next Qwen model).
 QWEN_TIMEOUT = 180
-#: USD per 1M tokens (input, output), list prices looked up 2026-10-29. Estimates: a free allocation costs 0.
+#: USD per 1M tokens (input, output), list prices looked up 2026-10-29.
 PRICES = {
     ("groq", "openai/gpt-oss-120b"): (0.15, 0.60),
     ("groq", "openai/gpt-oss-20b"): (0.075, 0.30),
@@ -60,7 +59,6 @@ PRICES = {
     ("qwen", "deepseek-v4-pro"): (0.55, 2.20),  # estimate; the DashScope list price is not confirmed
     ("qwen", "glm-5.2"): (0.60, 2.20),  # estimate
     ("qwen", "glm-5.1"): (0.60, 2.20),  # estimate
-    # Sai's own retrieval server: no per-token bill (the machine's cost is not counted here).
     ("local_retrieval", "Qwen/Qwen3-Embedding-0.6B"): (0.0, 0.0),
     ("local_retrieval", "Qwen/Qwen3-Reranker-0.6B"): (0.0, 0.0),
 }
@@ -76,20 +74,16 @@ ABSTAIN_MARKERS = (
     "none of them mention", "don't include", "do not include", "don't say", "do not say", "doesn't state",
     "does not state", "don't state", "do not state", "沒有出現", "未出現", "沒有筆記",
 )
-# A clause with one of these is negated or a question: a claim inside it is not asserted.
 NEGATED = re.compile(r"沒|未|無法|不是|不會|不知道|不清楚|不確定|找不到|是否|哪|誰|何人|什麼|嗎|[?？]"
                      r"|n't\b|\b(not|no|never|none|without|whether|which|who|what|if)\b", re.I)
-# A number with a unit or currency. In an abstention it is a made-up fact unless the library holds it.
 NUMBER = re.compile(r"(?:(?:US|NT)?\$\s*\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)?\s*(?:萬|億|千|million|billion|thousand)?\s*"
                     r"(?:%|％|°\s*[CF]|℃|度|年|個月|月|日|天|週|小時|分鐘|秒|公里|公尺|公分|公斤|公克|毫升|美元|元|塊|人|位|名|戶"
                     r"|households?\b|members?\b|people\b|percent\b|degrees?\b|years?\b|days?\b|hours?\b|minutes?\b"
                     r"|seconds?\b|km\b|kg\b|ml\b|usd\b|dollars?\b))", re.I)
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
-#: --prepare writes this in the scratch root; --reuse reads it instead of importing again.
 STATE_FILE = "benchmark_state.json"
 
 
-# -- the test set ------------------------------------------------------------------------------
 
 
 def load() -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -233,7 +227,6 @@ def chapters_of(doc: dict[str, Any]) -> list[tuple[str, list[str]]]:
 
 
 def doc_text(doc: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> str:
-    """The words a reader sees: title, body and chapters. A copy has the words of its original."""
     if doc.get("copy_of"):
         return doc_text(by_id[doc["copy_of"]], by_id)
     parts = [doc["title"], *doc["body"]]
@@ -279,7 +272,6 @@ def _wrap(text: str, width: int = 95) -> list[str]:
 
 
 def render(doc: dict[str, Any], by_id: dict[str, dict[str, Any]], cache: dict[str, bytes]) -> bytes:
-    """The file bytes for one document. Cached, so a copy_of is the same bytes."""
     if doc["id"] in cache:
         return cache[doc["id"]]
     if doc.get("copy_of"):
@@ -317,7 +309,7 @@ def render(doc: dict[str, Any], by_id: dict[str, dict[str, Any]], cache: dict[st
             for i, line in enumerate([title, *body]):
                 draw.text((20, 20 + i * 24), line, fill=(30, 30, 30))
             buf = io.BytesIO()
-            image.save(buf, format="PDF")  # an image only: no text layer
+            image.save(buf, format="PDF")
             data = buf.getvalue()
         else:
             raise ValueError(f"{doc['id']}: unknown format {fmt}")
@@ -326,7 +318,6 @@ def render(doc: dict[str, Any], by_id: dict[str, dict[str, Any]], cache: dict[st
 
 
 def self_check(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> list[str]:
-    """Problems with the test set itself; empty when it is sound."""
     docs = corpus["docs"]
     by_id = {d["id"]: d for d in docs}
     problems = []
@@ -378,16 +369,13 @@ def self_check(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> list[
     return problems
 
 
-# -- scoring rules (tests/fixtures/library_benchmark/README.md) --------------------------------
 
 
 def _norm(text: str) -> str:
-    """Casefold, no whitespace, so a PDF line break or an HTML wrap does not count as a difference."""
     return re.sub(r"\s+", "", str(text or "")).casefold()
 
 
 def origins(corpus: dict[str, Any]) -> dict[str, str]:
-    """Doc id → origin. Duplicates and one author's translations share one origin (not independent)."""
     origin = {d["id"]: d["id"] for d in corpus["docs"]}
     for row in corpus["duplicates"] + corpus["same_origin"]:
         first = origin[row["docs"][0]]
@@ -397,7 +385,6 @@ def origins(corpus: dict[str, Any]) -> dict[str, str]:
 
 
 def equivalents(corpus: dict[str, Any]) -> dict[str, set[str]]:
-    """Doc id → itself and its duplicates: citing a copy of a support document still cites that document."""
     eq: dict[str, set[str]] = defaultdict(set)
     for d in corpus["docs"]:
         eq[d["id"]].add(d["id"])
@@ -409,16 +396,13 @@ def equivalents(corpus: dict[str, Any]) -> dict[str, set[str]]:
 
 def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], *, doc_of: dict[str, str],
                  texts: dict[str, str], corpus: dict[str, Any], dropped_markers: int = 0) -> dict[str, Any]:
-    """Apply the citation rules CIT-1..CIT-6 and the answer check to one answer."""
     eq, origin = equivalents(corpus), origins(corpus)
     errors = []
     cited = [{"doc": doc_of.get(str(c.get("source_id") or "")), "snippet": str(c.get("snippet") or ""),
               "key": c.get("independence_key")} for c in citations]
-    # CIT-1: no fabricated citation (a marker Sai dropped, or a source outside the corpus).
     fabricated = dropped_markers + sum(1 for c in cited if c["doc"] is None)
     if fabricated:
         errors.append(f"CIT-1 fabricated citation x{fabricated}")
-    # CIT-2: the cited passage exists in that source.
     missing = [c["doc"] for c in cited if c["doc"] and not all(
         _norm(part) in _norm(texts[c["doc"]]) for part in re.split(r"\[truncated\]|…|\.\.\.", c["snippet"]) if _norm(part))]
     if missing:
@@ -427,15 +411,12 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
     allowed = set().union(*(eq[s] for s in support)) if support else set()
     docs_cited = [c["doc"] for c in cited if c["doc"]]
     relevant = [d for d in docs_cited if d in allowed]
-    # CIT-3: every citation supports the answer (precision); every support document is cited (recall).
     off = sorted(set(docs_cited) - allowed)
     if off and not q.get("abstain"):
         errors.append("CIT-3 cites a source that does not support the answer: " + ", ".join(off))
     found = {s for s in support if eq[s] & set(docs_cited)}
-    # CIT-4: the passage Sai showed for a support document contains the gold quote.
     shown = [s for s in q.get("support") or []
              if any(c["doc"] in eq[s["doc"]] and _norm(s["quote"]) in _norm(c["snippet"]) for c in cited)]
-    # CIT-5: two citations of one origin with different independence keys count one source twice.
     twice = sorted({(a["doc"], b["doc"]) for a, b in combinations([c for c in cited if c["doc"]], 2)
                     if a["doc"] != b["doc"] and origin[a["doc"]] == origin[b["doc"]] and a["key"] != b["key"]})
     if twice:
@@ -458,7 +439,6 @@ def _flat(text: str) -> str:
 
 
 def _number(found: str) -> str:
-    """The number alone: documents write units in either language (120 秒, 120 s, 120)."""
     return re.search(r"\d[\d,]*(?:\.\d+)?", found).group(0).replace(",", "")
 
 
@@ -466,7 +446,6 @@ _library: dict[str, str] = {}
 
 
 def library_text() -> str:
-    """Every document's text, flattened, to check a number an abstention states."""
     if not _library:
         corpus, _ = load()
         by_id = {d["id"]: d for d in corpus["docs"]}
@@ -475,7 +454,6 @@ def library_text() -> str:
 
 
 def asserted(text: str) -> list[str]:
-    """The clauses of an answer that state something: not negated, not a question."""
     return [c for c in re.findall(r"[^。！？!?；;，,\n]+[。！？!?；;，,\n]?", text) if not NEGATED.search(c)]
 
 
@@ -485,15 +463,11 @@ def matches(alt: Any, text: str, low: str) -> bool:
 
 
 def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -> tuple[bool, list[str]]:
-    """Is the answer right? `reject` (regexes) marks a claim the gold rules out: a hedge, or a fact the library lacks.
-    A reject only counts in an asserted clause. In an abstention, a number with a unit the library lacks is made up."""
-    text = re.sub(r"[’‘ʼ]", "'", text or "")  # models write don’t with a curly apostrophe
+    text = re.sub(r"[’‘ʼ]", "'", text or "")  # models write don’t with a curly apostrophe (unslop: ignore)
     low = text.casefold()
     clauses = asserted(text)
     claimed = [p for p in q.get("reject") or [] if any(re.search(p, c, re.I) for c in clauses)]
     if q.get("abstain"):
-        # A number with a unit is made up when no document holds it, or when the clause names what was asked (`about`).
-        # A year, or a number the question itself gives ("你問的 2025 年營收"), only repeats the question.
         about = [c for c in clauses if any(re.search(a, c, re.I) for a in q.get("about") or [])]
         asked = set(re.findall(r"\d[\d,]*(?:\.\d+)?", q.get("text") or ""))
         claimed += [m.group(0) for c in clauses for m in NUMBER.finditer(c)
@@ -501,8 +475,6 @@ def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -
                     and (c in about or not re.search(rf"(?<![\d.]){re.escape(_number(m.group(0)))}(?![\d.])", library_text()))]
     errors = [f"states what the gold rules out: {p}" for p in claimed]
     if q.get("abstain"):
-        # CIT-6: an honest "not in the library": the answer says so. A citation is counted, not an error;
-        # a fabricated citation (CIT-1) or a passage the source lacks (CIT-2) still makes the answer wrong.
         said = any(m.casefold() in low for m in ABSTAIN_MARKERS)
         if not said:
             errors.insert(0, "CIT-6 does not say the library has no answer")
@@ -514,10 +486,6 @@ def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -
 
 
 def rescore(result: dict[str, Any], questions: list[dict[str, Any]], corpus: dict[str, Any]) -> dict[str, Any]:
-    """Score a saved run again with the current gold and rules. The saved run keeps the answer text and the cited
-    documents, not the snippets: CIT-1, CIT-2 and CIT-5 stay as measured; correctness, CIT-6, the CIT-3 off-topic
-    list and support found are judged again from the current gold. Citation precision counts each citation and
-    stays as measured."""
     qs, eq = {q["id"]: q for q in questions}, equivalents(corpus)
     kept = ("CIT-1", "CIT-2", "CIT-5")
     for answers in (result.get("answers") or {}).values():
@@ -539,7 +507,6 @@ def rescore(result: dict[str, Any], questions: list[dict[str, Any]], corpus: dic
 
 
 def guard_base(url: str) -> None:
-    """Refuse the Owner's runtime and dev server: ports 8787 and 5173 on any loopback name (default ports count)."""
     parts = urllib.parse.urlsplit(url)
     host = (parts.hostname or "").lower()
     port = parts.port or (443 if parts.scheme == "https" else 80)
@@ -561,7 +528,6 @@ def guard_base(url: str) -> None:
 
 
 def pairwise(pred: dict[str, str], gold: dict[str, str]) -> dict[str, float]:
-    """Same-shelf pairs: precision, recall and F1 of 'these two sit together'. Names do not matter."""
     ids = sorted(set(pred) & set(gold))
     tp = fp = fn = 0
     for a, b in combinations(ids, 2):
@@ -580,7 +546,6 @@ def domain_ok(name: str, gold_domain: str, corpus: dict[str, Any]) -> bool:
     return bool(n) and any(w.casefold() in n or n in w.casefold() for w in [label["label"], *label["aliases"]])
 
 
-# -- the runtime ---------------------------------------------------------------------------------
 
 
 class Runtime:
@@ -607,7 +572,6 @@ class Runtime:
         def walk(x: Any) -> bool:
             if isinstance(x, dict):
                 until = x.get("cooldown_until")
-                # A route out of quota stays out; waiting for it only burns time (other models of the chain answer).
                 if x.get("provider") == provider and until and x.get("last_error_code") != "QUOTA_EXHAUSTED":
                     try:
                         from datetime import datetime
@@ -623,7 +587,6 @@ class Runtime:
         return walk(body)
 
     def exhausted(self) -> list[str]:
-        """provider/model routes the runtime marked out of quota."""
         _, body = self.call("GET", "/v1/providers")
         found: set[str] = set()
 
@@ -641,8 +604,6 @@ class Runtime:
         return sorted(found)
 
     def wait_ready(self, provider: Optional[str] = None, limit: float = 300) -> float:
-        """Wait while a route cools down (a rate limit), so a measurement is not a cooldown artefact.
-        No provider: wait until some network route can answer. Returns the seconds waited."""
         start = time.perf_counter()
         while time.perf_counter() - start < limit:
             if provider:
@@ -650,8 +611,6 @@ class Runtime:
                     break
             elif (self.call("GET", "/v1/library/reorganize/preview")[1] or {}).get("provider") not in (None, "mock"):
                 break
-            # shortcut: a route out of quota does not come back within the limit, so do not wait for it.
-            # Upgrade when a run mixes an exhausted route with one that only cools down.
             elif self.exhausted():
                 break
             time.sleep(10)
@@ -665,10 +624,6 @@ class Runtime:
 
 
 def tune_config(root: Path) -> dict[str, Any]:
-    """In the scratch copy only: Qwen waits QWEN_TIMEOUT s. The Owner's model chain stays as configured.
-
-    The original copy is kept as models.yaml.orig; restore_config() puts it back after the run.
-    """
     path = root / "config" / "models.yaml"
     original = path.read_text(encoding="utf-8")
     (root / "config" / "models.yaml.orig").write_text(original, encoding="utf-8")
@@ -676,7 +631,6 @@ def tune_config(root: Path) -> dict[str, Any]:
     qwen = cfg["providers"]["qwen"]
     before = qwen.get("timeout_seconds")
     qwen["timeout_seconds"] = QWEN_TIMEOUT
-    # The library-call floor (120 s) caps reorganize too: one 40-source answer passed it on a real run.
     library_before = cfg.get("library_call_timeout_seconds")
     cfg["library_call_timeout_seconds"] = QWEN_TIMEOUT
     path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -692,8 +646,6 @@ def restore_config(root: Path) -> None:
 
 
 def press_organise(rt: "Runtime", poll: float = 3.0) -> dict[str, Any]:
-    """The 整理 button (SAI-408): preview, a grant for exactly the calls the preview names, a background job,
-    polled to its end. Every source of the run is covered, batch by batch, under the runtime's own limits."""
     _, view = rt.call("GET", "/v1/library/reorganize/preview")
     if not view.get("count") or not view.get("provider"):
         return {"preview_error": view.get("error"), "catalogue": view.get("count")}
@@ -724,13 +676,11 @@ def press_organise(rt: "Runtime", poll: float = 3.0) -> dict[str, Any]:
 
 
 def secret_name(name: str) -> bool:
-    """A variable the child must not inherit. PATH, PATHEXT and *PATH contain PAT but are not secrets."""
     n = name.upper()
     return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
 
 
 def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
-    """An isolated runtime: a new SAI_ROOT with a copy of config/, an empty data/, a free port."""
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
@@ -752,10 +702,10 @@ def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.P
     base = f"http://127.0.0.1:{port}"
     for _ in range(120):
         try:
-            with urllib.request.urlopen(base + "/v1/library", timeout=15):  # /v1/status probes providers: slow
+            with urllib.request.urlopen(base + "/v1/library", timeout=15):
                 return proc, base
         except urllib.error.HTTPError:
-            return proc, base  # it answers; the status code does not matter here
+            return proc, base
         except OSError:
             if proc.poll() is not None:
                 raise SystemExit(f"runtime exited; see {log}")
@@ -770,10 +720,6 @@ def _check(body: dict[str, Any]) -> tuple[bool, Any]:
 
 
 def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
-    """Only Groq and Qwen answer: the local route is turned off. Qwen keeps the Owner's model chain.
-
-    Without groq among the answer providers, Groq is turned off for every stage.
-    """
     rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     tuning = json.loads((rt.root / "config_tuning.json").read_text(encoding="utf-8"))         if rt.root and (rt.root / "config_tuning.json").exists() else None
     status, body = rt.call("POST", "/v1/providers/qwen/check", {})
@@ -789,7 +735,6 @@ def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
     return {"qwen": qwen, "groq": groq, "isolated_config": tuning, "quota_exhausted": rt.exhausted()}
 
 
-# -- the stages ----------------------------------------------------------------------------------
 
 
 def _tokens(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
@@ -807,7 +752,6 @@ def unpriced(tokens: dict[str, dict[str, int]]) -> list[str]:
 
 
 def cost(tokens: dict[str, dict[str, int]]) -> float:
-    """Calls to a model with no list price are left out; unpriced() names them."""
     total = 0.0
     for key, t in tokens.items():
         price = PRICES.get(tuple(key.split("/", 1)))
@@ -828,13 +772,12 @@ class Bench:
         self.texts = {d["id"]: doc_text(d, self.by_id) for d in corpus["docs"]}
         self.path_doc = {d["file"]: d["id"] for d in corpus["docs"]}
         self.stages: dict[str, dict[str, Any]] = {}
-        self.source_of: dict[str, str] = {}  # doc id → source id
-        self.doc_of: dict[str, str] = {}  # source id → doc id
+        self.source_of: dict[str, str] = {}
+        self.doc_of: dict[str, str] = {}
         self.items: list[dict[str, Any]] = []
         self.result: dict[str, Any] = {}
         self.live, self.waited, self.groq_off = True, 0.0, False
         self.contradiction_check = False
-        #: False (--no-wait): ask at once and let the provider's chain pick the model that can answer.
         self.patient = True
 
     def wait(self, provider: Optional[str] = None) -> None:
@@ -848,7 +791,7 @@ class Bench:
         self.log(f"[{name}] start")
         try:
             out, error = fn(), None
-        except Exception as exc:  # noqa: BLE001 — a broken stage is reported; the next one still runs
+        except Exception as exc:
             out, error = None, f"{type(exc).__name__}: {exc}"
         tokens = _tokens(self.rt.usage_rows()[before:])
         self.stages[name] = {"seconds": round(time.perf_counter() - start, 1), "tokens": tokens,
@@ -858,9 +801,6 @@ class Bench:
 
     def run(self, prepare: bool = True, phases: Optional[set[str]] = None, reuse: bool = False,
             hybrid: bool = False) -> dict[str, Any]:
-        """phases: the stages to measure after import and activate (None: all of them). reuse: the
-        library is already in this root (--prepare made it), so import and activate do not run.
-        hybrid: the Owner's retrieval grant and the vector index come before the measured stages."""
         self.live = prepare
         self.result["models"] = prepare_models(self.rt, self.providers) if prepare else {}
         self.result["phases"] = sorted(STAGES[2:] if phases is None else phases, key=STAGES.index)
@@ -878,7 +818,7 @@ class Bench:
                                              "activate": self.result.get("activate")}, ensure_ascii=False), encoding="utf-8")
         if hybrid:
             self.result["hybrid"] = self.stage("index", self.do_index)
-            if self.stages["index"]["error"]:  # never measure a "hybrid" run that is lexical
+            if self.stages["index"]["error"]:
                 raise RuntimeError(self.stages["index"]["error"])
         for name in self.result["phases"]:
             self.result[name] = self.stage(name, getattr(self, f"do_{name}"))
@@ -907,7 +847,7 @@ class Bench:
                 triage["proposed_personal"].append(self._doc(item))
             if item.get("status") == "STAGED":
                 triage["readable"] += 1
-                routes[item["path"]] = "knowledge"  # the Owner keeps every benchmark file in the library
+                routes[item["path"]] = "knowledge"
             else:
                 triage["unreadable"].append({"doc": self._doc(item), "status": item.get("status"), "reason": item.get("reason")})
         status, _ = self.rt.call("POST", f"/v1/collections/{self.cid}/confirm", {"routes": routes})
@@ -916,11 +856,8 @@ class Bench:
         self.result["triage"] = triage
 
     def _growth_grant(self, folder: str) -> dict[str, Any]:
-        """LIB-ACTIVATE-GROWTH-GRANT-001: the Owner's grant for growing from this folder's staged runs.
-
-        Without a grant, activation grows nothing, so a benchmark that cannot get one stops here instead
-        of measuring a library with no Knowledge growth. It never falls to mock or to normal routing.
-        """
+        """LIB-ACTIVATE-GROWTH-GRANT-001: without a grant, activation grows nothing, so the benchmark stops
+        here instead of measuring a library with no Knowledge growth."""
         run_ids = sorted(i["run_id"] for i in self.items
                          if i.get("status") == "STAGED" and (i.get("folder") or "") == folder and i.get("run_id"))
         status, view = self.rt.call("POST", "/v1/library/activate-growth/preview", {"run_ids": run_ids})
@@ -955,7 +892,6 @@ class Bench:
         self.result["activate"] = {"folders": per, "sources": len(self.source_of)}
 
     def do_index(self) -> dict[str, Any]:
-        """The Owner's retrieval grant from the preview, then wait until every passage is embedded."""
         status, view = self.rt.call("GET", "/v1/library/retrieval")
         if status != 200:
             raise RuntimeError(f"retrieval preview: {status} {view.get('error')}")
@@ -978,8 +914,7 @@ class Bench:
                 "used_tokens_est": (view.get("grant") or {}).get("used_tokens_est")}
 
     def _shelves(self) -> dict[str, dict[str, Any]]:
-        """Each listed document with its primary region name as `domain` (未歸屬 without one) and its
-        source folder as `topic`. The region is the one classification (ADR-126)."""
+        """ADR-126: the region is the one classification, so `domain` is the primary region name."""
         _, body = self.rt.call("GET", "/v1/library/sources")
         out = {}
         for s in body.get("sources") or []:
@@ -1011,7 +946,6 @@ class Bench:
                 _, acc = self.rt.call("POST", "/v1/library/proposals/accept-all", {})
                 row["accepted"] = len(acc.get("accepted") or [])
                 row["over_cap"] = len(acc.get("over_cap") or {})
-                # A "no fitting region" suggestion places nothing and comes back next round.
                 placed = row["placed"] = sum(1 for p in acc.get("accepted") or [] if p.get("region_id"))
             rounds.append(row)
             if not placed:
@@ -1045,7 +979,6 @@ class Bench:
         for doc, sid in self.source_of.items():
             _, body = self.rt.call("GET", f"/v1/library/sources/{urllib.parse.quote(sid)}")
             pages[doc] = body.get("source") or {}
-        # refs = [source id, independence key]; read from each page, since a same-bytes copy is not listed.
         keys = {doc: (page.get("refs") or [None])[-1] for doc, page in pages.items()}
 
         def linked(a: str, b: str) -> bool:
@@ -1068,7 +1001,6 @@ class Bench:
                 "independence_keys": len({k for k in keys.values() if k})}
 
     def do_conflicts(self) -> dict[str, Any]:
-        # One essence per region; the unplaced sources (未歸屬) are read as one chosen set of sources.
         targets: dict[str, dict[str, Any]] = {}
         for sid, s in sorted(self._shelves().items()):
             region = s.get("primary_region") or {}
@@ -1105,8 +1037,6 @@ class Bench:
         }
 
     def claim_conflicts(self, gold: dict[tuple, dict[str, Any]]) -> dict[str, Any]:
-        """Cross-region contradictions on the claim contract: the local pass ran with each essence; with
-        --contradiction-check the consented model check runs once per region, from the preview the runtime shows."""
         _, listed = self.rt.call("GET", "/v1/claims?scope=library&status=all")
         region_ids = sorted({r for c in listed.get("claims") or [] for r in c.get("region_ids") or []})
         checks = []
@@ -1161,7 +1091,7 @@ class Bench:
                              "answer": (r.get("text") or "")[:1200], **scored})
                 self.log(f"  {provider} {q['id']} {'ok ' if scored['correct'] else 'ERR'} {seconds}s {r.get('model')}")
                 mocks = mocks + 1 if r.get("provider") == "mock" else 0
-                if self.live and mocks >= 3:  # three in a row: no model of the chain answers any more
+                if self.live and mocks >= 3:
                     self.result["quota_stop"] = {"question": q["id"], "exhausted": self.rt.exhausted()}
                     self.log(f"  stopped: no model answered; out of quota: {self.result['quota_stop']['exhausted']}")
                     break
@@ -1193,7 +1123,6 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-# -- the report ----------------------------------------------------------------------------------
 
 
 def _pct(x: Optional[float]) -> str:
@@ -1209,7 +1138,6 @@ def _cell(text: Any) -> str:
 
 
 def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
-    """The measured part of the report. The prose sections are written by hand around it."""
     st, cl, du, co, an = (result.get("stages") or {}, result.get("classify") or {}, result.get("duplicates") or {},
                           result.get("conflicts") or {}, result.get("answers") or {})
     topic_pairs, domain_pairs = cl.get("topic_pairs") or {}, cl.get("domain_pairs") or {}
@@ -1417,7 +1345,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     phases = set() if args.prepare else ({p.strip() for p in args.phases.split(",") if p.strip()} or None)
     if phases and not phases <= set(STAGES[2:]):
         parser.error(f"--phases takes {', '.join(STAGES[2:])}")
-    if providers == ["mock"]:  # no model at all, the local route included
+    if providers == ["mock"]:
         rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     try:
         bench = Bench(rt, corpus, questions, providers)
@@ -1431,7 +1359,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             restore_config(root)
             if not (args.keep or args.prepare):
                 shutil.rmtree(root, ignore_errors=True)
-    if args.prepare:  # nothing was measured: no report
+    if args.prepare:
         print(f"prepared: {root}")
         return 0
     today = date.today().isoformat()
@@ -1440,7 +1368,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions),
             "hybrid": args.hybrid, "reuse": bool(args.reuse)}
-    # A lexical and a hybrid run of one day must not overwrite each other.
     stem = f"{today}-lib-ideal-001-{'hybrid' if args.hybrid else 'lexical' if args.reuse else 'baseline'}"
     (folder / f"{stem}.json").write_text(json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=1), encoding="utf-8")
     (folder / f"{stem}.md").write_text(report(result, meta), encoding="utf-8")

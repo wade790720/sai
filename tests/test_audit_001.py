@@ -1,4 +1,4 @@
-"""AUDIT-001 — turn isolation on the live core.
+"""AUDIT-001: turn isolation on the live core.
 
 Three regressions from the 2026-10-30 audit (findings 1, 2, 11). Each test
 fails on the pre-fix code for the reason the ticket names. No real model
@@ -23,8 +23,6 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
     after the prompt already exists. This one switches inside read_now.read.
     """
     core, _shared = _build_core(_dirs(tmp_path))
-    # prefer_mock builds Read-Now disabled, and a disabled service never calls read().
-    # The live server leaves it on; this turn has to reach that call.
     core.read_now.enabled = True
     _response_a, thread_a = core.chat(SaiRequest(input="ALPHA-SECRET prior turn"))
     _response_b, thread_b = core.chat(SaiRequest(input="BETA-SECRET prior turn"))
@@ -44,10 +42,10 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
 
     def capture_generate(request: object, *args: object, **kwargs: object) -> ModelResponse:
         prompts.append(getattr(request, "prompt", ""))
-        return original_generate(request, *args, **kwargs)  # type: ignore[arg-type]
+        return original_generate(request, *args, **kwargs)
 
-    core.read_now.read = blocking_read  # type: ignore[method-assign]
-    core.router.generate_request = capture_generate  # type: ignore[method-assign]
+    core.read_now.read = blocking_read
+    core.router.generate_request = capture_generate
 
     def run_owning_turn() -> None:
         try:
@@ -55,13 +53,13 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
                 SaiRequest(input="讀一下 https://example.com/alpha-page"),
                 thread_id=thread_a["id"],
             )
-        except BaseException as exc:  # noqa: BLE001 — surface the worker failure
+        except BaseException as exc:
             errors.append(exc)
 
     def switch_to_other_thread() -> None:
         try:
             core.open_thread(thread_b["id"])
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
         finally:
             switched.set()
@@ -102,7 +100,7 @@ def test_live_core_model_failure_is_an_error_without_a_saved_mock() -> None:
             metadata={"preferred_provider": "qwen", "final_provider": "qwen"},
         )
 
-    core.router.generate_request = fail_request  # type: ignore[method-assign]
+    core.router.generate_request = fail_request
     response, thread = core.chat(SaiRequest(input="what is the weather"), async_cognition=True)
     messages = core.list_thread_messages(thread["id"]) or []
     stored = " ".join(str(m.get("content") or "") for m in messages)
@@ -139,14 +137,14 @@ def test_concurrent_get_core_starts_one_worker() -> None:
             second_built.set()
         return original(prefer_mock)
 
-    srv._build_core = slow_build  # type: ignore[method-assign]
+    srv._build_core = slow_build
 
     def call(second: bool = False) -> None:
         try:
             if second:
                 second_started.set()
             results.append(srv.get_core())
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
 
     first = threading.Thread(target=call, name="audit-001-core-a")
@@ -157,15 +155,13 @@ def test_concurrent_get_core_starts_one_worker() -> None:
         assert entered.wait(5), "first get_core never entered _build_core"
         second.start()
         assert second_started.wait(5)
-        # The first build is held here. A second build means both passed the
-        # unlocked None check. After the lock, the second waits and this stays unset.
         raced = second_built.wait(0.5)
     finally:
         release.set()
         first.join(15)
         if second.ident is not None:
             second.join(15)
-        srv._build_core = original  # type: ignore[method-assign]
+        srv._build_core = original
 
     workers = [t for t in threading.enumerate() if t.name == "cognition-worker" and t.is_alive()]
     try:
@@ -179,7 +175,7 @@ def test_concurrent_get_core_starts_one_worker() -> None:
         for core in results:
             if core not in seen:
                 seen.append(core)
-                core.cognition_worker.stop()  # type: ignore[attr-defined]
+                core.cognition_worker.stop()
         srv.reset_core()
         for thread in workers:
             if thread.is_alive():

@@ -24,7 +24,7 @@ MAX_MONTHS = 8
 MAX_GOALS = 5
 MAX_OPENS = 6
 TIDY_DAYS = 30
-MIN_CJK_KEY = 3  # a 2-character CJK name (目標, 計畫) appears in almost any goal
+MIN_CJK_KEY = 3
 GOAL_CATEGORIES = ("GOAL", "PROJECT")
 
 

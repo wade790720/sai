@@ -1,22 +1,12 @@
-"""YouTube video identity and metadata — official surfaces only.
+"""YouTube video identity and metadata: official surfaces only.
 
-TWO CAPABILITIES, NOT ONE
--------------------------
-Metadata and transcripts are separate problems with separate trust stories.
-Metadata has official, keyless answers; transcripts do not (see
-transcript.py). Mixing them would let a transcript of unknown provenance
-inherit the credibility of an official title lookup.
-
-Metadata paths, in order of preference and both official:
-
-  oEmbed     https://www.youtube.com/oembed   no key, public, documented.
-             Gives title and channel name. Nothing else.
+  oEmbed     https://www.youtube.com/oembed, no key. Gives title and channel
+             name.
   Data API   videos.list with YOUTUBE_API_KEY. Adds channel id, publish
              date, duration and language.
 
-Neither is required. Without any network answer a video still imports with
-its id and canonical URL, and the missing fields stay missing — a title
-invented from a URL slug would be a fabricated fact about someone's video.
+Without either answer a video still imports with its id and canonical URL,
+and the missing fields stay None.
 """
 
 from __future__ import annotations
@@ -35,8 +25,6 @@ DATA_API_URL = "https://www.googleapis.com/youtube/v3/videos"
 YOUTUBE_API_KEY_ENV = "YOUTUBE_API_KEY"
 DEFAULT_TIMEOUT = 15.0
 
-# Exact hosts. Suffix matching would accept `youtube.com.attacker.net`, and a
-# URL is the one thing here that arrives from outside.
 _HOSTS = frozenset(
     {
         "youtube.com",
@@ -74,9 +62,7 @@ class YouTubeMetadataError(RuntimeError):
 def parse_video_ref(value: str) -> str:
     """Accept a YouTube URL or a bare video id; return the canonical id.
 
-    Every accepted form of the same video resolves to the same id, which is
-    what makes `provider + external_id` a stable lineage rather than one
-    source per link shape.
+    Every accepted form of the same video resolves to the same id.
     """
     raw = str(value or "").strip()
     if not raw:
@@ -97,21 +83,18 @@ def parse_video_ref(value: str) -> str:
             f"not a YouTube URL: {host or raw!r} — accepted hosts are {', '.join(sorted(_HOSTS))}"
         )
 
-    # youtu.be/<id>
     segments = [s for s in parsed.path.split("/") if s]
     if host.endswith("youtu.be"):
         if segments and _VIDEO_ID.match(segments[0]):
             return segments[0]
         raise YouTubeInputError(f"no video id in {raw}")
 
-    # /watch?v=<id>
     query = parse_qs(parsed.query or "")
     for key in ("v", "video_id"):
         values = query.get(key) or []
         if values and _VIDEO_ID.match(values[0]):
             return values[0]
 
-    # /shorts/<id>, /live/<id>, /embed/<id>, /v/<id>
     if len(segments) >= 2 and segments[0].lower() in _PATH_PREFIXES:
         if _VIDEO_ID.match(segments[1]):
             return segments[1]
@@ -128,11 +111,8 @@ def canonical_url(video_id: str) -> str:
 
 @dataclass
 class VideoMetadata:
-    """What is actually known about a video. Unknown stays None.
-
-    `source` records which official surface answered, so a later reader can
-    tell "YouTube said this" from "nobody said this".
-    """
+    """What is known about a video. Unknown stays None. `source` records
+    which official surface answered."""
 
     video_id: str
     title: Optional[str] = None
@@ -149,7 +129,6 @@ class VideoMetadata:
         return canonical_url(self.video_id)
 
     def display_title(self) -> str:
-        """A title for humans that never pretends to be the video's own."""
         return self.title or f"YouTube video {self.video_id}"
 
     def to_metadata(self) -> dict[str, Any]:
@@ -167,8 +146,7 @@ class VideoMetadata:
 
 
 class YouTubeClient:
-    """Official metadata lookups. Read-only by construction — there is no
-    method here that writes anything to YouTube."""
+    """Official metadata lookups."""
 
     def __init__(
         self,
@@ -183,8 +161,6 @@ class YouTubeClient:
         self._api_key_override = api_key
         self.timeout = timeout
         self._transport = transport
-        # `offline` makes "look up nothing" an explicit choice rather than a
-        # network failure that happens to look the same.
         self.offline = offline
 
     def _key(self) -> Optional[str]:
@@ -193,18 +169,14 @@ class YouTubeClient:
         return get_api_key(self.api_key_env)
 
     def metadata(self, video_id: str) -> VideoMetadata:
-        """Best effort, and honest about which effort succeeded.
-
-        A lookup failure is a warning, never an import failure: the person
-        has the transcript, and that is the part that carries meaning.
-        """
+        """A lookup failure becomes a warning on the result, never an exception."""
         if self.offline:
             return VideoMetadata(video_id=video_id, source="offline")
 
         if self._key():
             try:
                 return self._from_data_api(video_id)
-            except Exception as exc:  # noqa: BLE001 — fall through to oEmbed
+            except Exception as exc:
                 fallback = self._safe_oembed(video_id)
                 fallback.warnings.insert(
                     0, f"YouTube Data API lookup failed: {redact(str(exc))}"
@@ -215,7 +187,7 @@ class YouTubeClient:
     def _safe_oembed(self, video_id: str) -> VideoMetadata:
         try:
             return self._from_oembed(video_id)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return VideoMetadata(
                 video_id=video_id,
                 source="unavailable",
@@ -280,7 +252,8 @@ class YouTubeClient:
 
 
 def parse_iso8601_duration(value: Any) -> Optional[float]:
-    """PT1H23M45S → seconds. None when absent or unparsable — never a guess."""
+    """Seconds in an ISO 8601 duration such as PT1H23M45S. None when absent,
+    unparsable or zero."""
     text = str(value or "").strip()
     if not text:
         return None

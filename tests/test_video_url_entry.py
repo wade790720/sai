@@ -33,9 +33,9 @@ def test_read_source_reads_the_page_and_notes_the_event(served):
     status, body = _call("POST", f"{base}/v1/sources/read", {"url": "https://example.com/post"})
     assert status == 200, body
     assert body["ok"] is True and body["source"]["status"] == "READ" and body["source"]["host"] == "example.com"
-    assert "text" not in body["source"]  # the page text never leaves the runtime through this route
+    assert "text" not in body["source"]
     kinds = [e["event_type"] for e in core.recent_events(10)]
-    assert "source.read.completed" in kinds and "core.run.completed" not in kinds  # no conversation was started
+    assert "source.read.completed" in kinds and "core.run.completed" not in kinds
 
     assert _call("POST", f"{base}/v1/sources/read", {"url": "ftp://example.com/x"})[0] == 400
     assert _call("POST", f"{base}/v1/sources/read", {})[0] == 400

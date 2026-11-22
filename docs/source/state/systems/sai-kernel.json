@@ -1,5 +1,5 @@
 {
   "status": "planned",
   "maturity": "DESIGNED / SPECIFIED (not a separate runtime package yet)",
-  "note": "K-002.2 ADR-021 — Kernel as user-independent reusable cognitive contracts"
+  "note": "K-002.2 ADR-021, Kernel as user-independent reusable cognitive contracts"
 }

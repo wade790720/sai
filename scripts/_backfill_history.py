@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""One-shot historical backfill for docs/LOG.md + executions.jsonl.
-
-DEPRECATED: already run once. Do not run again. It passes spec_version "0.1",
-which devlog.py now rejects unless SPEC is 0.1 (DOCS-DEVLOG-SPEC-VERSION-001).
+"""One-shot backfill of docs/LOG.md and executions.jsonl, already run. Do not run it again:
+devlog.py rejects its spec_version "0.1" unless SPEC is 0.1 (DOCS-DEVLOG-SPEC-VERSION-001).
 """
 
 from __future__ import annotations
@@ -13,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from devlog import append_entry, normalize_entry  # noqa: E402
+from devlog import append_entry, normalize_entry
 
 
 def main() -> None:

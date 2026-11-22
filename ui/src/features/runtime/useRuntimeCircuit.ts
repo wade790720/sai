@@ -33,15 +33,10 @@ export interface RuntimeCircuitState {
   setExpanded: (value: boolean) => void
 }
 
-/** Same RuntimeEvents + shared CognitionJob source as WORLD-UI-003.
- * SAI-UX-003 only changes disclosure and read ownership, never storage/transport.
- */
 export function useRuntimeCircuit() {
   const [source, setSource] = useState<Source | null>(null)
   const [expanded, setExpanded] = useState(false)
   const current = useRef<Source | null>(null)
-  // Invalidated synchronously by every send/load/complete/clear. Async reads
-  // cannot resurrect an abandoned turn, even before React next renders.
   const generation = useRef(0)
   const commit = useCallback((next: Source | null) => {
     current.current = next
@@ -107,8 +102,6 @@ export function useRuntimeCircuit() {
 
   const load = useCallback(async (runId: string, mode: 'replay' | 'restored', preserveDisclosure = false) => {
     const epoch = ++generation.current
-    // Clear the previous run immediately. A failed read of B must never
-    // present A as if it were B's recorded trace.
     const prior = current.current
     const initial: Source = {
       mode, runId, events: prior?.runId === runId ? prior.events : [],
@@ -118,8 +111,6 @@ export function useRuntimeCircuit() {
       answered: true, openedAt: Date.now(),
     }
     commit(initial)
-    // Refresh replaces facts in the open region. Keep its focused control
-    // mounted, and respect a close action made while the read is pending.
     if (!preserveDisclosure) setExpanded(mode === 'replay')
     const [eventRead, jobRead] = await Promise.allSettled([runtimeRunEvents(runId), runtimeCognitionJobForRun(runId)])
     if (generation.current !== epoch || current.current !== initial) return

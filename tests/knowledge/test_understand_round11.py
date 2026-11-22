@@ -58,7 +58,7 @@ def test_concept_names_and_definitions_are_compared_separately():
     assert len(kept) == 2
     same = [concept("w0.k1", "Tier 2", "Applies after week 3."), concept("w1.k1", "Tier 2", "From week 3 on.")]
     kept, _cl, _c, _ok = understand.apply_consolidation(json.dumps({"same": [["w0.k1", "w1.k1"]]}), same, [])
-    assert len(kept) == 2  # "week 3" and "3 on" are different number text
+    assert len(kept) == 2
     same[1]["definition"] = "It applies after week 3."
     kept, _cl, _c, _ok = understand.apply_consolidation(json.dumps({"same": [["w0.k1", "w1.k1"]]}), same, [])
     assert len(kept) == 1
@@ -119,7 +119,6 @@ def test_an_unwritable_result_is_stored_as_failed(tmp_path, monkeypatch):
     assert not understand._RUNNING
 
 
-# -- performance: generous bounds, so a slow machine does not flake ------------------------------------------
 
 def _claims(n):
     return [{"id": f"w{i // 20}.c{i % 20 + 1}", "text": f"Batch {i} rested {i % 9} hours with flour and water jars",
@@ -141,8 +140,6 @@ def test_200k_characters_with_wrong_segment_quotes_stay_fast(tmp_path, monkeypat
     segs = [{"id": f"segment.{n:04d}", "text": text[p:p + 480], "page": 1 + n // 10, "heading": f"Ch {n // 40}"}
             for n, p in enumerate(range(0, len(text), 480))]
     by_id = {s["id"]: s for s in segs}
-    # The fallback stays linear because each segment is normalized once per run (cached). Count normalize
-    # calls, not seconds: a busy machine does not change the count, and a lost cache multiplies it by ~2000.
     understand._located.cache_clear()
     calls = [0]
     real = grounding.normalize
@@ -155,6 +152,5 @@ def test_200k_characters_with_wrong_segment_quotes_stay_fast(tmp_path, monkeypat
     for n in range(2000):
         body = segs[(n * 7) % len(segs)]["text"]
         quote = body[(n * 37) % 300:(n * 37) % 300 + 60]
-        understand._cite(quote, "segment.9999", quote, by_id)  # a wrong segment: the fallback searches them all
-    # _located normalizes a segment one character at a time; each quote is normalized at most 3 times.
+        understand._cite(quote, "segment.9999", quote, by_id)
     assert calls[0] <= len(text) + 3 * 2000, calls[0]

@@ -47,7 +47,7 @@ def test_substantive_edit_needs_reconfirmation() -> None:
     assert edited.lifecycle == CANDIDATE_STATUS and edited.origin == "INFERRED"
     assert "confirmed_by" not in edited.metadata and "confirmed_at" not in edited.metadata
     assert _selected(pc, LIGHT) == [] and "light themes" not in _prompt(pc, LIGHT)
-    assert pc.get(item.id).status == "archived"  # the confirmed old version is not revived either
+    assert pc.get(item.id).status == "archived"
     again = pc.confirm(edited.id)
     assert again.lifecycle == CONFIRMED_STATUS and again.metadata["confirmed_by"] == "user"
     assert _selected(pc, LIGHT) == [edited.id]
@@ -76,15 +76,13 @@ def test_confirmation_records_the_confirmed_claim_and_selection_checks_it() -> N
     pc = PersonalContextStore(persist=False)
     item = pc.confirm(_inferred(pc).id)
     assert item.metadata.get("confirmed_claim")
-    # A CONFIRMED row whose content no longer matches the claim the person confirmed
-    # (whatever wrote it) is not trusted.
     same_claim = _inferred(pc, lifecycle=CONFIRMED_STATUS,
                        metadata={"confirmed_by": "user", "confirmed_claim": item.metadata["confirmed_claim"]})
     stale = pc.create(category="PREFERENCE", title="dark themes", content="likes light themes in interfaces",
                       origin="INFERRED", provenance="future_inference_proposal", workspace_id=WS,
                       lifecycle=CONFIRMED_STATUS, metadata=dict(item.metadata))
     selected = _selected(pc)
-    assert item.id in selected and same_claim.id in selected  # same claim: the confirmation is about this text
+    assert item.id in selected and same_claim.id in selected
     assert stale.id not in _selected(pc, LIGHT)
 
 
@@ -133,9 +131,6 @@ def test_declared_and_legacy_edits_keep_their_contract() -> None:
     assert edited_legacy.id in _selected(pc, LIGHT)
 
 
-# ---- HTTP + SaiCore ---------------------------------------------------------------
-
-
 def _req(method: str, url: str, body: dict) -> tuple[int, dict]:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method=method,
                                  headers={"Content-Type": "application/json", "Origin": "http://localhost:5173"})
@@ -167,14 +162,12 @@ def test_http_confirm_edit_reconfirm_and_spoofing(monkeypatch, tmp_path: Path) -
         assert _req("PATCH", f"{base}/v1/context/{item.id}", {"content": "likes dark themes in interfaces"})[0] == 404
         assert _req("PATCH", f"{base}/v1/context/{new['id']}", {"confirm": True})[0] == 200
         assert used(LIGHT) == [new["id"]]
-        # spoofing: client-supplied confirmation fields are dropped, never trusted
         s, body = _req("POST", f"{base}/v1/context", {
             "category": "PREFERENCE", "title": "serif fonts", "content": "likes serif fonts in interfaces",
             "origin": "INFERRED", "lifecycle": "CONFIRMED",
             "metadata": {"confirmed_by": "user", "confirmed_at": "2020", "confirmed_claim": "x", "note": "kept"}})
         assert s == 200 and body["item"]["lifecycle"] == CANDIDATE_STATUS
         assert body["item"]["metadata"] == {"note": "kept"}
-        # foreign Workspace: edit and confirm are masked as missing
         assert _req("PATCH", f"{base}/v1/context/{other.id}", {"content": "x"})[0] == 404
         assert _req("PATCH", f"{base}/v1/context/{other.id}", {"confirm": True})[0] == 404
         assert pc.get(other.id).lifecycle == CANDIDATE_STATUS
@@ -204,11 +197,11 @@ def test_rows_from_before_f_b1_are_read_not_rewritten(tmp_path: Path) -> None:
     before = path.read_text("utf-8")
     pc = PersonalContextStore(persist=True, persist_dir=tmp_path)
     assert _selected(pc) == ["ctx_direct"] and "ctx_inherited" not in _selected(pc, LIGHT)
-    assert path.read_text("utf-8") == before  # read-only: nothing rewritten
-    for item_id in ("ctx_inherited", "ctx_no_by"):  # a human can still confirm them
+    assert path.read_text("utf-8") == before
+    for item_id in ("ctx_inherited", "ctx_no_by"):
         assert pc.confirm(item_id).metadata["confirmed_claim"]
     assert "ctx_inherited" in _selected(pc, LIGHT)
-    assert path.read_text("utf-8").startswith(before)  # append-only
+    assert path.read_text("utf-8").startswith(before)
 
 
 def test_unicode_folding_is_not_format_only() -> None:

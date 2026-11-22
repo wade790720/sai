@@ -142,7 +142,7 @@ def load_state(state_path: Path) -> dict:
     out: dict[str, Any] = {}
     for key, value in data.items():
         if key.startswith("_"):
-            continue  # _index, _retired: layout metadata, not state
+            continue
         if isinstance(value, dict) and "$file" in value:
             out[key] = _load_json(base / value["$file"])
         elif isinstance(value, dict) and "$dir" in value:
@@ -297,7 +297,7 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
         named = set()
         for row in rows:
             if "file" not in row:
-                continue  # a retired line: _check_retired covers it
+                continue
             path = source / row["file"]
             if not path.is_file():
                 errors.append(f"DECISIONS.json names a missing file for {row.get('id')}: {row['file']}")
@@ -458,7 +458,7 @@ def build_brief(source: Path) -> str:
         last = decisions[-1]
         lines.append(f"- Decisions: {len(decisions)} in effect in docs/source/decisions/ "
                      f"({len(retired_index(source)['adr'])} retired: one line each in DECISIONS.json, content in git history); "
-                     f"latest {last.get('id')} — {_clip(last.get('title', ''), 120)}.")
+                     f"latest {last.get('id')}: {_clip(last.get('title', ''), 120)}.")
     lines.append(f"- Open questions: {len(open_questions)} in docs/source/OPEN_QUESTIONS.json.")
     lines += [
         "",
@@ -527,7 +527,7 @@ def retire_spec_section(source: Path, key: str, title: str, on: str, replaced_by
     text = text.replace(line, "")
     if "\nretired:\n" not in text:
         text = text.rstrip("\n") + "\nretired:\n"
-    # JSON is a YAML flow mapping, and it keeps the date a string. `retired` is the last key of the index.
+    # JSON is a YAML flow mapping, and its quoted date stays a string instead of a YAML timestamp.
     text = text.rstrip("\n") + "\n- " + json.dumps(_retired_line("key", key, title, on, replaced_by), ensure_ascii=False) + "\n"
     (source / rel).unlink()
     spec_path.write_text(text, encoding="utf-8", newline="\n")

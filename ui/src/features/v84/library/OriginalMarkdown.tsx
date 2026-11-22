@@ -54,7 +54,6 @@ export function OriginalMarkdown({ content }: { content: string }) {
   )
 }
 
-/** The upload's text when it is Markdown, null when this page should point at 開啟原件, undefined while it loads. */
 function useMarkdownOriginal(id: string, markdown: boolean): string | null | undefined {
   const [loaded, setLoaded] = useState<{ id: string; text: string | null } | null>(null)
   useEffect(() => {

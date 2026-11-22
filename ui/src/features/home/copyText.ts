@@ -1,19 +1,14 @@
 /**
- * Copy text to the clipboard, with a fallback (UI-HCI-002).
- *
- * The async Clipboard API is not always available: it needs a secure context
- * and permission, and some embedded browsers reject it outright
- * (NotAllowedError) — observed in this project's own preview browser. A copy
- * button that silently does nothing is the same defect class as the delete
- * confirm that never appeared, so the older execCommand path is kept as a
- * fallback and the caller is told whether it actually worked.
+ * Copy text to the clipboard (UI-HCI-002); resolves whether the copy worked.
+ * The async Clipboard API needs a secure context and permission, and some
+ * embedded browsers reject it with NotAllowedError, so the older execCommand
+ * path stays as a fallback.
  */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    // fall through
   }
 
   try {

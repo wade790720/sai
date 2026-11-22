@@ -11,7 +11,6 @@ import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../../../components/Toast'
 import { filterThreads, groupThreads } from './threadGroups'
 
-/** The conversation history column: new, search, date groups, rename and delete in place. */
 export function ThreadList({ conv }: { conv: Conversation }) {
   const { t } = useTranslation('saiChat')
   const toast = useToast()
@@ -30,11 +29,10 @@ export function ThreadList({ conv }: { conv: Conversation }) {
     setRenaming(null)
     if (!r || settled.current) return
     settled.current = true
-    // An unchanged or blank title is not a rename (renameThread ignores blank).
     if (save && r.title.trim() !== conv.threads.find((th) => th.id === r.id)?.title) void conv.renameThread(r.id, r.title)
   }
 
-  // A delete asks first; the safe answer has the focus. This runs after the Dialog's own focus effect.
+  // Runs after the Dialog's own focus effect (child effects run first), so the safe answer gets the focus.
   useEffect(() => {
     if (confirming) cancel.current?.focus()
   }, [confirming])
@@ -42,10 +40,8 @@ export function ThreadList({ conv }: { conv: Conversation }) {
 
   const remove = async (id: string) => {
     setConfirming(null)
-    // The runtime keeps a deleted chat's highlights (marked "source deleted"); say so, then re-read them.
     const kept = highlights.items.filter((e) => e.anchor?.kind === 'chat' && e.anchor.thread_id === id).length
     if (!(await conv.removeThread(id))) return
-    // The deleted row's 「⋯」 is gone with it; a keyboard user keeps a place in the list.
     newButton.current?.focus()
     toast(kept ? t('list.deletedKeepsHighlights', { count: kept }) : t('list.deleted'))
     if (kept) void highlights.refresh()

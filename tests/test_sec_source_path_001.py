@@ -1,8 +1,8 @@
-"""SEC-SOURCE-PATH-001 — no local filesystem path leaves the runtime as a URL.
+"""SEC-SOURCE-PATH-001: no local filesystem path leaves the runtime as a URL.
 
 Internal provenance keeps the exact path (Source.uri, stored messages); what
 goes out over HTTP carries a safe name, an opaque ref, the authority, real
-PDF pages — and `url` only for a genuine http(s) link.
+PDF pages, and `url` only for a genuine http(s) link.
 """
 
 from __future__ import annotations
@@ -24,16 +24,16 @@ from sai.runtime.schema import SaiRequest
 from tests.test_runtime_chat_003b import PAGES, make_pdf, up
 
 LOCAL = [
-    r"C:\Users\Wade_TPE\Desktop\Notion\動畫體悟紀錄 e398.md",       # Windows
-    "C:/Users/Wade_TPE/Desktop/notes.md",                           # forward slashes
-    "c:\\users\\x\\n.md",                                           # lower case
-    "/home/wade/notes/secret.md",                                   # POSIX
-    "/Users/wade/Documents/a.pdf",                                  # macOS
-    r"\\fileserver\share\team\plan.docx",                           # UNC share
-    "//fileserver/share/plan.docx",                                 # UNC, forward
-    "file:///C:/Users/Wade_TPE/notes.md",                           # file URI
+    r"C:\Users\Wade_TPE\Desktop\Notion\動畫體悟紀錄 e398.md",
+    "C:/Users/Wade_TPE/Desktop/notes.md",
+    "c:\\users\\x\\n.md",
+    "/home/wade/notes/secret.md",
+    "/Users/wade/Documents/a.pdf",
+    r"\\fileserver\share\team\plan.docx",
+    "//fileserver/share/plan.docx",
+    "file:///C:/Users/Wade_TPE/notes.md",
     "file://localhost/etc/passwd",
-    "C%3A%5CUsers%5CWade_TPE%5Cnotes.md",                           # URL-encoded
+    "C%3A%5CUsers%5CWade_TPE%5Cnotes.md",
     "%2Fhome%2Fwade%2Fnotes.md",
     "~/notes.md",
     "notes/relative.md",
@@ -60,7 +60,7 @@ def test_path_like_titles_become_file_names_and_titles_stay() -> None:
     assert safe_title("/home/wade/plan.pdf") == "plan.pdf"
     assert safe_title("file:///C:/Users/x/%E7%AD%86%E8%A8%98.md") == "筆記.md"
     assert safe_title("動畫體悟紀錄") == "動畫體悟紀錄"
-    assert safe_title("A/B testing: what works") == "A/B testing: what works"  # not a path
+    assert safe_title("A/B testing: what works") == "A/B testing: what works"
 
 
 def test_catalog_keeps_provenance_but_not_the_path() -> None:
@@ -73,7 +73,7 @@ def test_catalog_keeps_provenance_but_not_the_path() -> None:
 
 
 def test_outward_redacts_url_keys_anywhere_and_touches_nothing_else() -> None:
-    stored = {"messages": [{"content": "see C:\\Users\\me\\a.md in my note",  # user text: untouched
+    stored = {"messages": [{"content": "see C:\\Users\\me\\a.md in my note",
                             "metadata": {"citations": [{"url": LOCAL[0], "title": "a", "snippet": "C:\\x"},
                                                        {"url": SAFE[0]}],
                                          "read_sources": [{"url": SAFE[2], "final_url": "file:///etc/x"}]}}],
@@ -84,10 +84,7 @@ def test_outward_redacts_url_keys_anywhere_and_touches_nothing_else() -> None:
     assert out["messages"][0]["content"] == stored["messages"][0]["content"]
     assert out["messages"][0]["metadata"]["read_sources"][0] == {"url": SAFE[2], "final_url": None}
     assert out["sources"][0]["uri"] is None
-    assert stored["sources"][0]["uri"] == LOCAL[3]  # the internal record is not modified
-
-
-# -- real runtime over HTTP ------------------------------------------------------------------
+    assert stored["sources"][0]["uri"] == LOCAL[3]
 
 
 def _get(base: str, path: str):
@@ -116,8 +113,6 @@ def _ingest(core, tmp_path: Path) -> Path:
 
 
 def _serve_isolated(tmp_path: Path):
-    """A real loopback server whose Knowledge AND attachments live in tmp —
-    the shared _serve() points Knowledge at the real workspace directory."""
     import threading
     from http.server import ThreadingHTTPServer
 
@@ -138,9 +133,9 @@ def _serve_isolated(tmp_path: Path):
 def test_http_old_knowledge_new_pdf_and_history_carry_no_paths(tmp_path: Path, monkeypatch) -> None:
     httpd, core, base = _serve_isolated(tmp_path)
     try:
-        assert str(core.knowledge.root).startswith(str(tmp_path))  # never the real workspace
+        assert str(core.knowledge.root).startswith(str(tmp_path))
         doc = _ingest(core, tmp_path)
-        assert str(doc) in [s.uri for s in core.knowledge.list_sources(scope_id=core.workspace_id)]  # kept inside
+        assert str(doc) in [s.uri for s in core.knowledge.list_sources(scope_id=core.workspace_id)]
         rec = up(core.attachments, make_pdf(PAGES), "plan.pdf")
         real = core.router.generate_request
 
@@ -152,14 +147,12 @@ def test_http_old_knowledge_new_pdf_and_history_carry_no_paths(tmp_path: Path, m
         monkeypatch.setattr(core.router, "generate_request", answer)
         resp, thread = core.chat(SaiRequest(input="動畫的節奏 和 launch code name",
                                             metadata={"attachments": [rec.summary()]}))
-        # internally the catalog has no path either (root fix, not only a filter)
         kinds = {e.get("source_kind") or e.get("provider"): e for e in core.last_run.citation_catalog}
         assert all(e["url"] is None for e in core.last_run.citation_catalog)
         cited = {c["title"]: c for c in resp.metadata["citations"]}
         assert cited["plan.pdf · 第 3 頁"]["page"] == 3
-        [knowledge] = [c for c in resp.metadata["citations"] if c.get("scope_id")]  # the old local Source
+        [knowledge] = [c for c in resp.metadata["citations"] if c.get("scope_id")]
         assert knowledge["url"] is None and knowledge["title"] == "動畫體悟" and knowledge["source_ref"]
-        # history written BEFORE the fix (a stored citation with the path) is redacted on the way out
         core.conversations.append_message(thread_id=thread["id"], role="ASSISTANT", content="old answer [1]",
                                           workspace_id=core.workspace_id,
                                           metadata={"citations": [{"url": str(doc), "title": "動畫體悟紀錄"}]})
@@ -173,6 +166,6 @@ def test_http_old_knowledge_new_pdf_and_history_carry_no_paths(tmp_path: Path, m
         status, body = _get(base, "/v1/knowledge")
         [src] = body["sources"]
         assert src["uri"] is None and src["title"] and src["id"]
-        assert kinds  # the turn really cited both kinds
+        assert kinds
     finally:
         httpd.shutdown()

@@ -36,12 +36,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.library_benchmark import STATE_FILE, equivalents, load, render  # noqa: E402
+from scripts.library_benchmark import STATE_FILE, equivalents, load, render
 
 FLOORS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
 KS = (1, 5, 8)
-#: Questions whose wording differs from the support document's wording in the same language.
-#: The test set has no synonym kind; this is the closest it has (see the report's proposal).
 SYNONYMS = {
     "Q03": "per kilogram ↔ every 1 kg",
     "Q05": "stop drinking coffee ↔ no coffee after",
@@ -91,7 +89,6 @@ def build_library(root: Path, corpus: dict[str, Any]) -> dict[str, str]:
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
     staging, files, cache = root / "staging", root / "files", {}
     source_of = {}
-    # Path order, as an upload of the folder would be: equal scores keep this order.
     for n, d in enumerate(sorted(corpus["docs"], key=lambda d: d["file"])):
         path = files / d["file"]
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,7 +98,7 @@ def build_library(root: Path, corpus: dict[str, Any]) -> dict[str, str]:
             run_ingestion(IngestionRequest(source_path=str(path), requested_destination_scope=scope,
                                            run_id=run_id, title=path.stem), staging_root=staging)
         except IngestionError:
-            continue  # the two scans have no text layer; the import leaves them unreadable too
+            continue
         promote_bundle(run_id, destination_scope=scope, staging_root=staging, workspace_root=root / "workspace")
         source_of[d["id"]] = f"source.ingest.{run_id}"
     return source_of
@@ -124,7 +121,7 @@ def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) 
         seen["pool"], seen["items"] = list(ranked), select(ranked, **limits)
         return seen["items"]
 
-    lexical.select = spy_select  # the instance attribute shadows the static method for every caller
+    lexical.select = spy_select
     hybrid = assembler.hybrid_retriever
     if hybrid is not None:
         reranked = hybrid.reranked
@@ -305,7 +302,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not settings or set(settings) - {"lexical", "hybrid"}:
         parser.error("--settings takes lexical and/or hybrid")
 
-    # The router's call log and the vector index go to a scratch root, never data/.
     scratch = Path(tempfile.mkdtemp(prefix="chat-retrieval-eval-"))
     os.environ["SAI_ROOT"] = str(scratch)
     try:
@@ -351,7 +347,6 @@ def run(args, settings: list[str], scratch: Path, argv: Optional[list[str]]) -> 
             "command": "python scripts/library_retrieval_eval.py " + " ".join(argv if argv is not None else sys.argv[1:])}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    # The settings and every non-default option are in the name, so one run never replaces another.
     stem = "-".join([meta["date"], meta["version"].split()[0], *settings] + [f"budget{budget}"] * bool(args.char_budget)
                     + ["root"] * bool(args.root))
     text = report(meta, results, groups)
@@ -373,7 +368,7 @@ def make_hybrid(lexical, scratch: Path):
     if embedder is None:
         raise SystemExit("no embedding provider: check config/models.yaml retrieval and the server")
     return HybridRetriever(lexical, embedder=embedder, index_root=scratch / "index",
-                           permit=lambda tokens: None)  # synthetic data in a scratch root
+                           permit=lambda tokens: None)
 
 
 if __name__ == "__main__":

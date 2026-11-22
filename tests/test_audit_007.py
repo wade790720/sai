@@ -25,8 +25,6 @@ def httpd():
     finally:
         server.shutdown()
         server.server_close()
-        # GET/POST through the live handler starts the process-wide worker.
-        # Stop it here so later tests still see a single cognition-worker thread.
         srv.reset_core()
 
 
@@ -120,8 +118,8 @@ def test_failed_job_waits_before_the_next_attempt() -> None:
         waits.append(seconds)
         return worker._stop_event.is_set()
 
-    worker.process_job = process_job  # type: ignore[method-assign]
-    worker._stop_event.wait = wait  # type: ignore[method-assign]
+    worker.process_job = process_job
+    worker._stop_event.wait = wait
     worker._run_loop()
     assert seen_at_second == [0.25 * 2**1]
 

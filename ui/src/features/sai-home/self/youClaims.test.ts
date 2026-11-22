@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The star map's 你 side reads only GET /v1/claims with a personal_context scope, one category at a time, and
- * keeps each claim's layer. A rejected or put-away claim never becomes a node, whatever the runtime sends.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadYouClaims } from './claims'

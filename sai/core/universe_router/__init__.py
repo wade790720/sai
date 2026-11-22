@@ -1,4 +1,4 @@
-"""Deterministic Universe Router — rules from config, not hardcoded if/else trees."""
+"""Deterministic Universe Router: the routing rules come from config."""
 
 from __future__ import annotations
 

@@ -56,11 +56,7 @@ def test_save_replaces_every_spelling(env_root, line):
 
 
 def test_route_health_new_route_during_save_never_raises(tmp_path, monkeypatch):
-    """A second thread adds a route while the first is serializing the file.
-
-    Before the fix the insert ran outside the lock, so the save loop met a dict that changed size and raised.
-    After it the insert waits for the lock; the saver's bounded wait times out and nothing raises.
-    """
+    """A second thread adds a route while the first is serializing the file."""
     import sai.models.route_health as rh
 
     health = RouteHealth(path=tmp_path / "route_health.json")
@@ -80,7 +76,7 @@ def test_route_health_new_route_during_save_never_raises(tmp_path, monkeypatch):
     def run(fn):
         try:
             fn()
-        except BaseException as exc:  # noqa: BLE001 — the test is that nothing escapes
+        except BaseException as exc:
             errors.append(exc)
 
     saver = threading.Thread(target=run, args=(lambda: health.record_success("p", "seed", 2.0),), name="saver")
@@ -106,7 +102,7 @@ def test_route_health_concurrent_records_never_raise(tmp_path):
                 health.record_success("p", f"m{n}-{i}", 1.0)
                 health.record_failure("p", f"f{n}-{i}", code="NETWORK")
                 health.snapshot()
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
 
     threads = [threading.Thread(target=worker, args=(n,)) for n in range(4)]

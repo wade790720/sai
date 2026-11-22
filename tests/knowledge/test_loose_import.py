@@ -21,7 +21,6 @@ def test_two_different_loose_files_with_one_name_are_two_originals(tmp_path: Pat
     assert "revision_of" not in b and "same_bytes_as" not in b
     assert a["independence_key"] != b["independence_key"]
     assert _count(library) == 2
-    # The title the person sees is the bare name, never a batch prefix.
     assert a["title"] == b["title"] == "notes"
 
 

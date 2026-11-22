@@ -65,7 +65,7 @@ knowledge_growth:
       PERSONAL_OBSERVATION; INFERENCE <- ASSISTANT_INFERENCE.
     hard_rule: >
       ASSISTANT_INFERENCE may raise a Concept or a Relation. It may NOT become
-      Evidence — Sai saying something does not make it an observation about the
+      Evidence. Sai saying something does not make it an observation about the
       world.
   independence: >
     Evidence records `provider:external_id` as its source ref. Two transcript
@@ -79,13 +79,13 @@ knowledge_growth:
     layers: [exact object ref, normalized label, existing knowledge shown to the extractor, reference validation]
     use_existing: >
       SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 (K-003B narrow): use_existing is reuse only when it names a Concept this
-      Workspace can use — a CONCEPT Candidate's store id, a CONCEPT Candidate's concept.* payload id,
+      Workspace can use, a CONCEPT Candidate's store id, a CONCEPT Candidate's concept.* payload id,
       or a Concept in the Workspace's activated knowledge; never a REJECTED candidate (an activated
       bundle Concept with the same concept.* id is still reusable). Otherwise the item goes to
       GrowthOutcome.rejected with reason use_existing_not_found / use_existing_not_a_concept /
       use_existing_rejected, and nothing is created for it; a relation in the same pass that names it is
       refused as dangling.
-    normalization: case and separators only — nothing semantic
+    normalization: case and separators only, nothing semantic
     no_merge: >
       "Loss Aversion" and "People hate losing things" stay two candidates.
       Deciding they are the same is a judgement this layer is not entitled to
@@ -117,7 +117,7 @@ knowledge_growth:
       current-turn citation catalog; this is audit metadata, not evidence.
     living_004r: >
       Scoring: lexical_bridge.scoring_tokens (tokenize minus a small English
-      stopword set — scoring only; stored text, quotes and ids unchanged; CJK
+      stopword set, scoring only; stored text, quotes and ids unchanged; CJK
       bigrams unchanged). A concept's payload.aliases count (a Chinese alias finds
       an English concept); Growth may write up to 3 aliases, marked
       metadata.aliases_origin = MODEL_DERIVED, governed like the candidate. The
@@ -126,7 +126,7 @@ knowledge_growth:
       MAX_CANDIDATES = 4. A concept line says it is challenged only from linked,
       non-rejected CHALLENGES evidence, split by support (checked source quote with
       its authority / raised in conversation / source never verified / Sai's
-      inference) — never a bare count. Recall reads the current payload and
+      inference), never a bare count. Recall reads the current payload and
       provenance only; provenance.revised_from is lineage and never support.
     grounding_status: >
       Read time only (never written back), sai.cognition.candidates.grounding_status:
@@ -147,12 +147,12 @@ knowledge_growth:
     - GET  /v1/growth/candidates/{id}                inspector payload
     - POST /v1/growth/candidates/{id}/confirm        HUMAN only (optional expected_revision -> 409 when newer)
     - POST /v1/growth/candidates/{id}/reject         HUMAN only
-    - POST /v1/growth/candidates/{id}/revise         HUMAN only — KNOWLEDGE-GOV-001 Edit Before Confirm
+    - POST /v1/growth/candidates/{id}/revise         HUMAN only, KNOWLEDGE-GOV-001 Edit Before Confirm
   edit_before_confirm: >
     KNOWLEDGE-GOV-001. A person may reword an undecided (CANDIDATE/OBSERVED) candidate
     before deciding: CONCEPT canonical_name/description, RELATION notes, EVIDENCE summary
     (bounded length; ids, endpoints, stance and kind are not editable). revise_candidate is a
-    module function beside approve/reject — not a capability the CognitivePlane can reach —
+    module function beside approve/reject, not a capability the CognitivePlane can reach, 
     and appends ONE row for the same id with metadata.revision/revisions (before/after, by,
     at); it never changes status, never adds a GrowthEvent, and never confirms. Optimistic
     concurrency: expected_revision on revise and confirm (409 revision_conflict); a retried
@@ -164,7 +164,7 @@ knowledge_growth:
   ui:
     growth_receipt: >
       Rendered under a Sai answer only when the delta is non-empty. No XP, no
-      level, no streak, no percentage — the Universe communicates growth by
+      level, no streak, no percentage, the Universe communicates growth by
       changing, not by scoring it.
     personal_universe_panel: >
       Reads the runtime. The root is Personal Universe and it starts empty
@@ -179,5 +179,5 @@ knowledge_growth:
   regions: >
     Domain candidates and Domain placements. No galaxy list, no clustering
     engine, no automatic region from one conversation. The extractor is not
-    given the word "galaxy" — it does not appear in the extraction prompt.
+    given the word "galaxy". It does not appear in the extraction prompt.
 

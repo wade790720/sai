@@ -1,4 +1,4 @@
-"""LIVING-004R — Multilingual Recall Correctness & Evidence Trace.
+"""LIVING-004R: Multilingual Recall Correctness & Evidence Trace.
 
 Candidate Recall (sai/runtime/candidate_recall.py) must:
 1. match a Concept through its aliases (a Chinese question, an English concept);
@@ -7,7 +7,7 @@ Candidate Recall (sai/runtime/candidate_recall.py) must:
    outweigh one more matching term;
 4. say a concept is challenged only from real linked CHALLENGES evidence, and
    say how well each challenge is supported;
-5. show an edited candidate's current wording only — revised_from is lineage;
+5. show an edited candidate's current wording only. Revised_from is lineage;
 6. label a conversation-derived SOURCE_GROUNDED item with no checked quote
    「來源尚未核驗」 / "Source not yet verified" at read time, without touching it.
 
@@ -37,7 +37,7 @@ GROUNDED = {"origin": "SOURCE_GROUNDED", "run_id": CONV_RUN, "source_refs": ["fi
             "locator": "page:2", "source_authority": "USER_SUPPLIED", "representation": "file",
             "source_snapshot": {"attachment_id": "att_1", "snapshot_version": 1, "text_hash": "h" * 64,
                                 "representation": "file"}}
-LEGACY = {"origin": "SOURCE_GROUNDED", "run_id": CONV_RUN}  # pre-KNOWLEDGE-TRUST-002: no checked quote
+LEGACY = {"origin": "SOURCE_GROUNDED", "run_id": CONV_RUN}  # pre-KNOWLEDGE-TRUST-002 shape: no checked quote
 USER = {"origin": "USER_STATEMENT", "run_id": CONV_RUN}
 
 
@@ -61,9 +61,6 @@ def _dir_hash(path: Path) -> str:
     return h.hexdigest()
 
 
-# ------------------------------------------------------------ 1. aliases
-
-
 def test_chinese_question_recalls_english_concept_through_its_alias(tmp_path: Path) -> None:
     _, plane, svc = _world(tmp_path)
     c = plane.propose_concept(canonical_name="Heron Field Research", description="Survey plots on the ridge.",
@@ -75,7 +72,7 @@ def test_chinese_question_recalls_english_concept_through_its_alias(tmp_path: Pa
 def test_missing_or_irrelevant_aliases_do_not_match(tmp_path: Path) -> None:
     _, plane, svc = _world(tmp_path)
     plane.propose_concept(canonical_name="Heron Field Research", description="Survey plots.",
-                          provenance=dict(USER))  # no alias
+                          provenance=dict(USER))
     plane.propose_concept(canonical_name="Cash Flow", aliases=["現金流"], provenance=dict(USER))
     assert _recall(svc, "蒼鷺田野調查應該從哪裡開始？") == []
 
@@ -114,9 +111,6 @@ def test_growth_writes_bounded_model_derived_aliases(tmp_path: Path) -> None:
     assert c.metadata["aliases_origin"] == "MODEL_DERIVED"
 
 
-# ------------------------------------------------------------ 2. stopwords
-
-
 def test_stopword_only_overlap_is_not_a_match(tmp_path: Path) -> None:
     _, plane, svc = _world(tmp_path)
     c = plane.propose_concept(canonical_name="Notes on the harbour", description="The ferry leaves at dawn.",
@@ -128,14 +122,11 @@ def test_stopword_only_overlap_is_not_a_match(tmp_path: Path) -> None:
 def test_stopwords_touch_scoring_only_and_keep_terms(tmp_path: Path) -> None:
     assert "the" in tokenize("the harbour") and "the" not in scoring_tokens("the harbour")
     kept = scoring_tokens("Go and IT for Kubernetes")
-    assert {"go", "it", "kubernetes"} <= kept and not {"and", "for"} & kept  # technical names survive
-    assert scoring_tokens("現金流優先") == tokenize("現金流優先")  # CJK unchanged
+    assert {"go", "it", "kubernetes"} <= kept and not {"and", "for"} & kept
+    assert scoring_tokens("現金流優先") == tokenize("現金流優先")
     _, plane, svc = _world(tmp_path)
     c = plane.propose_concept(canonical_name="Go concurrency", description="Channels in Go.", provenance=dict(USER))
     assert [r.id for r in _recall(svc, "Go concurrency patterns")] == [c.id]
-
-
-# ------------------------------------------------------------ 3. ranking
 
 
 def test_confirmed_preferred_only_when_relevance_is_comparable(tmp_path: Path) -> None:
@@ -144,13 +135,13 @@ def test_confirmed_preferred_only_when_relevance_is_comparable(tmp_path: Path) -
     conf = plane.propose_concept(canonical_name="Heron survey ridge", description="north ridge", provenance=dict(USER))
     svc.confirm(conf.id)
     ranked = _recall(svc, "heron survey")
-    assert [r.id for r in ranked] == [conf.id, prov.id]  # equal overlap (2): CONFIRMED first
+    assert [r.id for r in ranked] == [conf.id, prov.id]
     assert ranked[0].score - ranked[1].score == pytest.approx(0.5)
 
     strong = plane.propose_concept(canonical_name="Heron survey ridge plots map", description="north ridge plots",
                                    provenance=dict(USER))
     ranked = _recall(svc, "heron survey ridge plots map")
-    assert ranked[0].id == strong.id  # 5 matching terms beat a confirmed item with 3
+    assert ranked[0].id == strong.id
 
 
 def test_irrelevant_confirmed_never_enters_and_limits_hold(tmp_path: Path) -> None:
@@ -165,9 +156,6 @@ def test_irrelevant_confirmed_never_enters_and_limits_hold(tmp_path: Path) -> No
     got = [r.id for r in _recall(svc, "heron survey")]
     assert off.id not in got and rej.id not in got
     assert len(got) == MAX_CANDIDATES == len(set(got))
-
-
-# ------------------------------------------------------------ 4. challenges
 
 
 def test_challenge_indicator_reflects_real_linked_support(tmp_path: Path) -> None:
@@ -200,9 +188,6 @@ def test_no_challenge_indicator_without_linked_challenges(tmp_path: Path) -> Non
     assert hit.challenges == {} and "challenged" not in format_candidates([hit])
 
 
-# ------------------------------------------------------------ 5. edited lineage
-
-
 def test_edited_grounded_candidate_recalls_current_wording_only(tmp_path: Path) -> None:
     from sai.runtime.context import ContextAssembler
     from sai.runtime.schema import SaiRequest
@@ -220,15 +205,15 @@ def test_edited_grounded_candidate_recalls_current_wording_only(tmp_path: Path) 
     assert "near the lake" in line and "north ridge" not in line
     assert hit.provenance_origin == "USER_STATEMENT" and hit.source_authority is None
     assert "from a file the user supplied" not in line and QUOTE not in line
-    assert "not externally verified" in line  # CONFIRMED stays human acceptance
+    assert "not externally verified" in line
 
     assembled = ContextAssembler(growth=svc).assemble(SaiRequest(input="heron survey start"), ConversationSession())
     assert "near the lake" in assembled.prompt
     assert QUOTE not in assembled.prompt and "page:2" not in assembled.prompt and "north ridge" not in assembled.prompt
-    assert assembled.citation_catalog == []  # no phantom [S#] from a candidate
-    assert _dir_hash(tmp_path) == before  # recall and assembly mutate nothing (no Knowledge / World write)
+    assert assembled.citation_catalog == []
+    assert _dir_hash(tmp_path) == before
     stored = svc.candidates.get(c.id)
-    assert stored.provenance["revised_from"]["support"] == QUOTE  # lineage kept
+    assert stored.provenance["revised_from"]["support"] == QUOTE
     assert stored.provenance["source_snapshot"] == GROUNDED["source_snapshot"]
 
 
@@ -237,9 +222,6 @@ def test_edited_grounded_challenge_is_not_source_supported(tmp_path: Path) -> No
     c = plane.propose_concept(canonical_name="Heron survey start", description="north ridge", provenance=dict(USER))
     ev = plane.add_evidence(target_ref=c.payload["id"], summary="The report says south.", stance="CHALLENGES",
                             provenance=dict(GROUNDED))
-    # A CHALLENGES record is a change-record, not a node, so the UI cannot edit it
-    # (GrowthService.revise refuses). Defence in depth: if the governed store
-    # function ever reworded one, it would count by its CURRENT provenance.
     from sai.cognition.candidates import revise_candidate
 
     with pytest.raises(KeyError):
@@ -250,9 +232,6 @@ def test_edited_grounded_challenge_is_not_source_supported(tmp_path: Path) -> No
     assert hit.challenges == {"user_raised": 1}
 
 
-# ------------------------------------------------------------ 6. legacy label
-
-
 def test_grounding_status_read_time_only(tmp_path: Path) -> None:
     store, plane, svc = _world(tmp_path)
     legacy = plane.propose_concept(canonical_name="Legacy grounded", provenance=dict(LEGACY))
@@ -261,13 +240,13 @@ def test_grounding_status_read_time_only(tmp_path: Path) -> None:
                                       provenance={"origin": "SOURCE_GROUNDED", "run_id": "20260901-101010-abcd",
                                                   "source_refs": ["notion:page1"]})
     user = plane.propose_concept(canonical_name="User said", provenance=dict(USER))
-    # Real-data shape found in the read-only OQ-026 recount: pre-KNOWLEDGE-TRUST-002
-    # Read-Now turns attached the read link's ref but never a checked quote.
+    # pre-KNOWLEDGE-TRUST-002 Read-Now turns attached the read link's ref but never
+    # a checked quote (OQ-026 recount).
     legacy_ref = plane.propose_concept(canonical_name="Legacy read-now grounded",
                                        provenance={**LEGACY, "source_refs": ["youtube:abcdefghijk"]})
     before = _dir_hash(tmp_path)
     assert grounding_status(store.get(legacy.id)) == "UNVERIFIED"
-    assert grounding_status(store.get(legacy_ref.id)) == "UNVERIFIED"  # a ref is not a checked quote
+    assert grounding_status(store.get(legacy_ref.id)) == "UNVERIFIED"
     assert grounding_status(store.get(checked.id)) == "QUOTE_CHECKED"
     assert grounding_status(store.get(activated.id)) == "ACTIVATED_SOURCE"
     assert grounding_status(store.get(user.id)) is None
@@ -277,5 +256,5 @@ def test_grounding_status_read_time_only(tmp_path: Path) -> None:
     hits = _recall(svc, "legacy grounded")
     assert {h.id for h in hits} == {legacy.id, legacy_ref.id}
     assert all("its source was never verified" in format_candidates([h]) for h in hits)
-    assert _dir_hash(tmp_path) == before  # read-time only: no row rewritten
+    assert _dir_hash(tmp_path) == before
 

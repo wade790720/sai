@@ -53,7 +53,6 @@ describe('orb state from real events', () => {
     const pending = [{ id: 'a' }]
     const seen = markSeen(fresh, { letter: letter('written'), pending })
     expect(orbState({ revealing: false, reasoning: false, phase: -1 }, unseenOf(letter('written'), pending, seen))).toBe('idle')
-    // A letter written on another day is new again.
     expect(unseenOf(letter('written', '2026-11-17'), pending, seen).letter).toBe(true)
   })
 
@@ -73,7 +72,6 @@ describe('orb state from real events', () => {
     expect(readSeen()).toEqual(fresh)
     writeSeen({ letter: letter('written'), pending: [{ id: 'a' }], jobs: [{ id: 'e1' } as JobEnded] })
     expect(readSeen()).toEqual({ v: 1, letter: '2026-11-16', pending: ['a'], jobs: ['e1'] })
-    // A record from before job endings were stored still reads, with none seen.
     localStorage.setItem('sai-orb-seen', JSON.stringify({ v: 1, letter: 'x', pending: [] }))
     expect(readSeen()).toEqual({ v: 1, letter: 'x', pending: [], jobs: [] })
     localStorage.removeItem('sai-orb-seen')
@@ -85,11 +83,11 @@ describe('orb state from real events', () => {
     const idle = { revealing: false, reasoning: false, phase: -1 }
     const unseen = unseenOf('error', null, fresh, [refine, failed])
     expect(orbState(idle, unseen)).toBe('new')
-    expect(orbLine('new', unseen)).toEqual(['job.reorganise.failed'])  // the latest ending first
+    expect(orbLine('new', unseen)).toEqual(['job.reorganise.failed'])
     const seen = markSeen(fresh, { jobs: [failed] })
     expect(orbLine('new', unseenOf('error', null, seen, [refine, failed]))).toEqual(['job.refine.done'])
     const both = markSeen(markSeen(seen, { jobs: [refine] }), { jobs: [refine] })
-    expect(both.jobs).toEqual(['e2', 'e1'])  // a replayed id is stored once
+    expect(both.jobs).toEqual(['e2', 'e1'])
     expect(orbState(idle, unseenOf('error', null, both, [refine, failed]))).toBe('idle')
   })
 
@@ -100,7 +98,7 @@ describe('orb state from real events', () => {
     expect(tabA.jobs).toEqual(['e1'])
     expect(tabB.jobs).toEqual(['e1', 'e2'])
     expect(readSeen().jobs).toEqual(['e1', 'e2'])
-    writeSeen({ letter: letter('written', '2026-11-01') })  // an older letter date from a stale tab does not undo a newer one
+    writeSeen({ letter: letter('written', '2026-11-01') })
     writeSeen({ letter: letter('written', '2026-10-01') })
     expect(readSeen().letter).toBe('2026-11-01')
     localStorage.removeItem('sai-orb-seen')
@@ -108,9 +106,7 @@ describe('orb state from real events', () => {
 
   it('a stale tab marking a job ending keeps the pending ids another tab saw (R2-B1)', () => {
     localStorage.removeItem('sai-orb-seen')
-    // Tab B loaded before the pending items existed; tab A then lists them on Today.
     writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }] })
-    // Tab B sees a job ending on its screen.
     writeSeen({ jobs: [{ id: 'e1', job: 'refine', result: 'done', open: { view: 'src', id: 's' } }] })
     expect(unseenOf('error', [{ id: 'p1' }, { id: 'p2' }], readSeen()).pending).toBe(0)
     localStorage.removeItem('sai-orb-seen')
@@ -118,15 +114,14 @@ describe('orb state from real events', () => {
 
   it('a stale tab on Today keeps the pending ids another tab saw (R3-B1)', () => {
     localStorage.removeItem('sai-orb-seen')
-    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }] })  // tab A, loaded after p3 was proposed
-    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }] })  // tab B, loaded before p3
+    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }] })
+    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }] })
     expect(unseenOf('error', [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], readSeen()).pending).toBe(0)
     localStorage.removeItem('sai-orb-seen')
   })
 
   it('two visible tabs on Today with different pending lists stop writing within 2 writes (R3-B1)', () => {
     localStorage.removeItem('sai-orb-seen')
-    // Each tab's Today effect (SaiWorkspace.tsx) plus the storage re-read in the other tab.
     type Tab = { seen: Seen; pending: { id: string }[] }
     const a: Tab = { seen: readSeen(), pending: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }] }
     const b: Tab = { seen: readSeen(), pending: [{ id: 'p1' }, { id: 'p2' }] }

@@ -46,12 +46,12 @@ def parse(data: bytes) -> list[dict]:
 def test_json_export_posts_time_link_and_mojibake():
     posts = parse(make_zip(only=("posts_1.json", "archived_posts.json")))
     texts = [p["text"] for p in posts]
-    assert len(posts) == 4  # the caption-less post and other.json are dropped
+    assert len(posts) == 4
     assert "我今年的目標是每週寫一篇筆記，慢慢整理自己的想法。 Café notes ☕" in texts
     assert not any("Ã" in t for t in texts)
-    trip = next(p for p in posts if "lake" in p["text"])  # multi-photo caption lives on the post
+    trip = next(p for p in posts if "lake" in p["text"])
     assert trip["time"] == "2024-05-07 16:40 UTC" and trip["link"] == "media/posts/202405/b1.jpg"
-    assert posts[0]["time"].startswith("2023-01")  # oldest first
+    assert posts[0]["time"].startswith("2023-01")
 
 
 def test_html_export_caption_and_date():
@@ -97,24 +97,24 @@ def test_import_stages_documents_and_confirm_keeps_provenance(tmp_path: Path):
     svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
     cid = svc.create(WS, "ig")["id"]
     receipt = svc.add_file(cid, WS, "instagram.zip", feed(make_zip(only=("posts_1.json", "archived_posts.json"))), source="instagram")
-    assert receipt["posts"] == 4 and receipt["files"] == 3  # 2023-01, 2024-05, 2024-06
+    assert receipt["posts"] == 4 and receipt["files"] == 3
     view = svc.inventory(cid, WS)
     assert view["status"] == "INVENTORIED" and view["summary"]["readable"] == 3
     assert all(i["status"] == "STAGED" for i in view["items"])
-    assert not any(i.get("activated") for i in view["items"])  # staging only
+    assert not any(i.get("activated") for i in view["items"])
     assert all(i["route_proposed"] == i["route"] == "personal" and "instagram_export" in i["signals"]
                for i in view["items"])
-    assert svc.knowledge_targets(cid, WS) == []  # /release has nothing to activate
+    assert svc.knowledge_targets(cid, WS) == []
     march = next(i for i in view["items"] if "2024-05" in i["path"])
     text = (tmp_path / "staging" / march["run_id"] / "normalized.txt").read_text(encoding="utf-8")
     assert "來源：Instagram 匯出檔 your_instagram_activity/media/posts_1.json" in text and "2024-05-07" in text
 
     pc = PersonalContextStore(persist=False)
-    svc.confirm(cid, WS, {}, pc)  # the Owner changes nothing: every month is already a candidate
+    svc.confirm(cid, WS, {}, pc)
     made = pc.list_active(workspace_id=WS)
     assert len(made) == 3 and {m.lifecycle for m in made} == {"CANDIDATE"} and {m.provenance for m in made} == {"imported"}
     assert march["path"] in {m.metadata["collection_path"] for m in made}
-    assert not any(zipfile.is_zipfile(f) for f in svc.blobs.root.glob("blobs/*/*"))  # the export zip is not kept
+    assert not any(zipfile.is_zipfile(f) for f in svc.blobs.root.glob("blobs/*/*"))
 
 
 def test_hostile_members_are_refused_cheaply(monkeypatch):
@@ -151,7 +151,7 @@ def test_failed_import_keeps_no_blob(tmp_path: Path, monkeypatch):
         svc.add_file(cid, WS, "a.zip", feed(make_zip(only=("other.json",))), source="instagram")
     assert blobs() == []
     from sai.knowledge.ingestion import collection as col
-    monkeypatch.setattr(col, "FILE_BYTES", 1500)  # the 2023 month fits, a later one does not
+    monkeypatch.setattr(col, "FILE_BYTES", 1500)
     big = json.dumps([{"title": "a" * 1000, "creation_timestamp": 1_700_000_000},
                       {"title": "b" * 2000, "creation_timestamp": 1_720_000_000}]).encode()
     with pytest.raises(CollectionError) as err:

@@ -1,4 +1,3 @@
-// Writes icons/icon{16,32,48,128}.png: an amber diamond on a dark rounded square. Node built-ins only.
 // Run: node extension/tools/make-icons.mjs
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';

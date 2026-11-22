@@ -8,7 +8,6 @@ import { isServerMessageId, matchServerIds } from './anchor'
  * keeps local ids (`pending-…`, `assistant-<run_id>`), and an anchor needs the
  * stored id, so once the reply has settled the thread is read once more
  * (a plain GET: no session rebuild, no scroll) and the local ids are mapped.
- * useConversation itself is not changed.
  */
 export function useMessageIds(threadId: string | null, messages: StreamMessage[], reasoning: boolean) {
   const [map, setMap] = useState<Record<string, string>>({})

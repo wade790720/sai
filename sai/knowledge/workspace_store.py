@@ -1,19 +1,12 @@
-"""Workspace Knowledge persistence + explicit activation (MVP-003).
+"""Workspace Knowledge persistence and explicit activation (MVP-003).
 
 K-003A stages a Source-only KnowledgeBundle under STAGING scope and never
-writes into the requested destination. This module adds the smallest
-explicit seam to actually get it there:
+writes into the requested destination. `promote_bundle` moves it there. The
+Source id, content_hash and ingestion_run_id carry forward unchanged; only
+`scope` and the bundle `id` change.
 
-    promote_bundle(run_id, destination_scope=workspace.local-default)
-
-Deterministic, provenance-preserving (the original Source id, content_hash,
-and ingestion_run_id are carried forward unchanged — only `scope` and the
-bundle `id` change), and never automatic — nothing calls this except an
-explicit operator/API call.
-
-Reuses the existing YAML KnowledgeBundle format (sai.knowledge.loader) and
-the existing SourceSegment JSONL shape from K-003A — no new serialization
-format, no database.
+Storage is the KnowledgeBundle YAML format (sai.knowledge.loader) and the
+K-003A SourceSegment JSONL shape.
 """
 
 from __future__ import annotations
@@ -57,12 +50,11 @@ def _segments_path_for(bundle_path: Path) -> Path:
 
 
 def safe_scope_dir(root: Path, scope_id: str) -> Path:
-    """Resolve a scope directory that is provably inside `root`.
+    """Resolve a scope directory inside `root`, or raise WorkspaceKnowledgeError.
 
-    AUDIT-CORR-001 F07: scope ids reached the filesystem by bare join, so an
-    id like `../escape` wrote outside the workspace root entirely. Validated
-    by resolved-path containment rather than by stripping "..", which string
-    filtering never gets right (separators, absolute paths, encodings).
+    AUDIT-CORR-001 F07: a bare join let an id like `../escape` write outside
+    the workspace root. The check compares resolved paths instead of stripping
+    "..", because string filtering misses separators, absolute paths and encodings.
     """
     raw = str(scope_id or "").strip()
     if not raw:
@@ -86,11 +78,9 @@ def promote_bundle(
     staging_root: Optional[PathLike] = None,
     workspace_root: Optional[PathLike] = None,
 ) -> KnowledgeBundle:
-    """Explicitly activate a K-003A staged bundle into Workspace/Pack scope.
+    """Activate a K-003A staged bundle into a workspace or knowledge_pack scope.
 
-    No silent promotion: this is only ever called deliberately (API/CLI).
-    Rejects STAGING as a destination (must be workspace or knowledge_pack,
-    matching IngestionRequest's own validation).
+    Rejects STAGING as a destination, matching IngestionRequest's own validation.
     """
     if destination_scope.kind == KnowledgeScopeKind.STAGING:
         raise WorkspaceKnowledgeError(
@@ -142,11 +132,9 @@ def promote_bundle(
     segments_out = _segments_path_for(bundle_out)
     segments_in = stage_dir / "segments.jsonl"
 
-    # AUDIT-CORR-001 F15: activation is all-or-nothing from the user's point
-    # of view. Writing the bundle YAML first and the segments second meant a
-    # failed segment write left a Source that loaded as active with zero
-    # segments and no visible error. Stage both beside the destination, then
-    # publish by rename — a failure leaves nothing activated.
+    # AUDIT-CORR-001 F15: writing the YAML before the segments let a failed
+    # segment write leave an active Source with zero segments. Both files are
+    # staged beside the destination and published by rename.
     tmp_bundle = bundle_out.with_suffix(bundle_out.suffix + ".tmp")
     tmp_segments = segments_out.with_suffix(segments_out.suffix + ".tmp")
     backup_bundle = bundle_out.with_suffix(bundle_out.suffix + ".bak")
@@ -160,8 +148,6 @@ def promote_bundle(
             except OSError:
                 pass
 
-    # Stage the complete new generation. Nothing here is visible to a reader:
-    # the store only discovers bundles by globbing *.yaml.
     try:
         tmp_bundle.write_text(
             yaml.safe_dump(dump_knowledge_bundle(promoted), sort_keys=False, allow_unicode=True),
@@ -173,29 +159,17 @@ def promote_bundle(
         _discard(tmp_bundle, tmp_segments)
         raise
 
-    # AUDIT-CORR-001-D F15: publish as one semantic commit.
-    #
-    # Two live files cannot be renamed in a single syscall, and the previous
-    # version of this code simply issued two independent replace() calls. On a
-    # REPEAT activation — the same staging run id, so the same destination
-    # filenames — a failure between them left `old bundle metadata + NEW
-    # segments` live: a combination that was never activated and whose
-    # provenance is a lie. The previous generation is now moved aside first
-    # and put back on any failure, so the live pair is either entirely the new
-    # generation or entirely the old one.
-    #
-    # ponytail: this is a rollback, not a journal. A hard crash *between* the
-    # restore renames still needs the .bak files to be recovered by hand; a
-    # single-pointer generation directory would close that, at the cost of
-    # changing the on-disk layout every reader already understands.
+    # AUDIT-CORR-001-D F15: two files cannot be renamed in one syscall. On a
+    # repeat activation, a failure between two replace() calls left the old
+    # bundle with the new segments live. The previous generation moves aside
+    # first and comes back on any failure, so the live pair is all new or all
+    # old. A hard crash between the restore renames leaves the .bak files to
+    # recover by hand.
     had_bundle = bundle_out.exists()
     had_segments = segments_out.exists()
     try:
         if had_bundle:
             bundle_out.replace(backup_bundle)
-        # The live segments are moved aside even when the new generation has
-        # none: the pair must describe ONE generation, so "new bundle + the
-        # previous generation's segments" is as wrong as the reverse.
         if had_segments:
             segments_out.replace(backup_segments)
         if has_segments:
@@ -209,8 +183,6 @@ def promote_bundle(
                 if existed:
                     backup.replace(live)
                 else:
-                    # Nothing was live here before, so anything the failed
-                    # publish left behind is orphan state, not a version.
                     live.unlink(missing_ok=True)
             except OSError:
                 unrestored.append(live.name)
@@ -241,13 +213,11 @@ def archive_promoted_bundle(
     destination_scope: KnowledgeScope,
     workspace_root: Optional[PathLike] = None,
 ) -> bool:
-    """Park one promoted bundle outside the live ``*.yaml`` set.
+    """Rename one promoted bundle and its segments to a ``.archived`` suffix.
 
-    The store loads only ``*.yaml`` (see ``_load_existing``). Promote already
-    parks a previous generation beside the live name before publishing; this
-    uses that same step, with a durable ``.archived`` suffix, so a reload
-    cannot retrieve the text. The bytes stay on disk. A second call, once the
-    live file is gone, changes nothing.
+    The store loads only ``*.yaml``, so a reload cannot retrieve the text. The
+    bytes stay on disk. Returns whether the bundle is archived; a second call
+    changes nothing.
     """
     ws_root = Path(workspace_root) if workspace_root else default_workspace_root()
     scope_dir = safe_scope_dir(ws_root, destination_scope.id)
@@ -277,43 +247,30 @@ class WorkspaceKnowledgeStore:
 
     Startup restoration: replays every *.yaml under data/knowledge/workspace/
     (or persist_dir). A malformed bundle file is skipped and counted, never
-    raised — same discipline as RuntimeEventStore/PersonalContextStore.
+    raised.
     """
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
         self._persist = persist
         self._root = Path(persist_dir) if persist_dir else default_workspace_root()
         self._lock = threading.Lock()
-        # Bundle identity (bundle.id) is only unique within its own scope
-        # (K-002.3) — keying bundles by bare id would let a second scope's
-        # bundle silently overwrite/merge with a same-id bundle from another
-        # scope. Canonical key is (scope_id, bundle_id) everywhere internally.
+        # K-002.3: bundle.id is unique only within its scope, so bundles are
+        # keyed by (scope_id, bundle_id).
         self._bundles: dict[tuple[str, str], KnowledgeBundle] = {}
         self._paths: dict[tuple[str, str], Path] = {}
         self._redirect: dict[tuple[str, str], str] = {}
         self._merge_rows: list[dict[str, Any]] = []
-        # Segment/source identity (source_id, segment object_id) also repeats
-        # across scopes AND across bundles within one scope (K-003A restarts
-        # segment numbering per ingestion run) — keyed by (scope_id, source_id)
-        # so a same-named source in a different scope can never contaminate
-        # this scope's retrieval (FOUNDATION-CORR-001 §5/§6).
-        # AUDIT-CORR-001 F08: (scope_id, source_id) was not a unique key —
-        # K-003A restarts segment numbering per ingestion run, so two bundles
-        # in ONE scope can legitimately carry the same source_id. Keying
-        # without the bundle let the second activation overwrite the first
-        # and made retrieval report the wrong bundle as provenance.
+        # FOUNDATION-CORR-001 §5/§6, AUDIT-CORR-001 F08: a source_id repeats
+        # across scopes and across bundles in one scope (K-003A restarts
+        # segment numbering per ingestion run). Keying without the bundle let
+        # a second activation overwrite the first and report the wrong bundle
+        # as provenance.
         self._segments_by_key: dict[tuple[str, str, str], list[SourceSegment]] = {}
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
         if self._persist:
             self._load_existing()
 
     def _load_existing(self) -> None:
-        """Fill local maps, then publish them in one assignment of the live dicts.
-
-        Clearing the live dicts first let a chat iterating list_sources() see
-        an empty store, or a dict that changed size, while an activation
-        reload was still reading disk.
-        """
         bundles: dict[tuple[str, str], KnowledgeBundle] = {}
         paths: dict[tuple[str, str], Path] = {}
         segments: dict[tuple[str, str, str], list[SourceSegment]] = {}
@@ -327,13 +284,10 @@ class WorkspaceKnowledgeStore:
                     scanned += 1
                     try:
                         bundle = load_knowledge_bundle(bundle_path, validate=True)
-                    except Exception:  # noqa: BLE001 — one bad bundle must not break startup
+                    except Exception:
                         skipped += 1
                         continue
                     if bundle.scope.id != scope_id:
-                        # Directory placement must agree with the bundle's own declared
-                        # scope — a mismatch here would be exactly the kind of silent
-                        # cross-scope contamination this task exists to close.
                         skipped += 1
                         continue
                     bundles[(scope_id, bundle.id)] = bundle
@@ -345,7 +299,7 @@ class WorkspaceKnowledgeStore:
                     for row in rows:
                         try:
                             seg = SourceSegment.model_validate(row)
-                        except Exception:  # noqa: BLE001
+                        except Exception:
                             continue
                         segments.setdefault(
                             (scope_id, bundle.id, seg.source_ref), []
@@ -361,8 +315,6 @@ class WorkspaceKnowledgeStore:
             self._redirect = redirect
             self._merge_rows = merge_rows
             self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
-            # Last: list_sources() flips from the previous complete generation
-            # to the next one, and never observes the maps half-filled.
             self._bundles = bundles
 
     def _read_merges(self) -> tuple[list[dict[str, Any]], dict[tuple[str, str], str]]:
@@ -400,16 +352,13 @@ class WorkspaceKnowledgeStore:
     def get_segments(
         self, source_id: str, *, scope_id: str, bundle_id: Optional[str] = None
     ) -> list[SourceSegment]:
-        """scope_id is required — a bare source_id is not a safe global key
-        (the same source_id can legitimately exist in two different scopes
-        with entirely different content; see FOUNDATION-CORR-001 §5/§6).
+        """Segments of one source in one scope (FOUNDATION-CORR-001 §5/§6: a
+        source_id can exist in two scopes with different content).
 
-        `bundle_id` narrows further (AUDIT-CORR-001 F08): the same source_id
-        also repeats across bundles inside one scope. Callers that know which
-        bundle they are describing must pass it, or provenance will name a
-        bundle the text did not come from. Omitting it returns every matching
-        source's segments across the scope, which is only correct for callers
-        that genuinely have no bundle context.
+        Pass `bundle_id` when it is known (AUDIT-CORR-001 F08): the same
+        source_id also repeats across bundles in one scope, and without it
+        provenance can name a bundle the text did not come from. Omitting it
+        returns the matching segments of every bundle in the scope.
         """
         if bundle_id is not None:
             return list(self._segments_by_key.get((scope_id, bundle_id, source_id), []))
@@ -430,10 +379,9 @@ class WorkspaceKnowledgeStore:
         return out
 
     def reload(self) -> None:
-        """Re-scan disk — used right after an explicit promote_bundle() call
-        so the same running process can retrieve newly activated knowledge
-        without a restart. The previous maps stay visible until the new ones
-        are assigned."""
+        """Re-scan disk, so a running process sees bundles that promote_bundle()
+        just activated. The previous maps stay visible until the new ones are
+        assigned."""
         if not self._persist:
             return
         self._load_existing()
@@ -469,7 +417,7 @@ class WorkspaceKnowledgeStore:
         return None
 
     def suggest_merges(self, *, scope_id: str) -> list[dict[str, Any]]:
-        """Concepts that already share a key. A suggestion only — nothing is merged."""
+        """Concepts that already share a key. A suggestion only, nothing is merged."""
         groups: dict[str, list[str]] = {}
         for concept in self._live_concepts(scope_id):
             key = concept_key(concept.canonical_name)
@@ -506,10 +454,8 @@ class WorkspaceKnowledgeStore:
             domains = list(keep_concept.domains)
             citations = _concept_citations(keep_concept)
             copied: list[str] = []
-            # Keep's bundle is first, so it is written before any drop's bundle.
             touched: dict[str, KnowledgeBundle] = {keep_bundle.id: keep_bundle}
 
-            # All or nothing: check every drop before the first change.
             if len(set(drop)) != len(drop):
                 raise WorkspaceKnowledgeError("drop lists the same concept twice")
             located_drops = []
@@ -603,9 +549,6 @@ class WorkspaceKnowledgeStore:
         path = self._paths.get((scope_id, bundle.id))
         if not self._persist or path is None:
             return
-        # Same publish as promote_bundle: a crash while writing the temp file
-        # leaves the live YAML untouched. A half file would be skipped on the
-        # next load and the whole bundle would disappear.
         tmp = path.with_suffix(path.suffix + ".tmp")
         try:
             tmp.write_text(

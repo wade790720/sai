@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The 用語意找資料 consent block (stubbed runtime: fetch is stubbed, nothing is sent anywhere).
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -24,7 +22,6 @@ const offer: LibraryRetrieval = {
 let root: Root | null = null
 let host: HTMLElement | null = null
 
-/** `previews` are served in order, the last one repeating; every other route is recorded in `calls`. */
 async function draw(previews: (LibraryRetrieval | { error: string; status: number })[], calls: Call[], post: { status: number; body: unknown } = { status: 201, body: { grant } }) {
   let served = 0
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

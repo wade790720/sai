@@ -14,24 +14,22 @@ QUALITY_VERSION = "quality.v1"
 # (measured: 我們 / 現金流 / 學習 ... decoded wrongly). Common characters that also
 # showed up (亦, 抵, 梯 ...) are left out, so ordinary text never hits.
 _BIG5_MOJIBAKE = frozenset("隞臭貊銝憭舐瘚蝞摰閬箸閮隢暸澆憿摮憒雿鞎誑撟怠瘙箇鈭箏扳冽嚗璈蝧靘頞撱瘜砌霈餈喃桅")
-# UTF-8 bytes read as Latin-1 / CP1252: "é" becomes "Ã©", "—" becomes "â€”".
+# UTF-8 bytes read as Latin-1 / CP1252: "é" becomes "Ã©".
 _LATIN1_MOJIBAKE = re.compile(r"Ã[\u0080-ÿ]|â€|Â[\u0080-¿ ]")
 _CJK = re.compile(r"[㐀-䶿一-鿿]")
 _LETTER = re.compile(r"[^\W\d_]")
 _CONTROL = re.compile(r"[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")
-# OCR that put a space between every ideograph: "一 個 人 的".
 _SPACED_CJK = re.compile(r"(?:[一-鿿] ){3,}[一-鿿]")
 _WORD = re.compile(r"[A-Za-z]+")
 
-#: Thresholds. Any one alone flags the source.
 LIMITS = {
-    "replacement_ratio": 0.005,  # U+FFFD per non-space character
+    "replacement_ratio": 0.005,
     "control_ratio": 0.005,
-    "big5_mojibake_ratio": 0.05,  # marker characters per CJK character (and at least 5 of them)
+    "big5_mojibake_ratio": 0.05,
     "latin1_mojibake_ratio": 0.005,
-    "text_ratio_min": 0.3,  # letters (any script) per non-space character; a numeric table still passes
-    "spaced_cjk_ratio": 0.3,  # CJK characters inside "一 個 人" runs per CJK character
-    "single_letter_word_ratio": 0.4,  # "b r o k e n" OCR: one-letter words per Latin word (20+ words)
+    "text_ratio_min": 0.3,
+    "spaced_cjk_ratio": 0.3,
+    "single_letter_word_ratio": 0.4,
 }
 
 

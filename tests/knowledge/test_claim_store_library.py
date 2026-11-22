@@ -50,7 +50,7 @@ def test_a_region_essence_writes_candidate_claims_in_the_source_region(tmp_path)
     assert len(claims) == 1 and claims[0].status == "candidate" and claims[0].quote_only_count == 1
     assert claims[0].region_ids == [rid]
     assert claims[0].support[0].ref.source_rev == shelf.get("content_hash") and claims[0].support[0].ref.origin == "essence"
-    essence.respond(core, {"region_id": rid, "language": "zh-TW"})  # a rerun adds nothing
+    essence.respond(core, {"region_id": rid, "language": "zh-TW"})
     assert len(store.file.read_text(encoding="utf-8").splitlines()) == 1
 
 
@@ -102,7 +102,7 @@ def test_an_unplaced_or_withdrawn_evidence_source_puts_the_claim_in_unplaced(tmp
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a, b = ids["note.html"], ids["n2.html"]
     (ra,) = regions(library, "A 區")
-    assert _claim_on(library, "沒有區域的句子", b).region_ids == []  # b has no region: 未歸屬
+    assert _claim_on(library, "沒有區域的句子", b).region_ids == []
     library.move_to_region(a, ra)
     claim = _claim_on(library, "撤下的來源", a)
     assert claim.region_ids == [ra]
@@ -146,7 +146,7 @@ def test_an_essence_saved_under_an_old_topic_key_is_history_only(tmp_path):
     (library.file.parent / "essence.jsonl").write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
     old = essence.saved(core, {"topic": "drop", "language": "zh-TW"})
     assert old["summary"] == "舊的" and old["stale"] is True and old["stale_reason"] == "topic_retired"
-    assert essence.saved(core, {"region_id": rid, "language": "zh-TW"}) is None  # never re-attached
+    assert essence.saved(core, {"region_id": rid, "language": "zh-TW"}) is None
     assert essence.respond(core, {"topic": "drop"})["error"] == "topic_retired"
     assert essence.respond(core, {})["error"] == "target_required"
 
@@ -174,19 +174,16 @@ def test_backfill_proposes_the_claims_a_saved_essence_should_have_made(tmp_path,
     library.move_to_region(a, rid)
     monkeypatch.setattr(essence, "write_claims", lambda *_a: (_ for _ in ()).throw(OSError("claims down")))
     core = _core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估")))
-    assert essence.respond(core, {"region_id": rid, "language": "zh-TW"})["ok"]  # the essence is kept
+    assert essence.respond(core, {"region_id": rid, "language": "zh-TW"})["ok"]
     monkeypatch.undo()
     store = ClaimStore.for_library(library)
     assert store.list(scope="library") == []
     monkeypatch.setattr(check, "Library", lambda ws, root: library)
-    monkeypatch.setattr(check, "require_runtime_stopped", lambda port: None)  # never probe the real 8787
+    monkeypatch.setattr(check, "require_runtime_stopped", lambda port: None)
     check.main(["--knowledge-root", str(tmp_path), "--backfill"])
     assert len(store.list(scope="library")) == 1
     check.main(["--knowledge-root", str(tmp_path), "--backfill"])
     assert len(store.file.read_text(encoding="utf-8").splitlines()) == 1
-
-
-# -- HTTP ---------------------------------------------------------------------------------------------------------
 
 
 def _serve(monkeypatch, core):
@@ -235,9 +232,9 @@ def test_http_claims_routes(monkeypatch):
         status, body = _get(f"{base}/v1/claims?scope=library")
         assert status == 200 and body["count"] == 1 and body["claims"][0]["id"] == claim.id
         assert body["integrity"] == {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
-        assert body["claims"][0]["region_ids"] == []  # s1 is no library source: 未歸屬
+        assert body["claims"][0]["region_ids"] == []
         assert _get(f"{base}/v1/claims?region_id=dom_none")[1]["count"] == 0
-        assert _get(f"{base}/v1/claims?topic_id=tpc_none")[1]["error"] == "scope_required"  # retired
+        assert _get(f"{base}/v1/claims?topic_id=tpc_none")[1]["error"] == "scope_required"
         status, body = _get(f"{base}/v1/claims/{claim.id}")
         assert status == 200 and len(body["versions"]) == 1 and "integrity" in body and "links" not in body
         assert _get(f"{base}/v1/claims/clm_nope")[0] == 404
@@ -256,7 +253,6 @@ def test_http_claims_routes(monkeypatch):
         assert _post(f"{base}/v1/claims/{claim.id}/explode", {"version": 2})[1]["error"] == "bad_action"
         assert _get(f"{base}/v1/claims?scope=library&status=rejected")[1]["count"] == 0
         assert _get(f"{base}/v1/claims?scope=library&status=all")[1]["count"] == 1
-        # Personal Context, read as claims
         status, body = _get(f"{base}/v1/claims?scope=personal_context:goal")
         assert status == 200 and body["claims"][0]["id"] == item.id and body["claims"][0]["status"] == "candidate"
         assert _get(f"{base}/v1/claims?scope=personal_context:profile")[1]["count"] == 0
@@ -267,7 +263,7 @@ def test_http_claims_routes(monkeypatch):
         status, body = _post(f"{base}/v1/claims/{item.id}/correct", {"version": 1, "text": "想學韓文"})
         assert status == 200 and body["claim"]["version"] == 2 and body["claim"]["id"] == item.id
         assert _get(f"{base}/v1/claims/{item.id}")[1]["claim"]["text"] == "想學韓文"
-        monkeypatch.setattr(core, "library", None)  # a Personal Context request never needs the library
+        monkeypatch.setattr(core, "library", None)
         assert _get(f"{base}/v1/claims?scope=personal_context")[0] == 200
         assert _get(f"{base}/v1/claims/{item.id}")[0] == 200
     finally:

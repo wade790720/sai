@@ -11,7 +11,6 @@ import sys
 import time
 from typing import Any, Callable
 
-# CPU time of this process: other processes on a busy machine do not count.
 if sys.platform == "win32":
     import ctypes
 
@@ -30,7 +29,6 @@ if sys.platform == "win32":
 else:
     clock = time.process_time
 
-# 8x the input: linear code costs ~8x, quadratic ~64x. 24 sits between, ~3x from each.
 LINEAR_8X = 24.0
 
 

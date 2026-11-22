@@ -3,7 +3,7 @@
 The client names each send with an opaque `client_turn_id` and reuses it for
 every retry of that same send. The transcript itself is the idempotency
 record: the USER and ASSISTANT messages of a turn carry the key, and the
-cognition job is found by the assistant message's run_id — so the state of a
+cognition job is found by the assistant message's run_id, so the state of a
 turn is re-derived from durable stores after any crash or restart, and there
 is no second store to keep in step or to clean up (it lives exactly as long as
 the transcript does).
@@ -34,9 +34,6 @@ POST_TURN_PENDING = "POST_TURN_PENDING"
 POST_TURN_FAILED = "POST_TURN_FAILED"
 COMPLETE = "COMPLETE"
 
-# ponytail: fixed lock stripes, so the lock table never grows; two different
-# keys that share a stripe just wait for each other (1 in 64). Per-key locks if
-# one runtime ever serves many people at once.
 _STRIPES = [threading.Lock() for _ in range(64)]
 
 
@@ -108,12 +105,12 @@ _JOB_STATUS = {JOB_PENDING: "queued", JOB_RUNNING: "running", JOB_SUCCEEDED: "su
 
 def turn_view(user: ConversationMessage, assistant: Optional[ConversationMessage], job: Optional[CognitionJob],
               *, replayed: bool, job_reused: bool = False, enqueue_failed: bool = False) -> dict[str, Any]:
-    """The machine-readable state of one logical turn — ids and states only."""
+    """The machine-readable state of one logical turn, ids and states only."""
     md = user.metadata
     if assistant is None:
         state, post = USER_PERSISTED, "not_started"
     elif assistant.metadata.get("status") == "error" or assistant.metadata.get("post_turn") != "async":
-        state, post = COMPLETE, "not_applicable"  # an error answer, or cognition ran inline
+        state, post = COMPLETE, "not_applicable"
     elif job is None:
         state, post = POST_TURN_FAILED, "enqueue_failed" if enqueue_failed else "missing"
     else:
@@ -128,7 +125,6 @@ def turn_view(user: ConversationMessage, assistant: Optional[ConversationMessage
         "run_id": assistant.run_id if assistant else None,
         "state": state,
         "post_turn_status": post,
-        # a same-key retry fixes it: resume the answer, or enqueue the missing job
         "reconciliation_needed": state == USER_PERSISTED or post in ("missing", "enqueue_failed"),
         "cognition_job_id": job.id if job else None,
         "cognition_job_reused": job_reused,

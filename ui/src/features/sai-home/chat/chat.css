@@ -1,7 +1,5 @@
-/* V4 conversation (M1). Everything is scoped under .sn-chat. */
 
 .sn-chat {
-  /* Clear of the fixed top bar (.sn-top) and the left dock (.sn-dock). */
   position: fixed;
   inset: var(--sn-top-h, 72px) 0 0 var(--sn-dock-w, 72px);
   display: grid;
@@ -9,7 +7,6 @@
   color: var(--sai-text);
 }
 
-/* --- thread list ------------------------------------------------------------ */
 
 .sn-chat-list {
   display: flex;
@@ -52,7 +49,6 @@
   white-space: nowrap;
 }
 
-/* The 「⋯」 shows on the row under the pointer, the open row and while it has the focus or its menu is open. */
 .sn-chat-item-more { opacity: 0; }
 .sn-chat-item:hover .sn-chat-item-more,
 .sn-chat-item:has([aria-current='true']) .sn-chat-item-more,
@@ -60,7 +56,6 @@
 .sn-chat-item-more:has([aria-expanded='true']) { opacity: 1; }
 @media (hover: none) { .sn-chat-item-more { opacity: 1; } }
 
-/* --- conversation column ---------------------------------------------------- */
 
 .sn-chat-main { position: relative; min-width: 0; min-height: 0; }
 
@@ -85,12 +80,10 @@
 .sn-chat-used { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-14); margin-top: var(--sai-space-6); }
 .sn-chat-retrieval-fallback { flex-basis: 100%; margin: 0; font-size: var(--sai-fs-12); line-height: 1.45; color: var(--sai-text-secondary); }
 .sn-chat-used-row { display: contents; }
-/* The mark before each line says what kind of thing the answer used (a diamond: the person's notes and highlights). */
 .sn-chat-used-mark { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: var(--sai-sem-knowledge); transform: rotate(45deg); }
 .sn-chat-used-mark.is-web { background: var(--sai-text-secondary); }
 .sn-chat-used-mark.is-hl { background: var(--sai-amber); }
 .sn-chat-used-mark.is-skill { background: var(--cs); }
-/* The line keeps the colour of what it used: the person's highlights amber, a skill its own colour, the web secondary. */
 .sn-chat-used-row .d-btn.is-hl, .sn-chat-used-row .d-btn.is-hl:hover { color: var(--sai-amber); }
 .sn-chat-used-row .d-btn.is-skill, .sn-chat-used-row .d-btn.is-skill:hover { color: var(--cs); }
 .sn-chat-used-row .d-btn.is-web { color: var(--sai-text-secondary); }
@@ -123,7 +116,6 @@
 .sn-chat-asks span { color: var(--sai-muted); }
 .sn-chat-used-list .is-failed { color: var(--sai-muted); }
 .sn-chat-used .sai-why__body { flex-basis: 100%; }
-/* M6b: skills keep their own calm color (--cs, the orbit's Skills color); amber stays for highlights. */
 .sn-chat-used-list.is-skill { border-left-color: color-mix(in srgb, var(--cs) 55%, transparent); }
 /* RUNTIME-ANSWER-THEN-RELATE-001: the lower layer, apart from the answer; amber like highlights. */
 .sn-chat-related { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--sai-space-2); }
@@ -131,7 +123,6 @@
 .sn-chat-related-head i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 .sn-chat-related-list { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
 .sn-chat-related-why { color: var(--sai-muted); }
-/* Useful / Not useful: two text buttons; the chosen one is pressed. */
 .sn-chat-fb { display: inline-flex; gap: var(--sai-space-2); }
 
 .sn-chat-phase { display: flex; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-13); color: var(--sai-muted); }
@@ -185,12 +176,10 @@
   .sn-chat-scroll { padding: 0 var(--sai-space-16); }
 }
 
-/* Matches the shell's 640px breakpoint, where the dock moves to the bottom (12px + 52px tall). */
 @media (max-width: 640px) {
   .sn-chat { inset: var(--sn-top-h, 72px) 0 76px 0; }
 }
 
-/* The first text button under an answer starts on the answer's left edge, not 14px in; the rest keep their padding. */
 .sai-msg__actions > .d-btn:first-child,
 .sn-chat-used > .sn-chat-used-row:first-child > .d-btn {
   padding-inline-start: 0;

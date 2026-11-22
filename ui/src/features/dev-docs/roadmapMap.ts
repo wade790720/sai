@@ -47,9 +47,7 @@ const GOAL_HEAD_H = 64
 const BAND_LABEL_W = 70
 const BAND_GAP = 18
 const COL_GAP = 26
-/** One node per row: six goal columns then fit a laptop canvas at a readable scale (two across halves it). */
 const ACROSS = 1
-/** Rows top to bottom: the foundation first, what is furthest away at the bottom (Owner 2026-10-27). */
 export const BANDS: RoadmapStatus[] = ['shipped', 'in_progress', 'planned', 'future']
 
 export const isRoadmapV2 = (value: unknown): value is RoadmapV2 =>
@@ -88,13 +86,11 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
   const colW = PAD * 2 + ACROSS * NODE_W + (ACROSS - 1) * GAP
   const chain = focus ? chainOf(map, focus) : null
   const byId = new Map(map.nodes.map((n) => [n.id, n]))
-  // A chosen version lights its own nodes and dims the rest; a selected node's chain wins over it.
   const inHorizon = (id: string) => !horizon || byId.get(id)?.horizon === horizon
   const inChain = (id: string) => chain ? (id === focus || chain.up.has(id) || chain.down.has(id)) : inHorizon(id)
   const nodes: Node[] = []
   const shown = new Set<string>()
 
-  // Band labels down the left.
   let y = GOAL_HEAD_H + BAND_GAP
   const bandY: Record<string, number> = {}
   for (const s of bands) {

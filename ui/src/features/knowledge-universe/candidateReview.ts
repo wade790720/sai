@@ -60,8 +60,6 @@ function reviewKey(candidate: KnowledgeCandidate, names: Map<string, string>): s
   if (candidate.kind === 'RELATION') {
     const source = text(payload.source_ref)
     const target = text(payload.target_ref)
-    // Opaque targets may be distinct relations; group their *rows* by
-    // source/type to reduce noise, never their records or decisions.
     return opaqueRef.test(target) && !names.has(target) ? `relation:unresolved:${source}:${text(payload.relation_type)}` : `relation:${source}:${text(payload.relation_type)}:${target}`
   }
   if (candidate.kind === 'EVIDENCE') return `evidence:${text(payload.target_ref)}:${text(payload.summary).toLocaleLowerCase()}`

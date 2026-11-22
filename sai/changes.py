@@ -109,7 +109,7 @@ class ChangeLogStore:
             except (KeyError, ValueError, OverflowError):
                 skipped += 1
                 continue
-            if (row.get("tenant_id") or DEFAULT_WORKSPACE_ID) != tenant_id:  # an unstamped row is the default Workspace's
+            if (row.get("tenant_id") or DEFAULT_WORKSPACE_ID) != tenant_id:
                 continue
             if (lo and at < lo) or (hi and at >= hi) or (kinds and row["kind"] not in kinds):
                 continue
@@ -146,7 +146,7 @@ def record_change(
             "summary": " ".join(str(summary).split())[:_MAX_SUMMARY],
             "refs": [str(r) for r in refs],
         }
-        return ChangeLogStore().append(scrub_secrets(row))  # same scrub as the other stores
-    except Exception:  # noqa: BLE001 — the change log must never block the write it describes
+        return ChangeLogStore().append(scrub_secrets(row))
+    except Exception:
         _log.exception("change log write failed: %s %s", kind, subject_id)
         return None

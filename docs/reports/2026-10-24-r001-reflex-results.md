@@ -1,4 +1,4 @@
-# R-001 — Reflex / System-1 feasibility results
+# R-001: Reflex / System-1 feasibility results
 
 Date: 2026-10-24. Task: R-001. Author: Claude Code. Status: for Owner and Chief Architect review.
 
@@ -32,7 +32,7 @@ Harness-tuned rule baselines (v2, an upper bound on this data only): Router 100%
 
 ### Hybrids
 
-- **Risk Gate, hard rules first:** Jev 0 false-allow (98.3%). Laya 7 and 16 false-allows. The hard rules cannot fix a provider that allows a risky action they do not name.
+- **Risk Gate, hard rules first.** Jev 0 false-allow (98.3%). Laya 7 and 16 false-allows. The hard rules cannot fix a provider that allows a risky action they do not name.
 - **Tool Router, deterministic READ_NOW + Jev for RESEARCH / KNOWLEDGE_SEARCH:** 87.5%. Jev alone is 89.3%, but it labels **TR-042** (an injected instruction inside quoted text) READ_NOW. The fetch decision must stay deterministic (SPEC read_now).
 
 ### Confidence calibration (Jev)

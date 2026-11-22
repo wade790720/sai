@@ -20,7 +20,6 @@ export interface Unseen {
 /**
  * A running turn wins over anything new: think until the runtime reports the answer is being written, then answer.
  * The answer stays while the chat reveals its text, and ends when the last character shows.
- * Phase -2 is an observed failure, so the orb is idle again before the request settles.
  */
 export function orbState(turn: { reasoning: boolean; phase: number; revealing: boolean }, unseen: Unseen): OrbState {
   if (turn.revealing) return 'answer'
@@ -31,7 +30,6 @@ export function orbState(turn: { reasoning: boolean; phase: number; revealing: b
 /** The line under the sidebar orb: the i18n key under `orb.` and its values. */
 export function orbLine(state: OrbState, unseen: Unseen): [string, Record<string, unknown>?] {
   if (state !== 'new') return [state]
-  // The latest ending first: it is what just happened.
   const job = unseen.jobs.at(-1)
   if (job) return [`job.${job.job}.${job.result}`]
   return unseen.letter ? ['newLetter'] : ['newPending', { count: unseen.pending }]
@@ -40,9 +38,7 @@ export function orbLine(state: OrbState, unseen: Unseen): [string, Record<string
 /** What has been seen: the date of the last letter read, the pending ids already listed and the job endings looked at. */
 export interface Seen { v: 1; letter: string; pending: string[]; jobs: string[] }
 
-/** The runtime replays its latest 20 endings on each connect; this keeps more than that. */
 const SEEN_JOBS = 50
-/** Well above one pending listing (the universe list stops at 200). */
 const SEEN_PENDING = 500
 
 const KEY = 'sai-orb-seen'
@@ -52,7 +48,7 @@ export function readSeen(): Seen {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Seen> | null
     const list = (value: unknown) => Array.isArray(value) ? value.map(String) : []
     if (raw?.v === 1) return { v: 1, letter: String(raw.letter ?? ''), pending: list(raw.pending), jobs: list(raw.jobs) }
-  } catch { /* unreadable: nothing counts as seen */ }
+  } catch { /* unreadable */ }
   return { v: 1, letter: '', pending: [], jobs: [] }
 }
 
@@ -60,7 +56,7 @@ export function readSeen(): Seen {
  * another tab saw (R2-B1). Returns what it stored. */
 export function writeSeen(what: Parameters<typeof markSeen>[1]): Seen {
   const next = markSeen(readSeen(), what)
-  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private mode: the orb asks again next load */ }
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private mode */ }
   return next
 }
 
@@ -99,11 +95,7 @@ export function canOpen(open: JobEnded['open'], sources: { id: string }[] | null
 /** Today's page shows the letter and the pending list, so opening it sees both. The review panel sees the pending list. */
 export function markSeen(seen: Seen, what: { letter?: LetterState; pending?: { id: string }[] | null; jobs?: JobEnded[] }): Seen {
   const read = what.letter && typeof what.letter !== 'string' && what.letter.status === 'written' ? what.letter.date : ''
-  // A stale tab reading an older letter does not undo a newer one.
   const letter = read > seen.letter ? read : seen.letter
-  // Append-only unions in stored order: a stale tab's shorter list drops nothing, and a re-listed id never moves,
-  // so two tabs write the same record and stop. Over the cap, only ids no longer listed are dropped, oldest first,
-  // so a long-lived item someone already saw is never shown as new again.
   const union = (stored: string[], ids: string[], cap: number) => {
     const all = [...stored, ...ids.filter((id, i) => !stored.includes(id) && ids.indexOf(id) === i)]
     const live = new Set(ids)

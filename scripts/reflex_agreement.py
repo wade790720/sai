@@ -31,7 +31,6 @@ from types import SimpleNamespace
 from typing import Any, Callable, Optional
 
 from sai.jsonl_store import read_jsonl_safe
-# The go-live gate and its metrics live in the runtime, which checks them before each formal round.
 from sai.runtime.reflex import (GATE, MIN_AGREEMENT, MIN_HIGH_CONF_COVERAGE, TYPES, YES_MIN, DecisionProvider,
                                 JevProvider, ReflexShadow, default_path, gate, placement_agreement, summarize,
                                 wilson)
@@ -103,14 +102,12 @@ def _qwen_generate() -> Optional[Callable[[str, str], str]]:
     from sai.models.provider_settings import ProviderSettingsStore, default_path
 
     qwen = load_models_config()["providers"]["qwen"]
-    # Same order as ModelRouter.model_chain: the model picked in Settings (else env, else config) leads GENERAL.
-    # The store only reads here; it writes only on a setter.
     head = (ProviderSettingsStore(default_path()).get("qwen").get("model") or os.environ.get("QWEN_MODEL")
             or qwen["model"])
     chain = [head] + [m for m in qwen["model_chain"]["GENERAL"] if m != head]
     return chain_generate(chain, lambda model: OpenAICompatibleProvider(
         "qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model, api_keys=keys,
-        timeout=180.0))  # a thinking model takes ~25 s and sometimes > 60 s; 180 s is the chat deadline
+        timeout=180.0))
 
 
 class LedgerTimeout(RuntimeError):
@@ -123,7 +120,7 @@ TIMED_OUT = "TIMEOUT"
 def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[str, str], str]:
     """Walk the GENERAL chain like production does when a model's free quota runs out.
 
-    Any other failure raises: a swallowed error once turned 210 evidence answers into silent blanks."""
+    Any other failure raises."""
     from sai.models.provider_chain import CHAIN_SWITCH
 
     state = {"i": 0, "provider": make(chain[0])}
@@ -146,7 +143,7 @@ def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[st
             state["i"] += 1
             state["provider"] = make(chain[state["i"]])
 
-    generate.models = set()  # which chain models answered, for the report
+    generate.models = set()
     return generate
 
 
@@ -158,7 +155,6 @@ def _input_text(kind: str, item: dict[str, Any]) -> str:
 
 
 class _AllSwitchesOn:
-    """The Settings switches gate real turns. This run is explicit, and sends only the evaluation set."""
 
     @staticmethod
     def get_reflex() -> dict[str, bool]:
@@ -208,10 +204,9 @@ def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any],
             baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None
         except LedgerTimeout:
             baseline = TIMED_OUT
-        # Jev still answers; the caller clears the baseline when there is none.
         shadow.evidence(item["claim"], item["evidence"], "INSUFFICIENT" if baseline in (None, TIMED_OUT) else baseline)
     else:
-        baseline = sorted(item["touched"])  # the current path places a Concept in every Domain its turn touched
+        baseline = sorted(item["touched"])
         shadow.domain_placement(item["title"], item["summary"],
                                 [SimpleNamespace(display_name=d["label"], **d) for d in item["domains"]], baseline)
     return baseline
@@ -333,7 +328,6 @@ def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
         }
         s.update(_placement_accuracy(decided, with_base) if kind == "domain_placement" else _choice_accuracy(decided))
         if kind == "domain_placement":
-            # No current-path code ran: the baseline is the item's own touched field, so it is not a measurement.
             s["current_simulated_from_turn_shape"] = s.pop("current_path")
             s["current_pairs_simulated_from_turn_shape"] = s.pop("current_pairs")
             s["current_path_note"] = DOMAIN_SIMULATED
@@ -347,7 +341,6 @@ def replay_report(out_dir: Path, set_dir: Path = SET_DIR) -> dict[str, Any]:
     usage = [r.get("usage") or {} for r in rows]
     tin, tout = sum(u.get("input_tokens", 0) for u in usage), sum(u.get("output_tokens", 0) for u in usage)
     agreement = summarize([r for r in rows if r.get("baseline") is not None])
-    # Agreement with an authored field is not agreement with a path.
     agreement["domain_placement_vs_simulated"] = agreement.pop("domain_placement")
     examples = {kind: [{"id": r["item_id"], "input": _input_text(kind, items[(kind, r["item_id"])]),
                         ("current_simulated" if kind == "domain_placement" else "current_path"): r["baseline"],
@@ -356,7 +349,6 @@ def replay_report(out_dir: Path, set_dir: Path = SET_DIR) -> dict[str, Any]:
                 for kind in TYPES}
     return {"status": "候選門檻的量測，不是已批准的放行標準",
             "rows": len(rows), "read_stats": stats, "models": sorted({str(r.get("model")) for r in rows}),
-            # Rows with no current-path answer are left out: agreement on them would be invented.
             "agreement": agreement, "evidence_baseline": EVIDENCE_BASELINE,
             "accuracy": accuracy(rows), "divergence_examples": examples,
             "owner_labels": owner_labels(out_dir / "labels.csv"),

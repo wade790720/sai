@@ -1,14 +1,8 @@
-"""Daily Sync — SAI-V4-PRODUCTION-M4 (ADR-065, SPEC `daily_sync`).
+"""Daily Sync: SAI-V4-PRODUCTION-M4 (ADR-065, SPEC `daily_sync`).
 
 A day's plan helps the person act on what they already know: every item
 points at one of their PROJECT items or highlights. The evening review is one
 record per local date. No model call anywhere in this module.
-
-Storage: data/daily/plans.jsonl and data/daily/reviews.jsonl, append-only,
-last row per (workspace, date) wins; a later save is a new row, revision + 1.
-DAILY-RECALL-001: data/daily/recalls.jsonl, one answered recall per
-(workspace, date), never rewritten; the answer is also stamped on that day's
-review as metadata.recall.
 """
 
 from __future__ import annotations
@@ -29,7 +23,6 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.paths import get_sai_root
 
 MAX_ITEMS = 3
-#: PROJECT-LIFECYCLE: a project the person has not touched for this long is not drafted from.
 PROJECT_ACTIVE_DAYS = 30
 MAX_TEXT = 500
 MAX_ITEM_TEXT = 200
@@ -225,7 +218,7 @@ def _row_to(cls: Any, check: Callable[[Any], bool], row: dict[str, Any]) -> Any:
                 and _valid_date(rec.date) and _int(rec.revision) and check(rec)):
             return None
         return rec
-    except Exception:  # noqa: BLE001 — a bad row is skipped and counted, never fatal
+    except Exception:
         return None
 
 
@@ -233,7 +226,6 @@ class DailyStore:
     """Append-only, workspace-scoped plans and reviews, one of each per local date."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
-        # Re-entrant: save_review records the Outcome while it holds the lock.
         self._lock = threading.RLock()
         self._persist = persist
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "daily"
@@ -270,7 +262,7 @@ class DailyStore:
                     skipped += 1
                     continue
                 valid += 1
-                self._recalls.setdefault((row["workspace_id"], row["date"]), row)  # the first answer stands
+                self._recalls.setdefault((row["workspace_id"], row["date"]), row)
             self._load_stats = {"total_lines": total, "valid_lines": valid, "skipped_lines": skipped}
 
     def _append_locked(self, name: str, rec: Any) -> Any:
@@ -278,7 +270,7 @@ class DailyStore:
             try:
                 self._dir.mkdir(parents=True, exist_ok=True)
                 append_jsonl_line(self.file_path(name), json.dumps(rec.to_dict(), ensure_ascii=False))
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 raise PersistenceError(subsystem="daily_store", operation="append",
                                        path_category="daily", cause=err) from err
         (self._plans if name == "plans" else self._reviews)[(rec.workspace_id, rec.date)] = rec
@@ -291,8 +283,6 @@ class DailyStore:
         have = current.revision if current is not None else 0
         if expected != have:
             raise RevisionConflict(key, have)
-
-    # -- reading -------------------------------------------------------------
 
     def get_plan(self, workspace_id: str, day: str) -> Optional[Plan]:
         return self._plans.get((workspace_id, day))
@@ -321,8 +311,6 @@ class DailyStore:
     def stats(self) -> dict[str, Any]:
         return {"persistent": self._persist, "plans": len(self._plans), "reviews": len(self._reviews),
                 **self._load_stats, "degraded": bool(self._load_stats["skipped_lines"])}
-
-    # -- writing -------------------------------------------------------------
 
     def save_plan(self, workspace_id: str, day: str, *, items: list[dict[str, Any]], status: str,
                   expected_revision: Any) -> Plan:
@@ -376,15 +364,11 @@ class DailyStore:
             else:
                 rec = replace(current, **fields, outcome_id=outcome_id, revision=current.revision + 1,
                               updated_at=_utcnow())
-            # The review is saved first: if the Outcome write fails, the review is on disk and a
-            # retry records the Outcome once, instead of an orphan Outcome per attempt.
             if needs_outcome:
                 rec = self._append_locked("reviews", replace(rec, outcome_id=None))
                 try:
                     rec = replace(rec, outcome_id=record_learned(review_id, fields["learned"]))
                 except Exception:
-                    # Roll memory back so the retry's expected_revision still matches; its row
-                    # (same revision) comes later in the file and wins.
                     key = (workspace_id, day)
                     if current is None:
                         self._reviews.pop(key, None)
@@ -408,7 +392,7 @@ class DailyStore:
                 try:
                     self._dir.mkdir(parents=True, exist_ok=True)
                     append_jsonl_line(self.file_path("recalls"), json.dumps(row, ensure_ascii=False))
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     raise PersistenceError(subsystem="daily_store", operation="append",
                                            path_category="daily", cause=err) from err
             self._recalls[key] = row
@@ -422,9 +406,6 @@ class DailyStore:
 
 def _recall_meta(row: dict[str, Any]) -> dict[str, Any]:
     return {"recall_id": row["recall_id"], "answer": row["answer"]}
-
-
-# -- deterministic derivations (no model call) --------------------------------
 
 
 def pick_recall(highlights: Iterable[Any], *, day: date, last_recalled: dict[str, str], plan_refs: set[str],
@@ -522,7 +503,7 @@ def observations(reviews: list[Review], plans: dict[str, Plan]) -> list[dict[str
         by_day[parse_date(r.date).weekday()].append(r)
     if len(by_day) >= 2:
         avg = {d: sum(r.energy for r in rs) / len(rs) for d, rs in by_day.items()}
-        best = min(avg, key=lambda d: (-avg[d], d))  # ties: the earlier weekday
+        best = min(avg, key=lambda d: (-avg[d], d))
         overall = sum(r.energy for r in reviews) / len(reviews)
         out.append({"inference_key": "daily.energy_by_weekday", "title": "精力最高的日子",
                     "content": (f"你在{WEEKDAYS[best]}的精力平均最高（{avg[best]:.1f} 分，{len(by_day[best])} 次回顧；"

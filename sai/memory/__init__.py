@@ -1,4 +1,4 @@
-"""Memory stores — working / episodic / semantic / procedural / personal."""
+"""Memory stores: working / episodic / semantic / procedural / personal."""
 
 from __future__ import annotations
 

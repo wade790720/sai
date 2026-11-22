@@ -28,7 +28,6 @@ describe('pickerRows', () => {
     expect(rows[0].kind).toBe('unfiled')
     const matches = rows.filter((r) => r.kind === 'match')
     expect(matches).toHaveLength(8)
-    // "Strategy games" starts with the query; the word-start matches follow, confirmed first.
     expect(matches.map((r) => r.id).slice(0, 3)).toEqual(['2', '1', '3'])
     expect(rows.filter((r) => r.kind === 'new').map((r) => r.domainId)).toEqual(['p', 'w', undefined])
   })

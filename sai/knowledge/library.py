@@ -29,7 +29,6 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 #: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
 #: `domain` and `topic` are no longer read by the library.
 SHELF_VERSION = 2
-#: The source page lists this many citing answers; citation_count keeps the full total.
 CITED_BY_LIMIT = 20
 _SOURCE_PREFIX = "source.ingest."
 
@@ -42,12 +41,11 @@ def _now() -> str:
 
 
 def _one_label(value: Any) -> str:
-    """One shelf level. Slashes stay inside the label; they are not extra levels."""
     return " ".join(str(value or "").split())
 
 
 def _refs(source_id: str, source: Any) -> list[str]:
-    """The source id and its independence key. A stored folder key is never a lookup key (LIB-IDEAL-004)."""
+    """A stored folder key is never a lookup key (LIB-IDEAL-004)."""
     meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
     return [k for k in dict.fromkeys([source_id, source_independence_key(meta, source_id)]) if k]
 
@@ -63,7 +61,6 @@ def _run_id(source_id: str) -> Optional[str]:
 
 
 def _declared_workspace(source: Any) -> Optional[str]:
-    """Workspace named on a Source handed to add(). Disk reads use the manifest."""
     notes = str(getattr(source, "notes", None) or "")
     marker = "requested_destination="
     for part in notes.split(";"):
@@ -77,7 +74,6 @@ def _declared_workspace(source: Any) -> Optional[str]:
 
 
 def _relative_figure_path(value: Any) -> Optional[str]:
-    """A collection-relative path. Absolute paths and parent segments are dropped."""
     if not isinstance(value, str):
         return None
     text = value.replace("\\", "/").strip()
@@ -88,7 +84,6 @@ def _relative_figure_path(value: Any) -> Optional[str]:
 
 
 def _public_figures(figures: Any) -> list[dict[str, Any]]:
-    """Figure src leaves only as an http(s) link. The path stays collection-relative."""
     from sai.runtime.safe_source import safe_url
 
     published = []
@@ -114,7 +109,6 @@ def source_folder(source: Any) -> str:
 
 
 def _mentioned(obj: Any, found: set[str]) -> None:
-    """Add every source id this citation structure names, at any depth."""
     if isinstance(obj, dict):
         found.update(v for v in (obj.get("source_id"), obj.get("source_ref")) if isinstance(v, str))
         for v in obj.values():
@@ -125,7 +119,7 @@ def _mentioned(obj: Any, found: set[str]) -> None:
 
 
 class Library:
-    """The library of one Workspace. A foreign source id is simply absent."""
+    """The library of one Workspace. A foreign source id is absent."""
 
     def __init__(
         self,
@@ -152,16 +146,12 @@ class Library:
         self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
-        # A run's destination is written once with its manifest and never changes, so it is read once per run.
         self._owners: dict[str, Optional[str]] = {}
-        #: The alias store, set by SaiCore and only read here: search finds a source by an old name too.
         self.aliases: Any = None
-        #: Optional one-way folder copy. None in tests that do not export. Set by SaiCore.
         self.archive_export: Any = None
         self._archive_local = threading.local()
 
     def _publish_archive(self) -> None:
-        """Copy originals out. A disk error stays on the export and does not fail the shelf write."""
         export = self.archive_export
         if export is None:
             return
@@ -225,8 +215,6 @@ class Library:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()
         rows = self._current_map()
-        # An activated source may have no shelf row (an older bundle, or a failed shelve at promote).
-        # The index does not know it, so its root comes from the same rule the index uses.
         unshelved = [s for s in self.knowledge.list_sources(scope_id=self.workspace_id)
                      if s.id not in rows and self._belongs(s)] if self.knowledge is not None else []
 
@@ -275,7 +263,6 @@ class Library:
         One withdrawn row per id, appended. The original's bytes, segments, claims and concepts stay on
         disk. A restore would append an Owner row without `withdrawn` for the same ids.
         """
-        # One lock across check and append, so two concurrent deletes append once.
         with self._lock:
             impact = self.delete_impact(source_id)
             if impact is None or impact["already_deleted"]:
@@ -286,7 +273,6 @@ class Library:
         return {**impact, "deleted": impact["ids"]}
 
     def withdrawn_ids(self, workspace_id: str) -> set[str]:
-        """Ids the Owner withdrew in this Workspace."""
         if workspace_id != self.workspace_id:
             return set()
         return {sid for sid, row in self._current_map().items() if row.get("withdrawn")}
@@ -300,7 +286,6 @@ class Library:
         if workspace_id != self.workspace_id:
             return set()
         rows = self._current_map()
-        # Runs every chat turn: with nothing withdrawn, do not read any source.
         if not any(row.get("withdrawn") for row in rows.values()):
             return set()
         gone: set[str] = set()
@@ -354,7 +339,6 @@ class Library:
                 "detached": detached.id if detached else None}
 
     def _latest_version(self, source_id: str) -> str:
-        """The latest visible revision of the source's document; the id itself when it has none."""
         meta = getattr(self._find_source(source_id), "metadata", None) or {}
         chain = self._lineage_index()["chains"].get(str(meta.get("lineage") or source_id), [])
         for row in reversed(chain):
@@ -403,12 +387,10 @@ class Library:
         return source.title if source is not None else source_id
 
     def _owner_titles(self, rows: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
-        """source id -> its last Owner-approved display name."""
         return {row["source_id"]: row["title"] for row in (self._rows() if rows is None else rows)
                 if isinstance(row["source_id"], str) and row.get("by") == "owner" and row.get("title")}
 
     def _alias_map(self) -> dict[str, list[str]]:
-        """Active aliases of this Workspace by source id. Lookup only; an alias is never evidence."""
         if self.aliases is None:
             return {}
         latest: dict[str, Any] = {}
@@ -421,7 +403,6 @@ class Library:
         return found
 
     def region_index(self, shelves: Optional[dict[str, dict[str, Any]]] = None) -> RegionIndex:
-        """The primary region of every source in the library, built once from the one classification."""
         shelves = self._current_map() if shelves is None else shelves
         keyed = [(sid, _refs(sid, self._find_source(sid))) for sid, row in shelves.items() if not row.get("withdrawn")]
         resolver = KeyResolver(find=self._find_source)
@@ -432,7 +413,6 @@ class Library:
                                   versions=versions)
 
     def _catalog(self, rows: list[dict[str, Any]]) -> tuple[list[str], dict[str, dict[str, Any]], dict[str, Any], RegionIndex]:
-        """Visible ids in arrival order, the current rows, the document index and the region index."""
         shelves = self._current_map(rows)
         index = self._lineage_index()
         ids = [sid for sid, row in shelves.items() if not row.get("withdrawn")]
@@ -535,13 +515,9 @@ class Library:
             "original_title": source.title if source is not None else source_id,
             "refs": _refs(source_id, source),
             "content_hash": meta.get("content_hash"),
-            # A deleted first copy is never linked.
             "same_bytes_as": meta.get("same_bytes_as") if meta.get("same_bytes_as") and self._visible(str(meta["same_bytes_as"])) else None,
-            # LIB-IDEAL-002: every version of this source, oldest first; [] when there is one.
             "revisions": self.revisions(source_id, meta),
-            # Restored: this version has the bytes of that older version again.
             "restored_from": meta.get("restored_from"),
-            # Same-bytes copies of this source (it is their first copy), each openable.
             "same_content": [
                 {"id": sid, "title": self.display_title(sid),
                  "path": str((getattr(self._find_source(sid), "metadata", None) or {}).get("collection_path") or "")}
@@ -551,7 +527,6 @@ class Library:
             "summary": text[:400],
             "original": {
                 "uri": url,
-                # Where the original came from, read from the source itself, never from the shelf row.
                 "location": "CONVERSATION" if from_chat else ("WEB" if url else "LOCAL_FILE") if raw_uri else None,
             },
             "concepts": concepts,
@@ -598,20 +573,9 @@ class Library:
 
     def document_root(self, source_id: str) -> str:
         """The first version of the document this id is a version or a same-bytes copy of."""
-        # The prefix only separates documents inside the index; callers store this as an independence key.
         return self._lineage_index()["roots"].get(source_id, source_id).removeprefix(_WITHDRAWN_ROOT)
 
     def _lineage_index(self) -> dict[str, Any]:
-        """The document index of this shelf state.
-
-        chains: lineage -> versions, oldest first. superseded: every version but the latest.
-        hidden: superseded plus every same-bytes copy but one (the catalog leaves
-        them out; search still finds a hidden copy). roots: id -> document root, which is the
-        lineage of the id, or of the first copy it has the same bytes as. rank: id -> the
-        revision it is, or copies. copies_of: first copy -> its copies. Counts use roots.
-        Cached on the shelves file (a new import or move appends a row) and on the source
-        cache (cleared on reset).
-        """
         try:
             stat = self.file.stat()
             key: Any = (stat.st_mtime_ns, stat.st_size)
@@ -621,13 +585,10 @@ class Library:
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
         chains: dict[str, list[dict[str, Any]]] = {}
-        # first copy -> [(is not the first copy, order first recorded, id)]
         copies: dict[str, list[tuple[bool, int, str]]] = {}
         firsts: dict[str, str] = {}
         lineage_of: dict[str, str] = {}
         revision_of: dict[str, int] = {}
-        # Keyed in the order each source was first recorded. A deleted document takes no slot, so a
-        # later import of the same bytes is shown, not hidden behind it.
         current = self._current_map()
         shelves = {sid: row for sid, row in current.items() if not row.get("withdrawn")}
         metas: dict[str, dict[str, Any]] = {}
@@ -650,7 +611,6 @@ class Library:
             rows.sort(key=lambda row: (row["revision"], row["id"]))
             superseded.update(row["id"] for row in rows[:-1])
         hidden = set(superseded)
-        # Same bytes are one entry: the first copy, else the earliest copy.
         for members in copies.values():
             hidden.update(sid for _copy, _at, sid in sorted(members)[1:])
         roots: dict[str, str] = {}
@@ -668,12 +628,6 @@ class Library:
 
     def _root(self, sid: str, meta: dict[str, Any], rows: dict[str, dict[str, Any]],
               lineage_of: Optional[dict[str, str]] = None) -> str:
-        """The document root of `sid`: the lineage of the first copy it has the same bytes as.
-
-        A copy of a withdrawn first copy roots apart from the chain that first copy started: its bare
-        id is that chain's lineage name, so the root gets a prefix no lineage carries.
-        The one rule for shelved ids (the index) and activated ids without a shelf row.
-        """
         first = str(meta.get("same_bytes_as") or sid)
         if (rows.get(first) or {}).get("withdrawn"):
             return _WITHDRAWN_ROOT + first
@@ -724,14 +678,12 @@ class Library:
         return counts
 
     def _answers_citing(self, source_id: str) -> list[Any]:
-        """The answers citation_count counts, newest first."""
         hits = [m for m, cited in self._citing_messages() if source_id in cited]
-        hits.reverse()  # within one second, the later arrival stays first
+        hits.reverse()
         hits.sort(key=lambda m: m.created_at, reverse=True)
         return hits
 
     def _cited_rows(self, messages: list[Any]) -> list[dict[str, Any]]:
-        """Thread, message, title and time only, never the text. A deleted thread's answer still counts: no title, deleted=True."""
         from sai.runtime.conversation import ThreadStatus
 
         rows = []
@@ -748,7 +700,6 @@ class Library:
         return rows
 
     def _citing_messages(self) -> list[tuple[Any, set[str]]]:
-        """Each assistant message of this Workspace with the source ids it cites (one count per message)."""
         if self.conversations is None:
             return []
         out = []
@@ -769,7 +720,6 @@ class Library:
         from sai.cognition.universe import UniverseRef
 
         owner = UniverseRef.for_workspace(self.workspace_id)
-        # An old candidate's folder ref resolves through its own run, never to the whole folder.
         resolver = KeyResolver(find=self._find_source)
         linked = []
         for candidate in self.candidates.list(owner=owner, limit=2000):
@@ -814,7 +764,6 @@ class Library:
         return concepts, candidates
 
     def _ref_name(self, ref: Any) -> str:
-        """A readable name for a relation end: concept.漏斗 -> 漏斗, a candidate id -> its title."""
         text = str(ref or "")
         if text.startswith("concept."):
             return text[len("concept."):]
@@ -849,12 +798,11 @@ class Library:
         return None
 
     def _staging_owner(self, run_id: str) -> Optional[str]:
-        """Manifest workspace destination. A pack destination or a missing manifest is unstamped."""
         if run_id in self._owners:
             return self._owners[run_id]
         path = self._inside(self.staging_root, run_id, "manifest.json")
         if path is None or not path.is_file():
-            return None  # not cached: the manifest may still be written
+            return None
         try:
             manifest = json.loads(path.read_text(encoding="utf-8"))
             scope = manifest.get("requested_destination_scope") or {}
@@ -865,7 +813,6 @@ class Library:
         return owner
 
     def _staging_visible(self, run_id: str) -> bool:
-        """Same rule as SaiCore.staging_run_visible: unstamped staging belongs to the default Workspace only."""
         return (self._staging_owner(run_id) or DEFAULT_WORKSPACE_ID) == self.workspace_id
 
     def _read_staged(self, source_id: str) -> Optional[Source]:
@@ -977,7 +924,6 @@ class Library:
         return row
 
     def _list_context(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
-        """What every list item needs, read once per list: display names and citation counts."""
         return {"titles": self._owner_titles(rows), "citations": self._citation_counts()}
 
     def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str],
@@ -986,7 +932,6 @@ class Library:
             "id": source_id,
             "title": self.display_title(source_id, source, shared["titles"]),
             "original_title": source.title if source is not None else source_id,
-            # The keys a Knowledge object cites this source by (its id and, for an upload, its folder key).
             "refs": _refs(source_id, source),
             "source_kind": _kind_value(source),
             "imported_at": _imported_at(source, row),

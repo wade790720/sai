@@ -18,7 +18,7 @@ def test_recalled_candidate_is_traced_and_survives_replay(tmp_path, monkeypatch)
 
     response, thread = core.chat(request, async_cognition=True, client_turn_id="ctid_candidate-0001")
     expected = [{"id": "cand_test", "kind": "CONCEPT", "status": "CANDIDATE"}]
-    assert response.status in ("ok", "degraded")  # the isolated mock may be a fallback
+    assert response.status in ("ok", "degraded")
     assert response.run.candidates_used == expected
     assert response.metadata["candidates_used"] == expected
     assert response.metadata["citations"] == []
@@ -31,7 +31,6 @@ def test_recalled_candidate_is_traced_and_survives_replay(tmp_path, monkeypatch)
     assert replay.metadata["turn"]["replayed"] is True
     assert replay.metadata["candidates_used"] == expected
     assert replay.metadata["citations"] == []
-    # A question that does not say "me" recalls the Candidate the same way.
     assert core.handle(SaiRequest(input="Explain loss aversion")).run.candidates_used == expected
 
 

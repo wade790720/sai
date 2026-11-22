@@ -1,23 +1,9 @@
-"""KNOWLEDGE-TRUST-001 — separating relevance from authority.
+"""KNOWLEDGE-TRUST-001: separating relevance from authority.
 
-Retrieval already answers "should Sai see this item?" (lexical score, in
-knowledge_retriever.py / candidate_recall.py). This module answers a
-different question for an item retrieval already selected: "how strongly
-may Sai rely on / phrase this item?"
-
-No new persisted fields and no scalar trust score. Every dimension here is
-derived, at read time, from metadata the repository already writes:
-
-    Source.metadata["transcript_authority"]      sai.connectors.youtube.transcript
-    Source.metadata["is_generated_synthesis"]     sai.connectors.notebooklm.bridge
-    Source.metadata["source_envelope"]["external_ref"]   sai.cognition.source
-    KnowledgeCandidate.provenance["origin"]        sai.cognition.capabilities
-    KnowledgeCandidate.status                      sai.vocabulary
-
-A profile is a small, inspectable bundle of independent labels — never
-combined into one number. Each label is set only when the system actually
-has evidence for it; the default in every dimension is UNKNOWN, not a
-guess dressed up as one.
+Retrieval decides whether Sai sees an item. This module says how far Sai may
+rely on it. Every label derives at read time from metadata the repository
+already writes, with no persisted field and no scalar trust score. Each label
+defaults to UNKNOWN.
 """
 
 from __future__ import annotations
@@ -34,7 +20,7 @@ from sai.vocabulary import CONFIRMED_STATUS
 class VerificationState(str, Enum):
     """Whether an external, verifiable check stands behind this item.
 
-    Derived only from AUTHORITY — never inferred from the mere presence of a
+    Derived only from AUTHORITY, never inferred from the mere presence of a
     URL, a citation marker, or repeated retrieval (KNOWLEDGE-TRUST-001).
     """
 
@@ -44,10 +30,7 @@ class VerificationState(str, Enum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
 
 
-#: Authority reuses TranscriptAuthority's exact vocabulary rather than a
-#: second enum — PLATFORM_VERIFIED/USER_SUPPLIED/MODEL_DERIVED/UNOFFICIAL/
-#: UNKNOWN already mean the right things (LIVING-002C) and apply just as well
-#: to a Notion note or a NotebookLM synthesis as to a YouTube transcript.
+#: LIVING-002C: TranscriptAuthority's values fit every source kind, so there is no second enum.
 Authority = TranscriptAuthority
 
 _VERIFICATION_BY_AUTHORITY: dict[Authority, VerificationState] = {
@@ -58,10 +41,7 @@ _VERIFICATION_BY_AUTHORITY: dict[Authority, VerificationState] = {
     Authority.UNKNOWN: VerificationState.UNKNOWN,
 }
 
-#: Human-readable, Chinese, one-glance labels for a citation/source preview
-#: (RUNTIME-CHAT-001 §I). Priority order matters: a workspace note stays
-#: "你儲存的筆記" even though its authority also resolves to USER_SUPPLIED —
-#: the ticket asks for the more concrete, source-kind-flavoured label first.
+#: RUNTIME-CHAT-001 §I: the source-kind label "你儲存的筆記" wins over the authority label.
 _WORKSPACE_NOTE_LABEL = "你儲存的筆記"
 _MODEL_DERIVED_LABEL = "模型轉錄"
 _USER_SUPPLIED_LABEL = "使用者提供"
@@ -71,8 +51,7 @@ _UNVERIFIED_LABEL = "未驗證來源"
 
 @dataclass(frozen=True)
 class EpistemicProfile:
-    """One retrieved/candidate item's epistemic dimensions — inspectable,
-    never collapsed into a score."""
+    """One item's epistemic dimensions, never collapsed into a score."""
 
     authority: Authority
     verification_state: VerificationState
@@ -81,14 +60,9 @@ class EpistemicProfile:
 
 
 def authority_for_source_metadata(metadata: Optional[dict[str, Any]]) -> Authority:
-    """What the system can actually say about who vouches for this text.
-
-    `transcript_authority` (YouTube, LIVING-002C) is checked first because it
-    is the most specific, structurally-validated signal available. A
-    NotebookLM-generated synthesis note is model output by construction, so
-    it resolves to MODEL_DERIVED even without a transcript. Everything else
-    defaults to UNKNOWN — ingestion succeeding, a URL existing, or a citation
-    marker being present are explicitly NOT evidence of authority.
+    """Who vouches for this text: `transcript_authority` (LIVING-002C), else
+    MODEL_DERIVED for a NotebookLM synthesis, else UNKNOWN. A URL or a
+    successful import is not evidence of authority.
     """
     metadata = metadata or {}
     raw = metadata.get("transcript_authority")
@@ -110,7 +84,7 @@ def independence_key_for_source_metadata(
     metadata: Optional[dict[str, Any]], *, source_id: Optional[str]
 ) -> Optional[str]:
     """The stored independence_key, else `provider:external_id` (LIVING-001 §3
-    SourceEnvelope.external_ref), else the document root (LIB-IDEAL-004) — two
+    SourceEnvelope.external_ref), else the document root (LIB-IDEAL-004). Two
     versions of one document are one witness, never merged by guesswork."""
     return source_independence_key(metadata, str(source_id) if source_id else None)
 
@@ -118,7 +92,7 @@ def independence_key_for_source_metadata(
 def source_label_for(
     *, authority: Authority, verification: VerificationState, is_workspace_note: bool = False
 ) -> str:
-    """One human-readable label, priority order — never a color, never a score."""
+    """One human-readable label, priority order, never a color, never a score."""
     if is_workspace_note and authority in (Authority.USER_SUPPLIED, Authority.UNKNOWN):
         return _WORKSPACE_NOTE_LABEL
     if authority is Authority.MODEL_DERIVED:
@@ -130,11 +104,6 @@ def source_label_for(
     return _UNVERIFIED_LABEL
 
 
-#: A generic Source with no connector-specific signal (no transcript, no
-#: NotebookLM synthesis flag) is what a plain imported/authored Workspace
-#: document looks like — a note, an article the user saved, a manually
-#: entered page. Treated as a workspace note for labelling purposes only;
-#: it does not change its (unknown) authority.
 _WORKSPACE_NOTE_KINDS = frozenset({"OTHER", "ARTICLE", "PERSONAL_OBSERVATION"})
 
 
@@ -160,9 +129,8 @@ def profile_for_source(
 def group_independence(
     entries: list[dict[str, Any]], *, key_field: str = "independence_key"
 ) -> dict[str, list[str]]:
-    """cite_id groups that share one independence_key and number more than
-    one — i.e. retrieved items that are artifacts of the SAME source and
-    must never be described as independent corroboration of each other."""
+    """cite_id groups of more than one that share an independence_key. Items
+    in a group come from one source and never corroborate each other."""
     by_key: dict[str, list[str]] = {}
     for entry in entries:
         key = entry.get(key_field)
@@ -173,10 +141,6 @@ def group_independence(
     return {k: v for k, v in by_key.items() if len(v) > 1}
 
 
-#: Candidate Knowledge (LIVING-003 growth proposals) framing, keyed by the
-#: SAME status vocabulary the candidate store already uses. CONFIRMED means
-#: "the user accepted this into their working model" — not "verified"; every
-#: other status means "Sai proposed it, nobody has judged it yet."
 CANDIDATE_STATUS_NOTE: dict[str, str] = {
     CONFIRMED_STATUS: (
         "the user has explicitly confirmed this as part of their personal working "

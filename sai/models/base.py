@@ -34,9 +34,8 @@ class ModelProvider(ABC):
     supports_images: bool = False
 
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
-        """Preferred entry — adapters may override for system/max_tokens mapping."""
+        """Preferred entry. Adapters may override for system/max_tokens mapping."""
         if request.images and not self.supports_images:
-            # Never drop an image silently: the caller would believe it was seen.
             from sai.models.schema import ModelResponse, ProviderErrorCode
 
             return ModelResponse(text="", provider=self.name, model=str(kwargs.get("model") or getattr(self, "model", "")),
@@ -53,7 +52,7 @@ class ModelProvider(ABC):
             merged.setdefault("system", request.system)
         extra = (request.metadata or {}).get("extra_body")
         if isinstance(extra, dict) and extra:
-            merged.setdefault("extra_body", extra)  # only adapters that read it send it
+            merged.setdefault("extra_body", extra)
         return self.generate(request.prompt, **merged)
 
     def status_snapshot(self, *, model: Optional[str] = None) -> ProviderStatus:
@@ -63,7 +62,7 @@ class ModelProvider(ABC):
         try:
             configured = self.configured()
             available = self.available()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             from sai.models.secrets import redact
 
             err = redact(str(exc))

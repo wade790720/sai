@@ -21,7 +21,7 @@ export function editorScheme(): string {
 
 export function setEditorScheme(value: string) {
   if (!isEditorScheme(value)) return
-  try { localStorage.setItem(KEY, value) } catch { /* a per-viewer convenience; the default still works */ }
+  try { localStorage.setItem(KEY, value) } catch { }
 }
 
 export const repoRoot = () => (typeof __SAI_REPO_ROOT__ === 'string' ? __SAI_REPO_ROOT__ : '')

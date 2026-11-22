@@ -29,7 +29,6 @@ ORIGIN = "http://localhost:5173"
 FAKE_QUOTE = "這一句不在任何段落裡"
 QUOTE_CHARS = 20
 
-# title -> (folder, body, concept names the scripted extractor proposes)
 SOURCES = {
     "定價筆記": ("定價", "定價要看顧客願意付多少，而不是成本加成。", ["定價"]),
     "Pricing memo": ("pricing", "Pricing follows the value a customer sees, not the cost.", ["pricing"]),
@@ -38,8 +37,6 @@ SOURCES = {
 
 
 class ScriptedProvider(MockProvider):
-    """MOCK. Answers the extraction and essence prompts with fixed JSON."""
-
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         if "Read the source by segment" in prompt:
             return self._reply(self._extraction(prompt))
@@ -110,7 +107,6 @@ def _call(url: str, body: dict | None = None) -> tuple[int, dict]:
 
 @pytest.fixture()
 def world(monkeypatch) -> Iterator[dict[str, Any]]:
-    """Three activated sources over HTTP. Yields base url, core, source ids and growth reports."""
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True,
                    router=_router(), growth_enabled=True)
     collection = core.collections.create(WS, "e2e")
@@ -169,7 +165,6 @@ def test_activation_keeps_segment_ids_drops_fake_quotes_and_dedupes(world):
 
 
 def _region_with(world, label: str, *titles: str) -> str:
-    """A region the Owner named, with these sources moved into it over HTTP. Returns its id."""
     from sai.runtime.domain_candidate import DomainObservation, SupportKind
 
     region = world["core"].domain_candidates.form_or_reinforce(workspace_id=WS, label=label, observation=DomainObservation(
@@ -262,7 +257,7 @@ def test_the_original_file_opens_from_the_source_page(world):
     base, price = world["base"], world["ids"]["定價筆記"]
     status, detail = _call(f"{base}/v1/library/sources/{price}")
     assert status == 200 and detail["source"]["original"]["file"] is True
-    assert detail["source"]["original"]["inline"] is False  # HTML downloads
+    assert detail["source"]["original"]["inline"] is False
     status, headers, body = _raw(f"{base}/v1/library/sources/{price}/original")
     assert status == 200
     assert body == _html("定價筆記", SOURCES["定價筆記"][1])

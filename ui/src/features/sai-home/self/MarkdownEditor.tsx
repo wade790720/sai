@@ -9,11 +9,6 @@ import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-/**
- * The one file that knows Tiptap. Outside it the note is a Markdown string: `value` in, `onChange` out.
- * Replacing the editor (for example with BlockNote) changes this file only.
- */
-
 type Block = { id: string; run: (editor: Editor, range: Range) => void }
 
 const BLOCKS: Block[] = [
@@ -78,7 +73,6 @@ function slashMenu(setMenu: (m: Menu | null) => void, label: (id: string) => str
 const BLOCK_MARKER = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+*](?=[ \t]|$)|>|`{3}|~{3}|[-=_]+[ \t]*$)/gm
 const ORDERED_MARKER = /^( {0,3}\d{1,9})([.)])(?=[ \t]|$)/gm
 
-/** A backslash before the marker keeps the text a paragraph when the note is read back. */
 const escapeBlockMarkers = (markdown: string) =>
   markdown.replace(ORDERED_MARKER, '$1\\$2').replace(BLOCK_MARKER, '$1\\$2')
 
@@ -88,7 +82,6 @@ const NoteParagraph = Paragraph.extend({
   },
 })
 
-/** The blocks the note supports. The editor and the round trip below use the same list. */
 const noteExtensions = (todoLabel: (text: string) => string = (text) => text) => [
   StarterKit.configure({ paragraph: false, code: false, codeBlock: false, strike: false, underline: false, link: false }),
   NoteParagraph,
@@ -131,7 +124,6 @@ export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: strin
     },
   })
 
-  // A value the editor did not emit (a suggested heading, the other window's version) replaces the content quietly.
   useEffect(() => {
     if (!editor || value === emitted.current) return
     emitted.current = value
@@ -146,7 +138,6 @@ export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: strin
   return (
     <div className="sn-note-editor">
       <EditorContent editor={editor} />
-      {/* The shared dropdown look. Focus stays in the editor (the slash keys drive the list), so rows are options, not buttons. */}
       {menu && (
         <div className="sai-pop sn-note-menu" style={menu.rect ? { top: menu.rect.bottom + 4, left: menu.rect.left } : undefined}>
           <ul className="d-menu" role="listbox" aria-label={t('note.menuLabel')}>

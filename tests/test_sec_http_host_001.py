@@ -1,4 +1,4 @@
-"""SEC-HTTP-HOST-001 — the runtime answers only to a loopback Host.
+"""SEC-HTTP-HOST-001: the runtime answers only to a loopback Host.
 
 A DNS-rebinding page resolves its own name to 127.0.0.1, so its requests
 reach this server with `Host: attacker.example` and, for a plain GET, no
@@ -16,7 +16,7 @@ import re
 
 import pytest
 
-from tests.test_sec_http_connection_close_001 import (  # noqa: F401  (fixtures)
+from tests.test_sec_http_connection_close_001 import (
     _GET,
     _closing_conn,
     _dispatches,
@@ -59,7 +59,7 @@ def test_rebinding_host_is_refused_before_dispatch(server, wire, path, host) -> 
     _, port = server
     raw = _get(path, f"Host: {host.format(port=port, other=port + 1)}") + _GET
     conns = _tcp(port, raw, wire, hold=0.5)
-    assert _dispatches(conns) == []  # neither this GET nor the pipelined one
+    assert _dispatches(conns) == []
     events = _closing_conn(conns, 421)
     assert events[-1] == ("closed", None)
 
@@ -104,7 +104,7 @@ def test_duplicate_host_is_400(server, wire, headers) -> None:
 def test_obs_fold_is_400(monkeypatch, tmp_path, headers) -> None:
     # In memory: the local proxy on this host unfolds continuation lines on loopback.
     _, out = _in_memory(monkeypatch, tmp_path, _get("/v1/events?limit=1", *headers) + _GET)
-    assert re.findall(rb"HTTP/1\.[01] (\d{3}) ", out) == [b"400"]  # pipelined GET never served
+    assert re.findall(rb"HTTP/1\.[01] (\d{3}) ", out) == [b"400"]
     assert b"Connection: close" in out
 
 
@@ -119,7 +119,6 @@ def test_bad_host_post_is_refused_before_body_is_read(server, wire) -> None:
     assert not any(getattr(i, "title", None) == "HOST001" for i in core.personal_context.list_active())
 
 
-# Integration finding 1: a syntactically invalid Host value is 400, not 421.
 @pytest.mark.parametrize(
     "host",
     ["a b/c", "localhost:", "127.0.0.1:{port}:{port}", "::1", "[::1", "localhost:abc",
@@ -132,7 +131,6 @@ def test_invalid_host_syntax_is_400(server, wire, host) -> None:
     assert _closing_conn(conns, 400)[-1] == ("closed", None)
 
 
-# Integration finding 2: an absolute-form target's authority passes the same allow-list.
 @pytest.mark.parametrize(
     "target",
     ["http://127.0.0.1:{port}/v1/events?limit=1", "HTTP://LOCALHOST:{port}/v1/events?limit=1",

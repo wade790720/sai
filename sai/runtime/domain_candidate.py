@@ -1,27 +1,17 @@
-"""Domain Candidate — WORLD-001B.
+"""Domain Candidate: WORLD-001B.
 
-A Domain Signal (WORLD-001A) says "this topic was relevant to one turn." A
-Domain Candidate says something stronger but still provisional: "this area
-has become meaningfully recurrent or explicitly important in THIS user's
-world" — never "objectively true category," never a permanent Galaxy.
+A Domain Signal (WORLD-001A) says a topic was relevant to one turn. A Domain
+Candidate says an area recurs or matters in this user's world. It is not a
+Galaxy, and formation only ever reaches PROVISIONAL, never CONFIRMED.
 
-    DOMAIN CANDIDATE != GALAXY
-    FORMED           != CONFIRMED
-    PROVISIONAL       is the only lifecycle formation ever reaches automatically
+`CognitivePlane.propose_galaxy_promotion` is not reused: it needs `concept_refs`
+that are known Knowledge Concepts and a `proposed_galaxy_id`. A Domain
+Candidate can rest on Self items, Knowledge, Domain Signals or source growth
+before any of them is Knowledge-graph material. WORLD-001C/D own whether a
+confirmed Domain becomes a Galaxy Promotion candidate.
 
-`sai.cognition.capabilities.CognitivePlane.propose_galaxy_promotion` already
-exists and is deliberately NOT reused here: it requires `concept_refs` that
-are already known Knowledge Concepts in the universe, and its payload shape
-(`proposed_galaxy_id`) is a later-stage, Knowledge-graph-specific promotion.
-A Domain Candidate is broader and earlier — it can be supported by Self
-items, Knowledge, Domain Signals or source-growth, alone or mixed, before
-any of that is Knowledge-graph material. WORLD-001C/D own the later question
-of whether a confirmed Domain ever becomes a Galaxy Promotion candidate.
-
-Same append-only JSONL discipline as every other store in sai.runtime.
-No numeric confidence score anywhere — signal strength is interpretable
-support-kind counts and distinct observation refs, never a fabricated
-percentage.
+Support is counted per SupportKind and per distinct observation ref, never as
+a confidence score.
 """
 
 from __future__ import annotations
@@ -55,11 +45,9 @@ def new_domain_id() -> str:
 
 
 def normalize_label(label: str) -> str:
-    """Conservative identity: Unicode NFKC, lowercase, whitespace/punctuation
-    collapsed. Exact match only — no embeddings, no fuzzy/semantic merge.
-    "Software Development" and "Development" normalize to two DIFFERENT
-    strings on purpose; only an explicit alias/governance relation (not built
-    in v0.1) may ever treat them as the same candidate."""
+    """Unicode NFKC, lowercase, whitespace collapsed. Exact match only, no
+    fuzzy or semantic merge: "Software Development" and "Development" stay two
+    labels; only an alias may treat them as one candidate."""
     text = unicodedata.normalize("NFKC", str(label or ""))
     return " ".join(text.strip().lower().split())
 
@@ -70,7 +58,7 @@ DEFAULT_AUTOMATION = AUTOMATION_LEVELS[0]
 
 
 class SupportKind(str, Enum):
-    """Interpretable signal-strength classes — never collapsed into a score."""
+    """Interpretable signal-strength classes: never collapsed into a score."""
 
     EXPLICIT_USER_NAMED = "EXPLICIT_USER_NAMED"
     DURABLE_SELF_SUPPORT = "DURABLE_SELF_SUPPORT"
@@ -86,7 +74,7 @@ class DomainCandidate:
     label: str = ""
     normalized_label: str = ""
     aliases: list[str] = field(default_factory=list)
-    lifecycle: str = CANDIDATE_STATUS  # CANDIDATE(=PROVISIONAL)/CONFIRMED/REJECTED — governance is WORLD-001D
+    lifecycle: str = CANDIDATE_STATUS  # CANDIDATE (PROVISIONAL), CONFIRMED or REJECTED; WORLD-001D governs it
     created_at: str = field(default_factory=_utcnow)
     updated_at: str = field(default_factory=_utcnow)
     last_observed_at: str = field(default_factory=_utcnow)
@@ -96,13 +84,13 @@ class DomainCandidate:
     supporting_self_refs: list[str] = field(default_factory=list)
     supporting_knowledge_refs: list[str] = field(default_factory=list)
     supporting_source_refs: list[str] = field(default_factory=list)
-    #: Distinct provider:external_id keys — KNOWLEDGE-TRUST-001 independence
-    #: semantics: two transcript variants of one video are ONE group here.
+    #: Distinct provider:external_id keys (KNOWLEDGE-TRUST-001): two transcript
+    #: variants of one video are one group.
     independence_groups: list[str] = field(default_factory=list)
-    #: run_id / thread_id refs, deduplicated — "distinct observation" count.
+    #: Deduplicated run_id or thread_id refs; observation_count is their length.
     observation_refs: list[str] = field(default_factory=list)
     formation_reason: str = ""
-    #: {SupportKind.value: count} — inspectable "why does Sai think this is a domain".
+    #: {SupportKind.value: count}: why Sai thinks this is a domain.
     origin_mix: dict[str, int] = field(default_factory=dict)
     description: Optional[str] = None
     #: ADR-074: the plain name the person confirmed. `label` stays the stable key.
@@ -155,7 +143,7 @@ def _row_to_candidate(row: dict[str, Any]) -> Optional[DomainCandidate]:
             related_domain_labels=list(row.get("related_domain_labels") or []),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
@@ -164,9 +152,9 @@ class DomainObservation:
     """One thing supporting a label becoming a Domain Candidate."""
 
     support_kind: SupportKind
-    #: A distinct identity for THIS observation — a run_id/thread_id, a
-    #: PersonalContextItem id, a KnowledgeCandidate id, or an independence
-    #: key. Two observations with the same ref never count as two.
+    #: The identity of this observation: a run_id, thread_id, PersonalContextItem
+    #: id, KnowledgeCandidate id or independence key. Two observations with the
+    #: same ref count once.
     observation_ref: str
     reason: str = ""
     explicit_user_named: bool = False
@@ -232,7 +220,7 @@ class DomainCandidateStore:
                 self._current.clear()
                 self._order.clear()
             self._load_existing()
-        self._changed()  # a reset or restore swapped the file under every listener
+        self._changed()
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -257,7 +245,7 @@ class DomainCandidateStore:
             try:
                 line = json.dumps(candidate.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="domain_candidate_store",
                     operation="append",
@@ -275,7 +263,7 @@ class DomainCandidateStore:
         if self.on_change is not None:
             try:
                 self.on_change()
-            except Exception:  # noqa: BLE001 - a listener never fails the row already written
+            except Exception:
                 logging.getLogger(__name__).exception("candidate store listener")
 
     def get(self, candidate_id: str) -> Optional[DomainCandidate]:
@@ -307,14 +295,10 @@ class DomainCandidateStore:
     def _find_by_normalized_label(
         self, *, workspace_id: str, normalized_label: str, include_rejected: bool = True
     ) -> Optional[DomainCandidate]:
-        """WORLD-001E: matches the CURRENT normalized_label OR any normalized
-        alias — a domain's own rename history (rename() appends the old
-        label to `aliases`). Without this, a later signal arriving under a
-        domain's PRE-rename label would find no match and create a
-        duplicate candidate under the old name, silently undermining the
-        very rename a human just performed. Still exact-match only: no
-        embeddings, no fuzzy/semantic merge — only a label this exact
-        candidate is explicitly on record as having once been called."""
+        """WORLD-001E: matches the normalized label or any normalized alias.
+        rename() appends the old label to `aliases`, so a signal under a
+        pre-rename label reinforces the renamed domain instead of forming a
+        duplicate. Exact match only."""
         with self._lock:
             candidates = [
                 c
@@ -338,12 +322,11 @@ class DomainCandidateStore:
     def form_or_reinforce(
         self, *, workspace_id: str, label: str, observation: DomainObservation
     ) -> Optional[DomainCandidate]:
-        """The one write path formation policy calls once it has decided a
-        label qualifies. Returns None when a REJECTED candidate already owns
-        this exact normalized label — WORLD-001B rule 5: a rejected Domain
-        Candidate is never silently recreated from the same evidence. No
-        re-propose seam exists in v0.1, so this is a hard, permanent block
-        per this normalized label, not a retry policy."""
+        """The write path formation policy calls once a label qualifies.
+        Returns None when a REJECTED candidate owns this normalized label
+        (WORLD-001B rule 5: a rejected Domain Candidate is never recreated
+        from the same evidence). v0.1 has no re-propose path, so the block is
+        permanent."""
         norm = normalize_label(label)
         with self._write:
             existing = self._find_by_normalized_label(workspace_id=workspace_id, normalized_label=norm)
@@ -353,7 +336,7 @@ class DomainCandidateStore:
             if existing is not None:
                 merged = self._merge(existing, observation)
                 if all(getattr(merged, f) == getattr(existing, f) for f in _SUPPORT_FIELDS):
-                    return existing  # TRACK-A A5: nothing new to support it — no row, no count change
+                    return existing
                 return self._append_and_index(merged)
 
             created = self._append_and_index(self._new(workspace_id=workspace_id, label=label, observation=observation))
@@ -429,7 +412,7 @@ class DomainCandidateStore:
             if reason:
                 meta["rejection_reason"] = reason
             saved = self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
-            if old.lifecycle != REJECTED_STATUS:  # a repeated reject appends a row but decides nothing new
+            if old.lifecycle != REJECTED_STATUS:
                 self._record_decision(DOMAIN_REJECTED, "Rejected", saved)
             return saved
 
@@ -439,11 +422,9 @@ class DomainCandidateStore:
                           summary=f"{verb} domain: {saved.label}", tenant_id=saved.workspace_id)
 
     def confirm(self, candidate_id: str, *, by: str = "user") -> Optional[DomainCandidate]:
-        """WORLD-001D. Lifecycle-only: the SAME DomainCandidate id survives —
-        never recreated, never becomes a static knowledge.bundle Galaxy, and
-        every existing DomainPlacement pointing at this id keeps working
-        unchanged (world_graph.py's REJECTED-only filter never excluded a
-        CONFIRMED domain in the first place)."""
+        """WORLD-001D. Changes the lifecycle only: the same id survives, never
+        becomes a knowledge.bundle Galaxy, and every DomainPlacement on this id
+        keeps working."""
         with self._write:  # Track A R7: one write lock with reset/restore
             old = self.get(candidate_id)
             if old is None:
@@ -458,15 +439,10 @@ class DomainCandidateStore:
             return saved
 
     def rename(self, candidate_id: str, *, new_label: str, by: str = "user") -> Optional[DomainCandidate]:
-        """WORLD-001D. Same id, same normalized-label-identity discipline
-        DomainCandidateStore already uses elsewhere: the OLD label becomes an
-        alias (never dropped, so a future signal still arriving under the
-        old label can still be recognised — WORLD-001B's exact-match
-        find_by_normalized_label reads `label`, not `aliases`, today, so this
-        is forward-capability only, not yet a live re-linking path).
-        Refuses a rename that would collide with a DIFFERENT existing
-        candidate's normalized label in this workspace — renaming must never
-        silently merge two candidates into one identity."""
+        """WORLD-001D. Same id; the old label becomes an alias, so a later
+        signal under it still finds this domain. Refuses a label that belongs
+        to a different candidate in this workspace, so a rename never merges
+        two candidates."""
         with self._write:  # Track A R7: one write lock with reset/restore
             old = self.get(candidate_id)
             if old is None:

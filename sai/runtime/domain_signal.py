@@ -1,18 +1,11 @@
-"""Domain Signal — WORLD-001A.
+"""Domain Signal: WORLD-001A.
 
-One conversation about logo spacing means "Design" was relevant to this
-turn. It does not mean a durable "Design Galaxy" should exist — that
-decision (if it ever happens) belongs to WORLD-001B, which does not exist
-yet. This module only records that the signal occurred, durably enough for
-WORLD-001B to later replay it, and deliberately builds no promotion path.
+One conversation about logo spacing means "Design" was relevant to that turn,
+not that a "Design" Domain should exist. WORLD-001B decides formation by
+reading these signals; this module builds no promotion path.
 
-    DOMAIN SIGNAL  != DOMAIN
-    OBSERVED       != GOVERNED
-
-Same append-only JSONL discipline as every other store in sai.runtime /
-sai.cognition (PersonalContextStore, GrowthEventStore, KnowledgeCandidateStore):
-edits and repeats append a new row for the same id, nothing is rewritten in
-place, current state is "latest row per id" on reload.
+Edits and repeats append a new row for the same id, and the latest row per id
+wins on reload.
 """
 
 from __future__ import annotations
@@ -40,10 +33,9 @@ def new_signal_id() -> str:
     return f"dsig_{uuid4().hex[:12]}"
 
 
-#: Whether the user named the domain themselves, or Sai inferred it from the
-#: turn's content — the same explicit-vs-inferred distinction WORLD-001A
-#: requires for Self items, kept here rather than reusing PersonalContextOrigin
-#: because a Domain Signal is not a Self item and must not import that module.
+#: Whether the user named the domain or Sai inferred it (WORLD-001A). Not
+#: PersonalContextOrigin: a Domain Signal is not a Self item and must not import
+#: that module.
 USER_NAMED = "USER_NAMED"
 INFERRED = "INFERRED"
 
@@ -52,23 +44,21 @@ INFERRED = "INFERRED"
 class DomainSignal:
     id: str = field(default_factory=new_signal_id)
     workspace_id: str = DEFAULT_WORKSPACE_ID
-    #: Proposed label only — not a governed Domain/Galaxy id. Free text,
-    #: normalized for dedup, never validated against a fixed taxonomy here.
+    #: A proposed label, not a Domain or Galaxy id. Free text, normalized for
+    #: dedup, never checked against a fixed taxonomy.
     label: str = ""
-    origin: str = INFERRED  # USER_NAMED | INFERRED
+    origin: str = INFERRED
     #: Short human-readable reason this label seemed relevant to the turn.
     reason: str = ""
     created_at: str = field(default_factory=_utcnow)
     updated_at: str = field(default_factory=_utcnow)
     source_run_ids: list[str] = field(default_factory=list)
-    #: How many turns have produced this same (workspace, normalized label)
-    #: signal — repetition strengthens the signal without creating a Domain.
+    #: How many turns produced this (workspace, normalized label) signal.
     observed_count: int = 1
-    #: WORLD-001B. Distinct provider:external_id keys backing this label —
-    #: empty for a conversation-only signal. KNOWLEDGE-TRUST-001 independence
-    #: semantics apply: two transcript variants of one video contribute the
-    #: SAME key here, so this list's length is the independent-source count,
-    #: never the mention count.
+    #: WORLD-001B. Distinct provider:external_id keys behind this label, empty
+    #: for a conversation-only signal. Two transcript variants of one video
+    #: share a key (KNOWLEDGE-TRUST-001), so the length is the independent-source
+    #: count, not the mention count.
     independence_keys: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -96,7 +86,7 @@ def _row_to_signal(row: dict[str, Any]) -> Optional[DomainSignal]:
             independence_keys=list(row.get("independence_keys") or []),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
@@ -107,10 +97,8 @@ def is_archived(signal: DomainSignal) -> bool:
     return isinstance(cleanup, dict) and cleanup.get("status") == "archived"
 
 
-# LIB-GROWTH-DOMAIN-CANDIDATES-001: growth writes domain signals as candidates, never formal domains.
-# Callers: domain_formation.evaluate_source_growth,
-# tests/test_lib_growth_domain_candidates_001.py. Extends this existing store (not a new file).
-# JSONL rows keep created_at/updated_at as ISO-8601 UTC seconds; metadata adds kind/origin/status.
+# LIB-GROWTH-DOMAIN-CANDIDATES-001: growth writes domain signals as candidates (metadata kind,
+# origin and status), never formal domains.
 GROWTH_CANDIDATE_KIND = "candidate"
 GROWTH_CANDIDATE_ORIGIN = "growth"
 CANDIDATE_STATUS_OPEN = "open"
@@ -124,7 +112,7 @@ def is_growth_candidate(signal: DomainSignal) -> bool:
 
 
 def candidate_status(signal: DomainSignal) -> str:
-    """open | needs_shelf — needs_shelf does not consume a MAX_DOMAINS slot."""
+    """open | needs_shelf. Needs_shelf does not consume a MAX_DOMAINS slot."""
     status = str((signal.metadata or {}).get("status") or CANDIDATE_STATUS_OPEN)
     return status if status else CANDIDATE_STATUS_OPEN
 
@@ -200,7 +188,7 @@ class DomainSignalStore:
             try:
                 line = json.dumps(signal.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="domain_signal_store",
                     operation="append",
@@ -226,9 +214,8 @@ class DomainSignalStore:
             return self._current.get(signal_id)
 
     def find_by_label(self, *, workspace_id: str, label: str) -> Optional[DomainSignal]:
-        """WORLD-001B: re-fetch a signal's current (post-record) state by
-        label — used right after PersonalWorldRouter.route() to decide
-        formation from up-to-date observed_count/source_run_ids."""
+        """WORLD-001B: the signal's current state by label, so formation reads
+        the updated observed_count and source_run_ids."""
         return self._find(workspace_id=workspace_id, normalized_label=_normalize_label(label))
 
     def record(
@@ -243,20 +230,16 @@ class DomainSignalStore:
         metadata: Optional[dict[str, Any]] = None,
     ) -> DomainSignal:
         """Record one occurrence. A repeat of the same (workspace, label)
-        strengthens the existing signal (observed_count, reason, run_ids)
-        rather than creating a second row for the same domain.
+        updates the existing signal (observed_count, reason, run_ids) instead
+        of adding a second signal.
 
-        `independence_key` (WORLD-001B) is set only for source-grounded
-        signals — a provider:external_id key. Two transcript variants of one
-        video pass the SAME key, so independence_keys' length is always the
-        independent-source count, never the mention count. When set,
-        `run_id` is deliberately NOT added to source_run_ids: that field
-        stays a pure "distinct conversation turn" count, kept orthogonal to
-        source independence so formation policy can tell "two conversation
-        turns" apart from "one source activation" without conflating them.
+        `independence_key` (WORLD-001B) is a provider:external_id key, set
+        only for source-grounded signals. With it set, `run_id` is not added
+        to source_run_ids, so formation can tell two conversation turns from
+        one source activation.
 
         `metadata` (LIB-GROWTH-DOMAIN-CANDIDATES-001) merges into the row:
-        growth candidates set kind/origin/status without creating a Domain."""
+        growth candidates set kind, origin and status without creating a Domain."""
         with self._write:  # Track A R7: one write lock with reset/restore
             label = str(label or "").strip()
             norm = _normalize_label(label)
@@ -269,8 +252,6 @@ class DomainSignalStore:
                 independence_keys = list(existing.independence_keys)
                 if independence_key and independence_key not in independence_keys:
                     independence_keys.append(independence_key)
-                # USER_NAMED is stronger signal than INFERRED — an explicit naming
-                # upgrades a previously-inferred signal, never the reverse.
                 new_origin = USER_NAMED if USER_NAMED in (existing.origin, origin) else INFERRED
                 merged_meta = {**(existing.metadata or {}), **patch}
                 return self._append_and_index(

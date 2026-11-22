@@ -1,10 +1,6 @@
-"""Read-only check of one workspace's claim store (ADR-112 §8). With --backfill, proposes the claims a saved
-region essence should have produced, through the normal propose path.
+"""Read-only check of one workspace's claim store (ADR-112 §8).
 
-A new claim's propose op_id includes its random claim id, so the op id alone does not make a rerun safe. A rerun
-writes nothing because the proposal first matches the claim already written and then adds no new row (a no-op).
-Run --backfill only with the runtime stopped: the store lock is per process, so a live runtime writing the same
-file at the same time is not serialized against this script.
+With --backfill, proposes the claims each saved region essence should have produced. Stop the runtime first.
 
     python scripts/claims_check.py [--root <SAI_ROOT>] [--workspace <id>] [--backfill]
 """
@@ -18,18 +14,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sai.backup import require_runtime_stopped  # noqa: E402
-from sai.jsonl_store import read_jsonl_safe  # noqa: E402
-from sai.knowledge.claims import ClaimStore  # noqa: E402
-from sai.knowledge.library import Library  # noqa: E402
-from sai.knowledge.workspace_store import default_workspace_root  # noqa: E402
-from sai.paths import get_sai_root  # noqa: E402
-from sai.vocabulary import DEFAULT_WORKSPACE_ID  # noqa: E402
+from sai.backup import require_runtime_stopped
+from sai.jsonl_store import read_jsonl_safe
+from sai.knowledge.claims import ClaimStore
+from sai.knowledge.library import Library
+from sai.knowledge.workspace_store import default_workspace_root
+from sai.paths import get_sai_root
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 
 def backfill(library: Library) -> int:
-    """Propose claims for every saved region essence (no question), and for a retired topic essence saved
-    before SAI-383, through the normal write path."""
+    """Region essences, plus the retired topic essences saved before SAI-383."""
     from sai.runtime.essence import write_claims
 
     rows, _stats = read_jsonl_safe(library.file.parent / "essence.jsonl")

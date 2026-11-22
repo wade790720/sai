@@ -78,9 +78,6 @@ def _raw(method: str, url: str, origin: str | None = ORIGIN) -> tuple[int, bytes
         return resp.status, resp.read(), dict(resp.headers)
 
 
-# -- zip safety ----------------------------------------------------------------
-
-
 @pytest.mark.parametrize("entries,code", [
     ({"weekly-review/SKILL.md": SKILL_MD.encode(), "../evil.txt": b"x"}, "unsafe_path"),
     ({"SKILL.md": SKILL_MD.encode(), "a/../../evil.txt": b"x"}, "unsafe_path"),
@@ -105,7 +102,6 @@ def test_symlink_oversize_and_file_count_are_refused():
     with pytest.raises(SkillError) as err:
         skills_mod.read_package(_zip({"SKILL.md": SKILL_MD.encode()}, symlink="link"))
     assert err.value.code == "symlink_not_allowed"
-    # uncompressed total over 2 MB (compresses to almost nothing)
     with pytest.raises(SkillError) as err:
         skills_mod.read_package(_zip({"SKILL.md": SKILL_MD.encode(), "big.txt": b"0" * (2 * 1024 * 1024)}))
     assert err.value.code == "package_too_large" and err.value.status == 413
@@ -146,9 +142,6 @@ def test_unknown_frontmatter_keys_are_preserved(tmp_path):
     assert SkillStore(persist=True, persist_dir=tmp_path).get(sk.id, WS).frontmatter["allowed-tools"] == ["Read"]
 
 
-# -- scripts are stored inert and never run ----------------------------------------
-
-
 def test_scripts_are_flagged_and_never_executed(served, monkeypatch, tmp_path):
     core, base = served
 
@@ -177,9 +170,6 @@ def test_scripts_are_flagged_and_never_executed(served, monkeypatch, tmp_path):
     assert _raw("GET", f"{base}/v1/skills/{sk['id']}/export")[0] == 200
 
 
-# -- lifecycle, origin guard, conflicts, export round-trip ---------------------------
-
-
 def test_lifecycle_and_origin_guard(served, tmp_path):
     core, base = served
     raw = _zip({"SKILL.md": SKILL_MD.encode()})
@@ -189,7 +179,6 @@ def test_lifecycle_and_origin_guard(served, tmp_path):
     sid = body["skill"]["id"]
     assert status == 201 and body["skill"]["revision"] == 1
 
-    # pending: cannot be enabled/disabled through PATCH, only installed
     assert _call("PATCH", f"{base}/v1/skills/{sid}", {"enabled": True}) == (409, {"ok": False,
                                                                                  "error": "skill_not_installed"})
     assert _call("PATCH", f"{base}/v1/skills/{sid}", {"enabled": "yes"})[0] == 400
@@ -206,7 +195,6 @@ def test_lifecycle_and_origin_guard(served, tmp_path):
     status, one = _call("GET", f"{base}/v1/skills/{sid}")
     assert status == 200 and one["skill"]["skill_md"] == SKILL_MD and one["skill"]["files"][0]["path"] == "SKILL.md"
 
-    # same name: 409; a new revision of the same skill is allowed and needs installing again
     status, body = _call("POST", f"{base}/v1/skills/import", {"zip_base64": _b64(raw)})
     assert (status, body["error"]) == (409, "skill_name_taken")
     changed = SKILL_MD.replace("pick three goals", "pick two goals")
@@ -215,7 +203,6 @@ def test_lifecycle_and_origin_guard(served, tmp_path):
     assert status == 201 and body["skill"]["id"] == sid and body["skill"]["status"] == "PENDING_REVIEW"
     assert body["skill"]["skill_md"] == changed
 
-    # survives a restart
     reloaded = SkillStore(persist=True, persist_dir=tmp_path / "skills").get(sid, WS)
     assert reloaded.skill_md == changed and reloaded.status == "PENDING_REVIEW"
 
@@ -225,7 +212,6 @@ def test_lifecycle_and_origin_guard(served, tmp_path):
     assert not (tmp_path / "skills" / sid).exists()
     assert _call("GET", f"{base}/v1/skills/{sid}")[0] == 404
     assert _call("GET", f"{base}/v1/skills")[1]["count"] == 0
-    # the name is free again
     assert _call("POST", f"{base}/v1/skills/import", {"zip_base64": _b64(raw)})[0] == 201
     assert _call("POST", f"{base}/v1/skills/import", {"zip_base64": "%%%"})[1]["error"] == "invalid_base64"
 
@@ -238,14 +224,10 @@ def test_export_round_trip(served):
     assert status == 200 and headers["Content-Type"] == "application/zip"
     names = zipfile.ZipFile(io.BytesIO(blob)).namelist()
     assert names == ["weekly-review/SKILL.md", "weekly-review/ref/guide.md", "weekly-review/scripts/x.sh"]
-    # export -> import (as a new revision) gives the same SKILL.md and files
     status, body = _call("POST", f"{base}/v1/skills/import", {"zip_base64": _b64(blob), "replaces": sid})
     assert status == 201 and body["skill"]["skill_md"] == SKILL_MD
     assert [f["path"] for f in body["skill"]["files"]] == ["SKILL.md", "ref/guide.md", "scripts/x.sh"]
-    assert _raw("GET", f"{base}/v1/skills/{sid}/export")[1] == blob  # deterministic bytes
-
-
-# -- grown skills ---------------------------------------------------------------
+    assert _raw("GET", f"{base}/v1/skills/{sid}/export")[1] == blob
 
 
 def test_grown_draft_only_from_confirmed_pattern(served, tmp_path):
@@ -254,7 +236,7 @@ def test_grown_draft_only_from_confirmed_pattern(served, tmp_path):
     assert _call("POST", f"{base}/v1/skills/draft", {"pattern_id": candidate.id})[1]["error"] == "pattern_not_confirmed"
     assert _call("POST", f"{base}/v1/skills/draft", {"pattern_id": "mem_missing"})[0] == 404
     case_id = core.memory.list_by_kind("CASE", workspace_id=WS)[0].id
-    assert _call("POST", f"{base}/v1/skills/draft", {"pattern_id": case_id})[0] == 404  # not a PATTERN
+    assert _call("POST", f"{base}/v1/skills/draft", {"pattern_id": case_id})[0] == 404
 
     pattern = _pattern(core)
     status, body = _call("POST", f"{base}/v1/skills/draft", {"pattern_id": pattern.id})
@@ -265,8 +247,8 @@ def test_grown_draft_only_from_confirmed_pattern(served, tmp_path):
     assert "## Steps" in text and "## Grown from" in text
     for cid in pattern.metadata["evidence_case_ids"]:
         assert cid in text
-    assert body == _call("POST", f"{base}/v1/skills/draft", {"pattern_id": pattern.id})[1]  # deterministic
-    assert not (tmp_path / "skills" / "skills.jsonl").exists()  # wrote nothing
+    assert body == _call("POST", f"{base}/v1/skills/draft", {"pattern_id": pattern.id})[1]
+    assert not (tmp_path / "skills" / "skills.jsonl").exists()
 
     bad_source = {"skill_md": draft, "source": {"kind": "GROWN", "pattern_id": candidate.id}}
     assert _call("POST", f"{base}/v1/skills", bad_source)[0] == 409
@@ -289,9 +271,6 @@ def test_trial_matches_past_cases(served):
     assert status == 200
     assert {c["title"] for c in body["cases"]} == {"Weekly review case 1", "Weekly review case 2"}
     assert all(c["shared_tokens"] >= 2 for c in body["cases"])
-
-
-# -- use in turns -------------------------------------------------------------
 
 
 def _install(core: SaiCore, text: str) -> str:
@@ -327,7 +306,6 @@ def test_progressive_loading_and_skills_used(tmp_path):
     stored = core.conversations.list_messages(thread["id"], workspace_id=WS)[-1]
     assert stored.metadata["skills_used"] == [{"skill_id": sid, "name": "weekly-review"}]
 
-    # disabled skills are absent
     core.skills.set_status(sid, WS, "DISABLED")
     gone = core.assembler.assemble(SaiRequest(input="help me plan the weekly review"), ConversationSession())
     assert "weekly-review" not in gone.prompt and gone.skills_used == []
@@ -342,7 +320,6 @@ def test_bounds_on_listing_and_body(tmp_path):
     listed_part = out.prompt.split(skills_mod.SKILL_LIST_HEADER, 1)[1].split("\n\n", 1)[0]
     assert len(listed_part) <= skills_mod.PROMPT_LIST_CHARS + 30
     assert listed_part.count("\n- ") <= skills_mod.PROMPT_MAX_SKILLS
-    # zebra-notes sorts after the first 20: not listed, but naming it still loads it, clipped
     assert "- zebra-notes:" not in listed_part
     assert out.skills_used == [{"skill_id": big, "name": "zebra-notes"}]
     assert "Z" * skills_mod.PROMPT_BODY_CHARS in out.prompt and "Z" * (skills_mod.PROMPT_BODY_CHARS + 1) not in out.prompt
@@ -379,11 +356,10 @@ def test_workspace_isolation(monkeypatch, tmp_path):
         assert _call("PATCH", f"{base}/v1/skills/{sid}", {"enabled": False})[0] == 404
         assert _call("DELETE", f"{base}/v1/skills/{sid}")[0] == 404
         assert _call("POST", f"{base}/v1/skills/draft", {"pattern_id": pattern.id})[0] == 404
-        # the same name is free in another Workspace
         raw = _zip({"SKILL.md": SKILL_MD.encode()})
         assert _call("POST", f"{base}/v1/skills/import", {"zip_base64": _b64(raw)})[0] == 201
         out = other.assembler.assemble(SaiRequest(input="weekly review"), ConversationSession())
-        assert out.skills_used == []  # mine is ENABLED, the other Workspace's copy is pending
+        assert out.skills_used == []
     finally:
         httpd.shutdown()
     assert mine.skills.get(sid, WS).status == "ENABLED"
@@ -394,9 +370,9 @@ def test_workspace_isolation(monkeypatch, tmp_path):
     "a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n" + "".join(
         f"a{i}: &a{i} [" + ", ".join([f"*a{i - 1}"] * 10) + "]\n" for i in range(1, 9)),
     "2020-01-01: x\n",            # a non-string key
-    "x: &r [*r]\n",               # a self-reference
-    "x: " + "[" * 3000 + "]" * 3000 + "\n",  # deep flow nesting
-    "x: " + "y" * 9000 + "\n",    # over the frontmatter cap
+    "x: &r [*r]\n",
+    "x: " + "[" * 3000 + "]" * 3000 + "\n",
+    "x: " + "y" * 9000 + "\n",
     "x: .nan\n",                  # NaN is not JSON; the row would not round-trip
 ])
 def test_hostile_frontmatter_is_a_clean_refusal(front):
@@ -424,4 +400,4 @@ def test_failed_rewrite_keeps_the_live_folder(tmp_path):
     other = type("S", (), {"id": sk.id, "content_hash": "e" * 64})()
     with pytest.raises(SkillError):
         store._write_files(other, {"a.md": b"x", "../../escape.md": b"x"})
-    assert not (tmp_path / sk.id / ("e" * 16)).exists()  # a folder this call created is still removed
+    assert not (tmp_path / sk.id / ("e" * 16)).exists()

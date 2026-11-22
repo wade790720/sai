@@ -33,15 +33,13 @@ class Clock:
 
 
 class Stuck:
-    """Models in `stuck` never answer: each call costs its whole timeout, then TIMEOUT."""
-
     name = "qwen"
 
     def __init__(self, clock: Clock, stuck: set[str]) -> None:
         self.clock, self.stuck = clock, stuck
         self.model, self.timeout = CHAIN[0], PROVIDER_TIMEOUT
-        self.librarian_hangs = False  # every model hangs on a Librarian prompt
-        self.calls: list[tuple[str, str, float]] = []  # (kind, model, timeout given)
+        self.librarian_hangs = False
+        self.calls: list[tuple[str, str, float]] = []
 
     def available(self) -> bool:
         return True
@@ -105,7 +103,7 @@ def test_librarian_adds_at_most_its_deadline_and_records_why_it_skipped(tmp_path
     fake.librarian_hangs = True
     resp, took = turn(core, clock)
     assert resp.status == "ok" and resp.text
-    assert took <= 1.0 + 20.0 + 0.001, took  # the answer's 1 s, then at most the Librarian's 20 s
+    assert took <= 1.0 + 20.0 + 0.001, took
     rel = resp.metadata["relate"]
     assert rel["ran"] is False and rel["reason"] == "timeout"
     assert all(t <= 20.0 for k, _, t in fake.calls if k == "librarian")
@@ -115,7 +113,7 @@ def test_a_timed_out_model_is_skipped_on_the_next_turn(tmp_path: Path) -> None:
     core, fake, clock = make(tmp_path, {CHAIN[0]})
     turn(core, clock)
     fake.calls.clear()
-    clock.t += 120  # two minutes later: past the old 15 s cooldown, inside the new one
+    clock.t += 120
     resp, took = turn(core, clock)
     assert resp.status == "ok"
     assert CHAIN[0] not in [m for _, m, _ in fake.calls]
@@ -128,7 +126,7 @@ def test_the_timeout_cooldown_comes_from_config(tmp_path: Path) -> None:
     clock.t += 31
     fake.calls.clear()
     turn(core, clock)
-    assert fake.calls[0][1] == CHAIN[0]  # cooled down for 30 s only, so it is tried again
+    assert fake.calls[0][1] == CHAIN[0]
 
 
 def test_the_answer_chain_has_a_total_deadline(tmp_path: Path) -> None:
@@ -138,15 +136,15 @@ def test_the_answer_chain_has_a_total_deadline(tmp_path: Path) -> None:
     assert took <= 90 + 0.001, took
     answer_calls = [c for c in fake.calls if c[0] == "answer"]
     assert [m for _, m, _ in answer_calls] == CHAIN[:2]
-    assert answer_calls[1][2] == 30.0  # the second call gets only what is left
+    assert answer_calls[1][2] == 30.0
     assert not [c for c in fake.calls if c[0] == "librarian"]
 
 
 def test_a_call_cut_short_by_the_deadline_does_not_cool_the_model(tmp_path: Path) -> None:
     core, fake, clock = make(tmp_path, set(CHAIN), chat_deadline_seconds=90)
     turn(core, clock)
-    assert core.router.health.cooling("qwen", CHAIN[0]) is not None  # used its full timeout
-    assert core.router.health.cooling("qwen", CHAIN[1]) is None  # only had 30 s of the deadline
+    assert core.router.health.cooling("qwen", CHAIN[0]) is not None
+    assert core.router.health.cooling("qwen", CHAIN[1]) is None
 
 
 def test_quota_exhausted_still_skips_fast(tmp_path: Path) -> None:

@@ -53,8 +53,6 @@ def _core(*providers: tuple[str, SlowProvider]) -> SaiCore:
 
 
 def test_status_answers_at_once_while_probes_sleep():
-    # Each probe blocks until the test opens its gate, so "did not wait" needs no clock: status must return
-    # while every probe is still blocked, and all three probes must be blocked at the same time (in parallel).
     gate = threading.Event()
     slow = [(f"slow{i}", SlowProvider(gate=gate)) for i in range(3)]
     core = _core(*slow)
@@ -65,14 +63,12 @@ def test_status_answers_at_once_while_probes_sleep():
         for _, p in slow:
             assert p.entered.wait(10), "the probes do not run in parallel"
         assert not any(p.done.is_set() for _, p in slow)
-        # A gate cannot see a fixed delay inside status itself. The probes are in flight, so these calls start no
-        # new ones; the best of 5 is far under 0.2 s even on a busy machine.
         assert min(timeit.repeat(core.safe_status, number=1, repeat=5)) < 0.2
     finally:
         gate.set()
     for _, p in slow:
         assert p.done.wait(10)
-    deadline = time.monotonic() + 10  # the probe thread stores its result just after done is set
+    deadline = time.monotonic() + 10
     while core.safe_status()["providers"]["slow0"]["available"] is not True and time.monotonic() < deadline:
         time.sleep(0.02)
     assert core.safe_status()["providers"]["slow0"]["available"] is True
@@ -86,8 +82,6 @@ def test_stale_cache_refreshes_in_background():
     time.sleep(0.05)
     assert core.safe_status()["providers"]["slow"]["available"] is True
 
-    # Expire the cache and change the answer: the stale value comes back at
-    # once, the new one on the next status after the background probe.
     p.result, p.done = False, threading.Event()
     name_stamp = core.router._availability_cache["slow"]
     core.router._availability_cache["slow"] = (name_stamp[0] - 3600, *name_stamp[1:])

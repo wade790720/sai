@@ -18,7 +18,7 @@ describe('closeOnShortcut', () => {
     expect(ctrlK.defaultPrevented).toBe(false)
     target.dispatchEvent(key({ key: 'k', metaKey: true }))
     expect(closes).toBe(2)
-    expect(reached).toBe(3) // the shortcut's own listener still gets every key
+    expect(reached).toBe(3)
     stop()
     target.dispatchEvent(key({ key: 'k', ctrlKey: true }))
     expect(closes).toBe(2)
@@ -47,9 +47,7 @@ describe('placePop', () => {
   })
 
   it('grows a wide list toward the middle and keeps it inside the viewport', () => {
-    // Right half: the list ends at the trigger's right edge.
     expect(placePop(rect(850, 880, 230), 1440, 900, 'up', 340)).toMatchObject({ left: 1110 - 340, width: 340 })
-    // A list wider than the screen is clamped to the margins.
     expect(placePop(rect(100, 10, 100), 300, 900, 'down', 500)).toMatchObject({ left: 8, width: 284 })
   })
 })

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { buildRoadmapMap, chainOf, type RoadmapFilter, type RoadmapV2 } from './roadmapMap'
 import { RoadmapMap } from './RoadmapMapView'
 
-/** ROADMAP v3 fixture: three goals, each of the four statuses, pending, verified and prototype nodes, one chain. */
 const FIXTURE: RoadmapV2 = {
   horizons: [
     { id: 'v1', title: 'v1 已出貨', proves: '迴圈是通的。' },
@@ -37,7 +36,6 @@ const FIXTURE: RoadmapV2 = {
   ],
 }
 
-/** One line per node: what the snapshot pins (kind, id, class, position). */
 const summary = (filter: RoadmapFilter, focus: string | null = null) => {
   const { nodes, edges } = buildRoadmapMap(FIXTURE, filter, focus)
   return [
@@ -57,7 +55,6 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(y('read-now')).toBeLessThan(y('model-chain'))
     expect(y('model-chain')).toBeLessThan(y('semantic-extraction'))
     expect(y('semantic-extraction')).toBeLessThan(y('companion'))
-    // A node sits under the first goal it serves; the bands line up across columns.
     expect(x('read-now')).toBeLessThan(x('model-router'))
     expect(x('model-router')).toBeLessThan(x('self-document'))
     expect(y('read-now')).toBe(y('model-router'))
@@ -69,7 +66,6 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(summary('shipped')).toMatchSnapshot()
     const future = buildRoadmapMap(FIXTURE, 'future')
     expect(future.nodes.filter((n) => n.type === 'cap').map((n) => n.id)).toEqual(['companion', 'weekly-review'])
-    // An edge needs both ends on the map: self-document is not future, so weekly-review has none.
     expect(future.edges).toEqual([])
     expect(future.nodes.filter((n) => n.type === 'band').map((n) => n.id)).toEqual(['band:future'])
   })
@@ -87,7 +83,6 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(edges.find((e) => e.id === 'model-router->providers')!.className).toBe('rm-edge is-dim')
     const down = buildRoadmapMap(FIXTURE, 'all', 'model-router').nodes
     expect(String(down.find((n) => n.id === 'model-chain')!.className)).toContain('is-down')
-    // Without a selection nothing is dimmed.
     expect(summary('all').some((l) => l.includes('is-dim'))).toBe(false)
   })
 

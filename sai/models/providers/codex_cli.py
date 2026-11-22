@@ -49,7 +49,7 @@ def _desktop_app_codex() -> Optional[str]:
             ["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"],
             capture_output=True, text=True, timeout=20,
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
     for loc in reversed([ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]):
         exe = os.path.join(loc, "app", "resources", "codex.exe")
@@ -94,7 +94,7 @@ def _child_env() -> dict[str, str]:
 class LoginState(str, enum.Enum):
     SIGNED_IN = "SIGNED_IN"
     SIGNED_OUT = "SIGNED_OUT"
-    NOT_CHATGPT = "NOT_CHATGPT"  # signed in with an API key: refused, never bill the API
+    NOT_CHATGPT = "NOT_CHATGPT"
     NOT_FOUND = "NOT_FOUND"
     CHECK_FAILED = "CHECK_FAILED"
 
@@ -118,9 +118,6 @@ class CodexCliProvider(ModelProvider):
     }
 
     LOGIN_CHECK_TTL_S = 60.0
-    # The window is read in every chat turn's prompt assembly, so it comes from a cache:
-    # the model list changes rarely (same span as the model-list cache), a failed read is
-    # retried after a minute, and a cold read waits a few seconds at most, never the turn.
     ROWS_CACHE_S = 600.0
     ROWS_RETRY_S = 60.0
     WINDOW_TIMEOUT_S = 3.0
@@ -133,17 +130,13 @@ class CodexCliProvider(ModelProvider):
         timeout: float = 180.0,
         enabled: bool = True,
     ) -> None:
-        # "" = whatever model the signed-in plan gives Codex by default.
         self.model = model
         self._command = command
         self.timeout = timeout
         self._enabled = enabled
         self._login: Optional[tuple[float, LoginState]] = None
-        self._rows: Optional[tuple[float, Optional[list[dict]]]] = None  # (read at, rows or None = failed)
-        # The `codex login` process this provider started; it opens the browser itself.
+        self._rows: Optional[tuple[float, Optional[list[dict]]]] = None
         self._login_proc: Optional[subprocess.Popen] = None
-
-    # --- availability -----------------------------------------------------
 
     def enabled(self) -> bool:
         return self._enabled
@@ -157,12 +150,11 @@ class CodexCliProvider(ModelProvider):
     def login_state(self, *, refresh: bool = False) -> LoginState:
         """Usable only when Codex is signed in with ChatGPT."""
         now = time.monotonic()
-        # While a login process exists the answer may change any second: skip the cache.
         waiting = self._login_proc is not None
         if not refresh and not waiting and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
             return self._login[1]
         if waiting and self._login_proc.poll() is not None:
-            self._login_proc = None  # observed finished; this check sees its result
+            self._login_proc = None
         cmd = self.resolve_command()
         if not cmd:
             state = LoginState.NOT_FOUND
@@ -179,7 +171,7 @@ class CodexCliProvider(ModelProvider):
                     state = LoginState.NOT_CHATGPT
                 else:
                     state = LoginState.SIGNED_OUT
-            except Exception:  # noqa: BLE001
+            except Exception:
                 state = LoginState.CHECK_FAILED
         self._login = (now, state)
         return state
@@ -210,7 +202,7 @@ class CodexCliProvider(ModelProvider):
                     stderr=subprocess.DEVNULL, timeout=20, env=_child_env(),
                 )
             except (OSError, subprocess.SubprocessError):
-                pass  # the cache is dropped below; the next check reports what is true
+                pass
         self._login = None
 
     def list_models(self) -> list[str]:
@@ -270,8 +262,6 @@ class CodexCliProvider(ModelProvider):
 
     def available(self) -> bool:
         return self._enabled and self.configured()
-
-    # --- generation -------------------------------------------------------
 
     def _error(self, code: E, message: str, model: str, started: float, **meta: Any) -> ModelResponse:
         return ModelResponse(

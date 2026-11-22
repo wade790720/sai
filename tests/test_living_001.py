@@ -1,4 +1,4 @@
-"""LIVING-001 — Personal Universe and safe cognitive growth.
+"""LIVING-001: Personal Universe and safe cognitive growth.
 
 The question behind every test here is the same one: can Sai grow its own
 knowledge without being able to grow into the machine that runs it.
@@ -57,9 +57,6 @@ def plane(tmp_path: Path) -> CognitivePlane:
     )
 
 
-# =====================================================================
-# 1. Personal Universe — creation and default resolution
-# =====================================================================
 
 
 def test_a_default_universe_resolves_without_being_created() -> None:
@@ -79,7 +76,6 @@ def test_b_universe_id_is_derived_from_workspace_not_stored() -> None:
     on disk gains a correct universe on read, with no migration."""
     assert universe_id_for_workspace(DEFAULT_WORKSPACE_ID) == DEFAULT_UNIVERSE_ID
     assert universe_id_for_workspace("workspace.skool") == "universe.skool"
-    # Same input, same answer — twice, and for a bare id without the prefix.
     assert universe_id_for_workspace("skool") == "universe.skool"
     with pytest.raises(UniverseError):
         universe_id_for_workspace("")
@@ -92,9 +88,6 @@ def test_c_universe_has_no_region_list() -> None:
     assert universe.title == "Personal Universe"
 
 
-# =====================================================================
-# 2. Ownership
-# =====================================================================
 
 
 def test_e_workspace_id_is_the_existing_one_not_a_second_vocabulary() -> None:
@@ -137,9 +130,6 @@ def test_h_one_universe_cannot_read_anothers_candidates(tmp_path: Path) -> None:
     assert store.list(owner=mine)[0].owner.workspace_id == DEFAULT_WORKSPACE_ID
 
 
-# =====================================================================
-# 3. SourceEnvelope
-# =====================================================================
 
 
 def _envelope(**overrides) -> SourceEnvelope:
@@ -175,7 +165,7 @@ def test_j_remote_providers_must_identify_the_item() -> None:
 
 def test_k_two_different_providers_normalize_into_one_contract() -> None:
     """The whole point of the envelope. Two adapters, written here as the
-    three lines they really are, produce the same type — and nothing
+    three lines they really are, produce the same type, and nothing
     provider-shaped reaches Knowledge.
     """
     notion_page = {
@@ -223,7 +213,6 @@ def test_k_two_different_providers_normalize_into_one_contract() -> None:
         prov = env.provenance()
         assert prov["universe_id"] == DEFAULT_UNIVERSE_ID
         assert prov["external_ref"] and prov["external_scope"]
-    # Provider-specific detail stayed in metadata, out of the shared fields.
     assert set(SourceEnvelope.model_fields) >= {"provider", "external_id", "external_scope", "owner"}
 
 
@@ -240,14 +229,10 @@ def test_l_envelope_bridges_into_the_existing_pipeline(tmp_path: Path) -> None:
     assert request.requested_destination_scope.id == DEFAULT_WORKSPACE_ID
     assert request.metadata["source_envelope"]["envelope_id"] == "env_1"
 
-    # Inline content cannot silently become a temp file behind the caller.
     with pytest.raises(SourceEnvelopeError, match="content_ref"):
         _envelope().to_ingestion_request()
 
 
-# =====================================================================
-# 4. Cognitive plane vs control plane
-# =====================================================================
 
 
 def test_m_only_six_capabilities_exist() -> None:
@@ -299,9 +284,6 @@ def test_r_approval_is_not_reachable_from_the_plane(plane: CognitivePlane) -> No
     assert "approve_candidate" not in CAPABILITIES.values()
 
 
-# =====================================================================
-# 5. Safe growth, provenance, lifecycle
-# =====================================================================
 
 
 def test_s_created_knowledge_is_a_candidate_never_a_truth(plane: CognitivePlane) -> None:
@@ -316,7 +298,6 @@ def test_t_provenance_is_required_and_preserved(plane: CognitivePlane) -> None:
     with pytest.raises(CandidateError, match="provenance"):
         plane.propose_concept(canonical_name="Unsourced", provenance=None)
 
-    # Provenance that points nowhere is not provenance.
     with pytest.raises(CandidateError):
         plane.propose_concept(
             canonical_name="Unsourced", provenance={"origin": "INFERENCE"}
@@ -416,11 +397,9 @@ def test_y_status_transitions_are_governed(tmp_path: Path) -> None:
     assert approved.status == "CONFIRMED"
     assert approved.metadata["approved_by"] == "wade"
 
-    # Terminal. Re-deciding is a governance change, not a write.
     with pytest.raises(CandidateError, match="illegal transition"):
         store.set_status(cand.id, "REJECTED")
 
-    # An unattributed approval is not one.
     other = plane.propose_concept(canonical_name="Churn", provenance=PROV)
     with pytest.raises(CandidateError, match="approved_by"):
         approve_candidate(store, other.id, approved_by="  ")
@@ -430,7 +409,7 @@ def test_y_status_transitions_are_governed(tmp_path: Path) -> None:
 
 
 def test_z_history_is_append_only(tmp_path: Path) -> None:
-    """A status change must add a line, never edit one — the audit trail is
+    """A status change must add a line, never edit one. The audit trail is
     the only reason to trust the status."""
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
     plane = CognitivePlane(
@@ -448,9 +427,6 @@ def test_z_history_is_append_only(tmp_path: Path) -> None:
     assert reloaded.get(cand.id).status == "CONFIRMED", "last write wins on replay"
 
 
-# =====================================================================
-# 6. Galaxy governance
-# =====================================================================
 
 
 def test_aa_galaxy_promotion_needs_a_human(tmp_path: Path) -> None:
@@ -466,10 +442,8 @@ def test_aa_galaxy_promotion_needs_a_human(tmp_path: Path) -> None:
     assert proposal.status == "CANDIDATE"
     assert proposal.payload["proposed_galaxy_id"] == "galaxy.finance"
 
-    # Approval confirms the proposal. It does not create a region.
     assert "galaxies" not in PersonalUniverse.model_fields
 
-    # And there is no capability that would put it there.
     for name in CAPABILITIES:
         assert "approve" not in name and "activate" not in name
 
@@ -494,9 +468,6 @@ def test_ac_a_galaxy_promotion_requires_a_rationale(plane: CognitivePlane) -> No
         plane.propose_galaxy_promotion(label="Finance", rationale="", provenance=PROV)
 
 
-# =====================================================================
-# 7. GrowthDelta
-# =====================================================================
 
 
 def test_ad_growth_delta_counts_what_actually_happened(plane: CognitivePlane) -> None:
@@ -552,14 +523,11 @@ def test_ag_recording_nothing_is_still_an_answer(plane: CognitivePlane) -> None:
     assert event.delta.total() == 0
 
 
-# =====================================================================
-# 8. Backwards compatibility
-# =====================================================================
 
 
 def test_ah_nothing_new_is_written_to_existing_stores(tmp_path: Path) -> None:
     """The cognitive plane must not have touched Memory, Knowledge bundles or
-    Personal Context — the stores real user data already lives in."""
+    Personal Context. The stores real user data already lives in."""
     plane = CognitivePlane(
         UniverseRef.default(),
         candidates=KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cognition"),

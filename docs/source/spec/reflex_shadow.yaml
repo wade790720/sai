@@ -11,7 +11,7 @@ reflex_shadow: >
   /v1/settings/reflex, origin-guarded, bool only) AND a key is set; inert under
   prefer_mock. When on, the claim + quote go to TypeSafe, never the person's messages; locally
   data/reflex/shadow.jsonl keeps only input_hash (sha256, 16 hex), decision,
-  confidence, baseline, agreed, latency and error — never the text. One background
+  confidence, baseline, agreed, latency and error, never the text. One background
   thread, queue of 64; a full queue drops the decision, never delays the turn.
   Read-Now fetch, the research trigger and permission hard rules stay deterministic.
 

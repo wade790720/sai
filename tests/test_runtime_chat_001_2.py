@@ -1,9 +1,9 @@
-"""RUNTIME-CHAT-001.2 — citation scope is the assistant message / current turn.
+"""RUNTIME-CHAT-001.2: citation scope is the assistant message / current turn.
 
 Root cause found in the audit: earlier answers went back into the prompt with
 their display markers ("ASSISTANT: …[1]"), the model copied "[1]", and the
 finalizer accepted a bare [n] by binding it to whatever THIS turn's source n
-was — a stale marker silently became a citation of a different source (or
+was. A stale marker silently became a citation of a different source (or
 stayed as literal text when the turn had none). Now only this turn's [S#] ids
 can cite; bare [n] from the model is removed; history is shown without
 markers and with a note that those sources are not available now.
@@ -32,8 +32,6 @@ from tests.timing import LINEAR_8X, growth
 
 
 class Turns:
-    """Drive real turns (core.chat, persisted) with the model's text scripted."""
-
     def __init__(self, tmp_path: Path, monkeypatch, vision: Optional[FakeVision] = None) -> None:
         self.core = isolated_core(tmp_path, vision=vision)
         self.core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conversations")
@@ -45,7 +43,7 @@ class Turns:
 
         def scripted(request, **kw):
             resp = real(request, **kw)
-            if self.first:  # the answer call; later calls are post-turn cognition
+            if self.first:
                 self.first = False
                 self.prompts.append(f"{request.system or ''}\n{request.prompt}")
                 resp.text = self.answer
@@ -70,36 +68,28 @@ def cites(resp) -> list[dict]:
     return list(resp.metadata.get("citations") or [])
 
 
-# -- 1, 8, 12, 27: a follow-up without a source cannot cite ----------------------------------
-
-
 def test_1_8_12_follow_up_without_source_has_no_valid_citation(tmp_path, monkeypatch):
     t = Turns(tmp_path, monkeypatch)
     plan = up(t.core.attachments, make_pdf(PAGES), "plan.pdf")
     first = t.send("預算多少？", "預算是 486 萬元。[S1]", (plan,))
     assert [c["attachment_id"] for c in cites(first)] == [plan.attachment_id] and "[1]" in first.text
-    second = t.send("那這代表什麼？", "這代表預算偏高 [1]，而且 [2] 也提過。")  # copied stale markers
+    second = t.send("那這代表什麼？", "這代表預算偏高 [1]，而且 [2] 也提過。")
     assert cites(second) == []
     assert "[1]" not in second.text and "[2]" not in second.text
     assert "這代表預算偏高，而且 也提過" in second.text.replace("  ", " ") or "預算偏高" in second.text
-    # 12: the follow-up's prompt carried no file and no old marker
     prompt = t.prompts[-1]
     assert "ATTACHED FILES" not in prompt and "486 萬元。[1]" not in prompt and "486 萬元。" in prompt
     assert "sources are NOT available to you now" in prompt
 
 
 def test_stale_marker_never_binds_to_a_different_current_source(tmp_path, monkeypatch):
-    # the real hazard: turn 2 HAS a source 1 — a copied [1] used to cite it
     t = Turns(tmp_path, monkeypatch)
     a = up(t.core.attachments, b"Alpha notes: the launch is in March.", "alpha.txt")
     b = up(t.core.attachments, b"Beta notes: the budget is small.", "beta.txt")
     t.send("launch?", "It launches in March. [S1]", (a,))
     second = t.send("budget?", "As I said before [1], the budget is small. [S1]", (b,))
     assert [c["attachment_id"] for c in cites(second)] == [b.attachment_id]
-    assert second.text.count("[1]") == 1  # only the one the model tied to THIS turn's S1
-
-
-# -- 2, 11: explicit reacquisition cites again, freshly numbered -----------------------------
+    assert second.text.count("[1]") == 1
 
 
 def test_2_11_explicit_reattach_registers_the_source_again(tmp_path, monkeypatch):
@@ -107,13 +97,10 @@ def test_2_11_explicit_reattach_registers_the_source_again(tmp_path, monkeypatch
     plan = up(t.core.attachments, make_pdf(PAGES), "plan.pdf")
     t.send("預算？", "486 萬元。[S1]", (plan,))
     t.send("那代表什麼？", "偏高。")
-    third = t.send("再看一次附件：預算？", "再讀一次：486 萬元。[S1]", (plan,))  # 003D 「再附加」
+    third = t.send("再看一次附件：預算？", "再讀一次：486 萬元。[S1]", (plan,))
     c = cites(third)
     assert len(c) == 1 and c[0]["attachment_id"] == plan.attachment_id and c[0]["display_id"] == "1"
     assert "ATTACHED FILES" in t.prompts[-1]
-
-
-# -- 3, 4, 28, 29: markers the current catalog does not define --------------------------------
 
 
 CATALOG = [
@@ -146,8 +133,8 @@ def test_29_code_and_years_keep_their_brackets():
     raw = "年份 [2024] 很重要。\n```python\narr[1] = x[2]\n```\n用 `a[1]` 取值，並引用 [S1]。舊的 [1] 不算。"
     text, used, _ = finalize_citations(raw, CATALOG)
     assert "[2024]" in text and "arr[1] = x[2]" in text and "`a[1]`" in text
-    assert text.count("[1]") == 3  # arr[1] and a[1] in code + the one S1 became
-    assert "[1] 不算" not in text and "舊的 不算" in text  # the stale [1] is gone
+    assert text.count("[1]") == 3
+    assert "[1] 不算" not in text and "舊的 不算" in text
     assert [c["cite_id"] for c in used] == ["S1"]
 
 
@@ -159,7 +146,6 @@ def test_code_regions_match_the_shared_fixture(case):
     """One code definition for runtime and UI (ui/scripts/check-citations.mjs reads the same file)."""
     text = case["text"]
     assert [text[s:e] for s, e in code_spans(text)] == case["code"]
-    # every code region survives finalize_citations byte for byte
     shown, _, _ = finalize_citations(text, CATALOG)
     at = 0
     for code in case["code"]:
@@ -174,7 +160,6 @@ def test_removing_a_leak_never_creates_code(case):
     """Verifier round 2: a leak at a line start + 4 spaces turned the line into code."""
     shown, _, _ = finalize_citations(case["text"], CATALOG)
     assert [shown[s:e] for s, e in code_spans(shown)] == case["code"]
-    # verifier round 3: a leak of any length is stripped (no length cap)
     for leak in case.get("absent", []) + case.get("runtime_absent", []):
         assert leak not in shown, leak
 
@@ -212,7 +197,7 @@ def test_scanner_and_cleanup_are_linear(name):
     for label, fn in (("code_spans", code_spans), ("finalize_citations", lambda t: finalize_citations(t, CATALOG))):
         ratio, t_small, t_large = growth(fn, small, large)
         assert ratio < LINEAR_8X, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
-        assert t_large < 20.0, f"{label} {t_large:.2f}s"  # backstop only
+        assert t_large < 20.0, f"{label} {t_large:.2f}s"
 
 
 def test_list_quote_indent_lines_terminate():
@@ -259,16 +244,12 @@ def test_internal_syntax_cleanup_never_touches_code():
     assert finalize_citations(raw, [])[0] == raw
     assert strip_internal_syntax("    x  =  segment.a\n\n後 segment.b") == "    x  =  segment.a\n\n後"
     assert strip_internal_syntax("`[SOURCE | x]` 與 [SOURCE | y]") == "`[SOURCE | x]` 與"
-    # nested-list indent in prose is kept; only a removal's own double space collapses
     assert strip_internal_syntax("- a\n    - b [SOURCE | t]  c") == "- a\n    - b c"
 
 
 def test_markdown_links_and_footnote_definitions_are_not_markers():
     text, used, _ = finalize_citations("見 [1](https://a.example) 與\n[1]: note", CATALOG)
     assert "[1](https://a.example)" in text and "[1]: note" in text and used == []
-
-
-# -- 5, 6: deterministic numbering ------------------------------------------------------------
 
 
 def test_5_6_two_sources_number_in_attachment_order(tmp_path, monkeypatch):
@@ -278,10 +259,7 @@ def test_5_6_two_sources_number_in_attachment_order(tmp_path, monkeypatch):
     resp = t.send("both?", "Small budget [S2], March launch [S1].", (a, b))
     by = {c["display_id"]: c["attachment_id"] for c in cites(resp)}
     assert by == {"1": a.attachment_id, "2": b.attachment_id}
-    assert resp.text.index("[2]") < resp.text.index("[1]")  # the model's order, the catalog's numbers
-
-
-# -- 7, 25: history keeps each message's own catalog ------------------------------------------
+    assert resp.text.index("[2]") < resp.text.index("[1]")
 
 
 def test_7_25_earlier_message_keeps_its_citations_after_reload(tmp_path, monkeypatch):
@@ -296,9 +274,6 @@ def test_7_25_earlier_message_keeps_its_citations_after_reload(tmp_path, monkeyp
     assert msgs[1].metadata["citations"] == []
 
 
-# -- 9, 10, 26: durable replay vs a new turn ---------------------------------------------------
-
-
 def test_9_10_26_same_key_replays_catalog_new_key_starts_empty(tmp_path, monkeypatch):
     t = Turns(tmp_path, monkeypatch)
     plan = up(t.core.attachments, make_pdf(PAGES), "plan.pdf")
@@ -309,9 +284,6 @@ def test_9_10_26_same_key_replays_catalog_new_key_starts_empty(tmp_path, monkeyp
     assert replay.text == first.text and cites(replay) == cites(first)
     follow = t.send("那代表什麼？", "偏高 [1]。", key="ctid-cite-0002")
     assert not follow.metadata["turn"]["replayed"] and cites(follow) == []
-
-
-# -- 13, 14, 30: urls and serialization -------------------------------------------------------
 
 
 def test_13_14_30_local_attachment_has_no_url_web_source_keeps_its_link(tmp_path, monkeypatch):
@@ -327,9 +299,6 @@ def test_13_14_30_local_attachment_has_no_url_web_source_keeps_its_link(tmp_path
     assert used[0]["url"] == "https://en.wikipedia.org/wiki/Taipei" and "[1]" in text
 
 
-# -- 15-19: citation never upgrades authority -------------------------------------------------
-
-
 def test_15_16_image_citations_stay_model_derived(tmp_path, monkeypatch):
     t = Turns(tmp_path, monkeypatch, vision=FakeVision())
     shot = up(t.core.attachments, image(), "shot.png")
@@ -340,7 +309,7 @@ def test_15_16_image_citations_stay_model_derived(tmp_path, monkeypatch):
         assert c["authority"] == "MODEL_DERIVED" and c["verification_state"] != "VERIFIED"
     assert reps["ocr"]["source_label"] == "模型文字辨識"
     assert reps["vision_description"]["source_label"] == "模型視覺解析"
-    follow = t.send("那張圖呢？", "如前所述 [1][2]。")  # 24 + D: no stale image citation
+    follow = t.send("那張圖呢？", "如前所述 [1][2]。")
     assert cites(follow) == [] and "[1]" not in follow.text
 
 
@@ -353,10 +322,10 @@ def test_17_18_19_authority_labels_come_from_metadata_not_from_being_cited():
     web, user, platform = entry("UNKNOWN"), entry("USER_SUPPLIED"), entry("PLATFORM_VERIFIED")
     assert web["source_label"] == "未驗證來源" and web["verification_state"] != "VERIFIED"
     assert user["source_label"] == "使用者提供"
-    assert platform["source_label"] == "已驗證來源"  # only because the metadata says so
+    assert platform["source_label"] == "已驗證來源"
     for e in (web, user):
         _, used, _ = finalize_citations("說法。[S1]", [e])
-        assert used[0]["verification_state"] == e["verification_state"]  # citing changes nothing
+        assert used[0]["verification_state"] == e["verification_state"]
 
 
 def test_prompt_contract_forbids_citation_as_verification():
@@ -366,9 +335,6 @@ def test_prompt_contract_forbids_citation_as_verification():
 
 def test_history_is_shown_without_markers_but_code_kept():
     assert strip_display_markers("預算偏高 [1]。`a[1]` 與 [2024] 保留") == "預算偏高。`a[1]` 與 [2024] 保留"
-
-
-# -- reacquisition must be explicit AND honest (found in the live smoke) ----------------------
 
 
 @pytest.mark.parametrize("text", ["請重新讀取 https://en.wikipedia.org/wiki/Taipei_101 ，並根據這一頁回答",

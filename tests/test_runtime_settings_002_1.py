@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-002.1 — Calm Provider UX contracts.
+"""RUNTIME-SETTINGS-002.1: Calm Provider UX contracts.
 
 UI-only refinement. Backend RUNTIME-SETTINGS-002 tests must still pass.
 These assertions pin the calm surface: no env names / native codes on the
@@ -19,8 +19,6 @@ def _read(name: str) -> str:
 
 
 def test_chain_rows_hide_engineering_noise():
-    # The chain rows must not render env / native / cooldown.
-    # These strings may exist only inside the editor's AdvancedPanel.
     card = _read("ChainOrder.tsx")
     for forbidden in (
         "DASHSCOPE_API_KEY",
@@ -53,7 +51,7 @@ def test_human_status_language():
         "BILLING_REQUIRED": "需要儲值",
         "AUTH_FAILED": "金鑰無效",
         "RATE_LIMITED": "暫時繁忙",
-        "NOT_CONFIGURED": "未設定金鑰",  # UIUX-FIX-SETTINGS-001
+        "NOT_CONFIGURED": "未設定金鑰",
         "NETWORK": "連線異常",
         "UNKNOWN": "尚未檢查",
     }
@@ -66,7 +64,6 @@ def test_fetch_error_is_human_readable():
     ctrl = _read("ProviderControl.tsx")
     assert "connectionErrorMessage" in ctrl
     assert "softError" in ctrl
-    # Raw browser fetch text must not be the user-facing default string.
     assert "Failed to fetch" not in ctrl or "softError" in ctrl
 
 
@@ -85,7 +82,7 @@ def test_model_switch_and_test_in_drawer():
 def test_add_engine_drawer_exists():
     ctrl = _read("ProviderControl.tsx")
     assert "function AddEngineDrawer" in ctrl
-    assert "+ 新增供應商" in ctrl  # UIUX-FIX-SETTINGS-001
+    assert "+ 新增供應商" in ctrl
     assert "新增供應商" in ctrl
 
 
@@ -95,9 +92,7 @@ def test_local_model_named_in_chain_and_editor():
 
 
 def test_key_masked_not_raw_on_surface():
-    # The editor's key form (SettingsView KeyRow) shows a mask until 編輯.
     row = (ROOT / "ui" / "src" / "features" / "sai-home" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")
-    # The shared Input draws type="password" for this variant (ui/src/components/Input.tsx).
     assert 'variant="password"' in row
     assert "••••••••" in row
-    assert 'variant="password"' in _read("ProviderControl.tsx")  # 新增供應商
+    assert 'variant="password"' in _read("ProviderControl.tsx")

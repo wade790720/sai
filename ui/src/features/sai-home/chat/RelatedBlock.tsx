@@ -2,11 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { CitationMark } from '../../home/CitationMark'
 import { relateOf } from './relate'
 
-/**
- * The lower layer under an answer: the Librarian's picks, each with its
- * citation and why; never merged into the answer. A run with no result shows
- * nothing, so it cannot contradict the highlights line beside it.
- */
 export function RelatedBlock({ raw }: { raw: unknown }) {
   const { t } = useTranslation('saiChat')
   const relate = relateOf(raw)

@@ -1,19 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { GrowthReceipt as Receipt } from '../../lib/runtimeApi'
 
-/**
- * What this turn actually changed in the Personal Universe.
- *
- * Rendered only when the delta is non-empty, and the delta is counted from
- * writes that succeeded — so this can never claim growth that did not happen.
- * An ordinary turn changes nothing and shows nothing, which is the expected
- * case rather than a failure.
- *
- * Deliberately not a celebration. No XP, no streak, no confetti: the point is
- * that the person can see what was learned and go check it, not that they feel
- * rewarded for chatting.
- */
-
 const ORDER = [
   ['concepts_added', '+', 'concept'],
   ['relations_added', '+', 'relation'],
@@ -23,12 +10,11 @@ const ORDER = [
   ['galaxies_proposed', '?', 'galaxy proposed'],
 ] as const
 
+/** What this turn changed in the Personal Universe. The delta counts only successful writes; an empty delta renders nothing. */
 export function GrowthReceipt({ receipt }: { receipt: Receipt }) {
   const { t } = useTranslation('home')
 
   const counts = ORDER.filter(([key]) => (receipt.delta[key] ?? 0) > 0)
-  // Defensive: a receipt with nothing in it must not render an empty card
-  // claiming knowledge evolved.
   if (counts.length === 0) return null
 
   return (

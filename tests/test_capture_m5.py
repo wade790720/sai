@@ -1,4 +1,4 @@
-"""SAI-V4-PRODUCTION-M5 (ADR-067): capture surface — pairing, capture token,
+"""SAI-V4-PRODUCTION-M5 (ADR-067): capture surface: pairing, capture token,
 video/web Excerpt anchors. Transcript capture was removed; old transcript files stay on disk unread."""
 
 from __future__ import annotations
@@ -90,7 +90,6 @@ def test_pairing_happy_path_status_and_revoke(served, tmp_path):
         "ok": True, "paired": True, "workspace_label": core.workspace_id}
     stored = json.loads((tmp_path / "capture" / "pairing.json").read_text("utf-8"))
     assert token not in json.dumps(stored) and stored[core.workspace_id]["extension_origin"] == EXT
-    # survives a restart (hash on disk)
     assert CaptureStore(persist_dir=tmp_path / "capture").check(core.workspace_id, token, EXT) is None
     assert _req("DELETE", f"{base}/v1/capture/pair")[1] == {"ok": True, "revoked": True}
     assert _req("GET", f"{base}/v1/capture/status", origin=EXT, token=token)[0] == 401
@@ -117,11 +116,11 @@ def test_wrong_expired_reused_code_and_origin_rules(served, monkeypatch):
                 origin="chrome-extension://xyz")[0] == 403
     assert _req("POST", url, {"code": code, "extension_origin": EXT}, origin=UI)[0] == 403
     assert _req("POST", url, {"code": code, "extension_origin": EXT}, origin=EXT)[0] == 201
-    assert _req("POST", url, {"code": code, "extension_origin": EXT}, origin=EXT)[0] == 401  # single use
+    assert _req("POST", url, {"code": code, "extension_origin": EXT}, origin=EXT)[0] == 401
     code = _req("POST", f"{base}/v1/capture/pair")[1]["code"]
     real = time.time
     monkeypatch.setattr(capture_mod.time, "time", lambda: real() + capture_mod.CODE_TTL_S + 1)
-    assert _req("POST", url, {"code": code, "extension_origin": EXT}, origin=EXT)[0] == 401  # expired
+    assert _req("POST", url, {"code": code, "extension_origin": EXT}, origin=EXT)[0] == 401
 
 
 def test_attempt_limit_burns_the_code(served):
@@ -149,7 +148,6 @@ def test_token_with_wrong_origin_and_on_other_routes(served):
         403, {"ok": False, "error": "forbidden_origin"})
     assert _req("POST", f"{base}/v1/capture/highlight", _web(), origin=UI, token=token)[0] == 403
     assert _req("POST", f"{base}/v1/capture/highlight", _web(), origin=EXT, token="nope")[0] == 401
-    # the token opens nothing else
     assert _req("GET", f"{base}/v1/highlights", origin=EXT, token=token)[0] == 403
     assert _req("POST", f"{base}/v1/context", {"category": "GOAL", "title": "x", "content": "x"},
                 origin=EXT, token=token)[0] == 403
@@ -175,9 +173,9 @@ def test_capture_highlight_web_shape_redaction_and_derived_origin(served):
     status, body = _req("POST", f"{base}/v1/capture/highlight", _web(), origin=EXT, token=token)
     assert status == 201, body
     exc = body["excerpt"]
-    assert exc["quote_origin"] == "WEB_PAGE"  # the client's USER_TEXT is ignored
+    assert exc["quote_origin"] == "WEB_PAGE"
     a = exc["anchor"]
-    assert a["url"] == "https://example.com/a?token=REDACTED&q=1"  # userinfo, secret, fragment gone
+    assert a["url"] == "https://example.com/a?token=REDACTED&q=1"
     assert a["exact"] == "Small  habits\ncompound" and a["prefix"] == "Why " and a["title"] == "Habits"
     assert a["quote_hash"] == quote_hash("Small habits compound")
     for bad, err in [({"url": "javascript:alert(1)"}, "invalid_url"), ({"url": "ftp://x.y/a"}, "invalid_url"),
@@ -193,7 +191,6 @@ def test_capture_highlight_web_shape_redaction_and_derived_origin(served):
     chat["anchor"] = {"kind": "chat", "thread_id": "thr_a", "message_id": "msg_a", "start": 0, "end": 1}
     assert _req("POST", f"{base}/v1/capture/highlight", chat, origin=EXT, token=token)[1]["error"] == \
         "anchor_kind_not_supported"
-    # web anchors never through the Sai UI route
     assert _req("POST", f"{base}/v1/highlights", _web())[1]["error"] == "anchor_kind_not_supported"
 
 
@@ -217,13 +214,11 @@ def test_transcript_routes_are_gone_and_old_files_stay(served, tmp_path):
     old.parent.mkdir(parents=True, exist_ok=True)
     old.write_text(json.dumps({core.workspace_id: {"video_id": VID, "lines": []}}), "utf-8")
     body = {"video_id": VID, "lines": [{"t": 0, "text": "hi"}]}
-    # No capture route by that name: the extension origin is refused like on any other non-capture route.
     assert _req("POST", f"{base}/v1/capture/transcript", body, origin=EXT, token=token)[0] == 403
     assert _req("POST", f"{base}/v1/capture/transcript", body)[0] == 404
     assert _req("GET", f"{base}/v1/capture/transcripts/{VID}")[0] == 404
     assert _req("DELETE", f"{base}/v1/capture/transcripts/{VID}")[0] == 404
-    assert json.loads(old.read_text("utf-8")) == {core.workspace_id: {"video_id": VID, "lines": []}}  # kept, not rewritten
-    # The Sai UI anchors chat only; a video highlight comes from the paired extension.
+    assert json.loads(old.read_text("utf-8")) == {core.workspace_id: {"video_id": VID, "lines": []}}
     assert _req("POST", f"{base}/v1/highlights", _video())[0] == 400
     assert _req("POST", f"{base}/v1/capture/highlight", _video(), origin=EXT, token=token)[0] == 201
 
@@ -253,7 +248,6 @@ def test_new_anchors_recall_with_citation_fields_and_never_growth(tmp_path):
     used = {u["excerpt_id"]: u for u in assembled.excerpts_used}
     assert used[vid.id]["video_id"] == VID and used[web.id]["url"].startswith("https://example.com/")
     assert not any("excerpt:" in str(b.get("source_id")) for b in assembled.knowledge_basis)
-    # A question that does not say "my" recalls them the same way.
     plain = core.assembler.assemble(SaiRequest(input="How do compound interest habits help patient investors?"),
                                     core.session)
     assert "video transcript" in plain.prompt
@@ -272,14 +266,13 @@ def test_cors_preflight_for_the_extension_only_on_capture_routes(served):
             assert "X-Sai-Capture-Token" in resp.headers["Access-Control-Allow-Headers"]
             return resp.headers.get("Access-Control-Allow-Origin")
 
-    assert preflight("/v1/capture/pair/complete", EXT) == EXT  # before pairing
-    assert preflight("/v1/capture/highlight", EXT) is None  # not paired yet
+    assert preflight("/v1/capture/pair/complete", EXT) == EXT
+    assert preflight("/v1/capture/highlight", EXT) is None
     token = _pair(base)
     assert preflight("/v1/capture/highlight", EXT) == EXT
     assert preflight("/v1/capture/highlight", OTHER_EXT) is None
     assert preflight("/v1/highlights", EXT) is None
     assert preflight("/v1/chat", EXT) is None
-    # real responses: echoed only after the token check
     assert _req("GET", f"{base}/v1/capture/status", origin=EXT, token=token, raw=True)[2][
         "Access-Control-Allow-Origin"] == EXT
     assert _req("GET", f"{base}/v1/capture/status", origin=EXT, token="bad", raw=True)[2].get(
@@ -327,7 +320,6 @@ def test_hello_without_origin_proves_unique_pairing(served):
     want = hmac.new(hashlib.sha256(token.encode()).digest(), challenge.encode(), hashlib.sha256).hexdigest()
     assert status == 200 and body == {"ok": True, "proof": want}
     assert token not in json.dumps(body)
-    # Present-but-wrong Origin still refused (ADR-067).
     assert _hello(base, challenge, origin=OTHER_EXT) == (401, {"ok": False, "error": "not_paired"})
     assert _hello(base, challenge, origin=UI)[0] == 403
     assert _hello(base, challenge, origin="https://evil.example")[0] == 403
@@ -348,4 +340,4 @@ def test_revoke_keeps_the_pairing_when_the_save_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "_write", fail)
     with pytest.raises(PersistenceError):
         store.revoke("ws")
-    assert store.check("ws", token, EXT) is None  # memory still matches the disk
+    assert store.check("ws", token, EXT) is None

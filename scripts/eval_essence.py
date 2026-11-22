@@ -20,7 +20,6 @@ FIXTURES = ROOT / "tests" / "fixtures" / "essence"
 
 
 class _Mock:
-    """Cites every source in the prompt's catalogue. No network."""
 
     def generate_request(self, request, **kwargs):
         ids = []

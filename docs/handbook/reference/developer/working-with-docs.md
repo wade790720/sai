@@ -18,7 +18,7 @@
 
 ## 改狀態真相
 
-只能更新 `CURRENT_STATE` / `LOG`（經 `devlog.py`）等 canonical 檔——**不要**在 handbook 發明第二份狀態資料庫。
+只能更新 `CURRENT_STATE` / `LOG`（經 `devlog.py`）等 canonical 檔，**不要**在 handbook 發明第二份狀態資料庫。
 
 ## 拆檔後怎麼改 canonical 檔
 

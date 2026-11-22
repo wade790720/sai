@@ -1,5 +1,3 @@
-"""Tests for LOL API fallback."""
-
 from sai.perception.api import fetch_lol_live_client_data, summarize_lol_data
 
 
@@ -12,6 +10,5 @@ def test_lol_fallback_does_not_crash():
     assert "_source" in data
     summary = summarize_lol_data(data)
     assert "available" in summary
-    # Either live or mock fallback should still summarize
     if summary["available"]:
         assert summary.get("source") in ("live", "mock_fallback", "unknown")

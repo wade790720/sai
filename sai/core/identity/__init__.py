@@ -1,4 +1,4 @@
-"""Sai Identity — who Sai is and how it behaves."""
+"""Sai Identity: who Sai is and how it behaves."""
 
 from __future__ import annotations
 

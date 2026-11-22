@@ -1,4 +1,4 @@
-# Answer hygiene — Sai's internal type labels never reach an answer
+# Answer hygiene: Sai's internal type labels never reach an answer
 internal_label_guard:
   status: implemented
   source_task: RUNTIME-CHAT-LABEL-001

@@ -37,7 +37,6 @@ from sai.runtime.self_portrait.schema import (
 @dataclass
 class Draft:
     title: str
-    #: (section id or None, heading, sentences, propose)
     sections: list[tuple[Optional[str], str, list[Sentence], bool]]
 
 
@@ -47,7 +46,6 @@ class ReplyShapeError(ValueError):
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
 _CODE = r"[cgmps]\d+"
-#: An input code in brackets of any width, alone or listed: [c1], [c1, m2], （c1、p3）, 【m2】, (g1; s2).
 _MARKER = re.compile(rf"[\[(（【]\s*{_CODE}(?:\s*[,，、;；/]\s*{_CODE})*\s*[\])）】]")
 
 
@@ -109,7 +107,6 @@ def check_reply(text: str, inputs: Inputs) -> tuple[Optional[Draft], int]:
         sentences: list[Sentence] = []
         for code in _codes(raw.get("keep"), "keep"):
             kept = inputs.previous.get(code)
-            # A kept sentence is copied as it was, cites and label included.
             if kept is not None and kept[1].id not in seen and len(sentences) < MAX_SENTENCES:
                 seen.add(kept[1].id)
                 sentences.append(kept[1])
@@ -173,7 +170,6 @@ def merge(latest: Optional[PortraitVersion], draft: Draft, inputs: Inputs, check
     for sid, heading, sentences, propose in draft.sections:
         now = by_id.get(sid) if sid else None
         if now is not None and now.author == AUTHOR_USER:
-            # Only an explicit proposal for a section the person wrote; anything else for it is dropped.
             if propose and sid in inputs.locked:
                 text = (" " if inputs.locale == "en" else "").join(s.text for s in sentences)
                 cites = tuple(dict.fromkeys(c for s in sentences for c in s.cites))
@@ -183,7 +179,7 @@ def merge(latest: Optional[PortraitVersion], draft: Draft, inputs: Inputs, check
             else:
                 lost += len(sentences)
             continue
-        if sid in inputs.locked:  # proposed for a section that is no longer the person's: ignore
+        if sid in inputs.locked:
             lost += len(sentences)
             continue
         keep_id = sid if (sid in inputs.sai_ids and now is not None and sid not in used_ids) else None
@@ -198,10 +194,8 @@ def merge(latest: Optional[PortraitVersion], draft: Draft, inputs: Inputs, check
     def earlier(s: Section) -> Optional[Proposal]:
         return s.proposal if checker.stands(s.proposal) else None
 
-    # The person's sections keep their place; Sai's new sections fill the rest in the model's order.
     mine = {i: replace(s, proposal=proposals.get(s.id) or earlier(s)) for i, s in enumerate(current)
             if s.author == AUTHOR_USER}
-    # A run that only proposed keeps Sai's current sections; it must never write an article without them.
     sai_left = list(sai) or [s for s in current if s.author == AUTHOR_SAI]
     final: list[Section] = []
     for pos in range(len(sai_left) + len(mine)):

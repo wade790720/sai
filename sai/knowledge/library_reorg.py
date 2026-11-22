@@ -30,7 +30,6 @@ from uuid import uuid4
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library import _one_label
 
-#: Version of a proposals.jsonl row. Rows without `v` are version 1 (shelf domain and topic).
 PROPOSAL_VERSION = 2
 #: A new region past the cap of MAX_DOMAINS regions.
 REGION_FULL = "region_full"
@@ -40,25 +39,19 @@ MAX_CATALOGUE = 120
 #: ~290 answer tokens per source, so 8 sources stay under ~95 s of the 120 s per-call timeout
 #: (library_call_timeout_seconds) and ~2,300 of the 4,000 answer tokens below.
 BATCH_SIZE = 8
-#: Characters of each title in RUN TITLES: enough to name the subject, small next to the catalogue.
 RUN_TITLE_CHARS = 60
 #: Billable calls a batch may add after its first: the not_json retry on the same model, then the next model.
 RETRIES_PER_BATCH = 2
 HEAD_CHARS = 300
-#: A region is a broad everyday subject (行銷, 心理學), so its name stays short.
 MAX_REGION_NAME = 8
-#: Not subjects: a region named after a file type or a placeholder tells the reader nothing.
 NOT_A_SUBJECT = frozenset({
     "檔案", "文件", "文章", "影片", "網址", "資料", "其他", "雜項", "未分類", "未歸屬", "筆記", "pdf",
     "file", "files", "document", "documents", "article", "articles", "video", "videos", "url", "link", "misc", "other",
 })
-#: A region name is a noun phrase: no arrows, slashes, separators, quotes or sentence marks.
 NOT_IN_A_NAME = frozenset("→←↔⇒<>＜＞/／|｜:：;；,，、。!！?？「」『』()（）[]{}=~\"'") | {chr(92)}
 MAX_TITLE = 80
 PENDING, ACCEPTED, REJECTED, SUPERSEDED = "PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"
-#: Bump when the prompt or the parse rules change; every proposal records it.
 PIPELINE_VERSION = "library-reorg/4"
-#: The only purpose this consent covers (ADR-081).
 PURPOSE = "library_reorg"
 
 REORG_SYSTEM = (
@@ -86,7 +79,6 @@ REORG_SYSTEM = (
 )
 
 _JSON_OBJECT = re.compile(r"\{.*\}", re.S)
-#: The prompt starts with this, so a scripted provider can tell the request apart.
 REORG_PROMPT_HEAD = "REGIONS:\n"
 
 
@@ -126,8 +118,6 @@ class LibraryReorg:
         self.file = library.file.parent / "proposals.jsonl"
         self._lock = threading.RLock()
 
-    # -- reading ------------------------------------------------------------------
-
     def _current(self) -> dict[str, dict[str, Any]]:
         rows, _stats = read_jsonl_safe(self.file)
         latest: dict[str, dict[str, Any]] = {}
@@ -143,7 +133,6 @@ class LibraryReorg:
                 if row.get("status") == PENDING and row.get("v") == PROPOSAL_VERSION and row.get("source_id") not in gone]
 
     def _rejected(self) -> list[dict[str, Any]]:
-        """Version-2 rejections that still keep their source out of organise runs."""
         return [r for r in self._current().values() if r.get("v") == PROPOSAL_VERSION and r.get("status") == REJECTED
                 and not r.get("asked_again") and r.get("source_id")]
 
@@ -166,8 +155,6 @@ class LibraryReorg:
     def regions(self) -> dict[str, str]:
         """The active regions shown to the model: id -> display name, in creation order."""
         return dict(self.library.region_index().names)
-
-    # -- the catalogue and the model call -----------------------------------------
 
     def catalogue(self, ids: Optional[list[str]] = None) -> list[dict[str, Any]]:
         """One organise run: at most MAX_CATALOGUE sources. Sources never asked about come first, then unplaced
@@ -256,7 +243,6 @@ class LibraryReorg:
         provider, model = self.route()
         batches = len(self.batches(ids))
         excluded = self.excluded()
-        # ADR-087: the consent is for this provider, any model in this chain.
         return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
                 "purpose": PURPOSE, "provider": provider, "model": model, "chain": self.chain(provider),
                 "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids),
@@ -307,13 +293,10 @@ class LibraryReorg:
                   "region_rejected": 0, "ambiguous_name": 0, "unclear_name": 0,
                   "too_long": 0, "unchanged": 0, "repeat": 0, "no_fit": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
-        # Normalized new names that already take a slot: pending suggestions (earlier batches and runs) and this
-        # answer's own. The cap rule below is unchanged; it now counts names across the whole run.
         new_names: set[str] = {norm for norm in self.suggested_names() if names.resolve(norm) == (None, None)}
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
         with self._lock:
-            # The catalogue may predate a delete: a deleted source gets no suggestion.
             gone = self.library.withdrawn_ids(self.library.workspace_id)
             existing = self._current() if job_id else {}
             old_pending = {r["source_id"]: r for r in self.pending() if not (job_id and r.get("job_id") == job_id)}
@@ -347,7 +330,7 @@ class LibraryReorg:
                     if refusal:
                         counts[refusal] = counts.get(refusal, 0) + 1
                         continue
-                    if found:  # an existing region's name: its length and wording are already the Owner's
+                    if found:
                         region_id, new_region = found, ""
                     elif len(new_region) > MAX_REGION_NAME:
                         counts["too_long"] += 1
@@ -362,7 +345,7 @@ class LibraryReorg:
                     counts["too_long"] += 1
                     continue
                 if not region_id and not new_region:
-                    title = row["title"]  # no fitting region writes nothing, so it renames nothing either
+                    title = row["title"]
                     if row["region_id"]:
                         counts["unchanged"] += 1
                         continue
@@ -406,8 +389,6 @@ class LibraryReorg:
                 written.append(proposal)
         return {"ok": True, "error": None, "proposals": written, "counts": counts, "request_id": request_id}
 
-    # -- decisions ----------------------------------------------------------------
-
     def accept(self, proposal_id: str) -> dict[str, Any]:
         """Write the region (a new name), one Owner placement and the title. Nothing else.
 
@@ -424,14 +405,13 @@ class LibraryReorg:
             if proposal.get("status") != PENDING:
                 raise ReorgError("not_pending", 409)
             if proposal.get("v") != PROPOSAL_VERSION:
-                raise ReorgError("outdated", 409)  # a version-1 shelf proposal: nothing reads a shelf any more
+                raise ReorgError("outdated", 409)
             sid, to = proposal["source_id"], proposal["to"]
             index = self.library.region_index()
             target = to.get("region_id")
             if target and target not in index.names:
-                self._supersede(proposal, "region_gone")  # the Owner rejected the region after the suggestion
+                self._supersede(proposal, "region_gone")
             if to.get("new_region"):
-                # The same rule as at write time, on today's names: a region may carry the name by now.
                 target, refusal = self._names(index.names).resolve(normalize_label(to["new_region"]))
                 if refusal:
                     self._supersede(proposal, "region_gone" if refusal == "region_rejected" else refusal)
@@ -440,13 +420,12 @@ class LibraryReorg:
             owner_elsewhere = sid in index.owner_placement and (
                 primary != target if target
                 else normalize_label(index.names.get(primary or "", "")) != normalize_label(to["new_region"]))
-            # The Owner moved or renamed the source after the suggestion. Owner wins.
             if (not self.library._visible(sid) or owner_elsewhere
                     or title_now not in (proposal["from"]["title"], to["title"])):
                 self._supersede(proposal, "source_changed")
             region_id = target or (self._form(to["new_region"], proposal_id) if to.get("new_region") else None)
             if to.get("new_region") and region_id is None:
-                self._supersede(proposal, "region_gone")  # a REJECTED region owns this label
+                self._supersede(proposal, "region_gone")
             moved = None
             if region_id:
                 try:
@@ -459,7 +438,6 @@ class LibraryReorg:
             if to["title"] != title_now:
                 renamed = self.library.rename(sid, to["title"])
                 if renamed and renamed["old_title"]:
-                    # The old name becomes an alias, written by the HTTP route: the route is the one alias writer.
                     rename = {"source_id": sid, "old_title": renamed["old_title"]}
             done = {**proposal, "status": ACCEPTED, "at": _now(), **({"region_id": region_id} if region_id else {})}
             self._append(done)
@@ -467,13 +445,10 @@ class LibraryReorg:
                     "rename": rename}
 
     def _supersede(self, proposal: dict[str, Any], note: str) -> None:
-        """This suggestion can no longer be applied as made: it leaves the pending list, and accept is stale."""
         self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": note})
         raise ReorgError("stale", 409)
 
     def _names(self, regions: dict[str, str]) -> "_RegionNames":
-        """Every name the shown regions answer to: the display name the prompt showed, then the label and aliases
-        (the match form_or_reinforce and regions_full use), plus the names only rejected regions carry."""
         from sai.runtime.domain_candidate import normalize_label
         from sai.vocabulary import REJECTED_STATUS
 
@@ -493,8 +468,6 @@ class LibraryReorg:
         return out
 
     def _form(self, name: str, proposal_id: str) -> Optional[str]:
-        """The region for an accepted new name: formed, or the existing one with that label. None when a REJECTED
-        region owns the label."""
         from sai.runtime.domain_candidate import DomainObservation, SupportKind
         from sai.runtime.domain_formation import regions_full
 
@@ -543,7 +516,6 @@ class LibraryReorg:
 
 
 class _RegionNames:
-    """Name -> region, for a suggested new name. Never picks one of two regions."""
 
     def __init__(self) -> None:
         self.shown: dict[str, set[str]] = {}
@@ -551,8 +523,6 @@ class _RegionNames:
         self.rejected: set[str] = set()
 
     def resolve(self, norm: str) -> tuple[Optional[str], Optional[str]]:
-        """(region id, None), (None, refusal) or (None, None) for a really new name. A name the prompt showed
-        wins over any alias; a name two regions share is refused (ambiguous_name)."""
         ids = self.shown.get(norm) or self.aliases.get(norm)
         if ids:
             return (next(iter(ids)), None) if len(ids) == 1 else (None, "ambiguous_name")

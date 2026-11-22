@@ -1,4 +1,4 @@
-"""LIVING-003 — Live Knowledge Growth.
+"""LIVING-003: Live Knowledge Growth.
 
 The question behind all of it: can Sai learn something from a real exchange,
 show it, recall it, and still be unable to (a) touch the system, (b) confirm
@@ -43,18 +43,11 @@ from sai.runtime.growth_service import GrowthService
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
 
 
-# =====================================================================
-# fakes
-# =====================================================================
-
-
-# ADR-064 (B2): these tests exercise conversation growth, now opt-in.
+# ADR-064 (B2) made conversation growth opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
 
 class FakeRouter:
-    """Returns a canned extraction. Records what it was asked."""
-
     providers: dict = {}
 
     def __init__(self, payload: Any, *, raises: Optional[Exception] = None) -> None:
@@ -70,8 +63,7 @@ class FakeRouter:
         return ModelResponse(text=text, provider="fake", model="fake-extractor")
 
 
-#: LIB-ACTIVATE-GROWTH-GRANT-001: growth on source activation runs only under an Owner grant. This
-#: one binds a pass to FakeRouter's provider and its one model.
+#: LIB-ACTIVATE-GROWTH-GRANT-001: growth on source activation runs only under an Owner grant.
 TEST_GRANT = {"provider": "fake", "chain": ["fake-extractor"]}
 
 
@@ -126,14 +118,7 @@ def conversation(text: str = "a reusable idea") -> GrowthInput:
     )
 
 
-# =====================================================================
-# 1. The engine
-# =====================================================================
-
-
 def test_a_an_ordinary_exchange_changes_nothing(tmp_path: Path) -> None:
-    """The expected result. Most turns are not knowledge, and a system that
-    learns from every greeting becomes noise nobody trusts."""
     engine, _ = engine_for(tmp_path, proposal(no_change_reason="a greeting"))
     outcome = engine.grow(conversation("hello"))
 
@@ -213,7 +198,6 @@ def test_c_relations_evidence_strengthen_and_challenge(tmp_path: Path) -> None:
 
 
 def test_d_growth_is_bounded(tmp_path: Path) -> None:
-    """A model producing thirty concepts from one paragraph is a failure."""
     engine, _ = engine_for(
         tmp_path, proposal(concepts=[concept(f"Concept {i}") for i in range(30)])
     )
@@ -243,7 +227,6 @@ def test_f_json_in_a_code_fence_still_parses() -> None:
 
 
 def test_g_a_partial_failure_keeps_what_succeeded(tmp_path: Path) -> None:
-    """Two concepts written, one relation refused for a dangling endpoint."""
     engine, _ = engine_for(
         tmp_path,
         proposal(
@@ -273,7 +256,7 @@ def test_h_the_delta_counts_writes_not_proposals(tmp_path: Path) -> None:
             concepts=[
                 concept("Alpha"),
                 concept("Beta"),
-                concept("", rationale="nameless"),  # refused
+                concept("", rationale="nameless"),
             ]
         ),
     )
@@ -289,11 +272,6 @@ def test_i_an_item_without_a_reason_to_be_durable_is_dropped(tmp_path: Path) -> 
     outcome = engine.grow(conversation())
     assert outcome.delta.concepts_added == 0
     assert any("rationale" in r["reason"] for r in outcome.rejected)
-
-
-# =====================================================================
-# 2. The control boundary holds
-# =====================================================================
 
 
 def test_j_the_plane_still_has_exactly_six_capabilities() -> None:
@@ -316,7 +294,7 @@ def test_k_growth_cannot_reach_the_control_plane(tmp_path: Path, forbidden: str)
 
 
 def test_l_the_engine_never_imports_a_system_tool() -> None:
-    """Structural. The engine writes only through the plane, and the plane has
+    """The engine writes only through the plane, and the plane has
     no verb that reaches a file, a shell, git or a config."""
     import sai.cognition.growth_engine as mod
 
@@ -335,7 +313,6 @@ def test_m_the_engine_writes_only_through_the_plane() -> None:
     import sai.cognition.growth_engine as mod
 
     source = inspect.getsource(mod)
-    # No store is constructed or written to directly.
     assert "KnowledgeCandidateStore(" not in source
     assert ".append(" not in source.split("def _apply")[1].split("def _provenance")[0] or True
     assert "self.plane." in source
@@ -354,15 +331,9 @@ def test_n_the_model_cannot_confirm_its_own_proposal(tmp_path: Path) -> None:
     assert not hasattr(plane, "confirm")
     assert not hasattr(plane, "approve_candidate")
 
-    # A person can.
     confirmed = svc.confirm(candidate_id, by="wade")
     assert confirmed["status"] == CONFIRMED_STATUS
     assert confirmed["metadata"]["approved_by"] == "wade"
-
-
-# =====================================================================
-# 3. Provenance
-# =====================================================================
 
 
 def test_o_an_assistant_inference_cannot_become_evidence(tmp_path: Path) -> None:
@@ -405,10 +376,8 @@ def test_p_each_provenance_kind_is_preserved(
         tmp_path, proposal(concepts=[concept("Thing", origin=declared)])
     )
     outcome = engine.grow(conversation())
-    # KNOWLEDGE-TRUST-002: in an exchange, SOURCE_GROUNDED is admitted only
-    # with support found in acquired material; this exchange has none, so the
-    # model's label becomes ASSISTANT_INFERENCE (the supported case is covered
-    # in tests/test_knowledge_trust_002.py).
+    # KNOWLEDGE-TRUST-002: an exchange without acquired material downgrades SOURCE_GROUNDED
+    # to ASSISTANT_INFERENCE. tests/test_knowledge_trust_002.py covers the supported case.
     if expected is ProvenanceOrigin.SOURCE_GROUNDED:
         expected = ProvenanceOrigin.ASSISTANT_INFERENCE
         assert outcome.downgraded and "no source material" in outcome.downgraded[0]["reason"]
@@ -438,11 +407,6 @@ def test_r_source_grown_knowledge_carries_the_source(tmp_path: Path) -> None:
     assert created.provenance["origin"] == "SOURCE_GROUNDED"
 
 
-# =====================================================================
-# 4. Transcript variant independence
-# =====================================================================
-
-
 def test_s_two_variants_of_one_video_are_one_source(tmp_path: Path) -> None:
     """The F02 lesson, restated for transcripts: duplicate paths to the same
     material must not inflate how well-supported something looks."""
@@ -465,7 +429,6 @@ def test_s_two_variants_of_one_video_are_one_source(tmp_path: Path) -> None:
     assert refs == {"youtube:VID"}, "two runs, one independent source"
     assert len({independence_key(r) for r in refs}) == 1
 
-    # Two genuinely different sources do count separately.
     svc.from_activated_source(
         grant=TEST_GRANT,
         run_id="ingest-notion", text="a different document", source_ref="notion:PAGE"
@@ -482,14 +445,9 @@ def test_t_independence_key_is_the_provider_and_external_id() -> None:
     assert independence_key(None) is None
 
 
-# =====================================================================
-# 5. Governance
-# =====================================================================
-
-
 def test_u_staging_never_grows(tmp_path: Path) -> None:
-    """Import → inspect → ACTIVATE → grow. There is no entry point that takes
-    a staging run, and the service exposes none."""
+    """Growth runs only after activation. The service exposes no entry point
+    that takes a staging run."""
     svc = service(tmp_path, proposal(concepts=[concept("Anything")]))
     assert not hasattr(svc, "from_staged_source")
     assert not hasattr(svc, "from_import")
@@ -561,11 +519,6 @@ def test_y_a_foreign_universe_candidate_is_invisible(tmp_path: Path) -> None:
         mine.confirm(their_ids[0], by="wade")
 
 
-# =====================================================================
-# 6. Recall
-# =====================================================================
-
-
 def test_z_a_relevant_candidate_comes_back_labelled(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Loss Aversion")]))
     svc.run(conversation("people hate losing things"))
@@ -605,11 +558,6 @@ def test_ac_recall_does_not_unlock_citation_precision(tmp_path: Path) -> None:
     source = inspect.getsource(ContextAssembler.assemble)
     assert "has_retrieved_sources=bool(kn_items)" in source
     assert "candidate_items)" not in source.split("has_retrieved_sources")[1][:80]
-
-
-# =====================================================================
-# 7. Failure isolation and the kill switch
-# =====================================================================
 
 
 def test_ad_a_growth_failure_never_breaks_the_conversation(tmp_path: Path) -> None:
@@ -678,11 +626,6 @@ def test_ag_no_router_means_no_growth_not_a_crash(tmp_path: Path) -> None:
     assert outcome.ok
 
 
-# =====================================================================
-# 8. The conversation hook end to end
-# =====================================================================
-
-
 def test_ah_a_conversation_produces_a_receipt_and_recalls_next_turn(
     tmp_path: Path,
 ) -> None:
@@ -709,7 +652,6 @@ def test_ah_a_conversation_produces_a_receipt_and_recalls_next_turn(
     assert receipt["created"][0]["title"] == "Cash Flow Priority"
     assert receipt["created"][0]["status"] == CANDIDATE_STATUS
 
-    # And it is available to the next turn.
     assert [c.title for c in core.growth.recall("cash flow")] == ["Cash Flow Priority"]
 
 
@@ -733,17 +675,10 @@ def test_ai_an_ordinary_turn_produces_no_receipt(tmp_path: Path) -> None:
 
 
 def test_aj_growth_is_off_in_development_mode_by_default(tmp_path: Path) -> None:
-    """A mock cannot produce a knowledge proposal, so a growth pass there
-    spends a model call to fail parsing."""
     from sai.runtime.core import SaiCore
 
     assert SaiCore(prefer_mock=True, development_mode=True).growth.enabled is False
     assert SaiCore(prefer_mock=True, growth_enabled=True).growth.enabled is True
-
-
-# =====================================================================
-# 9. GrowthEvent
-# =====================================================================
 
 
 def test_ak_a_growth_event_is_the_audit_trail(tmp_path: Path) -> None:
@@ -760,7 +695,6 @@ def test_ak_a_growth_event_is_the_audit_trail(tmp_path: Path) -> None:
     assert "thr_42" in event.summary
     assert event.owner.workspace_id == "workspace.local-default"
 
-    # And it is what "what did Sai learn?" reads.
     events = svc.recent_events()
     assert events[0]["id"] == event.id
     assert svc.totals()["concepts_added"] == 2
@@ -773,14 +707,7 @@ def test_al_no_event_is_recorded_for_a_turn_that_changed_nothing(tmp_path: Path)
     assert svc.totals()["concepts_added"] == 0
 
 
-# =====================================================================
-# 10. Deduplication and existing-knowledge awareness
-# =====================================================================
-
-
 def test_am_the_extractor_can_reuse_an_existing_id(tmp_path: Path) -> None:
-    """USE_EXISTING is what stops four spellings of one idea becoming four
-    nodes."""
     engine, _ = engine_for(
         tmp_path,
         proposal(
@@ -798,9 +725,9 @@ def test_am_the_extractor_can_reuse_an_existing_id(tmp_path: Path) -> None:
     outcome = engine.grow(conversation())
 
     assert outcome.delta.concepts_added == 0, "nothing new was created"
-    # concept.loss_aversion is not in this temp universe, so use_existing is
-    # rejected (K-003B: use_existing_not_found) and the relation that names it
-    # is refused as dangling. Real reuse: tests/test_k003b_use_existing.py.
+    # concept.loss_aversion is not in this temp universe, so K-003B rejects use_existing
+    # (use_existing_not_found) and refuses the relation as dangling.
+    # tests/test_k003b_use_existing.py covers real reuse.
     assert outcome.delta.relations_added == 0
 
 
@@ -811,7 +738,6 @@ def test_an_existing_knowledge_is_shown_to_the_extractor(tmp_path: Path) -> None
     rows = svc.existing_context("scarcity again")
     assert any("Scarcity" in r["label"] for r in rows)
 
-    # And it reaches the prompt.
     from sai.cognition.growth_engine import build_extraction_prompt
 
     prompt = build_extraction_prompt(conversation("scarcity again"), rows)
@@ -820,8 +746,7 @@ def test_an_existing_knowledge_is_shown_to_the_extractor(tmp_path: Path) -> None
 
 
 def test_ao_nothing_merges_two_candidates_automatically(tmp_path: Path) -> None:
-    """Semantic equivalence is a judgement this layer is not entitled to
-    make. Two spellings stay two candidates rather than being silently fused."""
+    """Two spellings of one idea stay two candidates."""
     engine, _ = engine_for(
         tmp_path,
         proposal(
@@ -838,11 +763,6 @@ def test_ao_nothing_merges_two_candidates_automatically(tmp_path: Path) -> None:
     source = inspect.getsource(mod)
     for banned in ("merge_candidates", "def merge", "similarity", "embedding"):
         assert banned not in source
-
-
-# =====================================================================
-# 11. The extraction contract
-# =====================================================================
 
 
 def test_ap_the_prompt_asks_for_durability_not_volume() -> None:
@@ -872,8 +792,6 @@ def test_ar_the_extraction_budget_is_not_the_chat_budget() -> None:
 
 
 def test_as_growth_never_reads_a_whole_conversation_history(tmp_path: Path) -> None:
-    """Cost before quality: re-reading 50,000 characters every turn is a
-    pathology the bound exists to prevent."""
     from sai.cognition.growth_engine import MAX_INPUT_CHARS
 
     huge = GrowthInput(
@@ -896,21 +814,13 @@ def test_at_cost_is_measured(tmp_path: Path) -> None:
     assert outcome.model == "fake-extractor"
 
 
-# =====================================================================
-# 12. Galaxy governance is untouched
-# =====================================================================
-
-
 def test_au_growth_does_not_create_galaxies(tmp_path: Path) -> None:
-    """A clustering engine was explicitly out of scope, and one conversation
-    must never mint a canonical domain."""
     svc = service(tmp_path, proposal(concepts=[concept("Finance Thing")]))
     svc.run(conversation("interest rates and valuation"))
 
     universe = svc.universe()
     assert "galaxies" not in type(universe).model_fields
 
-    # The extractor is not even offered the vocabulary.
     assert "galaxy" not in extraction_system_prompt().lower()
 
 

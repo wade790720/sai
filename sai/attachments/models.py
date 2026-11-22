@@ -26,8 +26,7 @@ class AttachmentLimits:
     text_bytes: int = 2 * MB
     message_total_bytes: int = 40 * MB
     image_pixels: int = 40_000_000
-    #: The largest single upload of any type — the declared-length gate
-    #: before a single byte is read.
+    #: The largest single upload of any type.
     upload_bytes: int = 20 * MB
     upload_deadline_s: float = 60.0
     concurrent_uploads: int = 4
@@ -44,9 +43,6 @@ class AttachmentLimits:
     pdf_timeout_s: float = 30.0
     pdf_worker_memory_bytes: int = 768 * MB
     pdf_workers: int = 2
-    #: A snapshot outlives its blob this long, so a cognition job queued or
-    #: retried after the blob expired still sees exactly what was read.
-    #: ponytail: bounded grace, not reference counting — 003E pins what Knowledge cites.
 
 
 LIMITS = AttachmentLimits()
@@ -68,20 +64,18 @@ def byte_limit(kind: str, limits: AttachmentLimits = LIMITS) -> int:
     return {"text": limits.text_bytes, "pdf": limits.pdf_bytes, "image": limits.image_bytes}[family]
 
 
-# states
-UPLOADED = "UPLOADED"  # stored, not yet used by any message
-REFERENCED = "REFERENCED"  # attached to at least one message
-REMOVED = "REMOVED"  # the person removed it
-EXPIRED = "EXPIRED"  # lifecycle reclaimed it
+UPLOADED = "UPLOADED"
+REFERENCED = "REFERENCED"
+REMOVED = "REMOVED"
+EXPIRED = "EXPIRED"
 LIVE = frozenset({UPLOADED, REFERENCED})
 
 _ID = re.compile(r"^att_[A-Za-z0-9_-]{24}$")
 
 
 def new_attachment_id() -> str:
-    """Unguessable, and deliberately NOT derived from the content hash: two
-    people (or two scopes) uploading the same file must not be able to name
-    each other's attachment."""
+    """Random, not derived from the content hash, so two scopes that upload
+    the same file cannot name each other's attachment."""
     return "att_" + secrets.token_urlsafe(18)
 
 

@@ -37,7 +37,7 @@ def test_only_listed_models_in_codex_order(tmp_path):
     view = ModelCatalog().view("codex_subscription", CodexCliProvider(command=exe), ["fallback-model"])
     assert view["source"] == "live"
     assert view["models"] == ["gpt-6.1-sol", "gpt-6-luna", "gpt-5.6-luna"]
-    assert view["current_listed"] is None  # "" = Codex 預設, not a retired model
+    assert view["current_listed"] is None
 
 
 def test_cli_failure_falls_back_to_known_models(tmp_path):

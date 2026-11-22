@@ -1,4 +1,4 @@
-"""FOUNDATION-CORR-001 — regression tests for Work's independently reproduced
+"""FOUNDATION-CORR-001: regression tests for Work's independently reproduced
 foundation contract failures across MVP-001/002/003.
 
 Each test is named after the exact counterexample in the task spec.
@@ -37,8 +37,6 @@ FIXTURE_TXT = get_sai_root() / "data" / "knowledge" / "fixtures" / "k003a_plain.
 
 
 def _block_directory(path: Path) -> None:
-    """Sabotage a persist directory so future durable writes to it fail:
-    remove it (if present) and put a plain file where a directory must be."""
     if path.exists():
         if path.is_dir():
             shutil.rmtree(path)
@@ -47,12 +45,6 @@ def _block_directory(path: Path) -> None:
     path.write_text("not a directory", encoding="utf-8")
 
 
-# =====================================================================
-# PERSONAL CONTEXT
-# =====================================================================
-
-
-# 1. foreign workspace item not selected.
 def test_foreign_workspace_item_not_selected(tmp_path: Path):
     store = PersonalContextStore(persist=True, persist_dir=tmp_path)
     store.create(category="GOAL", title="default goal", content="Complete Sai MVP.", workspace_id=DEFAULT_WORKSPACE_ID)
@@ -62,13 +54,11 @@ def test_foreign_workspace_item_not_selected(tmp_path: Path):
     assert len(default_active) == 1
     assert default_active[0].title == "default goal"
 
-    # end-to-end: ContextAssembler must never see the foreign item either
     assembler = ContextAssembler(personal_context=store, workspace_id=DEFAULT_WORKSPACE_ID)
     assembled = assembler.assemble(SaiRequest(input="Complete Sai MVP goal"), ConversationSession())
     assert "foreign goal" not in assembled.prompt
 
 
-# 2. INFERRED not injected as declared.
 def test_inferred_not_injected_as_declared():
     declared = PersonalContextStore(persist=False).create(
         category="PREFERENCE", title="declared pref", content="incremental changes preferred"
@@ -80,23 +70,21 @@ def test_inferred_not_injected_as_declared():
         origin="INFERRED",
         provenance="future_inference_proposal",
     )
-    assert inferred.origin == "INFERRED"  # schema still accepts it
+    assert inferred.origin == "INFERRED"
 
     selected = select_relevant_context(
         [declared, inferred], request_text="I want incremental changes preferred"
     )
     titles = {i.title for i in selected}
     assert "declared pref" in titles
-    assert "inferred pref" not in titles  # excluded by default
+    assert "inferred pref" not in titles
 
-    # explicit opt-in still works (schema/proposal seam, never automatic)
     selected_with_inferred = select_relevant_context(
         [declared, inferred], request_text="I want incremental changes preferred", include_inferred=True
     )
     assert "inferred pref" in {i.title for i in selected_with_inferred}
 
 
-# 3. 10,000-char item cannot exceed 1200 budget.
 def test_huge_personal_context_item_cannot_exceed_budget():
     huge = PersonalContextStore(persist=False).create(
         category="LANGUAGE", title="Language", content="x" * 10_000
@@ -108,7 +96,6 @@ def test_huge_personal_context_item_cannot_exceed_budget():
     assert "[truncated]" in selected[0].content
 
 
-# 4. LANGUAGE survives many constraints.
 def test_language_survives_many_constraints():
     store = PersonalContextStore(persist=False)
     store.create(category="LANGUAGE", title="Language", content="Prefer Traditional Chinese.")
@@ -121,7 +108,6 @@ def test_language_survives_many_constraints():
     assert any(i.category == "LANGUAGE" for i in selected)
 
 
-# 5. unrelated constraint not selected automatically.
 def test_unrelated_constraint_not_selected_automatically():
     store = PersonalContextStore(persist=False)
     store.create(category="CONSTRAINT", title="Unrelated", content="totally unrelated topic never mentioned")
@@ -130,7 +116,6 @@ def test_unrelated_constraint_not_selected_automatically():
     )
     assert selected == []
 
-    # but an explicitly global-priority constraint IS included regardless
     store.create(
         category="CONSTRAINT",
         title="Global rule",
@@ -142,11 +127,6 @@ def test_unrelated_constraint_not_selected_automatically():
     )
     assert any(i.title == "Global rule" for i in selected2)
     assert all(i.title != "Unrelated" for i in selected2)
-
-
-# =====================================================================
-# KNOWLEDGE
-# =====================================================================
 
 
 def _promote_same_run_id_to_two_scopes(tmp_path: Path, run_id: str = "collide-run"):
@@ -169,23 +149,20 @@ def _promote_same_run_id_to_two_scopes(tmp_path: Path, run_id: str = "collide-ru
     return workspace_root, scope_a, scope_b
 
 
-# 6. same source_id across two scopes does not cross-contaminate.
 def test_same_source_id_across_scopes_does_not_contaminate(tmp_path: Path):
     workspace_root, scope_a, scope_b = _promote_same_run_id_to_two_scopes(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace_root)
 
     sources_a = store.list_sources(scope_id=scope_a.id)
     sources_b = store.list_sources(scope_id=scope_b.id)
-    assert sources_a[0].id == sources_b[0].id  # same bare source_id, confirmed colliding
+    assert sources_a[0].id == sources_b[0].id
 
     segs_a = store.get_segments(sources_a[0].id, scope_id=scope_a.id)
     segs_b = store.get_segments(sources_b[0].id, scope_id=scope_b.id)
     assert segs_a and segs_b
     ids_a = {s.id for s in segs_a}
-    # Retrieval for scope A must only ever see scope A's own segment objects —
-    # a same-id lookup in scope B must not silently merge in scope A's rows.
     assert store.get_segments(sources_a[0].id, scope_id="workspace.nonexistent") == []
-    assert ids_a == {s.id for s in segs_a}  # sanity: still internally consistent
+    assert ids_a == {s.id for s in segs_a}
 
     retriever = KnowledgeRetriever(store)
     text = FIXTURE_TXT.read_text(encoding="utf-8")
@@ -196,7 +173,6 @@ def test_same_source_id_across_scopes_does_not_contaminate(tmp_path: Path):
     assert all(i.scope_id == scope_b.id for i in items_b)
 
 
-# 7. same segment.0001 across bundles is unambiguous (explicit bare id rejected).
 def test_same_object_id_across_bundles_is_unambiguous(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     staging = tmp_path / "staging"
@@ -211,7 +187,6 @@ def test_same_object_id_across_bundles_is_unambiguous(tmp_path: Path):
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
     bundles = store.list_bundles(scope_id=DEFAULT_WORKSPACE_ID)
     assert len(bundles) == 2
-    # both bundles restart segment numbering — segment.0001 exists in both
     ids_per_bundle = [
         {s.id for s in store.get_segments(b.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)} for b in bundles
     ]
@@ -219,11 +194,9 @@ def test_same_object_id_across_bundles_is_unambiguous(tmp_path: Path):
     assert "segment.0001" in ids_per_bundle[1]
 
     retriever = KnowledgeRetriever(store)
-    # 8. bare ambiguous explicit ID fails / is rejected.
     with pytest.raises(AmbiguousReferenceError):
         retriever.retrieve(request_text="anything", explicit_ids=["segment.0001"])
 
-    # scoped ref resolves unambiguously to exactly the requested bundle.
     target_bundle_id = bundles[0].id
     items = retriever.retrieve(
         request_text="completely unrelated banana spaceship",
@@ -233,7 +206,6 @@ def test_same_object_id_across_bundles_is_unambiguous(tmp_path: Path):
     assert all(i.bundle_id == target_bundle_id or i.object_id != "segment.0001" for i in items)
 
 
-# 9. explicit selections still obey 1500 budget.
 def test_explicit_selections_still_obey_budget(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     staging = tmp_path / "staging"
@@ -248,7 +220,7 @@ def test_explicit_selections_still_obey_budget(tmp_path: Path):
     segs = store.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
 
     retriever = KnowledgeRetriever(store)
-    explicit_refs = [{"bundle_id": bundle.id, "object_id": s.id} for s in segs] * 3  # force many "huge" duplicates
+    explicit_refs = [{"bundle_id": bundle.id, "object_id": s.id} for s in segs] * 3
     items = retriever.retrieve(
         request_text="irrelevant", explicit_refs=explicit_refs[:8], char_budget=1500
     )
@@ -256,7 +228,6 @@ def test_explicit_selections_still_obey_budget(tmp_path: Path):
     assert total <= 1500
 
 
-# 10. runtime provenance contains scope-safe identity.
 def test_runtime_provenance_is_scope_safe(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     staging = tmp_path / "staging"
@@ -276,21 +247,14 @@ def test_runtime_provenance_is_scope_safe(tmp_path: Path):
     assert ref["scope_id"] == DEFAULT_WORKSPACE_ID
 
 
-# =====================================================================
-# PERSISTENCE TRUTH
-# =====================================================================
-
-
-# 11. PersonalContext durable write failure surfaces failure.
 def test_personal_context_write_failure_surfaces(tmp_path: Path):
     d = tmp_path / "ctx"
-    store = PersonalContextStore(persist=True, persist_dir=d)  # succeeds — dir created
+    store = PersonalContextStore(persist=True, persist_dir=d)
     _block_directory(d)
     with pytest.raises(PersistenceError):
         store.create(category="GOAL", title="x", content="y")
 
 
-# 12. MemoryRecord durable write failure surfaces failure.
 def test_memory_record_write_failure_surfaces(tmp_path: Path):
     d = tmp_path / "mem"
     store = MemoryStore(persist=True, persist_dir=d)
@@ -299,26 +263,22 @@ def test_memory_record_write_failure_surfaces(tmp_path: Path):
         store.append(MemoryRecord(kind="CASE", title="x", content="y"))
 
 
-# 13. runtime event persistence failure becomes observable (does not crash the run).
 def test_runtime_event_persistence_failure_is_observable(tmp_path: Path):
     d = tmp_path / "events"
-    store = RuntimeEventStore(persist=True, persist_dir=d)  # succeeds — dir created
+    store = RuntimeEventStore(persist=True, persist_dir=d)
     _block_directory(d)
     pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
     core = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True)
 
-    resp = core.handle(SaiRequest(input="hello"))  # must not raise / must not crash the run
+    resp = core.handle(SaiRequest(input="hello"))
     assert resp.status in {"ok", "degraded"}
 
     stats = store.stats()
     assert stats["write_errors"] > 0
     assert stats["history_persistence_degraded"] is True
-    # and it must not silently claim "persistent": true implies it actually worked —
-    # persistent only ever meant "durability was requested"
     assert stats["persistent"] is True
 
 
-# 14. duplicate event lines dedupe on reload.
 def test_duplicate_event_lines_dedupe_on_reload(tmp_path: Path):
     store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
@@ -329,20 +289,14 @@ def test_duplicate_event_lines_dedupe_on_reload(tmp_path: Path):
     lines = jsonl_file.read_text(encoding="utf-8").splitlines()
     first_line = lines[0]
     with jsonl_file.open("a", encoding="utf-8") as f:
-        f.write(first_line + "\n")  # duplicate an exact existing line
+        f.write(first_line + "\n")
 
     events, stats = load_runtime_history(tmp_path)
     matching = [e for e in events if json.loads(first_line)["event_id"] == e.event_id]
-    assert len(matching) == 1  # one logical event after reload
+    assert len(matching) == 1
     assert stats["duplicate_events"] >= 1
 
 
-# =====================================================================
-# CROSS-LANGUAGE BRIDGE
-# =====================================================================
-
-
-# 15. Chinese GOAL/CONSTRAINT/PROJECT request selects relevant saved items.
 def test_chinese_category_hints_select_relevant_items():
     store = PersonalContextStore(persist=False)
     store.create(category="GOAL", title="Goal", content="Complete Sai MVP.")
@@ -360,7 +314,6 @@ def test_chinese_category_hints_select_relevant_items():
     assert "Unrelated value" not in titles
 
 
-# 16. Chinese project-knowledge query retrieves active relevant knowledge.
 def test_chinese_knowledge_seeking_query_retrieves_active_knowledge(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     staging = tmp_path / "staging"
@@ -373,19 +326,10 @@ def test_chinese_knowledge_seeking_query_retrieves_active_knowledge(tmp_path: Pa
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
     retriever = KnowledgeRetriever(store)
 
-    # No lexical overlap at all between this Chinese query and the English
-    # fixture text — only the generic "knowledge-seeking" bridge can surface
-    # anything here.
     items = retriever.retrieve(request_text="根據我目前的專案知識，我現在最應該先做什麼？")
     assert items
 
 
-# =====================================================================
-# RUNTIME
-# =====================================================================
-
-
-# 17. Personal Context + Knowledge coexist after fixes.
 def test_personal_context_and_knowledge_coexist_after_fixes(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     staging = tmp_path / "staging"
@@ -412,7 +356,6 @@ def test_personal_context_and_knowledge_coexist_after_fixes(tmp_path: Path):
     assert resp.run.knowledge_used
 
 
-# 18. run summary survives restart with scoped refs.
 def test_run_summary_survives_restart_with_scoped_refs(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     staging = tmp_path / "staging"
@@ -437,7 +380,6 @@ def test_run_summary_survives_restart_with_scoped_refs(tmp_path: Path):
     word = text.split()[5]
     resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
 
-    # --- simulate restart: fresh object graph, same disk dirs ---
     reloaded_pub = RuntimeEventPublisher(
         bus=EventBus(), store=RuntimeEventStore(persist=True, persist_dir=events_dir), persist=True
     )
@@ -447,7 +389,3 @@ def test_run_summary_survives_restart_with_scoped_refs(tmp_path: Path):
     assert set(ref.keys()) == {"scope_id", "bundle_id", "object_id", "source_id"}
     assert ref["scope_id"] == DEFAULT_WORKSPACE_ID
     assert summary["final_status"] in {"ok", "degraded"}
-
-
-# 19. existing MVP-001/002/003 tests still pass — verified by the full-suite
-# run in the completion report; not re-imported here to avoid coupling.

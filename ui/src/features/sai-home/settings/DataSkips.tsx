@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { runtimeDataSkips } from '../../../lib/runtimeApi'
 
-// shortcut: a dismissed copy is remembered in this browser only, so another browser shows it once more; move to the runtime if that matters.
 const DISMISSED = 'sai.dataSkips.dismissedKept'
 
 function readDismissed(): string[] {
@@ -32,7 +31,7 @@ export function DataSkips() {
   const dismiss = (path: string) => {
     const next = [...dismissed, path]
     setDismissed(next)
-    try { localStorage.setItem(DISMISSED, JSON.stringify(next)) } catch { /* the line comes back next time; nothing is lost */ }
+    try { localStorage.setItem(DISMISSED, JSON.stringify(next)) } catch { /* storage blocked: the line shows again next time */ }
   }
   if (stores.length === 0 && earlier.length === 0 && !failed) return null
   return (

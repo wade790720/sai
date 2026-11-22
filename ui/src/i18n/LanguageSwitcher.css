@@ -38,7 +38,6 @@
   margin-left: var(--sai-space-8);
 }
 
-/* The shared look: two shared buttons in a row; the look itself is the Button's. */
 .sai-lang-shared {
   display: inline-flex;
   gap: var(--sai-space-4);

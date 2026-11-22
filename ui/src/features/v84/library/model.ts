@@ -1,9 +1,3 @@
-/**
- * The Library in the v8.4 workspace. Pure: runtime calls stay in runtimeApi and useLibraryData.
- *
- * The engine routes by plain strings (`shelf:<key>`, `src:<key>`, `#/library/shelf/<key>`), split on ':'
- * and '/'. So every id handed to it goes through routeKey. The engine's `shelf` route is the region page.
- */
 import type { TFunction } from 'i18next'
 import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
 import type { EvidenceLabel, LibraryGroup, LibrarySource, LibraryTree, RegionRef, SourcePlace } from '../../sai-home/knowledge/library/model'
@@ -114,7 +108,6 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
     const r = (s.primary_region && byId.get(s.primary_region.id)) || rest
     refined.set(r, [...(refined.get(r) ?? []), { kind: 'refined', id: s.refined.id, label: s.title, stale: s.refined.stale }])
   }
-  // Newest arrivals last in the Library, so the last few are the latest refined documents.
   for (const [r, nodes] of refined) r.concepts.push(...nodes.slice(-REFINED_PER_REGION))
   if (rest.concepts.length || rest.count || rest.sources) out.push(rest)
   return out
@@ -124,7 +117,6 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
 export function regionSignature(tree: LibraryTree | null, sources?: readonly LibrarySource[] | null): string {
   if (!tree) return ''
   const sig = (g: LibraryGroup) => `${g.count}\u0000${g.refined.done}/${g.refined.total}`
-  // The tree counts only valid refined documents, so deleting a stale one, or one with an older draft behind it, leaves the counts as they were.
   const drafts = (sources ?? []).flatMap((s) => s.refined ? [`${s.refined.id}\u0000${s.refined.stale ? 1 : 0}`] : [])
   return [...tree.regions.map((g) => `${g.region.id}\u0000${g.region.name}\u0000${sig(g)}`), `\u0001${sig(tree.unplaced)}`, ...drafts].join('\u0002')
 }
@@ -175,7 +167,6 @@ export function totals(tree: LibraryTree, sources: readonly LibrarySource[]) {
   return {
     sources: sources.length,
     regions: tree.regions.length,
-    // What 未歸屬 lists: no primary region, or one the tree no longer has.
     unplaced: inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id))).length,
     cited: sources.reduce((n, s) => n + Math.max(0, s.citation_count || 0), 0),
   }
@@ -233,7 +224,6 @@ export function needs(input: {
   const out: Need[] = []
   if (input.staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: input.staged }), go: 'doc:intake' })
   if (input.proposals > 0) out.push({ tone: 'attn', text: t('library.need.proposals', { count: input.proposals }), go: 'doc:reorg' })
-  // A saved essence is keyed by name, so two regions with one name share it: list it once, on the first region.
   const once = new Map<string, (typeof input.essences)[number]>()
   for (const row of input.essences) if (!once.has(row.place.name)) once.set(row.place.name, row)
   for (const { place, essence } of once.values()) {
@@ -340,7 +330,7 @@ export function importOutcomes(
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : 'added'
     if (i.status === 'FIGURE') return 'figure'
     if (i.status === 'IMAGE' || i.reason === 'image_not_knowledge') return 'image'
-    if (i.reason === 'file_too_large') return 'too_large' // a member of a zip
+    if (i.reason === 'file_too_large') return 'too_large'
     return i.status === 'UNREADABLE' ? 'unreadable' : 'unsupported'
   }
   return [...failed, ...items.map((i) => {

@@ -1,9 +1,4 @@
-"""OpenAI Responses API adapter (httpx — no SDK objects leak to Core).
-
-COMPATIBILITY: Local Ollama and legacy cloud_openai_compatible still use
-Chat Completions via OpenAICompatibleProvider. This provider is the modern
-OpenAI cloud path (Responses API).
-"""
+"""OpenAI Responses API adapter (httpx: no SDK objects leak to Core)."""
 
 from __future__ import annotations
 
@@ -26,7 +21,7 @@ from sai.models.secrets import get_api_key, redact
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-5.6-terra"
 DEFAULT_HEALTH_MODEL = "gpt-5.6-luna"
-DEFAULT_HIGH_MODEL = "gpt-5.6-sol"  # documented optional alias — not auto-selected
+DEFAULT_HIGH_MODEL = "gpt-5.6-sol"
 SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 
@@ -120,7 +115,6 @@ class OpenAIProvider(ModelProvider):
                 error_code=ProviderErrorCode.NOT_CONFIGURED.value,
             )
 
-        # Responses API — input may be a string or structured messages
         input_payload: Any
         if request.system:
             input_payload = [
@@ -177,7 +171,7 @@ class OpenAIProvider(ModelProvider):
                 error_code=ProviderErrorCode.NETWORK.value,
                 latency_ms=(time.perf_counter() - started) * 1000,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ModelResponse(
                 text="",
                 provider=self.name,
@@ -197,8 +191,7 @@ class OpenAIProvider(ModelProvider):
         usage = data.get("usage")
         # REALUSE-CORR-001: the Responses API reports a cut-off as
         # status="incomplete" with incomplete_details.reason="max_output_tokens",
-        # rather than a finish_reason. Normalize it to the same vocabulary so
-        # the runtime sees one concept regardless of provider.
+        # rather than a finish_reason.
         finish_reason = None
         if data.get("status") == "incomplete":
             finish_reason = (data.get("incomplete_details") or {}).get("reason")
@@ -222,7 +215,7 @@ class OpenAIProvider(ModelProvider):
     def smoke_check(self) -> ModelResponse:
         """Minimal live health check using health_model (not main model).
 
-        Omit temperature — some OpenAI models (e.g. gpt-5.6-luna) reject it.
+        Omit temperature, some OpenAI models (e.g. gpt-5.6-luna) reject it.
         """
         return self.generate_request(
             ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16),
@@ -231,7 +224,6 @@ class OpenAIProvider(ModelProvider):
 
 
 def _extract_responses_text(data: dict[str, Any]) -> str:
-    """Pull assistant text from OpenAI Responses API payload."""
     if isinstance(data.get("output_text"), str) and data["output_text"].strip():
         return data["output_text"].strip()
 

@@ -1,4 +1,4 @@
-"""Anthropic Messages API adapter (httpx — no SDK objects leak to Core)."""
+"""Anthropic Messages API adapter (httpx: no SDK objects leak to Core)."""
 
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ class AnthropicProvider(ModelProvider):
                 error_code=ProviderErrorCode.NETWORK.value,
                 latency_ms=(time.perf_counter() - started) * 1000,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ModelResponse(
                 text="",
                 provider=self.name,

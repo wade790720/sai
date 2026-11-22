@@ -1,5 +1,3 @@
-"""Tests for WorldState schema."""
-
 from sai.world.world_state import Interruptibility, WorldState
 
 

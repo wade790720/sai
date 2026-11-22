@@ -21,7 +21,7 @@ from sai.runtime.search import MockSearchAdapter, SearchBudget
 WS = "workspace.local-default"
 DOMAIN = SimpleNamespace(id="dom_1", label="skool", display_name="Skool 經營", description="一人公司社群", workspace_id=WS)
 QUESTION = "一人公司如何系統化經營 Skool 達到 MRR 30k？"
-FAKE_THEORY = "Zorbian 留存定律"  # a name that exists nowhere: T4
+FAKE_THEORY = "Zorbian 留存定律"
 
 
 class Crash(BaseException):
@@ -164,15 +164,11 @@ def _report(reports, job):
     return reports.report(job["result"]["report_id"])
 
 
-# -- model choice -------------------------------------------------------------------------------
-
-
 def test_routing_order_picks_two_houses(tmp_path):
     router = FakeRouter()
     ranking = dr.rank_models(dr.candidate_models(router))
     assert ranking["method"] == "ROUTING_ORDER" and all(r["p"] is None for r in ranking["ranked"])
     picked = dr.pick_two(ranking, router)
-    # The first model, then the first model of another provider; each keeps its own chain.
     assert [(p["provider"], p["model"]) for p in picked] == [("alpha", "alpha-1"), ("beta", "beta-1")]
     assert picked[1]["models"] == ["beta-1", "beta-2"]
 
@@ -207,9 +203,6 @@ def test_stale_consent_is_refused(tmp_path):
     assert err.value.code == "consent_mismatch"
 
 
-# -- T1 phase 1 isolation ---------------------------------------------------------------------
-
-
 def test_phase1_two_providers_three_paths_isolated_before_merge(tmp_path):
     router = FakeRouter()
     jobs, reports, _ = _setup(tmp_path, router)
@@ -221,7 +214,6 @@ def test_phase1_two_providers_three_paths_isolated_before_merge(tmp_path):
     first_merge = next(i for i, c in enumerate(router.calls) if c["step"] == "merge")
     assert all(i < first_merge for i, c in enumerate(router.calls) if c["step"] == "phase1")
     for c in p1:
-        # Only the Domain name and the question: no other path's output, no page, no Library.
         assert "-MARK-" not in c["prompt"] and "http" not in c["prompt"] and "[L" not in c["prompt"]
         assert DOMAIN.display_name in c["prompt"] and QUESTION in c["prompt"]
     arts = {a["step"]: a for a in reports.artifacts(job["id"])}
@@ -239,9 +231,6 @@ def test_merge_keeps_parents_and_drops_orphans(tmp_path):
     assert "沒有父的假說" not in json.dumps(rep["hypotheses"], ensure_ascii=False)
 
 
-# -- T4 / T5 / T6 evidence -------------------------------------------------------------------
-
-
 def test_three_independent_sources_support_and_fake_name_stays_unverified(tmp_path):
     jobs, reports, _ = _setup(tmp_path, FakeRouter())
     _, job = _run(jobs, reports)
@@ -252,7 +241,7 @@ def test_three_independent_sources_support_and_fake_name_stays_unverified(tmp_pa
     fake = by_text[f"{FAKE_THEORY}可以預測流失"]
     assert fake["verdict"] == dr.UNVERIFIED and "NO_EVIDENCE_FOUND" in fake["limitations"]
     assert fake["cite_ids"] == []
-    assert rep["phases"]["phase2"] == dr.WITH_LIMITS  # one core claim lacks evidence
+    assert rep["phases"]["phase2"] == dr.WITH_LIMITS
 
 
 def test_copies_of_one_report_count_once(tmp_path):
@@ -291,12 +280,11 @@ def test_second_model_disagreement_removes_the_evidence(tmp_path):
     assert real["verdict"] == dr.UNVERIFIED and real["cite_ids"] == []
     assert "CROSS_MODEL_DISAGREE" in real["limitations"]
     check = [c for c in router.calls if c["step"] == "crosscheck"]
-    assert [c["provider"] for c in check] == ["beta"]  # the other provider, claim and quote only
+    assert [c["provider"] for c in check] == ["beta"]
     assert "http" not in check[0]["prompt"]
 
 
 def test_scope_mismatch_removes_the_evidence(tmp_path):
-    # A true sentence about another audience or setting must not count as support.
     router = FakeRouter(second_opinion="SCOPE_MISMATCH")
     jobs, reports, _ = _setup(tmp_path, router)
     _, job = _run(jobs, reports)
@@ -308,7 +296,6 @@ def test_scope_mismatch_removes_the_evidence(tmp_path):
     assert "SCOPE_MISMATCH" in check["prompt"]
     ledger = next(c for c in router.calls if c["step"] == "ledger")
     assert "範圍要一致" in ledger["prompt"]
-    # Existence claims are labelled so the scope rule is not applied to them.
     assert "名稱主張：Skool" in check["prompt"] and "名稱主張（" in ledger["prompt"]
 
 
@@ -326,7 +313,7 @@ def test_context_only_sources_are_neither_cited_nor_listed(tmp_path):
     rep = _report(reports, job)
     assert all(c["cite_ids"] == [] for c in rep["claims"])
     assert "S1" in rep["removed_citations"] and "[S1]" not in rep["markdown"]
-    assert len(rep["sources"]) == 3 and "page a.example" not in rep["markdown"]  # kept on the row, not listed
+    assert len(rep["sources"]) == 3 and "page a.example" not in rep["markdown"]
 
 
 def test_search_that_never_runs_fails_phase2(tmp_path):
@@ -341,9 +328,6 @@ def test_web_window_is_used_except_for_existence_checks(tmp_path):
     _run(jobs, reports)
     pairs = dict(zip(core.search_adapter.queries, core.search_adapter.time_ranges))
     assert pairs["q1 exists"] is None and pairs["q1 support"] == "year"
-
-
-# -- T7 library -------------------------------------------------------------------------------
 
 
 def _item(type_, title, text, oid):
@@ -366,13 +350,9 @@ def test_library_cites_originals_only_and_never_votes(tmp_path):
     rep = _report(reports, job)
     claim = next(c for c in rep["claims"] if c["text"].startswith("Skool"))
     assert claim["library_cite_ids"] == ["L1"]
-    assert [s["segment_id"] for s in rep["library"]] == ["seg1"]  # the Concept is not a source
-    # One web source plus the person's own note is still one independent source.
+    assert [s["segment_id"] for s in rep["library"]] == ["seg1"]
     assert claim["independent_sources"] == 1 and claim["verdict"] == dr.UNVERIFIED
     assert rep["phases"]["phase3"] == dr.COMPLETE
-
-
-# -- T8 persistence, versions, mock label ---------------------------------------------------------
 
 
 def test_report_persists_and_regenerating_adds_a_version(tmp_path):
@@ -380,7 +360,7 @@ def test_report_persists_and_regenerating_adds_a_version(tmp_path):
     _, first = _run(jobs, reports)
     _, second = _run(jobs, reports)
     assert first["state"] == second["state"] == SUCCEEDED
-    again = dr.DomainReports(SimpleNamespace(), jobs)  # a fresh process reads the same files
+    again = dr.DomainReports(SimpleNamespace(), jobs)
     assert [r["version"] for r in again.reports(DOMAIN.id)] == [2, 1]
     assert again.report(first["result"]["report_id"])["markdown"].startswith(f"# {DOMAIN.display_name}")
 
@@ -391,7 +371,6 @@ def test_article_sections_are_checked(tmp_path):
     rep = _report(reports, job)
     assert rep["missing_sections"] == [] and rep["phases"]["phase5"] == dr.COMPLETE
     assert rep["markdown"].index("一句話答案") < rep["markdown"].index("查核用附錄")
-    # Phase states are for checking a run: only in the appendix, never above the article.
     assert rep["markdown"].index("查核用附錄") < rep["markdown"].index("階段狀態")
 
 
@@ -416,9 +395,6 @@ def test_sai_proposes_the_question_when_none_is_given(tmp_path):
                                "reason": "代表性"}
 
 
-# -- failure, restart, cancel, duplicates ---------------------------------------------------------
-
-
 def test_restart_with_a_sent_step_is_ambiguous_and_retry_resumes_without_repeating(tmp_path):
     router = FakeRouter(crash_on=3)
     jobs, reports, _ = _setup(tmp_path, router)
@@ -430,14 +406,14 @@ def test_restart_with_a_sent_step_is_ambiguous_and_retry_resumes_without_repeati
     jobs.recover()
     stuck = jobs.get(job["id"])
     assert stuck["state"] == PARTIAL and "not resent" in stuck["reason"]
-    assert jobs.process(job["id"])["state"] == PARTIAL  # never resent on its own
+    assert jobs.process(job["id"])["state"] == PARTIAL
     router.crash_on = None
     before = len(router.calls)
     jobs.retry(job["id"])
     done = jobs.process(job["id"])
     assert done["state"] == SUCCEEDED
     p1_after = [c for c in router.calls[before:] if c["step"] == "phase1"]
-    assert len(p1_after) == 4  # the two answered steps are not asked again
+    assert len(p1_after) == 4
 
 
 def test_cancel_while_running_stops_before_the_next_step(tmp_path):
@@ -457,7 +433,7 @@ def test_a_second_click_returns_the_same_job(tmp_path):
     g2 = jobs.grant(consent=_consent(reports))
     first = jobs.create(g1["id"])
     assert jobs.create(g1["id"])["id"] == first["id"]
-    assert jobs.create(g2["id"])["id"] == first["id"]  # the same Domain is still running
+    assert jobs.create(g2["id"])["id"] == first["id"]
     assert first["state"] == PENDING
 
 
@@ -484,9 +460,6 @@ def test_other_workspace_cannot_read_reports(tmp_path):
     assert dr.DomainReports(SimpleNamespace(), other).report(job["result"]["report_id"]) is None
 
 
-# -- phase 4 rules ----------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("status,groups,expected", [
     ("TEXTUALLY_SUPPORTED_MULTI_GROUP", [], dr.SUPPORTED),
     ("TEXTUALLY_SUPPORTED_SINGLE_SOURCE", [], dr.UNVERIFIED),
@@ -500,15 +473,12 @@ def test_verdict_is_deterministic(status, groups, expected):
     assert dr.verdict({"status": status, "challenging_groups": groups}) == expected
 
 
-# -- checker input -------------------------------------------------------------------------------
-
-
 def test_passages_reach_evidence_deep_in_a_page_within_budget():
     filler = "\n".join(f"Navigation item {i} about cookies, newsletters and site menus." for i in range(400))
     evidence = "Skool community churn averaged 8 percent monthly across paid groups we studied."
     text = filler + "\n" + evidence + "\n" + filler
     got = dr.passages(text, dr.terms("Skool paid community monthly churn"))
-    assert evidence in got  # sits far past the old 6,000-character head
+    assert evidence in got
     assert len(got) <= dr.PAGE_CHARS + 50
 
 
@@ -518,7 +488,6 @@ def test_short_page_is_sent_whole():
 
 
 def test_public_job_row_shows_phase_states(tmp_path):
-    # The Domain page reads progress from the job row; the checkpoint stays private.
     jobs, reports, _ = _setup(tmp_path, FakeRouter())
     _, job = _run(jobs, reports)
     assert job["phases"]["phase1"]["status"] == dr.COMPLETE

@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The first-run flow: tour → 連結社群 → 個人脈絡 → model key. Fetch is stubbed; nothing leaves the test.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -81,7 +79,6 @@ const choiceInput = (text: string) => {
   return l!.querySelector('input')!
 }
 const choose = async (text: string) => { await act(async () => { choiceInput(text).click() }) }
-// The single question (who you are) is a Select; the others are checkboxes.
 const profileTrigger = () => document.querySelectorAll('fieldset')[0]?.querySelector<HTMLButtonElement>('button[role="combobox"]') ?? document.querySelector<HTMLButtonElement>('button[role="combobox"]')!
 const profileValue = () => profileTrigger().textContent
 const chooseProfile = async (text: string) => {
@@ -313,7 +310,6 @@ describe('first run', () => {
 })
 
 describe('keyboard and names', () => {
-  // Every control of every step can take the Tab key and has a name: its text, an aria-label, or a wrapping label.
   const unnamed = () => [...document.querySelectorAll<HTMLElement>('.sn-set-first button, .sn-set-first input:not([hidden])')]
     .filter((el) => el.tabIndex < 0 || !(el.textContent?.trim() || el.getAttribute('aria-label') || (el as HTMLInputElement).labels?.length))
     .map((el) => el.outerHTML.slice(0, 80))
@@ -343,7 +339,6 @@ describe('keyboard and names', () => {
       const modal = document.querySelector<HTMLElement>('.sn-set-modal')!
       expect(modal.parentElement, 'takes the workspace theme').toBe(workspace)
       expect(workspace.querySelector<HTMLElement>('#app')!.inert).toBe(true)
-      // The engine draws its markup again when the data arrives; the new copy is held inert too.
       const redrawn = document.createElement('div')
       workspace.prepend(redrawn)
       await settle()

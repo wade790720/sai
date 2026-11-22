@@ -28,13 +28,12 @@ def _concept(cid, definition, name="試驗"):
             "label": understand.SUPPORTED, "merged": []}
 
 
-# -- spans -----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text,expected", [
-    ("Mix at 1:2:2.", ["1:2:2"]),                     # a ratio keeps its order
-    ("12–18 小時", ["12–18小時"]),                      # a range is one span (round 9: the Han tail is kept)
+    ("Mix at 1:2:2.", ["1:2:2"]),
+    ("12–18 小時", ["12–18小時"]),                      # round 9: the Han tail is kept
     ("2024-10-29", ["2024-10-29"]),
-    ("2024年10月29日", ["2024年", "10月", "29日"]),      # written another way: other spans
+    ("2024年10月29日", ["2024年", "10月", "29日"]),
     ("Store at minus 5 °C.", ["minus5°c"]), ("冷凍溫度為零下5度。", ["零下5度"]), ("溫度為負5度。", ["負5度"]),
     ("-5 °C", ["-5°c"]), ("6℃", ["6°c"]),
     ("營收3萬元。", ["3萬元"]), ("It costs €15.", ["€15"]), ("#3 bin", ["#3bin"]),
@@ -43,7 +42,7 @@ def _concept(cid, definition, name="試驗"):
     ("及格線是六十分。", ["六十分"]), ("稀釋到十分之一。", ["十分之一"]),
     ("Fed every twelve hours", ["twelvehours"]), ("twenty-four hours", ["twenty-fourhours"]),
     ("the 3rd week", ["3rdweek"]), ("15% of", ["15%of"]),
-    ("一般", ["一般"]), ("十分重要", ["十分重要"]),       # no idiom list: a numeral in a word is a span
+    ("一般", ["一般"]), ("十分重要", ["十分重要"]),
 ])
 def test_number_spans(text, expected):
     assert numbers.tokens(text) == expected
@@ -62,7 +61,6 @@ def test_a_long_run_is_cut_and_matches_only_itself():
     assert not numbers.values_equal(long_a, long_b)
 
 
-# -- the citation check: the quote holds every span, as often ------------------------------------------------
 
 FALSE_SUPPORTED = [
     ("The brew ratio is 1:8.", "Use a brew ratio of 8:1."), ("The ratio is 1:1.", "The ratio is 1:2."),
@@ -97,7 +95,6 @@ def test_only_the_quote_counts():
     assert understand._cite("浸泡 18 小時", "s1", "2. 浸泡 18 小時", by_id)["ok"]
 
 
-# -- merges: different number text never merges ---------------------------------------------------------
 
 NO_MERGE = [("The brew ratio is 1:8.", "The brew ratio is 8:1."), ("Started 2024-10-09.", "Started 2024-09-10."),
             ("及格線是六十分。", "及格線是六分。"), ("會議三點十分開始。", "會議三點開始。"), ("稀釋到十分之一。", "稀釋到百分之一。"),
@@ -139,8 +136,6 @@ def _starters(n):
 
 
 def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
-    # 319,600 pair checks stay fast because each text is read once (cached). Count the reads, not the seconds:
-    # a busy machine does not change the count, and a lost cache multiplies it by ~800.
     from sai.cognition import grounding
 
     concepts = _starters(800)
@@ -152,7 +147,6 @@ def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
     def counted(name, fn):
         def wrapper(*a, **k):
             reads[name] += 1
-            # Fail at the first read too many: a lost cache would otherwise run for many minutes first.
             assert reads[name] <= texts, f"{name} read more than {texts} texts: the cache is lost"
             return fn(*a, **k)
         return wrapper
@@ -163,14 +157,11 @@ def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
 
 
 def test_a_merge_pair_check_costs_a_few_cache_lookups():
-    # The cost of one pair check, measured against the same loop with a check that does nothing. Both run in
-    # this process on CPU time, interleaved, so machine load cancels out; a slower pair check does not.
     concepts = _starters(400)
     real, empty = best_of(lambda fits: _merge(concepts, fits), understand._concepts_fit, lambda m, c: m is c)
     assert real < 10 * empty, f"pair check {real:.3f}s, empty check {empty:.3f}s (x{real / empty:.1f})"
 
 
-# -- odd input never raises; long input stays linear ----------------------------------------------------
 
 @pytest.mark.parametrize("text", ["1" + ",000" * 200, "-" * 1000 + "5", "百分之" * 1000, "半" * 5000, "億" * 19,
                                   "1e400", "−−−7", "１２３", "²³", "٣", "①②", "Ⅻ", "one and two", "$", "#", "零下"],
@@ -199,9 +190,8 @@ def test_a_long_numeral_definition_never_raises(tmp_path):
     assert isinstance(understand.extract(library, _mapper(fn), sid), dict)
 
 
-# -- the measured cost ------------------------------------------------------------------------------------
 
-QUOTE_PROBES = [  # the verifier's 6 quote probes (v3/probe_cite.py): correct claims, other wording
+QUOTE_PROBES = [
     ("週二：4 × 400 m 間歇", "Week 1 週二需要進行 4 × 400 m 的間歇訓練，每趟之間慢跑 200 m。"),
     ("週六：長跑 12 km", "週六的長跑距離為 12 公里。"),
     ("每 20 分鐘補水", "比賽當天每20分鐘補水一次。"),

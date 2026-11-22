@@ -1,4 +1,4 @@
-"""Knowledge ingestion pipeline: SOURCE → STAGING (K-003A, no AI)."""
+"""Knowledge ingestion pipeline from SOURCE to STAGING (K-003A, no AI)."""
 
 from __future__ import annotations
 
@@ -76,7 +76,6 @@ def _slug_run_id(content_hash: str, explicit: Optional[str] = None) -> str:
 
 
 def _source_kind_for_type(source_type) -> SourceKind:
-    # Markdown/articles map to ARTICLE; plain text to OTHER unless annotated.
     from sai.knowledge.ingestion.models import IngestionSourceType
 
     if source_type in (IngestionSourceType.MARKDOWN, IngestionSourceType.HTML):
@@ -98,10 +97,10 @@ def run_ingestion(
     *,
     staging_root: Optional[PathLike] = None,
 ) -> IngestionRun:
-    """Run SOURCE → normalize → segment → staging KnowledgeBundle.
+    """Normalize and segment a source into a staging KnowledgeBundle.
 
     Never writes into the requested destination scope. Always stages first.
-    No AI / Concept extraction.
+    No AI or Concept extraction.
     """
     root = Path(staging_root) if staging_root else default_staging_root()
     root.mkdir(parents=True, exist_ok=True)
@@ -111,7 +110,6 @@ def run_ingestion(
     warnings: list[str] = []
     errors: list[str] = []
 
-    # Placeholder run for failure reporting before run_id known
     staging_scope_placeholder = KnowledgeScope(
         kind=KnowledgeScopeKind.STAGING,
         id="staging.pending",
@@ -135,8 +133,6 @@ def run_ingestion(
         run.errors.append(str(exc))
         raise IngestionError(str(exc), code=getattr(exc, "code", None)) from exc
     warnings.extend(loaded.warnings)
-    # INGEST-CLEAN-001: site chrome and PDF running headers/page numbers go before
-    # normalization; every removed line is kept in boilerplate.json.
     raw, pages, boilerplate = strip_boilerplate(loaded.text, loaded.pages)
     if boilerplate["skipped"]:
         warnings.append(f"boilerplate not removed: {boilerplate['skipped']}")
@@ -194,13 +190,11 @@ def run_ingestion(
     )
     run.source = source_record
 
-    # Persist normalized text
     (artifact_dir / "normalized.txt").write_text(normalized, encoding="utf-8")
     _write_json(artifact_dir / "source.json", source_record.model_dump(mode="json"))
     _write_json(artifact_dir / "boilerplate.json", boilerplate)
 
     if pages and normalized[: len(raw)] != raw:
-        # The page map holds offsets into the reader's text; normalization moved them.
         warnings.append("PDF page numbers are not available for this source")
         pages = None
     segments = segment_text(normalized, source_ref=knowledge_source_id, pages=pages)
@@ -213,7 +207,6 @@ def run_ingestion(
         [s.model_dump(mode="json") for s in segments],
     )
 
-    # Staged KnowledgeBundle: Source only — no Concept/Claim/Evidence fabrication
     notes = (
         f"K-003A staged intake. run_id={run_id}; "
         f"original_path={source_record.original_path}; "
@@ -263,14 +256,13 @@ def run_ingestion(
 
     try:
         bundle = parse_knowledge_dict(bundle_dict, validate=True, source=f"staging:{run_id}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         msg = f"staged KnowledgeBundle validation failed: {exc}"
         run.status = IngestionRunStatus.FAILED
         run.errors.append(msg)
         _write_failed_manifest(run, artifact_dir)
         raise IngestionError(msg) from exc
 
-    # Hard guard: no fabricated epistemic objects
     _assert_source_only_bundle(bundle)
 
     staged_path = artifact_dir / "staged_bundle.yaml"

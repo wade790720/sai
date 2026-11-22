@@ -81,7 +81,7 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
         self.host = httpx.URL(self.base_url).host
         self._api_key, self._timeout = api_key, timeout
         self._client_factory = http_client_factory or httpx.Client
-        self._on_call = on_call  # (model, ok, latency_ms, tokens): bookkeeping only
+        self._on_call = on_call
 
     def _post(self, url: str, model: str, payload: dict[str, Any]) -> dict[str, Any]:
         start, ok, tokens = time.perf_counter(), False, 0
@@ -154,7 +154,7 @@ def from_router(router: Any) -> Optional[EmbeddingProvider]:
     rerank_url = urljoin(str(base_url).rstrip("/") + "/", str(engine.get("rerank_path") or "reranks"))
     there, here = httpx.URL(rerank_url), httpx.URL(str(base_url))
     if (there.scheme, there.host, there.port) != (here.scheme, here.host, here.port):
-        return None  # a grant names one host; the reranker may not be anywhere else
+        return None
 
     def on_call(model: str, ok: bool, latency_ms: float, tokens: int) -> None:
         usage = {"prompt_tokens": tokens, "total_tokens": tokens} if tokens else None
@@ -163,7 +163,7 @@ def from_router(router: Any) -> Optional[EmbeddingProvider]:
                                 latency_ms=latency_ms, usage=usage, mock=False, task_type=TASK_TYPE, capability=None)
             if ok:
                 router.usage.record(name, model, usage)
-        except Exception:  # noqa: BLE001 — bookkeeping never changes the call's outcome
+        except Exception:
             logging.getLogger(__name__).warning("model call log: could not record a retrieval call", exc_info=True)
 
     return OpenAICompatibleEmbedding(

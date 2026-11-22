@@ -22,7 +22,7 @@ Library design therefore covers the full information lifecycle. Classification, 
 
 These are not seven standalone features for a person to operate one by one. They are capabilities that a complete organization system needs.
 
-## Sai’s ideal end-to-end experience
+## Sai's ideal end-to-end experience
 
 ```sai-flow
 library
@@ -44,7 +44,7 @@ Autonomy operates within the permission granted. Continuing work needs visible p
 
 ## Understand relationships, not just individual documents
 
-An intelligent library goes beyond one summary per document. For a real question, it should identify shared reasoning, each source’s position, supporting evidence and conflicts, so the reader can understand how a conclusion was reached.
+An intelligent library goes beyond one summary per document. For a real question, it should identify shared reasoning, each source's position, supporting evidence and conflicts, so the reader can understand how a conclusion was reached.
 
 Important statements should lead back to their sources. Distinguish what a source directly states, what Sai infers and where evidence is insufficient. A matching quotation does not guarantee a correct interpretation. Duplicate copies of one document are not independent witnesses.
 

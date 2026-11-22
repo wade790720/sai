@@ -61,7 +61,6 @@ class Checker:
 
     def item(self, cite: Cite) -> Any:
         item = self.core.personal_context.get(cite.id) if cite.kind == "pc" else None
-        # A cite counts only inside its own tenant, even when another tenant's item has the same id.
         return item if item is not None and item.workspace_id == self.tenant_id and item.status == "active" else None
 
     def message(self, cite: Cite) -> Any:
@@ -86,7 +85,6 @@ class Checker:
             return self.item(cite) is not None
         if cite.kind == "msg":
             return self.message(cite) is not None
-        # The person may have rewritten or removed the passage since: a quote counts only while the page holds it.
         return cite.quote in self.quotes()
 
     def visible(self, sentence: Sentence) -> bool:
@@ -149,9 +147,7 @@ def _within_budget(messages: list[Any]) -> list[Any]:
 
 
 def _pick_messages(messages: list[Any], cursor: Optional[Cursor]) -> tuple[list[Any], Optional[Cursor], bool]:
-    """The messages of this run, oldest first; the cursor after them; whether any are left for later."""
     if cursor is None:
-        # First version: the newest messages, back until the budget is used.
         chosen = list(reversed(_within_budget(list(reversed(messages)))))
         more = False
     else:
@@ -173,7 +169,7 @@ def gather(core: Any, tenant_id: str, latest: Optional[PortraitVersion], locale:
     identities: dict[Cite, str] = {}
     lines: list[str] = [PORTRAIT_PROMPT_HEAD.rstrip("\n")]
 
-    active = core.personal_context.list_active(workspace_id=tenant_id, limit=10**9)  # newest update first
+    active = core.personal_context.list_active(workspace_id=tenant_id, limit=10**9)
     for label, prefix, items, budget in (
         ("Confirmed:", "c", [i for i in active if is_settled(i)], CONFIRMED_CHARS),
         ("Guesses:", "g", [i for i in active if not is_settled(i) and i.lifecycle != "REJECTED"], GUESS_CHARS),
@@ -230,7 +226,6 @@ def gather(core: Any, tenant_id: str, latest: Optional[PortraitVersion], locale:
             sai_ids.add(sec.id)
             block.append(f"§{sec.id} 「{sec.heading}」")
             for sentence in sec.sentences:
-                # A sentence whose source is gone (a deleted chat, a removed item) is not offered again.
                 if not checker.visible(sentence) or used + len(sentence.text) > PREVIOUS_CHARS:
                     continue
                 used += len(sentence.text)

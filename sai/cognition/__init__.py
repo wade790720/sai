@@ -1,4 +1,4 @@
-"""Sai cognitive plane — Personal Universe, governed knowledge growth (LIVING-001).
+"""Sai cognitive plane: Personal Universe, governed knowledge growth (LIVING-001).
 
 Foundation only. Sai may grow knowledge through the capabilities in
 `capabilities.py`; it has no capability that reaches source code, git,

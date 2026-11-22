@@ -1,4 +1,4 @@
-"""LIVING-004D — human-governed Knowledge handoff: the proposal preview.
+"""LIVING-004D, human-governed Knowledge handoff: the proposal preview.
 
 The preview shows what a proposal would be (wording, checked quotes, both sides
 of the evidence, limitations, provenance after an edit) and writes nothing;
@@ -52,11 +52,11 @@ def _all(cands: KnowledgeCandidateStore) -> list:
 
 def test_research_completion_alone_creates_no_candidate(tmp_path: Path) -> None:
     core, _, cands = _world(tmp_path)
-    resp, _ = _chat(core, f"幫我研究 {URLS}", "k-4dk-async")  # async post-turn (production path)
+    resp, _ = _chat(core, f"幫我研究 {URLS}", "k-4dk-async")
     assert _all(cands) == [] and resp.metadata.get("cognition") is None
     assert resp.metadata["turn"]["post_turn_status"] == "not_applicable"
     resp2, _ = core.chat(SaiRequest(input=f"幫我研究 {URLS}"), client_turn_id="k-4dk-inline", async_cognition=False)
-    assert _all(cands) == []  # inline post-turn growth is skipped for research turns too
+    assert _all(cands) == []
     assert core.cognition_jobs.get_for_run(resp.run_id, workspace_id=WS) is None
 
 
@@ -73,7 +73,7 @@ def test_preview_is_read_only_and_explains_everything(tmp_path: Path) -> None:
     assert p["provenance"]["origin"] == "SOURCE_GROUNDED" and p["provenance"]["support"]
     assert {e["cite_id"] for e in p["supporting"]} == {"S1", "S2"} and p["challenging"] == []
     assert p["relation_origin"] == "MODEL_DERIVED" and p["external_verification"] == "NOT_PERFORMED"
-    assert p["confirmation_means"] == "USER_ADOPTION"  # CONFIRMED = the person adopted it, never 'verified'
+    assert p["confirmation_means"] == "USER_ADOPTION"
     assert "PLATFORM_VERIFIED" not in json.dumps(p)
     assert _all(cands) == [] and json.dumps(core.research.store.get(rid), sort_keys=True) == before
 
@@ -86,7 +86,7 @@ def test_edited_wording_becomes_user_statement_with_lineage(tmp_path: Path) -> N
     assert p["edited"] is True and p["provenance"]["origin"] == "USER_STATEMENT"
     lineage = p["provenance"]["revised_from"]
     assert lineage["claim"] == CLAIM and lineage["support"] and lineage["source_refs"]
-    assert "support" not in {k for k in p["provenance"] if k != "revised_from"}  # the old quote is lineage only
+    assert "support" not in {k for k in p["provenance"] if k != "revised_from"}
 
 
 def test_cancelled_or_failed_runs_are_not_eligible(tmp_path: Path) -> None:
@@ -109,7 +109,6 @@ def test_G_legacy_candidate_is_never_current_evidence(tmp_path: Path) -> None:
     resp, _ = _chat(core, "幫我研究 Culex virus legacy claim https://uni-a.example/study", "k-4dk-legacy")
     [run] = _runs(core)
     [c] = run["claims"]
-    # S2 names no source acquired in this run: the claim rests on nothing current
     assert c["status"] == "MODEL_INFERENCE" and not c["supporting"] and c["unmatched"][0]["cite_id"] is None
     assert legacy.id not in json.dumps(c)
     p = core.research_claim_preview(run["research_run_id"], 0)
@@ -128,7 +127,7 @@ def test_H_revised_from_quote_is_lineage_not_support(tmp_path: Path) -> None:
     [run] = _runs(core)
     [c] = run["claims"]
     assert c["status"] == "QUOTE_MISMATCH" and not c["supporting"] and not c["context"]
-    assert all(e["quote_found"] is False for e in c["unmatched"])  # the old quote is not in this run's source
+    assert all(e["quote_found"] is False for e in c["unmatched"])
     assert core.research_claim_preview(run["research_run_id"], 0)["eligible"] is False
 
 
@@ -150,7 +149,7 @@ def test_preview_is_workspace_scoped_and_http_guarded(monkeypatch, tmp_path: Pat
     try:
         status, body = _post(f"{base}/v1/research/{rid}/claims/0/preview", {"wording": "Edited by me."})
         assert status == 200 and body["preview"]["edited"] is True and body["preview"]["can_save"] is True
-        assert mine.growth.candidates.list(limit=10) == []  # the preview route never writes
+        assert mine.growth.candidates.list(limit=10) == []
         assert _post(f"{base}/v1/research/{rid}/claims/0/preview", {}, origin="https://evil.example")[0] == 403
         assert _post(f"{base}/v1/research/{rid}/claims/7/preview", {})[0] == 404
         monkeypatch.setattr(server_module, "_CORE", other)

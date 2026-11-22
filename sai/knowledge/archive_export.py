@@ -49,14 +49,9 @@ _FILE = 80
 #: (CreateDirectory keeps 12 units for an 8.3 name). Measured with the export root included.
 _MAX_FILE = 259
 _MAX_DIR = 247
-#: A file is first written to a temporary file of this name in the same folder. No plan produces it:
-#: sanitizing strips a leading dot. Only a file matching it exactly is removed as a leftover.
 _TEMP_NAME = re.compile(r"^\.~sai-[0-9a-f]{8}\.tmp$")
-#: Length of that name, kept free in every folder path.
 _TEMP = len(".~sai-01234567.tmp")
-#: The ledger's own temporary file, `archive.<pid>.tmp`, whatever process wrote it.
 _LEDGER_TMP = re.compile(r"^archive\.\d+\.tmp$")
-#: Read from a damaged ledger's text: the chosen path.
 _PATH_TEXT = re.compile(r'"path"\s*:\s*("(?:[^"\\]|\\.)*")')
 
 
@@ -253,10 +248,9 @@ class ArchiveExport:
         #: Seconds a requested sync waits, so a burst of region and placement writes runs one sync.
         self.debounce = 0.5
         self._requests = threading.Lock()
-        self._wanted = 0  # requests made so far
-        self._covered = 0  # requests that a sync started after them has covered
+        self._wanted = 0
+        self._covered = 0
         self._worker: Optional[threading.Thread] = None
-        #: Source regions and region names of the last plan, and of the last sync that left nothing to do.
         self._regions_planned: Optional[tuple] = None
         self._regions_used: Optional[tuple] = None
 
@@ -272,7 +266,6 @@ class ArchiveExport:
         needs_path = bool(state.get("needs_path"))
         return {
             "enabled": bool(state.get("enabled")),
-            # No folder is shown while the person must choose one, so the default never looks like their choice.
             "path": "" if needs_path else stored or default,
             "default_path": default,
             "path_is_default": not stored and not needs_path,
@@ -288,7 +281,6 @@ class ArchiveExport:
             state = self._load()
             if path is not None:
                 cleaned = _clean_root(path)
-                # A blank path means "the default", which is not a choice while the folder must be chosen again.
                 if cleaned or not state.get("needs_path"):
                     state["path"] = cleaned
                     state["needs_path"] = False
@@ -309,7 +301,7 @@ class ArchiveExport:
                     wanted = self._wanted
                 try:
                     self._sync_locked()
-                finally:  # a failed sync still answers its requests; its error is `last_error`
+                finally:
                     with self._requests:
                         self._covered = max(self._covered, wanted)
         except Exception:
@@ -324,7 +316,7 @@ class ArchiveExport:
         library write syncs at once and covers it). Requests during that sync get one more.
         """
         if not self.ledger_path.is_file():
-            return  # export was never set up: no thread, no read
+            return
         with self._requests:
             self._wanted += 1
             if self._worker is None:
@@ -339,8 +331,6 @@ class ArchiveExport:
                     self._worker = None
                     return
                 wanted = self._wanted
-            # Requests come from region, placement and concept writes, which change only the region
-            # folders. Added evidence that leaves every source in its region needs no pass over the folder.
             if self._regions_used is not None and not self._regions_changed():
                 with self._requests:
                     self._covered = max(self._covered, wanted)
@@ -361,7 +351,7 @@ class ArchiveExport:
         for leftover in self.ledger_path.parent.glob("archive.*.tmp"):
             if _LEDGER_TMP.match(leftover.name) and leftover.is_file():
                 try:
-                    leftover.unlink()  # a save that crashed before its replace, under any process id
+                    leftover.unlink()
                 except OSError:
                     pass
         self._regions_used = None
@@ -392,9 +382,6 @@ class ArchiveExport:
         except OSError as exc:
             sync.errors.append(str(exc))
         errors = sync.errors
-        # A copy the person edited stays held until they act, and that edit is found on the next library
-        # or region write. Only an error or an occupied path can clear without one, so only they keep
-        # requested syncs running.
         if not errors and not any(row["reason"] == "occupied" for row in sync.held):
             self._regions_used = self._regions_planned
         state["held"] = sorted(sync.held, key=lambda row: (row["rel"], row["reason"], row["source_id"]))
@@ -427,10 +414,9 @@ class ArchiveExport:
         return planned
 
     def _regions_changed(self) -> bool:
-        """Whether a source's region, or a region name, differs from what the last plan used."""
         try:
             return _regions_key(self.library.region_index()) != self._regions_used
-        except Exception:  # noqa: BLE001 - when unsure, sync
+        except Exception:
             log.exception("archive export regions")
             return True
 
@@ -451,7 +437,6 @@ class ArchiveExport:
         state = _fresh()
         state.update({key: raw[key] for key in ("enabled", "path", "last_error", "held") if key in raw})
         state["needs_path"] = bool(raw.get("needs_path"))
-        # `cleanup` and `kept` were added with no version change: a ledger written before them has neither.
         state["entries"] = _entries(raw.get("entries"))
         state["cleanup"] = [row for row in (_row(item) for item in raw.get("cleanup") or []) if row]
         state["kept"] = [str(rel) for rel in raw.get("kept") or [] if isinstance(rel, str) and rel]
@@ -470,7 +455,7 @@ class ArchiveExport:
         ).encode("utf-8")
         try:
             if path.read_bytes() == text:
-                return  # a sync that changes nothing writes nothing
+                return
         except OSError:
             pass
         _replace_durably(path.with_suffix(f".{os.getpid()}.tmp"), text, path)
@@ -485,7 +470,6 @@ class ArchiveExport:
             log.exception("archive ledger")
 
 
-#: New copies a round may write before the ledger is saved: a crash leaves at most this many it does not name.
 _SAVE_EVERY = 100
 
 
@@ -509,7 +493,6 @@ class _Sync:
         self.held: list[dict[str, str]] = []
         self.errors: list[str] = []
         self.touched: set[str] = set()
-        #: Lower-case paths the ledger and cleanup hold, and every folder above them; see `_claimed`.
         self.claimed_files: set[str] = set()
         self.claimed_folders: set[str] = set()
 
@@ -518,7 +501,7 @@ class _Sync:
         _remove_temp_files(self.root, tracked + [rel for rel, _original in planned.values()])
         self.kept[:] = [rel for rel in self.kept if self._file(rel) is not None]
         for source_id in sorted(self.ledger):
-            if source_id not in planned:  # withdrawn or deleted
+            if source_id not in planned:
                 self.cleanup.append(self.ledger.pop(source_id))
         self.save()
         self._clean()
@@ -529,9 +512,6 @@ class _Sync:
             for row in list(self.ledger.values()) + self.cleanup:
                 self._claim(row["rel"])
             waiting = [sid for sid in pending if not self._step(sid, *planned[sid])]
-            # One ledger write per round (and every `_SAVE_EVERY` copies), before any old copy is deleted: a
-            # crash before it leaves new copies the ledger does not name yet, which the next sync adopts
-            # because their bytes match.
             self.save()
             self._clean()
             if len(waiting) < len(pending):
@@ -543,8 +523,6 @@ class _Sync:
                     self.held.append({"source_id": sid, "rel": planned[sid][0], "reason": "occupied"})
                     self._note_if_edited(sid)
                 break
-            # Files that swap paths wait on each other. One source gives up its old copy (deleted if nobody
-            # changed it) and is written again at its new path.
             self.cleanup.append(self.ledger.pop(victim))
             self.save()
             self._clean()
@@ -570,7 +548,7 @@ class _Sync:
         previous = self.ledger.get(source_id)
         try:
             if previous is not None and previous["rel"] == rel and _unchanged(previous, original, self.root / rel):
-                return True  # nothing to read, hash or write
+                return True
             if previous is not None and self._same(previous["rel"], rel):
                 self._refresh(source_id, rel, original)
                 return True
@@ -615,7 +593,6 @@ class _Sync:
         if not dest.exists() and not dest.is_symlink():
             dest.parent.mkdir(parents=True, exist_ok=True)
             created = _create(dest, data)
-        # Identical bytes are adopted: a crash between writing the copy and the ledger leaves exactly this.
         if not created and not (dest.is_file() and not dest.is_symlink() and _sha_file(dest) == digest):
             self.held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
             self._note_if_edited(source_id)
@@ -624,7 +601,7 @@ class _Sync:
         self.ledger[source_id] = _recorded(rel, digest, original, dest)
         self._claim(rel)
         if previous is not None:
-            self.cleanup.append(previous)  # deleted after the round's ledger write
+            self.cleanup.append(previous)
         self._wrote()
 
     def _clean(self) -> None:
@@ -647,7 +624,7 @@ class _Sync:
                 path.unlink()
             except OSError as exc:
                 self.errors.append(str(exc))
-                remaining.append(row)  # still Sai's copy: tried again next time, and its path stays claimed
+                remaining.append(row)
                 continue
             self.touched.add(row["rel"])
         self.cleanup[:] = remaining
@@ -833,8 +810,6 @@ def _stat_key(path: Path) -> Optional[list[int]]:
 
 def _unchanged(entry: dict[str, Any], original: _Original, dest: Path) -> bool:
     """The original is the version recorded, and the copy is the same file, untouched since Sai recorded it."""
-    # ponytail: an edit that keeps size, modification time and file id reads as unchanged. This path deletes
-    # and overwrites nothing; the edit is found when the original next changes.
     return entry.get("src") == original.version and "stat" in entry and entry["stat"] == _stat_key(dest)
 
 
@@ -896,7 +871,7 @@ def _create(dest: Path, data: bytes) -> bool:
     tmp = _temp_copy(dest.parent, data)
     try:
         try:
-            os.link(tmp, dest)  # refuses an existing target
+            os.link(tmp, dest)
         except FileExistsError:
             return False
         except OSError:

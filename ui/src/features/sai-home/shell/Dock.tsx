@@ -10,7 +10,7 @@ const DOCS: [DockKey, string] = ['docs', 'M-5,-8 h7 l4,4 v12 h-11 z M2,-8 v4 h4 
 
 const ICONS: [DockKey, string][] = [
   ['home', 'M0,-8 L8,0 L5,0 L5,8 L-5,8 L-5,0 L-8,0 Z'],
-  // H-6: a small graph (a hub and three linked nodes); the old four strokes read as a close ✕.
+  // H-6: a small graph, because four strokes read as a close ✕.
   ['knowledge', 'M-2.2,0 a2.2,2.2 0 1 0 4.4,0 a2.2,2.2 0 1 0 -4.4,0 M-8,-6 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 M4,-6 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 M-1,6.5 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 M-1.6,-1.5 L-4.6,-4.6 M1.6,-1.5 L4.6,-4.6 M0.4,2.2 L0.8,4.5'],
   ['chat', 'M-7,-6 h14 v9 h-8 l-4,4 v-4 h-2 z'],
   ['profile', 'M0,-8 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 M-6.5,8 a6.5,5.5 0 0 1 13,0'],

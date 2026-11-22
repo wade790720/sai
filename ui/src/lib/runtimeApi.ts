@@ -1,13 +1,8 @@
 /**
- * Sai Core local runtime client.
- *
- * Browser → local runtime → SaiCore → ModelRouter
  * Never send provider credentials from the browser.
  *
- * Default: page origin in built UI; http://127.0.0.1:8787 in Vite development.
- * Override: VITE_SAI_API — an absolute origin, or a same-origin path such as
+ * VITE_SAI_API overrides the base: an absolute origin, or a same-origin path such as
  * `/api` that the dev proxy (vite.config.ts) or the hosting server forwards.
- * Start: python -m sai.runtime.server --live-prefer
  */
 
 import {
@@ -26,7 +21,6 @@ const BASE = (
   import.meta.env.VITE_SAI_API?.trim() || DEFAULT_BASE
 ).replace(/\/$/, '')
 
-/** Every runtime call goes through this. */
 export function getRuntimeApiBase(): string {
   return BASE
 }
@@ -77,7 +71,7 @@ export type RuntimeChatResponse = {
   turn?: TurnState
 }
 
-/** Where one logical send stands (RUNTIME-DURABILITY-001) — ids and states only. */
+/** Where one logical send stands (RUNTIME-DURABILITY-001), ids and states only. */
 export type TurnState = {
   client_turn_id: string
   turn_id: string
@@ -141,7 +135,7 @@ async function fetchJson<T>(path: string, init?: RequestInit, base = getRuntimeA
         ...(init?.headers || {}),
       },
     })
-    // Any HTTP response means the browser reached the runtime process.
+    // fetch resolves on any HTTP status, so getting here means the runtime process answered.
     noteRuntimeReachable()
     if (!res.ok) {
       throw await httpError(res)
@@ -210,8 +204,6 @@ export async function runtimeTurn(clientTurnId: string, threadId?: string | null
   const q = threadId ? `?thread_id=${encodeURIComponent(threadId)}` : ''
   return (await fetchJson<{ turn: TurnState }>(`/v1/turns/${encodeURIComponent(clientTurnId)}${q}`)).turn
 }
-
-/* --- attachments (RUNTIME-CHAT-003A/003D) -------------------------------- */
 
 /** Raw bytes to the local runtime: stored, not read (reading is the chat turn). */
 export async function runtimeUploadAttachment(file: Blob, name: string, signal?: AbortSignal): Promise<AttachmentReceipt> {
@@ -315,14 +307,13 @@ export async function runtimeActivateGrowthPreview(runIds: string[]): Promise<Ac
   return fetchJson<ActivateGrowthPreview>('/v1/library/activate-growth/preview', { method: 'POST', body: JSON.stringify({ run_ids: runIds }) })
 }
 
-/** An Owner grant for growing from exactly these sources, from the preview the Owner saw. */
 export const ACTIVATE_GROWTH_TOKENS_PER_SOURCE = 30_000
 
+/** An Owner grant for growing from exactly these sources, from the preview the Owner saw. */
 export async function runtimeActivateGrowthGrant(
   preview: ActivateGrowthPreview, opts?: { max_tokens?: number },
 ): Promise<{ id: string }> {
   const consent = { purpose: preview.purpose, provider: preview.provider, chain: preview.chain, scope: preview.scope, sources: preview.sources }
-  // The same budget numbers the consent card showed: calls, token cap, 24 hours (and money, when the preview has it).
   const budget = {
     max_calls: preview.max_calls,
     max_tokens: opts?.max_tokens ?? preview.max_tokens ?? preview.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE,
@@ -604,7 +595,6 @@ export async function runtimeEssenceSaved(target: EssenceTarget & { language?: s
   const params = new URLSearchParams()
   if (target.source_ids?.length) params.set('source_ids', target.source_ids.join(','))
   else if (target.region_id) params.set('region_id', target.region_id)
-  // Only a result in the screen language comes back.
   if (target.language) params.set('language', target.language)
   const body = await fetchJson<{ essence: EssenceResult | null }>(`/v1/essence?${params.toString()}`)
   return body.essence ?? null
@@ -802,8 +792,6 @@ export async function runtimeAttachmentPreview(id: string, signal?: AbortSignal)
   return res.blob()
 }
 
-/* --- conversations (PHASE2-FOUNDATION-001) ------------------------------- */
-
 export type ConversationThread = {
   id: string
   workspace_id: string
@@ -828,11 +816,11 @@ export type Citation = {
   provider?: string | null
   label?: string
   object_id?: string | null
-  /** KNOWLEDGE-TRUST-001: 未驗證來源 / 模型轉錄 … — never implies truth. */
+  /** KNOWLEDGE-TRUST-001: 未驗證來源 / 模型轉錄 …, never implies truth. */
   source_label?: string
   /** RUNTIME-CHAT-002: a link Sai read in this turn. */
   read_now?: boolean
-  /** RUNTIME-CHAT-003B/C: an attached file's entry — page (PDFs only, real), and
+  /** RUNTIME-CHAT-003B/C: an attached file's entry, page (PDFs only, real), and
    *  for an image which model-derived representation this is. */
   attachment?: boolean
   page?: number | null
@@ -868,7 +856,7 @@ export type AttachmentRead = {
   }
 }
 
-/** RUNTIME-CHAT-002 — what Sai did with a link in one turn (no page text). */
+/** RUNTIME-CHAT-002, what Sai did with a link in one turn (no page text). */
 export type ReadSourceSummary = {
   url: string
   kind: 'web' | 'youtube'
@@ -991,8 +979,6 @@ export async function runtimeProviderKeys(): Promise<ProviderKeyStatus[]> {
   )
   return data.providers || []
 }
-
-// --- Provider Control Center (RUNTIME-SETTINGS-002) ---------------------------
 
 export type RouteHealthState = 'AVAILABLE' | 'DEGRADED' | 'BLOCKED' | 'UNKNOWN' | 'NOT_CONFIGURED' | 'UNVERIFIED'
 
@@ -1143,10 +1129,6 @@ export async function runtimeProviders(): Promise<ControlCenter> {
   return fetchJson('/v1/providers')
 }
 
-/** Change a route's model/enabled/quota. Applies on the next request; a model
- *  change is tested right away with the smallest real request, unless
- *  `check: false` (Home): then it is only saved and the route is UNVERIFIED
- *  until a real turn answers on it. */
 /** The Owner's provider order and who may be fallback (MODEL-CHAIN-SETTINGS-001). */
 export async function runtimeProviderChain(chain: {
   order: string[]
@@ -1155,6 +1137,10 @@ export async function runtimeProviderChain(chain: {
   return fetchJson('/v1/providers/chain', { method: 'POST', body: JSON.stringify(chain) })
 }
 
+/** Change a route's model/enabled/quota. Applies on the next request; a model
+ *  change is tested right away with the smallest real request, unless
+ *  `check: false` (Home): then it is only saved and the route is UNVERIFIED
+ *  until a real turn answers on it. */
 export async function runtimeProviderSettings(
   id: string,
   change: {
@@ -1232,8 +1218,6 @@ export async function runtimeRemoveProviderKeys(ids: 'tavily'[]): Promise<{ ok: 
   })
 }
 
-/* --- Live Knowledge Growth (LIVING-003) ---------------------------------- */
-
 export type GrowthDelta = {
   concepts_added: number
   relations_added: number
@@ -1243,7 +1227,7 @@ export type GrowthDelta = {
   galaxies_proposed: number
 }
 
-/** What a turn actually changed. Absent when nothing durable happened — the
+/** What a turn actually changed. Absent when nothing durable happened. The
  *  UI must never render a receipt for an empty delta. */
 export type GrowthReceipt = {
   delta: GrowthDelta
@@ -1284,7 +1268,7 @@ export type KnowledgeCandidate = {
   /** Strengthen / challenge records attached to this Knowledge object. */
   growth_history?: GrowthHistoryItem[]
   recent_changes?: string
-  /** False for reinforcement / growth-event records — Confirm/Reject must not show. */
+  /** False for reinforcement / growth-event records. Confirm/Reject must not show. */
   governable?: boolean
   /** LIVING-004R, read time only: QUOTE_CHECKED | ACTIVATED_SOURCE | UNVERIFIED (「來源尚未核驗」) | null. */
   grounding?: 'QUOTE_CHECKED' | 'ACTIVATED_SOURCE' | 'UNVERIFIED' | null
@@ -1317,11 +1301,6 @@ export async function runtimeUniverse(): Promise<PersonalUniverseView> {
   const data = await fetchJson<{ ok: boolean } & PersonalUniverseView>('/v1/universe')
   return data
 }
-
-// -- Personal World Graph (WORLD-001C) --------------------------------------
-//
-// DomainCandidate/DomainPlacement are the region. A leftover galaxy_id on a
-// candidate is not membership.
 
 export type SelfItemView = {
   id: string
@@ -1455,7 +1434,7 @@ export async function runtimeCandidate(id: string): Promise<KnowledgeCandidate> 
   return data.candidate
 }
 
-/** Confirm and reject are HUMAN decisions — Sai has no capability for either.
+/** Confirm and reject are HUMAN decisions. Sai has no capability for either.
  *  KNOWLEDGE-GOV-001: `expectedRevision` confirms exactly the wording shown;
  *  a newer edit answers 409 instead of being confirmed unseen. */
 export async function runtimeConfirmCandidate(id: string, expectedRevision?: number): Promise<KnowledgeCandidate> {
@@ -1512,8 +1491,6 @@ export async function runtimeCreateConcept(name: string, domainRef?: string): Pr
   })
 }
 
-// --- Personal World governance (WORLD-001D) — human actions only -----------
-
 export async function runtimeConfirmDomain(id: string): Promise<DomainCandidateView> {
   const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
     `/v1/world/domains/${encodeURIComponent(id)}`,
@@ -1557,10 +1534,6 @@ export async function runtimeDetachPlacement(id: string, reason = ''): Promise<D
   return data.placement
 }
 
-// --- Personal World reset & recovery (WORLD-001E.1) — human action only,
-// a governed backend action; the UI never deletes/rewrites these stores
-// directly. -------------------------------------------------------------
-
 export type WorldResetPreview = {
   workspace_id: string
   universe_id: string
@@ -1587,7 +1560,7 @@ export async function runtimeWorldResetPreview(): Promise<WorldResetPreview> {
   return data.preview
 }
 
-/** confirm must be the literal string "RESET" — enforced server-side too, this is not just a UI nicety. */
+/** confirm must be the literal string "RESET", enforced server-side too, this is not just a UI nicety. */
 export async function runtimeWorldReset(confirm: string): Promise<WorldResetResult> {
   const data = await fetchJson<{ ok: boolean; snapshot_id: string; counts: Record<string, number> }>(
     '/v1/world/reset',
@@ -1603,8 +1576,6 @@ export async function runtimeWorldResetRestore(snapshotId: string): Promise<Worl
   )
   return { snapshot_id: data.snapshot_id, counts: data.counts }
 }
-
-// --- Live board (3D /map) ---------------------------------------------------
 
 /** The most recent runtime events. Order is not guaranteed: sort by sequence within a run. */
 export async function runtimeEvents(limit = 80): Promise<RuntimeEvent[]> {
@@ -1695,8 +1666,6 @@ export async function runtimeSystem(): Promise<SystemView> {
   return fetchJson('/v1/system')
 }
 
-// --- Post-turn cognition jobs (WORLD-001E.2) --------------------------------
-
 export type CognitionJobStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'
 
 export type CognitionJobSummary = {
@@ -1740,8 +1709,6 @@ export async function runtimeRetryCognitionJob(jobId: string): Promise<Cognition
   return data.job
 }
 
-// --- LIVING-004B Research runs (read-only history + cooperative cancel) ----
-
 export type ResearchSourceSummary = {
   url?: string
   host?: string
@@ -1778,12 +1745,12 @@ export type ResearchSummary = {
   search?: ResearchSearchSummary
 }
 
-/** LIVING-004D: one piece of evidence — a checked short quote from a current-run source. */
+/** LIVING-004D: one piece of evidence, a checked short quote from a current-run source. */
 export type ResearchEvidence = {
   cite_id: string | null
   quote: string
   quote_found: boolean
-  /** SUPPORTS | CHALLENGES | CONTEXT_ONLY | INSUFFICIENT | QUOTE_MISMATCH — always model-derived */
+  /** SUPPORTS | CHALLENGES | CONTEXT_ONLY | INSUFFICIENT | QUOTE_MISMATCH, always model-derived */
   relation: string
   model_relation?: string
   downgrade_reason?: string | null
@@ -1878,7 +1845,7 @@ export type SearchStatus = {
   provider: string
   egress_host: string
   max_searches_per_run: number
-  /** The provider's own unit — Tavily: 'credits', Brave: 'usd'. Never mixed with model usage. */
+  /** The provider's own unit, Tavily: 'credits', Brave: 'usd'. Never mixed with model usage. */
   budget_unit: string
   cost_per_search: number
   monthly_budget: number
@@ -1953,12 +1920,9 @@ export async function runtimeKnowledgeSearch(q: string, limit = 20): Promise<Kno
   const data = await fetchJson<{ ok: boolean; items: KnowledgeSearchItem[] }>(
     `/v1/knowledge/search?q=${encodeURIComponent(q)}`,
   )
-  // The server takes no limit; it already returns a bounded selection.
   return (data.items || []).slice(0, limit)
 }
 
-
-// ── The person's highlights (SAI-V4-PRODUCTION-M2, ADR-064, SPEC `excerpt`) ──
 
 export type ExcerptIntent = 'INSIGHT' | 'DISAGREE' | 'QUESTION' | 'APPLY'
 export type ExcerptQuoteOrigin = 'USER_TEXT' | 'SAI_REPLY' | 'TRANSCRIPT' | 'WEB_PAGE'
@@ -2037,8 +2001,6 @@ export async function runtimeDeleteHighlight(id: string, expectedRevision: numbe
   await fetchJson(`/v1/highlights/${encodeURIComponent(id)}?expected_revision=${expectedRevision}`, { method: 'DELETE' })
 }
 
-// --- Capture surface (SAI-V4-PRODUCTION-M5, ADR-067, SPEC capture_surface) ---
-
 export type CaptureStatus = { paired: boolean; workspace_label?: string | null; paired_at?: string | null }
 export type CapturePairCode = { code: string; expires_at?: string | null; expires_in?: number | null }
 
@@ -2055,8 +2017,6 @@ export async function runtimeCapturePair(): Promise<CapturePairCode> {
 export async function runtimeCaptureUnpair(): Promise<void> {
   await fetchJson('/v1/capture/pair', { method: 'DELETE' })
 }
-
-// --- Google Drive source (LIVING-002B, ADR-072) -------------------------------
 
 export type DriveImport = { external_id: string; title: string; mime_type: string; run_id: string; staged_at: string | null; active: boolean }
 export type DriveStatus = { configured: boolean; picker_configured: boolean; connected: boolean; imports: DriveImport[] }
@@ -2096,8 +2056,6 @@ export type ActivateStagedResult = { growth?: { ran?: boolean; already_grown?: b
 export async function runtimeActivateStaged(runId: string, grantId?: string): Promise<ActivateStagedResult> {
   return fetchJson<ActivateStagedResult>(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}) })
 }
-
-// --- Daily Sync (SAI-V4-PRODUCTION-M4, ADR-065) -----------------------------
 
 export type ActivityDay = { date: string; captures: number; plan_confirmed: boolean; reviewed: boolean; rest: boolean }
 /** A Personal Context item as /v1/context returns it, with the metadata an inference carries. */
@@ -2215,8 +2173,6 @@ export async function runtimeDeleteContext(id: string): Promise<void> {
   await fetchJson(`/v1/context/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-// --- Self document (SELF-DOCUMENT-001): a projection of Self items, plus one narrative per section ---
-
 export type SelfNarrative = {
   id: string
   category: string
@@ -2270,7 +2226,7 @@ export async function runtimeAboutYou(): Promise<AboutYou> {
 /** 409 version_conflict when another window saved first; 413 too_long over max_chars. `written` is false for unchanged text. */
 export async function runtimeSaveAboutYou(markdown: string, baseVersionId: string | null, keepalive = false): Promise<{ written: boolean; note: AboutYouNote | null }> {
   const body = JSON.stringify({ markdown, base_version_id: baseVersionId })
-  // Browsers refuse a keepalive body over 64 KiB. A larger one goes as a plain request; the page's leave prompt covers it.
+  // Browsers refuse a keepalive body over 64 KiB.
   return fetchJson('/v1/about-you/note', { method: 'PUT', body, keepalive: keepalive && new TextEncoder().encode(body).length < 60_000 })
 }
 
@@ -2288,8 +2244,6 @@ export function runtimeSetAboutYouReading(on: boolean): Promise<AboutYou> {
 export function runtimeSetPortraitEnabled(on: boolean): Promise<AboutYou> {
   return putAboutYouSettings({ portrait_enabled: on })
 }
-
-// --- 「Sai 認識的你」 (ADR-120): the article Sai writes; the person may edit any section ---
 
 export type PortraitCite =
   | { kind: 'pc'; id: string; title: string; content: string; category: string; settled: boolean; claim_id: string | null }
@@ -2344,8 +2298,6 @@ export async function runtimeAnswerPortraitProposal(id: string, action: 'accept'
   })).portrait
 }
 
-// --- Personal Context read as claims (ADR-112 §5): one claim per correction chain ---
-
 export type PersonalContextClaim = Pick<TopicClaim, 'id' | 'version' | 'text' | 'status' | 'at'>
 
 /** One category's claims; `status` is a comma list (default candidate,confirmed). */
@@ -2353,8 +2305,6 @@ export async function runtimePersonalContextClaims(category: string, status?: st
   const q = new URLSearchParams({ scope: `personal_context:${category}`, ...(status ? { status } : {}) })
   return (await fetchJson<{ ok: boolean; claims: PersonalContextClaim[] }>(`/v1/claims?${q}`)).claims
 }
-
-// --- Growth (SAI-V4-PRODUCTION-M6a): MVP-004 Outcomes and MVP-005 Proposals, existing contracts only ---
 
 /** An Outcome as GET /v1/outcomes returns it. DAILY_REVIEW outcomes are review reflections: no run, never learned from (ADR-065). */
 export type GrowthOutcome = {
@@ -2394,8 +2344,6 @@ export type AdjustmentProposal = {
   }
 }
 
-// --- Growth loop and Skills (SAI-V4-PRODUCTION-M6b, ADR-068) -----------------
-
 /** The latest Outcome of a run, or null when it has none. */
 export async function runtimeRunOutcome(runId: string): Promise<GrowthOutcome | null> {
   try {
@@ -2414,8 +2362,6 @@ export async function runtimeRecordFeedback(runId: string, useful: boolean): Pro
   })
   return data.outcome
 }
-
-// ── Region page: summary versions and the claim store (ADR-112, SAI-383) ──
 
 export interface SummaryVersion { id: string; n: number; text: string; why: string; source_ids: string[]; at: string }
 

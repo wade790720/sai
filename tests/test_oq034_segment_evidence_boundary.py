@@ -1,4 +1,4 @@
-"""OQ-034.3 — Segment Evidence Boundary.
+"""OQ-034.3: Segment Evidence Boundary.
 
 An alias hit may discover a Source; it does not make every segment of that
 Source support the question, the answer, or new Knowledge. A segment that is
@@ -27,14 +27,14 @@ from tests.test_living_003 import concept, engine_for, proposal, service
 
 WS = "workspace.local-default"
 SEGMENTS = [
-    "Heron colonies were surveyed on the north ridge.",  # the one the survey is about
-    "The office printer toner is replaced every month.",  # unrelated
-    "Parking permits renew each spring.",  # unrelated
-    "The guest Wi-Fi password rotates weekly.",  # unrelated
+    "Heron colonies were surveyed on the north ridge.",
+    "The office printer toner is replaced every month.",
+    "Parking permits renew each spring.",
+    "The guest Wi-Fi password rotates weekly.",
 ]
-ALIAS_ONLY = "蒼鷺調查的重點是什麼"  # zh: shares no word with the English text
-# Own words of segment 0 only — none of the Source title's words, so the
-# Source-title hit (a separate, older path, see OQ-034) stays out of the probe.
+ALIAS_ONLY = "蒼鷺調查的重點是什麼"
+# OQ-034: segment 0's own words only, none of the Source title's, so the older
+# Source-title hit stays out of the probe.
 WITH_OWN_MATCH = "蒼鷺調查 colonies north ridge"
 LEXICAL = "colonies north ridge"
 
@@ -82,10 +82,9 @@ def test_alias_only_segment_cannot_ground_growth(tmp_path: Path) -> None:
     """Negative: the question is about the heron survey; a real quote from an
     unrelated segment of the same Source must not become source evidence."""
     basis = _basis(_retriever(tmp_path), ALIAS_ONLY)
-    assert len(basis) == 4  # the alias discovered the Source: every segment reached the answer
+    assert len(basis) == 4
     prov = _grow(tmp_path, basis, "printer toner is replaced every month", "Printer Toner Policy")
     assert prov["origin"] == "ASSISTANT_INFERENCE"
-    # nor the relevant-looking one: with no lexical signal, alias-only cannot tell them apart
     prov = _grow(tmp_path / "b", basis, "Heron colonies were surveyed on the north ridge", "Heron Survey")
     assert prov["origin"] == "ASSISTANT_INFERENCE"
 
@@ -97,7 +96,7 @@ def test_alias_hit_still_discovers_every_segment_for_the_answer(tmp_path: Path) 
     assert all(i.alias_only for i in items)
     assembled = ContextAssembler(knowledge_retriever=retriever, workspace_id=WS).assemble(
         SaiRequest(input=ALIAS_ONLY), ConversationSession())
-    assert len(assembled.citation_catalog) == 4  # discovery and citation membership unchanged
+    assert len(assembled.citation_catalog) == 4
     assert "printer toner" in assembled.prompt
     assert _retriever(tmp_path / "b", alias=False).retrieve(request_text=ALIAS_ONLY, workspace_id=WS) == []
 

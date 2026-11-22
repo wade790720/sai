@@ -6,7 +6,7 @@ localize();
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('msg').textContent = text || ''; };
-const verified = new Set(); // runtimes that proved the pairing while this popup is open
+const verified = new Set();
 
 async function settings() {
   const s = await chrome.storage.local.get(['runtime', 'token']);
@@ -35,7 +35,6 @@ async function refresh() {
     show(false, t('state_notConnected'));
     say(res.message);
   } else if (res.code === 'unverified') {
-    // Keep the token: this may be another program on the port, not the Sai we paired with.
     show(true, t('state_notVerified'));
     $('workspace').textContent = '';
     say(res.message);
@@ -62,7 +61,6 @@ $('pair').addEventListener('submit', async (e) => {
     say('');
     return refresh();
   }
-  // On this route 401 means a wrong or expired code, not a lost connection.
   say(res.code === 'repair' ? t('popup_codeWrong') : res.message || t('popup_noConnection'));
 });
 

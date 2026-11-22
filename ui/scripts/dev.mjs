@@ -1,8 +1,5 @@
-// `npm run start:dev` (alias `npm run dev`) and `npm run start:prd`: the owner's Sai.
-// `start:prd` passes `--mode prd`, which turns developer mode off (src/lib/devMode.ts).
-// This script is the explicit opt-in that lets
-// vite start the real runtime (TEST-ISOLATION-002); any other way of running
-// vite starts nothing. An SAI_AUTOSTART already in the environment wins.
+// TEST-ISOLATION-002: this script is the explicit opt-in that lets vite start the real runtime;
+// any other way of running vite starts nothing.
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 

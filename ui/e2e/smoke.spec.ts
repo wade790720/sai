@@ -2,10 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 import { MOCK_REPLY } from './fakeModel.mjs'
 import { setFirstRun, skipFirstRun } from './firstRun'
 
-// Ten smoke flows, one test each, against the isolated runtime that playwright.config.ts starts
-// (1-month test data, the MOCK model in fakeModel.mjs). They share one runtime and run in file order:
-// a flow that changes data (refine, organise, a key) comes after the flows that read that data.
-
 const side = (page: Page) => page.getByRole('complementary').first().getByRole('navigation')
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '目前位置與導覽路徑' })
 
@@ -13,7 +9,6 @@ async function open(page: Page) {
   await skipFirstRun(page)
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
   await page.goto('/')
-  // The greeting changes with the hour; the breadcrumb does not.
   await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
 }
 
@@ -25,7 +20,6 @@ test('第一次使用走完', async ({ page }) => {
   await expect(dialog.getByRole('heading', { name: 'Sai 是什麼' })).toBeVisible({ timeout: 30_000 })
   await expect(dialog.getByRole('img', { name: '第 1 步，共 4 步' })).toBeVisible()
   await dialog.getByRole('button', { name: '下一步', exact: true }).click()
-  // 連結社群 and 個人脈絡: skip each; the last step is the key, skipped too.
   for (const step of [2, 3, 4]) {
     await expect(dialog.getByRole('img', { name: `第 ${step} 步，共 4 步` })).toBeVisible()
     await dialog.getByRole('button', { name: '略過', exact: true }).click()
@@ -57,9 +51,7 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
   const unplaced = page.getByTestId('v85-lib-unplaced')
   await pickFile()
   await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
-  // No reload: the new original is listed under 未歸屬.
   await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
-  // The same file again is not a second original.
   await pickFile()
   await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 0 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
   await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已經在檔案庫。沒有再存一份。`)
@@ -90,11 +82,9 @@ test('執行整理並接受一個提議', async ({ page }) => {
   await page.getByRole('button', { name: '送出並取得提議' }).click()
   const first = page.getByTestId('v85-proposal').first()
   await expect(first).toContainText('MOCK 提議', { timeout: 60_000 })
-  // The list re-sorts once a proposal is decided, so follow this one by its id.
   const id = await first.getAttribute('data-proposal-id')
   const proposal = page.locator(`[data-proposal-id="${id}"]`)
   const accepted = page.waitForResponse((r) => r.url().endsWith(`/v1/library/proposals/${id}/accept`) && r.request().method() === 'POST')
-  // The accept moves a source, so the Library reads its regions again; the row must outlast that read.
   const reread = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/library' && r.request().method() === 'GET')
   await proposal.getByRole('button', { name: '接受', exact: true }).click()
   expect((await accepted).ok()).toBe(true)
@@ -102,7 +92,6 @@ test('執行整理並接受一個提議', async ({ page }) => {
   await reread
   await expect(proposal).toContainText('已接受')
   await expect(proposal.getByRole('button', { name: '接受', exact: true })).toHaveCount(0)
-  // After a reload the page lists only the stored pending proposals: the others are there, the accepted one is not.
   await page.reload()
   await openProposals()
   await expect(page.getByRole('heading', { name: /^提議 · \d+ 筆待決定$/, level: 3 })).toBeVisible({ timeout: 30_000 })
@@ -151,8 +140,6 @@ test('切換深色和淺色主題', async ({ page }) => {
   await expect(root).toHaveAttribute('data-theme', other)
   await expect.poll(background).not.toBe(before)
   await page.reload()
-  // The loading screen already shows the saved theme. The workspace replaces it after the data arrives,
-  // which can take more than 5 s on a busy runner, so wait for it as open() does, then check the theme again.
   await expect(root).toHaveAttribute('data-theme', other)
   await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
   await expect(root).toHaveAttribute('data-theme', other)
@@ -163,13 +150,11 @@ test('切換深色和淺色主題', async ({ page }) => {
 test('用側欄走過每一頁並檢查麵包屑', async ({ page }) => {
   await open(page)
   for (const name of ['對話', '檔案庫', '週回顧', '關於你', '星圖', '設定', '今天']) {
-    // 「Sai / 頁名」: two crumbs, Sai then the page. A click during the 星圖 zoom is dropped, so click again until it lands.
     await expect(async () => {
       await side(page).getByRole('button', { name: new RegExp(`^${name}`) }).click()
       await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
     }).toPass({ timeout: 20_000 })
   }
-  // 所有畫面 is the screen index over the current page, not a page of its own.
   await side(page).getByRole('button', { name: /^所有畫面/ }).click()
   await expect(page.getByRole('button', { name: '關閉畫面索引' })).toBeVisible()
   await page.keyboard.press('Escape')

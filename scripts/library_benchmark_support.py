@@ -19,9 +19,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from library_benchmark import FIXTURES, _norm, doc_text, equivalents, load, origins  # noqa: E402
+from library_benchmark import FIXTURES, _norm, doc_text, equivalents, load, origins
 
-# Reviewed by hand on 2026-10-30: the number matches in another sense ("20-litre", "12 到 16 小時").
 REJECTED = {
     ("Q04", "D015"), ("Q04", "D017"), ("Q06", "D083"), ("Q08", "D054"), ("Q08", "D084"), ("Q14", "D051"),
     ("Q19", "D031"), ("Q20", "D003"), ("Q20", "D005"), ("Q20", "D091"), ("Q24", "D058"), ("Q30", "D056"),
@@ -31,7 +30,7 @@ SENTENCE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]|\.(?=\s|$))?")
 
 
 def _hit(alt: str, text: str) -> bool:
-    if re.fullmatch(r"[\d.,:%]+", alt):  # a number must not match inside a longer number
+    if re.fullmatch(r"[\d.,:%]+", alt):
         return re.search(rf"(?<![\d.]){re.escape(alt)}(?![\d])", text) is not None
     return alt.casefold() in text.casefold()
 
@@ -80,9 +79,9 @@ def write(found: dict[str, list[dict[str, str]]]) -> None:
         start = lines.index(f"  - id: {qid}")
         at = next(i for i in range(start, len(lines)) if lines[i].startswith("    support:"))
         items = [f"{{doc: {r['doc']}, quote: {json.dumps(r['quote'], ensure_ascii=False)}}}" for r in rows]
-        if lines[at].rstrip().endswith("]"):  # flow list on one line
+        if lines[at].rstrip().endswith("]"):
             lines[at] = lines[at].rstrip()[:-1] + ", " + ", ".join(items) + "]"
-        else:  # block list: add after its last item
+        else:
             end = at + 1
             while lines[end].startswith("      - "):
                 end += 1

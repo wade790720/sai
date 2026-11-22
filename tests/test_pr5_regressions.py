@@ -5,7 +5,7 @@ import pytest
 
 from sai.runtime import citations, world_reset
 from sai.runtime.personal_context import PersonalContextStore
-from tests.test_world_001e1 import stores, service  # noqa: F401
+from tests.test_world_001e1 import stores, service
 from tests.test_reset_context_workspace import _core, _serve
 from tests.test_runtime_settings_002 import _post
 
@@ -58,7 +58,6 @@ def test_create_serializes_with_replace_and_reload(stores, service, monkeypatch,
             racer = threading.Thread(target=write, daemon=True)
             racers.append(racer)
             racer.start()
-            # We are after reset's reads and before replacement, holding _write.
             assert attempted.wait(3), f"writer bypassed the shared write lock: {errors!r}"
             assert not finished.wait(0.05), "write completed inside replace window"
         real_replace(path, text)

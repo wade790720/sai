@@ -29,7 +29,6 @@ def _nfkc(ch):
     return unicodedata.normalize("NFKC", ch).lower()
 
 
-# -- 1. fail closed: every character with a Unicode numeric value ------------------------------------------
 
 NUMERIC = [chr(cp) for cp in range(0x30, sys.maxunicode + 1)
            if not 0xD800 <= cp <= 0xDFFF and unicodedata.numeric(chr(cp), None) is not None]
@@ -51,14 +50,12 @@ def test_a_numeric_character_never_gives_false_support_or_a_merge(ch):
 
 
 def test_an_unread_numeric_character_fails_closed():
-    # Ⅲ has a numeric value, but NFKC makes it the letters iii, which no span reads.
     assert numbers.stray("Chapter Ⅲ ends here") == ["Ⅲ"]
     assert numbers.missing("Chapter Ⅲ ends here", "Chapter Ⅲ ends here") == ["unread numeral Ⅲ"]
     assert not numbers.values_equal("Chapter Ⅲ ends", "Chapter ends")
     assert numbers.stray("abc 12 units") == [] and numbers.missing("12 units", "12 units") == []
 
 
-# -- 2. to 5. -----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("source,claim,quote", [
     ("The dose was 5 µg daily.", "The dose was 5 µL daily.", "The dose was 5 µg daily"),
@@ -80,13 +77,12 @@ def test_different_number_text_is_not_supported(source, claim, quote):
     ("fell to –5°C", ["–5°c"]), ("10 – 20 people", ["10–20people"]), ("5 µg daily", ["5μgdaily"]),
     ("5ドル", ["5ドル"]), ("5달러", ["5달러"]), ("5 Ω", ["5ω"]),
     ("a million users", ["amillionusers"]), ("one and a half million", ["oneandahalfmillion"]),
-    ("a cup", []),  # "a" counts only before a scale word
+    ("a cup", []),
 ])
 def test_round10_spans(text, expected):
     assert numbers.tokens(text) == expected
 
 
-# -- 6. concept names -----------------------------------------------------------------------------------------
 
 def test_concepts_with_different_numbers_in_the_name_never_merge():
     concepts = [{"id": "w0.k1", "name": "Tier 2 discount", "definition": "A discount for large buyers.",

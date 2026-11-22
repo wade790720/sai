@@ -1,4 +1,3 @@
-/* Settings, first run and the startup page of the V4 home (worker W3). */
 
 .sn-set-page,
 .sn-set-first,
@@ -7,7 +6,6 @@
   font-family: var(--sai-font);
 }
 
-/* The settings page draws its controls with the shared components; these rules are first run's and the startup page's. */
 .sn-set-startup button {
   font: inherit;
   font-size: var(--sai-fs-12-5);
@@ -26,7 +24,6 @@
   outline-offset: var(--sai-focus-offset);
 }
 
-/* Settings page: clear of the fixed top bar (~70px) and the left dock (~60px). Content starts at --sai-page-left (T-7). */
 .sn-set-page {
   position: fixed;
   inset: 70px 0 0 60px;
@@ -65,7 +62,6 @@
   color: var(--sai-text-secondary);
 }
 
-/* A quiet link under a block (the shared Link): only its place and size. */
 .sn-set-link {
   margin-top: var(--sai-space-18);
   font-size: var(--sai-fs-12);
@@ -126,15 +122,12 @@
   letter-spacing: 0.1em;
 }
 
-/* The web-search key belongs to the 網路搜尋 row above: no divider right under its description,
-   so the line does not hug the text; name and dots left, buttons right. */
 .sn-set-switches .sn-set-key {
   grid-template-columns: minmax(0, 1fr);
   padding: var(--sai-space-4) 0 var(--sai-space-12);
   border-top: 0;
 }
 
-/* The download button follows the path field (or the file lists); it needs its own row space. */
 .sn-set-archive__download {
   margin-top: var(--sai-space-12);
 }
@@ -144,12 +137,10 @@
   white-space: nowrap;
 }
 
-/* Browser extension pairing (M5) */
 .sn-set-ext .sn-set-key {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-/* Google Drive files (LIVING-002B): name, state, Activate */
 .sn-set-drive {
   list-style: none;
   margin: var(--sai-space-6) 0 0;
@@ -205,7 +196,6 @@
   justify-self: start;
 }
 
-/* Outbound switches (shared by Settings and first run) */
 .sn-set-row {
   display: flex;
   align-items: center;
@@ -241,11 +231,9 @@
   color: var(--sai-sem-attention);
 }
 
-/* First run */
 .sn-set-modal {
   position: fixed;
   inset: 0;
-  /* Above the top bar and dock (20), below the toast (30) so save notices stay visible. */
   z-index: 28;
   display: grid;
   place-items: center;
@@ -366,7 +354,6 @@
   margin-top: var(--sai-space-4);
 }
 
-/* The single question's Select sits where the choices did. */
 .sn-set-first__group > .sai-listbox {
   margin-top: var(--sai-space-4);
 }
@@ -395,15 +382,12 @@
   flex: 1;
 }
 
-/* A dropdown at the end of a row keeps a readable width. */
 .sn-set-row .sai-listbox,
 .sn-set-row .sai-select {
   flex: none;
   min-width: 180px;
 }
 
-/* The 開發 section's dropdown still has the look from before the shared controls; here it is clear and
-   rounded like the page's other controls, so it reads in both themes. It goes when that dropdown is converted. */
 .sn-set-row .sai-picker__trigger {
   padding: var(--sai-space-8) var(--sai-space-10);
   border-radius: var(--sai-radius-9);
@@ -419,7 +403,6 @@
   margin-top: var(--sai-space-18);
 }
 
-/* Startup page (Sai not answering) */
 .sn-set-startup {
   position: fixed;
   inset: 0;
@@ -434,7 +417,6 @@
   text-align: center;
 }
 
-/* The real Sai Core; the canvas is wider than the sphere, which reads at about 64px. */
 .sn-set-startup .sn-set-core {
   flex: none;
   width: 140px !important;
@@ -466,7 +448,6 @@
 }
 
 @media (max-width: 640px) {
-  /* The dock moves to the bottom on phones. */
   .sn-set-page { inset: 70px 0 72px 0; }
 }
 

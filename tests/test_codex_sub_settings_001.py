@@ -88,12 +88,11 @@ def make_router(monkeypatch, flag=None):
     return ModelRouter(config={"providers": {}, "routing_rules": {"default": ["mock"]}})
 
 
-# --- provider -------------------------------------------------------------
 
 
 def test_login_runs_once_and_the_result_shows_at_once(fake_cli):
     p = CodexCliProvider()
-    assert p.login_state() is LoginState.SIGNED_OUT  # cached for 60 s
+    assert p.login_state() is LoginState.SIGNED_OUT
     assert p.start_login() == "started"
     assert p.login_in_progress
     assert p.start_login() == "running"
@@ -102,8 +101,8 @@ def test_login_runs_once_and_the_result_shows_at_once(fake_cli):
 
     (fake_cli / "release").write_text("")
     assert wait_until(lambda: not p.login_in_progress)
-    assert p.login_state() is LoginState.SIGNED_IN  # no refresh: the cache is skipped
-    assert p._login_proc is None  # the finished process was seen once, then dropped
+    assert p.login_state() is LoginState.SIGNED_IN
+    assert p._login_proc is None
 
 
 def test_start_login_without_cli_says_not_found(monkeypatch):
@@ -122,7 +121,6 @@ def test_logout_calls_the_cli_and_drops_the_cache(fake_cli):
     assert p.login_state() is LoginState.SIGNED_OUT
 
 
-# --- control view ---------------------------------------------------------
 
 
 def test_card_shape_and_no_secrets(fake_cli, monkeypatch):
@@ -150,7 +148,6 @@ def test_no_card_when_the_flag_is_zero(monkeypatch):
     assert "codex_subscription" not in ids
 
 
-# --- server ---------------------------------------------------------------
 
 
 def _post(url: str, body: dict | None = None) -> tuple[int, dict]:
@@ -187,7 +184,7 @@ def serve(monkeypatch):
 
 def test_login_and_logout_endpoints(fake_cli, monkeypatch, serve):
     base = serve(make_router(monkeypatch))
-    status, body = _post(f"{base}/v1/providers/codex_subscription/login")  # empty body
+    status, body = _post(f"{base}/v1/providers/codex_subscription/login")
     assert status == 200 and body["ok"] is True and body["login"] == "started"
     assert body["providers"][0]["login"]["in_progress"] is True
     assert _post(f"{base}/v1/providers/codex_subscription/login", {})[1]["login"] == "running"
@@ -222,7 +219,6 @@ def test_settings_switch_turns_it_on(fake_cli, monkeypatch, serve):
     assert not router.route_disabled("codex_subscription")
 
 
-# --- drawer model (CODEX-SUB-DRAWER-001) ------------------------------------
 
 
 def test_build_command_names_the_model_only_when_chosen():
@@ -243,7 +239,7 @@ def test_saved_model_reaches_codex_exec_and_empty_clears_it(fake_cli, monkeypatc
     assert "-m gpt-a" in calls(fake_cli)[-1]
 
     status, _ = _post(f"{base}/v1/providers/codex_subscription/settings", {"model": "", "check": False})
-    assert status == 200 and codex.model == ""  # back to Codex's own default
+    assert status == 200 and codex.model == ""
     assert "model" not in router.settings.get("codex_subscription")
     codex.generate("hi")
     assert calls(fake_cli)[-1].startswith("exec") and "-m" not in calls(fake_cli)[-1].split()

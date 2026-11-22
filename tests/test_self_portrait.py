@@ -58,12 +58,10 @@ class _Stub(MockProvider):
 
 
 def codes(prompt: str) -> dict[str, str]:
-    """{code: text} of every coded line the prompt showed."""
     return {c: t for c, t in re.findall(r"^\s*\[([cgmps]\d+)\] (.+)$", prompt, re.M)}
 
 
 def messages_read(prompt: str) -> list[str]:
-    """The numbers of the 新訊息NN messages the prompt showed as conversation input."""
     return [m.group(1) for c, t in codes(prompt).items() if c.startswith("m") and (m := re.search(r"新訊息(\d\d)", t))]
 
 
@@ -72,7 +70,6 @@ def code_for(prompt: str, needle: str) -> str:
 
 
 def reply_citing(*needles: str, heading: str = "工作", extra: Optional[list] = None) -> Callable[[str], str]:
-    """A reply with one sentence per needle, each citing the input whose text holds it."""
     def build(prompt: str) -> str:
         sentences = [{"text": f"關於{n}的一句。", "cites": [code_for(prompt, n)]} for n in needles]
         return json.dumps({"title": "Sai 認識的你", "sections": [
@@ -132,7 +129,6 @@ def sentences(core: SaiCore) -> list[dict]:
 
 
 def age_runs(core: SaiCore, hours: float) -> None:
-    """Move the service's clock forward instead of waiting."""
     real = datetime.now(timezone.utc)
     core.portrait.now = lambda: real + timedelta(hours=hours)
 
@@ -144,9 +140,6 @@ def tick(core: SaiCore) -> None:
 
 def answer(core: SaiCore, section_id: str, data: dict[str, Any]) -> PortraitVersion:
     return answer_proposal(core, WS, section_id, data)
-
-
-# --- the switch, the 24-hour rule and unchanged inputs ------------------------------------
 
 
 def test_switch_off_calls_no_model(stores):
@@ -209,11 +202,11 @@ def test_a_failure_cools_down_for_an_hour_only(stores):
     run(core, "open")
     assert latest(core) is None and core.portrait.store.runs(WS)[-1].outcome == "invalid_reply"
     tick(core)
-    assert len(stub.prompts) == 1  # inside the cooldown
+    assert len(stub.prompts) == 1
     age_runs(core, 2)
     stub.reply = reply_citing("沉澱")
     tick(core)
-    assert len(stub.prompts) == 2 and latest(core).version == 1  # the 24-hour rule counts written runs only
+    assert len(stub.prompts) == 2 and latest(core).version == 1
 
 
 def test_first_open_writes_only_when_there_is_no_article(stores):
@@ -254,9 +247,6 @@ def test_switching_language_does_not_rewrite(stores):
     run(core, "open", "zh-TW")
     assert run(core, "button", "en") == {"started": False, "reason": "unchanged"}
     assert latest(core).locale == "zh-TW" and len(stub.prompts) == 1
-
-
-# --- checking the reply ---------------------------------------------------------------------
 
 
 def test_sentences_without_a_valid_cite_are_dropped_and_counted(stores):
@@ -369,9 +359,6 @@ def test_kept_sentences_keep_their_cites(stores):
     assert sec.id == old.id and sec.sentences[0] == old.sentences[0] and sec.rev == old.rev + 1
 
 
-# --- the person's edits ----------------------------------------------------------------------
-
-
 def _two_sections(prompt: str) -> str:
     return json.dumps({"title": "t", "sections": [
         {"id": None, "heading": "工作", "sentences": [{"text": "工作句。", "cites": [code_for(prompt, "沉澱")]}]},
@@ -389,7 +376,7 @@ def test_an_edited_section_is_never_rewritten_and_a_proposal_needs_propose(store
     edited = edit_section(core.portrait.store, WS, work.id, {"heading": "我的工作", "text": "我自己寫的。",
                                                                "base_rev": work.rev})
     assert edited.sections[0].author == AUTHOR_USER and edited.kind == "USER_EDIT"
-    assert len(stores["personal_context"].raw_rows()) == items_before  # no item or claim changes
+    assert len(stores["personal_context"].raw_rows()) == items_before
 
     def rewrite(propose: bool) -> Callable[[str], str]:
         def build(prompt: str) -> str:
@@ -406,7 +393,7 @@ def test_an_edited_section_is_never_rewritten_and_a_proposal_needs_propose(store
     run(core)
     sec = latest(core).section(work.id)
     assert (sec.text, sec.author, sec.proposal) == ("我自己寫的。", AUTHOR_USER, None)
-    assert latest(core).sections[0].id == work.id  # it keeps its place
+    assert latest(core).sections[0].id == work.id
 
     item(stores, "新事二", "又一件")
     stub.reply = rewrite(True)
@@ -417,7 +404,6 @@ def test_an_edited_section_is_never_rewritten_and_a_proposal_needs_propose(store
 
     dismissed = answer(core, work.id, {"action": "dismiss", "base_rev": sec.rev})
     assert dismissed.kind == "PROPOSAL_DISMISSED" and dismissed.section(work.id).proposal is None
-    # The same inputs do not bring the same proposal back.
     item(stores, "新事三", "再一件")
     run(core)
     assert latest(core).section(work.id).proposal is None
@@ -451,7 +437,6 @@ def test_an_edit_from_an_old_rev_is_refused_only_for_that_section(stores):
     with pytest.raises(PortraitError) as err:
         edit_section(core.portrait.store, WS, work.id, {"text": "二", "base_rev": work.rev})
     assert (err.value.status, err.value.extra["current_rev"]) == (409, work.rev + 1)
-    # Another section with its own rev still saves.
     assert edit_section(core.portrait.store, WS, life.id, {"text": "三", "base_rev": life.rev}).section(life.id).text == "三"
     with pytest.raises(PortraitError) as err:
         edit_section(core.portrait.store, WS, life.id, {"text": "長" * (USER_SECTION_CHARS + 1), "base_rev": life.rev + 1})
@@ -471,7 +456,6 @@ def test_an_edit_during_a_run_stays_the_persons(stores):
         {"id": None, "heading": "生活", "sentences": [{"text": "生活句。", "cites": [code_for(p, "早起")]}]}]},
         ensure_ascii=False)
     core.portrait.refresh("button", "zh-TW")
-    # The run holds no lock the edit needs, and a second run is refused while it waits.
     edit_section(core.portrait.store, WS, work.id, {"text": "我寫的。", "base_rev": work.rev})
     with pytest.raises(PortraitError) as err:
         core.portrait.refresh("button", "zh-TW")
@@ -482,9 +466,6 @@ def test_an_edit_during_a_run_stays_the_persons(stores):
     assert (sec.author, sec.text) == (AUTHOR_USER, "我寫的。") and latest(core).kind == "SAI_RUN"
 
 
-# --- deleted chats and the cursor --------------------------------------------------------------
-
-
 def test_deleting_a_chat_hides_its_sentences_at_once_and_rewrites_later(stores):
     thread, _ = say(stores, "我最近在學陶藝")
     item(stores, "沉澱", "決策前需要時間沉澱")
@@ -493,7 +474,7 @@ def test_deleting_a_chat_hides_its_sentences_at_once_and_rewrites_later(stores):
     assert len(sentences(core)) == 2
     core.delete_thread(thread.id)
     assert [s["text"] for s in sentences(core)] == ["關於沉澱的一句。"]
-    from sai.runtime.context import ContextAssembler  # noqa: F401 — the same check feeds the chat digest
+    from sai.runtime.context import ContextAssembler
     from sai.runtime.self_portrait import context_block
 
     block, _ = context_block(core, WS, latest(core))
@@ -518,7 +499,6 @@ def test_the_cursor_reads_only_new_messages_within_the_budget(stores):
     thread, first = say(stores, "第一則，學陶藝")
     core, stub = make_core(stores, reply_citing("陶藝"))
     run(core)
-    # Same-second messages after the cursor are read once each, oldest first, up to the budget.
     for n in range(14):
         conv.append_message(thread_id=thread.id, role="USER", content=f"新訊息{n:02d}" + "字" * 990, workspace_id=WS)
     stub.reply = reply_citing("新訊息00")
@@ -545,9 +525,6 @@ def test_the_first_version_reads_the_newest_messages_only(stores):
     assert "最舊的一則" not in prompt and "較新13" in prompt and "較新00" not in prompt
 
 
-# --- tenants, deletion and old rows -------------------------------------------------------------
-
-
 def test_tenants_never_read_each_other(stores):
     foreign = item(stores, "別人的", "另一個 Workspace 的事", ws=OTHER)
     item(stores, "沉澱", "決策前需要時間沉澱")
@@ -559,7 +536,6 @@ def test_tenants_never_read_each_other(stores):
     run(core_b)
     files = core_a.portrait.store.tenant_files(WS)
     assert all(json.loads(line)["tenant_id"] == WS for line in files["portrait"].read_text("utf-8").splitlines())
-    # A pc cite counts only inside its own tenant.
     v = latest(core_b)
     forged = PortraitVersion(**{**v.__dict__, "tenant_id": WS, "id": "por_forged00000", "version": 9})
     core_a.portrait.store.append_version(forged)
@@ -639,7 +615,6 @@ def test_http_routes(stores, monkeypatch):
         assert status == 200 and body["portrait_enabled"] is False and body["reading_enabled"] is True
         status, body = _call("POST", f"{base}/v1/self/portrait/refresh", {"trigger": "button"})
         assert (status, body["error"]) == (409, "portrait_off")
-        # A write from a foreign page is refused before anything runs.
         status, _ = _call("POST", f"{base}/v1/self/portrait/refresh", {"trigger": "button"}, origin="https://evil.example")
         assert status == 403
     finally:
@@ -665,9 +640,6 @@ def test_the_article_never_reaches_growth_or_world(stores):
     assert (len(stores["personal_context"].raw_rows()), core.growth.candidates.stats()) == before
 
 
-# --- review round: replies with nothing left, wrong types, stale proposals, files, the switch ----
-
-
 def _propose_for(section_id: str, needle: str, text: str = "Sai 的新寫法。") -> Callable[[str], str]:
     def build(prompt: str) -> str:
         return json.dumps({"title": "t", "sections": [
@@ -678,8 +650,6 @@ def _propose_for(section_id: str, needle: str, text: str = "Sai 的新寫法。"
 
 def _edited_with_proposal(stores: dict[str, Any], needle: str,
                           new_input: Callable[[], Any] = lambda: None) -> tuple[SaiCore, _Stub, str]:
-    """An article whose first section the person rewrote, then a run that proposes new text for it citing `needle`
-    and writes a Sai section 「生活」. `new_input` adds what that run reads besides one new item."""
     core, stub = make_core(stores, _two_sections)
     run(core)
     work = latest(core).sections[0]
@@ -786,8 +756,8 @@ def test_a_dismissed_proposal_returns_when_its_input_or_its_text_changes(stores)
     answer(core, work_id, {"action": "dismiss", "base_rev": latest(core).section(work_id).rev})
     item(stores, "新事二", "又一件")
     run(core)
-    assert latest(core).section(work_id).proposal is None  # the same text on the same inputs stays dismissed
-    stores["personal_context"].confirm(guess.id)  # the same item id, its content changed
+    assert latest(core).section(work_id).proposal is None
+    stores["personal_context"].confirm(guess.id)
     run(core)
     assert latest(core).section(work_id).proposal is not None
     answer(core, work_id, {"action": "dismiss", "base_rev": latest(core).section(work_id).rev})
@@ -819,7 +789,6 @@ def test_cite_markers_of_every_form_are_stripped(stores):
 def test_a_tenant_id_with_dots_never_shares_a_file_with_another_tenant(stores):
     store = stores["portrait"]
     assert set(store.tenant_files("a").values()).isdisjoint(store.tenant_files("a.runs").values())
-    # The first run-log name is still read, and a reset of "a" leaves the version file of "a.runs" alone.
     legacy = store.directory().resolve() / "a.runs.jsonl"
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_text(json.dumps({"schema_version": 1, "tenant_id": "a", "trigger": "button",

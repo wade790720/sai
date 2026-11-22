@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-12-sai-ux\`
 
-# SAI-UX-003 — source handoff
+# SAI-UX-003: source handoff
 
 2026-10-13, Asia/Taipei. Internal source verification only; browser evidence and final Executor Report belong to the root executor. This is not Done or FINAL PASS.
 
@@ -35,7 +35,7 @@ Stable selectors: `data-testid=contextual-hud`, `hud-summary`, `hud-timeline`, `
 
 Required browser follow-up: desktop/mobile zh-TW/en, keyboard/Escape/focus return, reduced motion, success/fallback/answer failure, background queue/run/success/failure, partial/missing history, zero vs unknown, failed read/recovery, and optional 3D truth parity. MOCK fixtures must be explicitly labelled; real Runtime evidence must come from the isolated process. No browser or product acceptance is claimed in this source report.
 
-## Source review repair — refresh and terminal-only history
+## Source review repair: refresh and terminal-only history
 
 Root review found two material issues after the initial handoff: refreshing an expanded restored trace collapsed its panel and unmounted the focused Refresh button; a terminal-only trace with no module steps was labelled as waiting. Fixed by preserving disclosure state during fact refresh (and respecting a close made while that read is pending), prioritizing proven terminal outcome in the primary summary, and giving existing traces without steps a factual "No detailed step records available" expanded message. A new turn with no trace still waits neutrally for evidence.
 

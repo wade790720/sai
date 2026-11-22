@@ -21,8 +21,6 @@ from sai.models.schema import ModelResponse
 
 
 class Probe:
-    """Counts checks in flight, overall and per provider."""
-
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.now = self.peak = self.per_peak = 0
@@ -63,7 +61,7 @@ class Fake:
             self.probe.enter(self.name)
             time.sleep(0.02)
             self.probe.leave(self.name)
-        if model in self.bad:  # e.g. an embedding model: not a chat model
+        if model in self.bad:
             return ModelResponse(text="", provider=self.name, model=model, status="error",
                                  error="does not support chat", error_code="INVALID_REQUEST")
         return ModelResponse(text="ok", provider=self.name, model=model)
@@ -103,11 +101,10 @@ def test_every_model_of_enabled_providers_is_checked_and_disabled_ones_are_not(t
     router.settings.update("openai", enabled=False)
     router.settings.update("codex_subscription", enabled=False)
     sweep.run()
-    assert qwen.calls[0] == "qwen-plus"  # the current model first
+    assert qwen.calls[0] == "qwen-plus"
     assert sorted(qwen.calls) == ["qwen-max", "qwen-plus", "text-embedding-v3"]
     assert openai.calls == [] and kimi.calls == [] and codex.calls == []
     assert router.providers["mock"].calls == []
-    # A model that cannot chat is unusable, never a success.
     emb = router.health.get("qwen", "text-embedding-v3")
     assert emb.last_success_at is None and emb.health(router.health._clock()) != "AVAILABLE"
     assert sweep.state()["running"] is False and sweep.state()["checking"] == {}
@@ -131,7 +128,7 @@ def test_fresh_success_is_skipped_and_old_failure_is_rechecked(tmp_path):
     qwen.calls.clear()
     clock.t += FAILURE_FRESH_S - 1
     sweep.run()
-    assert qwen.calls == []  # failure under 30 min, success under 6 h
+    assert qwen.calls == []
 
     clock.t += 2
     sweep.run()
@@ -161,11 +158,11 @@ def test_a_running_round_does_not_start_a_second_one(tmp_path):
     assert sweep.start() is True
     _wait(lambda: sweep.state()["checking"])
     assert sweep.state()["running"] is True
-    assert sweep.state()["checking"] == {"qwen": ["a", "b"]}  # the picker shows 檢查中 for these
+    assert sweep.state()["checking"] == {"qwen": ["a", "b"]}
     assert sweep.start() is False
     gate.set()
     _wait(lambda: not sweep.state()["running"])
-    assert sorted(qwen.calls) == ["a", "b"]  # once each: no second round
+    assert sorted(qwen.calls) == ["a", "b"]
 
 
 def test_check_all_endpoint_starts_once(monkeypatch, tmp_path):
@@ -201,7 +198,7 @@ def test_local_model_never_connected_is_hidden_and_not_routed(tmp_path):
     qwen = Fake("qwen", "qwen-plus", ["qwen-plus"])
     router, sweep = _setup(tmp_path, Clock(), {"local_openai_compatible": local, "qwen": qwen})
     sweep.run()
-    assert local.calls == []  # not running: no failure rows either
+    assert local.calls == []
     ids = [c["id"] for c in control_view(router)["providers"]]
     assert "local_openai_compatible" not in ids and "qwen" in ids
     chain = router._fallback_chain(provider=None, task_type="default", capability=None,
@@ -209,7 +206,6 @@ def test_local_model_never_connected_is_hidden_and_not_routed(tmp_path):
                                    complexity="low")
     assert "local_openai_compatible" not in chain
 
-    # First answer: it appears, and stays after Ollama stops.
     local.up = True
     sweep.run()
     assert local.calls == ["qwen2.5:7b"]

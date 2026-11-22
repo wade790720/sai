@@ -1,28 +1,10 @@
 """Persistent, user-visible conversation transcript (PHASE2-FOUNDATION-001).
 
-Four things are deliberately kept apart, and conflating any two of them has
-been a recurring source of bugs:
-
-  ConversationThread/Message (this module)
-      What the user and Sai actually said. Persistent, user-visible, can grow
-      without bound. This is a transcript, not model context.
-
-  ConversationSession (sai.runtime.session)
-      The bounded slice of recent turns handed to the model. In-memory only,
-      resets on restart, reconstructed from a thread when one is reopened.
-
-  RuntimeEvent history (sai.runtime.stream)
-      What execution did. Structural facts only — it deliberately never
-      stored prompt/response bodies, so the transcript cannot be derived
-      from it.
-
-  MemoryRecord (sai.runtime.memory)
-      What Sai chose to preserve as reusable experience (CASE/PATTERN/
-      PROCEDURE). Outlives any single conversation.
-
-An assistant message carries the `run_id` of the run that produced it, which
-is the bridge from a visible message to its cognitive provenance. Hidden
-chain-of-thought is never stored here.
+This is what the user and Sai said, not model context. ConversationSession
+holds the bounded slice the model sees, RuntimeEvent history holds execution
+facts without prompt or response bodies, and MemoryRecord holds what Sai keeps
+as experience. An assistant message carries the `run_id` of the run that
+produced it. Hidden chain-of-thought is never stored here.
 """
 
 from __future__ import annotations
@@ -61,9 +43,6 @@ def new_message_id() -> str:
 class ThreadStatus(str, Enum):
     ACTIVE = "ACTIVE"
     ARCHIVED = "ARCHIVED"
-    # ponytail: delete is a tombstone, not a purge — the store is append-only
-    # and a thread's run_ids may still be cited by learned memory. The rows
-    # stay on disk until a compaction pass exists; nothing can reach them.
     DELETED = "DELETED"
 
 
@@ -94,7 +73,6 @@ class ConversationMessage:
     role: str = MessageRole.USER.value
     content: str = ""
     created_at: str = field(default_factory=_utcnow)
-    # Present on assistant messages — the bridge to run_summary provenance.
     run_id: Optional[str] = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -139,7 +117,7 @@ def _row_to_thread(row: dict[str, Any]) -> Optional[ConversationThread]:
             status=str(row["status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
@@ -157,16 +135,15 @@ def _row_to_message(row: dict[str, Any]) -> Optional[ConversationMessage]:
             run_id=row.get("run_id"),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
 class ConversationStore:
-    """Append-oriented JSONL store for threads + messages.
+    """Append-only JSONL store for threads and messages.
 
-    Threads are event-sourced the same way PersonalContext is — "current
-    state" is the latest row for an id, and an update appends rather than
-    rewriting. Messages are pure appends; a transcript is never edited.
+    A thread's current state is its latest row, and an update appends a row.
+    Messages are only appended; a transcript is never edited.
     """
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
@@ -177,8 +154,8 @@ class ConversationStore:
         self._thread_order: list[str] = []
         self._messages: dict[str, ConversationMessage] = {}
         self._by_thread: dict[str, list[str]] = defaultdict(list)
-        # RUNTIME-DURABILITY-001: (workspace, client_turn_id) -> the messages of
-        # that logical turn, rebuilt from the transcript itself on load.
+        # RUNTIME-DURABILITY-001: maps (workspace, client_turn_id) to that turn's
+        # message ids, rebuilt from the transcript on load.
         self._by_turn: dict[tuple[str, str], list[str]] = defaultdict(list)
         self._load_stats = {"threads": 0, "messages": 0, "skipped_lines": 0}
         if self._persist:
@@ -210,19 +187,17 @@ class ConversationStore:
                     continue
                 if thread.id not in self._threads:
                     self._thread_order.append(thread.id)
-                self._threads[thread.id] = thread  # latest row wins
+                self._threads[thread.id] = thread
             for row in message_rows:
                 message = _row_to_message(row)
                 if message is None:
                     skipped += 1
                     continue
                 if message.id in self._messages:
-                    continue  # idempotent reload
+                    continue
                 self._messages[message.id] = message
                 self._by_thread[message.thread_id].append(message.id)
                 self._index_turn(message)
-            # Additions to a message's metadata that an earlier version wrote to their own
-            # file (the removed 跟我有關嗎 button). Nothing writes them now; old rows still load.
             note_rows, n_stats = read_jsonl_safe(self._annotations_file())
             for row in note_rows:
                 message = self._messages.get(str(row.get("message_id")))
@@ -230,7 +205,7 @@ class ConversationStore:
                     skipped += 1
                     continue
                 if message is None or message.workspace_id != row.get("workspace_id"):
-                    continue  # its message was purged (scripts/purge_records.py): nothing to annotate
+                    continue
                 self._messages[message.id] = replace(message, metadata={**message.metadata, **row["metadata"]})
             skipped += n_stats["skipped_lines"]
             self._load_stats = {
@@ -245,15 +220,13 @@ class ConversationStore:
         try:
             line = json.dumps(payload, ensure_ascii=False, default=str)
             append_jsonl_line(path, line)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise PersistenceError(
                 subsystem="conversation_store",
                 operation=operation,
                 path_category="conversations",
                 cause=exc,
             ) from exc
-
-    # --- threads --------------------------------------------------------
 
     def create_thread(
         self,
@@ -285,7 +258,7 @@ class ConversationStore:
         status: Optional[str] = None,
         limit: int = 50,
     ) -> list[ConversationThread]:
-        """Most recently updated first — what a history sidebar wants."""
+        """Most recently updated first."""
         with self._lock:
             threads = list(self._threads.values())
         if workspace_id:
@@ -293,7 +266,6 @@ class ConversationStore:
         if status:
             threads = [t for t in threads if t.status == status]
         else:
-            # A deleted thread is never listed, even when no filter is asked for.
             threads = [t for t in threads if t.status != ThreadStatus.DELETED.value]
         threads.sort(key=lambda t: t.updated_at, reverse=True)
         return threads[:limit]
@@ -319,8 +291,6 @@ class ConversationStore:
         with self._lock:
             self._threads[thread_id] = updated
         return updated
-
-    # --- messages -------------------------------------------------------
 
     def append_message(
         self,
@@ -390,11 +360,11 @@ class ConversationStore:
             threads = dict(self._threads)
         live = [m for m in messages if (t := threads.get(m.thread_id)) is not None
                 and t.workspace_id == workspace_id and t.status != ThreadStatus.DELETED.value]
-        live.sort(key=lambda m: m.created_at)  # stable: one second keeps the order of arrival
+        live.sort(key=lambda m: m.created_at)
         return live
 
     def all_messages(self, workspace_id: str) -> list[ConversationMessage]:
-        """Every stored message of one Workspace, deleted threads included (M6b north star)."""
+        """Every stored message of one Workspace, deleted threads included (M6b)."""
         with self._lock:
             return [m for m in self._messages.values() if m.workspace_id == workspace_id]
 

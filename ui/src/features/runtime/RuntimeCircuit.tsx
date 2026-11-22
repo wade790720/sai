@@ -7,7 +7,6 @@ import type { RuntimeCircuitState } from './useRuntimeCircuit'
 import type { RuntimeTrace, TraceStep } from './runtimeTrace'
 import './runtimeCircuit.css'
 
-/** One recorded turn, progressively disclosed. The DOM timeline is the factual surface. */
 export function RuntimeCircuit({ state }: { state: RuntimeCircuitState }) {
   const { t } = useTranslation(['home', 'board'])
   const panelId = useId()

@@ -1,5 +1,3 @@
-"""Perception facade → structured WorldState."""
-
 from __future__ import annotations
 
 from typing import Optional
@@ -30,7 +28,6 @@ def build_world_state(
     process_limit: int = 120,
     universe_hint: Optional[str] = None,
 ) -> WorldState:
-    """Sense → structured WorldState (no raw dump to Universes)."""
     win = get_active_window()
     processes: list[str] = []
     if include_processes:
@@ -43,7 +40,6 @@ def build_world_state(
     title = win.title or ""
     active_app = _app_from_process(process_name, title)
 
-    # Temporary universe for interruptibility heuristic; router will overwrite
     universe = universe_hint or "general"
     interruptibility = infer_interruptibility(active_app, universe)
 

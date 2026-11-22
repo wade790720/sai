@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003D — backend seams for the attachment composer.
+"""RUNTIME-CHAT-003D: backend seams for the attachment composer.
 
 Image-egress consent is enforced by the runtime (not a decorative checkbox),
 the pre-send receipt discloses both flows (image pixels -> vision route;
@@ -36,9 +36,6 @@ def image_events(core, run_id):
             if str(getattr(e.event_type, "value", e.event_type)).startswith("image.extract")]
 
 
-# -- consent is enforced, fail closed ----------------------------------------------------------
-
-
 def test_18_no_consent_no_egress(tmp_path: Path) -> None:
     fake = FakeVision()
     core = isolated_core(tmp_path, vision=fake)
@@ -53,7 +50,7 @@ def test_21_consent_for_an_older_route_does_not_cover_a_new_one(tmp_path: Path) 
     fake = FakeVision()
     core = isolated_core(tmp_path, vision=fake)
     rec = up(core.attachments, image(), "s.png")
-    stale = [{"provider": "fakevis", "model": "see-0", "egress_host": "fakevis.vision.example"}]  # model changed
+    stale = [{"provider": "fakevis", "model": "see-0", "egress_host": "fakevis.vision.example"}]
     resp = send(core, [rec], consent=stale)
     assert resp.metadata["attachment_reads"][0]["failure_code"] == "VISION_ROUTE_CHANGED" and fake.calls == []
     other_host = [{"provider": "fakevis", "model": "see-1", "egress_host": "evil.example"}]
@@ -70,7 +67,7 @@ def test_20_fallback_needs_its_own_approval(tmp_path: Path) -> None:
     only_primary = core.attachments.vision.eligible()[:1]
     resp = send(core, [rec], consent=only_primary)
     r = resp.metadata["attachment_reads"][0]
-    assert r["failure_code"] == "VISION_TIMEOUT" and backup.calls == []  # the second company never saw it
+    assert r["failure_code"] == "VISION_TIMEOUT" and backup.calls == []
     assert ("back", False, "SKIPPED", "NOT_APPROVED") in [
         (a["provider"], a["sent"], a["outcome"], a["error_code"]) for a in r["vision"]["attempts"]]
 
@@ -82,19 +79,16 @@ def test_23_cached_derivation_needs_no_new_egress(tmp_path: Path) -> None:
     first = up(core.attachments, data, "a.png")
     send(core, [first], consent=core.attachments.vision.eligible())
     again = up(core.attachments, data, "b.png")
-    resp = send(core, [again], consent=None)  # nothing leaves the machine: the derivation is reused
+    resp = send(core, [again], consent=None)
     r = resp.metadata["attachment_reads"][0]
     assert r["status"] == "READ" and r["reused"] is True and len(fake.calls) == 1
-
-
-# -- pre-send disclosure of both flows ---------------------------------------------------------
 
 
 def test_19_receipt_discloses_image_route_fallbacks_and_answering_engine(tmp_path: Path, monkeypatch) -> None:
     primary, backup = FakeVision("prim"), FakeVision("back")
     core = isolated_core(tmp_path, vision=primary)
     use_vision(core, primary, backup, allow_fallback=True)
-    monkeypatch.setenv("GROQ_API_KEY", "gsk_fake_for_prediction_only")  # makes groq a configured answer engine
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_fake_for_prediction_only")
     from sai.models.routing import ModelRouter
 
     core.router.providers["groq"] = ModelRouter().providers["groq"]
@@ -105,7 +99,7 @@ def test_19_receipt_discloses_image_route_fallbacks_and_answering_engine(tmp_pat
     ans = receipt["answer_route"]
     assert ans["provider"] == "groq" and ans["egress_host"] == "api.groq.com" and ans["external"] is True
     pdf = up(core.attachments, make_pdf(PAGES), "p.pdf")
-    assert "vision_egress" not in core.attachments.receipt(pdf)  # documents are read locally
+    assert "vision_egress" not in core.attachments.receipt(pdf)
 
 
 def test_22_no_vision_route_is_disclosed_as_none(tmp_path: Path) -> None:
@@ -113,9 +107,6 @@ def test_22_no_vision_route_is_disclosed_as_none(tmp_path: Path) -> None:
     rec = up(core.attachments, image(), "s.png")
     receipt = core.attachments.receipt(rec)
     assert receipt["vision_egress"] is None and receipt["vision_fallbacks"] == []
-
-
-# -- HTTP: consent field and sanitized preview ----------------------------------------------------
 
 
 def _http(base, path, *, method="GET", body=None, origin=ORIGIN, ctype="application/json"):
@@ -151,7 +142,7 @@ def test_24_preview_is_a_sanitized_scoped_derivative(tmp_path: Path) -> None:
         for marker in (b"Exif", b"SecretCam", b"GPS"):
             assert marker not in body
         assert body != raw
-        assert _http(base, f"/v1/attachments/{rec.attachment_id}/preview", origin=None)[0] == 403  # <img> elsewhere
+        assert _http(base, f"/v1/attachments/{rec.attachment_id}/preview", origin=None)[0] == 403
         assert _http(base, f"/v1/attachments/{rec.attachment_id}/preview", origin="https://evil.example")[0] == 403
         pdf = up(core.attachments, make_pdf(PAGES), "p.pdf")
         assert _http(base, f"/v1/attachments/{pdf.attachment_id}/preview")[0] == 415

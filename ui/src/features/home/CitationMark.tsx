@@ -3,13 +3,10 @@ import { useTranslation } from 'react-i18next'
 import type { Citation } from '../../lib/runtimeApi'
 
 /**
- * Compact claim-level citation mark (RUNTIME-CHAT-001 / 001.1).
- *
- * Visually secondary and line-aligned with body text (not a raised math
- * superscript). Click / Enter opens a small source preview. Never shows
- * raw SOURCE | syntax.
+ * Claim-level citation mark (RUNTIME-CHAT-001 / 001.1). It sits on the text
+ * line, not as a superscript; click or Enter opens a source preview. It never
+ * shows raw SOURCE | syntax.
  */
-
 export function CitationMark({
   citation,
   n,
@@ -23,9 +20,7 @@ export function CitationMark({
   const markRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLSpanElement>(null)
   const panelId = useId()
-  // RUNTIME-CHAT-001.1: keep the preview inside whatever clips it (the chat
-  // stream, or the viewport) — a mark near the right edge or the first line
-  // used to push the preview out of sight.
+  // RUNTIME-CHAT-001.1: a mark near the right edge or the first line pushed the preview out of its clipping box.
   const [place, setPlace] = useState<{ dx: number; below: boolean } | null>(null)
   useLayoutEffect(() => {
     const panel = panelRef.current
@@ -36,8 +31,6 @@ export function CitationMark({
     setPlace({ dx, below: r.top < box.top + 8 })
   }, [open])
 
-  // RUNTIME-CHAT-003D a11y: focus enters the preview, Tab stays inside it,
-  // Esc closes it and returns focus to the mark that opened it.
   const close = useCallback((refocus: boolean) => {
     setOpen(false)
     if (refocus) markRef.current?.focus()
@@ -87,16 +80,12 @@ export function CitationMark({
     .filter(Boolean)
     .join(' · ')
 
-  // YouTube without a verified timestamp: open the video URL as-is.
-  // Never invent ?t= from absent provenance.
   const safeUrl =
     url && /^(https?:)/i.test(url) ? url : undefined
 
   return (
     <span className="sai-cite" ref={rootRef}>
-      {/* Not a native button: that is an atomic inline, and CSS allows a line
-          break on both sides of one, so the mark could land alone on the next
-          line (001.1). */}
+      {/* Not a native button: CSS breaks lines around an atomic inline as it does around U+FFFC, so the mark could wrap alone (001.1). */}
       <span
         role="button"
         tabIndex={0}
@@ -126,7 +115,6 @@ export function CitationMark({
           tabIndex={-1}
         >
           <span className="sai-cite__title">{title}</span>
-          {/* The runtime's title may already name the page (zh); never say it twice. */}
           {citation?.attachment && citation.page && !title.includes(`第 ${citation.page} 頁`) ? (
             <span className="sai-cite__meta">{t('citation.page', { page: citation.page })}</span>
           ) : null}
@@ -150,7 +138,6 @@ export function CitationMark({
   )
 }
 
-/** The visible box the preview must stay inside: the nearest clipping ancestor, within the viewport. */
 function clipBox(el: HTMLElement): { left: number; top: number; right: number } {
   let r = { left: 0, top: 0, right: window.innerWidth }
   for (let p = el.parentElement; p; p = p.parentElement) {

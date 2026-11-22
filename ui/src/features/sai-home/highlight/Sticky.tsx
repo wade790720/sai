@@ -26,26 +26,16 @@ export interface PendingHighlight { messageId: string; start: number; end: numbe
  *  `observe` is the message body whose reflow moves the mark. */
 export interface LiveAnchor { rect: () => DOMRect | null; observe?: Element | null }
 
-/**
- * Measure the note, then put it above or below the mark; if neither fits, beside it.
- * Always fully on screen. With a live anchor it follows the mark on window resize,
- * any scroll and a reflow of the message body (once per frame); `onGone` runs when
- * the mark has left the page.
- */
 function usePlacement(rect: DOMRect, width: number, anchor?: LiveAnchor, onGone?: () => void) {
   const ref = useRef<HTMLDivElement>(null)
-  // Hidden until measured, so it never flashes in the wrong place.
   const [style, setStyle] = useState<CSSProperties>({ left: rect.left, top: rect.bottom, visibility: 'hidden' })
-  // Callers build these every render; only a new rect starts over.
   const live = useRef({ anchor, onGone })
   useLayoutEffect(() => { live.current = { anchor, onGone } })
   useLayoutEffect(() => {
     let at = live.current.anchor?.rect() ?? rect
     const fit = () => {
       const h = ref.current?.offsetHeight ?? 300
-      // The CSS sets the real width; the argument is only the first guess.
       const vw = window.innerWidth, vh = window.innerHeight, gap = 14
-      // The CSS caps the width at the window minus 12 px a side; the clamp keeps left at 12 or more.
       const w = Math.min(ref.current?.offsetWidth || width, vw - 24)
       const cx = Math.min(Math.max(12, at.left + at.width / 2 - w / 2), vw - w - 12)
       const keep = (top: number) => Math.min(Math.max(12, top), vh - h - 12)
@@ -69,7 +59,6 @@ function usePlacement(rect: DOMRect, width: number, anchor?: LiveAnchor, onGone?
       })
     }
     fit()
-    // The note grows when Sai's suggestions arrive; re-fit so it never runs off screen.
     const ro = new ResizeObserver(follow)
     if (ref.current) ro.observe(ref.current)
     const body = live.current.anchor?.observe
@@ -111,13 +100,11 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
   const [note, setNote] = useState('')
   const [intent, setIntent] = useState<ExcerptIntent>('INSIGHT')
   const [suggestion, setSuggestion] = useState<HighlightSuggestion | null>(null)
-  // undefined: follow Sai's suggestion; null: the person chose Unfiled.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined)
   const [dropped, setDropped] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const { ref, style } = usePlacement(pending.rect, 360, live)
   const noteRef = useRef<HTMLTextAreaElement>(null)
-  // The caller hands a new function every render; the suggestion must not re-ask for that.
   const anchorRef = useRef(anchor)
   useEffect(() => { anchorRef.current = anchor })
 
@@ -127,7 +114,6 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
     return () => cancelAnimationFrame(id)
   }, [])
 
-  // Writes nothing. Re-asked when the note settles, because the note is part of the match.
   useEffect(() => {
     let alive = true
     const id = window.setTimeout(async () => {
@@ -165,7 +151,6 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
       })
       onSaved(ex, ref.current?.getBoundingClientRect() ?? null)
     } catch (err) {
-      // The note stays open with what the person wrote; nothing is lost.
       const key = saveErrorKey(err)
       toast(key === 'error.refused' && refused ? refused : t(key), 'error')
       setSaving(false)
@@ -203,14 +188,13 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
       </div>
       <div className="s-maps">{t('editor.becomes', { maps: t(`maps.${intent}`) })}</div>
 
-      {/* Sai's voice: the person's own earlier highlights (solid), or nothing at all. */}
       {suggestion && (
         <div className="s-voice">
           {!suggestion.filing && !suggestion.links.length && <div className="v-quiet">{t('voice.quiet')}</div>}
           {links.map((l) => (
             <div key={l.excerpt_id} className="v-grounded">
               <span className="v-kind">{l.created_at ? t('links.groundedOn', { date: new Date(l.created_at).toLocaleDateString(i18n.language) }) : t('links.grounded')}</span>
-              <p>“{l.quote}”</p>
+              <p>"{l.quote}"</p>
               {l.note && <span className="v-src">{t('links.youWrote', { note: l.note })}</span>}
               <IconButton label={t('links.remove')} title={t('links.remove')} className="x" onClick={() => setDropped((d) => [...d, l.excerpt_id])}>×</IconButton>
             </div>
@@ -261,7 +245,6 @@ export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }:
 export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOMRect; live?: LiveAnchor; onClose: () => void }) {
   const { t } = useTranslation('saiHighlight')
   const { ref, style } = usePlacement(rect, 320, live, onClose)
-  // Opened from a mark, so it is usually on screen already; then "Open at source" has nothing to do.
   const offScreen = rect.bottom < 0 || rect.top > window.innerHeight
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose })
@@ -272,7 +255,6 @@ export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOM
   }
 
   useEffect(() => {
-    // Focus moves in on open; Esc and × give it back. A click or scroll outside just closes.
     back.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     const raf = requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>('.s-close')?.focus())
     const outside = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onCloseRef.current() }
@@ -326,7 +308,6 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
     await fn()
     setBusy(false)
   }
-  // A video highlight opens on YouTube at its second; Sai has no video page.
   const external = src?.kind === 'web' ? textFragmentUrl(src.url, src.exact) : src?.kind === 'video' ? youtubeWatchUrl(src.videoId, src.t) : null
   const open = canOpen && !deleted && src && (external
     ? <Link href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</Link>
@@ -340,7 +321,6 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
         <em>{new Date(ex.created_at).toLocaleDateString(i18n.language)}</em>
         <IconButton label={t('inspector.close')} className="s-x s-close" onClick={onClose}>×</IconButton>
       </div>
-      {/* In the panel a web highlight opens as its card: the quote with the words around it on the page. */}
       <blockquote>
         {panel && web?.prefix && <span className="s-ctx">…{web.prefix} </span>}
         {ex.quote}
@@ -386,7 +366,7 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
             return (
               <div key={l.excerpt_id} className="v-grounded small">
                 <span className="v-kind">{t('links.linked')}</span>
-                <Link variant="plain" className="v-link" onClick={() => inspect(l.excerpt_id)}>“{quote ?? t('links.unknown')}”</Link>
+                <Link variant="plain" className="v-link" onClick={() => inspect(l.excerpt_id)}>"{quote ?? t('links.unknown')}"</Link>
                 <IconButton label={t('links.remove')} title={t('links.remove')} className="x" disabled={busy} onClick={() => void run(() => patch(ex, { remove_link: l.excerpt_id }))}>×</IconButton>
               </div>
             )

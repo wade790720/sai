@@ -42,13 +42,13 @@ from sai.runtime.essence import INSUFFICIENT, SUPPORTED
 
 PURPOSE = "library_refine"
 PIPELINE_VERSION = "refine/2"
-AS_IS = "as_is"  # mode of a 「不需提煉」 draft: the source as it is, no model
+AS_IS = "as_is"
 MAX_SECTIONS = 24
-MAX_UNITS = 60  # paragraphs, list items or table rows in one block
+MAX_UNITS = 60
 MAX_KEY_POINTS = 5
 MIN_KEY_POINTS = 3
-MAX_OUTPUT_TOKENS = 8000  # per-row citations make a refine/2 answer longer than a refine/1 one
-MAX_SOURCES = 1  # this stage: one source only; the sources field stays an array
+MAX_OUTPUT_TOKENS = 8000
+MAX_SOURCES = 1
 
 _MARKER = re.compile(r"\[\d+\]")
 _ITEM_MARK = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+")
@@ -118,8 +118,8 @@ _log = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 _RUNNING: set[tuple[str, str]] = set()
 _RUNNING_LOCK = threading.Lock()
-_MARK_LOCK = threading.RLock()  # a result row is appended under it, so mark_as_is's check-then-append is atomic
-_GATE_CHECKED: set[tuple[str, str, str]] = set()  # (store, source, content hash) the region pass found not clear
+_MARK_LOCK = threading.RLock()
+_GATE_CHECKED: set[tuple[str, str, str]] = set()
 
 
 def _now() -> str:
@@ -225,7 +225,6 @@ def answer_ok(text: str) -> bool:
 
 
 def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) -> dict[str, Any]:
-    """Quote check against the source, then figure check on the covered source text."""
     return understand._cite(item_text, segment_id, quote, by_id)
 
 
@@ -234,7 +233,6 @@ def _flat(value: Any, limit: int = 800) -> str:
 
 
 def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any]) -> dict[str, Any]:
-    """One fact unit's citations, each checked against the source. A unit without a passing quote is INSUFFICIENT."""
     checked: list[dict[str, Any]] = []
     for cite in cites_in or []:
         if not isinstance(cite, dict):
@@ -258,10 +256,6 @@ def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any])
 
 
 def _verbatim(text: str, sid: str, by_id: dict[str, Any]) -> Optional[dict[str, Any]]:
-    """A passing citation when the unit's text is itself a span of the cited segment (spaces, punctuation and width
-    folded the way quotes are found): the unit is the source's own words, so it needs no separate quote. Covers a
-    short copied line (買貓砂。) that is under the quote minimum. The span becomes the quote; figures are checked
-    on it as for any quote. None otherwise."""
     seg = by_id.get(sid)
     if seg is None or not text.strip():
         return None
@@ -281,13 +275,9 @@ def _verbatim(text: str, sid: str, by_id: dict[str, Any]) -> Optional[dict[str, 
 
 
 _FIGURES = "figures not in the source text"
-#: A lone formal numeral inside a word (參考, 隊伍, 收拾) is no number.
 _FORMAL = set("壹貳參肆伍陸柒捌玖拾佰仟")
-_END = "∎"  # end of text or punctuation: a value the character after a number can take
+_END = "∎"
 _PREFIXES = ("US$", "NT$", "$")
-#: First characters of common units and measure words. Used for one thing only: a number the source writes with
-#: an ordinary word after it (給他 600 我先付) may end a sentence in the block (轉了 600。); a number the source
-#: writes with one of these after it (600 元) may not drop it.
 _UNIT_START = set("元塊萬億人%％年月日天週周個次位份歲坪頁本題章台張度倍成項號晚帳班堂杯秒分克名件種段行遍盒箱瓶包公毫小"
                   "隻條斤碗雙罐輛美港")
 #: Set False to compare characters with no exception (measured in the SAI-419 report).
@@ -295,15 +285,12 @@ _END_EXCEPTION = True
 
 
 def _same_after(prefix: str, nxt: str, held: set[tuple[str, str]]) -> bool:
-    """The block's number reads like one in the quoted source: same currency sign before it and same character
-    after it. A block number at a sentence end also matches a source number followed by an ordinary word."""
     if (prefix, nxt) in held:
         return True
     return _END_EXCEPTION and nxt == _END and any(p == prefix and not _is_unit_start(h) for p, h in held)
 
 
 def _is_unit_start(ch: str) -> bool:
-    """A character that starts a unit after a number: one of _UNIT_START, or a Latin letter (5 km, 3 kg)."""
     return ch in _UNIT_START or ("A" <= ch <= "Z" or "a" <= ch <= "z")
 
 
@@ -312,8 +299,6 @@ def _numeral_runs(text: str) -> set[str]:
 
 
 def _fold(text: str) -> str:
-    """Full-width digits to ASCII, a thousands comma between digits dropped (1,205 → 1205), and spaces dropped
-    unless they sit between two numerals (15 人 → 15人; 15 16 stays two numbers)."""
     t = re.sub(r"(?<=\d),(?=\d{3})", "", unicodedata.normalize("NFKC", text or ""))
     out: list[str] = []
     for i, ch in enumerate(t):
@@ -328,9 +313,6 @@ def _fold(text: str) -> str:
 
 
 def _numbers_in(text: str) -> list[tuple[str, str, str]]:
-    """(number, prefix, next) for every number in `text` after _fold. A number is a run of numerals with an inner
-    . between digits (7.2). `next` is the character right after it, or _END for punctuation and the end of text;
-    `prefix` is a currency sign right before it ($, US$, NT$) or ''."""
     t = _fold(text)
     out: list[tuple[str, str, str]] = []
     i, n = 0, len(t)
@@ -345,7 +327,7 @@ def _numbers_in(text: str) -> list[tuple[str, str, str]]:
         if not (len(run) == 1 and run in _FORMAL):
             nxt = t[j] if j < n else _END
             cat = unicodedata.category(nxt) if nxt != _END else ""
-            if cat[:1] in ("P", "Z") or cat == "Sm":  # punctuation, space, | ~ = : all read as one boundary
+            if cat[:1] in ("P", "Z") or cat == "Sm":
                 nxt = _END if nxt not in "%％" else nxt
             prefix = next((p for p in _PREFIXES if t.endswith(p, 0, i)), "")
             out.append((run, prefix, nxt))
@@ -354,16 +336,6 @@ def _numbers_in(text: str) -> list[tuple[str, str, str]]:
 
 
 def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, Any]) -> None:
-    """The figure reading for a rearranged unit, after understand._cite, on every unit that states a number.
-
-    understand's spans carry up to four words after a number (7200元全由其), so any rewording of those words fails
-    the unit. Here, after folding spaces, thousands commas and full-width digits, every number of the unit must be
-    in the source text its quotes cover (all quotes together), whole (5 is not 15, 百萬 is not 三百萬), with the
-    same character right after it (元 is not 美元, 15% is not 15; punctuation and the end of text count as one
-    such character) and the same currency sign right before it. One exception: a number that ends a sentence in
-    the unit matches a source number followed by an ordinary word (給他 600 我 → 轉了 600。). A source number
-    followed by a unit (a character in _UNIT_START, or a Latin letter) has no such exception, so dropping that
-    unit fails. A quote that failed for any other reason stays failed; a stray numeral still fails."""
     held: dict[str, set[tuple[str, str]]] = {}
     for cite in checked:
         if not cite.get("quote") or not (cite.get("ok") or str(cite.get("reason") or "").startswith(_FIGURES)):
@@ -372,18 +344,16 @@ def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, 
         covered = understand._source_range(seg_text, cite["quote"])
         if covered is None:
             continue
-        # Widened to whole number spans, plus the next characters, so the character after a number at the quote's
-        # edge is the source's own and a quote that starts inside 1,205 still reads 1205.
         spans = [(f, la) for f, la, _s in numbers._analyse(seg_text)[0] if f < covered[1] and la >= covered[0]]
         start = min([covered[0]] + [f for f, _ in spans])
         end = max([covered[1]] + [la + 1 for _, la in spans])
-        while start > 0 and covered[0] - start < 3 and seg_text[start - 1] in "$USNT":  # a currency sign before
+        while start > 0 and covered[0] - start < 3 and seg_text[start - 1] in "$USNT":
             start -= 1
         k = end
         while k < len(seg_text) and seg_text[k].isspace():
             k += 1
         if k < len(seg_text) and not numbers.is_numeral(seg_text[k]):
-            end = k + 1  # the source's own next character, so a number at the quote's edge keeps its unit
+            end = k + 1
         for run, prefix, nxt in _numbers_in(seg_text[start:end]):
             held.setdefault(run, set()).add((prefix, nxt))
     absent = [f"{prefix}{run}{'' if nxt == _END else nxt}" for run, prefix, nxt in _numbers_in(text)
@@ -391,7 +361,6 @@ def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, 
     absent += [f"unread numeral {ch}" for ch in numbers.stray(text)]
     for cite in checked:
         if absent and cite.get("ok") and not cite.get("verbatim"):
-            # understand's reading passed, this one did not (a currency sign): the stricter reading holds.
             cite["ok"], cite["reason"] = False, f"{_FIGURES}: {', '.join(absent[:5])}"
         elif not absent and str(cite.get("reason") or "").startswith(_FIGURES):
             cite["ok"], cite["reason"] = True, None
@@ -439,9 +408,6 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     return {"sections": sections, "key_points": points}
 
 
-# -- whole draft ------------------------------------------------------------------------------
-
-
 def _units(block: dict[str, Any]) -> list[dict[str, Any]]:
     return block.get("items") or block.get("rows") or ([block] if block.get("kind") == "paragraph" else [])
 
@@ -451,7 +417,6 @@ def _cited(block: dict[str, Any]) -> set[str]:
 
 
 def _merge(windows: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """Window sections in order; a section that continues, or repeats the last heading, joins the one before."""
     out: list[dict[str, Any]] = []
     for sections in windows:
         for i, section in enumerate(sections):
@@ -477,8 +442,6 @@ def draft_counts(sections: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def _copied(kind: str, lines: list[str], sid: str, by_id: dict[str, Any]) -> dict[str, Any]:
-    """A source list or table, copied from its segment line by line, each line cited to the segment.
-    Each line is a verbatim span of the segment, so a short one (買貓砂) passes without a quote of its own."""
     allowed = {sid}
     if kind == "list":
         items = []
@@ -491,7 +454,7 @@ def _copied(kind: str, lines: list[str], sid: str, by_id: dict[str, Any]) -> dic
         if structure.TABLE_SEP.match(line):
             continue
         cells = [_flat(c, 200) for c in line.strip().strip("|").split("|")]
-        joined = " | ".join(cells)  # a cell edge reads as a boundary after a number
+        joined = " | ".join(cells)
         rows.append({"cells": cells, **_checked(joined, [{"segment_id": sid, "quote": joined}], allowed, by_id)})
     head = 1 if len(lines) > 1 and structure.TABLE_SEP.match(lines[1]) else 0
     return {"kind": "table", "header_rows": head, "rows": rows}
@@ -529,7 +492,7 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
         regrouped = [{"heading": None, "heading_from": None, "blocks": groups[None]}] if None in groups else []
         for item in structure.outline(segments):
             heading = item["text"]
-            blocks = groups.pop(heading, None)  # pop: a heading that comes back later carries, never repeats blocks
+            blocks = groups.pop(heading, None)
             if not blocks:
                 body = next((s for s in segments if _field(s, "heading") == heading
                              and str(_field(s, "text") or "").strip() not in ("", heading)), None)
@@ -547,15 +510,12 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
         covered = {sid for s in sections for b in s["blocks"] if b.get("kind") == kind for sid in _cited(b)}
         found = [(str(_field(seg, "id")), i, lines) for seg in segments
                  for i, (k, lines) in enumerate(structure.runs(str(_field(seg, "text") or ""))) if k == kind]
-        # Runs of segments no block of this kind cites go first; runs of cited segments only when still short.
         found.sort(key=lambda r: (r[0] in covered and r[1] == 0, r[0] in covered))
         for sid, _i, lines in found:
             if draft_counts(sections)[key] >= src[key]:
                 break
             target = _section_for(sections, sid, heading_of, segments)
             copy = _copied(kind, lines, sid, by_id)
-            # When the segment is only this list or table, the model's prose of it gives way to the copy, so
-            # nothing is said twice; a segment with more text keeps its prose.
             whole = {ln.strip() for ln in str(_field(by_id.get(sid), "text") or "").split("\n") if ln.strip()}
             only = whole <= {ln.strip() for ln in lines}
             prose = next((i for i, b in enumerate(target["blocks"])
@@ -569,8 +529,6 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
 
 
 def _split_list(block: dict[str, Any]) -> list[dict[str, Any]]:
-    """A model list whose items come from different source segments splits into one list per segment run:
-    two source lists merged into one stay two lists."""
     if block.get("kind") != "list":
         return [block]
     out: list[dict[str, Any]] = []
@@ -586,8 +544,6 @@ def _split_list(block: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _section_for(sections: list[dict[str, Any]], sid: str, heading_of: dict[str, Any],
                  segments: list[Any]) -> dict[str, Any]:
-    """The section a carried block of segment `sid` joins: its source heading's section, else the section citing
-    the nearest earlier segment, else the first section (a new one when the draft has none)."""
     heading = heading_of.get(sid)
     for section in sections:
         if heading and section.get("heading") == heading:
@@ -604,7 +560,6 @@ def _section_for(sections: list[dict[str, Any]], sid: str, heading_of: dict[str,
 
 
 def _pick_points(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """Window candidates taken in turn, only those whose citations passed, at most 5; fewer than 3 shows none."""
     picked: list[dict[str, Any]] = []
     queues = [[p for p in points if p["label"] == SUPPORTED] for points in per_window]
     while len(picked) < MAX_KEY_POINTS and any(queues):
@@ -615,7 +570,6 @@ def _pick_points(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]
 
 
 def _heading_check(section: dict[str, Any], source_headings: set[str]) -> None:
-    """Source headings are copied text. An editor heading may hold only figures its section's quotes hold."""
     heading = section.get("heading")
     section.setdefault("heading_from", "source" if heading in source_headings else ("editor" if heading else None))
     if section["heading_from"] != "editor":
@@ -629,7 +583,6 @@ def _heading_check(section: dict[str, Any], source_headings: set[str]) -> None:
 
 def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any],
               source_id: str) -> dict[str, Any]:
-    """Assign [n] across the document, build references, and list omitted segments."""
     refs: list[dict[str, Any]] = []
     key_to_n: dict[tuple[str, str], int] = {}
     cited: set[str] = set()
@@ -689,7 +642,7 @@ def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_i
             continue
         text = _safe_text(_field(seg, "text") or "").strip()
         if not text or text == _field(seg, "heading"):
-            continue  # a heading-only segment is in the draft as a heading, or in the outline
+            continue
         omitted.append({
             "segment_id": sid,
             "text": text[:800],
@@ -697,9 +650,6 @@ def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_i
             "heading": _safe_text(_field(seg, "heading")) or None,
         })
     return {"key_points": key_points, "sections": out_sections, "references": refs, "omitted": omitted}
-
-
-# -- model --------------------------------------------------------------------------------------
 
 
 def chain_for(router: Any, provider: Optional[str]) -> list[str]:
@@ -741,7 +691,6 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
         "sources": [{"id": source_id, "content_hash": page.get("content_hash")}],
     }
     if gate is not None:
-        # The skip needs no model, so it is ok without one.
         shown.update(ok=True, error=None, mode="skipped", calls=0, override_calls=len(parts),
                      reason=gate["reason"], rule=gate["rule"], outline=gate["outline"])
     return shown
@@ -771,15 +720,11 @@ def _new_id(source_id: str, content_hash: Any) -> str:
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
             models: list[str], force: bool = False, override: bool = False) -> dict[str, Any]:
     if not override:
-        # The gate holds no running guard: it calls no model, and mark_as_is is safe to repeat. So the automatic
-        # 不需提煉 save never makes a quick 「仍要提煉」 fail with already_running.
         page = library.page(source_id)
         if page is None:
             return {"ok": False, "error": "not_found"}
         gate = structure.skipped(list(library.segments(source_id)))
         if gate is not None:
-            # Before any model call: a finished document is read as it is. It is kept as its own 不需提煉 draft,
-            # so the region count reads it as refined. A valid draft the source has stays.
             kept = mark_as_is(library, source_id)
             content_hash = page.get("content_hash")
             return {**gate, "ok": True, "source_id": source_id, "content_hash": content_hash,
@@ -809,7 +754,6 @@ def _answer_row(key: dict[str, Any], phase: str, part: dict[str, Any], response:
         "attempts": attempts, "at": _now(),
     }
     if bad:
-        # Kept so a later look can tell a cut-off answer from a malformed one.
         row["bad"] = True
         if not _encodable(text):
             row["text"] = text.encode("utf-8", "backslashreplace").decode("utf-8")
@@ -861,7 +805,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
             )
             try:
                 response, attempts, stop = _call(router, system, prompt, provider, models)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 calls.append({"phase": phase, "cached": False, "error": type(exc).__name__})
                 failed.append(part["index"])
                 continue
@@ -946,7 +890,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         },
         "calls": calls,
     }
-    with _MARK_LOCK:  # an automatic 不需提煉 save never lands after this paid draft and hides it
+    with _MARK_LOCK:
         _append(library, {"type": "result", "source_id": source_id, "content_hash": content_hash,
                           "pipeline": PIPELINE_VERSION, "provider": provider, "at": result["at"],
                           "result": result})
@@ -955,15 +899,10 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
 
 def _has_body(result: dict[str, Any]) -> bool:
     body = result.get("body") or {}
-    # refine/1 rows keep paragraphs; they still load and read as stale (pipeline_changed).
     return bool(body.get("sections") or body.get("paragraphs"))
 
 
 def _results(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Result rows in file order, without those a later tombstone hides. A tombstone hides its draft and every
-    draft of the same source written before that draft, so a delete never brings an older (stale) draft back;
-    drafts of the source written after it stay. It hides only rows written before it, so a new draft, even one
-    with the same id (same source, hash and second), shows again. No row is ever changed."""
     out: list[tuple[str, dict[str, Any]]] = []
     for row in rows:
         if row.get("type") == "tombstone" and row.get("refined_id"):
@@ -1033,13 +972,7 @@ def _flags(library: Any, source_ids: list[str], results: list[dict[str, Any]]) -
     return out
 
 
-# -- 不需提煉 and delete --------------------------------------------------------------------------
-
-
 def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
-    """The blocks of one segment, in its own order: list and table runs as lists and tables (a nested item joins its
-    parent item on a new line), a code block as one paragraph with its lines, the other lines as paragraphs (a blank line ends one). Every unit is the segment's own
-    text and cites the segment."""
     sid = str(_field(seg, "id"))
     text = str(_field(seg, "text") or "")
     heading = _field(seg, "heading")
@@ -1072,7 +1005,7 @@ def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
     for kind, first, end in structure.run_spans(text):
         prose(lines[at:first])
         if kind == "code":
-            body = "\n".join(lines[first:end]).strip()  # one block, its lines kept
+            body = "\n".join(lines[first:end]).strip()
             blocks.append({"kind": "paragraph", "text": body, **unit(body)})
             at = end
             continue
@@ -1082,7 +1015,6 @@ def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
             base = len(run[0]) - len(run[0].lstrip())
             for line in run:
                 if items and len(line) - len(line.lstrip()) > base:
-                    # A nested item stays inside its parent item, its own mark kept, so the parent list keeps its numbers.
                     body = items[-1]["text"] + "\n" + " ".join(line.split())
                 else:
                     body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
@@ -1147,7 +1079,6 @@ def _append_as_is(library: Any, result: dict[str, Any]) -> dict[str, Any]:
 
 
 def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dict[str, Any]:
-    """The 不需提煉 draft of these segments, not yet saved. Reads and writes nothing."""
     by_seg = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
     assembled = _assemble([], as_is_sections(segments), by_seg, source_id)
     if not assembled["sections"]:
@@ -1156,7 +1087,7 @@ def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dic
     units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     return {
         "v": 2,
-        "id": _new_id(source_id, f"{content_hash}\n{AS_IS}"),  # never the id of a model draft
+        "id": _new_id(source_id, f"{content_hash}\n{AS_IS}"),
         "sources": [{"id": source_id, "content_hash": content_hash}],
         "source_id": source_id,
         "content_hash": content_hash,
@@ -1214,15 +1145,6 @@ def delete(library: Any, refined_id: str) -> dict[str, Any]:
 
 
 def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, Any]]:
-    """Saves a 不需提煉 draft for each source the gate would skip and that has no refine history at all. No model.
-
-    This is how a newly imported source, and one skipped before the gate saved drafts, counts as refined without
-    anyone opening 提煉. A source with any row (a draft, a failed try, a deleted draft) is left alone, so an undo
-    stays undone. Rows are only appended. Returns the rows as they are after the pass.
-
-    Segments are read and judged outside _MARK_LOCK: on the first count after a start that is every new source,
-    seconds on a large library, and a 不需提煉 click or a paid draft must not wait for it. The lock is held only to
-    read the rows again and append for the sources that are still untouched."""
     store = str(store_file(library))
     rows = _rows(library)
     touched = {str(r.get("source_id") or "") for r in rows}
@@ -1230,12 +1152,10 @@ def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, A
     for sid in dict.fromkeys(source_ids):
         if sid in touched:
             continue
-        content_hash = library.content_hash(sid)  # cheap: no page is built
+        content_hash = library.content_hash(sid)
         key = (store, sid, str(content_hash))
         if key in _GATE_CHECKED:
             continue
-        # ponytail: the not-clear answer lives in memory only, so each runtime start reads every such source's
-        # segments once more (outside the lock); store it if a large library makes the first count slow.
         segments = list(library.segments(sid)) if content_hash is not None else []
         draft = _as_is_result(sid, content_hash, segments) if segments and structure.has_clear_structure(segments)             else None
         if draft is not None and draft["ok"]:
@@ -1244,7 +1164,7 @@ def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, A
             _GATE_CHECKED.add(key)
     if not drafts:
         return rows
-    with _MARK_LOCK:  # rows are read again under the lock, so a draft (or an undo of it) written meanwhile wins
+    with _MARK_LOCK:
         touched = {str(r.get("source_id") or "") for r in _rows(library)}
         for draft in drafts:
             if draft["source_id"] not in touched:
@@ -1255,15 +1175,13 @@ def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, A
 def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     """Sets `refined` = {done, total} on each Library tree group (a region, or 未歸屬).
 
-    Counts the latest version of each document; done means its refined document is valid (not stale).
-    """
+    Counts the latest version of each document; done means its refined document is valid (not stale)."""
     superseded = library._lineage_index()["superseded"]
     ids = [[item["id"] for item in group["sources"] if item["id"] not in superseded] for group in groups]
     all_ids = [sid for group_ids in ids for sid in group_ids]
     try:
-        rows = _keep_clear_sources(library, all_ids)  # one read for every group
+        rows = _keep_clear_sources(library, all_ids)
     except Exception:
-        # A failed automatic save must not take the Library home down; the count reads the rows it has.
         _log.exception("automatic 不需提煉 save failed; counting without it")
         rows = _rows(library)
     flags = _flags(library, all_ids, _results(rows))
@@ -1277,7 +1195,6 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     consent = body.get("consent")
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
         return {"ok": False, "error": "consent_required"}
-    # 「仍要提煉」: the person's choice overrides the gate's default.
     override = consent.get("override") is True
     shown = preview(library, router, route, source_id, override=override)
     if shown.get("error") == "not_found":
@@ -1296,7 +1213,6 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     if models is None:
         return {"ok": False, "error": "consent_mismatch", "reason": "chain_changed"}
     if override and "calls" not in consent:
-        # 「仍要提煉」 is consent to a stated number of calls; without that number nothing is sent.
         return {"ok": False, "error": "consent_mismatch", "reason": "calls_required"}
     for field in ("windows", "calls"):
         if field in consent and consent.get(field) != shown[field]:

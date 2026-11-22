@@ -1,13 +1,9 @@
-"""Minimal persistent Memory Record contract (MVP-001).
+"""Persistent Memory Records (MVP-001).
 
-Runtime History (sai/runtime/history.py) = what happened.
-MemoryRecord (this module)              = what Sai chose to preserve as
-                                           reusable knowledge.
-They are stored separately and must not be conflated. This module only
-establishes the typed schema + an append/read JSONL store. It does NOT
-auto-create records from runs (that is MVP-004) and does NOT persist
-ConversationSession turns (that stays bounded in-memory — see
-sai/runtime/session.py).
+Runtime History (sai/runtime/history.py) records what happened. A
+MemoryRecord is what Sai chose to keep as reusable knowledge. The two are
+stored apart. ConversationSession turns are not stored here; they stay in
+memory (sai/runtime/session.py).
 """
 
 from __future__ import annotations
@@ -47,10 +43,8 @@ class MemoryRecord:
     id: str = field(default_factory=new_memory_id)
     kind: str = MemoryRecordKind.CASE.value
     created_at: str = field(default_factory=_utcnow)
-    # MVP-004 §12: learning must be workspace-safe — a CASE/PATTERN/PROCEDURE
-    # from one Workspace must never participate in another's retrieval or
-    # pattern grouping. First-class field (not metadata-only) so every call
-    # site is forced to reason about it, same discipline as PersonalContextItem.
+    # MVP-004 §12: a record from one Workspace never joins another Workspace's
+    # retrieval or pattern grouping.
     workspace_id: str = DEFAULT_WORKSPACE_ID
     source_run_ids: list[str] = field(default_factory=list)
     title: str = ""
@@ -80,15 +74,15 @@ def _row_to_record(row: dict[str, Any]) -> Optional[MemoryRecord]:
             metadata=dict(row.get("metadata") or {}),
             status=str(row.get("status") or "active"),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
 class MemoryStore:
-    """Append-oriented, JSONL-backed MemoryRecord store. No DB, no history rewrite.
+    """Append-only JSONL store of MemoryRecords.
 
-    Corrections/updates should be modeled as a new record whose metadata
-    references the superseded id — never mutate a previously written line.
+    A correction is a new record whose metadata names the superseded id. A
+    written line is never changed.
     """
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
@@ -96,7 +90,7 @@ class MemoryStore:
         self._persist = persist
         self._persist_dir = persist_dir
         self._by_id: dict[str, MemoryRecord] = {}
-        self._order: list[str] = []  # insertion order, oldest first
+        self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         if self._persist:
             self._load_existing()
@@ -123,7 +117,7 @@ class MemoryStore:
                     continue
                 if rec.id not in self._by_id:
                     self._order.append(rec.id)
-                self._by_id[rec.id] = rec  # last write for an id wins (no silent mutation of file — see append())
+                self._by_id[rec.id] = rec
             self._load_stats = {
                 "total_lines": stats["total_lines"],
                 "valid_lines": stats["valid_lines"],
@@ -132,14 +126,13 @@ class MemoryStore:
 
     def append(self, record: MemoryRecord) -> MemoryRecord:
         """Append a new record. Never rewrites a previous line on disk."""
-        # AUDIT-CORR-001 F04: persist BEFORE publishing to the in-memory index.
-        # Mutating RAM first meant a failed durable write left the record
-        # readable until restart and gone afterwards - two truths at once.
+        # AUDIT-CORR-001 F04: write to disk before the in-memory index, so a failed
+        # write never leaves a record that is readable until restart and then gone.
         if self._persist:
             try:
                 line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="memory_store",
                     operation="append",
@@ -171,9 +164,8 @@ class MemoryStore:
         return matches[:limit]
 
     def update_status(self, record_id: str, new_status: str) -> MemoryRecord:
-        """Status transition = a new row for the same id (last write wins on
-        replay) — never rewrites a previous line, same discipline as
-        PersonalContextStore.update_supersede()."""
+        """Append a new row for the same id with the new status. Replay keeps
+        the last row; no earlier line is changed."""
         old = self.get(record_id)
         if old is None:
             raise KeyError(record_id)

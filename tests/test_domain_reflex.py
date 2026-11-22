@@ -1,4 +1,4 @@
-"""ADR-074 — Jev shadow placement and plain-language Domain names.
+"""ADR-074: Jev shadow placement and plain-language Domain names.
 
 Shadow placement is logged beside formation's placements and never writes one.
 Name suggestions save nothing; only the person's PATCH {display_name} does, and
@@ -70,12 +70,11 @@ def concept(title: str, summary: str = "") -> KnowledgeCandidate:
                               payload={"summary": summary}, provenance={"origin": "test"})
 
 
-# -- placement shadow ---------------------------------------------------------------
 
 def test_placement_has_its_own_switch_and_is_off_by_default():
     store = DomainCandidateStore(persist=False)
     ds = domains(store, "認知工程與系統設計")
-    for on in ({}, {"jev_shadow": True}):  # the chat-text switch does not open knowledge content
+    for on in ({}, {"jev_shadow": True}):
         p = NoulProvider()
         s = shadow(p, **on)
         assert s.domain_placement("Title", "secret note", ds, []) is False
@@ -96,7 +95,7 @@ def test_placement_logs_jev_beside_the_baseline_and_never_the_text(tmp_path: Pat
     assert '"讀書"' in questions[a.id]["instructions"] and len(state["knowledge"]) == 1200
     rec = json.loads(s.path.read_text(encoding="utf-8").strip())
     assert rec["reflex_type"] == "domain_placement"
-    assert rec["decision"] == [a.id] and rec["baseline"] == [b.id]  # 0.89 is below the threshold
+    assert rec["decision"] == [a.id] and rec["baseline"] == [b.id]
     assert rec["confidence"] == {a.id: 0.97, b.id: 0.89, c.id: 0.02}
     assert rec["agreed"] is False and rec["accepted"] is False
     assert "深度閱讀法" not in s.path.read_text(encoding="utf-8")
@@ -115,7 +114,7 @@ def test_placement_agreement_metrics():
         {"reflex_type": "model_route", "decision": "CODING", "baseline": "GENERAL"},
     ]
     m = placement_agreement(recs)
-    assert m["pairs"] == 4 and m["pair_agreement"] == 0.5  # c and the second a agree
+    assert m["pairs"] == 4 and m["pair_agreement"] == 0.5
     assert (m["jev_only"], m["baseline_only"], m["coverage"]) == (1, 1, 0.75)
     assert m["median_latency_ms_by_domain_count"] == {1: 100.0, 3: 300.0}
     assert placement_agreement([])["pair_agreement"] is None
@@ -142,18 +141,17 @@ def test_formation_shadow_uses_this_pass_placements_and_writes_none():
     result = FormationResult(placements=[DomainPlacement(workspace_id=WS, knowledge_ref=k1.id, domain_ref=a.id)])
     svc.shadow_place([k1, k2, claim], result, run_id="run_9")
     svc.reflex.flush()
-    assert len(p.calls) == 2  # Concepts only
+    assert len(p.calls) == 2
     by_baseline = {tuple(r["baseline"]): r for r in svc.reflex.records}
     assert by_baseline[(a.id,)]["agreed"] is True
     assert by_baseline[()]["decision"] == [a.id] and by_baseline[()]["agreed"] is False
     assert placements.list_all(workspace_id=WS) == []
 
-    svc.enabled = False  # formation off: no shadow either
+    svc.enabled = False
     svc.shadow_place([k1], result, run_id="run_10")
     assert len(p.calls) == 2
 
 
-# -- names --------------------------------------------------------------------------
 
 def test_parse_names_keeps_only_short_plain_chinese():
     text = "1. 讀書筆記\n2、Cognitive 工程\n- 「工作方法」\n3. 認知工程與系統設計之研究\n讀書筆記\n思考"
@@ -179,7 +177,7 @@ def test_suggest_lets_jev_pick_or_flag_names():
     assert out["names"] == ["想事情的方法", "系統思考", "認知架構"]
     assert out["verdict"]["pick"] == "想事情的方法" and out["verdict"]["unclear"] == ["認知架構"]
     assert "Note: 心智模型" in router.seen[0][0].prompt
-    assert store.get(d.id).display_name is None  # suggestions save nothing
+    assert store.get(d.id).display_name is None
 
 
 def test_suggest_without_jev_still_returns_names():
@@ -196,13 +194,12 @@ def test_display_name_keeps_id_and_label_and_persists(tmp_path: Path):
     store.set_display_name(d.id, name="想事情的方法")
     again = DomainCandidateStore(persist=True, persist_dir=tmp_path).get(d.id)
     assert (again.id, again.label, again.display_name) == (d.id, "認知工程與系統設計", "想事情的方法")
-    assert again.lifecycle == d.lifecycle  # naming never confirms the Domain
+    assert again.lifecycle == d.lifecycle
     assert store.set_display_name(d.id, name=None).display_name is None
     with pytest.raises(ValueError):
         store.set_display_name(d.id, name="長" * 41)
 
 
-# -- HTTP ---------------------------------------------------------------------------
 
 def _patch(url: str, body: dict) -> tuple[int, dict]:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="PATCH",
@@ -221,7 +218,7 @@ def test_http_name_suggestions_and_display_name(monkeypatch, tmp_path: Path):
 
     core = SaiCore(router=ModelRouter(settings=ProviderSettingsStore(tmp_path / "p.json")), prefer_mock=True,
                    development_mode=True, growth_enabled=False)
-    assert core.domain_formation.reflex is core.reflex  # both formation paths reach the shadow
+    assert core.domain_formation.reflex is core.reflex
     (d,) = domains(core.domain_candidates, "認知工程與系統設計", ws=core.workspace_id)
     monkeypatch.setattr(core.router, "generate_request", _router("想事情的方法\n系統思考\n認知架構").generate_request)
     monkeypatch.setattr(server_module, "_CORE", core)
@@ -230,12 +227,12 @@ def test_http_name_suggestions_and_display_name(monkeypatch, tmp_path: Path):
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     try:
         url = f"{base}/v1/world/domains/{d.id}/name-suggestions"
-        assert _post(url, {})[0] == 403  # off by default
+        assert _post(url, {})[0] == 403
         assert _post(f"{base}/v1/settings/reflex", {"domain_names": True})[0] == 200
         assert _post(f"{base}/v1/settings/reflex", {"nope": True})[0] == 400
         status, body = _post(url, {})
         assert status == 200 and body["names"] == ["想事情的方法", "系統思考", "認知架構"]
-        assert body["verdict"] is None  # prefer_mock: Jev is inert
+        assert body["verdict"] is None
         assert _post(f"{base}/v1/world/domains/dom_missing/name-suggestions", {})[0] == 404
 
         status, body = _patch(f"{base}/v1/world/domains/{d.id}", {"display_name": "想事情的方法"})

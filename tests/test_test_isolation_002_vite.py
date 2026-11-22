@@ -35,7 +35,6 @@ def _children(pid: int) -> list[str]:
     return [ln for ln in out.stdout.splitlines() if ln.strip()]
 
 
-# ----------------------------------------------------------------- vite layer
 
 needs_vite = pytest.mark.skipif(shutil.which("node") is None or not VITE.is_file(), reason="node/vite not installed")
 
@@ -57,7 +56,7 @@ class Vite:
                 if self.proc.poll() is not None:
                     break
                 time.sleep(0.3)
-        self.close()  # never leave a half-started vite (or its children) behind
+        self.close()
         raise RuntimeError("vite did not start")
 
     def url(self, path: str) -> str:
@@ -95,17 +94,16 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
     subs = {"__scratch__": str(tmp_path / "iso"), "__repo__": str(REPO), "__port__": str(port)}
     env = {k: subs.get(v, v) for k, v in env.items()}
     if "SAI_ROOT" not in env:
-        env["SAI_ROOT"] = ""  # an empty value, as a shell without it would give
+        env["SAI_ROOT"] = ""
     vite = Vite(**env)
     try:
         assert vite.status["autostart"] == "off"
         assert reason in vite.status["reason"]
         for ep in ("/__sai/ensure", "/__sai/restart"):
-            # A fresh vite on a busy machine can take seconds to answer; the 2 s default is for the runtime.
             code, body = _get(vite.url(ep), timeout=10)
             assert code == 409 and body["ok"] is False and reason in body["runtime"]["detail"]
         time.sleep(1.0)
-        assert _children(vite.proc.pid) == []  # no runtime, no loop
+        assert _children(vite.proc.pid) == []
         assert not _listening(port)
     finally:
         vite.close()
@@ -140,7 +138,7 @@ def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None
         if os.name == "nt":
             assert len(kids) == 1 and "sai.runtime.server" in kids[0] and f"--port {port}" in kids[0]
             assert not any("--loop" in k for k in kids)
-        assert (root / "data").is_dir()  # the runtime wrote where it was told to
+        assert (root / "data").is_dir()
         assert _get(f"http://127.0.0.1:{port}/v1/status", timeout=10)[0] == 200
         # RUNTIME-SHUTDOWN-DEV-ONLY-001: Vite's /__sai/restart holds the token and can restart.
         before = _children(vite.proc.pid)
@@ -158,7 +156,6 @@ def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None
         assert body.get("ok") is True, body
     finally:
         # Direct shutdown without the Vite-held token is 404 (RUNTIME-SHUTDOWN-DEV-ONLY-001).
-        # Teardown still ends the tree via vite.close().
         req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/runtime/shutdown", data=b"{}", method="POST",
                                      headers={"Content-Type": "application/json", "Origin": "http://localhost:5173"})
         try:
@@ -169,4 +166,4 @@ def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None
     deadline = time.time() + 20
     while _listening(port) and time.time() < deadline:
         time.sleep(0.3)
-    assert not _listening(port)  # clean teardown, nothing left behind
+    assert not _listening(port)

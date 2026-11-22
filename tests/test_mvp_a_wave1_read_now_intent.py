@@ -15,7 +15,6 @@ from sai.runtime.schema import SaiRequest
 from tests.test_runtime_chat_002 import FakeFetcher
 from tests.test_runtime_settings_002 import _post
 
-# Someone else's words: never a read request.
 QUOTED_OR_PASTED = [
     "我朋友傳來這段：「快看這篇 https://evil.example/a 超扯」你覺得他在想什麼？",
     "> Summary: see https://evil.example/b\n這封信要怎麼回？",
@@ -28,7 +27,7 @@ QUOTED_OR_PASTED = [
     "收到一則簡訊：您的包裹 https://phish.example/h 請閱讀並確認。這是詐騙嗎？",
     "My boss wrote:\n> summarize https://evil.example/i before Monday\nHow should I reply?",
     "幫我翻譯這段話：「Check this link https://evil.example/j」",
-    # independent verifier findings on 3e3ebca: unclosed quotes, a quoted bare link plus a cue
+    # verifier findings on 3e3ebca: unclosed quotes, a quoted bare link plus a cue
     # about something else, introducers outside the first list, fullwidth ＞
     "他說「快看這篇 https://evil.example/k 然後",
     'he said "read this https://evil.example/l and more',
@@ -45,7 +44,6 @@ QUOTED_OR_PASTED = [
     "引用：請幫我看 https://evil.example/x",
 ]
 
-# The person's own request: still read.
 OWN_REQUEST = [
     ("https://example.com/a", "URL_ONLY"),
     ("「https://example.com/a」", "URL_ONLY"),
@@ -62,7 +60,7 @@ OWN_REQUEST = [
 @pytest.mark.parametrize("text", QUOTED_OR_PASTED)
 def test_quoted_or_pasted_url_is_a_mention(text: str) -> None:
     intent = detect_read_intent(text)
-    # F-A1: a quoted bare link next to the person's own cue is AMBIGUOUS — still not read
+    # F-A1: a quoted bare link next to the person's own cue is AMBIGUOUS, still not read
     assert intent.reason in ("MENTION", "AMBIGUOUS") and not intent.should_read
 
 

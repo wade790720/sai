@@ -1,23 +1,12 @@
-"""SourceCollection — "these sources belong together" (LIVING-002C §11).
+"""SourceCollection: "these sources belong together" (LIVING-002C §11).
 
-The useful thing about a NotebookLM notebook is rarely its generated answer.
-It is the curation: someone decided that ten interviews, three PDFs and a set
-of notes are about one subject. That judgement is worth keeping, and it is
-not expressible anywhere else in Sai — a KnowledgeBundle is an import unit,
-not a subject.
+A collection records a curation decision, such as a NotebookLM notebook,
+in a provider-neutral shape. A KnowledgeBundle is an import unit, not a
+subject.
 
-So a collection is provider-neutral from the start. NotebookLM is the first
-thing that produces one; a YouTube playlist, a Notion database or a folder of
-PDFs would produce the same shape, and making this NotebookLM-specific would
-mean writing it again for the second one.
-
-WHAT A COLLECTION IS NOT
-------------------------
-Membership is organization and provenance. It is NOT evidence that the
+Membership is organization and provenance. It is not evidence that the
 members agree, that they are true, or that a claim in one is supported by
-another. Ten interviews saying the same wrong thing are still one wrong
-thing, and a collection that implied otherwise would manufacture consensus
-out of a filing decision.
+another.
 """
 
 from __future__ import annotations
@@ -47,16 +36,14 @@ def _utcnow() -> str:
 class MemberState(str, Enum):
     """How much of a member actually reached Sai.
 
-    PENDING and UNRESOLVED exist so a collection can be honest about its own
-    holes. A notebook listing ten interviews where only four transcripts were
-    available is a real and common outcome; recording only the four would
-    make the collection look complete and quietly lose the other six.
+    PENDING: identified, but its content is not here yet. UNRESOLVED: a
+    reference Sai cannot fetch at all.
     """
 
     IMPORTED = "IMPORTED"
     UNCHANGED = "UNCHANGED"
-    PENDING = "PENDING"  # identified, but its content is not here yet
-    UNRESOLVED = "UNRESOLVED"  # a reference Sai cannot fetch at all
+    PENDING = "PENDING"
+    UNRESOLVED = "UNRESOLVED"
     FAILED = "FAILED"
 
 
@@ -64,9 +51,8 @@ class MemberOrigin(str, Enum):
     """Whose words these are.
 
     ORIGINAL is the source itself. SYNTHESIS is something a tool wrote ABOUT
-    the sources — a NotebookLM summary, study guide or note. Keeping them
-    apart is the whole reason this field exists: a summary of an interview
-    must never be citable as the interview.
+    the sources, a NotebookLM summary, study guide or note. A summary of an
+    interview must never be citable as the interview.
     """
 
     ORIGINAL = "ORIGINAL"
@@ -136,7 +122,7 @@ def default_collection_dir() -> Path:
 
 
 class SourceCollectionStore:
-    """Append-only JSONL, same discipline as the candidate and growth stores."""
+    """Append-only JSONL store."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
@@ -160,12 +146,12 @@ class SourceCollectionStore:
             for row in rows:
                 try:
                     coll = SourceCollection.model_validate(row)
-                except Exception:  # noqa: BLE001 — one odd row must not break startup
+                except Exception:
                     skipped += 1
                     continue
                 if coll.id not in self._by_id:
                     self._order.append(coll.id)
-                self._by_id[coll.id] = coll  # last write for an id wins on replay
+                self._by_id[coll.id] = coll
             self._load_stats = {
                 "total_lines": stats["total_lines"],
                 "valid_lines": stats["valid_lines"],
@@ -177,7 +163,7 @@ class SourceCollectionStore:
             try:
                 line = json.dumps(collection.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="source_collection_store",
                     operation="append",
@@ -197,8 +183,7 @@ class SourceCollectionStore:
     def list(
         self, *, owner: Optional[UniverseRef] = None, limit: int = 100
     ) -> list[SourceCollection]:
-        """Newest first, filtered on the full ownership triple — a partial
-        filter is how one universe's collections leak into another's view."""
+        """Newest first, filtered on the full ownership triple."""
         with self._lock:
             items = [self._by_id[i] for i in reversed(self._order)]
         if owner is not None:
@@ -206,7 +191,6 @@ class SourceCollectionStore:
         return items[:limit]
 
     def find_by_provenance(self, key: str, value: Any) -> Optional[SourceCollection]:
-        """Used to recognise a re-import of the same notebook."""
         for coll in self.list(limit=10_000):
             if coll.provenance.get(key) == value:
                 return coll

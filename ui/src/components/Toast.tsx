@@ -17,15 +17,9 @@ export type ToastCloseReason = 'timeout' | 'swipe' | 'close' | 'escape'
 export const TOAST_MS = 3200
 /** How long the leaving fade takes; the CSS transition uses the same time. */
 export const TOAST_EXIT_MS = 200
-/** A pull toward the window edge this far, in pixels, closes the notice. */
 const SWIPE_PX = 40
-/**
- * The window edge the notice stack sits on, for the whole app. Top centre: measured against dialogs, the drawer,
- * both composers, menus and lists, it covers no action button there (bottom centre covered the chat draft, a menu
- * row and a tall dialog's action row; bottom right covered 送出). The CSS, the swipe and the entry follow it.
- */
+/** The window edge the notice stack sits on, for the whole app. The CSS, the swipe and the entry follow it. */
 export const TOAST_EDGE: 'top' | 'bottom' = 'top'
-/** +1 when the notice leaves downward, -1 upward: a swipe and the leaving move go toward the edge. */
 const OUT = TOAST_EDGE === 'top' ? -1 : 1
 
 interface ToastProps {
@@ -69,7 +63,6 @@ function ClosableToast({ tone = 'info', className, children, onClose, closeLabel
   const latest = useRef(onClose)
   latest.current = onClose
 
-  /** Runs the timer only while nothing holds the notice: pointer, focus, a drag, or a hidden tab. */
   const sync = () => {
     const h = hold.current
     const paused = closed.current || h.hover || h.focus || h.drag || document.hidden
@@ -83,7 +76,6 @@ function ClosableToast({ tone = 'info', className, children, onClose, closeLabel
     }
   }
 
-  /** `fall` > 0 is a swipe: the notice keeps moving toward the edge by that many pixels while it fades. */
   const close = (reason: ToastCloseReason, fall = 0) => {
     if (closed.current) return
     closed.current = true
@@ -91,7 +83,6 @@ function ClosableToast({ tone = 'info', className, children, onClose, closeLabel
     const el = card.current
     if (el && fall) el.style.transform = `translateY(${OUT * fall}px)`
     setLeaving(true)
-    // Esc is answered at once: the person asked for it and has nothing to watch.
     if (reason === 'escape' || prefersStill(el)) latest.current(reason)
     else window.setTimeout(() => latest.current(reason), TOAST_EXIT_MS)
   }
@@ -108,7 +99,6 @@ function ClosableToast({ tone = 'info', className, children, onClose, closeLabel
       // StrictMode mounts the effect again; the next sync() must see no timer and start one.
       timer.current = undefined
     }
-    // The timer is set up once; sync reads refs only.
   }, [])
 
   useEffect(() => { if (closing) closeRef.current(closing) }, [closing])
@@ -124,7 +114,6 @@ function ClosableToast({ tone = 'info', className, children, onClose, closeLabel
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
-    // ponytail: only moves toward the edge count; a pull the other way just stays put (no rubber band).
     d.dy = Math.max(0, OUT * (e.clientY - d.startY))
     e.currentTarget.style.transform = d.dy ? `translateY(${OUT * d.dy}px)` : ''
   }
@@ -169,13 +158,8 @@ const ToastContext = createContext<ShowToast>(() => undefined)
 
 interface Shown { id: number; message: string; tone: ToastTone; from: Element | null; closing?: ToastCloseReason }
 
-/** At most this many notices at once; a new one pushes out the oldest. */
 const STACK = 3
 
-/**
- * Focus goes back to the control that showed the notice. When that control is gone, hidden or disabled, it goes to
- * the page's main area, never to the top of the page.
- */
 function refocus(from: Element | null) {
   const back = from instanceof HTMLElement && from.isConnected && !from.matches(':disabled') && from.getClientRects().length ? from : null
   if (back) { back.focus(); return }
@@ -185,15 +169,9 @@ function refocus(from: Element | null) {
   main.focus()
 }
 
-/**
- * Other layers that close on Esc. The engine keeps its help and index markup in the page and opens them with `.on`;
- * `#map.csel` and the link card's close button mean it has a star-map selection that Esc clears.
- */
 const ESC_LAYERS = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"]'
 const ENGINE_LAYERS = '#help.on, #pal.on, #hint.on, #v84index.on, #map.csel, #mapside [data-kclose]'
-/** Focused places whose own Esc comes first: text fields (inline rename) and the workspace panel. A switch or a checkbox is an input with no Esc of its own. */
 const ESC_FOCUS = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]), textarea, select, [contenteditable]:not([contenteditable="false"]), .v84r-panelwrap'
-// A hint counts only while focus is on its control: that is the only time the hint's own Esc runs.
 const hintFocused = (a: Element) =>
   [...document.querySelectorAll('[role="tooltip"]')].some((t) => a.closest('.sai-tooltip-anchor')?.querySelector(`[aria-describedby~="${t.id}"]`))
 const otherLayerOpen = () => {
@@ -220,7 +198,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback<ShowToast>((message, tone = 'info') => {
     const all = list.current
-    // A pushed-out notice that holds focus hands it back first, so the new notice remembers the right control.
     const out = all.slice(0, Math.max(0, all.length + 1 - STACK))
     const holder = out.find((s) => holds(s.id))
     if (holder) refocus(holder.from)
@@ -230,7 +207,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     commit([...all, { id: counter.current, message, tone, from }].slice(-STACK))
   }, [])
 
-  /** A timeout never moves focus unless focus was in the notice; a user close also brings back focus that was lost. */
   const remove = (item: Shown, reason: ToastCloseReason) => {
     const active = document.activeElement
     const lost = holds(item.id) || (reason !== 'timeout' && (!active || active === document.body))
@@ -241,7 +217,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const newest = [...shown].reverse().find((s) => !s.closing)
   useEffect(() => {
     if (!newest) return undefined
-    // Capture, so focus inside the stack is answered before a dialog around the page.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return
       if (!stack.current?.contains(document.activeElement) && otherLayerOpen()) return

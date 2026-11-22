@@ -19,8 +19,8 @@ Preconditions:
 - `--mock` runtime (no live key test buttons).
 
 - **Open.** Click dock `Settings`. Expect Settings chrome / sections.
-- **Observe.** Locate a stable heading such as `Sandbox` (exact) without clicking `Try the sandbox` unless a separate feature covers sandbox (sandbox spawns another runtime — out of scope for baseline verify-sai unless explicitly extended).
-- **Proof.** Screenshot of Settings; ARIA snapshot; `meta.json`. Do not click provider “test connection” or save real keys.
+- **Observe.** Locate a stable heading such as `Sandbox` (exact) without clicking `Try the sandbox` unless a separate feature covers sandbox (sandbox spawns another runtime, out of scope for baseline verify-sai unless explicitly extended).
+- **Proof.** Screenshot of Settings; ARIA snapshot; `meta.json`. Do not click provider "test connection" or save real keys.
 
 ## Gotchas
 

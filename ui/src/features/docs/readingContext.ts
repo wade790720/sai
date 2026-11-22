@@ -13,7 +13,7 @@ export function useReadingContext() {
     if (!scroller) return
     if (!loaded) {
       loaded = true
-      try { for (const [key, value] of Object.entries(JSON.parse(sessionStorage.getItem(storageKey) || '{}'))) if (typeof value === 'number' && Number.isFinite(value)) positions.set(key, value) } catch { /* Ephemeral memory works without storage. */ }
+      try { for (const [key, value] of Object.entries(JSON.parse(sessionStorage.getItem(storageKey) || '{}'))) if (typeof value === 'number' && Number.isFinite(value)) positions.set(key, value) } catch { /* sessionStorage can throw when blocked; positions stay in memory. */ }
     }
     const key = location.pathname + location.search
     const top = positions.get(key) || 0
@@ -39,7 +39,7 @@ export function useReadingContext() {
     const save = () => {
       if (pending) return
       positions.set(key, scroller.scrollTop)
-      try { sessionStorage.setItem(storageKey, JSON.stringify(Object.fromEntries([...positions].slice(-40)))) } catch { /* Storage optional. */ }
+      try { sessionStorage.setItem(storageKey, JSON.stringify(Object.fromEntries([...positions].slice(-40)))) } catch { /* sessionStorage can throw when blocked or full. */ }
     }
     const observer = new MutationObserver(restore)
     observer.observe(scroller, { childList: true, subtree: true })
@@ -47,8 +47,7 @@ export function useReadingContext() {
     if (scroller.firstElementChild) resize.observe(scroller.firstElementChild)
     const frame = requestAnimationFrame(restore)
     scroller.addEventListener('scroll', save, { passive: true })
-    // DOM replacement can clamp the outgoing page to zero before effect cleanup.
-    // The last scroll event is already persisted; never overwrite it at cleanup.
+    // React commits the new page's DOM before this layout cleanup runs, so scrollTop may already be clamped; save on scroll has the real value.
     return () => { cancelAnimationFrame(frame); observer.disconnect(); resize.disconnect(); scroller.removeEventListener('scroll', save) }
   }, [location.pathname, location.search, location.hash, location.state])
 }

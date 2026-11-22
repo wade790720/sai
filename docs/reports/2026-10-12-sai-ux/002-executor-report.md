@@ -10,7 +10,7 @@ Implemented the selected A composition in the existing Home. Core, invitation an
 
 Changed files: `ui/src/features/home/{SaiHome,SaiPresence,SaiCore,ConversationComposer,ConversationSurface,ConversationStream}.tsx`, `attachments/AttachmentTray.tsx`, `coreStateParams.ts`, new `homeUx.css`, new `presenceLabel.ts`, both `locales/*/home.json`, and `ui/scripts/check-presence-label.mjs`. No backend contract, provider policy, Knowledge/Source Trust, Personal World governance, module registry or dependency change.
 
-Core remains non-anthropomorphic. Composer focus changes existing material parameters subtly. The idle rim/halo are quieter. Idle and reduced-motion render on demand; full reading mode and hidden tabs stop rendering while retaining the Canvas. Before the first execution event, the status says it is sending and waiting for records. Completed/failed/unknown labels come from the newest matching trace and delivery state; an old assistant row cannot turn a newer failed send into “Answered.” Ordinary replies do not invoke the outcome-capture semantic state or claim growth.
+Core remains non-anthropomorphic. Composer focus changes existing material parameters subtly. The idle rim/halo are quieter. Idle and reduced-motion render on demand; full reading mode and hidden tabs stop rendering while retaining the Canvas. Before the first execution event, the status says it is sending and waiting for records. Completed/failed/unknown labels come from the newest matching trace and delivery state; an old assistant row cannot turn a newer failed send into "Answered." Ordinary replies do not invoke the outcome-capture semantic state or claim growth.
 
 ## Internal checks
 
@@ -32,7 +32,7 @@ Before: `evidence/before-desktop-zh-TW.png`, `before-mobile-zh-TW.png`, and the 
 Repair history is retained, not hidden:
 
 1. Initial Core implementation used a nonexistent Three Color distance method; TypeScript and the open HMR browser exposed it. Replaced it with channel differences. A stale HMR closure flooded the development server; only this session's Vite was restarted and the in-app page reloaded. Final browser checks have no page/console errors.
-2. Initial presence shortcut looked for any assistant row. Internal review caught false “Answered” after a newer failure. Replaced it with the evidence-based helper and regression cases.
+2. Initial presence shortcut looked for any assistant row. Internal review caught false "Answered" after a newer failure. Replaced it with the evidence-based helper and regression cases.
 3. Initial hit targets measured 36–40px or met height only. Repaired both dimensions for primary controls.
 4. Supplemental short/landscape checks found centered overflow clipping above the scroll origin. Repaired safe centering, short-screen Core sizing and a reversible landscape composition; rechecked only affected geometry.
 5. Initial browser load used network-idle against ongoing status polling and timed out before any model send. Harness now waits for the actual visible composer. Failure outputs remain beside successful results.

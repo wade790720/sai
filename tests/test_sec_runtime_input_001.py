@@ -1,4 +1,4 @@
-"""SEC-RUNTIME-INPUT-001 — bounded HTTP request input, against a real loopback
+"""SEC-RUNTIME-INPUT-001: bounded HTTP request input, against a real loopback
 server. Raw sockets, because the cases that matter (a lying Content-Length,
 a body that never finishes) are exactly what a well-behaved client library
 refuses to send."""
@@ -72,7 +72,6 @@ def post(path: str, *, length: object = None, content_type: str = "application/j
 
 
 def json_of_size(n: int) -> bytes:
-    """A valid JSON object of exactly n bytes."""
     skeleton = b'{"pad": ""}'
     return b'{"pad": "' + b"x" * (n - len(skeleton)) + b'"}'
 
@@ -87,15 +86,13 @@ def healthy(port: int) -> bool:
 LIMIT = http_input.LIMITS.json_body_bytes
 
 
-# 1. a huge declared body is refused before any of it is read or allocated
 def test_1_declared_oversize_is_413_without_reading(server) -> None:
     _, _, port = server
     status, payload, elapsed = send(port, post("/v1/session/clear", length=10_000_000_000))
     assert status == 413 and payload["error"] == "body_too_large" and payload["limit"] == LIMIT
-    assert elapsed < 2  # answered at once: it did not wait for 10 GB that never came
+    assert elapsed < 2
 
 
-# 2 + 3. exactly at the limit is fine; one byte over is not
 def test_2_3_limit_is_exact(server) -> None:
     _, _, port = server
     at = json_of_size(LIMIT)
@@ -104,7 +101,6 @@ def test_2_3_limit_is_exact(server) -> None:
     assert send(port, post("/v1/session/clear", length=len(over)), over)[0] == 413
 
 
-# 4 + 5. malformed / negative Content-Length
 @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
 def test_4_5_invalid_content_length(server, value: str) -> None:
     _, _, port = server
@@ -112,7 +108,6 @@ def test_4_5_invalid_content_length(server, value: str) -> None:
     assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
 
 
-# 6. a body-requiring endpoint without Content-Length, or with chunked encoding
 def test_6_missing_length_and_chunked(server) -> None:
     _, _, port = server
     assert send(port, post("/v1/chat"))[1]["error"] == "length_required"
@@ -121,7 +116,6 @@ def test_6_missing_length_and_chunked(server) -> None:
     assert send(port, post("/v1/chat", length=0))[1]["error"] == "body_required"
 
 
-# 7 + 10. malformed JSON is an error (not a silent {}), and nothing of it comes back
 @pytest.mark.parametrize("body", [b'{"input": "sk-SECRETsecretSECRET123', b'["a list"]', b"\xff\xfe\x00"])
 def test_7_10_malformed_json_is_400_without_echo(server, body: bytes) -> None:
     _, _, port = server
@@ -130,11 +124,10 @@ def test_7_10_malformed_json_is_400_without_echo(server, body: bytes) -> None:
     assert "SECRET" not in json.dumps(payload) and "list" not in json.dumps(payload)
 
 
-# 8 + 9. the chat contract counts characters, accepts up to it, refuses (never truncates) beyond
 def test_8_9_chat_input_contract(server) -> None:
     _, core, port = server
     limit = http_input.LIMITS.chat_input_chars
-    fits = json.dumps({"input": "記" * limit}, ensure_ascii=False).encode("utf-8")  # 3 bytes per char
+    fits = json.dumps({"input": "記" * limit}, ensure_ascii=False).encode("utf-8")
     assert len(fits) < LIMIT
     status, payload, _ = send(port, post("/v1/chat", length=len(fits)), fits)
     assert status == 200 and payload["ok"] is True
@@ -142,10 +135,9 @@ def test_8_9_chat_input_contract(server) -> None:
     over = json.dumps({"input": "😀" * (limit + 1)}, ensure_ascii=False).encode("utf-8")
     status, payload, _ = send(port, post("/v1/chat", length=len(over)), over)
     assert status == 413 and payload["error"] == "input_too_long" and payload["limit"] == limit
-    assert len(core.list_threads(include_empty=True)) == before  # refused: nothing stored
+    assert len(core.list_threads(include_empty=True)) == before
 
 
-# 11 + 12. origin and simple-content-type protection run first — before any size or body work
 def test_11_12_origin_and_simple_types_still_refused_first(server) -> None:
     _, _, port = server
     status, payload, elapsed = send(port, post("/v1/chat", length=10_000_000_000, origin="https://evil.example"))
@@ -154,7 +146,6 @@ def test_11_12_origin_and_simple_types_still_refused_first(server) -> None:
     assert status == 403 and payload["error"] == "unsupported_content_type"
 
 
-# 13. knowledge import metadata has its own, smaller bound; no filesystem access widened
 def test_13_import_metadata_is_bounded(server) -> None:
     _, _, port = server
     big = json_of_size(http_input.LIMITS.import_body_bytes + 1)
@@ -162,7 +153,6 @@ def test_13_import_metadata_is_bounded(server) -> None:
     assert status == 413 and payload["limit"] == http_input.LIMITS.import_body_bytes
 
 
-# 14 + 15. a bad request never poisons the next one
 def test_14_15_recovery_after_each_failure(server) -> None:
     _, _, port = server
     ok = json.dumps({"input": "hi"}).encode()
@@ -178,7 +168,6 @@ def test_14_15_recovery_after_each_failure(server) -> None:
     assert healthy(port)
 
 
-# 16. a body that stops arriving ends at the deadline (408), or at EOF (400)
 def test_16_slow_and_truncated_bodies(server, monkeypatch) -> None:
     _, _, port = server
     monkeypatch.setattr(http_input, "LIMITS", dataclasses.replace(http_input.LIMITS, body_read_timeout_s=0.6))
@@ -189,14 +178,13 @@ def test_16_slow_and_truncated_bodies(server, monkeypatch) -> None:
     assert healthy(port)
 
 
-# 17. the read deadline ends with the read: a slow model call after it is unaffected
 def test_17_deadline_does_not_reach_the_model_phase(server, monkeypatch) -> None:
     _, core, port = server
     monkeypatch.setattr(http_input, "LIMITS", dataclasses.replace(http_input.LIMITS, body_read_timeout_s=0.3))
     real = core.router.generate_request
 
     def slow(*a, **k):
-        time.sleep(1.2)  # four times the body deadline
+        time.sleep(1.2)
         return real(*a, **k)
 
     monkeypatch.setattr(core.router, "generate_request", slow)
@@ -226,7 +214,7 @@ def test_reader_never_asks_for_more_than_the_limit() -> None:
     assert body == b"x" * 25 and max(asked) <= 25
     with pytest.raises(http_input.BodyError):
         http_input.read_body(R(), {"Content-Length": "101"}, S(), max_bytes=100, deadline_s=5)
-    assert max(asked) <= 25  # the oversize call read nothing
+    assert max(asked) <= 25
 
 
 @pytest.mark.parametrize("body", [b"[" * 200_000, b'{"a":' * 100_000, b'{"a": NaN}x'], ids=["list", "obj", "tail"])

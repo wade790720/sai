@@ -66,9 +66,9 @@
 
 ## 要人決定什麼
 
-1. **驗收「三次都綠」vs CHAT-NEW-THREAD-LEAK-001：** 未 deselect 時 f01 仍會紅（單跑也紅）。本票三次綠證是 `--deselect` 該案。是否接受 PARTIAL，或等 LEAK 票合上後再標 SUCCESS？
-2. **quick 清單擴充：** 目前刻意偏短（~3 分）。若要「每模組更厚」可再加檔，但需維持 ≤ 5 分。
-3. **quick 沒涵蓋的主要模組（驗證者 2026-10-31）：** research／search、reflex、daily、chat、growth／librarian、collection intake、attachments、memory、world／universes、connectors、perception。每個模組是否各加一檔，要人決定；不擋這次合併。
+1. **驗收「三次都綠」vs CHAT-NEW-THREAD-LEAK-001。**未 deselect 時 f01 仍會紅（單跑也紅）。本票三次綠證是 `--deselect` 該案。是否接受 PARTIAL，或等 LEAK 票合上後再標 SUCCESS？
+2. **quick 清單擴充。**目前刻意偏短（~3 分）。若要「每模組更厚」可再加檔，但需維持 ≤ 5 分。
+3. **quick 沒涵蓋的主要模組（驗證者 2026-10-31）。**research／search、reflex、daily、chat、growth／librarian、collection intake、attachments、memory、world／universes、connectors、perception。每個模組是否各加一檔，要人決定；不擋這次合併。
 
 驗證者註（2026-10-31）：第 1 點架構師已裁定。f01 歸 CHAT-NEW-THREAD-LEAK-001，本票標 SUCCESS。
 

@@ -1,4 +1,4 @@
-# SAI-V4-PRODUCTION-C, SAI-374 — standing consent; the model decides when a chat turn reads the web (ADR-123)
+# SAI-V4-PRODUCTION-C, SAI-374: standing consent; the model decides when a chat turn reads the web (ADR-123)
 research_auto:
   status: implemented
   source_task: SAI-V4-PRODUCTION-C

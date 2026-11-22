@@ -18,7 +18,6 @@ export function HandbookView() {
   const { t, i18n } = useTranslation('docs')
   const bundle = useOutletContext<DocsBundle>()
   const docsHref = useDocsHref()
-  // Dev portal only: "open in editor" beside each heading, at the heading's line in the Markdown file.
   const sourceActions = useDocsSourceActions()
   const handbook = (bundle.handbook || { sections: [], pages: {}, landing: 'what-is-sai' }) as HandbookBundle
   const { pageId } = useParams()

@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------------------
 # Kernel / Workspace / Knowledge Pack / Template (K-002.2)
-# Architecture / specification only — NOT runtime implementation.
+# Architecture / specification only, NOT runtime implementation.
 # ---------------------------------------------------------------------------
 kernel_workspace_boundary:
   status: designed
@@ -9,7 +9,7 @@ kernel_workspace_boundary:
   analogy: >
     Notion application (reusable shell) + individual workspace (personal state).
     Sai Kernel is the reusable cognitive platform; Sai Workspace is one person's
-    evolving cognitive environment. Workspace is an architectural data boundary —
+    evolving cognitive environment. Workspace is an architectural data boundary, 
     NOT a cloud account, NOT an auth product decision.
   current_instance:
     description: >
@@ -20,7 +20,7 @@ kernel_workspace_boundary:
     description: >
       Future: Sai Kernel + Empty Workspace must produce a valid new Sai instance
       that can gradually develop its own Knowledge Universe, Self Model, Goal Model,
-      Memory, preferences, and decision patterns — without copying the original
+      Memory, preferences, and decision patterns, without copying the original
       user's personal data.
   stability:
     kernel: evolves_slowly
@@ -56,7 +56,7 @@ kernel_workspace_boundary:
       definition: One person's (or persona/environment's) evolving cognitive environment.
       note: >
         Workspace ≠ cloud account. Future implementations may be local-only,
-        multi-local, cloud-synced, or shared — all OPEN implementation choices.
+        multi-local, cloud-synced, or shared, all OPEN implementation choices.
       may_contain:
         - Identity bindings for this environment
         - Self Model (observed / declared / aspirational)
@@ -128,7 +128,7 @@ kernel_workspace_boundary:
         Reserved for clearly published reusable knowledge after explicit review.
         Not required for K-002.2. Do not assume automatic cross-workspace sharing.
   ownership_matrix_knowledge_objects:
-    note: Conceptual only — K-001 schemas unchanged. Future objects should answer ownership/scope without deciding storage.
+    note: Conceptual only, K-001 schemas unchanged. Future objects should answer ownership/scope without deciding storage.
     SOURCE:
       pack: reusable published sources
       workspace: private docs, personal_observation sources

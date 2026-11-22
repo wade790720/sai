@@ -6,11 +6,9 @@ import type { AttachmentRead } from '../../../lib/runtimeApi'
 import { useAttachments } from './useAttachments'
 import './attachments.css'
 
-/**
- * What a sent message carried, and what the turn did with it (RUNTIME-CHAT-003D).
- * Only summaries (name, kind, size) — never bytes, previews or paths — so they
- * survive reload from the thread's metadata. Re-attaching is an explicit act:
- * the runtime re-checks the handle's scope and expiry before it returns.
+/*
+ * RUNTIME-CHAT-003D: a sent message keeps only summaries (name, kind, size), never bytes,
+ * previews or paths, so they survive reload from the thread's metadata.
  */
 
 export type SentAttachment = { attachment_id: string; display_name: string; kind: string; size?: number }
@@ -33,7 +31,6 @@ export function SentAttachments({ items }: { items: SentAttachment[] }) {
               <Link
                 aria-label={t('attachments.reattachLabel', { name: a.display_name })}
                 onClick={async () => {
-                  // Only the runtime saying "gone" hides the action; a dropped connection keeps it.
                   if ((await att.reattach(a)) === 'gone') setGone((g) => ({ ...g, [a.attachment_id]: true }))
                 }}>
                 {t('attachments.reattach')}

@@ -37,7 +37,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
-import library_benchmark as lb  # noqa: E402
+import library_benchmark as lb
 
 pytestmark = pytest.mark.real_provider
 
@@ -66,7 +66,7 @@ class RunByRun(lb.Bench):
         for folder in sorted({i.get("folder") or "" for i in staged}):
             grant = self._growth_grant(folder) if self.grow else None
             for item in (i for i in staged if (i.get("folder") or "") == folder):
-                if is_low_quality(item.get("text_quality")):  # held, as the collection route does
+                if is_low_quality(item.get("text_quality")):
                     per.append({"folder": folder, "run_id": item["run_id"], "held": True})
                     continue
                 if self.grow:
@@ -81,7 +81,7 @@ class RunByRun(lb.Bench):
                             "created": len(growth.get("created_ids") or []), "error": body.get("error"),
                             "growth": {k: v for k, v in growth.items() if not isinstance(v, list)}})
                 self.log(f"  {per[-1]['doc']} {status} {per[-1]['seconds']} s created {per[-1]['created']}")
-                if self.grow and not ran:  # a timed-out route cools down; the next source waits instead of failing at once
+                if self.grow and not ran:
                     per[-1]["waited"] = self.rt.wait_ready("qwen", limit=900)
         _, col = self.rt.call("GET", f"/v1/collections/{self.cid}")
         for item in col["collection"]["items"]:
@@ -100,13 +100,12 @@ def test_region_formation_accuracy(tmp_path):
     if os.environ.get("SAI394_DOCS"):
         corpus = {**corpus, "docs": corpus["docs"][: int(os.environ["SAI394_DOCS"])]}
     root = tmp_path / "rt"
-    # The benchmark's isolated-config knob (180 s): a long growth answer passed it and the route cooled down.
     lb.QWEN_TIMEOUT = int(os.environ.get("SAI394_QWEN_TIMEOUT") or 900)
     proc, base = lb.spawn(root, Path(env_file), tmp_path / "runtime.log")
     try:
         rt = lb.Runtime(base, root)
         bench = RunByRun(rt, corpus, [], ["qwen"])
-        result = bench.run(prepare=True, phases=set())  # import and activate only: no reorganisation
+        result = bench.run(prepare=True, phases=set())
         shelves = bench._shelves()
     finally:
         proc.terminate()
@@ -136,7 +135,6 @@ def test_region_formation_accuracy(tmp_path):
     print(f"\nSAI-394 domain accuracy {out['domain_accuracy']:.1%} over {out['shelved']} sources; "
           f"unplaced {len(out['unplaced'])}; regions {len(out['regions'])}; placements {len(out['placements'])}; "
           f"growth ok {sum(f['growth_ok'] for f in activate.get('folders', []))}")
-    # A run where growth never called a model measures nothing (the 2026-10-30 0/98 case).
     assert sum(f["growth_ok"] for f in activate.get("folders", [])) > 0, activate
 
 
@@ -172,7 +170,6 @@ def test_accepted_placement_suggestions_accuracy(tmp_path):
         rt = lb.Runtime(base, root)
         bench = RunByRun(rt, corpus, [], ["qwen"])
         bench.grow = os.environ.get("SAI396_GROWTH") == "1"
-        # import, activate, then suggestions accepted all (do_classify); no other stage
         result = bench.run(prepare=True, phases={"classify"})
         shelves = bench._shelves()
         # The list hides same-bytes copies (LIB-IDEAL-002); read each copy's own page for the 98-source view.
@@ -205,7 +202,6 @@ def test_accepted_placement_suggestions_accuracy(tmp_path):
           f"(bar {SAI396_BAR:.1%}: {verdict}); with hidden copies {out['all_sources']['domain_accuracy']:.1%} over "
           f"{out['all_sources']['shelved']}; unplaced {len(out['unplaced'])}; regions {len(out['regions'])}; "
           f"rounds {[(r.get('proposals'), r.get('placed'), r.get('error')) for r in out['rounds'] or []]}")
-    # A run where no suggestion came back measures nothing.
     assert any(r.get("proposals") for r in out["rounds"] or []), out["rounds"]
 
 
@@ -285,5 +281,5 @@ def test_organise_under_default_limits(tmp_path, monkeypatch):
     print(f"\nSAI-408 domain accuracy {out['domain_accuracy']:.1%} over {out['shelved']} sources "
           f"(bar {SAI408_BAR:.1%}: {verdict}); unplaced {len(out['unplaced'])}; library timeout "
           f"{tuning.get('library_timeout_after')}; presses {[(p.get('state'), p.get('used_calls')) for p in presses]}")
-    assert tuning.get("library_timeout_after") == 120  # the shipped per-call timeout, not a raised one
+    assert tuning.get("library_timeout_after") == 120
     assert presses and "batches" in presses[0], presses

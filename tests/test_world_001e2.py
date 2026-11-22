@@ -1,18 +1,13 @@
-"""WORLD-001E.2 — Response-First Post-Turn Cognition Pipeline.
+"""WORLD-001E.2: Response-First Post-Turn Cognition Pipeline.
 
-The visible chat answer must return before Knowledge Growth + Personal
-World extraction + Domain formation/placement finish. Those three phases
-become a durable CognitionJob (sai.runtime.cognition_job.py) processed by
-CognitionWorker (sai.runtime.cognition_worker.py) instead of running inline
-inside chat().
+The chat answer returns before Knowledge Growth, Personal World extraction
+and Domain formation/placement finish. Those phases run as a durable
+CognitionJob (sai.runtime.cognition_job.py) in CognitionWorker
+(sai.runtime.cognition_worker.py), not inline in chat().
 
-Isolated, temp stores, FakeRouter — no real data touched, no paid call. A
-real lesson from this ticket's own development: SaiCore's domain_candidates/
-domain_placements/cognition_jobs constructor params did not exist before
-this ticket (a real gap — every test relying on isolation for those had no
-choice but persist=False). Every fixture below passes explicit persist_dir
-overrides for EVERY store touched — SaiCore's own default falls back to the
-REAL project's data/ directories regardless of the persist_* flag's value.
+build_core() passes a tmp_path persist_dir for every store, because SaiCore's
+default stores point at the project's data/ directories whatever the
+persist_* flags say.
 """
 
 from __future__ import annotations
@@ -55,10 +50,8 @@ pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
 WORKSPACE = "workspace.local-default"
 
-#: looks_transient() (world_router.py) skips anything under 6 chars as a
-#: greeting/ack — every test turn below must be long enough to actually
-#: reach the router, or world.route() legitimately no-ops and the test
-#: would be asserting nothing.
+#: looks_transient() (world_router.py) skips a turn under 6 chars as a
+#: greeting, so a shorter turn never reaches the router.
 TURN_TEXT = "我正在測試這個回應優先的認知管線"
 
 WORLD_PAYLOAD = {
@@ -118,23 +111,16 @@ def build_core(
     return core, growth_router, world_router
 
 
-# =====================================================================
-# 1-3. Answer-first contract
-# =====================================================================
-
-
 def test_answer_returned_before_cognition_completes(tmp_path: Path) -> None:
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
 
     assert response.status != "error"
-    assert response.text  # the real answer is already there
+    assert response.text
     assert "growth" not in response.metadata
     assert "world" not in response.metadata
     assert "domain_formation" not in response.metadata
     assert response.metadata["cognition"]["status"] == JOB_PENDING
-    # no model call for growth/world happened yet -- proves the answer did
-    # not wait for them
     assert len(growth_router.requests) == 0
     assert len(world_router.requests) == 0
 
@@ -150,8 +136,8 @@ def test_job_created_before_response_returns(tmp_path: Path) -> None:
 
 
 def test_sync_default_unchanged(tmp_path: Path) -> None:
-    """async_cognition defaults to False -- every existing caller (tests,
-    CLI) is unaffected by this ticket."""
+    """async_cognition defaults to False, so callers that omit it (tests,
+    CLI) still get growth, world and domain formation inline."""
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT))
     assert "growth" in response.metadata
@@ -160,11 +146,6 @@ def test_sync_default_unchanged(tmp_path: Path) -> None:
     assert "cognition" not in response.metadata
     assert len(growth_router.requests) == 1
     assert len(world_router.requests) == 1
-
-
-# =====================================================================
-# 4. Idempotent enqueue
-# =====================================================================
 
 
 def test_duplicate_enqueue_same_run_id_is_idempotent(tmp_path: Path) -> None:
@@ -178,11 +159,6 @@ def test_duplicate_enqueue_same_run_id_is_idempotent(tmp_path: Path) -> None:
     )
     assert again.id == job_id
     assert len(core.cognition_jobs.list_recent(workspace_id=WORKSPACE)) == 1
-
-
-# =====================================================================
-# 5-7. Phase correctness (growth / world / domain formation / placement)
-# =====================================================================
 
 
 def test_background_growth_creates_correct_event(tmp_path: Path) -> None:
@@ -231,18 +207,11 @@ def test_domain_formation_and_placement_still_correct(tmp_path: Path) -> None:
     assert len(formation_summary["placements"]) == len(placements)
 
 
-# =====================================================================
-# 8-9. Restart recovery
-# =====================================================================
-
-
 def test_restart_recovers_pending_job(tmp_path: Path) -> None:
     core, _g, _w = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job_id = response.metadata["cognition"]["job_id"]
 
-    # simulate a fresh process: brand new CognitionWorker instance pointed
-    # at the SAME durable job store
     worker = CognitionWorker(core=core)
     worker.start()
     try:
@@ -262,13 +231,9 @@ def test_stale_running_job_is_recovered_not_stuck(tmp_path: Path) -> None:
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job_id = response.metadata["cognition"]["job_id"]
 
-    # simulate a worker that died mid-job: mark RUNNING and stop there,
-    # exactly what a killed process would leave behind
     core.cognition_jobs.mark_running(job_id)
     assert core.cognition_jobs.get(job_id).status == "RUNNING"
 
-    # a NEW worker (new process) starts later -- its recovery pass must
-    # requeue the stale RUNNING job before it can ever be stuck forever
     time.sleep(0.05)
     worker = CognitionWorker(core=core, poll_interval_s=0.05)
     worker.start()
@@ -281,16 +246,8 @@ def test_stale_running_job_is_recovered_not_stuck(tmp_path: Path) -> None:
         assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED
     finally:
         worker.stop()
-    # exactly one model call each -- recovery resumed, it did not restart
-    # phases that were never actually run (none had succeeded yet here, so
-    # both legitimately ran once)
     assert len(growth_router.requests) == 1
     assert len(world_router.requests) == 1
-
-
-# =====================================================================
-# 10. Retry does not duplicate downstream writes
-# =====================================================================
 
 
 def test_retry_does_not_duplicate_growth_self_domain_or_placement(tmp_path: Path) -> None:
@@ -306,9 +263,6 @@ def test_retry_does_not_duplicate_growth_self_domain_or_placement(tmp_path: Path
     before_placements = len(core.domain_placements.list_all(workspace_id=WORKSPACE))
     before_events = core.growth.growth.stats()["events"]
 
-    # re-process the SAME (already SUCCEEDED) job -- simulates a manual
-    # retry or a recovery pass hitting a job that actually finished just
-    # before the crash
     worker.process_job(core.cognition_jobs.get(job.id))
 
     assert len(core.personal_context.list_active(workspace_id=WORKSPACE)) == before_self
@@ -341,11 +295,6 @@ def test_resume_after_partial_failure_only_reruns_incomplete_phases(tmp_path: Pa
     assert len(world_router.requests) == 1
 
 
-# =====================================================================
-# 11-12. Concurrency / ordering
-# =====================================================================
-
-
 def test_two_queued_turns_process_safely_fifo(tmp_path: Path) -> None:
     core, growth_router, world_router = build_core(tmp_path)
     r1, thread = core.chat(SaiRequest(input=TURN_TEXT + "A"), async_cognition=True)
@@ -364,11 +313,6 @@ def test_two_queued_turns_process_safely_fifo(tmp_path: Path) -> None:
     assert len(world_router.requests) == 2
 
 
-# =====================================================================
-# 13-14. Failure isolation
-# =====================================================================
-
-
 def test_cognition_failure_does_not_fail_chat(tmp_path: Path) -> None:
     core, _g, _w = build_core(tmp_path, growth_raises=RuntimeError("provider exploded"))
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
@@ -378,7 +322,7 @@ def test_cognition_failure_does_not_fail_chat(tmp_path: Path) -> None:
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
-    assert processed.status == JOB_PENDING  # retryable, attempt 1 of MAX_ATTEMPTS
+    assert processed.status == JOB_PENDING
     assert processed.phases[PHASE_GROWTH]["status"] == PHASE_FAILED
 
 
@@ -398,11 +342,6 @@ def test_job_failure_after_max_attempts_is_visible(tmp_path: Path) -> None:
     assert final.status == JOB_FAILED
     assert final.error_message
     assert "persistent failure" in final.error_message
-
-
-# =====================================================================
-# 15-16. Feature switches
-# =====================================================================
 
 
 def test_world_disabled_skips_world_phase_growth_still_runs(tmp_path: Path) -> None:
@@ -433,11 +372,6 @@ def test_growth_disabled_honored(tmp_path: Path) -> None:
     assert len(growth_router.requests) == 0
 
 
-# =====================================================================
-# 21. Git safety
-# =====================================================================
-
-
 def test_cognition_jobs_dir_is_gitignored() -> None:
     import subprocess
 
@@ -446,11 +380,6 @@ def test_cognition_jobs_dir_is_gitignored() -> None:
         cwd=Path(__file__).resolve().parents[1],
     )
     assert result.returncode == 0, "data/cognition_jobs/* must be gitignored"
-
-
-# =====================================================================
-# Job store unit tests (identity / persistence primitives)
-# =====================================================================
 
 
 def test_job_store_reload_from_disk(tmp_path: Path) -> None:
@@ -467,9 +396,7 @@ def test_job_store_reload_from_disk(tmp_path: Path) -> None:
 
 
 def test_job_store_refuses_when_not_persistent() -> None:
-    """Mirrors PersonalWorldResetService's own guard (WORLD-001E.1) -- not
-    load-bearing here since CognitionJobStore's file_path() is only ever
-    read by the worker via the store's own public API, but kept consistent
-    for anyone reaching for raw file access later."""
+    """A persist=False CognitionJobStore reports is_persistent False, like
+    the stores PersonalWorldResetService checks (WORLD-001E.1)."""
     store = CognitionJobStore(persist=False)
     assert store.is_persistent is False

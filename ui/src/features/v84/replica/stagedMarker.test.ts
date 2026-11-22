@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The star map's 新進來源 marker shows how many sources wait to be activated, goes to 新進來源, and is gone at zero.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
@@ -95,7 +91,6 @@ describe('星圖的新進來源', () => {
     expect(marker()).toBeNull()
   })
 
-  // The marker and domain labels are drawn at 1/k world units; domain circles are not.
   it.each([0.1, 0.18, 0.27, 0.5, 1, 2.6])('stays clear of 40 real domains at zoom %s', async (k) => {
     start({ domains: domains(40), library: library(() => 3) })
     await settle()

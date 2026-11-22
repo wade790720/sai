@@ -37,7 +37,6 @@ export function groupThreads(
   return ORDER.filter((k) => buckets.has(k)).map((key) => ({ key, threads: buckets.get(key)! }))
 }
 
-// NFKC folds full-width letters (Ｓａｉ) into ASCII, so either spelling matches.
 const fold = (s: string) => s.normalize('NFKC').toLocaleLowerCase()
 
 /** Client-side title search; a blank query keeps every thread. */

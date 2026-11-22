@@ -88,10 +88,10 @@ def test_region_rename_shows_one_name_in_the_library_and_the_star_map(core):
 def test_owner_move_is_one_placement_and_detaches_the_previous_owner_one(core):
     pricing, project, other = _region(core, "定價"), _region(core, "我的專案"), _region(core, "行銷")
     sid = _source(core, "source.ingest.c", "C")
-    _place(core, sid, pricing.id, "source:c1", "source:c2", "source:c3")  # automatic, strong support
+    _place(core, sid, pricing.id, "source:c1", "source:c2", "source:c3")
 
     first = core.library.move_to_region(sid, project.id)
-    assert first["detached"] is None  # the old primary was automatic: it stays as support
+    assert first["detached"] is None
     assert core.library.page(sid)["primary_region"]["id"] == project.id
     assert [r["id"] for r in core.library.page(sid)["also_in"]] == [pricing.id]
 
@@ -105,7 +105,7 @@ def test_owner_move_is_one_placement_and_detaches_the_previous_owner_one(core):
     assert [p.domain_ref for p in owner_rows] == [other.id]
     assert _graph_regions(core)[sid]["primary_region_id"] == other.id
 
-    again = core.library.move_to_region(sid, other.id)  # already there: nothing new is written
+    again = core.library.move_to_region(sid, other.id)
     assert again["detached"] is None and again["placement"]["id"] == second["placement"]["id"]
     with pytest.raises(ValueError, match="region_not_found"):
         core.library.move_to_region(sid, "dom_missing")
@@ -125,7 +125,7 @@ def test_a_source_in_two_regions_takes_the_most_support_and_a_tie_takes_the_olde
     tie = _source(core, "source.ingest.f", "F")
     _place(core, tie, growth.id, "source:f1")
     _place(core, tie, pricing.id, "source:f2")
-    assert core.library.page(tie)["primary_region"]["id"] == pricing.id  # created first
+    assert core.library.page(tie)["primary_region"]["id"] == pricing.id
     assert _graph_regions(core)[tie] == {"primary_region_id": pricing.id, "other_region_ids": [growth.id]}
 
 
@@ -169,7 +169,7 @@ def test_old_shelf_rows_still_load(core, tmp_path: Path):
     assert library.page("source.ingest.old")["primary_region"]["name"] == "定價"
     assert _groups(core) == {"定價": ["source.ingest.old"], "未歸屬": []}
     assert library.add("source.ingest.old") is not None
-    assert len(library.file.read_text(encoding="utf-8").splitlines()) == 2  # known source: no new row
+    assert len(library.file.read_text(encoding="utf-8").splitlines()) == 2
 
 
 def test_a_same_bytes_copy_does_not_take_the_first_copys_owner_placement(core):
@@ -179,7 +179,7 @@ def test_a_same_bytes_copy_does_not_take_the_first_copys_owner_placement(core):
                             metadata={"same_bytes_as": v1}))
     core.library.move_to_region(v1, first_region.id)
     moved = core.library.move_to_region("source.ingest.c2", second_region.id)
-    assert moved["detached"] is None  # the first copy's Owner placement is not the copy's
+    assert moved["detached"] is None
     assert core.library.page(v1)["primary_region"]["id"] == first_region.id
     assert core.library.page("source.ingest.c2")["primary_region"]["id"] == second_region.id
 

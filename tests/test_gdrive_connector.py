@@ -36,12 +36,11 @@ def _drive_env(monkeypatch):
     monkeypatch.setenv("GOOGLE_DRIVE_CLIENT_ID", "client-123.apps.googleusercontent.com")
     monkeypatch.setenv("GOOGLE_DRIVE_CLIENT_SECRET", "GOCSPX-test-secret")
     yield
-    for name in _ENV:  # upsert/remove_env_local write os.environ directly
+    for name in _ENV:
         os.environ.pop(name, None)
 
 
 def _pdf(text: str) -> bytes:
-    """A one-page PDF whose page shows `text` (empty text = no text layer)."""
     content = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET" if text else ""
     objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -62,8 +61,6 @@ def _pdf(text: str) -> bytes:
 
 
 class FakeDrive:
-    """Stands in for DriveClient: metadata plus bytes per file id."""
-
     def __init__(self) -> None:
         self.files: dict[str, tuple[dict, bytes]] = {}
         self.calls: list[tuple[str, str]] = []
@@ -89,15 +86,10 @@ class FakeDrive:
 
 
 def _adapter(tmp_path: Path, fake: FakeDrive) -> DriveAdapter:
-    return DriveAdapter(fake, cache_dir=tmp_path / "cache", staging_root=tmp_path / "staging")  # type: ignore[arg-type]
-
-
-# -- OAuth ------------------------------------------------------------------
+    return DriveAdapter(fake, cache_dir=tmp_path / "cache", staging_root=tmp_path / "staging")
 
 
 class GoogleAuth:
-    """Mock token + revoke endpoints; records every form it received."""
-
     def __init__(self, *, refresh_error: Optional[str] = None, revoke_status: int = 200) -> None:
         self.forms: list[dict[str, str]] = []
         self.refresh_error = refresh_error
@@ -135,7 +127,7 @@ def test_connect_uses_pkce_and_drive_file_and_stores_only_the_refresh_token(tmp_
     assert oauth.status() == {"configured": True, "picker_configured": False, "connected": True, "scope": SCOPE}
     env_local = (Path(os.environ["SAI_ROOT"]) / ".env.local").read_text(encoding="utf-8")
     assert f"{REFRESH_TOKEN_ENV}=1//refresh-token-value" in env_local
-    assert "ya29." not in env_local  # the access token stays in memory
+    assert "ya29." not in env_local
     assert oauth.access_token() == "ya29.first-access-token"
 
 
@@ -150,7 +142,7 @@ def test_state_is_one_time_and_expires():
     now[0] += 601
     with pytest.raises(DriveError) as expired:
         oauth.complete(state, "code")
-    assert expired.value.code == "bad_state" and auth.forms == []  # never reached Google
+    assert expired.value.code == "bad_state" and auth.forms == []
 
 
 def test_not_configured_refuses_to_start(monkeypatch):
@@ -163,7 +155,7 @@ def test_not_configured_refuses_to_start(monkeypatch):
 def test_refresh_and_revoked_grant_disconnects():
     now = [1000.0]
     oauth = _connect(GoogleAuth(), clock=lambda: now[0])
-    now[0] += 4000  # access token expired
+    now[0] += 4000
     oauth._transport = httpx.MockTransport(GoogleAuth())
     assert oauth.access_token() == "ya29.refreshed-access-token"
     now[0] += 4000
@@ -188,9 +180,6 @@ def test_disconnect_revokes_and_always_forgets_locally(revoke_status, revoked):
 def test_google_tokens_are_redacted():
     assert "ya29" not in redact("Bearer ya29.a0AfH6SMBxyz123456")
     assert "refresh" not in redact("token=1//0gRefreshTokenValue1234")
-
-
-# -- client ------------------------------------------------------------------
 
 
 def test_client_is_read_only_and_keeps_403_and_404_apart():
@@ -220,9 +209,6 @@ def test_client_stops_at_the_size_cap():
     with pytest.raises(DriveError) as err:
         client.download("abcdefghijk")
     assert err.value.code == "too_large"
-
-
-# -- adapter -----------------------------------------------------------------
 
 
 def test_google_doc_stages_as_a_drive_envelope_and_unchanged_reimport_stages_nothing(tmp_path):
@@ -282,9 +268,6 @@ def test_connector_grows_nothing():
         assert forbidden not in src
 
 
-# -- HTTP --------------------------------------------------------------------
-
-
 def _req(method: str, url: str, body: Optional[dict] = None, origin: Optional[str] = UI):
     headers = {"Content-Type": "application/json", **({"Origin": origin} if origin else {})}
     data = json.dumps(body).encode() if body is not None else None
@@ -307,7 +290,7 @@ def served(monkeypatch, tmp_path):
     auth = GoogleAuth()
     oauth = DriveOAuth(transport=httpx.MockTransport(auth))
     monkeypatch.setattr(srv, "_GDRIVE_OAUTH", oauth)
-    monkeypatch.setattr(srv, "_gdrive_adapter", lambda core: DriveAdapter(fake))  # type: ignore[arg-type]
+    monkeypatch.setattr(srv, "_gdrive_adapter", lambda core: DriveAdapter(fake))
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id="workspace.local-default")
     core.growth.known_concepts = lambda: {}
     httpd, base = _serve(monkeypatch, core)
@@ -351,7 +334,6 @@ def test_http_errors_and_guards(served, monkeypatch):
     assert status == 404 and body["error"] == "not_found"
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID}, origin="https://evil.example")
     assert status == 403
-    # The Picker token goes to the Sai UI origin only.
     monkeypatch.setenv("GOOGLE_DRIVE_API_KEY", "AIza-test")
     monkeypatch.setenv("GOOGLE_DRIVE_APP_ID", "123456")
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/picker", {}, origin=None)
