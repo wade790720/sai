@@ -458,7 +458,7 @@ def build_brief(source: Path) -> str:
         last = decisions[-1]
         lines.append(f"- Decisions: {len(decisions)} in effect in docs/source/decisions/ "
                      f"({len(retired_index(source)['adr'])} retired: one line each in DECISIONS.json, content in git history); "
-                     f"latest {last.get('id')} — {_clip(last.get('title', ''), 120)}.")
+                     f"latest {last.get('id')}: {_clip(last.get('title', ''), 120)}.")
     lines.append(f"- Open questions: {len(open_questions)} in docs/source/OPEN_QUESTIONS.json.")
     lines += [
         "",

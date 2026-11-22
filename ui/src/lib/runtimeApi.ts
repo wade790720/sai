@@ -5,7 +5,7 @@
  * Never send provider credentials from the browser.
  *
  * Default: page origin in built UI; http://127.0.0.1:8787 in Vite development.
- * Override: VITE_SAI_API — an absolute origin, or a same-origin path such as
+ * Override: VITE_SAI_API, an absolute origin, or a same-origin path such as
  * `/api` that the dev proxy (vite.config.ts) or the hosting server forwards.
  * Start: python -m sai.runtime.server --live-prefer
  */
@@ -77,7 +77,7 @@ export type RuntimeChatResponse = {
   turn?: TurnState
 }
 
-/** Where one logical send stands (RUNTIME-DURABILITY-001) — ids and states only. */
+/** Where one logical send stands (RUNTIME-DURABILITY-001), ids and states only. */
 export type TurnState = {
   client_turn_id: string
   turn_id: string
@@ -828,11 +828,11 @@ export type Citation = {
   provider?: string | null
   label?: string
   object_id?: string | null
-  /** KNOWLEDGE-TRUST-001: 未驗證來源 / 模型轉錄 … — never implies truth. */
+  /** KNOWLEDGE-TRUST-001: 未驗證來源 / 模型轉錄 …, never implies truth. */
   source_label?: string
   /** RUNTIME-CHAT-002: a link Sai read in this turn. */
   read_now?: boolean
-  /** RUNTIME-CHAT-003B/C: an attached file's entry — page (PDFs only, real), and
+  /** RUNTIME-CHAT-003B/C: an attached file's entry, page (PDFs only, real), and
    *  for an image which model-derived representation this is. */
   attachment?: boolean
   page?: number | null
@@ -868,7 +868,7 @@ export type AttachmentRead = {
   }
 }
 
-/** RUNTIME-CHAT-002 — what Sai did with a link in one turn (no page text). */
+/** RUNTIME-CHAT-002, what Sai did with a link in one turn (no page text). */
 export type ReadSourceSummary = {
   url: string
   kind: 'web' | 'youtube'
@@ -1243,7 +1243,7 @@ export type GrowthDelta = {
   galaxies_proposed: number
 }
 
-/** What a turn actually changed. Absent when nothing durable happened — the
+/** What a turn actually changed. Absent when nothing durable happened. The
  *  UI must never render a receipt for an empty delta. */
 export type GrowthReceipt = {
   delta: GrowthDelta
@@ -1284,7 +1284,7 @@ export type KnowledgeCandidate = {
   /** Strengthen / challenge records attached to this Knowledge object. */
   growth_history?: GrowthHistoryItem[]
   recent_changes?: string
-  /** False for reinforcement / growth-event records — Confirm/Reject must not show. */
+  /** False for reinforcement / growth-event records. Confirm/Reject must not show. */
   governable?: boolean
   /** LIVING-004R, read time only: QUOTE_CHECKED | ACTIVATED_SOURCE | UNVERIFIED (「來源尚未核驗」) | null. */
   grounding?: 'QUOTE_CHECKED' | 'ACTIVATED_SOURCE' | 'UNVERIFIED' | null
@@ -1455,7 +1455,7 @@ export async function runtimeCandidate(id: string): Promise<KnowledgeCandidate> 
   return data.candidate
 }
 
-/** Confirm and reject are HUMAN decisions — Sai has no capability for either.
+/** Confirm and reject are HUMAN decisions. Sai has no capability for either.
  *  KNOWLEDGE-GOV-001: `expectedRevision` confirms exactly the wording shown;
  *  a newer edit answers 409 instead of being confirmed unseen. */
 export async function runtimeConfirmCandidate(id: string, expectedRevision?: number): Promise<KnowledgeCandidate> {
@@ -1512,7 +1512,7 @@ export async function runtimeCreateConcept(name: string, domainRef?: string): Pr
   })
 }
 
-// --- Personal World governance (WORLD-001D) — human actions only -----------
+// --- Personal World governance (WORLD-001D), human actions only -----------
 
 export async function runtimeConfirmDomain(id: string): Promise<DomainCandidateView> {
   const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
@@ -1557,7 +1557,7 @@ export async function runtimeDetachPlacement(id: string, reason = ''): Promise<D
   return data.placement
 }
 
-// --- Personal World reset & recovery (WORLD-001E.1) — human action only,
+// --- Personal World reset & recovery (WORLD-001E.1), human action only,
 // a governed backend action; the UI never deletes/rewrites these stores
 // directly. -------------------------------------------------------------
 
@@ -1587,7 +1587,7 @@ export async function runtimeWorldResetPreview(): Promise<WorldResetPreview> {
   return data.preview
 }
 
-/** confirm must be the literal string "RESET" — enforced server-side too, this is not just a UI nicety. */
+/** confirm must be the literal string "RESET", enforced server-side too, this is not just a UI nicety. */
 export async function runtimeWorldReset(confirm: string): Promise<WorldResetResult> {
   const data = await fetchJson<{ ok: boolean; snapshot_id: string; counts: Record<string, number> }>(
     '/v1/world/reset',
@@ -1778,12 +1778,12 @@ export type ResearchSummary = {
   search?: ResearchSearchSummary
 }
 
-/** LIVING-004D: one piece of evidence — a checked short quote from a current-run source. */
+/** LIVING-004D: one piece of evidence, a checked short quote from a current-run source. */
 export type ResearchEvidence = {
   cite_id: string | null
   quote: string
   quote_found: boolean
-  /** SUPPORTS | CHALLENGES | CONTEXT_ONLY | INSUFFICIENT | QUOTE_MISMATCH — always model-derived */
+  /** SUPPORTS | CHALLENGES | CONTEXT_ONLY | INSUFFICIENT | QUOTE_MISMATCH, always model-derived */
   relation: string
   model_relation?: string
   downgrade_reason?: string | null
@@ -1878,7 +1878,7 @@ export type SearchStatus = {
   provider: string
   egress_host: string
   max_searches_per_run: number
-  /** The provider's own unit — Tavily: 'credits', Brave: 'usd'. Never mixed with model usage. */
+  /** The provider's own unit, Tavily: 'credits', Brave: 'usd'. Never mixed with model usage. */
   budget_unit: string
   cost_per_search: number
   monthly_budget: number

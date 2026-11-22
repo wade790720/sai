@@ -3,7 +3,7 @@ import { extend } from '@react-three/fiber'
 import type { ThreeElement } from '@react-three/fiber'
 import * as THREE from 'three'
 
-/** Ashima Arts simplex noise (3D) — shared by the vertex and fragment stages. */
+/** Ashima Arts simplex noise (3D), shared by the vertex and fragment stages. */
 const SIMPLEX = /* glsl */ `
   vec3 mod289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec4 mod289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -55,7 +55,7 @@ const SIMPLEX = /* glsl */ `
 `
 
 /**
- * Sai Core surface — a backlit glass volume, not a lit ball.
+ * Sai Core surface, a backlit glass volume, not a lit ball.
  *
  * The defining read is "dark centre, luminous rim": light collects at the
  * silhouette where the view ray travels furthest through the body, while the
@@ -186,7 +186,7 @@ export const CoreMaterial = shaderMaterial(
 )
 
 /**
- * Light escaping around the core — stands in for a bloom pass without a
+ * Light escaping around the core, stands in for a bloom pass without a
  * postprocessing pipeline. Three terms anchored to the sphere's silhouette:
  * a bright line hugging the rim, a mid bloom, and a wide ambient wash. A
  * single center-peaked gradient would put all its energy behind the sphere

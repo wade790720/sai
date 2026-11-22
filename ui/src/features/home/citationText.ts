@@ -3,7 +3,7 @@
 /** Numeric citation not already a markdown link (with the spaces before it).
  *  (?<![ \t]) starts a try only at the start of a space run: linear on long runs. */
 const BARE_CITE = /(?<![ \t])([ \t]*)\[(\d+)\](?!\()/g
-/** Legacy / model leftovers the runtime should have stripped — belt and braces.
+/** Legacy / model leftovers the runtime should have stripped, belt and braces.
  *  The spaces before a leak go with it; other whitespace is kept (nested lists).
  *  The body has any length and may hold short [..] groups, but stops at any
  *  other "[" (same as the runtime's _LEAK_BODY): linear on unclosed openers. */

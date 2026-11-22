@@ -1,4 +1,4 @@
-# Sai SPEC — index. The SPEC is the files below, concatenated in this order.
+# Sai SPEC: index. The SPEC is the files below, concatenated in this order.
 # Read one section: python scripts/ctx.py spec <key>
 # Code loads the whole SPEC with sai.docs_source.load_spec(); do not read every file.
 # Change a section in its file. A new section is a new file plus a line here.

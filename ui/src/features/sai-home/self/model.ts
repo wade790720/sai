@@ -31,7 +31,7 @@ export type Evidence =
   | { kind: 'daily' }
   | { kind: 'missing' }
 
-/** PC-EVIDENCE-001: why Sai holds an item — the person's words, the daily review, or a turn that is gone. null: nothing to show. */
+/** PC-EVIDENCE-001: why Sai holds an item, the person's words, the daily review, or a turn that is gone. null: nothing to show. */
 export function evidenceOf(src: SelfDocItem['source']): Evidence | null {
   const turn = src.turn
   if (turn?.state === 'found') return { kind: 'turn', text: turn.text, date: localDate(turn.at), threadId: turn.thread_id, messageId: turn.message_id }

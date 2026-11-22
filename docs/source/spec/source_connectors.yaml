@@ -1,4 +1,4 @@
-# LIVING-002A — Notion Source Connector
+# LIVING-002A: Notion Source Connector
 source_connectors:
   status: implemented
   source_task: LIVING-002A
@@ -18,7 +18,7 @@ source_connectors:
           NotionCredentials protocol. EnvNotionCredentials today; a per-user
           OAuth provider can replace it without touching the client, the
           adapter or SourceEnvelope.
-        future: per-user OAuth — parked in 創意池, not built
+        future: per-user OAuth, parked in 創意池, not built
       endpoints_allowed:
         - GET /users/me
         - GET /pages/{id}
@@ -34,11 +34,11 @@ source_connectors:
       data_source_model: >
         A Database CONTAINS one or more Data Sources; rows live on the data
         source. `database.properties` is NOT read as the schema location
-        anywhere in this connector — asserted by test. A page's parent may be
+        anywhere in this connector, asserted by test. A page's parent may be
         `data_source_id`, which is checked before `database_id`.
       page_import: implemented (one page at a time, explicit)
       data_source_import: deferred to the next Notion sub-ticket
-      child_pages: referenced in text, never crawled — no surprise workspace import
+      child_pages: referenced in text, never crawled, no surprise workspace import
       guards:
         max_depth: 6
         max_blocks: 5000
@@ -52,19 +52,19 @@ source_connectors:
         Content is hashed with the pipeline's own primitives BEFORE staging.
         Unchanged content stages nothing and returns status UNCHANGED naming
         the previous run. Changed content creates a new K-003 run under the
-        same external identity — no second versioning framework.
+        same external identity, no second versioning framework.
       ingestion: >
         SourceEnvelope -> IngestionRequest -> K-003A pipeline -> STAGING.
         Activation stays manual and is never performed by an import.
       knowledge_growth: >
         NONE. An import proposes no Concept, no Relation, and records no
         GrowthDelta. Extraction is LIVING-003; the connector module does not
-        reference CognitivePlane at all — asserted by test.
+        reference CognitivePlane at all, asserted by test.
       errors: >
         403 and 404 are distinct types with distinct hints. A permission
         failure must never read as "your Notion is empty".
       rate_limit: 429 honours Retry-After, bounded retries, no background retry service
-      webhooks: not implemented — documented as future compatibility only
+      webhooks: not implemented, documented as future compatibility only
       cli:
         - sai notion status
         - sai notion import <page-url-or-id>
@@ -78,7 +78,7 @@ source_connectors:
       scope: https://www.googleapis.com/auth/drive.file (only files the person picks in Google Picker)
       authentication:
         flow: Desktop OAuth client, authorization code + PKCE S256 + one-time state (10 min), loopback redirect
-        client: the Owner's own Google Cloud project — GOOGLE_DRIVE_CLIENT_ID / GOOGLE_DRIVE_CLIENT_SECRET in .env.local
+        client: the Owner's own Google Cloud project, GOOGLE_DRIVE_CLIENT_ID / GOOGLE_DRIVE_CLIENT_SECRET in .env.local
         picker: GOOGLE_DRIVE_API_KEY + GOOGLE_DRIVE_APP_ID (project number) in .env.local
         storage: refresh token only, GOOGLE_DRIVE_REFRESH_TOKEN in .env.local; access token in memory
         picker_token: the short-lived access token goes to the Sai UI origin only, for Google Picker

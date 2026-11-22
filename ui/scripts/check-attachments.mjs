@@ -30,7 +30,7 @@ const total = m.admit([], [f('a.pdf', 19 * MB), f('b.pdf', 19 * MB), f('c.png', 
 assert.deepEqual(total.map((c) => c.error ?? c.status), ['uploading', 'uploading', 'total_too_large'])
 assert.equal(m.admit(total.slice(0, 2).concat([{ ...total[2] }]), [f('d.txt', 1)])[0].status, 'uploading') // rejected chips do not count
 
-// 6 / 7: header and names — never a path, CJK and Unicode kept
+// 6 / 7: header and names, never a path, CJK and Unicode kept
 assert.equal(m.filenameHeader('C:\\Users\\me\\報告 v2.pdf'), encodeURIComponent('報告 v2.pdf'))
 assert.equal(m.displayName('../../etc/passwd'), 'passwd')
 assert.equal(m.displayName('a\u0000b\u0007.txt'), 'ab.txt')

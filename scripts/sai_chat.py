@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sai Core chat CLI — thin wrapper for RUNTIME-002."""
+"""Sai Core chat CLI: thin wrapper for RUNTIME-002."""
 
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ cognitive_plane:
   control_plane_forbidden:
     note: >
       Named in CONTROL_PLANE_CAPABILITIES so a test can assert they stay
-      absent — not so they can be switched on. Sai has no capability that
+      absent, not so they can be switched on. Sai has no capability that
       reaches any of these.
     items:
       - source code / repository files / git
@@ -32,5 +32,5 @@ cognitive_plane:
     - No capability accepts a filesystem path, shell string, or config key. Writes go only to the stores under data/cognition/.
     - Ownership is bound at construction. A plane built for one universe cannot address another; a payload that tries is rejected.
     - Everything written is a CANDIDATE. Human approval lives in candidates.py as a module function the plane does not expose.
-    - capabilities.py imports no subprocess, shutil, os.system, git, eval or exec — asserted by test.
+    - capabilities.py imports no subprocess, shutil, os.system, git, eval or exec, asserted by test.
 

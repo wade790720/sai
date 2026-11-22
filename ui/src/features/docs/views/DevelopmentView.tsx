@@ -22,7 +22,7 @@ type Filter = 'ALL' | 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'ROLLED_BACK'
  * `verification` is a list of steps in 36 entries and a single prose sentence
  * in 17 others, while LogEntry declares it as an array. The panel trusted the
  * type and called .map() on it, so selecting any of those entries threw and
- * blanked the whole Development view — including every recent task, which sit
+ * blanked the whole Development view, including every recent task, which sit
  * at the top of the timeline.
  *
  * Normalising on read is the right place to absorb that: LOG.jsonl is an

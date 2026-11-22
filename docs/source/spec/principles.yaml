@@ -14,7 +14,7 @@ principles:
   - id: evidence-based-learning
     title: Evidence-Based Learning
     status: non-negotiable
-    summary: Learn via memory, evaluation, rules, skills, and outcomes — not automatic weight training in v0.1/v0.2.
+    summary: Learn via memory, evaluation, rules, skills, and outcomes, not automatic weight training in v0.1/v0.2.
   - id: personal-data-never-kernel-logic
     title: Personal Data Must Never Become Kernel Logic
     status: non-negotiable
@@ -72,7 +72,7 @@ principles:
     summary: >
       Do not exhaustively compare every concept to every other via AI.
       Cross-domain discovery is triggered by real tasks, anomalies, co-activation,
-      questions, or practical need — then structural/mechanism comparison.
+      questions, or practical need, then structural/mechanism comparison.
   - id: progressive-semantic-disclosure
     title: Progressive Semantic Disclosure
     status: non-negotiable

@@ -18,7 +18,7 @@ import {
 import { ClaimEvidence, sourceAnchor } from './ResearchEvidence'
 
 /**
- * LIVING-004B — the minimal Research UI.
+ * LIVING-004B, the minimal Research UI.
  *
  * - The + menu of the composer arms Research for the NEXT send only (I3). Arming sends nothing;
  *   the page turns it off again when that send finishes.
@@ -103,7 +103,7 @@ function SearchChoice() {
   )
 }
 
-/** Live state of the send in flight — only when that send IS a research run. */
+/** Live state of the send in flight, only when that send IS a research run. */
 export function ResearchLive() {
   const research = useResearch()
   const { t } = useTranslation('home')
@@ -191,7 +191,7 @@ function SourceList({ run }: { run: ResearchSummary }) {
   )
 }
 
-/** Every query that actually left Sai, after the run — plus why search did not run. */
+/** Every query that actually left Sai, after the run, plus why search did not run. */
 function SearchAudit({ run }: { run: ResearchSummary }) {
   const { t } = useTranslation('home')
   const s = run.search

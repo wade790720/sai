@@ -185,7 +185,7 @@ export function useAttachmentsState(opts: {
       dispatch({ type: 'removing', key })
       const id = chip.receipt.attachment_id
       // Ask the runtime first: after a send whose outcome was unknown, the
-      // upload may already belong to a saved message (REFERENCED) — then it stays.
+      // upload may already belong to a saved message (REFERENCED), then it stays.
       // Safe to repeat: every attempt re-reads the state first. A network drop
       // is retried; an HTTP answer (404/410) means it is gone already. After
       // three drops the runtime still expires it (24 h).

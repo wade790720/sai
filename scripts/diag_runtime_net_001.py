@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""RUNTIME-NET-001 — bounded loopback transport matrix.
+"""RUNTIME-NET-001: bounded loopback transport matrix.
 
 Independent of feature tests. Measures ConnectionReset / timeout rates for:
   servers: py-http10-close, py-http11-close, py-http11-keepalive, node-close, node-keepalive
   clients: python-http.client, urllib
-  addrs:   127.0.0.1, localhost, ::1
+  addrs:   127.0.0.1, localhost ::1
   modes:   new-connection (default), keep-alive (HTTP/1.1 only)
 
 Does NOT modify AdGuard/firewall. Does NOT retry.
@@ -398,8 +398,8 @@ def main() -> int:
         env["node_error"] = str(exc)
 
     addrs = ["127.0.0.1", "localhost"]
-    # ::1 only if we also bind IPv6 — our servers bind 127.0.0.1 only, so ::1 should be refused.
-    # Still measure localhost (may prefer ::1 then fail over — or fail).
+    # ::1 only if we also bind IPv6, our servers bind 127.0.0.1 only, so ::1 should be refused.
+    # Still measure localhost (may prefer ::1 then fail over, or fail).
 
     combos: list[tuple[str, int, str]] = []
     for name, port in py_ports.items():

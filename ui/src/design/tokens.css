@@ -1,4 +1,4 @@
-/* Sai Cognitive OS — design tokens. The one source for color, type size, space, radius and shadow.
+/* Sai Cognitive OS, design tokens. The one source for color, type size, space, radius and shadow.
    UIUX-FIX-TOKENS-001: the V4 sets (--sn-*, --k2-*) are merged in here. Values are what the screen shows
    today (Owner 2026-11-01: appearance does not change). A color used with alpha is written
    rgb(var(--sai-x-rgb) / 0.4); each color has a -rgb twin for that. Scale steps are named by their
@@ -103,7 +103,7 @@
   --sai-alert: rgb(var(--sai-alert-rgb));
   --sai-memory: rgb(var(--sai-memory-rgb));
 
-  /* Semantic colors (Sai Home / Ambient Cognitive Workspace) — ~90% neutral,
+  /* Semantic colors (Sai Home / Ambient Cognitive Workspace), ~90% neutral,
      these are the ~10% deliberate exceptions. Never flood a full screen. */
   --sai-sem-neutral: #7f8178; /* environment / dormant */
   --sai-sem-knowledge: var(--sai-signal); /* context / knowledge */
@@ -142,7 +142,7 @@
   --sai-fs-32: 32px;
   --sai-fs-36: 36px;
 
-  /* Type roles — starting points, not immutable (Sai Home) */
+  /* Type roles, starting points, not immutable (Sai Home) */
   --sai-fs-display: var(--sai-fs-30);
   --sai-fw-display: 430;
   --sai-fs-primary: var(--sai-fs-17);

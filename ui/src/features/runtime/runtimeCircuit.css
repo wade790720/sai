@@ -1,4 +1,4 @@
-/* SAI-UX-003 — a calm summary, readable DOM disclosure, optional diagnostics. */
+/* SAI-UX-003, a calm summary, readable DOM disclosure, optional diagnostics. */
 .sai-rc {
   position: relative;
   width: min(490px, 100%);
@@ -98,7 +98,7 @@
   .sai-rc *, .sai-rc *::before, .sai-rc *::after { animation: none !important; transition: none !important; }
 }
 /* =========================================================================
-   WORLD-UI-003.1 — the 3D stage (wide screens)
+   WORLD-UI-003.1, the 3D stage (wide screens)
    ========================================================================= */
 
 .sai-rc--3d {
@@ -110,7 +110,7 @@
   display: none;
 }
 
-/* stage first, then a one-line header under it — nothing sits between the
+/* stage first, then a one-line header under it, nothing sits between the
    beam and Sai Core */
 .sai-rc--3d {
   display: flex;

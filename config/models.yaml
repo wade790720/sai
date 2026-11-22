@@ -1,5 +1,5 @@
 # Model routing configuration for Sai (RUNTIME-001 / RUNTIME-001V)
-# Model IDs are configuration — not Sai identity. Override via env or this file.
+# Model IDs are configuration, not Sai identity. Override via env or this file.
 # API keys MUST NOT live in this YAML.
 #
 # MODEL-CHAIN-001: a provider may list `model_chain`, keyed by Capability
@@ -73,7 +73,7 @@ providers:
     type: anthropic
     enabled: true
     model: "claude-sonnet-5"  # override: ANTHROPIC_MODEL
-    # Settings model picker suggestions — any other id can still be typed.
+    # Settings model picker suggestions. Any other id can still be typed.
     known_models: ["claude-sonnet-5", "claude-opus-5", "claude-fable-5-1", "claude-haiku-4-5-20251001"]
     health_model: "claude-haiku-4-5-20251001"  # override: ANTHROPIC_HEALTH_MODEL
     api_key_env: "ANTHROPIC_API_KEY"
@@ -101,7 +101,7 @@ providers:
     api_key_env: "MOONSHOT_API_KEY"
     timeout_seconds: 90
 
-  # Groq (was "groq" — Groq retired Llama 4 Scout; RUNTIME-SETTINGS-GROQ-001).
+  # Groq (was "groq", Groq retired Llama 4 Scout; RUNTIME-SETTINGS-GROQ-001).
   # known_models is only the offline fallback: Settings lists Groq's live /models.
   groq:
     type: openai_compatible
@@ -170,7 +170,7 @@ providers:
     api_key_env: "OPENAI_API_KEY"
     timeout_seconds: 60
 
-# RUNTIME-CHAT-003C — who may see an attached image. The first route is the one
+# RUNTIME-CHAT-003C, who may see an attached image. The first route is the one
 # used; the image goes to its egress host (disclosed on the attachment receipt
 # before sending). A fallback sends the person's image to another company, so
 # it is off unless allow_fallback is true. Only models listed under the

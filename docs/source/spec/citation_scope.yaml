@@ -1,9 +1,9 @@
-# RUNTIME-CHAT-001.2 — a citation belongs to one assistant message / one turn (ADR-051)
+# RUNTIME-CHAT-001.2: a citation belongs to one assistant message / one turn (ADR-051)
 citation_scope:
   status: implemented
   source_task: RUNTIME-CHAT-001.2
   decision: ADR-051
-  root_cause: "earlier answers re-entered the prompt as 'ASSISTANT: …[1]', the model copied [1], and finalize_citations accepted a bare [n] by binding it to whatever THIS turn's source n was — a stale marker could silently cite a different current source, or stay as literal text when the turn had none. Separately, a link only mentioned (no read cue matched, e.g. 「請重新讀取…這一頁」) was not read, and the model said 「根據剛才讀取的頁面」"
+  root_cause: "earlier answers re-entered the prompt as 'ASSISTANT: …[1]', the model copied [1], and finalize_citations accepted a bare [n] by binding it to whatever THIS turn's source n was, a stale marker could silently cite a different current source, or stay as literal text when the turn had none. Separately, a link only mentioned (no read cue matched, e.g. 「請重新讀取…這一頁」) was not read, and the model said 「根據剛才讀取的頁面」"
   contract:
     catalog: "every new turn starts with an empty catalog built only from what this turn acquired (links read now, files attached now, Knowledge retrieved now), numbered links -> files -> Knowledge in request order; it is persisted on that assistant message and never merged with an earlier one"
     valid_marker: "only the [S#] ids this turn gave the model (ASCII or full-width 【S#】/［S#］) become citations; unknown ids are dropped; a bare [1]-[999] written by the model is removed outside code (reported as rejected) and never bound to a current source; code fences/inline code, years like [2024], markdown links [1](url) and definitions [1]: are untouched"
@@ -11,6 +11,6 @@ citation_scope:
     reacquisition: "a source is citable again only if this turn acquires it again: 003D 再附加 (attachment_ids) or an explicit read request (read cues now include 讀取/重新讀/再讀/重讀/這一頁/這一篇/reread); a link only mentioned is named in the prompt as NOT READ THIS TURN"
     durability: "a same client_turn_id retry replays the persisted answer and its persisted catalog exactly (no renumbering, no reacquisition, no model call); a new client_turn_id is a new turn with an empty catalog"
     authority: "citation never upgrades authority: the entry keeps the source's authority / verification_state / source_label (web page UNKNOWN -> 未驗證來源; USER_SUPPLIED -> 使用者提供; OCR -> 模型文字辨識 and description -> 模型視覺解析, MODEL_DERIVED; 已驗證來源 only when metadata is PLATFORM_VERIFIED). The epistemic contract tells the model that citing never makes something 「可查證的史實」「已證實」「官方資料」"
-    ui: "003D renders each message against its own persisted catalog; an unmatched marker is plain text (defense in depth — the runtime no longer emits one)"
+    ui: "003D renders each message against its own persisted catalog; an unmatched marker is plain text (defense in depth, the runtime no longer emits one)"
   not_in_scope: "CitationMark redesign, automatic re-browsing for follow-ups, carrying attachments across turns, 003B persisted cross-page attribution"
 

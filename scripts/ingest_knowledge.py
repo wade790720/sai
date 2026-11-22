@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CLI: stage a local .txt/.md/.html/.pdf source into a Knowledge ingestion run (K-003A).
 
-No AI extraction. Always stages first — never writes destination Workspace/Pack.
+No AI extraction. Always stages first, never writes destination Workspace/Pack.
 """
 
 from __future__ import annotations

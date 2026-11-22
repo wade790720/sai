@@ -97,7 +97,7 @@ export function noteProcessFromDevStatus(runtimeUp: boolean | null) {
   else setProcessState(runtimeUp ? 'RUNNING' : 'STOPPED')
 }
 
-/** After restart/ensure — do not claim CONNECTED until a real probe succeeds. */
+/** After restart/ensure, do not claim CONNECTED until a real probe succeeds. */
 export function beginReconnect() {
   consecutiveFailures = 0
   setSnapshot({ connection: 'RECONNECTING' })
@@ -133,7 +133,7 @@ export function noteRuntimeUnreachable() {
   setSnapshot({ connection, lastFailureAt: now })
 }
 
-/** Pure helper for tests — maps counters to connection without mutating store. */
+/** Pure helper for tests, maps counters to connection without mutating store. */
 export function deriveConnectionState(input: {
   consecutiveFailures: number
   lastSuccessAt: number | null

@@ -2,7 +2,7 @@
 """BFS model of LibraryJobs send-once / ambiguous recover (LIBRARY-JOBS-001).
 
 Callers: verify-library-jobs-send-once/SKILL.md (agents run this CLI).
-Does not import sai product modules — models process/recover/retry decisions.
+Does not import sai product modules, models process/recover/retry decisions.
 No data files. User instruction: "1. 要 2.要"
 """
 

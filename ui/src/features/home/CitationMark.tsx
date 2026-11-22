@@ -24,7 +24,7 @@ export function CitationMark({
   const panelRef = useRef<HTMLSpanElement>(null)
   const panelId = useId()
   // RUNTIME-CHAT-001.1: keep the preview inside whatever clips it (the chat
-  // stream, or the viewport) — a mark near the right edge or the first line
+  // stream, or the viewport), a mark near the right edge or the first line
   // used to push the preview out of sight.
   const [place, setPlace] = useState<{ dx: number; below: boolean } | null>(null)
   useLayoutEffect(() => {

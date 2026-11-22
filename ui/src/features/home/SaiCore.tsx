@@ -22,7 +22,7 @@ function usePrefersReducedMotion(): boolean {
   return reduced
 }
 
-/** Pause the render loop entirely while the tab is hidden — no invisible GPU work. */
+/** Pause the render loop entirely while the tab is hidden, no invisible GPU work. */
 function useDocumentVisible(): boolean {
   const [visible, setVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden))
   useEffect(() => {
@@ -33,7 +33,7 @@ function useDocumentVisible(): boolean {
   return visible
 }
 
-/** Two tilted rings with a few travelling points — the "thinking" field. */
+/** Two tilted rings with a few travelling points, the "thinking" field. */
 const RINGS = [
   { tilt: [Math.PI / 2.15, 0, 0.42] as const, radius: 1.52, points: [0, 2.3] },
   { tilt: [Math.PI / 1.72, 0.5, -0.3] as const, radius: 1.78, points: [1.1] },
@@ -115,7 +115,7 @@ function CoreScene({ state, reducedMotion, attentive }: { state: SaiCoreState; r
     return attentive ? { ...params, specular: params.specular + 0.07, innerLight: params.innerLight + 0.025 } : params
   }, [state, attentive])
   useEffect(() => { invalidate() }, [target, reducedMotion, invalidate])
-  // Displayed params ease toward the target on every state change — SaiCore
+  // Displayed params ease toward the target on every state change, SaiCore
   // never cuts hard between states (Task 04: state -> parameters, smoothly).
   const current = useRef<SaiCoreParams>({ ...target })
   const coreMat = useRef<THREE.ShaderMaterial>(null)

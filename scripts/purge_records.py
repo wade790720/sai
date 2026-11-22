@@ -1,7 +1,7 @@
 """Remove named records from Sai's append-only stores.
 
 DATA-HYGIENE-001. Verification and smoke testing leave records behind in the
-owner's real data — Outcomes pointing at runs that never happened, the CASEs
+owner's real data. Outcomes pointing at runs that never happened, the CASEs
 and Pattern candidates derived from them, and throwaway conversations. The
 canonical stores are append-only with no delete path, so this is the one tool
 that removes anything.

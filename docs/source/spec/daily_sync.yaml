@@ -1,4 +1,4 @@
-# SAI-V4-PRODUCTION-M4 — Daily Sync, evening review, year of activity (ADR-065, decision E)
+# SAI-V4-PRODUCTION-M4: Daily Sync, evening review, year of activity (ADR-065, decision E)
 daily_sync:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M4

@@ -11,7 +11,7 @@ import { copyText } from './copyText'
  * Correct rendering over colourful rendering: whitespace preserved, monospace,
  * its own horizontal scroller so a long line can never widen the conversation
  * panel, plus the language label and a copy action. No syntax-highlighting
- * framework — none is in the project and one is not worth the weight here.
+ * framework. None is in the project and one is not worth the weight here.
  */
 export function CodeBlock({ code, language }: { code: string; language?: string }) {
   const { t } = useTranslation('home')

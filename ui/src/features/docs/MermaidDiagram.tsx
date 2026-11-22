@@ -18,7 +18,7 @@ function loadMermaid(): Promise<MermaidApi> {
       const mermaid = mod.default as MermaidApi
       const styles = getComputedStyle(document.querySelector('.sai-product-surface') || document.documentElement)
       const token = (name: string) => styles.getPropertyValue(name).trim()
-      // Initialize once — avoid re-init thrash across diagrams / route changes
+      // Initialize once. Avoid re-init thrash across diagrams / route changes
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
@@ -28,7 +28,7 @@ function loadMermaid(): Promise<MermaidApi> {
           curve: 'basis',
         },
         themeVariables: {
-          // Quiet docs look — align with Sai docs dark surface, not neon chrome
+          // Quiet docs look, align with Sai docs dark surface, not neon chrome
           primaryColor: token('--sai-bg'),
           primaryTextColor: token('--sai-text'),
           primaryBorderColor: token('--sai-muted'),

@@ -1,4 +1,4 @@
-# RUNTIME-CHAT-003D — composer attachments, image-egress consent, source preview (ADR-049)
+# RUNTIME-CHAT-003D: composer attachments, image-egress consent, source preview (ADR-049)
 attachment_composer:
   status: implemented
   source_task: RUNTIME-CHAT-003D
@@ -18,13 +18,13 @@ attachment_composer:
     refusals: "no approval -> VISION_CONSENT_REQUIRED; approval for a route that no longer matches (model or host changed) -> VISION_ROUTE_CHANGED; both: no provider call, no image.extract event; the image is named unread on the receipt"
     fallbacks: "each declared fallback needs its own approval (NOT_APPROVED attempt); allow_fallback stays false by default"
     cache: "a cached derivation of the same bytes (003B snapshot) is reused without a new approval and without a new call (reused=true)"
-    ui: "per exact route approval remembered in localStorage (sai.visionConsent.v1, route keys only); the notice names the image route + host, fallbacks, and the predicted answer route for the derived text (receipt.answer_route — a prediction, a fallback engine may answer); a changed route shows 影像辨識路線變了 and needs re-approval"
-    disclosure: "receipt.vision_egress, vision_fallbacks, answer_route {provider, model, egress_host, external} — computed without any network probe"
+    ui: "per exact route approval remembered in localStorage (sai.visionConsent.v1, route keys only); the notice names the image route + host, fallbacks, and the predicted answer route for the derived text (receipt.answer_route, a prediction, a fallback engine may answer); a changed route shows 影像辨識路線變了 and needs re-approval"
+    disclosure: "receipt.vision_egress, vision_fallbacks, answer_route {provider, model, egress_host, external}, computed without any network probe"
   delivery:
     definite: "an HTTP 4xx answer to /v1/chat means nothing was recorded: draft and chips come back, banner 沒有送出：<reason>, resend offered"
     ambiguous: "no answer or 5xx: banner 傳送結果待確認; the UI asks GET /v1/turns/{client_turn_id} (RUNTIME-DURABILITY-001) and either adopts the saved turn (draft and chips cleared), says the message arrived without an answer (resend resumes it), or says Sai has not received it yet and offers an explicit resend with the SAME client_turn_id. Never an automatic resend. Server-side idempotency (runtime_turn_durability) makes any same-id resend safe"
   messages:
-    user: "metadata.attachments summaries (id, name, kind, size) persisted by the runtime and shown after reload; 再附加 re-attaches only by explicit action after the runtime re-checks scope/expiry; only an HTTP answer marks a handle gone — a dropped connection keeps the action"
+    user: "metadata.attachments summaries (id, name, kind, size) persisted by the runtime and shown after reload; 再附加 re-attaches only by explicit action after the runtime re-checks scope/expiry; only an HTTP answer marks a handle gone. A dropped connection keeps the action"
     assistant: "attachment_reads receipt: read / reused / pages cited / vision route / no visible text / unread + reason (incl. consent codes)"
     citations: "per-message catalog only; a marker the catalog does not know renders as plain text; the runtime binds [S#] and full-width 【S#】/［S#］ alike; the preview dialog shows page, 模型文字辨識 / 模型視覺解析 and 模型推得，非原文 for MODEL_DERIVED; links only for http(s) urls (attachments have none); focus enters the dialog, Tab stays inside, Esc closes and returns focus to the mark"
   a11y_i18n: "one polite live line for upload/remove/re-attach; aria-labels on every icon button; zh-TW/en parity enforced by tests/ui/test_attachment_composer_003d.py; reduced-motion; phone width: full-width chips, tray capped at 45vh"

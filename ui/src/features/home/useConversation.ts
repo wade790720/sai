@@ -29,7 +29,7 @@ import type { StreamMessage } from './types'
 const PHASE_POLL_MS = 450
 
 /** Which thread was last in front of the user. The transcript itself is
- *  durable on the backend — this only remembers *where they were*, so a
+ *  durable on the backend. This only remembers *where they were*, so a
  *  reload (or a dev-server refresh) resumes instead of starting over. */
 const LAST_THREAD_KEY = 'sai.lastThreadId'
 
@@ -73,7 +73,7 @@ const chatOpts = (sent: PendingSend) => ({
 })
 
 /** Same id, same payload: the runtime can only replay the saved answer and
- *  enqueue its missing background job. Best effort — the turn status says the rest. */
+ *  enqueue its missing background job. Best effort. The turn status says the rest. */
 function finishPostTurn(sent: PendingSend) {
   void runtimeChat(sent.text, chatOpts(sent)).catch(() => undefined)
 }
@@ -93,7 +93,7 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
     attachment_reads: Array.isArray(meta?.attachment_reads) ? meta.attachment_reads : [],
     // WORLD-001E.2: growth/world/domain_formation now run as a
     // background job (response-first) instead of returning a
-    // synchronous growth_receipt — this is what AssistantMessage
+    // synchronous growth_receipt. This is what AssistantMessage
     // polls to show a quiet "world updating" state.
     cognition: meta?.cognition,
     // LIVING-004B: the research run behind this answer, if any.
@@ -144,7 +144,7 @@ export function useConversation() {
   // AUDIT-CORR-001 F01 (frontend half): a response that arrives after the
   // user has moved on must not be applied, and a response that is still ours
   // must be. Both decisions live in one object rather than in loose refs the
-  // component has to recombine correctly — see conversationOwnership.ts.
+  // component has to recombine correctly, see conversationOwnership.ts.
   // `reasoning` mirrors lifecycle.isReasoning() at every site that changes it.
   const [lifecycle] = useState(() => new ConversationLifecycle())
   // A new answer appears step by step; another thread or a new send shows it in full at once.
@@ -201,7 +201,7 @@ export function useConversation() {
 
   // A page reload must not lose the conversation. The transcript is already
   // durable on the backend, so reopening the last thread also rebuilds the
-  // model's bounded session — the user and Sai resume from the same place.
+  // model's bounded session, the user and Sai resume from the same place.
   useEffect(() => {
     const last = readLastThreadId()
     if (!last) return
@@ -219,7 +219,7 @@ export function useConversation() {
         setMessages(detail.messages ?? [])
         restoreLatestTurn(detail.messages ?? [])
       } catch {
-        // Deleted, or a runtime that has moved on — start clean rather than
+        // Deleted, or a runtime that has moved on, start clean rather than
         // showing an error for something the user never asked for.
         rememberThreadId(null)
       }
@@ -228,7 +228,7 @@ export function useConversation() {
     // it keeps the dependency honest without re-running the restore.
   }, [lifecycle, restoreLatestTurn])
 
-  // While reasoning, mirror the backend's real RuntimeState — never a
+  // While reasoning, mirror the backend's real RuntimeState, never a
   // fabricated progress animation, and never internal chain-of-thought.
   // WORLD-UI-003: read from this run's own events (milliseconds), which also
   // feed the runtime circuit; /v1/status probes providers and took seconds.
@@ -287,7 +287,7 @@ export function useConversation() {
     const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research, search, selectedContext: carried.current })
     lastSend.current = sent
     setResearchKey(sent.key)
-    // LIVING-004B.1: consumed by this send — the switch shows OFF at once, and a
+    // LIVING-004B.1: consumed by this send. The switch shows OFF at once, and a
     // retry keeps the flag through `sent.research`, not through the switch.
     setResearchArmed(false)
     setSearchChoice('existing')
@@ -321,7 +321,7 @@ export function useConversation() {
       },
     ])
     // Sending is an explicit act: jump to your own message even if you had
-    // scrolled up to read. An *incoming* response never does this — that rule
+    // scrolled up to read. An *incoming* response never does this, that rule
     // stays near-bottom-only, in ConversationStream.
     requestAnimationFrame(() => {
       const el = scrollRef.current
@@ -342,7 +342,7 @@ export function useConversation() {
 
       // Superseded by a newer request, or the user left this conversation
       // while it was in flight. The turn is already durable on the backend
-      // and will be there when they return to that thread — what must not
+      // and will be there when they return to that thread, what must not
       // happen is writing it into the conversation they are looking at now.
       if (!lifecycle.owns(owned)) return true
 
@@ -378,7 +378,7 @@ export function useConversation() {
       if (response.text) reveal.start(`assistant-${response.run_id}`, [...replyText].length)
       void refreshThreads()
     } catch (err) {
-      // RUNTIME-CHAT-003D: a 4xx is a definite refusal — nothing was recorded,
+      // RUNTIME-CHAT-003D: a 4xx is a definite refusal, nothing was recorded,
       // the draft and uploads come back as they were. Anything else (no answer,
       // a 5xx) is UNKNOWN: the turn may already be saved, so the runtime is
       // asked (RUNTIME-DURABILITY-001: by client_turn_id), never resent on its own.
@@ -396,7 +396,7 @@ export function useConversation() {
       if (lifecycle.owns(owned)) clearCircuit()
     } finally {
       inFlight.current = false
-      // LIVING-004B (I3): one-shot — the switch goes OFF once this send settles
+      // LIVING-004B (I3): one-shot. The switch goes OFF once this send settles
       // (completed, failed, timed out or cancelled); a retry reuses the send's own flag.
       setResearchArmed(false)
       setResearchKey(null)
@@ -526,7 +526,7 @@ export function useConversation() {
         return false
       }
       if (id === threadId) {
-        // Deleting the open conversation must clear the stream too — the
+        // Deleting the open conversation must clear the stream too, the
         // backend has already dropped it from the model's context, and an
         // in-flight request for it no longer owns anything visible.
         //

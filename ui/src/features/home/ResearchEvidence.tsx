@@ -16,7 +16,7 @@ import {
 } from '../../lib/runtimeApi'
 
 /**
- * LIVING-004D — the claim-to-evidence view under a research answer.
+ * LIVING-004D, the claim-to-evidence view under a research answer.
  *
  * Every relation shown here is the model's reading (MODEL_DERIVED). A quote
  * that exists is not support, support is not independence, and none of it is

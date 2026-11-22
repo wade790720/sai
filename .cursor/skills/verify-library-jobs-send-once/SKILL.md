@@ -1,6 +1,6 @@
 ---
 name: verify-library-jobs-send-once
-description: "Formally checks that a Sai LibraryJobs provider request marked SENT is never auto-resent after crash/recover or re-process — only an Owner retry may reset and send again. Use when changing library_jobs.py process/recover/retry, grant charging, or ambiguous-call handling."
+description: "Formally checks that a Sai LibraryJobs provider request marked SENT is never auto-resent after crash/recover or re-process, only an Owner retry may reset and send again. Use when changing library_jobs.py process/recover/retry, grant charging, or ambiguous-call handling."
 ---
 
 # verify-library-jobs-send-once
@@ -13,7 +13,7 @@ description: "Formally checks that a Sai LibraryJobs provider request marked SEN
 
 ## Why this tool
 
-This machine has no Java/mise TLC install. The check is a **finite-state BFS model checker in Python** (stdlib only) that mirrors the control decisions in `sai/knowledge/library_jobs.py` (`process`, `recover`, `retry`). Ordering/ambiguity suits a model checker; Python matches the repo and stays one-command. Prefer `/statechart` + TLA+ later if you install Java — do not copy TLC CLI flags here.
+This machine has no Java/mise TLC install. The check is a **finite-state BFS model checker in Python** (stdlib only) that mirrors the control decisions in `sai/knowledge/library_jobs.py` (`process`, `recover`, `retry`). Ordering/ambiguity suits a model checker; Python matches the repo and stays one-command. Prefer `/statechart` + TLA+ later if you install Java, do not copy TLC CLI flags here.
 
 ## Coverage record
 
@@ -46,7 +46,7 @@ Prove the checker can fail (required once after edits to the model):
 python .cursor/skills/verify-library-jobs-send-once/model/check.py --broken-auto-resend
 ```
 
-Expect `PASS(broken-auto-resend)` and exit `0` — that means the checker **caught** the illegal resend. If it prints `PASS(faithful)`-style success without catching a break, the checker itself is wrong. Do not use `--broken-auto-resend` as the everyday default; everyday is the faithful model.
+Expect `PASS(broken-auto-resend)` and exit `0`. That means the checker **caught** the illegal resend. If it prints `PASS(faithful)`-style success without catching a break, the checker itself is wrong. Do not use `--broken-auto-resend` as the everyday default; everyday is the faithful model.
 
 ## Invariant (model)
 
@@ -54,7 +54,7 @@ Expect `PASS(broken-auto-resend)` and exit `0` — that means the checker **caug
 
 ## Reading a failure
 
-The checker prints numbered steps like: start → mark sent → crash recover → process again (illegal send). Map those names to `process` / `recover` / `retry` in `library_jobs.py`. A real bug in product code is a finding — do not weaken the invariant to make PASS. A modeling error is fixed in `model/check.py`, then re-sync.
+The checker prints numbered steps like: start → mark sent → crash recover → process again (illegal send). Map those names to `process` / `recover` / `retry` in `library_jobs.py`. A real bug in product code is a finding, do not weaken the invariant to make PASS. A modeling error is fixed in `model/check.py`, then re-sync.
 
 ## Honest limits
 

@@ -252,7 +252,7 @@
 .docs-arch {
   display: grid;
   /* Full-width canvas with the detail beneath. Side-by-side forced a
-     six-stage flow into ~550px, which meant rendering it at half scale —
+     six-stage flow into ~550px, which meant rendering it at half scale.
      the labels became unreadable, which is the whole point of the diagram. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sai-space-14);
@@ -578,7 +578,7 @@
 }
 
 /* =========================================================================
-   DOCS-003 visual pass — align the portal with the product's aesthetic.
+   DOCS-003 visual pass, align the portal with the product's aesthetic.
 
    Same restrained system as Home and Knowledge: a lifted near-black ground,
    neutral inks, hairline rules, and semantic colour reserved for status.

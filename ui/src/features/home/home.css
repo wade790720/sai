@@ -402,12 +402,12 @@
 }
 
 /* =========================================================================
-   UI-HCI-001 — persistent presence + adaptive conversation surface
+   UI-HCI-001, persistent presence + adaptive conversation surface
 
    The stage is one positioned area. Sai Core is mounted once inside it and
    never conditionally rendered; every mode change is a CSS transition on the
    same elements, so the WebGL context, the breathing phase and the eased
-   state parameters all survive. Modes are discrete by design — no drag
+   state parameters all survive. Modes are discrete by design, no drag
    resize, so the layout stays predictable.
    ========================================================================= */
 
@@ -449,7 +449,7 @@
 }
 
 /* Composer focused: Sai steadies and draws a fraction closer. Deliberately
-   almost imperceptible — attentive, not animated at the user. */
+   almost imperceptible, attentive, not animated at the user. */
 .sai-presence__orb.is-attentive {
   transform: scale(1.022);
 }
@@ -522,7 +522,7 @@
   height: min(190px, 24vh);
 }
 
-/* Full conversation covers the Core but never unmounts it — returning to the
+/* Full conversation covers the Core but never unmounts it, returning to the
    workspace resumes the same object rather than building a new one. */
 .sai-stage--full .sai-presence {
   opacity: 0;
@@ -708,7 +708,7 @@
 }
 
 /* =========================================================================
-   UI-HCI-002 — conversation reading + writing quality
+   UI-HCI-002. Conversation reading + writing quality
 
    Assistant Markdown is styled as conversational prose, not as a docs page:
    headings are barely larger than body, spacing is rhythm rather than air.
@@ -721,7 +721,7 @@
 }
 
 .sai-msg {
-  /* Text in the conversation must always be selectable — the Core canvas and
+  /* Text in the conversation must always be selectable. The Core canvas and
      the drag-free panel must never swallow a selection. */
   user-select: text;
   -webkit-user-select: text;
@@ -737,8 +737,8 @@
 }
 
 /* REALUSE-CORR-001 A: a truncated answer says so, quietly. Same weight as the
-   action row beneath it — a notice, not an alarm. */
-/* RUNTIME-CHAT-002 — what happened to a link, stated by the runtime: one
+   action row beneath it, a notice, not an alarm. */
+/* RUNTIME-CHAT-002, what happened to a link, stated by the runtime: one
    quiet line per link above the answer. Shape + words, never colour alone. */
 .sai-read {
   display: flex;
@@ -791,7 +791,7 @@
   opacity: 0.85;
 }
 
-/* MODEL-CHAIN-001: "qwen3.8-max 額度用完，改用 deepseek-v4-pro" — same footnote register. */
+/* MODEL-CHAIN-001: "qwen3.8-max 額度用完，改用 deepseek-v4-pro", same footnote register. */
 .sai-msg__switch {
   margin: var(--sai-space-10) 0 0;
   font-size: var(--sai-fs-11-5);
@@ -800,7 +800,7 @@
   opacity: 0.85;
 }
 
-/* WORLD-001E.2 — quiet, non-blocking background-cognition state. Same
+/* WORLD-001E.2, quiet, non-blocking background-cognition state. Same
    restrained register as .sai-msg__truncated above: a footnote, never a
    card, never anything that could read as the answer itself failing. */
 .sai-msg__cognition-status {
@@ -945,7 +945,7 @@
   text-decoration-color: currentColor;
 }
 
-/* Claim-level citations (RUNTIME-CHAT-001 / 001.1) — quiet, line-aligned. */
+/* Claim-level citations (RUNTIME-CHAT-001 / 001.1), quiet, line-aligned. */
 .sai-cite {
   position: relative;
   display: inline;
@@ -959,7 +959,7 @@
   background: transparent;
   color: var(--sai-muted);
   font-family: var(--sai-mono);
-  /* Compact but not a math superscript — sit on the Chinese text line. */
+  /* Compact but not a math superscript, sit on the Chinese text line. */
   font-size: 0.82em;
   font-weight: 500;
   line-height: inherit;
@@ -1180,7 +1180,7 @@
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  /* No horizontal scrolling — long unbroken strings wrap instead. */
+  /* No horizontal scrolling, long unbroken strings wrap instead. */
   overflow-x: hidden;
 }
 
@@ -1265,7 +1265,7 @@
   color: var(--sai-muted);
 }
 
-/* LIVING-004B — minimal Research UI */
+/* LIVING-004B, minimal Research UI */
 /* LIVING-004B.1: the banner sits above the input, like the attachment tray. */
 .sai-composer:has(> .sai-research__live) {
   flex-direction: column;
@@ -1331,7 +1331,7 @@
   font-family: var(--sai-mono);
 }
 
-/* LIVING-004C — per-run web-search choice and consent card */
+/* LIVING-004C, per-run web-search choice and consent card */
 .sai-research__search {
   position: absolute;
   z-index: 29;
@@ -1366,7 +1366,7 @@
   color: var(--sai-muted);
 }
 
-/* LIVING-004D — claim-to-evidence view and read-only proposal preview */
+/* LIVING-004D, claim-to-evidence view and read-only proposal preview */
 .sai-research__claims ul {
   margin: var(--sai-space-4) 0 0;
   padding-left: 0;
@@ -1433,7 +1433,7 @@
 }
 
 /* LIVING-004D smoke: the search choice and research history float above the whole
-   composer — anchored to the tools row they covered the text box and ate its clicks. */
+   composer, anchored to the tools row they covered the text box and ate its clicks. */
 .sai-composer__inner {
   position: relative;
 }

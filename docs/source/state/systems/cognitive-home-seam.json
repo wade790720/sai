@@ -1,5 +1,5 @@
 {
   "status": "verified",
-  "maturity": "VERIFIED (seam only — no attention centre UI)",
-  "note": "PHASE2-FOUNDATION-001: GET /v1/home returns SaiCore.cognitive_home_state() — workspace_id, runtime_state, current run (id/provider/model/final_status/history_integrity), active input counts, active_thread_id, pending_proposals, recent_learning, attention_count. Counts and safe refs only, workspace-scoped, never message content. Exists so future Home/Core UI (ambient / focus / inspect) can read one endpoint instead of fishing across unrelated APIs."
+  "maturity": "VERIFIED (seam only, no attention centre UI)",
+  "note": "PHASE2-FOUNDATION-001: GET /v1/home returns SaiCore.cognitive_home_state(), workspace_id, runtime_state, current run (id/provider/model/final_status/history_integrity), active input counts, active_thread_id, pending_proposals, recent_learning, attention_count. Counts and safe refs only, workspace-scoped, never message content. Exists so future Home/Core UI (ambient / focus / inspect) can read one endpoint instead of fishing across unrelated APIs."
 }

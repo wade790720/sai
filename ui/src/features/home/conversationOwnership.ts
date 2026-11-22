@@ -22,7 +22,7 @@
  *
  *   A. reject a response whose conversation the user has left
  *   B. let a SUCCESSFUL first message adopt the thread the backend just
- *      created for it — null -> "thr_A" is the same conversation continuing,
+ *      created for it. Null -> "thr_A" is the same conversation continuing,
  *      not a conversation change
  *
  * Treating (B) as a conversation change left `reasoning` true forever and
@@ -84,7 +84,7 @@ export function dispositionFor(
  * SaiHome holds exactly one of these and routes every ownership decision
  * through it, so "is this response still ours?" and "is the screen still
  * waiting?" cannot drift apart. `isReasoning()` is derived from whether an
- * owning request is outstanding rather than tracked separately — which is
+ * owning request is outstanding rather than tracked separately, which is
  * what makes a stranded spinner unrepresentable: every path that abandons a
  * conversation drops the pending request in the same call that bumps the
  * generation.
@@ -149,7 +149,7 @@ export class ConversationLifecycle {
   }
 
   /**
-   * The user moved to another conversation — new, opened, or deleted the one
+   * The user moved to another conversation, new, opened, or deleted the one
    * they were looking at. Anything in flight loses ownership here, and the
    * screen is no longer the one waiting for it.
    */

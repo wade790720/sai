@@ -1,5 +1,5 @@
 /**
- * Collection intake (INTAKE-COLLECTION-001) — pure, no React, no I/O.
+ * Collection intake (INTAKE-COLLECTION-001), pure, no React, no I/O.
  *
  *   pick / drop -> uploading (n of N) -> inventory
  *   -> confirm (+ optional growth consent) releases Knowledge, then confirms Personal

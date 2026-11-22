@@ -1,7 +1,7 @@
 {
   "status": "verified",
   "architecture": "Model Router + provider-neutral adapters (RUNTIME-001)",
-  "runtime_001": "PARTIAL — keys load; real external HTTP reached; SAI_OK not yet (billing/credits on paid providers)",
+  "runtime_001": "PARTIAL, keys load; real external HTTP reached; SAI_OK not yet (billing/credits on paid providers)",
   "failure_classes": {
     "TRANSIENT": [
       "TIMEOUT",
@@ -42,7 +42,7 @@
     "qwen": "OpenAI-compatible Chat Completions · DashScope · qwen-plus",
     "groq": "OpenAI-compatible Chat Completions · Groq · openai/gpt-oss-120b (model list live from Groq /models)"
   },
-  "secrets": "process env > .env.local > .env — never in YAML/LOG/Knowledge; Settings UI may upsert allowlisted keys to .env.local via localhost runtime only; PROVIDERS-FREE-TIER-001: extra keys NAME_2 … NAME_9 per provider, rotated on QUOTA_EXHAUSTED / RATE_LIMITED only (openai_compatible slots)",
+  "secrets": "process env > .env.local > .env, never in YAML/LOG/Knowledge; Settings UI may upsert allowlisted keys to .env.local via localhost runtime only; PROVIDERS-FREE-TIER-001: extra keys NAME_2 … NAME_9 per provider, rotated on QUOTA_EXHAUSTED / RATE_LIMITED only (openai_compatible slots)",
   "check_script": "python scripts/check_models.py [--live] [--router]",
   "default_models": {
     "anthropic": "claude-sonnet-5",

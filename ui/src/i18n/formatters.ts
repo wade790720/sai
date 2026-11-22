@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import i18n from './index'
 
 /**
- * Presentation helpers — never mutate machine enums.
+ * Presentation helpers, never mutate machine enums.
  * Prefer translation keys over duplicated switch statements.
  */
 

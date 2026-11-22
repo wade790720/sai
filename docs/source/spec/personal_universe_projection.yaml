@@ -1,7 +1,7 @@
 personal_universe_projection:
   status: implemented
   source_task: LIVING-003-LIVE-002
-  core_rule: "CONFIRM = SAME ROW, NEW LIFECYCLE — NEVER A NEW OBJECT, NEVER A NEW GROWTH EVENT"
+  core_rule: "CONFIRM = SAME ROW, NEW LIFECYCLE, NEVER A NEW OBJECT, NEVER A NEW GROWTH EVENT"
   lifecycle_field: "display grouping only (PROVISIONAL | CONFIRMED); `status` on the candidate stays the source of truth"
   visibility_rule: "REJECTED excluded at the projection layer (project_knowledge_nodes), not only in the UI"
   placement:
@@ -14,10 +14,10 @@ personal_universe_projection:
     status: implemented
     source_task: LIVING-003-LIVE-002B
     module: ui/src/features/knowledge-universe/adapter/mergeRuntime.ts
-    core_rule: "IN THE NODE LIST AND IN THE SHOT — appending a node without re-fitting the camera is a bug, not a detail"
+    core_rule: "IN THE NODE LIST AND IN THE SHOT, appending a node without re-fitting the camera is a bug, not a detail"
     scope: "Universe level only; CONFIRMED Concepts only (a Candidate-in-3D was left optional and not built)"
     placement:
       region: "Domain placement. A stored galaxy_id does not choose a position"
     dedupe: "a runtime concept whose own governed id (candidate.payload.id) already exists in the static bundle adds no second node"
-    shared_fetch: "usePersonalUniverse() — one /v1/universe read shared by PersonalUniversePanel and the 3D merge"
+    shared_fetch: "usePersonalUniverse(), one /v1/universe read shared by PersonalUniversePanel and the 3D merge"
 

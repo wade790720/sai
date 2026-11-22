@@ -1,4 +1,4 @@
-/** Supported human UI locales. Extend here — do not invent empty locale files. */
+/** Supported human UI locales. Extend here, do not invent empty locale files. */
 export const SUPPORTED_LOCALES = ['zh-TW', 'en'] as const
 
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number]

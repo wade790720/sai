@@ -26,5 +26,5 @@ Preconditions:
 
 ## Gotchas
 
-- Chinese locale changes dock accessible names — keep `sai.ui.locale=en` for these recipes.
+- Chinese locale changes dock accessible names, keep `sai.ui.locale=en` for these recipes.
 - `/knowledge` as a path is retired; Knowledge is `/?view=knowledge` via dock or query.

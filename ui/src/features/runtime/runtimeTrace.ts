@@ -1,18 +1,18 @@
 /**
- * RuntimeTrace — one turn's OBSERVABLE EXECUTION FACTS, projected from what
+ * RuntimeTrace, one turn's OBSERVABLE EXECUTION FACTS, projected from what
  * the runtime already records (WORLD-UI-003):
  *
  *   - the run's RuntimeEvents (RUNTIME-003; durable per run_id), and
  *   - its post-answer CognitionJob (WORLD-001E.2; durable, phases on the job).
  *
  * This is not chain-of-thought. Nothing here reads a prompt, an answer, a
- * model's reasoning, or the text of any Personal Context / Knowledge item —
+ * model's reasoning, or the text of any Personal Context / Knowledge item,
  * only event types, statuses, counts, provider/model names and timings. A
  * step exists only if the event (or job phase) that proves it exists; a
  * field that was not recorded is left undefined, never guessed.
  *
  * Pure and deterministic: same events + job in, same trace out. No
- * persistence of its own — replay re-derives it from the durable sources.
+ * persistence of its own, replay re-derives it from the durable sources.
  */
 
 export type StepStatus = 'unknown' | 'pending' | 'active' | 'succeeded' | 'failed' | 'skipped'
@@ -130,7 +130,7 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   const cap = has('core.capability.selected')
   if (cap) steps.push({ module: 'capability', lane: 'answer', status: 'succeeded', detail: str(md(cap).capability) })
 
-  // RUNTIME-CHAT-002: only a fetch that really happened lights this — a link
+  // RUNTIME-CHAT-002: only a fetch that really happened lights this, a link
   // merely mentioned emits no event and so shows nothing. RUNTIME-CHAT-003B:
   // an attachment extracted in this run lights the same module; a snapshot
   // reused from the cache emits nothing, so it does not.
@@ -151,7 +151,7 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
     })
   }
 
-  // LIVING-004D: research — one step whose sub-stage is the last stage an event
+  // LIVING-004D: research. One step whose sub-stage is the last stage an event
   // proves; external search appears only when a request was actually sent.
   if (has('research.started')) {
     const term = evs.find((e) => RESEARCH_TERMINAL[e.event_type])
@@ -259,7 +259,7 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   if (respDone) steps.push({ module: 'response', lane: 'answer', status: 'succeeded' })
   else if (has('core.response.started')) steps.push({ module: 'response', lane: 'answer', status: 'active' })
 
-  // A step appears only once its own event is in — what the runtime is
+  // A step appears only once its own event is in, what the runtime is
   // doing *between* two events is never guessed at.
   let answer: AnswerStatus = steps.length && !answerSettled ? 'running' : 'unknown'
   if (failed) answer = 'failed'

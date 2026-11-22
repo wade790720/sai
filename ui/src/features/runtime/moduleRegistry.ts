@@ -1,5 +1,5 @@
 /**
- * Sai's module vocabulary — one registry, two projections (WORLD-UI-003).
+ * Sai's module vocabulary, one registry, two projections (WORLD-UI-003).
  *
  *   STRUCTURE (/map board): every `available` module, where it sits (`chip`),
  *     how it is wired. "Sai 是由什麼組成的？"
@@ -8,7 +8,7 @@
  *
  * Labels live in the `board` i18n namespace so both surfaces say the same
  * word for the same part. `runtime: null` marks a module that is part of the
- * architecture but emits nothing a turn can be traced by — the runtime
+ * architecture but emits nothing a turn can be traced by. The runtime
  * projection must never light it.
  *
  * Plain data, no React / three.js, so node checks can import it.
@@ -36,7 +36,7 @@ export interface SaiModuleDefinition {
   /**
    * The /map board chip that draws this module. `provider:*` means "every
    * engine chip" (one module, one chip per configured engine). null: drawn
-   * inside `parent`'s chip — it is a real function, not a separate part.
+   * inside `parent`'s chip. It is a real function, not a separate part.
    */
   chip: string | null
   parent?: string
@@ -60,12 +60,12 @@ export const MODULES: readonly SaiModuleDefinition[] = [
   { id: 'response', group: 'core', labelKey: 'chip.response', chip: 'response', runtime: 'answer', order: 6, lifecycle: 'available' },
 
   // --- what context assembly actually drew on (branches off `context`) ---
-  // RUNTIME-CHAT-002: Read-Now — a link the user asked Sai to read. A real
+  // RUNTIME-CHAT-002: Read-Now, a link the user asked Sai to read. A real
   // architectural part (public-only fetcher + extraction), so it has a /map
   // chip; the runtime circuit shows it only when source.read.* events exist.
   { id: 'read', group: 'knowledge', labelKey: 'chip.read', chip: 'read', runtime: 'context', order: 0, lifecycle: 'available' },
   // LIVING-004C/D: external web search (Tavily / Brave). Lit ONLY when a request
-  // was actually sent — never when search was off, declined, unneeded or blocked.
+  // was actually sent, never when search was off, declined, unneeded or blocked.
   { id: 'search', group: 'knowledge', labelKey: 'chip.search', chip: 'search', runtime: 'context', order: -1, lifecycle: 'available' },
   { id: 'personal', group: 'context', labelKey: 'chip.store_personal', chip: 'store:personal', runtime: 'context', order: 1, lifecycle: 'available' },
   { id: 'knowledge', group: 'knowledge', labelKey: 'chip.store_knowledge', chip: 'store:knowledge', runtime: 'context', order: 2, lifecycle: 'available' },

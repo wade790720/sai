@@ -285,7 +285,7 @@ system:
     ledger; the result is only logged (hash, decisions, timing) and never
     changes behaviour. Off by default; Settings switch; key stays in the env.
     0.13 (2026-10-24, LIVING-002B / ADR-072, Owner-approved scope, client and
-    file types): Google Drive Source Connector — drive.file + Google Picker,
+    file types): Google Drive Source Connector, drive.file + Google Picker,
     loopback OAuth with PKCE, refresh token in .env.local, read-only client;
     a picked file stages and becomes Knowledge only on the person's Activate.
     0.12 (2026-10-24, KNOWLEDGE-XLANG-QUERY-001 / ADR-071, Chief Architect
@@ -327,7 +327,7 @@ system:
     0.4 (2026-10-14, KNOWLEDGE-SEED-001 / ADR-058, Owner-approved): a Personal
     Universe starts empty; no galaxy ships with Sai. The K-002 prototype
     domains (Marketing / Psychology / Anthropology) are test fixtures only.
-    0.3: K-002.2 — Sai Kernel / Workspace Boundary Specification.
+    0.3: K-002.2, Sai Kernel / Workspace Boundary Specification.
     Defines Kernel vs Workspace vs Knowledge Pack vs Template.
     No runtime workspace support implemented.
 

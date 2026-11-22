@@ -600,7 +600,7 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
                                                note=str(item["rationale"])[:400]),
             )
             written += 1
-        except Exception as exc:  # noqa: BLE001 — recorded, the run continues
+        except Exception as exc:  # noqa: BLE001. Recorded, the run continues
             rejected.append({"item": item, "reason": f"{type(exc).__name__}: {exc}"})
     return {"shown": len(shown), "shown_regions": [c.get("region") for c in shown],
             "proposed": len(proposal.get("relations") or []), "written": written,

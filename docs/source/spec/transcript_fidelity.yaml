@@ -1,4 +1,4 @@
-# LIVING-002C-LIVE-002 — transcript content fidelity (found by the first real import)
+# LIVING-002C-LIVE-002: transcript content fidelity (found by the first real import)
 transcript_fidelity:
   status: implemented
   source_task: LIVING-002C-LIVE-002
@@ -24,7 +24,7 @@ transcript_fidelity:
     problem: >
       The transcript arrived as one unbroken 18,988-character line. The K-003
       segmenter cuts on headings and blank-line paragraphs, so the whole
-      interview staged as ONE segment — unquotable, and large enough to swamp
+      interview staged as ONE segment, unquotable, and large enough to swamp
       any context it was retrieved into.
     fix: >
       A long run is split at REAL sentence boundaries (。！？!?；;) and

@@ -1,4 +1,4 @@
-/* Sai v8.4: the prototype (replica/replica.css) plus what this app adds to it — real-data panels. Colors are tokens in design/tokens.css. */
+/* Sai v8.4: the prototype (replica/replica.css) plus what this app adds to it, real-data panels. Colors are tokens in design/tokens.css. */
 
 .v84r { position: fixed; inset: 0; }
 /* The prototype draws itself inside a demo window (an 8px gap, rounded corners). The app fills the screen instead. */

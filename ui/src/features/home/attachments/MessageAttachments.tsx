@@ -8,7 +8,7 @@ import './attachments.css'
 
 /**
  * What a sent message carried, and what the turn did with it (RUNTIME-CHAT-003D).
- * Only summaries (name, kind, size) — never bytes, previews or paths — so they
+ * Only summaries (name, kind, size), never bytes, previews or paths, so they
  * survive reload from the thread's metadata. Re-attaching is an explicit act:
  * the runtime re-checks the handle's scope and expiry before it returns.
  */

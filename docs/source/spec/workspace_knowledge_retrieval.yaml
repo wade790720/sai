@@ -4,7 +4,7 @@ workspace_knowledge_retrieval:
   module: sai/runtime/knowledge_retriever.py
   scope: activated Workspace Knowledge (bundles + segments) -> the current-turn [S#] catalog; separate from Candidate Recall
   scoring: >
-    lexical_bridge.scoring_tokens (LIVING-004R's shared English stopword list; scoring only —
+    lexical_bridge.scoring_tokens (LIVING-004R's shared English stopword list; scoring only, 
     segment text, excerpts, quotes, hashes, ids and provenance unchanged; CJK bigrams unchanged)
     + exact-phrase bonus + title/names bonus. A Concept's existing `aliases` field counts as text
     and as names; Source has no alias field and none is inferred. SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001: this retriever also
@@ -40,8 +40,8 @@ workspace_knowledge_retrieval:
     explicit selection) is marked alias_only; it stays in the prompt and the [S#] catalog, but is never
     post-turn growth material, so nothing quoting it becomes SOURCE_GROUNDED. A segment with its own
     match is growth material as before. There check_support checks that the quote is in the retrieved
-    excerpt of the named material (every growth-material segment of the Source — so never an
-    alias_only one — when the item names the source id) and that every figure of the claim is in the quote, and (R-001) that the source's own sentence
+    excerpt of the named material (every growth-material segment of the Source, so never an
+    alias_only one, when the item names the source id) and that every figure of the claim is in the quote, and (R-001) that the source's own sentence
     does not frame the quote as a claim, myth, question or condition just before it (fixed cue list); it never checks that the quote
     semantically supports the claim (Citation L3 not implemented). Not covered: a Source-title hit
     still makes every unheaded segment relevant and growth material (pre-existing, not an alias path).
@@ -89,6 +89,6 @@ workspace_knowledge_retrieval:
     the turn keeps that budget. The turn's retrieval record holds budget_provider, budget_model,
     context_window, char_budget and chars_used. Unchanged: 8 objects, 5 sources, the [truncated] marker,
     the domain report (12 / 8 / 8,000) and the 12,000 for links and attached files.
-  trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
+  trust: retrieval changes relevance only, authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 

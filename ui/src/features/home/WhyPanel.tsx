@@ -12,7 +12,7 @@ import { toCognitiveRunView, type CognitiveRunView } from './cognitiveViewModel'
  * row, so rendered Markdown can never push "Why this response?" into a strange
  * position. This component is mounted only while open and renders the panel.
  *
- * Level 1 is the counts — in `dense` mode (compact conversation) that is all
+ * Level 1 is the counts, in `dense` mode (compact conversation) that is all
  * it opens with, as a single "Used 4 You · 2 Knowledge · 1 Experience" line.
  * Level 2 is the individual safe refs, reached by inspecting in place; opening
  * Why never navigates. Prompts, hidden reasoning and provider internals are
@@ -50,7 +50,7 @@ export function WhyPanel({
     }
   }, [runId])
 
-  // Esc closes the provenance layer first — never the conversation itself.
+  // Esc closes the provenance layer first, never the conversation itself.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return

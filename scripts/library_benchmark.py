@@ -848,7 +848,7 @@ class Bench:
         self.log(f"[{name}] start")
         try:
             out, error = fn(), None
-        except Exception as exc:  # noqa: BLE001 — a broken stage is reported; the next one still runs
+        except Exception as exc:  # noqa: BLE001. A broken stage is reported; the next one still runs
             out, error = None, f"{type(exc).__name__}: {exc}"
         tokens = _tokens(self.rt.usage_rows()[before:])
         self.stages[name] = {"seconds": round(time.perf_counter() - start, 1), "tokens": tokens,

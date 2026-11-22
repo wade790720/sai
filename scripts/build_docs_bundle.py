@@ -133,7 +133,7 @@ def build_sources() -> dict[str, dict]:
 def build_handbook() -> dict:
     """Bundle human handbook markdown + nav from docs/handbook/index.yaml.
 
-    Narrative only — does NOT replace docs/source canonical truth.
+    Narrative only, does NOT replace docs/source canonical truth.
     """
     index_path = HANDBOOK / "index.yaml"
     if not index_path.exists():

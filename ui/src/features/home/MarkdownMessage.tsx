@@ -11,7 +11,7 @@ import type { Citation } from '../../lib/runtimeApi'
 /**
  * Assistant prose with claim-level citations (RUNTIME-CHAT-001).
  *
- * Presentation only — ConversationMessage.content keeps the stored text
+ * Presentation only, ConversationMessage.content keeps the stored text
  * (already cleaned of [SOURCE | …] by the runtime). Citation markers [n]
  * become quiet interactive marks that resolve against metadata.citations.
  */
@@ -61,7 +61,7 @@ export function MarkdownMessage({
       if (citeMatch) {
         const n = citeMatch[1]
         // RUNTIME-CHAT-003D: a marker this message's catalog does not know is
-        // plain text — never a clickable guess at some other source.
+        // plain text, never a clickable guess at some other source.
         const citation = catalog.get(n)
         return citation ? <CitationMark n={n} citation={citation} /> : <>[{n}]</>
       }
@@ -93,7 +93,7 @@ export function MarkdownMessage({
   )
 }
 
-/** Secondary end-of-answer list — does not replace claim-level marks. */
+/** Secondary end-of-answer list, does not replace claim-level marks. */
 function SourcesSummary({ citations }: { citations: Citation[] }) {
   const { t } = useTranslation('home')
   // Only show sources that were actually cited in the answer (catalog is

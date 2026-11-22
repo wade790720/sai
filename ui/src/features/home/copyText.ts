@@ -3,7 +3,7 @@
  *
  * The async Clipboard API is not always available: it needs a secure context
  * and permission, and some embedded browsers reject it outright
- * (NotAllowedError) — observed in this project's own preview browser. A copy
+ * (NotAllowedError), observed in this project's own preview browser. A copy
  * button that silently does nothing is the same defect class as the delete
  * confirm that never appeared, so the older execCommand path is kept as a
  * fallback and the caller is told whether it actually worked.

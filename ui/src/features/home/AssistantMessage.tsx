@@ -106,7 +106,7 @@ export function AssistantMessage({
   }, [copied])
 
   const copy = useCallback(async () => {
-    // The original raw text, not the rendered DOM — what Sai actually said.
+    // The original raw text, not the rendered DOM, what Sai actually said.
     if (await copyText(message.content)) setCopied(true)
   }, [message.content])
 
@@ -174,7 +174,7 @@ export function AssistantMessage({
         )}
         {!minimal && message.run_id && (
           // WORLD-UI-003: the recorded execution path of this turn (modules,
-          // order, provider, counts) — replayed under Sai Core. Not reasoning.
+          // order, provider, counts), replayed under Sai Core. Not reasoning.
           <Button variant="text" onClick={() => onTraceReplay(message.run_id!)}>
             {t('circuit.traceAction')}
           </Button>

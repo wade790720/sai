@@ -5,7 +5,7 @@ import type { GrowthReceipt as Receipt } from '../../lib/runtimeApi'
  * What this turn actually changed in the Personal Universe.
  *
  * Rendered only when the delta is non-empty, and the delta is counted from
- * writes that succeeded — so this can never claim growth that did not happen.
+ * writes that succeeded, so this can never claim growth that did not happen.
  * An ordinary turn changes nothing and shows nothing, which is the expected
  * case rather than a failure.
  *

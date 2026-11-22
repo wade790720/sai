@@ -11,8 +11,8 @@ import './attachments.css'
 
 /**
  * The composer's attachment row (RUNTIME-CHAT-003D): one chip per file, its
- * true state in words (never colour alone), remove / retry per chip, and — when
- * an uploaded image would leave this machine — who would receive what.
+ * true state in words (never colour alone), remove / retry per chip, and, when
+ * an uploaded image would leave this machine, who would receive what.
  */
 
 function size(bytes: number): string {

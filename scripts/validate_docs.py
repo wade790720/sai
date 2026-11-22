@@ -56,7 +56,7 @@ def validate_log_corrections() -> list[str]:
 
 
 def validate_handbook() -> list[str]:
-    """Optional narrative handbook — paths must exist when index.yaml is present."""
+    """Optional narrative handbook. Paths must exist when index.yaml is present."""
     errors: list[str] = []
     index_path = HANDBOOK / "index.yaml"
     if not index_path.exists():

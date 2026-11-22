@@ -1,5 +1,5 @@
 {
   "status": "verified",
   "maturity": "VERIFIED",
-  "note": "MVP-004: sai.runtime.outcome.OutcomeRecord {id,run_id,created_at,workspace_id,outcome_type∈SUCCESS|FAILURE|PARTIAL|REJECTED|ACCEPTED|CORRECTED,result,feedback,rating,user_confirmed,metadata} in its own append-only JSONL store (data/outcomes/outcomes.jsonl, malformed-line-safe, survives restart) — deliberately separate from Runtime History (what execution did) and MemoryRecord (what Sai chose to keep). POST/GET /v1/runs/{run_id}/outcome, GET /v1/outcomes?limit=. An Outcome is always persisted, even against a run whose history later proves untrustworthy — see runtime-history-integrity for the gate that then stops only learning generation."
+  "note": "MVP-004: sai.runtime.outcome.OutcomeRecord {id,run_id,created_at,workspace_id,outcome_type∈SUCCESS|FAILURE|PARTIAL|REJECTED|ACCEPTED|CORRECTED,result,feedback,rating,user_confirmed,metadata} in its own append-only JSONL store (data/outcomes/outcomes.jsonl, malformed-line-safe, survives restart), deliberately separate from Runtime History (what execution did) and MemoryRecord (what Sai chose to keep). POST/GET /v1/runs/{run_id}/outcome, GET /v1/outcomes?limit=. An Outcome is always persisted, even against a run whose history later proves untrustworthy, see runtime-history-integrity for the gate that then stops only learning generation."
 }

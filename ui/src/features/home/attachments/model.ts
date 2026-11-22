@@ -1,5 +1,5 @@
 /**
- * Attachment composer state (RUNTIME-CHAT-003D) — pure, no React, no I/O.
+ * Attachment composer state (RUNTIME-CHAT-003D), pure, no React, no I/O.
  *
  * One chip per selected file:
  *   validating -> rejected                      (advisory checks; the runtime is authoritative)
@@ -84,7 +84,7 @@ export function familyOf(name: string, mime: string): Family | null {
 let counter = 0
 export const newKey = () => `chip-${Date.now().toString(36)}-${(counter += 1)}`
 
-/** Which of `files` may start uploading next to `existing` — in order, so the
+/** Which of `files` may start uploading next to `existing`, in order, so the
  *  fifth file (or the one that tips the total over 40 MB) is the one refused. */
 export function admit(existing: Chip[], files: { name: string; size: number; type: string }[]): Chip[] {
   const live = existing.filter((c) => c.status !== 'rejected')
@@ -165,7 +165,7 @@ export function imagesWithoutRoute(chips: Chip[]): number {
 }
 
 /** A failed send is DEFINITE when the runtime answered with a 4xx (nothing was
- *  recorded); AMBIGUOUS when there was no answer or a 5xx — the turn may or may
+ *  recorded); AMBIGUOUS when there was no answer or a 5xx. The turn may or may
  *  not be persisted, so it must be reconciled, never blindly resent. */
 export function classifySendFailure(err: unknown): 'definite' | 'ambiguous' {
   const status = (err as { status?: number } | null)?.status

@@ -4,7 +4,7 @@ import { runtimeCognitionJob, type CognitionJobStatus, type CognitionJobSummary 
 const POLL_INTERVAL_MS = 2500
 
 /**
- * WORLD-001E.2 — quiet polling for one turn's background cognition job.
+ * WORLD-001E.2, quiet polling for one turn's background cognition job.
  * No websocket: /v1/chat already tells the UI the job_id and its initial
  * status (PENDING); this re-fetches GET /v1/cognition/jobs/{id} every few
  * seconds until it reaches a terminal state, then stops. Never blocks input,
@@ -60,7 +60,7 @@ function schedule(jobId: string, delay = POLL_INTERVAL_MS) {
       publish(e, { job, status: job.status })
     } catch {
       // A transient fetch failure (e.g. the runtime restarted mid-poll) is
-      // not itself a job failure — retain facts, disclose the failed read.
+      // not itself a job failure, retain facts, disclose the failed read.
       if (!e.snap.unavailable) publish(e, { ...e.snap, unavailable: true })
     }
     schedule(jobId)

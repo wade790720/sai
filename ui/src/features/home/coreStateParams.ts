@@ -1,7 +1,7 @@
 /**
  * State -> rendering parameters for SaiCore (Task 04).
  *
- * SaiCore stays the same entity across states — it never swaps to a
+ * SaiCore stays the same entity across states, it never swaps to a
  * different scene/component. Only these semantic parameters change, and
  * SaiCore interpolates toward them smoothly.
  *
@@ -25,11 +25,11 @@ export interface SaiCoreParams {
   energy: number
   /** Amplitude of the haze stirring inside the volume, 0..1. */
   turbulence: number
-  /** Vertex displacement scale along the normal, 0..1 (kept small — a presence, not a blob). */
+  /** Vertex displacement scale along the normal, 0..1 (kept small, a presence, not a blob). */
   deformation: number
   /** Multiplier on the ambient breathing cycle speed. */
   breathingSpeed: number
-  /** Strength of the Fresnel rim — the Core's primary light, 0..1. */
+  /** Strength of the Fresnel rim, the Core's primary light, 0..1. */
   rimIntensity: number
   /** Luminosity of the haze suspended in the dark interior, 0..1. */
   innerLight: number
@@ -123,7 +123,7 @@ const TABLE: Record<SaiCoreState, SaiCoreParams> = {
   needs_approval: NEEDS_APPROVAL,
 }
 
-/** Numeric params only — colours are interpolated separately as THREE.Color. */
+/** Numeric params only. Colours are interpolated separately as THREE.Color. */
 export const NUMERIC_PARAM_KEYS = [
   'energy',
   'turbulence',

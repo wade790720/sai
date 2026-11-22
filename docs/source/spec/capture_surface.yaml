@@ -1,4 +1,4 @@
-# SAI-V4-PRODUCTION-M5 — capture surface (browser extension) (ADR-067, decision G; the video page and transcript storage were removed by SAI-449, ADR-127)
+# SAI-V4-PRODUCTION-M5: capture surface (browser extension) (ADR-067, decision G; the video page and transcript storage were removed by SAI-449, ADR-127)
 capture_surface:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M5
@@ -55,5 +55,5 @@ capture_surface:
     youtube.com/watch?v=<id>&t=<s>.
   web_return: "a web highlight opens in Sai as its highlight card (quote, note, prefix/suffix context); 'Open at source' opens url#:~:text=<exact> (Text Fragments). Sai never stores or embeds the page."
   trust_model: "the allowed-origin check is not authentication: a local process can forge the UI origin, request a code and pair (same model as every other write route). Five wrong code attempts burn the code (denial of service only). URL paths are stored as given after redact_url (userinfo, fragment and secret query values removed)."
-  not_in_scope: "PDF (pdf.js) and Word — a separate step; Firefox/Safari builds; store publishing of the extension"
+  not_in_scope: "PDF (pdf.js) and Word, a separate step; Firefox/Safari builds; store publishing of the extension"
 

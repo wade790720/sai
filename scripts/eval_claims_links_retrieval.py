@@ -277,7 +277,7 @@ def recall_store(graph: dict[str, Any]) -> tuple[Any, Any, dict[str, str]]:
         try:
             made = plane.propose_relation(source_ref=s, target_ref=t, relation_type=r["type"],
                                           notes=r["notes"] or None, provenance=prov)
-        except Exception:  # noqa: BLE001 — a row the store refuses is simply not recallable
+        except Exception:  # noqa: BLE001. A row the store refuses is simply not recallable
             continue
         back[made.id] = r["id"]
     return store, owner, back
