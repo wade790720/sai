@@ -13,6 +13,7 @@ host's loopback filter (AdGuard) could rewrite client-side bytes.
 from __future__ import annotations
 
 import socket
+import sys
 import threading
 import time
 from http.server import ThreadingHTTPServer
@@ -167,9 +168,12 @@ def run_shape(port: int, name: str, runs: int = RUNS) -> tuple[int, list]:
 
 @pytest.mark.parametrize("name", list(SHAPES))
 def test_tcp_delivery_40_runs(httpd, linger_on, wire, name) -> None:
-    # The count is the server's: what the client reads can come from the host's loopback filter (module docstring).
     passed, fails = run_shape(httpd.port, name)
     print(f"\nACCEPT {name}: client read {passed}/{RUNS} {fails[:3]}")
+    if sys.platform != "win32":
+        assert passed == RUNS, fails[:5]
+    else:  # the Owner's loopback filter (module docstring) may answer or re-frame, but never cut Sai's own reply
+        assert all(w == "host_filter_response" or w.startswith("truncated chunked") for _, w, _ in fails), fails[:5]
     status = SHAPES[name][1]
     deadline = time.monotonic() + 3
     while not (len(wire) == RUNS and all(e and e[-1] == ("closed", None) for e in wire)) and time.monotonic() < deadline:
