@@ -57,6 +57,24 @@ def test_locale_files_exist_for_supported_only():
             assert data, f"empty namespace {path}"
 
 
+PLURAL = re.compile(r"_(zero|one|two|few|many|other)$")
+
+
+def _keys(node: dict, prefix: str = "") -> set[str]:
+    out: set[str] = set()
+    for k, v in node.items():
+        out |= _keys(v, f"{prefix}{k}.") if isinstance(v, dict) else {PLURAL.sub("", prefix + k)}
+    return out
+
+
+def test_zh_tw_has_every_key_en_has():
+    """i18n/index.ts falls back to the bundled zh-TW and never loads English for a zh-TW start; this keeps that safe."""
+    for ns in NAMESPACES:
+        zh = _keys(json.loads((LOCALES / "zh-TW" / f"{ns}.json").read_text(encoding="utf-8")))
+        en = _keys(json.loads((LOCALES / "en" / f"{ns}.json").read_text(encoding="utf-8")))
+        assert en <= zh, f"{ns}: missing in zh-TW: {sorted(en - zh)[:5]}"
+
+
 def test_zh_tw_and_en_translations_load_core_keys():
     zh = json.loads((LOCALES / "zh-TW" / "common.json").read_text(encoding="utf-8"))
     en = json.loads((LOCALES / "en" / "common.json").read_text(encoding="utf-8"))

@@ -265,6 +265,25 @@ describe('the editor', () => {
     await vi.waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]).toMatch(/\/v1\/providers\/codex_subscription\/settings \{"model":""\}/)
   })
+  it('follows a model the runtime changed while the drawer is open, so Save does not write the old one back', async () => {
+    const card = keyCard()
+    const moved = { ...card, model: 'gpt-y', known_models: ['gpt-x', 'gpt-y'] }
+    const posts: string[] = []
+    let current: unknown = card
+    const drawer = await mount(card, (url, method, body) => {
+      if (method === 'POST') {
+        posts.push(`${url} ${body}`)
+        current = moved
+      }
+      return { ...view(current), check: null }
+    })
+    await act(async () => { button(drawer, '測試連線').click() })
+    await vi.waitFor(() => expect(posts).toHaveLength(1))
+    await act(async () => { button(drawer, '儲存').click() })
+    await vi.waitFor(() => expect(drawer.textContent).toContain('已儲存'))
+    // Nothing changed in the drawer, so Save writes nothing; before the fix it posted the stale gpt-x.
+    expect(posts.slice(1)).toEqual([])
+  })
   it('a refused save says why, without the connection hint', async () => {
     const drawer = await mount(keyCard())
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500,

@@ -48,3 +48,23 @@ it('Escape closes the detail panel of its own answer only', async () => {
   act(() => root.unmount())
   host.remove()
 })
+
+it('a mouse-opened panel takes focus, so Escape closes it even when the click left the toggle unfocused', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(<MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}><UsedLine message={msg('a')} /></HighlightProvider></ToastProvider></MemoryRouter>)
+  })
+  const toggle = host.querySelector<HTMLElement>('[data-why-toggle]')!
+  // Safari: the click opens the panel but leaves focus on body.
+  await act(async () => { toggle.click(); toggle.blur() })
+  const panel = host.querySelector<HTMLElement>('.sai-why__body')!
+  expect(document.activeElement).toBe(panel)
+
+  await act(async () => { panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(toggle)
+  act(() => root.unmount())
+  host.remove()
+})

@@ -73,7 +73,11 @@ export function UsedLine({ message }: { message: StreamMessage }) {
 
   return (
     // The detail panel closes on Escape from its own row, so one key press does not close every open panel.
-    <div className="sn-chat-used" onKeyDown={(e) => { if (e.key === 'Escape' && whyOpen) setWhyOpen(false) }}>
+    <div className="sn-chat-used" onKeyDown={(e) => {
+      if (e.key !== 'Escape' || !whyOpen) return
+      setWhyOpen(false)
+      e.currentTarget.querySelector<HTMLElement>('[data-why-toggle]')?.focus()
+    }}>
       {fallback && (
         <p className="sn-chat-retrieval-fallback" role="status" data-testid="retrieval-fallback" data-reason={fallback.reason}>
           {t(`retrievalFallback.${fallback.reason}`)}
@@ -186,7 +190,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
       )}
       {message.run_id && <Feedback runId={message.run_id} />}
       {message.run_id && (
-        <Link variant="quiet" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
+        <Link variant="quiet" data-why-toggle aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
           {whyOpen ? t('used.hideDetail') : t('used.detail')}
         </Link>
       )}

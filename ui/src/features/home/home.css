@@ -297,6 +297,9 @@
   gap: var(--sai-space-8);
 }
 
+/* Focused only so Escape reaches its row; it is not a control. */
+.sai-why__body:focus { outline: none; }
+
 .sai-why__body {
   overflow: hidden;
   display: flex;

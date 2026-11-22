@@ -56,7 +56,7 @@ const bundled = {
 const english = import.meta.glob<{ default: ResourceKey }>(['../locales/en/*.json', '!../locales/en/docs.json'])
 
 /**
- * Loads English on demand: as the start language, on a switch, or as the fallback for a missing zh-TW key.
+ * Loads English on demand: as the start language or on a switch.
  * i18next waits for it before it reports the new language, so a switch never shows keys.
  */
 const lazyEnglish: BackendModule = {
@@ -75,7 +75,9 @@ const loaded = i18n.use(lazyEnglish).use(initReactI18next).init({
   resources: bundled,
   partialBundledLanguages: true,
   lng: initial,
-  fallbackLng: 'en',
+  // zh-TW is bundled and has every key en has (tests/ui/test_ui_i18n.py checks), so a zh-TW start never fetches English.
+  fallbackLng: 'zh-TW',
+  load: 'currentOnly',
   defaultNS: 'common',
   ns: [...i18nNamespaces],
   interpolation: { escapeValue: false },

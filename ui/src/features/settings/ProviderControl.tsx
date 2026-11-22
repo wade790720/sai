@@ -187,6 +187,14 @@ function EngineDrawer({
   const [err, setErr] = useState<string | null>(null)
   const [check, setCheck] = useState<RouteCheck | null>(null)
   const [advanced, setAdvanced] = useState(false)
+  // The runtime can change this card's model while the drawer is open (a key saved, a default filled in);
+  // follow it so Save never writes the stale one back. The saved message stays.
+  const [seenModel, setSeenModel] = useState(card.model)
+  if (seenModel !== card.model) {
+    setSeenModel(card.model)
+    setModel(card.model)
+    setCheck(null)
+  }
   const subscription = card.kind === 'subscription'
   const name = card.kind === 'local' ? copy('本機模型') : card.label
   const position = providers.findIndex((p) => p.id === card.id)

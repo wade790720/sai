@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import i18n from '../../i18n'
 import { togetherLabel, togetherSpan } from './together'
 
 const zh = i18n.getFixedT('zh-TW', 'saiKnowledge')
 const en = i18n.getFixedT('en', 'saiKnowledge')
 const at = (since: string, today: string, conversations = 0) => ({ since, today, conversations })
+
+// English is loaded on demand, not at start.
+beforeAll(() => i18n.loadLanguages('en'))
 
 describe('togetherSpan', () => {
   it.each([
