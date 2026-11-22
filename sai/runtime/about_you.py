@@ -124,18 +124,29 @@ class AboutYouRepository:
     def reload_from_disk(self) -> None:
         latest: dict[str, NoteVersion] = {}
         settings: dict[tuple[str, str], Any] = {}
+        skipped = 0
         if self._persist:
-            for row in read_jsonl_safe(self.file_path())[0]:
+            rows, stats = read_jsonl_safe(self.file_path())
+            skipped += stats["skipped_lines"]
+            for row in rows:
                 v = _row_to_version(row)
-                if v is not None:
+                if v is None:
+                    skipped += 1
+                else:
                     latest[v.tenant_id] = v
-            for row in read_jsonl_safe(self.settings_path())[0]:
+            rows, stats = read_jsonl_safe(self.settings_path())
+            skipped += stats["skipped_lines"]
+            for row in rows:
                 key = row.get("key")
                 if key in SETTING_DEFAULTS and isinstance(row.get("value"), type(SETTING_DEFAULTS[key])):
                     settings[(str(row.get("tenant_id") or DEFAULT_WORKSPACE_ID), key)] = row["value"]
+                else:
+                    skipped += 1
         with self._lock:
             self._latest = latest
             self._settings = settings
+            # Rows of either file this load could not use, for Settings (data_compat).
+            self._load_stats = {"skipped_lines": skipped}
 
     def _append(self, path: Path, row: dict[str, Any], what: str) -> None:
         if not self._persist:

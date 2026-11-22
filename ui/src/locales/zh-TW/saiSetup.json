@@ -283,6 +283,8 @@
     "stores": {
       "conversations": "對話",
       "personal_context": "個人脈絡",
+      "about_you": "你認識的你",
+      "portrait": "Sai 認識的你",
       "highlights": "劃線",
       "memory": "記憶",
       "outcomes": "成果",

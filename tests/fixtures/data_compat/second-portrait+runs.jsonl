@@ -1,0 +1,1 @@
+{"tenant_id": "workspace.fixture-second", "trigger": "button", "outcome": "written", "input_digest": "sha256:80eb99d319cfa96fc4c0af2b3d8507bbdab909cf98a9ec675c45e3925ddc640b", "version_id": "por_bef3e5445060", "tokens_in": 1200, "tokens_out": 300, "dropped_sentences": 0, "route": "mock/scripted-v1", "error": null, "at": "2026-11-22T03:16:40+00:00", "schema_version": 1}

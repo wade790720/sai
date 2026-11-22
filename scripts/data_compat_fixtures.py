@@ -1,6 +1,9 @@
 """Write today's rows of every "your data" store to tests/fixtures/data_compat/.
 
-    python scripts/data_compat_fixtures.py
+    python scripts/data_compat_fixtures.py [fixture name ...]
+
+With names, only those fixtures are written: a new store gets its rows without rewriting
+the rows the other stores already have.
 
 Runs the 1m volume of scripts/ui_fixtures.py in a new temp SAI_ROOT, then a short usage
 flow on the live runtime's core (mock model, no key, no network) for the stores that volume
@@ -13,7 +16,9 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -73,6 +78,39 @@ def _use(core) -> None:
                                 actor="owner", supplied_by=HUMAN_SUPPLIED)
     code = core.capture.new_code(core.workspace_id)["code"]
     core.capture.complete(core.workspace_id, code, "chrome-extension://" + "a" * 32)
+    _about_you(core)
+
+
+def _about_you(core) -> None:
+    """The person's own note, a setting, and 「Sai 認識的你」 written by a scripted reply, then edited by the person."""
+    from sai.models.providers.mock import MockProvider
+    from sai.models.schema import ModelResponse
+    from sai.runtime.about_you import READING_ENABLED
+    from sai.runtime.self_portrait import edit_section
+
+    ws = core.workspace_id
+    core.about_you.save(ws, "# 工作\n\n每週日晚上做每週回顧。", None)
+
+    class Scripted(MockProvider):
+        """MOCK: cites the first two inputs the prompt shows; mock=False, as the plain mock writes nothing."""
+
+        def generate(self, prompt: str, **kwargs) -> ModelResponse:
+            codes = re.findall(r"^\s*\[([cgmps]\d+)\] ", prompt, re.M)[:2]
+            text = json.dumps({"title": "Sai 認識的你", "sections": [
+                {"id": None, "heading": "習慣", "keep": [], "sentences": [{"text": "你每週固定回顧。", "cites": codes[:1]}]},
+                {"id": None, "heading": "目標", "keep": [], "sentences": [{"text": "你想把回顧變成習慣。", "cites": codes[-1:]}]},
+            ]}, ensure_ascii=False)
+            return ModelResponse(text=text, provider="mock", model="scripted-v1", mock=False, status="ok",
+                                 usage={"input_tokens": 1200, "output_tokens": 300})
+
+    plain, core.router.providers["mock"] = core.router.providers["mock"], Scripted()
+    assert core.portrait.refresh("button", "zh-TW") == {"started": True}
+    core.portrait.wait()
+    core.router.providers["mock"] = plain
+    latest = core.portrait.store.latest(ws)
+    assert latest is not None, core.portrait.last_outcome
+    edit_section(core.portrait.store, ws, latest.sections[-1].id, {"text": "我想把回顧變成習慣。", "base_rev": latest.sections[-1].rev})
+    core.about_you.set_setting(ws, READING_ENABLED, False)
 
 
 def _second(core) -> None:
@@ -97,6 +135,9 @@ def _second(core) -> None:
     letter.today_letter(tenant_id=ws, offset_minutes=0, writer=letter.router_writer(core.router),
                         context=letter.confirmed_context(core.personal_context, ws), tally=letter.store_tally(core),
                         now=datetime.now(timezone.utc) + timedelta(seconds=1))
+    # providers.json holds the last Workspace that saved it: a reader that renames workspace_id
+    # would read the default id back.
+    core.router.settings.mark_first_run_done(ws)
 
 
 def _copy(src: Path, dst: Path) -> int:
@@ -110,7 +151,7 @@ def _copy(src: Path, dst: Path) -> int:
     return len(lines)
 
 
-def main() -> int:
+def main(only: list[str]) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai-data-compat-"))
     import ui_fixtures
 
@@ -129,7 +170,12 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     missing = []
     for key, (files, _count) in data_compat.STORES.items():
-        for name, path in files(core).items():
+        own = files(core)
+        # A store with one file per Workspace: the second Workspace's file too, as second-<name>.
+        theirs = [(f"second-{n}", p) for n, p in files(second).items() if p != own[n]]
+        for name, path in [*own.items(), *theirs]:
+            if only and name not in only:
+                continue
             if not path.is_file() or not path.stat().st_size:
                 missing.append(f"{key}: {path}")
                 continue
@@ -140,4 +186,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

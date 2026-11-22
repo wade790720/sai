@@ -1,0 +1,1 @@
+{"tenant_id": "workspace.local-default", "trigger": "button", "outcome": "written", "input_digest": "sha256:870aa58df1cc6f1d33cad788be24d0c94412b8d9cf1082e7178d8c3c44863058", "version_id": "por_5f8d3942cd3d", "tokens_in": 1200, "tokens_out": 300, "dropped_sentences": 0, "route": "mock/scripted-v1", "error": null, "at": "2026-11-22T03:16:39+00:00", "schema_version": 1}

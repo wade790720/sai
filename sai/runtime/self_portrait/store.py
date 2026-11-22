@@ -30,6 +30,8 @@ class PortraitStore:
         self._persist_dir = persist_dir
         self._latest: dict[str, Optional[PortraitVersion]] = {}
         self._runs: dict[str, list[PortraitRun]] = {}
+        #: Rows of a tenant's two files that its last load could not use, for Settings (data_compat).
+        self._skipped: dict[str, int] = {}
         #: Changes on every reload, so a run that started before a world reset does not write after it.
         self.generation = 0
 
@@ -77,21 +79,31 @@ class PortraitStore:
         files = self.tenant_files(tenant_id)
         latest: Optional[PortraitVersion] = None
         runs: list[PortraitRun] = []
+        skipped = 0
         if self._persist:
-            for row in read_jsonl_safe(files["portrait"])[0]:
+            rows, stats = read_jsonl_safe(files["portrait"])
+            skipped += stats["skipped_lines"]
+            for row in rows:
                 v = PortraitVersion.from_row(row)
-                if v is not None and v.tenant_id == tenant_id:
+                if v is None:
+                    skipped += 1
+                elif v.tenant_id == tenant_id:
                     latest = v
+            current, stats = read_jsonl_safe(files["portrait_runs"])
+            skipped += stats["skipped_lines"]
             rows = [r for r in read_jsonl_safe(self._legacy_runs(tenant_id))[0] if self._own_run_row(r, tenant_id)]
-            rows += read_jsonl_safe(files["portrait_runs"])[0]
-            runs = [r for r in (PortraitRun.from_row(x) for x in rows) if r is not None and r.tenant_id == tenant_id]
+            parsed = [PortraitRun.from_row(x) for x in rows + current]
+            skipped += sum(1 for r in parsed[len(rows):] if r is None)
+            runs = [r for r in parsed if r is not None and r.tenant_id == tenant_id]
         self._latest[tenant_id] = latest
         self._runs[tenant_id] = runs
+        self._skipped[tenant_id] = skipped
 
     def reload_from_disk(self) -> None:
         with self._lock:
             self._latest.clear()
             self._runs.clear()
+            self._skipped.clear()
             self.generation += 1
 
     def latest(self, tenant_id: str) -> Optional[PortraitVersion]:
@@ -99,6 +111,12 @@ class PortraitStore:
             if tenant_id not in self._latest:
                 self._load(tenant_id)
             return self._latest[tenant_id]
+
+    def skipped_lines(self, tenant_id: str) -> int:
+        with self._lock:
+            if tenant_id not in self._skipped:
+                self._load(tenant_id)
+            return self._skipped[tenant_id]
 
     def runs(self, tenant_id: str) -> list[PortraitRun]:
         with self._lock:
