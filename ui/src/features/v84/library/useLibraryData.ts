@@ -88,11 +88,7 @@ export function useLibraryData(language: string): LibraryStore {
     return row ? { title: row.title, primary_region: row.primary_region } : pages.current.get(id)
   }, [byId])
 
-  // useCollectionImport returns a new object each render; pin it to its fields so the store below stays stable.
-  const { phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close } = useCollectionImport(LIBRARY_IMPORT)
-  const imports = useMemo<CollectionImport>(
-    () => ({ phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close }),
-    [phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close])
+  const imports = useCollectionImport(LIBRARY_IMPORT)
   const imported = imports.phase === 'ready' || imports.phase === 'failed'
   useEffect(() => { if (imported) window.dispatchEvent(new Event('sai:library')) }, [imported])
 

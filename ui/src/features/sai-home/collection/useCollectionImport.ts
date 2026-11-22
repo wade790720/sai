@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   RuntimeHttpError,
   runtimeActivateCollection,
@@ -114,7 +114,8 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
     setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([]); setGrowthSkipped(false)
   }, [])
 
-  return { phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close }
+  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close }),
+    [phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close])
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */
