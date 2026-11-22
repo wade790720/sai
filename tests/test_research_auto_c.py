@@ -183,6 +183,47 @@ def test_a_route_change_revokes_the_receipt(tmp_path: Path) -> None:
     assert core.search_status()["standing_consent"] is None
 
 
+def test_a_revoke_the_disk_refuses_still_turns_the_receipt_off(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}), router=Scripted(plan=_plan(Q1)))
+    _grant(core)
+    settings = core.router.settings
+    settings.path = tmp_path / "providers.json"
+    settings.update_reflex(jev_shadow=False)  # one good save: the file holds the grant
+    writes = []
+
+    def refuse() -> None:
+        writes.append(1)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(settings, "_write", refuse)
+    core.search_config = {**core.search_config, "egress_host": "api.other.example"}
+    assert core.search_status()["standing_consent"] is None  # the read still answers
+    assert core.search_status()["standing_consent"] is None and writes == [1]  # no retry on every read
+    with pytest.raises(OSError):
+        settings.update_reflex(jev_shadow=True)  # a later refused save must not bring the receipt back
+    assert settings.standing_consent(core.workspace_id) is None
+
+
+def test_turning_web_search_off_holds_in_memory_when_the_save_is_refused(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}), router=Scripted(plan=_plan(Q1)))
+    _grant(core)
+    settings = core.router.settings
+    settings.path = tmp_path / "providers.json"
+    settings.update_reflex(jev_shadow=False)  # one good save: the file holds the grant
+
+    def refuse() -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(settings, "_write", refuse)
+    with pytest.raises(OSError):
+        settings.update_research_search(workspace_id=core.workspace_id, allowed=False)
+    assert settings.research_search_allowed(core.workspace_id) is False
+    assert settings.standing_consent(core.workspace_id) is None
+    with pytest.raises(OSError):
+        settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
+    assert settings.research_search_allowed(core.workspace_id) is False  # a refused grant rolls back
+
+
 # ------------------------------------------------------------------ granting
 
 

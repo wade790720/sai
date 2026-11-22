@@ -250,7 +250,10 @@ class ResearchService:
         cfg = self.core.search_config
         if ((rec.get("provider"), rec.get("egress_host")) != (cfg.get("provider"), cfg.get("egress_host"))
                 or not settings.research_search_allowed(self.core.workspace_id)):
-            settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt=None)
+            try:
+                settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt=None)
+            except OSError:
+                pass  # memory holds the revocation (fail closed); the next save writes it
             return None
         return rec
 

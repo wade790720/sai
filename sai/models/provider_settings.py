@@ -154,18 +154,19 @@ class ProviderSettingsStore:
     def update(
         self, provider: str, *, model: Optional[str] = None, enabled: Optional[bool] = None
     ) -> dict[str, Any]:
-        entry = self._data.setdefault(provider, {})
-        if model == "":
-            # "" drops the stored choice: the route falls back to env / config (Codex: its own default).
-            entry.pop("model", None)
-        elif model is not None:
-            if not MODEL_ID.match(model):
-                raise ValueError("invalid model id")
-            entry["model"] = model
-        if enabled is not None:
-            entry["enabled"] = bool(enabled)
-        self._persist()
-        return dict(entry)
+        with self._persist_lock:
+            entry = self._data.setdefault(provider, {})
+            if model == "":
+                # "" drops the stored choice: the route falls back to env / config (Codex: its own default).
+                entry.pop("model", None)
+            elif model is not None:
+                if not MODEL_ID.match(model):
+                    raise ValueError("invalid model id")
+                entry["model"] = model
+            if enabled is not None:
+                entry["enabled"] = bool(enabled)
+            self._persist()
+            return dict(entry)
 
     def get_chain(self) -> dict[str, Any]:
         """{"order": [...], "fallback": {name: bool}}; both empty when never set."""
@@ -177,52 +178,56 @@ class ProviderSettingsStore:
         return bool(self._chain)
 
     def update_chain(self, *, order: Any, fallback: Any) -> dict[str, Any]:
-        if not isinstance(order, list) or not all(isinstance(n, str) and PROVIDER_ID.match(n) for n in order):
-            raise ValueError("order must be a list of provider ids")
-        if len(set(order)) != len(order):
-            raise ValueError("order repeats a provider")
-        if not isinstance(fallback, dict) or not all(
-            isinstance(k, str) and PROVIDER_ID.match(k) and isinstance(v, bool) for k, v in fallback.items()
-        ):
-            raise ValueError("fallback must map provider ids to true or false")
-        self._chain = {"version": CHAIN_VERSION, "order": list(order), "fallback": dict(fallback)}
-        self._persist()
-        return self.get_chain()
+        with self._persist_lock:
+            if not isinstance(order, list) or not all(isinstance(n, str) and PROVIDER_ID.match(n) for n in order):
+                raise ValueError("order must be a list of provider ids")
+            if len(set(order)) != len(order):
+                raise ValueError("order repeats a provider")
+            if not isinstance(fallback, dict) or not all(
+                isinstance(k, str) and PROVIDER_ID.match(k) and isinstance(v, bool) for k, v in fallback.items()
+            ):
+                raise ValueError("fallback must map provider ids to true or false")
+            self._chain = {"version": CHAIN_VERSION, "order": list(order), "fallback": dict(fallback)}
+            self._persist()
+            return self.get_chain()
 
     def first_run_done(self, tenant_id: str) -> bool:
         return isinstance(self._first_run.get(tenant_id), dict)
 
     def mark_first_run_done(self, tenant_id: str) -> None:
-        if self.first_run_done(tenant_id):
-            return  # idempotent: the first completion time stays
-        self._first_run[tenant_id] = {"version": 1, "tenant_id": tenant_id,
-                                      "done_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        self._persist()
+        with self._persist_lock:
+            if self.first_run_done(tenant_id):
+                return  # idempotent: the first completion time stays
+            self._first_run[tenant_id] = {"version": 1, "tenant_id": tenant_id,
+                                          "done_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            self._persist()
 
     def get_read_now(self) -> dict[str, Any]:
         return dict(self._read_now)
 
     def update_read_now(self, *, youtube_model_transcript: bool) -> dict[str, Any]:
-        if not isinstance(youtube_model_transcript, bool):
-            raise ValueError("youtube_model_transcript must be true or false")
-        self._read_now["youtube_model_transcript"] = youtube_model_transcript
-        self._persist()
-        return dict(self._read_now)
+        with self._persist_lock:
+            if not isinstance(youtube_model_transcript, bool):
+                raise ValueError("youtube_model_transcript must be true or false")
+            self._read_now["youtube_model_transcript"] = youtube_model_transcript
+            self._persist()
+            return dict(self._read_now)
 
     def get_reflex(self) -> dict[str, Any]:
         return dict(self._reflex)
 
     def update_reflex(self, **switches: Any) -> dict[str, Any]:
-        if not switches:
-            raise ValueError("expected one of " + ", ".join(REFLEX_SWITCHES))
-        for name, value in switches.items():
-            if name not in REFLEX_SWITCHES:
-                raise ValueError(f"unknown switch {name}")
-            if not isinstance(value, bool):
-                raise ValueError(f"{name} must be true or false")
-        self._reflex.update(switches)
-        self._persist()
-        return dict(self._reflex)
+        with self._persist_lock:
+            if not switches:
+                raise ValueError("expected one of " + ", ".join(REFLEX_SWITCHES))
+            for name, value in switches.items():
+                if name not in REFLEX_SWITCHES:
+                    raise ValueError(f"unknown switch {name}")
+                if not isinstance(value, bool):
+                    raise ValueError(f"{name} must be true or false")
+            self._reflex.update(switches)
+            self._persist()
+            return dict(self._reflex)
 
     def research_search_allowed(self, workspace_id: str) -> bool:
         return (self._research_search.get("workspaces") or {}).get(workspace_id) is True
@@ -230,11 +235,23 @@ class ProviderSettingsStore:
     def update_research_search(self, *, workspace_id: str, allowed: bool) -> bool:
         if not isinstance(allowed, bool):
             raise ValueError("workspace_allowed must be true or false")
-        self._research_search.setdefault("workspaces", {})[str(workspace_id)] = allowed
-        if not allowed:  # ADR-066: re-allowing never silently re-arms automatic search
-            self.set_standing_consent(workspace_id=str(workspace_id), receipt=None)
-        self._persist()
+        with self._persist_lock:
+            if allowed:
+                self._research_search.setdefault("workspaces", {})[str(workspace_id)] = True
+            else:  # ADR-066: re-allowing never silently re-arms automatic search
+                self._revoke(str(workspace_id), disallow=True)
+            self._persist()
         return allowed
+
+    def _revoke(self, workspace_id: str, *, disallow: bool) -> None:
+        """Fail closed: a revocation also goes into the rollback baseline, so a refused save keeps search off."""
+        stamp = _now_iso()
+        for book in (self._research_search, self._saved["_research_search"]):
+            if disallow:
+                book.setdefault("workspaces", {})[workspace_id] = False
+            rec = (book.get("standing") or {}).get(workspace_id)
+            if isinstance(rec, dict) and not rec.get("revoked_at"):
+                book["standing"][workspace_id] = {**rec, "revoked_at": stamp}
 
     # ADR-066: the person's standing web-search consent, one receipt per Workspace.
     def standing_consent(self, workspace_id: str) -> Optional[dict[str, Any]]:
@@ -244,11 +261,11 @@ class ProviderSettingsStore:
 
     def set_standing_consent(self, *, workspace_id: str, receipt: Optional[dict[str, Any]]) -> None:
         """Grant with a receipt, or revoke with None (the old receipt keeps its revoked_at)."""
-        if receipt is None and workspace_id not in (self._research_search.get("standing") or {}):
-            return  # nothing to revoke; keep the file unchanged
-        book = self._research_search.setdefault("standing", {})
-        if receipt is not None:
-            book[str(workspace_id)] = {**receipt, "revoked_at": None}
-        elif isinstance(book.get(workspace_id), dict) and not book[workspace_id].get("revoked_at"):
-            book[workspace_id] = {**book[workspace_id], "revoked_at": _now_iso()}
-        self._persist()
+        with self._persist_lock:
+            if receipt is None and workspace_id not in (self._research_search.get("standing") or {}):
+                return  # nothing to revoke; keep the file unchanged
+            if receipt is not None:
+                self._research_search.setdefault("standing", {})[str(workspace_id)] = {**receipt, "revoked_at": None}
+            else:
+                self._revoke(workspace_id, disallow=False)
+            self._persist()

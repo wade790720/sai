@@ -160,6 +160,10 @@ export function notSavedReason(err: unknown): string | null {
   return NOT_SAVED[err.reason ?? ''] ?? NOT_SAVED.write_failed
 }
 
+export function isNotSavedText(text: string): boolean {
+  return Object.values(NOT_SAVED).includes(text)
+}
+
 export function useSettingsCopy() {
   const { i18n } = useTranslation('common')
   return (text: string) => i18n.language.startsWith('en') ? (EN[text] ?? text) : text

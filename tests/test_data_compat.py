@@ -261,6 +261,50 @@ def test_a_refused_save_leaves_the_settings_as_they_were(monkeypatch, tmp_path: 
     assert ProviderSettingsStore(path).get_read_now() == {"youtube_model_transcript": False}
 
 
+def test_a_refused_save_does_not_erase_a_save_that_waited_for_it(tmp_path: Path) -> None:
+    import threading
+
+    from sai.models.provider_settings import ProviderSettingsStore
+
+    store = ProviderSettingsStore(tmp_path / "providers.json")
+    real_write, lock = store._write, store._persist_lock
+    a_writing, b_waiting = threading.Event(), threading.Event()
+
+    class Spy:  # tells A when B reaches the lock
+        def __enter__(self):
+            if threading.current_thread().name == "B":
+                b_waiting.set()
+            lock.acquire()
+
+        def __exit__(self, *exc):
+            lock.release()
+
+    def a_write() -> None:
+        if threading.current_thread().name == "A":
+            a_writing.set()
+            assert b_waiting.wait(5)
+            raise OSError("disk full")
+        real_write()
+
+    store._persist_lock, store._write = Spy(), a_write
+    out: dict = {}
+
+    def a() -> None:
+        with pytest.raises(OSError):
+            store.update("qwen", model="qwen-plus-latest")
+
+    ta = threading.Thread(target=a, name="A")
+    tb = threading.Thread(target=lambda: out.update(b=store.update_reflex(jev_shadow=True)), name="B")
+    ta.start()
+    assert a_writing.wait(5)
+    tb.start()
+    ta.join(5)
+    tb.join(5)
+    assert out["b"] == {"jev_shadow": True}
+    assert store.get_reflex() == {"jev_shadow": True} and store.get("qwen") == {}
+    assert ProviderSettingsStore(tmp_path / "providers.json").get_reflex() == {"jev_shadow": True}
+
+
 def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> None:
     path = srv._build_core(True).router.settings.path
     path.parent.mkdir(parents=True, exist_ok=True)
