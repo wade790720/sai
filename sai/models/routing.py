@@ -171,6 +171,7 @@ class ModelRouter:
         """Seconds for one library-purpose provider call, else None (keep adapter default).
 
         LIB-LIBRARY-TIMEOUT-001: library purposes use `library_call_timeout_seconds`,
+        `library_reorg_names` uses `library_naming_call_timeout_seconds`,
         `knowledge_extraction` uses `growth_call_timeout_seconds` and `domain_report`
         uses `domain_report_call_timeout_seconds`. Chat and Settings「測試連線」keep
         each provider's own timeout_seconds.
@@ -181,6 +182,8 @@ class ModelRouter:
             raw = self.config.get("domain_report_call_timeout_seconds", 300)
         elif task_type == "knowledge_extraction":
             raw = self.config.get("growth_call_timeout_seconds", 180)
+        elif task_type == "library_reorg_names":
+            raw = self.config.get("library_naming_call_timeout_seconds", 300)
         elif not task_type or routing_task_type(task_type) != "library":
             return None
         else:

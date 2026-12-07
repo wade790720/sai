@@ -685,6 +685,7 @@
       "sourcesHeading": "Sources",
       "noSources": "No source here."
     },
+    "reorgNaming": "This count includes 1 call at the start that reads the title and opening text of every source and names the new regions.",
     "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more.",
     "import": {
       "pick": "Import files",

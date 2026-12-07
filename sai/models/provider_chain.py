@@ -39,6 +39,7 @@ LIBRARY_ROUTE = "library"
 LIBRARY_USES = frozenset({
     LIBRARY_ROUTE,
     "library_reorg",
+    "library_reorg_names",
     "library_refine",
     "library_activate_growth",
     "library_understand",

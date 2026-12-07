@@ -706,7 +706,9 @@ export interface ReorgPreview {
   batch_size: number
   batches: number
   retries_per_batch: number
-  /** The most model calls this run may make: batches x (1 + retries_per_batch). The grant is made for exactly this. */
+  /** 1 when the run starts with one call that names its new regions, else 0. */
+  naming_calls?: number
+  /** The most model calls this run may make: naming_calls + batches x (1 + retries_per_batch). The grant is made for exactly this. */
   max_calls: number
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
   excluded_ids?: string[]

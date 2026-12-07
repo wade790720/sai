@@ -348,7 +348,7 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
-    statuses = iter(["ok", "error"])
+    statuses = iter(["ok", "ok", "error"])  # the naming call, then two batches
 
     def on_call():
         router.reply, router.status = _reply(ids), next(statuses)
@@ -367,7 +367,7 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
     assert again["inputs"]["held_by_jobs"] == {}
     assert jobs.process(again["id"])["state"] == SUCCEEDED
     assert jobs.get(job["id"])["state"] == PARTIAL
-    assert len(router.calls) == 3 and [p["source_id"] for p in reorg.pending()] == [done]
+    assert len(router.calls) == 4 and [p["source_id"] for p in reorg.pending()] == [done]
 
 
 def test_a_resume_under_a_new_grant_labels_suggestions_with_the_provider_that_ran(tmp_path, monkeypatch):

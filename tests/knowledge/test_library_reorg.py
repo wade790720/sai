@@ -189,7 +189,7 @@ def test_the_prompt_shows_regions_and_the_catalogue_is_bounded_data(tmp_path):
     router = FakeRouter(_reply())
     core.library_reorg.router = router
     organise(core.library_reorg, _ok(core.library_reorg))
-    request = router.requests[0]
+    request = router.requests[1]
     assert request.prompt.startswith(REORG_PROMPT_HEAD) and "TREE" not in request.prompt
     shown = json.loads(request.prompt.split("\n", 2)[1])
     assert shown == [{"id": health.id, "name": "健康"}]
@@ -230,7 +230,7 @@ def test_suggestions_are_validated_at_the_boundary(tmp_path):
     assert first["v"] == 2 and first["status"] == "PENDING" and first["by"] == "sai"
     assert first["from"] == {"region_id": None, "region_name": None, "title": "note"}
     assert first["to"] == {"region_id": health.id, "region_name": "健康", "new_region": None, "title": "高血壓護理筆記"}
-    assert first["pipeline_version"] == "library-reorg/4" and first["request_id"] and first["model"] == "mock-model"
+    assert first["pipeline_version"] == "library-reorg/5" and first["request_id"] and first["model"] == "mock-model"
     assert nofit["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": "n5"}
     assert "topic" not in json.dumps(out["proposals"])
     assert _stores(core) == before
