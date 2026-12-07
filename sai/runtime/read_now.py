@@ -31,7 +31,6 @@ import hashlib
 import json
 import os
 import re
-import secrets
 import threading
 import time
 from collections import deque
@@ -44,6 +43,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sai.connectors.web.extract import extract_page
 from sai.connectors.web.fetch import FetchError, SafeFetcher, check_url
 from sai.jsonl_store import append_jsonl_line
+from sai.runtime.fence import fence, new_nonce
 from sai.runtime.research import _QUOTED
 
 MAX_URLS = 2
@@ -660,7 +660,7 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
     is."""
     if not sources:
         return ""
-    nonce = secrets.token_hex(6)
+    nonce = new_nonce()
     # RUNTIME-CHAT-003B: links share the budget with attached files, and
     # context.py passes each source's share; without it, READ sources split it equally.
     equal = PROMPT_CHARS // max(1, sum(1 for s in sources if s.status == READ))
@@ -692,7 +692,7 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
                 "timestamp, and label anything from your general knowledge as general knowledge."
             )
             continue
-        shown = s.text[:budget].replace(nonce, "")
+        shown = s.text[:budget]
         partial = len(shown) < len(s.text) or s.truncated
         if s.transcript:
             t = s.transcript
@@ -704,9 +704,7 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
         note += f"; only the first {len(shown)} of {s.total_chars} characters were read" if partial else "; read in full"
         note += "; not verified"
         lines.append(f"[{cite}] {entry['title']} — {where} ({note})")
-        lines.append(f"<<<{cite} {nonce} BEGIN>>>")
-        lines.append(shown)
-        lines.append(f"<<<{cite} {nonce} END>>>")
+        lines.append(fence(cite, shown, nonce))
     return "\n".join(lines)
 
 
