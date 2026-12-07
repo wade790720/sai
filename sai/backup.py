@@ -256,7 +256,7 @@ def restore_backup(archive: Path, *, to: Optional[Path] = None, data_dir: Option
         target = Path(to)
         if target.exists() and any(target.iterdir()):
             raise BackupError(f"{target} is not empty")
-    staging = Path(tempfile.mkdtemp(prefix="sai-restore-", dir=target.parent if target.parent.exists() else None))
+    staging = Path(tempfile.mkdtemp(prefix=f"{target.name}.restoring-", dir=target.parent if target.parent.exists() else None))
     try:
         with zipfile.ZipFile(archive) as zf:
             for name in zf.namelist():

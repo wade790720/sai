@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 from collections import Counter
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from urllib.parse import quote, unquote
@@ -3889,13 +3890,15 @@ def _erase_if_requested(port: int) -> str:
     data_dir = get_data_dir()
     if not erase.is_pending(data_dir):
         return ""
-    live = runtime_listening([port, erase.requested_by(data_dir)])
-    if live:
-        return f"127.0.0.1:{live[0]}"
     try:
+        live = runtime_listening([port, *erase.ports_in_use(data_dir)])
+        if live:
+            erase.request(data_dir, port)
+            return f"127.0.0.1:{live[0]}"
         erase.run_pending(data_dir)
     except OSError as exc:
-        erase.request(data_dir, port)
+        with suppress(OSError):
+            erase.request(data_dir, port)
         return str(exc.filename or exc)
     print("All data was deleted, as requested in Settings.")
     return ""

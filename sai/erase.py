@@ -26,13 +26,13 @@ def is_pending(data_dir: Path) -> bool:
 
 
 def request(data_dir: Path, port: int = 0) -> None:
-    """`port` is the asking runtime's, so a start on another port can see that it still runs."""
-    marker(data_dir).write_text(str(port), encoding="utf-8")
+    """Adds `port` to the runtimes known to use this data, so no start deletes it under one of them."""
+    ports = {port, *(ports_in_use(data_dir) if is_pending(data_dir) else ())}
+    marker(data_dir).write_text(" ".join(map(str, sorted(ports))), encoding="utf-8")
 
 
-def requested_by(data_dir: Path) -> int:
-    text = marker(data_dir).read_text(encoding="utf-8")
-    return int(text) if text.isdecimal() else 0
+def ports_in_use(data_dir: Path) -> list[int]:
+    return [int(word) for word in marker(data_dir).read_text(encoding="utf-8").split() if word.isdecimal()]
 
 
 def cancel(data_dir: Path) -> None:
@@ -82,7 +82,7 @@ def run_pending(data_dir: Path) -> bool:
         for child in list(data_dir.iterdir()):
             _remove(child, keep)
     # A restore moves the old data aside, and one that was stopped leaves its unpacked copy.
-    for pattern in (f"{data_dir.name}.before-restore-*", "sai-restore-*"):
+    for pattern in (f"{data_dir.name}.before-restore-*", f"{data_dir.name}.restoring-*"):
         for old in data_dir.parent.glob(pattern):
             _remove(old, lambda _: False)
     cancel(data_dir)

@@ -58,7 +58,7 @@ def test_a_request_deletes_every_store_old_copies_and_snapshots(root):
     os.chmod(locked, stat.S_IREAD)
     if os.name == "nt":
         subprocess.run(["attrib", "+R", str(root / "data" / "world_snapshots" / "s1")], check=True)
-    _write(root / "sai-restore-abc" / "conversations" / "messages.jsonl")
+    _write(root / "data.restoring-abc" / "conversations" / "messages.jsonl")
     erase.request(root / "data")
     assert erase.run_pending(root / "data") is True
     assert _files(root) == {".env.local", "data/conversations/.gitkeep", "data/dev/executions.jsonl",
@@ -117,6 +117,11 @@ def test_a_second_start_does_not_delete_under_a_running_sai(root):
         assert srv._erase_if_requested(port) == f"127.0.0.1:{port}"
         erase.request(root / "data", port)
         assert srv._erase_if_requested(1) == f"127.0.0.1:{port}"
+        with socket.create_server(("127.0.0.1", 0)) as second:
+            blocked = second.getsockname()[1]
+            erase.request(root / "data", blocked)
+            live.close()
+            assert srv._erase_if_requested(port) == f"127.0.0.1:{blocked}"
     assert (root / "data/conversations/messages.jsonl").exists()
 
 

@@ -13,12 +13,15 @@ export function EraseGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true
+    let retry = 0
     const check = () => {
-      runtimeEraseStatus().then((s) => { if (alive) { setPending(s.pending === true); setProblem(s.problem) } }).catch(() => undefined)
+      clearTimeout(retry)
+      runtimeEraseStatus().then((s) => { if (alive) { setPending(s.pending === true); setProblem(s.problem) } })
+        .catch(() => { if (alive) retry = window.setTimeout(check, 2000) }) // the page can load before Sai answers
     }
     check()
     window.addEventListener('focus', check) // the request can come from another tab
-    return () => { alive = false; window.removeEventListener('focus', check) }
+    return () => { alive = false; clearTimeout(retry); window.removeEventListener('focus', check) }
   }, [])
 
   if (!pending) return children
