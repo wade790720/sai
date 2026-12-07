@@ -15,7 +15,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from typing import Optional
+from typing import NamedTuple, Optional
 
 MAX_TEXT_CHARS = 60_000
 
@@ -58,9 +58,16 @@ class ExtractedPage:
 @dataclass
 class _Container:
     tag: str
-    start: int  # blocks before it
-    named: bool  # a section or article starts at the same place
-    bare_text: bool = False  # text written straight into it, with no element of its own
+    blocks_before: int
+    starts_with_named_container: bool
+    has_text_without_element: bool = False
+
+
+class _MovedLabels(NamedTuple):
+    heading_index: int
+    count: int
+    heading_level: int
+    open_containers: int
 
 
 class _Parser(HTMLParser):
@@ -84,21 +91,20 @@ class _Parser(HTMLParser):
         self.prefix = ""
         self.has_article = False
         self.has_main = False
-        #: The open containers, tracked only when document=True.
         self.containers: list[_Container] = []
         self.open_containers: Counter[str] = Counter()
         self.inline_depth = 0
         self.body_end = 0
         self.heading_level = 0
-        #: Labels moved inside a div that is still open: (index of the heading, labels, its level, open containers).
-        self.moved: list[tuple[int, int, int, int]] = []
+        self.moved_in_open_divs: list[_MovedLabels] = []
         self.labels: list[tuple[str, bool]] = []
         self.labels_in_div = 0
 
     def _open_container(self, tag: str) -> None:
         start = len(self.blocks)
         outer = self.containers[-1] if self.containers else None
-        named = tag in _NAMED_BY_HEADING or (outer is not None and outer.start == start and outer.named)
+        named = tag in _NAMED_BY_HEADING or (
+            outer is not None and outer.blocks_before == start and outer.starts_with_named_container)
         self.containers.append(_Container(tag, start, named))
         self.open_containers[tag] += 1
         self.inline_depth = 0
@@ -107,20 +113,21 @@ class _Parser(HTMLParser):
         while self.open_containers[tag]:
             closed = self.containers.pop()
             self.open_containers[closed.tag] -= 1
-            if closed.tag in _BODY_TEXT and len(self.blocks) > closed.start:
+            if closed.tag in _BODY_TEXT and len(self.blocks) > closed.blocks_before:
                 self.body_end = len(self.blocks)
             if closed.tag == tag:
                 break
-        while self.moved and self.moved[-1][3] > len(self.containers):
-            self.moved.pop()
+        while self.moved_in_open_divs and self.moved_in_open_divs[-1].open_containers > len(self.containers):
+            self.moved_in_open_divs.pop()
         self.inline_depth = 0
 
     def _return_labels(self, level: int) -> None:
         """A div with a second heading of the same or a higher level is no card: its first line is body text."""
-        while self.moved and self.moved[-1][2] >= level:
-            at, count, _level, _open = self.moved.pop()
-            heading, *labels = self.blocks[at:at + 1 + count]
-            self.blocks[at:at + 1 + count] = [*labels, heading]
+        while self.moved_in_open_divs and self.moved_in_open_divs[-1].heading_level >= level:
+            moved = self.moved_in_open_divs.pop()
+            span = slice(moved.heading_index, moved.heading_index + 1 + moved.count)
+            heading, *labels = self.blocks[span]
+            self.blocks[span] = [*labels, heading]
 
     def _take_labels(self, level: int) -> None:
         """Holds back one or two short lines that open the heading's own container (第 3 章 above its title), so they
@@ -128,20 +135,20 @@ class _Parser(HTMLParser):
         if not self.containers:
             return
         own = self.containers[-1]
-        start = own.start
+        start = own.blocks_before
         if own.tag in _BODY_TEXT or self.body_end > start or not 1 <= len(self.blocks) - start <= 2:
             return
         lines = self.blocks[start:]
         if any(len(t) > MAX_LABEL_CHARS or _NOT_A_LABEL.match(t) for t, _ in lines):
             return
         above = re.match(r"(#{1,6}) ", self.blocks[start - 1][0]) if start else None
-        if own.named:
+        if own.starts_with_named_container:
             belongs = above is None or len(above[1]) >= level
         else:
-            belongs = start > 0 and above is None and not own.bare_text
+            belongs = start > 0 and above is None and not own.has_text_without_element
         if belongs:
             self.labels = lines
-            self.labels_in_div = 0 if own.named else len(self.containers)
+            self.labels_in_div = 0 if own.starts_with_named_container else len(self.containers)
             del self.blocks[start:]
 
     def _flush(self) -> None:
@@ -150,7 +157,8 @@ class _Parser(HTMLParser):
         if text:
             self.blocks.append((self.prefix + text, self.main_depth > 0))
             if self.labels and self.labels_in_div:
-                self.moved.append((len(self.blocks) - 1, len(self.labels), self.heading_level, self.labels_in_div))
+                self.moved_in_open_divs.append(
+                    _MovedLabels(len(self.blocks) - 1, len(self.labels), self.heading_level, self.labels_in_div))
         self.blocks += self.labels
         self.labels = []
         self.prefix = ""
@@ -260,7 +268,7 @@ class _Parser(HTMLParser):
             self._flush()
         if tag in _CONTAINERS:
             self._close_container(tag)
-        else:
+        elif tag not in _VOID:
             self.inline_depth = max(0, self.inline_depth - 1)
         if tag == self.main_tag and self.main_depth > 0:
             self.main_depth -= 1
@@ -272,7 +280,7 @@ class _Parser(HTMLParser):
         if self.skip_stack:
             return
         if self.containers and not self.inline_depth and data.strip():
-            self.containers[-1].bare_text = True
+            self.containers[-1].has_text_without_element = True
         self.buf.append(data)
 
     def close(self) -> None:

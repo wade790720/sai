@@ -26,7 +26,6 @@ import logging
 import math
 import re
 import threading
-import time
 import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
@@ -376,10 +375,12 @@ def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, 
             cite["ok"], cite["reason"] = True, None
 
 
-def _body(value: Any, by_id: dict[str, Any]) -> str:
+def _body(value: Any, cites_in: Any, by_id: dict[str, Any]) -> str:
     """Body text as the model wrote it, line breaks included: it may be code or a prompt to copy. A [n] goes,
-    unless the source itself has it (rows[0])."""
-    held = {mark for seg in by_id.values() for mark in _MARKER.findall(str(_field(seg, "text") or ""))}
+    unless a segment the unit cites has it (rows[0])."""
+    cited = {_cite("", c.get("segment_id"), c.get("quote"), by_id).get("segment_id")
+             for c in cites_in or [] if isinstance(c, dict)}
+    held = {mark for sid in cited for mark in _MARKER.findall(str(_field(by_id.get(sid), "text") or ""))}
     return _MARKER.sub(lambda m: m[0] if m[0] in held else "", str(value or "")).strip()
 
 
@@ -388,20 +389,20 @@ def _block(raw: dict[str, Any], allowed: set[str], by_id: dict[str, Any]) -> Opt
     if kind == "list":
         items = []
         for item in raw.get("items") or []:
-            text = _body(item.get("text"), by_id)
+            text = _body(item.get("text"), item.get("citations"), by_id)
             if text:
                 items.append({"text": text, **_checked(text, item.get("citations"), allowed, by_id)})
         return {"kind": "list", "ordered": bool(raw.get("ordered")), "items": items} if items else None
     if kind == "table":
         rows = []
         for row in raw.get("rows") or []:
-            cells = [_body(c, by_id) for c in row["cells"]] if isinstance(row.get("cells"), list) else []
+            cells = [_body(c, row.get("citations"), by_id) for c in row["cells"]] if isinstance(row.get("cells"), list) else []
             if any(cells):
                 rows.append({"cells": cells, **_checked(" | ".join(cells), row.get("citations"), allowed, by_id)})
         head = raw.get("header_rows", 1)
         head = head if isinstance(head, int) and 0 <= head <= len(rows) else 1
         return {"kind": "table", "header_rows": head, "rows": rows} if rows else None
-    text = _body(raw.get("text"), by_id)
+    text = _body(raw.get("text"), raw.get("citations"), by_id)
     return {"kind": "paragraph", "text": text, **_checked(text, raw.get("citations"), allowed, by_id)} if text else None
 
 
@@ -494,31 +495,29 @@ def _run_section(runs: list[tuple[Optional[str], list[Any]]], run: int) -> dict[
 def _split_source_sections_by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]],
                                   run_of: dict[str, int]) -> list[dict[str, Any]]:
     """A section that carries a source heading keeps only the blocks of that run; the others go to their own run.
-
-    Run sections come out in source order. An editor section stays after the source section it followed. When the
-    model wrote its two neighbours out of order and it cites only the next one, it stays before that one."""
+    Run sections come out in source order, with each editor section beside its old neighbour."""
     names = {_flat(heading, 120) for heading, _segments in runs if heading}
     by_run: dict[int, dict[str, Any]] = {}
-    #: (first run, last run) of each section under a source heading, None for an editor section.
-    spans: list[Optional[tuple[int, int]]] = []
+    source_runs_by_section: list[list[int]] = []
     for section in sections:
         homes = [_most_cited_run(b, run_of) for b in section["blocks"]]
         run = next((h for h in homes if h is not None), None)
         if section["heading"] not in names or run is None:
-            spans.append(None)
+            source_runs_by_section.append([])
             continue
-        own = [h for h in homes if h is not None and _flat(runs[h][0], 120) == section["heading"]] or [run]
-        spans.append((min(own), max(own)))
+        source_runs_by_section.append(
+            [h for h in homes if h is not None and _flat(runs[h][0], 120) == section["heading"]] or [run])
         for block, home in zip(section["blocks"], homes):
             run = run if home is None else home
             by_run.setdefault(run, _run_section(runs, run))["blocks"].append(block)
     placed = [((run, 0), section) for run, section in by_run.items()]
     for i, section in enumerate(sections):
-        if spans[i] is not None:
+        if source_runs_by_section[i]:
             continue
-        before = next((span[1] for span in reversed(spans[:i]) if span), None)
-        after = next((span[0] for span in spans[i + 1:] if span), None)
         cited = {_most_cited_run(b, run_of) for b in section["blocks"]}
+        previous = next((own for own in reversed(source_runs_by_section[:i]) if own), [])
+        before = max([run for run in previous if run in cited] or previous, default=None)
+        after = next((min(own) for own in source_runs_by_section[i + 1:] if own), None)
         if before is not None and after is not None and after < before and after in cited and before not in cited:
             placed.append(((after, -1), section))
         else:
@@ -823,7 +822,7 @@ def _answer_row(key: dict[str, Any], phase: str, part: dict[str, Any], response:
 def _extract(library: Any, router: Any, source_id: str, *, provider: str,
              models: list[str], force: bool, override: bool) -> dict[str, Any]:
     from sai.models.provider_chain import NOT_JSON
-    from sai.models.route_health import MAX_RATE_LIMIT_WAIT_S, PASSING_FAILURES, LostCalls
+    from sai.models.route_health import PASSING_FAILURES, LostCalls
 
     page = library.page(source_id)
     if page is None:
@@ -850,7 +849,6 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     system = system_prompt(max_points)
     spare = MAX_EXTRA_CALLS_PER_RUN
     lost_calls = LostCalls()
-    waited = False
 
     def charge() -> Optional[str]:
         nonlocal spare
@@ -860,7 +858,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         return None
 
     def ask(part: dict[str, Any]) -> None:
-        nonlocal answered_model, waited
+        nonlocal answered_model
         phase = f"window:{part['index']}"
         hit = cached.get((phase, part["hash"]))
         if hit is not None and answer_ok(hit.get("text") or ""):
@@ -887,12 +885,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
                               "latency_ms": getattr(response, "latency_ms", None)})
                 if not stop and getattr(response, "error_code", None) in PASSING_FAILURES:
                     lost.append(part)
-                    retry_after = (getattr(response, "metadata", None) or {}).get("retry_after_s")
-                    if response.error_code == "RATE_LIMITED" and retry_after is not None and not waited:
-                        waited = True
-                        time.sleep(min(retry_after, MAX_RATE_LIMIT_WAIT_S) + 1)
                 return
-            waited = False
             if getattr(response, "provider", provider) != provider:
                 calls.append({"phase": phase, "cached": False, "error": "provider_mismatch"})
                 return

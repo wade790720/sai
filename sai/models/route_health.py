@@ -33,9 +33,8 @@ _BLOCKING = {
     E.QUOTA_EXHAUSTED.value: 30 * 60,
     E.INVALID_MODEL.value: 60 * 60,
 }
-MAX_RATE_LIMIT_WAIT_S = 300
 _TRANSIENT = {
-    E.RATE_LIMITED.value: (20, MAX_RATE_LIMIT_WAIT_S),
+    E.RATE_LIMITED.value: (20, 300),
     E.NETWORK.value: (15, 120),
     E.PROVIDER_ERROR.value: (15, 120),
     E.UNKNOWN.value: (15, 120),
@@ -107,10 +106,6 @@ class RouteState:
 class LostCalls:
     """Decides when a passing failure of one refine run cools its model.
 
-    - The first lost call in a row of a model does not cool it. The second does.
-    - A resend never does once the run has had an answer: the route works, that one window is slow.
-    - A rate limit that names a Retry-After always does.
-
     The count belongs to the run, so an old failure or another caller's failure is never part of it."""
 
     def __init__(self) -> None:
@@ -127,6 +122,7 @@ class LostCalls:
             self._lost.add(model)
             return True
         if self.resending and self._answered:
+            # The route works, that one window is slow.
             return False
         second = model in self._lost
         self._lost.add(model)

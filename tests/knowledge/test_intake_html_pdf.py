@@ -130,6 +130,7 @@ LONG_BODY = "<p>" + "這一段是前一節的內文。" * 4 + "</p>"
     "<div><div>7</div><div>第 2 章</div><h2>烘焙</h2><p>內文。</p></div>",
     "<section><p>第 2 章</p><h2></h2><h2>烘焙</h2><p>內文。</p></section>",
     "<ul><li><article><p>第 2 章</p><h2>烘焙</h2><p>內文。</p></article></li></ul>",
+    "<div><p><br/>第 2 章</p><h2>烘焙</h2><p>內文。</p></div>",
 ])
 def test_a_label_above_a_heading_in_its_container_follows_the_heading(html: str):
     text = extract_page(f"<body><h2>備料</h2>{LONG_BODY}{html}</body>", document=True).text

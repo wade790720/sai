@@ -550,6 +550,34 @@ def test_a_footnote_mark_of_the_source_is_kept_and_is_no_figure():
     assert unit("Set x = rows[0] + 5, then stop.", "Set x = rows") == ("Set x = rows[0] + 5, then stop.", "SUPPORTED")
 
 
+def test_a_mark_is_kept_only_when_a_cited_segment_has_it():
+    segs = {"s1": {"id": "s1", "text": "Sales grew 12% last year."}, "s2": {"id": "s2", "text": "Set ports = [80] first."}}
+
+    def text(named: str, quote: str, written: str) -> str:
+        answer = _answer([("x", [_para(named, quote, written)])])
+        return refine.parse_window(answer, {"segment_ids": list(segs)}, segs)["sections"][0]["blocks"][0]["text"]
+
+    assert text("s1", "Sales grew 12%", "Sales grew [80]%.") == "Sales grew %."
+    assert text("s2", "Sales grew 12%", "Sales grew [80]%.") == "Sales grew %.", "the quote is in s1"
+    assert text("s2", "Set ports =", "Set ports = [80] first.") == "Set ports = [80] first."
+
+
+def test_an_editor_section_after_two_merged_subheadings_stays_in_the_chapter_it_cites():
+    segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
+        ("甲章", "甲章的內容說明麵粉。"), ("小結", "甲章的小結說明重點。"), ("乙章", "乙章的內容說明砂糖。"),
+        ("小結", "乙章的小結說明甜度。"), ("丙章", "丙章的內容說明奶油。")])]
+    by_id = {s["id"]: s for s in segs}
+
+    def order(editor_cites: int) -> list[str]:
+        written = [("甲章", [0]), ("小結", [1, 3]), ("延伸", [editor_cites]), ("乙章", [2]), ("丙章", [4])]
+        answer = _answer([(heading, [_para(f"s{n}", segs[n]["text"]) for n in cited]) for heading, cited in written])
+        parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
+        return [s["heading"] for s in refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)[0]]
+
+    assert order(1) == ["甲章", "小結", "延伸", "乙章", "小結", "丙章"]
+    assert order(3) == order(0) == ["甲章", "小結", "乙章", "小結", "延伸", "丙章"]
+
+
 def test_a_block_that_cites_two_chapters_goes_where_most_of_its_citations_are():
     def home(*sids: str) -> int | None:
         return refine._most_cited_run({"kind": "paragraph", "citations": [{"segment_id": s} for s in sids]},
@@ -704,16 +732,44 @@ def test_a_lost_refine_call_does_not_lengthen_a_chat_cooldown(tmp_path: Path):
     assert router.health.get("qwen", "qwen-a").cooldown_until == now + 15
 
 
-@pytest.mark.parametrize("failures, status, sent", [({0: 1}, "SUCCEEDED", None), ({n: 9 for n in range(50)}, "FAILED", [0, 1])])
-def test_a_rate_limit_waits_its_retry_after_once(tmp_path: Path, monkeypatch, failures, status, sent):
+def test_a_rate_limit_with_retry_after_ends_the_run_without_a_wait(tmp_path: Path, monkeypatch):
     now, slept = [time.time()], []
-    monkeypatch.setattr(refine.time, "sleep", lambda s: (slept.append(s), now.__setitem__(0, now[0] + s)))
+    monkeypatch.setattr(time, "sleep", slept.append)
     _got, spy, router = _lossy(tmp_path, failures_by_part={})
     router.health._clock = lambda: now[0]
-    spy.failures_by_part, spy.code, spy.metadata = dict(failures), "RATE_LIMITED", {"retry_after_s": 40.0}
+    spy.failures_by_part = {n: 1 for n in range(1, 50, 2)}
+    spy.code, spy.metadata = "RATE_LIMITED", {"retry_after_s": 40.0}
+    library, _service, sid = _source(tmp_path / "alternating", LONG * 2)
+
+    def run() -> dict:
+        spy.asked.clear()
+        return refine.extract(library, router, sid, provider="qwen", models=["qwen-a"])
+
+    got = run()
+    windows = got["counts"]["windows"]
+    assert windows > 3 and got["status"] == "PARTIAL" and spy.asked == [0, 1]
+    assert router.route_refusal("qwen", "qwen-a") == "RATE_LIMITED"
+    run()
+    assert spy.asked == []
+    now[0] += 41
+    run()
+    assert spy.asked == [1, 2, 3], "the stored answer of window 0 is reused"
+    assert slept == []
+
+
+def test_a_resend_that_is_rate_limited_with_retry_after_cools_the_route(tmp_path: Path):
+    _got, spy, router = _lossy(tmp_path, failures_by_part={0: 2}, code="RATE_LIMITED")
+    assert router.route_refusal("qwen", "qwen-a") is None
+    spy.failures_by_part, send = {0: 2}, spy.generate_request
+
+    def retry_after_on_the_resend(request, **kw):
+        spy.metadata = {"retry_after_s": 40.0} if spy.failures_by_part[0] == 1 else {}
+        return send(request, **kw)
+
+    spy.generate_request = retry_after_on_the_resend
     got = _next_document(tmp_path, spy, router)
-    assert got["status"] == status and slept == [41.0]
-    assert spy.asked == (sent or [*range(got["counts"]["windows"]), 0])
+    assert got["status"] == "PARTIAL" and spy.asked == [*range(got["counts"]["windows"]), 0]
+    assert router.route_refusal("qwen", "qwen-a") == "RATE_LIMITED"
 
 
 def test_a_dead_provider_stops_after_two_lost_calls(tmp_path: Path):
