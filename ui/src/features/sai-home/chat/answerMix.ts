@@ -1,5 +1,5 @@
 export type MixKind = 'library' | 'personal' | 'web' | 'model'
-export type MixPart = { kind: MixKind; count: number; share: number; percent: number }
+export type MixPart = { kind: MixKind; count: number }
 export type SourceMix = { total: number; parts: MixPart[] }
 
 const KINDS: readonly string[] = ['library', 'personal', 'web', 'model']
@@ -8,7 +8,7 @@ const KINDS: readonly string[] = ['library', 'personal', 'web', 'model']
 export function mixOf(raw: unknown): SourceMix | null {
   const m = raw as Partial<SourceMix> | null | undefined
   if (!m || !Array.isArray(m.parts)) return null
-  const parts = m.parts.filter((p): p is MixPart => !!p && KINDS.includes(p.kind) && p.count > 0 && p.share > 0 && Number.isFinite(p.percent))
+  const parts = m.parts.filter((p): p is MixPart => !!p && KINDS.includes(p.kind) && p.count > 0)
   return parts.length ? { total: Number(m.total) || 0, parts } : null
 }
 

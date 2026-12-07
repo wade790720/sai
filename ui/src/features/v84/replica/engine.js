@@ -493,6 +493,7 @@ function updateUI(){
  drawLadder();
  $('#stage').className='lv-'+LV;SV.classList.toggle('lv-city',LV==='city');SV.classList.toggle('lv-district',LV!=='city');
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
+ const hc=$('#hint');if(hc.classList.contains('on')&&hc._h.at!==hintAt())dismissHint();
  $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView(LV==='doc'?DOC:LV)}
 $('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)go(b.dataset.l)});
 function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.offsetWidth;v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto';v.inert=false}
@@ -651,7 +652,7 @@ function drawYou(){const g=el('g',{class:'yside'},$('#gdist')),at=(a,r)=>({x:(YO
   YOU_RINGS.forEach((r,i)=>{const key='map.youBand.'+['recent','year','past'][i],x=YOU.x+Math.cos(rad(YOU_SPAN[1]+7))*r+8,y=Math.sin(rad(YOU_SPAN[1]+7))*r-8;el('path',{d:arc(r),class:'yring'},g);
    const lab=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl yl','data-i18n':key},g);lab.textContent=T(key);YCAPS.push({lab,la:[x,y],lb:null})});
   return}
- el('text',{x:YOU.x,y:-58,class:'yempty','data-i18n':ADAPT.you?'map.youEmpty':'map.youFailed'},g);
+ el('text',{x:YOU.x,y:-36,class:'yempty','data-i18n':ADAPT.you?'map.youEmpty':'map.youFailed'},g);
  if(ADAPT.you)el('text',{x:YOU.x,y:-36,class:'ystart','data-ystart':'','data-i18n':'map.youStart'},g)}
 function openYou(d){if(d.st==='candidate'){ADAPT.openPanel('review');return}openClaim(d.claim)}
 let CLAIMSEQ=0;
@@ -820,12 +821,13 @@ let CSEL=null,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function setRM(v){RM=v;ROOT.classList.toggle('rm',v);const t=$('#rmTg');if(t)t.checked=v}
 function clearCsel(){if(!CSEL)return;CSEL=null;updateUI()}
 const SEEN=new Set(),HQ=[];let HT=0;
-function hint(key,text,btn){if(SEEN.has(key))return;SEEN.add(key);HQ.push({text,btn});if(!$('#hint').classList.contains('on'))nextHint()}
+const hintAt=()=>LV==='doc'?DOC:LV==='topic'?LV:'map';
+function hint(key,text,btn){if(SEEN.has(key)||HQ.some(h=>h.key===key))return;HQ.push({key,text,btn,at:hintAt()});if(!$('#hint').classList.contains('on'))nextHint()}
 function hintDraw(){const el=$('#hint'),h=el._h;el.innerHTML=`<small>${T('hint.first')}</small><p>${T(h.text)}</p><div class="opts">${h.btn?`<button class="d-btn d-btn-primary" data-hb>${h.btn[0]}</button>`:''}<button class="d-btn d-btn-ghost" data-hx>${T('hint.gotIt')}</button></div>`}
-function nextHint(){const h=HQ.shift(),el=$('#hint');if(!h){el.classList.remove('on');return}
- el._h=h;hintDraw();
+function nextHint(){let h=HQ.shift();while(h&&h.at!==hintAt())h=HQ.shift();const el=$('#hint');if(!h){el.classList.remove('on');return}
+ SEEN.add(h.key);el._h=h;hintDraw();
  el._btn=h.btn;el.classList.add('on');clearTimeout(HT);HT=setTimeout(dismissHint,h.btn?11000:8000)}
-function dismissHint(){clearTimeout(HT);$('#hint').classList.remove('on');setTimeout(nextHint,350)}
+function dismissHint(){clearTimeout(HT);$('#hint').classList.remove('on');HT=setTimeout(nextHint,350)}
 $('#hint').addEventListener('click',e=>{if(e.target.closest('[data-hb]')){const b=$('#hint')._btn;dismissHint();if(b)b[1]()}else if(e.target.closest('[data-hx]'))dismissHint()});
 function toggleHelp(on){const h=$('#help');on=on==null?!h.classList.contains('on'):on;h.classList.toggle('on',on);$('#bHelp').setAttribute('aria-pressed',on)}
 $('#bHelp').onclick=()=>toggleHelp();
@@ -855,7 +857,8 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}})}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind==='lib')setTimeout(()=>hint('lib','hint.lib'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
+async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}
+ if(kind==='lib')setTimeout(()=>{if(LV==='doc'&&DOC==='lib')hint('lib','hint.lib')},700)}
 const openReview=()=>{if(wkShown())openDoc('review')};
 $('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';

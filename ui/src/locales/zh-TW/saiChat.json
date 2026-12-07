@@ -47,6 +47,7 @@
     "check": "再確認一次"
   },
   "mix": {
+    "cited": "引用來源",
     "library": "檔案庫",
     "personal": "個人脈絡",
     "web": "網路",

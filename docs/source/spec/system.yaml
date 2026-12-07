@@ -1,11 +1,14 @@
 system:
   name: Sai
-  version: "0.57"
+  version: "0.58"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-07 (SAI-510, ADR-128): version 0.58. Settings can delete all of
+    the person's data on this computer. The request only schedules it; the
+    next start deletes before it opens any store.
     2026-11-22 (SAI-435, ADR-108 amended): version 0.57. The runtime starts
     Sai's own retrieval server by itself when its engine is on this computer
     and a retrieval grant needs it

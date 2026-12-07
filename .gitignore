@@ -83,3 +83,6 @@ docs/reports/**/evidence/
 docs/reports/*/**
 !docs/reports/*/**/
 !docs/reports/*/**/*.md
+
+# Beside data/: copies a restore leaves, and the delete request
+/data.*

@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
+import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
 import { CitationMark } from './CitationMark'
@@ -25,7 +26,7 @@ function byId(citations: Citation[] | undefined): Map<string, Citation> {
 
 // Module level: react-markdown treats these as component types, so a new object per render
 // remounts CodeBlock and CitationMark and drops their state (copied, open preview).
-const PLUGINS = [remarkGfm, remarkLiteralBreaks]
+const PLUGINS = [remarkGfm, remarkCjkFriendly, remarkLiteralBreaks]
 
 const STATIC: Components = {
   pre({ children }) {

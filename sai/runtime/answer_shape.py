@@ -73,9 +73,10 @@ def _kind(citation: dict[str, Any]) -> str:
 
 
 def source_mix(citations: list[dict[str, Any]]) -> dict[str, Any]:
-    """Counts and shares of the sources the answer cited, one per distinct source.
+    """Counts of the sources the answer cited, one per distinct source.
 
-    No citation means the whole answer rests on the model's own knowledge.
+    They say what was cited, not how much of the answer rests on it. No citation
+    means the whole answer rests on the model's own knowledge.
     """
     seen: set[str] = set()
     counts: dict[str, int] = {}
@@ -88,15 +89,7 @@ def source_mix(citations: list[dict[str, Any]]) -> dict[str, Any]:
         counts[kind] = counts.get(kind, 0) + 1
     if not counts:
         counts = {"model": 1}
-    total = sum(counts.values())
-    order = ("library", "personal", "web", "model")
-    pct = {k: counts[k] * 100 // total for k in counts}
-    for k in sorted(counts, key=lambda k: (-(counts[k] * 100 % total), order.index(k)))[: 100 - sum(pct.values())]:
-        pct[k] += 1
     return {
-        "total": total,
-        "parts": [
-            {"kind": k, "count": counts[k], "share": round(counts[k] / total, 3), "percent": pct[k]}
-            for k in order if k in counts
-        ],
+        "total": sum(counts.values()),
+        "parts": [{"kind": k, "count": counts[k]} for k in ("library", "personal", "web", "model") if k in counts],
     }

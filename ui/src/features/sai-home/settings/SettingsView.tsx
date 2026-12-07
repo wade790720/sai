@@ -12,6 +12,7 @@ import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { ArchiveFolder } from './ArchiveFolder'
 import { DataSkips } from './DataSkips'
+import { EraseData } from './EraseData'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
@@ -65,6 +66,8 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
       </section>
 
       {EditorSetting && <Suspense fallback={null}><EditorSetting /></Suspense>}
+
+      <EraseData />
 
       <Link variant="quiet" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</Link>
     </div>

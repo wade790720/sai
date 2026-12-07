@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { EraseGate } from './features/sai-home/settings/EraseGate'
 import { SearchShortcut } from './features/search/SearchShortcut'
 import { DEV_MODE } from './lib/devMode'
 import { ComponentShowcase } from './components/showcase/entry'
@@ -55,14 +56,16 @@ function LegacyNextRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
-      <SearchShortcut />
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route path="/next" element={<LegacyNextRedirect />} />
-          <Route path="/next/*" element={<LegacyNextRedirect />} />
-          <Route path="*" element={<HomeEntry />} />
-        </Routes>
-      </Suspense>
+      <EraseGate>
+        <SearchShortcut />
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/next" element={<LegacyNextRedirect />} />
+            <Route path="/next/*" element={<LegacyNextRedirect />} />
+            <Route path="*" element={<HomeEntry />} />
+          </Routes>
+        </Suspense>
+      </EraseGate>
     </BrowserRouter>
   )
 }

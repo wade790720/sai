@@ -22,3 +22,21 @@ test('減少動態時，星圖名稱的大小立刻跟著縮放', async ({ page 
   })
   expect(size.after).toBeCloseTo(size.before * 2, 1)
 })
+
+test('沒有個人脈絡時，「你」這一側的兩行字在任何縮放都不重疊', async ({ page }) => {
+  await skipFirstRun(page)
+  await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
+  await page.route('**/v1/claims?*', (route) => route.fulfill({ json: { ok: true, claims: [] }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/?view=knowledge')
+  await expect(page.locator('#map .ystart')).toBeAttached({ timeout: 30_000 })
+  const gaps = await page.locator('#map').evaluate((map: SVGSVGElement) => {
+    const ik = +(map.style.getPropertyValue('--ik') || 1)
+    return [0.5, 1, 2].map((zoom) => {
+      map.style.setProperty('--ik', String(ik * zoom))
+      const gap = map.querySelector('.ystart')!.getBoundingClientRect().top - map.querySelector('.yempty')!.getBoundingClientRect().bottom
+      map.style.setProperty('--ik', String(ik))
+      return gap
+    })
+  })
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(0)
+})

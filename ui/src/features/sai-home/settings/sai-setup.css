@@ -62,6 +62,24 @@
   color: var(--sai-text-secondary);
 }
 
+.sn-erase-gate {
+  display: grid;
+  gap: var(--sai-space-14);
+  align-content: center;
+  justify-items: start;
+  box-sizing: border-box;
+  min-height: 100vh;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--sai-space-24);
+  color: var(--sai-text);
+  font-family: var(--sai-font);
+}
+
+.sn-erase-gate > :is(h1, p) {
+  margin: 0;
+}
+
 .sn-set-link {
   margin-top: var(--sai-space-18);
   font-size: var(--sai-fs-12);

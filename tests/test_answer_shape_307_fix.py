@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from sai.runtime.answer_shape import source_mix, split_follow_ups
+from sai.runtime.answer_shape import split_follow_ups
 from tests.test_runtime_chat_001_2 import Turns
 
 pytestmark = pytest.mark.quick
@@ -45,15 +45,6 @@ def test_split_cuts_only_the_last_trailer_span():
 def test_split_keeps_the_original_when_only_a_trailer_is_left():
     only = "FOLLOW_UPS: 一二三|四五六"
     assert split_follow_ups(only) == (only, [])
-
-
-@pytest.mark.parametrize("counts", [[1, 1, 1], [2, 1], [1, 1, 1, 1], [5, 3, 2, 2]])
-def test_legend_percents_add_up_to_100(counts):
-    kinds = [{}, {"excerpt": True}, {"read_now": True}]
-    cites = []
-    for i, n in enumerate(counts):
-        cites += [{**kinds[i % 3], "source_id": f"s{i}-{j}", "excerpt_id": f"e{i}-{j}"} for j in range(n)]
-    assert sum(p["percent"] for p in source_mix(cites)["parts"]) == 100
 
 
 def flag_responses(t, monkeypatch, **flags):

@@ -3,6 +3,7 @@ import { Link, useLocation, useOutletContext, useParams } from 'react-router-dom
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { SaiFlow } from '../SaiFlow'
 import { ArchitectureAtlas } from '../ArchitectureAtlas'
@@ -14,7 +15,7 @@ import { resolveHandbookLink } from '../handbookLinks'
 import type { DocsBundle, HandbookBundle } from '../types'
 import { useDocsHref, useDocsSourceActions } from '../docsLinks'
 
-const remarkPlugins = [remarkGfm]
+const remarkPlugins = [remarkGfm, remarkCjkFriendly]
 const rehypePlugins = [headingIds]
 // The code renderer draws the <pre> itself.
 const Bare: Components['pre'] = ({ children }) => <>{children}</>

@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 from collections import Counter
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from urllib.parse import quote, unquote
@@ -26,6 +27,8 @@ from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+from sai import erase
+from sai.backup import runtime_listening
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion.quality import is_low_quality
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -39,7 +42,8 @@ from sai.models import call_log, provider_settings, usage
 from sai.models.provider_keys import control_view, enabled_forced_by, list_key_status, remove_keys, save_keys
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
-from sai.models.secrets import scrub_secrets
+from sai.models.secrets import load_dotenv_once, scrub_secrets
+from sai.paths import get_data_dir
 from sai.cognition.candidates import RevisionConflict
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.runtime.capture import EXTENSION_ORIGIN, CaptureError
@@ -98,6 +102,7 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
+_ERASE_PROBLEM = ""
 _GDRIVE_OAUTH: Optional[Any] = None
 
 
@@ -1965,6 +1970,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/first-run":
             self._json(200, _first_run_view(core))
             return
+        if path == "/v1/data/erase":
+            self._json(200, {"ok": True, "pending": erase.is_pending(get_data_dir()), "problem": _ERASE_PROBLEM})
+            return
         if path == "/v1/settings/research-search":
             self._json(200, {"ok": True, **core.search_status()})
             return
@@ -2695,6 +2703,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._settings_not_saved(exc)
                 return
             self._json(200, {"ok": True, **core.reflex.status()})
+            return
+
+        if path == "/v1/data/erase":
+            if data.get("confirm") != erase.CONFIRM_VALUE:
+                self._json(400, {"ok": False, "error": "confirm_required"})
+                return
+            erase.request(get_data_dir(), self.server.server_address[1])
+            self._json(200, {"ok": True, "pending": True})
             return
 
         if path == "/v1/first-run":
@@ -3662,6 +3678,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/connectors/gdrive/"):
             self._gdrive_route("DELETE", path, {}, {})
             return
+        if path == "/v1/data/erase":
+            global _ERASE_PROBLEM
+            erase.cancel(get_data_dir())
+            _ERASE_PROBLEM = ""
+            self._json(200, {"ok": True, "pending": False})
+            return
         core = get_core()
 
         if path.startswith("/v1/library/refined/"):
@@ -3860,9 +3882,35 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def _erase_if_requested(port: int) -> str:
+    """Delete before any store opens. Returns what is in the way, or "".
+
+    Sai starts either way: the desktop app and vite discard this process's output,
+    so the waiting page is the only place where the person can read the reason."""
+    data_dir = get_data_dir()
+    if not erase.is_pending(data_dir):
+        return ""
+    try:
+        live = runtime_listening([port, *erase.ports_in_use(data_dir)])
+        if live:
+            erase.request(data_dir, port)
+            return f"127.0.0.1:{live[0]}"
+        erase.run_pending(data_dir)
+    except OSError as exc:
+        with suppress(OSError):
+            erase.request(data_dir, port)
+        return str(exc.filename or exc)
+    print("All data was deleted, as requested in Settings.")
+    return ""
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
-    global _CORE, _BOUND_PORT
+    global _CORE, _BOUND_PORT, _ERASE_PROBLEM
     _BOUND_PORT = port
+    load_dotenv_once()  # .env.local can set SAI_ROOT, which says where the data is
+    _ERASE_PROBLEM = _erase_if_requested(port)
+    if _ERASE_PROBLEM:
+        print(f"The data was not deleted. In the way: {_ERASE_PROBLEM}")
     _CORE = _build_core(prefer_mock)
     # WORLD-001E.2: serve() builds _CORE itself, so it starts the CognitionWorker as get_core() does.
     _CORE.cognition_worker.start()
@@ -3891,7 +3939,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "POST /v1/world/domains/{id}/name-suggestions  "
         "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
-        "GET /v1/world/reset/snapshots  "
+        "GET /v1/world/reset/snapshots  GET|POST|DELETE /v1/data/erase  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
         "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
         "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "

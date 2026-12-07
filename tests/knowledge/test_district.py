@@ -52,7 +52,8 @@ def _snap(tmp_path, date, d1, d2=0):
         f.write(json.dumps(row) + "\n")
 
 
-def test_months_are_the_last_snapshot_of_each_month_and_this_month_says_what_was_added(tmp_path):
+def test_months_are_the_last_snapshot_of_each_month_and_this_month_says_what_was_added(tmp_path, monkeypatch):
+    monkeypatch.setattr("sai.runtime.district.ensure_today_snapshot", lambda core: None)  # it uses the real date, not NOW
     core = _core(tmp_path)
     _snap(tmp_path, "2026-09-10", 1)
     _snap(tmp_path, "2026-09-28", 2)

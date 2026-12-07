@@ -47,6 +47,7 @@
     "check": "Check again"
   },
   "mix": {
+    "cited": "Sources cited",
     "library": "Archive",
     "personal": "Personal context",
     "web": "Web",
