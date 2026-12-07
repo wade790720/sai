@@ -8,7 +8,7 @@ import httpx
 
 from sai.models.base import ModelProvider
 from sai.models.errors import http_error_response
-from sai.models.schema import Capability, ModelResponse, ProviderErrorCode, is_truncated_finish
+from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
 
 
@@ -90,6 +90,14 @@ class OpenAICompatibleProvider(ModelProvider):
         except Exception:
             return False
 
+    def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
+        """FAST calls on Qwen run with thinking off: their output limits are small, and thinking
+        used the whole limit before the answer started (SAI-512). A caller's own value wins."""
+        if self.name == "qwen" and request.capability == Capability.FAST.value:
+            extra = kwargs.get("extra_body") or (request.metadata or {}).get("extra_body") or {}
+            kwargs["extra_body"] = {"enable_thinking": False, **extra}
+        return super().generate_request(request, **kwargs)
+
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         """One call, rotating keys on a refusal-before-answer (KEY_ROTATE) only."""
         n = max(1, len(self._keys))
@@ -157,14 +165,21 @@ class OpenAICompatibleProvider(ModelProvider):
         started = time.perf_counter()
         try:
             with client_factory(timeout=timeout) as client:
-                r = client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json=payload,
-                )
+                def send() -> Any:
+                    return client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        json=payload,
+                    )
+
+                r = send()
+                # Some models (glm-5.4) only run with thinking on and refuse the field before answering.
+                if r.status_code == 400 and payload.get("enable_thinking") is False and "enable_thinking" in r.text:
+                    del payload["enable_thinking"]
+                    r = send()
                 latency = (time.perf_counter() - started) * 1000
                 if r.status_code >= 400:
                     return http_error_response(

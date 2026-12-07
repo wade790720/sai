@@ -216,6 +216,7 @@ def test_candidate_pairs_rank_different_numbers_and_skip_one_window():
 def test_qwen_thinking_models_are_sent_with_thinking_off():
     assert understand.thinking_off("qwen", "qwen3.5-plus-2026-02-15")
     assert understand.thinking_off("qwen", "qwen3.8-max") and understand.thinking_off("qwen", "qwen-plus")
+    assert understand.thinking_off("qwen", "qwen4-max")
     assert not understand.thinking_off("qwen", "qwen-max") and not understand.thinking_off("groq", "qwen/qwen3.8-27b")
 
     seen = {}
