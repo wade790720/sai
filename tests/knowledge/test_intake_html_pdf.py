@@ -117,3 +117,30 @@ def test_document_mode_reads_template_content_and_its_images():
     assert "- Step one" in page.text and "[圖：first step](img/p0_01.jpg)" in page.text
     assert page.images == [{"src": "img/p0_01.jpg", "alt": "first step"}]
     assert "Step one" not in extract_page(html).text
+
+
+LONG_BODY = "<p>" + "這一段是前一節的內文。" * 4 + "</p>"
+
+
+@pytest.mark.parametrize("html", [
+    "<section><p>第 2 章</p><h2>烘焙</h2><p>內文。</p></section>",
+    "<section><div><span>第 2 章</span><h2>烘焙</h2></div><p>內文。</p></section>",
+    "<div><p>第 2 章</p><h2>烘焙</h2><p>內文。</p></div>",
+    "<section><p>第 2 章</p><h2></h2><h2>烘焙</h2><p>內文。</p></section>",
+])
+def test_a_label_above_a_heading_in_its_container_follows_the_heading(html: str):
+    text = extract_page(f"<body><h2>備料</h2>{LONG_BODY}{html}</body>", document=True).text
+    assert text.split("\n\n")[2:] == ["## 烘焙", "第 2 章", "內文。"]
+
+
+@pytest.mark.parametrize("html", [
+    "<p>短短一行</p><h2>烘焙</h2>",
+    "<div><p>一句話的結尾。</p><h2>烘焙</h2></div>",
+    "<div><ul><li>最後一項</li></ul><h2>烘焙</h2></div>",
+    f"<div>{LONG_BODY}<h2>烘焙</h2></div>",
+    "<h2>費用</h2><div><p>每月 300 元</p><h2>烘焙</h2></div>",
+    "<section><p>短短一行</p></section><h2>烘焙</h2>",
+])
+def test_other_text_above_a_heading_stays_where_it_is(html: str):
+    text = extract_page(f"<body><h2>備料</h2>{LONG_BODY}{html}</body>", document=True).text
+    assert text.endswith("## 烘焙")

@@ -6,9 +6,11 @@ User instruction: implement the recommended timeout + stable-model walk order.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Optional
 
 import pytest
+import yaml
 
 from sai.models.provider_chain import order_models_for_library_walk
 from sai.models.routing import ModelRouter
@@ -92,6 +94,15 @@ def test_domain_report_calls_get_their_own_floor() -> None:
     r.generate_request(ModelRequest(prompt="hi"), task_type="domain_report", provider="qwen",
                        allow_fallback=False, only_providers=frozenset({"qwen"}))
     assert spy.timeouts == [300.0]
+
+
+def test_a_refine_call_has_time_to_write_its_whole_output_limit() -> None:
+    from sai.runtime import refine
+
+    shipped = yaml.safe_load((Path(__file__).parents[1] / "config/models.yaml").read_text(encoding="utf-8"))
+    r, _ = _router(refine_call_timeout_seconds=shipped["refine_call_timeout_seconds"])
+    measured_tokens_per_second = 48
+    assert r.library_call_timeout_seconds(refine.PURPOSE) > 1.5 * refine.MAX_OUTPUT_TOKENS / measured_tokens_per_second
 
 
 class SlowThinker(CaptureTimeout):

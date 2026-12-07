@@ -56,7 +56,7 @@ const HEAVY = {
   ],
   body: { sections: [
     { heading: '現況', heading_from: 'editor', blocks: [
-      { kind: 'paragraph', text: '重排後的一句。[1]', citations: [1], label: 'ok' },
+      { kind: 'paragraph', text: '重排後的一句 rows[0]。[1]', citations: [1], label: 'ok' },
       { kind: 'list', ordered: false, items: [{ text: '清單一項', citations: [2], label: 'ok' }, { text: '清單二項', citations: [2], label: 'ok' }] },
     ] },
     { heading: '數字', heading_from: 'source', blocks: [
@@ -900,6 +900,8 @@ describe('refined page', () => {
     const headings = [...el.querySelectorAll('[data-testid="v85-refined-section"] h4')].map((h) => h.textContent)
     expect(headings).toEqual(['現況', '數字'])
     expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('重排後的一句')
+    expect(el.querySelector('[data-testid="v85-cite-1"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-cite-0"]')).toBeNull()
     expect(el.querySelectorAll('[data-testid="v85-refined-list"] li').length).toBe(2)
     const table = el.querySelector('[data-testid="v85-refined-table"]')
     expect([...table!.querySelectorAll('th')].map((c) => c.textContent?.trim())).toEqual(['年度', '合計 [3]'])

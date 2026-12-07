@@ -180,11 +180,18 @@ class RouteHealth:
         message: Optional[str] = None,
         latency_ms: Optional[float] = None,
         retry_after_s: Optional[float] = None,
+        forgive_first: bool = False,
     ) -> None:
+        """`forgive_first`: one passing failure is only counted. The next one in a row, from any
+        caller, cools the route as usual, so a dead provider still stops after two."""
         if code == E.NOT_CONFIGURED.value:
             return
         with self._lock:
             s = self._get(provider, model)
+            if forgive_first and s.consecutive_failures == 0 and code in PASSING_FAILURES:
+                s.consecutive_failures = 1
+                self._save()
+                return
             now = self._clock()
             s.last_failure_at = s.last_checked_at = now
             s.last_latency_ms = latency_ms

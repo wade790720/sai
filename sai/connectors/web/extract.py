@@ -4,7 +4,8 @@ A whole DOM wastes a model's context and invites it to summarize the menu,
 so this keeps the article and drops layout, scripts and hidden nodes.
 
 document=True (local HTML files for Knowledge intake) reads <template>, keeps
-heading levels ('#'..'######'), table rows as pipe rows, and images as
+heading levels ('#'..'######'), table rows as pipe rows, a short label above a heading
+in the heading's own container after that heading, and images as
 '[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}.
 """
 
@@ -26,6 +27,11 @@ _BLOCK = frozenset(
         "figcaption", "figure", "dd", "dt", "dl", "hr", "address", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th",
     }
 )
+#: A heading names the whole of these, so a label before it belongs to it. A div may also be plain body text.
+_NAMED_BY_HEADING = frozenset({"section", "article", "header"})
+_CONTAINERS = _NAMED_BY_HEADING | {"div", "main"}
+MAX_LABEL_CHARS = 40
+_NOT_A_LABEL = re.compile(r"#{1,6} |- |> |\||\[圖|.*[。．.!！?？;；:：,，、…]$", re.S)
 _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _WS = re.compile(r"[ \t\r\f\v 　]+")
 
@@ -68,12 +74,30 @@ class _Parser(HTMLParser):
         self.prefix = ""
         self.has_article = False
         self.has_main = False
+        self.containers: list[tuple[str, int]] = []
+        self.labels: list[tuple[str, bool]] = []
+
+    def _take_labels(self) -> None:
+        """Holds back one or two short lines that open the heading's own container (第 3 章 above its title), so they
+        follow the heading instead of ending the section before it."""
+        if not self.containers:
+            return
+        start = self.containers[-1][1]
+        lines = self.blocks[start:]
+        if not 1 <= len(lines) <= 2 or any(len(t) > MAX_LABEL_CHARS or _NOT_A_LABEL.match(t) for t, _ in lines):
+            return
+        named = any(tag in _NAMED_BY_HEADING and at == start for tag, at in self.containers)
+        if named or (start and not re.match(r"#{1,6} ", self.blocks[start - 1][0])):
+            self.labels = lines
+            del self.blocks[start:]
 
     def _flush(self) -> None:
         text = _WS.sub(" ", "".join(self.buf)).strip()
         self.buf = []
         if text:
             self.blocks.append((self.prefix + text, self.main_depth > 0))
+        self.blocks += self.labels
+        self.labels = []
         self.prefix = ""
 
     def _end_row(self) -> None:
@@ -142,7 +166,11 @@ class _Parser(HTMLParser):
             if self.row is not None:
                 self._end_row()
             self._flush()
+        if tag in _CONTAINERS:
+            self.containers.append((tag, len(self.blocks)))
         if tag in _HEADINGS:
+            if self.document:
+                self._take_labels()
             self.prefix = "#" * int(tag[1]) + " " if self.document else "## "
         elif tag == "li":
             self.prefix = "- "
@@ -171,6 +199,9 @@ class _Parser(HTMLParser):
             return
         if tag in _BLOCK:
             self._flush()
+        if any(tag == open_tag for open_tag, _ in self.containers):
+            while self.containers.pop()[0] != tag:
+                pass
         if tag == self.main_tag and self.main_depth > 0:
             self.main_depth -= 1
 

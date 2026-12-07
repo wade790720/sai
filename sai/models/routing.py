@@ -173,13 +173,15 @@ class ModelRouter:
         LIB-LIBRARY-TIMEOUT-001: library purposes use `library_call_timeout_seconds`,
         `library_reorg_names` uses `library_naming_call_timeout_seconds`,
         `knowledge_extraction` uses `growth_call_timeout_seconds` and `domain_report`
-        uses `domain_report_call_timeout_seconds`. Chat and Settings「測試連線」keep
+        uses `domain_report_call_timeout_seconds`; `library_refine` uses `refine_call_timeout_seconds`. Chat and Settings「測試連線」keep
         each provider's own timeout_seconds.
         """
         from sai.models.provider_chain import routing_task_type
 
         if task_type == "domain_report":
             raw = self.config.get("domain_report_call_timeout_seconds", 300)
+        elif task_type == "library_refine":
+            raw = self.config.get("refine_call_timeout_seconds", 300)
         elif task_type == "knowledge_extraction":
             raw = self.config.get("growth_call_timeout_seconds", 180)
         elif task_type == "library_reorg_names":
@@ -906,7 +908,8 @@ class ModelRouter:
                     # down the model they need.
                     passing_naming_failure = task_type == "library_reorg_names" and code in PASSING_FAILURES
                     if not passing_naming_failure and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
-                        self._record_failure(name, model_name, result)
+                        # A refine run sends many windows in a row: one lost call must not fail the rest of them.
+                        self._record_failure(name, model_name, result, forgive_first=task_type == "library_refine")
                     attempts.append(
                         {
                             **hop,
@@ -975,7 +978,8 @@ class ModelRouter:
         if not result.mock:
             self.usage.record(name, model_name, result.usage)
 
-    def _record_failure(self, name: str, model_name: str, result: ModelResponse) -> None:
+    def _record_failure(self, name: str, model_name: str, result: ModelResponse, *,
+                        forgive_first: bool = False) -> None:
         meta = result.metadata or {}
         self.health.record_failure(
             name,
@@ -985,6 +989,7 @@ class ModelRouter:
             message=result.error,
             latency_ms=result.latency_ms,
             retry_after_s=meta.get("retry_after_s"),
+            forgive_first=forgive_first,
         )
 
     def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:

@@ -483,7 +483,7 @@ export interface RefinedDocument {
   rule?: RefinePreview['rule']
   outline?: RefineOutlineItem[]
   key_points?: RefinedParagraph[]
-  /** refine/2: sections. refine/1 rows (stale) keep paragraphs. */
+  /** refine/2 and later: sections. refine/1 rows (stale) keep paragraphs. */
   body?: { sections?: RefinedSection[]; paragraphs?: RefinedParagraph[] }
   editor_notes?: { status: string }
   references: { n: number; source_id: string; segment_id: string; text: string; page?: number | null; heading?: string | null }[]
