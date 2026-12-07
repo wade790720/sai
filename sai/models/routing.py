@@ -29,7 +29,7 @@ from sai.models.schema import (
 )
 from sai.models.provider_keys import billing
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, RouteHealth, check_reason
+from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, PASSING_FAILURES, RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
 from sai.models.call_log import CallLog
 from sai.models.usage import UsageLedger, normalize_total_tokens, normalize_usage
@@ -171,6 +171,7 @@ class ModelRouter:
         """Seconds for one library-purpose provider call, else None (keep adapter default).
 
         LIB-LIBRARY-TIMEOUT-001: library purposes use `library_call_timeout_seconds`,
+        `library_reorg_names` uses `library_naming_call_timeout_seconds`,
         `knowledge_extraction` uses `growth_call_timeout_seconds` and `domain_report`
         uses `domain_report_call_timeout_seconds`. Chat and Settings「測試連線」keep
         each provider's own timeout_seconds.
@@ -181,6 +182,8 @@ class ModelRouter:
             raw = self.config.get("domain_report_call_timeout_seconds", 300)
         elif task_type == "knowledge_extraction":
             raw = self.config.get("growth_call_timeout_seconds", 180)
+        elif task_type == "library_reorg_names":
+            raw = self.config.get("library_naming_call_timeout_seconds", 300)
         elif not task_type or routing_task_type(task_type) != "library":
             return None
         else:
@@ -899,7 +902,10 @@ class ModelRouter:
                     }
                     attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
                 else:
-                    if not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
+                    # The naming call is far heavier than the batches after it: its passing failure must not cool
+                    # down the model they need.
+                    passing_naming_failure = task_type == "library_reorg_names" and code in PASSING_FAILURES
+                    if not passing_naming_failure and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
                         self._record_failure(name, model_name, result)
                     attempts.append(
                         {

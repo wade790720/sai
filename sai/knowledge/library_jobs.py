@@ -25,6 +25,12 @@ few sources, one model call plus at most RETRIES_PER_BATCH billable retries,
 and a result: suggestions for its sources, or a recorded reason. The grant
 covers the whole run: batches x (1 + RETRIES_PER_BATCH) calls, as the consent
 screen says. A batch that fails leaves the others' suggestions in place.
+
+A run of more than one batch with a free region slot starts with one naming
+call over all its sources (`naming` on the job row). The grant counts it. Its
+names are stored, and the batches choose only from them. A naming call that
+fails or has no recorded answer is never sent again in that job: the batches
+then name regions themselves, and `naming.reason` says why.
 """
 
 from __future__ import annotations
@@ -42,9 +48,9 @@ from uuid import uuid4
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge import activate_growth
 from sai.knowledge.library_reorg import (
-    PIPELINE_VERSION, PURPOSE, RETRIES_PER_BATCH, ReorgError, consented_models, parse,
+    NAMING_PURPOSE, PIPELINE_VERSION, PURPOSE, RETRIES_PER_BATCH, ReorgError, consented_models, parse,
 )
-from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, order_models_for_library_walk, used_up, walk_json
+from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, order_models_for_library_walk, used_up, walk, walk_json
 
 PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
 SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
@@ -195,7 +201,10 @@ class LibraryJobs:
             titles = self.reorg.run_titles(preview["source_ids"])
             per_call = max(estimate_tokens(self.reorg.build_request(self.reorg.catalogue(ids), titles))
                            for ids in self.reorg.batches(preview["source_ids"])) + PROMPT_SLACK
-            max_tokens = plan_calls * per_call
+            max_tokens = (plan_calls - preview["naming_calls"]) * per_call
+            if preview["naming_calls"]:
+                max_tokens += PROMPT_SLACK + estimate_tokens(
+                    self.reorg.naming_request(self.reorg.catalogue(preview["source_ids"])))
         row = {
             "id": f"grant_{uuid4().hex[:12]}",
             "purpose": PURPOSE,
@@ -209,7 +218,7 @@ class LibraryJobs:
             "max_calls": min(int(max_calls or plan_calls), plan_calls),
             "max_tokens": max(int(max_tokens), 1),
             "plan": {"batch_size": preview["batch_size"], "batches": preview["batches"],
-                     "retries_per_batch": preview["retries_per_batch"]},
+                     "retries_per_batch": preview["retries_per_batch"], "naming_calls": preview["naming_calls"]},
             "max_cost_usd": max_cost_usd,
             "price_per_mtok_usd": price_per_mtok_usd,
             "expires_at": _iso(_now() + timedelta(hours=hours)),
@@ -589,6 +598,7 @@ class LibraryJobs:
                 "provider": grant["provider"],
                 "batches": [{"source_ids": ids[i:i + size], "status": BATCH_PENDING, "reason": None, "calls": 0}
                             for i in range(0, len(ids), size)],
+                **({"naming": {"status": BATCH_PENDING}} if plan.get("naming_calls") and len(ids) > size else {}),
                 "checkpoint": {"answers": {}},
                 "cancel_requested_at": None,
                 "result": None,
@@ -754,6 +764,8 @@ class LibraryJobs:
             if self.domain_reports is None:
                 return self._save(job, state=FAILED, reason="not_available")
             return self.domain_reports.run(job)
+        if (job.get("naming") or {}).get("status") in (BATCH_PENDING, SENT):
+            job = self._name_regions(job)
         for i in range(len(job["batches"])):
             status = job["batches"][i]["status"]
             if status in (BATCH_DONE, BATCH_FAILED):
@@ -787,6 +799,70 @@ class LibraryJobs:
         sent = {r["id"] for r in rows}
         return rows, [sid for sid in ids if sid not in sent]
 
+    def _usable_grant(self, job: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+        grant = self.get_grant(job["grant_id"])
+        problem = self.grant_problem(grant)
+        if problem:
+            return grant, problem
+        router, provider = self.reorg.router, grant["provider"]
+        eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
+        if provider not in (eligible or []):
+            return grant, "provider_unavailable"
+        return grant, "egress_host_changed" if egress_host(router, provider) != grant["egress_host"] else None
+
+    def _all_refused(self, provider: str, models: list[str]) -> list[str]:
+        router = self.reorg.router
+        refused = [router.route_refusal(provider, m) for m in models] if hasattr(router, "route_refusal") else []
+        return refused if refused and all(refused) else []
+
+    def _name_regions(self, job: dict[str, Any]) -> dict[str, Any]:
+        def end(**values: Any) -> dict[str, Any]:
+            return self._save(job, naming={**job["naming"], "status": BATCH_FAILED, **values})
+
+        if job["naming"]["status"] == SENT:
+            return end(reason=AMBIGUOUS)
+        with self._lock:
+            grant, problem = self._usable_grant(job)
+            if problem or self._all_refused(grant["provider"], grant_models(grant)):
+                return job
+            waiting = [b for b in job["batches"] if b["status"] == BATCH_PENDING]
+            rows, _skipped = self._covered_rows(job, [sid for b in waiting for sid in b["source_ids"]])
+            request = self.reorg.naming_request(rows)
+            tokens = estimate_tokens(request)
+            if not rows or not self.reorg.free_slots() or not (grant.get("plan") or {}).get("naming_calls"):
+                return end(reason="not_needed")
+            if int(grant["max_calls"]) - int(grant["used_calls"]) <= len(waiting):
+                return end(reason="calls_used_up")
+            titles = self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]])
+            to_send = [[r for r in rows if r["id"] in b["source_ids"]] for b in waiting]
+            batch_tokens = sum(estimate_tokens(self.reorg.build_request(batch_rows, titles)) + PROMPT_SLACK
+                               for batch_rows in to_send if batch_rows)
+            if problem := self._budget_problem(grant, tokens + batch_tokens):
+                return end(reason=problem)
+            job = self._save(job, naming={"status": SENT, "sent_at": _iso(), "tokens_est": tokens,
+                                          "known": self.reorg.known_names()})
+            self._charge(grant, tokens)
+        clock = time.perf_counter()
+        try:
+            response, attempts, stop = walk(
+                self.reorg.router, request, provider=grant["provider"], models=grant_models(grant),
+                task_type=NAMING_PURPOSE,
+                before=lambda _model: self.grant_problem(self.get_grant(job["grant_id"]), paid=True))
+        except Exception as exc:
+            return end(reason=f"request_outcome_unknown: {type(exc).__name__}")
+        seen = {"seconds": round(time.perf_counter() - clock, 1), "attempts": attempts,
+                "model": getattr(response, "model", None)}
+        if stop:
+            return end(reason=stop, **seen)
+        if getattr(response, "status", "ok") != "ok":
+            return end(reason=str(getattr(response, "error_code", None) or "provider_error"), **seen)
+        if getattr(response, "provider", grant["provider"]) != grant["provider"]:
+            return end(reason="provider_mismatch", **seen)
+        names, problem = self.reorg.read_names(getattr(response, "text", "") or "")
+        if problem:
+            return end(reason=problem, **seen)
+        return end(status=BATCH_DONE, names=names, **seen)
+
     def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
         batch = job["batches"][i]
         rows, skipped = self._covered_rows(job, batch["source_ids"])
@@ -796,23 +872,21 @@ class LibraryJobs:
             return self._batch(job, i, status=BATCH_DONE, skipped=skipped, proposals=0, missing=[]), None
         router = self.reorg.router
         with self._lock:
-            grant = self.get_grant(job["grant_id"])
-            problem = self.grant_problem(grant)
+            grant, problem = self._usable_grant(job)
             if problem:
                 return job, self._wait(job, problem)
             provider, models = grant["provider"], grant_models(grant)
-            eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
-            if provider not in (eligible or []):
-                return job, self._wait(job, "provider_unavailable")
-            if egress_host(router, provider) != grant["egress_host"]:
-                return job, self._wait(job, "egress_host_changed")
-            refused = [router.route_refusal(provider, m) for m in models] if hasattr(router, "route_refusal") else []
-            if models and refused and all(refused):
+            if refused := self._all_refused(provider, models):
                 reason = TIMED_OUT if "TIMEOUT" in refused else \
                     NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
                 job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0], calls=0)
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
-            request = self.reorg.build_request(rows, self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]]))
+            naming = job.get("naming") or {}
+            if naming.get("names") and self.reorg.names_changed(naming["known"], naming["names"]):
+                naming = {**naming, "status": BATCH_FAILED, "reason": "names_changed", "names": None}
+                job = self._save(job, naming=naming)
+            request = self.reorg.build_request(rows, self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]]),
+                                               naming.get("names"))
             tokens = estimate_tokens(request)
             problem = self._budget_problem(grant, tokens)
             if problem:
@@ -887,7 +961,8 @@ class LibraryJobs:
         for attempt in range(1, LOCAL_RETRIES + 1):
             try:
                 result = self.reorg._write(parsed, rows, model=batch.get("model") or "", provider=job["provider"],
-                                           scope=job["inputs"]["scope"], job_id=job["id"])
+                                           scope=job["inputs"]["scope"], job_id=job["id"],
+                                           planned=(job.get("naming") or {}).get("names"))
                 break
             except OSError:
                 if attempt == LOCAL_RETRIES:

@@ -135,7 +135,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {preview === null && note !== 'failed' && <p>{t('library.rp.checking')}</p>}
       {preview && preview.count === 0 && <p>{t('library.reorgNone')}</p>}
       {disclosure && <p data-testid="v85-reorg-disclosure" data-provider={preview?.provider ?? ''} data-count={preview?.count ?? 0}>{disclosure}</p>}
-      {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}</p>}
+      {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}{preview?.naming_calls ? ` ${t('library.reorgNaming')}` : ''}</p>}
       <label className="tg"><Checkbox data-testid="v85-reorg-agree" checked={consent} disabled={!preview?.provider || !preview.count}
         onChange={(on) => { setConsent(on); setNote(null) }} /> {t('library.reorgConsent')}</label>
       {preview && preview.count > 0 && !active && <p className="why">{t('library.job.grantNote', { calls: preview.max_calls })}</p>}

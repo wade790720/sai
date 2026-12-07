@@ -39,13 +39,14 @@ CUT_OFF = (1.0, 16000 / 4 / 40 * 1.5)
 
 class SimQwen:
     """A Qwen-like provider. rates: model -> (seconds per source, answer tokens per source).
-    `garbage` answers that many calls with plain text first. `quota` lists models with no free quota."""
+    `garbage` answers that many batch calls with plain text first. `quota` lists models with no free quota."""
 
     def __init__(self, rates: dict[str, tuple[float, float]], *, garbage: int = 0,
                  quota: tuple[str, ...] = ()) -> None:
         self.name, self.model = "qwen", next(iter(rates))
         self.rates, self.garbage, self.quota = rates, garbage, set(quota)
         self.calls: list[dict[str, Any]] = []
+        self.naming_calls = 0
 
     def available(self) -> bool:
         return True
@@ -55,6 +56,10 @@ class SimQwen:
 
     def generate_request(self, req: ModelRequest, **kw: Any) -> ModelResponse:
         model = kw.get("model") or self.model
+        if "CATALOGUE:" not in req.prompt:
+            self.naming_calls += 1
+            return ModelResponse(text=json.dumps({"regions": SUBJECTS}, ensure_ascii=False), provider="qwen",
+                                 model=model, status="ok", latency_ms=1.0)
         rows = [json.loads(line) for line in req.prompt.split("CATALOGUE:\n", 1)[1].splitlines() if line.startswith("{")]
         per_s, per_tok = self.rates[model]
         seconds, tokens = per_s * len(rows), per_tok * len(rows)
@@ -70,7 +75,7 @@ class SimQwen:
             self.garbage -= 1
             return ModelResponse(text="好的，以下是建議：", provider="qwen", model=model, status="ok", latency_ms=1.0)
         text = json.dumps({"proposals": [{"source_id": r["id"], "region_id": None,
-                                          "new_region": r["head"].split()[0], "title": None, "reason": "主題"}
+                                          "new_region": next(s for s in SUBJECTS if s in r["head"]), "title": None, "reason": "主題"}
                                          for r in rows]}, ensure_ascii=False)
         if tokens > (req.max_tokens or 10**9):
             text = text[: int(len(text) * req.max_tokens / tokens)]
@@ -157,7 +162,7 @@ def test_one_answer_that_is_not_json_costs_one_retry_the_consent_named(tmp_path)
     done = _press_organise(jobs, reorg)
     assert done["state"] == SUCCEEDED, (done["state"], done["reason"])
     assert [b["calls"] for b in done["batches"]] == [2, 1, 1]
-    assert jobs.get_grant(done["grant_id"])["used_calls"] == 4 <= jobs.get_grant(done["grant_id"])["max_calls"]
+    assert jobs.get_grant(done["grant_id"])["used_calls"] == 5 <= jobs.get_grant(done["grant_id"])["max_calls"]
 
 
 def test_a_timeout_fails_its_batch_keeps_the_others_and_a_second_press_covers_the_rest(tmp_path):
@@ -201,7 +206,7 @@ def test_the_grant_never_pays_more_than_the_consent_named(tmp_path):
     grant = jobs.get_grant(done["grant_id"])
     assert done["state"] == FAILED and done["reason"] == "batches_failed"
     assert all(b["reason"] == "not_json" for b in done["batches"])
-    assert grant["used_calls"] == len(sim.calls) == view["max_calls"] == 9
+    assert grant["used_calls"] == len(sim.calls) + sim.naming_calls == view["max_calls"] == 10
 
 
 def test_a_used_up_grant_stops_the_run_before_any_call(tmp_path):
@@ -224,6 +229,8 @@ def test_later_batches_see_new_names_suggested_earlier_and_the_cap_holds(tmp_pat
         """Each batch invents fresh names unless the prompt lists suggested ones; it never reuses them."""
 
         def generate_request(self, req, **kw):
+            if "CATALOGUE:" not in req.prompt:
+                return ModelResponse(text="no names", provider="qwen", model="m", status="ok", latency_ms=1.0)
             seen.append(req.prompt)
             rows = [json.loads(line) for line in req.prompt.split("CATALOGUE:\n", 1)[1].splitlines()]
             text = json.dumps({"proposals": [{"source_id": r["id"], "new_region": f"題{len(seen)}{i}"}
@@ -295,7 +302,7 @@ def test_the_benchmark_presses_the_button_and_covers_every_source(monkeypatch, t
     finally:
         httpd.shutdown()
     assert press["state"] == SUCCEEDED and press["catalogue"] == 10 and press["planned_batches"] == 2
-    assert press["proposals"] == 10 and press["used_calls"] == 2 == len(sim.calls)
+    assert press["proposals"] == 10 and press["used_calls"] == 3 == len(sim.calls) + sim.naming_calls
 
 
 def test_a_second_press_while_a_run_moves_gets_that_run_and_pays_nothing(tmp_path):

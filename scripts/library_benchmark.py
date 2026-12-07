@@ -669,7 +669,7 @@ def press_organise(rt: "Runtime", poll: float = 3.0) -> dict[str, Any]:
             "max_calls": view["max_calls"], "used_calls": grant["grant"]["used_calls"], "state": job["state"],
             "reason": job["reason"], "result": job.get("result"),
             "proposals": (job.get("result") or {}).get("proposals", 0),
-            "counts": (job.get("result") or {}).get("counts"),
+            "counts": (job.get("result") or {}).get("counts"), "naming": job.get("naming"),
             "batches": [{k: b.get(k) for k in ("status", "reason", "error_code", "model", "calls", "seconds",
                                                 "proposals", "missing", "skipped")} | {"sources": len(b["source_ids"])}
                         for b in job["batches"]]}

@@ -71,7 +71,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
+function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
   let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -85,7 +85,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
     if (url.includes('/v1/library/reorganize/preview')) {
       const back = calls.some((c) => c.url.endsWith('/v1/library/reorganize/ask-again'))
       const excluded = (opts.excluded ?? []).filter((id) => !back || id !== 'u1')
-      return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: back ? ['a', 'u1'] : ['a'], count: back ? 2 : 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, max_calls: 3, excluded_ids: excluded })
+      return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: back ? ['a', 'u1'] : ['a'], count: back ? 2 : 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, naming_calls: opts.naming ?? 0, max_calls: 3 + (opts.naming ?? 0), excluded_ids: excluded })
     }
     if (url.endsWith('/v1/library/retrieval')) return json({ ok: false, error: 'not_available' }, 404)
     if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: opts.jobs ?? [] })
@@ -969,6 +969,12 @@ describe('reorganize', () => {
     await click(first.querySelector('[data-testid="v85-proposal-accept"]'))
     await click(second.querySelector('[data-testid="v85-proposal-skip"]'))
     expect(applied(lib, rows).map((p) => p.id)).toEqual(['p3'])
+  })
+  it('says when the call count includes the call that names the new regions', async () => {
+    stub([], { naming: 1 })
+    const plan = (await draw({ view: 'reorg' }, store())).querySelector('[data-testid="v85-reorg-plan"]')
+    expect(plan?.textContent).toContain('最多 4 次計費的模型呼叫')
+    expect(plan?.textContent).toContain('這個次數包含開始時的 1 次呼叫')
   })
   it('names the most model calls, grants exactly that, and lists the sources a failed run left without a suggestion', async () => {
     const calls: Call[] = []
