@@ -454,7 +454,8 @@ class LibraryJobs:
 
         Reasons: grant_not_found, grant_wrong_purpose, grant_revoked, grant_expired,
         grant_not_covering_run, sources_changed (staging no longer holds the covered content_hash),
-        calls_used_up, engine_changed (the provider is not eligible now or its egress host moved),
+        calls_used_up, engine_changed (the provider is not eligible now, its egress host moved,
+        or the grant is for the plan default model and a named model is set now),
         token_budget / cost_budget (this run's estimated tokens would pass the grant's cap, AUDIT-005),
         source_deleted (the Owner deleted the run's source).
         charge=True writes the use (one call and its token estimate for this run, once) before the
@@ -486,6 +487,9 @@ class LibraryJobs:
                     provider not in (router.eligible_providers(task_type=activate_growth.PURPOSE) or []):
                 return None, "engine_changed"
             if router is not None and egress_host(router, provider) != grant["egress_host"]:
+                return None, "engine_changed"
+            if activate_growth.PLAN_DEFAULT in (grant.get("chain") or []) and \
+                    not activate_growth.on_plan_default(router, provider):
                 return None, "engine_changed"
             used = list(grant.get("used_runs") or [])
             if charge and run_id not in used:

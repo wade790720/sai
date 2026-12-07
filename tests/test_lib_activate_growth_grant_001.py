@@ -333,9 +333,7 @@ def test_an_unreadable_text_charges_a_slice_of_the_token_cap(tmp_path: Path) -> 
 
 
 
-class NoModelName(Fake):
-    """Records the model name each call asks for."""
-
+class RecordsModelName(Fake):
     def generate_request(self, req: Any, model: Any = None) -> ModelResponse:
         self.named = [*getattr(self, "named", []), model]
         return super().generate_request(req, model)
@@ -406,14 +404,14 @@ def test_http_collection_activate_with_grant_uses_the_grant_provider(server) -> 
     assert router.providers["qwen"].calls == ["qwen-a"]
 
 
-def test_http_the_plan_default_model_grows_and_no_model_name_is_sent(server) -> None:
+def test_http_a_plan_default_grant_sends_no_model_name_and_does_not_pay_for_a_named_model(server) -> None:
     core, base, _router_in_use = server
     router = ModelRouter(config={
         "providers": {"mock": {"enabled": True}, "codex_subscription": {"enabled": True}},
         "routing_rules": {"default": ["codex_subscription", "local_openai_compatible", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "codex_subscription", "local_openai_compatible"]}},
     })
-    gpt = NoModelName("codex_subscription", "")
+    gpt = RecordsModelName("codex_subscription", "")
     gpt.reply = json.dumps(PAYLOAD)
     router.providers = {"mock": Fake("mock", "mock-v0"), "codex_subscription": gpt,
                         "local_openai_compatible": Fake("local_openai_compatible", "other-1")}
@@ -426,6 +424,12 @@ def test_http_the_plan_default_model_grows_and_no_model_name_is_sent(server) -> 
 
     assert status == 200 and [(g["run_id"], g["ran"]) for g in body["growth"]] == [(runs["A"], True)]
     assert gpt.named == [None]
+
+    grant = preview_and_grant(base, [runs["B"]])
+    gpt.model = "gpt-named"
+    status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "B", "grant_id": grant["id"]})
+    assert status == 200 and [g["no_change_reason"] for g in body["growth"]] == ["engine_changed"]
+    assert gpt.named == [None] and core.library_jobs.get_grant(grant["id"])["used_calls"] == 0
     _others_untouched(router)
 
 
