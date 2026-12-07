@@ -648,6 +648,7 @@
    every property, and a name measured in the task that changed --ik still had its old font-size (SAI-503). */
 .v84r.rm *,.v84r.rm *::before,.v84r.rm *::after{animation:none!important;transition:none!important}
 .v84r #hint{position:absolute;top:16px;left:20px;width:290px;z-index:9;padding:var(--sai-space-14) var(--sai-space-16);border-radius:var(--sai-radius-14);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .35s,transform .35s}
+.v84r .lv-doc #hint{left:auto;right:20px}
 .v84r #hint.on{opacity:1;transform:none;pointer-events:auto}
 .v84r #hint small{font-size:var(--sai-fs-12);color:var(--accent-2);font-weight:500}
 .v84r #hint p{margin:var(--sai-space-4) 0 var(--sai-space-10);font-size:var(--sai-fs-14);line-height:1.75;color:var(--t1)}
