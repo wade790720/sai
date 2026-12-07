@@ -150,11 +150,13 @@ def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[
         shelf = shelves.get(sid)
         if shelf is None:
             continue
-        hits.append({
+        hit = {
             "source_id": sid,
             "domain": (shelf.get("primary_region") or {}).get("name") or "",
             "keys": keys.get(sid, set()),
-        })
+        }
+        # The winning domain is the one with the most matched segments, and one entry can join several.
+        hits += [hit] * max(1, len(item.get("segment_ids") or []))
     catalog = [
         {
             "source_id": sid,

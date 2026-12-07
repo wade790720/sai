@@ -889,7 +889,8 @@ class _Run:
         catalog, materials = [], []
         for n, i in enumerate(originals, 1):
             cid = f"L{n}"
-            catalog.append({"cite_id": cid, "source_id": i.source_id, "segment_id": i.object_id,
+            catalog.append({"cite_id": cid, "source_id": i.source_id,
+                            "segment_id": ", ".join(getattr(i, "segment_ids", ())) or i.object_id,
                             "bundle_id": i.bundle_id, "title": i.title, "source_ref": f"library:{i.source_id}",
                             "independence_key": f"library:{i.source_id}", "authority": "PERSONAL",
                             "verification_state": "UNVERIFIED", "origin": "LIBRARY_ORIGINAL",

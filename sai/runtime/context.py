@@ -655,6 +655,7 @@ class ContextAssembler:
             + [
                 {
                     "object_id": i.object_id,
+                    **({"segment_ids": list(i.segment_ids)} if getattr(i, "segment_ids", None) else {}),
                     "source_id": i.source_id,
                     "type": i.type,
                     "title": i.title,

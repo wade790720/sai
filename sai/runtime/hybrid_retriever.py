@@ -26,6 +26,7 @@ from sai.runtime.knowledge_retriever import (
     KnowledgeRetriever,
     Ranked,
     RetrievedKnowledgeItem,
+    to_passages,
 )
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
@@ -181,7 +182,7 @@ class HybridRetriever:
             trace: dict[str, Any] = {"mode": "lexical", "reason": reason}
             if reason == "provider_resting" and self._fallback_reason:
                 trace["cause"] = self._fallback_reason
-            return Retrieved(self.lexical.select(ranked, **limits), trace)
+            return Retrieved(self.lexical.select(to_passages(ranked, request_text), **limits), trace)
 
         if explicit_ids or explicit_refs:
             return lexical("explicit_selection")
