@@ -715,7 +715,7 @@ def scope(source_id: str, content_hash: Any) -> str:
 
 #: Qwen families with a thinking mode on DashScope. Thinking ran a part past the 60 s timeout
 #: (measured 2026-10-29); this pipeline turns it off. qwen-max and others get no extra field.
-_QWEN_THINKING = re.compile(r"^qwen(?:3|-plus|-flash|-turbo)", re.I)
+_QWEN_THINKING = re.compile(r"^qwen(?:[3-9]|-plus|-flash|-turbo)", re.I)
 
 
 def resolved_model(router: Any, provider: Optional[str], model: Optional[str]) -> Optional[str]:
