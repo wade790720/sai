@@ -106,6 +106,20 @@ describe('ActivateConsent budget', () => {
     await i18n.changeLanguage('zh-TW')
   })
 
+  it('names the plan default instead of an empty model name, and the grant sends the chain unchanged', async () => {
+    await i18n.changeLanguage('zh-TW')
+    const calls: Call[] = []
+    stubRuntime(calls, { preview: { ...preview, provider: 'codex_subscription', model: '', chain: [''] } })
+    await act(async () => { host().render(<ActivateConsent runIds={[RUN]} busy={false} onConfirm={() => undefined} onCancel={() => undefined} />) })
+    await vi.waitFor(() => expect(q('activate-consent-disclosure')).toBeTruthy())
+    expect(q('activate-consent-disclosure')!.textContent).toContain('方案預設模型')
+
+    await act(async () => { q('activate-consent-agree')!.click() })
+    await act(async () => { q('activate-consent-go')!.click() })
+    await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/v1/library/grants'))).toBe(true))
+    expect(calls.find((c) => c.url.endsWith('/v1/library/grants'))!.body).toMatchObject({ consent: { chain: [''] } })
+  })
+
   it('two sources: 2 份 × 約 3 萬 = 60,000, and the token input starts at and is capped by that default', async () => {
     await i18n.changeLanguage('zh-TW')
     stubRuntime([], { preview: preview2 })

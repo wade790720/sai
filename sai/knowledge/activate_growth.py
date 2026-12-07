@@ -27,6 +27,8 @@ PURPOSE = "library_activate_growth"
 MAX_RUNS = 500
 #: Default token budget per staged source (Owner 2026-10-31): the grant default is count x this.
 TOKENS_PER_SOURCE = 30_000
+#: The ChatGPT subscription's model name when the Owner picks none.
+PLAN_DEFAULT = ""
 #: Characters the prompt adds around the source text: instructions and existing context.
 PROMPT_ALLOWANCE = 4000
 
@@ -90,6 +92,11 @@ def estimate_run_tokens(run_id: str, *, staging_root: Optional[Any] = None, fall
     return min(chars, MAX_INPUT_CHARS) + PROMPT_ALLOWANCE + EXTRACTION_MAX_OUTPUT_TOKENS
 
 
+def on_plan_default(router: Any, provider: Optional[str]) -> bool:
+    engine = (getattr(router, "providers", None) or {}).get(provider)
+    return provider == "codex_subscription" and getattr(engine, "model", None) == PLAN_DEFAULT
+
+
 def route(router: Any) -> tuple[Optional[str], Optional[str], list[str]]:
     """(provider, model, chain) of the engine actually answering now, for KNOWLEDGE_EXTRACTION."""
     from sai.models.provider_chain import answer_route, provider_chain
@@ -97,7 +104,10 @@ def route(router: Any) -> tuple[Optional[str], Optional[str], list[str]]:
 
     capability = Capability.KNOWLEDGE_EXTRACTION.value
     provider, model = answer_route(router, task_type=PURPOSE, capability=capability)
-    return provider, model, provider_chain(router, provider, capability)
+    chain = provider_chain(router, provider, capability)
+    if not chain and on_plan_default(router, provider):
+        chain = [PLAN_DEFAULT]
+    return provider, model, chain
 
 
 def preview(*, router: Any, sources: list[dict[str, Any]]) -> dict[str, Any]:
