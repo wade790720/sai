@@ -572,7 +572,7 @@ class Runtime:
         def walk(x: Any) -> bool:
             if isinstance(x, dict):
                 until = x.get("cooldown_until")
-                if x.get("provider") == provider and until and x.get("last_error_code") != "QUOTA_EXHAUSTED":
+                if x.get("provider") == provider and until and x.get("last_error_code") not in ("QUOTA_EXHAUSTED", "INVALID_MODEL"):
                     try:
                         from datetime import datetime
 

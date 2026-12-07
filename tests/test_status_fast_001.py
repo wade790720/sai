@@ -9,6 +9,7 @@ import timeit
 import pytest
 
 from sai.models import ModelRouter
+from sai.models.route_health import RouteHealth
 from sai.runtime.core import SaiCore
 
 pytestmark = pytest.mark.quick
@@ -106,3 +107,22 @@ def test_router_still_probes_synchronously():
     router.providers["slow"] = p
     assert router.provider_available("slow") is True
     assert p.calls == 1
+
+
+def test_one_failed_probe_does_not_stop_a_provider_that_just_answered():
+    now = [1_000.0]
+    router = ModelRouter(health=RouteHealth(clock=lambda: now[0]))
+    router.AVAILABILITY_TTL_S = 0
+    router.providers["slow"] = SlowProvider(result=False, delay=0)
+    assert router.provider_available("slow") is False
+    router.health.record_success("slow", "slow-v0", 10.0)
+    assert router.provider_available("slow") is True
+    router.providers["slow"].configured = lambda: False
+    assert router.provider_available("slow") is False
+    router.providers["slow"].configured = lambda: True
+    now[0] += router.RECENT_ANSWER_S
+    assert router.provider_available("slow") is False
+    router.health.record_success("slow", "slow-v0", 10.0)
+    now[0] += 1
+    router.health.record_failure("slow", "slow-v1", code="PROVIDER_ERROR")
+    assert router.provider_available("slow") is False
