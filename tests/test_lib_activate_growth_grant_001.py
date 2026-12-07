@@ -17,9 +17,10 @@ from typing import Any
 import pytest
 
 from sai.knowledge.library_reorg import ReorgError
+from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse, ProviderErrorCode
 from tests.knowledge.test_intake_collection import http, page, post, put
-from tests.knowledge.test_lib_grant_chain_001 import CHAIN, _consent, _others_untouched, _router, _setup
+from tests.knowledge.test_lib_grant_chain_001 import CHAIN, Fake, _consent, _others_untouched, _router, _setup
 from tests.test_growth_provider_bind_001 import ChainSpy, assert_only_alpha
 from tests.test_living_003 import concept, proposal, service
 
@@ -332,6 +333,14 @@ def test_an_unreadable_text_charges_a_slice_of_the_token_cap(tmp_path: Path) -> 
 
 
 
+class NoModelName(Fake):
+    """Records the model name each call asks for."""
+
+    def generate_request(self, req: Any, model: Any = None) -> ModelResponse:
+        self.named = [*getattr(self, "named", []), model]
+        return super().generate_request(req, model)
+
+
 @pytest.fixture()
 def server(tmp_path: Path):
     from tests.test_audit_corr_001 import _serve
@@ -395,6 +404,29 @@ def test_http_collection_activate_with_grant_uses_the_grant_provider(server) -> 
     assert status == 200 and body["activated"] == [runs["A"]]
     assert [(g["ran"], g["no_change_reason"]) for g in body["growth"]] == [(False, "grant_not_covering_run")]
     assert router.providers["qwen"].calls == ["qwen-a"]
+
+
+def test_http_the_plan_default_model_grows_and_no_model_name_is_sent(server) -> None:
+    core, base, _router_in_use = server
+    router = ModelRouter(config={
+        "providers": {"mock": {"enabled": True}, "codex_subscription": {"enabled": True}},
+        "routing_rules": {"default": ["codex_subscription", "local_openai_compatible", "mock"]},
+        "privacy_preference": {"balanced": {"allow": ["mock", "codex_subscription", "local_openai_compatible"]}},
+    })
+    gpt = NoModelName("codex_subscription", "")
+    gpt.reply = json.dumps(PAYLOAD)
+    router.providers = {"mock": Fake("mock", "mock-v0"), "codex_subscription": gpt,
+                        "local_openai_compatible": Fake("local_openai_compatible", "other-1")}
+    core.router = core.growth.router = core.library_reorg.router = router
+    cid, runs = stage(base, {"A/a.html": "甲", "B/b.html": "乙"})
+
+    grant = preview_and_grant(base, [runs["A"]])
+    assert grant["provider"] == "codex_subscription" and grant["chain"] == [""]
+    status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "A", "grant_id": grant["id"]})
+
+    assert status == 200 and [(g["run_id"], g["ran"]) for g in body["growth"]] == [(runs["A"], True)]
+    assert gpt.named == [None]
+    _others_untouched(router)
 
 
 def test_http_single_run_activate_without_and_with_grant(server) -> None:

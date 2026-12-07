@@ -719,6 +719,7 @@
     "tokenCap": "Token cap for this run ",
     "tokenCapHint": "you can lower it, up to {{max}}",
     "chain": "{{provider}} (any model in this service's model chain: {{chain}})",
+    "planDefault": "the plan's default model",
     "unavailable": "No model service can be used for this right now, so these sources would be activated without growing Knowledge.",
     "agree": "I agree to send the text described above to the model",
     "failed": "The sources or the model service changed after the preview, so no permission was created. Untick the box to activate without growth, or open Activate again.",

@@ -99,7 +99,7 @@ function Consent({ runIds, busy, needsGrant, unavailable, goLabel, onConfirm, on
             calls: offer.max_calls,
             tokens: defaultCap.toLocaleString(i18n.language),
             money: !offer.money || offer.money === 'free_quota' ? t('growthConsent.moneyFree') : offer.money,
-            provider: t('growthConsent.chain', { provider: offer.provider, chain: offer.chain.join(' → ') }),
+            provider: t('growthConsent.chain', { provider: offer.provider, chain: offer.chain.map((m) => m || t('growthConsent.planDefault')).join(' → ') }),
           })}
         </p>
       )}
