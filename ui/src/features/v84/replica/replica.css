@@ -460,7 +460,7 @@
 .v84r .dist.you.cand .body{fill:none;stroke:var(--t3);stroke-opacity:.9}
 .v84r .dist.you.cand .dl{fill:var(--t3)}
 .v84r .dist.you{cursor:pointer}
-.v84r .yempty{fill:var(--t2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle}
+.v84r .yempty{fill:var(--t2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle;transform:translateY(calc(-22px*var(--ik)))}
 .v84r .ystart{fill:var(--accent-2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle;cursor:pointer;text-decoration:underline}
 .v84r .v84r-claimfocus{outline:2px solid var(--accent);outline-offset:4px;border-radius:var(--sai-radius-10)}
 .v84r .dist.you .dl{font-size:calc(var(--sai-fs-13)*var(--ik))}

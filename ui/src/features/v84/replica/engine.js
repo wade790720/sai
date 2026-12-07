@@ -651,7 +651,7 @@ function drawYou(){const g=el('g',{class:'yside'},$('#gdist')),at=(a,r)=>({x:(YO
   YOU_RINGS.forEach((r,i)=>{const key='map.youBand.'+['recent','year','past'][i],x=YOU.x+Math.cos(rad(YOU_SPAN[1]+7))*r+8,y=Math.sin(rad(YOU_SPAN[1]+7))*r-8;el('path',{d:arc(r),class:'yring'},g);
    const lab=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl yl','data-i18n':key},g);lab.textContent=T(key);YCAPS.push({lab,la:[x,y],lb:null})});
   return}
- el('text',{x:YOU.x,y:-58,class:'yempty','data-i18n':ADAPT.you?'map.youEmpty':'map.youFailed'},g);
+ el('text',{x:YOU.x,y:-36,class:'yempty','data-i18n':ADAPT.you?'map.youEmpty':'map.youFailed'},g);
  if(ADAPT.you)el('text',{x:YOU.x,y:-36,class:'ystart','data-ystart':'','data-i18n':'map.youStart'},g)}
 function openYou(d){if(d.st==='candidate'){ADAPT.openPanel('review');return}openClaim(d.claim)}
 let CLAIMSEQ=0;
