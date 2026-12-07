@@ -259,7 +259,6 @@ def test_universe_api_projection_via_service(tmp_path: Path) -> None:
 
 
 def test_old_concepts_stay_in_the_universe_behind_newer_growth_records(tmp_path: Path) -> None:
-    """SAI-520: growth records newer than a concept must not push it out of the list."""
     svc = service(tmp_path, proposal(concepts=[concept("價值閉環")]))
     svc.run(conversation("價值閉環"))
     first = svc.candidates.list(owner=svc.ref)[0]
