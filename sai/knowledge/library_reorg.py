@@ -40,7 +40,6 @@ MAX_CATALOGUE = 120
 #: (library_call_timeout_seconds) and ~2,300 of the 4,000 answer tokens below.
 BATCH_SIZE = 8
 RUN_TITLE_CHARS = 60
-#: Titles alone do not always say the subject, so the naming call also gets the opening text of each source.
 NAMING_HEAD_CHARS = 80
 #: A thinking model used up to 12,600 tokens for this answer.
 NAMING_MAX_TOKENS = 16_000
@@ -235,26 +234,40 @@ class LibraryReorg:
                 out.setdefault(normalize_label(name), name)
         return out
 
-    def _open_names(self, regions: dict[str, str]) -> list[str]:
-        """Suggested new names that match no region: each one takes a region slot."""
+    def _suggested_without_region(self, regions: dict[str, str]) -> list[str]:
         names = self._names(regions)
         return [name for norm, name in self.suggested_names().items() if names.resolve(norm) == (None, None)]
+
+    def known_names(self) -> list[str]:
+        """Region ids, then the normalized suggested names that have no region."""
+        from sai.runtime.domain_candidate import normalize_label
+
+        regions = self.regions()
+        return [*regions, *map(normalize_label, self._suggested_without_region(regions))]
+
+    def names_changed(self, known: list[str], planned: list[str]) -> bool:
+        """True when a region or suggested name exists now that is neither in `known` (known_names at naming time)
+        nor planned. It may mean the same field as a planned name."""
+        from sai.runtime.domain_candidate import normalize_label
+
+        names = self._names(self.regions())
+        expected = {*known, *map(normalize_label, planned)}
+        return not expected.union(names.resolve(norm)[0] for norm in expected).issuperset(self.known_names())
 
     def free_slots(self) -> int:
         from sai.runtime.domain_formation import MAX_DOMAINS
 
         regions = self.regions()
-        return max(MAX_DOMAINS - len(regions) - len(self._open_names(regions)), 0)
+        return max(MAX_DOMAINS - len(regions) - len(self._suggested_without_region(regions)), 0)
 
     def naming_request(self, rows: list[dict[str, Any]]) -> Any:
-        """One call over the whole run that names its new regions. Batches that named while they sorted spent the
-        slots on narrow names. REASONING, because without thinking the model lists subjects and does not merge them."""
+        """REASONING, because without thinking the model lists subjects and does not merge them."""
         from sai.models.schema import Capability, ModelRequest
 
         regions = self.regions()
         titles = [f"{row['title'][:RUN_TITLE_CHARS]} | {' '.join(row['head'].split())[:NAMING_HEAD_CHARS]}" for row in rows]
         return ModelRequest(
-            prompt=(f"REGIONS: {json.dumps([*regions.values(), *self._open_names(regions)], ensure_ascii=False)}\n\n"
+            prompt=(f"REGIONS: {json.dumps([*regions.values(), *self._suggested_without_region(regions)], ensure_ascii=False)}\n\n"
                     f"NEW REGION SLOTS: {self.free_slots()}\n\n"
                     f"TITLES: {json.dumps(titles, ensure_ascii=False)}"),
             system=NAMING_SYSTEM,
@@ -266,7 +279,8 @@ class LibraryReorg:
 
     def read_names(self, text: str) -> tuple[list[str], Optional[str]]:
         """(new region names, None), or ([], why the answer cannot be used). An answer with one bad name or too many
-        names is refused whole: without that name its sources would have no region."""
+        names is refused whole: without that name its sources would have no region. A name that only a rejected region
+        carries is left out, and the rest is kept: refusing the answer would let the batches split the other fields."""
         from sai.runtime.domain_candidate import normalize_label
 
         raw = _json_list(text, "regions")
@@ -274,7 +288,7 @@ class LibraryReorg:
             return [], "not_json"
         regions = self.regions()
         known = self._names(regions)
-        taken = self._open_names(regions)
+        taken = self._suggested_without_region(regions)
         out: dict[str, str] = {}
         for name in map(_one_label, raw):
             norm = normalize_label(name)
@@ -336,7 +350,7 @@ class LibraryReorg:
         regions = self.regions()
         shown = [{"id": dom_id, "name": name} for dom_id, name in regions.items()]
         names = self._names(regions)
-        suggested = {normalize_label(name): name for name in self._open_names(regions)}
+        suggested = {normalize_label(name): name for name in self._suggested_without_region(regions)}
         for name in planned or []:
             if names.resolve(normalize_label(name)) == (None, None):
                 suggested.setdefault(normalize_label(name), name)
@@ -364,7 +378,6 @@ class LibraryReorg:
         A region id that is not one of the regions shown is rejected, never guessed. A new name that equals a
         shown region's label, display name or alias becomes that region. A new name that only a rejected region
         carries is refused (region_rejected) and takes no slot. A new name past the cap is refused (region_full).
-        With `planned`, a new name that is neither planned nor already suggested is refused (not_planned).
         """
         from sai.runtime.domain_candidate import normalize_label
         from sai.runtime.domain_formation import MAX_DOMAINS
@@ -376,7 +389,7 @@ class LibraryReorg:
                   "region_rejected": 0, "ambiguous_name": 0, "unclear_name": 0,
                   "too_long": 0, "unchanged": 0, "repeat": 0, "no_fit": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
-        new_names: set[str] = {normalize_label(name) for name in self._open_names(regions)}
+        new_names: set[str] = {normalize_label(name) for name in self._suggested_without_region(regions)}
         allowed = None if planned is None else new_names | {normalize_label(name) for name in planned}
         written: list[dict[str, Any]] = []
         seen: set[str] = set()

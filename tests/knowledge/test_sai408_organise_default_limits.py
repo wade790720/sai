@@ -39,7 +39,7 @@ CUT_OFF = (1.0, 16000 / 4 / 40 * 1.5)
 
 class SimQwen:
     """A Qwen-like provider. rates: model -> (seconds per source, answer tokens per source).
-    `garbage` answers that many batch calls with plain text first. The naming call gets SUBJECTS; `calls` leaves it out. `quota` lists models with no free quota."""
+    `garbage` answers that many batch calls with plain text first. `quota` lists models with no free quota."""
 
     def __init__(self, rates: dict[str, tuple[float, float]], *, garbage: int = 0,
                  quota: tuple[str, ...] = ()) -> None:

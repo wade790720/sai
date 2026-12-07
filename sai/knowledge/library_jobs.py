@@ -810,14 +810,12 @@ class LibraryJobs:
             return grant, "provider_unavailable"
         return grant, "egress_host_changed" if egress_host(router, provider) != grant["egress_host"] else None
 
-    def _refused(self, provider: str, models: list[str]) -> list[str]:
-        """The refusal codes when no model of the grant may be called now, else []."""
+    def _all_refused(self, provider: str, models: list[str]) -> list[str]:
         router = self.reorg.router
         refused = [router.route_refusal(provider, m) for m in models] if hasattr(router, "route_refusal") else []
         return refused if refused and all(refused) else []
 
     def _name_regions(self, job: dict[str, Any]) -> dict[str, Any]:
-        """The naming call of the run. It never stops the run."""
         def end(**values: Any) -> dict[str, Any]:
             return self._save(job, naming={**job["naming"], "status": BATCH_FAILED, **values})
 
@@ -825,19 +823,24 @@ class LibraryJobs:
             return end(reason=AMBIGUOUS)
         with self._lock:
             grant, problem = self._usable_grant(job)
-            if problem or self._refused(grant["provider"], grant_models(grant)):
-                return job  # still pending: the first batch meets the same problem and records it
+            if problem or self._all_refused(grant["provider"], grant_models(grant)):
+                return job
             waiting = [b for b in job["batches"] if b["status"] == BATCH_PENDING]
             rows, _skipped = self._covered_rows(job, [sid for b in waiting for sid in b["source_ids"]])
             request = self.reorg.naming_request(rows)
             tokens = estimate_tokens(request)
-            if not rows or not self.reorg.free_slots():
+            if not rows or not self.reorg.free_slots() or not (grant.get("plan") or {}).get("naming_calls"):
                 return end(reason="not_needed")
             if int(grant["max_calls"]) - int(grant["used_calls"]) <= len(waiting):
                 return end(reason="calls_used_up")
-            if problem := self._budget_problem(grant, tokens):
+            titles = self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]])
+            to_send = [[r for r in rows if r["id"] in b["source_ids"]] for b in waiting]
+            batch_tokens = sum(estimate_tokens(self.reorg.build_request(batch_rows, titles)) + PROMPT_SLACK
+                               for batch_rows in to_send if batch_rows)
+            if problem := self._budget_problem(grant, tokens + batch_tokens):
                 return end(reason=problem)
-            job = self._save(job, naming={"status": SENT, "sent_at": _iso(), "tokens_est": tokens})
+            job = self._save(job, naming={"status": SENT, "sent_at": _iso(), "tokens_est": tokens,
+                                          "known": self.reorg.known_names()})
             self._charge(grant, tokens)
         clock = time.perf_counter()
         try:
@@ -873,13 +876,17 @@ class LibraryJobs:
             if problem:
                 return job, self._wait(job, problem)
             provider, models = grant["provider"], grant_models(grant)
-            if refused := self._refused(provider, models):
+            if refused := self._all_refused(provider, models):
                 reason = TIMED_OUT if "TIMEOUT" in refused else \
                     NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
                 job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0], calls=0)
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
+            naming = job.get("naming") or {}
+            if naming.get("names") and self.reorg.names_changed(naming["known"], naming["names"]):
+                naming = {**naming, "status": BATCH_FAILED, "reason": "names_changed", "names": None}
+                job = self._save(job, naming=naming)
             request = self.reorg.build_request(rows, self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]]),
-                                               (job.get("naming") or {}).get("names"))
+                                               naming.get("names"))
             tokens = estimate_tokens(request)
             problem = self._budget_problem(grant, tokens)
             if problem:

@@ -348,10 +348,11 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
-    statuses = iter(["ok", "ok", "error"])  # the naming call, then two batches
+    naming, first_batch, second_batch = "ok", "ok", "error"
+    call_statuses = iter([naming, first_batch, second_batch])
 
     def on_call():
-        router.reply, router.status = _reply(ids), next(statuses)
+        router.reply, router.status = _reply(ids), next(call_statuses)
     router.on_call = on_call
     _g, job = _job(jobs, reorg)
     job = jobs.process(job["id"])

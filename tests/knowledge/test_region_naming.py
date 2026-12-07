@@ -1,5 +1,3 @@
-"""One naming call per organise run, before the batches. No network: the provider is simulated."""
-
 from __future__ import annotations
 
 import json
@@ -7,23 +5,21 @@ from typing import Any, Optional
 
 import pytest
 
-from sai.knowledge.library_jobs import CANCELLED, SUCCEEDED, LibraryJobs
+from sai.knowledge.library_jobs import CANCELLED, SUCCEEDED, WAITING_APPROVAL, LibraryJobs
 from sai.models.schema import Capability, ModelResponse
 from tests.knowledge.test_sai408_organise_default_limits import WS, SimQwen, _library, _press_organise, _router
 
 PLAN = ["健康", "園藝", "行銷"]
 
 
-class Died(BaseException):
-    """Stands in for the process dying while a request is out."""
+class ProcessDied(BaseException):
+    pass
 
 
 class Namer(SimQwen):
-    """Answers the naming call with `plan`. Each batch gives every source the first listed new name, or its own
-    invented narrow name when none is listed."""
-
-    def __init__(self, plan: Any = None, *, error: Optional[str] = None, dies: bool = False, invent: bool = False) -> None:
-        super().__init__({"m": (1.0, 10.0), "n": (1.0, 10.0)})
+    def __init__(self, plan: Any = None, *, error: Optional[str] = None, dies: bool = False, invent: bool = False,
+                 models: tuple[str, ...] = ("m", "n")) -> None:
+        super().__init__({model: (1.0, 10.0) for model in models})
         self.plan, self.error, self.dies, self.invent = plan, error, dies, invent
         self.naming: list[Any] = []
         self.batches: list[str] = []
@@ -32,7 +28,7 @@ class Namer(SimQwen):
         if "CATALOGUE:" not in req.prompt:
             self.naming.append((req, kw))
             if self.dies:
-                raise Died()
+                raise ProcessDied()
             if self.error:
                 return ModelResponse(text="", provider="qwen", model="m", status="error", error="x", error_code=self.error)
             text = self.plan if isinstance(self.plan, str) else json.dumps({"regions": self.plan}, ensure_ascii=False)
@@ -123,6 +119,25 @@ def test_a_failed_naming_call_is_recorded_and_the_batches_name_as_before(tmp_pat
     assert 0 < len(_names(reorg)) <= 8
 
 
+@pytest.mark.parametrize("error", ["TIMEOUT", "NETWORK", "PROVIDER_ERROR", "UNKNOWN", "RATE_LIMITED"])
+def test_a_passing_naming_failure_leaves_the_only_model_open_for_the_batches(tmp_path, error):
+    sim = Namer(error=error, models=("m",))
+    jobs, reorg = _library(tmp_path, 20, _router(sim))
+    done = _press_organise(jobs, reorg)
+    assert done["naming"]["reason"] == error
+    assert done["state"] == SUCCEEDED and len(sim.batches) == 3 and len(sim.naming) == 1
+
+
+@pytest.mark.parametrize("error", ["QUOTA_EXHAUSTED", "BILLING_REQUIRED", "AUTH_FAILED", "INVALID_MODEL"])
+def test_a_lasting_naming_failure_still_closes_the_model(tmp_path, error):
+    sim = Namer(error=error, models=("m",))
+    router = _router(sim)
+    jobs, reorg = _library(tmp_path, 20, router)
+    done = _press_organise(jobs, reorg)
+    assert router.route_refusal("qwen", "m") == error
+    assert done["state"] == WAITING_APPROVAL and sim.batches == []
+
+
 def _consent(reorg) -> dict[str, Any]:
     view = reorg.preview()
     return {"purpose": view["purpose"], "provider": view["provider"], "chain": view["chain"], "scope": view["scope"]}
@@ -134,10 +149,10 @@ def test_a_restart_after_the_answer_uses_the_stored_names(tmp_path):
     job = jobs.create(jobs.grant(consent=_consent(reorg))["id"])
 
     def die(*_a: Any) -> None:
-        raise Died()
+        raise ProcessDied()
 
     jobs._run_batch = die
-    with pytest.raises(Died):
+    with pytest.raises(ProcessDied):
         jobs.process(job["id"])
     again = LibraryJobs(reorg)
     again.recover()
@@ -149,7 +164,7 @@ def test_a_restart_while_the_naming_call_was_out_does_not_send_it_again(tmp_path
     sim = Namer(PLAN, dies=True)
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     job = jobs.create(jobs.grant(consent=_consent(reorg))["id"])
-    with pytest.raises(Died):
+    with pytest.raises(ProcessDied):
         jobs.process(job["id"])
     assert jobs.get(job["id"])["naming"]["status"] == "sent"
     again = LibraryJobs(reorg)
@@ -164,6 +179,77 @@ def test_a_grant_with_calls_for_the_batches_only_spends_none_on_naming(tmp_path)
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     done = jobs.process(jobs.create(jobs.grant(consent=_consent(reorg), max_calls=3)["id"])["id"])
     assert done["state"] == SUCCEEDED and sim.naming == [] and done["naming"]["reason"] == "calls_used_up"
+
+
+def test_a_grant_whose_consent_named_no_naming_call_sends_none(tmp_path, monkeypatch):
+    sim = Namer(PLAN)
+    jobs, reorg = _library(tmp_path, 16, _router(sim))
+    with monkeypatch.context() as down:
+        down.setattr(reorg.router, "eligible_providers", lambda **_k: [])
+        job = jobs.process(jobs.create(jobs.grant(consent=_consent(reorg))["id"])["id"])
+    assert job["state"] == WAITING_APPROVAL and job["naming"] == {"status": "pending"}
+    ids = reorg.preview()["source_ids"]
+    for sid in ids[:4] + ids[8:12]:
+        reorg._append({"v": 2, "id": f"r_{sid}", "source_id": sid, "status": "REJECTED", "to": {}})
+    assert reorg.preview()["naming_calls"] == 0
+    done = _press_organise(jobs, reorg)
+    assert done["id"] == job["id"] and done["state"] == SUCCEEDED
+    assert sim.naming == [] and len(sim.batches) == 2 and done["naming"]["reason"] == "not_needed"
+
+
+@pytest.mark.parametrize("limit", [
+    {"max_tokens": 30_000},
+    {"max_cost_usd": 0.03, "price_per_mtok_usd": 1.0, "max_tokens": 10**6},
+])
+def test_naming_is_skipped_when_the_batches_would_not_fit_the_budget_after_it(tmp_path, limit):
+    sim = Namer(PLAN)
+    jobs, reorg = _library(tmp_path, 20, _router(sim))
+    done = jobs.process(jobs.create(jobs.grant(consent=_consent(reorg), **limit)["id"])["id"])
+    assert done["state"] == SUCCEEDED and sim.naming == [] and len(sim.batches) == 3
+    assert done["naming"]["reason"].startswith(("token_budget", "cost_budget"))
+
+
+def _stopped_after_naming(jobs, reorg, sim) -> dict[str, Any]:
+    """A run whose names are stored and whose batches have not started."""
+    grant = jobs.grant(consent=_consent(reorg))
+    job = jobs.create(grant["id"])
+    real = sim.generate_request
+
+    def revoke_then_answer(req, **kw):
+        jobs.revoke(grant["id"])
+        return real(req, **kw)
+
+    sim.generate_request = revoke_then_answer
+    job = jobs.process(job["id"])
+    sim.generate_request = real
+    assert job["state"] == WAITING_APPROVAL and job["naming"]["names"] == sim.plan and sim.batches == []
+    return job
+
+
+@pytest.mark.parametrize("later", ["suggestion", "region"])
+def test_stored_names_are_dropped_when_another_name_appeared_after_naming(tmp_path, monkeypatch, later):
+    sim = Namer(["理財", "健康"])
+    jobs, reorg = _library(tmp_path, 20, _router(sim))
+    job = _stopped_after_naming(jobs, reorg, sim)
+    if later == "suggestion":
+        reorg._append({"v": 2, "id": "other", "source_id": "src_other", "status": "PENDING",
+                       "to": {"new_region": "投資理財"}})
+    else:
+        monkeypatch.setattr(reorg, "regions", lambda: {"dom_new": "投資理財"})
+    done = _press_organise(jobs, reorg)
+    assert done["id"] == job["id"] and done["state"] == SUCCEEDED and len(sim.naming) == 1
+    assert "理財" not in _listed(sim.batches[0]) and "NEW REGION SLOTS: 7" in sim.batches[0]
+    assert (done["naming"]["status"], done["naming"]["reason"]) == ("failed", "names_changed")
+
+
+def test_stored_names_stay_when_only_names_the_naming_call_knew_became_regions(tmp_path, monkeypatch):
+    sim = Namer(["理財", "健康"])
+    jobs, reorg = _library(tmp_path, 20, _router(sim))
+    reorg._append({"v": 2, "id": "early", "source_id": "src_early", "status": "PENDING", "to": {"new_region": "園藝"}})
+    _stopped_after_naming(jobs, reorg, sim)
+    monkeypatch.setattr(reorg, "regions", lambda: {"dom_1": "園藝", "dom_2": "健康"})
+    done = _press_organise(jobs, reorg)
+    assert done["naming"]["status"] == "done" and [_listed(p) for p in sim.batches] == [["理財"]] * 3
 
 
 def test_a_cancel_during_the_naming_call_stops_the_run(tmp_path):
@@ -182,7 +268,6 @@ def test_a_cancel_during_the_naming_call_stops_the_run(tmp_path):
 
 
 def test_a_grant_and_a_job_stored_before_naming_still_finish(tmp_path):
-    """Rows as main 28f645a7 wrote them: no naming_calls in the grant plan, no naming on the job."""
     sim = Namer(PLAN)
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     ids = reorg.preview()["source_ids"]

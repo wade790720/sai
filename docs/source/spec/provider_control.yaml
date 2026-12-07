@@ -16,7 +16,7 @@ provider_control:
     persistence: "memory for tests/throwaway routers; the live runtime persists to data/settings/route_health.json (RUNTIME-SETTINGS-MODELS-002)"
     blocking_s: {AUTH_FAILED: 21600, QUOTA_EXHAUSTED: 1800, BILLING_REQUIRED: 1800, INVALID_MODEL: 3600}
     transient: "exponential from 15-20s, capped 2-5 min; Retry-After wins for RATE_LIMITED"
-    timeout: "TIMEOUT cools the model a flat timeout_cooldown_seconds (config/models.yaml, default 300; RUNTIME-CHAT-LATENCY-001). A timeout costs a whole call timeout, and the old 15 s cooldown had expired before the next call of the same turn. A call that a deadline cut short and that then timed out records no cooldown."
+    timeout: "TIMEOUT cools the model a flat timeout_cooldown_seconds (config/models.yaml, default 300; RUNTIME-CHAT-LATENCY-001). A timeout costs a whole call timeout, and the old 15 s cooldown had expired before the next call of the same turn. A call that a deadline cut short and that then timed out records no cooldown. A passing failure of the library_reorg_names call records none either (SPEC library_reorg.naming)."
     deadline: "generate_request(deadline_s) bounds the whole chain: each call's timeout is shortened to what is left, and when nothing is left the chain stops with error_code TIMEOUT, metadata deadline_exceeded, and a SKIPPED_DEADLINE hop. A chat answer uses chat_deadline_seconds (default 180, the Codex call timeout, so no single call gets less time than before); the Librarian uses librarian_deadline_seconds (default 20)."
     cleared_by: [Test on that route, a settings change to that route, runtime restart]
   model_check:

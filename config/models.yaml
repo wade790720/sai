@@ -17,7 +17,7 @@
 # ping is less likely to die at 60s mid-extract.
 library_call_timeout_seconds: 120
 # The one call that names the regions of an organise run. The model thinks over every title:
-# glm-5.2 took 137 s for 94 sources, deepseek-v4.1-flash about 50 s.
+# glm-5.2 took 137 s for 94 sources, deepseek-v4.1-flash-1017 about 50 s.
 library_naming_call_timeout_seconds: 300
 # Growth extraction (task knowledge_extraction: conversation growth and growth on
 # source activation) gets this many seconds per call. A thinking model took about 96 s

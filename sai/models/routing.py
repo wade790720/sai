@@ -29,7 +29,7 @@ from sai.models.schema import (
 )
 from sai.models.provider_keys import billing
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, RouteHealth, check_reason
+from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, PASSING_FAILURES, RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
 from sai.models.call_log import CallLog
 from sai.models.usage import UsageLedger, normalize_total_tokens, normalize_usage
@@ -902,7 +902,10 @@ class ModelRouter:
                     }
                     attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
                 else:
-                    if not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
+                    # The naming call is far heavier than the batches after it: its passing failure must not cool
+                    # down the model they need.
+                    passing_naming_failure = task_type == "library_reorg_names" and code in PASSING_FAILURES
+                    if not passing_naming_failure and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
                         self._record_failure(name, model_name, result)
                     attempts.append(
                         {
