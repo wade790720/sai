@@ -107,6 +107,7 @@ def _accepts_kwarg(fn: Any, name: str) -> bool:
 
 class ModelRouter:
     AVAILABILITY_TTL_S = 30.0
+    RECENT_ANSWER_S = 300.0
 
     def __init__(
         self,
@@ -484,6 +485,10 @@ class ModelRouter:
             result = bool(provider.available())
         except Exception:
             result = False
+        # One slow probe must not stop a provider that has just answered: a real outage
+        # fails the next call, and that failure ends this exception.
+        if not result and self.health.answered_within(name, self.RECENT_ANSWER_S):
+            result = all(getattr(provider, check, bool)() for check in ("enabled", "configured"))
         self._availability_cache[name] = (time.monotonic(), id(provider), result)
         return result
 

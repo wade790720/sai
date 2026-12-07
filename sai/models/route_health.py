@@ -155,6 +155,14 @@ class RouteHealth:
         with self._lock:
             return any(s.last_success_at for (p, _), s in self._routes.items() if p == provider)
 
+    def answered_within(self, provider: str, seconds: float) -> bool:
+        """Was this provider's latest call an answer, no more than `seconds` ago?"""
+        with self._lock:
+            states = [s for (p, _), s in self._routes.items() if p == provider]
+            answered = max((s.last_success_at or 0 for s in states), default=0)
+            failed = max((s.last_failure_at or 0 for s in states), default=0)
+            return answered >= failed and answered > self._clock() - seconds
+
     def mark_unverified(self, provider: str, model: str) -> None:
         """The model was saved without a test: not failed, just not seen to work yet."""
         with self._lock:
