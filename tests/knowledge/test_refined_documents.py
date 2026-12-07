@@ -308,7 +308,7 @@ def test_draft_never_has_fewer_headings_lists_or_tables_than_its_source(tmp_path
     assert all(i["citations"] for b in lists for i in b["items"])
 
 
-def test_key_points_need_three_passing_citations(tmp_path: Path):
+def test_key_points_come_from_the_body_when_the_model_gives_fewer_than_three(tmp_path: Path):
     library, sid = _fixture(tmp_path, "loose_notes.md")
     got = refine.respond(library, Router(points=3), ("mock", "mock-a"), sid, _consent(library, Router(), sid))
     assert 3 <= got["counts"]["key_points"] <= 5
@@ -316,7 +316,21 @@ def test_key_points_need_three_passing_citations(tmp_path: Path):
     assert got["structure"]["draft"]["lists"] >= got["structure"]["source"]["lists"] == 2
     library2, sid2 = _fixture(tmp_path / "few", "loose_notes.md")
     few = refine.respond(library2, Router(points=2), ("mock", "mock-a"), sid2, _consent(library2, Router(), sid2))
-    assert few["key_points"] == [] and few["counts"]["key_points"] == 0
+    assert len(few["key_points"]) == 3 and all(p["citations"] and p["label"] == "ok" for p in few["key_points"])
+    body = {re.sub(r"(?: \[\d+\]|\[\d+\])+$", "", u["text"]) for s in few["body"]["sections"] for b in s["blocks"]
+            for u in b.get("items") or [b] if u.get("text")}
+    assert any(p["text"] in body for p in few["key_points"])
+
+
+def test_key_points_from_the_body_are_spread_and_hold_the_negations_they_cite():
+    texts = [f"第{n}章說明甲方案的做法與理由。" for n in "甲乙丙丁戊己"] + ["這個方案不保證有效，價格較低。"]
+    by_id = {f"s{n}": {"id": f"s{n}", "text": text} for n, text in enumerate(texts)}
+    blocks = [_para(sid, seg["text"]) for sid, seg in by_id.items()][:6] + [
+        _para("s6", "價格較低", "這個方案的價格比其他所有方案都還要更低。"), _para("s0", "第甲章", "沒有這句話的段落，長度也很長很長很長。")]
+    blocks[-1]["citations"][0]["quote"] = "來源沒有的引文"
+    sections = refine.parse_window(_answer([("x", blocks)]), {"segment_ids": list(by_id)}, by_id)["sections"]
+    assert [p["text"] for p in refine._points_from_body([], sections, by_id)] == [texts[0], texts[2], texts[4]]
+    assert refine._points_from_body([], [], by_id) == []
 
 
 def test_not_json_answer_is_stored_as_a_bad_row(tmp_path: Path):
@@ -817,6 +831,9 @@ def test_a_reworded_question_word_is_no_figure():
     ("先看資料，再決定做 3 款樣品。", "參考資料後，再決定做 4 款樣品。", "參考資料後，不一定做 3 款樣品。"),
     ("LIVING-002A 的前提是能力不存在。", "LIVING-002B 靠能力不存在。", "LIVING-002A 靠能力不存在。"),
     ("題目 Q01 問燈塔建於 1902 年。", "Q02 問燈塔建於 1902 年。", "Q01 問燈塔建於 1902 年。"),
+    ("劑量 D-050 mg。", "劑量 D-050 g。", "D-050 mg 是劑量。"),
+    ("Launch at T-07 days.", "Launch at T-07 weeks.", "T-07 days: launch."),
+    ("售價 USD050 million", "售價 USD050", "USD050 million 是售價"),
 ])
 def test_a_wrong_amount_is_found_and_a_word_or_an_id_with_a_numeral_is_no_amount(source, wrong, right):
     by_id, cite = {"s1": {"id": "s1", "text": source}}, [{"segment_id": "s1", "quote": source}]
@@ -872,6 +889,68 @@ def test_a_segment_that_lost_a_negation_goes_in_whole_and_a_failed_unit_stays_ma
 def test_a_caveat_between_two_steps_stays_between_them():
     got = _refined([NESTED], [_items(("s1", "甲藥每天早上吃一顆"), ("s1", "乙藥每天中午吃一顆"))])
     assert "\n".join(text for text, _ok in got).replace("2. ", "") == NESTED[3:].replace("2. ", "")
+
+
+PILL_LINES = ["甲藥每天一顆。", "乙藥每天兩顆。", "孕婦不可使用此藥。", "乙藥要在飯後服用。"]
+
+
+@pytest.mark.parametrize("caveat", ["孕婦應避免使用此藥。", "孕婦不可使用此藥。"])
+def test_a_caveat_stays_below_the_claim_whose_unit_cites_both_sides_of_it(caveat):
+    both = {"kind": "paragraph", "text": "乙藥每天兩顆，飯後服用。", "citations": [
+        {"segment_id": "s2", "quote": "乙藥每天兩顆"}, {"segment_id": "s4", "quote": "乙藥要在飯後服用"}]}
+    got = _refined(PILL_LINES, [_para("s1", PILL_LINES[0]), both, _para("s3", "孕婦不可使用此藥", caveat)])
+    assert got == [(line, True) for line in PILL_LINES]
+
+
+def test_a_lead_in_does_not_move_below_a_caveat():
+    texts = ["乙案有以下風險：", "這不是完整清單。", "- 成本太高\n- 時程太趕"]
+    got = _refined(texts, [_para("s1", texts[0]), _items(("s3", "成本太高"), ("s3", "時程太趕"), ordered=False), _para("s2", texts[1])])
+    assert [text for text, _ok in got] == [*texts[:2], "成本太高", "時程太趕"]
+
+
+def test_a_table_with_a_negated_row_of_its_own_stays_a_table():
+    rows = ["| 自用 | 1.2% |", "| 非自用 | 1.5% |", "| 營業 | 3% |"]
+    table = {"kind": "table", "header_rows": 0, "rows": [
+        {"cells": [c.strip() for c in row.strip("|").split("|")], "citations": [{"segment_id": f"s{n}", "quote": row}]}
+        for n, row in enumerate(rows, start=1)]}
+    assert _refined(rows, [table]) == [("自用 | 1.2%", True), ("非自用 | 1.5%", True), ("營業 | 3%", True)]
+
+
+@pytest.mark.parametrize("code", [
+    "for name in names:\n    if name:\n        print(name)",
+    "server:\n  port: 80\n  hosts:\n    - alpha\n    - beta\n  user: sai",
+    "steps:\n- name: build\n  run: make\n- name: test\n  run: make test",
+])
+def test_code_without_a_fence_keeps_its_indentation_in_a_whole_segment(tmp_path: Path, code):
+    library, svc = _setup(tmp_path)
+    text = f"# 備份\n\n先說明用途。\n\n## 腳本\n\n這份檔案不會刪除舊檔，每天跑一次。\n{code}\n"
+    segs = list(library.segments(_sid(_drop(svc, {"notes/code.md": text.encode()})["notes/code.md"])))
+    by_id = {str(refine._field(s, "id")): s for s in segs}
+    sid = next(sid for sid in by_id if code in refine._text_of(sid, by_id))
+    parsed = refine.parse_window(_answer([("腳本", [_para(sid, "每天跑一次")])]), {"segment_ids": list(by_id)}, by_id)
+    sections, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    body = refine._assemble([], sections, by_id, "source")["sections"]
+    assert code in "\n".join(b["text"] for s in body for b in s["blocks"] if b["kind"] == "paragraph")
+
+
+def test_a_list_copy_keeps_a_unit_whose_quote_starts_before_the_list():
+    text = "付款要在期限內完成，逾期會取消訂單。\n1. 填寫申請表單\n2. 上傳付款收據\n3. 等待客服確認"
+    item = _cited_text("s1", "逾期會取消訂單。\n1. 填寫申請表單", "填表單，過期訂單就沒了")
+    got = _refined([text], [{"kind": "list", "ordered": True, "items": [item, _cited_text("s1", "等待客服確認")]}], None)
+    assert [t for t, _ok in got] == ["填表單，過期訂單就沒了", "填寫申請表單", "上傳付款收據", "等待客服確認"]
+
+
+def test_a_unit_with_content_of_an_uncited_segment_goes_only_when_that_segment_is_whole():
+    texts = ["不保證有效，請先詢問醫師。", "用藥後請避免開車回家。"]
+    mixed = _para("s1", "請先詢問醫師", "詢問醫師；用藥後請避免開車回家。")
+    assert _refined(texts, [mixed])[0] == (mixed["text"], False)
+    texts[1] += "這不是建議。"
+    assert _refined(texts, [mixed, _para("s2", "用藥後請避免開車回家")]) == [(text, True) for text in texts]
+
+
+def test_a_whole_list_keeps_the_numbers_of_its_source():
+    text = "說明不是命令。\n1. 甲步驟\n3. 丙步驟\n5. 戊步驟"
+    assert _refined([text], [_para("s1", "甲步驟", "甲步驟。")]) == [(text, True)]
 
 
 STEPS = "1. 關閉總電源\n2. 放掉殘餘電力\n3. 拆開外殼螺絲"

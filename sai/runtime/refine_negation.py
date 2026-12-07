@@ -1,6 +1,6 @@
 """Find the negations of a source sentence, so a refined draft cannot drop one (這不是推薦, does not prove).
 
-Chinese and English only. A word that only looks like a negation (不同, 非常, 未來, 是否, 能不能, not only) counts as none."""
+Chinese and English only."""
 
 from __future__ import annotations
 

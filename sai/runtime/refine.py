@@ -295,12 +295,12 @@ _FORMAL = set("壹貳參肆伍陸柒捌玖拾佰仟")
 _END = "∎"
 #: A clause this long that the document has is source content, not a linking phrase.
 _OWN_WORDS = 6
+#: A longer paragraph is no one-sentence key point.
+_POINT_CHARS = 120
 _LEAD_IN = re.compile(r"[：:]\s*$|以下|如下|下列|下面|(?:following|below)\b", re.I)
 _PREFIXES = ("US$", "NT$", "$")
 #: Numerals that are part of a word. 一定, 一致, 一起 and 同一 are not here: 步驟三定下 may have become 步驟一定下.
 _NO_AMOUNT = re.compile(r"(?<![壹貳肆伍陸柒捌玖拾佰仟])參(?=[考與數照見觀閱]|加(?!侖))|百(?=分[比點])|(?<=不)一(?=[定致])")
-#: LIVING-001, Q01. Only a leading zero tells an id from an amount such as SEK500 or D-500.
-_ID = re.compile(r"(?<![A-Za-z0-9$.-])[A-Z][A-Za-z]*(?:-[A-Z]+)*-?0\d+[A-Z]?(?![A-Za-z0-9%％°~～-]|[.,:/]\d)")
 _UNIT_START = set("元塊萬億人%％年月日天週周個次位份歲坪頁本題章台張度倍成項號晚帳班堂杯秒分克名件種段行遍盒箱瓶包公毫小"
                   "隻條斤碗雙罐輛美港")
 #: Set False to compare characters with no exception (measured in the SAI-419 report).
@@ -337,16 +337,7 @@ def _fold(text: str) -> str:
 
 def _numbers_in(text: str) -> list[tuple[str, str, str]]:
     out: list[tuple[str, str, str]] = []
-
-    def take_id(m: re.Match[str]) -> str:
-        after = text[m.end():].lstrip()[:1]
-        if after in _UNIT_START or (after and numbers.is_numeral(after)):
-            return m[0]
-        out.append((m[0], "", _END))
-        return "X"
-
-    text = _NO_AMOUNT.sub("某", text)
-    t = _fold(_ID.sub(take_id, text))
+    t = _fold(_NO_AMOUNT.sub("某", text))
     i, n = 0, len(t)
     while i < n:
         if not numbers.is_numeral(t[i]):
@@ -596,7 +587,7 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
             else:
                 _put_list(sections, kind, lines, sid, order, by_id)
                 carried.append({"kind": kind, "segment_id": sid})
-    whole = _segments_to_show(sections, whole, by_id)
+    whole = _segments_to_show(sections, whole, run_of, order, by_id)
     for sid in whole:
         _section_for(sections, sid, runs, run_of, own=True)
     for section in sections:
@@ -610,7 +601,6 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
 
 
 def _joined_lists(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The parts of one list that still stand together become one list again, so its numbers run on."""
     out: list[dict[str, Any]] = []
     for block in blocks:
         if out and block.get("part_of") and block["part_of"] == out[-1].get("part_of"):
@@ -634,13 +624,13 @@ def _map_units(blocks: list[dict[str, Any]], change: Callable[[dict[str, Any]], 
     return out
 
 
-def _replaced(unit: dict[str, Any], by_id: dict[str, Any], source: Optional[str] = None) -> Optional[dict[str, Any]]:
+def _replaced(unit: dict[str, Any], whole: set[str], by_id: dict[str, Any], source: Optional[str] = None) -> Optional[dict[str, Any]]:
     """What stays of a unit when `source`, or else all it cites, goes into the draft: nothing, unless the unit failed
-    its check or holds words of the document that the source lacks."""
+    its check or holds words of a segment that neither the source nor the draft has whole."""
     if unit["label"] != SUPPORTED:
         return unit
     source = normalize("\n".join(_text_of(sid, by_id) for sid in _cited(unit)) if source is None else source)
-    document = [understand._located(_text_of(sid, by_id))[0] for sid in by_id]
+    document = [understand._located(_text_of(sid, by_id))[0] for sid in by_id if sid not in whole]
     if not any(len(c) >= _OWN_WORDS and c not in source and any(c in text for text in document)
                for c in map(normalize, negation.CLAUSE.split(_shown(unit)))):
         return None
@@ -649,10 +639,10 @@ def _replaced(unit: dict[str, Any], by_id: dict[str, Any], source: Optional[str]
 
 def _editor_unit(unit: dict[str, Any], block: dict[str, Any], whole: set[str], by_id: dict[str, Any]) -> Optional[dict[str, Any]]:
     if _cited(block) <= whole and block["kind"] != "paragraph":
-        return _replaced(unit, by_id)
+        return _replaced(unit, whole, by_id)
     if unit["label"] != SUPPORTED or not _drops_negation(unit, by_id):
         return unit
-    return _replaced(unit, by_id) if _cited(unit) <= whole else {**unit, "label": INSUFFICIENT, "reason": NEGATION_LOST}
+    return _replaced(unit, whole, by_id) if _cited(unit) <= whole else {**unit, "label": INSUFFICIENT, "reason": NEGATION_LOST}
 
 
 def _shown_by_segment(sections: list[dict[str, Any]]) -> dict[str, list[str]]:
@@ -665,22 +655,31 @@ def _shown_by_segment(sections: list[dict[str, Any]]) -> dict[str, list[str]]:
 
 
 def _lost_sentences(text: str, shown: list[str]) -> list[tuple[int, int]]:
-    """The negated sentences of a segment that no unit citing it holds."""
     return [(a, b) for a, b in negation.sentences(text) if not any(negation.held(text[a:b], flat) for flat in shown or [""])]
 
 
-def _segments_to_show(sections: list[dict[str, Any]], whole: set[str], by_id: dict[str, Any]) -> set[str]:
-    """`whole`, plus each segment under a source heading with a negated sentence that no unit citing the segment
-    holds, plus every segment that shares a unit, a table or a numbered list with one of these."""
+def _negated(blocks: list[dict[str, Any]], by_id: dict[str, Any]) -> set[str]:
+    return {sid for sid in set().union(*map(_cited, blocks)) if negation.count(_text_of(sid, by_id))}
+
+
+def _segments_to_show(sections: list[dict[str, Any]], whole: set[str], run_of: dict[str, int], order: dict[str, int],
+                      by_id: dict[str, Any]) -> set[str]:
+    """`whole`, plus the segments that lost a negation, plus those of a unit that cites or stands around one of these."""
     shown = _shown_by_segment(sections)
     blocks = [b for s in sections if s.get("run") is not None for b in s["blocks"]]
     whole |= {sid for sid in set().union(*map(_cited, blocks)) if _lost_sentences(_text_of(sid, by_id), shown[sid])}
     steps: dict[int, set[str]] = {}
     for block in (b for b in blocks if b.get("ordered") and "part_of" in b):
         steps.setdefault(block["part_of"], set()).update(_cited(block))
-    together = [*steps.values(), *(_cited(b) if b["kind"] == "table" else _cited(u)
-                                   for b in blocks for u in _units(b) if u["label"] == SUPPORTED)]
-    while more := set().union(*(ids for ids in together if ids & whole)) - whole:
+    negated = _negated(blocks, by_id)
+    groups = [(ids, True) for ids in steps.values()]
+    groups += [(_cited(b if b["kind"] == "table" else u), u["label"] == SUPPORTED) for b in blocks for u in _units(b)]
+
+    def encloses(ids: set[str]) -> bool:
+        return any(min(at) < order[sid] < max(at) for sid in (whole | negated) - ids
+                   if (at := [order[i] for i in ids if run_of[i] == run_of[sid]]))
+
+    while more := set().union(*(ids for ids, passed in groups if passed and ids & whole or encloses(ids))) - whole:
         whole |= more
     return whole
 
@@ -689,15 +688,17 @@ def _with_whole_segments(section: dict[str, Any], whole: set[str], run_of: dict[
                          by_id: dict[str, Any]) -> list[dict[str, Any]]:
     """The blocks of a chapter in the order of the last segment each cites, with the whole segments among them."""
     blocks, at, keys = section["blocks"], -1, []
+    fixed = whole | _negated(blocks, by_id)
     for block in blocks:
         at = max((order[sid] for sid in _cited(_units(block)[-1]) if run_of.get(sid) == section["run"]), default=at)
         keys.append(at)
     for i in range(len(blocks) - 2, -1, -1):
         if (blocks[i]["kind"] == "paragraph" and blocks[i + 1]["kind"] != "paragraph" and keys[i] < keys[i + 1]
-                and _LEAD_IN.search(blocks[i]["text"])):
+                and _LEAD_IN.search(blocks[i]["text"])
+                and not any(run_of[sid] == section["run"] and keys[i] < order[sid] < keys[i + 1] for sid in fixed)):
             keys[i] = keys[i + 1]
     placed = [(min([key, *(order[sid] for sid in _cited(b) & whole)]), 0, b)
-              for key, block in zip(keys, blocks) for b in _map_units([block], lambda u: _replaced(u, by_id) if _cited(u) & whole else u)]
+              for key, block in zip(keys, blocks) for b in _map_units([block], lambda u: _replaced(u, whole, by_id) if _cited(u) & whole else u)]
     placed += [(order[sid], 1, b) for sid in whole if run_of[sid] == section["run"] for b in _as_is_blocks(by_id[sid], whole=True)]
     return [block for _at, _whole, block in sorted(placed, key=lambda p: p[:2])]
 
@@ -707,7 +708,6 @@ def _flat_lines(text: str) -> list[str]:
 
 
 def _line_spans(text: str, lines: list[str]) -> list[tuple[int, int]]:
-    """Where each line stands in `text`, without the rule under a table head."""
     spans, at = [], 0
     for line in lines:
         start = text.index(line, at)
@@ -747,16 +747,15 @@ def _holds_list(sections: list[dict[str, Any]], kind: str, lines: list[str], sid
 
 def _put_list(sections: list[dict[str, Any]], kind: str, lines: list[str], sid: str, order: dict[str, int],
               by_id: dict[str, Any]) -> None:
-    """Put a whole source list into the editor sections, after the block that cites the text before it. It replaces
-    the units made from it."""
+    """Put a whole source list into the editor sections, in place of the units made from it."""
     text = _text_of(sid, by_id)
     spans = _line_spans(text, lines)
     start, end = spans[0][0], spans[-1][1]
     only = text.strip() == text[start:end].strip()
 
     def left(unit: dict[str, Any]) -> Optional[dict[str, Any]]:
-        inside = _cited(unit) == {sid} and all(a < end and b > start for a, b in _ranges(unit, sid, by_id))
-        return _replaced(unit, by_id, "\n".join(lines)) if inside else unit
+        inside = _cited(unit) == {sid} and all(a >= start and b <= end for a, b in _ranges(unit, sid, by_id))
+        return _replaced(unit, set(), by_id, "\n".join(lines)) if inside else unit
 
     spots = [(min((order[s], min(_ranges(u, s, by_id), default=(0, 0))[0]) for u in _units(block) for s in _cited(u)), i, j)
              for i, section in enumerate(sections) if section.get("run") is None
@@ -812,7 +811,25 @@ def _pick_points_across_windows(per_window: list[list[dict[str, Any]]]) -> list[
         if len(left) > room:
             left = [left[round(i * (len(left) - 1) / max(room - 1, 1))] for i in range(room)]
         picked += [queue.pop(0) for queue in left]
-    return picked if len(picked) >= MIN_KEY_POINTS else []
+    return picked
+
+
+def _points_from_body(picked: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any]) -> list[dict[str, Any]]:
+    """`picked`, filled up to MIN_KEY_POINTS with the longest passing sentence of each even stretch of the body."""
+    if len(picked) >= MIN_KEY_POINTS:
+        return picked
+    used = set().union(*map(_cited, picked))
+    units = [{**u, "text": _shown(u), "sentence": b["kind"] == "paragraph" and re.search(r"[。.]$", u["text"])
+              and not _LEAD_IN.search(u["text"]) and len(negation.sentences(u["text"])) == 1}
+             for s in sections for b in s["blocks"] for u in _units(b)
+             if u["label"] == SUPPORTED and "\n" not in _shown(u) and len(_shown(u)) <= _POINT_CHARS
+             and not _cited(u) & used and not _drops_negation(u, by_id)]
+    units = [u for u in units if u["sentence"]] or units
+    room = min(MIN_KEY_POINTS - len(picked), len(units))
+    stretches = [units[i * len(units) // room:(i + 1) * len(units) // room] for i in range(room)]
+    order = {sid: n for n, sid in enumerate(by_id)}
+    return sorted([*picked, *(max(stretch, key=lambda u: len(u["text"])) for stretch in stretches)],
+                  key=lambda p: min(order[sid] for sid in _cited(p)))
 
 
 def _heading_check(section: dict[str, Any], source_headings: set[str]) -> None:
@@ -876,7 +893,7 @@ def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_i
             else:
                 done = unit(block, {"kind": "paragraph"})
                 marks = "".join(f"[{n}]" for n in done["citations"]) or "[?]"
-                blocks.append({"kind": "paragraph", "text": f"{block['text']} {marks}".strip(), **done})
+                blocks.append({"kind": "paragraph", "text": f"{block['text']} {marks}", **done})
         out = {"heading": section.get("heading"), "heading_from": section.get("heading_from"), "blocks": blocks}
         if section.get("label"):
             out.update(label=section["label"], reason=section.get("reason"))
@@ -1104,7 +1121,8 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     source_headings = {str(_field(s, "heading")) for s in segments if _field(s, "heading")}
     for section in sections:
         _heading_check(section, source_headings)
-    assembled = _assemble(_pick_points_across_windows(points), sections, by_id, source_id)
+    key_points = _points_from_body(_pick_points_across_windows(points), sections, by_id)
+    assembled = _assemble(key_points, sections, by_id, source_id)
     src = structure.structure_counts(segments)
     units = [p for p in assembled["key_points"]] + [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     status = "SUCCEEDED" if not failed else ("PARTIAL" if sections else "FAILED")
@@ -1232,8 +1250,7 @@ def _flags(library: Any, source_ids: list[str], results: list[dict[str, Any]]) -
 
 
 def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
-    """The blocks of one segment, word for word. `whole` keeps its line breaks, and the numbers of a list that does
-    not start at 1: the page numbers every list from 1."""
+    """The blocks of one segment, word for word. `whole` keeps its line breaks and indentation too."""
     sid = str(_field(seg, "id"))
     text = str(_field(seg, "text") or "")
     heading = _field(seg, "heading")
@@ -1249,8 +1266,8 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
     para: list[str] = []
 
     def flush() -> None:
-        body = "\n".join(ln.strip() for ln in para) if whole else " ".join(" ".join(para).split())
-        if body and body != heading:
+        body = "\n".join(ln.rstrip() for ln in para) if whole else " ".join(" ".join(para).split())
+        if body and body.strip() != heading:
             blocks.append({"kind": "paragraph", "text": body, **unit(body)})
         para.clear()
 
@@ -1262,8 +1279,18 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
                 flush()
         flush()
 
+    def is_text(first: int, end: int) -> bool:
+        """The list belongs to the text around it (YAML), or the page, which numbers from 1, would change its numbers."""
+        base = structure._indent(lines[first])
+        marks = [m[1] for ln in lines[first:end] if structure._indent(ln) <= base and (m := _ITEM_MARK.match(ln))]
+        after = lines[end] if end < len(lines) else ""
+        return bool(base and first and lines[first - 1].strip() or after.strip() and structure._indent(after)
+                    or marks[0] and marks != [str(n) for n in range(1, len(marks) + 1)])
+
     at = 0
     for kind, first, end in structure.run_spans(text):
+        if whole and kind == "list" and is_text(first, end):
+            continue
         prose(lines[at:first])
         if kind == "code":
             body = "\n".join(lines[first:end]).strip()
@@ -1271,14 +1298,12 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
             at = end
             continue
         run = [ln for ln in lines[first:end] if ln.strip()]
-        if whole and kind == "list" and (_ITEM_MARK.match(run[0]) or [None, None])[1] not in (None, "1"):
-            prose(run)
-        elif kind == "list":
+        if kind == "list":
             items: list[dict[str, Any]] = []
-            base = len(run[0]) - len(run[0].lstrip())
+            base = structure._indent(run[0])
             for line in run:
-                if items and len(line) - len(line.lstrip()) > base:
-                    body = items[-1]["text"] + "\n" + " ".join(line.split())
+                if items and structure._indent(line) > base:
+                    body = items[-1]["text"] + "\n" + (line[base:].rstrip() if whole else " ".join(line.split()))
                 else:
                     body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
                     items.append({})
