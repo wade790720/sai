@@ -27,7 +27,7 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 from sai import erase
-from sai.backup import require_runtime_stopped
+from sai.backup import runtime_listening
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion.quality import is_low_quality
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -41,7 +41,7 @@ from sai.models import call_log, provider_settings, usage
 from sai.models.provider_keys import control_view, enabled_forced_by, list_key_status, remove_keys, save_keys
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
-from sai.models.secrets import scrub_secrets
+from sai.models.secrets import load_dotenv_once, scrub_secrets
 from sai.paths import get_data_dir
 from sai.cognition.candidates import RevisionConflict
 from sai.cognition.growth_engine import GrowthOutcome
@@ -101,6 +101,7 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
+_ERASE_PROBLEM = ""
 _GDRIVE_OAUTH: Optional[Any] = None
 
 
@@ -1969,7 +1970,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, _first_run_view(core))
             return
         if path == "/v1/data/erase":
-            self._json(200, {"ok": True, "pending": erase.is_pending(get_data_dir())})
+            self._json(200, {"ok": True, "pending": erase.is_pending(get_data_dir()), "problem": _ERASE_PROBLEM})
             return
         if path == "/v1/settings/research-search":
             self._json(200, {"ok": True, **core.search_status()})
@@ -3677,7 +3678,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._gdrive_route("DELETE", path, {}, {})
             return
         if path == "/v1/data/erase":
+            global _ERASE_PROBLEM
             erase.cancel(get_data_dir())
+            _ERASE_PROBLEM = ""
             self._json(200, {"ok": True, "pending": False})
             return
         core = get_core()
@@ -3878,24 +3881,33 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
         super().server_bind()
 
 
-def _erase_if_requested(port: int) -> None:
+def _erase_if_requested(port: int) -> str:
+    """Delete before any store opens. Returns what is in the way, or "".
+
+    Sai starts either way: the desktop app and vite discard this process's output,
+    so the waiting page is the only place where the person can read the reason."""
     data_dir = get_data_dir()
     if not erase.is_pending(data_dir):
-        return
-    for owner in (port, erase.requested_by(data_dir)):
-        require_runtime_stopped(owner)
+        return ""
+    live = runtime_listening([port, erase.requested_by(data_dir)])
+    if live:
+        return f"127.0.0.1:{live[0]}"
     try:
         erase.run_pending(data_dir)
     except OSError as exc:
-        raise SystemExit(f"STOPPED: could not delete {exc.filename}: {exc.strerror}. Close the program that uses it, "
-                         f"then start Sai again to finish deleting your data.") from exc
+        erase.request(data_dir, port)
+        return str(exc.filename or exc)
     print("All data was deleted, as requested in Settings.")
+    return ""
 
 
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
-    global _CORE, _BOUND_PORT
+    global _CORE, _BOUND_PORT, _ERASE_PROBLEM
     _BOUND_PORT = port
-    _erase_if_requested(port)
+    load_dotenv_once()  # .env.local can set SAI_ROOT, which says where the data is
+    _ERASE_PROBLEM = _erase_if_requested(port)
+    if _ERASE_PROBLEM:
+        print(f"The data was not deleted. In the way: {_ERASE_PROBLEM}")
     _CORE = _build_core(prefer_mock)
     # WORLD-001E.2: serve() builds _CORE itself, so it starts the CognitionWorker as get_core() does.
     _CORE.cognition_worker.start()

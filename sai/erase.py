@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import stat
 from pathlib import Path
+from typing import Callable
 
 CONFIRM_VALUE = "ERASE_ALL"
 #: Part of the checkout or the developer's log, not the person's data.
@@ -45,35 +46,44 @@ def _is_link(path: Path) -> bool:
         getattr(info, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1))
 
 
-def _remove(path: Path, kept: frozenset[Path]) -> None:
-    if path in kept:
-        return
-    if path.is_dir() and not _is_link(path):
-        for child in list(path.iterdir()):
-            _remove(child, kept)
-        if not any(path.iterdir()):
-            path.rmdir()
-        return
+def _unlock_and_retry(remove: Callable[[], None], path: Path) -> None:
     try:
-        path.unlink()
+        remove()
     except PermissionError:
         if os.name != "nt" or _is_link(path):
             raise
-        os.chmod(path, stat.S_IWRITE)  # Windows refuses to delete a read-only file
-        path.unlink()
+        os.chmod(path, stat.S_IWRITE)  # Windows refuses to delete a read-only file or folder
+        remove()
+
+
+def _remove(path: Path, keep: Callable[[Path], bool]) -> None:
+    if keep(path):
+        return
+    if path.is_dir() and not _is_link(path):
+        for child in list(path.iterdir()):
+            _remove(child, keep)
+        if not any(path.iterdir()):
+            _unlock_and_retry(path.rmdir, path)
+        return
+    _unlock_and_retry(path.unlink, path)
 
 
 def run_pending(data_dir: Path) -> bool:
     """Delete what a request asked for. The marker goes last, so a start that fails half-way tries again."""
     if not is_pending(data_dir):
         return False
-    # The checkout's placeholders sit at these two depths; an import writes its own deeper down.
-    placeholders = [*data_dir.glob("*/.gitkeep"), *data_dir.glob("*/*/.gitkeep")]
-    kept = frozenset([*(data_dir.joinpath(*parts) for parts in KEPT), *placeholders])
+
+    def keep(path: Path) -> bool:
+        parts = path.relative_to(data_dir).parts
+        # The checkout's placeholders are at most three parts deep; an import writes its own deeper down.
+        return parts in KEPT or (path.name == ".gitkeep" and len(parts) <= 3)
+
     if data_dir.is_dir():
         for child in list(data_dir.iterdir()):
-            _remove(child, kept)
-    for old in data_dir.parent.glob(f"{data_dir.name}.before-restore-*"):
-        _remove(old, frozenset())
+            _remove(child, keep)
+    # A restore moves the old data aside, and one that was stopped leaves its unpacked copy.
+    for pattern in (f"{data_dir.name}.before-restore-*", "sai-restore-*"):
+        for old in data_dir.parent.glob(pattern):
+            _remove(old, lambda _: False)
     cancel(data_dir)
     return True

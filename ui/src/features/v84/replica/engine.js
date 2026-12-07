@@ -822,12 +822,12 @@ function setRM(v){RM=v;ROOT.classList.toggle('rm',v);const t=$('#rmTg');if(t)t.c
 function clearCsel(){if(!CSEL)return;CSEL=null;updateUI()}
 const SEEN=new Set(),HQ=[];let HT=0;
 const hintAt=()=>LV==='doc'?DOC:LV==='topic'?LV:'map';
-function hint(key,text,btn){if(SEEN.has(key))return;SEEN.add(key);HQ.push({text,btn,at:hintAt()});if(!$('#hint').classList.contains('on'))nextHint()}
+function hint(key,text,btn){if(SEEN.has(key)||HQ.some(h=>h.key===key))return;HQ.push({key,text,btn,at:hintAt()});if(!$('#hint').classList.contains('on'))nextHint()}
 function hintDraw(){const el=$('#hint'),h=el._h;el.innerHTML=`<small>${T('hint.first')}</small><p>${T(h.text)}</p><div class="opts">${h.btn?`<button class="d-btn d-btn-primary" data-hb>${h.btn[0]}</button>`:''}<button class="d-btn d-btn-ghost" data-hx>${T('hint.gotIt')}</button></div>`}
 function nextHint(){let h=HQ.shift();while(h&&h.at!==hintAt())h=HQ.shift();const el=$('#hint');if(!h){el.classList.remove('on');return}
- el._h=h;hintDraw();
+ SEEN.add(h.key);el._h=h;hintDraw();
  el._btn=h.btn;el.classList.add('on');clearTimeout(HT);HT=setTimeout(dismissHint,h.btn?11000:8000)}
-function dismissHint(){clearTimeout(HT);$('#hint').classList.remove('on');setTimeout(nextHint,350)}
+function dismissHint(){clearTimeout(HT);$('#hint').classList.remove('on');HT=setTimeout(nextHint,350)}
 $('#hint').addEventListener('click',e=>{if(e.target.closest('[data-hb]')){const b=$('#hint')._btn;dismissHint();if(b)b[1]()}else if(e.target.closest('[data-hx]'))dismissHint()});
 function toggleHelp(on){const h=$('#help');on=on==null?!h.classList.contains('on'):on;h.classList.toggle('on',on);$('#bHelp').setAttribute('aria-pressed',on)}
 $('#bHelp').onclick=()=>toggleHelp();

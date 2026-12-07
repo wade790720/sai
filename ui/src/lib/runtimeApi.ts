@@ -635,8 +635,8 @@ export async function runtimeDataSkips(): Promise<{ skipped: Record<string, numb
   return { skipped: body.skipped ?? {}, kept: body.kept ?? {} }
 }
 
-/** Whether the next start of Sai deletes all data. */
-export const runtimeErasePending = async () => (await fetchJson<{ pending: boolean }>('/v1/data/erase')).pending === true
+/** Whether the next start of Sai deletes all data, and what stopped the last start from doing it. */
+export const runtimeEraseStatus = () => fetchJson<{ pending: boolean; problem: string }>('/v1/data/erase')
 
 export const runtimeRequestErase = () => fetchJson('/v1/data/erase', { method: 'POST', body: JSON.stringify({ confirm: 'ERASE_ALL' }) })
 

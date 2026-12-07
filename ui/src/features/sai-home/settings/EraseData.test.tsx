@@ -45,10 +45,13 @@ describe('delete all data', () => {
   })
 
   it('closes the app while a deletion waits, and opens it again on cancel', async () => {
-    vi.spyOn(api, 'runtimeErasePending').mockResolvedValue(true)
+    vi.spyOn(api, 'runtimeEraseStatus').mockResolvedValueOnce({ pending: false, problem: '' }).mockResolvedValue({ pending: true, problem: 'data/a.jsonl' })
     const cancel = vi.spyOn(api, 'runtimeCancelErase').mockResolvedValue({})
     await act(async () => root.render(<EraseGate><i id="app" /></EraseGate>))
+    expect(host.querySelector('#app')).not.toBeNull()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
     expect(host.querySelector('#app')).toBeNull()
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('data/a.jsonl')
     await act(async () => { host.querySelector('button')!.click() })
     expect(cancel).toHaveBeenCalledOnce()
     expect(host.querySelector('#app')).not.toBeNull()

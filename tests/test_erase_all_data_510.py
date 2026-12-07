@@ -56,6 +56,9 @@ def test_nothing_is_deleted_without_a_request(root):
 def test_a_request_deletes_every_store_old_copies_and_snapshots(root):
     locked = root / "data" / "context" / "items.jsonl"
     os.chmod(locked, stat.S_IREAD)
+    if os.name == "nt":
+        subprocess.run(["attrib", "+R", str(root / "data" / "world_snapshots" / "s1")], check=True)
+    _write(root / "sai-restore-abc" / "conversations" / "messages.jsonl")
     erase.request(root / "data")
     assert erase.run_pending(root / "data") is True
     assert _files(root) == {".env.local", "data/conversations/.gitkeep", "data/dev/executions.jsonl",
@@ -77,7 +80,20 @@ def test_a_linked_folder_is_unlinked_and_its_target_kept(root, tmp_path):
     assert not os.path.lexists(link) and (target / "mine.txt").exists()
 
 
-def test_a_failed_delete_stops_the_start_and_the_next_start_finishes(root, monkeypatch):
+def test_a_link_to_a_missing_folder_does_not_block_the_delete(root, tmp_path):
+    link, target = root / "data" / "attachments", tmp_path / "gone"
+    target.mkdir()
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+    target.rmdir()
+    erase.request(root / "data")
+    assert erase.run_pending(root / "data") is True
+    assert not os.path.lexists(link)
+
+
+def test_a_failed_delete_names_the_file_and_the_next_start_finishes(root, monkeypatch):
     erase.request(root / "data")
     real = Path.unlink
 
@@ -87,22 +103,20 @@ def test_a_failed_delete_stops_the_start_and_the_next_start_finishes(root, monke
         return real(self, *a, **kw)
 
     monkeypatch.setattr(Path, "unlink", refuse)
-    with pytest.raises(SystemExit, match="messages.jsonl"):
-        srv._erase_if_requested(1)
+    assert srv._erase_if_requested(1).endswith("messages.jsonl")
     assert erase.is_pending(root / "data")
     monkeypatch.setattr(Path, "unlink", real)
-    srv._erase_if_requested(1)
+    assert srv._erase_if_requested(1) == ""
     assert not erase.is_pending(root / "data") and not (root / "data/conversations/messages.jsonl").exists()
 
 
 def test_a_second_start_does_not_delete_under_a_running_sai(root):
     erase.request(root / "data")
     with socket.create_server(("127.0.0.1", 0)) as live:
-        with pytest.raises(SystemExit, match="Stop Sai first"):
-            srv._erase_if_requested(live.getsockname()[1])
-        erase.request(root / "data", live.getsockname()[1])
-        with pytest.raises(SystemExit, match="Stop Sai first"):
-            srv._erase_if_requested(1)
+        port = live.getsockname()[1]
+        assert srv._erase_if_requested(port) == f"127.0.0.1:{port}"
+        erase.request(root / "data", port)
+        assert srv._erase_if_requested(1) == f"127.0.0.1:{port}"
     assert (root / "data/conversations/messages.jsonl").exists()
 
 

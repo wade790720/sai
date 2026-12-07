@@ -12,9 +12,9 @@ persistence:
     - other_persistence
   erase_all:
     decision: ADR-128
-    request: "POST /v1/data/erase {confirm: ERASE_ALL} writes data.erase-pending beside data/ and deletes nothing; GET returns pending; DELETE cancels"
+    request: "POST /v1/data/erase {confirm: ERASE_ALL} writes data.erase-pending beside data/ and deletes nothing; GET returns pending and problem (what stopped the last start); DELETE cancels"
     delete: "the next start, before any store opens; refused while the runtime that took the request, or another on the same port, still listens"
-    scope: "everything under data/ and data.before-restore-*; kept: data/dev, knowledge/examples, knowledge/fixtures, the checkout's .gitkeep files"
+    scope: "everything under data/, data.before-restore-* and sai-restore-*; kept: data/dev, knowledge/examples, knowledge/fixtures, the checkout's .gitkeep files"
     not_deleted: "backups outside the repository, an exported Archive folder, .env.local, browser storage"
   principle: do_not_build_infrastructure_before_need
 

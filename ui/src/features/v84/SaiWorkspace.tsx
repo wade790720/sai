@@ -19,7 +19,6 @@ import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { ToastProvider } from '../../components/Toast'
-import { EraseGate } from '../sai-home/settings/EraseGate'
 import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
@@ -606,4 +605,4 @@ const Library = memo(function Library({ ctx, ...rest }: Omit<Parameters<typeof L
 })
 
 
-export function SaiWorkspace() { return <ToastProvider><EraseGate><Frame /></EraseGate></ToastProvider> }
+export function SaiWorkspace() { return <ToastProvider><Frame /></ToastProvider> }
