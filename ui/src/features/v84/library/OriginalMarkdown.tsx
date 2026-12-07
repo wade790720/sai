@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
+import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { useTranslation } from 'react-i18next'
 import { CodeBlock } from '../../home/CodeBlock'
@@ -43,7 +44,7 @@ const COMPONENTS: Components = {
   },
 }
 
-const PLUGINS = [remarkGfm]
+const PLUGINS = [remarkGfm, remarkCjkFriendly]
 
 /**
  * A stored Markdown upload, rendered. Raw HTML is left as text (no rehype-raw).
