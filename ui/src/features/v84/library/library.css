@@ -73,6 +73,7 @@
 .v84r .lconsent .tg{margin-bottom:var(--sai-space-12)}
 .v84r .rsec + .rsec{margin-top:var(--sai-space-20)}
 .v84r .rsec h4{margin:0 0 var(--sai-space-8);font-size:var(--sai-fs-16);font-weight:500}
+.v84r .rsec .ess,.v84r .rlist li,.v84r .rtable td{white-space:pre-wrap}
 .v84r .rsec .ess + .ess{margin-top:var(--sai-space-10)}
 .v84r .rlist{margin:var(--sai-space-8) 0 var(--sai-space-12);padding-left:var(--sai-space-20);font-size:var(--sai-fs-16);line-height:1.8}
 .v84r ul.rlist{list-style:disc}

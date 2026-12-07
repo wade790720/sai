@@ -23,7 +23,7 @@ def test_as_is_draft_has_the_refine2_shape_and_calls_no_model(tmp_path: Path):
     library, sid = _fixture(tmp_path, "finished_guide.md")
     got = refine.mark_as_is(library, sid)
     assert got["ok"] and got["mode"] == refine.AS_IS and got["calls"] == []
-    assert got["v"] == 2 and got["pipeline"] == refine.PIPELINE_VERSION and got["stale"] is False
+    assert got["v"] == 2 and got["pipeline"] == refine.AS_IS_PIPELINE and got["stale"] is False
     headings = [s["heading"] for s in got["body"]["sections"]]
     assert {"需要的器材", "基本比例", "步驟"} <= set(headings)
     items = [i["text"] for b in _blocks(got, "list") for i in b["items"]]

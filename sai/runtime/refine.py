@@ -30,7 +30,7 @@ import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library_reorg import consented_models
@@ -42,14 +42,16 @@ from sai.runtime.essence import INSUFFICIENT, SUPPORTED
 from sai.runtime.fence import FENCE_RULE, fence
 
 PURPOSE = "library_refine"
-PIPELINE_VERSION = "refine/2"
+PIPELINE_VERSION = "refine/3"
+#: An as-is draft holds no model text, so a new prompt or assembly does not make it stale.
+AS_IS_PIPELINE = "refine/2"
 AS_IS = "as_is"
-MAX_SECTIONS = 24
-MAX_UNITS = 60
 MAX_KEY_POINTS = 5
 MIN_KEY_POINTS = 3
 MAX_OUTPUT_TOKENS = 8000
 MAX_SOURCES = 1
+#: Calls a run may add to one per window: a retry after an answer that is not JSON, or a window whose call was lost.
+MAX_EXTRA_CALLS_PER_RUN = 2
 
 _MARKER = re.compile(r"\[\d+\]")
 _ITEM_MARK = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+")
@@ -100,6 +102,10 @@ def system_prompt(max_points: int) -> str:
         "has them apart.\n"
         "- A list in the source stays a list block. A table stays a table block with the same rows and columns. "
         "Never write a list or a table as a sentence.\n"
+        "- Text the reader is meant to copy and use as it is (a prompt for an AI tool, a command, code, a formula, a "
+        "template, a message to send) stays word for word, in its original language, with its line breaks and "
+        "placeholders. Never translate, shorten or describe it. Give each such text its own paragraph, list item "
+        "or table cell.\n"
         "- One paragraph, list item or table row says one thing. Its quote is short, copied word for word, and "
         "holds every number it states. Stay close to the source wording: write each number exactly as the source "
         "writes it, with the words right before and after it (四萬五 stays 四萬五, never 45000; 7.2 題 stays "
@@ -109,7 +115,7 @@ def system_prompt(max_points: int) -> str:
         "have. A hedge stays a hedge; an open question stays open. Do not invent a bridge between parts. A "
         "heading holds no fact the source lacks.\n"
         "- Set continues to true on the first section when it goes on with the topic the previous part ended on.\n"
-        "- Write in the language of the document.\n"
+        "- Write in the language of the document, except text to copy, which keeps its own.\n"
         "Example. Its facts are not in your document; copy only its shape.\n"
         f"Source:\n{_EXAMPLE_SOURCE}\nAnswer:\n{_EXAMPLE_ANSWER}"
     )
@@ -234,6 +240,8 @@ def _flat(value: Any, limit: int = 800) -> str:
 
 
 def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any]) -> dict[str, Any]:
+    # A footnote number or an index ([3], rows[0]) is no figure of the sentence.
+    figures = _MARKER.sub("", text)
     checked: list[dict[str, Any]] = []
     for cite in cites_in or []:
         if not isinstance(cite, dict):
@@ -241,16 +249,16 @@ def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any])
         sid = str(cite.get("segment_id") or "").strip()
         if allowed and sid and sid not in allowed and sid not in by_id:
             continue
-        got = _cite(text, sid, cite.get("quote"), by_id)
+        got = _cite(figures, sid, cite.get("quote"), by_id)
         if not got.get("ok"):
-            got = _verbatim(text, sid, by_id) or got
+            got = _verbatim(text, sid, by_id) or _verbatim(figures, sid, by_id) or got
         checked.append(got)
     if not checked:
         checked = [{"segment_id": None, "page": None, "chapter": None, "quote": None,
                     "ok": False, "reason": "no supporting quote given"}]
-    if _numbers_in(text) and any(c.get("quote") and (c.get("ok") or str(c.get("reason") or "").startswith(_FIGURES))
+    if _numbers_in(figures) and any(c.get("quote") and (c.get("ok") or str(c.get("reason") or "").startswith(_FIGURES))
                                  for c in checked):
-        _figures_by_runs(text, checked, by_id)
+        _figures_by_runs(figures, checked, by_id)
     ok = all(c.get("ok") for c in checked)
     return {"citations": checked, "label": SUPPORTED if ok else INSUFFICIENT,
             "reason": None if ok else next((c.get("reason") for c in checked if not c.get("ok")), None)}
@@ -367,25 +375,34 @@ def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, 
             cite["ok"], cite["reason"] = True, None
 
 
+def _body(value: Any, cites_in: Any, by_id: dict[str, Any]) -> str:
+    """Body text as the model wrote it, line breaks included: it may be code or a prompt to copy. A [n] goes,
+    unless a segment the unit cites has it (rows[0])."""
+    cited = {_cite("", c.get("segment_id"), c.get("quote"), by_id).get("segment_id")
+             for c in cites_in or [] if isinstance(c, dict)}
+    held = {mark for sid in cited for mark in _MARKER.findall(str(_field(by_id.get(sid), "text") or ""))}
+    return _MARKER.sub(lambda m: m[0] if m[0] in held else "", str(value or "")).strip()
+
+
 def _block(raw: dict[str, Any], allowed: set[str], by_id: dict[str, Any]) -> Optional[dict[str, Any]]:
     kind = raw.get("kind")
     if kind == "list":
         items = []
-        for item in (raw.get("items") or [])[:MAX_UNITS]:
-            text = _flat(item.get("text"))
+        for item in raw.get("items") or []:
+            text = _body(item.get("text"), item.get("citations"), by_id)
             if text:
                 items.append({"text": text, **_checked(text, item.get("citations"), allowed, by_id)})
         return {"kind": "list", "ordered": bool(raw.get("ordered")), "items": items} if items else None
     if kind == "table":
         rows = []
-        for row in (raw.get("rows") or [])[:MAX_UNITS]:
-            cells = [_flat(c, 200) for c in row.get("cells") or []] if isinstance(row.get("cells"), list) else []
+        for row in raw.get("rows") or []:
+            cells = [_body(c, row.get("citations"), by_id) for c in row["cells"]] if isinstance(row.get("cells"), list) else []
             if any(cells):
                 rows.append({"cells": cells, **_checked(" | ".join(cells), row.get("citations"), allowed, by_id)})
         head = raw.get("header_rows", 1)
         head = head if isinstance(head, int) and 0 <= head <= len(rows) else 1
         return {"kind": "table", "header_rows": head, "rows": rows} if rows else None
-    text = _flat(raw.get("text"))
+    text = _body(raw.get("text"), raw.get("citations"), by_id)
     return {"kind": "paragraph", "text": text, **_checked(text, raw.get("citations"), allowed, by_id)} if text else None
 
 
@@ -395,8 +412,10 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     if data is None or not _shape_ok(data):
         return None
     allowed = set(window.get("segment_ids") or [])
+    # The model saw only this window. The same words in an earlier chapter are not its source.
+    by_id = {sid: seg for sid, seg in by_id.items() if sid in allowed}
     sections = []
-    for raw in data["sections"][:MAX_SECTIONS]:
+    for raw in data["sections"]:
         blocks = [b for b in (_block(r, allowed, by_id) for r in raw.get("blocks") or []) if b]
         heading = _flat(raw.get("heading"), 120) or None
         if blocks:
@@ -447,75 +466,109 @@ def _copied(kind: str, lines: list[str], sid: str, by_id: dict[str, Any]) -> dic
     if kind == "list":
         items = []
         for line in lines:
-            text = _flat(_ITEM_MARK.sub("", line, count=1))
+            text = " ".join(_ITEM_MARK.sub("", line, count=1).split())
             items.append({"text": text, **_checked(text, [{"segment_id": sid, "quote": text}], allowed, by_id)})
         return {"kind": "list", "ordered": bool((_ITEM_MARK.match(lines[0]) or [None, None])[1]), "items": items}
     rows = []
     for line in lines:
         if structure.TABLE_SEP.match(line):
             continue
-        cells = [_flat(c, 200) for c in line.strip().strip("|").split("|")]
+        cells = [" ".join(c.split()) for c in line.strip().strip("|").split("|")]
         joined = " | ".join(cells)
         rows.append({"cells": cells, **_checked(joined, [{"segment_id": sid, "quote": joined}], allowed, by_id)})
     head = 1 if len(lines) > 1 and structure.TABLE_SEP.match(lines[1]) else 0
     return {"kind": "table", "header_rows": head, "rows": rows}
 
 
-def _paragraph_copy(seg: Any, sid: str, by_id: dict[str, Any]) -> dict[str, Any]:
-    text = _flat(_field(seg, "text"), 400)
-    if len(" ".join(str(_field(seg, "text") or "").split())) > 400:
-        end = max(text.rfind("。"), text.rfind(". "))
-        text = text[: end + 1] if end > 0 else text
-    return {"kind": "paragraph", "text": text, **_checked(text, [{"segment_id": sid, "quote": text}], {sid}, by_id)}
+def _most_cited_run(block: dict[str, Any], run_of: dict[str, int]) -> Optional[int]:
+    """The heading run a block belongs to: the one most of its citations name. A tie goes to the earliest run."""
+    votes = Counter(run_of[sid] for u in _units(block) for c in u.get("citations") or []
+                    if (sid := str(c.get("segment_id"))) in run_of)
+    return min(votes, key=lambda run: (-votes[run], run), default=None)
+
+
+def _run_section(runs: list[tuple[Optional[str], list[Any]]], run: int) -> dict[str, Any]:
+    heading = runs[run][0]
+    return {"heading": heading, "heading_from": "source" if heading else None, "run": run, "blocks": []}
+
+
+def _split_source_sections_by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]],
+                                  run_of: dict[str, int]) -> list[dict[str, Any]]:
+    """A section that carries a source heading keeps only the blocks of that run; the others go to their own run.
+    Run sections come out in source order, with each editor section beside its old neighbour."""
+    names = {_flat(heading, 120) for heading, _segments in runs if heading}
+    by_run: dict[int, dict[str, Any]] = {}
+    source_runs_by_section: list[list[int]] = []
+    for section in sections:
+        homes = [_most_cited_run(b, run_of) for b in section["blocks"]]
+        run = next((h for h in homes if h is not None), None)
+        if section["heading"] not in names or run is None:
+            source_runs_by_section.append([])
+            continue
+        source_runs_by_section.append(
+            [h for h in homes if h is not None and _flat(runs[h][0], 120) == section["heading"]] or [run])
+        for block, home in zip(section["blocks"], homes):
+            run = run if home is None else home
+            by_run.setdefault(run, _run_section(runs, run))["blocks"].append(block)
+    placed = [((run, 0), section) for run, section in by_run.items()]
+    for i, section in enumerate(sections):
+        if source_runs_by_section[i]:
+            continue
+        cited = {_most_cited_run(b, run_of) for b in section["blocks"]}
+        previous = next((own for own in reversed(source_runs_by_section[:i]) if own), [])
+        before = max([run for run in previous if run in cited] or previous, default=None)
+        after = next((min(own) for own in source_runs_by_section[i + 1:] if own), None)
+        if before is not None and after is not None and after < before and after in cited and before not in cited:
+            placed.append(((after, -1), section))
+        else:
+            placed.append(((-1 if before is None else before, 1), section))
+    return [section for _place, section in sorted(placed, key=lambda p: p[0])]
 
 
 def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
                    by_id: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """(sections, carried). Enforces that the draft has no fewer headings, lists or tables than its source.
 
-    - Headings short: the blocks regroup under the source heading of the segment they cite, in source order;
-      a source heading no block cites gets its first segment carried as a copy.
+    - A section under a source heading holds only blocks of its own run (`_most_cited_run`).
+    - Headings short: the blocks regroup under the heading run of the segment they cite, in source order;
+      a run with a heading that no block cites gets its first segment carried as a copy.
     - Lists or tables short: a source list or table no block of that kind cites is carried as a copy, line by
-      line, into the section of its segment. Every carried unit is cited and checked like any other."""
+      line, into the section of its segment. Every carried unit is cited."""
     src = structure.structure_counts(segments)
-    heading_of = {str(_field(s, "id")): _field(s, "heading") for s in segments if _field(s, "id")}
+    runs = structure.heading_runs(segments)
+    run_of = {str(_field(s, "id")): n for n, (_heading, members) in enumerate(runs) for s in members if _field(s, "id")}
     carried: list[dict[str, Any]] = []
     for section in sections:
         section["blocks"] = [part for b in section["blocks"] for part in _split_list(b)]
+    sections = _split_source_sections_by_run(sections, runs, run_of)
 
     if draft_counts(sections)["headings"] < src["headings"]:
-        groups: dict[Any, list[dict[str, Any]]] = {}
-        current: Any = None
+        groups: dict[Optional[int], list[dict[str, Any]]] = {}
+        current: Optional[int] = None
         for block in (b for s in sections for b in s["blocks"]):
-            found = [heading_of[sid] for sid in sorted(_cited(block)) if heading_of.get(sid)]
-            current = found[0] if found else current
+            home = _most_cited_run(block, run_of)
+            current = current if home is None else home
             groups.setdefault(current, []).append(block)
-        regrouped = [{"heading": None, "heading_from": None, "blocks": groups[None]}] if None in groups else []
-        for item in structure.outline(segments):
-            heading = item["text"]
-            blocks = groups.pop(heading, None)
-            if not blocks:
-                body = next((s for s in segments if _field(s, "heading") == heading
-                             and str(_field(s, "text") or "").strip() not in ("", heading)), None)
-                blocks = []
-                if body is not None:
-                    sid = str(_field(body, "id"))
-                    found_runs = structure.runs(str(_field(body, "text") or ""))
-                    blocks = [_copied(found_runs[0][0], found_runs[0][1], sid, by_id) if found_runs
-                              else _paragraph_copy(body, sid, by_id)]
-                carried.append({"kind": "heading", "heading": heading, "segment_id": item["segment_id"]})
-            regrouped.append({"heading": heading, "heading_from": "source", "blocks": blocks})
-        sections = regrouped
+        sections = [{"heading": None, "heading_from": None, "blocks": groups[None]}] if None in groups else []
+        for n, (heading, members) in enumerate(runs):
+            section = _run_section(runs, n)
+            section["blocks"] = groups.get(n, [])
+            if heading and not section["blocks"]:
+                body = next((s for s in members if str(_field(s, "text") or "").strip() not in ("", heading)), None)
+                section["blocks"] = _as_is_blocks(body) if body is not None else []
+                carried.append({"kind": "heading", "heading": str(heading), "segment_id": _field(members[0], "id")})
+            if heading or section["blocks"]:
+                sections.append(section)
 
     for kind, key in (("list", "lists"), ("table", "tables")):
         covered = {sid for s in sections for b in s["blocks"] if b.get("kind") == kind for sid in _cited(b)}
-        found = [(str(_field(seg, "id")), i, lines) for seg in segments
+        found = [(str(_field(seg, "id")), i, lines) for seg in segments if _field(seg, "id")
                  for i, (k, lines) in enumerate(structure.runs(str(_field(seg, "text") or ""))) if k == kind]
         found.sort(key=lambda r: (r[0] in covered and r[1] == 0, r[0] in covered))
         for sid, _i, lines in found:
             if draft_counts(sections)[key] >= src[key]:
                 break
-            target = _section_for(sections, sid, heading_of, segments)
+            target = _section_for(sections, sid, runs, run_of)
             copy = _copied(kind, lines, sid, by_id)
             whole = {ln.strip() for ln in str(_field(by_id.get(sid), "text") or "").split("\n") if ln.strip()}
             only = whole <= {ln.strip() for ln in lines}
@@ -543,30 +596,34 @@ def _split_list(block: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _section_for(sections: list[dict[str, Any]], sid: str, heading_of: dict[str, Any],
-                 segments: list[Any]) -> dict[str, Any]:
-    heading = heading_of.get(sid)
+def _section_for(sections: list[dict[str, Any]], sid: str, runs: list[tuple[Optional[str], list[Any]]],
+                 run_of: dict[str, int]) -> dict[str, Any]:
+    run = run_of[sid]
     for section in sections:
-        if heading and section.get("heading") == heading:
+        if section.get("run") == run:
             return section
-    order = [str(_field(s, "id")) for s in segments]
-    earlier = order[: order.index(sid) + 1] if sid in order else []
-    for prior in reversed(earlier):
+    ids = [str(_field(s, "id")) for s in runs[run][1]]
+    at = ids.index(sid)
+    for _distance, near in sorted((abs(i - at), i) for i in range(len(ids))):
         for section in sections:
-            if any(prior in _cited(b) for b in section["blocks"]):
+            if section.get("run") is None and any(ids[near] in _cited(b) for b in section["blocks"]):
                 return section
-    if not sections:
-        sections.append({"heading": heading, "heading_from": "source" if heading else None, "blocks": []})
-    return sections[0]
+    before = [i for i, s in enumerate(sections) for b in s["blocks"]
+              if (home := _most_cited_run(b, run_of)) is not None and home < run]
+    section = _run_section(runs, run)
+    later = next((i for i, s in enumerate(sections) if s.get("run", -1) > run), len(sections))
+    sections.insert(min(max(before, default=-1) + 1, later), section)
+    return section
 
 
-def _pick_points(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+def _pick_points_across_windows(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """One supported point per window per round. With more windows than room, evenly spaced ones, first to last."""
     picked: list[dict[str, Any]] = []
     queues = [[p for p in points if p["label"] == SUPPORTED] for points in per_window]
-    while len(picked) < MAX_KEY_POINTS and any(queues):
-        for queue in queues:
-            if queue and len(picked) < MAX_KEY_POINTS:
-                picked.append(queue.pop(0))
+    while (room := MAX_KEY_POINTS - len(picked)) and (left := [q for q in queues if q]):
+        if len(left) > room:
+            left = [left[round(i * (len(left) - 1) / max(room - 1, 1))] for i in range(room)]
+        picked += [queue.pop(0) for queue in left]
     return picked if len(picked) >= MIN_KEY_POINTS else []
 
 
@@ -685,22 +742,23 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
         "content_hash": page.get("content_hash"),
         "windows": len(parts),
         "chars": sum(len(p["text"]) for p in parts),
-        "calls": len(parts),
+        "calls": len(parts) + MAX_EXTRA_CALLS_PER_RUN if parts else 0,
         "mode": "rebuild",
         "override": override,
         "scope": scope(source_id, page.get("content_hash")),
         "sources": [{"id": source_id, "content_hash": page.get("content_hash")}],
     }
     if gate is not None:
-        shown.update(ok=True, error=None, mode="skipped", calls=0, override_calls=len(parts),
+        shown.update(ok=True, error=None, mode="skipped", calls=0, override_calls=shown["calls"],
                      reason=gate["reason"], rule=gate["rule"], outline=gate["outline"])
     return shown
 
 
-def _call(router: Any, system: str, prompt: str, provider: str, models: list[str]) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
+def _call(router: Any, system: str, prompt: str, provider: str, models: list[str],
+          charge: Callable[[], Optional[str]], lost_calls: Any) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
     from sai.models.provider_chain import walk_json
 
-    metadata: dict[str, Any] = {"purpose": PURPOSE}
+    metadata: dict[str, Any] = {"purpose": PURPOSE, "lost_calls": lost_calls}
     if understand.thinking_off(provider, models[0] if models else None, router):
         metadata["extra_body"] = {"enable_thinking": False}
     request = ModelRequest(
@@ -709,7 +767,7 @@ def _call(router: Any, system: str, prompt: str, provider: str, models: list[str
     )
     response, attempts, stop, _parsed = walk_json(
         router, request, provider=provider, models=models or [None], task_type=PURPOSE,
-        parse_fn=lambda text: text if answer_ok(text) else None,
+        parse_fn=lambda text: text if answer_ok(text) else None, charge=charge,
     )
     return response, attempts, stop
 
@@ -729,7 +787,7 @@ def extract(library: Any, router: Any, source_id: str, *, provider: str,
             kept = mark_as_is(library, source_id)
             content_hash = page.get("content_hash")
             return {**gate, "ok": True, "source_id": source_id, "content_hash": content_hash,
-                    "pipeline": PIPELINE_VERSION, "sources": [{"id": source_id, "content_hash": content_hash}],
+                    "pipeline": AS_IS_PIPELINE, "sources": [{"id": source_id, "content_hash": content_hash}],
                     "refined_id": kept.get("id") if kept.get("ok") else kept.get("refined_id")}
     guard = (str(store_file(library)), source_id)
     with _RUNNING_LOCK:
@@ -764,6 +822,7 @@ def _answer_row(key: dict[str, Any], phase: str, part: dict[str, Any], response:
 def _extract(library: Any, router: Any, source_id: str, *, provider: str,
              models: list[str], force: bool, override: bool) -> dict[str, Any]:
     from sai.models.provider_chain import NOT_JSON
+    from sai.models.route_health import PASSING_FAILURES, LostCalls
 
     page = library.page(source_id)
     if page is None:
@@ -783,17 +842,25 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         if r.get("type") == "answer" and not r.get("bad") and all(r.get(k) == v for k, v in key.items())
     }
     calls: list[dict[str, Any]] = []
-    per_window: list[list[dict[str, Any]]] = []
-    points: list[list[dict[str, Any]]] = []
-    failed: list[int] = []
+    answers: dict[int, dict[str, Any]] = {}
+    lost: list[dict[str, Any]] = []
     answered_model: Optional[str] = None
     max_points = math.ceil(MAX_KEY_POINTS / len(parts))
     system = system_prompt(max_points)
+    spare = MAX_EXTRA_CALLS_PER_RUN
+    lost_calls = LostCalls()
 
-    for part in parts:
+    def charge() -> Optional[str]:
+        nonlocal spare
+        if spare <= 0:
+            return "calls_used_up"
+        spare -= 1
+        return None
+
+    def ask(part: dict[str, Any]) -> None:
+        nonlocal answered_model
         phase = f"window:{part['index']}"
         hit = cached.get((phase, part["hash"]))
-        text: Optional[str] = None
         if hit is not None and answer_ok(hit.get("text") or ""):
             text = hit["text"]
             calls.append({"phase": phase, "cached": True, "usage": hit.get("usage"),
@@ -806,23 +873,22 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
                 + fence("DOCUMENT", part["text"])
             )
             try:
-                response, attempts, stop = _call(router, system, prompt, provider, models)
+                response, attempts, stop = _call(router, system, prompt, provider, models, charge, lost_calls)
             except Exception as exc:
                 calls.append({"phase": phase, "cached": False, "error": type(exc).__name__})
-                failed.append(part["index"])
-                continue
+                return
             if stop == NOT_JSON and response is not None:
                 _append(library, _answer_row(key, phase, part, response, attempts, bad=True))
             if stop or response is None or getattr(response, "status", "ok") != "ok":
                 calls.append({"phase": phase, "cached": False, "error": stop or "provider_error",
                               "attempts": attempts, "usage": getattr(response, "usage", None),
                               "latency_ms": getattr(response, "latency_ms", None)})
-                failed.append(part["index"])
-                continue
+                if not stop and getattr(response, "error_code", None) in PASSING_FAILURES:
+                    lost.append(part)
+                return
             if getattr(response, "provider", provider) != provider:
                 calls.append({"phase": phase, "cached": False, "error": "provider_mismatch"})
-                failed.append(part["index"])
-                continue
+                return
             text = getattr(response, "text", "") or ""
             good = answer_ok(text)
             row = _answer_row(key, phase, part, response, attempts, bad=not good)
@@ -831,21 +897,25 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
                           "latency_ms": row.get("latency_ms"), "answered_model": row.get("answered_model"),
                           "bad": not good})
             answered_model = row.get("answered_model") or answered_model
-            if not good:
-                failed.append(part["index"])
-                continue
-        parsed = parse_window(text or "", part, by_id)
-        if parsed is None:
-            failed.append(part["index"])
-            continue
-        per_window.append(parsed["sections"])
-        points.append(parsed["key_points"][:max_points])
+        parsed = parse_window(text, part, by_id)
+        if parsed is not None:
+            answers[part["index"]] = parsed
+
+    for part in parts:
+        ask(part)
+    lost_calls.resending = True
+    for part in list(lost):
+        if charge() is None:
+            ask(part)
+    failed = [part["index"] for part in parts if part["index"] not in answers]
+    per_window = [answers[i]["sections"] for i in sorted(answers)]
+    points = [answers[i]["key_points"][:max_points] for i in sorted(answers)]
 
     sections, carried = keep_structure(_merge(per_window), segments, by_id) if per_window else ([], [])
     source_headings = {str(_field(s, "heading")) for s in segments if _field(s, "heading")}
     for section in sections:
         _heading_check(section, source_headings)
-    assembled = _assemble(_pick_points(points), sections, by_id, source_id)
+    assembled = _assemble(_pick_points_across_windows(points), sections, by_id, source_id)
     src = structure.structure_counts(segments)
     units = [p for p in assembled["key_points"]] + [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     status = "SUCCEEDED" if not failed else ("PARTIAL" if sections else "FAILED")
@@ -917,6 +987,12 @@ def _results(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"source_id": sid, "result": r} for sid, r in out]
 
 
+def _stale_reason(library: Any, source_id: str, result: dict[str, Any]) -> Optional[str]:
+    if result.get("pipeline") != (AS_IS_PIPELINE if result.get("mode") == AS_IS else PIPELINE_VERSION):
+        return "pipeline_changed"
+    return "source_changed" if result.get("content_hash") != library.content_hash(source_id) else None
+
+
 def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
     return _saved(library, source_id, _results(_rows(library)))
 
@@ -934,11 +1010,7 @@ def _saved(library: Any, source_id: str, results: list[dict[str, Any]]) -> Optio
             newer_failed = {"at": result.get("at"), "error": result.get("error")}
     if latest is None:
         return None
-    reason = None
-    if latest.get("pipeline") != PIPELINE_VERSION:
-        reason = "pipeline_changed"
-    elif latest.get("content_hash") != library.content_hash(source_id):
-        reason = "source_changed"
+    reason = _stale_reason(library, source_id, latest)
     return {**latest, "stale": reason is not None, "stale_reason": reason, "newer_failed": newer_failed}
 
 
@@ -950,11 +1022,7 @@ def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
     if found is None:
         return None
     source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
-    reason = None
-    if found.get("pipeline") != PIPELINE_VERSION:
-        reason = "pipeline_changed"
-    elif found.get("content_hash") != library.content_hash(source_id):
-        reason = "source_changed"
+    reason = _stale_reason(library, source_id, found)
     return {**found, "stale": reason is not None, "stale_reason": reason}
 
 
@@ -1076,7 +1144,7 @@ def _write_as_is(library: Any, source_id: str, content_hash: Any, segments: list
 
 def _append_as_is(library: Any, result: dict[str, Any]) -> dict[str, Any]:
     _append(library, {"type": "result", "source_id": result["source_id"], "content_hash": result["content_hash"],
-                      "pipeline": PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})
+                      "pipeline": AS_IS_PIPELINE, "provider": None, "at": result["at"], "result": result})
     return {**result, "stale": False, "stale_reason": None}
 
 
@@ -1093,7 +1161,7 @@ def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dic
         "sources": [{"id": source_id, "content_hash": content_hash}],
         "source_id": source_id,
         "content_hash": content_hash,
-        "pipeline": PIPELINE_VERSION,
+        "pipeline": AS_IS_PIPELINE,
         "provider": None,
         "model": None,
         "chain": [],

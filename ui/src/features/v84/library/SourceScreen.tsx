@@ -364,7 +364,7 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
     void runtimeLibraryRefine(id, preview, override).then((doc) => {
       setBusy(false)
       if (doc.mode === 'skipped') {
-        setPreview({ ...preview, mode: 'skipped', calls: 0, override_calls: preview.windows, rule: doc.rule, outline: doc.outline })
+        setPreview({ ...preview, mode: 'skipped', calls: 0, override_calls: preview.calls, rule: doc.rule, outline: doc.outline })
         setOverride(false)
         return
       }
@@ -415,7 +415,7 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
           title: preview.title || page.title,
           provider: preview.provider || '—',
           chain: (preview.chain || []).join(t('library.listSep')) || (preview.model || '—'),
-          calls: override ? preview.override_calls ?? preview.windows : preview.calls,
+          calls: override ? preview.override_calls ?? preview.calls : preview.calls,
         })}</p>
         <label className="tg">
           <Checkbox checked={refine.agree} onChange={refine.setAgree} data-testid="v85-refine-agree" />

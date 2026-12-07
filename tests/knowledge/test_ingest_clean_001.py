@@ -253,3 +253,10 @@ def test_garbled_source_is_flagged_in_the_run(tmp_path: Path) -> None:
     )
     assert run.text_quality["low_quality"] is True
     assert any("garbled" in w for w in run.warnings)
+
+
+def test_joined_single_letters_are_one_word_and_a_broken_pdf_is_still_held():
+    clean = "長期持有 S&P 500 與 S & P 400，比較 U.S. 市場 Q1 到 Q4，A/B 兩組都看 R&D 支出。" * 5
+    assert text_quality(clean)["low_quality"] is False
+    broken = "T h i s  p a g e  l o s t  i t s  w o r d s , a n d  S & P  5 0 0  t o o . " * 3
+    assert "single_letter_word_ratio" in text_quality(broken)["flags"]

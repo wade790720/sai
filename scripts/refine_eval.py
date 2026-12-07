@@ -348,7 +348,7 @@ def spawn(argv: list[str], env_file: Optional[Path], call_timeout: Optional[floa
 
         path = root / "config" / "models.yaml"
         cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
-        cfg["library_call_timeout_seconds"] = call_timeout
+        cfg["refine_call_timeout_seconds"] = call_timeout
         path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}

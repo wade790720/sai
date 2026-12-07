@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -117,3 +118,58 @@ def test_document_mode_reads_template_content_and_its_images():
     assert "- Step one" in page.text and "[圖：first step](img/p0_01.jpg)" in page.text
     assert page.images == [{"src": "img/p0_01.jpg", "alt": "first step"}]
     assert "Step one" not in extract_page(html).text
+
+
+LONG_BODY = "<p>" + "這一段是前一節的內文。" * 4 + "</p>"
+
+
+@pytest.mark.parametrize("html", [
+    "<section><p>第 2 章</p><h2>烘焙</h2><p>內文。</p></section>",
+    "<section><div><span>第 2 章</span><h2>烘焙</h2></div><p>內文。</p></section>",
+    "<div><p>第 2 章</p><h2>烘焙</h2><p>內文。</p></div>",
+    "<div><div>7</div><div>第 2 章</div><h2>烘焙</h2><p>內文。</p></div>",
+    "<section><p>第 2 章</p><h2></h2><h2>烘焙</h2><p>內文。</p></section>",
+    "<ul><li><article><p>第 2 章</p><h2>烘焙</h2><p>內文。</p></article></li></ul>",
+    "<div><p><br/>第 2 章</p><h2>烘焙</h2><p>內文。</p></div>",
+])
+def test_a_label_above_a_heading_in_its_container_follows_the_heading(html: str):
+    text = extract_page(f"<body><h2>備料</h2>{LONG_BODY}{html}</body>", document=True).text
+    assert text.split("\n\n")[2:] == ["## 烘焙", "第 2 章", "內文。"]
+
+
+@pytest.mark.parametrize("html", [
+    "<p>短短一行</p><h2>烘焙</h2>",
+    "<div><p>一句話的結尾。</p><h2>烘焙</h2></div>",
+    "<div><ul><li>最後一項</li></ul><h2>烘焙</h2></div>",
+    f"<div>{LONG_BODY}<h2>烘焙</h2></div>",
+    "<h2>費用</h2><div><p>每月 300 元</p><h2>烘焙</h2></div>",
+    "<section><p>短短一行</p></section><h2>烘焙</h2>",
+    "<div><ul><li><p>麵粉</p></li><li><p>砂糖</p></li></ul><h2>烘焙</h2></div>",
+    "<section><blockquote><p>引言一句</p></blockquote><h2>烘焙</h2></section>",
+    "<section><pre>npm install foo</pre><h2>烘焙</h2></section>",
+    "<section><dl><dt>名稱<dd><p>麵粉</p></dl><h2>烘焙</h2></section>",
+    "<h1>費用</h1><section><p>每月 300 元</p><h2>烘焙</h2></section>",
+    "<div>總計 500 元<h2>烘焙</h2></div>",
+])
+def test_other_text_above_a_heading_stays_where_it_is(html: str):
+    text = extract_page(f"<body><h2>備料</h2>{LONG_BODY}{html}</body>", document=True).text
+    assert text.endswith("## 烘焙")
+
+
+def test_a_card_under_a_higher_heading_keeps_its_label_and_a_div_with_two_headings_is_no_card():
+    card = "<div><p>第 13 章</p><h3>烘焙</h3><p>內文。</p></div>"
+    two = "<div><p>更新日期 2026-01-01</p><h3>安裝</h3><p>步驟。</p><div><h3>設定</h3></div><p>結束。</p></div>"
+    text = extract_page(f"<body><h2>備料</h2>{LONG_BODY}{card}{two}{card}</body>", document=True).text
+    kept = ["### 烘焙", "第 13 章", "內文。"]
+    assert text.split("\n\n")[2:] == [*kept, "更新日期 2026-01-01", "### 安裝", "步驟。", "### 設定", "結束。", *kept]
+
+
+@pytest.mark.parametrize("html, document", [
+    ("<div>" * 20000 + "</b>" * 20000, False),
+    ("<div>" * 20000 + "</section>" * 20000, True),
+    ("<div>" * 20000 + "<p>x1</p>" + "<h2></h2>" * 20000, True),
+], ids=["web page", "end tags", "headings"])
+def test_many_unclosed_tags_parse_in_linear_time(html: str, document: bool):
+    started = time.process_time()
+    extract_page(html, document=document)
+    assert time.process_time() - started < 5

@@ -63,13 +63,18 @@ STEM_ALLOWLIST = frozenset("""often tension content contents attention oneself s
 bones tone tones phone phones money none gone alone stone stones zone zones honest weight weights height heights
 network networks listen written attend attended intend intended tend tends extent intent potential
 sentence sentences tenant tenants tent tents shorten sooner concept concepts gluten freight backbone extending
-inconsistency retention standalone questioned maintenance""".split())
+inconsistency retention standalone questioned maintenance
+conceptual scorecard latency""".split())
+
+
+#: Unicode gives 什 the value 10. Modern text writes it in 什麼, almost never as a number.
+_NOT_NUMERALS = frozenset("什")
 
 
 @lru_cache(maxsize=4096)
 def is_numeral(ch: str) -> bool:
     """ASCII digits, 半, and every character with a Unicode numeric value."""
-    return ch in _EXTRA_NUMERALS or (not ch.isascii() and unicodedata.numeric(ch, None) is not None)
+    return ch in _EXTRA_NUMERALS or (not ch.isascii() and ch not in _NOT_NUMERALS and unicodedata.numeric(ch, None) is not None)
 
 
 def _is_dash(ch: str) -> bool:
@@ -262,7 +267,7 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
     covered_origin = {origin[k] for k in range(len(raw)) if covered[k]}
     seen_origin: set[int] = set()
     for k, c in enumerate(raw):
-        if origin[k] in covered_origin or origin[k] in seen_origin:
+        if origin[k] in covered_origin or origin[k] in seen_origin or c in _NOT_NUMERALS:
             continue
         ch = (text or "")[origin[k]]
         if ch.isdigit() or c.isdigit() or unicodedata.numeric(ch, None) is not None:

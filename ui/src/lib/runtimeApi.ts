@@ -483,7 +483,7 @@ export interface RefinedDocument {
   rule?: RefinePreview['rule']
   outline?: RefineOutlineItem[]
   key_points?: RefinedParagraph[]
-  /** refine/2: sections. refine/1 rows (stale) keep paragraphs. */
+  /** refine/2 and later: sections. refine/1 rows (stale) keep paragraphs. */
   body?: { sections?: RefinedSection[]; paragraphs?: RefinedParagraph[] }
   editor_notes?: { status: string }
   references: { n: number; source_id: string; segment_id: string; text: string; page?: number | null; heading?: string | null }[]
@@ -509,7 +509,7 @@ export async function runtimeLibraryRefine(id: string, preview: RefinePreview, o
     chain: preview.chain,
     scope: preview.scope,
     windows: preview.windows,
-    calls: override ? preview.override_calls ?? preview.windows : preview.calls,
+    calls: override ? preview.override_calls ?? preview.calls : preview.calls,
     sources: preview.sources,
     ...(override ? { override: true } : {}),
   }

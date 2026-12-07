@@ -103,6 +103,32 @@ class RouteState:
         return d
 
 
+class LostCalls:
+    """Decides when a passing failure of one refine run cools its model.
+
+    The count belongs to the run, so an old failure or another caller's failure is never part of it."""
+
+    def __init__(self) -> None:
+        self.resending = False
+        self._answered = False
+        self._lost: set[str] = set()
+
+    def answered(self, model: str) -> None:
+        self._answered = True
+        self._lost.discard(model)
+
+    def cools(self, model: str, *, retry_after: bool) -> bool:
+        if retry_after:
+            self._lost.add(model)
+            return True
+        if self.resending and self._answered:
+            # The route works, that one window is slow.
+            return False
+        second = model in self._lost
+        self._lost.add(model)
+        return second
+
+
 class RouteHealth:
     def __init__(self, clock: Callable[[], float] = time.time, *, path: Optional[Path] = None) -> None:
         self._clock = clock

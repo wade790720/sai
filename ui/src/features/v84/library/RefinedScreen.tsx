@@ -72,10 +72,10 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   const cite = (n: number) => (
     <Link key={`c${n}`} data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</Link>
   )
-  const marked = (text: string) => text.split(/(\[\d+\])/g).map((part, j) => {
-    const m = /^\[(\d+)\]$/.exec(part)
-    return m ? <span key={j}>{cite(Number(m[1]))}</span> : <span key={j}>{part}</span>
-  })
+  const marked = ({ text, citations }: RefinedParagraph) => {
+    const marks = citations.map((n) => `[${n}]`).join('')
+    return marks && text.endsWith(marks) ? <>{text.slice(0, -marks.length)}{citations.map(cite)}</> : text
+  }
   const insuf = (label?: string) => label === 'INSUFFICIENT' && <em> {t('library.src.insufficient')}</em>
   const unit = (u: RefinedParagraph, key: number) => (
     <li key={key} className={u.label === 'INSUFFICIENT' ? 'insuf' : undefined}>{u.text} {u.citations.map(cite)}{insuf(u.label)}</li>
@@ -138,12 +138,12 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
                   </div>
                 )
               }
-              return <p key={j} className={b.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(b.text)}{insuf(b.label)}</p>
+              return <p key={j} className={b.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(b)}{insuf(b.label)}</p>
             })}
           </div>
         ))}
         {paras.map((p, i) => (
-          <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(p.text)}{insuf(p.label)}</p>
+          <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(p)}{insuf(p.label)}</p>
         ))}
       </section>
       <section className="sec" data-testid="v85-refined-notes">

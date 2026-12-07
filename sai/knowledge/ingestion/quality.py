@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-QUALITY_VERSION = "quality.v1"
+QUALITY_VERSION = "quality.v2"
 
 # UTF-8 bytes read as Big5/CP950 turn common words into these rare characters
 # (measured: 我們 / 現金流 / 學習 ... decoded wrongly). Common characters that also
@@ -20,7 +20,8 @@ _CJK = re.compile(r"[㐀-䶿一-鿿]")
 _LETTER = re.compile(r"[^\W\d_]")
 _CONTROL = re.compile(r"[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")
 _SPACED_CJK = re.compile(r"(?:[一-鿿] ){3,}[一-鿿]")
-_WORD = re.compile(r"[A-Za-z]+")
+# S&P, U.S., it's, A/B and Q1 are one word each. A broken PDF puts spaces between letters, so its letters stay single.
+_WORD = re.compile(r"[A-Za-z0-9]+(?:(?: ?& ?|['’./-])[A-Za-z0-9]+)*")
 
 LIMITS = {
     "replacement_ratio": 0.005,
@@ -39,7 +40,7 @@ def text_quality(text: str) -> dict[str, Any]:
     body = re.sub(r"\s", "", text)
     n = len(body) or 1
     cjk = len(_CJK.findall(text))
-    words = _WORD.findall(text)
+    words = [w for w in _WORD.findall(text) if re.search("[A-Za-z]", w)]
     big5 = sum(1 for ch in text if ch in _BIG5_MOJIBAKE)
     spaced = sum(len(_CJK.findall(m.group(0))) for m in _SPACED_CJK.finditer(text))
     metrics = {

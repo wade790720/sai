@@ -16,6 +16,7 @@ refine can carry a list or table the model dropped into the draft as a copy.
 from __future__ import annotations
 
 import re
+from itertools import groupby
 from typing import Any
 
 LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")
@@ -180,6 +181,12 @@ def outline(segments: list[Any]) -> list[dict[str, Any]]:
             out.append({"text": str(heading), "segment_id": _field(seg, "id"), "page": _field(seg, "page")})
         last = heading
     return out
+
+
+def heading_runs(segments: list[Any]) -> list[tuple[Any, list[Any]]]:
+    """[(heading or None, its segments)] in order. A run ends where `heading` changes, so the same subheading in two
+    chapters is two runs; the runs that have a heading are the entries of `outline`."""
+    return [(heading, list(members)) for heading, members in groupby(segments, lambda s: _field(s, "heading") or None)]
 
 
 def skipped(segments: list[Any]) -> dict[str, Any] | None:
