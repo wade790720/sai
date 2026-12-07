@@ -874,7 +874,6 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     consolidated = False
     if claims or concepts:
         rows = item_rows(concepts, claims)
-        # The digest leaves out the random nonce, so a rerun finds the saved answer.
         answer = ask("consolidate", _digest(ITEMS_HEAD + rows),
                      CONSOLIDATE_SYSTEM, ITEMS_HEAD + fence("ITEMS", rows), CONSOLIDATE_OUTPUT_TOKENS)
         if answer is not None:

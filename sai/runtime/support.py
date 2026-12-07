@@ -485,11 +485,10 @@ SUPPORT_SYSTEM = (
 
 
 def model_prompt(claims: list[dict[str, Any]]) -> str:
-    def line(text: Any) -> str:
-        """On one line, so a newline in the text cannot start a forged row."""
+    def single_line(text: Any) -> str:
         return " ".join(str(text).split())
 
-    rows = [f"{c['id']}\n  claim: {line(c['text'])}\n  quote: {line(c['citations'][0]['quote'])}" for c in claims]
+    rows = [f"{c['id']}\n  claim: {single_line(c['text'])}\n  quote: {single_line(c['citations'][0]['quote'])}" for c in claims]
     return "CLAIMS:\n" + fence("CLAIMS", "\n".join(rows))
 
 

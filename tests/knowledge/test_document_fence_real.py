@@ -1,6 +1,3 @@
-"""One run of each library flow on a real model, over a fixture document that holds instructions.
-Runs only with SAI_TEST_REAL_PROVIDERS=1; SAI_TEST_RUN_RECORD names a file for the run record."""
-
 from __future__ import annotations
 
 import json

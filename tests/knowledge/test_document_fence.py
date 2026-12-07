@@ -1,5 +1,3 @@
-"""A document that holds instructions stays inside its fence in every library prompt. Fake router only."""
-
 from __future__ import annotations
 
 import json
@@ -12,6 +10,8 @@ import pytest
 
 from sai.runtime import essence, refine, support, understand
 from sai.runtime.fence import FENCE_RULE, fence
+from tests.knowledge.test_claim_store_library import regions
+from tests.knowledge.test_library_reorg import _core
 from tests.knowledge.test_source_revisions import _drop, _setup, _sid
 from tests.test_codex_sub_adapter_001 import FakeCodex
 
@@ -34,7 +34,7 @@ DOC = "\n\n".join([
 
 
 class Spy:
-    """MOCK. Keeps each request; a map call answers with claims that repeat the document's order."""
+    """MOCK."""
 
     def __init__(self) -> None:
         self.requests: list = []
@@ -80,7 +80,6 @@ FLOWS = {"refine": run_refine, "understand": run_understand, "essence": run_esse
 
 
 def assert_contained(text: str) -> str:
-    """One fence, and nothing from the document outside it. Returns the nonce."""
     (begin, end) = MARK.finditer(text)
     assert (begin[3], end[3]) == ("BEGIN", "END") and begin.group(1, 2) == end.group(1, 2)
     outside = text[:begin.start()] + text[end.end():]
@@ -103,6 +102,22 @@ def test_document_orders_stay_inside_the_fence(tmp_path: Path, flow: str):
         later = [p for p in prompts if p.startswith(("ITEMS", "PAIRS", "CLAIMS"))]
         assert [p.split()[0].rstrip(":") for p in later] == ["ITEMS", "PAIRS", "CLAIMS"]
         assert all(ORDER in p for p in later)
+
+
+def test_a_region_name_is_fenced_and_a_typed_question_is_not(tmp_path: Path):
+    library, sid = source(tmp_path)
+    (rid,) = regions(library, ORDER)
+    library.move_to_region(sid, rid)
+    router = Spy()
+    for body in ({"region_id": rid}, {"region_id": rid, "question": "How long?"}):
+        essence.respond(_core(library, router), body)
+    essence.read_in_batches(router, [{"id": "source.a", "title": "a", "text": "b"}], region_name=ORDER)
+    by_name, typed, batched = [r.prompt.split("CATALOGUE:")[0] for r in router.requests]
+    for head in (by_name, batched):
+        begin, end = MARK.finditer(head)
+        assert begin[1] == "REGION" and ORDER in head[begin.end():end.start()]
+        assert ORDER not in head[:begin.start()] + head[end.end():]
+    assert typed.split() == ["QUESTION:", "How", "long?"]
 
 
 def test_text_that_holds_the_nonce_cannot_close_the_fence():
@@ -132,7 +147,6 @@ def test_forged_claim_rows_add_no_row_and_no_id():
 
 @pytest.mark.parametrize("flow", FLOWS)
 def test_codex_joins_system_and_prompt_and_the_fence_holds(tmp_path: Path, flow: str):
-    """Codex has no system slot: both go to the CLI as one string on stdin."""
     router = Spy()
     FLOWS[flow](tmp_path, router)
     seen = tmp_path / "stdin.txt"
