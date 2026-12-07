@@ -30,7 +30,7 @@ def test_split_without_trailer_is_unchanged():
 
 
 def test_mix_without_citations_is_all_model():
-    assert source_mix([]) == {"total": 1, "parts": [{"kind": "model", "count": 1, "share": 1.0, "percent": 100}]}
+    assert source_mix([]) == {"total": 1, "parts": [{"kind": "model", "count": 1}]}
 
 
 def test_mix_counts_distinct_cited_sources_by_kind():
@@ -40,7 +40,6 @@ def test_mix_counts_distinct_cited_sources_by_kind():
     ])
     assert mix["total"] == 4
     assert [(p["kind"], p["count"]) for p in mix["parts"]] == [("library", 2), ("personal", 1), ("web", 1)]
-    assert sum(p["share"] for p in mix["parts"]) == pytest.approx(1.0, abs=0.01)
 
 
 def test_turn_stores_mix_and_follow_ups_and_old_messages_still_load(tmp_path, monkeypatch):
@@ -52,7 +51,7 @@ def test_turn_stores_mix_and_follow_ups_and_old_messages_still_load(tmp_path, mo
     assert plain.metadata["follow_ups"] == ["你是誰？", "你能做什麼？"]
     f = up(t.core.attachments, b"Alpha notes: the launch is in March.", "alpha.txt")
     cited = t.send("launch?", "March. [S1]", (f,))
-    assert cited.metadata["source_mix"]["parts"] == [{"kind": "personal", "count": 1, "share": 1.0, "percent": 100}]
+    assert cited.metadata["source_mix"]["parts"] == [{"kind": "personal", "count": 1}]
     assert "follow_ups" not in cited.metadata
     stored = t.core.conversations.list_messages(t.thread)
     assistants = [m for m in stored if m.role == "ASSISTANT"]

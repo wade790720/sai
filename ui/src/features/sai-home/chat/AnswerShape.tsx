@@ -13,11 +13,12 @@ export function AnswerShape({ message, onAsk }: { message: StreamMessage; onAsk?
       {mix && (
         <div className="sn-chat-mix" data-testid="source-mix">
           <div className="sn-chat-mix-bar" aria-hidden>
-            {mix.parts.map((p) => <i key={p.kind} className={`is-${p.kind}`} style={{ flexGrow: p.share }} />)}
+            {mix.parts.map((p) => <i key={p.kind} className={`is-${p.kind}`} style={{ flexGrow: p.count }} />)}
           </div>
           <ul className="sn-chat-mix-legend">
+            {mix.parts[0].kind !== 'model' && <li>{t('mix.cited')}</li>}
             {mix.parts.map((p) => (
-              <li key={p.kind}><i className={`is-${p.kind}`} aria-hidden />{t(`mix.${p.kind}`)} {p.percent}%</li>
+              <li key={p.kind}><i className={`is-${p.kind}`} aria-hidden />{t(`mix.${p.kind}`)}{p.kind === 'model' ? '' : ` ${p.count}`}</li>
             ))}
           </ul>
         </div>

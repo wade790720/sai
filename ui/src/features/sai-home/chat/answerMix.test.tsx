@@ -17,10 +17,13 @@ describe('answer shape', () => {
   })
 
   it('draws the runtime mix and the follow-ups', () => {
-    const mix = { total: 3, parts: [{ kind: 'library', count: 2, share: 0.667, percent: 67 }, { kind: 'web', count: 1, share: 0.333, percent: 33 }] }
+    // share and percent: messages saved earlier still carry them.
+    const mix = { total: 3, parts: [{ kind: 'library', count: 2, share: 0.667, percent: 67 }, { kind: 'web', count: 1 }] }
     const out = html({ source_mix: mix, follow_ups: ['下一步呢？'] }, () => undefined)
-    expect(out).toContain('mix.library 67%')
-    expect(out).toContain('mix.web 33%')
+    expect(out).toContain('mix.library 2')
+    expect(out).toContain('mix.web 1')
+    expect(out).toContain('mix.cited')
+    expect(out).not.toContain('%')
     expect(out).toContain('下一步呢？')
   })
 
@@ -29,7 +32,9 @@ describe('answer shape', () => {
   })
 
   it('says the answer rests on the model when nothing was cited', () => {
-    expect(html({ source_mix: { total: 1, parts: [{ kind: 'model', count: 1, share: 1, percent: 100 }] } })).toContain('mix.model 100%')
+    const out = html({ source_mix: { total: 1, parts: [{ kind: 'model', count: 1 }] } })
+    expect(out).toContain('mix.model</li>')
+    expect(out).not.toContain('mix.cited')
   })
 })
 
