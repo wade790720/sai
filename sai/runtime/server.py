@@ -26,6 +26,8 @@ from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+from sai import erase
+from sai.backup import require_runtime_stopped
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion.quality import is_low_quality
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -40,6 +42,7 @@ from sai.models.provider_keys import control_view, enabled_forced_by, list_key_s
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
+from sai.paths import get_data_dir
 from sai.cognition.candidates import RevisionConflict
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.runtime.capture import EXTENSION_ORIGIN, CaptureError
@@ -1965,6 +1968,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path == "/v1/first-run":
             self._json(200, _first_run_view(core))
             return
+        if path == "/v1/data/erase":
+            self._json(200, {"ok": True, "pending": erase.is_pending(get_data_dir())})
+            return
         if path == "/v1/settings/research-search":
             self._json(200, {"ok": True, **core.search_status()})
             return
@@ -2695,6 +2701,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._settings_not_saved(exc)
                 return
             self._json(200, {"ok": True, **core.reflex.status()})
+            return
+
+        if path == "/v1/data/erase":
+            if data.get("confirm") != erase.CONFIRM_VALUE:
+                self._json(400, {"ok": False, "error": "confirm_required"})
+                return
+            erase.request(get_data_dir(), self.server.server_address[1])
+            self._json(200, {"ok": True, "pending": True})
             return
 
         if path == "/v1/first-run":
@@ -3662,6 +3676,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/connectors/gdrive/"):
             self._gdrive_route("DELETE", path, {}, {})
             return
+        if path == "/v1/data/erase":
+            erase.cancel(get_data_dir())
+            self._json(200, {"ok": True, "pending": False})
+            return
         core = get_core()
 
         if path.startswith("/v1/library/refined/"):
@@ -3860,9 +3878,24 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def _erase_if_requested(port: int) -> None:
+    data_dir = get_data_dir()
+    if not erase.is_pending(data_dir):
+        return
+    for owner in (port, erase.requested_by(data_dir)):
+        require_runtime_stopped(owner)
+    try:
+        erase.run_pending(data_dir)
+    except OSError as exc:
+        raise SystemExit(f"STOPPED: could not delete {exc.filename}: {exc.strerror}. Close the program that uses it, "
+                         f"then start Sai again to finish deleting your data.") from exc
+    print("All data was deleted, as requested in Settings.")
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
+    _erase_if_requested(port)
     _CORE = _build_core(prefer_mock)
     # WORLD-001E.2: serve() builds _CORE itself, so it starts the CognitionWorker as get_core() does.
     _CORE.cognition_worker.start()
@@ -3891,7 +3924,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "POST /v1/world/domains/{id}/name-suggestions  "
         "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
-        "GET /v1/world/reset/snapshots  "
+        "GET /v1/world/reset/snapshots  GET|POST|DELETE /v1/data/erase  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
         "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
         "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "

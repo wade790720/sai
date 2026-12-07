@@ -210,6 +210,18 @@
     "title": "Settings",
     "replay": "Show first-run setup again"
   },
+  "erase": {
+    "title": "Delete all data",
+    "lead": "Deletes all Sai data on this computer: chats, the Archive, the star map, personal context, settings and usage records. Sai deletes it the next time it opens, and you can cancel until then. Deleted data cannot be recovered.",
+    "kept": "Not deleted: backups you made, the exported Archive folder, model keys and the Google Drive connection.",
+    "phrase": "delete all data",
+    "typeLabel": "Type \"{{phrase}}\" to confirm",
+    "confirm": "Schedule deletion",
+    "failed": "That did not work. Try again.",
+    "pendingTitle": "All data is set to be deleted",
+    "pendingLead": "Close Sai and open it again to delete the data. To keep it, cancel before you close Sai.",
+    "cancel": "Cancel and keep my data"
+  },
   "archive": {
     "title": "Archive folder",
     "lead": "When on, Sai writes originals one way into this folder. The default is your Documents folder. Changes in the folder are not read back.",

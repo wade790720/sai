@@ -24,7 +24,7 @@
     "status": "IMPLEMENTED + ENGINEERING VERIFIED on branch sai-330 (PR open, not merged; Owner acceptance pending). ADR-119, SPEC 0.44 about_you.",
     "behavior": "「Sai 眼中的你」 is 「關於你」 with two tabs: 「Sai 認識的你」 (default, unchanged) and 「你認識的你」, one Markdown page per tenant written in a Tiptap editor (MIT, one component file). Append-only rows with schema_version and tenant_id; base version, 409 on a stale one; unchanged text writes nothing; 20,000-character cap; autosave after 5 s, on blur and on leaving, and a leave prompt while text is unsaved; a paragraph starting with a block marker is saved escaped. Chat turns read the sections that share words with the question (Personal Context word overlap; 1,500 characters as rendered) between explicit markers, as the user's data that can be wrong, while the switch 回答時參考這一頁 is on (default on); the reply's used line names the sections. In backup and in the Personal World reset.",
     "tests": "tests/test_about_you_330.py 24 passed (after the review round); vitest MarkdownEditor, AboutYouNote, AboutYouView, usedAboutYou; Testing Guide steps 1-7 driven in the built-in browser against an isolated runtime (:8841, MOCK provider), docs/reports/2026-11-10-sai-330/",
-    "open": "No export of personal data exists; no real full delete (only the Personal World reset); ROADMAP node not updated (protected path); handbook 02-how-sai-works is the architect's."
+    "open": "No export of personal data exists; ROADMAP node not updated (protected path); handbook 02-how-sai-works is the architect's."
   },
   "portrait": {
     "task": "SAI-331 「Sai 認識的你」 written by Sai",

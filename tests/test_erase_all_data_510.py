@@ -1,0 +1,143 @@
+"""SAI-510: delete all data. Temp folders only; never the real data/."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import stat
+import subprocess
+import threading
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from sai import backup, erase
+from sai.runtime import server as srv
+from sai.runtime.core import SaiCore
+
+pytestmark = pytest.mark.quick
+
+
+def _write(path: Path, text: str = "x") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _files(root: Path) -> set[str]:
+    return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch) -> Path:
+    root = tmp_path / "root"
+    for rel in ("conversations/messages.jsonl", "conversations/.gitkeep", "context/items.jsonl", "settings/providers.json",
+                "knowledge/workspace/b.yaml", "knowledge/examples/e.yaml", "knowledge/fixtures/f.md",
+                "dev/executions.jsonl", "world_snapshots/s1/context_items.jsonl", "new_store_of_tomorrow/rows.jsonl",
+                "knowledge/staging/.gitkeep", "knowledge/staging/col_1/extraction/.gitkeep"):
+        _write(root / "data" / rel)
+    _write(root / "data.before-restore-20261101-000000" / "context" / "items.jsonl")
+    _write(root / "data.before-restore-20261101-000000" / "context" / ".gitkeep")
+    _write(root / ".env.local", "KEY=1")
+    monkeypatch.setenv("SAI_ROOT", str(root))
+    return root
+
+
+def test_nothing_is_deleted_without_a_request(root):
+    before = _files(root)
+    assert erase.run_pending(root / "data") is False
+    assert _files(root) == before
+
+
+def test_a_request_deletes_every_store_old_copies_and_snapshots(root):
+    locked = root / "data" / "context" / "items.jsonl"
+    os.chmod(locked, stat.S_IREAD)
+    erase.request(root / "data")
+    assert erase.run_pending(root / "data") is True
+    assert _files(root) == {".env.local", "data/conversations/.gitkeep", "data/dev/executions.jsonl",
+                            "data/knowledge/examples/e.yaml", "data/knowledge/fixtures/f.md",
+                            "data/knowledge/staging/.gitkeep"}
+    assert not (root / "data/knowledge/staging/col_1").exists()
+    assert not (root / "data.before-restore-20261101-000000").exists()
+
+
+def test_a_linked_folder_is_unlinked_and_its_target_kept(root, tmp_path):
+    target = _write(tmp_path / "elsewhere" / "mine.txt").parent
+    link = root / "data" / "attachments"
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+    erase.request(root / "data")
+    erase.run_pending(root / "data")
+    assert not os.path.lexists(link) and (target / "mine.txt").exists()
+
+
+def test_a_failed_delete_stops_the_start_and_the_next_start_finishes(root, monkeypatch):
+    erase.request(root / "data")
+    real = Path.unlink
+
+    def refuse(self, *a, **kw):
+        if self.name == "messages.jsonl":
+            raise OSError(13, "in use", str(self))
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    with pytest.raises(SystemExit, match="messages.jsonl"):
+        srv._erase_if_requested(1)
+    assert erase.is_pending(root / "data")
+    monkeypatch.setattr(Path, "unlink", real)
+    srv._erase_if_requested(1)
+    assert not erase.is_pending(root / "data") and not (root / "data/conversations/messages.jsonl").exists()
+
+
+def test_a_second_start_does_not_delete_under_a_running_sai(root):
+    erase.request(root / "data")
+    with socket.create_server(("127.0.0.1", 0)) as live:
+        with pytest.raises(SystemExit, match="Stop Sai first"):
+            srv._erase_if_requested(live.getsockname()[1])
+        erase.request(root / "data", live.getsockname()[1])
+        with pytest.raises(SystemExit, match="Stop Sai first"):
+            srv._erase_if_requested(1)
+    assert (root / "data/conversations/messages.jsonl").exists()
+
+
+def test_a_backup_never_carries_the_request_and_a_restore_drops_it(root, tmp_path):
+    erase.request(root / "data")
+    made = backup.create_backup(root / "data", tmp_path / "backups", ports=())
+    assert not [f for f in backup.read_manifest(made.path)["files"] if "erase" in f["path"]]
+    backup.restore_backup(made.path, data_dir=root / "data", replace_live=True, ports=())
+    assert not erase.is_pending(root / "data")
+
+
+def _call(base: str, method: str, body: dict | None = None, origin: str = "http://localhost:5173") -> tuple[int, dict]:
+    req = urllib.request.Request(f"{base}/v1/data/erase", method=method, data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "Origin": origin})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read())
+
+
+def test_the_route_needs_the_confirmation_and_can_be_cancelled(root, monkeypatch):
+    monkeypatch.setattr(srv, "_CORE", SaiCore(prefer_mock=True, development_mode=False))
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        assert _call(base, "POST", {})[0] == 400
+        assert _call(base, "POST", {"confirm": "ERASE_ALL"}, origin="https://evil.example")[0] == 403
+        assert _call(base, "GET")[1]["pending"] is False
+        assert _call(base, "POST", {"confirm": "ERASE_ALL"}) == (200, {"ok": True, "pending": True})
+        assert _call(base, "GET")[1]["pending"] is True
+        assert (root / "data/conversations/messages.jsonl").exists()
+        assert _call(base, "DELETE") == (200, {"ok": True, "pending": False})
+        assert not erase.is_pending(root / "data")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

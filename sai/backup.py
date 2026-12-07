@@ -33,6 +33,8 @@ from typing import Iterable, Optional
 
 import yaml
 
+from sai import erase
+
 MANIFEST = "manifest.json"
 FORMAT = "sai-backup/1"
 PREFIX = "sai-data-"
@@ -271,6 +273,8 @@ def restore_backup(archive: Path, *, to: Optional[Path] = None, data_dir: Option
             target.rename(target.with_name(f"{target.name}.before-restore-{stamp}"))
         elif target.exists():
             target.rmdir()
+        if replace_live:
+            erase.cancel(target)  # else the next start deletes what was just restored
         shutil.move(str(staging), str(target))
     finally:
         if staging.exists():

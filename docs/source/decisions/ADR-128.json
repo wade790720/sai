@@ -1,0 +1,31 @@
+{
+  "id": "ADR-128",
+  "title": "Settings can delete all data; the next start does it",
+  "status": "accepted",
+  "date": "2026-12-07",
+  "spec_version": "0.58",
+  "area": "runtime",
+  "context": "SAI-510. An acceptance run on a copy of the Owner's data found no way to delete everything Sai keeps. The only delete was the Personal World reset (ADR-039), which covers part of the data, has no control in the interface and keeps a snapshot. The Owner asked for this gap to be fixed on 2026-12-07. A running runtime keeps rows in memory and writes them back, so deleting files under it would leave some of them behind.",
+  "decision": "(1) Settings has 「刪除全部資料」. The person types the phrase 「刪除全部資料」 to confirm. The request deletes nothing: it writes the marker data.erase-pending beside data/. (2) While the marker exists, the interface shows one page that says so and offers to cancel. Cancelling removes the marker. (3) The next start deletes before it opens any store. It refuses, and deletes nothing, while a process listens on its own port or on the port of the runtime that took the request. If a file cannot be deleted, the start stops and names it; the marker goes last, so the next start finishes the work. (4) Everything under data/ is deleted, also stores added later, with the Personal World snapshots and the data.before-restore-* folders. Kept: data/dev, knowledge/examples, knowledge/fixtures and the checkout's .gitkeep files, which are not the person's data. A symlink or junction is removed and its target is kept. (5) Not deleted: backups outside the repository, an exported Archive folder, model keys and the Google Drive token in .env.local, and settings the browser stores. The page names the backups, the exported folder, the keys and the Drive connection. (6) Restoring a backup over the live data cancels a pending request. A backup never contains the marker. (7) The delete covers every Workspace in data/, because one person uses this computer's data today. A cloud store (ADR-118) needs its own delete.",
+  "consequences": [
+    "SPEC 0.58: persistence.erase_all",
+    "Routes: GET, POST and DELETE /v1/data/erase; POST needs confirm ERASE_ALL",
+    "ADR-119 point 7 and its consequence no longer say that no full delete exists. Export of personal data still does not exist",
+    "The Personal World reset stays as it is"
+  ],
+  "checked_against": [
+    "ADR-039",
+    "ADR-052",
+    "ADR-062",
+    "ADR-103",
+    "ADR-111",
+    "ADR-118",
+    "ADR-119",
+    "ADR-120",
+    "ADR-127"
+  ],
+  "replaces": [
+    "ADR-119 point 7 (no full delete exists): amended"
+  ],
+  "acceptance_note": "The Owner asked for the missing delete. The details (delete at the next start, what is kept) were chosen by the executor and are for the Owner to accept in the pull request."
+}
