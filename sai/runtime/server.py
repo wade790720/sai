@@ -300,7 +300,7 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
     candidates = 0
     last_growth = None
     try:
-        candidates = len(growth.list_candidates())
+        candidates = len(growth.list_candidates(limit=100_000))
         recent = growth.recent_events(1)
         last_growth = (recent[0].get("recorded_at") if recent else None)
     except Exception:
@@ -2399,7 +2399,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "growth": {"enabled": core.growth.enabled,
                                "conversation_enabled": core.growth.conversation_enabled},
                     "totals": core.growth.totals(),
-                    "candidates": core.growth.list_knowledge_nodes(limit=200),
+                    "candidates": core.growth.list_knowledge_nodes(),
                 },
             )
             return
