@@ -1,10 +1,11 @@
-"""Rearrange one source into a refined document (refine/3). Mock router only; no model is called."""
+"""Rearrange one source into a refined document. Mock router only; no model is called."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -126,7 +127,7 @@ def test_long_document_reads_every_window_and_stores_answers(tmp_path: Path):
     library, _service, sid = _source(tmp_path, LONG)
     router = Router()
     preview = refine.preview(library, router, ("mock", "mock-a"), sid)
-    assert preview["windows"] >= 2 and preview["calls"] == preview["windows"] + refine.SPARE_CALLS
+    assert preview["windows"] >= 2 and preview["calls"] == preview["windows"] + refine.MAX_EXTRA_CALLS_PER_RUN
     result = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert result["ok"]
     answers = [r for r in refine._rows(library) if r.get("type") == "answer" and not r.get("bad")]
@@ -263,7 +264,7 @@ def test_gate_skips_a_finished_document_without_any_model_call(tmp_path: Path):
     router = NoCallRouter()
     shown = refine.preview(library, router, ("mock", "mock-a"), sid)
     assert shown["mode"] == "skipped" and shown["calls"] == 0 and shown["ok"]
-    assert shown["override_calls"] == shown["windows"] + refine.SPARE_CALLS
+    assert shown["override_calls"] == shown["windows"] + refine.MAX_EXTRA_CALLS_PER_RUN
     assert shown["rule"]["headings"] >= 3 and shown["rule"]["min_headings"] == 3
     segs = {s["id"]: s for s in library.segments(sid)}
     assert shown["outline"] and all(segs[o["segment_id"]]["heading"] == o["text"] for o in shown["outline"])
@@ -280,7 +281,7 @@ def test_override_runs_refine_with_the_normal_call_count(tmp_path: Path):
     library, sid = _fixture(tmp_path, "finished_guide.md")
     router = Router(omit_last=False)
     shown = refine.preview(library, router, ("mock", "mock-a"), sid, override=True)
-    assert shown["mode"] == "rebuild" and shown["calls"] == shown["windows"] + refine.SPARE_CALLS
+    assert shown["mode"] == "rebuild" and shown["calls"] == shown["windows"] + refine.MAX_EXTRA_CALLS_PER_RUN
     body = _override(library, router, sid)
     del body["consent"]["override"]
     assert refine.respond(library, router, ("mock", "mock-a"), sid, body)["mode"] == "skipped"
@@ -464,38 +465,94 @@ def _para(segment_id: str, quote: str, text: str | None = None) -> dict:
     return {"kind": "paragraph", **_cited_text(segment_id, quote, text)}
 
 
-#: Two chapters with the same two subheadings.
-BOOK = [{"id": f"segment.{n:04d}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
+TWO_CHAPTERS_SAME_SUBHEADINGS = [{"id": f"segment.{n:04d}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
     ("第一章", "第一章"), ("摘要", "麵糰要先冷藏過夜再整形。"), ("練習", "練習前把烤箱預熱完成。"),
     ("第二章", "第二章"), ("摘要", "咖啡豆磨好以後立刻沖煮。"), ("練習", "- 量好咖啡粉的重量\n- 把濾紙先用熱水沖過"),
 ], start=1)]
-BY_ID = {s["id"]: s for s in BOOK}
+BY_ID = {s["id"]: s for s in TWO_CHAPTERS_SAME_SUBHEADINGS}
 
 
 def _draft(sections: list[tuple[str, list[dict]]]) -> list[tuple[str | None, set[str]]]:
     parsed = refine.parse_window(_answer(sections), {"segment_ids": list(BY_ID)}, BY_ID)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), BOOK, BY_ID)
+    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), TWO_CHAPTERS_SAME_SUBHEADINGS, BY_ID)
     return [(s["heading"], {sid for b in s["blocks"] for sid in refine._cited(b)}) for s in kept]
 
 
 def test_same_named_headings_keep_their_own_text():
     chapters = [("第一章", set()), ("摘要", {"segment.0002"}), ("練習", {"segment.0003"}),
                 ("第二章", set()), ("摘要", {"segment.0005"}), ("練習", {"segment.0006"})]
-    first, second = _para("segment.0002", BOOK[1]["text"]), _para("segment.0005", BOOK[4]["text"])
+    first, second = _para("segment.0002", TWO_CHAPTERS_SAME_SUBHEADINGS[1]["text"]), _para("segment.0005", TWO_CHAPTERS_SAME_SUBHEADINGS[4]["text"])
     assert _draft([("摘要", [first, second])]) == chapters
     assert _draft([("摘要", [second])]) == chapters
 
 
 def test_a_section_under_a_source_heading_gives_back_a_block_of_another_chapter():
-    editor = [(f"主題{c}", [_para("segment.0003", BOOK[2]["text"])]) for c in "甲乙丙丁戊己"]
-    got = _draft([("摘要", [_para("segment.0002", BOOK[1]["text"]), _para("segment.0005", BOOK[4]["text"])]), *editor])
+    editor = [(f"主題{c}", [_para("segment.0003", TWO_CHAPTERS_SAME_SUBHEADINGS[2]["text"])]) for c in "甲乙丙丁戊己"]
+    got = _draft([("摘要", [_para("segment.0002", TWO_CHAPTERS_SAME_SUBHEADINGS[1]["text"]), _para("segment.0005", TWO_CHAPTERS_SAME_SUBHEADINGS[4]["text"])]), *editor])
     assert got[:2] == [("摘要", {"segment.0002"}), ("摘要", {"segment.0005"})]
     assert ("練習", {"segment.0006"}) in got, "the dropped list goes into a section of its own chapter"
 
 
+FOUR = [{"id": f"s{n}", "heading": f"{c}章", "text": f"{c}章的內容說明{what}。"}
+        for n, (c, what) in enumerate([("甲", "麵粉"), ("乙", "砂糖"), ("丙", "奶油"), ("丁", "雞蛋")])]
+
+
+@pytest.mark.parametrize("written, order", [
+    ([("甲章", [0, 3]), ("乙章", [1]), ("丙章", [2]), ("丁章", [3])], ["甲章", "乙章", "丙章", "丁章"]),
+    ([("甲章", [0, 3]), ("乙章", [1]), ("丙章", [2]), ("丁的補充", [3])], ["甲章", "乙章", "丙章", "丁的補充", "丁章"]),
+    ([("丁章", [3]), ("乙章", [1]), ("丙章", [2]), ("甲章", [0])], ["甲章", "乙章", "丙章", "丁章"]),
+    ([("概覽", [2, 0]), ("甲章", [0]), ("乙章", [1]), ("丙的重點", [2]), ("乙的重點", [1]), ("丙章", [2]), ("丁章", [3]), ("總結", [0])],
+     ["概覽", "甲章", "乙章", "丙的重點", "乙的重點", "丙章", "丁章", "總結"]),
+    ([("丁章", [3]), ("丁的重點", [3]), ("甲的導讀", [0]), ("甲章", [0]), ("乙章", [1]), ("丙章", [2])],
+     ["甲的導讀", "甲章", "乙章", "丙章", "丁章", "丁的重點"]),
+])
+def test_chapters_stay_in_source_order_and_editor_sections_beside_them(written, order):
+    by_id = {s["id"]: s for s in FOUR}
+    answer = _answer([(heading, [_para(f"s{n}", FOUR[n]["text"]) for n in cited]) for heading, cited in written])
+    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
+    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), FOUR, by_id)
+    assert [s["heading"] for s in kept] == order
+    assert all(refine._cited(b) == {f"s{s['run']}"} for s in kept if "run" in s for b in s["blocks"])
+
+
+def test_a_copied_list_goes_beside_the_nearest_segment_of_its_run():
+    texts = ["第一段說明麵粉。", "第二段說明砂糖。", "第三段說明奶油。", "- 量好麵粉\n- 加入砂糖", "第五段說明雞蛋。"]
+    segs = [{"id": f"s{n}", "heading": "備料", "text": text} for n, text in enumerate(texts)]
+    by_id = {s["id"]: s for s in segs}
+    answer = _answer([("開頭", [_para("s0", texts[0])]), ("結尾", [_para("s4", texts[4])])])
+    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
+    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), [*segs, {"heading": "備料", "text": texts[3]}], by_id)
+    assert [(s["heading"], [b["kind"] for b in s["blocks"]]) for s in kept] == [
+        ("開頭", ["paragraph"]), ("結尾", ["paragraph", "list"])]
+
+
+def test_a_chapter_made_for_a_copied_list_stands_before_later_chapters():
+    segs = [*FOUR[:1], {"id": "s1", "heading": "乙章", "text": "- 量好麵粉\n- 加入砂糖"}, *FOUR[2:]]
+    by_id = {s["id"]: s for s in segs}
+    written = [("甲章", 0), ("丙章", 2), ("丁章", 3), ("總結", 0)]
+    answer = _answer([(heading, [_para(f"s{n}", segs[n]["text"])]) for heading, n in written])
+    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
+    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    assert [s["heading"] for s in kept] == ["甲章", "乙章", "丙章", "丁章", "總結"]
+
+
+def test_a_footnote_mark_of_the_source_is_kept_and_is_no_figure():
+    segs = {"s1": {"id": "s1", "text": "The method improves 4 tasks by a wide margin [3]. Set x = rows[0] + 5, then stop."}}
+
+    def unit(text: str, quote: str) -> tuple[str, str]:
+        answer = _answer([("x", [_para("s1", quote, text)])])
+        block = refine.parse_window(answer, {"segment_ids": ["s1"]}, segs)["sections"][0]["blocks"][0]
+        return block["text"], block["label"]
+
+    reworded = "The method widely improves 4 tasks [3]."
+    assert unit(reworded, "improves 4 tasks by a wide margin") == (reworded, "SUPPORTED")
+    assert unit("The method improves 7 tasks [3].", "improves 4 tasks by a wide margin")[1] == "INSUFFICIENT"
+    assert unit("Set x = rows[0] + 5, then stop.", "Set x = rows") == ("Set x = rows[0] + 5, then stop.", "SUPPORTED")
+
+
 def test_a_block_that_cites_two_chapters_goes_where_most_of_its_citations_are():
     def home(*sids: str) -> int | None:
-        return refine._home({"kind": "paragraph", "citations": [{"segment_id": s} for s in sids]},
+        return refine._most_cited_run({"kind": "paragraph", "citations": [{"segment_id": s} for s in sids]},
                             {"segment.0002": 1, "segment.0005": 4, "segment.0006": 5})
 
     assert home("segment.0005", "segment.0005", "segment.0002") == 4
@@ -538,19 +595,21 @@ def test_text_to_copy_keeps_its_line_breaks_and_brackets():
 
 def test_key_points_are_spread_over_the_whole_document():
     windows = [[{"text": str(n), "label": "SUPPORTED"}] for n in range(17)]
-    assert [p["text"] for p in refine._pick_points(windows)] == ["0", "4", "8", "12", "16"]
+    assert [p["text"] for p in refine._pick_points_across_windows(windows)] == ["0", "4", "8", "12", "16"]
     windows[4][0]["label"] = "INSUFFICIENT"
-    assert [p["text"] for p in refine._pick_points(windows)] == ["0", "5", "9", "12", "16"]
+    assert [p["text"] for p in refine._pick_points_across_windows(windows)] == ["0", "5", "9", "12", "16"]
 
 
 class LosesCalls(Router):
-    """MOCK behind the real ModelRouter. The parts in `lose` time out, each as many times as listed."""
+    """MOCK behind the real ModelRouter. A part fails with `code` as many times as `failures_by_part` lists."""
 
     name, model = "qwen", "qwen-a"
 
-    def __init__(self, lose: dict[int, int], code: str = "TIMEOUT", prose: bool = False) -> None:
+    def __init__(self, failures_by_part: dict[int, int], code: str = "TIMEOUT", prose: bool = False,
+                 retry_after_s: float | None = None) -> None:
         super().__init__()
-        self.lose, self.code, self.prose = dict(lose), code, prose
+        self.metadata = {} if retry_after_s is None else {"retry_after_s": retry_after_s}
+        self.failures_by_part, self.code, self.prose = dict(failures_by_part), code, prose
         self.asked: list[int] = []
 
     def available(self) -> bool:
@@ -561,9 +620,10 @@ class LosesCalls(Router):
     def generate_request(self, request, **kw):
         part = int(re.search(r"PART (\d+) OF", request.prompt).group(1)) - 1
         self.asked.append(part)
-        if self.lose.get(part, 0) > 0:
-            self.lose[part] -= 1
-            return ModelResponse(text="", provider="qwen", model="qwen-a", status="error", error="lost", error_code=self.code)
+        if self.failures_by_part.get(part, 0) > 0:
+            self.failures_by_part[part] -= 1
+            return ModelResponse(text="", provider="qwen", model="qwen-a", status="error", error="lost", error_code=self.code,
+                                 metadata=dict(self.metadata))
         text = "prose" if self.prose else json.dumps(self.answer(request.prompt))
         return ModelResponse(text=text, provider="qwen", model="qwen-a", status="ok", latency_ms=1.0)
 
@@ -582,28 +642,89 @@ def _lossy(tmp_path: Path, text: str = LONG, **kw):
 
 @pytest.mark.parametrize("code", ["TIMEOUT", "RATE_LIMITED", "NETWORK", "PROVIDER_ERROR"])
 def test_one_lost_call_does_not_fail_the_other_windows_and_is_sent_once_more(tmp_path: Path, code: str):
-    got, spy, router = _lossy(tmp_path, lose={0: 1}, code=code)
+    got, spy, router = _lossy(tmp_path, failures_by_part={0: 1}, code=code)
     windows = got["counts"]["windows"]
     assert got["status"] == "SUCCEEDED" and spy.asked == [*range(windows), 0]
     assert router.route_refusal("qwen", "qwen-a") is None
 
 
 def test_a_window_that_stays_lost_leaves_the_others_and_the_next_document(tmp_path: Path):
-    got, spy, router = _lossy(tmp_path, lose={0: 9})
+    got, spy, router = _lossy(tmp_path, failures_by_part={0: 9})
     assert got["status"] == "PARTIAL" and got["windows_failed"] == [0]
     assert spy.asked == [*range(got["counts"]["windows"]), 0]
     assert router.active_answer_route(chain=True, task_type="library")["provider"] == "qwen"
 
 
+def _next_document(tmp_path: Path, spy: LosesCalls, router: ModelRouter, text: str = LONG) -> dict:
+    spy.asked.clear()
+    library, _service, sid = _source(tmp_path / "next", text)
+    return refine.extract(library, router, sid, provider="qwen", models=["qwen-a"])
+
+
+def test_a_lost_last_window_leaves_the_route_and_the_next_document(tmp_path: Path):
+    got, spy, router = _lossy(tmp_path, failures_by_part={})
+    last = got["counts"]["windows"] - 1
+    spy.failures_by_part = {last: 2}
+    got = _next_document(tmp_path / "a", spy, router)
+    assert got["windows_failed"] == [last] and spy.asked == [*range(last + 1), last]
+    assert router.active_answer_route(chain=True, task_type="library")["provider"] == "qwen"
+    assert _next_document(tmp_path / "b", spy, router)["status"] == "SUCCEEDED"
+
+
+def test_a_one_window_document_lost_twice_cools_the_route(tmp_path: Path):
+    got, spy, router = _lossy(tmp_path, SHORT, failures_by_part={0: 9})
+    assert got["status"] == "FAILED" and spy.asked == [0, 0]
+    assert router.route_refusal("qwen", "qwen-a") == "TIMEOUT"
+
+
+def test_a_provider_that_dies_during_a_run_stops_after_two_lost_calls(tmp_path: Path):
+    got, spy, router = _lossy(tmp_path, LONG * 2, failures_by_part={n: 9 for n in range(1, 50)})
+    assert got["counts"]["windows"] > 3 and spy.asked == [0, 1, 2]
+    assert router.route_refusal("qwen", "qwen-a") == "TIMEOUT"
+
+
+def test_an_old_failure_is_not_the_first_of_two(tmp_path: Path):
+    _got, spy, router = _lossy(tmp_path, failures_by_part={})
+    now = [time.time()]
+    router.health._clock = lambda: now[0]
+    router.health.record_failure("qwen", "qwen-a", code="TIMEOUT")
+    now[0] += 86400
+    spy.failures_by_part = {0: 1}
+    assert _next_document(tmp_path, spy, router)["status"] == "SUCCEEDED"
+
+
+def test_a_lost_refine_call_does_not_lengthen_a_chat_cooldown(tmp_path: Path):
+    _got, spy, router = _lossy(tmp_path, failures_by_part={})
+    last = _got["counts"]["windows"] - 1
+    spy.failures_by_part = {last: 2}
+    _next_document(tmp_path, spy, router)
+    now = time.time()
+    router.health._clock = lambda: now
+    router.health.record_failure("qwen", "qwen-a", code="NETWORK")
+    assert router.health.get("qwen", "qwen-a").cooldown_until == now + 15
+
+
+@pytest.mark.parametrize("failures, status, sent", [({0: 1}, "SUCCEEDED", None), ({n: 9 for n in range(50)}, "FAILED", [0, 1])])
+def test_a_rate_limit_waits_its_retry_after_once(tmp_path: Path, monkeypatch, failures, status, sent):
+    now, slept = [time.time()], []
+    monkeypatch.setattr(refine.time, "sleep", lambda s: (slept.append(s), now.__setitem__(0, now[0] + s)))
+    _got, spy, router = _lossy(tmp_path, failures_by_part={})
+    router.health._clock = lambda: now[0]
+    spy.failures_by_part, spy.code, spy.metadata = dict(failures), "RATE_LIMITED", {"retry_after_s": 40.0}
+    got = _next_document(tmp_path, spy, router)
+    assert got["status"] == status and slept == [41.0]
+    assert spy.asked == (sent or [*range(got["counts"]["windows"]), 0])
+
+
 def test_a_dead_provider_stops_after_two_lost_calls(tmp_path: Path):
-    got, spy, router = _lossy(tmp_path, lose={n: 9 for n in range(50)})
+    got, spy, router = _lossy(tmp_path, failures_by_part={n: 9 for n in range(50)})
     assert got["status"] == "FAILED" and spy.asked == [0, 1]
     assert router.route_refusal("qwen", "qwen-a") == "TIMEOUT"
 
 
 def test_not_json_retries_stay_inside_the_consented_calls(tmp_path: Path):
-    got, spy, _router = _lossy(tmp_path, lose={}, prose=True)
-    assert got["status"] == "FAILED" and len(spy.asked) == got["counts"]["windows"] + refine.SPARE_CALLS
+    got, spy, _router = _lossy(tmp_path, failures_by_part={}, prose=True)
+    assert got["status"] == "FAILED" and len(spy.asked) == got["counts"]["windows"] + refine.MAX_EXTRA_CALLS_PER_RUN
 
 
 def test_a_refine2_model_draft_is_stale_and_a_refine2_as_is_draft_is_not(tmp_path: Path):

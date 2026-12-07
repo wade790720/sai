@@ -67,7 +67,7 @@ inconsistency retention standalone questioned maintenance
 conceptual scorecard latency""".split())
 
 
-#: Unicode gives 什 the value 10. Modern text writes it in 什麼, never as a number.
+#: Unicode gives 什 the value 10. Modern text writes it in 什麼, almost never as a number.
 _NOT_NUMERALS = frozenset("什")
 
 

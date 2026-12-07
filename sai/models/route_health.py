@@ -33,8 +33,9 @@ _BLOCKING = {
     E.QUOTA_EXHAUSTED.value: 30 * 60,
     E.INVALID_MODEL.value: 60 * 60,
 }
+MAX_RATE_LIMIT_WAIT_S = 300
 _TRANSIENT = {
-    E.RATE_LIMITED.value: (20, 300),
+    E.RATE_LIMITED.value: (20, MAX_RATE_LIMIT_WAIT_S),
     E.NETWORK.value: (15, 120),
     E.PROVIDER_ERROR.value: (15, 120),
     E.UNKNOWN.value: (15, 120),
@@ -101,6 +102,35 @@ class RouteState:
         d["health"] = self.health(now)
         d["last_error_category"] = error_category(self.last_error_code)
         return d
+
+
+class LostCalls:
+    """Decides when a passing failure of one refine run cools its model.
+
+    - The first lost call in a row of a model does not cool it. The second does.
+    - A resend never does once the run has had an answer: the route works, that one window is slow.
+    - A rate limit that names a Retry-After always does.
+
+    The count belongs to the run, so an old failure or another caller's failure is never part of it."""
+
+    def __init__(self) -> None:
+        self.resending = False
+        self._answered = False
+        self._lost: set[str] = set()
+
+    def answered(self, model: str) -> None:
+        self._answered = True
+        self._lost.discard(model)
+
+    def cools(self, model: str, *, retry_after: bool) -> bool:
+        if retry_after:
+            self._lost.add(model)
+            return True
+        if self.resending and self._answered:
+            return False
+        second = model in self._lost
+        self._lost.add(model)
+        return second
 
 
 class RouteHealth:
@@ -180,18 +210,11 @@ class RouteHealth:
         message: Optional[str] = None,
         latency_ms: Optional[float] = None,
         retry_after_s: Optional[float] = None,
-        forgive_first: bool = False,
     ) -> None:
-        """`forgive_first`: one passing failure is only counted. The next one in a row, from any
-        caller, cools the route as usual, so a dead provider still stops after two."""
         if code == E.NOT_CONFIGURED.value:
             return
         with self._lock:
             s = self._get(provider, model)
-            if forgive_first and s.consecutive_failures == 0 and code in PASSING_FAILURES:
-                s.consecutive_failures = 1
-                self._save()
-                return
             now = self._clock()
             s.last_failure_at = s.last_checked_at = now
             s.last_latency_ms = latency_ms

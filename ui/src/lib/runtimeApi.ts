@@ -509,7 +509,7 @@ export async function runtimeLibraryRefine(id: string, preview: RefinePreview, o
     chain: preview.chain,
     scope: preview.scope,
     windows: preview.windows,
-    calls: override ? preview.override_calls ?? preview.windows : preview.calls,
+    calls: override ? preview.override_calls ?? preview.calls : preview.calls,
     sources: preview.sources,
     ...(override ? { override: true } : {}),
   }

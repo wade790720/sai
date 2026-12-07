@@ -173,8 +173,9 @@ class ModelRouter:
         LIB-LIBRARY-TIMEOUT-001: library purposes use `library_call_timeout_seconds`,
         `library_reorg_names` uses `library_naming_call_timeout_seconds`,
         `knowledge_extraction` uses `growth_call_timeout_seconds` and `domain_report`
-        uses `domain_report_call_timeout_seconds`; `library_refine` uses `refine_call_timeout_seconds`. Chat and Settings「測試連線」keep
-        each provider's own timeout_seconds.
+        uses `domain_report_call_timeout_seconds`; `library_refine` uses
+        `refine_call_timeout_seconds`. Chat and Settings「測試連線」keep each provider's own
+        timeout_seconds.
         """
         from sai.models.provider_chain import routing_task_type
 
@@ -894,8 +895,11 @@ class ModelRouter:
                 rmeta = result.metadata or {}
                 self._log_call(name, model_name, result, ok, task_type, request,
                                wall_ms=(time.perf_counter() - call_started) * 1000)
+                lost_calls = (request.metadata or {}).get("lost_calls")
                 if ok:
                     self._record_success(name, model_name, result)
+                    if lost_calls is not None:
+                        lost_calls.answered(model_name)
                     self.last_success = {
                         "provider": name,
                         "model": model_name,
@@ -906,10 +910,14 @@ class ModelRouter:
                 else:
                     # The naming call is far heavier than the batches after it: its passing failure must not cool
                     # down the model they need.
-                    passing_naming_failure = task_type == "library_reorg_names" and code in PASSING_FAILURES
-                    if not passing_naming_failure and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
-                        # A refine run sends many windows in a row: one lost call must not fail the rest of them.
-                        self._record_failure(name, model_name, result, forgive_first=task_type == "library_refine")
+                    spared = code in PASSING_FAILURES and (
+                        task_type == "library_reorg_names"
+                        or lost_calls is not None and not lost_calls.cools(
+                            model_name, retry_after=code == ProviderErrorCode.RATE_LIMITED.value
+                            and rmeta.get("retry_after_s") is not None)
+                    )
+                    if not spared and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
+                        self._record_failure(name, model_name, result)
                     attempts.append(
                         {
                             **hop,
@@ -978,8 +986,7 @@ class ModelRouter:
         if not result.mock:
             self.usage.record(name, model_name, result.usage)
 
-    def _record_failure(self, name: str, model_name: str, result: ModelResponse, *,
-                        forgive_first: bool = False) -> None:
+    def _record_failure(self, name: str, model_name: str, result: ModelResponse) -> None:
         meta = result.metadata or {}
         self.health.record_failure(
             name,
@@ -989,7 +996,6 @@ class ModelRouter:
             message=result.error,
             latency_ms=result.latency_ms,
             retry_after_s=meta.get("retry_after_s"),
-            forgive_first=forgive_first,
         )
 
     def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:

@@ -56,7 +56,7 @@ const HEAVY = {
   ],
   body: { sections: [
     { heading: '現況', heading_from: 'editor', blocks: [
-      { kind: 'paragraph', text: '重排後的一句 rows[0]。[1]', citations: [1], label: 'ok' },
+      { kind: 'paragraph', text: '重排後的一句 rows[0]，註 [1]。 [1]', citations: [1], label: 'ok' },
       { kind: 'list', ordered: false, items: [{ text: '清單一項', citations: [2], label: 'ok' }, { text: '清單二項', citations: [2], label: 'ok' }] },
     ] },
     { heading: '數字', heading_from: 'source', blocks: [
@@ -71,7 +71,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
+function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
   let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -128,6 +128,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'POST') {
       const consent = (init?.body ? JSON.parse(String(init.body)) : {}).consent ?? {}
+      if (opts.refineSkips && !consent.override) return json({ ok: true, mode: 'skipped', outline: [] })
       if (opts.refinePreview?.mode === 'skipped' && !consent.override) {
         kept = { ...HEAVY, id: 'ref_a', mode: 'as_is', stale: false }
         return json({ ok: true, mode: 'skipped', refined_id: 'ref_a', rule: opts.refinePreview.rule, outline: opts.refinePreview.outline })
@@ -832,6 +833,22 @@ describe('source page', () => {
     const post = calls.filter((c) => c.method === 'POST' && c.url.includes('/refine')).at(-1)
     expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', override: true, calls: 2 } })
   })
+
+  it('asks for the full call count when the server skips a source only after the consent', async () => {
+    const calls: Call[] = []
+    stub(calls, { refinePreview: { windows: 1, calls: 3 }, refineSkips: true })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    await act(async () => { el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!.click() })
+    await click(el.querySelector('[data-testid="v85-refine-send"]'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    await click(el.querySelector('[data-testid="v85-refine-override"]'))
+    expect(el.querySelector('[data-testid="v85-refine-consent"]')?.textContent).toContain('最多呼叫 3 次')
+    await act(async () => { el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!.click() })
+    await click(el.querySelector('[data-testid="v85-refine-send"]'))
+    const post = calls.filter((c) => c.method === 'POST' && c.url.includes('/refine')).at(-1)
+    expect(post?.body).toMatchObject({ consent: { override: true, calls: 3 } })
+  })
 })
 
 describe('deleting a source', () => {
@@ -900,7 +917,7 @@ describe('refined page', () => {
     const headings = [...el.querySelectorAll('[data-testid="v85-refined-section"] h4')].map((h) => h.textContent)
     expect(headings).toEqual(['現況', '數字'])
     expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('重排後的一句')
-    expect(el.querySelector('[data-testid="v85-cite-1"]')).toBeTruthy()
+    expect(el.querySelectorAll('[data-testid="v85-refined-section"] [data-testid="v85-cite-1"]')).toHaveLength(1)
     expect(el.querySelector('[data-testid="v85-cite-0"]')).toBeNull()
     expect(el.querySelectorAll('[data-testid="v85-refined-list"] li').length).toBe(2)
     const table = el.querySelector('[data-testid="v85-refined-table"]')

@@ -72,10 +72,10 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   const cite = (n: number) => (
     <Link key={`c${n}`} data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</Link>
   )
-  const marked = ({ text, citations }: RefinedParagraph) => text.split(/(\[\d+\])/g).map((part, j) => {
-    const m = /^\[(\d+)\]$/.exec(part)
-    return m && citations.includes(Number(m[1])) ? <span key={j}>{cite(Number(m[1]))}</span> : <span key={j}>{part}</span>
-  })
+  const marked = ({ text, citations }: RefinedParagraph) => {
+    const marks = citations.map((n) => `[${n}]`).join('')
+    return marks && text.endsWith(marks) ? <>{text.slice(0, -marks.length)}{citations.map(cite)}</> : text
+  }
   const insuf = (label?: string) => label === 'INSUFFICIENT' && <em> {t('library.src.insufficient')}</em>
   const unit = (u: RefinedParagraph, key: number) => (
     <li key={key} className={u.label === 'INSUFFICIENT' ? 'insuf' : undefined}>{u.text} {u.citations.map(cite)}{insuf(u.label)}</li>

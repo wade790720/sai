@@ -26,6 +26,7 @@ import logging
 import math
 import re
 import threading
+import time
 import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
@@ -51,7 +52,7 @@ MIN_KEY_POINTS = 3
 MAX_OUTPUT_TOKENS = 8000
 MAX_SOURCES = 1
 #: Calls a run may add to one per window: a retry after an answer that is not JSON, or a window whose call was lost.
-SPARE_CALLS = 2
+MAX_EXTRA_CALLS_PER_RUN = 2
 
 _MARKER = re.compile(r"\[\d+\]")
 _ITEM_MARK = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+")
@@ -240,6 +241,8 @@ def _flat(value: Any, limit: int = 800) -> str:
 
 
 def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any]) -> dict[str, Any]:
+    # A footnote number or an index ([3], rows[0]) is no figure of the sentence.
+    figures = _MARKER.sub("", text)
     checked: list[dict[str, Any]] = []
     for cite in cites_in or []:
         if not isinstance(cite, dict):
@@ -247,16 +250,16 @@ def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any])
         sid = str(cite.get("segment_id") or "").strip()
         if allowed and sid and sid not in allowed and sid not in by_id:
             continue
-        got = _cite(text, sid, cite.get("quote"), by_id)
+        got = _cite(figures, sid, cite.get("quote"), by_id)
         if not got.get("ok"):
-            got = _verbatim(text, sid, by_id) or got
+            got = _verbatim(text, sid, by_id) or _verbatim(figures, sid, by_id) or got
         checked.append(got)
     if not checked:
         checked = [{"segment_id": None, "page": None, "chapter": None, "quote": None,
                     "ok": False, "reason": "no supporting quote given"}]
-    if _numbers_in(text) and any(c.get("quote") and (c.get("ok") or str(c.get("reason") or "").startswith(_FIGURES))
+    if _numbers_in(figures) and any(c.get("quote") and (c.get("ok") or str(c.get("reason") or "").startswith(_FIGURES))
                                  for c in checked):
-        _figures_by_runs(text, checked, by_id)
+        _figures_by_runs(figures, checked, by_id)
     ok = all(c.get("ok") for c in checked)
     return {"citations": checked, "label": SUPPORTED if ok else INSUFFICIENT,
             "reason": None if ok else next((c.get("reason") for c in checked if not c.get("ok")), None)}
@@ -476,7 +479,7 @@ def _copied(kind: str, lines: list[str], sid: str, by_id: dict[str, Any]) -> dic
     return {"kind": "table", "header_rows": head, "rows": rows}
 
 
-def _home(block: dict[str, Any], run_of: dict[str, int]) -> Optional[int]:
+def _most_cited_run(block: dict[str, Any], run_of: dict[str, int]) -> Optional[int]:
     """The heading run a block belongs to: the one most of its citations name. A tie goes to the earliest run."""
     votes = Counter(run_of[sid] for u in _units(block) for c in u.get("citations") or []
                     if (sid := str(c.get("segment_id"))) in run_of)
@@ -488,33 +491,46 @@ def _run_section(runs: list[tuple[Optional[str], list[Any]]], run: int) -> dict[
     return {"heading": heading, "heading_from": "source" if heading else None, "run": run, "blocks": []}
 
 
-def _split_by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]],
-                  run_of: dict[str, int]) -> list[dict[str, Any]]:
-    """A section that carries a source heading keeps only the blocks of that run; the others go to their own run."""
+def _split_source_sections_by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]],
+                                  run_of: dict[str, int]) -> list[dict[str, Any]]:
+    """A section that carries a source heading keeps only the blocks of that run; the others go to their own run.
+
+    Run sections come out in source order. An editor section stays after the source section it followed. When the
+    model wrote its two neighbours out of order and it cites only the next one, it stays before that one."""
     names = {_flat(heading, 120) for heading, _segments in runs if heading}
     by_run: dict[int, dict[str, Any]] = {}
-    out: list[dict[str, Any]] = []
+    #: (first run, last run) of each section under a source heading, None for an editor section.
+    spans: list[Optional[tuple[int, int]]] = []
     for section in sections:
-        homes = [_home(b, run_of) for b in section["blocks"]]
+        homes = [_most_cited_run(b, run_of) for b in section["blocks"]]
         run = next((h for h in homes if h is not None), None)
         if section["heading"] not in names or run is None:
-            out.append(section)
+            spans.append(None)
             continue
+        own = [h for h in homes if h is not None and _flat(runs[h][0], 120) == section["heading"]] or [run]
+        spans.append((min(own), max(own)))
         for block, home in zip(section["blocks"], homes):
             run = run if home is None else home
-            if run not in by_run:
-                by_run[run] = _run_section(runs, run)
-                out.append(by_run[run])
-            by_run[run]["blocks"].append(block)
-    return out
+            by_run.setdefault(run, _run_section(runs, run))["blocks"].append(block)
+    placed = [((run, 0), section) for run, section in by_run.items()]
+    for i, section in enumerate(sections):
+        if spans[i] is not None:
+            continue
+        before = next((span[1] for span in reversed(spans[:i]) if span), None)
+        after = next((span[0] for span in spans[i + 1:] if span), None)
+        cited = {_most_cited_run(b, run_of) for b in section["blocks"]}
+        if before is not None and after is not None and after < before and after in cited and before not in cited:
+            placed.append(((after, -1), section))
+        else:
+            placed.append(((-1 if before is None else before, 1), section))
+    return [section for _place, section in sorted(placed, key=lambda p: p[0])]
 
 
 def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
                    by_id: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """(sections, carried). Enforces that the draft has no fewer headings, lists or tables than its source.
 
-    - Two chapters with a subheading of the same name are two heading runs (`structure.heading_runs`). A section
-      under a source heading holds only blocks of its own run (`_home`).
+    - A section under a source heading holds only blocks of its own run (`_most_cited_run`).
     - Headings short: the blocks regroup under the heading run of the segment they cite, in source order;
       a run with a heading that no block cites gets its first segment carried as a copy.
     - Lists or tables short: a source list or table no block of that kind cites is carried as a copy, line by
@@ -525,13 +541,13 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
     carried: list[dict[str, Any]] = []
     for section in sections:
         section["blocks"] = [part for b in section["blocks"] for part in _split_list(b)]
-    sections = _split_by_run(sections, runs, run_of)
+    sections = _split_source_sections_by_run(sections, runs, run_of)
 
     if draft_counts(sections)["headings"] < src["headings"]:
         groups: dict[Optional[int], list[dict[str, Any]]] = {}
         current: Optional[int] = None
         for block in (b for s in sections for b in s["blocks"]):
-            home = _home(block, run_of)
+            home = _most_cited_run(block, run_of)
             current = current if home is None else home
             groups.setdefault(current, []).append(block)
         sections = [{"heading": None, "heading_from": None, "blocks": groups[None]}] if None in groups else []
@@ -547,7 +563,7 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
 
     for kind, key in (("list", "lists"), ("table", "tables")):
         covered = {sid for s in sections for b in s["blocks"] if b.get("kind") == kind for sid in _cited(b)}
-        found = [(str(_field(seg, "id")), i, lines) for seg in segments
+        found = [(str(_field(seg, "id")), i, lines) for seg in segments if _field(seg, "id")
                  for i, (k, lines) in enumerate(structure.runs(str(_field(seg, "text") or ""))) if k == kind]
         found.sort(key=lambda r: (r[0] in covered and r[1] == 0, r[0] in covered))
         for sid, _i, lines in found:
@@ -583,26 +599,25 @@ def _split_list(block: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _section_for(sections: list[dict[str, Any]], sid: str, runs: list[tuple[Optional[str], list[Any]]],
                  run_of: dict[str, int]) -> dict[str, Any]:
-    """The section a copy of segment `sid` goes into: its run's own section, else the editor section that cites the
-    nearest segment of the run, else a new section for the run."""
     run = run_of[sid]
     for section in sections:
         if section.get("run") == run:
             return section
     ids = [str(_field(s, "id")) for s in runs[run][1]]
     at = ids.index(sid)
-    for near in [*reversed(ids[:at + 1]), *ids[at + 1:]]:
+    for _distance, near in sorted((abs(i - at), i) for i in range(len(ids))):
         for section in sections:
-            if section.get("run") is None and any(near in _cited(b) for b in section["blocks"]):
+            if section.get("run") is None and any(ids[near] in _cited(b) for b in section["blocks"]):
                 return section
     before = [i for i, s in enumerate(sections) for b in s["blocks"]
-              if (home := _home(b, run_of)) is not None and home < run]
+              if (home := _most_cited_run(b, run_of)) is not None and home < run]
     section = _run_section(runs, run)
-    sections.insert(max(before, default=-1) + 1, section)
+    later = next((i for i, s in enumerate(sections) if s.get("run", -1) > run), len(sections))
+    sections.insert(min(max(before, default=-1) + 1, later), section)
     return section
 
 
-def _pick_points(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+def _pick_points_across_windows(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
     """One supported point per window per round. With more windows than room, evenly spaced ones, first to last."""
     picked: list[dict[str, Any]] = []
     queues = [[p for p in points if p["label"] == SUPPORTED] for points in per_window]
@@ -728,7 +743,7 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
         "content_hash": page.get("content_hash"),
         "windows": len(parts),
         "chars": sum(len(p["text"]) for p in parts),
-        "calls": len(parts) + SPARE_CALLS if parts else 0,
+        "calls": len(parts) + MAX_EXTRA_CALLS_PER_RUN if parts else 0,
         "mode": "rebuild",
         "override": override,
         "scope": scope(source_id, page.get("content_hash")),
@@ -741,10 +756,10 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
 
 
 def _call(router: Any, system: str, prompt: str, provider: str, models: list[str],
-          charge: Callable[[], Optional[str]]) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
+          charge: Callable[[], Optional[str]], lost_calls: Any) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
     from sai.models.provider_chain import walk_json
 
-    metadata: dict[str, Any] = {"purpose": PURPOSE}
+    metadata: dict[str, Any] = {"purpose": PURPOSE, "lost_calls": lost_calls}
     if understand.thinking_off(provider, models[0] if models else None, router):
         metadata["extra_body"] = {"enable_thinking": False}
     request = ModelRequest(
@@ -808,7 +823,7 @@ def _answer_row(key: dict[str, Any], phase: str, part: dict[str, Any], response:
 def _extract(library: Any, router: Any, source_id: str, *, provider: str,
              models: list[str], force: bool, override: bool) -> dict[str, Any]:
     from sai.models.provider_chain import NOT_JSON
-    from sai.models.route_health import PASSING_FAILURES
+    from sai.models.route_health import MAX_RATE_LIMIT_WAIT_S, PASSING_FAILURES, LostCalls
 
     page = library.page(source_id)
     if page is None:
@@ -833,7 +848,9 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     answered_model: Optional[str] = None
     max_points = math.ceil(MAX_KEY_POINTS / len(parts))
     system = system_prompt(max_points)
-    spare = SPARE_CALLS
+    spare = MAX_EXTRA_CALLS_PER_RUN
+    lost_calls = LostCalls()
+    waited = False
 
     def charge() -> Optional[str]:
         nonlocal spare
@@ -843,7 +860,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         return None
 
     def ask(part: dict[str, Any]) -> None:
-        nonlocal answered_model
+        nonlocal answered_model, waited
         phase = f"window:{part['index']}"
         hit = cached.get((phase, part["hash"]))
         if hit is not None and answer_ok(hit.get("text") or ""):
@@ -858,7 +875,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
                 + fence("DOCUMENT", part["text"])
             )
             try:
-                response, attempts, stop = _call(router, system, prompt, provider, models, charge)
+                response, attempts, stop = _call(router, system, prompt, provider, models, charge, lost_calls)
             except Exception as exc:
                 calls.append({"phase": phase, "cached": False, "error": type(exc).__name__})
                 return
@@ -870,7 +887,12 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
                               "latency_ms": getattr(response, "latency_ms", None)})
                 if not stop and getattr(response, "error_code", None) in PASSING_FAILURES:
                     lost.append(part)
+                    retry_after = (getattr(response, "metadata", None) or {}).get("retry_after_s")
+                    if response.error_code == "RATE_LIMITED" and retry_after is not None and not waited:
+                        waited = True
+                        time.sleep(min(retry_after, MAX_RATE_LIMIT_WAIT_S) + 1)
                 return
+            waited = False
             if getattr(response, "provider", provider) != provider:
                 calls.append({"phase": phase, "cached": False, "error": "provider_mismatch"})
                 return
@@ -888,6 +910,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
 
     for part in parts:
         ask(part)
+    lost_calls.resending = True
     for part in list(lost):
         if charge() is None:
             ask(part)
@@ -899,7 +922,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     source_headings = {str(_field(s, "heading")) for s in segments if _field(s, "heading")}
     for section in sections:
         _heading_check(section, source_headings)
-    assembled = _assemble(_pick_points(points), sections, by_id, source_id)
+    assembled = _assemble(_pick_points_across_windows(points), sections, by_id, source_id)
     src = structure.structure_counts(segments)
     units = [p for p in assembled["key_points"]] + [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     status = "SUCCEEDED" if not failed else ("PARTIAL" if sections else "FAILED")
