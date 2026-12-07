@@ -37,7 +37,7 @@ const saved: EssenceResult = {
   logic: [{ text: '有引文的一句。', source_ids: ['a'] }, { text: '推論的一句。', source_ids: ['a'] }, { text: '證據不足的一句。', source_ids: ['a'] }],
   evidence: [
     { label: 'SUPPORTED', kind: 'stated', basis: 'quote_in_shown_passage', checks: [{ source_id: 'a', quote: 'decided by the server', ok: true, reason: null, segment_id: 'segment.4' }] },
-    { label: 'INFERRED', kind: 'inferred', basis: 'quote_in_shown_passage', checks: [] },
+    { label: 'INFERRED', kind: 'inferred', basis: 'quote_in_shown_passage', checks: [{ source_id: 'a', quote: 'made up', ok: false, reason: 'the quote is not in one segment of the source' }] },
     { label: 'INSUFFICIENT', kind: 'stated', basis: 'quote_in_shown_passage', checks: [{ source_id: 'a', quote: null, ok: false, reason: 'no supporting quote given' }] },
   ],
   conflicts: [{ about: '能不能用真實資料？', status: 'CONFLICTED', basis: 'quote_in_shown_passage', sides: [
@@ -487,6 +487,7 @@ describe('region essence', () => {
     expect(labels).toEqual(['有引文', '推論', '證據不足'])
     expect(el.querySelector('[data-testid="v85-essence-sentence"] blockquote')?.textContent).toContain('SPEC.yaml · 第 4 段「decided by the server」')
     expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[2].textContent).toContain('沒有提供引文')
+    expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[1].textContent).toContain('來源裡沒有一段含有這句引文')
     const conflict = el.querySelector('[data-testid="v85-essence-conflict"]')
     expect(conflict?.textContent).toContain('來源之間的矛盾：能不能用真實資料？')
     expect(conflict?.textContent).toContain('新筆記.md · 可以')

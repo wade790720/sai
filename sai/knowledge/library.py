@@ -653,18 +653,16 @@ class Library:
         return [row for row in rows if isinstance(row, dict)]
 
     def locate(self, source_id: str, quote: Any) -> Optional[dict[str, Any]]:
-        """{segment_id, page} of the first segment holding this quote, else None. page is None outside a PDF."""
-        from sai.cognition.grounding import segment_id_for_quote
+        """{segment_id, page} of the first segment that says this quote itself, not as a rumour, question or
+        condition. Else None. page is None outside a PDF."""
+        from sai.cognition.grounding import SourceMaterial, check_support
 
-        segments = self.segments(source_id)
-        found = segment_id_for_quote(segments, quote)
-        if found is None:
-            return None
-        for seg in segments:
-            sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", None)
-            if sid == found:
-                page = seg.get("page") if isinstance(seg, dict) else getattr(seg, "page", None)
-                return {"segment_id": found, "page": page if isinstance(page, int) else None}
+        for seg in self.segments(source_id):
+            row = seg if isinstance(seg, dict) else vars(seg)
+            text = SourceMaterial(id="s", ref="s", title="", authority="", kind="", text=str(row.get("text") or ""))
+            if check_support("", "s", quote, [text])[0]:
+                page = row.get("page")
+                return {"segment_id": row["id"], "page": page if isinstance(page, int) else None}
         return None
 
     def citation_count(self, source_id: str) -> int:

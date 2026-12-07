@@ -146,7 +146,7 @@
       "conflicts": "Disagreements between sources",
       "reason": {
         "noQuote": "No quote was given",
-        "notInSource": "The quote is not in this source",
+        "notInSource": "No single paragraph of this source has the quote",
         "figures": "A number in the sentence is not in the quote",
         "framed": "The source presents this as someone's claim, a question or a condition",
         "tooShort": "The quote is too short or too long",

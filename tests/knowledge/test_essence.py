@@ -143,11 +143,12 @@ def test_eval_script_finishes_ten_fixtures():
 
 
 def test_key_paragraphs_keep_the_words_in_the_question():
-    filler = "這段只談天氣和行程，跟價錢無關。" * 40
+    filler = "這段只談天氣和行程，跟價錢無關。" * 80
     hit = "標價是買方先看到的數字。"
-    picked = select_passage(filler + "\n\n" + hit, "標價")
-    assert "標價" in picked
-    assert picked.startswith(hit)
+    picked, shown = select_passage(filler + "\n\n" + hit, "標價")
+    assert hit in picked
+    assert shown == "parts"
+    assert len(picked) <= 1200
 
 
 def test_the_model_request_asks_for_the_essence_token_budget():
