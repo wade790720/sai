@@ -21,7 +21,7 @@ ROUTE = ("fakeprov", None)
 
 def _labels(label: str):
     def answer(request) -> str:
-        ids = [line for line in request.prompt.splitlines()[1:] if line and not line.startswith(" ")]
+        ids = [line for line in request.prompt.splitlines()[1:] if line and not line.startswith((" ", "<<<"))]
         return json.dumps({"labels": [{"id": i, "label": label} for i in ids]})
     return answer
 

@@ -61,7 +61,7 @@ class ScriptedProvider(MockProvider):
 
     @staticmethod
     def _essence(prompt: str) -> str:
-        rows = [json.loads(line) for line in prompt.split("\nCATALOGUE:\n", 1)[1].splitlines() if line.strip()]
+        rows = [json.loads(line) for line in prompt.split("\nCATALOGUE:\n", 1)[1].splitlines() if line.startswith("{")]
         ids = [row["id"] for row in rows]
         return json.dumps({
             "logic": [

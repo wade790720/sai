@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import secrets
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -11,6 +10,7 @@ from sai.attachments import reading as file_reading
 from sai.core.identity import SaiIdentity
 from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
+from sai.runtime.fence import new_nonce
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime import excerpts as excerpts_mod
@@ -554,7 +554,7 @@ class ContextAssembler:
         if read_block:
             blocks.append(read_block)
         file_entries = file_reading.catalog_entries(file_reads, start=len(read_entries) + 1)
-        file_block = file_reading.format_block(file_reads, file_entries, nonce=secrets.token_hex(6))
+        file_block = file_reading.format_block(file_reads, file_entries, nonce=new_nonce())
         if file_block:
             blocks.append(file_block)
 

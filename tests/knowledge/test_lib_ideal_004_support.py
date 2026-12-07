@@ -267,7 +267,7 @@ class SupportRouter(Router):
         if request.prompt.startswith("CLAIMS:"):
             self.calls.append(request.prompt)
             self.support_kw.append(kw)
-            ids = [line for line in request.prompt.splitlines() if line and not line.startswith(" ") and line != "CLAIMS:"]
+            ids = [line for line in request.prompt.splitlines() if line and not line.startswith((" ", "<<<", "CLAIMS:"))]
             text = json.dumps({"labels": [{"id": i, "label": self.label, "reason": "SECRET-FREE-TEXT"} for i in ids]})
             return SimpleNamespace(status="ok", text=text, provider=kw.get("provider"), model="m1", usage={})
         return super().generate_request(request, **kw)

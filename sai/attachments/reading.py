@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from sai.attachments.extract import NO_TEXT, READY, REASONS, Snapshot
+from sai.runtime.fence import fence
 from sai.runtime.lexical_bridge import tokenize
 
 READ = "READ"
@@ -258,9 +259,7 @@ def format_block(reads: list[FileRead], entries: list[dict[str, Any]], nonce: st
             for e in mine:
                 why = IMAGE_REPS[e["representation"]][1]
                 body = "\n…\n".join(_body(r.snapshot, e["representation"])[s:t] for s, t in e["spans"])
-                body = body.replace(nonce, "")
-                lines.append(f"[{e['cite_id']}] {e['title']} ({why})\n<<<{e['cite_id']} {nonce} BEGIN>>>\n"
-                             f"{body}\n<<<{e['cite_id']} {nonce} END>>>")
+                lines.append(f"[{e['cite_id']}] {e['title']} ({why})\n{fence(e['cite_id'], body, nonce)}")
             continue
         mine = by_att.get(r.attachment_id) or []
         if r.status != READ or not mine:
@@ -287,8 +286,8 @@ def format_block(reads: list[FileRead], entries: list[dict[str, Any]], nonce: st
         lines.append(f"{r.display_name} ({scope}; not verified):")
         for e in mine:
             label = f"[{e['cite_id']}] {e['title']}"
-            body = "\n…\n".join(snap.text[s:t] for s, t in e["spans"]).replace(nonce, "")
-            lines.append(f"{label}\n<<<{e['cite_id']} {nonce} BEGIN>>>\n{body}\n<<<{e['cite_id']} {nonce} END>>>")
+            body = "\n…\n".join(snap.text[s:t] for s, t in e["spans"])
+            lines.append(f"{label}\n{fence(e['cite_id'], body, nonce)}")
     return "\n".join(lines)
 
 
