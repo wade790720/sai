@@ -40,7 +40,9 @@ from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore
 from sai.knowledge.ingestion import instagram
+from sai.knowledge.ingestion.intake import IngestionIntakeError, load_source
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
+from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
 from sai.knowledge.independence import is_folder_key
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -476,9 +478,7 @@ class CollectionService:
                 return self.view(state)
             if not state["files"]:
                 raise CollectionError(400, "collection_empty", "nothing was uploaded to this collection")
-            files = _strip_common_root(state["files"])
-            first = next(iter(files.values()), {})
-            root = str(first.get("original_path") or "").split("/", 1)[0] if first.get("original_path") else ""
+            files, root = _layout(state)
             # WS-A: the same bytes staged earlier in this Workspace keep that copy's identity.
             prior = self._prior_copies(workspace_id, collection_id)
 
@@ -590,7 +590,7 @@ class CollectionService:
 
     def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
                page: Any, files: dict[str, Any], *, root: str = "",
-               prior: Optional[dict[str, dict[str, Any]]] = None) -> dict[str, Any]:
+               prior: Optional[dict[str, dict[str, Any]]] = None, reread_run_id: str = "") -> dict[str, Any]:
         source_type = DOC_TYPES[_ext(path)]
         stem = posixpath.splitext(posixpath.basename(path))[0]
         title = (page.title if page is not None and page.title else stem)[:300]
@@ -600,7 +600,7 @@ class CollectionService:
                 target = _resolve(path, img["src"])
                 figs.append({"path": target, "src": img["src"], "alt": img["alt"],
                              "present": bool(target and target in files)})
-        run_id = f"{collection_id}-{n:04d}"
+        run_id = reread_run_id or f"{collection_id}-{n:04d}"
         # LIB-IDEAL-004: a new document is its own independence group, keyed by its root (its own id).
         key = f"source.ingest.{run_id}"
         copy = (prior or {}).get(sha)
@@ -631,7 +631,8 @@ class CollectionService:
             title=title,
             uri=f"collection:{collection_id}/{path}",
             metadata={"collection_id": collection_id, "collection_path": path, "collection_folder": folder,
-                      "independence_key": key, **same, **({"collection_root": root} if root and not folder else {}),
+                      "independence_key": key, **same, **({"reread": True} if reread_run_id else {}),
+                      **({"collection_root": root} if root and not folder else {}),
                       **({"figures": figs} if figs else {})},
         )
         # AUDIT-004: an inventory killed part way leaves its staged folders behind; reuse them.
@@ -677,6 +678,63 @@ class CollectionService:
                 "category": category, "signals": signals, "warnings": run.warnings,
                 # INGEST-CLEAN-001: a garbled source is held out of bulk activation.
                 "text_quality": run.text_quality}
+
+    def reread(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
+        """SAI-516: read the stored HTML originals again with today's reader.
+
+        A Knowledge file whose text is different now gets a new revision of its source, staged and not
+        yet activated. Release activates it, and the old text leaves Knowledge then. A file with the same
+        text, a same-bytes copy, a deleted source and an older version stay as they are.
+        """
+        from sai.connectors.web.extract import extract_page
+
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] == OPEN:
+                raise CollectionError(409, "inventory_required", "build the inventory first")
+            files, root = _layout(state)
+            scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=workspace_id)
+            gone = self.library.withdrawn_ids(workspace_id) if self.library is not None else set()
+            done, failed = [], []
+            for n, item in enumerate(state["items"]):
+                path, entry = item["path"], files.get(item["path"]) or {}
+                old_run = str(item.get("run_id") or "")
+                old_id = f"source.ingest.{old_run}"
+                if (item["status"] != STAGED or item.get("route") != KNOWLEDGE or item.get("same_bytes_as")
+                        or DOC_TYPES.get(_ext(path)) != IngestionSourceType.HTML or not entry.get("sha") or old_id in gone):
+                    continue
+                revision = int(item.get("revision") or 1)
+                run_id = f"{collection_id}-{n:04d}-r{revision + 1}"
+                # A run stopped after staging left the new version in the library; that one is taken up again.
+                if self.library is not None and self.library.latest_version(old_id) not in (old_id, f"source.ingest.{run_id}"):
+                    continue
+                blob = self.blobs.blob_path(entry["sha"])
+                try:
+                    loaded = load_source(blob, IngestionSourceType.HTML)
+                    before = json.loads((self.staging_root / old_run / "manifest.json").read_text(encoding="utf-8"))
+                    if content_sha256(normalize_text(strip_boilerplate(loaded.text)[0])) == before["content_hash"]:
+                        continue
+                    page = extract_page(blob.read_text(encoding="utf-8"), document=True, max_chars=sys.maxsize)
+                except (IngestionIntakeError, OSError, ValueError, KeyError) as exc:
+                    failed.append({"path": path, "error": str(exc)[:300]})
+                    continue
+                uploaded = _identity_path(collection_id, str(entry.get("original_path") or path), entry)
+                earlier = {"run_id": old_run, "independence_key": str(item.get("independence_key") or old_id),
+                           "revision": revision, "lineage": str(item.get("lineage") or old_id), "sha": entry["sha"]}
+                new = self._stage(collection_id, n, path, item["folder"], entry["sha"], scope, page, files, root=root,
+                                  prior={identity_key(uploaded): earlier}, reread_run_id=run_id)
+                if new["status"] != STAGED:
+                    failed.append({"path": path, "error": new["message"]})
+                    continue
+                if self.library is not None:
+                    self.library.carry_names(old_id, f"source.ingest.{run_id}")
+                item.update({k: v for k, v in new.items() if k not in ("route", "route_proposed", "category", "signals")},
+                            activated=False)
+                item.pop("restored_from", None)
+                state["summary"] = _summary(state["items"])
+                self._save(state)
+                done.append(run_id)
+            return {"collection": self.view(state), "reread": done, "failed": failed}
 
     def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
         """Staged Knowledge not yet activated. Inventory first. Does not confirm Personal files."""
@@ -767,6 +825,13 @@ def _resolve(html_path: str, src: str) -> Optional[str]:
         return clean_path(joined)
     except CollectionError:
         return None
+
+
+def _layout(state: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], str]:
+    """The files under their shown paths, and the shared folder that was cut from them ("" when none was)."""
+    files = _strip_common_root(state["files"])
+    first = next(iter(files.values()), {})
+    return files, str(first.get("original_path") or "").split("/", 1)[0]
 
 
 def _strip_common_root(files: dict[str, Any]) -> dict[str, Any]:

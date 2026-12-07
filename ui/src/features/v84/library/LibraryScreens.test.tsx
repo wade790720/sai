@@ -71,7 +71,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
+function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; unread?: number; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
   let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -143,7 +143,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     if (url.includes('/v1/library/sources/')) return json({ source: {
       id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: opts.citedBy?.count ?? 12, cited_by: opts.citedBy?.rows ?? [], figures: [],
-      primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
+      primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'], unread_chars: opts.unread ?? 0,
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
     } })
     if (url.includes('/v1/claims?')) {
@@ -751,6 +751,13 @@ describe('source page', () => {
     expect(rename?.textContent).not.toContain('改名稱')
     expect(el.querySelector('[data-testid="v85-move"]')).toBeNull()
     expect(el.querySelector('[data-testid="lib-read-via-original"]')?.textContent).toContain('開啟原件')
+  })
+
+  it.each([[0, null], [3200, '3200']])('says the content is incomplete when scripts hold %i more characters', async (unread, shown) => {
+    stub([], { unread })
+    const note = (await draw({ view: 'src', source: 'a' }, store())).querySelector('[data-testid="v85-source-unread"]')
+    if (shown) expect(note?.textContent).toContain(shown)
+    else expect(note).toBeNull()
   })
 
   it('renders the uploaded markdown and keeps the summary', async () => {

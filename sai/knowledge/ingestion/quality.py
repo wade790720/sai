@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-QUALITY_VERSION = "quality.v2"
+QUALITY_VERSION = "quality.v3"
 
 # UTF-8 bytes read as Big5/CP950 turn common words into these rare characters
 # (measured: 我們 / 現金流 / 學習 ... decoded wrongly). Common characters that also
@@ -31,6 +31,8 @@ LIMITS = {
     "text_ratio_min": 0.3,
     "spaced_cjk_ratio": 0.3,
     "single_letter_word_ratio": 0.4,
+    # Below this share of Latin text, single letters are grades or steps (A 級, 步驟 B) in a Chinese text.
+    "latin_ratio_min": 0.05,
 }
 
 
@@ -50,7 +52,8 @@ def text_quality(text: str) -> dict[str, Any]:
         "latin1_mojibake_ratio": len(_LATIN1_MOJIBAKE.findall(text)) / n,
         "text_ratio": len(_LETTER.findall(body)) / n,
         "spaced_cjk_ratio": spaced / cjk if cjk else 0.0,
-        "single_letter_word_ratio": (sum(1 for w in words if len(w) == 1) / len(words)) if len(words) >= 20 else 0.0,
+        "single_letter_word_ratio": (sum(1 for w in words if len(w) == 1) / len(words))
+        if len(words) >= 20 and sum(map(len, words)) >= LIMITS["latin_ratio_min"] * n else 0.0,
     }
     flags = [name for name in ("replacement_ratio", "control_ratio", "latin1_mojibake_ratio",
                                "spaced_cjk_ratio", "single_letter_word_ratio")

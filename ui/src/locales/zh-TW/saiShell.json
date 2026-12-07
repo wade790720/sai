@@ -108,6 +108,7 @@
     "openSameBytes": "看另一份",
     "restored": "這一版恢復了第 {{n}} 版的內容。",
     "sameContent": "同內容的其他檔案：",
+    "unread": "內容不完整：這個網頁還有約 {{n}} 字寫在程式裡，Sai 沒有讀到。完整內容請開原檔。",
     "locator": {
       "page": "第 {{page}} 頁",
       "segment": "第 {{segment}} 段"

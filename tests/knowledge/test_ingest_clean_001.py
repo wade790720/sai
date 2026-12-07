@@ -260,3 +260,5 @@ def test_joined_single_letters_are_one_word_and_a_broken_pdf_is_still_held():
     assert text_quality(clean)["low_quality"] is False
     broken = "T h i s  p a g e  l o s t  i t s  w o r d s , a n d  S & P  5 0 0  t o o . " * 3
     assert "single_letter_word_ratio" in text_quality(broken)["flags"]
+    grades = "依照觀眾的笑聲替每個段子評分，逐步淘汰 C 級，最後只留下 A 級的段子，再排進下一場演出的節目單裡。" * 12
+    assert text_quality(grades)["low_quality"] is False

@@ -6,7 +6,8 @@ so this keeps the article and drops layout, scripts and hidden nodes.
 document=True (local HTML files for Knowledge intake) reads <template>, keeps
 heading levels ('#'..'######'), table rows as pipe rows, a short label above a heading
 in the heading's own container after that heading, and images as
-'[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}.
+'[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}. Text kept in
+JavaScript data follows the page text (script_data.py); no code runs.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import NamedTuple, Optional
+
+from sai.connectors.web.script_data import read_scripts
 
 MAX_TEXT_CHARS = 60_000
 
@@ -53,6 +56,8 @@ class ExtractedPage:
     method: str = "html"
     warnings: list[str] = field(default_factory=list)
     images: list[dict[str, str]] = field(default_factory=list)
+    #: Characters of prose left in scripts (document=True).
+    unread_chars: int = 0
 
 
 @dataclass
@@ -76,6 +81,8 @@ class _Parser(HTMLParser):
         self.skip = skip
         self.document = document
         self.images: list[dict[str, str]] = []
+        self.scripts: list[tuple[str, list[str]]] = []
+        self.ids: list[str] = []
         self.row: Optional[list[bool]] = None
         self.table_rows = 0
         self.skip_stack: list[str] = []
@@ -190,6 +197,10 @@ class _Parser(HTMLParser):
         if tag == "title" and not self.skip_stack:
             self.in_title = True
             return
+        if a.get("id"):
+            self.ids.append(a["id"])
+        if tag == "script":
+            self.scripts.append((a.get("type", ""), []))
         if self.skip_stack:
             if tag not in _VOID:
                 self.skip_stack.append(tag)
@@ -278,6 +289,8 @@ class _Parser(HTMLParser):
             self.title += data
             return
         if self.skip_stack:
+            if self.document and self.skip_stack[-1] == "script":
+                self.scripts[-1][1].append(data)
             return
         if self.containers and not self.inline_depth and data.strip():
             self.containers[-1].has_text_without_element = True
@@ -309,6 +322,13 @@ def _join(blocks: list[str]) -> str:
     return "\n\n".join(out)
 
 
+def _plain(fragment: str) -> str:
+    # No tag ends after the last ">". HTMLParser takes quadratic time on many tags that never end.
+    cut = fragment.rfind(">") + 1
+    closed = fragment[:cut] + fragment[cut:].replace("<", "&lt;")
+    return "\n".join(text for text, _ in _parse(closed, _ALWAYS_SKIP, True).blocks)
+
+
 def extract_page(
     html: str, *, content_type: str = "text/html", max_chars: int = MAX_TEXT_CHARS, document: bool = False
 ) -> ExtractedPage:
@@ -338,6 +358,13 @@ def extract_page(
     else:
         text = all_text
 
+    unread = 0
+    if document:
+        found = read_scripts(((kind, "".join(code)) for kind, code in parser.scripts),
+                             [t for t, _ in parser.blocks], parser.ids, _plain)
+        text = "\n\n".join(filter(None, [text, *found.blocks]))
+        unread = found.unread_chars
+
     meta = parser.meta
     title = (meta.get("og:title") or _WS.sub(" ", parser.title).strip() or meta.get("twitter:title") or None)
     page = ExtractedPage(
@@ -351,6 +378,7 @@ def extract_page(
         canonical_url=parser.canonical,
         method=method,
         images=parser.images,
+        unread_chars=unread,
     )
     if not text:
         page.warnings.append("no readable text found in the page")

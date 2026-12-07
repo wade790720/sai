@@ -135,6 +135,8 @@ export interface LibraryPage extends SourcePlace {
   /** Other files with the same bytes; this source is their first copy. */
   same_content?: { id: string; title: string; path: string }[]
   source_kind: string | null
+  /** Characters of text that stay in the page's scripts; 0 when that is a small part. */
+  unread_chars?: number
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). `markdown`: the stored upload is .md or .markdown, so the page can render it. */
   original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; inline?: boolean; markdown?: boolean }

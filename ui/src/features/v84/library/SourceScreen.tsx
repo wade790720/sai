@@ -162,6 +162,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       )}
       <section className="sec" data-n="lorig">
         <h3>{t('library.originalFile')}</h3>
+        {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
         <OriginalBody id={page.id} markdown={page.original.markdown} />
         {page.original.uri && <p className="lpath">{page.original.uri}</p>}
         {page.figures.map((figure, i) => figure.src

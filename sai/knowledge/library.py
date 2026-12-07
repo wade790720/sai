@@ -319,7 +319,7 @@ class Library:
         with self._lock:
             if not self._visible(source_id):
                 return None
-            source_id = self._latest_version(source_id)
+            source_id = self.latest_version(source_id)
             if self._current(source_id) is None:
                 self.add(source_id, reason="move")
             index = self.region_index()
@@ -338,13 +338,33 @@ class Library:
         return {"source_id": source_id, "placement": placement.to_safe_dict(),
                 "detached": detached.id if detached else None}
 
-    def _latest_version(self, source_id: str) -> str:
+    def latest_version(self, source_id: str) -> str:
         meta = getattr(self._find_source(source_id), "metadata", None) or {}
         chain = self._lineage_index()["chains"].get(str(meta.get("lineage") or source_id), [])
         for row in reversed(chain):
             if self._visible(row["id"]):
                 return row["id"]
         return source_id
+
+    def replaced_ids(self, source_id: str) -> list[str]:
+        """The other ids of this document whose text `source_id` replaces. A newer version is not one."""
+        return [sid for sid in self.document_ids(source_id) if sid not in (source_id, self.latest_version(source_id))]
+
+    def carry_names(self, old_id: str, new_id: str) -> None:
+        """SAI-516: a re-read keeps the Owner's title and aliases. An alias is unique, so it moves."""
+        from sai.knowledge.source_alias import HUMAN_SUPPLIED
+
+        with self._lock:
+            titles = self._owner_titles()
+            if old_id in titles and new_id not in titles:
+                self._append(new_id, by="owner", reason="reread", title=titles[old_id])
+        if self.aliases is None:
+            return
+        for row in self.aliases.list_for_source(workspace_id=self.workspace_id, source_id=old_id):
+            self.aliases.remove(workspace_id=self.workspace_id, alias_id=row.alias_id, actor="reread",
+                                supplied_by=HUMAN_SUPPLIED)
+            self.aliases.add(workspace_id=self.workspace_id, source_id=new_id, alias=row.alias, actor="reread",
+                             supplied_by=HUMAN_SUPPLIED)
 
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
         """Owner rename of the display name. The original title is untouched.
@@ -539,6 +559,7 @@ class Library:
             "active": source_id in self._active_ids(),
             "imported_at": _imported_at(source, row),
             "text_quality": _text_quality(source),
+            "unread_chars": int(meta.get("unread_chars") or 0),
         }
 
     def revisions(self, source_id: str, meta: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:

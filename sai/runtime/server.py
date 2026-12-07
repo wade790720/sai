@@ -1531,6 +1531,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                         )
                     core.knowledge.reload()
                 self._json(200, {"ok": True, "collection": view})
+            elif len(parts) == 2 and parts[1] == "reread":
+                self._json(200, {"ok": True, **core.collections.reread(parts[0], core.workspace_id)})
             elif len(parts) == 2 and parts[1] == "release":
                 current = core.collections.get(parts[0], core.workspace_id)
                 if current["status"] == "OPEN":
@@ -3245,9 +3247,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
                 return
             try:
-                bundle = promote_bundle(
-                    run_id, destination_scope=scope, workspace_root=core.knowledge.root
-                )
+                bundle = _promote(core, run_id, scope)
             except WorkspaceKnowledgeError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
@@ -3807,6 +3807,16 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: A
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _promote(core: Any, run_id: str, scope: KnowledgeScope) -> Any:
+    """Promote one staged run. SAI-516: a re-read source takes the place of its older text in Knowledge."""
+    bundle = promote_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+    if scope.id == core.workspace_id and any(s.metadata.get("reread") for s in bundle.sources):
+        for old in core.library.replaced_ids(f"source.ingest.{run_id}"):
+            archive_promoted_bundle(old.removeprefix("source.ingest."), destination_scope=scope,
+                                    workspace_root=core.knowledge.root)
+    return bundle
+
+
 def _shelve_activated(core: Any, bundle: Any) -> None:
     library = getattr(core, "library", None)
     if library is None or bundle is None:
@@ -3833,8 +3843,7 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     targets = [i for i in targets if not is_low_quality(i.get("text_quality"))]
     for item in targets:
         try:
-            bundles.append((item["run_id"], promote_bundle(item["run_id"], destination_scope=scope,
-                                                           workspace_root=core.knowledge.root)))
+            bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
         except WorkspaceKnowledgeError as exc:
             failed.append({"path": item["path"], "error": str(exc)})
     core.knowledge.reload()

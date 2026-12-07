@@ -108,6 +108,7 @@
     "openSameBytes": "Open the other copy",
     "restored": "This version restores the content of version {{n}}.",
     "sameContent": "Same content as:",
+    "unread": "Incomplete: about {{n}} more characters are inside this page's code, and Sai did not read them. Open the original for the full content.",
     "locator": {
       "page": "page {{page}}",
       "segment": "paragraph {{segment}}"
