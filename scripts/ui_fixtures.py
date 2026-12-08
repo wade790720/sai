@@ -18,6 +18,7 @@ import os
 import random
 import shutil
 import sys
+import threading
 import time
 import types
 import uuid
@@ -74,6 +75,7 @@ class _ClockMeta(type):
 
 class _Clock(_REAL_DATETIME, metaclass=_ClockMeta):
     moment: datetime = _REAL_DATETIME.now(timezone.utc)
+    owner: int = 0
 
     @classmethod
     def at(cls, moment: datetime) -> None:
@@ -81,6 +83,9 @@ class _Clock(_REAL_DATETIME, metaclass=_ClockMeta):
 
     @classmethod
     def now(cls, tz: Any = None) -> datetime:
+        # A background thread left by another test must not move this clock or take an id from the sequence.
+        if threading.get_ident() != cls.owner:
+            return _REAL_DATETIME.now(tz)
         cls.moment += timedelta(seconds=1)
         return cls.moment.astimezone(tz) if tz else cls.moment.astimezone().replace(tzinfo=None)
 
@@ -92,8 +97,11 @@ class _Clock(_REAL_DATETIME, metaclass=_ClockMeta):
 @contextmanager
 def _moved_clock(seed: int) -> Iterator[None]:
     ids = random.Random(seed)
+    _Clock.owner = threading.get_ident()
 
     def seeded_uuid4() -> uuid.UUID:
+        if threading.get_ident() != _Clock.owner:
+            return _REAL_UUID4()
         return uuid.UUID(int=ids.getrandbits(128), version=4)
 
     def swap(old_clock: Any, new_clock: Any, old_uuid: Any, new_uuid: Any) -> None:

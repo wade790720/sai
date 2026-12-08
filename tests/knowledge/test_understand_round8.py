@@ -181,7 +181,7 @@ def test_a_merge_pair_check_costs_a_few_cache_lookups():
         sys.settrace(before[0])
     # Today a pair costs 7 calls (lru_cache hits are not counted) and 4 to 6 lines, depending on the Python version.
     per_pair = {k: n / len(concepts) for k, n in work.items()}
-    assert 0 < per_pair["calls"] < 9 and 0 < per_pair["lines"] < 20, f"work per pair: {per_pair}"
+    assert 0 < per_pair["calls"] < 8 and 0 < per_pair["lines"] < 20, f"work per pair: {per_pair}"
 
 
 

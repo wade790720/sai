@@ -7,6 +7,7 @@ import os
 import re
 import threading
 import urllib.request
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -143,9 +144,23 @@ def _tree(root: Path) -> dict[str, str]:
 
 
 def test_same_arguments_give_the_same_content(tmp_path, monkeypatch):
+    import sai.changes
+
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
     first = fx.generate("1m", tmp_path / "a", as_of=AS_OF)
-    second = fx.generate("1m", tmp_path / "b", as_of=AS_OF)
+    done = threading.Event()
+
+    def other_thread():
+        while not done.wait(0.01):
+            sai.changes.datetime.now(timezone.utc), uuid.uuid4()
+
+    noise = threading.Thread(target=other_thread)
+    noise.start()
+    try:
+        second = fx.generate("1m", tmp_path / "b", as_of=AS_OF)
+    finally:
+        done.set()
+        noise.join()
     assert first["text_sha256"] == second["text_sha256"]
     a, b = _tree(tmp_path / "a"), _tree(tmp_path / "b")
     assert {k: (v, b.get(k)) for k, v in a.items() if b.get(k) != v} == {}, "same files, same bytes, including dates and ids"

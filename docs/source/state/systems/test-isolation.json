@@ -30,6 +30,6 @@
     "SAI-533": "The 關於你 shot waits until the statements and the article are drawn (the page is a lazy chunk with an empty fallback). vite gives every isolated runtime 180 s to listen; the real runtime keeps 8 s."
   },
   "followups_2026_12_08": {
-    "SAI-532": "Two tests no longer depend on machine load. test_runtime_chat_003b test_9 starts the PDF time limit once the worker hangs or has ended, and checks that the hanging worker was given the configured limit and did not run to its end. test_understand_round8 counts the calls and lines of a warm merge pair check (7 calls, limit 8) instead of comparing CPU times."
+    "SAI-532": "Two tests no longer depend on machine load. test_runtime_chat_003b test_9 starts the PDF time limit once the worker hangs or has ended, and checks that the hanging worker was given the configured limit and did not run to its end. test_understand_round8 counts the calls and lines of a warm merge pair check (7 calls, 8 fail) instead of comparing CPU times. ui_fixtures.py gives its fixed clock and ids only to the thread that generates, so a thread another test left running no longer changes the volume."
   }
 }
