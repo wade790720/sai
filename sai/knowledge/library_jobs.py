@@ -234,11 +234,13 @@ class LibraryJobs:
             raise ReorgError("not_available", 404)
         scope = self.retrieval.status(self.library.workspace_id)
         grant = self._retrieval_grant()
+        service = getattr(self.retrieval, "service", None)
         return {"purpose": RETRIEVAL, "provider": embedder.name,
                 "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
                 "scope": {"passages": scope["passages"], "chars": scope["chars"]},
                 "index": {"rows": scope["rows"], "pending": scope["pending"]},
                 "grant": grant, "fallback": self._retrieval_fallback(),
+                "setup": service.setup() if grant and service is not None else None,
                 "problem": self._retrieval_problem(grant)}
 
     def _retrieval_fallback(self) -> Optional[str]:

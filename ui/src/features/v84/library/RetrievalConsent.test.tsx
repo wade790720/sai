@@ -125,14 +125,45 @@ describe('用語意找資料', () => {
     expect(q(el, 'on')?.textContent).toContain('已開啟')
   })
 
-  it("when Sai's own retrieval service is not installed here, says so and offers no consent that cannot work", async () => {
-    const el = await draw([{ ...offer, fallback: 'not_installed' }], [])
-    const line = q(el, 'fallback')
-    expect(line?.getAttribute('data-reason')).toBe('not_installed')
-    expect(line?.textContent).toContain('這台電腦還沒有安裝 Sai 自己的檢索服務')
-    expect(line?.textContent).not.toContain('重新啟動')
-    expect(q(el, 'agree')).toBeNull()
-    expect(q(el, 'open')).toBeNull()
+  it('before the click says how much the first time downloads and from where, on this computer only', async () => {
+    const el = await draw([offer], [])
+    for (const said of ['2.7 GB', '0.3 GB', '2.4 GB', 'pypi.org', 'download.pytorch.org', 'huggingface.co']) expect(q(el, 'download')?.textContent).toContain(said)
+    await act(async () => { root?.unmount() })
+    expect(q(await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], []), 'download')).toBeNull()
+  })
+
+  it.each([
+    [{ state: 'absent' }, '正在啟動檢索服務'],
+    [{ state: 'installing', step: 'torch' }, '第 2 步，共 4 步：下載並安裝 PyTorch'],
+    [{ state: 'downloading' }, '第 4 步，共 4 步：下載模型'],
+    [{ state: 'starting' }, '正在啟動檢索服務'],
+  ] as const)('while the service is %j shows the step, not a fault, and keeps reading until it is ready', async (setup, words) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const wait = { ...offer, grant, fallback: 'unreachable', setup }
+      const el = await draw([wait, wait, wait, wait, wait, wait, { ...offer, grant, fallback: null, setup: { state: 'ready' }, index: { rows: 673, pending: 0 } }], [])
+      expect(q(el, 'setup')?.textContent).toContain(words)
+      expect(q(el, 'fallback')).toBeNull()
+      for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+      expect(q(el, 'setup')).toBeNull()
+      expect(q(el, 'index')?.textContent).toContain('673')
+    } finally { vi.useRealTimers() }
+  })
+
+  it.each([
+    ['disk_full', '磁碟空間不夠'], ['no_network', '連不上網路'], ['python', 'Python 3.10 到 3.13'],
+    ['vc_redist', 'Visual C++'], ['stopped', '中途停止'], ['something new', '中途停止'],
+  ])('a setup that failed with %s says why, where the log is, and tries again on the button', async (reason, words) => {
+    const calls: Call[] = []
+    const el = await draw([{ ...offer, grant, fallback: 'unreachable', setup: { state: 'failed', reason, log: 'C:/x/install.log' } },
+      { ...offer, grant, setup: { state: 'installing', step: 'environment' } }], calls)
+    expect(q(el, 'setup-failed')?.textContent).toContain(words)
+    expect(q(el, 'setup-failed')?.textContent).toContain('C:/x/install.log')
+    expect(q(el, 'fallback')).toBeNull()
+    await click(q(el, 'setup-retry'))
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.replace(/^.*\/v1/, '/v1'))).toEqual(['/v1/library/retrieval/retry'])
+    expect(q(el, 'setup-failed')).toBeNull()
+    expect(q(el, 'setup')?.textContent).toContain('第 1 步')
   })
 
   it('a hybrid grant with no fallback adds no extra line', async () => {

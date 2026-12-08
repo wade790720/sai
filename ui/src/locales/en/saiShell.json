@@ -61,6 +61,23 @@
       "sentLocal": "Sent to Sai's own retrieval service on this computer ({{host}}). The text stays on this computer: it is not sent to any server on the internet or to any other company. Each archive passage is sent once: {{passages}} passages, about {{chars}} characters, turned into vectors by {{embed}}. Each question is sent once with up to 20 candidate passages, ranked by {{rerank}}. Sources activated later are sent too. The consent lasts at most 30 days, and you can turn it off at any time.",
       "notSent": "Not sent: answers, personal context, conversation history.",
       "index": "{{rows}} passages are indexed. {{pending}} are not yet.",
+      "download": "The first time you turn this on, Sai installs the retrieval service on this computer and downloads two things. The runtime comes from pypi.org and download.pytorch.org: about 2.7 GB with an NVIDIA graphics card (4 GB of memory or more), about 0.3 GB without one. The models come from huggingface.co: about 2.4 GB. What is already installed is not downloaded again. A computer without such a card is too slow: most turns pass the 10-second limit and match words only, so turning this on is not recommended there.",
+      "setup": {
+        "environment": "Preparing the retrieval service, step 1 of 4: creating its environment.",
+        "torch": "Preparing the retrieval service, step 2 of 4: downloading and installing PyTorch (about 2.5 GB with an NVIDIA graphics card, about 0.2 GB without one).",
+        "packages": "Preparing the retrieval service, step 3 of 4: downloading and installing the other packages (about 0.1 GB).",
+        "models": "Preparing the retrieval service, step 4 of 4: downloading the models (about 2.4 GB).",
+        "starting": "The retrieval service is starting. Until it is ready, questions match words only.",
+        "meanwhile": "Until then, questions match words only. You can leave this page. Closing Sai interrupts it, and the next start of Sai does it again."
+      },
+      "setupFailed": {
+        "disk_full": "The retrieval service is not ready: the disk is too full. It needs 10 GB free with an NVIDIA graphics card, 5 GB without one. Free some space, then press Try again.",
+        "no_network": "The retrieval service is not ready: the download could not reach the network. Check the connection, then press Try again.",
+        "python": "The retrieval service is not ready: the Python that runs Sai cannot install it. It needs a 64-bit Python 3.10 to 3.13 with venv. Change the Python and restart Sai, and it tries again.",
+        "vc_redist": "The retrieval service is not ready: this computer lacks the Microsoft Visual C++ Redistributable (x64). Install it from Microsoft's website, then press Try again.",
+        "stopped": "The retrieval service is not ready: it stopped partway. Press Try again to do it again.",
+        "log": "The log is {{path}}."
+      },
       "agree": "I agree to send what is written above to Sai's own retrieval service",
       "open": "Turn on",
       "opening": "Turning on...",
@@ -80,9 +97,8 @@
         "quota_exhausted": "Questions now search the Archive by words only, not by meaning. The embedding or ranking quota is used up. Check this service in Settings, or ask again after the quota returns.",
         "missing_key": "Questions now search the Archive by words only, not by meaning. The embedding service has no usable key. Add the key in Settings, restart Sai, then ask again.",
         "timeout": "Questions now search the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment.",
-        "unreachable": "Questions now search the Archive by words only, not by meaning. Sai's own retrieval service did not answer. It may still be starting (the first start downloads about 2.4 GB of models), or it has stopped. Ask again in a moment. If this keeps happening, restart Sai.",
-        "host_unreachable": "Questions now search the Archive by words only, not by meaning. The retrieval service on another host did not answer. The network may be down, or the service has stopped for a while. Ask again in a moment.",
-        "not_installed": "Questions now search the Archive by words only, not by meaning. Sai's own retrieval service is not installed on this computer, so this cannot be turned on yet."
+        "unreachable": "Questions now search the Archive by words only, not by meaning. Sai's own retrieval service did not answer. It may still be preparing or starting, or it has stopped. Ask again in a moment. If this keeps happening, restart Sai.",
+        "host_unreachable": "Questions now search the Archive by words only, not by meaning. The retrieval service on another host did not answer. The network may be down, or the service has stopped for a while. Ask again in a moment."
       },
       "changed": "What would be sent has just changed. Read the details above again, then press Turn on.",
       "failed": "That did not finish. Check that Sai is running, then try again.",

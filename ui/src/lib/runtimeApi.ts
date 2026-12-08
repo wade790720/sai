@@ -330,6 +330,14 @@ export interface RetrievalGrant {
   used_tokens_est: number
 }
 
+/** How far Sai's own retrieval server on this computer is from answering. `log` is the file that says why it failed. */
+export interface RetrievalSetup {
+  state: 'absent' | 'installing' | 'downloading' | 'starting' | 'failed' | 'ready'
+  step?: 'environment' | 'torch' | 'packages'
+  reason?: string
+  log?: string
+}
+
 /** What a semantic-retrieval grant would allow, and the state of the one the person gave (GET /v1/library/retrieval). */
 export interface LibraryRetrieval {
   purpose: string
@@ -339,8 +347,10 @@ export interface LibraryRetrieval {
   scope: { passages: number; chars: number }
   index: { rows: number; pending: number }
   grant: RetrievalGrant | null
-  /** quota_exhausted, missing_key, timeout, unreachable, host_unreachable or not_installed while hybrid retrieval is down. Null on a working hybrid grant. */
+  /** quota_exhausted, missing_key, timeout, unreachable or host_unreachable while hybrid retrieval is down. Null on a working hybrid grant. */
   fallback?: string | null
+  /** Null with no grant and for a server on another host. */
+  setup?: RetrievalSetup | null
   /** Why turns stay lexical although a grant was given (expired, spent, or the service changed); null otherwise. */
   problem: string | null
 }
@@ -372,6 +382,10 @@ export async function runtimeLibraryRetrievalGrant(preview: LibraryRetrieval): P
     method: 'POST', body: JSON.stringify({ consent: { purpose, provider, models, egress_host } }),
   })
   return body.grant
+}
+
+export async function runtimeLibraryRetrievalRetry(): Promise<void> {
+  await fetchJson('/v1/library/retrieval/retry', { method: 'POST', body: '{}' })
 }
 
 export async function runtimeLibraryGrantRevoke(id: string): Promise<void> {

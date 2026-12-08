@@ -1,4 +1,4 @@
-export const RETRIEVAL_FALLBACK_REASONS = ['quota_exhausted', 'missing_key', 'timeout', 'unreachable', 'host_unreachable', 'not_installed'] as const
+export const RETRIEVAL_FALLBACK_REASONS = ['quota_exhausted', 'missing_key', 'timeout', 'unreachable', 'host_unreachable'] as const
 
 export type RetrievalFallbackReason = (typeof RETRIEVAL_FALLBACK_REASONS)[number]
 

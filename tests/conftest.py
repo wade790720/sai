@@ -122,6 +122,7 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
     root = make_test_root(tmp_path, SANDBOX.protected)
     monkeypatch.setenv("SAI_ROOT", str(root))
     monkeypatch.setenv("SAI_TEST_SANDBOX", "1")
+    monkeypatch.setenv("SAI_RETRIEVAL_HOME", str(tmp_path / "retrieval-home"))
     real = request.node.get_closest_marker("real_provider") is not None
     if real and os.environ.get("SAI_TEST_REAL_PROVIDERS") != "1":
         pytest.skip("real-provider test: opt in with SAI_TEST_REAL_PROVIDERS=1")

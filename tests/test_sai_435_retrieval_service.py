@@ -1,8 +1,9 @@
 """SAI-435. The runtime starts Sai's own retrieval server on this computer only when a retrieval grant
-needs it, shares it with another runtime, starts it again when it is gone, and says when it cannot run.
+needs it, installs its Python first when there is none, shares it with another runtime and starts it again
+when it is gone.
 
 The server started here is a MOCK script with the real server's command line and /health answer;
-it loads no model. The embedder in the core tests is the MOCK of test_retrieval_hybrid_001.
+it loads no model. The install steps are stub commands: no pip and no network. The embedder in the core tests is the MOCK of test_retrieval_hybrid_001.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,8 +24,7 @@ import pytest
 
 from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.retrieval_server import as_probability, fit_dim
-from sai.runtime import retrieval_service
-from sai.runtime.hybrid_retriever import retrieval_notice
+from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid
 
@@ -78,6 +79,32 @@ def stub(tmp_path: Path, monkeypatch) -> Path:
 @pytest.fixture()
 def no_start(monkeypatch) -> None:
     monkeypatch.setattr(RetrievalService, "_spawn", lambda *a: pytest.fail("started a server"))
+
+
+@pytest.fixture()
+def no_install(monkeypatch) -> None:
+    monkeypatch.setattr(retrieval_install.Installer, "start", lambda *a: pytest.fail("installed something"))
+
+
+@pytest.fixture()
+def clean(stub, tmp_path, monkeypatch) -> dict:
+    """A computer with no Python for the server. `steps` are the install's stub commands, as Python code."""
+    monkeypatch.delenv("SAI_RETRIEVAL_PYTHON")
+    monkeypatch.setattr(retrieval_service, "DEFAULT_PYTHON", tmp_path / "missing" / "python.exe")
+    monkeypatch.setattr(retrieval_install, "accelerator", lambda: "cpu")
+    monkeypatch.setattr(retrieval_install, "FREE_GB", {"cpu": 0})
+    monkeypatch.setattr(retrieval_install, "_env_python", lambda: Path(sys.executable))
+    plan = {"steps": [("torch", "print('ok')")]}
+    monkeypatch.setattr(retrieval_install, "commands",
+                        lambda _wheels: [(step, [sys.executable, "-c", code]) for step, code in plan["steps"]])
+    return plan
+
+
+def _until(check, seconds: float = 20):
+    deadline = time.monotonic() + seconds
+    while not (found := check()) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return found
 
 
 def _wait_for(engine, state: str) -> str:
@@ -168,16 +195,6 @@ def test_a_health_read_timeout_with_no_child_of_its_own_counts_as_taken(no_start
     finally:
         httpd.shutdown()
         httpd.server_close()
-
-
-def test_installing_the_servers_python_clears_a_stale_not_installed(no_start, tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", str(tmp_path / "missing" / "python.exe"))
-    engine = _local()
-    turn = _hybrid(tmp_path, embedder=engine)
-    turn.service = RetrievalService(engine)
-    assert turn.retrieve(request_text="running shoes", workspace_id=WS).trace["reason"] == "not_installed"
-    monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", sys.executable)
-    assert turn.fallback_notice() is None, "the next status read no longer says not installed"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the POSIX watch compares getppid(); Windows waits on the PID itself")
@@ -333,27 +350,10 @@ def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(s
         core.assembler.hybrid_retriever.service.stop()
 
 
-def test_without_the_servers_python_it_says_not_installed_and_offers_no_restart(no_start, tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", str(tmp_path / "missing" / "python.exe"))
-    engine = _local()
-    service = RetrievalService(engine)
-    assert service.ensure() == "not_installed" and service.missing()
-
-    core = _core(tmp_path, MockEmbedding())
-    core.assembler.hybrid_retriever.service = service
-    assert core.library_jobs.retrieval_preview()["fallback"] == "not_installed", "before any grant"
-
-    turn = _hybrid(tmp_path / "turn", embedder=engine)
-    turn.service = service
-    found = turn.retrieve(request_text="running shoes", workspace_id=WS)
-    assert found.trace == {"mode": "lexical", "reason": "not_installed"}
-    assert retrieval_notice(found.trace) == {"mode": "lexical", "reason": "not_installed"}
-
-
-def test_a_server_run_by_hand_counts_as_installed(no_start, answering, tmp_path, monkeypatch) -> None:
+def test_a_server_run_by_hand_counts_as_installed(no_start, no_install, answering, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", str(tmp_path / "missing" / "python.exe"))
     service = RetrievalService(answering(200, {"models": {"embed": EMBED, "rerank": RERANK}, "state": "ready"}))
-    assert not service.missing() and service.ensure() is None
+    assert service.setup() == {"state": "ready"} and service.ensure() is None
 
 
 def test_nothing_is_managed_for_a_hosted_server_or_no_engine() -> None:
@@ -396,3 +396,163 @@ def test_probe_of_an_unused_port_answers_well_before_the_old_two_seconds() -> No
     started = time.monotonic()
     assert retrieval_service.probe(engine) == "free"
     assert time.monotonic() - started < 1.5
+
+
+def test_with_no_python_the_install_runs_first_and_then_the_server_starts(clean) -> None:
+    service = RetrievalService(_local())
+    try:
+        assert service.setup() == {"state": "absent"} and not retrieval_install.home().exists(), "a look writes nothing"
+        assert service.ready(timeout=20) and service.setup() == {"state": "ready"}
+        assert sorted(p.name for p in retrieval_install.home().iterdir()) == ["install.log", "installed.json", "step"]
+    finally:
+        service.stop()
+
+
+def test_a_failed_step_says_why_is_not_repeated_by_a_turn_and_a_retry_recovers(clean, no_start, tmp_path) -> None:
+    clean["steps"] = [("torch", "raise SystemExit('Max retries exceeded with url: /whl/cpu/torch/')")]
+    engine = _local()
+    turn = _hybrid(tmp_path, embedder=engine)
+    turn.service = service = RetrievalService(engine)
+    assert not service.ready(timeout=20)
+    failed = service.setup()
+    assert (failed["state"], failed["reason"]) == ("failed", "no_network")
+    assert "Max retries" in Path(failed["log"]).read_text(encoding="utf-8")
+    assert retrieval_service.python_path() is None, "a half-built environment is never used"
+
+    clean["steps"] = [("torch", "print('ok')")]
+    assert turn.retrieve(request_text="running shoes", workspace_id=WS).trace == {"mode": "lexical", "reason": "unreachable"}
+    assert not service.installer.running() and service.setup()["state"] == "failed", "a turn downloads nothing again"
+    service.retry()
+    service.installer.start()
+    assert _until(retrieval_service.python_path)
+
+
+def test_two_runtimes_install_once_and_the_second_shows_the_step(clean, tmp_path) -> None:
+    ran, go = tmp_path / "ran", tmp_path / "go"
+    clean["steps"] = [("packages", f"import os, time\nopen({str(ran)!r}, 'a').write('x')\nwhile not os.path.exists({str(go)!r}): time.sleep(0.05)")]
+    first, second = RetrievalService(_local()), RetrievalService(_local())
+    try:
+        first.ensure()
+        assert _until(ran.exists)
+        second.ensure()
+        assert not second.installer.running() and second.setup() == {"state": "installing", "step": "packages"}
+        go.touch()
+        assert _until(lambda: not first.installer.running()) and ran.read_text() == "x"
+        assert second.ready(timeout=20), "the second runtime uses what the first installed"
+    finally:
+        first.stop()
+        second.stop()
+
+
+def test_stop_ends_the_install_and_the_next_start_of_sai_does_it_again(clean, no_start, tmp_path) -> None:
+    ran = tmp_path / "ran"
+    clean["steps"] = [("torch", f"import time; open({str(ran)!r}, 'w').close(); time.sleep(60)")]
+    service = RetrievalService(_local())
+    service.ensure()
+    assert _until(ran.exists)
+    child = service.installer._child
+    service.stop()
+    assert child.poll() is not None and not service.installer.running() and retrieval_service.python_path() is None
+    clean["steps"] = [("torch", "print('ok')")]
+    RetrievalService(_local()).ensure()
+    assert _until(retrieval_service.python_path)
+
+
+def test_a_step_that_outlives_a_killed_runtime_still_holds_the_lock(clean, tmp_path) -> None:
+    go = tmp_path / "go"
+    runtime = ("import subprocess, sys; from sai.runtime.retrieval_install import _lock; "
+               "subprocess.Popen([sys.executable, '-c', sys.argv[1]], stdout=_lock())")
+    step = f"import os, time\nwhile not os.path.exists({str(go)!r}): time.sleep(0.05)"
+    subprocess.run([sys.executable, "-c", runtime, step], cwd=ROOT, check=True, timeout=30)
+    installer = retrieval_install.Installer()
+    try:
+        installer.start()
+        assert not installer.running() and installer.step(), "nobody builds over a pip that still writes"
+    finally:
+        go.touch()
+    assert _until(lambda: installer.step() is None)
+
+
+def test_other_pins_or_a_removed_base_python_mean_not_installed(clean, tmp_path, monkeypatch) -> None:
+    retrieval_install.Installer().start()
+    assert _until(retrieval_install.installed_python)
+    mark = retrieval_install.home() / "installed.json"
+    good = json.loads(mark.read_text(encoding="utf-8"))
+    for bad in ({"pins": "other"}, {"base": str(tmp_path / "gone")}, {"v": 2}):
+        mark.write_text(json.dumps({**good, **bad}), encoding="utf-8")
+        assert retrieval_install.installed_python() is None
+    mark.write_text("{", encoding="utf-8")
+    assert retrieval_install.installed_python() is None
+
+
+def test_too_little_disk_space_stops_before_any_step(clean, monkeypatch) -> None:
+    monkeypatch.setattr(retrieval_install, "FREE_GB", {"cpu": 10**9})
+    monkeypatch.setattr(retrieval_install, "commands", lambda _wheels: pytest.fail("ran a step"))
+    service = RetrievalService(_local())
+    assert not service.ready(timeout=20) and service.setup()["reason"] == "disk_full"
+
+
+def test_every_pip_step_is_pinned_and_reads_one_https_index_with_no_source_builds() -> None:
+    steps = [c for _step, c in retrieval_install.commands("cu124") if "pip" in c]
+    assert [c[c.index("--index-url") + 1] for c in steps] == [
+        "https://pypi.org/simple", "https://download.pytorch.org/whl/cu124", "https://pypi.org/simple"]
+    assert all("--isolated" in c and c[c.index("--only-binary") + 1] == ":all:" for c in steps)
+    assert steps[1][-2:] == ["--no-deps", "torch==2.6.0"] and all("==" in pin for pin in retrieval_install._pins())
+
+
+def test_a_server_that_dies_before_it_answers_is_a_failure_with_its_reason_and_a_retry_starts_it(stub) -> None:
+    good = stub.read_text(encoding="utf-8")
+    stub.write_text("raise SystemExit('OSError: [Errno 28] No space left on device')", encoding="utf-8")
+    service = RetrievalService(_local())
+    try:
+        assert not service.ready(timeout=20)
+        assert (service.setup()["state"], service.setup()["reason"]) == ("failed", "disk_full")
+        stub.write_text(good, encoding="utf-8")
+        service.retry()
+        assert service.ready(timeout=20) and service.setup() == {"state": "ready"}
+    finally:
+        service.stop()
+
+
+def test_over_http_the_grant_installs_a_retry_needs_the_grant_and_a_revoke_ends_the_install(clean, no_start, tmp_path, monkeypatch) -> None:
+    from sai.runtime import server as srv
+
+    ran = tmp_path / "ran"
+    clean["steps"] = [("torch", f"import time; open({str(ran)!r}, 'w').close(); time.sleep(60)")]
+    core = _core(tmp_path, MockEmbedding())
+    core.assembler.hybrid_retriever.service = service = RetrievalService(_local())
+    monkeypatch.setattr(srv, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(method: str, path: str, body=None) -> tuple[int, dict]:
+        request = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/v1/library/{path}", method=method,
+                                         data=json.dumps(body).encode() if body is not None else None,
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    try:
+        view = call("GET", "retrieval")[1]
+        assert view["setup"] is None
+        assert call("POST", "retrieval/retry", {}) == (409, {"ok": False, "error": "no_grant"})
+        assert not retrieval_install.home().exists(), "nothing is installed before the consent"
+        grant = call("POST", "grants", {"consent": {k: view[k] for k in ("purpose", "provider", "models", "egress_host")}})[1]["grant"]
+        assert _until(ran.exists)
+        assert call("GET", "retrieval")[1]["setup"] == {"state": "installing", "step": "torch"}
+        service.installer._child.kill()
+        assert _until(lambda: call("GET", "retrieval")[1]["setup"]["state"] == "failed")
+        assert call("GET", "retrieval")[1]["setup"]["reason"] == "stopped"
+        ran.unlink()
+        assert call("POST", "retrieval/retry", {})[0] == 202 and _until(ran.exists)
+        assert call("POST", f"grants/{grant['id']}/revoke", {})[0] == 200
+        assert not service.installer.running(), "withdrawing the consent ends the download"
+        time.sleep(2)
+        assert not service.installer.running() and service.installer.failure is None
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        service.stop()

@@ -13,7 +13,7 @@ weights into its cache on the first start, and they never go in git.
 
 SAI_RETRIEVAL_BASE_URL   where Sai sends retrieval calls; host and port come from it
                          (default http://127.0.0.1:8091/v1, the same as config/models.yaml)
-SAI_RETRIEVAL_PYTHON     the server's interpreter (default .venv-retrieval in the repository)
+SAI_RETRIEVAL_PYTHON     the server's interpreter (default .venv-retrieval in the repository, then the one Sai installed)
 """
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ def main() -> int:
 
     python = retrieval_service.python_path()
     if python is None:
-        raise SystemExit("no Python for the server. Set SAI_RETRIEVAL_PYTHON in .env.local to a python.exe that has sai/retrieval_server_requirements.txt installed, or create "
-                         f"{retrieval_service.DEFAULT_PYTHON} (desktop/README.md)")
+        raise SystemExit("no Python for the server. Turn on 用語意找資料 in Sai's library, which installs one, or set SAI_RETRIEVAL_PYTHON in .env.local "
+                         "to a python.exe that has sai/retrieval_server_requirements.txt installed (desktop/README.md)")
     command = retrieval_service.server_command(engine(), python)
     print("starting:", " ".join(command), flush=True)
     return subprocess.call(command)
