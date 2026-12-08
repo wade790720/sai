@@ -512,11 +512,15 @@ def _run_section(runs: list[tuple[Optional[str], list[Any]]], run: int) -> dict[
 def _place_for(sid: str, placed: list[list[dict[str, Any]]], run_of: dict[str, int], order: dict[str, int],
                after: Optional[int] = None) -> int:
     """The index in `placed` for text of segment `sid`: behind entry `after`, else behind the last one that cites the
-    nearest earlier segment, and then behind each next one that cites only earlier segments. Nothing else moves."""
+    nearest earlier segment, and then behind each next one that cites only earlier segments. Below the nearest earlier
+    segment it passes only what lies between that entry's first segment and `sid`, a claim's own reason."""
     ids = [[order[s] for b in blocks for s in _cited(b) if run_of.get(s) == run_of[sid]] for blocks in placed]
-    if after is None:
-        after = max(((n, i) for i, held in enumerate(ids) for n in held if n < order[sid]), default=(0, -1))[1]
-    return next((i for i in range(after + 1, len(ids)) if any(n >= order[sid] for n in ids[i])), len(ids))
+    near = max(((n, i) for i, held in enumerate(ids) for n in held if n < order[sid]), default=(0, -1))[1]
+    low = min(ids[near]) if near >= 0 else 0
+    at = near if after is None else after
+    while at + 1 < len(ids) and all(n < order[sid] and (at < near or n > low) for n in ids[at + 1]):
+        at += 1
+    return at + 1
 
 
 def _split_source_sections_by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]],

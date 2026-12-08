@@ -913,6 +913,12 @@ def test_a_whole_segment_goes_below_the_earlier_text_after_it_and_the_model_orde
     assert _refined(texts, blocks) == [(texts[n], True) for n in want]
 
 
+def test_a_caveat_the_model_moved_up_with_its_claim_stays_below_it():
+    texts = ["方案甲每月 300 元。", "方案乙每月 500 元。", "這個方案不能退費。", "兩個方案都有客服。"]
+    blocks = [_para("s2", texts[1]), _para("s3", texts[2], "這個方案恕難退費。"), _para("s1", texts[0]), _para("s4", texts[3])]
+    assert _refined(texts, blocks) == [(texts[n], True) for n in (1, 2, 0, 3)]
+
+
 def test_a_block_moved_to_its_own_chapter_goes_to_its_place_in_the_source():
     segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
         ("優點", "租屋很有彈性。"), ("缺點", "租金隨通膨上漲。"), ("缺點", "買房"), ("優點", "買房可以傳承。"), ("缺點", "買房要自備款。")], start=1)]
