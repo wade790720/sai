@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Citation } from '../../lib/runtimeApi'
+import { useCitationTitle } from './citationTitle'
 
 /**
  * Claim-level citation mark (RUNTIME-CHAT-001 / 001.1). It sits on the text
@@ -64,7 +65,8 @@ export function CitationMark({
 
   const toggle = useCallback(() => setOpen((v) => !v), [])
 
-  const title = citation?.title || t('citation.unknownSource', '來源')
+  const titleOf = useCitationTitle()
+  const title = (citation && titleOf(citation)) || t('citation.unknownSource', '來源')
   const snippet = citation?.snippet || ''
   const url = citation?.url
   const origin = [

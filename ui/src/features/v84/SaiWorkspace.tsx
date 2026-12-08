@@ -30,6 +30,7 @@ import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
+import { LibrarySourceContext } from '../home/citationTitle'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
@@ -552,7 +553,7 @@ function Frame() {
     : page === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
     : null
 
-  return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
+  return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}><LibrarySourceContext value={lib.source}>
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : staleRef.current === null ? 'current' : held ? 'held' : 'restarting'} />
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
@@ -569,7 +570,7 @@ function Frame() {
     {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} canon={started.data.canon} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
     {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onGo={(route) => { void engine.current?.go(goRoute(route)) }} />}
     {DEV_MODE && <DataVolumeSwitch />}
-  </ResearchProvider></AttachmentsProvider></HighlightProvider>
+  </LibrarySourceContext></ResearchProvider></AttachmentsProvider></HighlightProvider>
 }
 
 function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {

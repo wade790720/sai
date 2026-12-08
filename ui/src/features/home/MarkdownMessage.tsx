@@ -6,6 +6,7 @@ import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
 import { CitationMark } from './CitationMark'
+import { useCitationTitle } from './citationTitle'
 import { remarkLiteralBreaks } from './markdownBreaks'
 import { injectCitationLinks } from './citationText'
 import type { Citation } from '../../lib/runtimeApi'
@@ -99,6 +100,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
 
 function SourcesSummary({ citations }: { citations: Citation[] }) {
   const { t } = useTranslation('home')
+  const titleOf = useCitationTitle()
   if (citations.length === 0) return null
   return (
     <aside className="sai-cite-summary" aria-label={t('citation.sourcesLabel')}>
@@ -107,7 +109,7 @@ function SourcesSummary({ citations }: { citations: Citation[] }) {
         {citations.map((c) => (
           <li key={c.id || c.display_id}>
             <span className="sai-cite-summary__n">[{c.id || c.display_id}]</span>{' '}
-            {c.title}
+            {titleOf(c)}
           </li>
         ))}
       </ol>

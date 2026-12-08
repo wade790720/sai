@@ -9,6 +9,7 @@ import type { StreamMessage } from '../../home/types'
 import { useHighlights } from '../highlight/HighlightStore'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { Feedback } from './Feedback'
+import { useCitationTitle } from '../../home/citationTitle'
 import { RelatedBlock } from './RelatedBlock'
 import { retrievalFallback } from '../../../lib/retrievalFallback'
 import { relateOf } from './relate'
@@ -54,6 +55,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   const notes = knowledgeNotes(citations)
+  const titleOf = useCitationTitle()
   const relate = relateOf(message.metadata?.relate)
   const highlights = highlightsFor(message)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
@@ -135,7 +137,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           {open === 'notes' && (
             <ul className="sn-chat-used-list">
               {notes.map((c) => (
-                <li key={c.source_id || c.object_id || c.title}>{c.title || t('used.untitledNote')}</li>
+                <li key={c.source_id || c.object_id || c.title}>{titleOf(c) || t('used.untitledNote')}</li>
               ))}
             </ul>
           )}
