@@ -49,6 +49,13 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Validate living docs (layout, BRIEF, reading budget)
         run: python scripts/validate_docs.py
+      - name: Fetch main for the slop baseline check
+        # persist-credentials is off, so the token is passed to this one fetch only.
+        env:
+          TOKEN: ${{ github.token }}
+        run: >-
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - name: Full pytest suite
         # A fresh temp tree per job. /tmp persists on this runner, and pytest's cleanup of old
         # basetemp dirs uses rmdir(dir_fd=...), which tests/sandbox.py reads as a repo path.

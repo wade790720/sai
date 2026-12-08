@@ -43,7 +43,7 @@ Read [`working-with-docs.md`](docs/handbook/reference/developer/working-with-doc
    - Python (`sai/`, `tests/`, `scripts/`, `config/`): `pytest -q -m quick`.
    - `ui/`: `npm test` and `npm run build` (in `ui`). Both regenerate the docs bundle first.
    - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
-   - Any change: `python scripts/prose_check.py --diff main`.
+   - Any change: `python scripts/prose_check.py --diff main`, then `.claude/skills/review-gates`.
 
    Do not run the full suite locally; CI runs it on the branch. In the report, say which run each number came from.
 6. **Closing a ticket has two levels.**
@@ -53,7 +53,7 @@ Read [`working-with-docs.md`](docs/handbook/reference/developer/working-with-doc
 7. Writing follows `.claude/skills/unslop/SKILL.md`; core handbook pages carry no ADR or SPEC codes.
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/reference/tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
 9. **One ticket, one session**, to keep context small. Sessions can run at the same time; a ticket waits only for its `Depends On`. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket is on `main`, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
-10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same commit deletes the old one and its tests. Do not leave it "for later". A retired canonical doc is deleted too; its index keeps one line (see above).
+10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same commit deletes the old one and its tests. A retired canonical doc is deleted too; its index keeps one line (see above).
 
 ## Ticket format
 

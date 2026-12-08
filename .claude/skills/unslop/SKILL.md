@@ -43,6 +43,7 @@ quotes or a quoted request, carries `unslop: ignore` in a comment.
   rename fails the build", not "types that follow your schema". If a sentence
   could appear unchanged in another project's docs, cut it.
 - **28. One idea per sentence.** If the reader has to backtrack, split it.
+  English only. Chinese follows `review-gates`.
 - **29. Active voice.** "the loader parses the file", not "the file is parsed".
 - **30. Cut adverbs.** "is fast" or the number, not "runs quickly".
 - **32. No mannered prose.** No aphorisms, no personified code ("the plan
