@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
@@ -89,7 +90,8 @@ class Retrieved(list):
 
 
 def passage(candidate: Any) -> str:
-    title = candidate.title if candidate.title and candidate.title not in candidate.text[:200] else ""
+    title = page_heading(candidate.title or "")
+    title = "" if title in candidate.text[:200] else title
     return f"{title}\n{candidate.text}".strip()[:PASSAGE_CHARS]
 
 

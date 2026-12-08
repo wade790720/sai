@@ -20,7 +20,7 @@ import re
 from itertools import groupby
 from typing import Any
 
-from sai.connectors.web.script_data import HEADING as SCRIPT_HEADING
+from sai.connectors.web.script_data import page_heading
 
 LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")
 CODE_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")  # CommonMark: a backtick fence's info string holds no backtick
@@ -57,7 +57,7 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
         if not (heading and text == heading):
             body += len(text)
         if heading and heading != last_heading:
-            headings += not str(heading).startswith(SCRIPT_HEADING)
+            headings += page_heading(str(heading)) == str(heading)
             open_list = None
         last_heading = heading
         lines = text.split("\n")

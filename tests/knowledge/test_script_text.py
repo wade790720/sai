@@ -132,6 +132,46 @@ def test_script_text_past_the_limit_is_unread(monkeypatch):
     assert "開頭的這一段" in page.text and "後面的這一段" not in page.text and page.unread_chars == 10
 
 
+PAIR = """'<p class="bad">'+s[0]+'</p><p class="good">'+s[1]+'</p>'"""
+ROWS = "[['快點把燈打開！','天黑了，麻煩你點燈。','第二章'],['霧號壞了都怪你','我們一起看看霧號哪裡壞了','第五章']]"
+
+
+@pytest.mark.parametrize("script, labelled", [
+    (f"var L={ROWS};L.forEach(function(s,i){{add({PAIR})}});", True),
+    (f"{ROWS}.map(s=>{PAIR});", True),
+    (f"var L={ROWS};function mk(box,rows){{rows.forEach(function(s){{add({PAIR})}})}}mk($('#a'),L);", True),
+    (f"var L={ROWS};L.forEach(function(r){{add({PAIR})}});", False),
+    (f"var L={ROWS};L.forEach(function(s){{add(s[2]?{PAIR}:'')}});", False),
+    (f"var L={ROWS};L.forEach(function(s){{add('<p class=\"bad\">'+s[0]+'</p>')}});", False),
+    (f"var L={ROWS};var M=[1];M.forEach(function(s){{add({PAIR})}});", False),
+], ids=["named", "in_place", "passed_to_a_function", "other_item", "conditional", "only_bad", "other_list"])
+def test_a_struck_out_sentence_and_its_better_version_are_labelled(script, labelled):
+    text = read(script)
+    assert ("不要這樣說：快點把燈打開！／改成：天黑了，麻煩你點燈。／第二章" in text) is labelled
+    assert "快點把燈打開！" in text and text.count("不要這樣說：") == 2 * labelled
+
+
+def test_a_string_joined_to_a_name_stays_in_its_list():
+    text = read("var CL='<i>作者說法</i>';var A=[['來訪的三種船隻',['漁船：每天都來（約六成'+CL+'）','貨船：每月來'+n+'次','客船：很少來'+f()]]];")
+    assert "- 漁船：每天都來（約六成 作者說法 ）\n- 貨船：每月來…次" in text and "客船" not in text
+    changed = read("var CL='甲';CL='乙';var A=['守燈人每天寫日記，也記下經過的船隻'+CL];")
+    assert "經過的船隻…" in changed
+
+
+def test_chapter_numbers_after_lists_are_not_answers():
+    rows = ",".join(f"['守燈人的第{n}個習慣',['先看風向{n}','再看油量{n}','最後點燈{n}'],{n}]" for n in (1, 2, 3))
+    text = read(f"var T=[{rows}];")
+    assert "守燈人的第2個習慣" in text and "答案" not in text and "測驗" not in text
+
+
+@pytest.mark.parametrize("heading, kept", [
+    ("網頁互動內容 3", ""), ("網頁互動內容 12：測驗", ""), ("網頁互動內容 3：迷思", "迷思"), ("## 網頁互動內容 3：測驗", "## "),
+    ("網頁互動內容 3 的設計", "網頁互動內容 3 的設計"), ("測驗", "測驗"),
+])
+def test_only_the_words_the_page_wrote_are_its_heading(heading, kept):
+    assert script_data.page_heading(heading) == kept
+
+
 def test_generated_headings_are_not_chapters():
     rows = "".join(f"var a{n}=['{'守燈人每天寫下風向和油量，' * 20}第{n}則'];" for n in range(6))
     body = [b for b in blocks(read(rows)) if not b.startswith("#")]

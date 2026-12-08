@@ -23,6 +23,8 @@ MIN_SENTENCES = 3
 #: A bundled library documents its options in a few sentences: less than this share of its code.
 MIN_SENTENCE_SHARE = 0.05
 HEADING = "網頁互動內容"
+QUIZ = "測驗"
+_MADE_UP = re.compile(rf"^((?:#+ )?){HEADING} \d+(?:：(?:{QUIZ}$)?|$)")
 #: Script text read per page. Hostile code takes up to 9 s per million characters and an import reads a page
 #: up to 3 times under the collection lock.
 #: shortcut: scripts are read in page order, so a bundle this large hides the data after it; the page then counts
@@ -75,6 +77,16 @@ _EACH = (".forEach", ".map")
 _EACH_CALL = re.compile(r"(?<![\w$.])([\w$]{1,40})\.(?:forEach|map)\(")
 _EACH_HERE = re.compile(r"\s*\.(?:forEach|map)\(")
 _ASSIGNED = re.compile(r"([\w$]{1,40})\s*=\s*$")
+#: The page's code strikes one field of a record out and shows another: 'class="bad">'+s[0]+'...class="good">'+s[1].
+_JUDGED = re.compile(r"class=[\"'](bad|good)[\"']>$")
+_FIELD = re.compile(r"\s*\+\s*([\w$]{1,40})\[(\d{1,2})\]")
+_EACH_ITEM = re.compile(r"\(\s*(?:function\s*)?\(?\s*([\w$]{1,40})")
+_LIST_ARGUMENT = re.compile(r"function\s+([\w$]{1,40})\(([\w$,\s]{1,100})\)\s*\{\s*([\w$]{1,40})\.(?:forEach|map)$")
+#: Functions looked up per script. Each lookup reads the whole script.
+MAX_LOOKUPS = 20
+DO_NOT_SAY, SAY = "不要這樣說：", "改成："
+_CONSTANT = re.compile(r"\b(?:var|let|const)\s+([\w$]{1,40})\s*=\s*(?:'([^'\\\n]{0,200})'|\"([^\"\\\n]{0,200})\")\s*;")
+_SET = re.compile(r"(?<![\w$.])([\w$]{1,40})\s*\+?=(?![=>])")
 _ROW_ID = re.compile(r"[A-Za-z]{1,3}\d+[a-z]?")
 _ENUM = re.compile(r"[a-z][a-z\d]*")
 
@@ -90,7 +102,8 @@ class ScriptText:
 class _Frame:
     """One open bracket. `kind`: A array literal, O object literal, B code block, P any other, T `${`."""
 
-    __slots__ = ("kind", "start", "in_literal", "depth", "fields", "key", "in_key", "value", "state", "plus")
+    __slots__ = ("kind", "start", "in_literal", "depth", "fields", "key", "in_key", "value", "state", "plus", "text",
+                 "named")
 
     def __init__(self, kind: str, start: int, parent: Optional["_Frame"]) -> None:
         self.kind, self.start = kind, start
@@ -105,17 +118,30 @@ class _Frame:
         self.in_key = self.kind == "O"
         self.value: Any = None
         self.state = "empty"
-        self.plus = False
+        self.plus = self.text = self.named = False
 
     def put(self, value: Any) -> None:
         if self.kind not in "AO":
             return
         if self.in_key:
             self.key = value if isinstance(value, str) else None
-        elif self.state == "empty":
+            return
+        self.text = self.text or isinstance(value, str)
+        if self.state == "empty":
             self.value, self.state = [value] if isinstance(value, str) else value, "value"
         elif self.state == "value" and self.plus and isinstance(value, str):
             self.value.append(value)
+            self.plus = False
+        else:
+            self.state = "code"
+
+    def name(self, text: str) -> None:
+        """A variable: it stands for `text` when it is joined to a string."""
+        self.named = True
+        if self.state == "empty":
+            self.value, self.state = [text], "value"
+        elif self.state == "value" and self.plus:
+            self.value.append(text)
             self.plus = False
         else:
             self.state = "code"
@@ -133,7 +159,11 @@ class _Frame:
             self.next_slot()
             return
         value = self.value if self.state == "value" and not self.plus else None
-        self.fields.append((self.key, "".join(value) if type(value) is list else value))
+        if type(value) is list:
+            value = "".join(value)
+            if self.named and not (self.text and _weight(value)):
+                value = None
+        self.fields.append((self.key, value))
         self.next_slot()
 
 
@@ -142,11 +172,13 @@ class _Node:
     """A closed literal. An array's keys are its positions.
 
     `mark` is the judgment the page's code writes on every item (迷思), "" when only a name in the code hints at one.
+    `labels` go before the text of these fields.
     """
 
     array: bool
     fields: list[tuple[Any, Any]]
     mark: Optional[str] = None
+    labels: Mapping[Any, str] = field(default_factory=dict)
 
     def values(self) -> list[Any]:
         return [v for _k, v in self.fields]
@@ -181,18 +213,29 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
     """Every outermost literal in the order it starts, and every string in the code."""
     roots: list[tuple[int, int, _Node]] = []
     marks: dict[int, str] = {}
+    judged: dict[int, set[tuple[str, str, int]]] = {}
+    constants = _constants(code)
     strings: list[str] = []
     stack = [_Frame("B", 0, None)]
     prev = ";"
     pos, size, no_regex_before = 0, len(code), 0
 
-    def found(text: str) -> None:
+    def each_call() -> Optional[int]:
+        return next((f.start for f in reversed(stack[-12:]) if f.kind == "P" and code.endswith(_EACH, 0, f.start)), None)
+
+    def found(text: str, after: int) -> None:
         strings.append(text)
+        shown = _JUDGED.search(text[-20:])
+        item = _FIELD.match(code, after) if shown and prev not in ("?", ":") else None
+        if shown and item:
+            call = each_call()
+            if call is not None:
+                judged.setdefault(call, set()).add((shown[1], item[1], int(item[2])))
         if len(text) > 200 or prev in ("?", ":") or not (_MARK_HINT.search(text) or _CJK.search(text)):
             return
         label = _MARK.fullmatch(_TAG.sub("", text))
         if label or _MARK_HINT.search(text):
-            call = next((f.start for f in reversed(stack[-12:]) if f.kind == "P" and code.endswith(_EACH, 0, f.start)), None)
+            call = each_call()
             if call is not None:
                 marks[call] = label[1] if label else marks.get(call, "")
 
@@ -200,7 +243,7 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
         nonlocal prev
         m = _BODY["`"].match(code, at)
         end = m.end() if m else at
-        found(_unescape(code[at:end]))
+        found(_unescape(code[at:end]), end + 1)
         if code.startswith("${", end):
             stack[-1].operator("${")
             stack.append(_Frame("T", end, stack[-1]))
@@ -225,7 +268,7 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
             end = m.end() if m else pos + 1
             if code.startswith(ch, end):
                 text = _unescape(code[pos + 1:end])
-                found(text)
+                found(text, end + 1)
                 top.put(text)
             else:
                 top.operator("unclosed")
@@ -254,6 +297,9 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
             elif word in _WORDS and prev != ".":
                 top.put(_WORDS[word])
                 prev = "value"
+            elif top.kind in "AO" and word not in _KEYWORDS and prev in ("[", ",", ":", "+"):
+                top.name(constants.get(word, "…"))
+                prev = "name"
             else:
                 top.operator(word)
                 prev = word if word in _KEYWORDS and prev != "." else "name"
@@ -309,17 +355,58 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
     calls: dict[str, list[int]] = {}
     for m in _EACH_CALL.finditer(code):
         calls.setdefault(m[1], []).append(m.end() - 1)
+    pairs = {call: pair for call, shown in judged.items() if (pair := _pair(code, call, shown))}
+    passed = _passed_lists(code, pairs)
+    named = Counter(m[1] for start, _end, _node in roots if (m := _ASSIGNED.search(code[max(0, start - 60):start])))
     for start, end, node in roots:
+        call: Optional[int] = None
         here, name = _EACH_HERE.match(code, end), _ASSIGNED.search(code[max(0, start - 60):start])
         if here:
-            node.mark = marks.get(here.end() - 1)
+            call = here.end() - 1
+            node.mark = marks.get(call)
         elif name:
             uses = calls.get(name[1], [])
             use = bisect(uses, end)
-            node.mark = marks.get(uses[use]) if use < len(uses) else None
+            call = uses[use] if use < len(uses) else passed.get(name[1]) if named[name[1]] == 1 else None
+            node.mark = marks.get(call) if call is not None else None
             if node.mark is None and _MARK_HINT.search(name[1]):
                 node.mark = ""
+        if call in pairs:
+            bad, good = pairs[call]
+            for row in node.values():
+                if isinstance(row, _Node) and row.array and {bad, good} <= {k for k, v in row.fields if isinstance(v, str)}:
+                    row.labels = {bad: DO_NOT_SAY, good: SAY}
     return [node for _start, _end, node in roots], strings
+
+
+def _constants(code: str) -> dict[str, str]:
+    """Names that the code sets once, to a short string."""
+    sets = Counter(m[1] for m in _SET.finditer(code))
+    # A tag is drawn apart from the text before it.
+    return {m[1]: f" {text} " if "<" in text else text for m in _CONSTANT.finditer(code)
+            if sets[m[1]] == 1 and (text := m[2] or m[3] or "")}
+
+
+def _pair(code: str, call: int, shown: set[tuple[str, str, int]]) -> Optional[tuple[int, int]]:
+    """(struck out, shown instead): the two fields of the item that this forEach or map draws as bad and good."""
+    item = _EACH_ITEM.match(code, call)
+    fields = {kind: at for kind, name, at in shown if item and name == item[1]}
+    if len(shown) != 2 or len(fields) != 2 or fields["bad"] == fields["good"]:
+        return None
+    return fields["bad"], fields["good"]
+
+
+def _passed_lists(code: str, calls: Iterable[int]) -> dict[str, int]:
+    """Lists given by name to a function that starts with one of these calls: draw(box, LIST)."""
+    out: dict[str, int] = {}
+    for call in list(calls)[:MAX_LOOKUPS]:
+        m = _LIST_ARGUMENT.search(code[max(0, call - 250):call])
+        params = [p.strip() for p in m[2].split(",")] if m else []
+        if m and m[3] in params:
+            before = r"(?:(?:[^(),]|\([^()]{0,80}\)){1,80},){%d}" % params.index(m[3])
+            for use in re.finditer(rf"(?<![\w$.]){re.escape(m[1])}\({before}\s*([\w$]{{1,40}})\s*[,)]", code):
+                out[use[1]] = call
+    return out
 
 
 def _number(raw: str, *, negative: bool) -> Scalar:
@@ -416,6 +503,7 @@ class _Writer:
                 self.used.append(text)
                 if isinstance(key, str) and key.lower() in _JUDGING_KEYS:
                     text = f"{key}：{text}"
+                text = node.labels.get(key, "") + text
             elif isinstance(key, str) and not _CJK.search(key) and key.lower() not in _NUMBER_KEYS:
                 continue
             if len(text) <= SHORT and "\n" not in text:
@@ -643,7 +731,9 @@ def _quiz(rows: list[dict[Any, Any]]) -> Optional[tuple[Any, Any, int]]:
                     or not all(_chosen(o, a, int(last)) for o, a in pairs)):
                 continue
             if asked or options in _OPTION_KEYS or answer in _ANSWER_KEYS or (
-                    same_size and answer in beside and all(type(a) is int for _o, a in pairs)):
+                    same_size and answer in beside and all(type(a) is int for _o, a in pairs)
+                    # 1, 2, 3 down the records are chapters.
+                    and [a for _o, a in pairs] != list(range(1, len(pairs) + 1))):
                 return options, answer, int(last)
         if options in _OPTION_KEYS or asked and i and all(
                 isinstance(r.get(keys[i - 1]), str) and re.search(r"[?？]\W*$", r[keys[i - 1]]) for r in rows) \
@@ -667,6 +757,14 @@ def _verdict(rows: list[dict[Any, Any]]) -> Any:
                 and all(len(r) == 3 and isinstance(r.get(2), str) and _weight(r[2]) > 5 for r in rows))):
             return key
     return None
+
+
+def page_heading(heading: str) -> str:
+    """The part of a heading that the page wrote: "" for `網頁互動內容 3：測驗`, 迷思 for `網頁互動內容 3：迷思`.
+
+    The rest is the reader's own words, which must not match a question.
+    """
+    return _MADE_UP.sub(r"\1", heading, count=1) if HEADING in heading else heading
 
 
 def _pieces(texts: Iterable[str]) -> Iterator[str]:
@@ -717,7 +815,7 @@ def read_scripts(scripts: Iterable[tuple[str, str]], page_blocks: Iterable[str],
                     seen.update(parts)
             if blocks:
                 groups += 1
-                about = "測驗" if quiz else node.mark
+                about = QUIZ if quiz else node.mark
                 result.blocks += [f"## {HEADING} {groups}" + (f"：{about}" if about else ""), *blocks]
     for text in dict.fromkeys(strings):
         if _weight(text) >= 4 and (_CJK.search(text) or not _CODE.search(text)):
@@ -727,4 +825,4 @@ def read_scripts(scripts: Iterable[tuple[str, str]], page_blocks: Iterable[str],
     return result
 
 
-__all__ = ["ScriptText", "read_scripts"]
+__all__ = ["ScriptText", "page_heading", "read_scripts"]
