@@ -317,7 +317,7 @@ describe('aggregateDomainStock', () => {
     expect(after[0].totalClaims).toBe(before[0].totalClaims)
   })
 
-  it('counts a confirmed concept the 200-row universe list dropped when the graph still places it', () => {
+  it('counts a confirmed concept the universe list dropped at its limit when the graph still places it', () => {
     const index = [{ id: 'new', domainId: 'd', lifecycle: 'CONFIRMED' }]
     const concepts = conceptsForStock(index, [
       { id: 'new', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'd' }] },

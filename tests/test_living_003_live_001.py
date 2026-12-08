@@ -256,3 +256,17 @@ def test_universe_api_projection_via_service(tmp_path: Path) -> None:
     assert totals["concepts_added"] == 2
     assert totals["concepts_strengthened"] == 1
     assert len(svc.list_candidates()) == 3
+
+
+def test_old_concepts_stay_in_the_universe_behind_newer_growth_records(tmp_path: Path) -> None:
+    svc = service(tmp_path, proposal(concepts=[concept("價值閉環")]))
+    svc.run(conversation("價值閉環"))
+    first = svc.candidates.list(owner=svc.ref)[0]
+    for i in range(250):
+        svc.candidates.append(
+            first.model_copy(
+                update={"id": f"cand.record{i}", "run_id": f"run{i}", "kind": CandidateKind.REINFORCEMENT}
+            )
+        )
+    assert [n["id"] for n in svc.list_knowledge_nodes()] == [first.id]
+    assert [n["id"] for n in svc.list_knowledge_nodes(limit=1)] == [first.id]

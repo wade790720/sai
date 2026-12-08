@@ -290,10 +290,8 @@ def project_knowledge_nodes(
     REJECTED excluded (rule 7: a rejection is a decision, not something left
     visible for reconsideration)."""
     nodes = [c for c in candidates if is_visible_universe_node(c)]
-    return [
-        project_knowledge_node(c, all_candidates=candidates)
-        for c in nodes
-    ]
+    records = [c for c in candidates if _kind_of(c) in (CandidateKind.REINFORCEMENT, CandidateKind.EVIDENCE)]
+    return [project_knowledge_node(c, all_candidates=records) for c in nodes]
 
 
 def project_receipt_created(

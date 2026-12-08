@@ -30,7 +30,7 @@ export type StockClaim = {
   support?: readonly { counted?: string | null; support_label?: string; quote_check?: { label?: string } }[]
 }
 
-/** A world-graph knowledge node. The universe list stops at 200; this scan is the wider read. */
+/** A world-graph knowledge node. The universe list stops at UNIVERSE_LIMIT; this scan is the wider read. */
 export type StockGraphNode = {
   id: string
   kind?: string
@@ -79,7 +79,7 @@ type ClaimTally = { evidenced: number; confirmed: number; candidate: number; dis
 
 /**
  * Concept rows for the stock count.
- * The universe payload keeps its 200-row cap. The world graph already reads a wider window,
+ * The universe payload stops at UNIVERSE_LIMIT rows. The world graph already reads a wider window,
  * so a confirmed concept that fell off the cap still counts when that graph names its domain.
  * A capped universe with no graph is not a verified count.
  */

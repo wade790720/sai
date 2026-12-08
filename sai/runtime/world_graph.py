@@ -32,7 +32,7 @@ from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.vocabulary import REJECTED_STATUS
 
-MAX_KNOWLEDGE_SCAN = 2000
+MAX_KNOWLEDGE_SCAN = 100_000
 
 
 class PersonalWorldGraphService:

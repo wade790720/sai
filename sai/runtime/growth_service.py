@@ -51,6 +51,9 @@ GRANT_MISSING = "grant_missing"
 
 MAX_EXISTING_CONTEXT = 24
 
+#: The same number as UNIVERSE_LIMIT in ui/src/features/sai-home/knowledge/model.ts.
+UNIVERSE_LIMIT = 2000
+
 
 def growth_enabled_from_config() -> bool:
     """True unless config growth.enabled is false. A missing key or an unreadable config means on."""
@@ -375,15 +378,15 @@ class GrowthService:
         ]
 
     def list_knowledge_nodes(
-        self, *, status: Optional[str] = None, limit: int = 200
+        self, *, status: Optional[str] = None, limit: int = UNIVERSE_LIMIT
     ) -> list[dict[str, Any]]:
-        """Projected Personal Universe: durable objects only, REJECTED excluded,
+        """Projected Personal Universe: the newest `limit` durable objects, REJECTED excluded,
         each with its lifecycle (PROVISIONAL or CONFIRMED) and placement.
         REINFORCEMENT and other growth-event records never become nodes.
         """
-        rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
+        rows = self.candidates.list(owner=self.ref, status=status, limit=100_000)
         live = [c for c in rows if not (c.metadata or {}).get("merged_into")]
-        nodes = project_knowledge_nodes(live)
+        nodes = project_knowledge_nodes(live)[:limit]
         resolver, by_id = self._resolver(), {c.id: c for c in live}
         for node in nodes:
             if node.get("id") in by_id:

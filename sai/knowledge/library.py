@@ -722,7 +722,7 @@ class Library:
         owner = UniverseRef.for_workspace(self.workspace_id)
         resolver = KeyResolver(find=self._find_source)
         linked = []
-        for candidate in self.candidates.list(owner=owner, limit=2000):
+        for candidate in self.candidates.list(owner=owner, limit=100_000):
             if candidate.status == REJECTED_STATUS:
                 continue
             if set(resolver.candidate_refs(candidate)) & keys:

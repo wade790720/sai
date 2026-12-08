@@ -20,8 +20,8 @@ export interface KRelation { id: string; from: string; to: string; type: string;
 export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
-/** `/v1/universe` returns at most this many rows (before growth-event records are dropped). */
-export const UNIVERSE_LIMIT = 200
+/** `/v1/universe` returns at most this many rows. The same number as UNIVERSE_LIMIT in growth_service.py. */
+export const UNIVERSE_LIMIT = 2000
 /** The page loads at most this many highlights in one call (HighlightStore). */
 export const HIGHLIGHT_LIMIT = 500
 
