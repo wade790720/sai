@@ -8,7 +8,9 @@ from __future__ import annotations
 import dataclasses
 import io
 import json
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -160,21 +162,38 @@ def _pid_alive(pid: int) -> bool:
 
 
 def test_9_parser_timeout_and_crash_are_contained(tmp_path: Path, monkeypatch) -> None:
-    pidfile = tmp_path / "pid"
+    pidfile, finished = tmp_path / "pid", tmp_path / "finished"
     hang = tmp_path / "hang.py"
-    hang.write_text(f"import os, time\nopen({str(pidfile)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n")
+    hang.write_text(f"import os, time\nopen({str(pidfile)!r}, 'w').write(str(os.getpid()))\n"
+                    f"time.sleep(60)\nopen({str(finished)!r}, 'w').close()\n")
     crash = tmp_path / "crash.py"
     crash.write_text("import sys\nsys.exit(3)\n")
-    s = svc(tmp_path, pdf_timeout_s=2.0)
+    limits = []
+
+    class Worker(subprocess.Popen):
+        """The time limit starts once the worker hangs or has ended: a busy machine can be slow to start Python."""
+
+        def communicate(self, input=None, timeout=None):
+            limits.append(timeout)
+            give_up = time.monotonic() + 300
+            while time.monotonic() < give_up and self.poll() is None and not (pidfile.exists() and pidfile.read_text()):
+                time.sleep(0.01)
+            return super().communicate(input, timeout)
+
+    monkeypatch.setattr(subprocess, "Popen", Worker)
+    s = svc(tmp_path)
     rec = up(s, make_pdf(PAGES), "r.pdf")
-    monkeypatch.setattr(ex, "WORKER", hang)
-    snap = s.extract(rec)
-    assert snap.failure_code == "PDF_TIMEOUT" and snap.elapsed_ms < 6000
+    with monkeypatch.context() as m:
+        m.setattr(ex, "WORKER", hang)
+        snap = svc(tmp_path, pdf_timeout_s=0.5).extract(rec)
+    assert snap.failure_code == "PDF_TIMEOUT" and limits[0] == 0.5
+    assert not finished.exists(), "the worker ran to its end: nothing killed it"
     assert not _pid_alive(int(pidfile.read_text()))
     assert s.cached_snapshot(rec) is None
-    monkeypatch.setattr(ex, "WORKER", crash)
-    assert s.extract(rec).failure_code == "WORKER_FAILED" and s.cached_snapshot(rec) is None
-    monkeypatch.undo()
+    pidfile.unlink()
+    with monkeypatch.context() as m:
+        m.setattr(ex, "WORKER", crash)
+        assert s.extract(rec).failure_code == "WORKER_FAILED" and s.cached_snapshot(rec) is None
     assert s.extract(rec).status == ex.READY
     assert not list((tmp_path / "att" / "snapshots").rglob("*.part"))
 

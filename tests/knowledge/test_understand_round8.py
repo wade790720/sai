@@ -7,6 +7,8 @@ Mock routers only.
 from __future__ import annotations
 
 import json
+import sys
+from collections import Counter
 
 import pytest
 
@@ -14,7 +16,7 @@ from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
 from tests.knowledge.test_long_document_understanding import _long_source
 from tests.knowledge.test_understand_round5 import PARAPHRASES, _fresh, _mapper
-from tests.timing import LINEAR_8X, best_of, growth
+from tests.timing import LINEAR_8X, growth
 
 
 def _claim(cid, text):
@@ -158,8 +160,28 @@ def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
 
 def test_a_merge_pair_check_costs_a_few_cache_lookups():
     concepts = _starters(400)
-    real, empty = best_of(lambda fits: _merge(concepts, fits), understand._concepts_fit, lambda m, c: m is c)
-    assert real < 10 * empty, f"pair check {real:.3f}s, empty check {empty:.3f}s (x{real / empty:.1f})"
+    _merge(concepts, understand._concepts_fit)
+    work = Counter()
+
+    def lines(_frame, event, _arg):
+        work["lines"] += event == "line"
+        return lines
+
+    def calls(_frame, event, _arg):
+        work["calls"] += event in ("call", "c_call")
+
+    before = sys.gettrace(), sys.getprofile()
+    sys.settrace(lines)
+    sys.setprofile(calls)
+    try:
+        for c in concepts:
+            understand._concepts_fit(concepts[0], c)
+    finally:
+        sys.setprofile(before[1])
+        sys.settrace(before[0])
+    # Today a pair costs 7 calls (lru_cache hits are not counted) and 4 to 6 lines, depending on the Python version.
+    per_pair = {k: n / len(concepts) for k, n in work.items()}
+    assert 0 < per_pair["calls"] < 9 and 0 < per_pair["lines"] < 20, f"work per pair: {per_pair}"
 
 
 
