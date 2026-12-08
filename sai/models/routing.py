@@ -1161,19 +1161,17 @@ class ModelRouter:
     def route_available(self, name: str, model: Optional[str]) -> bool:
         """True when Sai last saw this route succeed (success at/after any failure).
 
-        ``model=""`` (Codex's configured default) counts as open unless route_refusal refuses it.
-        Otherwise ``active_answer_route(chain=True)`` prefers a later free-tier provider over
-        the pinned subscription: before its first call (SAI-363), and for good after one
-        passing failure, because a route that is not chosen never succeeds again (SAI-524).
+        The pinned subscription is also open before its first call and after the
+        cooldown of a passing failure: a route that is not chosen never succeeds again,
+        so it would lose its place to a later provider for good.
         """
         if model is None:
             return False
-        if model == "":
-            return self.route_refusal(name, model) is None
         state = self.health.get(name, model)
-        if state is None or state.last_success_at is None:
-            return False
-        return (state.last_success_at or 0) >= (state.last_failure_at or 0)
+        succeeded, failed = (state.last_success_at, state.last_failure_at) if state else (None, None)
+        if self.pinned_first(name) and (failed is None or state.last_error_code in PASSING_FAILURES):
+            return self.route_refusal(name, model) is None
+        return succeeded is not None and succeeded >= (failed or 0)
 
     def provider_chain_depleted(self, name: str, models: list[Any]) -> bool:
         """True when every *observed* model of this chain last failed.

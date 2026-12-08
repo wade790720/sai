@@ -92,15 +92,17 @@ def test_subscription_on_first_leads_refine_reorg_and_essence(tmp_path: Path, mo
     assert provider == SUB
 
 
+@pytest.mark.parametrize("model", ["", "gpt-5.5"])
 @pytest.mark.parametrize("code, after", [
-    (ProviderErrorCode.PROVIDER_ERROR, SUB), (ProviderErrorCode.TIMEOUT, SUB), (ProviderErrorCode.QUOTA_EXHAUSTED, "qwen"),
+    (ProviderErrorCode.PROVIDER_ERROR, SUB), (ProviderErrorCode.TIMEOUT, SUB),
+    (ProviderErrorCode.QUOTA_EXHAUSTED, "qwen"), (ProviderErrorCode.MALFORMED, "qwen"),
 ])
-def test_subscription_leads_again_after_the_cooldown_of_a_passing_failure(monkeypatch, code, after) -> None:
+def test_subscription_leads_again_after_the_cooldown_of_a_passing_failure(monkeypatch, code, after, model) -> None:
     router = _router_with(monkeypatch, ("qwen",), with_sub=True)
-    router.providers[SUB].model = ""
     router.settings.update(SUB, enabled=True)
     router.settings.update_chain(order=[SUB, "qwen"], fallback={})
     router.apply_settings()
+    router.providers[SUB].model = model
     clock = [1000.0]
     monkeypatch.setattr(router.health, "_clock", lambda: clock[0])
 
@@ -108,10 +110,11 @@ def test_subscription_leads_again_after_the_cooldown_of_a_passing_failure(monkey
         return router.active_answer_route(chain=True, task_type="library")["provider"]
 
     router.health.record_success("qwen", router.model_chain("qwen")[0], latency_ms=1.0)
-    router.health.record_success(SUB, "", latency_ms=1.0)
+    assert leads() == SUB
+    router.health.record_success(SUB, model, latency_ms=1.0)
     assert leads() == SUB
     clock[0] += 1
-    router.health.record_failure(SUB, "", code=code.value)
+    router.health.record_failure(SUB, model, code=code.value)
     assert leads() == "qwen"
     clock[0] += 24 * 3600
     assert leads() == after
