@@ -122,8 +122,16 @@ export interface LibraryRevision {
 /** One answer that cites a source. A deleted thread still counts, with no title. */
 export interface LibraryCitedBy { thread_id: string; message_id: string; title: string; created_at: string; deleted: boolean }
 
+/** What the auto growth queue did with one step of a source. State null: never queued. */
+export interface AutoGrowthStep {
+  state: 'pending' | 'done' | 'skipped' | 'uncertain' | 'failed' | null
+  reason: string | null
+  until: string | null
+}
+
 export interface LibraryPage extends SourcePlace {
   id: string
+  auto_growth?: { growth: AutoGrowthStep; refine: AutoGrowthStep }
   title: string
   original_title?: string
   /** Another source with the same bytes: the two count as one source. */

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { runtimeActivateStaged } from '../../../lib/runtimeApi'
-import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import { stagedRunId } from './model'
 import type { LibraryContext } from './LibraryScreens'
 import { Loading, SourceRow } from './rows'
@@ -11,20 +10,19 @@ export function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib } = ctx
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<{ grown: boolean; failed: number } | null>(null)
-  const [asking, setAsking] = useState(true)
+  const [done, setDone] = useState<{ failed: number } | null>(null)
   if (!lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
   const staged = lib.sources.filter((s) => !s.active)
   const runs = staged.map((s) => stagedRunId(s.id)).filter((r): r is string => r !== null)
 
-  const activate = async (grantId?: string) => {
+  const activate = async () => {
     setBusy(true)
     let failed = 0
-    // One at a time: each activation reloads the knowledge store and may spend the same growth grant.
+    // One at a time: each activation reloads the knowledge store.
     for (const run of runs) {
-      try { await runtimeActivateStaged(run, grantId) } catch { failed += 1 }
+      try { await runtimeActivateStaged(run) } catch { failed += 1 }
     }
-    setDone({ grown: Boolean(grantId), failed })
+    setDone({ failed })
     setBusy(false)
     lib.refresh()
   }
@@ -42,15 +40,14 @@ export function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
       {done && (
         <div className="lconsent done" role="status">
           <small>{t('library.active')}</small>
-          <p>{done.grown ? t('library.intake.doneGrown') : t('library.intake.doneNone')}{done.failed > 0 && ` ${t('library.intake.failedSome', { count: done.failed })}`}</p>
+          <p>{t('library.intake.done')}{done.failed > 0 && ` ${t('library.intake.failedSome', { count: done.failed })}`}</p>
         </div>
       )}
       {runs.length > 0 && !done && (
         <div className="lconsent" data-n="lgrowc" data-testid="v85-intake-consent">
           <small>{t('library.intake.ask', { count: runs.length })}</small>
-          {asking
-            ? <ActivateConsent runIds={runs} busy={busy} onConfirm={(grantId) => void activate(grantId)} onCancel={() => setAsking(false)} />
-            : <div className="opts"><Button onClick={() => setAsking(true)}>{t('library.intake.again')}</Button></div>}
+          <p>{t('library.intake.askLead')}</p>
+          <div className="opts"><Button variant="primary" data-testid="v85-intake-activate" disabled={busy} onClick={() => void activate()}>{t('library.intake.activate')}</Button></div>
         </div>
       )}
     </div>

@@ -1,0 +1,38 @@
+{
+  "id": "ADR-129",
+  "title": "One standing grant for automatic growth and refining",
+  "status": "accepted",
+  "date": "2026-12-08",
+  "spec_version": "0.59",
+  "area": "knowledge",
+  "context": "SAI-351. Growth from a source needed a consent card for every batch, and refining needed a press on every source page. Files that came in through release without a grant were activated and then never grew or were refined. The Owner asked for one switch in Settings that covers new sources.",
+  "decision": "(1) Settings has the switch 「新來源自動成長」, off by default. Turning it on writes one grant of purpose library_auto_growth to the Library grant file. Turning it off revokes that grant. A new grant revokes the old one. (2) The consent shows the provider, the models of each step, the egress host, the token limit, the expiry and an optional money limit with the person's own price. The server compares the sent consent with a fresh preview and refuses a difference (consent_mismatch). (3) Two points differ from the Library job grants of ADR-085 (exact source versions, at most 24 hours), as in ADR-108 point 6 and for this purpose only. Scope: the Workspace's activated sources as they are at each call, later ones included. Lifetime: at most 30 days. The limit is tokens (3,000,000 when none is given) and money, not a number of calls. (4) Activation puts two items in a queue on disk, growth and refine, and does not wait for a model. Every way in uses the same step: a single activation, a collection, a release and the import script, which calls release. (5) The preview says how many sources wait in the queue and how many activated sources have no growth or no refined document, with the most calls the queue makes for them and an estimate of the tokens. The person chooses one of three: new sources only, also what waits in the queue, or also every source not done yet. When something waits, the second choice is selected, so turning the switch on again goes on with it. New sources only leaves out what waits. (6) Right before each model request the server reads the grant, the source and the budget again under a file lock and writes a reservation. A run belongs to the grant it started under. Once another grant exists, the run sends nothing more, and the choice of the new grant decides whether the item waits again or is skipped. Growth and refine share one budget. A request that was sent and lost keeps its reservation. A request refused before an answer costs nothing. (7) One worker per data folder sends, held by an OS file lock. A request that was sent and has no stored answer after a restart makes its item uncertain. It is sent again only when the person presses 再試一次 (ADR-085 point 6). The calls in the preview are an upper bound. The queue sends each growth request and each refine window once. It does not resend a lost window or an answer that is not JSON: ADR-115 point 2 allows that resend only within the call ceiling, and the ceiling of this consent is one call per window. A model that refuses before an answer is not a call (ADR-087). The grant keeps the window size of the preview. When the model now takes less text per call and a source would need more calls, the queue pauses with the reason window_smaller. (8) A used-up quota, a rate limit, a missing model, an expired or used-up grant and a changed engine stop the queue. The items stay in line, the source page and Settings show the reason, and the queue goes on when the condition ends. The queue waits for a resting model in the same cases as the ADR-087 walk stops at it, and a pass that got no answer is never repeated at once. It never moves to another provider and never to the mock. (9) A grown concept is a candidate and shows 待確認 until the person confirms it. Confirming changes only its status. Editor's notes are never written by the queue. The map's third layer holds only refined documents, as before. (10) Document text, a file name or a model answer never makes, widens or renews the grant and never adds an item.",
+  "consequences": [
+    "SPEC 0.59: knowledge_growth.auto_growth; library_jobs.auto_growth_grant",
+    "Deleted: the consent card for each batch, the later-consent entry on the source page, POST /v1/library/activate-growth/preview, the purpose library_activate_growth and the grant_id of activate and release",
+    "Routes: GET /v1/library/auto-growth, POST /v1/library/auto-growth/retry. The grant uses POST /v1/library/grants and its revoke route",
+    "A growth request still reads at most 12,000 characters of a source",
+    "An installation that upgrades has no grant: nothing is queued and nothing is sent until the person turns the switch on"
+  ],
+  "checked_against": [
+    "ADR-053",
+    "ADR-054",
+    "ADR-064",
+    "ADR-083",
+    "ADR-085",
+    "ADR-086",
+    "ADR-087",
+    "ADR-089",
+    "ADR-102",
+    "ADR-108",
+    "ADR-115",
+    "ADR-125",
+    "ADR-126"
+  ],
+  "replaces": [
+    "ADR-085 point 3 (exact source versions, at most 24 hours): a second exception beside ADR-108 point 6, for the purpose library_auto_growth",
+    "ADR-115 point 1 (one consent on the source page starts a refine): the standing grant also starts one. The source-page consent stays for a refine the person starts",
+    "ADR-089 (growth stays on ADR-064): activation still calls no model; it adds queue items when the switch is on"
+  ],
+  "acceptance_note": "The Owner asked for one standing grant in SAI-351. The executor chose the default limit of 3,000,000 tokens and the lifetime of 30 days. They are for the Owner to accept."
+}

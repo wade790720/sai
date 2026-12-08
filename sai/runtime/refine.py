@@ -627,7 +627,7 @@ def _new_id(source_id: str, content_hash: Any) -> str:
 
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
             models: list[str], force: bool = False, override: bool = False,
-            window_chars: Optional[int] = None) -> dict[str, Any]:
+            window_chars: Optional[int] = None, extra_calls: int = MAX_EXTRA_CALLS_PER_RUN) -> dict[str, Any]:
     if not override:
         page = library.page(source_id)
         if page is None:
@@ -646,7 +646,8 @@ def extract(library: Any, router: Any, source_id: str, *, provider: str,
         _RUNNING.add(guard)
     try:
         return _extract(library, router, source_id, provider=provider, models=models, force=force,
-                        override=override, window_chars=window_chars or _window_chars(router, provider, models))
+                        override=override, window_chars=window_chars or _window_chars(router, provider, models),
+                        extra_calls=extra_calls)
     finally:
         with _RUNNING_LOCK:
             _RUNNING.discard(guard)
@@ -670,7 +671,8 @@ def _answer_row(key: dict[str, Any], phase: str, part: dict[str, Any], response:
 
 
 def _extract(library: Any, router: Any, source_id: str, *, provider: str,
-             models: list[str], force: bool, override: bool, window_chars: int) -> dict[str, Any]:
+             models: list[str], force: bool, override: bool, window_chars: int,
+             extra_calls: int) -> dict[str, Any]:
     from sai.models.provider_chain import NOT_JSON
     from sai.models.route_health import PASSING_FAILURES, LostCalls
 
@@ -699,7 +701,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     headed = _has_headings(segments)
     system = system_prompt(max_points, headed)
     numbered = list(enumerate(_numbered(segments), start=1))
-    spare = MAX_EXTRA_CALLS_PER_RUN
+    spare = extra_calls
     lost_calls = LostCalls()
 
     def charge() -> Optional[str]:

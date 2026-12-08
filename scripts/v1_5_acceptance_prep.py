@@ -327,10 +327,10 @@ def measure_citations(rt: Runtime, bench: Optional[Bench]) -> list[dict[str, Any
 
 def citations_only(rt: Runtime, corpus: dict[str, Any], questions: list[dict[str, Any]], *, hybrid: bool,
                    out: Path, meta: dict[str, Any]) -> int:
-    """Criterion 4 alone. The corpus is imported and activated without a growth grant, so
+    """Criterion 4 alone. The corpus is imported and activated with auto growth off, so
     activation grows nothing and costs nothing; then Qwen answers the three questions."""
     bench = Bench(rt, corpus, questions, ["qwen"], log=log)
-    bench._growth_grant = lambda folder: {"id": None, "provider": None, "chain": None}
+    bench.grow = False
     for name in ("import", "activate"):
         bench.stage(name, getattr(bench, f"do_{name}"))
         if bench.stages[name]["error"]:

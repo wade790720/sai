@@ -131,7 +131,6 @@
 @keyframes v85pulse{50%{opacity:.35}}
 .v84r.rm .ljob .ph.run i{animation:none}
 .v84r .lsent:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.v84r .lconsent .sn-growth-consent{margin:0;padding:0;border:0;background:none}
 .v84r .claim .lwhy{display:block}
 .v84r .claim .opts{margin-top:var(--sai-space-8)}
 .v84r .claim .lcounts span+span::before{content:' · ';color:var(--t4)}

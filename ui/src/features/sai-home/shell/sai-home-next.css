@@ -274,7 +274,3 @@
 .sn-collection .col-btn:hover { color: var(--sai-white); border-color: rgb(var(--sai-white-rgb) / 0.28); }
 .sn-collection .col-btn.is-primary { margin-top: var(--sai-space-10); background: var(--sai-text); color: var(--sai-canvas); border-color: transparent; }
 .sn-collection .col-btn:disabled { opacity: 0.45; cursor: default; }
-.sn-growth-consent { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--sai-space-8); margin-top: var(--sai-space-8); padding: var(--sai-space-10) var(--sai-space-12); border: 1px solid rgb(var(--sai-white-rgb) / 0.12); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-12); line-height: 1.5; }
-.sn-growth-consent p { margin: 0; opacity: 0.8; }
-.sn-growth-consent label { display: flex; align-items: center; gap: var(--sai-space-8); cursor: pointer; }
-.sn-growth-consent__actions { display: flex; gap: var(--sai-space-8); }

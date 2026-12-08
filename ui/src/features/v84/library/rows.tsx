@@ -12,7 +12,7 @@ import { Skeleton } from '../../../components/Skeleton'
 import {
   RuntimeHttpError, runtimeLibraryMoveRegion, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, type EssenceResult,
 } from '../../../lib/runtimeApi'
-import type { LibrarySource, RegionRef } from '../../sai-home/knowledge/library/model'
+import type { LibraryGrown, LibrarySource, RegionRef } from '../../sai-home/knowledge/library/model'
 import { ESSENCE_TAG, essenceState, kindLabel, monthDay, routeKey } from './model'
 
 export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
@@ -20,6 +20,14 @@ export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => v
   return failed
     ? <p className="lnone" role="alert">{t('library.failed')} <Link onClick={onRetry}>{t('library.retry')}</Link></p>
     : <div className="lload" aria-busy="true"><p className="lnone" role="status">{t('library.home.loading')}</p><Skeleton width="60%" /><Skeleton width="90%" /><Skeleton width="40%" /></div>
+}
+
+/** Concepts grown from a source. One the person has not confirmed says so. */
+export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
+  const { t } = useTranslation('saiShell')
+  return concepts.map((c) => c.status === 'CANDIDATE'
+    ? <Badge key={c.id} tone="accent" dashed data-testid="v85-concept-unconfirmed">{c.title} · {t('library.src.unconfirmed')}</Badge>
+    : <Badge key={c.id} tone="accent">{c.title}</Badge>)
 }
 
 export function SourceRow({ s }: { s: LibrarySource }) {

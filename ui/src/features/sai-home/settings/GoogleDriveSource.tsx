@@ -6,7 +6,6 @@ import {
 } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
 import { useToast } from '../../../components/Toast'
-import { ActivateConsent } from '../collection/ActivateConsent'
 
 /** What the first version reads (Owner decision, ADR-072). */
 const MIME_TYPES = 'application/vnd.google-apps.document,application/pdf,text/plain,text/markdown'
@@ -66,7 +65,7 @@ function openPicker(ns: PickerNs, session: DrivePickerSession, onPicked: (ids: s
 
 /**
  * "Google Drive" in Settings (LIVING-002B): connect, pick files, see what was
- * staged, Activate each one, disconnect. An import grows nothing by itself.
+ * staged, Activate each one, disconnect.
  */
 export function GoogleDriveSource() {
   const { t } = useTranslation('saiSetup')
@@ -75,8 +74,6 @@ export function GoogleDriveSource() {
   const [unread, setUnread] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [asking, setAsking] = useState<string | null>(null)
-  const [skipped, setSkipped] = useState<Set<string>>(() => new Set())
 
   const read = useCallback(() => runtimeDriveStatus().then(
     (s) => { setStatus(s); setUnread(false); return s },
@@ -112,9 +109,8 @@ export function GoogleDriveSource() {
     const [ns, session] = await Promise.all([loadPicker(), runtimeDrivePicker()])
     openPicker(ns, session, (ids) => void importPicked(ids))
   })
-  const activate = (runId: string, grantId?: string) => run(async () => {
-    await runtimeActivateStaged(runId, grantId)
-    setSkipped((prev) => { const next = new Set(prev); if (grantId) next.delete(runId); else next.add(runId); return next })
+  const activate = (runId: string) => run(async () => {
+    await runtimeActivateStaged(runId)
     await read()
     libraryChanged()
     toast(t('drive.activated'))
@@ -153,18 +149,8 @@ export function GoogleDriveSource() {
               <span className="sn-set-key__name">{f.title}</span>
               <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(f.active ? 'drive.active' : 'drive.stagedState')}</span>
               <span className="sn-set-key__form">
-                {!f.active && <Button disabled={busy} onClick={() => setAsking(f.run_id)}>{t('drive.activate')}</Button>}
+                {!f.active && <Button disabled={busy} onClick={() => void activate(f.run_id)}>{t('drive.activate')}</Button>}
               </span>
-              {f.active && skipped.has(f.run_id) && (
-                <p className="sn-set-reason" data-testid="drive-growth-skipped">
-                  <b>{t('growthConsent.skipped', { ns: 'saiShell' })}</b> {t('growthConsent.skippedHint', { ns: 'saiShell' })}
-                </p>
-              )}
-              {asking === f.run_id && (
-                <ActivateConsent runIds={[f.run_id]} busy={busy}
-                  onConfirm={(grantId) => { setAsking(null); void activate(f.run_id, grantId) }}
-                  onCancel={() => setAsking(null)} />
-              )}
             </li>
           ))}
         </ul>

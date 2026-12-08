@@ -855,41 +855,49 @@ class Bench:
             raise RuntimeError(f"confirm: {status}")
         self.result["triage"] = triage
 
-    def _growth_grant(self, folder: str) -> dict[str, Any]:
-        """LIB-ACTIVATE-GROWTH-GRANT-001: without a grant, activation grows nothing, so the benchmark stops
-        here instead of measuring a library with no Knowledge growth."""
-        run_ids = sorted(i["run_id"] for i in self.items
-                         if i.get("status") == "STAGED" and (i.get("folder") or "") == folder and i.get("run_id"))
-        status, view = self.rt.call("POST", "/v1/library/activate-growth/preview", {"run_ids": run_ids})
-        if status != 200 or not view.get("ok"):
-            raise RuntimeError(f"activate-growth preview {folder!r}: {status} {view.get('error')}")
-        consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain", "sources")}
-        status, made = self.rt.call("POST", "/v1/library/grants", {"consent": consent})
+    #: False: activate with the switch off, so nothing grows and nothing is sent.
+    grow = True
+
+    def _auto_growth_on(self) -> dict[str, Any]:
+        """The standing grant for new sources (ADR-129). Without it the benchmark would measure a library with no
+        Knowledge growth, so it stops here."""
+        _, view = self.rt.call("GET", "/v1/library/auto-growth")
+        shown = view["preview"]
+        consent = {**{k: shown[k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")},
+                   "include": "new", "scope": shown["waiting"]["scope"]}
+        status, made = self.rt.call("POST", "/v1/library/grants", {"consent": consent, "max_tokens": 50_000_000})
         if status != 201:
-            raise RuntimeError(f"activate-growth grant {folder!r}: {status} {made.get('error')}")
+            raise RuntimeError(f"auto growth grant: {status} {made.get('error')}")
         return made["grant"]
+
+    def _wait_for_queue(self, limit: float = 6 * 3600) -> dict[str, Any]:
+        """Wait until every queued source has grown and is refined. Stops early on what only a person can fix."""
+        start = time.perf_counter()
+        while True:
+            _, view = self.rt.call("GET", "/v1/library/auto-growth")
+            problem = view["problem"]
+            stuck = problem is not None and problem["until"] is None
+            if not view["counts"]["pending"] or stuck or time.perf_counter() - start > limit:
+                return {"counts": view["counts"], "problem": problem, "used_tokens": view["grant"]["used_tokens"],
+                        "seconds": round(time.perf_counter() - start, 1)}
+            time.sleep(2)
 
     def do_activate(self) -> None:
         per = []
+        grant = self._auto_growth_on() if self.grow else None
         for folder in sorted({i.get("folder") or "" for i in self.items if i.get("status") == "STAGED"}):
-            self.wait()
             start = time.perf_counter()
-            grant = self._growth_grant(folder)
-            status, body = self.rt.call("POST", f"/v1/collections/{self.cid}/activate",
-                                        {"folder": folder, "grant_id": grant["id"]})
-            growth = body.get("growth") or []
+            status, body = self.rt.call("POST", f"/v1/collections/{self.cid}/activate", {"folder": folder})
             per.append({"folder": folder, "seconds": round(time.perf_counter() - start, 1), "status": status,
-                        "activated": len(body.get("activated") or []), "failed": body.get("failed"),
-                        "growth_ok": sum(1 for g in growth if g.get("ok") and g.get("ran")),
-                        "growth_skipped": [g.get("no_change_reason") for g in growth if not g.get("ran")],
-                        "grant_provider": grant["provider"], "grant_chain": grant["chain"]})
+                        "activated": len(body.get("activated") or []), "failed": body.get("failed")})
+        queue = {"provider": grant["provider"], "chains": grant["chains"], **self._wait_for_queue()} if grant else None
         _, col = self.rt.call("GET", f"/v1/collections/{self.cid}")
         for item in col["collection"]["items"]:
             doc = self._doc(item)
             if doc and item.get("run_id"):
                 self.source_of[doc] = f"source.ingest.{item['run_id']}"
         self.doc_of = {s: d for d, s in self.source_of.items()}
-        self.result["activate"] = {"folders": per, "sources": len(self.source_of)}
+        self.result["activate"] = {"folders": per, "sources": len(self.source_of), "queue": queue}
 
     def do_index(self) -> dict[str, Any]:
         status, view = self.rt.call("GET", "/v1/library/retrieval")
@@ -1198,10 +1206,11 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
     out += ["", "### 匯入與啟用", "",
             f"- 可讀 {tri.get('readable')} 份；不可讀：{unreadable}。",
             f"- 分流建議為「個人」的文件（金標全部是知識）：{'、'.join(map(str, tri.get('proposed_personal') or [])) or '無'}。",
-            f"- 啟用後成為來源：{act.get('sources')} 份。", "",
-            "| 資料夾 | 秒 | 啟用 | 成長成功 | 失敗 |", "|---|---|---|---|---|"]
+            f"- 啟用後成為來源：{act.get('sources')} 份。",
+            f"- 成長與提煉佇列：{_cell(act.get('queue') or '關閉')}。", "",
+            "| 資料夾 | 秒 | 啟用 | 失敗 |", "|---|---|---|---|"]
     for f in act.get("folders") or []:
-        out.append(f"| {_cell(f['folder'] or '（根）')} | {f['seconds']} | {f['activated']} | {f['growth_ok']} | {_cell(f['failed'] or '')} |")
+        out.append(f"| {_cell(f['folder'] or '（根）')} | {f['seconds']} | {f['activated']} | {_cell(f['failed'] or '')} |")
     rounds = "；".join(f"第 {i + 1} 輪 {r.get('provider')}/{r.get('model')}，{r.get('seconds')} 秒，目錄 {r.get('catalogue')} 份，"
                       f"提議 {r.get('proposals')} 筆，錯誤 {r.get('error') or r.get('preview_error')}，計數 {r.get('counts')}"
                       f"{'（' + r['retry'] + '）' if r.get('retry') else ''}"

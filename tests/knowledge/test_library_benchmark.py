@@ -142,12 +142,14 @@ def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
     docs = [d for d in corpus["docs"] if d["id"] in keep]
     small = {**corpus, "docs": docs,
              **{g: [r for r in corpus[g] if set(r["docs"]) <= keep] for g in ("duplicates", "conflicts", "same_origin")}}
-    httpd, _core, base = _serve(tmp_path)
+    httpd, core, base = _serve(tmp_path)
+    core.auto_growth.start()
     try:
         b = bench.Bench(bench.Runtime(base, timeout=120), small, [questions[1], questions[34]], ["mock"], log=lambda *_: None)
         result = b.run(prepare=False)
     finally:
         httpd.shutdown()
+        core.auto_growth.stop()
     assert all(s["error"] is None for s in result["stages"].values()), result["stages"]
     assert result["activate"]["sources"] == 7
     assert [u["doc"] for u in result["triage"]["unreadable"]] == ["D089"]
@@ -166,7 +168,8 @@ def test_a_slice_measures_only_the_chosen_phases(data, tmp_path):
     keep = {d["id"] for d in corpus["docs"][:10]}
     small = {**corpus, "docs": corpus["docs"][:10],
              **{g: [r for r in corpus[g] if set(r["docs"]) <= keep] for g in ("duplicates", "conflicts", "same_origin")}}
-    httpd, _core, base = _serve(tmp_path)
+    httpd, core, base = _serve(tmp_path)
+    core.auto_growth.start()
     try:
         b = bench.Bench(bench.Runtime(base, timeout=120), small, questions[:5], ["mock"], log=lambda *_: None)
         result = b.run(prepare=False, phases={"answers"})

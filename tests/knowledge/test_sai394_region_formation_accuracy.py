@@ -1,7 +1,7 @@
 """SAI-394: how well region formation alone puts each benchmark source in the right region.
 
 Same test set, import and activation as the LIB-IDEAL-001 benchmark (scripts/library_benchmark.py),
-with a real growth grant per folder, then NO library reorganisation: the shelf domain each source
+grown under the auto growth grant, then NO library reorganisation: the shelf domain each source
 gets comes only from region placements (Library.domain_name). Scored with the same domain_ok.
 
   SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE=<dotenv with DASHSCOPE_API_KEY> \
@@ -13,7 +13,7 @@ SAI_ROOT under the test's tmp folder, on a free port; only Qwen answers (Groq an
 SAI-396 adds test_accepted_placement_suggestions_accuracy: after activation, request placement
 suggestions and accept them all (Bench.do_classify), then score with the same domain_ok over the same
 denominator. Accepting everything is a measuring device, not product behaviour. Growth is not what it
-measures, so by default it activates without a growth grant (SAI396_GROWTH=1 grows as above):
+measures, so by default it activates with auto growth off (SAI396_GROWTH=1 grows as above):
 
   SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE=<dotenv> SAI396_OUT=<result.json> python -m pytest -q -s \
     tests/knowledge/test_sai394_region_formation_accuracy.py -k suggestions
@@ -47,51 +47,6 @@ def _rows(root: Path, name: str) -> list[dict]:
             for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-class RunByRun(lb.Bench):
-    """Activation as Bench.do_activate (one growth grant per folder), but one run per request.
-
-    A folder of 11 to 14 sources in one POST /v1/collections/{id}/activate can pass the client's
-    1800 s timeout at ~100 s per growth. POST /v1/knowledge/{run}/activate runs the same growth
-    (_grow_from_activated_bundle) and shelving (_shelve_activated) for one run.
-    """
-
-    #: False: activate without a growth grant, so growth sends nothing (SAI-396's suggestion step).
-    grow = True
-
-    def do_activate(self) -> None:
-        from sai.knowledge.ingestion.quality import is_low_quality
-
-        per = []
-        staged = [i for i in self.items if i.get("status") == "STAGED" and i.get("run_id")]
-        for folder in sorted({i.get("folder") or "" for i in staged}):
-            grant = self._growth_grant(folder) if self.grow else None
-            for item in (i for i in staged if (i.get("folder") or "") == folder):
-                if is_low_quality(item.get("text_quality")):
-                    per.append({"folder": folder, "run_id": item["run_id"], "held": True})
-                    continue
-                if self.grow:
-                    self.wait()
-                start = time.perf_counter()
-                status, body = self.rt.call("POST", f"/v1/knowledge/{item['run_id']}/activate",
-                                            {"grant_id": grant["id"]} if grant else {})
-                growth = body.get("growth") or {}
-                ran = bool(growth.get("ok") and growth.get("ran"))
-                per.append({"folder": folder, "run_id": item["run_id"], "doc": self._doc(item), "status": status,
-                            "seconds": round(time.perf_counter() - start, 1), "growth_ok": int(ran),
-                            "created": len(growth.get("created_ids") or []), "error": body.get("error"),
-                            "growth": {k: v for k, v in growth.items() if not isinstance(v, list)}})
-                self.log(f"  {per[-1]['doc']} {status} {per[-1]['seconds']} s created {per[-1]['created']}")
-                if self.grow and not ran:
-                    per[-1]["waited"] = self.rt.wait_ready("qwen", limit=900)
-        _, col = self.rt.call("GET", f"/v1/collections/{self.cid}")
-        for item in col["collection"]["items"]:
-            doc = self._doc(item)
-            if doc and item.get("run_id"):
-                self.source_of[doc] = f"source.ingest.{item['run_id']}"
-        self.doc_of = {s: d for d, s in self.source_of.items()}
-        self.result["activate"] = {"folders": per, "sources": len(self.source_of)}
-
-
 def test_region_formation_accuracy(tmp_path):
     env_file = os.environ.get("SAI394_ENV_FILE")
     if not env_file:
@@ -104,7 +59,7 @@ def test_region_formation_accuracy(tmp_path):
     proc, base = lb.spawn(root, Path(env_file), tmp_path / "runtime.log")
     try:
         rt = lb.Runtime(base, root)
-        bench = RunByRun(rt, corpus, [], ["qwen"])
+        bench = lb.Bench(rt, corpus, [], ["qwen"])
         result = bench.run(prepare=True, phases=set())
         shelves = bench._shelves()
     finally:
@@ -134,11 +89,11 @@ def test_region_formation_accuracy(tmp_path):
         json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nSAI-394 domain accuracy {out['domain_accuracy']:.1%} over {out['shelved']} sources; "
           f"unplaced {len(out['unplaced'])}; regions {len(out['regions'])}; placements {len(out['placements'])}; "
-          f"growth ok {sum(f['growth_ok'] for f in activate.get('folders', []))}")
-    assert sum(f["growth_ok"] for f in activate.get("folders", [])) > 0, activate
+          f"queue {activate.get('queue')}")
+    assert activate["queue"]["counts"]["done"] > 0, activate
 
 
-def _score(bench: RunByRun, corpus: dict, shelves: dict) -> dict:
+def _score(bench: lb.Bench, corpus: dict, shelves: dict) -> dict:
     """The SAI-394 scoring: domain_ok on each listed document's region name, 未歸屬 counted wrong."""
     gold = {d["id"]: d["gold"] for d in corpus["docs"]}
     per_doc = [{"doc": doc, "source": s["id"], "domain": s.get("domain"),
@@ -168,7 +123,7 @@ def test_accepted_placement_suggestions_accuracy(tmp_path):
     proc, base = lb.spawn(root, Path(env_file), tmp_path / "runtime.log")
     try:
         rt = lb.Runtime(base, root)
-        bench = RunByRun(rt, corpus, [], ["qwen"])
+        bench = lb.Bench(rt, corpus, [], ["qwen"])
         bench.grow = os.environ.get("SAI396_GROWTH") == "1"
         result = bench.run(prepare=True, phases={"classify"})
         shelves = bench._shelves()
@@ -246,7 +201,7 @@ def test_organise_under_default_limits(tmp_path, monkeypatch):
     presses = []
     try:
         rt = lb.Runtime(base, root)
-        bench = RunByRun(rt, corpus, [], ["qwen"])
+        bench = lb.Bench(rt, corpus, [], ["qwen"])
         bench.grow = False  # growth sends nothing; the measured step is the suggestions (as SAI-396)
         result = bench.run(prepare=True, phases=set())
 

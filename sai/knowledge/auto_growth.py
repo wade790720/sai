@@ -1,0 +1,706 @@
+"""New sources grow and are refined by themselves, under one standing grant of the Owner.
+
+    activation ──► auto_growth.jsonl ──► worker ──► guarded router ──► growth / refine
+    Settings   ──► grants.jsonl ─────────────────────┘ (checked and counted before every send)
+
+The grant is one row of grants.jsonl, purpose `library_auto_growth`. It names the provider, the models of each step,
+the egress host, a token limit, an optional money limit and an expiry of at most 30 days. Only the Owner route writes
+one. A new one revokes the old one. A run belongs to the grant it started under: once another grant exists it sends
+nothing more.
+
+The queue is append-only; the latest row per item wins:
+
+- item  {id: "growth:<source id>" | "refine:<source id>", step, source_id, state, reason, origin}
+- send  {id, item, grant_id, tokens}: written before a request leaves. It counts the tokens and marks the item as sent.
+- settle {id, tokens}: what the request used. A send without one keeps its estimate.
+
+A settle row is written only after the caller stored the answer. So an item cut off after a send without one has no
+recorded answer: it becomes uncertain and is sent again only when the Owner asks.
+
+Each request leaves once, so the calls the preview showed are the most the queue makes. An item goes back in line only
+for requests that did not leave or that the provider refused.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+from uuid import uuid4
+
+from sai.file_lock import file_lock, try_lock
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.independence import source_independence_key
+from sai.knowledge.library_reorg import ReorgError
+from sai.models.provider_chain import CHAIN_SWITCH, NOT_JSON
+
+PURPOSE = "library_auto_growth"
+VERSION = 1
+MAX_TTL_HOURS = 24 * 30
+DEFAULT_TOKENS = 3_000_000
+#: The ChatGPT subscription's model name when the Owner picks none.
+PLAN_DEFAULT = ""
+#: Characters a prompt adds around the source text: instructions and existing context.
+PROMPT_ALLOWANCE = 4000
+#: Tokens the Codex CLI adds to every request. Measured 2026-12: 18,000 to 20,000 in for about 10,000 characters.
+CODEX_OVERHEAD = 12_000
+
+GROWTH, REFINE = "growth", "refine"
+#: What a grant starts with: later sources only, also what waits in the queue, or also every source not done yet.
+NEW, WAITING, ALL = "new", "waiting", "all"
+PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
+
+#: The provider said no before it answered, so nothing was used and the item waits.
+REFUSED = frozenset({"QUOTA_EXHAUSTED", "RATE_LIMITED", "INVALID_MODEL", "AUTH_FAILED", "BILLING_REQUIRED",
+                     "NOT_CONFIGURED"})
+ANSWERED_BADLY = frozenset({"MALFORMED", "INVALID_REQUEST", "VISION_UNSUPPORTED"})
+SOURCE_GONE = frozenset({"source_deleted", "source_replaced", "source_not_active", "same_content"})
+REFUSED_WAIT_S = 300
+LOST_WAIT_S, LOST_WAIT_CAP_S = 300, 6 * 3600
+BUSY_WAIT_S = 30
+
+_log = logging.getLogger(__name__)
+
+
+class Stopped(RuntimeError):
+    """The guard let no request out."""
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _run_id(source_id: str) -> str:
+    return source_id.removeprefix("source.ingest.")
+
+
+def on_plan_default(router: Any, provider: Optional[str]) -> bool:
+    engine = (getattr(router, "providers", None) or {}).get(provider)
+    return provider == "codex_subscription" and getattr(engine, "model", None) == PLAN_DEFAULT
+
+
+def route(router: Any) -> tuple[Optional[str], dict[str, list[str]]]:
+    """(provider, the models of each step) of the engine that answers library calls now."""
+    from sai.models.provider_chain import answer_route, provider_chain
+    from sai.models.schema import Capability
+
+    provider, _model = answer_route(router, task_type=PURPOSE, capability=Capability.KNOWLEDGE_EXTRACTION.value)
+    plan = [PLAN_DEFAULT] if on_plan_default(router, provider) else []
+    return provider, {GROWTH: provider_chain(router, provider, Capability.KNOWLEDGE_EXTRACTION.value) or plan,
+                      REFINE: provider_chain(router, provider, Capability.FAST.value) or plan}
+
+
+def _over(grant: dict[str, Any], tokens: int) -> Optional[str]:
+    if tokens > int(grant["max_tokens"]):
+        return "token_budget"
+    if grant.get("max_cost_usd") is not None and \
+            tokens / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(grant["max_cost_usd"]):
+        return "cost_budget"
+    return None
+
+
+class _Queue:
+    """The queue file, folded."""
+
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.items: dict[str, dict[str, Any]] = {}
+        self.used: dict[str, int] = {}
+        #: item id -> its sends with no recorded answer since the last item row.
+        self.open: dict[str, set[str]] = {}
+        sends: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            kind, key = row.get("type"), str(row.get("id") or "")
+            if kind == "item":
+                self.items[key] = row
+                self.open.pop(key, None)
+            elif kind == "send":
+                sends[key] = row
+                self.used[row["grant_id"]] = self.used.get(row["grant_id"], 0) + int(row["tokens"])
+                if row["item"] not in self.items:
+                    continue  # Its item row is damaged. The tokens were still spent.
+                self.open.setdefault(row["item"], set()).add(key)
+                self.items[row["item"]] = {**self.items[row["item"]], "state": SENT, "grant_id": row["grant_id"]}
+            elif kind == "settle" and key in sends:
+                sent = sends.pop(key)
+                self.used[sent["grant_id"]] += int(row["tokens"]) - int(sent["tokens"])
+                self.open.get(sent["item"], set()).discard(key)
+
+    def pending(self) -> list[dict[str, Any]]:
+        """What the person just activated or asked for goes before the backfill."""
+        return sorted((i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill")
+
+
+class AutoGrowth:
+    """The grant, the queue and its one worker thread. Construction starts nothing and writes nothing."""
+
+    def __init__(self, core: Any, *, poll_s: float = 5.0) -> None:
+        self.core = core
+        self.jobs = core.library_jobs
+        self.library = core.library
+        base = self.library.file.parent
+        self.file = base / "auto_growth.jsonl"
+        self._lock_file = base / "auto_growth.lock"
+        self._worker_lock_file = base / "auto_growth_worker.lock"
+        self._poll_s = poll_s
+        self._worker_lock: Any = None
+        self._thread: Optional[threading.Thread] = None
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._seen: Any = ()
+        self._queue = _Queue([])
+        #: (reason, until or None for "until a new grant", grant id): a wait the route health does not know about.
+        self._hold: Optional[tuple[str, Optional[float], str]] = None
+        self._lost_in_a_row = 0
+
+    # What is stored
+
+    def queue(self) -> _Queue:
+        try:
+            stat = self.file.stat()
+            seen: Any = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            seen = None
+        if seen != self._seen:
+            rows, _stats = read_jsonl_safe(self.file)
+            self._queue, self._seen = _Queue([r for r in rows if r.get("v") == VERSION]), seen
+        return self._queue
+
+    def _locked(self) -> Any:
+        return file_lock(self._lock_file)
+
+    def _write(self, kind: str, row: dict[str, Any]) -> None:
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        append_jsonl_line(self.file, json.dumps({"v": VERSION, "type": kind, **row, "at": _now().isoformat()},
+                                                ensure_ascii=False))
+
+    def _set(self, item: dict[str, Any], state: str, reason: Optional[str] = None, *,
+             origin: Optional[str] = None) -> None:
+        self._write("item", {"id": item["id"], "step": item["step"], "source_id": item["source_id"],
+                             "state": state, "reason": reason, "origin": origin or item["origin"]})
+
+    def grant(self) -> Optional[dict[str, Any]]:
+        """The newest standing grant, revoked or not."""
+        mine = [g for g in self.jobs._latest(self.jobs.grants_file).values()
+                if self.jobs._mine(g) and g.get("purpose") == PURPOSE]
+        return max(mine, key=lambda g: g["authorization"]["at"], default=None)
+
+    # What is in the way
+
+    def problem(self, step: Optional[str] = None) -> Optional[dict[str, Any]]:
+        """{reason, until} when nothing may be sent now, else None."""
+        grant = self.grant()
+        reason = self._grant_problem(grant)
+        if reason is None:
+            reason = _over(grant, self.queue().used.get(grant["id"], 0) + 1)
+        if reason:
+            return {"reason": reason, "until": None}
+        hold = self._hold
+        if hold is not None:
+            held, until, grant_id = hold
+            if grant_id == grant["id"] and (until is None or until > time.time()):
+                return {"reason": held, "until": until and datetime.fromtimestamp(until, timezone.utc).isoformat()}
+        for name in (step,) if step else (GROWTH, REFINE):
+            cooling = []
+            for model in grant["chains"][name]:
+                state = self.cooling(grant["provider"], model, name)
+                if state is None:
+                    cooling = []
+                    break
+                cooling.append(state)
+                if state.last_error_code not in CHAIN_SWITCH:
+                    break  # The walk stops here too (ADR-087).
+            if cooling:
+                first = min(cooling, key=lambda s: s.cooldown_until)
+                return {"reason": first.last_error_code or "PROVIDER_ERROR",
+                        "until": datetime.fromtimestamp(first.cooldown_until, timezone.utc).isoformat()}
+        return None
+
+    def _grant_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
+        from sai.knowledge.library_jobs import egress_host
+
+        if grant is None or grant.get("revoked_at"):
+            return "off"
+        problem = self.jobs.grant_problem(grant, paid=True)
+        if problem:
+            return problem
+        if not self.core.growth.enabled:
+            return "growth_off"
+        router, provider = self.core.router, grant["provider"]
+        if router is None or provider == "mock" and not self.core.prefer_mock \
+                or provider not in (router.eligible_providers(task_type=PURPOSE) or []):
+            return "no_model"
+        if egress_host(router, provider) != grant["egress_host"] or \
+                PLAN_DEFAULT in grant["chains"][GROWTH] and not on_plan_default(router, provider):
+            return "engine_changed"
+        return None
+
+    def cooling(self, provider: str, model: Optional[str], step: str) -> Any:
+        """The route's health while it cools down, else None."""
+        from sai.models.schema import Capability
+
+        router = self.core.router
+        if not model:
+            capability = Capability.KNOWLEDGE_EXTRACTION if step == GROWTH else Capability.FAST
+            model = next(iter(router.model_chain(provider, capability.value)), PLAN_DEFAULT)
+        return router.health.cooling(provider, model)
+
+    def _source_check(self) -> Any:
+        """A function that says why a source gets no call, or None. Reads the Library once."""
+        library = self.library
+        active, withdrawn = library._active_ids(), library.withdrawn_ids(library.workspace_id)
+        chains = library._lineage_index()["chains"]
+
+        def check(source_id: str) -> Optional[str]:
+            if source_id in withdrawn:
+                return "source_deleted"
+            meta = getattr(library._find_source(source_id), "metadata", None) or {}
+            chain = chains.get(str(meta.get("lineage") or source_id)) or [{"id": source_id}]
+            if chain[-1]["id"] != source_id and chain[-1]["id"] in active:
+                return "source_replaced"
+            if source_id not in active:
+                return "source_not_active"
+            first = meta.get("same_bytes_as")
+            return "same_content" if first and first in active and first not in withdrawn else None
+
+        return check
+
+    # Turning it on
+
+    def _grown_runs(self) -> set[str]:
+        events = self.core.growth.growth.list(owner=self.core.growth.ref, limit=100_000)
+        return {str(e.run_id) for e in events if e.run_id and not e.metadata.get("partial")}
+
+    def _missing(self, source_ids: list[str]) -> list[dict[str, Any]]:
+        """Items for the steps these sources still need. A step that ran, failed or may have been sent is not one."""
+        from sai.runtime import refine
+
+        grown, refined, known = self._grown_runs(), refine.source_flags(self.library, source_ids), self.queue().items
+        out = []
+        for sid in source_ids:
+            for step, have in ((GROWTH, _run_id(sid) in grown), (REFINE, refined[sid])):
+                key = f"{step}:{sid}"
+                if not have and (key not in known or known[key]["state"] == SKIPPED):
+                    out.append({"id": key, "step": step, "source_id": sid})
+        return out
+
+    def _backfill(self) -> list[dict[str, Any]]:
+        """What still waits in the queue and what a backfill would add to it."""
+        check = self._source_check()
+        ids = [sid for sid in sorted(self.library._active_ids()) if check(sid) is None]
+        current = set(ids)
+        waiting = [i for i in self.queue().items.values() if i["state"] in (PENDING, SENT) and i["source_id"] in current]
+        return [*waiting, *self._missing(ids)]
+
+    def _requests(self, items: list[dict[str, Any]], provider: str, window_chars: int) -> list[int]:
+        """The estimated tokens of every request these items need."""
+        from sai.cognition.growth_engine import EXTRACTION_MAX_OUTPUT_TOKENS, MAX_INPUT_CHARS
+        from sai.runtime import refine, understand
+        from sai.runtime import refine_structure as structure
+
+        extra = PROMPT_ALLOWANCE + (CODEX_OVERHEAD if provider == "codex_subscription" else 0)
+        out = []
+        for item in items:
+            segments = self.library.segments(item["source_id"])
+            if item["step"] == GROWTH:
+                chars = len(self._text(segments))
+                if chars:
+                    out.append(min(chars, MAX_INPUT_CHARS) + EXTRACTION_MAX_OUTPUT_TOKENS + extra)
+            elif not structure.skipped(segments):
+                out += [len(part["text"]) + refine.MAX_OUTPUT_TOKENS + extra
+                        for part in understand.windows(segments, window_chars)]
+        return out
+
+    def preview(self) -> dict[str, Any]:
+        """What turning it on would allow and what the backfill would send. Sends nothing."""
+        from sai.knowledge.library_jobs import egress_host
+
+        from sai.runtime import refine
+
+        provider, chains = route(self.core.router)
+        if provider == "mock" and not self.core.prefer_mock or not all(chains.values()):
+            provider = None
+        window_chars = refine._window_chars(self.core.router, provider, chains[REFINE]) if provider else None
+        items = self._backfill() if provider else []
+
+        def part(items: list[dict[str, Any]]) -> dict[str, Any]:
+            requests = self._requests(items, provider, window_chars) if items else []
+            scope = hashlib.sha256("\n".join(sorted(i["id"] for i in items)).encode("utf-8")).hexdigest()[:16]
+            return {"sources": len({i["source_id"] for i in items}), "calls": len(requests), "tokens": sum(requests),
+                    "scope": scope}
+
+        return {"purpose": PURPOSE, "provider": provider, "chains": chains if provider else None,
+                "egress_host": egress_host(self.core.router, provider) if provider else None,
+                "window_chars": window_chars, "default_tokens": DEFAULT_TOKENS, "max_ttl_hours": MAX_TTL_HOURS,
+                "waiting": part([i for i in items if "origin" in i]), "backfill": part(items)}
+
+    def status(self) -> dict[str, Any]:
+        grant, queue = self.grant(), self.queue()
+        counts = dict.fromkeys((PENDING, DONE, SKIPPED, UNCERTAIN, FAILED), 0)
+        for item in queue.items.values():
+            counts[PENDING if item["state"] == SENT else item["state"]] += 1
+        on = grant is not None and not grant.get("revoked_at")
+        return {"on": on, "problem": self.problem(), "counts": counts,
+                "grant": {**grant, "used_tokens": queue.used.get(grant["id"], 0)} if on else None}
+
+    def turn_on(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
+                max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
+        """Called only from the Owner route, with the preview the Owner saw."""
+        self.jobs._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
+        if max_cost_usd is not None and not price_per_mtok_usd:
+            raise ReorgError("price_required")
+        with self._locked():
+            shown = self.preview()
+            if not shown["provider"]:
+                raise ReorgError("no_model")
+            include = consent.get("include")
+            # "new" names the waiting items too: it leaves them out.
+            part = shown["backfill" if include == ALL else "waiting"]
+            if (any(consent.get(k) != shown[k] for k in ("provider", "chains", "egress_host", "window_chars"))
+                    or include not in (NEW, WAITING, ALL) or consent.get("scope") != part["scope"]):
+                raise ReorgError("consent_mismatch", 409)
+            # The queue is put right before the grant exists, so nothing the person left out can be sent.
+            if include == ALL:
+                for item in self._backfill():
+                    if "origin" not in item:
+                        self._set(item, PENDING, origin="backfill")
+            elif include == NEW:
+                for item in self.queue().pending():
+                    self._set(item, SKIPPED, "before_switch")
+            now = _now()
+            hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
+            row = {
+                "id": f"grant_{uuid4().hex[:12]}", "v": VERSION, "purpose": PURPOSE,
+                "workspace_id": self.library.workspace_id,
+                "provider": shown["provider"], "chains": shown["chains"], "egress_host": shown["egress_host"],
+                "include": include, "window_chars": shown["window_chars"],
+                "max_tokens": max(int(max_tokens or DEFAULT_TOKENS), 1),
+                "max_cost_usd": max_cost_usd, "price_per_mtok_usd": price_per_mtok_usd,
+                "expires_at": (now + timedelta(hours=hours)).isoformat(), "revoked_at": None,
+                "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": now.isoformat(),
+                                  "preview": {k: shown[k] for k in ("waiting", "backfill")}},
+                "at": now.isoformat(),
+            }
+            old = self.grant()
+            with self.jobs._lock:
+                if old is not None:
+                    self.jobs.revoke(old["id"])
+                self.jobs._append(self.jobs.grants_file, row)
+        self._lost_in_a_row = 0
+        self._wake.set()
+        return row
+
+    # Adding and asking again
+
+    def on_activated(self, source_ids: list[str]) -> None:
+        """Queue sources a person just activated. With the switch off this writes nothing."""
+        try:
+            grant = self.grant()
+            if grant is None or grant.get("revoked_at"):
+                return
+            with self._locked():
+                for item in self._missing(source_ids):
+                    self._set(item, PENDING, origin="activation")
+            self._wake.set()
+        except Exception:
+            # The activation itself already succeeded.
+            _log.exception("auto growth: the activated sources were not queued")
+
+    def retry(self, source_id: str) -> dict[str, Any]:
+        """The Owner asks again for what failed or may have been sent."""
+        with self._locked():
+            items = [i for i in self.queue().items.values()
+                     if i["source_id"] == source_id and i["state"] in (UNCERTAIN, FAILED)]
+            if not items or not self.library._visible(source_id):
+                raise ReorgError("not_found", 404)
+            for item in items:
+                self._set(item, PENDING, origin="retry")
+        self._wake.set()
+        return self.source_view(source_id)
+
+    def source_view(self, source_id: str) -> dict[str, Any]:
+        """{growth, refine: {state, reason, until}} for the source page. State None: never queued."""
+        from sai.runtime import refine
+
+        items, problem = self.queue().items, self.problem()
+        out: dict[str, Any] = {}
+        for step in (GROWTH, REFINE):
+            item = items.get(f"{step}:{source_id}")
+            if item is None:
+                have = _run_id(source_id) in self._grown_runs() if step == GROWTH else refine.source_flags(self.library, [source_id])[source_id]
+                off = not have and (problem or {}).get("reason") == "off"
+                out[step] = {"state": DONE if have else None, "reason": "off" if off else None, "until": None}
+            elif item["state"] in (PENDING, SENT):
+                out[step] = {"state": PENDING, "reason": None, "until": None, **(problem or {})}
+            else:
+                out[step] = {"state": item["state"], "reason": item["reason"], "until": None}
+        return out
+
+    # Sending
+
+    def reserve(self, item: dict[str, Any], grant_id: str, model: Optional[str],
+                request: Any) -> tuple[Optional[str], int, Optional[str]]:
+        """(send id, counted tokens, None) when this request may leave now, else (None, 0, reason)."""
+        from sai.knowledge.library_jobs import estimate_tokens
+
+        if self._stop.is_set():
+            return None, 0, "stopping"
+        with self._locked():
+            grant = self.grant()
+            if grant is None or grant["id"] != grant_id:
+                return None, 0, "grant_changed"
+            reason = self._grant_problem(grant)
+            if reason is None and (model or PLAN_DEFAULT) not in grant["chains"][item["step"]]:
+                reason = "engine_changed"
+            reason = reason or self._source_check()(item["source_id"])
+            if reason:
+                return None, 0, reason
+            tokens = estimate_tokens(request) + (CODEX_OVERHEAD if grant["provider"] == "codex_subscription" else 0)
+            reason = _over(grant, self.queue().used.get(grant["id"], 0) + tokens)
+            if reason:
+                return None, 0, reason
+            send_id = f"send_{uuid4().hex[:12]}"
+            self._write("send", {"id": send_id, "item": item["id"], "grant_id": grant["id"], "tokens": tokens})
+            return send_id, tokens, None
+
+    def settle(self, send_id: str, tokens: int) -> None:
+        with self._locked():
+            self._write("settle", {"id": send_id, "tokens": tokens})
+
+    # The worker
+
+    @property
+    def is_running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def start(self) -> None:
+        self._stop.clear()
+        if not self.is_running:
+            self._thread = threading.Thread(target=self._loop, name="auto-growth", daemon=True)
+            self._thread.start()
+
+    def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
+        """True when the thread has ended. A request that already left is waited for up to `timeout`."""
+        self._stop.set()
+        self._wake.set()
+        if self._thread is not None:
+            self._thread.join(timeout=timeout)
+        return not self.is_running
+
+    def _loop(self) -> None:
+        try:
+            while not self._stop.is_set():
+                try:
+                    if self.run_next():
+                        continue
+                except Exception:
+                    _log.exception("auto growth")
+                if self._wake.wait(self._poll_s):
+                    self._wake.clear()
+        finally:
+            self.release()
+
+    def release(self) -> None:
+        if self._worker_lock is not None:
+            self._worker_lock.close()
+            self._worker_lock = None
+
+    def _take_queue(self) -> bool:
+        """One worker per data folder, also between processes. It first closes what a dead one left behind."""
+        if self._worker_lock is None:
+            self._worker_lock = try_lock(self._worker_lock_file)
+            if self._worker_lock is None:
+                return False
+            with self._locked():
+                queue = self.queue()
+                for item in [i for i in queue.items.values() if i["state"] == SENT]:
+                    if queue.open.get(item["id"]):
+                        self._set(item, UNCERTAIN, "interrupted")
+                    else:
+                        self._back_in_line(item["id"])
+        return True
+
+    def _back_in_line(self, item_id: str) -> None:
+        """After requests left, the item waits again, unless a newer grant is for later sources only."""
+        item, grant = self.queue().items[item_id], self.grant()
+        if item["state"] != SENT:
+            return
+        if grant is not None and grant["include"] == NEW and grant["id"] != item["grant_id"]:
+            self._set(item, SKIPPED, "before_switch")
+        else:
+            self._set(item, PENDING)
+
+    def run_next(self) -> bool:
+        """Work on the first item. False when there is nothing to do now."""
+        if not self.file.exists() or not self._take_queue():
+            return False
+        # The grant first: an item read before a newer grant left it out must not be sent under that one.
+        grant = self.grant()
+        item = next(iter(self.queue().pending()), None)
+        if grant is None or item is None or self.problem(item["step"]):
+            return False
+        guard = _Guard(self, item, grant)
+        gone = self._source_check()(item["source_id"])
+        if gone:
+            state, reason = SKIPPED, gone
+        else:
+            try:
+                state, reason = (self._grow if item["step"] == GROWTH else self._refine)(item, guard)
+            except Exception as exc:
+                _log.exception("auto growth: %s", item["id"])
+                state, reason = (UNCERTAIN if guard.lost else FAILED), type(exc).__name__
+        if state == PENDING and reason in SOURCE_GONE:
+            state = SKIPPED
+        with self._locked():
+            if state == PENDING:
+                self._back_in_line(item["id"])
+            else:
+                self._set(item, state, reason)
+        guard.close()
+        self._pause(item, state, reason, guard)
+        return True
+
+    def _pause(self, item: dict[str, Any], state: str, reason: Optional[str], guard: "_Guard") -> None:
+        grant_id = guard.grant["id"]
+        if guard.answered:
+            self._lost_in_a_row = 0
+        elif guard.lost:
+            # An offline night must not turn the whole queue uncertain.
+            wait = min(LOST_WAIT_S * 2 ** self._lost_in_a_row, LOST_WAIT_CAP_S)
+            self._lost_in_a_row += 1
+            self._hold = (guard.lost, time.time() + wait, grant_id)
+            return
+        if state != PENDING or reason == "stopping":
+            return
+        if reason in ("token_budget", "cost_budget"):
+            self._hold = (reason, None, grant_id)
+        elif self.problem(item["step"]) is None:
+            # Nothing else keeps the next pass from meeting the same thing at once.
+            wait = BUSY_WAIT_S if reason in ("already_running", "queue_busy") else REFUSED_WAIT_S
+            self._hold = (reason or "PROVIDER_ERROR", time.time() + wait, grant_id)
+
+    @staticmethod
+    def _text(segments: list[Any]) -> str:
+        return "\n\n".join(s.text for s in segments if (getattr(s, "text", "") or "").strip())
+
+    def _grow(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, Optional[str]]:
+        sid = item["source_id"]
+        source = self.library._find_source(sid)
+        metadata = getattr(source, "metadata", None) or {}
+        outcome = self.core.growth.from_activated_source(
+            run_id=_run_id(sid),
+            text=self._text(self.library.segments(sid)),
+            # One document, with all its versions and copies, is one key.
+            source_ref=source_independence_key(metadata, sid),
+            title=getattr(source, "title", None),
+            authority=metadata.get("transcript_authority"),
+            source_origin=(metadata.get("source_envelope") or {}).get("provider"),
+            grant={"provider": guard.grant["provider"], "chain": guard.grant["chains"][GROWTH]},
+            router=guard,
+        )
+        if outcome.ok and (outcome.ran or outcome.already_grown):
+            return DONE, None
+        if guard.lost:
+            return UNCERTAIN, guard.lost
+        if guard.answered:
+            return FAILED, "unusable_answer"
+        if guard.stopped or guard.refused:
+            return PENDING, guard.stopped or guard.refused
+        return (SKIPPED, "no_text") if outcome.ok else (FAILED, outcome.error)
+
+    def _refine(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, Optional[str]]:
+        from sai.runtime import refine
+
+        sid = item["source_id"]
+        saved = refine.saved(self.library, sid)
+        if saved is not None and not saved.get("partial"):
+            return DONE, "as_is" if saved.get("mode") == refine.AS_IS else None
+        provider, models, shown = guard.grant["provider"], guard.grant["chains"][REFINE], guard.grant["window_chars"]
+        now = refine._window_chars(self.core.router, provider, models)
+        if now < shown and len(self._requests([item], provider, now)) > len(self._requests([item], provider, shown)):
+            return PENDING, "window_smaller"
+        result = refine.extract(self.library, guard, sid, provider=provider, models=list(models),
+                                window_chars=shown, extra_calls=0)
+        error = result.get("error")
+        if result.get("mode") == "skipped":
+            return DONE, "as_is"
+        if result.get("status") == "SUCCEEDED":
+            return DONE, None
+        if error in ("no_text", "not_found"):
+            return SKIPPED, "no_text" if error == "no_text" else "source_deleted"
+        if error == "already_running":
+            return PENDING, error
+        if guard.lost:
+            return UNCERTAIN, guard.lost
+        if any(call.get("bad") or call.get("error") == NOT_JSON for call in result["calls"]):
+            return FAILED, "unusable_answer"
+        if guard.stopped or guard.refused:
+            return PENDING, guard.stopped or guard.refused
+        return FAILED, "unusable_answer"
+
+
+class _Guard:
+    """The router of one queue item under one grant. Every request passes the grant check and is counted before it is sent."""
+
+    def __init__(self, auto: AutoGrowth, item: dict[str, Any], grant: dict[str, Any]) -> None:
+        self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
+        self._settle: Optional[tuple[str, int]] = None
+        self.answered = False
+        self.stopped: Optional[str] = None
+        self.refused: Optional[str] = None
+        self.lost: Optional[str] = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._router, name)
+
+    def route_refusal(self, provider: str, model: Optional[str]) -> Optional[str]:
+        # The router keeps a used up quota as a refusal until a call succeeds. This queue makes that call itself.
+        state = self._auto.cooling(provider, model, self._item["step"])
+        if state is None:
+            return None
+        self.refused = state.last_error_code or "PROVIDER_ERROR"
+        return self.refused
+
+    def close(self) -> None:
+        if self._settle is not None:
+            self._auto.settle(*self._settle)
+            self._settle = None
+
+    def generate_request(self, request: Any, *, provider: str, model: Optional[str] = None, **kwargs: Any) -> Any:
+        from sai.models.schema import ModelResponse
+        from sai.models.usage import normalize_total_tokens, normalize_usage
+
+        code = self.route_refusal(provider, model)
+        if code:
+            return ModelResponse(text="", provider=provider, model=model, status="error", error_code=code,
+                                 error=f"{provider}:{model} is cooling down after {code}", metadata={"cooldown": True})
+        try:
+            # The caller stored the last answer before it came back for another one.
+            self.close()
+            send_id, counted, self.stopped = self._auto.reserve(self._item, self.grant["id"], model, request)
+        except TimeoutError:
+            send_id, counted, self.stopped = None, 0, "queue_busy"
+        if send_id is None:
+            raise Stopped(self.stopped)
+        try:
+            response = self._router.generate_request(
+                request, provider=provider, **({"model": model} if model else {}),
+                **{**kwargs, "allow_fallback": False, "only_providers": frozenset({provider})})
+        except BaseException as exc:
+            self.lost = type(exc).__name__
+            raise
+        usage = getattr(response, "usage", None)
+        reported = normalize_total_tokens(usage) or sum(normalize_usage(usage)[:2])
+        code = getattr(response, "error_code", None)
+        if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None) or code in ANSWERED_BADLY:
+            self.answered = True
+            self._settle = (send_id, reported or counted)
+        elif code in REFUSED or not (response.metadata or {}).get("attempted_providers", True):
+            self.refused = str(code or "no_model")
+            self._settle = (send_id, reported)
+        else:
+            self.lost = str(code or "UNKNOWN")
+        return response

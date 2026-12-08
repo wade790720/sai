@@ -476,19 +476,3 @@ def test_http_a_delete_that_writes_nothing_is_an_error(monkeypatch, tmp_path: Pa
         assert status == 500 and body["error"] == "nothing_deleted"
     finally:
         httpd.shutdown()
-
-
-def test_a_growth_grant_on_a_deleted_staged_run_writes_nothing(tmp_path: Path):
-    core, ids = _placing(FILES)
-    a = ids["note.html"]
-    run_id = a[len("source.ingest."):]
-    jobs = core.library_jobs
-    grant = {"id": "grant_x", "purpose": "library_activate_growth", "workspace_id": WS,
-             "sources": [{"id": run_id, "content_hash": "h"}], "provider": "p", "egress_host": "",
-             "max_calls": 1, "max_tokens": 1000, "expires_at": "2999-01-01T00:00:00+00:00", "revoked_at": None,
-             "used_calls": 0, "used_runs": []}
-    jobs._append(jobs.grants_file, grant)
-    core.library.delete(a)
-    size = jobs.grants_file.stat().st_size
-    assert jobs.activate_growth_grant("grant_x", run_id, charge=True) == (None, "source_deleted")
-    assert jobs.grants_file.stat().st_size == size

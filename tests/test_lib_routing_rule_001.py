@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from sai.knowledge.activate_growth import PURPOSE as ACTIVATE_PURPOSE
-from sai.knowledge.activate_growth import preview as activate_preview
+from sai.knowledge import auto_growth
 from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.provider_chain import LIBRARY_ROUTE, LIBRARY_USES, answer_route, routing_task_type
 from sai.models.routing import CAPABILITY_ROUTES, ModelRouter
@@ -52,7 +51,7 @@ def test_library_rule_order_in_config() -> None:
 
 def test_library_purposes_map_to_library_rule() -> None:
     for purpose in (
-        "library_reorg", "library_refine", ACTIVATE_PURPOSE, UNDERSTAND_PURPOSE,
+        "library_reorg", "library_refine", auto_growth.PURPOSE, UNDERSTAND_PURPOSE,
         "essence", LIBRARY_ROUTE,
     ):
         assert purpose in LIBRARY_USES
@@ -67,8 +66,7 @@ def test_qwen_and_groq_keyed_library_preview_picks_qwen(tmp_path: Path, monkeypa
     assert router.active_answer_route()["provider"] == "anthropic"
     assert router.active_answer_route(task_type="library")["provider"] == "qwen"
     assert LibraryReorg(library, router=router).preview()["provider"] == "qwen"
-    view = activate_preview(router=router, sources=[{"id": "run1", "content_hash": "a" * 64}])
-    assert view["provider"] == "qwen"
+    assert auto_growth.route(router)[0] == "qwen"
     provider, _model = answer_route(
         router, task_type=UNDERSTAND_PURPOSE, capability=Capability.FAST.value,
     )
@@ -83,8 +81,7 @@ def test_only_groq_keyed_library_preview_picks_groq(tmp_path: Path, monkeypatch)
     library, *_ = _setup(tmp_path, FILES)
     router = _router_with(monkeypatch, ("groq",))
     assert LibraryReorg(library, router=router).preview()["provider"] == "groq"
-    view = activate_preview(router=router, sources=[{"id": "run1", "content_hash": "a" * 64}])
-    assert view["provider"] == "groq"
+    assert auto_growth.route(router)[0] == "groq"
 
 
 def test_chat_default_order_unchanged_when_library_prefers_qwen(monkeypatch) -> None:

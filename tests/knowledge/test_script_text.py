@@ -17,8 +17,7 @@ from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasStore
 from sai.runtime.refine_structure import has_clear_structure, structure_counts
 from tests.knowledge.test_intake_collection import WS, build, by_path, http, page, post, put
 from tests.knowledge.test_archive_export import _region
-from tests.test_intake_growth_consent_001 import server  # noqa: F401
-from tests.test_lib_activate_growth_grant_001 import preview_and_grant
+from tests.knowledge.test_auto_growth import drain, server, states, turn_on  # noqa: F401
 
 SHELL = "<html><head><title>燈塔筆記</title></head><body><h1>燈塔筆記</h1><p>這一頁的章節由程式畫出來。</p>%s</body></html>"
 
@@ -269,10 +268,13 @@ def test_reread_updates_an_active_source_in_place(server, monkeypatch):  # noqa:
     assert status == 200 and body["reread"] == [new_run] and body["failed"] == []
     assert [s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id) if s.id in (old_id, new_id)] == [old_id]
 
-    grant = preview_and_grant(base, [new_run])
-    _status, body = post(base, f"/v1/collections/{cid}/release", {"grant_id": grant["id"]})
-    assert body["activated"] == [new_run] and [g["ran"] for g in body["growth"]] == [True]
-    assert len(router.providers["qwen"].calls) == 1
+    turn_on(base, backfill=True)
+    _status, body = post(base, f"/v1/collections/{cid}/release", {})
+    assert body["activated"] == [new_run]
+    drain(core)
+    assert len(router.providers["qwen"].steps) == 4, "the new version and the other file"
+    assert core.auto_growth.queue().items[f"growth:{old_id}"]["reason"] == "source_replaced"
+    assert states(base, new_id) == ("done", "done")
 
     active = {s.id: s for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
     assert new_id in active and old_id not in active

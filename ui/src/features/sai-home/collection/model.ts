@@ -2,11 +2,9 @@
  * Collection intake (INTAKE-COLLECTION-001), pure, no React, no I/O.
  *
  *   pick / drop -> uploading (n of N) -> inventory
- *   -> confirm (+ optional growth consent) releases Knowledge, then confirms Personal
+ *   -> confirm releases Knowledge, then confirms Personal
  *
- * The runtime decides what each file is. Knowledge shelves on confirm (INTAKE-ONEFLOW /
- * INTAKE-GROWTH-CONSENT-001), with an optional grant_id for growth. Personal files wait,
- * and the card says why.
+ * The runtime decides what each file is. Personal files wait, and the card says why.
  */
 
 export type Route = 'knowledge' | 'personal'
@@ -89,13 +87,6 @@ export function changedRoutes(c: Collection, picks: Record<string, Route>): Reco
 /** Folders that still have Knowledge files to activate. */
 export function pendingFolders(c: Collection): CollectionFolder[] {
   return (c.summary?.folders ?? []).filter((f) => f.knowledge > f.activated)
-}
-
-/** The staged runs an Activate press would activate: Knowledge, not yet activated, all or one folder. */
-export function activationRunIds(c: Collection, folder?: string): string[] {
-  return c.items
-    .filter((i) => i.status === 'STAGED' && i.route === 'knowledge' && !i.activated && i.run_id && (folder === undefined || i.folder === folder))
-    .map((i) => i.run_id as string)
 }
 
 export type IntakeProgress = { staged: number; shelved: number; waiting: number; unreadable: number }

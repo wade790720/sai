@@ -46,7 +46,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge import activate_growth
+from sai.knowledge import auto_growth
 from sai.knowledge.library_reorg import (
     NAMING_PURPOSE, PIPELINE_VERSION, PURPOSE, RETRIES_PER_BATCH, ReorgError, consented_models, parse,
 )
@@ -86,6 +86,9 @@ def egress_host(router: Any, provider: str) -> str:
     """The host a provider's requests go to. A local provider sends nothing out."""
     if provider == "mock":
         return "local"
+    if provider == "codex_subscription":
+        # The Codex CLI opens the connection itself, so the provider has no base URL.
+        return "chatgpt.com"
     p = (getattr(router, "providers", None) or {}).get(provider)
     base = getattr(p, "base_url", None)
     if not base and provider == "anthropic":
@@ -121,6 +124,7 @@ class LibraryJobs:
         self._wake = threading.Event()
         self.domain_reports: Any = None
         self.retrieval: Any = None
+        self.auto_growth: Any = None
         self.on_finish: Any = None
         self.retrieval_use_file = base / "retrieval_use.json"
         self._retrieval_seen: Any = ()
@@ -159,9 +163,6 @@ class LibraryJobs:
 
         Called only from the Owner route. It never widens: one purpose, one
         source set, one provider and its listed model chain (ADR-087), at most 24 hours.
-
-        LIB-ACTIVATE-GROWTH-GRANT-001: a consent for purpose library_activate_growth takes
-        its own path (_grant_activate_growth): its scope is staging run ids + content hashes.
         """
         if isinstance(consent, dict) and consent.get("purpose") == RETRIEVAL:
             return self._grant_retrieval(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
@@ -169,10 +170,9 @@ class LibraryJobs:
         if isinstance(consent, dict) and consent.get("purpose") == DOMAIN_REPORT:
             return self._grant_domain_report(consent, max_cost_usd=max_cost_usd,
                                              price_per_mtok_usd=price_per_mtok_usd, ttl_hours=ttl_hours)
-        if isinstance(consent, dict) and consent.get("purpose") == activate_growth.PURPOSE:
-            return self._grant_activate_growth(consent, max_calls=max_calls, max_tokens=max_tokens,
-                                               ttl_hours=ttl_hours, max_cost_usd=max_cost_usd,
-                                               price_per_mtok_usd=price_per_mtok_usd)
+        if isinstance(consent, dict) and consent.get("purpose") == auto_growth.PURPOSE and self.auto_growth is not None:
+            return self.auto_growth.turn_on(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
+                                            max_cost_usd=max_cost_usd, price_per_mtok_usd=price_per_mtok_usd)
         if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
             raise ReorgError("consent_required")
         self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
@@ -227,78 +227,6 @@ class LibraryJobs:
             "used_tokens_est": 0,
             "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
                               "preview": {"count": preview["count"], "head_chars": preview["head_chars"]}},
-            "at": _iso(),
-        }
-        with self._lock:
-            return self._append(self.grants_file, row)
-
-    def _grant_activate_growth(self, consent: dict[str, Any], *, max_calls: Optional[int],
-                               max_tokens: Optional[int], ttl_hours: Optional[float], max_cost_usd: Optional[float],
-                               price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
-        """LIB-ACTIVATE-GROWTH-GRANT-001: a grant to read these staged sources once each and grow Knowledge.
-
-        The consent names provider, scope and the exact sources ([{id: run_id, content_hash}]) from
-        POST /v1/library/activate-growth/preview. Every part is checked against what
-        staging holds and what the router would use now, so a stale or forged consent is
-        consent_mismatch. The budget is the same shape as a reorg grant: calls (one per source),
-        a token cap for the whole grant (count x TOKENS_PER_SOURCE when none is given; the Owner may
-        pass a lower or higher one), an optional money cap that needs the Owner's price per million
-        tokens, and the 24 hour expiry.
-        """
-        self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
-        listed = consent.get("sources")
-        if not isinstance(listed, list) or not all(
-                isinstance(s, dict) and isinstance(s.get("id"), str) and s.get("content_hash") for s in listed):
-            raise ReorgError("consent_mismatch", 409)
-        if not listed:
-            raise ReorgError("nothing_to_grow")
-        ids = [s["id"] for s in listed]
-        if len(set(ids)) != len(ids):
-            raise ReorgError("consent_mismatch", 409)
-        staged = activate_growth.staged_sources(ids, staging_root=self.library.staging_root)
-        if any(not self.library._staging_visible(s["id"]) for s in staged):
-            raise ReorgError("staging_run_not_found")
-        if sorted(({"id": s["id"], "content_hash": str(s["content_hash"])} for s in listed),
-                  key=lambda s: s["id"]) != staged:
-            raise ReorgError("consent_mismatch", 409)
-        router = self.reorg.router
-        preview = activate_growth.preview(router=router, sources=staged)
-        if not preview["provider"]:
-            raise ReorgError("no_model")
-        if consent.get("provider") != preview["provider"] or consent.get("scope") != preview["scope"]:
-            raise ReorgError("consent_mismatch", 409)
-        models = consented_models(consent, preview.get("model"), preview["chain"])
-        if models is None:
-            raise ReorgError("consent_mismatch", 409)
-        if not models:
-            raise ReorgError("no_model")
-        if max_cost_usd is not None and not price_per_mtok_usd:
-            raise ReorgError("price_required")
-        hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
-        count = len(staged)
-        if max_tokens is None:
-            max_tokens = count * activate_growth.TOKENS_PER_SOURCE
-        row = {
-            "id": f"grant_{uuid4().hex[:12]}",
-            "purpose": activate_growth.PURPOSE,
-            "workspace_id": self.library.workspace_id,
-            "sources": staged,
-            "scope": preview["scope"],
-            "provider": preview["provider"],
-            "model": models[0] if len(models) == 1 else None,
-            "chain": models,
-            "egress_host": egress_host(router, preview["provider"]),
-            "max_calls": min(max(int(max_calls or count), 1), count),
-            "max_tokens": max(int(max_tokens), 1),
-            "max_cost_usd": max_cost_usd,
-            "price_per_mtok_usd": price_per_mtok_usd,
-            "expires_at": _iso(_now() + timedelta(hours=hours)),
-            "revoked_at": None,
-            "used_calls": 0,
-            "used_tokens_est": 0,
-            "used_runs": [],
-            "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
-                              "preview": {"count": count, "run_ids": [s["id"] for s in staged]}},
             "at": _iso(),
         }
         with self._lock:
@@ -447,69 +375,6 @@ class LibraryJobs:
             os.replace(tmp, self.retrieval_use_file)
             self._retrieval_used = row
             return None
-
-    def activate_growth_grant(self, grant_id: Optional[str], run_id: str, *,
-                              charge: bool = False) -> tuple[Optional[dict[str, Any]], Optional[str]]:
-        """(grant, None) when this grant may pay for growth from this staged run, else (None, reason).
-
-        Reasons: grant_not_found, grant_wrong_purpose, grant_revoked, grant_expired,
-        grant_not_covering_run, sources_changed (staging no longer holds the covered content_hash),
-        calls_used_up, engine_changed (the provider is not eligible now, its egress host moved,
-        or the grant is for the plan default model and a named model is set now),
-        token_budget / cost_budget (this run's estimated tokens would pass the grant's cap, AUDIT-005),
-        source_deleted (the Owner deleted the run's source).
-        charge=True writes the use (one call and its token estimate for this run, once) before the
-        model is asked; a refused charge writes nothing.
-        """
-        with self._lock:
-            grant = self.get_grant(str(grant_id or ""))
-            if grant is None:
-                return None, "grant_not_found"
-            if grant.get("purpose") != activate_growth.PURPOSE:
-                return None, "grant_wrong_purpose"
-            problem = self.grant_problem(grant, paid=True)
-            if problem:
-                return None, problem
-            covered = next((s for s in grant.get("sources") or [] if s.get("id") == run_id), None)
-            if covered is None:
-                return None, "grant_not_covering_run"
-            if f"source.ingest.{run_id}" in self.library.withdrawn_ids(self.library.workspace_id):
-                return None, "source_deleted"
-            try:
-                held = activate_growth.staged_sources([run_id], staging_root=self.library.staging_root)[0]
-            except ReorgError:
-                return None, "sources_changed"
-            if held["content_hash"] != covered.get("content_hash"):
-                return None, "sources_changed"
-            router = self.reorg.router
-            provider = grant["provider"]
-            if router is not None and hasattr(router, "eligible_providers") and \
-                    provider not in (router.eligible_providers(task_type=activate_growth.PURPOSE) or []):
-                return None, "engine_changed"
-            if router is not None and egress_host(router, provider) != grant["egress_host"]:
-                return None, "engine_changed"
-            if activate_growth.PLAN_DEFAULT in (grant.get("chain") or []) and \
-                    not activate_growth.on_plan_default(router, provider):
-                return None, "engine_changed"
-            used = list(grant.get("used_runs") or [])
-            if charge and run_id not in used:
-                if len(used) >= int(grant.get("max_calls") or 0):
-                    return None, "calls_used_up"
-                slice_ = int(grant.get("max_tokens") or 0) // max(int(grant.get("max_calls") or 1), 1)
-                tokens = activate_growth.estimate_run_tokens(run_id, staging_root=self.library.staging_root,
-                                                             fallback=slice_)
-                used_tokens = int(grant.get("used_tokens_est") or 0)
-                if grant.get("max_tokens") is not None and tokens > int(grant["max_tokens"]) - used_tokens:
-                    return None, "token_budget"
-                if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
-                    cost = (used_tokens + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
-                    if cost > float(grant["max_cost_usd"]):
-                        return None, "cost_budget"
-                used.append(run_id)
-                grant = self._append(self.grants_file, {**grant, "used_runs": used, "used_calls": len(used),
-                                                        "used_tokens_est": used_tokens + tokens,
-                                                        "at": _iso()})
-            return grant, None
 
     def get_grant(self, grant_id: str) -> Optional[dict[str, Any]]:
         return self._mine(self._latest(self.grants_file).get(grant_id))

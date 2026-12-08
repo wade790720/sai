@@ -21,23 +21,17 @@ export type CollectionImport = {
   failedUploads: { path: string; code: string }[]
   activateFailures: { path: string; error: string }[]
   collection: Collection | null
-  /** True after a release/activate that ran without a grant: growth was skipped, and the screen says so. */
-  growthSkipped: boolean
   error: string | null
   /** `source: 'instagram'` marks one zip as an Instagram export; the runtime then reads its posts. */
   start: (files: Picked[], source?: 'instagram') => void
-  /**
-   * INTAKE-GROWTH-CONSENT-001: release Knowledge (optional grant), then confirm Personal routes.
-   * `grantId` set → grow under that grant; omit → shelf with grant_missing / no model call.
-   */
-  confirm: (routes: Record<string, Route>, grantId?: string) => void
-  /** `grantId`: an Owner grant for growing from these sources (LIB-ACTIVATE-GROWTH-GRANT-001). None: activate, grow nothing. */
-  activate: (folder?: string, grantId?: string) => void
+  /** Release Knowledge, then confirm Personal routes. */
+  confirm: (routes: Record<string, Route>) => void
+  activate: (folder?: string) => void
   close: () => void
 }
 
 /**
- * Upload one collection, inventory it; Knowledge shelves on confirm (with optional growth grant).
+ * Upload one collection, inventory it; Knowledge shelves on confirm.
  * `looseIsNew`: a loose file in a batch is a new original even when an earlier file had its name.
  */
 export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boolean } = {}): CollectionImport {
@@ -47,7 +41,6 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   const [failedUploads, setFailed] = useState<{ path: string; code: string }[]>([])
   const [activateFailures, setActivateFailures] = useState<{ path: string; error: string }[]>([])
   const [collection, setCollection] = useState<Collection | null>(null)
-  const [growthSkipped, setGrowthSkipped] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
 
@@ -56,7 +49,7 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
     abort.current?.abort()
     const ctl = new AbortController()
     abort.current = ctl
-    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null); setGrowthSkipped(false)
+    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null)
     const name = files[0].path.includes('/') ? files[0].path.split('/')[0] : ''
     void (async () => {
       try {
@@ -94,28 +87,26 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
     fn().then((c) => { setCollection(c); setPhase('ready') }).catch((err: unknown) => { setError(codeOf(err)); setPhase('ready') })
   }, [])
 
-  const confirm = useCallback((routes: Record<string, Route>, grantId?: string) => {
+  const confirm = useCallback((routes: Record<string, Route>) => {
     if (!collection) return
     run('confirming', async () => {
-      const released = await runtimeReleaseCollection(collection.id, grantId)
+      const released = await runtimeReleaseCollection(collection.id)
       setActivateFailures(released.failed ?? [])
-      setGrowthSkipped(!grantId && (released.growth?.length ?? 0) > 0)
       // INTAKE-ONEFLOW: Personal routes are confirmed only after Knowledge is on the shelf.
       return runtimeConfirmCollection(collection.id, routes)
     })
   }, [collection, run])
-  const activate = useCallback((folder?: string, grantId?: string) => {
+  const activate = useCallback((folder?: string) => {
     if (!collection) return
-    setGrowthSkipped(!grantId)
-    run('activating', async () => (await runtimeActivateCollection(collection.id, folder, grantId)).collection)
+    run('activating', async () => (await runtimeActivateCollection(collection.id, folder)).collection)
   }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()
-    setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([]); setGrowthSkipped(false)
+    setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([])
   }, [])
 
-  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close }),
-    [phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close])
+  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, close }),
+    [phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, close])
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */

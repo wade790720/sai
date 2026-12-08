@@ -35,7 +35,7 @@ from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime import turns
 from sai.runtime.cognition_job import JOB_PENDING, JOB_RUNNING, CognitionJobStore
-from sai.runtime.cognition_worker import CognitionWorker
+from sai.runtime.cognition_worker import CognitionWorker, Workers
 from sai.runtime.world_graph import PersonalWorldGraphService
 from sai.runtime.world_reset import PersonalWorldResetService
 from sai.runtime.world_router import (
@@ -303,8 +303,6 @@ class SaiCore:
             else CognitionJobStore(persist=persist_cognition_jobs)
         )
         self.cognition_worker = CognitionWorker(core=self)
-        # TRACK-A A10: a running worker is paused around a world reset/restore.
-        self.world_reset.worker = self.cognition_worker
         if self.growth.domain_formation is None:
             self.growth.domain_formation = self.domain_formation
         self.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
@@ -466,6 +464,11 @@ class SaiCore:
         self.domain_reports = DomainReports(self, self.library_jobs)
         self.library_jobs.domain_reports = self.domain_reports
         self.research_service = ResearchService(self)
+        from sai.knowledge.auto_growth import AutoGrowth
+
+        self.auto_growth = self.library_jobs.auto_growth = AutoGrowth(self)
+        # Growth writes the stores a world reset replaces, so both workers pause around one.
+        self.workers = self.world_reset.worker = Workers(self.cognition_worker, self.auto_growth)
         try:
             self.library_jobs.recover()
         except Exception:

@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from sai.knowledge.activate_growth import preview as activate_preview
+from sai.knowledge import auto_growth
 from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.provider_chain import LIBRARY_USES, answer_route, routing_task_type
 from sai.models.routing import ModelRouter
@@ -79,9 +79,7 @@ def test_subscription_on_first_leads_refine_reorg_and_essence(tmp_path: Path, mo
 
     assert router.active_answer_route(task_type="library")["provider"] == SUB
     assert LibraryReorg(library, router=router).preview()["provider"] == SUB
-    assert activate_preview(
-        router=router, sources=[{"id": "run1", "content_hash": "a" * 64}],
-    )["provider"] == SUB
+    assert auto_growth.route(router)[0] == SUB
     provider, _model = answer_route(
         router, task_type="essence", capability=Capability.FAST.value,
     )

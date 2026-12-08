@@ -1,11 +1,14 @@
 system:
   name: Sai
-  version: "0.58"
+  version: "0.59"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-08 (SAI-351, ADR-129): version 0.59. One standing grant in Settings,
+    off by default, lets activated sources grow and be refined by a queue on
+    disk. The consent card for each batch is gone.
     2026-12-07 (SAI-510, ADR-128): version 0.58. Settings can delete all of
     the person's data on this computer. The request only schedules it; the
     next start deletes before it opens any store.

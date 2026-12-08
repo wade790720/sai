@@ -6,6 +6,7 @@ import {
   runtimeLibraryRefined, runtimeLibraryRefinedDelete, type RefinedDocument, type RefinedParagraph,
 } from '../../../lib/runtimeApi'
 import { monthDay, routeKey } from './model'
+import { Concepts } from './rows'
 
 export function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: RefinedDocument | null) => void }) {
   const { t } = useTranslation('saiShell')
@@ -150,6 +151,12 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(p)}{insuf(p.label)}</p>
         ))}
       </section>
+      {!!doc.concepts?.length && (
+        <section className="sec" data-testid="v85-refined-concepts">
+          <h3>{t('library.src.grown')}</h3>
+          <div className="lchips"><Concepts concepts={doc.concepts} /></div>
+        </section>
+      )}
       <section className="sec" data-testid="v85-refined-notes">
         <h3>{t('library.src.editorNotes')}</h3>
         <p className="lnone">{t('library.src.noEditorNotes')}</p>

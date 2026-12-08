@@ -258,7 +258,7 @@
     "lcite": "The more it is cited, the more often it helps answer your questions.",
     "i_health": "This looks like your own record, so I suggest the \"you\" side, not a region in the archive. Anything in a region is used as general knowledge.",
     "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
-    "lgrowc": "This is the only step that sends content off this computer, so I always ask first. Activating without growing Knowledge is fine too.",
+    "lgrowc": "Activating stays on this computer. Only when automatic growth is on does Sai send sources to the model, as you agreed in Settings.",
     "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
     "topicSources": "The description and sources come from your Knowledge. Claims are on the archive's region page."
   },

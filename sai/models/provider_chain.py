@@ -41,7 +41,7 @@ LIBRARY_USES = frozenset({
     "library_reorg",
     "library_reorg_names",
     "library_refine",
-    "library_activate_growth",
+    "library_auto_growth",
     "library_understand",
     "essence",
 })

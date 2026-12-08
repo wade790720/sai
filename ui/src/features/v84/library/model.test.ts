@@ -122,7 +122,7 @@ describe('essence state and 需要你', () => {
       ],
     }, t)
     expect(list).toEqual([
-      { tone: 'attn', text: '2 份新來源，等你決定要不要長出知識', go: 'doc:intake' },
+      { tone: 'attn', text: '2 份新來源，等你決定要不要啟用', go: 'doc:intake' },
       { tone: 'attn', text: 'Sai 有 4 筆整理提議，什麼都還沒動', go: 'doc:reorg' },
       { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys' },
       { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run' },
@@ -209,7 +209,7 @@ describe('on a language switch', () => {
     expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
       .toBe('Found 3 sources · Search widened with synonyms: Workspace → 工作區')
     expect(needs({ staged: 2, proposals: 1, essences: [] }, t).map((n) => n.text)).toEqual([
-      '2 new sources are waiting for you to decide whether to grow knowledge from them',
+      '2 new sources are waiting for you to decide whether to activate them',
       'Sai has 1 organizing suggestion. Nothing has moved yet',
     ])
     expect(crumbs({ view: 'shelf', shelf: UNPLACED_KEY, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Unplaced', route: 'shelf:unplaced' }])

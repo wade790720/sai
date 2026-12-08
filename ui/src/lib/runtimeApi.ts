@@ -12,7 +12,7 @@ import {
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
 import type { Collection, Route } from '../features/sai-home/collection/model'
-import { parseLibraryTree, withPlace, type EssenceConflict, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type SentenceEvidence } from '../features/sai-home/knowledge/library/model'
+import { parseLibraryTree, withPlace, type EssenceConflict, type LibraryGrown, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type SentenceEvidence } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin
@@ -256,73 +256,70 @@ const collectionPost = async (id: string, action: string, body: object): Promise
   (await fetchJson<{ collection: Collection }>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).collection
 
 export const runtimeCollectionInventory = (id: string) => collectionPost(id, 'inventory', {})
-/**
- * Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed.
- * `grantId` (INTAKE-GROWTH-CONSENT-001 / LIB-ACTIVATE-GROWTH-GRANT-001): grow under that grant; omit to shelf with no growth.
- */
-export async function runtimeReleaseCollection(
-  id: string, grantId?: string,
-): Promise<{ collection: Collection; failed: { path: string; error: string }[]; growth?: { ran: boolean; no_change_reason?: string }[] }> {
-  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, {
-    method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}),
-  })
+/** Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed. */
+export async function runtimeReleaseCollection(id: string): Promise<{ collection: Collection; failed: { path: string; error: string }[] }> {
+  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, { method: 'POST', body: '{}' })
 }
 export const runtimeConfirmCollection = (id: string, routes: Record<string, Route>) => collectionPost(id, 'confirm', { routes })
 /** Activation is the Owner's step (LIVING-003): all Knowledge files, or one folder. */
-export async function runtimeActivateCollection(id: string, folder?: string, grantId?: string): Promise<{ collection: Collection; activated: string[] }> {
-  const body = { ...(folder === undefined ? {} : { folder }), ...(grantId ? { grant_id: grantId } : {}) }
-  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/activate`, { method: 'POST', body: JSON.stringify(body) })
+export async function runtimeActivateCollection(id: string, folder?: string): Promise<{ collection: Collection; activated: string[] }> {
+  return fetchJson(`/v1/collections/${encodeURIComponent(id)}/activate`, { method: 'POST', body: JSON.stringify(folder === undefined ? {} : { folder }) })
 }
 
-/**
- * LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): what growing from these staged runs would send, and to which
- * provider. Sends nothing. Without a grant made from this preview, activation grows no Knowledge.
- */
-export interface ActivateGrowthPreview {
-  ok: boolean
-  error?: string | null
+/** A set of sources and the most calls the queue makes for it. `tokens` is an estimate. */
+interface AutoGrowthPart { sources: number; calls: number; tokens: number; scope: string }
+
+/** What a new grant starts with: later sources only, also what waits in the queue, or also every source not done yet. */
+export type AutoGrowthInclude = 'new' | 'waiting' | 'all'
+
+/** What turning auto growth on would allow, and what it would send for the sources already here. */
+export interface AutoGrowthPreview {
   purpose: string
+  /** Null: no model can answer. */
   provider: string | null
-  model?: string | null
-  /** ADR-087: the grant covers this provider, any model in this chain. */
-  chain: string[]
-  /** Staging run ids with the content hash the grant covers. */
-  sources: { id: string; content_hash: string }[]
-  run_ids: string[]
-  count: number
-  /** One growth request per source. */
-  max_calls: number
-  /** Token cap for the whole grant: count × tokens_per_source by default; the Owner may lower it. Older runtimes omit it. */
-  max_tokens?: number
-  tokens_per_source?: number
-  /** 'free_quota' when Sai has no price for this provider (no price table: shown as 免費額度 / Free quota). */
-  money?: 'free_quota' | string
-  /** Money cap and the Owner's price, when a preview carries them (the grant passes them on). */
-  max_cost_usd?: number | null
-  price_per_mtok_usd?: number | null
-  scope: string
+  /** The models each step may use. '' is the plan's default model. */
+  chains: { growth: string[]; refine: string[] } | null
+  egress_host: string | null
+  default_tokens: number
+  max_ttl_hours: number
+  /** Characters of source text one refine call carries. */
+  window_chars: number | null
+  waiting: AutoGrowthPart
+  backfill: AutoGrowthPart
 }
 
-export async function runtimeActivateGrowthPreview(runIds: string[]): Promise<ActivateGrowthPreview> {
-  return fetchJson<ActivateGrowthPreview>('/v1/library/activate-growth/preview', { method: 'POST', body: JSON.stringify({ run_ids: runIds }) })
+export interface AutoGrowth {
+  on: boolean
+  /** Why nothing is sent now. `until`: when Sai tries again by itself. */
+  problem: { reason: string; until: string | null } | null
+  counts: { pending: number; done: number; skipped: number; uncertain: number; failed: number }
+  grant: {
+    id: string; provider: string; chains: { growth: string[]; refine: string[] }; egress_host: string
+    max_tokens: number; used_tokens: number; max_cost_usd: number | null; expires_at: string
+  } | null
+  preview: AutoGrowthPreview
 }
 
-export const ACTIVATE_GROWTH_TOKENS_PER_SOURCE = 30_000
+export async function runtimeAutoGrowth(): Promise<AutoGrowth> {
+  const body = await fetchJson<AutoGrowth>('/v1/library/auto-growth')
+  if (!body.counts || !body.preview?.backfill || !body.preview.waiting) throw new Error('auto growth: unexpected shape')
+  return body
+}
 
-/** An Owner grant for growing from exactly these sources, from the preview the Owner saw. */
-export async function runtimeActivateGrowthGrant(
-  preview: ActivateGrowthPreview, opts?: { max_tokens?: number },
-): Promise<{ id: string }> {
-  const consent = { purpose: preview.purpose, provider: preview.provider, chain: preview.chain, scope: preview.scope, sources: preview.sources }
-  const budget = {
-    max_calls: preview.max_calls,
-    max_tokens: opts?.max_tokens ?? preview.max_tokens ?? preview.count * ACTIVATE_GROWTH_TOKENS_PER_SOURCE,
-    ttl_hours: 24,
-    ...(preview.max_cost_usd != null && preview.price_per_mtok_usd != null
-      ? { max_cost_usd: preview.max_cost_usd, price_per_mtok_usd: preview.price_per_mtok_usd } : {}),
-  }
-  const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', { method: 'POST', body: JSON.stringify({ consent, ...budget }) })
-  return body.grant
+/** The consent is exactly what the preview showed; a 409 consent_mismatch means it changed since. */
+export async function runtimeAutoGrowthOn(
+  preview: AutoGrowthPreview, { include, ...limits }: { include: AutoGrowthInclude; max_tokens: number; max_cost_usd?: number; price_per_mtok_usd?: number },
+): Promise<void> {
+  const { purpose, provider, chains, egress_host, window_chars } = preview
+  const { scope } = include === 'all' ? preview.backfill : preview.waiting
+  await fetchJson('/v1/library/grants', {
+    method: 'POST', body: JSON.stringify({ consent: { purpose, provider, chains, egress_host, window_chars, include, scope }, ...limits }),
+  })
+}
+
+/** Send a source again that failed or may have been sent. */
+export async function runtimeAutoGrowthRetry(sourceId: string): Promise<void> {
+  await fetchJson('/v1/library/auto-growth/retry', { method: 'POST', body: JSON.stringify({ source_id: sourceId }) })
 }
 
 export interface RetrievalGrant {
@@ -464,6 +461,8 @@ export interface RefinedSection {
 }
 
 export interface RefinedDocument {
+  /** The concepts grown from its source. */
+  concepts?: LibraryGrown[]
   v: number
   id: string
   sources: { id: string; content_hash: string | null }[]
@@ -2059,14 +2058,8 @@ export async function runtimeDriveDisconnect(): Promise<{ revoked: boolean }> {
 }
 
 /** The person's Activate: a staged run becomes Workspace Knowledge (existing MVP-003 route). */
-export type ActivateStagedResult = { growth?: { ran?: boolean; already_grown?: boolean; no_change_reason?: string | null } }
-
-/**
- * `grantId`: an Owner grant for growing from this run. Re-activating a run that is already active is
- * the later-consent path: growth runs when the run has no growth event yet.
- */
-export async function runtimeActivateStaged(runId: string, grantId?: string): Promise<ActivateStagedResult> {
-  return fetchJson<ActivateStagedResult>(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}) })
+export async function runtimeActivateStaged(runId: string): Promise<void> {
+  await fetchJson(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: '{}' })
 }
 
 export type ActivityDay = { date: string; captures: number; plan_confirmed: boolean; reviewed: boolean; rest: boolean }

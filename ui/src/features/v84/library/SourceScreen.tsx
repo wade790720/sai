@@ -10,17 +10,17 @@ import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { Tooltip } from '../../../components/Tooltip'
 import {
-  RuntimeHttpError, runtimeActivateStaged, runtimeEssenceSaved, runtimeLibraryAlias, runtimeLibraryDelete,
+  RuntimeHttpError, runtimeActivateStaged, runtimeAutoGrowthRetry, runtimeEssenceSaved, runtimeLibraryAlias, runtimeLibraryDelete,
   runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
   type LibraryDeleteImpact, type RefinePreview, type RefinedDocument,
 } from '../../../lib/runtimeApi'
-import { ActivateConsent, GrowConsent } from '../../sai-home/collection/ActivateConsent'
+import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
 import { grownLabel, type LibraryCitedBy, type LibraryPage } from '../../sai-home/knowledge/library/model'
 import { OriginalBody } from './OriginalMarkdown'
 import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeKey, stagedRunId } from './model'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
-import { KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+import { Concepts, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 
 function CitedBy({ rows, total, onOpen }: { rows: readonly LibraryCitedBy[]; total: number; onOpen: LibraryContext['onOpenAnswer'] }) {
   const { t, i18n } = useTranslation('saiShell')
@@ -73,7 +73,13 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
   const refine = useRefine(id, revision, reload, refresh)
-  const act = useActivate(page, reload)
+  // The queue works in the background: look again until this source is done.
+  const waiting = page?.auto_growth ? [page.auto_growth.growth, page.auto_growth.refine].some((s) => s.state === 'pending') : false
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => setRevision((n) => n + 1), 10_000)
+    return () => window.clearInterval(timer)
+  }, [waiting])
 
   if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
   if (deleted) {
@@ -153,7 +159,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       </div>
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       <RefinePanel refine={refine} page={page} onKept={reload} />
-      {!page.active && <ActivateSection page={page} act={act} />}
+      {!page.active && <ActivateSection page={page} onActivated={reload} />}
       {summary && (
         <section className="sec" data-n="lsum">
           <h3>{t('library.summary')}</h3>
@@ -173,12 +179,12 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
         <h3>{t('library.src.grown')}</h3>
         {page.concepts.length || page.candidates.length
           ? <div className="lchips">
-            {page.concepts.map((c) => <Badge key={c.id} tone="accent">{c.title}</Badge>)}
+            <Concepts concepts={page.concepts} />
             {page.candidates.map((c) => <Badge key={c.id} dashed>{grownLabel(c, t)}</Badge>)}
           </div>
           : <p className="lnone">{t('library.src.noConcepts')}</p>}
+        {page.active && <AutoGrowthState page={page} onRetried={reload} />}
       </section>
-      {page.active && <ActivateSection page={page} act={act} />}
       <section className="sec" data-n="lrev">
         <h3>{t('library.src.versions')}</h3>
         {revisions.length > 1
@@ -445,52 +451,52 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
   </>
 }
 
-type GrowNote = { kind: 'done' | 'none' | 'failed' | 'activated'; reason?: string }
-
-/** Activate a staged source, or grow from an active one. Lives in SourceScreen so the note survives the section moving once the page turns active. */
-function useActivate(page: LibraryPage | null, reload: () => void) {
-  const [consentOpen, setConsentOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<GrowNote | null>(null)
-  const run = page ? stagedRunId(page.id) : null
-  const activate = async (grantId?: string) => {
-    if (!run || !page) return
-    setConsentOpen(false); setBusy(true); setNote(null)
-    try {
-      const result = await runtimeActivateStaged(run, grantId)
-      const g = result.growth
-      if (!grantId && !page.active) setNote({ kind: 'activated' })
-      else if (g?.ran) setNote({ kind: 'done' })
-      else setNote({ kind: 'none', reason: g?.already_grown ? 'already_grown' : g?.no_change_reason ?? 'unknown' })
-      reload()
-    } catch {
-      setNote({ kind: 'failed' })
-    } finally { setBusy(false) }
-  }
-  return { run, consentOpen, setConsentOpen, busy, note, setNote, activate }
-}
-
-/** 啟用 on a staged source, 長出 on an active one. SourceScreen draws it above the original while staged, below it once active. */
-function ActivateSection({ page, act }: { page: LibraryPage; act: ReturnType<typeof useActivate> }) {
+function ActivateSection({ page, onActivated }: { page: LibraryPage; onActivated: () => void }) {
   const { t } = useTranslation('saiShell')
-  const { run, note } = act
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const run = stagedRunId(page.id)
   if (!run) return null
-  const grow = page.active
+  const activate = async () => {
+    setBusy(true); setFailed(false)
+    try { await runtimeActivateStaged(run); onActivated() } catch { setFailed(true) } finally { setBusy(false) }
+  }
   return (
     <section className="sec" data-testid="v85-activate">
-      <h3>{grow ? t('library.src.grow') : t('library.src.activate')}</h3>
-      {!grow && <p className="lnone">{t('library.src.stagedNote')}</p>}
-      {act.consentOpen
-        ? grow
-          ? <GrowConsent runIds={[run]} busy={act.busy}
-            onConfirm={(grantId) => { if (grantId) void act.activate(grantId); else act.setConsentOpen(false) }} onCancel={() => act.setConsentOpen(false)} />
-          : <ActivateConsent runIds={[run]} busy={act.busy} onConfirm={(grantId) => void act.activate(grantId)} onCancel={() => act.setConsentOpen(false)} />
-        : <div className="opts"><Button data-testid="v85-activate-open" disabled={act.busy} onClick={() => { act.setNote(null); act.setConsentOpen(true) }}>
-          {grow ? t('library.src.growFrom') : t('library.src.activateThis')}</Button></div>}
-      {note?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
-      {note?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
-      {note?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: note.reason })}</p>}
-      {note?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
+      <h3>{t('library.src.activate')}</h3>
+      <p className="lnone">{t('library.src.stagedNote')}</p>
+      <div className="opts"><Button data-testid="v85-activate-open" disabled={busy} onClick={() => void activate()}>{t('library.src.activateThis')}</Button></div>
+      {failed && <p className="lerr" role="alert">{t('library.src.activateFailed')}</p>}
     </section>
+  )
+}
+
+/** 自動成長 of this source: queued, done, skipped or stopped, and why. */
+function AutoGrowthState({ page, onRetried }: { page: LibraryPage; onRetried: () => void }) {
+  const { t, i18n } = useTranslation('saiShell')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const auto = page.auto_growth
+  if (!auto) return null
+  const retry = async () => {
+    setBusy(true); setFailed(false)
+    try { await runtimeAutoGrowthRetry(page.id); onRetried() } catch { setFailed(true) } finally { setBusy(false) }
+  }
+  const stuck = [auto.growth, auto.refine].some((s) => s.state === 'uncertain' || s.state === 'failed')
+  return (
+    <div data-testid="v85-auto">
+      {(['growth', 'refine'] as const).map((step) => {
+        const { state, reason, until } = auto[step]
+        if (state === null && reason === null) return null
+        return (
+          <p key={step} className="why" data-testid={`v85-auto-${step}`} data-state={state ?? 'none'} data-reason={reason ?? ''}>
+            {t(`autoGrowth.step.${step}`)}{t(`autoGrowth.state.${state ?? 'none'}`)}
+            {reason && ` ${autoGrowthReason(t, i18n.language, { reason, until })}`}
+          </p>
+        )
+      })}
+      {stuck && <div className="opts"><Button data-testid="v85-auto-retry" disabled={busy} onClick={() => void retry()}>{t('autoGrowth.retry')}</Button></div>}
+      {failed && <p className="lerr" role="alert">{t('autoGrowth.retryFailed')}</p>}
+    </div>
   )
 }

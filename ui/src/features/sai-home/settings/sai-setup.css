@@ -249,6 +249,18 @@
   color: var(--sai-sem-attention);
 }
 
+.sn-set-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sai-space-10);
+  font-size: var(--sai-fs-13);
+}
+
+.sn-set-ask .d-input {
+  display: flex;
+  margin-block-start: var(--sai-space-4);
+}
+
 .sn-set-modal {
   position: fixed;
   inset: 0;

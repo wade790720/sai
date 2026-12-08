@@ -235,3 +235,23 @@ class CognitionWorker:
             return formation_result.to_dict()
 
         raise ValueError(f"unknown phase: {phase}")
+
+
+class Workers:
+    """The background threads of the live server, started and stopped as one."""
+
+    def __init__(self, *workers: Any) -> None:
+        self._workers = workers
+
+    @property
+    def is_running(self) -> bool:
+        return any(w.is_running for w in self._workers)
+
+    def start(self) -> None:
+        for worker in self._workers:
+            worker.start()
+
+    def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
+        deadline = time.monotonic() + (timeout or 0)
+        return all([w.stop(timeout=None if timeout is None else max(deadline - time.monotonic(), 0.1))
+                    for w in self._workers])

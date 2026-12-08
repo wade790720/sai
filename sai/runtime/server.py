@@ -45,7 +45,6 @@ from sai.models.routing import ModelRouter
 from sai.models.secrets import load_dotenv_once, scrub_secrets
 from sai.paths import get_data_dir
 from sai.cognition.candidates import RevisionConflict
-from sai.cognition.growth_engine import GrowthOutcome
 from sai.runtime.capture import EXTENSION_ORIGIN, CaptureError
 from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.excerpts import ExcerptError
@@ -254,9 +253,9 @@ def get_core() -> SaiCore:
                 "yes",
             }
             _CORE = _build_core(prefer_mock)
-            # WORLD-001E.2: only the live server starts a CognitionWorker. start() recovers stale
+            # WORLD-001E.2: only the live server starts the workers. start() recovers stale
             # RUNNING jobs first, so a job orphaned by the last process is PENDING before the first request.
-            _CORE.cognition_worker.start()
+            _CORE.workers.start()
         return _CORE
 
 
@@ -337,7 +336,7 @@ def reset_core() -> None:
     """
     global _CORE
     if _CORE is not None:
-        _CORE.cognition_worker.stop()
+        _CORE.workers.stop()
     _CORE = None
 
 
@@ -1146,10 +1145,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if found is None or not library._visible(refined_source):
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
-            self._json(200, {"ok": True, "refined": found})
+            concepts, _others = library._grown(refined_source, library._find_source(refined_source))
+            self._json(200, {"ok": True, "refined": {**found, "concepts": concepts}})
             return
         if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants",
-                            "/v1/library/jobs", "/v1/library/activate-growth", "/v1/library/retrieval")):
+                            "/v1/library/jobs", "/v1/library/auto-growth", "/v1/library/retrieval")):
             self._library_reorg_route(core, method, path, data or {})
             return
         qs = parse_qs(urlparse(self.path).query)
@@ -1340,6 +1340,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     workspace_id=core.workspace_id, source_id=rest,
                 )
             ]
+            detail["auto_growth"] = core.auto_growth.source_view(rest)
             self._json(200, {"ok": True, "source": detail})
             return
         self._json(404, {"ok": False, "error": "not_found"})
@@ -1431,16 +1432,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, reorg.preview())
             elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
                 self._library_jobs_route(core, method, path, data)
-            elif method == "POST" and path == "/v1/library/activate-growth/preview":
-                from sai.knowledge import activate_growth
-
-                run_ids = data.get("run_ids")
-                if not isinstance(run_ids, list) or not run_ids or not all(isinstance(r, str) for r in run_ids):
-                    raise ReorgError("run_ids_required")
-                if not all(core.staging_run_visible(r) for r in run_ids):
-                    raise ReorgError("staging_run_not_found")
-                sources = activate_growth.staged_sources(run_ids, staging_root=core.library.staging_root)
-                self._json(200, activate_growth.preview(router=getattr(core, "router", None), sources=sources))
+            elif method == "GET" and path == "/v1/library/auto-growth":
+                self._json(200, {"ok": True, **core.auto_growth.status(), "preview": core.auto_growth.preview()})
+            elif method == "POST" and path == "/v1/library/auto-growth/retry":
+                self._json(200, {"ok": True, "auto_growth": core.auto_growth.retry(str(data.get("source_id") or ""))})
             elif method == "POST" and path == "/v1/library/reorganize/ask-again":
                 self._json(200, {"ok": True, **reorg.ask_again(str(data.get("source_id") or ""))})
             elif method == "GET" and path == "/v1/library/proposals":
@@ -1542,15 +1537,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     core.collections.inventory(parts[0], core.workspace_id)
                 with core.collections.release_lock(parts[0]):
                     targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
-                    # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names.
-                    out = _imported(core, parts[0], targets, data.get("grant_id"))
+                    out = _imported(core, parts[0], targets)
                 self._json(200, {"ok": True, **out})
             elif len(parts) == 2 and parts[1] == "activate":
                 folder = data.get("folder")
                 with core.collections.release_lock(parts[0]):
                     targets = core.collections.activation_targets(parts[0], core.workspace_id,
                                                                   None if folder is None else str(folder))
-                    out = _imported(core, parts[0], targets, data.get("grant_id"))
+                    out = _imported(core, parts[0], targets)
                 self._json(200, {"ok": True, **out})
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
@@ -3261,9 +3255,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             with _PROMOTE_LOCK:
                 core.knowledge.reload()
 
-            # LIVING-003 §29: activation is the governance gate. Growth runs after it, only under an Owner
-            # grant (LIB-ACTIVATE-GROWTH-GRANT-001), and a growth failure never reports the activation as failed.
-            growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=data.get("grant_id"))
             _shelve_activated(core, bundle)
 
             self._json(
@@ -3273,7 +3264,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "bundle_id": bundle.id,
                     "scope": bundle.scope.model_dump(mode="json"),
                     "sources": [{"id": s.id, "title": s.title} for s in bundle.sources],
-                    "growth": growth,
                 },
             )
             return
@@ -3779,42 +3769,6 @@ def _library_original_file(core: Any, source_id: str) -> Any:
     return collections.original(core.workspace_id, str(getattr(source, "uri", "") or ""))
 
 
-def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: Any = None) -> dict[str, Any]:
-    """LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): growth from a bundle a human just activated runs only under
-    an Owner grant of purpose library_activate_growth that covers this run; otherwise it skips with the
-    reason. It never raises, because the activation already succeeded either way.
-    """
-    from sai.knowledge.independence import source_independence_key
-
-    try:
-        grant = None
-        if grant_id not in (None, ""):
-            jobs = getattr(core, "library_jobs", None)
-            grant, reason = jobs.activate_growth_grant(str(grant_id), run_id, charge=True) if jobs is not None \
-                else (None, "grant_not_found")
-            if grant is None:
-                return GrowthOutcome(ok=True, ran=False, no_change_reason=reason).to_dict()
-        scope_id = bundle.scope.id
-        segments = core.knowledge.get_segments_for_bundle(bundle.id, scope_id=scope_id)
-        text = "\n\n".join(seg.text for seg in segments if getattr(seg, "text", "").strip())
-        source = bundle.sources[0] if bundle.sources else None
-        metadata = getattr(source, "metadata", None) or {}
-        envelope = dict(metadata.get("source_envelope") or {})
-        outcome = core.growth.from_activated_source(
-            run_id=run_id,
-            text=text,
-            # LIB-IDEAL-004: one document (all its versions and copies) is one key.
-            source_ref=source_independence_key(metadata, getattr(source, "id", None)),
-            title=getattr(source, "title", None),
-            authority=(getattr(source, "metadata", None) or {}).get("transcript_authority"),
-            source_origin=envelope.get("provider"),
-            grant=grant,
-        )
-        return outcome.to_dict()
-    except Exception as exc:
-        return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
-
-
 #: Two promotes of one run at the same time can leave neither file in place. A reload holds the files open, and
 #: Windows then refuses to archive them.
 _PROMOTE_LOCK = threading.Lock()
@@ -3831,22 +3785,24 @@ def _promote(core: Any, run_id: str, scope: KnowledgeScope) -> Any:
         return bundle
 
 
-def _shelve_activated(core: Any, bundle: Any) -> None:
+def _shelve_activated(core: Any, *bundles: Any) -> None:
+    """Record activated bundles in the Library, then queue them for growth and refining. Neither waits for a model."""
     library = getattr(core, "library", None)
-    if library is None or bundle is None:
+    if library is None:
         return
-    try:
-        library.on_promoted(bundle)
-    except Exception:
-        import logging
+    added: list[str] = []
+    for bundle in filter(None, bundles):
+        try:
+            added += [row["source_id"] for row in library.on_promoted(bundle)]
+        except Exception:
+            import logging
 
-        logging.getLogger(__name__).exception("library record after promote failed")
+            logging.getLogger(__name__).exception("library record after promote failed")
+    if added and getattr(core, "auto_growth", None) is not None:
+        core.auto_growth.on_activated(added)
 
 
-def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]],
-                         grant_id: Any = None) -> dict[str, Any]:
-    """LIB-ACTIVATE-GROWTH-GRANT-001: the one grant_id is checked per run; a run it does not cover skips
-    growth with a reason."""
+def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]]) -> dict[str, Any]:
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     # INGEST-CLEAN-001: garbled text is not activated in bulk. The Owner can still
@@ -3862,27 +3818,20 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
             failed.append({"path": item["path"], "error": str(exc)})
     with _PROMOTE_LOCK:
         core.knowledge.reload()
-    grown = []
-    for run_id, bundle in bundles:
-        growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=grant_id)
-        _shelve_activated(core, bundle)
-        grown.append({"run_id": run_id, "ok": bool(growth.get("ok")), "ran": bool(growth.get("ran")),
-                      "created": len(growth.get("created_ids") or []),
-                      "no_change_reason": growth.get("no_change_reason")})
+    _shelve_activated(core, *(bundle for _run, bundle in bundles))
     collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
-    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "growth": grown,
-            "held": held}
+    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "held": held}
 
 
-def _imported(core: Any, collection_id: str, targets: Any, grant_id: Any) -> dict[str, Any]:
+def _imported(core: Any, collection_id: str, targets: Any) -> dict[str, Any]:
     """SAI-474: shelving an import is a background job the orb reports when it ends. With nothing to
     shelve no job ran, so nothing is reported; a first-run Instagram export leaves no Knowledge."""
     from sai.knowledge.ingestion.collection import CollectionError
 
     if not targets:
-        return _activate_collection(core, collection_id, targets, grant_id=grant_id)
+        return _activate_collection(core, collection_id, targets)
     try:
-        out = _activate_collection(core, collection_id, targets, grant_id=grant_id)
+        out = _activate_collection(core, collection_id, targets)
     except CollectionError:
         raise
     except Exception:
@@ -3936,8 +3885,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     if _ERASE_PROBLEM:
         print(f"The data was not deleted. In the way: {_ERASE_PROBLEM}")
     _CORE = _build_core(prefer_mock)
-    # WORLD-001E.2: serve() builds _CORE itself, so it starts the CognitionWorker as get_core() does.
-    _CORE.cognition_worker.start()
+    # WORLD-001E.2: serve() builds _CORE itself, so it starts the workers as get_core() does.
+    _CORE.workers.start()
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
     if _CORE.router.config.get("startup_check", True) is not False:
         _model_sweep(_CORE.router).start()
@@ -3977,7 +3926,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         print("\nShutting down.")
     finally:
         if _CORE is not None:
-            _CORE.cognition_worker.stop()
+            _CORE.workers.stop()
         if retrieval is not None:
             retrieval.stop()
         httpd.server_close()

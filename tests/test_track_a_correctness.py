@@ -560,7 +560,7 @@ def test_d2_patch_with_non_object_metadata_is_refused_before_archiving(tmp_path:
 
 def test_a10_core_wires_its_worker_into_world_reset(tmp_path: Path) -> None:
     core, *_ = build_core(tmp_path)
-    assert core.world_reset.worker is core.cognition_worker
+    assert core.world_reset.worker is core.workers
 
 
 def _slow_worker(tmp_path: Path, seconds: float):

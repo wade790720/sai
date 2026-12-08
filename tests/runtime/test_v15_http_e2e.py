@@ -124,21 +124,30 @@ def world(monkeypatch) -> Iterator[dict[str, Any]]:
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     ids: dict[str, str] = {}
     growth: list[dict] = []
+    grow = core.growth.from_activated_source
+
+    def recorded(**kw):
+        outcome = grow(**kw)
+        growth.append(outcome.to_dict())
+        return outcome
+
+    monkeypatch.setattr(core.growth, "from_activated_source", recorded)
     try:
+        _status, view = _call(f"{base}/v1/library/auto-growth")
+        consent = {**{k: view["preview"][k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")},
+                   "include": "new", "scope": view["preview"]["waiting"]["scope"]}
+        status, made = _call(f"{base}/v1/library/grants", {"consent": consent})
+        assert status == 201, made
         for row in staged:
-            # LIB-ACTIVATE-GROWTH-GRANT-001: growth on activation runs only under an Owner grant.
-            status, view = _call(f"{base}/v1/library/activate-growth/preview", {"run_ids": [row["run_id"]]})
-            assert status == 200 and view["ok"], view
-            consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain", "sources")}
-            status, made = _call(f"{base}/v1/library/grants", {"consent": consent})
-            assert status == 201, made
-            status, out = _call(f"{base}/v1/knowledge/{row['run_id']}/activate", {"grant_id": made["grant"]["id"]})
+            status, out = _call(f"{base}/v1/knowledge/{row['run_id']}/activate", {})
             assert status == 200 and out["ok"], out
             ids[out["sources"][0]["title"]] = out["sources"][0]["id"]
-            growth.append(out["growth"])
+        while core.auto_growth.run_next():
+            pass
         yield {"base": base, "core": core, "ids": ids, "growth": growth}
     finally:
         httpd.shutdown()
+        core.auto_growth.release()
 
 
 def _concepts(base: str) -> list[dict]:

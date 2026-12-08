@@ -6,6 +6,7 @@ import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
 import { useToast } from '../../../components/Toast'
 import { notSavedReason, useSettingsCopy } from '../../settings/settingsCopy'
+import { AutoGrowthSwitch } from './AutoGrowthSwitch'
 
 /**
  * The outbound switches. Web search sets the Workspace permission (LIVING-004C):
@@ -88,6 +89,7 @@ export function OutboundSwitches() {
         disabled={youtube === null || busy !== null}
         onToggle={() => void run('youtube', async () => { setYoutube((await runtimeSetReadNowSettings(!youtube)).youtube_model_transcript) })}
       />
+      <AutoGrowthSwitch />
       {/* ADR-120: on by default; off stops the model calls and keeps the article out of every chat. */}
       <SwitchRow
         label={t('outbound.portrait')}

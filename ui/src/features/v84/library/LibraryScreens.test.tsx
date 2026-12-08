@@ -71,7 +71,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; unread?: number; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineAnswer?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
+function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; unread?: number; page?: Record<string, unknown>; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineAnswer?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
   let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -145,6 +145,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: opts.citedBy?.count ?? 12, cited_by: opts.citedBy?.rows ?? [], figures: [],
       primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'], unread_chars: opts.unread ?? 0,
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
+      ...opts.page,
     } })
     if (url.includes('/v1/claims?')) {
       const claims = opts.claims ?? []
@@ -231,7 +232,7 @@ describe('library home', () => {
     expect([...el.querySelectorAll('.ldom')].at(-1)).toBe(unplaced)
     expect(el.querySelector('[data-testid="v85-topic-grip"], .spines, [data-testid="v85-move-region"]')).toBeNull()
     expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => p.textContent)).toEqual([
-      '1 份新來源，等你決定要不要長出知識', 'Sai 有 1 筆整理提議，什麼都還沒動', '「系統」的精華裡有 1 個矛盾', '「系統」的精華過時了',
+      '1 份新來源，等你決定要不要啟用', 'Sai 有 1 筆整理提議，什麼都還沒動', '「系統」的精華裡有 1 個矛盾', '「系統」的精華過時了',
     ])
     expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
   })
@@ -760,6 +761,31 @@ describe('source page', () => {
     else expect(note).toBeNull()
   })
 
+  it('marks an unconfirmed concept, says what auto growth did, and sends a stopped step again only on 再試一次', async () => {
+    const calls: Call[] = []
+    stub(calls, { page: {
+      concepts: [{ id: 'c1', title: '系統邊界', kind: 'CONCEPT', status: 'CONFIRMED' }, { id: 'c2', title: '節點', kind: 'CONCEPT', status: 'CANDIDATE' }],
+      auto_growth: { growth: { state: 'uncertain', reason: 'interrupted', until: null }, refine: { state: 'pending', reason: 'token_budget', until: null } },
+    } })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    expect([...el.querySelectorAll('[data-testid="v85-concept-unconfirmed"]')].map((b) => b.textContent)).toEqual(['節點 · 待確認'])
+    expect(el.querySelector('[data-testid="v85-auto"]')?.textContent).toContain('不確定有沒有完成。')
+    expect(el.querySelector('[data-testid="v85-auto-refine"]')?.textContent).toBe('提煉：排隊中。 token 上限用完了。到設定重新開啟就會繼續。')
+    expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry'))).toEqual([])
+    await click(el.querySelector('[data-testid="v85-auto-retry"]'))
+    expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry')).map((c) => c.body)).toEqual([{ source_id: 'a' }])
+  })
+
+  it('activates a staged source with one press and no grant', async () => {
+    const calls: Call[] = []
+    stub(calls, { page: { id: 'source.ingest.run1', active: false } })
+    const el = await draw({ view: 'src', source: 'source.ingest.run1' }, store())
+    expect(el.querySelector('[data-testid="v85-auto"]')).toBeNull()
+    await click(el.querySelector('[data-testid="v85-activate-open"]'))
+    expect(calls.filter((c) => c.url.includes('/activate')).map((c) => c.body)).toEqual([{}])
+    expect(calls.some((c) => c.url.endsWith('/v1/library/grants'))).toBe(false)
+  })
+
   it('renders the uploaded markdown and keeps the summary', async () => {
     stub([], { markdown: true, essence: saved })
     const el = await draw({ view: 'src', source: 'a' }, store())
@@ -926,6 +952,11 @@ describe('refined page', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     return el
   }
+
+  it('lists the concepts of its source, the unconfirmed ones marked', async () => {
+    const el = await page({ ...HEAVY, concepts: [{ id: 'c2', title: '節點', kind: 'CONCEPT', status: 'CANDIDATE' }] })
+    expect(el.querySelector('[data-testid="v85-refined-concepts"] .d-badge')?.textContent).toBe('節點 · 待確認')
+  })
 
   it('heavy: shows key points, section headings, a list and a table, each unit cited', async () => {
     const el = await page()
@@ -1119,7 +1150,7 @@ describe('intake', () => {
     const el = await draw({ view: 'intake' }, store())
     expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
     expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
-    expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-intake-activate"]')?.textContent).toBe('全部啟用')
     expect(el.querySelector('[data-testid="v85-intake-mock"], [data-mock]')).toBeNull()
   })
 })

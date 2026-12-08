@@ -46,7 +46,7 @@ from sai.runtime.candidate_recall import (
     retrieve_candidates,
 )
 
-#: LIB-ACTIVATE-GROWTH-GRANT-001: the no_change_reason when no Owner grant paid for an activated source.
+#: The no_change_reason when no Owner grant paid for an activated source.
 GRANT_MISSING = "grant_missing"
 
 MAX_EXISTING_CONTEXT = 24
@@ -128,15 +128,17 @@ class GrowthService:
         return self._run_locks[digest[0] % len(self._run_locks)]
 
     def run(self, growth_input: GrowthInput, *, provider: Optional[str] = None,
-            models: Optional[list[str]] = None) -> GrowthOutcome:
+            models: Optional[list[str]] = None, router: Any = None) -> GrowthOutcome:
         """The only way a growth pass happens. Never raises.
 
         GROWTH-PROVIDER-BIND-001: `provider` binds the pass to that provider's model
         chain (`models`, else its own chain). None keeps the normal extraction routing.
+        `router` replaces the service's own for this pass.
         """
         if not self.enabled:
             return GrowthOutcome(ran=False, no_change_reason="growth is switched off")
-        if self.router is None:
+        router = router or self.router
+        if router is None:
             return GrowthOutcome(ran=False, no_change_reason="no model router available")
         try:
             plane = CognitivePlane(
@@ -146,7 +148,7 @@ class GrowthService:
                 knowledge=self.knowledge,
                 run_id=growth_input.run_id,
             )
-            engine = KnowledgeGrowthEngine(plane, router=self.router, model=self.model,
+            engine = KnowledgeGrowthEngine(plane, router=router, model=self.model,
                                            provider=provider, models=models)
             return engine.grow(growth_input, existing=self.existing_context(growth_input.text, growth_input.source_ref))
         except Exception as exc:
@@ -259,14 +261,14 @@ class GrowthService:
         authority: Optional[str] = None,
         source_origin: Optional[str] = None,
         grant: Optional[dict[str, Any]] = None,
+        router: Any = None,
     ) -> GrowthOutcome:
         """A source a human explicitly activated.
 
-        LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): activated-source growth is a library call. With
-        a grant, growth binds to the grant's provider and the chain it lists. Without one (no
-        grant, or a grant that names no provider or no model), growth is SKIPPED with
-        no_change_reason "grant_missing": nothing is sent, and it never falls to the normal
-        KNOWLEDGE_EXTRACTION routing or to mock. The activation itself is unaffected.
+        Only the auto growth queue calls this (ADR-129). `grant` names the provider and the chain
+        growth is bound to, and `router` checks the standing grant before every request. Without a
+        provider or a model nothing is sent (no_change_reason "grant_missing"): it never falls to the
+        normal KNOWLEDGE_EXTRACTION routing or to mock.
 
         `source_ref` is provider:external_id, the independence boundary: two
         transcript variants of one video share it and count as one witness.
@@ -305,6 +307,7 @@ class GrowthService:
                 ),
                 provider=provider,
                 models=models,
+                router=router,
             )
             # WORLD-001B: domain signals come from this pass's CONCEPT candidates, with no
             # extra model call and no rescan of the source text.

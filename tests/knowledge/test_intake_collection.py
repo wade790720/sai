@@ -217,17 +217,8 @@ def post(base: str, path: str, body: dict) -> tuple[int, dict]:
     return http("POST", f"{base}{path}", json.dumps(body).encode(), {"Content-Type": "application/json"})
 
 
-def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
+def test_http_flow_inventory_then_activate_per_folder(server):
     core, base = server
-    seen: list[str] = []
-    real = core.growth.from_activated_source
-
-    def spy(**kw):
-        seen.append(kw["source_ref"])
-        return real(**kw)
-
-    monkeypatch.setattr(core.growth, "from_activated_source", spy)
-
     status, body = post(base, "/v1/collections", {"name": "drop"})
     cid = body["collection"]["id"]
     assert status == 201
@@ -244,7 +235,6 @@ def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
     assert post(base, f"/v1/collections/{cid}/confirm", {"routes": {}})[0] == 200
     status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "Course"})
     assert status == 200 and len(body["activated"]) == 2 and body["failed"] == []
-    assert len(set(seen)) == 2 and all(ref.startswith(f"source.ingest.{cid}-") for ref in seen)
     status, body = post(base, f"/v1/collections/{cid}/activate", {})
     assert status == 200 and len(body["activated"]) == 2
     assert body["collection"]["summary"]["activated"] == 4
