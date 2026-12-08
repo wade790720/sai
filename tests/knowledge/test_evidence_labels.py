@@ -190,3 +190,18 @@ def test_a_staged_source_is_read_so_its_quotes_can_be_checked(tmp_path):
     result = essence.respond(core, {"source_ids": [sid]})
     assert "Insulin is stored in the fridge" in seen[0]
     assert result["evidence"][0]["label"] == SUPPORTED
+
+
+def test_a_figure_in_a_source_title_is_a_name_not_a_claim():
+    source = {"id": "source.book", "title": "創業的100道習題精華", "text": "運氣無法控制，但要先準備好。"}
+
+    def label(text):
+        sentence = {"text": text, "source_ids": ["source.book"], "kind": "stated",
+                    "support": [{"source_id": "source.book", "quote": "運氣無法控制"}]}
+        result = essence.synthesize(Router({"logic": [sentence], "stances": []}), [source])
+        return result["evidence"][0]["label"]
+
+    assert label("《創業的100道習題》說運氣無法控制。") == "SUPPORTED"
+    assert label("《創業的100道習題》說 37 次裡的運氣都無法控制。") == "INSUFFICIENT"
+    assert label("《另一本200頁的書》說運氣無法控制。") == "INSUFFICIENT"
+    assert label("《100》% 的運氣無法控制。") == "INSUFFICIENT"

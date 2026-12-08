@@ -167,7 +167,7 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
                     <blockquote key={`${check.source_id}:${j}`}>
                       <b>{title(check.source_id)}{quoteLocator(check, t) && ` · ${quoteLocator(check, t)}`}</b>
                       {check.quote ? t('library.quote', { text: check.quote }) : ''}
-                      {!check.ok && ev.label !== 'INFERRED' && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
+                      {!check.ok && (check.quote || ev.label !== 'INFERRED') && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
                     </blockquote>
                   ))
                   : <p>{ev ? t('library.ess.noQuote') : t('library.ess.noBasis')}</p>}

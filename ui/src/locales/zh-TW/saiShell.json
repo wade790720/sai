@@ -146,7 +146,7 @@
       "conflicts": "來源之間的矛盾",
       "reason": {
         "noQuote": "沒有提供引文",
-        "notInSource": "引文不在這份來源裡",
+        "notInSource": "來源裡沒有一段含有這句引文",
         "figures": "句子裡的數字不在引文裡",
         "framed": "來源把這句寫成別人的說法、疑問或條件",
         "tooShort": "引文太短或太長",

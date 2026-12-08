@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import threading
 from datetime import datetime, timezone
@@ -19,13 +20,20 @@ from sai.jsonl_store import append_jsonl_line
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
-from sai.runtime.lexical_bridge import tokenize
+from sai.runtime.lexical_bridge import scoring_tokens, tokenize
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
+from sai.text_fold import fold_script
 
 _log = logging.getLogger(__name__)
 
 MAX_SOURCES = 8
 PASSAGE_CHARS = 1200
+#: A chain that reports LARGE_WINDOW tokens gets at most CALL_CHARS of source text a call, SOURCE_CHARS a source.
+LARGE_WINDOW = 128_000
+WINDOW_SHARE = 5
+CALL_CHARS = 48_000
+SOURCE_CHARS = 16_000
+SECTION_CHARS = 1500
 #: Reasoning models (e.g. groq openai/gpt-oss-*) can spend the whole budget on
 #: hidden tokens and return empty visible text at 2000; 4096 is enough for one
 #: source, and one retry doubles it when the first answer was truncated empty.
@@ -42,11 +50,25 @@ ESSENCE_SYSTEM = (
     '"conflicts": [{"about": "<what they disagree on>", "sides": [{"source_id": "<id>", "position": "<its claim>", '
     '"quote": "<exact words>"}, {"source_id": "<another id>", "position": "<its claim>", "quote": "<exact words>"}]}]}. '
     "Every logic sentence needs at least one catalogue id. kind is stated when the sources say it, inferred when it is "
-    "your own interpretation. For a stated sentence give, for every cited source, a short quote copied word for word "
-    "from that source's text. conflicts lists only real disagreements between two sources; it may be empty. "
+    "your own interpretation. For every sentence, stated or inferred, give for each cited source a short quote copied "
+    "word for word from one paragraph of that source's text, never from a ## heading, and put every figure the "
+    "sentence states in the quote. "
+    "conflicts lists only real disagreements between two sources; it may be empty. "
     "summary tells a reader what the sources are about and why it matters, as a short story in 3 to 5 full sentences: "
     "no lists, bullets, numbering, arrows or headings. "
     f"At most {MAX_SOURCES} stances. Use only source ids from the catalogue. "
+    "A stance is what the source itself argues. An example, a counterexample, a view it quotes to reject, a "
+    "character's line, a quiz or a page instruction is not its stance. "
+    "Each catalogue row has shown: whole, parts (the sections nearest the question) or opening (no section shares "
+    "the question's words). Lines that start with ## are the source's own headings. "
+    "With no QUESTION, or only a fenced region name, every source counts as on the subject. Otherwise a source that "
+    "says nothing on the QUESTION gets a stance that says so; leave it out of logic, and never stretch "
+    "it to fit. When it is not shown whole, say only that the shown text does not cover it. "
+    "The first logic sentence is the one reason or principle the sources that do answer share, specific enough that "
+    "it would be false of another book. When they share none, say that instead of naming a theme. "
+    "When two sources give different answers to the QUESTION, or one rejects what the other advises, put it in "
+    "conflicts with a quote for each side. A different topic or emphasis is not a conflict. "
+    "The summary claims nothing beyond the logic, stances and conflicts. "
     "A sentence or a stance without a catalogue id is useless. "
     + FENCE_RULE
 )
@@ -67,33 +89,114 @@ def language_rule(language: str | None) -> str:
     return rule if code == "en" else f"{rule} {ZH_TW_PROSE_STYLE}"
 
 
-def select_passage(text: str, query: str = "", limit: int = PASSAGE_CHARS) -> str:
-    """Up to `limit` characters from the paragraphs that share the query's words.
+#: Phrases that only ask. A noun that can be a subject (文章, 關係, 邏輯) is here only inside such a phrase.
+_FRAME = re.compile(fold_script(
+    r"[這那](?:些|[一二兩三四五六七八幾\d]*[篇份本])(?:文章|來源|書)?(?:對(?=.有什麼))?"
+    r"|(?:有什麼|有何|有哪些)(?:共同|共通)的?(?:邏輯|觀點|看法|主張|立場|點|之處)(?:[和與跟及、](?:分歧|不同|差異))?"
+    r"|(?:共同|共通)的?(?:(?:邏輯|觀點|看法|主張|立場|點|之處)[和與跟及、](?:分歧|不同|差異)|邏輯)"
+    r"|(?:有什麼|有何|有哪些)(?:分歧|不同|差異|看法|觀點|立場|主張)"
+    r"|分歧(?=是什麼|在哪)|怎麼|為什麼|(?:是|(?<![擁所佔持含具享])有)?(?:什麼|哪些)|如何|為何|在?哪裡|有沒有|是不是|該不該|要不要|還是|的時候|(?<![目標])的"
+    r"|\bthese(?: two| three| \d+)? (?:sources|articles|books)(?: (?:share|say|think|agree|disagree|differ)\b)?"
+    r"|\bin common\b|\bcommon logic\b|\bdo they (?:agree|disagree|differ)\b|\b(?:have|has|should|there)\b|['’](?:s|t|re|ve|ll|d)\b"), re.I)
+_HEADING_LINE = re.compile(r"#{1,6}\s+\S")
+_SENTENCE_END = re.compile(r"[。！？；!?;\n][」』”’）)]*|\.\s")
 
-    Scoring is token overlap. When nothing overlaps, the opening of the text is used.
+
+def subject_tokens(query: str) -> set[str]:
+    """The question's words without the phrases that only ask. A lone Chinese character counts when nothing else is left."""
+    tokens = scoring_tokens(_FRAME.sub(" ", fold_script(query or "")))
+    return {token for token in tokens if len(token) > 1 or token.isascii()} or tokens
+
+
+def _shared(wanted: set[str], text: str) -> set[str]:
+    """A lone character (愛) is looked up in the text: tokenize gives pairs, so it would match nothing."""
+    found = wanted & tokenize(text)
+    single = {token for token in wanted if len(token) == 1 and not token.isascii()}
+    return found | {token for token in single if token in fold_script(text)}
+
+
+def _cut(text: str, room: int) -> int:
+    """Where to cut a text longer than `room`: after its last sentence end, so a condition stays with its sentence."""
+    return max((m.end() for m in _SENTENCE_END.finditer(text, 0, room)), default=room)
+
+
+def _sections(text: str, size: int) -> list[tuple[str, str]]:
+    """(heading, body) pieces of at most `size` characters, heading included. A long section is cut
+    between paragraphs where it can be, and every piece keeps the heading."""
+    blank_lines = bool(re.search(r"\n\s*\n", text))
+    out: list[tuple[str, str]] = []
+    heading = ""
+    paragraphs: list[str] = []
+
+    def flush() -> None:
+        room = max(1, size - len(heading) - 2)
+        body = ""
+        for part in re.split(r"\n\s*\n" if blank_lines else r"\n", "\n".join(paragraphs)):
+            part = part.strip()
+            if body and len(body) + 2 + len(part) > room:
+                out.append((heading, body))
+                body = ""
+            while len(part) > room:
+                at = _cut(part, room)
+                out.append((heading, part[:at].strip()))
+                part = part[at:].strip()
+            body = f"{body}\n\n{part}" if body and part else body or part
+        if body or (heading and not paragraphs):
+            out.append((heading, body))
+
+    for line in text.splitlines():
+        if _HEADING_LINE.match(line):
+            flush()
+            heading, paragraphs = line.strip()[:min(200, size // 2)], []
+        else:
+            paragraphs.append(line)
+    flush()
+    return out
+
+
+def select_passage(text: str, query: str = "", limit: int = PASSAGE_CHARS) -> tuple[str, str]:
+    """(passage of at most `limit` characters, shown): whole, parts or opening.
+
+    A text that fits is sent whole. Otherwise the sections that share the question's subject words
+    come first: enough to show each of those words, then the best matches, then their neighbours.
     """
     raw = (text or "").strip()
-    if not raw:
-        return ""
-    parts = [part.strip() for part in re.split(r"\n\s*\n", raw) if part.strip()]
-    if len(parts) <= 1:
-        parts = [part.strip() for part in raw.splitlines() if part.strip()] or [raw]
-    wanted = tokenize(query or "")
-    scored = [(len(wanted & tokenize(part)) if wanted else 0, index, part) for index, part in enumerate(parts)]
-    if not any(score for score, _index, _part in scored):
-        return raw[:limit]
-    chosen: list[tuple[int, str]] = []
+    if len(raw) <= limit:
+        return raw, "whole"
+    wanted = subject_tokens(query)
+    pieces = _sections(raw, min(SECTION_CHARS, limit // 2))
+    heads = [_shared(wanted, heading) for heading, _body in pieces]
+    hits = [head | _shared(wanted, body) for head, (_heading, body) in zip(heads, pieces)]
+    weight = {token: math.log(1 + len(pieces) / sum(token in hit for hit in hits)) for token in set().union(*hits)}
+    scores = [sum(weight[t] for t in hit) + sum(weight[t] for t in head) for hit, head in zip(hits, heads)]
+    matched = [index for index, score in enumerate(scores) if score]
+    if not matched:
+        at = _cut(raw, limit)
+        return raw[:at if at > limit // 2 else limit].strip(), "opening"
+    order: list[int] = []
+    unseen = set(weight)
+    while unseen:
+        order.append(max(range(len(pieces)), key=lambda i: (sum(weight[t] for t in hits[i] & unseen), scores[i], -i)))
+        unseen -= hits[order[-1]]
+    order += sorted(set(range(len(pieces))) - set(order), key=lambda i: (-scores[i], min(abs(i - m) for m in matched), i))
+    chosen: list[int] = []
     used = 0
-    for score, index, part in sorted(scored, key=lambda item: (-item[0], item[1])):
-        if score <= 0 or used >= limit:
-            break
-        piece = part[: limit - used]
-        chosen.append((index, piece))
-        used += len(piece)
-        if len(piece) < len(part):
-            break
-    chosen.sort(key=lambda item: item[0])
-    return "\n\n".join(piece for _index, piece in chosen)
+    for index in order:
+        heading, body = pieces[index]
+        cost = len(heading) + len(body) + 4
+        if chosen and used + cost > limit:
+            continue
+        chosen.append(index)
+        used += cost
+    lines: list[str] = []
+    last = ""
+    for index in sorted(chosen):
+        heading, body = pieces[index]
+        if heading != last:
+            lines.append(heading)
+            last = heading
+        lines.append(body)
+    return "\n\n".join(line for line in lines if line), "parts"
 
 
 def passage_limit(count: int) -> int:
@@ -119,7 +222,26 @@ def call_ceiling(count: int) -> int:
     return min(RUN_MAX_CALLS, batches * ESSENCE_MAX_CALLS)
 
 
-def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, Any]], int, tuple[int, ...]]]:
+def window_limit(count: int, context_window: Optional[int]) -> Optional[int]:
+    """Characters per source for a model that takes `context_window` tokens. None: small or unknown."""
+    if not context_window or context_window < LARGE_WINDOW:
+        return None
+    return min(SOURCE_CHARS, min(CALL_CHARS, int(context_window) // WINDOW_SHARE) // max(1, min(count, MAX_SOURCES)))
+
+
+def _context_window(router: Any, provider: Optional[str], models: list[str]) -> Optional[int]:
+    """The smallest window in the chain, since any of its models may answer. None when one is unknown."""
+    engine = (getattr(router, "providers", None) or {}).get(provider) if provider else None
+    lookup = getattr(engine, "context_window", None)
+    if not callable(lookup):
+        return None
+    sizes = [lookup(model) for model in models or [getattr(engine, "model", None) or ""]]
+    return min(sizes) if all(sizes) else None
+
+
+def pack_attempts(
+    sources: list[dict[str, Any]], context_window: Optional[int] = None,
+) -> list[tuple[list[dict[str, Any]], int, tuple[int, ...]]]:
     """(subset, passage_chars, output_token_budgets) from generous to tight.
 
     Same provider only (ADR-087 / LIBRARY-ESSENCE-PROVIDER-BIND-001). When a
@@ -129,14 +251,19 @@ def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, An
     rows = sources[:MAX_SOURCES]
     n = len(rows)
     if n <= 2:
-        return [(rows, PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS))]
-    if n <= 3:
-        return [(rows, 600, (3072, ESSENCE_MAX_TOKENS))]
-    return [
-        (rows, passage_limit(n), (2048,)),
-        (rows[:3], 600, (3072,)),
-        (rows[:2], PASSAGE_CHARS, (ESSENCE_MAX_TOKENS,)),
-    ]
+        packs = [(rows, PASSAGE_CHARS, (ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS))]
+    elif n <= 3:
+        packs = [(rows, 600, (3072, ESSENCE_MAX_TOKENS))]
+    else:
+        packs = [
+            (rows, passage_limit(n), (2048,)),
+            (rows[:3], 600, (3072,)),
+            (rows[:2], PASSAGE_CHARS, (ESSENCE_MAX_TOKENS,)),
+        ]
+    large = window_limit(n, context_window)
+    if large:
+        packs[0] = (rows, large, packs[0][2])
+    return packs
 
 
 def catalogue(sources: list[dict[str, Any]], query: str = "", *, limit: int = PASSAGE_CHARS) -> list[dict[str, str]]:
@@ -148,11 +275,8 @@ def catalogue(sources: list[dict[str, Any]], query: str = "", *, limit: int = PA
         if not sid or sid in seen:
             continue
         seen.add(sid)
-        rows.append({
-            "id": sid,
-            "title": str(source.get("title") or sid)[:200],
-            "text": select_passage(str(source.get("text") or ""), query, limit=limit),
-        })
+        text, shown = select_passage(str(source.get("text") or ""), query, limit=limit)
+        rows.append({"id": sid, "title": str(source.get("title") or sid)[:200], "shown": shown, "text": text})
         if len(rows) == MAX_SOURCES:
             break
     return rows
@@ -293,7 +417,7 @@ def synthesize(
     previous batch on that same provider. `call_cap` is the calls this batch may still spend.
     `region_name` stands in for an empty question; it may come from a document, so it is fenced.
     """
-    from sai.models.provider_chain import CHAIN_USED_UP, provider_chain
+    from sai.models.provider_chain import CHAIN_USED_UP, answer_route, provider_chain
     from sai.models.schema import ProviderErrorCode
 
     cap = ESSENCE_MAX_CALLS if call_cap is None else max(0, min(ESSENCE_MAX_CALLS, int(call_cap)))
@@ -314,7 +438,14 @@ def synthesize(
     def finish(result: dict[str, Any], *, chars_read: int = 0) -> dict[str, Any]:
         return _stamp(result, calls=calls, chars_read=chars_read, provider=bound_provider, models=bound_models)
 
-    for subset, limit, budgets in pack_attempts(sources):
+    try:
+        if bound_provider is None and hasattr(router, "active_answer_route"):
+            bound_provider, _model = answer_route(router, task_type="essence", capability=Capability.FAST.value)
+            bound_models = provider_chain(router, bound_provider, Capability.FAST.value)
+        packs = pack_attempts(sources, _context_window(router, bound_provider, bound_models))
+    except Exception:
+        return finish(_empty("no_model", used))
+    for subset, limit, budgets in packs:
         rows = catalogue(subset, question or region_name, limit=limit)
         used = [row["id"] for row in rows]
         if not rows:
@@ -487,14 +618,30 @@ def materials_for(rows: list[dict[str, str]]) -> list[Any]:
     ]
 
 
+#: A figure inside a source's own title (《創業的100道習題》) is a name, not a claim.
+_BOOK_TITLE = re.compile(r"《([^》]*[^\W\d][^》]*)》")
+
+
 def _check(claim: str, source_id: str, quote: Any, materials: list[Any]) -> dict[str, Any]:
-    from sai.cognition.grounding import check_support
+    from sai.cognition.grounding import MAX_QUOTE_CHARS, check_support, normalize
 
     text = str(quote or "").strip()
     if not text:
         return {"source_id": source_id, "quote": None, "ok": False, "reason": "no supporting quote given"}
+    titles = [normalize(m.title) for m in materials]
+    claim = _BOOK_TITLE.sub(lambda m: "" if any(normalize(m[1]) in title for title in titles) else m[0], claim)
     found, why = check_support(claim, source_id, text, materials)
-    return {"source_id": source_id, "quote": text[:300], "ok": found is not None, "reason": why}
+    return {"source_id": source_id, "quote": text[:MAX_QUOTE_CHARS], "ok": found is not None, "reason": why}
+
+
+def _label(kind: str, checks: list[dict[str, Any]]) -> str:
+    if kind == "inferred":
+        return INFERRED
+    return SUPPORTED if checks and all(check["ok"] for check in checks) else INSUFFICIENT
+
+
+def _conflict_status(sides: list[dict[str, Any]]) -> str:
+    return CONFLICTED if all(side["ok"] for side in sides) else CONFLICT_UNCONFIRMED
 
 
 def evidence(raw: Any, item: dict[str, Any], materials: list[Any]) -> dict[str, Any]:
@@ -513,11 +660,7 @@ def evidence(raw: Any, item: dict[str, Any], materials: list[Any]) -> dict[str, 
             if sid and sid not in quotes:
                 quotes[sid] = entry.get("quote")
     checks = [_check(item["text"], sid, quotes.get(sid), materials) for sid in item["source_ids"]]
-    if kind == "inferred":
-        label = INFERRED
-    else:
-        label = SUPPORTED if checks and all(check["ok"] for check in checks) else INSUFFICIENT
-    return {"label": label, "kind": kind, "basis": LABEL_BASIS, "checks": checks}
+    return {"label": _label(kind, checks), "kind": kind, "basis": LABEL_BASIS, "checks": checks}
 
 
 def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any]], int]:
@@ -546,8 +689,7 @@ def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any
         if len(sides) != 2:
             dropped += 1
             continue
-        status = CONFLICTED if all(s["ok"] for s in sides) else CONFLICT_UNCONFIRMED
-        kept.append({"about": str(row.get("about") or "").strip()[:200], "status": status,
+        kept.append({"about": str(row.get("about") or "").strip()[:200], "status": _conflict_status(sides),
                      "basis": LABEL_BASIS, "sides": sides})
         if len(kept) == MAX_SOURCES:
             break
@@ -555,7 +697,8 @@ def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any
 
 
 def locate_quotes(library: Any, result: dict[str, Any]) -> None:
-    """LIB-IDEAL-002: a passing quote gets the segment (and PDF page) of its source that holds it.
+    """LIB-IDEAL-002: a passing quote gets the segment (and PDF page) of its source that holds it. A quote that
+    no single segment holds (two paragraphs, a heading) opens nowhere: it fails, and its label is worked out again.
 
     The locator names that source id's own segments, so it stays true after a re-import:
     a revision is another source id, and this one is never rewritten.
@@ -568,22 +711,38 @@ def locate_quotes(library: Any, result: dict[str, Any]) -> None:
                 found = library.locate(check["source_id"], check["quote"])
             except Exception:
                 found = None
-            if found is not None:
-                check.update(found)
+            check.update(found or {"ok": False, "reason": "the quote is not in one segment of the source"})
+    for ev in result.get("evidence") or []:
+        ev["label"] = _label(ev["kind"], ev["checks"])
+    for conflict in result.get("conflicts") or []:
+        conflict["status"] = _conflict_status(conflict["sides"])
+
+
+def _field(segment: Any, name: str) -> Any:
+    return segment.get(name) if isinstance(segment, dict) else getattr(segment, name, None)
 
 
 def _full_text(core: Any, source_id: str) -> str:
+    """The source's segments with their headings, which Library._text leaves out."""
     library = getattr(core, "library", None)
     knowledge = getattr(core, "knowledge", None)
     try:
-        if library is not None:
-            return library._text(source_id) or ""
-        if knowledge is not None:
-            segments = knowledge.get_segments(source_id, scope_id=core.workspace_id)
-            return "\n\n".join(str(getattr(seg, "text", "") or "") for seg in segments)
+        if hasattr(library, "segments"):
+            segments = library.segments(source_id)
+        else:
+            segments = knowledge.get_segments(source_id, scope_id=core.workspace_id) if knowledge is not None else []
+        parts: list[str] = []
+        last = None
+        for seg in segments:
+            heading, text = _field(seg, "heading"), str(_field(seg, "text") or "").strip()
+            if heading and heading != last:
+                parts.append(f"## {heading}")
+            last = heading
+            if text and text != heading:
+                parts.append(text)
+        return "\n\n".join(parts) or (library._text(source_id) if hasattr(library, "_text") else "") or ""
     except Exception:
         return ""
-    return ""
 
 
 def region_members(library: Any, region_id: str) -> list[str]:
@@ -616,7 +775,6 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         wanted = library.one_per_document(wanted)
 
     name = library.region_index().names.get(region_id, "") if library is not None and region_id and not has_ids else ""
-    query = question or name
     sources: list[dict[str, Any]] = []
     for sid in wanted:
         if library is None or library.page(sid) is None:
@@ -626,7 +784,7 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         sources.append({
             "id": sid,
             "title": str(page.get("title") or sid),
-            "text": select_passage(full, query),
+            "text": full,
             "chars_total": len(full),
         })
     router = getattr(core, "router", None)
@@ -738,7 +896,7 @@ def _file(core: Any) -> Optional[Path]:
     return Path(shelves).parent / "essence.jsonl" if shelves else None
 
 
-PIPELINE_VERSION = "essence/3"
+PIPELINE_VERSION = "essence/4"
 
 
 def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:

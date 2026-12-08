@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+from sai.cognition.grounding import normalize
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse, ProviderErrorCode
 from sai.runtime import essence
@@ -44,7 +45,7 @@ def _reply(prompt: str) -> str:
     rows = _rows(prompt)
     logic = []
     for row in rows:
-        quote = " ".join(str(row.get("text") or "").split())[:24]
+        quote = next((x for x in row["text"].splitlines() if x and not x.startswith("#")), "")[:24]
         if len(quote) < 4:
             continue
         logic.append({
@@ -107,6 +108,9 @@ class _Shelf:
     def _text(self, source_id: str) -> str:
         return self.texts.get(source_id, "")
 
+    def locate(self, source_id: str, quote: str):
+        return {"segment_id": "segment.0001", "page": None} if normalize(quote) in normalize(self.texts[source_id]) else None
+
     def region_index(self):
         from sai.knowledge.primary_region import RegionIndex
 
@@ -138,8 +142,8 @@ def _assert_grounded(result: dict, texts: dict[str, str]) -> None:
             assert sid in texts
         for check in label["checks"]:
             if check.get("ok"):
-                folded = "".join(str(check["quote"]).split())
-                assert folded and folded in "".join(texts[check["source_id"]].split())
+                folded = normalize(check["quote"])
+                assert folded and folded in normalize(texts[check["source_id"]])
 
 
 def test_call_ceiling_matches_the_consent_screen():
@@ -239,17 +243,17 @@ def test_a_failed_batch_keeps_what_was_read_and_names_the_rest():
 
 
 def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
-    """An unbound second call would ask library_call to pick again. It must not."""
+    """An unbound second batch would pick a provider again. It must not."""
     picks = {"n": 0}
-    real = __import__("sai.models.provider_chain", fromlist=["library_call"]).library_call
+    real = __import__("sai.models.provider_chain", fromlist=["answer_route"]).answer_route
 
-    def _once(router, request, **kwargs):
+    def _once(router, **kwargs):
         picks["n"] += 1
         if picks["n"] > 1:
             raise AssertionError("a later batch re-picked a provider")
-        return real(router, request, **kwargs)
+        return real(router, **kwargs)
 
-    monkeypatch.setattr("sai.models.provider_chain.library_call", _once)
+    monkeypatch.setattr("sai.models.provider_chain.answer_route", _once)
     router = _two_houses()
     sources = [{"id": f"s{i}", "title": f"t{i}", "text": f"來源{i}談血壓控制的日常記錄，內容足夠核對引文。"} for i in range(9)]
     result = essence.read_in_batches(router, sources, "血壓")
@@ -267,7 +271,7 @@ def test_a_saved_row_without_the_new_fields_still_loads(tmp_path):
     library.page = lambda sid: {"content_hash": "present"} if sid == "a" else None
     row = {
         "key": "sources:a", "language": "", "question": "",
-        "deps": {"members": ["a"], "hashes": {"a": "present"}, "pipeline": "essence/3"},
+        "deps": {"members": ["a"], "hashes": {"a": "present"}, "pipeline": essence.PIPELINE_VERSION},
         "at": "2026-11-01T00:00:00+00:00",
         "result": {
             "summary": "舊", "logic": [{"text": "一句", "source_ids": ["a"]}],
