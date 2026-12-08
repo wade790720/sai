@@ -748,6 +748,20 @@ def test_an_existing_knowledge_is_shown_to_the_extractor(tmp_path: Path) -> None
     assert "Scarcity" in prompt
 
 
+def test_a_document_that_grows_again_is_shown_its_own_concepts_first(tmp_path: Path) -> None:
+    grant = {"provider": "fake", "chain": ["m"]}
+    svc = service(tmp_path, proposal(concepts=[concept("Scarcity", origin="SOURCE_GROUNDED")]))
+    svc.from_activated_source(run_id="doc", text="scarcity drives urgency", source_ref="source.ingest.doc", grant=grant)
+    for i in range(6):
+        svc.router = FakeRouter(proposal(concepts=[concept(f"Pricing anchor {i} {n}") for n in range(5)]))
+        svc.run(conversation("pricing anchor"))
+
+    rows = svc.existing_context("a pricing anchor", "source.ingest.doc")
+    assert rows[0]["name"] == "Scarcity"
+    assert len(rows) == 24
+    assert "Scarcity" not in [r["name"] for r in svc.existing_context("a pricing anchor")]
+
+
 def test_ao_nothing_merges_two_candidates_automatically(tmp_path: Path) -> None:
     """Two spellings of one idea stay two candidates."""
     engine, _ = engine_for(
