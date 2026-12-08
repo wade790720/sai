@@ -84,13 +84,16 @@ workspace_knowledge_retrieval:
     under the same heading are joined in order until the passage has 200 characters; a short rest joins the
     passage before it unless it matches better. A passage has the score of its best segment and takes one of
     the 8 places. A segment without a short neighbour stays as it is, whatever its length.
-    A heading with no body gets no title bonus. A passage under 10 characters that shares no word with the
-    question ranks last, unless the question holds every word of its heading. Not changed: explicit
-    selections, alias_only segments, segments without a heading of their own, Knowledge objects, and the
-    passages hybrid retrieval ranks. The text of a joined passage is the segments' own text with a line break
-    between them; object_id is the first segment, and segment_ids (on the [S#] catalog entry and in
-    knowledge_basis, only when joined) names them all. Triggered Discovery counts a joined passage as its
-    number of segments.
+    The score decides the order, so a short answer under a matching heading ("8492#" under 辦公室密碼) keeps its
+    place. Between equal scores, a heading with no body and a passage under 10 characters that shares no word
+    with the question come last. Not changed: explicit selections, alias_only segments, segments without a
+    heading of their own, Knowledge objects, and the passages hybrid retrieval ranks. The text of a joined
+    passage is the segments' own text with a line break between them, and object_id is the first segment.
+    segments (on the [S#] catalog entry and in knowledge_basis, only when joined) gives each segment in the
+    sent text as {id, start}. check_support accepts a quote only inside one segment, for chat growth, Research
+    and the Domain report; a quote that spans two list lines is refused, as before the join. knowledge_used and
+    /v1/knowledge/search keep the first id, because their readers use the Source or open a Concept. Triggered
+    Discovery counts the segments matched before the join (retrieval.matched_sources).
   chat_budget: >
     SAI-444 (Owner 2026-11-13: the window size comes from the model's capability). A chat turn's
     character limit is 2 % of the expected answering model's window (tokens, counted as characters),

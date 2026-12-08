@@ -385,9 +385,9 @@ def build_citation_catalog(
             "independence_key": profile.independence_key,
             "source_label": profile.source_label,
         }
-        segment_ids = getattr(item, "segment_ids", None)
-        if segment_ids:
-            entry["segment_ids"] = list(segment_ids)
+        segments = getattr(item, "segments", None)
+        if segments:
+            entry["segments"] = list(segments)
         catalog.append(entry)
     return catalog
 

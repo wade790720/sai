@@ -890,13 +890,14 @@ class _Run:
         for n, i in enumerate(originals, 1):
             cid = f"L{n}"
             catalog.append({"cite_id": cid, "source_id": i.source_id,
-                            "segment_id": ", ".join(getattr(i, "segment_ids", ())) or i.object_id,
+                            "segment_id": ", ".join(s["id"] for s in i.segments) or i.object_id,
                             "bundle_id": i.bundle_id, "title": i.title, "source_ref": f"library:{i.source_id}",
                             "independence_key": f"library:{i.source_id}", "authority": "PERSONAL",
                             "verification_state": "UNVERIFIED", "origin": "LIBRARY_ORIGINAL",
                             "ownership": "UNKNOWN"})
             materials.append(SourceMaterial(id=cid, ref=f"library:{i.source_id}", title=i.title,
-                                            authority="PERSONAL", kind="workspace", text=i.excerpt))
+                                            authority="PERSONAL", kind="workspace", text=i.excerpt,
+                                            segments=i.segments))
         claims = claim_listing([c for h in merged["hypotheses"] for c in h["claims"]])
         sources = "\n\n".join(f"[{c['cite_id']}] {c['title']}\n{m.text}" for c, m in zip(catalog, materials))
         raw = self.call("phase3.ledger", self.p1, LEDGER_PROMPT.format(claims=claims, sources=sources),

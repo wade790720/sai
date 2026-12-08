@@ -535,7 +535,9 @@ class ContextAssembler:
                         request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id,
                         char_budget=budget["char_budget"])
                     found_by_rewrite = bool(kn_items)
+            matched = getattr(kn_items, "matched_sources", None)
             retrieval = {**(getattr(kn_items, "trace", None) or {}), **budget,
+                         **({"matched_sources": matched} if matched else {}),
                          "chars_used": sum(len(i.title) + len(i.excerpt) for i in kn_items)}
         # RUNTIME-CHAT-002, RUNTIME-CHAT-003B: links the user asked Sai to read
         # take [S1] first, then attached files, then Workspace Knowledge. Links
@@ -655,7 +657,7 @@ class ContextAssembler:
             + [
                 {
                     "object_id": i.object_id,
-                    **({"segment_ids": list(i.segment_ids)} if getattr(i, "segment_ids", None) else {}),
+                    **({"segments": list(i.segments)} if getattr(i, "segments", None) else {}),
                     "source_id": i.source_id,
                     "type": i.type,
                     "title": i.title,

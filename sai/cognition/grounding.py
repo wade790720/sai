@@ -42,10 +42,18 @@ class SourceMaterial:
     #: RUNTIME-CHAT-003E: the immutable snapshot this text came from, kept by a
     #: durable Candidate so its provenance stays resolvable. Attachments only.
     snapshot: Optional[dict[str, Any]] = None
+    #: SAI-518: the segments joined in `text`, as {id, start}. A quote must lie inside
+    #: one of them: across two, the figure of one line supports a claim about the next.
+    segments: tuple[dict[str, Any], ...] = ()
+
+    def parts(self) -> list[str]:
+        starts = [0, *(s["start"] for s in self.segments[1:])]
+        return [self.text[a:b] for a, b in zip(starts, [*starts[1:], None])]
 
     def to_dict(self) -> dict[str, Any]:
         return {"id": self.id, "ref": self.ref, "title": self.title, "authority": self.authority,
-                "kind": self.kind, "text": self.text, "page": self.page, "snapshot": self.snapshot}
+                "kind": self.kind, "text": self.text, "page": self.page, "snapshot": self.snapshot,
+                "segments": list(self.segments)}
 
     @staticmethod
     def from_dict(d: dict[str, Any]) -> "SourceMaterial":
@@ -53,7 +61,8 @@ class SourceMaterial:
         return SourceMaterial(id=str(d.get("id")), ref=str(d.get("ref")), title=str(d.get("title") or ""),
                               authority=str(d.get("authority") or "UNKNOWN"), kind=str(d.get("kind") or ""),
                               text=str(d.get("text") or ""), page=int(page) if isinstance(page, int) else None,
-                              snapshot=dict(d["snapshot"]) if isinstance(d.get("snapshot"), dict) else None)
+                              snapshot=dict(d["snapshot"]) if isinstance(d.get("snapshot"), dict) else None,
+                              segments=tuple(d.get("segments") or ()))
 
 
 def normalize(text: str) -> str:
@@ -123,10 +132,10 @@ def check_support(
     nq = normalize(q)
     if len(nq) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
         return None, "no usable supporting quote"
-    found = [m for m in named if nq in normalize(m.text)]
+    found = [(m, part) for m in named for part in m.parts() if nq in normalize(part)]
     if not found:
         return None, f"the quote is not in {named[0].id}"
-    found = [m for m in found if not _framed(m.text, nq)]
+    found = [m for m, part in found if not _framed(part, nq)]
     if not found:
         return None, "the quote is framed in the source as a claim, myth, question or condition"
     missing = sorted(figures(claim) - figures(q))

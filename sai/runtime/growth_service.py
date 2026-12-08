@@ -245,7 +245,8 @@ class GrowthService:
                 } if b.get("attachment") else None
                 out.append(SourceMaterial(id=f"M{len(out) + 1}", ref=str(ref), title=str(b.get("title") or ""),
                                           authority=str(b.get("authority") or "UNKNOWN"), kind=kind, text=text,
-                                          page=page if isinstance(page, int) else None, snapshot=snapshot))
+                                          page=page if isinstance(page, int) else None, snapshot=snapshot,
+                                          segments=tuple(b.get("segments") or ())))
         return bounded_materials(out)
 
     def from_activated_source(

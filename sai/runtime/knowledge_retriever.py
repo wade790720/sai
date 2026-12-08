@@ -40,9 +40,8 @@ _SINGLE_TERM_COVERAGE = 0.5
 #: A web page or a list is stored as many segments of a few characters. Below this
 #: length, neighbours under one heading share a place in the prompt.
 _PASSAGE_MIN_CHARS = 200
-#: A passage shorter than this that shares no word with the question ranks last.
+#: At the same score, a passage shorter than this that shares no word with the question ranks last.
 _THIN_CHARS = 10
-_TITLE_BONUS = 2.0
 #: LIVING-004R.2: Chinese function words and bigrams, dropped for this
 #: retriever's scoring only. Without them "我們的預算" matched any text with 我們 or 們的.
 _CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
@@ -77,8 +76,8 @@ class RetrievedKnowledgeItem:
     #: Found by meaning only, with no word shared with the question. Like
     #: alias_only, it is not growth material.
     semantic_only: bool = False
-    #: The segments of a joined excerpt, in order; object_id is the first. Empty for one segment.
-    segment_ids: tuple[str, ...] = ()
+    #: Each segment of a joined excerpt as {id, start in the excerpt}. Empty when nothing was joined.
+    segments: tuple[dict[str, Any], ...] = ()
 
     def to_ref(self) -> dict[str, Any]:
         return {
@@ -104,7 +103,7 @@ class _Candidate:
     alias_hit: bool = False
     #: Place of a segment in its Source. None without a heading of its own.
     position: Optional[int] = None
-    segment_ids: tuple[str, ...] = ()
+    segments: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass
@@ -166,7 +165,7 @@ def _score(
 
     title_hit = bool(request_tokens & _retrieval_tokens(f"{candidate_title} {names}"))
     if title_hit:
-        score += _TITLE_BONUS
+        score += 2.0
 
     return score, _relevant(len(matched), title_hit or phrase, content_count)
 
@@ -181,11 +180,9 @@ def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
 
 
 def _thin(c: _Candidate, request_tokens: set[str]) -> bool:
-    """True for a heading match with almost no text under it. When the question
-    holds the whole heading, the few characters can be the answer ("WiFi 密碼"
-    over a password), so that is not thin."""
-    return (len(c.text) < _THIN_CHARS and not request_tokens & _retrieval_tokens(c.text)
-            and not _retrieval_tokens(c.title) <= request_tokens)
+    """True for a heading match with almost no text under it. The few characters
+    can still be the answer (a password), so this only breaks a tie."""
+    return c.text == c.title or (len(c.text) < _THIN_CHARS and not request_tokens & _retrieval_tokens(c.text))
 
 
 def _group_short(run: list[Ranked]) -> list[list[Ranked]]:
@@ -217,7 +214,7 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
     keyed, segments = [], []
     for r in ranked:
         if r.explicit or r.alias_only or r.candidate.position is None:
-            keyed.append(((not r.explicit, False, -r.score, order[id(r)]), r))
+            keyed.append(((not r.explicit, -r.score, False, order[id(r)]), r))
         else:
             segments.append(r)
     segments.sort(key=lambda r: (r.candidate.bundle_id or "", r.candidate.source_id or "", r.candidate.position))
@@ -234,15 +231,15 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
 
     for group in (g for run in runs for g in _group_short(run)):
         best = min(group, key=lambda r: order[id(r)])
-        c, score = best.candidate, best.score
+        c = best.candidate
         if len(group) > 1:
-            c = replace(group[0].candidate, text="\n".join(r.candidate.text for r in group),
-                        segment_ids=tuple(r.candidate.object_id for r in group))
-        elif c.text == c.title:
-            # Ingestion stores a heading with no body as its own text, so the heading would count twice.
-            score -= _TITLE_BONUS
-        passage = replace(best, candidate=c, score=score)
-        keyed.append(((True, _thin(c, request_tokens), -score, order[id(best)]), passage))
+            text, parts = "", []
+            for r in group:
+                text += "\n" if text else ""
+                parts.append({"id": r.candidate.object_id, "start": len(text)})
+                text += r.candidate.text
+            c = replace(group[0].candidate, text=text, segments=tuple(parts))
+        keyed.append(((True, -best.score, _thin(c, request_tokens), order[id(best)]), replace(best, candidate=c)))
     return [r for _, r in sorted(keyed, key=lambda pair: pair[0])]
 
 
@@ -451,6 +448,7 @@ class KnowledgeRetriever:
             title = c.title if len(c.title) <= remaining else c.title[:remaining]
             excerpt = _truncate_to_budget(title, c.text, remaining)
             item_len = len(title) + len(excerpt)
+            sent = len(excerpt) if excerpt == c.text else len(excerpt) - len(_TRUNCATION_MARKER)
             selected.append(
                 RetrievedKnowledgeItem(
                     scope_id=c.scope_id,
@@ -463,7 +461,7 @@ class KnowledgeRetriever:
                     score=r.score,
                     alias_only=r.alias_only,
                     semantic_only=r.semantic_only,
-                    segment_ids=c.segment_ids,
+                    segments=tuple(s for s in c.segments if s["start"] < sent),
                 )
             )
             used_chars += item_len
