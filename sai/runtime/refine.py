@@ -295,9 +295,6 @@ _FORMAL = set("壹貳參肆伍陸柒捌玖拾佰仟")
 _END = "∎"
 #: A clause this long that the document has is source content, not a linking phrase.
 _OWN_WORDS = 6
-#: A longer paragraph is no one-sentence key point.
-_POINT_CHARS = 120
-_LEAD_IN = re.compile(r"[：:]\s*$|以下|如下|下列|下面|(?:following|below)\b", re.I)
 _PREFIXES = ("US$", "NT$", "$")
 #: Numerals that are part of a word. 一定, 一致, 一起 and 同一 are not here: 步驟三定下 may have become 步驟一定下.
 _NO_AMOUNT = re.compile(r"(?<![壹貳肆伍陸柒捌玖拾佰仟])參(?=[考與數照見觀閱]|加(?!侖))|百(?=分[比點])|(?<=不)一(?=[定致])")
@@ -512,13 +509,25 @@ def _run_section(runs: list[tuple[Optional[str], list[Any]]], run: int) -> dict[
     return {"heading": heading, "heading_from": "source" if heading else None, "run": run, "blocks": []}
 
 
+def _place_for(sid: str, placed: list[list[dict[str, Any]]], run_of: dict[str, int], order: dict[str, int],
+               after: Optional[int] = None) -> int:
+    """The index in `placed` for text of segment `sid`: behind entry `after`, else behind the last one that cites the
+    nearest earlier segment, and then behind each next one that cites only earlier segments. Nothing else moves."""
+    ids = [[order[s] for b in blocks for s in _cited(b) if run_of.get(s) == run_of[sid]] for blocks in placed]
+    if after is None:
+        after = max(((n, i) for i, held in enumerate(ids) for n in held if n < order[sid]), default=(0, -1))[1]
+    return next((i for i in range(after + 1, len(ids)) if any(n >= order[sid] for n in ids[i])), len(ids))
+
+
 def _split_source_sections_by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]],
-                                  run_of: dict[str, int]) -> list[dict[str, Any]]:
-    """A section that carries a source heading keeps only the blocks of that run; the others go to their own run.
+                                  run_of: dict[str, int], order: dict[str, int]) -> list[dict[str, Any]]:
+    """A section that carries a source heading keeps only the blocks of that run; the others go to their own run, each
+    stretch of them to its place in the source.
     Run sections come out in source order, with each editor section beside its old neighbour."""
     names = {_flat(heading, 120) for heading, _segments in runs if heading}
     by_run: dict[int, dict[str, Any]] = {}
     source_runs_by_section: list[list[int]] = []
+    moved: list[tuple[int, list[dict[str, Any]]]] = []
     for section in sections:
         homes = [_most_cited_run(b, run_of) for b in section["blocks"]]
         run = next((h for h in homes if h is not None), None)
@@ -527,9 +536,22 @@ def _split_source_sections_by_run(sections: list[dict[str, Any]], runs: list[tup
             continue
         source_runs_by_section.append(
             [h for h in homes if h is not None and _flat(runs[h][0], 120) == section["heading"]] or [run])
+        last = None
         for block, home in zip(section["blocks"], homes):
             run = run if home is None else home
-            by_run.setdefault(run, _run_section(runs, run))["blocks"].append(block)
+            own = by_run.setdefault(run, _run_section(runs, run))["blocks"]
+            if _flat(runs[run][0], 120) == section["heading"]:
+                own.append(block)
+            elif run == last:
+                moved[-1][1].append(block)
+            else:
+                moved.append((run, [block]))
+            last = run
+    for run, blocks in moved:
+        own = by_run[run]["blocks"]
+        first = min((sid for b in blocks for sid in _cited(b) if run_of.get(sid) == run), key=order.__getitem__)
+        at = _place_for(first, [[b] for b in own], run_of, order)
+        own[at:at] = blocks
     placed = [((run, 0), section) for run, section in by_run.items()]
     for i, section in enumerate(sections):
         if source_runs_by_section[i]:
@@ -555,7 +577,8 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
     carried: list[dict[str, Any]] = []
     for section in sections:
         section["blocks"] = [part for b in section["blocks"] for part in _split_list(b)]
-    sections = _split_source_sections_by_run(sections, runs, run_of)
+    order = {str(_field(s, "id")): n for n, s in enumerate(segments)}
+    sections = _split_source_sections_by_run(sections, runs, run_of, order)
 
     if draft_counts(sections)["headings"] < src["headings"]:
         groups: dict[Optional[int], list[dict[str, Any]]] = {}
@@ -575,7 +598,6 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
             if heading or section["blocks"]:
                 sections.append(section)
 
-    order = {str(_field(s, "id")): n for n, s in enumerate(segments)}
     whole: set[str] = set()
     for seg in segments:
         sid = str(_field(seg, "id"))
@@ -658,10 +680,6 @@ def _lost_sentences(text: str, shown: list[str]) -> list[tuple[int, int]]:
     return [(a, b) for a, b in negation.sentences(text) if not any(negation.held(text[a:b], flat) for flat in shown or [""])]
 
 
-def _negated(blocks: list[dict[str, Any]], by_id: dict[str, Any]) -> set[str]:
-    return {sid for sid in set().union(*map(_cited, blocks)) if negation.count(_text_of(sid, by_id))}
-
-
 def _segments_to_show(sections: list[dict[str, Any]], whole: set[str], run_of: dict[str, int], order: dict[str, int],
                       by_id: dict[str, Any]) -> set[str]:
     """`whole`, plus the segments that lost a negation, plus those of a unit that cites or stands around one of these."""
@@ -671,12 +689,11 @@ def _segments_to_show(sections: list[dict[str, Any]], whole: set[str], run_of: d
     steps: dict[int, set[str]] = {}
     for block in (b for b in blocks if b.get("ordered") and "part_of" in b):
         steps.setdefault(block["part_of"], set()).update(_cited(block))
-    negated = _negated(blocks, by_id)
     groups = [(ids, True) for ids in steps.values()]
     groups += [(_cited(b if b["kind"] == "table" else u), u["label"] == SUPPORTED) for b in blocks for u in _units(b)]
 
     def encloses(ids: set[str]) -> bool:
-        return any(min(at) < order[sid] < max(at) for sid in (whole | negated) - ids
+        return any(min(at) < order[sid] < max(at) for sid in whole - ids
                    if (at := [order[i] for i in ids if run_of[i] == run_of[sid]]))
 
     while more := set().union(*(ids for ids, passed in groups if passed and ids & whole or encloses(ids))) - whole:
@@ -686,21 +703,14 @@ def _segments_to_show(sections: list[dict[str, Any]], whole: set[str], run_of: d
 
 def _with_whole_segments(section: dict[str, Any], whole: set[str], run_of: dict[str, int], order: dict[str, int],
                          by_id: dict[str, Any]) -> list[dict[str, Any]]:
-    """The blocks of a chapter in the order of the last segment each cites, with the whole segments among them."""
-    blocks, at, keys = section["blocks"], -1, []
-    fixed = whole | _negated(blocks, by_id)
-    for block in blocks:
-        at = max((order[sid] for sid in _cited(_units(block)[-1]) if run_of.get(sid) == section["run"]), default=at)
-        keys.append(at)
-    for i in range(len(blocks) - 2, -1, -1):
-        if (blocks[i]["kind"] == "paragraph" and blocks[i + 1]["kind"] != "paragraph" and keys[i] < keys[i + 1]
-                and _LEAD_IN.search(blocks[i]["text"])
-                and not any(run_of[sid] == section["run"] and keys[i] < order[sid] < keys[i + 1] for sid in fixed)):
-            keys[i] = keys[i + 1]
-    placed = [(min([key, *(order[sid] for sid in _cited(b) & whole)]), 0, b)
-              for key, block in zip(keys, blocks) for b in _map_units([block], lambda u: _replaced(u, whole, by_id) if _cited(u) & whole else u)]
-    placed += [(order[sid], 1, b) for sid in whole if run_of[sid] == section["run"] for b in _as_is_blocks(by_id[sid], whole=True)]
-    return [block for _at, _whole, block in sorted(placed, key=lambda p: p[:2])]
+    """The blocks of a chapter in the order of the model. A whole segment goes in where the first unit it replaces was."""
+    cited = [_cited(block) for block in section["blocks"]]
+    placed = [_map_units([block], lambda u: _replaced(u, whole, by_id) if _cited(u) & whole else u) for block in section["blocks"]]
+    for sid in sorted((sid for sid in whole if run_of[sid] == section["run"]), key=order.__getitem__):
+        at = _place_for(sid, placed, run_of, order, next((i for i, ids in enumerate(cited) if sid in ids), None))
+        cited.insert(at, set())
+        placed.insert(at, _as_is_blocks(by_id[sid], whole=True))
+    return [block for blocks in placed for block in blocks]
 
 
 def _flat_lines(text: str) -> list[str]:
@@ -812,24 +822,6 @@ def _pick_points_across_windows(per_window: list[list[dict[str, Any]]]) -> list[
             left = [left[round(i * (len(left) - 1) / max(room - 1, 1))] for i in range(room)]
         picked += [queue.pop(0) for queue in left]
     return picked
-
-
-def _points_from_body(picked: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any]) -> list[dict[str, Any]]:
-    """`picked`, filled up to MIN_KEY_POINTS with the longest passing sentence of each even stretch of the body."""
-    if len(picked) >= MIN_KEY_POINTS:
-        return picked
-    used = set().union(*map(_cited, picked))
-    units = [{**u, "text": _shown(u), "sentence": b["kind"] == "paragraph" and re.search(r"[。.]$", u["text"])
-              and not _LEAD_IN.search(u["text"]) and len(negation.sentences(u["text"])) == 1}
-             for s in sections for b in s["blocks"] for u in _units(b)
-             if u["label"] == SUPPORTED and "\n" not in _shown(u) and len(_shown(u)) <= _POINT_CHARS
-             and not _cited(u) & used and not _drops_negation(u, by_id)]
-    units = [u for u in units if u["sentence"]] or units
-    room = min(MIN_KEY_POINTS - len(picked), len(units))
-    stretches = [units[i * len(units) // room:(i + 1) * len(units) // room] for i in range(room)]
-    order = {sid: n for n, sid in enumerate(by_id)}
-    return sorted([*picked, *(max(stretch, key=lambda u: len(u["text"])) for stretch in stretches)],
-                  key=lambda p: min(order[sid] for sid in _cited(p)))
 
 
 def _heading_check(section: dict[str, Any], source_headings: set[str]) -> None:
@@ -1121,8 +1113,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     source_headings = {str(_field(s, "heading")) for s in segments if _field(s, "heading")}
     for section in sections:
         _heading_check(section, source_headings)
-    key_points = _points_from_body(_pick_points_across_windows(points), sections, by_id)
-    assembled = _assemble(key_points, sections, by_id, source_id)
+    assembled = _assemble(_pick_points_across_windows(points), sections, by_id, source_id)
     src = structure.structure_counts(segments)
     units = [p for p in assembled["key_points"]] + [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     status = "SUCCEEDED" if not failed else ("PARTIAL" if sections else "FAILED")
@@ -1285,7 +1276,7 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
         marks = [m[1] for ln in lines[first:end] if structure._indent(ln) <= base and (m := _ITEM_MARK.match(ln))]
         after = lines[end] if end < len(lines) else ""
         return bool(base and first and lines[first - 1].strip() or after.strip() and structure._indent(after)
-                    or marks[0] and marks != [str(n) for n in range(1, len(marks) + 1)])
+                    or marks[0] and set(marks) != {"1"} and marks != [str(n) for n in range(1, len(marks) + 1)])
 
     at = 0
     for kind, first, end in structure.run_spans(text):
