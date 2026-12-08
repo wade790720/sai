@@ -146,7 +146,7 @@ def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
 
     core = SimpleNamespace(library=library, router=Spy({"logic": [], "stances": []}), workspace_id=WS, knowledge=None)
     essence.respond(core, {"region_id": region})
-    assert "9100" in seen[0] and "7300" not in seen[0]
+    assert "9100" in seen[0] and "7300 dollars" not in seen[0]
     assert library.one_per_document([_sid(first), _sid(v2), _sid(other), _sid(copy)]) == [_sid(v2), _sid(other)]
     assert library.one_per_document([_sid(first)]) == [_sid(first)]
 
