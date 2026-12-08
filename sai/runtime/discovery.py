@@ -100,30 +100,36 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
 
 def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[str, set[str]],
                              resolver: Optional[KeyResolver] = None) -> None:
-    """CONCEPT candidates of this Workspace. REJECTED and merged rows are skipped."""
+    """Candidates of this Workspace. REJECTED and merged rows are skipped.
+
+    A CONCEPT row holds only the source it grew from. A later source that speaks of the same concept
+    is on a REINFORCEMENT, EVIDENCE or RELATION row, so that row's sources get the concept's keys too.
+    """
     workspace_id = str(getattr(core, "workspace_id", "") or "")
     growth = getattr(core, "growth", None)
     store = getattr(growth, "candidates", None) if growth is not None else None
     if not workspace_id or store is None or not hasattr(store, "list"):
         return
     owner = UniverseRef.for_workspace(workspace_id)
-    for row in store.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000):
+    named: dict[str, set[str]] = {}
+    rows = store.list(owner=owner, limit=100_000)
+    for row in sorted(rows, key=lambda item: item.kind != CandidateKind.CONCEPT):
         row_owner = getattr(row, "owner", None)
         if row_owner is None or not hasattr(row_owner, "matches") or not row_owner.matches(owner):
-            continue
-        if getattr(getattr(row, "kind", None), "value", None) != CandidateKind.CONCEPT.value:
             continue
         if str(getattr(row, "status", "") or "") == REJECTED_STATUS:
             continue
         if (getattr(row, "metadata", None) or {}).get("merged_into"):
             continue
-        keys = {concept_key(str(getattr(row, "title", "") or ""))}
         payload = getattr(row, "payload", None) or {}
-        aliases = payload.get("aliases") if isinstance(payload, dict) else None
-        for alias in aliases or []:
-            if isinstance(alias, str):
-                keys.add(concept_key(alias))
-        keys.discard("")
+        if row.kind == CandidateKind.CONCEPT:
+            keys = {concept_key(str(getattr(row, "title", "") or ""))}
+            keys.update(concept_key(alias) for alias in payload.get("aliases") or [] if isinstance(alias, str))
+            keys.discard("")
+            for ref in {row.id, payload.get("id")} - {None}:
+                named.setdefault(ref, set()).update(keys)
+        else:
+            keys = {key for end in ("source_ref", "target_ref") for key in named.get(payload.get(end), ())}
         if not keys:
             continue
         # An old folder ref resolves through the candidate's own run (LIB-IDEAL-004).

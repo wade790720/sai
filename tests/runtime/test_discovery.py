@@ -1,5 +1,7 @@
 """TRIGGERED-DISCOVERY-001: a shared concept across domains, and no model call."""
 
+import pytest
+
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.runtime.discovery import _keys_by_source, collect, hints
@@ -59,6 +61,7 @@ class _Router:
 
 class _Candidate:
     def __init__(self, title, aliases, refs, *, status="CANDIDATE", merged_into=None, workspace="workspace.local-default"):
+        self.id = f"cand_{title}"
         self.title = title
         self.payload = {"aliases": aliases}
         self.source_refs = refs
@@ -140,6 +143,25 @@ def test_a_candidate_shared_across_domains_yields_one_hint():
     found = collect(core, "我的定價該怎麼看", [{"source_id": "source.price"}])
     assert [item["source_id"] for item in found] == ["source.market"]
     assert core.router.calls == 0
+
+
+@pytest.mark.parametrize("kind, payload", [
+    (CandidateKind.REINFORCEMENT, {"target_ref": "cand_定價"}),
+    (CandidateKind.EVIDENCE, {"target_ref": "concept.定價"}),
+    (CandidateKind.RELATION, {"source_ref": "cand_定價", "target_ref": "cand_gone"}),
+])
+def test_a_source_linked_to_another_sources_concept_yields_one_hint(kind, payload):
+    concept = _Candidate("定價", [], ["source.price"])
+    concept.payload["id"] = "concept.定價"
+    link = _Candidate("link", [], ["source.market"])
+    link.kind, link.payload = kind, payload
+    core = _core([], PRICE_ROWS, candidates=[link, concept], sources=SOURCES)
+    found = collect(core, "我的定價該怎麼看", [{"source_id": "source.price"}])
+    assert [item["source_id"] for item in found] == ["source.market"]
+    for row in (concept, link):
+        row.status = REJECTED_STATUS
+        assert collect(core, "我的定價該怎麼看", [{"source_id": "source.price"}]) == []
+        row.status = "CANDIDATE"
 
 
 def test_rejected_and_merged_candidates_do_not_count():
