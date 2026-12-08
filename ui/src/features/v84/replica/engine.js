@@ -106,10 +106,12 @@ let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
 const wkStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const WKFORCE=ADAPT.dev?new URLSearchParams(location.search).get('weekly'):null;
-let LEW=null;
+/* undefined until the weekly read answers; null when no week has ended. */
+let LEW;
 const wkLastMonday=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7-7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const wkEnded=()=>WKFORCE==='new'?LEW||wkLastMonday():LEW;
 const wkShown=()=>WKFORCE==='locked'?false:WKFORCE==='new'||!!ADAPT.dev||!!LEW;
+const wkHidden=()=>LEW!==undefined&&!wkShown();
 const wkNew=()=>{const e=wkEnded(),seen=wkStore.get(WKSEEN);return wkShown()&&!!e&&(!seen||e>seen)};
 function wkSide(){const on=wkShown(),n=wkNew(),b=$('#bReview');$$('[data-weekly]').forEach(x=>{x.hidden=!on});
  b.querySelector('.v84r-newchip').hidden=!n;
@@ -202,12 +204,13 @@ const DOCS={
 <p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
 ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  chats:()=>'',settings:()=>'',
- review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
+ review:()=>{if(WK.state==='idle'){WK.state='loading';queueMicrotask(wkOpen)}return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
 const wkind=k=>T('kind.'+k,{defaultValue:k});
 const WKFILTER=[['all',null],['made',['concept_created','domain_created']],['yes',['concept_accepted','domain_accepted']],['no',['concept_rejected','domain_rejected']]];
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
+function wkOpen(){WKBOOT.then(()=>{if(__dead||DOC!=='review')return;if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}wkLoad(WK.week)})}
 function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
  return ADAPT.weekly.load(week).then(d=>{if(__dead||WK.week!==week)return;WK.data=d;if(!week)WK.cur=d.week.start;WK.state='ready'}).catch(()=>{if(!__dead&&WK.week===week)WK.state='failed'})
   .then(()=>{if(!__dead&&WK.week===week&&DOC==='review'&&LV==='doc')renderDoc()})}
@@ -857,7 +860,7 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}})}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}
+async function openDoc(kind){if(kind==='review'&&wkHidden())kind='letter';if(kind==='review')WK.state='idle';if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}
  if(kind==='lib')setTimeout(()=>{if(LV==='doc'&&DOC==='lib')hint('lib','hint.lib')},700)}
 const openReview=()=>{if(wkShown())openDoc('review')};
 $('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
@@ -995,7 +998,7 @@ function v84Settle(){const s=v84Snapshot(),cur=V84.items[V84.index],as=x=>v84Url
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
  /* ← and → already stand on the map page they opened; anything else adds an entry for it. */
- if(!V84.restoring||V84.items[V84.index].s.kind==='doc')v84Push(s);
+ const path=x=>v84Url(x).split('?')[0];if(!V84.restoring||path(V84.items[V84.index].s)!==path(s))v84Push(s);
  ADAPT.restart();return true}
 async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);closePal();
  try{
@@ -1049,8 +1052,12 @@ function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snap
  V84.items=TRAIL?TRAIL.items.map((x,i)=>i===TRAIL.index?cur:{...x,s:v84Known(x.s)}).filter(x=>x.s):[cur];V84.index=V84.items.indexOf(cur);
  if(TRAIL){V84.recent=TRAIL.recent.map(v84Known).filter(Boolean);V84.nativeHistory=TRAIL.nativeHistory}
  if(!first||v84Url(first)===v84Url(initial))v84Settle();
- else{try{history.replaceState(v84State(),'',v84Url(initial))}catch(e){}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(!__dead)v84Settle()})},80)}
+ else{try{history.replaceState(v84State(),'',v84Url(initial))}catch(e){}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
+/* No week has ended, so 今天 takes the place of 週回顧. */
+function v84NoReview(){const to=s=>s.doc==='review'?{...s,doc:'letter'}:s;
+ V84.items=V84.items.map(x=>({...x,s:to(x.s)}));V84.recent=v84Uniq(V84.recent.map(to));
+ if(LV==='doc'&&DOC==='review'){DOC='letter';renderDoc();updateUI();if(V84.items[V84.index].s.doc==='letter')v84Settle()}}
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
 $('#v84indexOpen').onclick=()=>v84OpenIndex();$('#v84close').onclick=v84CloseIndex;
@@ -1064,7 +1071,7 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
 __on(window,'popstate',e=>{const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
  /* The browser's own back button can reach a dropped page: what its URL opens now takes that place. */
- if(at!==null&&i<0)V84.items=[...V84.items,{s,at}].sort((a,b)=>a.at-b.at);
+ if(at!==null&&i<0)V84.items=[...V84.items,{s:s.kind==='doc'?{kind:s.kind,doc:s.doc,lt:s.lt||null,ls:s.ls||null,lr:s.lr||null}:s,at}].sort((a,b)=>a.at-b.at);
  V84.index=Math.max(0,V84.items.findIndex(x=>at===null?v84Match(x.s,s):x.at===at));v84Restore(s)});
 
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
@@ -1088,7 +1095,7 @@ function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textCo
 drawSince();
 applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();
 const __first=v84FromUrl();
-if(__first?.kind==='doc'&&__first.doc!=='review'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
+if(__first?.kind==='doc'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
 else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}
 else if(__first?.kind==='district'){LV='district';setFD(__first.d)}
 else if(__first?.kind==='topic'&&!TOP[__first.t].rf){LV='topic';FT=__first.t;FD=TOP[FT].d}
@@ -1097,7 +1104,7 @@ renderDoc();if(LV==='topic')renderTopic();initMapOrb();initGLOrb();ambient();
 updateUI();Object.assign(cam,LV==='district'?camDist(D(FD)):LV==='topic'?camTopic(TOP[FT]):camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();
-const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});
+const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(__dead)return;wkSide();if(wkHidden())v84NoReview()});
 v84Init();
 
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;
