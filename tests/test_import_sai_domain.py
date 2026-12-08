@@ -143,6 +143,8 @@ GLUED_KEYS = {
     **{name: LEAKS[name] for name in
        ["google api key", "google refresh", "nvidia", "cerebras", "notion", "notion legacy", "slack", "jwt"]},
     "bearer": "Bearer " + "a1B2c3D4" * 4,
+    "bearer with a dot": "Bearer ab." + "9f8a7b6c" * 3,
+    "bearer base64": "Bearer abCd+" + "a1B2c3D4" * 4 + "=",
 }
 
 

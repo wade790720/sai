@@ -39,7 +39,8 @@ _LABEL = r"(?:api[_-]?key|secret|passw(?:or)?d|token|密碼|金鑰|密鑰|憑證
 # \b finds no edge between a key and a Chinese character or an underscore in front of it. There, a name
 # made of words (client_secret_rotation_policy, n_1//batch_size) is not a key.
 _NAME = r"[A-Za-z]{1,20}\d{0,4}(?:[_\-][A-Za-z]{0,20}\d{0,4}){0,9}(?![A-Za-z0-9_\-])"
-_START = r"(?<![A-Za-z0-9])(?!(?<=\w)(?:gsk_|secret_|1//|(?i:bearer)\s+)" + _NAME + ")"
+_START = (r"(?<![A-Za-z0-9])(?!(?<=\w)(?:(?:gsk_|secret_|1//)" + _NAME
+          + r"|(?i:bearer)\s+" + _NAME + r"(?![.~+/=]+[A-Za-z0-9])))")
 SECRET_RULES = {
     **{f"runtime_key_shape_{n}": re.compile(_START + p.pattern) for n, p in enumerate(_SECRET_PATTERNS, 1)},
     "google_api_key": re.compile(_START + r"AIza" + _TAIL),
