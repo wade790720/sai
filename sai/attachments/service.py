@@ -25,6 +25,7 @@ from sai.attachments.models import (
     EXPIRED,
     KINDS,
     LIMITS,
+    LIVE,
     REFERENCED,
     REMOVED,
     AttachmentError,
@@ -192,11 +193,14 @@ class AttachmentService:
 
     def mark_referenced(self, records: list[AttachmentRecord], thread_id: str) -> None:
         for rec in records:
-            rec.state = REFERENCED
-            rec.referenced_at = now_iso()
-            if thread_id not in rec.thread_ids:
-                rec.thread_ids.append(thread_id)
-            self.store.save(rec)
+            with self.store._lock:
+                if rec.state not in LIVE:  # ended since resolve_for_message: cleanup deleted its bytes
+                    continue
+                rec.state = REFERENCED
+                rec.referenced_at = now_iso()
+                if thread_id not in rec.thread_ids:
+                    rec.thread_ids.append(thread_id)
+                self.store.save(rec)
 
     def remove(self, attachment_id: Any, workspace_id: str) -> AttachmentRecord:
         rec = self.resolve(attachment_id, workspace_id)

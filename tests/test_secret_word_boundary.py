@@ -32,6 +32,8 @@ ORDINARY = [
     "https://example.com/flask-application-structure/", "ask-the-librarian", "risk-task-management",
     "desk-photo-20261209103000.png", "task-management-1796750000000.md", "task-261209-notes.md",
     "my_disk-20261209103000", "Risk-1234567.pdf", "helpdesk-ticket-123456789",
+    "http://host/v1//completions", "x = 1//denominator", "gsk_renderer_new", "gsk_render_node_unref(node)",
+    "Papaya29.harvest.csv", "See Himalaya29.summit.jpg.",
 ]
 
 
@@ -61,6 +63,15 @@ def test_the_digits_of_a_cut_key_are_redacted():
             assert redact(f"{before}sk-{cut}") == f"{before}[REDACTED]"
 
 
+@pytest.mark.parametrize("cut", [
+    "gsk_abcdefgh", "gsk_abcdefgh_new", "gsk_renderer", "gsk_rendererabc", "1//0gabcdef", "1//abcdefgh",
+    "1//completionsabc", "ya29.abcdefgh", "ya29.a0abcdef", "ya29.c.abcdefgh", "ya29.d.abcdefgh",
+])
+def test_a_cut_groq_or_google_key_is_redacted_after_any_text(cut):
+    for before in [*BEFORE, "Papa", "/v"]:
+        assert redact(f"{before}{cut} end") == f"{before}[REDACTED] end"
+
+
 @pytest.mark.parametrize("wrap", [str, lambda m: json.dumps({"error": m}),
                                   lambda m: json.dumps({"error": {"message": m}})])
 def test_a_provider_error_is_redacted_before_it_is_cut(wrap):
@@ -80,5 +91,7 @@ def test_a_long_run_of_words_does_not_stall():
     started = time.perf_counter()
     redact("ask-" * 50_000)
     redact("ask-the " * 50_000)
+    redact("gsk_renderer_" * 50_000)
+    redact("ya29." + "ya29.ab" * 50_000)
     redact(("task-12345678" + "-12345678" * 30 + "-x1x ") * 1_000)
     assert time.perf_counter() - started < 5

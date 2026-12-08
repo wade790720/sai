@@ -45,16 +45,23 @@ _WORDS_AFTER_LETTER = (
     + "(?:" + _words(r"\d{8}") + "|(?:" + _FILE_WORDS + ")" + _words(r"\d{5,14}") + ")"
 )
 
+# Ordinary text that starts like a Groq or Google key. A cut key can be all lowercase letters, so any
+# word will not do: only fixed words after gsk_ and 1//, and a file name after papaya29 or himalaya29, are spared.
+# The length limit keeps the scan linear.
+_GSK_NAMES = r"(?:renderer|render_node|transform|rounded_rect)_[a-z_]{1,60}(?![A-Za-z0-9_\-])"
+_AFTER_SLASHES = r"(?:completions|embeddings|responses|messages|denominator)(?![A-Za-z0-9_\-])"
+_FILE_NAME = r"(?<=apaya29\.|alaya29\.)[a-z]{6,20}\.[a-z]{2,4}(?!\.?[A-Za-z0-9_\-])"
+
 _SECRET_PATTERNS = [
     re.compile(r"sk-(?!" + _WORDS_AFTER_LETTER + r")[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-proj-[A-Za-z0-9_\-]{8,}"),
-    re.compile(r"gsk_[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"gsk_(?!" + _GSK_NAMES + r")[A-Za-z0-9_\-]{8,}"),
     re.compile(r"nvapi-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"tvly-[A-Za-z0-9_\-]{8,}"),
     # Google OAuth access / refresh tokens (LIVING-002B).
-    re.compile(r"ya29\.[A-Za-z0-9_\-.]{8,}"),
-    re.compile(r"1//[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"ya29\.(?!" + _FILE_NAME + r")[A-Za-z0-9_\-.]{8,}"),
+    re.compile(r"1//(?!" + _AFTER_SLASHES + r")[A-Za-z0-9_\-]{8,}"),
 ]
 
 _ANY_SECRET = re.compile("|".join(p.pattern for p in _SECRET_PATTERNS))

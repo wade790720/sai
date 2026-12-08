@@ -17,7 +17,7 @@ import pytest
 from PIL import Image
 
 from sai.attachments import LIMITS, AttachmentError, AttachmentService
-from sai.attachments.models import EXPIRED, REFERENCED, UPLOADED
+from sai.attachments.models import EXPIRED, REFERENCED, REMOVED, UPLOADED
 from tests.test_audit_corr_001 import _serve
 
 ORIGIN = "http://localhost:5173"
@@ -206,6 +206,21 @@ def test_32_unreferenced_expire_referenced_stay(tmp_path: Path) -> None:
     assert code_of(lambda: service.resolve(loose.attachment_id, "ws")) == "attachment_expired"
     service.lifecycle.run(now=time.time() + LIMITS.referenced_ttl_s + 60)
     assert service.store.records[used.attachment_id].state == EXPIRED
+
+
+@pytest.mark.parametrize("ended", [EXPIRED, REMOVED])
+def test_32b_an_attachment_that_ends_while_its_message_is_sent_stays_ended(tmp_path: Path, ended: str) -> None:
+    service = svc(tmp_path)
+    rec = up(service, b"sent too late", "a.txt")
+    records = service.resolve_for_message([rec.attachment_id], "ws")
+    if ended == EXPIRED:
+        service.lifecycle.run(now=time.time() + LIMITS.unreferenced_ttl_s + 60)
+    else:
+        service.remove(rec.attachment_id, "ws")
+    service.mark_referenced(records, "thr_1")
+    assert not service.store.blob_path(rec.sha256).exists()
+    assert AttachmentService(root=tmp_path / "att").store.records[rec.attachment_id].state == ended
+    assert code_of(lambda: service.resolve(rec.attachment_id, "ws")) == "attachment_expired"
 
 
 def test_33_quota_lru_and_pins(tmp_path: Path) -> None:
