@@ -90,9 +90,9 @@ def test_every_cited_source_gets_a_check():
     assert [c["source_id"] for c in got["checks"]] == ["source.a", "source.b"]
 
 
-def _conflict(sides) -> list:
+def _conflict(sides, **verdict) -> list:
     payload = {"logic": [{"text": "x", "source_ids": ["source.a"], "kind": "inferred"}], "stances": [],
-               "conflicts": [{"about": "opening hours", "sides": sides}]}
+               "conflicts": [{"about": "opening hours", "sides": sides, **(verdict or {"can_both_hold": False})}]}
     return essence.synthesize(Router(payload), [A, B, C])["conflicts"]
 
 
@@ -115,12 +115,22 @@ def test_a_declared_conflict_that_fails_a_check_is_unconfirmed():
     assert got[0]["sides"][1]["ok"] is False and got[0]["sides"][1]["reason"]
 
 
+@pytest.mark.parametrize("verdict, kept", [(False, 1), ("false", 1), (True, 0), ("true", 0), (None, 0), ("", 0)])
+def test_a_conflict_is_kept_only_when_the_model_says_both_cannot_hold(verdict, kept):
+    sides = [{"source_id": "source.a", "position": "It opens at 8 am.", "quote": "The clinic opens at 8 am"},
+             {"source_id": "source.b", "position": "Walk in.", "quote": "Patients walk in without booking"}]
+    assert len(_conflict(sides, can_both_hold=verdict)) == kept
+
+
 def test_malformed_conflicts_are_dropped_and_counted():
     payload = {"logic": [{"text": "x", "source_ids": ["source.a"], "kind": "inferred"}], "stances": [],
-               "conflicts": [{"sides": [{"source_id": "source.a", "position": "p", "quote": "The clinic opens"}]},
-                             {"sides": [{"source_id": "source.a", "position": "p", "quote": "q"},
+               "conflicts": [{"can_both_hold": False,
+                              "sides": [{"source_id": "source.a", "position": "p", "quote": "The clinic opens"}]},
+                             {"can_both_hold": False,
+                              "sides": [{"source_id": "source.a", "position": "p", "quote": "q"},
                                         {"source_id": "source.a", "position": "p2", "quote": "q"}]},
-                             {"sides": [{"source_id": "source.x", "position": "p", "quote": "q"},
+                             {"can_both_hold": False,
+                              "sides": [{"source_id": "source.x", "position": "p", "quote": "q"},
                                         {"source_id": "source.b", "position": "p", "quote": "q"}]},
                              "not a dict"]}
     result = essence.synthesize(Router(payload), [A, B])
@@ -205,3 +215,9 @@ def test_a_figure_in_a_source_title_is_a_name_not_a_claim():
     assert label("《創業的100道習題》說 37 次裡的運氣都無法控制。") == "INSUFFICIENT"
     assert label("《另一本200頁的書》說運氣無法控制。") == "INSUFFICIENT"
     assert label("《100》% 的運氣無法控制。") == "INSUFFICIENT"
+
+
+@pytest.mark.parametrize("summary", ["Both open early.", {"summary": "Both open early."}])
+def test_a_nested_summary_is_still_the_summary(summary):
+    payload = {"stances": [], "logic": [{"text": "x", "source_ids": ["source.a"], "kind": "inferred"}], "summary": summary}
+    assert essence.synthesize(Router(payload), [A])["summary"] == "Both open early."

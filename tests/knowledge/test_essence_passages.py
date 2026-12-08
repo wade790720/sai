@@ -167,7 +167,7 @@ def ask(tmp_path, quote, body, kind="stated"):
     side = {"position": "先算成本。", "quote": quote}
     reply = json.dumps({
         "logic": [{"text": "先算成本。", "source_ids": ["s0"], "kind": kind, "support": [{"source_id": "s0", "quote": quote}]}],
-        "stances": [], "conflicts": [{"about": "定價", "sides": [{"source_id": "s0", **side}, {"source_id": "s1", **side}]}]})
+        "stances": [], "conflicts": [{"about": "定價", "can_both_hold": False, "sides": [{"source_id": "s0", **side}, {"source_id": "s1", **side}]}]})
     router = _Router(272_000, replies=[reply])
     core = SimpleNamespace(workspace_id="w", knowledge=None, library=library, router=router)
     return essence.respond(core, body), router
