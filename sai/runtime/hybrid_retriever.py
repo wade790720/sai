@@ -5,9 +5,8 @@ With no embedding provider, no Library grant, a provider the privacy setting
 does not allow, an explicit selection, or a provider failure, `retrieve`
 returns exactly what the lexical retriever returns and sends nothing. A
 failure is quota_exhausted, missing_key, timeout, unreachable (Sai's own server
-on this computer does not answer, or it is starting), host_unreachable (a
-server on another host does not answer), not_installed (Sai's own server
-cannot run on this computer), or provider_error.
+on this computer does not answer: it is being installed, starting or stopped),
+host_unreachable (a server on another host does not answer), or provider_error.
 """
 
 from __future__ import annotations
@@ -48,8 +47,7 @@ PROVIDER_REST_SECONDS = 60
 log = logging.getLogger(__name__)
 
 
-VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable", "host_unreachable",
-                              "not_installed"})
+VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable", "host_unreachable"})
 
 _ERROR_REASON = {
     "QUOTA_EXHAUSTED": "quota_exhausted",
@@ -97,12 +95,14 @@ def passage(candidate: Any) -> str:
 
 class HybridRetriever:
     def __init__(self, lexical: KnowledgeRetriever, *, embedder: Any, index_root: Path,
-                 permit: Callable[[int], Optional[str]], service: Any = None) -> None:
+                 permit: Callable[[int], Optional[str]], service: Any = None,
+                 may_install: Callable[[], bool] = lambda: False) -> None:
         self.lexical = lexical
         self.embedder = embedder
         self.index_root = Path(index_root)
         self.permit = permit
         self.service = service
+        self.may_install = may_install
         self._indexes: dict[str, VectorIndex] = {}
         self._index_lock = threading.Lock()
         self._build_lock = threading.Lock()
@@ -151,12 +151,12 @@ class HybridRetriever:
 
     def fallback_notice(self) -> Optional[str]:
         """Why turns are on words until hybrid retrieval works again, or None."""
-        if self.service is not None:
-            if self.service.missing():
-                return "not_installed"
-            if self._fallback_reason == "not_installed":
-                self._fallback_reason = None
+        if self._fallback_reason == "unreachable" and self.service is not None and self.service.answers():
+            self._fallback_reason, self._resting_until = None, 0.0
         return self._fallback_reason
+
+    def consented(self) -> bool:
+        return self.permit(0) is None
 
     def status(self, workspace_id: str = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
         """What a build would send, and what is indexed now. Sends nothing."""
@@ -199,7 +199,7 @@ class HybridRetriever:
             self._resting_until = time.monotonic() + PROVIDER_REST_SECONDS
             reason = fallback_reason(exc)
             if self.service is not None and reason in ("unreachable", "provider_error"):
-                reason = self.service.ensure() or reason
+                reason = self.service.ensure(self.consented, self.may_install) or reason
             elif reason == "unreachable":
                 reason = "host_unreachable"
             self._fallback_reason = reason if reason in VISIBLE_FALLBACK else None

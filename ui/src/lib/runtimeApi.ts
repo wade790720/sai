@@ -330,6 +330,14 @@ export interface RetrievalGrant {
   used_tokens_est: number
 }
 
+/** How far Sai's own retrieval server on this computer is from answering. `log` is the file that says why it failed. */
+export interface RetrievalSetup {
+  state: 'absent' | 'installing' | 'downloading' | 'starting' | 'failed' | 'ready'
+  step?: 'check' | 'environment' | 'torch' | 'packages'
+  reason?: string
+  log?: string
+}
+
 /** What a semantic-retrieval grant would allow, and the state of the one the person gave (GET /v1/library/retrieval). */
 export interface LibraryRetrieval {
   purpose: string
@@ -339,9 +347,13 @@ export interface LibraryRetrieval {
   scope: { passages: number; chars: number }
   index: { rows: number; pending: number }
   grant: RetrievalGrant | null
-  /** quota_exhausted, missing_key, timeout, unreachable, host_unreachable or not_installed while hybrid retrieval is down. Null on a working hybrid grant. */
+  /** quota_exhausted, missing_key, timeout, unreachable or host_unreachable while hybrid retrieval is down. Null on a working hybrid grant. */
   fallback?: string | null
-  /** Why turns stay lexical although a grant was given (expired, spent, or the service changed); null otherwise. */
+  /** Names what an install on this computer downloads; the consent sends it back. Null for a server on another host. */
+  download?: string | null
+  /** Null with no grant and for a server on another host. */
+  setup?: RetrievalSetup | null
+  /** Why turns stay lexical although a grant was given (expired, spent, the service changed, or it needs a download that the consent did not name); null otherwise. */
   problem: string | null
 }
 
@@ -367,11 +379,15 @@ export function parseLibraryRetrieval(body: unknown): LibraryRetrieval {
 
 /** The consent is exactly what the preview showed; a 409 consent_mismatch means the service changed since. */
 export async function runtimeLibraryRetrievalGrant(preview: LibraryRetrieval): Promise<RetrievalGrant> {
-  const { purpose, provider, models, egress_host } = preview
+  const { purpose, provider, models, egress_host, download } = preview
   const body = await fetchJson<{ grant: RetrievalGrant }>('/v1/library/grants', {
-    method: 'POST', body: JSON.stringify({ consent: { purpose, provider, models, egress_host } }),
+    method: 'POST', body: JSON.stringify({ consent: { purpose, provider, models, egress_host, download } }),
   })
   return body.grant
+}
+
+export async function runtimeLibraryRetrievalRetry(): Promise<void> {
+  await fetchJson('/v1/library/retrieval/retry', { method: 'POST', body: '{}' })
 }
 
 export async function runtimeLibraryGrantRevoke(id: string): Promise<void> {

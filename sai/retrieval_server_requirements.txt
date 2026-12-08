@@ -1,6 +1,6 @@
 # The Python of sai/retrieval_server.py, never Sai's own. Versions measured on 2026-11-14 (SAI-426).
-# CPU: pip install -r sai/retrieval_server_requirements.txt
-# NVIDIA GPU: first pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+# sai/runtime/retrieval_install.py installs them: torch first, from PyTorch's cu124 or cpu index, then the rest.
+# A changed pin makes every computer ask for consent and install again.
 torch==2.6.0
 sentence-transformers==6.3.0
 transformers==5.20.2

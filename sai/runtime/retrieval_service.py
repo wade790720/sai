@@ -7,7 +7,8 @@ GET /health first: the same models answer or are loading, so it attaches (runtim
 server); something else answers, so it uses that and starts nothing; connection refused, so it
 starts the server. The server binds its port before it loads the models, so a second runtime sees
 it starting and starts no other. The child watches the PID of the runtime that started it and
-exits with it. Nothing is started for an engine on another host (its operator runs it).
+exits with it. With no Python for the server, the same call installs one first (retrieval_install).
+Nothing is started for an engine on another host (its operator runs it).
 """
 
 from __future__ import annotations
@@ -19,13 +20,15 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import httpx
 
 from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.models.secrets import load_dotenv_once
 from sai.paths import get_data_dir
+from sai.runtime import retrieval_install
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 SERVER = Path(__file__).resolve().parents[1] / "retrieval_server.py"
@@ -33,20 +36,24 @@ DEFAULT_PYTHON = Path(__file__).resolve().parents[2] / ".venv-retrieval" / (
     "Scripts/python.exe" if os.name == "nt" else "bin/python")
 #: A server that exits before it ever answered is started again at most once in this many seconds.
 RESPAWN_SECONDS = 60.0
-#: How long the first index build waits for the server: the first start downloads about 2.4 GB.
-READY_SECONDS = 1800.0
+#: How long the first index build waits for the server: the first time downloads about 5 GB, hours on a slow connection.
+READY_SECONDS = 6 * 3600.0
 #: At a start, a server log larger than this is moved to retrieval_server.log.1 (one old log is kept).
 LOG_BYTES = 5_000_000
 
 log = logging.getLogger(__name__)
 
 
-def python_path() -> Optional[Path]:
-    """SAI_RETRIEVAL_PYTHON (env, .env or .env.local), else .venv-retrieval in the repository."""
+def given_python() -> Optional[Path]:
+    """The Python that a person provides: SAI_RETRIEVAL_PYTHON (env, .env or .env.local), else .venv-retrieval in the repository."""
     load_dotenv_once()
     named = (os.environ.get("SAI_RETRIEVAL_PYTHON") or "").strip()
     path = Path(named) if named else DEFAULT_PYTHON
     return path if path.is_file() else None
+
+
+def python_path() -> Optional[Path]:
+    return given_python() or retrieval_install.installed_python()
 
 
 def server_command(engine: OpenAICompatibleEmbedding, python: Path) -> list[str]:
@@ -57,8 +64,8 @@ def server_command(engine: OpenAICompatibleEmbedding, python: Path) -> list[str]
 
 
 def probe(engine: OpenAICompatibleEmbedding) -> str:
-    """free (connection refused), starting (the same models are loading), ours (they answer), slow (no
-    answer within 3 s), or taken."""
+    """free (connection refused), downloading or starting (the same models download or load), ours (they
+    answer), slow (no answer within 3 s), or taken."""
     url = httpx.URL(engine.base_url).copy_with(path="/health", query=None)
     try:
         resp = httpx.get(url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False)  # loopback never goes through a proxy; a refused port costs ~2 s on Windows
@@ -72,7 +79,9 @@ def probe(engine: OpenAICompatibleEmbedding) -> str:
         return "taken"
     if models != {"embed": engine.embedding_model, "rerank": engine.rerank_model}:
         return "taken"
-    return "starting" if state == "loading" else "ours"
+    if state == "loading":
+        return "downloading" if body.get("downloading") else "starting"
+    return "ours"
 
 
 class RetrievalService:
@@ -80,16 +89,22 @@ class RetrievalService:
 
     def __init__(self, engine: OpenAICompatibleEmbedding) -> None:
         self.engine = engine
+        self.installer = retrieval_install.Installer()
+        #: Names what an install downloads. A grant records it when its consent text said so.
+        self.download = retrieval_install.pins_digest()
         self.child: Optional[subprocess.Popen] = None
+        self._log_from = 0
         self._spawned_at: Optional[float] = None
         self._stopped = False
         self._lock = threading.Lock()
 
-    def ensure(self) -> Optional[str]:
-        """Start the server when nothing answers at its port. None when it serves, when something
-        else answers there, or after stop(); unreachable while it starts; not_installed when no Python can run it."""
+    def ensure(self, wanted: Callable[[], bool] = lambda: True, may_install: Callable[[], bool] = lambda: True) -> Optional[str]:
+        """Start the server when nothing answers at its port, or install its Python when there is none. None when
+        it serves, when something else answers there, or after stop(); else unreachable (setup() says why).
+        `wanted` is asked under the lock that cancel() takes, so a withdrawn consent starts nothing.
+        `may_install` says whether that consent named the download."""
         with self._lock:
-            if self._stopped:
+            if self._stopped or not wanted():
                 return None
             state = probe(self.engine)
             alive = self.child is not None and self.child.poll() is None
@@ -101,28 +116,83 @@ class RetrievalService:
             if state == "taken":
                 log.info("retrieval server: something else answers at %s; using it, starting nothing", self.engine.base_url)
                 return None
-            if state == "starting" or alive:
+            if state in ("starting", "downloading") or alive:
                 return "unreachable"
             python = python_path()
             if python is None:
-                log.warning("retrieval server: not installed (no SAI_RETRIEVAL_PYTHON and no %s); turns stay lexical",
-                            DEFAULT_PYTHON)
-                return "not_installed"
+                if may_install():
+                    self.installer.start()
+                return "unreachable"
             if self._spawned_at is not None and time.monotonic() - self._spawned_at < RESPAWN_SECONDS:
                 return "unreachable"
             self._spawned_at = time.monotonic()
             self.child = self._spawn(python)
             return "unreachable"
 
-    def missing(self) -> bool:
-        """Nothing can serve here: no Python for the server, and nothing answers at its port."""
-        return python_path() is None and probe(self.engine) == "free"
+    def setup(self) -> dict[str, str]:
+        """How far the server is from answering: {state, step?, reason?, log?}. state is absent (no Python for it),
+        installing, downloading (the models), starting, failed, or ready (it answers, or starts when a turn needs it)."""
+        state = probe(self.engine)
+        if state in ("ours", "taken"):
+            return {"state": "ready"}
+        if state in ("starting", "downloading"):
+            return {"state": state}
+        if python_path() is None:
+            if self.installer.failure:
+                return {"state": "failed", "reason": self.installer.failure, "log": str(retrieval_install.home() / "install.log")}
+            step = self.installer.step()
+            return {"state": "installing", "step": step} if step else {"state": "absent"}
+        if self.child is not None and self.child.poll() is None:
+            return {"state": "starting"}
+        if self._crashed():
+            path = get_data_dir() / "logs" / "retrieval_server.log"
+            try:
+                with open(path, "rb") as out:
+                    out.seek(self._log_from)
+                    said = out.read().decode("utf-8", "replace")
+            except OSError:
+                said = ""
+            return {"state": "failed", "reason": retrieval_install.reason_in(said), "log": str(path)}
+        return {"state": "ready"}
 
-    def ready(self, timeout: float = READY_SECONDS) -> None:
-        """ensure(), then wait while the server starts (its models load, or download on the first start)."""
+    def answers(self) -> bool:
+        return probe(self.engine) == "ours"
+
+    def _crashed(self) -> bool:
+        """The last start ended before the server ever answered, and not because another runtime's server has the port."""
+        return (self._spawned_at is not None and (self.child is None or self.child.poll() is not None)
+                and probe(self.engine) == "free")
+
+    def ready(self, timeout: float = READY_SECONDS, wanted: Callable[[], bool] = lambda: True,
+              may_install: Callable[[], bool] = lambda: True) -> bool:
+        """ensure(), then wait while its Python installs and its models download and load. False when that failed
+        or needs a consent that names the download."""
         deadline = time.monotonic() + timeout
-        while self.ensure() == "unreachable" and time.monotonic() < deadline:
+        while self.ensure(wanted, may_install) == "unreachable":
+            if time.monotonic() > deadline or self.installer.failure or self._crashed():
+                return False
+            if not may_install() and self.setup()["state"] == "absent":
+                return False
             time.sleep(1)
+        return not self._stopped and wanted()
+
+    def retry(self) -> None:
+        """Forget the last failure, so the next ensure() tries again at once. After a crash that a damaged
+        environment or another graphics card can explain, it checks the Python that Sai installed first."""
+        with self._lock:
+            self.installer.failure = None
+            if self._crashed():
+                if given_python() is None and self.setup().get("reason") in ("stopped", "gpu"):
+                    retrieval_install.doubt()
+                self._spawned_at = None
+
+    def cancel(self) -> None:
+        """The consent is withdrawn: end an install, a model download or a start. A server that answers stays."""
+        with self._lock:
+            self.installer.cancel()
+            if self.child is not None and self.child.poll() is None and probe(self.engine) != "ours":
+                self._end(self.child)
+                self._spawned_at = None
 
     def _spawn(self, python: Path) -> Optional[subprocess.Popen]:
         logs = get_data_dir() / "logs"
@@ -135,6 +205,7 @@ class RetrievalService:
             pass  # no log yet, or another process still holds it open: keep appending
         try:
             with open(path, "ab") as out:
+                self._log_from = out.tell()
                 child = subprocess.Popen(
                     [*server_command(self.engine, python), "--parent-pid", str(os.getpid())], stdin=subprocess.DEVNULL,
                     stdout=out, stderr=subprocess.STDOUT,
@@ -148,9 +219,12 @@ class RetrievalService:
     def stop(self) -> None:
         with self._lock:
             self._stopped = True
-            child = self.child
-        if child is None or child.poll() is not None:
-            return
+            self.installer.cancel()
+            if self.child is not None and self.child.poll() is None:
+                self._end(self.child)
+
+    @staticmethod
+    def _end(child: subprocess.Popen) -> None:
         child.terminate()  # the server keeps nothing; on Windows the venv launcher's job takes its child along
         try:
             child.wait(timeout=5)
@@ -165,9 +239,21 @@ def local(engine: Any) -> Optional[RetrievalService]:
     return RetrievalService(engine) if base_url and httpx.URL(base_url).host in LOOPBACK else None
 
 
-def on_boot(retriever: Any) -> Optional[RetrievalService]:
-    """The runtime's service, started in the background only when this SAI_ROOT holds a usable retrieval grant."""
+def prepare(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
+    """In the background: make the server answer (install, download, start), then embed what the index lacks."""
     service = getattr(retriever, "service", None)
-    if service is not None and retriever.permit(0) is None:
-        threading.Thread(target=service.ready, name="retrieval-server", daemon=True).start()
+
+    def run() -> None:
+        if service is None or service.ready(wanted=retriever.consented, may_install=retriever.may_install):
+            retriever.build(workspace_id)
+
+    threading.Thread(target=run, name="retrieval-server", daemon=True).start()
+
+
+def on_boot(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> Optional[RetrievalService]:
+    """The runtime's service, prepared only when this SAI_ROOT holds a usable retrieval grant. It also finishes a
+    setup that the last shutdown cut short."""
+    service = getattr(retriever, "service", None)
+    if service is not None and retriever.consented():
+        prepare(retriever, workspace_id)
     return service

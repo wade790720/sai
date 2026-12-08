@@ -457,7 +457,7 @@ class SaiCore:
             self.assembler.hybrid_retriever = self.library_jobs.retrieval = HybridRetriever(
                 self.assembler.knowledge_retriever, embedder=engine,
                 index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit,
-                service=retrieval_service.local(engine))
+                service=retrieval_service.local(engine), may_install=self.library_jobs.retrieval_may_install)
         self.assembler.retrieval_budget = self._retrieval_budget
         self.research_service = ResearchService(self)
         from sai.knowledge.auto_growth import AutoGrowth

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  RuntimeHttpError, runtimeLibraryGrantRevoke, runtimeLibraryRetrieval, runtimeLibraryRetrievalGrant, type LibraryRetrieval,
+  RuntimeHttpError, runtimeLibraryGrantRevoke, runtimeLibraryRetrieval, runtimeLibraryRetrievalGrant, runtimeLibraryRetrievalRetry, type LibraryRetrieval,
 } from '../../../lib/runtimeApi'
 import { asRetrievalFallback } from '../../../lib/retrievalFallback'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
+import { Spinner } from '../../../components/Spinner'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
-const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed']
+const FAILURES = ['disk_full', 'no_network', 'python', 'vc_redist', 'gpu']
+const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'download']
 
 /**
  * 用語意找資料: the consent for hybrid retrieval. Everything shown (service, host, models, counts) comes from
@@ -33,7 +35,10 @@ export function RetrievalConsent() {
 
   const preview = view !== null && typeof view === 'object' ? view : null
   const on = preview !== null && preview.grant !== null && preview.problem === null
-  const pending = on ? preview.index.pending : 0
+  const setup = on && preview.setup ? preview.setup : null
+  const failed = setup?.state === 'failed'
+  const settling = setup !== null && !failed && setup.state !== 'ready'
+  const pending = on && !settling && !failed ? preview.index.pending : 0
   const lastPending = useRef<number | null>(null)
   const idlePolls = useRef(0)
   const [stalled, setStalled] = useState(false)
@@ -45,12 +50,12 @@ export function RetrievalConsent() {
     }
     lastPending.current = pending
   }, [pending, preview])
-  const building = pending > 0 && !stalled
+  const polling = settling || (pending > 0 && !stalled)
   useEffect(() => {
-    if (!building) return
+    if (!polling) return
     const id = window.setInterval(() => void load(), 4000)
     return () => window.clearInterval(id)
-  }, [building, load])
+  }, [polling, load])
 
   const turnOn = async () => {
     if (!preview) return
@@ -58,6 +63,10 @@ export function RetrievalConsent() {
     try { await runtimeLibraryRetrievalGrant(preview); setAgree(false); await load() } catch (err) {
       if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); setAgree(false); await load() } else setNote('failed')
     } finally { setBusy(false) }
+  }
+  const retry = async () => {
+    setBusy(true); setNote(null)
+    try { await runtimeLibraryRetrievalRetry(); await load() } catch { setNote('failed') } finally { setBusy(false) }
   }
   const turnOff = async () => {
     if (!preview?.grant) return
@@ -68,7 +77,9 @@ export function RetrievalConsent() {
   const n = (value: number) => value.toLocaleString(i18n.language)
   const grant = preview?.grant ?? null
   const problem = preview?.problem ? (PROBLEMS.includes(preview.problem) ? preview.problem : 'other') : null
-  const fallback = asRetrievalFallback(preview?.fallback)
+  const reason = asRetrievalFallback(preview?.fallback)
+  const fallback = reason === 'unreachable' && (settling || failed || problem === 'download') ? null : reason
+  const phase = setup?.state === 'installing' ? setup.step ?? 'environment' : setup?.state === 'downloading' ? 'models' : 'starting'
   const state = on ? 'on' : preview ? (problem ? 'lapsed' : 'off') : String(view)
 
   return (
@@ -86,7 +97,15 @@ export function RetrievalConsent() {
           })}
         </p>
         <p>{t('library.retrieval.notSent')}</p>
+        {!on && LOOPBACK.includes(preview.egress_host) && <p data-testid="v85-retrieval-download">{t('library.retrieval.download')}</p>}
         <p data-testid="v85-retrieval-index">{t('library.retrieval.index', { rows: n(preview.index.rows), pending: n(preview.index.pending) })}</p>
+        {settling && <p role="status" data-testid="v85-retrieval-setup" data-phase={phase}>
+          <span aria-hidden="true"><Spinner size="sm" label="" /></span> {t(`library.retrieval.setup.${phase}`)}{phase !== 'starting' && <><br />{t('library.retrieval.setup.meanwhile')}</>}</p>}
+        {failed && <>
+          <p className="lerr" role="alert" data-testid="v85-retrieval-setup-failed" data-reason={setup.reason}>
+            {t(`library.retrieval.setupFailed.${FAILURES.includes(setup.reason ?? '') ? setup.reason : 'stopped'}`)}{setup.log && <><br />{t('library.retrieval.setupFailed.log', { path: setup.log })}</>}</p>
+          <div className="opts"><Button variant="primary" data-testid="v85-retrieval-setup-retry" disabled={busy} onClick={() => void retry()}>{t('library.retrieval.retry')}</Button></div>
+        </>}
         {fallback && <p className="lerr" role="status" data-testid="v85-retrieval-fallback" data-reason={fallback}>{t(`library.retrieval.fallback.${fallback}`)}</p>}
         {problem && <p className="lerr" role="alert" data-testid="v85-retrieval-problem" data-problem={preview.problem}>{t(`library.retrieval.problem.${problem}`, { provider: preview.provider })}</p>}
         {on && grant && <>
@@ -97,7 +116,7 @@ export function RetrievalConsent() {
         </>}
         {grant && <div className="opts"><Button data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</Button></div>}
       </>}
-      {!on && fallback !== 'not_installed' && (preview || view === 'missing') && <>
+      {!on && (preview || view === 'missing') && <>
         <label className="tg"><Checkbox data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
           onChange={(on) => { setAgree(on); setNote(null) }} /> {t('library.retrieval.agree')}</label>
         <div className="opts"><Button variant="primary" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>

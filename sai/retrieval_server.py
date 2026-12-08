@@ -3,7 +3,7 @@
     <retrieval python> -I sai/retrieval_server.py --port 8091 \
         --embed-model Qwen/Qwen3-Embedding-0.6B --rerank-model Qwen/Qwen3-Reranker-0.6B
 
-  GET  /health          {models {embed, rerank}, state loading|ready, device, dim (once ready)}
+  GET  /health          {models {embed, rerank}, state loading|ready, downloading (while loading), device, dim (once ready)}
   POST /v1/embeddings   {model, input, dimensions?}
   POST /v1/reranks      {model, query, documents, top_n?}
 
@@ -26,6 +26,11 @@ import traceback
 from typing import Any
 
 
+#: Twenty Chinese passages of 1,200 characters in the library's default batch of 32 overflow an 8 GB card and take minutes;
+#: in fours they take 4 s and 3.2 GB.
+BATCH = 4
+
+
 def as_probability(score: float) -> float:
     score = float(score)
     if 0.0 <= score <= 1.0:
@@ -35,6 +40,35 @@ def as_probability(score: float) -> float:
 
 def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
     return [v[:dim] + [0.0] * (dim - len(v)) for v in vectors]
+
+
+def load_models(embed: str, rerank: str, device: str | None, downloading: threading.Event) -> dict[str, Any]:
+    """Both models, after one embedding and one ranking worked: a card that torch has no kernels for loads them and fails later."""
+    import torch
+    from sentence_transformers import CrossEncoder, SentenceTransformer
+
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    # The weights are bfloat16, which most desktop CPUs emulate: float32 ranked 3 to 5 times faster on an i9-12900KF.
+    options = {"device": device, **({"model_kwargs": {"dtype": torch.float32}} if device == "cpu" else {})}
+
+    def load(kind: Any, name: str) -> Any:
+        try:
+            return kind(name, local_files_only=True, **options)
+        except torch.OutOfMemoryError:
+            raise
+        except Exception:
+            pass  # not only OSError: a download cut short can leave a snapshot that fails in other ways
+        print(f"downloading {name} into the Hugging Face cache (first start)", flush=True)
+        downloading.set()
+        model = kind(name, **options)
+        downloading.clear()
+        return model
+
+    embedder, reranker = load(SentenceTransformer, embed), load(CrossEncoder, rerank)
+    embedder.encode(["熱堆肥"], batch_size=BATCH, normalize_embeddings=True)
+    reranker.predict([["熱堆肥", "堆肥每三天翻一次。"]], batch_size=BATCH)
+    return {"embedder": embedder, "reranker": reranker, "device": device, "dim": int(embedder.get_embedding_dimension())}
 
 
 def _exit_with(parent: int) -> None:
@@ -78,26 +112,13 @@ def main() -> None:
     from pydantic import BaseModel
 
     ready: dict[str, Any] = {}
+    downloading = threading.Event()
 
-    def load_models() -> None:
+    def prepare() -> None:
         try:
-            import torch
-            from sentence_transformers import CrossEncoder, SentenceTransformer
-
-            device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-
-            def load(kind: Any, name: str) -> Any:
-                try:
-                    return kind(name, device=device, local_files_only=True)
-                except OSError:
-                    print(f"downloading {name} into the Hugging Face cache (first start)", flush=True)
-                    return kind(name, device=device)
-
             started = time.perf_counter()
-            embedder, reranker = load(SentenceTransformer, args.embed_model), load(CrossEncoder, args.rerank_model)
-            ready.update(embedder=embedder, reranker=reranker, device=device,
-                         dim=int(embedder.get_embedding_dimension()))
-            print(f"models ready on {device} in {time.perf_counter() - started:.1f}s", flush=True)
+            ready.update(load_models(args.embed_model, args.rerank_model, args.device, downloading))
+            print(f"models ready on {ready['device']} in {time.perf_counter() - started:.1f}s", flush=True)
         except BaseException:
             traceback.print_exc()
             os._exit(1)
@@ -125,7 +146,7 @@ def main() -> None:
     def health() -> dict[str, Any]:
         named = {"models": {"embed": args.embed_model, "rerank": args.rerank_model}}
         if not ready:
-            return {**named, "state": "loading"}
+            return {**named, "state": "loading", "downloading": downloading.is_set()}
         return {**named, "state": "ready", "device": ready["device"], "dim": ready["dim"]}
 
     @app.post("/v1/embeddings")
@@ -134,7 +155,7 @@ def main() -> None:
         if not texts:
             raise HTTPException(400, "empty input")
         loaded = models()
-        vectors = fit_dim(loaded["embedder"].encode(texts, normalize_embeddings=True).tolist(), req.dimensions or loaded["dim"])
+        vectors = fit_dim(loaded["embedder"].encode(texts, batch_size=BATCH, normalize_embeddings=True).tolist(), req.dimensions or loaded["dim"])
         data = [{"object": "embedding", "index": i, "embedding": v} for i, v in enumerate(vectors)]
         tokens = sum(max(1, len(t) // 2) for t in texts)
         return {"object": "list", "data": data, "model": req.model, "usage": {"total_tokens": tokens}}
@@ -144,14 +165,14 @@ def main() -> None:
         reranker = models()["reranker"]
         if not req.documents:
             return {"results": [], "usage": {"total_tokens": 0}}
-        raw = reranker.predict([[req.query, d] for d in req.documents])
+        raw = reranker.predict([[req.query, d] for d in req.documents], batch_size=BATCH)
         scored = sorted(((i, as_probability(s)) for i, s in enumerate(raw)), key=lambda x: -x[1])
         top_n = req.top_n if req.top_n is not None else len(scored)
         results = [{"index": i, "relevance_score": s} for i, s in scored[:top_n]]
         tokens = max(1, len(req.query) // 2) + sum(max(1, len(d) // 2) for d in req.documents)
         return {"results": results, "usage": {"total_tokens": tokens}}
 
-    threading.Thread(target=load_models, name="load-models", daemon=True).start()
+    threading.Thread(target=prepare, name="load-models", daemon=True).start()
     uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
 
 

@@ -913,6 +913,11 @@ class Bench:
             now = view["index"]["pending"]
             if not now:
                 break
+            if view["problem"] == "download":
+                raise RuntimeError("the retrieval server has no Python, and this run installs none: set SAI_RETRIEVAL_PYTHON to one that has "
+                                   "sai/retrieval_server_requirements.txt, or start scripts/run_local_retrieval.py first")
+            if (view.get("setup") or {}).get("state") == "failed":
+                raise RuntimeError(f"the retrieval server failed: {view['setup']}")
             if now != pending:
                 pending, since = now, time.monotonic()
             elif time.monotonic() - since > 120:

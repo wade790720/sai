@@ -1360,6 +1360,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if kind == "retrieval":
             if method == "GET" and not ident:
                 self._json(200, {"ok": True, **jobs.retrieval_preview()})
+            elif method == "POST" and ident == "retry" and not action and getattr(jobs.retrieval, "service", None) is not None:
+                if not jobs.retrieval.consented():
+                    self._json(409, {"ok": False, "error": "no_grant"})
+                    return
+                jobs.retrieval.service.retry()
+                retrieval_service.prepare(jobs.retrieval, core.workspace_id)
+                self._json(202, {"ok": True})
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
         elif kind == "grants":
@@ -1379,15 +1386,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     return
                 grant = jobs.grant(consent=data.get("consent"), **options)
                 if grant["purpose"] == "library_retrieval":
-                    def first_build() -> None:
-                        if getattr(jobs.retrieval, "service", None) is not None:
-                            jobs.retrieval.service.ready()
-                        jobs.retrieval.build(core.workspace_id)
-
-                    threading.Thread(target=first_build, daemon=True).start()
+                    if getattr(jobs.retrieval, "service", None) is not None:
+                        jobs.retrieval.service.retry()
+                    retrieval_service.prepare(jobs.retrieval, core.workspace_id)
                 self._json(201, {"ok": True, "grant": grant})
             elif method == "POST" and ident and action == "revoke":
-                self._json(200, {"ok": True, "grant": jobs.revoke(ident)})
+                grant = jobs.revoke(ident)
+                if grant["purpose"] == "library_retrieval" and getattr(jobs.retrieval, "service", None) is not None \
+                        and not jobs.retrieval.consented():
+                    jobs.retrieval.service.cancel()
+                self._json(200, {"ok": True, "grant": grant})
             elif method == "GET" and ident and not action:
                 grant = jobs.get_grant(ident)
                 self._json(200 if grant else 404, {"ok": bool(grant), "grant": grant} if grant else
@@ -3848,7 +3856,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
     if _CORE.router.config.get("startup_check", True) is not False:
         _model_sweep(_CORE.router).start()
-    retrieval = retrieval_service.on_boot(getattr(_CORE.assembler, "hybrid_retriever", None))
+    retrieval = retrieval_service.on_boot(getattr(_CORE.assembler, "hybrid_retriever", None), _CORE.workspace_id)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
