@@ -446,8 +446,6 @@ class SaiCore:
             "reorganise",
             job["state"] == "SUCCEEDED" or (job["state"] == "PARTIAL" and job.get("reason") == "batches_failed"),
             job["id"], {"view": "reorg"})
-        from sai.knowledge.domain_report import DomainReports
-
         from sai.models import embedding
 
         # ADR-108: lexical plus embedding candidates, reranked, under a Library grant. The lexical
@@ -461,8 +459,6 @@ class SaiCore:
                 index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit,
                 service=retrieval_service.local(engine))
         self.assembler.retrieval_budget = self._retrieval_budget
-        self.domain_reports = DomainReports(self, self.library_jobs)
-        self.library_jobs.domain_reports = self.domain_reports
         self.research_service = ResearchService(self)
         from sai.knowledge.auto_growth import AutoGrowth
 

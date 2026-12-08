@@ -6,7 +6,7 @@
   "spec_version": "0.47",
   "area": "runtime",
   "context": "ADR-073 planned Jev for model choice and ADR-096 ranked Domain report models with Jev. On 2026-11-10 the Owner reviewed both. The capability Sai picks names a kind of work, not a difficulty. GENERAL and REASONING share one provider order, so a wrong pick almost never changes the model. Part of the R-001 and SAI-319 routing accuracy scored Jev against labels written from Jev's own definitions. The provider order the person sets in Settings (ADR-102) is the decision. The Domain report ranking ran once, added little, and the routing order already worked without it.",
-  "decision": "(1) A chat turn sends nothing to Jev. The model_route shadow (ReflexShadow.model_route, ROUTE_LABELS, its gate condition, its replay set and report) is deleted. (2) A Domain report takes its two providers from the routing order: the first model, then the first model of another house. rank_models has no Jev argument and no cache; preview ranking.method is ROUTING_ORDER. (3) Rows with reflex_type model_route in an existing data/reflex/shadow.jsonl, or in a replay folder, still load and are skipped. They are never rewritten. A model_rank.json left by the old ranking is no longer read. (4) Kept: the evidence shadow and formal evidence (ADR-121), the domain_placement shadow, Domain name checks (name_verdict) and the jev_shadow switch, which now sends only research claims and quotes.",
+  "decision": "(1) A chat turn sends nothing to Jev. The model_route shadow (ReflexShadow.model_route, ROUTE_LABELS, its gate condition, its replay set and report) is deleted. (2) Deleted with the Domain report (SAI-513). rank_models has no Jev argument and no cache; preview ranking.method is ROUTING_ORDER. (3) Rows with reflex_type model_route in an existing data/reflex/shadow.jsonl, or in a replay folder, still load and are skipped. They are never rewritten. A model_rank.json left by the old ranking is no longer read. (4) Kept: the evidence shadow and formal evidence (ADR-121), the domain_placement shadow, Domain name checks (name_verdict) and the jev_shadow switch, which now sends only research claims and quotes.",
   "consequences": [
     "SPEC 0.47: reflex_shadow drops model_route",
     "Settings copy for the Jev switch no longer says your message is sent",
@@ -26,5 +26,12 @@
     "ADR-104 points 1 and 2 (Jev sorts requests)",
     "ADR-121 point 7 (model choice as a later Jev step)"
   ],
-  "acceptance_note": "Owner decision, 2026-11-10, after SAI-314 part two: Jev choosing the model is not worth building; delete both uses; models always follow the person's provider order."
+  "acceptance_note": "Owner decision, 2026-11-10, after SAI-314 part two: Jev choosing the model is not worth building; delete both uses; models always follow the person's provider order.",
+  "amended": [
+    {
+      "on": "2026-12-08",
+      "by": "SAI-513",
+      "change": "The Domain report is deleted (the Owner cancelled SAI-279 on 2026-12-08). Point (2) no longer applies."
+    }
+  ]
 }

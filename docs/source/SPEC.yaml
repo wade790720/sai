@@ -81,7 +81,6 @@ sections:
 - spec/essence_evidence.yaml
 - spec/claims.yaml
 - spec/library_jobs.yaml
-- spec/domain_report.yaml
 - spec/refined_documents.yaml
 - spec/docs_layout.yaml
 - spec/about_you.yaml
@@ -97,3 +96,4 @@ retired:
 - {"key": "memory", "title": "The list of memory types: working, episodic, semantic, procedural, personal model", "retired_on": "2026-11-01", "replaced_by": "nothing"}
 - {"key": "topics", "title": "Topic registry (topics.jsonl)", "retired_on": "2026-11-13", "replaced_by": "ADR-126 regions; claims derive region_ids (SPEC claims)"}
 - {"key": "sandbox", "title": "Sandbox runtime (removed)", "retired_on": "2026-11-16", "replaced_by": "ADR-127 (SAI-449)"}
+- {"key": "domain_report", "title": "Domain research report", "retired_on": "2026-12-08", "replaced_by": "nothing; deleted with SAI-513"}
