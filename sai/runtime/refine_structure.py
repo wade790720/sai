@@ -3,7 +3,8 @@
 Counts come from the stored segments (what Sai keeps), not from the original file:
 
 - headings: segments carry the nearest markdown heading in `heading`; the level (# count) is not stored.
-  A heading counts once per change of `heading` along the segment order.
+  A heading counts once per change of `heading` along the segment order. The headings the HTML import writes
+  over script data are not the author's chapters and do not count.
 - list items, lists and tables: the list and table runs of `run_spans`, the same runs the as-is draft is cut
   into. Lines inside a code fence count as nothing. A list that ends a segment goes on in the next segment under
   the same heading when that segment opens with an item that would join it (a loose list).
@@ -18,6 +19,8 @@ from __future__ import annotations
 import re
 from itertools import groupby
 from typing import Any
+
+from sai.connectors.web.script_data import page_heading
 
 LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")
 CODE_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")  # CommonMark: a backtick fence's info string holds no backtick
@@ -54,7 +57,7 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
         if not (heading and text == heading):
             body += len(text)
         if heading and heading != last_heading:
-            headings += 1
+            headings += page_heading(str(heading)) == str(heading)
             open_list = None
         last_heading = heading
         lines = text.split("\n")

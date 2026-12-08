@@ -1521,28 +1521,37 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
                 library = getattr(core, "library", None)
                 if library is not None:
-                    for run_id in leaving:
-                        library.withdraw(f"source.ingest.{run_id}", reason="reclassified_personal")
+                    ids = [sid for run_id in leaving for sid in library.document_ids(f"source.ingest.{run_id}")]
+                    for sid in ids:
+                        library.withdraw(sid, reason="reclassified_personal")
+                    leaving = [sid.removeprefix("source.ingest.") for sid in ids]
                 if leaving:
                     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
-                    for run_id in leaving:
-                        archive_promoted_bundle(
-                            run_id, destination_scope=scope, workspace_root=core.knowledge.root
-                        )
-                    core.knowledge.reload()
+                    with _PROMOTE_LOCK:
+                        for run_id in leaving:
+                            archive_promoted_bundle(
+                                run_id, destination_scope=scope, workspace_root=core.knowledge.root
+                            )
+                        core.knowledge.reload()
                 self._json(200, {"ok": True, "collection": view})
+            elif len(parts) == 2 and parts[1] == "reread":
+                self._json(200, {"ok": True, **core.collections.reread(parts[0], core.workspace_id)})
             elif len(parts) == 2 and parts[1] == "release":
                 current = core.collections.get(parts[0], core.workspace_id)
                 if current["status"] == "OPEN":
                     core.collections.inventory(parts[0], core.workspace_id)
-                targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
-                # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names.
-                self._json(200, {"ok": True, **_imported(core, parts[0], targets, data.get("grant_id"))})
+                with core.collections.release_lock(parts[0]):
+                    targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
+                    # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names.
+                    out = _imported(core, parts[0], targets, data.get("grant_id"))
+                self._json(200, {"ok": True, **out})
             elif len(parts) == 2 and parts[1] == "activate":
                 folder = data.get("folder")
-                targets = core.collections.activation_targets(parts[0], core.workspace_id,
-                                                              None if folder is None else str(folder))
-                self._json(200, {"ok": True, **_imported(core, parts[0], targets, data.get("grant_id"))})
+                with core.collections.release_lock(parts[0]):
+                    targets = core.collections.activation_targets(parts[0], core.workspace_id,
+                                                                  None if folder is None else str(folder))
+                    out = _imported(core, parts[0], targets, data.get("grant_id"))
+                self._json(200, {"ok": True, **out})
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
         except CollectionError as exc:
@@ -3245,13 +3254,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
                 return
             try:
-                bundle = promote_bundle(
-                    run_id, destination_scope=scope, workspace_root=core.knowledge.root
-                )
+                bundle = _promote(core, run_id, scope)
             except WorkspaceKnowledgeError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
-            core.knowledge.reload()
+            with _PROMOTE_LOCK:
+                core.knowledge.reload()
 
             # LIVING-003 §29: activation is the governance gate. Growth runs after it, only under an Owner
             # grant (LIB-ACTIVATE-GROWTH-GRANT-001), and a growth failure never reports the activation as failed.
@@ -3807,6 +3815,22 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: A
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+#: Two promotes of one run at the same time can leave neither file in place. A reload holds the files open, and
+#: Windows then refuses to archive them.
+_PROMOTE_LOCK = threading.Lock()
+
+
+def _promote(core: Any, run_id: str, scope: KnowledgeScope) -> Any:
+    """Promote one staged run. A re-read source then takes the place of its older text in Knowledge."""
+    with _PROMOTE_LOCK:
+        bundle = promote_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+        if scope.id == core.workspace_id and any(s.metadata.get("reread") for s in bundle.sources):
+            for old in core.library.replaced_ids(f"source.ingest.{run_id}"):
+                archive_promoted_bundle(old.removeprefix("source.ingest."), destination_scope=scope,
+                                        workspace_root=core.knowledge.root)
+        return bundle
+
+
 def _shelve_activated(core: Any, bundle: Any) -> None:
     library = getattr(core, "library", None)
     if library is None or bundle is None:
@@ -3833,11 +3857,11 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     targets = [i for i in targets if not is_low_quality(i.get("text_quality"))]
     for item in targets:
         try:
-            bundles.append((item["run_id"], promote_bundle(item["run_id"], destination_scope=scope,
-                                                           workspace_root=core.knowledge.root)))
+            bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
         except WorkspaceKnowledgeError as exc:
             failed.append({"path": item["path"], "error": str(exc)})
-    core.knowledge.reload()
+    with _PROMOTE_LOCK:
+        core.knowledge.reload()
     grown = []
     for run_id, bundle in bundles:
         growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=grant_id)

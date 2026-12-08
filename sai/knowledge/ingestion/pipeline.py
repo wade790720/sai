@@ -231,6 +231,7 @@ def run_ingestion(
             "source_type": source_type.value,
             "fixture": bool(request.metadata.get("fixture")),
             **({"images": loaded.images} if loaded.images else {}),
+            **({"unread_chars": loaded.unread_chars} if loaded.unread_chars else {}),
             # INGEST-CLEAN-001: a garbled source is flagged for the Library, not activated in bulk.
             "text_quality": {"low_quality": run.text_quality["low_quality"], "flags": run.text_quality["flags"]},
             **{k: v for k, v in request.metadata.items() if k != "fixture"},

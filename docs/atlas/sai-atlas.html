@@ -756,7 +756,7 @@ nav.querySelectorAll('[data-an-group]').forEach(b=>b.addEventListener('click',()
 
 <section class="library-box" id="pg-six"><h2>Library 六項能力</h2>
 <div class="pg-scroll"><table class="pg-table"><thead><tr><th>能力</th><th>repo 現況</th><th>狀態</th><th>缺口</th></tr></thead><tbody>
-<tr><td>1. Import 匯入</td><td>檔案：.txt、.md、.html、.pdf。另有網頁、YouTube、Notion、Google Drive、摘錄、圖片附件。原檔以 sha256 內容定址保存。</td><td><span class="pg-s ok">已完成</span></td><td>掃描版 PDF 會被拒絕（需要 OCR）。匯入不是非同步。</td></tr>
+<tr><td>1. Import 匯入</td><td>檔案：.txt、.md、.html、.pdf。另有網頁、YouTube、Notion、Google Drive、摘錄、圖片附件。HTML 檔也讀寫在程式資料裡的文字。原檔以 sha256 內容定址保存。</td><td><span class="pg-s ok">已完成</span></td><td>掃描版 PDF 會被拒絕（需要 OCR）。匯入不是非同步。</td></tr>
 <tr><td>2. Organize 整理</td><td>自動上架到領域、主題、來源三層。Sai 提重整建議，Owner 同意後才執行。Owner 可以改架、改名。</td><td><span class="pg-s part">部分</span></td><td>Owner 驗收未過。領域分類 91.5% 正確；已啟用來源的成長 0／98。</td></tr>
 <tr><td>3. Understand 理解</td><td>本質萃取：每句邏輯標「有引文」「推論」或「證據不足」。有支持度檢查。選段長度依模型容量決定（SAI-519）。</td><td><span class="pg-s part">部分</span></td><td>只做引文比對，不是查證。還沒用真模型量引文比例。</td></tr>
 <tr><td>4. Retrieve 檢索</td><td>每一題都查。有檢索同意時用混合檢索（embedding ＋ rerank），沒有時用詞彙比對。</td><td><span class="pg-s part">部分</span></td><td>介面沒有同意畫面，所以現在都用詞彙比對。</td></tr>

@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Optional
 
+from sai.connectors.web.script_data import page_heading
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
@@ -153,6 +154,7 @@ def _score(
 ) -> tuple[float, bool]:
     """Return (score, relevant). Stopwords leave the scoring tokens only
     (LIVING-004R); stored text, quotes and ids keep them."""
+    candidate_title = page_heading(candidate_title)
     cand_tokens = _retrieval_tokens(f"{candidate_title} {candidate_text}")
     matched = request_tokens & cand_tokens
     score = float(len(matched))
@@ -207,8 +209,9 @@ def _group_short(run: list[Ranked]) -> list[list[Ranked]]:
 def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
     """Lexical matches as prompt passages, best first. Neighbouring segments
     under one heading are joined while they are short, and rank as their best
-    one. Explicit selections, alias-only matches, text without a heading and
-    Knowledge objects stay as they are."""
+    one. Records of a page's script data stay apart by a blank line. Explicit
+    selections, alias-only matches, text without a heading and Knowledge objects
+    stay as they are."""
     request_tokens = expand_tokens(_retrieval_tokens(request_text or ""), request_text or "")
     order = {id(r): i for i, r in enumerate(ranked)}
     keyed, segments = [], []
@@ -234,8 +237,9 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
         c = best.candidate
         if len(group) > 1:
             text, parts = "", []
+            apart = "\n" if page_heading(c.title) == c.title else "\n\n"
             for r in group:
-                text += "\n" if text else ""
+                text += apart if text else ""
                 parts.append({"id": r.candidate.object_id, "start": len(text)})
                 text += r.candidate.text
             c = replace(group[0].candidate, text=text, segments=tuple(parts))

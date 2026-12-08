@@ -9,7 +9,7 @@ import pytest
 from sai.cognition.grounding import SourceMaterial, bounded_materials, check_support
 from sai.runtime.citations import build_citation_catalog
 from sai.runtime.growth_service import GrowthService
-from sai.runtime.hybrid_retriever import HybridRetriever
+from sai.runtime.hybrid_retriever import HybridRetriever, passage
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.research_service import ResearchService
 
@@ -49,6 +49,23 @@ def test_a_list_under_a_matching_heading_arrives_whole_and_names_its_segments() 
     assert entry["object_id"] == "segment.0001"
     assert [s["id"] for s in entry["segments"]] == [f"segment.{i:04d}" for i in range(1, 6)]
     assert [entry["snippet"][s["start"]:].splitlines()[0] for s in entry["segments"]] == steps
+
+
+def test_a_heading_the_html_reader_made_up_matches_no_question() -> None:
+    made_up = [("網頁互動內容 1", "白牌：工廠替別人生產。"), ("網頁互動內容 2：測驗", "燈塔的左側燈是什麼顏色？")]
+    retriever = _retriever([*made_up, ("網頁互動內容 3：迷思", "燈塔只在夜裡有用。"), ("創作", "內容從讀者的問題開始。")])
+    assert [i.excerpt for i in _ask(retriever, "內容創作怎麼開始")] == ["內容從讀者的問題開始。"]
+    assert _ask(retriever, "怎麼做測驗") == _ask(retriever, "網頁怎麼互動") == []
+    assert [i.excerpt for i in _ask(retriever, "怎麼破除迷思")] == ["燈塔只在夜裡有用。"]
+    assert [passage(c) for c in retriever.candidates(WS)] == [
+        "白牌：工廠替別人生產。", "燈塔的左側燈是什麼顏色？", "迷思\n燈塔只在夜裡有用。", "創作\n內容從讀者的問題開始。"]
+
+
+def test_records_of_script_data_stay_apart_in_one_place() -> None:
+    records = ["不要這樣說：燈塔沒開／改成：請點燈塔", "燈塔的光\n- 白光", "燈塔的霧號"]
+    items = _ask(_retriever([("網頁互動內容 1", t) for t in records]), "燈塔")
+    assert [i.excerpt for i in items] == ["\n\n".join(records)]
+    assert [i.excerpt[s["start"]:].split("\n\n")[0] for i in items for s in i.segments] == records
 
 
 def test_long_segments_keep_their_own_places_and_ids() -> None:

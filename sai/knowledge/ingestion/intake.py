@@ -29,6 +29,9 @@ SUPPORTED_EXTENSIONS = {
 }
 
 PDF_NO_TEXT_LAYER = "pdf_no_text_layer"
+#: An HTML file is incomplete when its scripts still hold this many characters of text and this share of it all.
+UNREAD_CHARS = 500
+UNREAD_SHARE = 0.2
 
 
 @dataclass
@@ -38,6 +41,8 @@ class LoadedSource:
     warnings: list[str] = field(default_factory=list)
     #: PDF only: [start, end) of each page in `text`, page n at index n-1.
     pages: Optional[list[list[int]]] = None
+    #: HTML only, 0 when it is a small part of the page's text.
+    unread_chars: int = 0
 
 
 def resolve_source_type(
@@ -80,7 +85,11 @@ def load_source(path: Path, source_type: IngestionSourceType) -> LoadedSource:
         page = extract_page(load_source_text(path), document=True, max_chars=sys.maxsize)
         if not page.text.strip():
             raise IngestionIntakeError(f"source is empty: {path}", code="source_empty")
-        return LoadedSource(page.text, images=page.images)
+        unread = page.unread_chars
+        if unread < max(UNREAD_CHARS, UNREAD_SHARE * (len(page.text) + unread)):
+            return LoadedSource(page.text, images=page.images)
+        return LoadedSource(page.text, images=page.images, unread_chars=unread,
+                            warnings=[f"about {unread} characters of text stay in the page's scripts"])
     if source_type == IngestionSourceType.PDF:
         return _load_pdf(path)
     return LoadedSource(load_source_text(path))

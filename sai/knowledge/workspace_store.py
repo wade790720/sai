@@ -71,6 +71,10 @@ def safe_scope_dir(root: Path, scope_id: str) -> Path:
     return candidate
 
 
+def _same_file(new: Path, live: Path) -> bool:
+    return live.is_file() and live.read_bytes() == new.read_bytes()
+
+
 def promote_bundle(
     run_id_or_dir: PathLike,
     *,
@@ -158,6 +162,11 @@ def promote_bundle(
     except Exception:
         _discard(tmp_bundle, tmp_segments)
         raise
+
+    # Windows refuses to rename a file another thread reads, so a repeat that changes nothing must not swap the live pair.
+    if _same_file(tmp_bundle, bundle_out) and (not has_segments or _same_file(tmp_segments, segments_out)):
+        _discard(tmp_bundle, tmp_segments)
+        return promoted
 
     # AUDIT-CORR-001-D F15: two files cannot be renamed in one syscall. On a
     # repeat activation, a failure between two replace() calls left the old

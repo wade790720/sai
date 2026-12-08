@@ -60,6 +60,13 @@ def test_a_large_window_gets_a_digest_whole():
     assert [row["text"] for row in shown_rows(router.requests[0])] == [digest] * 3
 
 
+def test_a_heading_the_html_reader_made_up_picks_no_section():
+    made_up = "\n\n".join(f"## 網頁互動內容 {i}：測驗\n\n{FILLER * 20}" for i in range(30))
+    text, shown = essence.select_passage(f"{made_up}\n\n## 附錄\n\n內容要先回答讀者。", "這些書對內容有什麼看法？", 1200)
+    assert shown == "parts" and "內容要先回答讀者。" in text
+    assert essence.select_passage(made_up, "這些書對測驗有什麼看法？", 1200)[1] == "opening"
+
+
 @pytest.mark.parametrize("window, chain", [
     (None, ("m1",)), (32_000, ("m1",)), ({"m1": 272_000}, ("m1", "m2")), ({"m1": 272_000, "m2": 32_000}, ("m1", "m2")),
 ])

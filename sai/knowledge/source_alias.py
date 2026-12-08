@@ -234,6 +234,16 @@ class SourceAliasStore:
                 return current
             return self._append_locked(replace(current, removed_at=_utcnow(), removed_by=who))
 
+    def move(self, *, workspace_id: str, alias_id: str, source_id: str, actor: str) -> Optional[SourceAlias]:
+        """The human's alias follows its document to another version. One row, so a crash cannot lose the alias."""
+        ws, sid = _ws(workspace_id), _text(source_id, "source_id", MAX_ID_CHARS)
+        who = _text(actor, "actor", MAX_ID_CHARS)
+        with self._lock:
+            current = self._current.get(str(alias_id))
+            if current is None or current.workspace_id != ws or not current.active:
+                return None
+            return self._append_locked(replace(current, source_id=sid, actor=who))
+
     def list_for_source(self, *, workspace_id: str, source_id: str) -> list[SourceAlias]:
         workspace_id, source_id = _ws(workspace_id), _text(source_id, "source_id", MAX_ID_CHARS)
         with self._lock:

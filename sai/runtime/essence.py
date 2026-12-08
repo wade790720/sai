@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
@@ -165,7 +166,7 @@ def select_passage(text: str, query: str = "", limit: int = PASSAGE_CHARS) -> tu
         return raw, "whole"
     wanted = subject_tokens(query)
     pieces = _sections(raw, min(SECTION_CHARS, limit // 2))
-    heads = [_shared(wanted, heading) for heading, _body in pieces]
+    heads = [_shared(wanted, page_heading(heading)) for heading, _body in pieces]
     hits = [head | _shared(wanted, body) for head, (_heading, body) in zip(heads, pieces)]
     weight = {token: math.log(1 + len(pieces) / sum(token in hit for hit in hits)) for token in set().union(*hits)}
     scores = [sum(weight[t] for t in hit) + sum(weight[t] for t in head) for hit, head in zip(hits, heads)]
