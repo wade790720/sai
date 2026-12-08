@@ -183,7 +183,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
         }
         child.on('exit', forget)
         child.on('error', forget)
-        for (let i = 0; i < (volumesOn ? 900 : 40) && !(await portInUse(port)); i++) {
+        for (let i = 0; i < (policy.mode === 'isolated' ? 900 : 40) && !(await portInUse(port)); i++) {
           if (child.exitCode != null) break
           await new Promise((r) => setTimeout(r, 200))
         }
