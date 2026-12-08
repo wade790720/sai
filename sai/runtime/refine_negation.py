@@ -44,6 +44,19 @@ def held(sentence: str, flat: str) -> bool:
     return all(normalize(c) in flat for c in CLAUSE.split(_LABEL.sub("", sentence)) if count(c))
 
 
+def turned(text: str, start: int, end: int, flat: str) -> bool:
+    """`flat` lacks a negated clause that [start, end) touches, or has the words of one beside it without the negation."""
+    for a, b in touched(text, start, end):
+        cuts = [a, *(at for m in CLAUSE.finditer(text, a, b) for at in m.span()), b]
+        for x, y in zip(cuts[::2], cuts[1::2]):
+            clause = _LABEL.sub("", text[x:y])
+            if count(clause) and normalize(clause) not in flat:
+                words = max(map(normalize, _NEGATION.split(clause)), key=len)
+                if x < end and y > start or len(words) > 2 and words in flat:
+                    return True
+    return False
+
+
 def _width(line: str) -> int:
     return sum(2 if ch > "\u2e7f" else 1 for ch in line.strip())
 

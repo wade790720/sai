@@ -439,8 +439,13 @@ def _drops_negation(unit: dict[str, Any], by_id: dict[str, Any]) -> bool:
                for r in _ranges(unit, sid, by_id) for a, b in negation.touched(text, *r))
 
 
-def _mark_lost_negation(unit: dict[str, Any], by_id: dict[str, Any]) -> None:
-    if unit["label"] == SUPPORTED and _drops_negation(unit, by_id):
+def _turns_negation(unit: dict[str, Any], by_id: dict[str, Any]) -> bool:
+    shown = normalize(_shown(unit))
+    return any(negation.turned(_text_of(sid, by_id), *r, shown) for sid in _cited(unit) for r in _ranges(unit, sid, by_id))
+
+
+def _mark_lost_negation(unit: dict[str, Any], by_id: dict[str, Any], lost: Callable[..., bool] = _drops_negation) -> None:
+    if unit["label"] == SUPPORTED and lost(unit, by_id):
         unit.update(label=INSUFFICIENT, reason=NEGATION_LOST)
 
 
@@ -509,23 +514,32 @@ RunDraft = list[tuple[Optional[str], dict[str, Any]]]
 
 
 def _by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]], run_of: dict[str, int],
-            order: dict[str, int]) -> tuple[list[RunDraft], set[str]]:
-    """Each block in the run it cites, and the segments of the blocks that cite several runs; those blocks go.
+            order: dict[str, int], by_id: dict[str, Any]) -> tuple[list[RunDraft], set[str], dict[str, str]]:
+    """Each block in the run it cites. A block that cites several goes: the second value is the segments it was made
+    from, the third its failed text with words that none of these has, by segment id.
 
     A run keeps the order of the model. Text from a section that is not the run's own goes to its place in the source."""
     titles = [normalize(_flat(heading, 120)) for heading, _segments in runs]
     drafts: list[RunDraft] = [[] for _ in runs]
     strays: list[tuple[int, RunDraft]] = []
     whole: set[str] = set()
+    left_out: dict[str, str] = {}
     run = 0
     for section in sections:
         written = normalize(section["heading"] or "")
         parts = []
         for part in (p for b in section["blocks"] for p in _parts(b)):
-            if len({run_of[sid] for sid in _cited(part)}) > 1:
-                whole |= _cited(part)
-            else:
+            made_from = _cited(part)
+            if len({run_of[sid] for sid in made_from}) < 2:
                 parts.append(part)
+                continue
+            first = min(made_from, key=order.__getitem__)
+            made_from = made_from.union(*(_holders(u, _joined_text(made_from, by_id), set(by_id), by_id) for u in _units(part)))
+            source = _joined_text(made_from, by_id)
+            failed = [_shown(u) for u in _units(part) if u["label"] != SUPPORTED and any(c not in source for c in _clauses(u))]
+            if failed:
+                left_out[first] = "\n".join([*left_out.get(first, "").splitlines(), *failed])
+            whole |= made_from
         named = next((n for n, title in enumerate(titles) if n >= run and title and title == written), run)
         run = next((run_of[sid] for part in parts for sid in _cited(part)), named)
         homes = [run := next((run_of[sid] for sid in _cited(part)), run) for part in parts]
@@ -541,7 +555,7 @@ def _by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list
         first = min((sid for _name, b in blocks for sid in _cited(b)), key=order.__getitem__)
         at = _place_for(first, [[b] for _name, b in drafts[home]], order)
         drafts[home][at:at] = blocks
-    return [_joined(draft) for draft in drafts], whole
+    return [_joined(draft) for draft in drafts], whole, left_out
 
 
 def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
@@ -554,10 +568,9 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
     runs = structure.heading_runs(segments)
     run_of = {str(_field(s, "id")): n for n, (_heading, members) in enumerate(runs) for s in members if _field(s, "id")}
     order = {str(_field(s, "id")): n for n, s in enumerate(segments)}
-    drafts, whole = _by_run(sections, runs, run_of, order)
+    drafts, whole, left_out = _by_run(sections, runs, run_of, order, by_id)
     by_model = {sid for sid, run in run_of.items() if not runs[run][0] and any(name for name, _block in drafts[run])}
     carried: list[dict[str, Any]] = []
-    left_out: dict[str, str] = {}
     for sid, run in run_of.items():
         for kind, lines in structure.runs(_text_of(sid, by_id)):
             if _holds_list(drafts[run], kind, lines, sid, by_id):
@@ -572,16 +585,16 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
     out: list[dict[str, Any]] = []
     for (heading, members), draft in zip(runs, drafts):
         ids = [str(_field(s, "id")) for s in members if _field(s, "id")]
-        if heading and not draft and whole.isdisjoint(ids):
+        if heading and whole.isdisjoint(ids) and not any(_cited(b) for _name, b in draft):
             whole.update([sid for sid in ids if _text_of(sid, by_id).strip() not in ("", heading)][:1])
         draft = _with_whole_segments(draft, [sid for sid in ids if sid in whole], whole, order, by_id)
-        for unit in (u for _name, b in draft for u in _units(b) if _cited(u) & by_model):
-            _mark_lost_negation(unit, by_id)
+        for unit in (u for _name, b in draft for u in _units(b)):
+            _mark_lost_negation(unit, by_id, _drops_negation if _cited(unit) & by_model else _turns_negation)
         if heading and (not draft or draft[0][0]):
             out.append({"heading": heading, "heading_from": "source", "blocks": []})
         for name, group in groupby(draft, key=lambda entry: entry[0]):
             out.append({"heading": name or heading, "heading_from": "editor" if name else "source" if heading else None,
-                        "blocks": [block for _name, block in group]})
+                        "under": heading if name else None, "blocks": [block for _name, block in group]})
     carried += [{"kind": "segment", "segment_id": sid} for sid in sorted(whole, key=order.__getitem__)]
     return out, carried, left_out
 
@@ -618,15 +631,29 @@ def _map_units(blocks: list[dict[str, Any]], change: Callable[[dict[str, Any]], 
     return out
 
 
+def _joined_text(ids: set[str], by_id: dict[str, Any]) -> str:
+    return normalize("\n".join(_text_of(sid, by_id) for sid in ids))
+
+
+def _clauses(unit: dict[str, Any]) -> list[str]:
+    return [flat for c in negation.CLAUSE.split(_shown(unit)) if (flat := normalize(c))]
+
+
+def _holders(unit: dict[str, Any], source: str, ids: set[str], by_id: dict[str, Any]) -> set[str]:
+    """The segments among `ids` with words of the unit that `source` lacks: a long clause, or all of an uncited unit."""
+    clauses = _clauses(unit)
+    own = [c for c in clauses if c not in source]
+    return {sid for sid in ids if own for text in [understand._located(_text_of(sid, by_id))[0]]
+            if any(len(c) >= _OWN_WORDS and c in text for c in own) or not _cited(unit) and all(c in text for c in clauses)}
+
+
 def _replaced(unit: dict[str, Any], whole: set[str], by_id: dict[str, Any], source: Optional[str] = None) -> Optional[dict[str, Any]]:
     """What stays of a unit when `source`, or else all it cites, goes into the draft: nothing, unless the unit failed
     its check or holds words of a segment that neither the source nor the draft has whole."""
     if unit["label"] != SUPPORTED:
         return unit
-    source = normalize("\n".join(_text_of(sid, by_id) for sid in _cited(unit)) if source is None else source)
-    document = [understand._located(_text_of(sid, by_id))[0] for sid in by_id if sid not in whole]
-    if not any(len(c) >= _OWN_WORDS and c not in source and any(c in text for text in document)
-               for c in map(normalize, negation.CLAUSE.split(_shown(unit)))):
+    source = _joined_text(_cited(unit), by_id) if source is None else normalize(source)
+    if not _holders(unit, source, by_id.keys() - whole, by_id):
         return None
     return {**unit, "label": INSUFFICIENT, "reason": CONTENT_ELSEWHERE}
 
@@ -816,6 +843,8 @@ def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_i
                 marks = "".join(f"[{n}]" for n in done["citations"]) or "[?]"
                 blocks.append({"kind": "paragraph", "text": f"{block['text']} {marks}", **done})
         out = {"heading": section.get("heading"), "heading_from": section.get("heading_from"), "blocks": blocks}
+        if section.get("under"):
+            out["under"] = section["under"]
         if section.get("label"):
             out.update(label=section["label"], reason=section.get("reason"))
         out_sections.append(out)

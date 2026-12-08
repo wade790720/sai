@@ -457,6 +457,7 @@ export type RefinedBlock =
 export interface RefinedSection {
   heading: string | null
   heading_from?: 'source' | 'editor' | null
+  under?: string
   label?: 'INSUFFICIENT'
   reason?: string | null
   blocks: RefinedBlock[]

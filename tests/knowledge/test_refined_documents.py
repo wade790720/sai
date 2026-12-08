@@ -514,6 +514,7 @@ def test_the_source_headings_are_the_sections_and_model_headings_stay_inside_the
     chapter = None
     for section in kept:
         chapter = section["heading"] if section["heading_from"] == "source" else chapter
+        assert section.get("under") == (chapter if section["heading_from"] == "editor" else None)
         assert all(text.startswith(chapter) for _heading, texts in _outline([section]) for text in texts)
 
 
@@ -563,6 +564,52 @@ def test_text_of_two_chapters_is_split_by_item_or_goes_in_as_whole_segments():
         got = _outline(_kept(FOUR, [("比較", [block])]))
         assert got[:2] == [("甲章", [FOUR[0]["text"]]), ("乙章", [second])]
         assert [h for h, _texts in got[2:]] == [h for h, _texts in rest]
+
+
+SHOPS = [{"id": f"s{n}", "heading": f"{c}店", "text": f"{c}店{what}。"} for n, (c, what) in enumerate([
+    ("甲", "賣手工麵包"), ("乙", "賣水果蛋糕"), ("丙", "賣現煮咖啡，每杯九十元。丙店在車站旁邊")])]
+
+
+def _two_shops(text: str) -> dict:
+    return {"kind": "paragraph", "text": text, "citations": [{"segment_id": s["id"], "quote": s["text"]} for s in SHOPS[:2]]}
+
+
+def _shop_table(*last: dict) -> dict:
+    rows = [{"cells": [s["heading"], s["text"][2:-1]], "citations": [{"segment_id": s["id"], "quote": s["text"]}]} for s in SHOPS[:2]]
+    return {"kind": "table", "header_rows": 0, "rows": [*rows, {"cells": ["丙店", "咖啡"], "citations": list(last)}]}
+
+
+@pytest.mark.parametrize("block", [
+    _two_shops("甲店賣手工麵包，乙店賣水果蛋糕，丙店賣現煮咖啡。"), _two_shops("甲店賣麵包，丙店賣現煮咖啡，每杯九十元。"),
+    _shop_table(), _shop_table({"segment_id": "s9", "quote": "沒有這一段"})])
+def test_words_a_dropped_block_took_from_a_segment_it_does_not_cite_go_in_whole(block):
+    kept = _kept(SHOPS, [("三家店", [block]), ("丙店", [_para("s2", "丙店在車站旁邊")])])
+    assert _outline(kept) == [(s["heading"], [s["text"]]) for s in SHOPS]
+
+
+def test_a_failed_text_of_a_dropped_block_that_no_segment_has_is_listed_as_omitted():
+    block = _two_shops("甲店賣手工麵包，丙店一杯九十元。")
+    by_id = {s["id"]: s for s in SHOPS}
+    parsed = refine.parse_window(_answer([("三家店", [block]), ("丙店", [_para("s2", "丙店在車站旁邊")])]), {"segment_ids": list(by_id)}, by_id)
+    sections, _carried, left_out = refine.keep_structure(parsed["sections"], SHOPS, by_id)
+    assert [o["text"] for o in refine._assemble([], sections, by_id, "source", left_out)["omitted"]] == [block["text"]]
+
+
+def test_a_chapter_with_only_an_uncited_sentence_gets_its_own_text():
+    kept = _kept(SHOPS[:2], [("甲店", [{"kind": "paragraph", "text": "這一章談店家。", "citations": []}]), ("乙店", [_para("s1", SHOPS[1]["text"])])])
+    assert _outline(kept) == [("甲店", ["這一章談店家。", SHOPS[0]["text"]]), ("乙店", [SHOPS[1]["text"]])]
+
+
+@pytest.mark.parametrize("written", ["用藥", "提醒"])
+@pytest.mark.parametrize("text, quote, wrong", [
+    ("此藥不可與酒精併用。", "此藥不可與酒精併用", "此藥可與酒精併用。"),
+    ("此藥是抗生素，不可與酒精併用。", "此藥是抗生素", "此藥是抗生素，可與酒精併用。"),
+])
+def test_a_turned_negation_is_marked_beside_the_right_sentence_and_the_rest_of_it_is_not(written, text, quote, wrong):
+    segs = [{"id": "s0", "heading": "用藥", "text": text}]
+    blocks = [_para("s0", quote, wrong), _para("s0", text), *([_para("s0", quote, "此藥屬於抗生素。")] if "，" in text else [])]
+    units = [u for s in _kept(segs, [(written, blocks)]) for b in s["blocks"] for u in refine._units(b)]
+    assert [(u["label"], u["reason"]) for u in units] == [("INSUFFICIENT", refine.NEGATION_LOST), *[("SUPPORTED", None)] * (len(blocks) - 1)]
 
 
 def test_a_footnote_mark_of_the_source_is_kept_and_is_no_figure():

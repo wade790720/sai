@@ -323,6 +323,8 @@
       "refinedLoading": "正在讀取提煉稿⋯",
       "keyPoints": "重點",
       "refinedEmpty": "這份提煉稿沒有正文。",
+      "headingOnly": "原文在這個標題下沒有內文。",
+      "headingContinued": "{{heading}}（續）",
       "refineSkipTitle": "這份來源不需要提煉",
       "refineSkipWhy": "這份來源已經有清楚的結構：{{headings}} 個標題、{{tables}} 個表格，共 {{chars}} 字。直接讀原文比較好，所以這次沒有呼叫模型。下面是它自己的大綱。",
       "outline": "大綱",

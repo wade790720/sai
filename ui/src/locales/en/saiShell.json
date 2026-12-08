@@ -323,6 +323,8 @@
       "refinedLoading": "Loading refined draft…",
       "keyPoints": "Key points",
       "refinedEmpty": "This refined draft has no body.",
+      "headingOnly": "The source has no text under this heading.",
+      "headingContinued": "{{heading}} (continued)",
       "refineSkipTitle": "This source needs no refining",
       "refineSkipWhy": "This source already has a clear structure: {{headings}} headings and {{tables}} tables in {{chars}} characters. The original reads better, so no model was called. Below is its own outline.",
       "outline": "Outline",
