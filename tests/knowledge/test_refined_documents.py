@@ -587,12 +587,12 @@ def test_words_a_dropped_block_took_from_a_segment_it_does_not_cite_go_in_whole(
     assert _outline(kept) == [(s["heading"], [s["text"]]) for s in SHOPS]
 
 
-def test_a_failed_text_of_a_dropped_block_that_no_segment_has_is_listed_as_omitted():
+def test_a_failed_text_of_a_dropped_block_that_no_segment_has_is_not_shown():
     block = _two_shops("甲店賣手工麵包，丙店一杯九十元。")
     by_id = {s["id"]: s for s in SHOPS}
     parsed = refine.parse_window(_answer([("三家店", [block]), ("丙店", [_para("s2", "丙店在車站旁邊")])]), {"segment_ids": list(by_id)}, by_id)
     sections, _carried, left_out = refine.keep_structure(parsed["sections"], SHOPS, by_id)
-    assert [o["text"] for o in refine._assemble([], sections, by_id, "source", left_out)["omitted"]] == [block["text"]]
+    assert [o["text"] for o in refine._assemble([], sections, by_id, "source", left_out)["omitted"]] == []
 
 
 def test_a_chapter_with_only_an_uncited_sentence_gets_its_own_text():

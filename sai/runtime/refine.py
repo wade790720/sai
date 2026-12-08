@@ -514,16 +514,15 @@ RunDraft = list[tuple[Optional[str], dict[str, Any]]]
 
 
 def _by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list[Any]]], run_of: dict[str, int],
-            order: dict[str, int], by_id: dict[str, Any]) -> tuple[list[RunDraft], set[str], dict[str, str]]:
+            order: dict[str, int], by_id: dict[str, Any]) -> tuple[list[RunDraft], set[str]]:
     """Each block in the run it cites. A block that cites several goes: the second value is the segments it was made
-    from, the third its failed text with words that none of these has, by segment id.
+    from.
 
     A run keeps the order of the model. Text from a section that is not the run's own goes to its place in the source."""
     titles = [normalize(_flat(heading, 120)) for heading, _segments in runs]
     drafts: list[RunDraft] = [[] for _ in runs]
     strays: list[tuple[int, RunDraft]] = []
     whole: set[str] = set()
-    left_out: dict[str, str] = {}
     run = 0
     for section in sections:
         written = normalize(section["heading"] or "")
@@ -533,13 +532,8 @@ def _by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list
             if len({run_of[sid] for sid in made_from}) < 2:
                 parts.append(part)
                 continue
-            first = min(made_from, key=order.__getitem__)
-            made_from = made_from.union(*(_holders(u, _joined_text(made_from, by_id), set(by_id), by_id) for u in _units(part)))
             source = _joined_text(made_from, by_id)
-            failed = [_shown(u) for u in _units(part) if u["label"] != SUPPORTED and any(c not in source for c in _clauses(u))]
-            if failed:
-                left_out[first] = "\n".join([*left_out.get(first, "").splitlines(), *failed])
-            whole |= made_from
+            whole |= made_from.union(*(_holders(u, source, set(by_id), by_id) for u in _units(part)))
         named = next((n for n, title in enumerate(titles) if n >= run and title and title == written), run)
         run = next((run_of[sid] for part in parts for sid in _cited(part)), named)
         homes = [run := next((run_of[sid] for sid in _cited(part)), run) for part in parts]
@@ -555,7 +549,7 @@ def _by_run(sections: list[dict[str, Any]], runs: list[tuple[Optional[str], list
         first = min((sid for _name, b in blocks for sid in _cited(b)), key=order.__getitem__)
         at = _place_for(first, [[b] for _name, b in drafts[home]], order)
         drafts[home][at:at] = blocks
-    return [_joined(draft) for draft in drafts], whole, left_out
+    return [_joined(draft) for draft in drafts], whole
 
 
 def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
@@ -568,7 +562,8 @@ def keep_structure(sections: list[dict[str, Any]], segments: list[Any],
     runs = structure.heading_runs(segments)
     run_of = {str(_field(s, "id")): n for n, (_heading, members) in enumerate(runs) for s in members if _field(s, "id")}
     order = {str(_field(s, "id")): n for n, s in enumerate(segments)}
-    drafts, whole, left_out = _by_run(sections, runs, run_of, order, by_id)
+    drafts, whole = _by_run(sections, runs, run_of, order, by_id)
+    left_out: dict[str, str] = {}
     by_model = {sid for sid, run in run_of.items() if not runs[run][0] and any(name for name, _block in drafts[run])}
     carried: list[dict[str, Any]] = []
     for sid, run in run_of.items():
