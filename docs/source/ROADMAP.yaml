@@ -376,13 +376,12 @@ nodes:
   - id: triggered-discovery
     title: 觸發式發現
     layer: reasoning
-    status: in_progress
-    acceptance: owner_pending
+    status: shipped
     state_key: systems.triggered-discovery
     serves:
       - feed
     why: 跨領域的連結應該由真實任務觸發，不是隨機亂連。
-    problem: 已做好，提示也讀得到概念候選（票 8.2）；還沒在真資料上看過提示好不好用，票 9 量。
+    problem: 已做好，提示也讀得到概念候選（票 8.2）；真資料上能觸發提示的來源有 14 份（SAI-525）。還沒量提示好不好用。
     horizon: v1.5
     tickets:
       - TRIGGERED-DISCOVERY-001
@@ -408,8 +407,7 @@ nodes:
   - id: semantic-extraction
     title: 語意抽取（K-003B）
     layer: knowledge
-    status: in_progress
-    acceptance: owner_pending
+    status: shipped
     tickets:
       - K-003B
       - SEMANTIC-EXTRACTION-001
@@ -420,7 +418,7 @@ nodes:
     serves:
       - feed
     why: 同一個概念不該因為措辭不同變成三個候選；決定性的概念解析是成長品質的瓶頸。
-    problem: 解析、去重、段落級出處與引文驗證都做好了；還沒用真模型量引文比例，票 9 量。
+    problem: 解析、去重、段落級出處與引文驗證都做好了；真資料驗收通過（SAI-182，2026-12-08）。
     horizon: v1.5
   - id: knowledge-retrieval
     title: 知識檢索
@@ -551,8 +549,7 @@ nodes:
   - id: knowledge-merge
     title: 知識合併
     layer: knowledge
-    status: in_progress
-    acceptance: owner_pending
+    status: shipped
     tickets:
       - KNOWLEDGE-MERGE-001
       - V1-5-FIX-001
@@ -563,7 +560,7 @@ nodes:
       - feed
       - see
     why: 一個想法三個節點會讓地圖擁擠、標籤相疊；確定性去重與合併修這個。
-    problem: 去重與合併做好了，合併保留出處與引用；重複概念的比例要等票 9 用真資料量。
+    problem: 去重與合併做好了，合併保留出處與引用；真資料上重複概念 2／305（SAI-182，2026-12-08）。
     horizon: v1.5
   - id: personal-context
     title: 個人脈絡與身份
@@ -998,21 +995,19 @@ nodes:
   - id: source-alias-ui
     title: Source 別名 UI
     layer: surface
-    status: in_progress
-    acceptance: owner_pending
+    status: shipped
     serves:
       - answer
       - feed
     why: 人工別名讓跨語言檢索不靠模型猜；缺的是寫入的畫面。
-    problem: 寫入路由與畫面都做好了；Owner 還沒在真資料上驗收（票 9）。
+    problem: 寫入路由與畫面都做好了；隨 v1.5 驗收結案（SAI-182，2026-12-08），畫面沒有另外量。
     horizon: v1.5
     tickets:
       - SOURCE-ALIAS-UI-001
   - id: knowledge-library
     title: 知識圖書館：歸納整理與調閱
     layer: knowledge
-    status: in_progress
-    acceptance: owner_pending
+    status: shipped
     horizon: v1.5
     depends_on:
       - knowledge-intake
@@ -1021,7 +1016,7 @@ nodes:
       - feed
       - see
     why: 匯進來的東西要像圖書館一樣整整齊齊：領域、主題、來源三層以內，隨時打得開、找得到、調得出來當養分。
-    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務（授權綁服務與它的模型鏈，ADR-087）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」；圖書館搜尋跨語／同義擴展（LIB-IDEAL-005，複用 ADR-071 QueryRewriter，不 embeddings）。真模型基準（2026-10-30）：問答 22/40、跨語言聊天 0/6（聊天 first-pass 擋 rewrite；005 量的是 Library 搜尋路徑）；整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。Owner 還沒在真資料上驗收（票 9）。還沒做：非同步匯入、來源改版後自動重算衍生結果。
+    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務（授權綁服務與它的模型鏈，ADR-087）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」；圖書館搜尋跨語／同義擴展（LIB-IDEAL-005，複用 ADR-071 QueryRewriter，不 embeddings）。真模型基準（2026-10-30）：問答 22/40、跨語言聊天 0/6（聊天 first-pass 擋 rewrite；005 量的是 Library 搜尋路徑）；整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。真資料驗收通過（SAI-182，2026-12-08）：78 份來源、8 個區域、0 份未歸屬。還沒做：非同步匯入、來源改版後自動重算衍生結果。
     tickets:
       - KNOWLEDGE-LIBRARY-001
       - KNOWLEDGE-LIBRARY-002
@@ -1043,8 +1038,7 @@ nodes:
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
-    status: in_progress
-    acceptance: owner_pending
+    status: shipped
     horizon: v1.5
     depends_on:
       - knowledge-retrieval
@@ -1053,7 +1047,7 @@ nodes:
       - answer
       - feed
     why: 同一件事有一百種說法；編者的工作是給出底下那一條邏輯，再標各家立場與出處。
-    problem: 已合併：每句邏輯都要有出處，並標成「有引文」「推論」或「證據不足」；矛盾要雙方引文都對得上才算。這只是引文比對，不是查證或語意判斷。存好的結果在來源、成員或版本改變時標示過時。還沒做：過時後自動重算、萃取以耐久工作執行。十組真模型評分（認可至少七題）與真模型的標籤比例在票 9。
+    problem: 已合併：每句邏輯都要有出處，並標成「有引文」「推論」或「證據不足」；矛盾要雙方引文都對得上才算。這只是引文比對，不是查證或語意判斷。存好的結果在來源、成員或版本改變時標示過時。還沒做：過時後自動重算、萃取以耐久工作執行。真模型十題有九題認可（SAI-182，2026-12-08）。
     tickets:
       - ESSENCE-SYNTHESIS-001
       - V1-5-FIX-001
