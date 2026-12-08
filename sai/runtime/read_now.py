@@ -210,8 +210,6 @@ class ReadSource:
     failure_code: Optional[str] = None
     failure: Optional[str] = None
     fetched_at: Optional[str] = None
-    #: The page's own publication date when it states one (article:published_time / date meta).
-    published_at: Optional[str] = None
     content_hash: Optional[str] = None
     elapsed_ms: int = 0
     #: Who vouches for the TEXT. UNKNOWN for a web page: fetched is not verified.
@@ -531,8 +529,7 @@ class ReadNowService:
                     ref=web_ref(final), final_url=final,
                     fetched_at=fetched.fetched_at, elapsed_ms=fetched.elapsed_ms,
                     redirects=len(fetched.redirects), extraction=page.method,
-                    title=page.title, site_name=page.site_name, description=page.description,
-                    published_at=page.published)
+                    title=page.title, site_name=page.site_name, description=page.description)
         if len(page.text.strip()) < 40:
             return ReadSource(**base, status=FAILED, failure_code="NO_READABLE_TEXT",
                               failure="the page has no readable text without running its scripts")

@@ -571,3 +571,36 @@ def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
     restarted.retry(job["id"])
     assert restarted.process(job["id"])["state"] == SUCCEEDED
     assert restarted.get_grant(grant["id"])["used_calls"] == 1
+
+
+def test_old_domain_report_rows_load_and_never_run(tmp_path):
+    """A domain_report job and grant from before the feature was removed stay inert: no call, no retry, no new grant."""
+    router = FakeRouter()
+    jobs, _reorg, _s, _ids = _setup(tmp_path, router)
+    now = datetime.now(timezone.utc)
+    grant = {"id": "grant_old", "purpose": "domain_report", "workspace_id": WS, "domain_id": "d", "question": "q",
+             "scope": "s", "expires_at": (now + timedelta(hours=1)).isoformat(), "revoked_at": None, "used_calls": 0}
+    base = {"workspace_id": WS, "kind": "domain_report", "grant_id": "grant_old", "inputs": {"scope": "s"},
+            "phases": {}, "checkpoint": {}, "created_at": now.isoformat(), "at": now.isoformat()}
+    rows = [{**base, "id": "ljob_run", "state": "RUNNING"}, {**base, "id": "ljob_new", "state": "PENDING"},
+            {**base, "id": "ljob_fail", "state": "FAILED"}]
+    jobs.grants_file.write_text(json.dumps(grant) + "\n", encoding="utf-8")
+    jobs.jobs_file.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    restarted = LibraryJobs(jobs.reorg)
+    assert {j["id"] for j in restarted.list()} == {"ljob_run", "ljob_new", "ljob_fail"}
+    restarted.recover()
+    with pytest.raises(ReorgError) as retry:
+        restarted.retry("ljob_fail")
+    assert retry.value.code == "outdated_job"
+    for job_id in ("ljob_run", "ljob_new"):
+        done = restarted.process(job_id)
+        assert (done["state"], done["reason"]) == (FAILED, "outdated_job")
+    assert _organise_jobs(restarted) == []
+    with pytest.raises(ReorgError) as made:
+        restarted.create("grant_old")
+    assert made.value.code == "grant_wrong_purpose"
+    with pytest.raises(ReorgError) as asked:
+        restarted.grant(consent={"purpose": "domain_report"})
+    assert asked.value.code == "consent_required"
+    assert router.calls == []

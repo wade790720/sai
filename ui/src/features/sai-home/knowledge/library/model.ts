@@ -232,8 +232,6 @@ export interface LibraryJob {
   state: 'PENDING' | 'RUNNING' | 'WAITING_APPROVAL' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'CANCELLED'
   reason: string | null
   grant_id: string
-  /** Domain reports keep phases; an organise run (v 2) keeps batches. */
-  phases?: Record<string, { status: string; attempts: number; error: string | null }>
   provider_call?: { status: string; provider: string; model: string }
   v?: number
   batches?: ReorgBatch[]

@@ -301,14 +301,6 @@ def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_pat
         core.library_jobs.retrieval_preview()
 
 
-def test_a_domain_report_reads_the_library_by_words_and_sends_no_text(tmp_path: Path) -> None:
-    embedder = MockEmbedding()
-    core = _core(tmp_path, embedder)
-    _grant(core)
-    found = core.domain_reports.retrieve(f"{ZH_COMPOST} running shoes", WS)
-    assert _sources(found) == ["source.shoes"] and embedder.sent == []
-
-
 def test_a_turn_without_a_grant_answers_and_sends_no_text(tmp_path: Path) -> None:
     embedder = MockEmbedding()
     core = _core(tmp_path, embedder)

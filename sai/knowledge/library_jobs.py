@@ -3,7 +3,7 @@
 Two append-only files sit next to shelves.jsonl; the latest row per id wins:
 
 - grants.jsonl: what one job may send, to whom, and for how long.
-- jobs.jsonl: each job's state, phases, checkpoints and provider call.
+- jobs.jsonl: each job's state, checkpoints and provider call.
 
 Rules that make a job safe to leave running:
 
@@ -61,8 +61,6 @@ BATCH_PENDING, BATCH_DONE, BATCH_FAILED = "pending", "done", "failed"
 #: never run or retried again (outdated_job): the Owner starts a new run.
 REORG_JOB_VERSION = 2
 TIMED_OUT, NO_FREE_QUOTA = "timed_out", "no_free_quota"
-
-DOMAIN_REPORT = "domain_report"
 
 RETRIEVAL = "library_retrieval"
 RETRIEVAL_MAX_TTL_HOURS = 24 * 30
@@ -122,7 +120,6 @@ class LibraryJobs:
         self._lock = threading.RLock()
         self._thread: Optional[threading.Thread] = None
         self._wake = threading.Event()
-        self.domain_reports: Any = None
         self.retrieval: Any = None
         self.auto_growth: Any = None
         self.on_finish: Any = None
@@ -167,9 +164,6 @@ class LibraryJobs:
         if isinstance(consent, dict) and consent.get("purpose") == RETRIEVAL:
             return self._grant_retrieval(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
                                          max_cost_usd=max_cost_usd, price_per_mtok_usd=price_per_mtok_usd)
-        if isinstance(consent, dict) and consent.get("purpose") == DOMAIN_REPORT:
-            return self._grant_domain_report(consent, max_cost_usd=max_cost_usd,
-                                             price_per_mtok_usd=price_per_mtok_usd, ttl_hours=ttl_hours)
         if isinstance(consent, dict) and consent.get("purpose") == auto_growth.PURPOSE and self.auto_growth is not None:
             return self.auto_growth.turn_on(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
                                             max_cost_usd=max_cost_usd, price_per_mtok_usd=price_per_mtok_usd)
@@ -227,27 +221,6 @@ class LibraryJobs:
             "used_tokens_est": 0,
             "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
                               "preview": {"count": preview["count"], "head_chars": preview["head_chars"]}},
-            "at": _iso(),
-        }
-        with self._lock:
-            return self._append(self.grants_file, row)
-
-    def _grant_domain_report(self, consent: dict[str, Any], *, max_cost_usd: Optional[float],
-                             price_per_mtok_usd: Optional[float], ttl_hours: Optional[float]) -> dict[str, Any]:
-        if self.domain_reports is None:
-            raise ReorgError("not_available", 404)
-        self._check_budgets(ttl_hours, max_cost_usd, price_per_mtok_usd)
-        fields = self.domain_reports.grant_fields(consent, max_cost_usd=max_cost_usd,
-                                                  price_per_mtok_usd=price_per_mtok_usd)
-        hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
-        row = {
-            "id": f"grant_{uuid4().hex[:12]}", "purpose": DOMAIN_REPORT, "workspace_id": self.library.workspace_id,
-            **fields,
-            "expires_at": _iso(_now() + timedelta(hours=hours)), "revoked_at": None,
-            "used_calls": 0, "used_tokens_est": 0,
-            "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
-                              "preview": {"domain_id": fields["domain_id"], "question": fields["question"],
-                                          "providers": [p["provider"] for p in fields["providers"]]}},
             "at": _iso(),
         }
         with self._lock:
@@ -410,8 +383,6 @@ class LibraryJobs:
         grant = self.get_grant(grant_id)
         if grant is None:
             raise ReorgError("not_found", 404)
-        if grant.get("purpose") == DOMAIN_REPORT:
-            return self._create_domain_report(grant)
         if grant.get("purpose", PURPOSE) != PURPOSE:
             raise ReorgError("grant_wrong_purpose", 409)
         problem = self.grant_problem(grant)
@@ -475,27 +446,6 @@ class LibraryJobs:
                 "at": _iso(),
             })
 
-    def _create_domain_report(self, grant: dict[str, Any]) -> dict[str, Any]:
-        problem = self.grant_problem(grant)
-        if problem:
-            raise ReorgError(problem, 409)
-        with self._lock:
-            for job in self.list(limit=10_000):
-                if job.get("grant_id") == grant["id"] or (
-                        job.get("kind") == DOMAIN_REPORT and job["state"] not in TERMINAL
-                        and job["inputs"].get("domain_id") == grant["domain_id"]):
-                    return job
-            job = {
-                "id": f"ljob_{uuid4().hex[:12]}", "workspace_id": self.library.workspace_id, "kind": DOMAIN_REPORT,
-                "grant_id": grant["id"],
-                "inputs": {"domain_id": grant["domain_id"], "question": grant["question"], "scope": grant["scope"]},
-                "pipeline_version": "domain_report-1", "state": PENDING, "reason": None, "phases": {},
-                "provider_call": {"status": NOT_SENT, "provider": grant["provider"], "model": None},
-                "checkpoint": {}, "cancel_requested_at": None, "result": None,
-                "created_at": _iso(), "at": _iso(),
-            }
-            return self._append(self.jobs_file, job)
-
     def get(self, job_id: str) -> Optional[dict[str, Any]]:
         return self._mine(self._latest(self.jobs_file).get(job_id))
 
@@ -539,8 +489,6 @@ class LibraryJobs:
                 raise ReorgError("not_found", 404)
             if job["state"] not in (FAILED, PARTIAL, WAITING_APPROVAL):
                 raise ReorgError("not_retryable", 409)
-            if job.get("kind") == DOMAIN_REPORT:
-                return self._retry_domain_report(job, grant_id)
             if job.get("v") != REORG_JOB_VERSION:
                 raise ReorgError("outdated_job", 409)
             if grant_id is not None:
@@ -559,34 +507,12 @@ class LibraryJobs:
                    else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0} for b in job["batches"]]
         return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
 
-    def _retry_domain_report(self, job: dict[str, Any], grant_id: Optional[str]) -> dict[str, Any]:
-        if grant_id is not None:
-            grant = self.get_grant(grant_id)
-            if grant is None:
-                raise ReorgError("not_found", 404)
-            if grant.get("purpose") != DOMAIN_REPORT or grant.get("scope") != job["inputs"]["scope"]:
-                raise ReorgError("consent_mismatch", 409)
-            job = {**job, "grant_id": grant_id}
-        cp = dict(job.get("checkpoint") or {})
-        cp["steps"] = {k: v for k, v in (cp.get("steps") or {}).items() if v.get("status") == "answered"}
-        return self._save(job, state=PENDING, reason=None, checkpoint=cp, cancel_requested_at=None)
-
     def recover(self) -> list[str]:
         """After a restart: a RUNNING job resumes, unless its request was sent and has no answer."""
         changed = []
         with self._lock:
             for job in self.list(limit=10_000):
                 if job["state"] != RUNNING:
-                    continue
-                if job.get("kind") == DOMAIN_REPORT:
-                    sent = [k for k, v in ((job.get("checkpoint") or {}).get("steps") or {}).items()
-                            if v.get("status") == "sent"]
-                    if sent:
-                        self._save(job, state=PARTIAL, reason=f"request_sent_no_answer: step {sent[0]} "
-                                                              "may have been charged; not resent")
-                    else:
-                        self._save(job, state=PENDING, reason="resumed_after_restart")
-                    changed.append(job["id"])
                     continue
                 sent = [i for i, b in enumerate(job.get("batches") or []) if b["status"] == SENT]
                 if sent:
@@ -626,13 +552,9 @@ class LibraryJobs:
             return job
         if job.get("cancel_requested_at"):
             return self._save(job, state=CANCELLED, reason="cancelled")
-        if job.get("kind") != DOMAIN_REPORT and job.get("v") != REORG_JOB_VERSION:
+        if job.get("v") != REORG_JOB_VERSION:
             return self._save(job, state=FAILED, reason="outdated_job")
         job = self._save(job, state=RUNNING, reason=None)
-        if job.get("kind") == DOMAIN_REPORT:
-            if self.domain_reports is None:
-                return self._save(job, state=FAILED, reason="not_available")
-            return self.domain_reports.run(job)
         if (job.get("naming") or {}).get("status") in (BATCH_PENDING, SENT):
             job = self._name_regions(job)
         for i in range(len(job["batches"])):

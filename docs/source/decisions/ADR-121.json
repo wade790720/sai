@@ -12,7 +12,7 @@
     "A research turn with the switch on and the conditions met waits for Jev: up to 12 rows, 4 calls at a time, each with the provider's 10-second timeout",
     "The gate reads the whole shadow log before each research ledger; a cache is needed only if the log grows large",
     "scripts/reflex_agreement.py --divergence now reports the approved conditions (30 records) instead of the candidate 200",
-    "Not built: Jev for Library support labels (ADR-088) or Domain report verdicts (ADR-096 point 6)"
+    "Not built: Jev for Library support labels (ADR-088)"
   ],
   "checked_against": [
     "ADR-012",
@@ -34,6 +34,11 @@
       "on": "2026-11-10",
       "by": "SAI-372 (ADR-122)",
       "change": "Point (7): model choice is no longer a later Jev step; the Owner dropped it on 2026-11-10 (ADR-122)."
+    },
+    {
+      "on": "2026-12-08",
+      "by": "SAI-513",
+      "change": "The Domain report is deleted (SAI-513). The consequence line no longer lists its verdicts as not built."
     }
   ]
 }

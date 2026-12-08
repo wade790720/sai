@@ -14,7 +14,7 @@ waits for Jev to pick one; the person still confirms it.
 Data boundary (Owner, 2026-10-24): off unless the person turns it on in
 Settings. When on, a research claim + quote (evidence) goes to the provider;
 the person's messages never do. Models follow the person's provider order only
-(ADR-122): Jev does not route chat turns or rank Domain-report models.
+(ADR-122): Jev does not route chat turns or rank models.
 `jev_domain_shadow` sends a Concept's title and summary (PLACEMENT_TEXT_MAX)
 and the active Domains' names; `domain_names` sends
 the proposed names. Locally only a hash of the input, the decisions and
