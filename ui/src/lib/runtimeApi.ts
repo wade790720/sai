@@ -483,7 +483,8 @@ export interface RefinedDocument {
   refined_id?: string | null
   rule?: RefinePreview['rule']
   outline?: RefineOutlineItem[]
-  key_points?: RefinedParagraph[]
+  /** place: the source heading and label a key point stands under (refine/6). */
+  key_points?: (RefinedParagraph & { place?: string[] })[]
   /** refine/2 and later: sections. refine/1 rows (stale) keep paragraphs. */
   body?: { sections?: RefinedSection[]; paragraphs?: RefinedParagraph[] }
   editor_notes?: { status: string }

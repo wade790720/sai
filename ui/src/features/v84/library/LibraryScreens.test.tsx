@@ -957,6 +957,15 @@ describe('refined page', () => {
     expect(shown).toEqual([['H4 卡片'], ['H5 軍形', 'P 一句。 [1]'], ['H4 卡片（續）', 'P 一句。 [1]'], ['H4 結語', 'P 原文在這個標題下沒有內文。']])
   })
 
+  it('shows a key point with the heading and label it stands under', async () => {
+    const el = await page({ ...HEAVY, key_points: [
+      { text: '報一個不會覺得可惜的價格。', place: ['業配', '報價原則'], citations: [1], label: 'ok' },
+      { text: '標籤／整句。', place: [], citations: [1], label: 'ok' },
+    ] })
+    const items = [...el.querySelectorAll('[data-testid="v85-refined-points"] li')].map((li) => li.textContent)
+    expect(items).toEqual(['業配 › 報價原則：報一個不會覺得可惜的價格。 [1]', '標籤／整句。 [1]'])
+  })
+
   it('empty: says the draft has no body', async () => {
     const el = await page({ ...HEAVY, key_points: [], body: { sections: [] }, references: [], omitted: [] })
     expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('這份提煉稿沒有正文。')

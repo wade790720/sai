@@ -31,7 +31,7 @@ TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 _SENTENCE_END = re.compile(
     r"[。！？]+\**(?![。！？」』）)”’])"
     r"|[。！？]+[」』）)”’*_`]+(?=\s*(?:\n|$))"
-    r"|(?<!\be\.g)(?<!\bi\.e)(?<!\bvs)(?<!\bMr)(?<!\bDr)(?<!\bMrs)(?<!\bMs)(?<!\bNo)(?<!\bSt)(?<!\bFig)(?<!\d)"
+    r"|(?<!\be\.g)(?<!\bi\.e)(?<!\bvs)(?<!\bMr)(?<!\bDr)(?<!\bMrs)(?<!\bMs)(?<!\bNo)(?<!\bSt)(?<!\bFig)(?<!\b[A-Z])(?<!\d)"
     r"[.!?]+[\"”’')*_`]*(?=\s+[^a-z\s]|\s*$)")
 _OWN_LINE = re.compile(r"\s*(?:$|[-*+•]\s|\d{1,3}[.)、]\s|[|#>]|`{3}|~{3})")
 #: A line at least this wide, and near the widest one, was broken by the page and goes on in the next line.

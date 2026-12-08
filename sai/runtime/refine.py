@@ -12,7 +12,7 @@
   its label, its condition or a list mark that carried the meaning. Editor notes stay empty in this stage.
 - A source with headings keeps them, and the model may name stretches of a chapter. In a source without (a PDF, a chat
   log) the model says at which line each topic starts.
-- A key point is a whole sentence of the source that holds when read alone.
+- A key point is a whole sentence of the source, shown with the heading and label it stands under.
 - The result is a derived artifact. This module never writes Knowledge, a candidate, a Claim, Evidence or
   Self, and never modifies original bytes.
 """
@@ -26,7 +26,7 @@ import math
 import re
 import threading
 from datetime import datetime, timezone
-from itertools import groupby
+from itertools import groupby, takewhile
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -34,6 +34,7 @@ from sai.cognition.grounding import normalize
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library_reorg import consented_models
 from sai.models.schema import Capability, ModelRequest
+from sai.runtime import essence
 from sai.runtime import refine_structure as structure
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
@@ -58,33 +59,34 @@ _ITEM_MARK = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+")
 def system_prompt(max_points: int, headed: bool) -> str:
     rest = (
         "- sections: only for a chapter with many segments about several topics, or a chapter whose name says nothing about "
-        "its text (網頁互動內容 3). Give such a chapter one or more sections, in order. Each takes the next segments of that "
-        "chapter. Together they list every segment of the chapter in this part, none left out and none twice. "
-        "A label and the text it names stay in one section. Leave every other chapter out. sections may be empty.\n"
+        "its text (網頁互動內容 3). Name its topics in order. `segment` is the id of the segment a topic starts with; the topic "
+        "goes on to the next one or to the end of the chapter. The first topic starts at the first segment of the chapter. "
+        "Never start one between a label and the text it names, or inside a list or a table. Leave every other chapter out. "
+        "sections may be empty.\n"
         if headed else
-        "- sections: the topics of this part, in order. `line` is the number of the line a topic starts with; the section "
-        "goes on to the line of the next one. The first section starts at the first line of the part. A title line starts "
-        "its section. Never start one inside a sentence, a list, a table or a text to copy.\n")
+        "- sections: the topics of this part, in order. `line` is the number of the line a topic starts with; the topic "
+        "goes on to the line of the next one. A title line starts its topic, and each titled text (one of several "
+        "templates, say) is a topic of its own. When this part begins in the middle of a topic, the first section is the "
+        "next topic. Never start one inside a sentence, a list, a table or a text to copy.\n")
     return (
         "You read one part of a document from the user's own library. The reader sees the text of the document "
         "itself, in its own order. You choose its key points and name stretches of "
         + ("long chapters. Each text starts with [segment id · page · chapter]. " if headed else "the text. Each line starts with [line number]. ")
         + f"{FENCE_RULE}\n"
         "Reply with JSON only, exactly this shape:\n"
-        + ('{"key_points": [{"text": "...", "citations": [{"segment_id": "<segment id>", "quote": "<the same sentence>"}]}], '
-           '"sections": [{"heading": "<short heading>", "segments": ["<segment id>", "..."]}]}\n' if headed else
-           '{"key_points": [{"text": "..."}], "sections": [{"heading": "<short heading>", "line": 12}]}\n')
-        + "Rules:\n"
-        f"- key_points: at most {max_points}, the main conclusions and decisions of this part. Each is one whole "
-        "sentence of the document, copied word for word from its first word to its full stop. The reader sees it alone, "
-        "above the document, so choose sentences that are true and clear there: they name their own subject and "
-        "condition. Never choose a question, a quiz answer, an example, a claim the document argues against, a "
-        "sentence that points at another one (this, it, so, 這, 所以), or a figure. Fewer is better than a "
-        "sentence that needs its context. key_points may be empty.\n"
+        '{"key_points": [{"text": "..."}], "sections": [{"heading": "<short heading>", '
+        + ('"segment": "<segment id>"' if headed else '"line": 12') + "}]}\n"
+        "Rules:\n"
+        f"- key_points: at most {max_points}, the main conclusions and decisions of this part, from its beginning to its "
+        "end. Each is one whole sentence of the document, copied word for word from its first word to its full stop. It is "
+        "the first sentence of its paragraph. The reader sees it above the document, so choose sentences that are true and "
+        "clear there: advice or a finding the author stands behind, with its subject and condition. Never choose a "
+        "question, a quiz answer, an example, a claim the document argues against or corrects, a sentence about the "
+        "document or course itself, a sentence that points at another one (this, it, so, 這, 所以), or one with a figure. "
+        "Fewer is better than a sentence that needs its context. key_points may be empty.\n"
         + rest
-        + "- A heading is short, in the language of the document, in words of the "
-        + ("segments it stands over. " if headed else "lines it stands over. ")
-        + "It holds no fact, number or judgement that they lack."
+        + "- A heading is one short phrase copied from the text it stands over, or two or three such phrases joined with 、 or "
+        "與 (and). Copy each phrase exactly; add no word of your own. It names the topic and states nothing."
     )
 
 
@@ -193,35 +195,61 @@ _LEANS = re.compile(
     r"|(?:but|and|so|it|they|he|she|however|therefore|thus|then|also|otherwise|suppose|for example|e\.g)\b)"
     r"|這|(?<![因如彼從])此(?!外)|上述|前述|下列|以下|上面|下面|前者|後者|\b(?:this|these|those|above|below|following)\b", re.I)
 #: An example, a quiz or a claim to be argued against, named by a heading or by the label in front of the text.
-_NO_CLAIM = r"(?:測驗|練習|(?:範|案|反|算|示|舉)?例子?|情境|假設|假如|迷思|誤解|試算|quiz|exercise|example|scenario|case study|myth)"
-_NO_CLAIM_HEADING = re.compile(r"(?<![比慣條])" + _NO_CLAIM + r"(?![外行會])", re.I)
-_NO_CLAIM_LABEL = re.compile(r"(?:^|[\n。])\W*(?:" + _NO_CLAIM + r"\s*(?:\d|[：:／\n]|$)|假設|假如|例如|suppose\b)"
-                             r"|(?:^|\n)[^\n。]{0,10}" + _NO_CLAIM + r"\W*(?:\n|$)", re.I)
+_NO_CLAIM = re.compile(
+    r"(?<![比慣條])(?:測驗|練習|(?:範|案|反|算|示|舉)?例子?|情境|假設|假如|迷思|誤解|誤區|錯誤|陷阱|試算|答案"
+    r"|quiz|exercise|example|scenario|case study|myth|mistake|misconception|trap|answer)(?![外行會])", re.I)
+#: A short line that names the text below it.
+_LABEL_LINE = re.compile(r"(?=.*[^\W\d_]{2})(?![-*+•|>“\"「（(\[→])[^。！!；;]{2,30}(?<![，,、：:.])")
+#: A field of a script entry that is only a number or a page.
+_NUMBER_FIELD = re.compile(r"(?:^|(?<=／))(?:p\.\s*)?[\d.,–-]+／")
+_JOINED = re.compile(r"[、，,；;·・／/&＋+]")
+_AND = re.compile(r"以及|[與和及跟]|\s(?:and|or)\s", re.I)
+_NEGATED = re.compile(r"(?:[不沒無未非別勿莫]|不[用要會能必可該是]|沒有|\b(?:not|no|never)\s)$", re.I)
 
 
-def _source_sentence(point: str, segments: list[Any], headed: bool) -> Optional[dict[str, Any]]:
-    """The source sentence a key point copies, or None. Only the first sentence of a segment names its own subject; where
-    a segment is a page, the first of a line. A figure is left out: what it was worked out from stands elsewhere."""
-    def words(text: str) -> str:
-        return re.sub(r"[\W_]", "", normalize(text))
+def _words(text: str) -> str:
+    return re.sub(r"[\W_]", "", normalize(text))
 
-    before = ""
-    for seg in segments:
+
+def _label_line(text: str) -> str:
+    """`text` when it is one short line that names what stands below it, else ""."""
+    return text.strip() if _LABEL_LINE.fullmatch(text.strip()) else ""
+
+
+def _one_line(text: str, heading: str) -> str:
+    text = re.sub(r"(?<=[^\x00-\xff])\n|\n(?=[^\x00-\xff])", "", text).replace("\n", " ")
+    return text if structure.page_heading(heading) == heading else _NUMBER_FIELD.sub("", text)
+
+
+def _key_point(point: str, segments: list[Any], ids: list[str], headed: bool) -> Optional[dict[str, Any]]:
+    """The source sentence a key point copies, with the heading and label it stands under, or None. Only the first
+    sentence of a segment names its own subject; where a segment is a page, the first of a line. A figure is left out:
+    what it was worked out from stands elsewhere."""
+    for at, seg in enumerate(segments):
+        if str(_field(seg, "id")) not in ids:
+            continue
         text, heading = str(_field(seg, "text") or ""), str(_field(seg, "heading") or "")
-        lead, before = before if before.startswith(heading + "\n") else "", heading + "\n" + text
+        chapter_above = [str(_field(s, "text")) for s in takewhile(lambda s: (_field(s, "heading") or "") == heading, segments[:at][::-1])]
         for start, end in structure.sentences(text):
+            sentence = _ITEM_MARK.sub("", text[start:end], count=1).strip()
+            # The HTML import joins the fields of one script entry with ／, and the model may copy only the last ones.
+            fields = sentence.split("／")
+            if _words(point) not in [_words("".join(fields[n:])) for n in range(len(fields))]:
+                continue
             top = 0 if headed else text.rfind("\n", 0, start) + 1
-            if re.search(r"[。！!]|\.\s", text[top:start]):
+            over = [line for line in text[:start].split("\n") if line.strip()]
+            before = (over[-1:] or chapter_above or [""])[0].strip().split("\n")[-1]
+            label = next(filter(None, map(_label_line, over[:1] or chapter_above if headed else [before])), "")
+            names = [heading, label, _label_line(before), *fields[:-1], *re.split("[：:]", sentence)[:-1]]
+            if (re.search(r"[。！!]|\.\s", text[top:start]) or not re.search(r"[。！!.]$", sentence) or len(sentence) > 160
+                    or len(_words(fields[-1])) < 6 or re.search(r"\d", fields[-1]) or re.search(r"[？?]", before + label + sentence)
+                    or re.search(r"[：:]$", before) or any(_LEANS.search(t) for t in (sentence, fields[-1]))
+                    or any(_NO_CLAIM.search(name) for name in names)):
                 continue
-            # The HTML import joins the fields of one script entry with ／.
-            sentence = _ITEM_MARK.sub("", text[start:end].split("／")[-1], count=1).strip()
-            if (words(sentence) != words(point) or not re.search(r"[。！!.]$", sentence) or len(words(sentence)) < 6
-                    or re.search(r"\d", sentence) or _LEANS.search(sentence) or _NO_CLAIM_HEADING.search(heading)):
-                continue
-            above = (lead + "\n" + text[:top]).strip().split("\n")[-1] + "\n" + text[top:end]
-            if not re.search(r"[？?]", above) and not _NO_CLAIM_LABEL.search(above):
-                cite = {"segment_id": str(_field(seg, "id")), "quote": _safe_text(sentence), "ok": True, "reason": None}
-                return {"text": sentence, "label": SUPPORTED, "reason": None, "citations": [cite]}
+            cite = {"segment_id": str(_field(seg, "id")), "quote": _safe_text(sentence), "ok": True, "reason": None}
+            place = [structure.page_heading(heading), _one_line(label, heading)]
+            return {"text": _one_line(sentence, heading), "place": [p for p in dict.fromkeys(place) if p],
+                    "label": SUPPORTED, "reason": None, "citations": [cite]}
     return None
 
 
@@ -230,15 +258,10 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     if not answer_ok(text):
         return None
     data = _json(text) or {}
-    seen = [by_id[sid] for sid in window["segment_ids"]]
-    headed = _has_headings(by_id.values())
-    sections = []
-    for raw in data["sections"]:
-        heading, line = _flat(raw.get("heading"), 120) or None, raw.get("line")
-        ids = raw.get("segments") if isinstance(raw.get("segments"), list) else []
-        sections.append({"heading": heading, "segments": [i for i in ids if isinstance(i, str) and i in window["segment_ids"]],
-                         "line": line if isinstance(line, int) else 0})
-    points = [_source_sentence(_flat(raw.get("text"), 400), seen, headed) for raw in data.get("key_points") or []]
+    segments = list(by_id.values())
+    headed = _has_headings(segments)
+    sections = [{"heading": _flat(raw.get("heading"), 120), "start": raw.get("segment" if headed else "line")} for raw in data["sections"]]
+    points = [_key_point(_flat(raw.get("text"), 400), segments, window["segment_ids"], headed) for raw in data.get("key_points") or []]
     return {"sections": sections, "key_points": [p for p in points if p]}
 
 
@@ -274,76 +297,157 @@ def _numbered(segments: list[Any]) -> list[tuple[str, int, str]]:
             for at, line in enumerate(str(_field(s, "text") or "").split("\n")) if line.strip()]
 
 
-def _line_sections(segments: list[Any], parts: list[dict[str, Any]], written: dict[int, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """The text of a source without headings, every line once and in order, cut where the model starts a topic. A part
-    whose sections do not start at its first line and go down it is headed by that line."""
-    numbered = _numbered(segments)
-    starts: dict[int, str] = {}
-    for part in parts:
-        own = [n for n, (sid, _at, _line) in enumerate(numbered, start=1) if sid in part["segment_ids"]]
-        named = [(s["line"], s["heading"]) for s in written.get(part["index"], [])]
-        cuts = [n for n, _heading in named]
-        if not cuts or cuts[0] != own[0] or cuts[-1] > own[-1] or cuts != sorted(set(cuts)) or not all(h for _n, h in named):
-            named = [(own[0], numbered[own[0] - 1][2].strip()[:30])]
-        starts.update(named)
-    places = {numbered[n - 1][:2]: heading for n, heading in starts.items()}
-    out: list[dict[str, Any]] = []
-    for seg in segments:
-        sid, lines = str(_field(seg, "id")), str(_field(seg, "text") or "").split("\n")
-        cuts = sorted({0, len(lines)} | {at for s, at in places if s == sid})
-        for a, b in zip(cuts, cuts[1:]):
-            if heading := places.get((sid, a)):
-                titled = normalize(lines[a]) == normalize(heading)
-                out.append({"heading": lines[a].strip() if titled else heading, "heading_from": "source" if titled else "editor", "blocks": []})
-                a += titled
-            if out and any(line.strip() for line in lines[a:b]):
-                piece = {"id": sid, "text": "\n".join(lines[a:b]), "page": _field(seg, "page")}
-                out[-1]["blocks"] += _source_blocks([piece])
+def _in_text(phrase: str, text: str) -> bool:
+    """The phrase stands in the text, not inside a longer word or number and not right after a negation."""
+    chars = [c for c in phrase if not c.isspace()]
+    if len(chars) < 2:
+        return False
+    figures = [[first, *(k for k in range(first, last + 1) if numbers.is_numeral(text[k]) or text[k] in "%‰°％")]
+               for first, last, _span in numbers._analyse(text)[0]]
+    for m in re.finditer(r"[ \t]*".join(map(re.escape, chars)), text, re.I):
+        inside = range(*m.span())
+        if (not _NEGATED.search(text[max(m.start() - 8, 0):m.start()]) and not re.search(r"[A-Za-z]{2}", text[max(m.start() - 1, 0):m.start() + 1])
+                and not re.search(r"[A-Za-z]{2}", text[m.end() - 1:m.end() + 1])
+                and not any(any(k in inside for k in at[1:]) and not all(k in inside for k in at) for at in figures)):
+            return True
+    return False
+
+
+def _grounded(name: str, text: str) -> Optional[str]:
+    """A model heading made only of phrases of the text below it, joined by 、 or 與. A part the text lacks is dropped."""
+    parts = [p.strip() for chunk in _JOINED.split(name) for p in ([chunk] if _in_text(chunk, text) else _AND.split(chunk)) if p.strip()]
+    kept = [p for p in parts if _in_text(p, text)]
+    return name if _in_text(name, text) or kept and kept == parts else "、".join(kept) or None
+
+
+def _topic_starts(segments: list[Any]) -> dict[tuple[str, int], str]:
+    """{(segment id, line in it): the line if it is a title, else ""} for the lines where a topic may start. That is never
+    inside a table, code, a list or a sentence, nor below a line that ends in ：. A PDF page breaks lines and prompts
+    anywhere, so inside a page, and at the top of one, a topic starts only with a title or a time (a chat log)."""
+    text, rows = "", []
+    for before, seg in zip([None, *segments], segments):
+        body = str(_field(seg, "text") or "")
+        if before is not None:
+            text += "\n" if isinstance(_field(seg, "page"), int) or _line_kind(seg) and _line_kind(seg) == _line_kind(before) else "\n\n"
+        line_no, offset = text.count("\n"), len(text)
+        lines = body.split("\n")
+        for at, line in enumerate(lines):
+            if line.strip():
+                rows.append((str(_field(seg, "id")), at, line, line_no + at, offset + len(line) - len(line.lstrip()),
+                             (at == 0 or not lines[at - 1].strip()) and not isinstance(_field(seg, "page"), int)))
+            offset += len(line) + 1
+        text += body
+    sentence_starts = {start for start, _end in structure.sentences(text)}
+    runs = structure.run_spans(text)
+    inside = {n for _kind, first, end in runs for n in range(first + 1, end)}
+    untitled = {first for kind, first, end in runs if kind != "list" or end - first > 1} | inside
+    out: dict[tuple[str, int], str] = {}
+    lead = ""
+    for sid, at, line, n, offset, paragraph in rows:
+        timed = re.match(r"\W*\d{1,4}[:/.年-]\d", line)
+        title = "" if n in untitled or timed else _label_line(line)
+        if offset in sentence_starts and n not in inside and not re.search(r"[：:]\s*$", lead) and (title or timed or paragraph):
+            out[sid, at] = title
+        lead = line
     return out
+
+
+def _line_sections(segments: list[Any], written: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The text of a source without headings, every line once and in order, cut where the model starts a topic. A title
+    line is the heading of its topic; another topic has the name the model gave it, or is no topic of its own."""
+    numbered, allowed = _numbered(segments), _topic_starts(segments)
+    names = {numbered[s["start"] - 1][:2]: s["heading"] for s in reversed(written)
+             if type(s["start"]) is int and 0 < s["start"] <= len(numbered)}
+    names = {place: name for place, name in names.items() if place in allowed}
+    parts: list[tuple[Optional[tuple[str, int]], list[tuple[Any, int, str]]]] = [(None, [])]
+    for seg in segments:
+        for at, line in enumerate(str(_field(seg, "text") or "").split("\n")):
+            place = (str(_field(seg, "id")), at)
+            if place in names:
+                parts.append((place, []))
+            parts[-1][1].append((seg, at, line))
+    out: list[dict[str, Any]] = []
+    for place, lines in parts:
+        title = allowed[place] if place else ""
+        name = title or (_grounded(names[place], "\n".join(line for _seg, _at, line in lines)) if place else None)
+        lines = lines[1:] if title else lines
+        if name or not out:
+            out.append({"heading": name, "heading_from": "source" if title else "editor" if name else None, "blocks": []})
+        for _sid, group in groupby(lines, key=lambda row: str(_field(row[0], "id"))):
+            rows = list(group)
+            if any(line.strip() for _seg, _at, line in rows):
+                out[-1]["blocks"] += _source_blocks([{"id": _sid, "text": "\n".join(line for _seg, _at, line in rows),
+                                                      "page": _field(rows[0][0], "page")}])
+    return [s for s in out if s["heading"] or s["blocks"]]
+
+
+def _body(heading: Any, members: list[Any]) -> list[Any]:
+    """The segments of a chapter. One without a body is stored as a segment that repeats its heading."""
+    return [] if len(members) == 1 and str(_field(members[0], "text") or "").strip() == heading else members
 
 
 def _source_sections(segments: list[Any], written: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The text of the source, every segment once and in order, under its own headings."""
+    """The text of the source, every segment once and in order, under its own headings. A name of the model holds from
+    its segment to the next name or the end of the chapter. One name over a whole chapter helps only where the import
+    made up the chapter's."""
     runs = structure.heading_runs(segments)
     titles = {normalize(_flat(heading, 120)) for heading, _members in runs}
+    allowed = _topic_starts(segments)
+    names = {s["start"]: s["heading"] for s in reversed(written) if isinstance(s["start"], str) and (s["start"], 0) in allowed}
     out: list[dict[str, Any]] = []
     for heading, members in runs:
-        body = [s for s in members if _field(s, "id") and str(_field(s, "text") or "").strip() not in ("", heading)]
-        names = _subheadings(heading, *([str(_field(s, "id")) for s in part] for part in (members, body)), written, titles)
-        if heading and (names or not body):
+        groups: list[tuple[Optional[str], list[Any]]] = [(None, [])]
+        for seg in _body(heading, members):
+            if heading and str(_field(seg, "id")) in names:
+                groups.append((names[str(_field(seg, "id"))], []))
+            groups[-1][1].append(seg)
+        groups = [(name, group) for name, group in groups if group]
+        if len(groups) == 1 and structure.page_heading(str(heading)) == heading:
+            groups = [(None, groups[0][1])]
+        shown = []
+        for name, group in groups:
+            text = "\n".join(str(_field(s, "text")) for s in group)
+            name = name and (_grounded(name, text) or _label_line(re.split("[\n／：:]", text)[0]))
+            shown.append((None if normalize(name or "") in titles | {normalize(structure.page_heading(str(heading)))} else name or None, group))
+        if heading and (not shown or shown[0][0]):
             out.append({"heading": heading, "heading_from": "source", "blocks": []})
-        for name, group in groupby(body, key=lambda s: names.get(str(_field(s, "id")))):
+        for name, group in shown:
             out.append({"heading": name or heading, "heading_from": "editor" if name else "source" if heading else None,
-                        "under": heading if name else None, "blocks": _source_blocks(list(group))})
+                        "under": heading if name else None, "blocks": _source_blocks(group)})
     return out
 
 
-def _subheadings(heading: Optional[str], members: list[str], ids: list[str], written: list[dict[str, Any]],
-                 titles: set[str]) -> dict[str, str]:
-    """{segment id: heading of the model} when the model's sections take the segments of a chapter one after another
-    and leave none out, else {}. One name over a whole chapter helps only where the import made up the chapter's."""
-    own = [s for s in written if not set(ids).isdisjoint(s["segments"])]
-    taken = [[sid for sid in s["segments"] if sid in ids or sid not in members] for s in own]
-    if ([sid for part in taken for sid in part] != ids or any(normalize(s["heading"] or "") in titles | {""} for s in own)
-            or len(own) == 1 and structure.page_heading(str(heading)) == heading):
-        return {}
-    return {sid: s["heading"] for s, part in zip(own, taken) for sid in part}
+def _place_points(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any]) -> list[dict[str, Any]]:
+    """Where the source gives a key point no heading of its own, the heading of the draft it stands under."""
+    out = []
+    for point in points:
+        cite = point["citations"][0]
+        if not structure.page_heading(str(_field(by_id[cite["segment_id"]], "heading") or "")):
+            over = next((s["heading"] for s in sections for b in s["blocks"] if cite["segment_id"] in _cited(b)
+                         and _words(cite["quote"]) in _words("\n".join(map(_shown, _units(b))))), None)
+            if _NO_CLAIM.search(over or ""):
+                continue
+            point["place"].insert(0, structure.page_heading(over or ""))
+        place = [p for p in dict.fromkeys(point["place"]) if p and not _words(point["text"]).startswith(_words(p))]
+        out.append({**point, "place": place})
+    return out
+
+
+def _line_kind(seg: Any) -> Optional[str]:
+    text = str(_field(seg, "text") or "").strip("\n")
+    if "\n" in text:
+        return None
+    return "table" if structure.TABLE_LINE.match(text) else "list" if structure.LIST_ITEM.match(text) else None
 
 
 def _source_blocks(segments: list[Any]) -> list[dict[str, Any]]:
     """The blocks of these segments, word for word. The import cuts an HTML list or table into one segment a line: those
     lines are one block again."""
-    def line_kind(seg: Any) -> Optional[str]:
-        text = str(_field(seg, "text")).strip("\n")
-        if "\n" in text:
-            return None
-        return "table" if structure.TABLE_LINE.match(text) else "list" if structure.LIST_ITEM.match(text) else None
-
     groups: list[list[Any]] = []
     for seg in segments:
-        kind = line_kind(seg)
+        kind = _line_kind(seg)
         mark = _ITEM_MARK.match(str(_field(seg, "text")))
-        if groups and kind and kind == line_kind(groups[-1][-1]) and not (mark and mark[1] == "1"):
+        if groups and kind and kind == _line_kind(groups[-1][-1]) and not (mark and mark[1] == "1"):
             groups[-1].append(seg)
         else:
             groups.append([seg])
@@ -372,15 +476,6 @@ def _pick_points_across_windows(per_window: list[list[dict[str, Any]]]) -> list[
             left = [left[round(i * (len(left) - 1) / max(room - 1, 1))] for i in range(room)]
         picked += [queue.pop(0) for queue in left]
     return picked
-
-
-def _heading_check(section: dict[str, Any]) -> None:
-    shown = " ".join(_shown(u) for b in section["blocks"] for u in _units(b))
-    if section["heading_from"] != "editor" or normalize(section["heading"]) in normalize(shown):
-        return
-    absent = [t for t in numbers.tokens(section["heading"]) if t not in numbers.tokens(shown)]
-    if absent:
-        section["label"], section["reason"] = INSUFFICIENT, f"figures not in the source text: {', '.join(absent[:5])}"
 
 
 def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any],
@@ -418,7 +513,7 @@ def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_i
         return {**fields, "citations": nums, "label": "INSUFFICIENT" if bad else "ok",
                 "reason": (raw.get("reason") or "no supporting quote given") if bad else None}
 
-    key_points = [unit(p, {"text": p["text"]}) for p in points]
+    key_points = [unit(p, {"text": p["text"], "place": p["place"]}) for p in points]
     out_sections = []
     for section in sections:
         blocks = []
@@ -436,8 +531,6 @@ def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_i
         out = {"heading": section.get("heading"), "heading_from": section.get("heading_from"), "blocks": blocks}
         if section.get("under"):
             out["under"] = section["under"]
-        if section.get("label"):
-            out.update(label=section["label"], reason=section.get("reason"))
         out_sections.append(out)
 
     omitted = []
@@ -463,6 +556,14 @@ def chain_for(router: Any, provider: Optional[str]) -> list[str]:
     return provider_chain(router, provider, Capability.FAST.value)
 
 
+def _window_chars(router: Any, provider: Optional[str], models: list[str]) -> int:
+    """Characters of source text a call carries. The answer is a few lines, so the context of the chain sets the size."""
+    size = essence.context_window(router, provider, models)
+    if not size or size < essence.LARGE_WINDOW:
+        return understand.WINDOW_CHARS
+    return min(essence.CALL_CHARS, size // essence.WINDOW_SHARE)
+
+
 def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],
             source_id: str, *, override: bool = False) -> dict[str, Any]:
     """What a refine would do. On a gate hit without override: mode skipped, calls 0, the rule and the outline;
@@ -471,9 +572,10 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     if page is None:
         return {"ok": False, "error": "not_found"}
     segments = list(library.segments(source_id))
-    parts = understand.windows(segments)
     provider, model = route
     chain = chain_for(router, provider) if router is not None else ([model] if model else [])
+    window_chars = _window_chars(router, provider, chain)
+    parts = understand.windows(segments, window_chars)
     gate = None if override else structure.skipped(segments)
     shown = {
         "ok": provider is not None and bool(parts),
@@ -486,6 +588,7 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
         "title": page.get("title"),
         "content_hash": page.get("content_hash"),
         "windows": len(parts),
+        "window_chars": window_chars,
         "chars": sum(len(p["text"]) for p in parts),
         "calls": len(parts) + MAX_EXTRA_CALLS_PER_RUN if parts else 0,
         "mode": "rebuild",
@@ -522,7 +625,8 @@ def _new_id(source_id: str, content_hash: Any) -> str:
 
 
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
-            models: list[str], force: bool = False, override: bool = False) -> dict[str, Any]:
+            models: list[str], force: bool = False, override: bool = False,
+            window_chars: Optional[int] = None) -> dict[str, Any]:
     if not override:
         page = library.page(source_id)
         if page is None:
@@ -541,7 +645,7 @@ def extract(library: Any, router: Any, source_id: str, *, provider: str,
         _RUNNING.add(guard)
     try:
         return _extract(library, router, source_id, provider=provider, models=models, force=force,
-                        override=override)
+                        override=override, window_chars=window_chars or _window_chars(router, provider, models))
     finally:
         with _RUNNING_LOCK:
             _RUNNING.discard(guard)
@@ -565,7 +669,7 @@ def _answer_row(key: dict[str, Any], phase: str, part: dict[str, Any], response:
 
 
 def _extract(library: Any, router: Any, source_id: str, *, provider: str,
-             models: list[str], force: bool, override: bool) -> dict[str, Any]:
+             models: list[str], force: bool, override: bool, window_chars: int) -> dict[str, Any]:
     from sai.models.provider_chain import NOT_JSON
     from sai.models.route_health import PASSING_FAILURES, LostCalls
 
@@ -575,7 +679,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     segments = list(library.segments(source_id))
     content_hash = page.get("content_hash")
     by_id = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
-    parts = understand.windows(segments)
+    parts = understand.windows(segments, window_chars)
     if not parts:
         return {"ok": False, "error": "no_text"}
     key = {
@@ -658,11 +762,9 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     failed = [part["index"] for part in parts if part["index"] not in answers]
     points = [answers[i]["key_points"][:max_points] for i in sorted(answers)]
 
-    written = {i: answers[i]["sections"] for i in sorted(answers)}
-    sections = ([] if not answers else _source_sections(segments, [x for own in written.values() for x in own]) if headed
-                else _line_sections(segments, parts, written))
-    for section in sections:
-        _heading_check(section)
+    written = [section for i in sorted(answers) for section in answers[i]["sections"]]
+    sections = [] if not answers else (_source_sections if headed else _line_sections)(segments, written)
+    points = [_place_points(own, sections, by_id) for own in points]
     assembled = _assemble(_pick_points_across_windows(points), sections, by_id, source_id)
     src = structure.structure_counts(segments)
     units = [p for p in assembled["key_points"]] + [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
@@ -808,7 +910,7 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
 
     def flush() -> None:
         body = "\n".join(ln.rstrip() for ln in para) if whole else " ".join(" ".join(para).split())
-        if body and body.strip() != heading:
+        if body:
             blocks.append({"kind": "paragraph", "text": body, **unit(body)})
         para.clear()
 
@@ -852,7 +954,7 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
             blocks.append({"kind": "list", "ordered": bool((_ITEM_MARK.match(run[0]) or [None, None])[1]),
                            "items": items})
         else:
-            cells_of = [[" ".join(c.split()) for c in ln.strip().strip("|").split("|")]
+            cells_of = [[" ".join(c.replace("\\|", "|").split()) for c in re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", ln.strip()))]
                         for ln in run if not structure.TABLE_SEP.match(ln)]
             blocks.append({"kind": "table",
                            "header_rows": 1 if len(run) > 1 and structure.TABLE_SEP.match(run[1]) else 0,
@@ -864,14 +966,9 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
 
 def as_is_sections(segments: list[Any]) -> list[dict[str, Any]]:
     """The source as it is, in the refine/2 shape: one section per source heading, blocks verbatim."""
-    sections: list[dict[str, Any]] = []
-    for seg in segments:
-        heading = _field(seg, "heading") or None
-        blocks = _as_is_blocks(seg)
-        if sections and sections[-1]["heading"] == heading:
-            sections[-1]["blocks"].extend(blocks)
-        else:
-            sections.append({"heading": heading, "heading_from": "source" if heading else None, "blocks": blocks})
+    sections = [{"heading": heading, "heading_from": "source" if heading else None,
+                 "blocks": [b for seg in _body(heading, members) for b in _as_is_blocks(seg)]}
+                for heading, members in structure.heading_runs(segments)]
     return [s for s in sections if s["blocks"]]
 
 
@@ -1054,11 +1151,11 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
         if sources != shown["sources"]:
             return {"ok": False, "error": "consent_mismatch", "reason": "sources_changed"}
     return extract(library, router, source_id, provider=str(shown["provider"]), models=models,
-                   force=bool(body.get("force")), override=override)
+                   force=bool(body.get("force")), override=override, window_chars=shown["window_chars"])
 
 
 __all__ = [
     "AS_IS", "PIPELINE_VERSION", "PURPOSE", "add_region_counts", "answer_ok", "as_is_sections", "by_id", "delete",
-    "draft_counts", "extract", "keep_structure", "mark_as_is", "mark_many", "parse_window", "preview", "respond",
+    "draft_counts", "extract", "mark_as_is", "mark_many", "parse_window", "preview", "respond",
     "saved", "source_flags", "store_file", "system_prompt",
 ]

@@ -245,7 +245,7 @@ def window_limit(count: int, context_window: Optional[int]) -> Optional[int]:
     return min(SOURCE_CHARS, min(CALL_CHARS, int(context_window) // WINDOW_SHARE) // max(1, min(count, MAX_SOURCES)))
 
 
-def _context_window(router: Any, provider: Optional[str], models: list[str]) -> Optional[int]:
+def context_window(router: Any, provider: Optional[str], models: list[str]) -> Optional[int]:
     """The smallest window in the chain, since any of its models may answer. None when one is unknown."""
     engine = (getattr(router, "providers", None) or {}).get(provider) if provider else None
     lookup = getattr(engine, "context_window", None)
@@ -460,7 +460,7 @@ def synthesize(
         if bound_provider is None and hasattr(router, "active_answer_route"):
             bound_provider, _model = answer_route(router, task_type="essence", capability=Capability.FAST.value)
             bound_models = provider_chain(router, bound_provider, Capability.FAST.value)
-        packs = pack_attempts(sources, _context_window(router, bound_provider, bound_models))
+        packs = pack_attempts(sources, context_window(router, bound_provider, bound_models))
     except Exception:
         return finish(_empty("no_model", used))
     for subset, limit, budgets in packs:
