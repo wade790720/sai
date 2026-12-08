@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from sai.models.embedding import OpenAICompatibleEmbedding
-from sai.retrieval_server import as_probability, fit_dim, load_models
+from sai.retrieval_server import as_probability, fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid
@@ -33,6 +33,7 @@ pytestmark = pytest.mark.quick
 
 EMBED, RERANK = "Qwen/Qwen3-Embedding-0.6B", "Qwen/Qwen3-Reranker-0.6B"
 ROOT = Path(__file__).resolve().parents[1]
+READ_CARD = retrieval_install.accelerator  # the `clean` fixture replaces it
 
 STUB = '''
 import argparse, json
@@ -611,6 +612,61 @@ def test_a_retry_builds_again_when_the_graphics_card_now_needs_other_packages(in
         service.stop()
 
 
+@pytest.mark.parametrize("damaged", [False, True])
+@pytest.mark.parametrize("smi", ["timeout", "error", "missing"])
+def test_a_retry_keeps_the_gpu_packages_when_the_graphics_card_cannot_be_read(installed, stub, monkeypatch, smi, damaged) -> None:
+    mark = retrieval_install.env_dir() / "installed.json"
+    mark.write_text(json.dumps({**json.loads(mark.read_text(encoding="utf-8")), "wheels": "cu124"}), encoding="utf-8")
+    monkeypatch.setattr(retrieval_install, "FREE_GB", {"cpu": 0, "cu124": 0})
+    good = stub.read_text(encoding="utf-8")
+    stub.write_text("raise SystemExit('the driver is being updated')", encoding="utf-8")
+
+    def run(command, **_options) -> subprocess.CompletedProcess:
+        if smi == "timeout":
+            raise subprocess.TimeoutExpired(command, 20)
+        return subprocess.CompletedProcess(command, 9, "NVIDIA-SMI has failed", "")
+
+    service = RetrievalService(_local())
+    try:
+        assert not service.ready(timeout=20)
+        stub.write_text(good, encoding="utf-8")
+        if damaged:
+            installed["broken"].touch()
+        monkeypatch.setattr(retrieval_install, "accelerator", READ_CARD)
+        monkeypatch.setattr(retrieval_install.shutil, "which", lambda _name: None if smi == "missing" else "nvidia-smi")
+        monkeypatch.setattr(retrieval_install.subprocess, "run", run)
+        service.retry()
+        assert service.ready(timeout=20) and installed["ran"].read_text() == ("xx" if damaged else "x")
+        assert json.loads(mark.read_text(encoding="utf-8"))["wheels"] == "cu124"
+    finally:
+        service.stop()
+
+
+@pytest.mark.parametrize("card", ["cpu", "cu124"])
+def test_a_good_environment_counts_again_when_sai_itself_runs_on_a_newer_python(installed, stub, monkeypatch, card) -> None:
+    good = stub.read_text(encoding="utf-8")
+    stub.write_text("raise SystemExit('crashed once')", encoding="utf-8")
+    service = RetrievalService(_local())
+    try:
+        assert not service.ready(timeout=20)
+        stub.write_text(good, encoding="utf-8")
+        monkeypatch.setattr(retrieval_install, "PYTHONS", ((3, 0), (3, 1)))
+        monkeypatch.setattr(retrieval_install, "accelerator", lambda: card)
+        service.retry()
+        assert service.ready(timeout=20) and installed["ran"].read_text() == "x"
+    finally:
+        service.stop()
+
+
+def test_a_damaged_environment_is_not_built_again_with_a_python_that_torch_does_not_support(installed, monkeypatch) -> None:
+    installed["broken"].touch()
+    service = RetrievalService(_local())
+    assert not service.ready(timeout=20)
+    monkeypatch.setattr(retrieval_install, "PYTHONS", ((3, 0), (3, 1)))
+    service.retry()
+    assert not service.ready(timeout=20) and service.setup()["reason"] == "python" and installed["ran"].read_text() == "x"
+
+
 def test_a_check_that_names_another_cause_does_not_download_the_packages_again(installed, clean) -> None:
     installed["broken"].touch()
     service = RetrievalService(_local())
@@ -670,7 +726,7 @@ def test_an_isolated_runtime_keeps_its_environment_under_its_own_root(monkeypatc
 @pytest.mark.parametrize("card, wheels", [
     ("8192, 8.6, 610.88", "cu124"), ("24564, 8.9, 551.61\n2048, 3.5, 551.61", "cu124"),
     ("16303, 12.0, 610.88", "cpu"), ("12288, 3.5, 610.88", "cpu"), ("2048, 8.6, 610.88", "cpu"), ("8192, 8.6, 472.12", "cpu"),
-    ("8192, [N/A], 610.88", "cpu"), ("", "cpu"),
+    ("8192, [N/A], 610.88", None), ("", None),
 ])
 def test_only_a_card_and_driver_that_the_pinned_torch_supports_get_the_cuda_packages(monkeypatch, card, wheels) -> None:
     monkeypatch.setattr(retrieval_install.shutil, "which", lambda _name: "nvidia-smi")
@@ -719,6 +775,53 @@ def test_the_server_is_ready_only_after_one_embedding_and_one_ranking_worked(mon
         load_models(EMBED, RERANK, None, downloading)
     assert retrieval_install.reason_in(str(failed.value)) == "gpu"
     assert "load network" not in model.worked and not downloading.is_set(), "a full card is not a missing model"
+
+
+class _Cache:
+    """MOCK of huggingface_hub over a cache that holds one revision of each model; `damaged` are its bad files."""
+
+    errors = types.SimpleNamespace(HfHubHTTPError=ConnectionRefusedError)
+
+    def __init__(self, *damaged: tuple[str, str], cached: bool = True, ref: str = "cached-commit", refused: bool = False) -> None:
+        self.damaged, self.cached, self.ref, self.refused, self.fetched = set(damaged), cached, ref, refused, []
+
+    def verify_repo_checksums(self, repo_id: str, revision: str) -> types.SimpleNamespace:
+        if self.refused:
+            raise self.errors.HfHubHTTPError("404: no such revision")
+        if not self.cached:
+            raise ValueError("Repo is not present in cache")
+        return types.SimpleNamespace(revision=self.ref, mismatches=[{"path": p} for repo, p in sorted(self.damaged) if repo == repo_id])
+
+    def hf_hub_download(self, repo_id: str, filename: str, revision: str, force_download: bool) -> None:
+        assert force_download, "without it Hugging Face keeps the file that is there"
+        self.fetched.append((repo_id, filename, revision))
+        self.damaged.discard((repo_id, filename))
+
+    def model(self, name, device, local_files_only=False, revision=None, **_options) -> _Model:
+        if (local_files_only and not self.cached) or any(repo == name for repo, _path in self.damaged):
+            raise ValueError("header too large")
+        self.revision = revision
+        return _Model(name, device, local_files_only)
+
+
+@pytest.mark.parametrize("cache, fetched, revision", [
+    (_Cache((RERANK, "model.safetensors"), ("BAAI/bge-m3", "model.safetensors")), [(RERANK, "model.safetensors", "cached-commit")], "cached-commit"),
+    (_Cache(cached=False), [], None),
+    (_Cache(cached=False, refused=True), [], None),
+])
+def test_the_server_downloads_only_the_damaged_files_of_its_own_models_again(monkeypatch, cache, fetched, revision) -> None:
+    others = {file for file in cache.damaged if file[0] not in (EMBED, RERANK)}
+    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True), OutOfMemoryError=MemoryError)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=cache.model, CrossEncoder=cache.model))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
+    assert load_models(EMBED, RERANK, None, threading.Event())["dim"] == 1024
+    assert (cache.fetched, cache.revision, cache.damaged) == (fetched, revision, others)
+
+
+def test_an_empty_ref_in_the_model_cache_asks_the_hub_for_the_current_revision(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "huggingface_hub", _Cache(ref=""))
+    assert repair(EMBED) is None
 
 
 def test_the_loser_of_a_port_race_waits_for_the_winner(stub, answering, monkeypatch) -> None:

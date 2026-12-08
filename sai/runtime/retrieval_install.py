@@ -133,21 +133,22 @@ def doubt() -> None:
         log.warning("retrieval install: cannot set %s in doubt: %s", env_dir(), exc)
 
 
-def accelerator() -> str:
-    """cu124 with an NVIDIA card that holds both models and that the pinned torch supports, else cpu."""
+def accelerator() -> Optional[str]:
+    """cu124 with an NVIDIA card that holds both models and that the pinned torch supports, cpu with another card.
+    None when nvidia-smi cannot say: there is no card, or its driver is being updated."""
     smi = shutil.which("nvidia-smi")
     if smi is None:
-        return "cpu"
+        return None
     try:
         out = subprocess.run([smi, "--query-gpu=memory.total,compute_cap,driver_version", "--format=csv,noheader,nounits"], capture_output=True,
                              text=True, timeout=20, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
         if out.returncode:
-            return "cpu"
+            return None
         memory, compute, driver = out.stdout.splitlines()[0].split(",")
         fits = (int(memory) >= GPU_MIN_MB and GPU_COMPUTE[0] <= float(compute) <= GPU_COMPUTE[1]
                 and int(driver.split(".")[0]) >= GPU_DRIVER)
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-        return "cpu"
+        return None
     return "cu124" if fits else "cpu"
 
 
@@ -275,16 +276,15 @@ class Installer:
     def _install(self, out: IO[bytes], cancel: threading.Event) -> Optional[str]:
         base = home()
         out.truncate(0)
-        if not PYTHONS[0] <= sys.version_info[:2] <= PYTHONS[1]:
-            out.write(f"Python {sys.version} has no build of {_pins()[0]}\n".encode())
-            return "python"
         shutil.rmtree(base / "tmp", ignore_errors=True)
         (base / "tmp").mkdir(exist_ok=True)
-        wheels = accelerator()
         tmp = str(base / "tmp")
         env = {**os.environ, "TMP": tmp, "TEMP": tmp, "TMPDIR": tmp, "PIP_CONFIG_FILE": os.devnull}
         installed, doubted = env_dir() / "installed.json", env_dir() / "doubted.json"
-        if self._built_for(doubted) == wheels:
+        can_build = PYTHONS[0] <= sys.version_info[:2] <= PYTHONS[1]
+        built = self._built_for(doubted)
+        wheels = (accelerator() if can_build else None) or built or self._built_for(installed) or "cpu"
+        if built == wheels:
             failure = self._command("check", check_command(), out, env, cancel)
             if cancel.is_set():
                 return None
@@ -292,6 +292,9 @@ class Installer:
                 os.replace(doubted, installed)
             if failure != "stopped":
                 return failure
+        if not can_build:
+            out.write(f"Python {sys.version} has no build of {_pins()[0]}\n".encode())
+            return "python"
         free = shutil.disk_usage(base).free / 1e9
         out.write(f"installing for {wheels}; {free:.1f} GB free\n".encode())
         if free < FREE_GB[wheels]:
@@ -312,9 +315,9 @@ class Installer:
         return None
 
     @staticmethod
-    def _built_for(doubted: Path) -> Optional[str]:
+    def _built_for(mark: Path) -> Optional[str]:
         try:
-            return json.loads(doubted.read_text(encoding="utf-8"))["wheels"]
+            return json.loads(mark.read_text(encoding="utf-8"))["wheels"]
         except (OSError, ValueError, KeyError, TypeError):
             return None
 

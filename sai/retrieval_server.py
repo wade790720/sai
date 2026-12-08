@@ -12,7 +12,7 @@ retrieval_server_requirements.txt), never inside Sai's runtime, and imports noth
 It binds its port first and loads the models after, so a second start fails at once and a runtime
 that asks /health meanwhile sees state loading; the two POST calls answer 503 until the models are
 ready. Hugging Face downloads the weights into its cache (HF_HOME) on the first start only; later
-starts read the cache with no network call. The weights never go in git. sai/runtime/retrieval_service.py starts it; scripts/run_local_retrieval.py runs it by hand.
+starts read the cache with no network call, unless a model no longer loads from it. The weights never go in git. sai/runtime/retrieval_service.py starts it; scripts/run_local_retrieval.py runs it by hand.
 """
 
 # No `from __future__ import annotations`: FastAPI must resolve the request models defined in main().
@@ -42,6 +42,21 @@ def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
     return [v[:dim] + [0.0] * (dim - len(v)) for v in vectors]
 
 
+def repair(name: str) -> str | None:
+    """Download the damaged files of a cached model again. The revision the cache holds, or None when the load must
+    ask the hub for the current one. Hugging Face itself never checks a file that is already there."""
+    from huggingface_hub import errors, hf_hub_download, verify_repo_checksums
+
+    try:
+        found = verify_repo_checksums(name, revision="main")
+    except (ValueError, errors.HfHubHTTPError):  # not in the cache, or the hub no longer has the cached revision
+        return None
+    for file in found.mismatches:
+        print(f"{name}: {file['path']} is damaged, downloading it again", flush=True)
+        hf_hub_download(name, file["path"], revision=found.revision, force_download=True)
+    return found.revision or None  # a power loss can leave refs/main empty
+
+
 def load_models(embed: str, rerank: str, device: str | None, downloading: threading.Event) -> dict[str, Any]:
     """Both models, after one embedding and one ranking worked: a card that torch has no kernels for loads them and fails later."""
     import torch
@@ -59,9 +74,9 @@ def load_models(embed: str, rerank: str, device: str | None, downloading: thread
             raise
         except Exception:
             pass  # not only OSError: a download cut short can leave a snapshot that fails in other ways
-        print(f"downloading {name} into the Hugging Face cache (first start)", flush=True)
+        print(f"downloading what the Hugging Face cache lacks of {name}", flush=True)
         downloading.set()
-        model = kind(name, **options)
+        model = kind(name, revision=repair(name), **options)
         downloading.clear()
         return model
 
