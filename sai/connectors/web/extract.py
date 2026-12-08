@@ -48,7 +48,6 @@ class ExtractedPage:
     site_name: Optional[str] = None
     description: Optional[str] = None
     byline: Optional[str] = None
-    published: Optional[str] = None
     language: Optional[str] = None
     canonical_url: Optional[str] = None
     total_chars: int = 0
@@ -377,7 +376,6 @@ def extract_page(
         site_name=meta.get("og:site_name") or None,
         description=(meta.get("og:description") or meta.get("description") or None),
         byline=meta.get("author") or meta.get("article:author") or None,
-        published=meta.get("article:published_time") or meta.get("date") or None,
         language=parser.lang,
         canonical_url=parser.canonical,
         method=method,

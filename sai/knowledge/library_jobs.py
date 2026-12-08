@@ -3,7 +3,7 @@
 Two append-only files sit next to shelves.jsonl; the latest row per id wins:
 
 - grants.jsonl: what one job may send, to whom, and for how long.
-- jobs.jsonl: each job's state, phases, checkpoints and provider call.
+- jobs.jsonl: each job's state, checkpoints and provider call.
 
 Rules that make a job safe to leave running:
 

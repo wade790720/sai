@@ -79,7 +79,7 @@ workspace_knowledge_retrieval:
     does not run.
   passages: >
     SAI-518. to_passages runs between rank and select on lexical retrieval (a chat turn without hybrid
-    retrieval, its lexical fallback, /v1/knowledge/search and the Domain report). An imported web page is
+    retrieval, its lexical fallback and /v1/knowledge/search). An imported web page is
     many segments of a few characters under one heading. Matched segments that are neighbours in the Source
     under the same heading are joined in order until the passage has 200 characters; a short rest joins the
     passage before it unless it matches better. A passage has the score of its best segment and takes one of
@@ -90,22 +90,22 @@ workspace_knowledge_retrieval:
     heading of their own, Knowledge objects, and the passages hybrid retrieval ranks. The text of a joined
     passage is the segments' own text with a line break between them, and object_id is the first segment.
     segments (on the [S#] catalog entry and in knowledge_basis, only when joined) gives each segment in the
-    sent text as {id, start}. check_support accepts a quote only inside one segment, for chat growth, Research
-    and the Domain report; a quote that spans two list lines is refused, as before the join. knowledge_used and
+    sent text as {id, start}. check_support accepts a quote only inside one segment, for chat growth and Research;
+    a quote that spans two list lines is refused, as before the join. knowledge_used and
     /v1/knowledge/search keep the first id, because their readers use the Source or open a Concept. Triggered
     Discovery counts the segments matched before the join (retrieval.matched_sources).
   chat_budget: >
     SAI-444 (Owner 2026-11-13: the window size comes from the model's capability). A chat turn's
     character limit is 2 % of the expected answering model's window (tokens, counted as characters),
-    at least 1,500 and at most 8,000 (the domain report's library limit). The window comes only from
+    at least 1,500 and at most 8,000. The window comes only from
     the provider's own report: a provider method context_window(model). Only the ChatGPT subscription
     has one (the context_window field of `codex debug models`; the CLI default "" takes the smallest
     listed window). The provider caches the listed rows for 10 minutes (a failed read for 1 minute)
     and a cold read waits at most 3 seconds, so a turn never waits on the CLI. No window = 1,500. The prompt is built before routing, so the model is the route the
     router would pick now (an explicit provider hint wins; mock under prefer_mock); a fallback later in
     the turn keeps that budget. The turn's retrieval record holds budget_provider, budget_model,
-    context_window, char_budget and chars_used. Unchanged: 8 objects, 5 sources, the [truncated] marker,
-    the domain report (12 / 8 / 8,000) and the 12,000 for links and attached files.
+    context_window, char_budget and chars_used. Unchanged: 8 objects, 5 sources, the [truncated] marker
+    and the 12,000 for links and attached files.
   trust: retrieval changes relevance only, authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 

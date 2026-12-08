@@ -4,8 +4,8 @@ reflex_shadow: >
   from the environment, read per call, never stored or logged) answers the evidence
   shadow decision (SUPPORTS/CONTRADICTS/INSUFFICIENT for a ledger row with quote_found,
   baseline the ledger relation). Shadow only: accepted is always false; the ledger keeps
-  its relation. Jev does not choose models (ADR-122): a chat turn sends nothing to Jev,
-  and a Domain report takes its providers from the routing order. Shadow-log rows with
+  its relation. Jev does not choose models (ADR-122): a chat turn sends nothing to Jev.
+  Shadow-log rows with
   reflex_type model_route, written before 0.47, still load and are skipped. Off unless the person turns on Settings > outbound
   "Reflex shadow check" (data/settings/providers.json reflex.jev_shadow; GET/POST
   /v1/settings/reflex, origin-guarded, bool only) AND a key is set; inert under

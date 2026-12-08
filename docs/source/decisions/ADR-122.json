@@ -1,12 +1,12 @@
 {
   "id": "ADR-122",
-  "title": "Jev does not choose models: chat turns and Domain reports follow the person's provider order; the model_route shadow and the Jev ranking are deleted",
+  "title": "Jev does not choose models: a chat turn follows the person's provider order; the model_route shadow and the Jev ranking are deleted",
   "status": "accepted",
   "date": "2026-11-10",
   "spec_version": "0.47",
   "area": "runtime",
   "context": "ADR-073 planned Jev for model choice and ADR-096 ranked Domain report models with Jev. On 2026-11-10 the Owner reviewed both. The capability Sai picks names a kind of work, not a difficulty. GENERAL and REASONING share one provider order, so a wrong pick almost never changes the model. Part of the R-001 and SAI-319 routing accuracy scored Jev against labels written from Jev's own definitions. The provider order the person sets in Settings (ADR-102) is the decision. The Domain report ranking ran once, added little, and the routing order already worked without it.",
-  "decision": "(1) A chat turn sends nothing to Jev. The model_route shadow (ReflexShadow.model_route, ROUTE_LABELS, its gate condition, its replay set and report) is deleted. (2) Deleted with the Domain report (SAI-513). rank_models has no Jev argument and no cache; preview ranking.method is ROUTING_ORDER. (3) Rows with reflex_type model_route in an existing data/reflex/shadow.jsonl, or in a replay folder, still load and are skipped. They are never rewritten. A model_rank.json left by the old ranking is no longer read. (4) Kept: the evidence shadow and formal evidence (ADR-121), the domain_placement shadow, Domain name checks (name_verdict) and the jev_shadow switch, which now sends only research claims and quotes.",
+  "decision": "(1) A chat turn sends nothing to Jev. The model_route shadow (ReflexShadow.model_route, ROUTE_LABELS, its gate condition, its replay set and report) is deleted. (2) The Jev ranking of Domain report models is gone with the report (SAI-513). (3) Rows with reflex_type model_route in an existing data/reflex/shadow.jsonl, or in a replay folder, still load and are skipped. They are never rewritten. A model_rank.json left by the old ranking is no longer read. (4) Kept: the evidence shadow and formal evidence (ADR-121), the domain_placement shadow, Domain name checks (name_verdict) and the jev_shadow switch, which now sends only research claims and quotes.",
   "consequences": [
     "SPEC 0.47: reflex_shadow drops model_route",
     "Settings copy for the Jev switch no longer says your message is sent",
@@ -31,7 +31,7 @@
     {
       "on": "2026-12-08",
       "by": "SAI-513",
-      "change": "The Domain report is deleted (the Owner cancelled SAI-279 on 2026-12-08). Point (2) no longer applies."
+      "change": "The Domain report is deleted (the Owner cancelled SAI-279 on 2026-12-08). Point (2) now says only that the ranking is gone; the sentence on rank_models and ROUTING_ORDER is removed."
     }
   ]
 }
