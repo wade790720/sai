@@ -9,8 +9,8 @@ SAI_ROOT. Sai's own interpreter builds it with venv and pip.
     doubted.json    installed.json, renamed by a retry after a crash: the next install checks before it builds
   install.log    pip's output, and the lock: one process tree at a time holds it open
   step           the step of the running install, for another runtime to show
-  pip-cache/     kept after a failure so a retry downloads less, deleted after a success
-  tmp/           emptied when an install starts, deleted after a success
+  pip-cache/     kept after a failure so a retry downloads less, deleted after a successful build
+  tmp/           emptied when an install starts, deleted after a successful build
 """
 
 from __future__ import annotations
