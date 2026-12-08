@@ -24,13 +24,25 @@ from typing import Any, Optional
 _ENV_LOADED = False
 _ENV_WRITE_LOCK = threading.RLock()
 
-_WORD = r"(?:[A-Z]?[a-z]{1,20}\d{0,4}|[A-Z]{0,20}\d{0,4}|\d{8})"
+
+def _words(long_number: str) -> str:
+    # No text fits two of the alternatives: an overlap would make the scan exponential.
+    word = r"(?:[A-Z]?[a-z]{1,20}\d{0,4}|[A-Z]{0,20}\d{0,4}|" + long_number + ")"
+    return word + r"(?:[_\-]" + word + r"){0,30}(?![A-Za-z0-9_\-])"
+
+
+# The digits of a cut key look like a timestamp, so long numbers are spared only after one of these whole words.
+# "ask" is left out: an escaped line break (=0A, %250A) in front of sk- ends in the same letters.
+_FILE_WORDS = "|".join(
+    rf"(?<=[{w[0].upper()}{w[0]}]{w[1:]}-)(?<![A-Za-z0-9][{w[0].upper()}{w[0]}]{w[1:]}-)"
+    for w in ("task", "subtask", "risk", "disk", "desk", "helpdesk", "mask", "flask", "kiosk", "asterisk")
+)
 # "risk-assessment" is not a key. A plain letter boundary would leak csk- keys and keys after an escape
 # (JSON or URL), so only a tail of words after a letter is spared. The word limit keeps the scan linear.
 _WORDS_AFTER_LETTER = (
     r"(?<=[A-Za-z]sk-)(?<!csk-)(?<!\\[a-z]sk-)(?<!%[0-9A-Fa-f]{2}sk-)"
     r"(?<!\\u[0-9A-Fa-f]{4}sk-)(?<!\\x[0-9A-Fa-f]{2}sk-)"
-    + _WORD + r"(?:[_\-]" + _WORD + r"){0,30}(?![A-Za-z0-9_\-])"
+    + "(?:" + _words(r"\d{8}") + "|(?:" + _FILE_WORDS + ")" + _words(r"\d{5,14}") + ")"
 )
 
 _SECRET_PATTERNS = [

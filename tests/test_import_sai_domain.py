@@ -133,6 +133,39 @@ def test_every_credential_format_stops_the_run_with_the_rule_name_only(tmp_path,
     assert "leaky.md (" in err and text.split()[-1].strip("`\"}") not in err
 
 
+GLUED_KEYS = {
+    "openai": "sk-" + "a1B2c3D4" * 4,
+    "groq": "gsk_" + "a1B2c3D4" * 6,
+    "tavily": "tvly-dev-" + "a1B2c3D4" * 4,
+    "google access": "ya29.a0" + "Ab1_-Cd2" * 5,
+    "aws": "AKIA" + "Q" * 16,
+    "github": "ghp_" + "a1B2c3D4" * 5,
+    **{name: LEAKS[name] for name in
+       ["google api key", "google refresh", "nvidia", "cerebras", "notion", "notion legacy", "slack", "jwt"]},
+    "bearer": "Bearer " + "a1B2c3D4" * 4,
+    "bearer with a dot": "Bearer ab." + "9f8a7b6c" * 3,
+    "bearer base64": "Bearer abCd+" + "a1B2c3D4" * 4 + "=",
+}
+
+
+@pytest.mark.parametrize("key", GLUED_KEYS.values(), ids=GLUED_KEYS.keys())
+def test_a_key_right_after_a_chinese_character_or_an_underscore_stops_the_run(tmp_path, key):
+    body = write_manifest(tmp_path, {**BODIES, "leaky.md": ("整體架構", "")}).parent / "src" / "leaky.md"
+    for text in [f"金鑰{key}", f"my_{key}", f"金鑰{key}是舊的"]:
+        body.write_text(text, encoding="utf-8")
+        assert imp.main(["--manifest", str(tmp_path / "manifest.json"), "--check"]) == 2, text
+
+
+@pytest.mark.parametrize("text", [
+    "風險risk-assessment-2026.pdf", "my_task-management-20261209103000.md", "client_secret_rotation_policy_v2",
+    "使用secret_manager_configuration設定", "pages = n_1//batch_size", "call _gsk_renderer_new here",
+    "使用Bearer authentication-scheme 登入", "任務task-a1b2c3d4e5f6",
+])
+def test_ordinary_text_after_a_chinese_character_or_an_underscore_passes(tmp_path, text):
+    manifest = write_manifest(tmp_path, {**BODIES, "plain.md": ("整體架構", text)})
+    assert imp.main(["--manifest", str(manifest), "--check"]) == 0
+
+
 def test_a_utf16_file_is_decoded_before_the_scan_and_binary_is_refused(tmp_path, capsys):
     manifest = write_manifest(tmp_path)
     leaky = tmp_path / "src" / "strategy.md"
