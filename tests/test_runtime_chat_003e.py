@@ -18,7 +18,9 @@ Isolated stores (TEST-ISOLATION-001); every model is a scripted fake.
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -227,6 +229,77 @@ def test_d_confirmed_and_rejected_candidates_both_keep_provenance(tmp_path, monk
     g.candidates.set_status(g.list_candidates()[0]["id"], status)
     expire_blob(core, rec)
     assert len(snapshot_files(tmp_path)) == 1
+
+
+def test_d_an_id_drawn_from_any_random_bytes_keeps_provenance(tmp_path, monkeypatch):
+    """In base64 these bytes spell sk-..., which scrub_secrets redacts as an API key."""
+    drawn = base64.urlsafe_b64decode("AAAAsk-AAAAAAAAAAAAAAAAA")
+    monkeypatch.setattr("secrets.token_bytes", lambda n=None: drawn[:n])
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, turn(core, "survey?", [rec], monkeypatch))
+    g.candidates.set_status(g.list_candidates()[0]["id"], REJECTED_STATUS)
+    expire_blob(core, rec)
+    assert len(snapshot_files(tmp_path)) == 1
+
+
+def test_d_a_job_that_finishes_during_cleanup_keeps_its_snapshot(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    basis = turn(core, "survey?", [rec], monkeypatch)
+    job = core.cognition_jobs.enqueue(run_id="run_1", thread_id="t", workspace_id=WS, universe_id="u",
+                                      user_text="q", assistant_text="a", knowledge_basis=basis)
+    finished = []
+
+    def then_finish_job(read):
+        def wrapped(**kw):
+            rows = read(**kw)
+            if not finished:
+                finished.append(True)
+                grow(g, basis)
+                core.cognition_jobs.mark_succeeded(job.id)
+            return rows
+        return wrapped
+
+    monkeypatch.setattr(g.candidates, "list", then_finish_job(g.candidates.list))
+    monkeypatch.setattr(core.cognition_jobs, "list_recent", then_finish_job(core.cognition_jobs.list_recent))
+    expire_blob(core, rec)
+    assert finished and g.list_candidates()[0]["provenance"]["source_snapshot"]
+    assert len(snapshot_files(tmp_path)) == 1
+
+
+def test_d_a_file_sent_again_after_cleanup_gets_a_stored_snapshot(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    first = up(core.attachments, DOC, "heron.txt")
+    turn(core, "survey?", [first], monkeypatch)
+    expire_blob(core, first)
+    assert snapshot_files(tmp_path) == []
+    again = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, turn(core, "survey?", [again], monkeypatch))
+    assert g.list_candidates()[0]["provenance"]["source_snapshot"]["attachment_id"] == again.attachment_id
+    assert len(snapshot_files(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("refusals, stored", [(1, 1), (None, 0)])
+def test_d_a_refused_rename_never_leaves_a_reference_to_a_missing_snapshot(tmp_path, monkeypatch, refusals, stored):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    real, refused = os.replace, []
+
+    def replace(src, dst):
+        if "snapshots" in Path(dst).parts and (refusals is None or len(refused) < refusals):
+            refused.append(dst)
+            raise PermissionError("in use")
+        return real(src, dst)
+
+    monkeypatch.setattr("os.replace", replace)
+    grow(g, turn(core, "survey?", [rec], monkeypatch))
+    assert refused and len(snapshot_files(tmp_path)) == stored
+    assert bool(g.list_candidates()[0]["provenance"]["source_snapshot"]) == bool(stored)
 
 
 def test_d_unfinished_job_protects_then_releases(tmp_path, monkeypatch):

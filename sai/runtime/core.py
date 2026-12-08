@@ -1861,13 +1861,15 @@ class SaiCore:
         ):
             raise RuntimeError("snapshot references cannot be judged from in-memory stores")
         refs: list[tuple[Any, Any]] = []
-        for c in self.growth.candidates.list(limit=1_000_000):
-            snap = (c.provenance or {}).get("source_snapshot") or {}
-            refs.append((snap.get("attachment_id"), snap.get("snapshot_version")))
+        # Jobs first: a job writes its Candidate before it finishes, so one that
+        # finishes between the two reads is still seen as a Candidate.
         for job in self.cognition_jobs.list_recent(limit=1_000_000):
             if job.status in (JOB_PENDING, JOB_RUNNING):
                 refs += [(b.get("attachment_id"), b.get("snapshot_version"))
                          for b in job.knowledge_basis if b.get("attachment")]
+        for c in self.growth.candidates.list(limit=1_000_000):
+            snap = (c.provenance or {}).get("source_snapshot") or {}
+            refs.append((snap.get("attachment_id"), snap.get("snapshot_version")))
         out: set[tuple[str, str]] = set()
         for attachment_id, version in refs:
             rec = records.get(str(attachment_id or ""))

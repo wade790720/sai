@@ -75,8 +75,9 @@ _ID = re.compile(r"^att_[A-Za-z0-9_-]{24}$")
 
 def new_attachment_id() -> str:
     """Random, not derived from the content hash, so two scopes that upload
-    the same file cannot name each other's attachment."""
-    return "att_" + secrets.token_urlsafe(18)
+    the same file cannot name each other's attachment. Hex, because base64 can
+    spell "sk-..." and scrub_secrets then redacts the id as an API key."""
+    return "att_" + secrets.token_hex(12)
 
 
 def valid_attachment_id(value: Any) -> bool:
