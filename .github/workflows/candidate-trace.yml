@@ -1,13 +1,13 @@
 name: Sai candidate trace checks
 
 on:
-  pull_request:
-    branches: [main]
-    # Only the inputs of validate_docs and the six tests below, so ui/ and docs/atlas/ PRs skip this paid
-    # Windows job. The records almost every PR appends (LOG, BRIEF, state parts, ROADMAP) are excluded:
-    # validate_docs checks them on sai-wsl (Python 3.13) in ci.yml for every PR. tests/ui/ only reads ui/
-    # files and is none of the six tests, so a UI PR that updates it skips this job too. GitHub reads only
-    # the first 300 changed files of a PR for this filter.
+  push:
+    branches-ignore: [main]
+    # Only the inputs of validate_docs and the six tests below, so ui/ and docs/atlas/ pushes skip this paid
+    # Windows job. The records almost every ticket appends (LOG, BRIEF, state parts, ROADMAP) are excluded:
+    # validate_docs checks them on sai-wsl (Python 3.13) in ci.yml for every push. tests/ui/ only reads ui/
+    # files and is none of the six tests, so a UI push that updates it skips this job too. GitHub reads only
+    # the first 300 changed files of a push for this filter.
     paths:
       - 'sai/**'
       - 'tests/**'

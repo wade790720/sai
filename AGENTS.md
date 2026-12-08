@@ -36,24 +36,24 @@ Read [`working-with-docs.md`](docs/handbook/reference/developer/working-with-doc
 ## Executor rules
 
 1. **The ticket is the contract.** Scope, 不做, acceptance and protected paths come from the Notion ticket (see Ticket format). Do not widen scope; report what you did not do.
-2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. Never merge a branch into `main` locally. To bring a branch up to date, use `git rebase main`, never `git merge main` (it moves LOG rows).
-3. **Protected paths** (architect's; touch only when the ticket says so; a PR edits only its ticket's ROADMAP node): `docs/source/ROADMAP.yaml`, `docs/handbook/**`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
+2. **One ticket, one branch** from `main`. No PR. Squash to one commit, rebase on `origin/main` (never `git merge`: it moves LOG rows), push the branch. When all its CI runs are green, `git push origin HEAD:main` and delete the branch. If `main` moved, rebase and wait for CI again. Never force-push `main`.
+3. **Protected paths** (architect's; touch only when the ticket says so; edit only your ticket's ROADMAP node): `docs/source/ROADMAP.yaml`, `docs/handbook/**`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
 4. **No model calls in tests** (mock provider). **No writes to the real `data/`.** Never stop or restart the Owner runtime on 8787.
-5. **Checks before a PR: run only what the change touches.**
+5. **Checks before a push: run only what the change touches.**
    - Python (`sai/`, `tests/`, `scripts/`, `config/`): `pytest -q -m quick`.
    - `ui/`: `npm test` and `npm run build` (in `ui`). Both regenerate the docs bundle first.
    - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
    - Any change: `python scripts/prose_check.py --diff main`.
 
-   Do not run the full suite locally; CI runs it; a PR merges only green. In the report, say which run each number came from.
+   Do not run the full suite locally; CI runs it on the branch. In the report, say which run each number came from.
 6. **Closing a ticket has two levels.**
    - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
    - **Everything else** needs one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
-   - **Notion status follows the work.** Start: In Progress. PR open: Review. After merge: Done, append the report to the ticket; the architect runs `python docs/atlas/sync_progress.py`.
+   - **Notion status follows the work.** Start: In Progress. Branch pushed: Review. On `main`: Done, append the report to the ticket; the architect runs `python docs/atlas/sync_progress.py`.
 7. Writing follows `.claude/skills/unslop/SKILL.md`; core handbook pages carry no ADR or SPEC codes.
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/reference/tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
-9. **One ticket, one session**, to keep context small. Sessions can run at the same time; a ticket waits for another ticket's PR only when its `Depends On` names it. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
-10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same PR deletes the old one and its tests. Do not leave it "for later". A retired canonical doc is deleted too; its index keeps one line (see above).
+9. **One ticket, one session**, to keep context small. Sessions can run at the same time; a ticket waits only for its `Depends On`. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket is on `main`, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
+10. **Replace means delete.** When a ticket replaces code, a config key, a flag or a UI path, the same commit deletes the old one and its tests. Do not leave it "for later". A retired canonical doc is deleted too; its index keeps one line (see above).
 
 ## Ticket format
 
@@ -84,7 +84,7 @@ Step2..
 - 不做 and protected paths go in Constraints.
 - Depends On, related ticket IDs and the scenario (S01–S08, or 基礎能力) go in Clues & Context.
 - Testing Guide: the click path a person follows to check the result. With no visible change, write 「無」.
-- Name branches, commits and PRs by the Notion ID (SAI-n). Fill Type, Layer, Feature, Atlas Card.
+- Name branches and commits by the Notion ID (SAI-n). Fill Type, Layer, Feature, Atlas Card.
 
 ## Hard rules
 

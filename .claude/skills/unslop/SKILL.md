@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Sai's writing rules for comments, docstrings, docs, reports, commit and PR text, and UI copy. Use when writing or reviewing any of these, and before opening a PR. Runs scripts/prose_check.py for the mechanical rules, then reads the changed prose for the rest.
+description: Sai's writing rules for comments, docstrings, docs, reports, commit and PR text, and UI copy. Use when writing or reviewing any of these, and before a push. Runs scripts/prose_check.py for the mechanical rules, then reads the changed prose for the rest.
 ---
 
 # Writing rules (Sai)
