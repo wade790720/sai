@@ -24,11 +24,21 @@ from typing import Any, Optional
 _ENV_LOADED = False
 _ENV_WRITE_LOCK = threading.RLock()
 
+_WORD = r"(?:[A-Z]?[a-z]{1,20}\d{0,4}|[A-Z]{0,20}\d{0,4}|\d{8})"
+# "risk-assessment" is not a key. A plain letter boundary would leak csk- keys and keys after an escape
+# (JSON or URL), so only a tail of words after a letter is spared. The word limit keeps the scan linear.
+_WORDS_AFTER_LETTER = (
+    r"(?<=[A-Za-z]sk-)(?<!csk-)(?<!\\[a-z]sk-)(?<!%[0-9A-Fa-f]{2}sk-)"
+    r"(?<!\\u[0-9A-Fa-f]{4}sk-)(?<!\\x[0-9A-Fa-f]{2}sk-)"
+    + _WORD + r"(?:[_\-]" + _WORD + r"){0,30}(?![A-Za-z0-9_\-])"
+)
+
 _SECRET_PATTERNS = [
-    re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"sk-(?!" + _WORDS_AFTER_LETTER + r")[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-proj-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"gsk_[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"nvapi-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"tvly-[A-Za-z0-9_\-]{8,}"),
     # Google OAuth access / refresh tokens (LIVING-002B).
     re.compile(r"ya29\.[A-Za-z0-9_\-.]{8,}"),
