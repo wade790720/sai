@@ -211,6 +211,7 @@ class CollectionService:
         self._staging_root = staging_root
         self.blobs = AttachmentStore(root=self.root)
         self._lock = threading.RLock()
+        self._releases: dict[str, threading.Lock] = {}
         self.library = None
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
@@ -680,11 +681,10 @@ class CollectionService:
                 "text_quality": run.text_quality}
 
     def reread(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
-        """SAI-516: read the stored HTML originals again with today's reader.
+        """Read the stored HTML originals again with today's reader.
 
         A Knowledge file whose text is different now gets a new revision of its source, staged and not
-        yet activated. Release activates it, and the old text leaves Knowledge then. A file with the same
-        text, a same-bytes copy, a deleted source and an older version stay as they are.
+        yet activated. Release activates it, and the old text leaves Knowledge then.
         """
         from sai.connectors.web.extract import extract_page
 
@@ -736,6 +736,10 @@ class CollectionService:
                 done.append(run_id)
             return {"collection": self.view(state), "reread": done, "failed": failed}
 
+    def release_lock(self, collection_id: str) -> threading.Lock:
+        """Held for a whole release, so a second one finds what the first left. Not `_lock`: growth calls models."""
+        return self._releases.setdefault(collection_id, threading.Lock())
+
     def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
         """Staged Knowledge not yet activated. Inventory first. Does not confirm Personal files."""
         state = self._load(collection_id, workspace_id)
@@ -746,10 +750,11 @@ class CollectionService:
 
     def runs_leaving_for_personal(self, collection_id: str, workspace_id: str,
                                   routes: dict[str, str]) -> list[str]:
-        """Activated Knowledge the Owner is moving to Personal. The route withdraws those shelves and archives the promoted bundles."""
+        """Knowledge the Owner is moving to Personal that is active, or whose earlier version can be. The route
+        withdraws every version from the Library and archives the promoted bundles."""
         state = self._load(collection_id, workspace_id)
         return [str(i["run_id"]) for i in state["items"]
-                if routes.get(i["path"]) == PERSONAL and i.get("activated") and i.get("run_id")
+                if routes.get(i["path"]) == PERSONAL and (i.get("activated") or i.get("revision_of")) and i.get("run_id")
                 and i.get("route") != PERSONAL and i.get("status") == STAGED]
 
     def confirm(self, collection_id: str, workspace_id: str, routes: dict[str, str],

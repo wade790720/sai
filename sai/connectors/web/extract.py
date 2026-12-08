@@ -322,6 +322,10 @@ def _join(blocks: list[str]) -> str:
     return "\n\n".join(out)
 
 
+#: A button that shows one key of the page's data: <button data-plan="bad">地雷格局</button>.
+_KEY_BUTTON = re.compile(r"""<button\b[^<>]{0,200}?\sdata-[a-z-]{1,30}=["']?([A-Za-z]\w{0,30})["']?[^<>]{0,200}>\W{0,9}([^<>]{1,20})</button""")
+
+
 def _plain(fragment: str) -> str:
     # No tag ends after the last ">". HTMLParser takes quadratic time on many tags that never end.
     cut = fragment.rfind(">") + 1
@@ -361,7 +365,7 @@ def extract_page(
     unread = 0
     if document:
         found = read_scripts(((kind, "".join(code)) for kind, code in parser.scripts),
-                             [t for t, _ in parser.blocks], parser.ids, _plain)
+                             [t for t, _ in parser.blocks], parser.ids, _plain, dict(_KEY_BUTTON.findall(html)))
         text = "\n\n".join(filter(None, [text, *found.blocks]))
         unread = found.unread_chars
 

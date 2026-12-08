@@ -41,7 +41,7 @@ class LoadedSource:
     warnings: list[str] = field(default_factory=list)
     #: PDF only: [start, end) of each page in `text`, page n at index n-1.
     pages: Optional[list[list[int]]] = None
-    #: HTML only: characters of text left in the page's scripts, 0 when that is a small part.
+    #: HTML only, 0 when it is a small part of the page's text.
     unread_chars: int = 0
 
 

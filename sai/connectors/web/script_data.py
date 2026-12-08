@@ -9,8 +9,10 @@ stays one segment. A value that is an expression is left out and its neighbours 
 from __future__ import annotations
 
 import re
+from bisect import bisect
+from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator, Optional, Union
+from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Union
 
 MAX_DEPTH = 32
 SHORT = 40
@@ -20,7 +22,12 @@ MIN_CJK = 16
 MIN_SENTENCES = 3
 #: A bundled library documents its options in a few sentences: less than this share of its code.
 MIN_SENTENCE_SHARE = 0.05
-HEADING = "## 網頁互動內容"
+HEADING = "網頁互動內容"
+#: Script text read per page. Hostile code takes up to 9 s per million characters and an import reads a page
+#: up to 3 times under the collection lock.
+#: shortcut: scripts are read in page order, so a bundle this large hides the data after it; the page then counts
+#: as incomplete.
+MAX_CODE = 1_000_000
 
 _JS_TYPES = frozenset({"", "module", "text/javascript", "application/javascript", "text/ecmascript",
                        "application/ecmascript", "text/babel"})
@@ -52,6 +59,22 @@ _NOT_PROSE = re.compile(
 _CODE = re.compile(
     r"=>|\bfunction\b[^.]{0,40}\(|\b(?:const|let|var)\s[\w{\[]|\breturn\b.{0,200};|\bimport\b.{0,200}\bfrom\b"
     r"|\w\(.{0,200}\)\s?[;{]|[\w-]\s?:\s?[^;{}\n]{1,80};|\{ {0,8}\n|/>|&&|\|\||===", re.S)
+_VALUE = re.compile(r"(?!\s*(?:#|p\.|pp\.|頁|第|ch|rule|point))(?=.*\d).{1,20}", re.I)
+_NON_LATIN = re.compile(r"[\u0370-\ud7af]+")
+
+_OPTION_KEYS = frozenset({"o", "opts", "options", "choices"})
+_ANSWER_KEYS = frozenset({"a", "ans", "answer", "correct", "right", "ok", "truth", "isTrue", "isCorrect", "tf"})
+#: Object keys that judge their value. A key in Chinese is always written.
+_JUDGING_KEYS = frozenset({"good", "bad", "right", "wrong", "do", "dont", "true", "false", "myth", "fact", "pros", "cons"})
+_NUMBER_KEYS = frozenset({"n", "no", "num", "number", "ch", "chapter", "page", "year", "rank", "step"})
+#: A label the page's code writes on every item of a list, and names that say the same without a label.
+_MARK = re.compile(r"\W*(迷思|誤區|陷阱|地雷|反例|常見錯誤|錯誤示範|錯誤做法)\W*")
+_MARK_HINT = re.compile(r"myth|misconception|迷思|誤區", re.I)
+_TAG = re.compile(r"<[^<>]*>")
+_EACH = (".forEach", ".map")
+_EACH_CALL = re.compile(r"(?<![\w$.])([\w$]{1,40})\.(?:forEach|map)\(")
+_EACH_HERE = re.compile(r"\s*\.(?:forEach|map)\(")
+_ASSIGNED = re.compile(r"([\w$]{1,40})\s*=\s*$")
 _ROW_ID = re.compile(r"[A-Za-z]{1,3}\d+[a-z]?")
 _ENUM = re.compile(r"[a-z][a-z\d]*")
 
@@ -116,24 +139,39 @@ class _Frame:
 
 @dataclass
 class _Node:
-    """A closed literal. An array's keys are its positions."""
+    """A closed literal. An array's keys are its positions.
+
+    `mark` is the judgment the page's code writes on every item (迷思), "" when only a name in the code hints at one.
+    """
 
     array: bool
     fields: list[tuple[Any, Any]]
+    mark: Optional[str] = None
 
     def values(self) -> list[Any]:
         return [v for _k, v in self.fields]
 
 
-def _char(code: int) -> str:
-    return chr(code) if code <= 0x10FFFF else ""
+@dataclass(frozen=True)
+class _Shape:
+    """What the fields of a group of records are. `skip` fields are no text.
+
+    Quiz: `options`, `answer` (None when the page marks none) and the number of the first option.
+    `verdict` is the field that says whether the record's statement is true.
+    """
+
+    skip: frozenset[Any] = frozenset()
+    options: Any = None
+    answer: Any = None
+    first: int = 0
+    verdict: Any = None
 
 
 def _unescape(raw: str) -> str:
     if "\\" not in raw:
         text = raw
     else:
-        text = _ESCAPE.sub(lambda m: _char(int(m[1] or m[2] or m[3], 16)) if m[4] is None
+        text = _ESCAPE.sub(lambda m: chr(min(int(m[1] or m[2] or m[3], 16), 0x10FFFF)) if m[4] is None
                            else _ESCAPED.get(m[4], m[4]), raw)
     # \ud83d\ude00 is one character in JavaScript. A lone half cannot be stored as UTF-8.
     return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
@@ -141,17 +179,28 @@ def _unescape(raw: str) -> str:
 
 def _scan(code: str) -> tuple[list[_Node], list[str]]:
     """Every outermost literal in the order it starts, and every string in the code."""
-    roots: list[tuple[int, _Node]] = []
+    roots: list[tuple[int, int, _Node]] = []
+    marks: dict[int, str] = {}
     strings: list[str] = []
     stack = [_Frame("B", 0, None)]
     prev = ";"
     pos, size, no_regex_before = 0, len(code), 0
 
+    def found(text: str) -> None:
+        strings.append(text)
+        if len(text) > 200 or prev in ("?", ":") or not (_MARK_HINT.search(text) or _CJK.search(text)):
+            return
+        label = _MARK.fullmatch(_TAG.sub("", text))
+        if label or _MARK_HINT.search(text):
+            call = next((f.start for f in reversed(stack[-12:]) if f.kind == "P" and code.endswith(_EACH, 0, f.start)), None)
+            if call is not None:
+                marks[call] = label[1] if label else marks.get(call, "")
+
     def template(at: int) -> int:
         nonlocal prev
         m = _BODY["`"].match(code, at)
         end = m.end() if m else at
-        strings.append(_unescape(code[at:end]))
+        found(_unescape(code[at:end]))
         if code.startswith("${", end):
             stack[-1].operator("${")
             stack.append(_Frame("T", end, stack[-1]))
@@ -176,7 +225,7 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
             end = m.end() if m else pos + 1
             if code.startswith(ch, end):
                 text = _unescape(code[pos + 1:end])
-                strings.append(text)
+                found(text)
                 top.put(text)
             else:
                 top.operator("unclosed")
@@ -245,7 +294,7 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
                     if parent.kind in "AO":
                         parent.put(node if top.depth <= MAX_DEPTH else None)
                     elif not top.in_literal:
-                        roots.append((top.start, node))
+                        roots.append((top.start, pos, node))
         elif op == "," and top.kind in "AO":
             top.end_slot()
         elif op == ":" and top.kind == "O" and top.in_key:
@@ -256,9 +305,21 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
         else:
             top.operator(op)
         prev = op
-    while len(stack) > 1:
-        stack.pop()
-    return [node for _start, node in sorted(roots, key=lambda r: r[0])], strings
+    roots.sort(key=lambda r: r[0])
+    calls: dict[str, list[int]] = {}
+    for m in _EACH_CALL.finditer(code):
+        calls.setdefault(m[1], []).append(m.end() - 1)
+    for start, end, node in roots:
+        here, name = _EACH_HERE.match(code, end), _ASSIGNED.search(code[max(0, start - 60):start])
+        if here:
+            node.mark = marks.get(here.end() - 1)
+        elif name:
+            uses = calls.get(name[1], [])
+            use = bisect(uses, end)
+            node.mark = marks.get(uses[use]) if use < len(uses) else None
+            if node.mark is None and _MARK_HINT.search(name[1]):
+                node.mark = ""
+    return [node for _start, _end, node in roots], strings
 
 
 def _number(raw: str, *, negative: bool) -> Scalar:
@@ -288,10 +349,24 @@ def _flat(text: str) -> str:
 
 
 class _Writer:
-    def __init__(self, strip_markup: Callable[[str], str], names: frozenset[str]) -> None:
+    def __init__(self, strip_markup: Callable[[str], str], names: frozenset[str], labels: Mapping[str, str]) -> None:
         self.strip_markup = strip_markup
         self.names = names
+        self.labels = labels
         self.used: list[str] = []
+
+    def label(self, node: _Node, key: Any) -> str:
+        """What a reader would call this key of an object, "" when it is only a name in the code.
+
+        A button's words count only when every key of the object has a button: `post` can name two things.
+        """
+        if node.array or not isinstance(key, str):
+            return ""
+        if _CJK.search(key):
+            return key
+        if key in self.labels and len(node.fields) <= 12 and all(k in self.labels for k, _v in node.fields):
+            return self.labels[key]
+        return key if key.lower() in _JUDGING_KEYS else ""
 
     def text(self, value: Any) -> str:
         if isinstance(value, bool) or value is None or isinstance(value, _Node):
@@ -306,8 +381,9 @@ class _Writer:
         text = "\n".join(line for line in (" ".join(ln.split()) for ln in text.split("\n")) if line)
         return text if _LETTER.search(text) else ""
 
-    def entry(self, node: _Node, skip: frozenset[Any], answer: Any = None) -> list[str]:
+    def entry(self, node: _Node, shape: _Shape) -> list[str]:
         """The lines of one record: its name and short values, then its texts and lists in order."""
+        row = dict(node.fields)
         head: list[tuple[Any, str]] = []
         body: list[str] = []
         run: list[str] = []
@@ -318,24 +394,30 @@ class _Writer:
                 run.clear()
 
         for key, value in node.fields:
-            if key in skip:
-                if key == answer and isinstance(value, str):
-                    end_run()
-                    body.append(f"（網頁標示的答案：{value}）")
+            if key in shape.skip:
                 continue
             if isinstance(value, _Node):
-                lines = self.items(value, options=answer is not None)
+                options = shape.options is not None and key == shape.options
+                lines = self.items(value, options=options)
                 if lines:
                     end_run()
-                    if isinstance(key, str) and _CJK.search(key):
-                        body.append(f"{key}：")
+                    label = self.label(node, key)
+                    if label:
+                        body.append(f"{label}：")
                     body += lines
+                    if options and shape.verdict is None:
+                        chosen = _chosen(value, row.get(shape.answer), shape.first)
+                        body.append(f"（網頁標示的答案：{'、'.join(chosen)}）" if chosen else "（網頁沒有標示答案）")
                 continue
             text = self.text(value)
             if not text:
                 continue
             if isinstance(value, str):
                 self.used.append(text)
+                if isinstance(key, str) and key.lower() in _JUDGING_KEYS:
+                    text = f"{key}：{text}"
+            elif isinstance(key, str) and not _CJK.search(key) and key.lower() not in _NUMBER_KEYS:
+                continue
             if len(text) <= SHORT and "\n" not in text:
                 (run if body else head).append(text if body else (value, text))  # type: ignore[arg-type]
             else:
@@ -346,28 +428,37 @@ class _Writer:
         first = next((i for i in names if not _ENUM.fullmatch(head[i][1])), names[0] if names else None)
         if first is not None:
             head.insert(0, head.pop(first))
+        verdict = row.get(shape.verdict)
+        if verdict is not None:
+            mark = "（網頁標示：是）" if verdict else "（網頁標示：否）"
+            if first is not None:
+                head[0] = (head[0][0], head[0][1] + mark)
+            elif body:
+                body[0] += mark
         line = "／".join(text for _v, text in head)
         if first is None and line and body:
-            return [f"{body[0]}（{line}）", *body[1:]]
-        return [line, *body] if line else body
+            body[0] = f"{body[0]}（{line}）"
+        elif line:
+            body.insert(0, line)
+        return body
 
     def items(self, node: _Node, options: bool = False) -> list[str]:
         """A list inside a record, one `- ` item per value. A list of code names is left out, never quiz `options`."""
         values = node.values()
         if not node.array and not _is_map(node):
-            return _item(self.entry(node, frozenset()))
+            return _item(self.entry(node, _shape([node], self.names)))
         texts = [v for v in values if isinstance(v, (str, _Node))]
         if not texts or (not options and all(isinstance(v, str) and _ENUM.fullmatch(v) for v in texts)
                          and sum(v in self.names for v in texts) * 2 >= len(texts)):
             return []
-        skip, answers = _columns(values, self.names)
+        shape = _shape(values, self.names)
         out: list[str] = []
         for key, value in node.fields:
             if isinstance(value, _Node):
-                inner = self.entry(_answered(value, answers), skip, answers[1] if answers else None) \
-                    if value.array or not _is_map(value) else self.items(value)
-                if inner and isinstance(key, str) and _CJK.search(key):
-                    inner = [f"{key}：{inner[0]}"] if len(inner) == 1 else [f"{key}：", *inner]
+                inner = self.entry(value, shape) if value.array or not _is_map(value) else self.items(value)
+                label = self.label(node, key)
+                if inner and label:
+                    inner = [f"{label}：{inner[0]}"] if len(inner) == 1 else [f"{label}：", *inner]
                 out += _item(inner)
             else:
                 text = self.text(value)
@@ -378,38 +469,48 @@ class _Writer:
         return out
 
     def root(self, node: _Node) -> tuple[list[tuple[list[str], list[str]]], bool]:
-        """(lines, strings) of each entry, and whether the entries are questions with a marked answer."""
+        """(lines, strings) of each entry, and whether the entries are a quiz."""
         out: list[tuple[list[str], list[str]]] = []
         quiz = False
+        if node.mark == "" and not any(isinstance(v, _Node) for v in node.values()):
+            # A bare list of myths whose label is nowhere in the page would read as advice.
+            return out, quiz
 
-        def write(lines: Callable[[], list[str]]) -> None:
+        def write(lines: Callable[[], list[str]], label: str) -> None:
             self.used = []
             written = lines()
             if written:
+                if label and written[0].startswith("- "):
+                    written = [f"{label}：", *written]
+                elif label:
+                    written = [f"{label}：{written[0]}", *written[1:]]
                 out.append((written, self.used))
 
-        def visit(node: _Node) -> None:
+        def visit(node: _Node, label: str) -> None:
             nonlocal quiz
             values = node.values()
-            if not any(isinstance(v, _Node) for v in values):
-                write(lambda: self.items(node) if node.array else self.entry(node, frozenset()))
+            lone = not any(isinstance(v, _Node) for v in values)
+            if lone and node.array:
+                write(lambda: self.items(node), label)
                 return
-            if any(isinstance(v, str) and self.text(v) for v in values):
-                write(lambda: self.entry(node, frozenset()))
+            if lone or any(isinstance(v, str) and self.text(v) for v in values):
+                shape = _shape([node], self.names)
+                quiz = quiz or shape.options is not None
+                write(lambda: self.entry(node, shape), label)
                 return
-            skip, answers = _columns(values, self.names)
-            quiz = quiz or answers is not None
+            shape = _shape(values, self.names)
+            quiz = quiz or shape.options is not None
             for key, value in node.fields:
                 if not isinstance(value, _Node):
                     continue
                 named = isinstance(key, str) and bool(_CJK.search(key))
+                inner = label if named else self.label(node, key) or label
                 if not named and not any(isinstance(v, str) and self.text(v) for v in value.values()):
-                    visit(value)
+                    visit(value, inner)
                     continue
-                write(lambda: ([f"{key}："] if named else [])
-                      + self.entry(_answered(value, answers), skip, answers[1] if answers else None))
+                write(lambda: ([f"{key}："] if named else []) + self.entry(value, shape), inner)
 
-        visit(node)
+        visit(node, node.mark or "")
         return out, quiz
 
 
@@ -433,7 +534,8 @@ def _code_names(roots: list[_Node], page_ids: Iterable[str]) -> frozenset[str]:
     """Lower-case words the page's code uses as names.
 
     A word that only stands in a record can be content (a word list). It is a name when it is also
-    an object key, an element id (`pin` for `i-pin`), or when a list of nothing but such words points at records.
+    an object key, an element id (`pin` for `i-pin`), or when a list of nothing but such words points at
+    records or is the same in two records.
     """
     names = {name for page_id in page_ids for name in (page_id, page_id.rpartition("-")[2])}
     firsts: set[str] = set()
@@ -442,73 +544,129 @@ def _code_names(roots: list[_Node], page_ids: Iterable[str]) -> frozenset[str]:
         names.update(k for k, _v in node.fields if isinstance(k, str))
         rows = [v for v in node.values() if isinstance(v, _Node) and v.array and v.fields]
         firsts.update(r.fields[0][1] for r in rows if len(r.fields) > 2 and isinstance(r.fields[0][1], str))
-        options = _quiz([dict(r.fields) for r in rows]) if rows else None
+        quiz = _quiz([dict(r.fields) for r in rows]) if rows else None
         for row in rows:
             lists += [[v for v in value.values()] for key, value in row.fields
                       if isinstance(value, _Node) and value.array and value.fields
-                      and (options is None or key != options[0])
+                      and (quiz is None or key != quiz[0])
                       and all(isinstance(v, str) and _ENUM.fullmatch(v) for v in value.values())]
+    often = Counter(map(tuple, lists))
     for words in lists:
-        if firsts.issuperset(words):
+        if firsts.issuperset(words) or often[tuple(words)] > 1:
             names.update(words)
     return frozenset(n for n in names if _ENUM.fullmatch(n))
 
 
-def _columns(values: Iterable[Any], names: frozenset[str]) -> tuple[frozenset[Any], Optional[tuple[Any, Any, int]]]:
-    """What the same field of every record shows: (fields that are no text, quiz fields).
+def _shape(values: Iterable[Any], names: frozenset[str]) -> _Shape:
+    """What the same field of every record shows.
 
-    A field that is 0 or 1 in every record is a switch for the page's code. A field of repeated
-    lower-case words, or of words in `names`, is a key. Quiz fields are (options, answer, number of the first option).
+    A field that is 0 or 1 in every record is a switch for the page's code, unless it marks an answer. A field of
+    repeated lower-case words, or of words in `names`, is a key.
     """
     rows = [dict(v.fields) for v in values if isinstance(v, _Node)]
-    if len(rows) < 2:
-        return frozenset(), None
-    columns: dict[Any, list[Any]] = {}
-    for row in rows:
-        for key, value in row.items():
-            if value is not None:
-                columns.setdefault(key, []).append(value)
-    skip = set()
-    for key, cells in columns.items():
-        if all(isinstance(c, (bool, int)) and c in (0, 1) for c in cells):
-            skip.add(key)
-        elif all(isinstance(c, str) for c in cells) and len(cells) > 1:
-            distinct = len(set(cells))
-            if all(_ENUM.fullmatch(c) for c in cells if c) and (
-                    distinct <= len(cells) / 2 or sum(c in names for c in cells) > len(cells) / 2):
+    if not rows:
+        return _Shape()
+    quiz = _quiz(rows)
+    verdict = _verdict(rows) if quiz is None or quiz[1] is None else None
+    options, answer, first = quiz or (None, None, 0)
+    skip = {k for k in (answer, verdict) if k is not None}
+    skip |= _chart_numbers({k: [r[k] for r in rows if r.get(k) is not None] for k in list(rows[0])[:16]})
+    if len(rows) > 1:
+        columns: dict[Any, list[Any]] = {}
+        for row in rows:
+            for key, value in row.items():
+                if value is not None:
+                    columns.setdefault(key, []).append(value)
+        for key, cells in columns.items():
+            if all(isinstance(c, (bool, int)) and c in (0, 1) for c in cells):
                 skip.add(key)
-            elif key in (0, "id") and distinct == len(cells) and all(_ROW_ID.fullmatch(c) for c in cells):
-                skip.add(key)
-    answers = _quiz(rows)
-    if answers:
-        skip.add(answers[1])
-    return frozenset(skip), answers
+            elif all(isinstance(c, str) for c in cells) and len(cells) > 1:
+                distinct = len(set(cells))
+                if all(_ENUM.fullmatch(c) for c in cells if c) and (
+                        distinct <= len(cells) / 2 or sum(c in names for c in cells) > len(cells) / 2):
+                    skip.add(key)
+                elif key in (0, "id") and distinct == len(cells) and all(_ROW_ID.fullmatch(c) for c in cells):
+                    skip.add(key)
+    return _Shape(frozenset(skip), options, answer, first, verdict)
+
+
+def _chart_numbers(columns: dict[Any, list[Any]]) -> set[Any]:
+    """Array fields with numbers for a drawing or a calculator.
+
+    Three in a row, or any beside a field that shows the value in words (30, '不到 1/3'). One or two other
+    numbers stay: they are mostly chapters.
+    """
+    numbers = {k for k, cells in columns.items() if type(k) is int and k > 0
+               and cells and all(type(c) in (int, float) for c in cells)}
+    beside = [columns.get(k + 1) or [0] for k in numbers]
+    if any(all(isinstance(c, str) and len(c) <= 20 for c in cells)
+           and sum(bool(_VALUE.fullmatch(c)) for c in cells) * 2 >= len(cells) for cells in beside):
+        return numbers
+    return {k for k in numbers if any(numbers.issuperset(range(k - i, k - i + 3)) for i in range(3))}
+
+
+def _is_choices(value: Any) -> bool:
+    return isinstance(value, _Node) and value.array and 2 <= len(value.fields) <= 12 \
+        and all(isinstance(v, str) for v in value.values())
+
+
+def _chosen(options: _Node, answer: Any, first: int) -> list[str]:
+    """The options an answer points at: a number, a letter, an option's text, or a list of these."""
+    values = options.values()
+    out: list[str] = []
+    for cell in answer.values()[:12] if isinstance(answer, _Node) else [answer]:
+        if isinstance(cell, str):
+            at = values.index(cell) if cell in values else ord(cell.lower()) - 97 if re.fullmatch("[A-La-l]", cell) else -1
+        else:
+            at = cell - first if type(cell) is int else -1
+        if not 0 <= at < len(values):
+            return []
+        out.append(values[at])
+    return out
 
 
 def _quiz(rows: list[dict[Any, Any]]) -> Optional[tuple[Any, Any, int]]:
-    keys = list(rows[0])
-    for options, answer in zip(keys, keys[1:]):
-        pairs = [(r.get(options), r.get(answer)) for r in rows]
-        if not all(isinstance(o, _Node) and o.array and len(o.fields) > 1
-                   and all(isinstance(v, str) for v in o.values())
-                   and type(a) is int and 0 <= a <= len(o.fields) for o, a in pairs):
+    """(options, answer, number of the first option) of records that ask something. Answer None: not marked."""
+    keys = [k for k in list(rows[0])[:16] if k is not None]
+    asked = sum(any(isinstance(v, str) and re.search(r"[?？]", v) for v in r.values()) for r in rows) * 2 >= len(rows)
+    # Four lists per record are tried. Every list against every field makes hostile data slow.
+    for i, options in [(i, k) for i, k in enumerate(keys) if _is_choices(rows[0][k])][:4]:
+        lists: list[Any] = [r.get(options) for r in rows]
+        if not all(map(_is_choices, lists)):
             continue
-        asked = sum(any(isinstance(v, str) and re.search(r"[?？]", v) for v in r.values()) for r in rows)
-        zero = any(a == 0 for _o, a in pairs)
-        last = any(a == len(o.fields) for o, a in pairs)
-        if asked * 2 >= len(rows) and not (zero and last):
-            return options, answer, 1 if last else 0
+        same_size = len(rows) > 1 and len({len(o.fields) for o in lists}) == 1
+        beside = keys[i + 1:i + 2]
+        for answer in [*beside, *(k for k in keys if k in _ANSWER_KEYS), *keys[:i], *keys[i + 2:]]:
+            pairs = [(o, r[answer]) for o, r in zip(lists, rows) if r.get(answer) is not None]
+            last = any(type(a) is int and a == len(o.fields) for o, a in pairs)
+            if (len(pairs) * 2 < len(rows) or last and any(type(a) is int and a == 0 for _o, a in pairs)
+                    or not all(_chosen(o, a, int(last)) for o, a in pairs)):
+                continue
+            if asked or options in _OPTION_KEYS or answer in _ANSWER_KEYS or (
+                    same_size and answer in beside and all(type(a) is int for _o, a in pairs)):
+                return options, answer, int(last)
+        if options in _OPTION_KEYS or asked and i and all(
+                isinstance(r.get(keys[i - 1]), str) and re.search(r"[?？]\W*$", r[keys[i - 1]]) for r in rows) \
+                and all(len(v) <= SHORT and "。" not in v for o in lists for v in o.values()):
+            return options, None, 0
     return None
 
 
-def _answered(node: _Node, answers: Optional[tuple[Any, Any, int]]) -> _Node:
-    """The record with its answer number replaced by that option's text: a reader would count from 1."""
-    if answers is None:
-        return node
-    options, answer, first = answers
-    row = dict(node.fields)
-    chosen = row[options].values()[row[answer] - first]
-    return _Node(node.array, [(k, chosen if k == answer else v) for k, v in node.fields])
+def _verdict(rows: list[dict[Any, Any]]) -> Any:
+    """The field that says whether each record's statement is true: a boolean, or 0 and 1 between a statement and its
+    explanation."""
+    plain = not any(isinstance(v, _Node) for r in rows for v in r.values())
+    if not all(any(isinstance(v, str) and _weight(v) for v in r.values()) for r in rows):
+        return None
+    for key in list(rows[0])[:16]:
+        cells = [r.get(key) for r in rows]
+        if key is None or not all(type(c) in (bool, int) and c in (0, 1) for c in cells):
+            continue
+        if key in _ANSWER_KEYS or plain and (all(type(c) is bool for c in cells) or (
+                key == 1 and len(set(cells)) == 2
+                and all(len(r) == 3 and isinstance(r.get(2), str) and _weight(r[2]) > 5 for r in rows))):
+            return key
+    return None
 
 
 def _pieces(texts: Iterable[str]) -> Iterator[str]:
@@ -518,8 +676,9 @@ def _pieces(texts: Iterable[str]) -> Iterator[str]:
 
 
 def read_scripts(scripts: Iterable[tuple[str, str]], page_blocks: Iterable[str], page_ids: Iterable[str],
-                 strip_markup: Callable[[str], str]) -> ScriptText:
+                 strip_markup: Callable[[str], str], labels: Mapping[str, str]) -> ScriptText:
     """Blocks for the data in these (type, code) scripts. Text already in `page_blocks` is not repeated.
+    `labels` are the words a button shows for a key of the data.
 
     A JSON script is mostly a framework's copy of the page, with settings no reader sees. It adds no block,
     but its text counts as unread when the page does not show it. Search metadata (ld+json) is ignored.
@@ -528,22 +687,26 @@ def read_scripts(scripts: Iterable[tuple[str, str]], page_blocks: Iterable[str],
     seen = set(_pieces(page_blocks))
     strings: list[str] = []
     groups = 0
+    left = MAX_CODE
     for kind, code in scripts:
         mime = kind.split(";")[0].strip().lower()
         if mime not in _JS_TYPES and mime != "application/json":
             continue
+        result.unread_chars += sum(map(len, _NON_LATIN.findall(code[left:]))) if len(code) > left else 0
+        code = code[:left]
+        left -= len(code)
         roots, found = _scan(code)
         strings += found
         if mime not in _JS_TYPES:
             continue
         names = _code_names(roots, page_ids)
-        written = [_Writer(strip_markup, names).root(root) for root in roots]
+        written = [_Writer(strip_markup, names, labels).root(root) for root in roots]
         weights = [[_weight(text) for _lines, used in entries for text in used] for entries, _quiz in written]
         cjk = [sum(_weight(t) for _lines, used in entries for t in used if _CJK.search(t)) >= MIN_CJK
                for entries, _quiz in written]
         sentences = [sum(w > 0 for w in row) >= MIN_SENTENCES for row in weights]
         other = 2 * sum(sum(row) for row, is_cjk, ok in zip(weights, cjk, sentences) if ok and not is_cjk)
-        for (entries, quiz), is_cjk, ok in zip(written, cjk, sentences):
+        for node, (entries, quiz), is_cjk, ok in zip(roots, written, cjk, sentences):
             if not is_cjk and not (ok and other >= MIN_SENTENCE_SHARE * len(code)):
                 continue
             blocks = []
@@ -554,11 +717,12 @@ def read_scripts(scripts: Iterable[tuple[str, str]], page_blocks: Iterable[str],
                     seen.update(parts)
             if blocks:
                 groups += 1
-                result.blocks += [f"{HEADING} {groups}" + ("：測驗" if quiz else ""), *blocks]
+                about = "測驗" if quiz else node.mark
+                result.blocks += [f"## {HEADING} {groups}" + (f"：{about}" if about else ""), *blocks]
     for text in dict.fromkeys(strings):
         if _weight(text) >= 4 and (_CJK.search(text) or not _CODE.search(text)):
             plain = strip_markup(text) if "<" in text else text
-            if _flat(text) not in seen and any(p not in seen for p in _pieces([plain])):
+            if _flat(plain) not in seen and any(p and p not in seen for p in _pieces([plain])):
                 result.unread_chars += _weight(plain)
     return result
 

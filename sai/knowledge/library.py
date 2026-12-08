@@ -351,9 +351,7 @@ class Library:
         return [sid for sid in self.document_ids(source_id) if sid not in (source_id, self.latest_version(source_id))]
 
     def carry_names(self, old_id: str, new_id: str) -> None:
-        """SAI-516: a re-read keeps the Owner's title and aliases. An alias is unique, so it moves."""
-        from sai.knowledge.source_alias import HUMAN_SUPPLIED
-
+        """A re-read keeps the Owner's title and aliases. An alias is unique, so it moves."""
         with self._lock:
             titles = self._owner_titles()
             if old_id in titles and new_id not in titles:
@@ -361,10 +359,7 @@ class Library:
         if self.aliases is None:
             return
         for row in self.aliases.list_for_source(workspace_id=self.workspace_id, source_id=old_id):
-            self.aliases.remove(workspace_id=self.workspace_id, alias_id=row.alias_id, actor="reread",
-                                supplied_by=HUMAN_SUPPLIED)
-            self.aliases.add(workspace_id=self.workspace_id, source_id=new_id, alias=row.alias, actor="reread",
-                             supplied_by=HUMAN_SUPPLIED)
+            self.aliases.move(workspace_id=self.workspace_id, alias_id=row.alias_id, source_id=new_id, actor="reread")
 
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
         """Owner rename of the display name. The original title is untouched.
