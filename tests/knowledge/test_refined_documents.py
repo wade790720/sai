@@ -14,6 +14,7 @@ import pytest
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
 from sai.runtime import refine
+from sai.runtime import refine_negation as negation
 from tests.knowledge.test_long_document_understanding import DOC as LONG
 from tests.knowledge.test_source_revisions import _drop, _setup, _sid
 
@@ -112,7 +113,7 @@ def test_short_document_rearranges_with_citations(tmp_path: Path):
     router = Router()
     result = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert result["ok"] and result["status"] == "SUCCEEDED"
-    assert result["v"] == 2 and result["pipeline"] == "refine/3" and isinstance(result["sources"], list) and len(result["sources"]) == 1
+    assert result["v"] == 2 and result["pipeline"] == "refine/4" and isinstance(result["sources"], list) and len(result["sources"]) == 1
     paras = _paragraphs(result)
     assert paras and all(re.search(r"\[\d+\]", p["text"]) for p in paras)
     assert result["body"]["sections"][0]["heading"] == "Note"
@@ -299,7 +300,7 @@ def test_draft_never_has_fewer_headings_lists_or_tables_than_its_source(tmp_path
     for key in ("headings", "lists", "tables"):
         assert draft[key] >= src[key] >= 1, key
     kinds = {c["kind"] for c in got["carried"]}
-    assert {"list", "table"} <= kinds and got["counts"]["carried"] == len(got["carried"])
+    assert "segment" in kinds and got["counts"]["carried"] == len(got["carried"])
     tables = [b for s in got["body"]["sections"] for b in s["blocks"] if b["kind"] == "table"]
     assert tables[0]["header_rows"] == 1 and tables[0]["rows"][0]["cells"] == ["項目", "建議值"]
     assert all(r["citations"] and r["label"] == "ok" for t in tables for r in t["rows"])
@@ -307,15 +308,15 @@ def test_draft_never_has_fewer_headings_lists_or_tables_than_its_source(tmp_path
     assert all(i["citations"] for b in lists for i in b["items"])
 
 
-def test_key_points_need_three_passing_citations(tmp_path: Path):
+def test_the_key_points_that_pass_are_kept_when_there_are_fewer_than_three(tmp_path: Path):
     library, sid = _fixture(tmp_path, "loose_notes.md")
     got = refine.respond(library, Router(points=3), ("mock", "mock-a"), sid, _consent(library, Router(), sid))
     assert 3 <= got["counts"]["key_points"] <= 5
     assert all(p["citations"] and p["label"] == "ok" for p in got["key_points"])
     assert got["structure"]["draft"]["lists"] >= got["structure"]["source"]["lists"] == 2
     library2, sid2 = _fixture(tmp_path / "few", "loose_notes.md")
-    few = refine.respond(library2, Router(points=2), ("mock", "mock-a"), sid2, _consent(library2, Router(), sid2))
-    assert few["key_points"] == [] and few["counts"]["key_points"] == 0
+    few = refine.respond(library2, Router(points=1), ("mock", "mock-a"), sid2, _consent(library2, Router(), sid2))
+    assert [p["label"] for p in few["key_points"]] == ["ok"]
 
 
 def test_not_json_answer_is_stored_as_a_bad_row(tmp_path: Path):
@@ -523,7 +524,7 @@ def test_a_copied_list_goes_beside_the_nearest_segment_of_its_run():
     parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
     kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), [*segs, {"heading": "備料", "text": texts[3]}], by_id)
     assert [(s["heading"], [b["kind"] for b in s["blocks"]]) for s in kept] == [
-        ("開頭", ["paragraph"]), ("結尾", ["paragraph", "list"])]
+        ("開頭", ["paragraph", "list"]), ("結尾", ["paragraph"])]
 
 
 def test_a_chapter_made_for_a_copied_list_stands_before_later_chapters():
@@ -550,16 +551,21 @@ def test_a_footnote_mark_of_the_source_is_kept_and_is_no_figure():
     assert unit("Set x = rows[0] + 5, then stop.", "Set x = rows") == ("Set x = rows[0] + 5, then stop.", "SUPPORTED")
 
 
-def test_a_mark_is_kept_only_when_a_cited_segment_has_it():
-    segs = {"s1": {"id": "s1", "text": "Sales grew 12% last year."}, "s2": {"id": "s2", "text": "Set ports = [80] first."}}
+def test_a_mark_of_an_uncited_segment_is_kept_and_checked_as_a_figure():
+    segs = {"s1": {"id": "s1", "text": "Sales grew 12% last year."}, "s2": {"id": "s2", "text": "Set ports = [80] first."},
+            "s3": {"id": "s3", "text": "head = rows[0]"}, "s4": {"id": "s4", "text": "tail = rows[9]"}}
 
-    def text(named: str, quote: str, written: str) -> str:
-        answer = _answer([("x", [_para(named, quote, written)])])
-        return refine.parse_window(answer, {"segment_ids": list(segs)}, segs)["sections"][0]["blocks"][0]["text"]
+    def unit(written: str, *cites: tuple[str, str]) -> tuple[str, str]:
+        block = {"kind": "paragraph", "text": written, "citations": [{"segment_id": s, "quote": q} for s, q in cites]}
+        got = refine.parse_window(_answer([("x", [block])]), {"segment_ids": list(segs)}, segs)["sections"][0]["blocks"][0]
+        return got["text"], got["label"]
 
-    assert text("s1", "Sales grew 12%", "Sales grew [80]%.") == "Sales grew %."
-    assert text("s2", "Sales grew 12%", "Sales grew [80]%.") == "Sales grew %.", "the quote is in s1"
-    assert text("s2", "Set ports =", "Set ports = [80] first.") == "Set ports = [80] first."
+    assert unit("Sales grew [80]%.", ("s1", "Sales grew 12%")) == ("Sales grew [80]%.", "INSUFFICIENT")
+    assert unit("Sales grew 12% [7].", ("s1", "Sales grew 12%")) == ("Sales grew 12% .", "SUPPORTED")
+    assert unit("Set ports = [80] first.", ("s2", "Set ports =")) == ("Set ports = [80] first.", "SUPPORTED")
+    code = "head = rows[0]\n\ntail = rows[9]"
+    assert unit(code, ("s3", "head = rows[0]")) == (code, "INSUFFICIENT")
+    assert unit(code, ("s3", "head = rows[0]"), ("s4", "tail = rows[9]")) == (code, "SUPPORTED")
 
 
 def test_an_editor_section_after_two_merged_subheadings_stays_in_the_chapter_it_cites():
@@ -798,3 +804,213 @@ def test_a_reworded_question_word_is_no_figure():
     cite = [{"segment_id": "segment.0001", "quote": "再決定做 3 款樣品"}]
     assert refine._checked("問清楚什麼最重要，再決定做 3 款樣品。", cite, set(by_id), by_id)["label"] == "SUPPORTED"
     assert refine._checked("問清楚什麼最重要，再決定做 4 款樣品。", cite, set(by_id), by_id)["label"] == "INSUFFICIENT"
+
+
+@pytest.mark.parametrize("source, wrong, right", [
+    ("共採購系統三套。", "共採購系統一套。", "採購系統共三套。"),
+    ("本月車禍三起，較上月少。", "本月車禍一起，較上月少。", "車禍三起，少於上月。"),
+    ("出席的有總統三人。", "出席的有總統一人。", "總統三人出席。"),
+    ("簽了合同三份。", "簽了合同一份。", "合同簽了三份。"),
+    ("訂三般艙位。", "訂一般艙位。", "艙位訂三般。"),
+    ("Revenue was SEK500 million.", "Revenue was SEK500.", "Revenue: SEK500 million."),
+    ("劑量 D-500 mg。", "劑量 D-500 g。", "D-500 mg 是劑量。"),
+    ("先看資料，再決定做 3 款樣品。", "參考資料後，再決定做 4 款樣品。", "參考資料後，不一定做 3 款樣品。"),
+    ("LIVING-002A 的前提是能力不存在。", "LIVING-002B 靠能力不存在。", "LIVING-002A 靠能力不存在。"),
+    ("題目 Q01 問燈塔建於 1902 年。", "Q02 問燈塔建於 1902 年。", "Q01 問燈塔建於 1902 年。"),
+    ("劑量 D-050 mg。", "劑量 D-050 g。", "D-050 mg 是劑量。"),
+    ("Launch at T-07 days.", "Launch at T-07 weeks.", "T-07 days: launch."),
+    ("售價 USD050 million", "售價 USD050", "USD050 million 是售價"),
+])
+def test_a_wrong_amount_is_found_and_a_word_or_an_id_with_a_numeral_is_no_amount(source, wrong, right):
+    by_id, cite = {"s1": {"id": "s1", "text": source}}, [{"segment_id": "s1", "quote": source}]
+    assert [refine._checked(t, cite, {"s1"}, by_id)["label"] for t in (wrong, right)] == ["INSUFFICIENT", "SUPPORTED"]
+
+
+@pytest.mark.parametrize("want, words", [
+    (0, "不同 不過 非常 無論 特別 未來 否則 是否 要不要 有沒有 别人 whether"),
+    (1, "不同意 不過度 無數據 非常態 是否定 請別買 别买 没有 never isn't cannot")])
+def test_a_word_that_only_looks_like_a_negation_is_none(want, words):
+    assert {word: negation.count(f"這裡，{word} 說明") for word in words.split()} == dict.fromkeys(words.split(), want)
+
+
+def _refined(texts: list[str], blocks: list[dict], heading: str | None = "用法") -> list[tuple[str, bool]]:
+    """(text, passed) of every unit of a draft. With heading None the source has no headings."""
+    segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, text in enumerate(texts, start=1)]
+    by_id = {s["id"]: s for s in segs}
+    parsed = refine.parse_window(_answer([("用法", blocks)]), {"segment_ids": list(by_id)}, by_id)
+    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    return [(refine._shown(u), u["label"] == "SUPPORTED") for s in kept for b in s["blocks"] for u in refine._units(b)]
+
+
+def _items(*lines: tuple[str, str], ordered: bool = True) -> dict:
+    return {"kind": "list", "ordered": ordered, "items": [_cited_text(sid, quote) for sid, quote in lines]}
+
+
+DOSE = "本品不保證對每個人都有效，請先詢問醫師。成人每天 2 次，每次 300 毫克。"
+PILLS = "甲藥每天早上吃一顆。此藥不可與酒精併用。乙藥每天中午吃一顆。孕婦不可使用此藥。"
+NESTED = "1. 甲藥每天早上吃一顆\n不可與酒精一起使用\n2. 乙藥每天中午吃一顆"
+CHILD = "但這不適用於兒童。乙藥每天中午吃一顆。"
+BAD_QUOTE = {"kind": "paragraph", "text": "要問過醫師。", "citations": [{"segment_id": "s1", "quote": q} for q in ("請先詢問醫師", "沒有這句話")]}
+
+
+@pytest.mark.parametrize("texts, blocks, marked", [
+    ([DOSE], [_para("s1", "請先詢問醫師", "請先詢問醫師，成人每天 2 次。")], []),
+    (["不保證有效，請先詢問醫師。", "用藥後請避免開車回家。"], [_para("s1", "請先詢問醫師", "詢問醫師；用藥後請避免開車回家。")],
+     ["詢問醫師；用藥後請避免開車回家。"]),
+    ([DOSE], [BAD_QUOTE], ["要問過醫師。"]),
+    (["甲藥很有效；但它不適合每個人；請問醫師。"], [_para("s1", "甲藥很有效"), _para("s1", "請問醫師")], []),
+    ([PILLS], [_items(("s1", "甲藥每天早上吃一顆"), ("s1", "乙藥每天中午吃一顆"))], []),
+    (["甲藥每天早上吃一顆。", CHILD], [_para("s2", "乙藥每天中午吃一顆"), _para("s1", "甲藥每天早上吃一顆。")], []),
+    (["乙方案由店家送貨。", "甲方案不含運費。"], [{"kind": "paragraph", "text": "甲乙方案都送貨。", "citations": [
+        {"segment_id": "s1", "quote": "乙方案由店家送貨"}, {"segment_id": "s2", "quote": "甲方案不含運費"}]}], []),
+    (["The trial was small and doesn’t prove a benefit."], [_para("s1", "The trial was small", "The trial shows a benefit.")], []),
+])
+def test_a_segment_that_lost_a_negation_goes_in_whole_and_a_failed_unit_stays_marked(texts, blocks, marked):
+    got = _refined(texts, blocks)
+    assert [text for text, ok in got if not ok] == marked
+    cited = {c["segment_id"] for b in blocks for u in refine._units(b) for c in u["citations"]}
+    assert [text for text, ok in got if ok] == [t for n, t in enumerate(texts, start=1) if f"s{n}" in cited]
+
+
+def test_a_caveat_between_two_steps_stays_between_them():
+    got = _refined([NESTED], [_items(("s1", "甲藥每天早上吃一顆"), ("s1", "乙藥每天中午吃一顆"))])
+    assert "\n".join(text for text, _ok in got).replace("2. ", "") == NESTED[3:].replace("2. ", "")
+
+
+class Pills(Router):
+    """MOCK. One unit for the second and fourth segment, then the caveat that the source has between them."""
+
+    def __init__(self, caveat: str) -> None:
+        super().__init__()
+        self.caveat = caveat
+
+    def answer(self, prompt: str) -> dict:
+        one, two, three, four = [(sid, text) for sid, _tag, text in LINE.findall(prompt) if "藥" in text]
+        both = {"kind": "paragraph", "text": "乙藥每天兩顆，飯後服用。", "citations": [
+            {"segment_id": two[0], "quote": "乙藥每天兩顆"}, {"segment_id": four[0], "quote": "飯後服用"}]}
+        return json.loads(_answer([("服法", [_para(*one), both, _para(*three, self.caveat)])]))
+
+
+@pytest.mark.parametrize("source, caveat, want", [
+    ("孕婦不可使用此藥。", "孕婦應避免使用此藥。", ["乙藥每天兩顆。", "孕婦不可使用此藥。", "乙藥要在飯後服用。"]),
+    ("孕婦不可使用此藥。", "孕婦不可使用此藥。", ["乙藥每天兩顆，飯後服用。", "孕婦不可使用此藥。"]),
+    ("飲酒者應避免使用此藥。", "飲酒者應避免使用此藥。", ["乙藥每天兩顆，飯後服用。", "飲酒者應避免使用此藥。"]),
+])
+def test_a_caveat_stays_below_the_claim_whose_unit_cites_both_sides_of_it(tmp_path: Path, source, caveat, want):
+    library, _service, sid = _source(tmp_path, f"# 服法\n\n甲藥每天一顆。\n\n乙藥每天兩顆。\n\n{source}\n\n乙藥要在飯後服用。\n")
+    router = Pills(caveat)
+    got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    assert [re.sub(r"(?: ?\[\d+\])+$", "", p["text"]) for p in _paragraphs(got)] == ["甲藥每天一顆。", *want]
+
+
+@pytest.mark.parametrize("blocks, want", [
+    ([_para("s3", "加快學習", "加快學習。"), _para("s1", "唯快不破有條件。"), _para("s2", "加速可能更昂貴。")], [0, 1, 2]),
+    ([_para("s2", "加速可能更昂貴。"), _para("s1", "唯快不破有條件。"), _para("s3", "加快學習", "加快學習。")], [1, 0, 2]),
+    ([_para("s1", "唯快不破有條件。"), _para("s3", "加快學習", "加快學習。"), _para("s4", "小店要看現金。"), _para("s2", "加速可能更昂貴。")], [0, 2, 3, 1]),
+])
+def test_a_whole_segment_goes_below_the_earlier_text_after_it_and_the_model_order_stays(blocks, want):
+    texts = ["唯快不破有條件。", "加速可能更昂貴。", "加快學習，不等於盲目擴張。", "小店要看現金。"]
+    assert _refined(texts, blocks) == [(texts[n], True) for n in want]
+
+
+def test_a_caveat_the_model_moved_up_with_its_claim_stays_below_it():
+    texts = ["方案甲每月 300 元。", "方案乙每月 500 元。", "這個方案不能退費。", "兩個方案都有客服。"]
+    blocks = [_para("s2", texts[1]), _para("s3", texts[2], "這個方案恕難退費。"), _para("s1", texts[0]), _para("s4", texts[3])]
+    assert _refined(texts, blocks) == [(texts[n], True) for n in (1, 2, 0, 3)]
+
+
+def test_a_block_moved_to_its_own_chapter_goes_to_its_place_in_the_source():
+    segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
+        ("優點", "租屋很有彈性。"), ("缺點", "租金隨通膨上漲。"), ("缺點", "買房"), ("優點", "買房可以傳承。"), ("缺點", "買房要自備款。")], start=1)]
+    by_id = {s["id"]: s for s in segs}
+    answer = _answer([(heading, [_para(sid, by_id[sid]["text"]) for sid in ids]) for heading, ids in (
+        ("優點", ("s1", "s3", "s4")), ("缺點", ("s2", "s5")))])
+    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
+    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    assert [[b["text"] for b in s["blocks"]] for s in kept] == [
+        ["租屋很有彈性。"], ["租金隨通膨上漲。", "買房"], ["買房可以傳承。"], ["買房要自備款。"]]
+
+
+def test_a_table_with_a_negated_row_of_its_own_stays_a_table():
+    rows = ["| 自用 | 1.2% |", "| 非自用 | 1.5% |", "| 營業 | 3% |"]
+    table = {"kind": "table", "header_rows": 0, "rows": [
+        {"cells": [c.strip() for c in row.strip("|").split("|")], "citations": [{"segment_id": f"s{n}", "quote": row}]}
+        for n, row in enumerate(rows, start=1)]}
+    assert _refined(rows, [table]) == [("自用 | 1.2%", True), ("非自用 | 1.5%", True), ("營業 | 3%", True)]
+
+
+@pytest.mark.parametrize("code", [
+    "for name in names:\n    if name:\n        print(name)",
+    "server:\n  port: 80\n  hosts:\n    - alpha\n    - beta\n  user: sai",
+    "steps:\n- name: build\n  run: make\n- name: test\n  run: make test",
+])
+def test_code_without_a_fence_keeps_its_indentation_in_a_whole_segment(tmp_path: Path, code):
+    library, svc = _setup(tmp_path)
+    text = f"# 備份\n\n先說明用途。\n\n## 腳本\n\n這份檔案不會刪除舊檔，每天跑一次。\n{code}\n"
+    segs = list(library.segments(_sid(_drop(svc, {"notes/code.md": text.encode()})["notes/code.md"])))
+    by_id = {str(refine._field(s, "id")): s for s in segs}
+    sid = next(sid for sid in by_id if code in refine._text_of(sid, by_id))
+    parsed = refine.parse_window(_answer([("腳本", [_para(sid, "每天跑一次")])]), {"segment_ids": list(by_id)}, by_id)
+    sections, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    body = refine._assemble([], sections, by_id, "source")["sections"]
+    assert code in "\n".join(b["text"] for s in body for b in s["blocks"] if b["kind"] == "paragraph")
+
+
+def test_a_list_copy_keeps_a_unit_whose_quote_starts_before_the_list():
+    text = "付款要在期限內完成，逾期會取消訂單。\n1. 填寫申請表單\n2. 上傳付款收據\n3. 等待客服確認"
+    item = _cited_text("s1", "逾期會取消訂單。\n1. 填寫申請表單", "填表單，過期訂單就沒了")
+    got = _refined([text], [{"kind": "list", "ordered": True, "items": [item, _cited_text("s1", "等待客服確認")]}], None)
+    assert [t for t, _ok in got] == ["填表單，過期訂單就沒了", "填寫申請表單", "上傳付款收據", "等待客服確認"]
+
+
+def test_a_unit_with_content_of_an_uncited_segment_goes_only_when_that_segment_is_whole():
+    texts = ["不保證有效，請先詢問醫師。", "用藥後請避免開車回家。"]
+    mixed = _para("s1", "請先詢問醫師", "詢問醫師；用藥後請避免開車回家。")
+    assert _refined(texts, [mixed])[0] == (mixed["text"], False)
+    texts[1] += "這不是建議。"
+    assert _refined(texts, [mixed, _para("s2", "用藥後請避免開車回家")]) == [(text, True) for text in texts]
+
+
+@pytest.mark.parametrize("numbers, is_list", [((1, 3, 5), False), ((1, 1, 1), True)])
+def test_a_whole_list_stays_a_list_unless_the_page_would_change_its_numbers(numbers, is_list):
+    steps = ["甲步驟", "丙步驟", "戊步驟"]
+    text = "說明不是命令。\n" + "\n".join(f"{n}. {step}" for n, step in zip(numbers, steps))
+    got = [t for t, _ok in _refined([text], [_para("s1", "甲步驟", "甲步驟。")])]
+    assert got == (["說明不是命令。", *steps] if is_list else [text])
+
+
+STEPS = "1. 關閉總電源\n2. 放掉殘餘電力\n3. 拆開外殼螺絲"
+PROMPT = "請照下面的格式寫。\n- 主要的承諾\n- 最強的角度"
+WHOLE = ["關閉總電源", "放掉殘餘電力", "拆開外殼螺絲"]
+
+
+@pytest.mark.parametrize("heading", ["用法", None])
+@pytest.mark.parametrize("texts, blocks, want", [
+    ([PROMPT, STEPS], [_para("s1", "請照下面的格式寫", PROMPT), _items(("s2", "關閉總電源"), ("s2", "拆開外殼螺絲"))], [PROMPT, *WHOLE]),
+    ([STEPS], [_para("s1", "關閉總電源", "先關電源，然後拆殼。")], WHOLE),
+    ([STEPS], [_para("s1", "放掉殘餘電力", "記得放掉殘餘電力。")], None),
+    ([STEPS], [_items(*(("s1", line) for line in WHOLE))], WHOLE),
+])
+def test_a_list_is_kept_or_copied_whole(texts, blocks, want, heading):
+    got = [text for text, _ok in _refined(texts, blocks, heading)]
+    assert got == want if want else [t for t in got if t in WHOLE] == WHOLE
+
+
+def test_without_source_headings_a_lost_negation_is_marked_and_listed_and_is_no_key_point():
+    by_id = {"s1": {"id": "s1", "text": PILLS}}
+    lost = _cited_text("s1", "此藥不可與酒精併用", "此藥可與酒精併用。")
+    answer = json.dumps({"key_points": [lost], "sections": [{"heading": "x", "blocks": [{"kind": "paragraph", **lost}]}]})
+    parsed = refine.parse_window(answer, {"segment_ids": ["s1"]}, by_id)
+    sections, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), list(by_id.values()), by_id)
+    assert [u["reason"] for u in (parsed["key_points"][0], sections[0]["blocks"][0])] == [refine.NEGATION_LOST] * 2
+    omitted = refine._assemble([], sections, by_id, "source")["omitted"]
+    assert omitted[0]["text"] == "此藥不可與酒精併用。\n孕婦不可使用此藥。"
+
+
+def test_a_whole_segment_gets_its_own_chapter_when_the_draft_has_none():
+    segs = [{"id": "s1", "heading": "甲", "text": "甲方案不含運費。"}, {"id": "s2", "heading": "乙", "text": "乙方案由店家送貨。"}]
+    by_id = {s["id"]: s for s in segs}
+    both = {"kind": "paragraph", "text": "甲乙方案都送貨。", "citations": [{"segment_id": s["id"], "quote": s["text"]} for s in segs]}
+    parsed = refine.parse_window(_answer([("甲", [both]), ("送貨", [_items(("s2", "乙方案由店家送貨"))])]), {"segment_ids": ["s1", "s2"]}, by_id)
+    kept = {s["heading"]: s["blocks"][0]["text"] for s in refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)[0]}
+    assert kept == {"甲": segs[0]["text"], "乙": segs[1]["text"]}, "the editor list says what the whole segment says"
