@@ -7,7 +7,8 @@ GET /health first: the same models answer or are loading, so it attaches (runtim
 server); something else answers, so it uses that and starts nothing; connection refused, so it
 starts the server. The server binds its port before it loads the models, so a second runtime sees
 it starting and starts no other. The child watches the PID of the runtime that started it and
-exits with it. With no Python for the server, the same call installs one first (retrieval_install).
+exits with it. With no Python for the server, the same call installs one first
+(retrieval_install), if the consent named the download.
 Nothing is started for an engine on another host (its operator runs it).
 """
 
@@ -100,7 +101,7 @@ class RetrievalService:
 
     def ensure(self, wanted: Callable[[], bool] = lambda: True, may_install: Callable[[], bool] = lambda: True) -> Optional[str]:
         """Start the server when nothing answers at its port, or install its Python when there is none. None when
-        it serves, when something else answers there, or after stop(); else unreachable (setup() says why).
+        it serves, when something else answers there, after stop(), or without consent; else unreachable (setup() says why).
         `wanted` is asked under the lock that cancel() takes, so a withdrawn consent starts nothing.
         `may_install` says whether that consent named the download."""
         with self._lock:
@@ -159,7 +160,7 @@ class RetrievalService:
         return probe(self.engine) == "ours"
 
     def _crashed(self) -> bool:
-        """The last start ended before the server ever answered, and not because another runtime's server has the port."""
+        """The last start ended before ensure() saw the server answer, and not because another runtime's server has the port."""
         return (self._spawned_at is not None and (self.child is None or self.child.poll() is not None)
                 and probe(self.engine) == "free")
 

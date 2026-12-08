@@ -6,10 +6,11 @@ SAI_ROOT. Sai's own interpreter builds it with venv and pip.
 
   env-<pins>/    one virtualenv for each set of pins, so a checkout with other pins replaces nothing
     installed.json  written last; without it the virtualenv does not count
-    doubted.json    installed.json, renamed when the server crashed: the next install checks before it builds
+    doubted.json    installed.json, renamed by a retry after a crash: the next install checks before it builds
   install.log    pip's output, and the lock: one process tree at a time holds it open
   step           the step of the running install, for another runtime to show
-  pip-cache/, tmp/  kept after a failure so a retry downloads less, deleted after a success
+  pip-cache/     kept after a failure so a retry downloads less, deleted after a successful build
+  tmp/           emptied when an install starts, deleted after a successful build
 """
 
 from __future__ import annotations
@@ -28,9 +29,9 @@ from typing import IO, Optional
 from sai.paths import get_sai_root
 
 REQUIREMENTS = Path(__file__).resolve().parents[1] / "retrieval_server_requirements.txt"
-#: The Python versions that the pinned torch has wheels for.
+#: The pinned transformers needs 3.10; the pinned torch has no wheels after 3.13.
 PYTHONS = ((3, 10), (3, 13))
-#: pip before 23.1 cannot cache the 2.5 GB torch wheel, and before 25.2 it does not resume a broken download.
+#: pip before 25.2 does not resume a broken download by default.
 PIP = "pip==26.3"
 PYPI = "https://pypi.org/simple"
 TORCH_INDEX = "https://download.pytorch.org/whl/"
@@ -126,7 +127,7 @@ def installed_python() -> Optional[Path]:
 
 
 def doubt() -> None:
-    """The server crashed: the environment counts again only after the next install has checked or rebuilt it."""
+    """A retry after a crash: the environment counts again only after the next install has checked or rebuilt it."""
     try:
         os.replace(env_dir() / "installed.json", env_dir() / "doubted.json")
     except OSError as exc:

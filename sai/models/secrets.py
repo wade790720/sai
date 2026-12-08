@@ -31,8 +31,9 @@ def _words(long_number: str) -> str:
     return word + r"(?:[_\-]" + word + r"){0,30}(?![A-Za-z0-9_\-])"
 
 
-# The digits of a cut key look like a timestamp, so long numbers are spared only after one of these whole words.
-# "ask" is left out: an escaped line break (=0A, %250A) in front of sk- ends in the same letters.
+# The digits of a cut key look like a timestamp, so numbers of 5 to 14 digits are spared only after one of these
+# whole words. Eight digits (a date) are also spared after other letters.
+# "ask" is left out: in "=Ask-123456789" the A can belong to the text before a key.
 _FILE_WORDS = "|".join(
     rf"(?<=[{w[0].upper()}{w[0]}]{w[1:]}-)(?<![A-Za-z0-9][{w[0].upper()}{w[0]}]{w[1:]}-)"
     for w in ("task", "subtask", "risk", "disk", "desk", "helpdesk", "mask", "flask", "kiosk", "asterisk")
