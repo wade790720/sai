@@ -77,8 +77,8 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
     return marks && text.endsWith(marks) ? <>{text.slice(0, -marks.length)}{citations.map(cite)}</> : text
   }
   const insuf = (label?: string) => label === 'INSUFFICIENT' && <em> {t('library.src.insufficient')}</em>
-  const unit = (u: RefinedParagraph, key: number) => (
-    <li key={key} className={u.label === 'INSUFFICIENT' ? 'insuf' : undefined}>{u.text} {u.citations.map(cite)}{insuf(u.label)}</li>
+  const unit = (u: RefinedParagraph & { place?: string[] }, key: number) => (
+    <li key={key} className={u.label === 'INSUFFICIENT' ? 'insuf' : undefined}>{!!u.place?.length && <b>{u.place.join(' › ')}：</b>}{u.text} {u.citations.map(cite)}{insuf(u.label)}</li>
   )
 
   return (

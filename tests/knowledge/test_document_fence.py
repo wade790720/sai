@@ -53,7 +53,7 @@ class Spy:
 
     def generate_request(self, request, **kw):
         self.requests.append(request)
-        data: dict = json.loads(refine._EXAMPLE_ANSWER) if "refined draft" in request.system else {}
+        data: dict = {"sections": []}
         if "concepts and claims" in request.system and "PART " in request.prompt:
             rows = [(sid, text) for sid, text in re.findall(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", request.prompt, re.M)
                     if "steeps" in text or ORDER in text]

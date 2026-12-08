@@ -67,7 +67,9 @@ test('提煉一份原件', async ({ page }) => {
   await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
   await page.getByRole('button', { name: '送出並提煉' }).click()
   await page.getByRole('button', { name: '打開提煉稿' }).click({ timeout: 30_000 })
-  await expect(page.getByText('MOCK 重點').first()).toBeVisible({ timeout: 30_000 })
+  const body = page.getByTestId('v85-refined-body')
+  await expect(body.getByRole('heading', { name: '這是第 7 份來源的第 3 段', level: 5 })).toBeVisible({ timeout: 30_000 })
+  await expect(body.getByText(/^這是第 7 份來源的第 0 段，/)).toBeVisible()
 })
 
 test('執行整理並接受一個提議', async ({ page }) => {

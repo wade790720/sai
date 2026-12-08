@@ -3,11 +3,8 @@ import http from 'node:http'
 export const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
 
 function refine(prompt) {
-  const m = /\[(segment\.[^\s\]·]+)[^\]]*\]\s*(.+)/.exec(prompt)
-  if (!m) return null
-  const quote = m[2].trim().slice(0, 12)
-  const cite = [{ segment_id: m[1], quote }]
-  return { key_points: [{ text: quote, citations: cite }], sections: [{ heading: 'MOCK 重點', continues: false, blocks: [{ kind: 'paragraph', text: quote, citations: cite }] }] }
+  const last = [...prompt.matchAll(/^\[(segment\.[^\s\]·]+)[^\]]*\]\s*([^，。\n]+)/gm)].at(-1)
+  return { key_points: [], sections: last ? [{ heading: last[2], segment: last[1] }] : [] }
 }
 
 function reorg(prompt) {
@@ -22,7 +19,7 @@ function answer(body) {
   const system = body.messages?.find((m) => m.role === 'system')?.content ?? ''
   const prompt = body.messages?.filter((m) => m.role === 'user').map((m) => m.content).join('\n') ?? ''
   if (prompt.includes('\nRUN TITLES: ')) return JSON.stringify(reorg(prompt))
-  if (system.includes('refined draft')) return JSON.stringify(refine(prompt) ?? {})
+  if (system.includes('You choose its key points')) return JSON.stringify(refine(prompt))
   return MOCK_REPLY
 }
 

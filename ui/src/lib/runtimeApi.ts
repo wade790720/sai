@@ -476,6 +476,7 @@ export interface RefinedDocument {
   at?: string
   status: string
   ok?: boolean
+  error?: string | null
   partial?: boolean
   /** skipped: no model call (clear structure); the reply carries rule, outline and the id of the 不需提煉 draft kept for it. */
   /** as_is: 「不需提煉」, the source as it is, no model call. */
@@ -483,7 +484,8 @@ export interface RefinedDocument {
   refined_id?: string | null
   rule?: RefinePreview['rule']
   outline?: RefineOutlineItem[]
-  key_points?: RefinedParagraph[]
+  /** place: the source heading and label a key point stands under (refine/6). */
+  key_points?: (RefinedParagraph & { place?: string[] })[]
   /** refine/2 and later: sections. refine/1 rows (stale) keep paragraphs. */
   body?: { sections?: RefinedSection[]; paragraphs?: RefinedParagraph[] }
   editor_notes?: { status: string }
