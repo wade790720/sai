@@ -92,9 +92,10 @@ def language_rule(language: str | None) -> str:
 #: Phrases that only ask. A noun that can be a subject (文章, 關係, 邏輯) is here only inside such a phrase.
 _FRAME = re.compile(fold_script(
     r"[這那](?:些|[一二兩三四五六七八幾\d]*[篇份本])(?:文章|來源|書)?(?:對(?=.有什麼))?"
-    r"|(?:有什麼|有何|有哪些)?(?:共同|共通)的?(?:邏輯|觀點|看法|主張|立場|點|之處)(?:[和與跟及、](?:分歧|不同|差異))?"
+    r"|(?:有什麼|有何|有哪些)(?:共同|共通)的?(?:邏輯|觀點|看法|主張|立場|點|之處)(?:[和與跟及、](?:分歧|不同|差異))?"
+    r"|(?:共同|共通)的?(?:(?:邏輯|觀點|看法|主張|立場|點|之處)[和與跟及、](?:分歧|不同|差異)|邏輯)"
     r"|(?:有什麼|有何|有哪些)(?:分歧|不同|差異|看法|觀點|立場|主張)"
-    r"|分歧(?=是什麼|在哪)|怎麼看|怎麼|為什麼|(?:是|(?<![擁所佔])有)?(?:什麼|哪些)|如何|為何|在?哪裡|有沒有|是不是|該不該|要不要|還是|的時候|(?<![目標])的"
+    r"|分歧(?=是什麼|在哪)|怎麼|為什麼|(?:是|(?<![擁所佔持含具享])有)?(?:什麼|哪些)|如何|為何|在?哪裡|有沒有|是不是|該不該|要不要|還是|的時候|(?<![目標])的"
     r"|\bthese(?: two| three| \d+)? (?:sources|articles|books)(?: (?:share|say|think|agree|disagree|differ)\b)?"
     r"|\bin common\b|\bcommon logic\b|\bdo they (?:agree|disagree|differ)\b|\b(?:have|has|should|there)\b|['’](?:s|t|re|ve|ll|d)\b"), re.I)
 _HEADING_LINE = re.compile(r"#{1,6}\s+\S")
