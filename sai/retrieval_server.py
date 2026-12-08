@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 
-#: Twenty Chinese passages of 1,200 characters in the library's default batch of 32 overflow an 8 GB card and take minutes;
+#: Twenty Chinese passages of 1,200 characters in sentence-transformers' default batch of 32 overflow an 8 GB card and take minutes;
 #: in fours they take 4 s and 3.2 GB.
 BATCH = 4
 #: sha256 of the large files of the default models, by commit. A cache with symlinks names it in the link; one without
