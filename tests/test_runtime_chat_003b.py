@@ -272,7 +272,7 @@ def test_18_13_mixed_success_and_unreadable(tmp_path: Path, monkeypatch) -> None
     resp, prompt, _ = _turn(core, "這些檔案說什麼？", [good, scan, photo], monkeypatch,
                             answer="會議結論是下週三上線 [S1]。掃描檔 [S2] 也說一樣。")
     assert [e["attachment_id"] for e in core.last_run.citation_catalog] == [good.attachment_id]
-    assert "[NOT READ] scan.pdf" in prompt and "no text layer" in prompt and "[IMAGE] photo.png" in prompt
+    assert "[NOT READ]" in prompt and "\nscan.pdf\n<<<FILE" in prompt and "no text layer" in prompt and "[IMAGE]" in prompt and "\nphoto.png\n<<<FILE" in prompt
     assert [c["attachment_id"] for c in resp.metadata["citations"]] == [good.attachment_id]
     statuses = {r["display_name"]: (r["status"], r["failure_code"]) for r in resp.metadata["attachment_reads"]}
     assert statuses == {"meeting.txt": ("READ", None), "scan.pdf": ("UNREAD", "SCANNED_NO_TEXT"),
@@ -284,7 +284,7 @@ def test_10_expired_handle_never_reaches_the_prompt(tmp_path: Path, monkeypatch)
     rec = up(core.attachments, "SECRET-IN-REMOVED-FILE".encode(), "gone.txt")
     core.attachments.remove(rec.attachment_id, core.workspace_id)
     resp, prompt, _ = _turn(core, "讀這個", [rec], monkeypatch)
-    assert "SECRET-IN-REMOVED-FILE" not in prompt and "[NOT READ] gone.txt" in prompt
+    assert "SECRET-IN-REMOVED-FILE" not in prompt and "[NOT READ]" in prompt and "\ngone.txt\n<<<FILE" in prompt
     assert resp.metadata["attachment_reads"][0]["failure_code"] == "attachment_expired"
     other = SaiCore(prefer_mock=True, attachments=core.attachments, workspace_id="another-ws")
     rec2 = up(core.attachments, "SCOPED-TEXT".encode(), "mine.txt")

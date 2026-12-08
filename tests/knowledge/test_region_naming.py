@@ -34,7 +34,7 @@ class Namer(SimQwen):
             text = self.plan if isinstance(self.plan, str) else json.dumps({"regions": self.plan}, ensure_ascii=False)
             return ModelResponse(text=text, provider="qwen", model="m", status="ok", latency_ms=1.0)
         self.batches.append(req.prompt)
-        rows = [json.loads(line) for line in req.prompt.split("CATALOGUE:\n", 1)[1].splitlines()]
+        rows = [json.loads(line) for line in req.prompt.split("CATALOGUE:\n", 1)[1].splitlines()[:-1]]
         listed = [] if self.invent else _listed(req.prompt)
         text = json.dumps({"proposals": [{"source_id": r["id"], "new_region": listed[0] if listed else f"窄{len(self.batches)}{i}"}
                                          for i, r in enumerate(rows)]}, ensure_ascii=False)

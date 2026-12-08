@@ -39,6 +39,7 @@ from uuid import uuid4
 
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.runtime.fence import FENCE_RULE, fence
 
 #: Hard ceilings for Research v0.1. SafeFetcher's own limits (timeout, bytes,
 #: redirects, addresses, content types) still apply to every link.
@@ -501,19 +502,18 @@ LEDGER_SYSTEM = (
     "(source_role). Use no source that is not listed. Return ONLY a JSON object: "
     '{"entries": [{"claim": "", "source": "S1", "quote": "", "relation": "SUPPORTS", "period": "", '
     '"source_role": "UNKNOWN"}]} '
-    f"with at most {MAX_LEDGER_ENTRIES} entries. No explanations."
+    f"with at most {MAX_LEDGER_ENTRIES} entries. No explanations. {FENCE_RULE}"
 )
 
 REPAIR_NOTE = "\n\nYour previous output was not the required JSON object. Return ONLY that JSON."
 
 
 def ledger_prompt(plan: dict[str, Any], materials: list) -> str:
-    """The ledger call's user prompt: the plan, then each source wrapped in its delimiters."""
+    """The ledger call's user prompt: the plan, then each source in its own fence."""
     return ("RESEARCH QUESTION: " + str(plan.get("research_question") or "") +
             "\nCLAIMS TO EXAMINE: " + "; ".join(plan.get("claims_to_examine") or []) +
             "\n\nSOURCE MATERIAL:\n" + "\n\n".join(
-                f"[{m.id}] {m.title} (authority={m.authority})\n<<<{m.id}\n{m.text}\n{m.id}>>>"
-                for m in materials))
+                f"[{m.id}] (authority={m.authority})\n" + fence(m.id, f"{m.title}\n{m.text}") for m in materials))
 
 
 SYNTHESIS_RULES = (
@@ -522,7 +522,8 @@ SYNTHESIS_RULES = (
     "the source text supports, what it challenges, what stays uncertain, what could not be read, and "
     "what is your own inference (say so). The ledger's statuses describe source TEXT, not truth: never "
     "say sources 'prove' or 'verify' something, never call agreement between sites independent "
-    "confirmation unless the ledger says MULTI_GROUP, and never claim you searched the web."
+    "confirmation unless the ledger says MULTI_GROUP, and never claim you searched the web. "
+    + FENCE_RULE
 )
 
 #: LIVING-004C: synthesis rules when a consented web search ran in this run.
@@ -756,10 +757,10 @@ def _evidence(row: dict[str, Any]) -> dict[str, Any]:
 
 def ledger_block(claims: list[dict[str, Any]], failures: list[dict[str, Any]], limitations: list[str]) -> str:
     lines = ["RESEARCH LEDGER (this run; statuses describe what source TEXT says, not whether it is true):"]
-    for c in claims:
-        cites = "".join(f"[{x}]" for x in c["cite_ids"])
-        lines.append(f"- {c['claim']} — {c['status']} {cites}".rstrip())
-    if len(lines) == 1:
+    rows = [f"- {c['claim']} — {c['status']} {''.join(f'[{x}]' for x in c['cite_ids'])}".rstrip() for c in claims]
+    if rows:
+        lines.append(fence("LEDGER", "\n".join(rows)))
+    else:
         lines.append("- (no usable ledger entries — answer only from the listed sources, and say so)")
     if failures:
         lines.append("NOT ACQUIRED (say so; never cite): " + "; ".join(

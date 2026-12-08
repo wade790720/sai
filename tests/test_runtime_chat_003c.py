@@ -90,7 +90,7 @@ def test_9_no_capable_or_no_credentials_is_an_honest_failure(tmp_path: Path, mon
     resp, prompt = turn(core, "這張圖寫什麼？", [rec], monkeypatch)
     [r] = resp.metadata["attachment_reads"]
     assert (r["status"], r["failure_code"]) == ("UNREAD", "VISION_PROVIDER_UNAVAILABLE")
-    assert fake.calls == [] and "[NOT READ] shot.png" in prompt
+    assert fake.calls == [] and "[NOT READ]" in prompt and "\nshot.png\n<<<FILE" in prompt
     assert not [t for t, _ in events(core, resp.run_id) if t.startswith("image.extract")]
 
 
@@ -279,7 +279,7 @@ def test_17_mixed_pdf_and_failed_image(tmp_path: Path, monkeypatch) -> None:
     reads = {r["display_name"]: (r["status"], r["failure_code"]) for r in resp.metadata["attachment_reads"]}
     assert reads == {"plan.pdf": ("READ", None), "shot.png": ("UNREAD", "VISION_TIMEOUT")}
     assert [c["title"] for c in resp.metadata["citations"]] == ["plan.pdf · 第 3 頁"]
-    assert "[NOT READ] shot.png" in prompt
+    assert "[NOT READ]" in prompt and "\nshot.png\n<<<FILE" in prompt
 
 
 def test_19_20_no_bytes_exif_or_paths_outward_and_text_chat_unchanged(tmp_path: Path, monkeypatch) -> None:
@@ -295,7 +295,7 @@ def test_19_20_no_bytes_exif_or_paths_outward_and_text_chat_unchanged(tmp_path: 
     assert plain.metadata["attachment_reads"] == [] and "ATTACHED FILES" not in prompt
     core.attachments.vision = None
     resp, prompt = turn(core, "看圖", [rec], monkeypatch)
-    assert resp.metadata["attachment_reads"][0]["status"] == "IMAGE" and "[IMAGE] gps.jpg" in prompt
+    assert resp.metadata["attachment_reads"][0]["status"] == "IMAGE" and "[IMAGE]" in prompt and "\ngps.jpg\n<<<FILE" in prompt
 
 
 def test_isolation_guard_rejects_the_real_workspace(tmp_path: Path) -> None:

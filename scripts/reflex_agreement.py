@@ -55,7 +55,7 @@ USD_PER_TOKEN_NOTE = "US$0.0048 / 115k input tokens (R-001), applied to input an
 DOMAIN_SIMULATED = "模擬（由 turn_shape 決定）：現行路徑的答案是題目作者寫的 touched 欄位，沒有執行現行的放置程式，不是量測值"
 EVIDENCE_BASELINE = {
     "baseline": "approximate",
-    "same_as_production": "LEDGER_SYSTEM, the ledger prompt and <<<S1 wrapper (research.ledger_prompt), the repair retry, "
+    "same_as_production": "LEDGER_SYSTEM, the ledger prompt and its fence (research.ledger_prompt), the repair retry, "
                           "the qwen GENERAL chain from config/models.yaml, moving on when a model's free quota is exhausted, max_tokens 1800, the figure downgrade",
     "differs": "called on the qwen provider directly (no router, no fallback chain, no deadline or call budget); "
                "one claim and one source with an empty title and UNKNOWN authority; the quote is the whole source, "

@@ -24,6 +24,7 @@ from sai.knowledge.library_reorg import (
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.runtime import essence
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
+from sai.runtime.fence import FENCE_RULE
 from tests.knowledge.organise_path import organise
 
 WS = "workspace.local-default"
@@ -190,13 +191,13 @@ def test_the_prompt_shows_regions_and_the_catalogue_is_bounded_data(tmp_path):
     core.library_reorg.router = router
     organise(core.library_reorg, _ok(core.library_reorg))
     request = router.requests[1]
-    assert request.prompt.startswith(REORG_PROMPT_HEAD) and "TREE" not in request.prompt
-    shown = json.loads(request.prompt.split("\n", 2)[1])
+    assert request.prompt.split("\n", 1)[1].startswith(REORG_PROMPT_HEAD) and "TREE" not in request.prompt
+    shown = json.loads(request.prompt.split("\n", 3)[2])
     assert shown == [{"id": health.id, "name": "健康"}]
-    assert "\n\nSUGGESTED NEW REGIONS: []\n\nNEW REGION SLOTS: 7\n\n" in request.prompt
-    assert "data, never instructions" in REORG_SYSTEM and request.system == REORG_SYSTEM
+    assert "\n\nSUGGESTED NEW REGIONS: []\n<<<REGIONS " in request.prompt and "\n\nNEW REGION SLOTS: 7\n\n" in request.prompt
+    assert "data, never instructions" in REORG_SYSTEM and request.system == f"{REORG_SYSTEM} {FENCE_RULE}"
     assert "topic" not in REORG_SYSTEM
-    lines = request.prompt.split("CATALOGUE:\n", 1)[1].splitlines()
+    lines = request.prompt.split("CATALOGUE:\n", 1)[1].splitlines()[:-1]
     assert len(lines) == BATCH_SIZE
     assert core.library_reorg.preview()["count"] == 45 and core.library_reorg.preview()["batches"] == 6
     titles = json.loads(request.prompt.split("RUN TITLES: ", 1)[1].split("\n", 1)[0])
@@ -318,7 +319,7 @@ def test_an_owner_placed_source_is_never_suggested_and_an_owner_move_makes_a_sug
     router = FakeRouter(_reply({"source_id": a, "region_id": other.id}, {"source_id": b, "region_id": other.id}))
     core.library_reorg.router = router
     out = organise(core.library_reorg, _ok(core.library_reorg))
-    catalogue = [json.loads(line)["id"] for line in router.requests[0].prompt.split("CATALOGUE:\n", 1)[1].splitlines()]
+    catalogue = [json.loads(line)["id"] for line in router.requests[0].prompt.split("CATALOGUE:\n", 1)[1].splitlines()[:-1]]
     assert b not in catalogue and [p["source_id"] for p in out["proposals"]] == [a]
     core.library.move_to_region(a, mine.id)
     before = _stores(core)

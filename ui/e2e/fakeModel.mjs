@@ -21,7 +21,7 @@ function reorg(prompt) {
 function answer(body) {
   const system = body.messages?.find((m) => m.role === 'system')?.content ?? ''
   const prompt = body.messages?.filter((m) => m.role === 'user').map((m) => m.content).join('\n') ?? ''
-  if (prompt.startsWith('REGIONS:\n')) return JSON.stringify(reorg(prompt))
+  if (prompt.includes('\nRUN TITLES: ')) return JSON.stringify(reorg(prompt))
   if (system.includes('refined draft')) return JSON.stringify(refine(prompt) ?? {})
   return MOCK_REPLY
 }

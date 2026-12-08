@@ -218,13 +218,15 @@ def extraction_system_prompt() -> str:
     Uses replace, not str.format, because str.format reads every brace in the
     JSON skeleton as a format field.
     """
+    from sai.runtime.fence import FENCE_RULE
+
     bounds = (
         f"{MAX_CONCEPTS} concepts, {MAX_RELATIONS} relations, "
         f"{MAX_EVIDENCE} evidence, {MAX_STRENGTHEN} strengthen, "
         f"{MAX_CHALLENGE} challenge"
     )
     types = ", ".join(t.value for t in RelationType)
-    return EXTRACTION_PROMPT.replace("__BOUNDS__", bounds).replace("__RELATION_TYPES__", types)
+    return EXTRACTION_PROMPT.replace("__BOUNDS__", bounds).replace("__RELATION_TYPES__", types) + f"\n- {FENCE_RULE}"
 
 
 class KnowledgeGrowthEngine:
@@ -595,21 +597,25 @@ def _aliases(raw: Any, name: str) -> list[str]:
 def build_extraction_prompt(
     growth_input: GrowthInput, existing: list[dict[str, Any]]
 ) -> str:
+    from sai.runtime.fence import fence
+
     parts: list[str] = []
     if existing:
         parts.append("EXISTING KNOWLEDGE (prefer use_existing over a new concept):")
+        rows = []
         for item in existing[:MAX_EXISTING_SHOWN]:
             aliases = ", ".join(item.get("aliases") or [])
-            parts.append(f"  {item.get('id')} — {item.get('label')}" + (f" (also: {aliases})" if aliases else ""))
+            rows.append(f"  {item.get('id')} — {item.get('label')}" + (f" (also: {aliases})" if aliases else ""))
+        parts.append(fence("EXISTING", "\n".join(rows)))
     header = {
         GrowthOrigin.CONVERSATION: "EXCHANGE (a conversation turn):",
         GrowthOrigin.ACTIVATED_SOURCE: "SOURCE (activated by the person):",
     }[growth_input.origin]
     parts.append(header)
-    if growth_input.title:
-        parts.append(f"  title: {growth_input.title}")
-    if growth_input.source_ref:
-        parts.append(f"  source: {growth_input.source_ref}")
+    about = [f"  {name}: {value}" for name, value in
+             (("title", growth_input.title), ("source", growth_input.source_ref)) if value]
+    if about:
+        parts.append(fence("SOURCE", "\n".join(about)))
     if growth_input.source_authority:
         parts.append(f"  transcript authority: {growth_input.source_authority}")
     materials = growth_input.metadata.get("source_material") or []
@@ -621,8 +627,8 @@ def build_extraction_prompt(
             "SOURCE_GROUNDED; what it says is not established fact):"
         )
         for m in materials:
-            parts.append(f"[{m.get('id')}] {m.get('title')} ({m.get('kind')}, authority {m.get('authority')})")
-            parts.append(str(m.get("text") or ""))
+            parts.append(f"[{m.get('id')}] ({m.get('kind')}, authority {m.get('authority')})")
+            parts.append(fence(m.get("id"), f"{m.get('title')}\n{m.get('text') or ''}"))
         parts.append(
             "EXCHANGE — USER is the person; SAI is Sai's own answer (not evidence, even where it "
             "cites [1]):"
@@ -633,13 +639,16 @@ def build_extraction_prompt(
             "challenge item must set segment_id to one of the ids below, and support to a "
             "verbatim quote from that segment of at most 300 characters."
         )
+        lines = []
         for seg in _source_segments(growth_input):
             sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", "")
             text = seg.get("text") if isinstance(seg, dict) else getattr(seg, "text", "")
-            parts.append(f"[{sid}]")
-            parts.append(str(text or ""))
+            lines.append(f"[{sid}]\n{text or ''}")
+        parts.append(fence("SEGMENTS", "\n".join(lines)))
     else:
-        parts.append(growth_input.bounded_text())
+        # Sai's answer can repeat what a page said. The person's own words (「請記住…」) stay outside the fence.
+        said, sep, answer = growth_input.bounded_text().partition("\n\nSAI: ")
+        parts.append(f"{said}\n\nSAI:\n{fence('SAI', answer)}" if sep else said)
     return "\n".join(parts)
 
 

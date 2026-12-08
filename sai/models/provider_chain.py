@@ -206,7 +206,7 @@ def stricter_json_request(request: Any, *, provider: str, router: Any) -> Any:
         extra = dict(meta.get("extra_body") or {})
         extra["response_format"] = {"type": "json_object"}
         meta["extra_body"] = extra
-    elif JSON_ONLY_HINT not in prompt:
+    else:
         prompt = f"{prompt.rstrip()}\n{JSON_ONLY_HINT}"
     return ModelRequest(
         prompt=prompt,

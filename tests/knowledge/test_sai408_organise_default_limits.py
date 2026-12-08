@@ -232,7 +232,7 @@ def test_later_batches_see_new_names_suggested_earlier_and_the_cap_holds(tmp_pat
             if "CATALOGUE:" not in req.prompt:
                 return ModelResponse(text="no names", provider="qwen", model="m", status="ok", latency_ms=1.0)
             seen.append(req.prompt)
-            rows = [json.loads(line) for line in req.prompt.split("CATALOGUE:\n", 1)[1].splitlines()]
+            rows = [json.loads(line) for line in req.prompt.split("CATALOGUE:\n", 1)[1].splitlines()[:-1]]
             text = json.dumps({"proposals": [{"source_id": r["id"], "new_region": f"題{len(seen)}{i}"}
                                              for i, r in enumerate(rows)]}, ensure_ascii=False)
             return ModelResponse(text=text, provider="qwen", model="m", status="ok", latency_ms=1.0)

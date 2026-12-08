@@ -93,7 +93,7 @@ def test_confirmed_candidate_is_user_adopted_not_verified() -> None:
         id="cand_1", kind="CONCEPT", status=CONFIRMED_STATUS, title="價值閉環", excerpt="…", score=3.0
     )
     block = format_candidates([recalled])
-    assert "[CONCEPT | status=CONFIRMED | 價值閉環]" in block
+    assert "[CONCEPT | status=CONFIRMED]" in block and "價值閉環: …" in block
     assert "not externally verified" in block
     assert "已驗證的事實" not in block
     assert "verified fact" not in block.lower()

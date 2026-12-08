@@ -27,6 +27,7 @@ from sai.cognition.candidates import RevisionConflict
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.paths import get_sai_root
+from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.lexical_bridge import scoring_tokens
 
 MAX_QUOTE_CHARS = 500
@@ -434,15 +435,15 @@ def format_block(items: list[Excerpt], entries: list[dict[str, Any]], labels: di
         "their own note and intent). These are the person's marks and opinions, not sources of facts and "
         "not evidence: use them to remember what matters to them. You may cite one with its [S#] id only "
         "when you refer to what they highlighted or noted. A highlight of an earlier Sai answer is the "
-        "person's saved note on that answer — never present it as a source or as verified:"
+        f"person's saved note on that answer — never present it as a source or as verified. {FENCE_RULE}"
     ]
+    nonce = new_nonce()
     for e, entry in zip(items, entries):
         what = _WHAT.get(e.quote_origin, "the person's own words they highlighted")
-        line = f"[{entry['cite_id']}] ({what}; intent={e.intent}) \"{collapse(e.quote)}\""
+        line = f"[{entry['cite_id']}] ({what}; intent={e.intent})"
         if e.note:
             line += f" — their note: {collapse(e.note)}"
         label = labels.get(str(e.filing.get("concept_ref")))
-        if label:
-            line += f" (filed under: {label})"
-        lines.append(line)
+        shown = f'"{collapse(e.quote)}"' + (f" (filed under: {label})" if label else "")
+        lines.append(f"{line}\n{fence(entry['cite_id'], shown, nonce)}")
     return "\n".join(lines)

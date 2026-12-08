@@ -370,10 +370,10 @@ def extract_page(
         unread = found.unread_chars
 
     meta = parser.meta
-    title = (meta.get("og:title") or _WS.sub(" ", parser.title).strip() or meta.get("twitter:title") or None)
+    title = next(filter(None, (" ".join((t or "").split()) for t in (meta.get("og:title"), parser.title, meta.get("twitter:title")))), "")
     page = ExtractedPage(
         text=text,
-        title=title[:300] if title else None,
+        title=title[:300] or None,
         site_name=meta.get("og:site_name") or None,
         description=(meta.get("og:description") or meta.get("description") or None),
         byline=meta.get("author") or meta.get("article:author") or None,

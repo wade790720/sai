@@ -263,14 +263,16 @@ class LibraryReorg:
     def naming_request(self, rows: list[dict[str, Any]]) -> Any:
         """REASONING, because without thinking the model lists subjects and does not merge them."""
         from sai.models.schema import Capability, ModelRequest
+        from sai.runtime.fence import FENCE_RULE, fence
 
         regions = self.regions()
+        names = [*regions.values(), *self._suggested_without_region(regions)]
         titles = [f"{row['title'][:RUN_TITLE_CHARS]} | {' '.join(row['head'].split())[:NAMING_HEAD_CHARS]}" for row in rows]
         return ModelRequest(
-            prompt=(f"REGIONS: {json.dumps([*regions.values(), *self._suggested_without_region(regions)], ensure_ascii=False)}\n\n"
+            prompt=(f"REGIONS:\n{fence('REGIONS', json.dumps(names, ensure_ascii=False))}\n\n"
                     f"NEW REGION SLOTS: {self.free_slots()}\n\n"
-                    f"TITLES: {json.dumps(titles, ensure_ascii=False)}"),
-            system=NAMING_SYSTEM,
+                    f"TITLES:\n{fence('TITLES', json.dumps(titles, ensure_ascii=False))}"),
+            system=f"{NAMING_SYSTEM} {FENCE_RULE}",
             capability=Capability.REASONING.value,
             temperature=0,
             max_tokens=NAMING_MAX_TOKENS,
@@ -346,6 +348,7 @@ class LibraryReorg:
         `planned`: the names of the naming call; the batch may then add no name of its own."""
         from sai.models.schema import Capability, ModelRequest
         from sai.runtime.domain_candidate import normalize_label
+        from sai.runtime.fence import FENCE_RULE, fence
 
         regions = self.regions()
         shown = [{"id": dom_id, "name": name} for dom_id, name in regions.items()]
@@ -355,14 +358,16 @@ class LibraryReorg:
             if names.resolve(normalize_label(name)) == (None, None):
                 suggested.setdefault(normalize_label(name), name)
         lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
-        prompt = (f"{REORG_PROMPT_HEAD}{json.dumps(shown, ensure_ascii=False)}\n\n"
-                  f"SUGGESTED NEW REGIONS: {json.dumps(list(suggested.values()), ensure_ascii=False)}\n\n"
+        known = (f"{REORG_PROMPT_HEAD}{json.dumps(shown, ensure_ascii=False)}\n\n"
+                 f"SUGGESTED NEW REGIONS: {json.dumps(list(suggested.values()), ensure_ascii=False)}")
+        sources = (f"RUN TITLES: {json.dumps(run_titles or [row['title'] for row in rows], ensure_ascii=False)}\n\n"
+                   f"CATALOGUE:\n{lines}")
+        prompt = (f"{fence('REGIONS', known)}\n\n"
                   f"NEW REGION SLOTS: {self.free_slots() if planned is None else 0}\n\n"
-                  f"RUN TITLES: {json.dumps(run_titles or [row['title'] for row in rows], ensure_ascii=False)}\n\n"
-                  f"CATALOGUE:\n{lines}")
+                  f"{fence('SOURCES', sources)}")
         return ModelRequest(
             prompt=prompt,
-            system=REORG_SYSTEM,
+            system=f"{REORG_SYSTEM} {FENCE_RULE}",
             capability=Capability.FAST.value,
             temperature=0,
             max_tokens=4000,
