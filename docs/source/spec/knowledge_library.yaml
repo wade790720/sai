@@ -1,6 +1,6 @@
 # KNOWLEDGE-LIBRARY-001/002 - the library of originals; one classification with the star map since ADR-126 (2026-11-12)
 knowledge_library:
-  status: partial  # SAI-393 (2026-11-12): rules marked "Decided, not built" are the ADR-126 target; the others are built; Owner acceptance pending (ticket 9)
+  status: partial  # SAI-393 (2026-11-12): rules marked "Decided, not built" are the ADR-126 target; the others are built; accepted on real data 2026-12-08 (SAI-182)
   source_task: KNOWLEDGE-LIBRARY-001
   design: docs/reports/2026-10-26-initial-nutrition-design.md#8
   plan: docs/reports/2026-10-26-v1-5-plan.md
