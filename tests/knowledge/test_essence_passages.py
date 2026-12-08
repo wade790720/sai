@@ -167,7 +167,7 @@ def ask(tmp_path, quote, body, kind="stated"):
     side = {"position": "先算成本。", "quote": quote}
     reply = json.dumps({
         "logic": [{"text": "先算成本。", "source_ids": ["s0"], "kind": kind, "support": [{"source_id": "s0", "quote": quote}]}],
-        "stances": [], "conflicts": [{"about": "定價", "sides": [{"source_id": "s0", **side}, {"source_id": "s1", **side}]}]})
+        "stances": [], "conflicts": [{"about": "定價", "can_both_hold": False, "sides": [{"source_id": "s0", **side}, {"source_id": "s1", **side}]}]})
     router = _Router(272_000, replies=[reply])
     core = SimpleNamespace(workspace_id="w", knowledge=None, library=library, router=router)
     return essence.respond(core, body), router
@@ -198,3 +198,11 @@ def test_an_inferred_sentence_keeps_its_quote_and_its_label(tmp_path):
     assert "stated or inferred, give for each cited source a short quote" in router.requests[0].system
     assert result["evidence"][0]["label"] == "INFERRED"
     assert result["evidence"][0]["checks"][0]["segment_id"] == "segment.0001"
+
+
+@pytest.mark.parametrize("question", ["", "怎麼定價？"])
+def test_a_logic_sentence_is_asked_for_without_source_names(tmp_path, question):
+    """A region sentence is stored as a claim; a quote from one book cannot support what another book says."""
+    _, router = ask(tmp_path, "先算成本", {"source_ids": ["s0", "s1"], "question": question})
+    assert "does not name or count sources" in router.requests[0].system
+    assert "name in the sentence the sources" not in router.requests[0].system

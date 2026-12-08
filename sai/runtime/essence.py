@@ -43,18 +43,19 @@ ESSENCE_RETRY_MAX_TOKENS = DEFAULT_MAX_OUTPUT_TOKENS * 2
 
 ESSENCE_SYSTEM = (
     "You read a small catalogue of the user's own sources and say what they share. "
-    "Reply with JSON only, exactly this shape: "
-    '{"summary": "<the main points as connected prose, 3 to 5 full sentences>", '
-    '"logic": [{"text": "<one sentence>", "source_ids": ["<catalogue id>"], "kind": "stated | inferred", '
-    '"support": [{"source_id": "<catalogue id>", "quote": "<words copied exactly from that source\'s text>"}]}], '
-    '"stances": [{"source_id": "<catalogue id>", "position": "<that source\'s stance, one sentence>"}], '
-    '"conflicts": [{"about": "<what they disagree on>", "sides": [{"source_id": "<id>", "position": "<its claim>", '
-    '"quote": "<exact words>"}, {"source_id": "<another id>", "position": "<its claim>", "quote": "<exact words>"}]}]}. '
+    "Reply with JSON only, exactly this shape, keys in this order: "
+    '{"stances": [{"source_id": "<catalogue id>", "position": "<that source\'s stance, one sentence>"}], '
+    '"logic": [{"support": [{"source_id": "<catalogue id>", "quote": "<words copied exactly from that source\'s text>"}], '
+    '"source_ids": ["<catalogue id>"], "text": "<one sentence>", "kind": "stated | inferred"}], '
+    '"conflicts": [{"about": "<the one part of the QUESTION both sides answer>", "sides": [{"source_id": "<id>", '
+    '"quote": "<exact words>", "position": "<its answer>"}, {"source_id": "<another id>", "quote": "<exact words>", '
+    '"position": "<its answer>"}], "same_case": "<one person, one decision: what each quote tells them>", '
+    '"can_both_hold": true | false}], '
+    '"summary": "<the main points as connected prose, 3 to 5 full sentences>"}. '
     "Every logic sentence needs at least one catalogue id. kind is stated when the sources say it, inferred when it is "
     "your own interpretation. For every sentence, stated or inferred, give for each cited source a short quote copied "
     "word for word from one paragraph of that source's text, never from a ## heading, and put every figure the "
     "sentence states in the quote. "
-    "conflicts lists only real disagreements between two sources; it may be empty. "
     "summary tells a reader what the sources are about and why it matters, as a short story in 3 to 5 full sentences: "
     "no lists, bullets, numbering, arrows or headings. "
     f"At most {MAX_SOURCES} stances. Use only source ids from the catalogue. "
@@ -65,11 +66,25 @@ ESSENCE_SYSTEM = (
     "With no QUESTION, or only a fenced region name, every source counts as on the subject. Otherwise a source that "
     "says nothing on the QUESTION gets a stance that says so; leave it out of logic, and never stretch "
     "it to fit. When it is not shown whole, say only that the shown text does not cover it. "
-    "The first logic sentence is the one reason or principle the sources that do answer share, specific enough that "
-    "it would be false of another book. When they share none, say that instead of naming a theme. "
+    "The first logic sentence is the one reason, rule or piece of advice that sources share on the QUESTION, specific "
+    "enough that it would be false of another book. Choose the quotes first, then write only what each quote says by "
+    "itself, with the other quotes covered, about the same subject. A sentence that fits only because it is general "
+    "(plan ahead, arrange the conditions, judge by the situation) is a theme, not shared logic, and neither is a link "
+    "that only you draw between two quotes. "
+    "When one source does not say it, leave that source out of source_ids; "
+    "two sources that say one thing are better than three under a theme. "
+    "A logic text holds one point and never joins one source's point to another's with and or or. It states the point "
+    "itself and does not name or count sources or authors: source_ids shows the reader who holds it. "
+    "Only when no two say one thing, say that, with kind inferred. "
     "When two sources give different answers to the QUESTION, or one rejects what the other advises, put it in "
-    "conflicts with a quote for each side. A different topic or emphasis is not a conflict. "
-    "The summary claims nothing beyond the logic, stances and conflicts. "
+    "conflicts with exactly two sides and a quote for each. First look for these: opposite advice, opposite "
+    "explanations, another thing to weigh first, a limit that the other tells the reader to go past. "
+    "Then test each pair on same_case. Both quotes must speak of that same decision, for the same kind of person and "
+    "situation; a general value (be honest, be sincere) does not answer a question about one technique. "
+    "can_both_hold is true when the person can do or believe both: another topic, emphasis, step, case or audience. "
+    "Such a pair is no conflict, and neither the logic nor the summary presents it as one. "
+    "An empty list is a good answer when nothing passes. "
+    "The summary claims nothing beyond the logic, stances and conflicts, and says all only of what every source says. "
     "A sentence or a stance without a catalogue id is useless. "
     + FENCE_RULE
 )
@@ -347,6 +362,8 @@ def summary_of(text: str) -> str:
     except ValueError:
         return ""
     raw = data.get("summary") if isinstance(data, dict) else None
+    if isinstance(raw, dict):  # GLM nests the last key: {"summary": {"summary": "..."}}
+        raw = raw.get("summary")
     return " ".join(str(raw).split())[:MAX_SUMMARY] if isinstance(raw, str) else ""
 
 
@@ -687,7 +704,7 @@ def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any
             position = str(side.get("position") or "").strip() if isinstance(side, dict) else ""
             if sid in ids and position and all(s["source_id"] != sid for s in sides):
                 sides.append({"position": position[:400], **_check(position, sid, side.get("quote"), materials)})
-        if len(sides) != 2:
+        if len(sides) != 2 or str(row.get("can_both_hold")).lower() != "false":
             dropped += 1
             continue
         kept.append({"about": str(row.get("about") or "").strip()[:200], "status": _conflict_status(sides),
@@ -897,7 +914,7 @@ def _file(core: Any) -> Optional[Path]:
     return Path(shelves).parent / "essence.jsonl" if shelves else None
 
 
-PIPELINE_VERSION = "essence/4"
+PIPELINE_VERSION = "essence/5"
 
 
 def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
