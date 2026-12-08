@@ -63,7 +63,7 @@ class Router:
                 claim = "In short, " + claim
             cite = [{"segment_id": sid, "quote": quote}]
             if not sections or sections[-1]["heading"] != (chapter or "Part"):
-                sections.append({"heading": chapter or "Part", "continues": False, "blocks": []})
+                sections.append({"heading": chapter or "Part", "blocks": []})
             sections[-1]["blocks"].append({"kind": "paragraph", "text": claim, "citations": cite})
             if len(points) < self.points:
                 points.append({"text": claim, "citations": cite})
@@ -113,7 +113,7 @@ def test_short_document_rearranges_with_citations(tmp_path: Path):
     router = Router()
     result = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert result["ok"] and result["status"] == "SUCCEEDED"
-    assert result["v"] == 2 and result["pipeline"] == "refine/4" and isinstance(result["sources"], list) and len(result["sources"]) == 1
+    assert result["v"] == 2 and result["pipeline"] == "refine/5" and isinstance(result["sources"], list) and len(result["sources"]) == 1
     paras = _paragraphs(result)
     assert paras and all(re.search(r"\[\d+\]", p["text"]) for p in paras)
     assert result["body"]["sections"][0]["heading"] == "Note"
@@ -459,7 +459,7 @@ def _cited_text(segment_id: str, quote: str, text: str | None = None) -> dict:
 
 def _answer(sections: list[tuple[str, list[dict]]]) -> str:
     return json.dumps({"key_points": [], "sections": [
-        {"heading": heading, "continues": False, "blocks": blocks} for heading, blocks in sections]}, ensure_ascii=False)
+        {"heading": heading, "blocks": blocks} for heading, blocks in sections]}, ensure_ascii=False)
 
 
 def _para(segment_id: str, quote: str, text: str | None = None) -> dict:
@@ -473,10 +473,18 @@ TWO_CHAPTERS_SAME_SUBHEADINGS = [{"id": f"segment.{n:04d}", "heading": heading, 
 BY_ID = {s["id"]: s for s in TWO_CHAPTERS_SAME_SUBHEADINGS}
 
 
-def _draft(sections: list[tuple[str, list[dict]]]) -> list[tuple[str | None, set[str]]]:
-    parsed = refine.parse_window(_answer(sections), {"segment_ids": list(BY_ID)}, BY_ID)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), TWO_CHAPTERS_SAME_SUBHEADINGS, BY_ID)
-    return [(s["heading"], {sid for b in s["blocks"] for sid in refine._cited(b)}) for s in kept]
+def _kept(segs: list[dict], written: list[tuple[str | None, list[dict]]]) -> list[dict]:
+    by_id = {s["id"]: s for s in segs}
+    parsed = refine.parse_window(_answer(written), {"segment_ids": list(by_id)}, by_id)
+    return refine.keep_structure(parsed["sections"], segs, by_id)[0]
+
+
+def _outline(sections: list[dict]) -> list[tuple[str | None, list[str]]]:
+    return [(s["heading"], [refine._shown(u) for b in s["blocks"] for u in refine._units(b)]) for s in sections]
+
+
+def _draft(written: list[tuple[str, list[dict]]]) -> list[tuple[str | None, set[str]]]:
+    return [(s["heading"], {sid for b in s["blocks"] for sid in refine._cited(b)}) for s in _kept(TWO_CHAPTERS_SAME_SUBHEADINGS, written)]
 
 
 def test_same_named_headings_keep_their_own_text():
@@ -487,54 +495,121 @@ def test_same_named_headings_keep_their_own_text():
     assert _draft([("摘要", [second])]) == chapters
 
 
-def test_a_section_under_a_source_heading_gives_back_a_block_of_another_chapter():
-    editor = [(f"主題{c}", [_para("segment.0003", TWO_CHAPTERS_SAME_SUBHEADINGS[2]["text"])]) for c in "甲乙丙丁戊己"]
-    got = _draft([("摘要", [_para("segment.0002", TWO_CHAPTERS_SAME_SUBHEADINGS[1]["text"]), _para("segment.0005", TWO_CHAPTERS_SAME_SUBHEADINGS[4]["text"])]), *editor])
-    assert got[:2] == [("摘要", {"segment.0002"}), ("摘要", {"segment.0005"})]
-    assert ("練習", {"segment.0006"}) in got, "the dropped list goes into a section of its own chapter"
-
-
 FOUR = [{"id": f"s{n}", "heading": f"{c}章", "text": f"{c}章的內容說明{what}。"}
         for n, (c, what) in enumerate([("甲", "麵粉"), ("乙", "砂糖"), ("丙", "奶油"), ("丁", "雞蛋")])]
 
 
 @pytest.mark.parametrize("written, order", [
     ([("甲章", [0, 3]), ("乙章", [1]), ("丙章", [2]), ("丁章", [3])], ["甲章", "乙章", "丙章", "丁章"]),
-    ([("甲章", [0, 3]), ("乙章", [1]), ("丙章", [2]), ("丁的補充", [3])], ["甲章", "乙章", "丙章", "丁的補充", "丁章"]),
+    ([("甲章", [0, 3]), ("乙章", [1]), ("丙章", [2]), ("丁的補充", [3])], ["甲章", "乙章", "丙章", "丁章", "丁的補充"]),
     ([("丁章", [3]), ("乙章", [1]), ("丙章", [2]), ("甲章", [0])], ["甲章", "乙章", "丙章", "丁章"]),
     ([("概覽", [2, 0]), ("甲章", [0]), ("乙章", [1]), ("丙的重點", [2]), ("乙的重點", [1]), ("丙章", [2]), ("丁章", [3]), ("總結", [0])],
-     ["概覽", "甲章", "乙章", "丙的重點", "乙的重點", "丙章", "丁章", "總結"]),
+     ["甲章", "總結", "乙章", "乙的重點", "丙章", "丙的重點", "丙章", "丁章"]),
     ([("丁章", [3]), ("丁的重點", [3]), ("甲的導讀", [0]), ("甲章", [0]), ("乙章", [1]), ("丙章", [2])],
-     ["甲的導讀", "甲章", "乙章", "丙章", "丁章", "丁的重點"]),
+     ["甲章", "甲的導讀", "甲章", "乙章", "丙章", "丁章", "丁的重點"]),
 ])
-def test_chapters_stay_in_source_order_and_editor_sections_beside_them(written, order):
-    by_id = {s["id"]: s for s in FOUR}
-    answer = _answer([(heading, [_para(f"s{n}", FOUR[n]["text"]) for n in cited]) for heading, cited in written])
-    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), FOUR, by_id)
+def test_the_source_headings_are_the_sections_and_model_headings_stay_inside_them(written, order):
+    kept = _kept(FOUR, [(heading, [_para(f"s{n}", FOUR[n]["text"]) for n in cited]) for heading, cited in written])
     assert [s["heading"] for s in kept] == order
-    assert all(refine._cited(b) == {f"s{s['run']}"} for s in kept if "run" in s for b in s["blocks"])
+    chapter = None
+    for section in kept:
+        chapter = section["heading"] if section["heading_from"] == "source" else chapter
+        assert section.get("under") == (chapter if section["heading_from"] == "editor" else None)
+        assert all(text.startswith(chapter) for _heading, texts in _outline([section]) for text in texts)
 
 
-def test_a_copied_list_goes_beside_the_nearest_segment_of_its_run():
-    texts = ["第一段說明麵粉。", "第二段說明砂糖。", "第三段說明奶油。", "- 量好麵粉\n- 加入砂糖", "第五段說明雞蛋。"]
-    segs = [{"id": f"s{n}", "heading": "備料", "text": text} for n, text in enumerate(texts)]
-    by_id = {s["id"]: s for s in segs}
-    answer = _answer([("開頭", [_para("s0", texts[0])]), ("結尾", [_para("s4", texts[4])])])
-    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), [*segs, {"heading": "備料", "text": texts[3]}], by_id)
-    assert [(s["heading"], [b["kind"] for b in s["blocks"]]) for s in kept] == [
-        ("開頭", ["paragraph", "list"]), ("結尾", ["paragraph"])]
+SCENES = [{"id": f"s{n}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
+    ("十二種場景", "每張卡片是一個場景。"), ("卡片", "會員忠誠計畫\n- 每天回訪\n- 病毒係數"), ("卡片", "電子郵件行銷\n- 開信率\n- 里程累積"),
+    ("卡片", "用戶留存\n- 完課率\n- 慶祝時刻"), ("結語", "結語")])]
 
 
-def test_a_chapter_made_for_a_copied_list_stands_before_later_chapters():
-    segs = [*FOUR[:1], {"id": "s1", "heading": "乙章", "text": "- 量好麵粉\n- 加入砂糖"}, *FOUR[2:]]
-    by_id = {s["id"]: s for s in segs}
-    written = [("甲章", 0), ("丙章", 2), ("丁章", 3), ("總結", 0)]
-    answer = _answer([(heading, [_para(f"s{n}", segs[n]["text"])]) for heading, n in written])
-    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
-    assert [s["heading"] for s in kept] == ["甲章", "乙章", "丙章", "丁章", "總結"]
+def test_a_whole_segment_stays_under_the_model_heading_its_text_stood_under():
+    part = [("會員忠誠計畫", [_items(("s1", "每天回訪"), ordered=False)]), ("電子郵件行銷", [_items(("s2", "里程累積"), ordered=False)])]
+    cards = [("會員忠誠計畫", ["會員忠誠計畫", "每天回訪", "病毒係數"]), ("電子郵件行銷", ["電子郵件行銷", "開信率", "里程累積"])]
+    assert _outline(_kept(SCENES, part)) == [
+        ("十二種場景", ["每張卡片是一個場景。"]), ("卡片", []), *cards, ("卡片", ["用戶留存", "完課率", "慶祝時刻"]), ("結語", [])]
+
+
+def test_a_whole_segment_does_not_pass_the_next_model_heading():
+    segs = [{"id": f"s{n}", "heading": "卡片", "text": text} for n, text in enumerate(
+        ["心態要穩。", "集中資源。", "不要先攤底牌。神祕感很重要。"])]
+    kept = _kept(segs, [("心態", [_para("s0", "心態要穩。"), _para("s2", "不要先攤底牌。", "先攤底牌。")]), ("資源", [_para("s1", "集中資源。")])])
+    assert _outline(kept) == [("卡片", []), ("心態", ["心態要穩。", segs[2]["text"]]), ("資源", ["集中資源。"])]
+
+
+class Seam(Router):
+    """MOCK. Each window is one section with a heading of its own that says it continues the one before."""
+
+    def answer(self, prompt: str) -> dict:
+        (sid, _tag, text), *_rest = LINE.findall(prompt.split("PART ", 1)[-1])
+        return {"key_points": [], "sections": [{"heading": f"Prompt {sid}", "continues": True, "blocks": [_para(sid, text[:60])]}]}
+
+
+def test_a_new_heading_at_a_window_seam_is_kept(tmp_path: Path):
+    text = "\n\n".join(f"Prompt text {c} asks for one thing. " + f"Word {c} again. " * 250 for c in "ABCDEF")
+    library, _service, sid = _source(tmp_path, text)
+    router = Seam()
+    got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    headings = [s["heading"] for s in got["body"]["sections"]]
+    assert len(headings) == len(router.calls) > 1 and len(set(headings)) == len(headings)
+
+
+def test_text_of_two_chapters_is_split_by_item_or_goes_in_as_whole_segments():
+    items = [("s0", FOUR[0]["text"]), ("s1", FOUR[1]["text"], "乙章說砂糖。")]
+    bullets = {"kind": "list", "ordered": False, "items": [_cited_text(*i) for i in items]}
+    steps = {**bullets, "ordered": True}
+    table = {"kind": "table", "header_rows": 0, "rows": [{"cells": [i["text"]], "citations": i["citations"]} for i in bullets["items"]]}
+    rest = [("丙章", []), ("丁章", [])]
+    for block, second in ((bullets, "乙章說砂糖。"), (steps, FOUR[1]["text"]), (table, FOUR[1]["text"])):
+        got = _outline(_kept(FOUR, [("比較", [block])]))
+        assert got[:2] == [("甲章", [FOUR[0]["text"]]), ("乙章", [second])]
+        assert [h for h, _texts in got[2:]] == [h for h, _texts in rest]
+
+
+SHOPS = [{"id": f"s{n}", "heading": f"{c}店", "text": f"{c}店{what}。"} for n, (c, what) in enumerate([
+    ("甲", "賣手工麵包"), ("乙", "賣水果蛋糕"), ("丙", "賣現煮咖啡，每杯九十元。丙店在車站旁邊")])]
+
+
+def _two_shops(text: str) -> dict:
+    return {"kind": "paragraph", "text": text, "citations": [{"segment_id": s["id"], "quote": s["text"]} for s in SHOPS[:2]]}
+
+
+def _shop_table(*last: dict) -> dict:
+    rows = [{"cells": [s["heading"], s["text"][2:-1]], "citations": [{"segment_id": s["id"], "quote": s["text"]}]} for s in SHOPS[:2]]
+    return {"kind": "table", "header_rows": 0, "rows": [*rows, {"cells": ["丙店", "咖啡"], "citations": list(last)}]}
+
+
+@pytest.mark.parametrize("block", [
+    _two_shops("甲店賣手工麵包，乙店賣水果蛋糕，丙店賣現煮咖啡。"), _two_shops("甲店賣麵包，丙店賣現煮咖啡，每杯九十元。"),
+    _shop_table(), _shop_table({"segment_id": "s9", "quote": "沒有這一段"})])
+def test_words_a_dropped_block_took_from_a_segment_it_does_not_cite_go_in_whole(block):
+    kept = _kept(SHOPS, [("三家店", [block]), ("丙店", [_para("s2", "丙店在車站旁邊")])])
+    assert _outline(kept) == [(s["heading"], [s["text"]]) for s in SHOPS]
+
+
+def test_a_failed_text_of_a_dropped_block_that_no_segment_has_is_not_shown():
+    block = _two_shops("甲店賣手工麵包，丙店一杯九十元。")
+    by_id = {s["id"]: s for s in SHOPS}
+    parsed = refine.parse_window(_answer([("三家店", [block]), ("丙店", [_para("s2", "丙店在車站旁邊")])]), {"segment_ids": list(by_id)}, by_id)
+    sections, _carried, left_out = refine.keep_structure(parsed["sections"], SHOPS, by_id)
+    assert [o["text"] for o in refine._assemble([], sections, by_id, "source", left_out)["omitted"]] == []
+
+
+def test_a_chapter_with_only_an_uncited_sentence_gets_its_own_text():
+    kept = _kept(SHOPS[:2], [("甲店", [{"kind": "paragraph", "text": "這一章談店家。", "citations": []}]), ("乙店", [_para("s1", SHOPS[1]["text"])])])
+    assert _outline(kept) == [("甲店", ["這一章談店家。", SHOPS[0]["text"]]), ("乙店", [SHOPS[1]["text"]])]
+
+
+@pytest.mark.parametrize("written", ["用藥", "提醒"])
+@pytest.mark.parametrize("text, quote, wrong", [
+    ("此藥不可與酒精併用。", "此藥不可與酒精併用", "此藥可與酒精併用。"),
+    ("此藥是抗生素，不可與酒精併用。", "此藥是抗生素", "此藥是抗生素，可與酒精併用。"),
+])
+def test_a_turned_negation_is_marked_beside_the_right_sentence_and_the_rest_of_it_is_not(written, text, quote, wrong):
+    segs = [{"id": "s0", "heading": "用藥", "text": text}]
+    blocks = [_para("s0", quote, wrong), _para("s0", text), *([_para("s0", quote, "此藥屬於抗生素。")] if "，" in text else [])]
+    units = [u for s in _kept(segs, [(written, blocks)]) for b in s["blocks"] for u in refine._units(b)]
+    assert [(u["label"], u["reason"]) for u in units] == [("INSUFFICIENT", refine.NEGATION_LOST), *[("SUPPORTED", None)] * (len(blocks) - 1)]
 
 
 def test_a_footnote_mark_of_the_source_is_kept_and_is_no_figure():
@@ -566,32 +641,6 @@ def test_a_mark_of_an_uncited_segment_is_kept_and_checked_as_a_figure():
     code = "head = rows[0]\n\ntail = rows[9]"
     assert unit(code, ("s3", "head = rows[0]")) == (code, "INSUFFICIENT")
     assert unit(code, ("s3", "head = rows[0]"), ("s4", "tail = rows[9]")) == (code, "SUPPORTED")
-
-
-def test_an_editor_section_after_two_merged_subheadings_stays_in_the_chapter_it_cites():
-    segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
-        ("甲章", "甲章的內容說明麵粉。"), ("小結", "甲章的小結說明重點。"), ("乙章", "乙章的內容說明砂糖。"),
-        ("小結", "乙章的小結說明甜度。"), ("丙章", "丙章的內容說明奶油。")])]
-    by_id = {s["id"]: s for s in segs}
-
-    def order(editor_cites: int) -> list[str]:
-        written = [("甲章", [0]), ("小結", [1, 3]), ("延伸", [editor_cites]), ("乙章", [2]), ("丙章", [4])]
-        answer = _answer([(heading, [_para(f"s{n}", segs[n]["text"]) for n in cited]) for heading, cited in written])
-        parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
-        return [s["heading"] for s in refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)[0]]
-
-    assert order(1) == ["甲章", "小結", "延伸", "乙章", "小結", "丙章"]
-    assert order(3) == order(0) == ["甲章", "小結", "乙章", "小結", "延伸", "丙章"]
-
-
-def test_a_block_that_cites_two_chapters_goes_where_most_of_its_citations_are():
-    def home(*sids: str) -> int | None:
-        return refine._most_cited_run({"kind": "paragraph", "citations": [{"segment_id": s} for s in sids]},
-                            {"segment.0002": 1, "segment.0005": 4, "segment.0006": 5})
-
-    assert home("segment.0005", "segment.0005", "segment.0002") == 4
-    assert home("segment.0005", "segment.0002") == 1
-    assert home("segment.0099") is None
 
 
 def test_a_quote_is_looked_up_only_in_the_window_the_model_saw():
@@ -838,7 +887,7 @@ def _refined(texts: list[str], blocks: list[dict], heading: str | None = "用法
     segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, text in enumerate(texts, start=1)]
     by_id = {s["id"]: s for s in segs}
     parsed = refine.parse_window(_answer([("用法", blocks)]), {"segment_ids": list(by_id)}, by_id)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    kept, *_ = refine.keep_structure(parsed["sections"], segs, by_id)
     return [(refine._shown(u), u["label"] == "SUPPORTED") for s in kept for b in s["blocks"] for u in refine._units(b)]
 
 
@@ -921,14 +970,9 @@ def test_a_caveat_the_model_moved_up_with_its_claim_stays_below_it():
 
 def test_a_block_moved_to_its_own_chapter_goes_to_its_place_in_the_source():
     segs = [{"id": f"s{n}", "heading": heading, "text": text} for n, (heading, text) in enumerate([
-        ("優點", "租屋很有彈性。"), ("缺點", "租金隨通膨上漲。"), ("缺點", "買房"), ("優點", "買房可以傳承。"), ("缺點", "買房要自備款。")], start=1)]
-    by_id = {s["id"]: s for s in segs}
-    answer = _answer([(heading, [_para(sid, by_id[sid]["text"]) for sid in ids]) for heading, ids in (
-        ("優點", ("s1", "s3", "s4")), ("缺點", ("s2", "s5")))])
-    parsed = refine.parse_window(answer, {"segment_ids": list(by_id)}, by_id)
-    kept, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
-    assert [[b["text"] for b in s["blocks"]] for s in kept] == [
-        ["租屋很有彈性。"], ["租金隨通膨上漲。", "買房"], ["買房可以傳承。"], ["買房要自備款。"]]
+        ("優點", "租屋很有彈性。"), ("缺點", "租金隨通膨上漲。"), ("缺點", "買房"), ("優點", "買房可以傳承。"), ("缺點", "買房要自備款。")])]
+    kept = _kept(segs, [(heading, [_para(f"s{n}", segs[n]["text"]) for n in cited]) for heading, cited in (("優點", (0, 2, 3)), ("缺點", (1, 4)))])
+    assert [texts for _heading, texts in _outline(kept)] == [["租屋很有彈性。"], ["租金隨通膨上漲。", "買房"], ["買房可以傳承。"], ["買房要自備款。"]]
 
 
 def test_a_table_with_a_negated_row_of_its_own_stays_a_table():
@@ -951,7 +995,7 @@ def test_code_without_a_fence_keeps_its_indentation_in_a_whole_segment(tmp_path:
     by_id = {str(refine._field(s, "id")): s for s in segs}
     sid = next(sid for sid in by_id if code in refine._text_of(sid, by_id))
     parsed = refine.parse_window(_answer([("腳本", [_para(sid, "每天跑一次")])]), {"segment_ids": list(by_id)}, by_id)
-    sections, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)
+    sections, *_ = refine.keep_structure(parsed["sections"], segs, by_id)
     body = refine._assemble([], sections, by_id, "source")["sections"]
     assert code in "\n".join(b["text"] for s in body for b in s["blocks"] if b["kind"] == "paragraph")
 
@@ -1001,16 +1045,16 @@ def test_without_source_headings_a_lost_negation_is_marked_and_listed_and_is_no_
     lost = _cited_text("s1", "此藥不可與酒精併用", "此藥可與酒精併用。")
     answer = json.dumps({"key_points": [lost], "sections": [{"heading": "x", "blocks": [{"kind": "paragraph", **lost}]}]})
     parsed = refine.parse_window(answer, {"segment_ids": ["s1"]}, by_id)
-    sections, _carried = refine.keep_structure(refine._merge([parsed["sections"]]), list(by_id.values()), by_id)
+    sections, *_ = refine.keep_structure(parsed["sections"], list(by_id.values()), by_id)
     assert [u["reason"] for u in (parsed["key_points"][0], sections[0]["blocks"][0])] == [refine.NEGATION_LOST] * 2
     omitted = refine._assemble([], sections, by_id, "source")["omitted"]
     assert omitted[0]["text"] == "此藥不可與酒精併用。\n孕婦不可使用此藥。"
 
 
-def test_a_whole_segment_gets_its_own_chapter_when_the_draft_has_none():
-    segs = [{"id": "s1", "heading": "甲", "text": "甲方案不含運費。"}, {"id": "s2", "heading": "乙", "text": "乙方案由店家送貨。"}]
-    by_id = {s["id"]: s for s in segs}
-    both = {"kind": "paragraph", "text": "甲乙方案都送貨。", "citations": [{"segment_id": s["id"], "quote": s["text"]} for s in segs]}
-    parsed = refine.parse_window(_answer([("甲", [both]), ("送貨", [_items(("s2", "乙方案由店家送貨"))])]), {"segment_ids": ["s1", "s2"]}, by_id)
-    kept = {s["heading"]: s["blocks"][0]["text"] for s in refine.keep_structure(refine._merge([parsed["sections"]]), segs, by_id)[0]}
-    assert kept == {"甲": segs[0]["text"], "乙": segs[1]["text"]}, "the editor list says what the whole segment says"
+def test_a_list_no_unit_was_made_from_is_listed_as_omitted_when_only_the_model_has_headings():
+    text = "提示詞甲要寫得短。\n提示詞乙照這樣寫。\n- 主要的承諾\n- 最強的角度"
+    by_id = {"s1": {"id": "s1", "text": text}}
+    parsed = refine.parse_window(_answer([("提示詞甲", [_para("s1", "提示詞甲要寫得短")])]), {"segment_ids": ["s1"]}, by_id)
+    sections, _carried, left_out = refine.keep_structure(parsed["sections"], list(by_id.values()), by_id)
+    assert _outline(sections) == [("提示詞甲", ["提示詞甲要寫得短"])]
+    assert [o["text"] for o in refine._assemble([], sections, by_id, "source", left_out)["omitted"]] == ["- 主要的承諾\n- 最強的角度"]

@@ -945,6 +945,18 @@ describe('refined page', () => {
     expect(el.querySelector('[data-testid="v85-refined-omitted"]')?.textContent).toContain('沒有省略的段落')
   })
 
+  it('shows a model heading one level below its source heading, and says why a source heading is empty', async () => {
+    const blocks = [{ kind: 'paragraph', text: '一句。 [1]', citations: [1], label: 'ok' }]
+    const el = await page({ ...HEAVY, body: { sections: [
+      { heading: '卡片', heading_from: 'source', blocks: [] },
+      { heading: '軍形', heading_from: 'editor', under: '卡片', blocks },
+      { heading: '卡片', heading_from: 'source', blocks },
+      { heading: '結語', heading_from: 'source', blocks: [] },
+    ] } })
+    const shown = [...el.querySelectorAll('[data-testid="v85-refined-section"]')].map((s) => [...s.children].map((c) => `${c.tagName} ${c.textContent}`))
+    expect(shown).toEqual([['H4 卡片'], ['H5 軍形', 'P 一句。 [1]'], ['H4 卡片（續）', 'P 一句。 [1]'], ['H4 結語', 'P 原文在這個標題下沒有內文。']])
+  })
+
   it('empty: says the draft has no body', async () => {
     const el = await page({ ...HEAVY, key_points: [], body: { sections: [] }, references: [], omitted: [] })
     expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('這份提煉稿沒有正文。')

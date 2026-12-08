@@ -115,7 +115,11 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
         {!sections.length && !paras.length && <p className="lnone">{t('library.src.refinedEmpty')}</p>}
         {sections.map((s, i) => (
           <div key={i} className="rsec" data-testid="v85-refined-section">
-            {s.heading && <h4>{s.heading}{insuf(s.label)}</h4>}
+            {s.heading && (s.under
+              ? <h5>{s.heading}{insuf(s.label)}</h5>
+              : <h4>{sections[i - 1]?.under === s.heading ? t('library.src.headingContinued', { heading: s.heading }) : s.heading}{insuf(s.label)}</h4>)}
+            {s.heading_from === 'source' && !s.blocks.length && sections[i + 1]?.under !== s.heading
+              && <p className="lnone">{t('library.src.headingOnly')}</p>}
             {s.blocks.map((b, j) => {
               if (b.kind === 'list') {
                 const items = b.items.map(unit)
