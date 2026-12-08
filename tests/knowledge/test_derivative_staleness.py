@@ -227,10 +227,7 @@ def _marked(marker: str) -> RefineRouter:
 
     def wrapped(request, **kw):
         response = real(request, **kw)
-        data = json.loads(response.text)
-        block = data["sections"][0]["blocks"][0]
-        block["text"] = marker + block["text"]
-        response.text = json.dumps(data)
+        response.model = marker
         return response
 
     router.generate_request = wrapped
@@ -240,8 +237,8 @@ def _marked(marker: str) -> RefineRouter:
 def test_two_refines_in_the_same_second_share_one_id(tmp_path: Path, monkeypatch):
     world = _world(tmp_path)
     monkeypatch.setattr(refine, "_now", lambda: "2026-11-12T08:00:00+00:00")
-    early = _marked("EARLY ")
-    later = _marked("LATER ")
+    early = _marked("EARLY")
+    later = _marked("LATER")
     first = refine.respond(
         world.library, early, ("mock", "mock-a"), world.sid,
         {**_consent(world.library, early, world.sid), "force": True},
@@ -253,9 +250,8 @@ def test_two_refines_in_the_same_second_share_one_id(tmp_path: Path, monkeypatch
     assert first["ok"] and second["ok"] and first["id"] == second["id"]
     same = [row for row in _result_rows(world.refined_path) if row["id"] == first["id"]]
     assert len(same) == 2
-    assert same[0]["body"]["sections"][0]["blocks"][0]["text"].startswith("EARLY ")
-    assert same[1]["body"]["sections"][0]["blocks"][0]["text"].startswith("LATER ")
-    assert refine.by_id(world.library, first["id"])["body"]["sections"][0]["blocks"][0]["text"].startswith("LATER ")
+    assert [row["model"] for row in same] == ["EARLY", "LATER"]
+    assert refine.by_id(world.library, first["id"])["model"] == "LATER"
     assert refine.by_id(world.library, world.refined_id)["id"] == world.refined_id
 
 

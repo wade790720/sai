@@ -153,7 +153,7 @@ def test_undo_of_refine_again_on_a_finished_source_does_not_bring_the_stale_mode
     from tests.knowledge.test_refined_documents import _override
 
     library, sid = _fixture(tmp_path, "finished_guide.md")
-    router = Router(omit_last=False)
+    router = Router()
     model = refine.respond(library, router, ("mock", "mock-a"), sid, _override(library, router, sid))
     assert model["ok"] and model["mode"] == "rebuild"
     _source_changes(library)
@@ -428,7 +428,7 @@ def test_auto_save_does_not_block_a_quick_refine_anyway(tmp_path: Path, monkeypa
     from tests.knowledge.test_refined_documents import _override
 
     library, sid = _fixture(tmp_path, "finished_guide.md")
-    router = Router(omit_last=False)
+    router = Router()
     override = _override(library, router, sid)
     real = refine._mark_as_is
     seen = {}
@@ -447,7 +447,7 @@ def test_a_paid_draft_is_saved_after_an_automatic_save_in_progress(tmp_path: Pat
     from tests.knowledge.test_refined_documents import _override
 
     library, sid = _fixture(tmp_path, "finished_guide.md")
-    router = Router(omit_last=False)
+    router = Router()
     override = _override(library, router, sid)
     got = {}
     worker = threading.Thread(target=lambda: got.update(
@@ -479,7 +479,7 @@ def test_clicks_and_paid_drafts_do_not_wait_for_a_first_count(tmp_path: Path, mo
 
     library, (clicked, paid, undone) = _drop_fixtures(
         tmp_path, ["finished_guide.md", "finished_memo.md", "finished_policy.md"])
-    router = Router(omit_last=False)
+    router = Router()
     override = _override(library, router, paid)
     reading, release = threading.Event(), threading.Event()
     real = library.segments
@@ -533,7 +533,7 @@ def test_refine_anyway_after_a_skip_still_counts_as_refined(tmp_path: Path):
 
     library, sid = _fixture(tmp_path, "finished_guide.md")
     refine.respond(library, NoCallRouter(), ("mock", "mock-a"), sid, _consent(library, NoCallRouter(), sid))
-    router = Router(omit_last=False)
+    router = Router()
     made = refine.respond(library, router, ("mock", "mock-a"), sid, _override(library, router, sid))
     assert made["ok"] and made["mode"] == "rebuild"
     assert refine.saved(library, sid)["id"] == made["id"]

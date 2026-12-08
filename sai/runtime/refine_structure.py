@@ -10,13 +10,14 @@ Counts come from the stored segments (what Sai keeps), not from the original fil
   the same heading when that segment opens with an item that would join it (a loose list).
 - table rows: the lines of a table run minus the separator.
 
-The refine gate (`skipped`) runs before any model call. `runs` gives the list and table runs of one segment, so
-refine can carry a list or table the model dropped into the draft as a copy.
+The refine gate (`skipped`) runs before any model call. `sentences` finds the sentences a key point can
+be.
 """
 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from itertools import groupby
 from typing import Any
 
@@ -26,6 +27,15 @@ LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")
 CODE_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")  # CommonMark: a backtick fence's info string holds no backtick
 TABLE_LINE = re.compile(r"^\s*\|")
 TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+
+_SENTENCE_END = re.compile(
+    r"[。！？]+\**(?![。！？」』）)”’])"
+    r"|[。！？]+[」』）)”’*_`]+(?=\s*(?:\n|$))"
+    r"|(?<!\be\.g)(?<!\bi\.e)(?<!\bvs)(?<!\bMr)(?<!\bDr)(?<!\bMrs)(?<!\bMs)(?<!\bNo)(?<!\bSt)(?<!\bFig)(?<!\d)"
+    r"[.!?]+[\"”’')*_`]*(?=\s+[^a-z\s]|\s*$)")
+_OWN_LINE = re.compile(r"\s*(?:$|[-*+•]\s|\d{1,3}[.)、]\s|[|#>]|`{3}|~{3})")
+#: A line at least this wide, and near the widest one, was broken by the page and goes on in the next line.
+_WRAP_WIDTH = 40
 
 #: has_clear_structure: at least this many headings ...
 MIN_HEADINGS = 3
@@ -147,12 +157,29 @@ def run_spans(text: str) -> list[tuple[str, int, int]]:
     return out
 
 
-def runs(text: str) -> list[tuple[str, list[str]]]:
-    """The list runs and table runs of one segment text, in order: [("list" | "table", lines)]. See run_spans; code
-    runs are left out."""
+def _width(line: str) -> int:
+    return sum(2 if ch > "\u2e7f" else 1 for ch in line.strip())
+
+
+@lru_cache(maxsize=4096)
+def sentences(text: str) -> tuple[tuple[int, int], ...]:
+    """[start, end) of each sentence. A line break ends one unless the page broke the line."""
     lines = text.split("\n")
-    return [(kind, [ln for ln in lines[a:b] if kind == "table" or LIST_ITEM.match(ln)])
-            for kind, a, b in run_spans(text) if kind != "code"]
+    widest = max(map(_width, lines))
+    cuts = {0, len(text)} | {m.end() for m in _SENTENCE_END.finditer(text)}
+    at = 0
+    for line, after in zip(lines, lines[1:]):
+        at += len(line) + 1
+        wrapped = _width(line) >= max(_WRAP_WIDTH, 0.6 * widest) and not re.match(r"\s*[|#]", line)
+        if not wrapped or _OWN_LINE.match(after):
+            cuts.add(at)
+    spans = []
+    ordered = sorted(cuts)
+    for start, end in zip(ordered, ordered[1:]):
+        body = text[start:end]
+        if body.strip():
+            spans.append((start + len(body) - len(body.lstrip()), start + len(body.rstrip())))
+    return tuple(spans)
 
 
 def sections_per_1k(counts: dict[str, Any]) -> float:
@@ -219,8 +246,8 @@ def _self_check() -> None:
     got = structure_counts(segs)
     assert (got["headings"], got["lists"], got["list_items"], got["tables"], got["table_rows"]) == (2, 2, 3, 1, 3), got
     assert [o["text"] for o in outline(segs)] == ["標題", "表"]
-    got_runs = runs("- 一\n- 二\n\n說明\n1. 甲\n| a |\n|---|")
-    assert [(k, len(lines)) for k, lines in got_runs] == [("list", 2), ("list", 1), ("table", 2)], got_runs
+    got_runs = run_spans("- 一\n- 二\n\n說明\n1. 甲\n| a |\n|---|")
+    assert [(k, b - a) for k, a, b in got_runs] == [("list", 2), ("list", 1), ("table", 2)], got_runs
     assert run_spans("```\n- a\n| b |\n|---|\n```\n- c\n\n1. d") == [("code", 0, 5), ("list", 5, 6), ("list", 7, 8)]
 
 
