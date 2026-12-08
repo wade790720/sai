@@ -49,6 +49,9 @@ async function start(page: Page, url: string, theme: string) {
   // The screen servers start cold: the first load waits for vite to transform every module.
   await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 120_000 })
   await mapRead(page)
+  // A written letter lights the orb until 今天 has shown it for a second. Before the letter arrives the orb is idle too.
+  if (url === VOLUMES.heavy) await expect(page.locator('#v84r-letter .sign')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.v84-workspace')).toHaveAttribute('data-orb', 'idle', { timeout: 20_000 })
   await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', theme)
 }
 
