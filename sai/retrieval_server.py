@@ -42,6 +42,35 @@ def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
     return [v[:dim] + [0.0] * (dim - len(v)) for v in vectors]
 
 
+def load_models(embed: str, rerank: str, device: str | None, downloading: threading.Event) -> dict[str, Any]:
+    """Both models, after one embedding and one ranking worked: a card that torch has no kernels for loads them and fails later."""
+    import torch
+    from sentence_transformers import CrossEncoder, SentenceTransformer
+
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    # The weights are bfloat16, which most desktop CPUs emulate: float32 ranked 3 to 5 times faster on an i9-12900KF.
+    options = {"device": device, **({"model_kwargs": {"dtype": torch.float32}} if device == "cpu" else {})}
+
+    def load(kind: Any, name: str) -> Any:
+        try:
+            return kind(name, local_files_only=True, **options)
+        except torch.OutOfMemoryError:
+            raise
+        except Exception:
+            pass  # not only OSError: a download cut short can leave a snapshot that fails in other ways
+        print(f"downloading {name} into the Hugging Face cache (first start)", flush=True)
+        downloading.set()
+        model = kind(name, **options)
+        downloading.clear()
+        return model
+
+    embedder, reranker = load(SentenceTransformer, embed), load(CrossEncoder, rerank)
+    embedder.encode(["熱堆肥"], batch_size=BATCH, normalize_embeddings=True)
+    reranker.predict([["熱堆肥", "堆肥每三天翻一次。"]], batch_size=BATCH)
+    return {"embedder": embedder, "reranker": reranker, "device": device, "dim": int(embedder.get_embedding_dimension())}
+
+
 def _exit_with(parent: int) -> None:
     """Exit once the parent process ends, even by a crash or a kill. Not by reading stdin: on
     Windows a pending read on a pipe blocks every other call on that handle, and the imports hang."""
@@ -85,32 +114,11 @@ def main() -> None:
     ready: dict[str, Any] = {}
     downloading = threading.Event()
 
-    def load_models() -> None:
+    def prepare() -> None:
         try:
-            import torch
-            from sentence_transformers import CrossEncoder, SentenceTransformer
-
-            device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-
-            # The weights are bfloat16, which most desktop CPUs emulate: float32 ranked 3 to 5 times faster on an i9-12900KF.
-            options = {"device": device, **({"model_kwargs": {"dtype": torch.float32}} if device == "cpu" else {})}
-
-            def load(kind: Any, name: str) -> Any:
-                try:
-                    return kind(name, local_files_only=True, **options)
-                except Exception:
-                    pass  # not only OSError: a download cut short can leave a snapshot that fails in other ways
-                print(f"downloading {name} into the Hugging Face cache (first start)", flush=True)
-                downloading.set()
-                model = kind(name, **options)
-                downloading.clear()
-                return model
-
             started = time.perf_counter()
-            embedder, reranker = load(SentenceTransformer, args.embed_model), load(CrossEncoder, args.rerank_model)
-            ready.update(embedder=embedder, reranker=reranker, device=device,
-                         dim=int(embedder.get_embedding_dimension()))
-            print(f"models ready on {device} in {time.perf_counter() - started:.1f}s", flush=True)
+            ready.update(load_models(args.embed_model, args.rerank_model, args.device, downloading))
+            print(f"models ready on {ready['device']} in {time.perf_counter() - started:.1f}s", flush=True)
         except BaseException:
             traceback.print_exc()
             os._exit(1)
@@ -164,7 +172,7 @@ def main() -> None:
         tokens = max(1, len(req.query) // 2) + sum(max(1, len(d) // 2) for d in req.documents)
         return {"results": results, "usage": {"total_tokens": tokens}}
 
-    threading.Thread(target=load_models, name="load-models", daemon=True).start()
+    threading.Thread(target=prepare, name="load-models", daemon=True).start()
     uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
 
 

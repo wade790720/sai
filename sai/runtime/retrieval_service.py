@@ -44,12 +44,16 @@ LOG_BYTES = 5_000_000
 log = logging.getLogger(__name__)
 
 
-def python_path() -> Optional[Path]:
-    """SAI_RETRIEVAL_PYTHON (env, .env or .env.local), else .venv-retrieval in the repository, else the one Sai installed."""
+def given_python() -> Optional[Path]:
+    """The Python that a person provides: SAI_RETRIEVAL_PYTHON (env, .env or .env.local), else .venv-retrieval in the repository."""
     load_dotenv_once()
     named = (os.environ.get("SAI_RETRIEVAL_PYTHON") or "").strip()
     path = Path(named) if named else DEFAULT_PYTHON
-    return path if path.is_file() else retrieval_install.installed_python()
+    return path if path.is_file() else None
+
+
+def python_path() -> Optional[Path]:
+    return given_python() or retrieval_install.installed_python()
 
 
 def server_command(engine: OpenAICompatibleEmbedding, python: Path) -> list[str]:
@@ -86,16 +90,19 @@ class RetrievalService:
     def __init__(self, engine: OpenAICompatibleEmbedding) -> None:
         self.engine = engine
         self.installer = retrieval_install.Installer()
+        #: Names what an install downloads. A grant records it when its consent text said so.
+        self.download = retrieval_install.pins_digest()
         self.child: Optional[subprocess.Popen] = None
         self._log_from = 0
         self._spawned_at: Optional[float] = None
         self._stopped = False
         self._lock = threading.Lock()
 
-    def ensure(self, wanted: Callable[[], bool] = lambda: True) -> Optional[str]:
+    def ensure(self, wanted: Callable[[], bool] = lambda: True, may_install: Callable[[], bool] = lambda: True) -> Optional[str]:
         """Start the server when nothing answers at its port, or install its Python when there is none. None when
         it serves, when something else answers there, or after stop(); else unreachable (setup() says why).
-        `wanted` is asked under the lock that cancel() takes, so a withdrawn consent starts nothing."""
+        `wanted` is asked under the lock that cancel() takes, so a withdrawn consent starts nothing.
+        `may_install` says whether that consent named the download."""
         with self._lock:
             if self._stopped or not wanted():
                 return None
@@ -113,7 +120,8 @@ class RetrievalService:
                 return "unreachable"
             python = python_path()
             if python is None:
-                self.installer.start()
+                if may_install():
+                    self.installer.start()
                 return "unreachable"
             if self._spawned_at is not None and time.monotonic() - self._spawned_at < RESPAWN_SECONDS:
                 return "unreachable"
@@ -151,23 +159,31 @@ class RetrievalService:
         return probe(self.engine) == "ours"
 
     def _crashed(self) -> bool:
-        """The last start ended before the server ever answered."""
-        return self._spawned_at is not None and (self.child is None or self.child.poll() is not None)
+        """The last start ended before the server ever answered, and not because another runtime's server has the port."""
+        return (self._spawned_at is not None and (self.child is None or self.child.poll() is not None)
+                and probe(self.engine) == "free")
 
-    def ready(self, timeout: float = READY_SECONDS, wanted: Callable[[], bool] = lambda: True) -> bool:
-        """ensure(), then wait while its Python installs and its models download and load. False when that failed."""
+    def ready(self, timeout: float = READY_SECONDS, wanted: Callable[[], bool] = lambda: True,
+              may_install: Callable[[], bool] = lambda: True) -> bool:
+        """ensure(), then wait while its Python installs and its models download and load. False when that failed
+        or needs a consent that names the download."""
         deadline = time.monotonic() + timeout
-        while self.ensure(wanted) == "unreachable":
+        while self.ensure(wanted, may_install) == "unreachable":
             if time.monotonic() > deadline or self.installer.failure or self._crashed():
+                return False
+            if not may_install() and self.setup()["state"] == "absent":
                 return False
             time.sleep(1)
         return not self._stopped and wanted()
 
     def retry(self) -> None:
-        """Forget the last failure, so the next ensure() tries again at once."""
+        """Forget the last failure, so the next ensure() tries again at once. After a crash that a damaged
+        environment or another graphics card can explain, it checks the Python that Sai installed first."""
         with self._lock:
             self.installer.failure = None
             if self._crashed():
+                if given_python() is None and self.setup().get("reason") in ("stopped", "gpu"):
+                    retrieval_install.doubt()
                 self._spawned_at = None
 
     def cancel(self) -> None:
@@ -228,7 +244,7 @@ def prepare(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
     service = getattr(retriever, "service", None)
 
     def run() -> None:
-        if service is None or service.ready(wanted=retriever.consented):
+        if service is None or service.ready(wanted=retriever.consented, may_install=retriever.may_install):
             retriever.build(workspace_id)
 
     threading.Thread(target=run, name="retrieval-server", daemon=True).start()

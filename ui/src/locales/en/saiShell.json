@@ -61,20 +61,22 @@
       "sentLocal": "Sent to Sai's own retrieval service on this computer ({{host}}). The text stays on this computer: it is not sent to any server on the internet or to any other company. Each archive passage is sent once: {{passages}} passages, about {{chars}} characters, turned into vectors by {{embed}}. Each question is sent once with up to 20 candidate passages, ranked by {{rerank}}. Sources activated later are sent too. The consent lasts at most 30 days, and you can turn it off at any time.",
       "notSent": "Not sent: answers, personal context, conversation history.",
       "index": "{{rows}} passages are indexed. {{pending}} are not yet.",
-      "download": "The first time you turn this on, Sai installs the retrieval service on this computer and downloads two things. The runtime comes from pypi.org and download.pytorch.org: about 2.7 GB with an NVIDIA graphics card (4 GB of memory or more), about 0.3 GB without one. The models come from huggingface.co: about 2.4 GB. What is already installed is not downloaded again. A computer without such a card is too slow: most turns pass the 10-second limit and match words only, so turning this on is not recommended there.",
+      "download": "The first time you turn this on, Sai installs the retrieval service on this computer and downloads two things. The runtime comes from pypi.org and download.pytorch.org: about 2.7 GB with a suitable NVIDIA graphics card, about 0.3 GB without one. The models come from huggingface.co: about 2.4 GB. What is already installed is not downloaded again, unless it is damaged. A suitable card has 4 GB of memory or more and driver 527 or later; the RTX 50 series is not supported yet. A computer without a suitable card is too slow: most turns pass the 10-second limit and match words only, so turning this on is not recommended there.",
       "setup": {
+        "check": "Checking the installed retrieval service. This can take a few minutes. It is downloaded and installed again only if it is damaged.",
         "environment": "Preparing the retrieval service, step 1 of 4: creating its environment.",
-        "torch": "Preparing the retrieval service, step 2 of 4: downloading and installing PyTorch (about 2.5 GB with an NVIDIA graphics card, about 0.2 GB without one).",
+        "torch": "Preparing the retrieval service, step 2 of 4: downloading and installing PyTorch (about 2.5 GB with a suitable NVIDIA graphics card, about 0.2 GB without one).",
         "packages": "Preparing the retrieval service, step 3 of 4: downloading and installing the other packages (about 0.1 GB).",
         "models": "Preparing the retrieval service, step 4 of 4: downloading the models (about 2.4 GB).",
         "starting": "The retrieval service is starting. Until it is ready, questions match words only.",
         "meanwhile": "Until then, questions match words only. You can leave this page. Closing Sai interrupts it, and the next start of Sai does it again."
       },
       "setupFailed": {
-        "disk_full": "The retrieval service is not ready: the disk is too full. It needs 10 GB free with an NVIDIA graphics card, 5 GB without one. Free some space, then press Try again.",
+        "disk_full": "The retrieval service is not ready: the disk is too full. It needs 10 GB free with a suitable NVIDIA graphics card, 5 GB without one. Free some space, then press Try again.",
         "no_network": "The retrieval service is not ready: the download could not reach the network. Check the connection, then press Try again.",
         "python": "The retrieval service is not ready: the Python that runs Sai cannot install it. It needs a 64-bit Python 3.10 to 3.13 with venv. Change the Python and restart Sai, and it tries again.",
         "vc_redist": "The retrieval service is not ready: this computer lacks the Microsoft Visual C++ Redistributable (x64). Install it from Microsoft's website, then press Try again.",
+        "gpu": "The retrieval service is not ready: the models cannot run on this graphics card. The card may be short of memory, or it is not supported yet. Close other programs that use the card, then press Try again.",
         "stopped": "The retrieval service is not ready: it stopped partway. Press Try again to do it again.",
         "log": "The log is {{path}}."
       },
@@ -90,6 +92,7 @@
         "grant_expired": "Your earlier consent has expired, so Sai matches words only. To find by meaning again, agree once more.",
         "token_budget": "Your earlier consent has used up its limit, so Sai matches words only. To continue, agree once more.",
         "cost_budget": "Your earlier consent has used up its money limit, so Sai matches words only. To continue, agree once more.",
+        "download": "Sai matches words only for now. This computer must first download and install the retrieval service, and your earlier consent did not mention this download. Read the download details above, then agree and turn it on.",
         "engine_changed": "The configured service or model differs from the one you agreed to, so no text was sent. A changed model means the old index is deleted; once you agree again, the index is rebuilt with the new model and the whole archive is sent once more. Read the new details above.",
         "other": "Your earlier consent cannot be used now, so Sai matches words only. Please agree once more."
       },

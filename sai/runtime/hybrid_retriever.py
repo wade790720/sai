@@ -95,12 +95,14 @@ def passage(candidate: Any) -> str:
 
 class HybridRetriever:
     def __init__(self, lexical: KnowledgeRetriever, *, embedder: Any, index_root: Path,
-                 permit: Callable[[int], Optional[str]], service: Any = None) -> None:
+                 permit: Callable[[int], Optional[str]], service: Any = None,
+                 may_install: Callable[[], bool] = lambda: False) -> None:
         self.lexical = lexical
         self.embedder = embedder
         self.index_root = Path(index_root)
         self.permit = permit
         self.service = service
+        self.may_install = may_install
         self._indexes: dict[str, VectorIndex] = {}
         self._index_lock = threading.Lock()
         self._build_lock = threading.Lock()
@@ -197,7 +199,7 @@ class HybridRetriever:
             self._resting_until = time.monotonic() + PROVIDER_REST_SECONDS
             reason = fallback_reason(exc)
             if self.service is not None and reason in ("unreachable", "provider_error"):
-                reason = self.service.ensure(self.consented) or reason
+                reason = self.service.ensure(self.consented, self.may_install) or reason
             elif reason == "unreachable":
                 reason = "host_unreachable"
             self._fallback_reason = reason if reason in VISIBLE_FALLBACK else None

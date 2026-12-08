@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json:
 const grant = { id: 'grant_r1', expires_at: '2026-12-07T00:00:00+00:00', max_tokens: 20_000_000, used_calls: 3, used_tokens_est: 4200 }
 const offer: LibraryRetrieval = {
   purpose: 'library_retrieval', provider: 'local_retrieval', models: ['Qwen/Qwen3-Embedding-0.6B', 'Qwen/Qwen3-Reranker-0.6B'],
-  egress_host: '127.0.0.1', scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null,
+  egress_host: '127.0.0.1', scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null, download: 'a1b2c3d4',
 }
 
 let root: Root | null = null
@@ -73,7 +73,7 @@ describe('用語意找資料', () => {
 
     const post = calls.find((c) => c.method === 'POST')
     expect(post?.url).toMatch(/\/v1\/library\/grants$/)
-    expect(post?.body).toEqual({ consent: { purpose: 'library_retrieval', provider: 'local_retrieval', models: ['Qwen/Qwen3-Embedding-0.6B', 'Qwen/Qwen3-Reranker-0.6B'], egress_host: '127.0.0.1' } })
+    expect(post?.body).toEqual({ consent: { purpose: 'library_retrieval', provider: 'local_retrieval', models: ['Qwen/Qwen3-Embedding-0.6B', 'Qwen/Qwen3-Reranker-0.6B'], egress_host: '127.0.0.1', download: 'a1b2c3d4' } })
     expect(q(el, 'on')?.textContent).toContain('已開啟')
     expect(q(el, 'close')).toBeTruthy()
     expect(q(el, 'open')).toBeNull()
@@ -99,7 +99,7 @@ describe('用語意找資料', () => {
     await click(q(el, 'agree'))
     await click(q(el, 'open'))
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ consent: {
-      purpose: 'library_retrieval', provider: 'local_retrieval', models: offer.models, egress_host: '127.0.0.1' } })
+      purpose: 'library_retrieval', provider: 'local_retrieval', models: offer.models, egress_host: '127.0.0.1', download: 'a1b2c3d4' } })
   })
 
   it('on a changed model says the old index is gone and the archive is sent again after the next consent', async () => {
@@ -127,13 +127,14 @@ describe('用語意找資料', () => {
 
   it('before the click says how much the first time downloads and from where, on this computer only', async () => {
     const el = await draw([offer], [])
-    for (const said of ['2.7 GB', '0.3 GB', '2.4 GB', 'pypi.org', 'download.pytorch.org', 'huggingface.co']) expect(q(el, 'download')?.textContent).toContain(said)
+    for (const said of ['2.7 GB', '0.3 GB', '2.4 GB', 'pypi.org', 'download.pytorch.org', 'huggingface.co', 'RTX 50 系列還不支援']) expect(q(el, 'download')?.textContent).toContain(said)
     await act(async () => { root?.unmount() })
     expect(q(await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], []), 'download')).toBeNull()
   })
 
   it.each([
     [{ state: 'absent' }, '正在啟動檢索服務'],
+    [{ state: 'installing', step: 'check' }, '正在檢查已經裝好的檢索服務'],
     [{ state: 'installing', step: 'torch' }, '第 2 步，共 4 步：下載並安裝 PyTorch'],
     [{ state: 'downloading' }, '第 4 步，共 4 步：下載模型'],
     [{ state: 'starting' }, '正在啟動檢索服務'],
@@ -152,7 +153,7 @@ describe('用語意找資料', () => {
 
   it.each([
     ['disk_full', '磁碟空間不夠'], ['no_network', '連不上網路'], ['python', 'Python 3.10 到 3.13'],
-    ['vc_redist', 'Visual C++'], ['stopped', '中途停止'], ['something new', '中途停止'],
+    ['vc_redist', 'Visual C++'], ['gpu', '不能在這張顯示卡上執行'], ['stopped', '中途停止'], ['something new', '中途停止'],
   ])('a setup that failed with %s says why, where the log is, and tries again on the button', async (reason, words) => {
     const calls: Call[] = []
     const el = await draw([{ ...offer, grant, fallback: 'unreachable', setup: { state: 'failed', reason, log: 'C:/x/install.log' } },
@@ -163,6 +164,20 @@ describe('用語意找資料', () => {
     await click(q(el, 'setup-retry'))
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.replace(/^.*\/v1/, '/v1'))).toEqual(['/v1/library/retrieval/retry'])
     expect(q(el, 'setup-failed')).toBeNull()
+    expect(q(el, 'setup')?.textContent).toContain('第 1 步')
+  })
+
+  it('asks again, with the download text, when the earlier consent never named the download', async () => {
+    const calls: Call[] = []
+    const el = await draw([{ ...offer, grant, fallback: 'unreachable', problem: 'download', setup: { state: 'absent' } },
+      { ...offer, grant, setup: { state: 'installing', step: 'environment' } }], calls)
+    expect(q(el, 'problem')?.textContent).toContain('上次的同意沒有提到這次下載')
+    expect(q(el, 'download')?.textContent).toContain('2.7 GB')
+    expect(q(el, 'fallback')).toBeNull()
+    expect(q(el, 'setup')).toBeNull()
+    await click(q(el, 'agree'))
+    await click(q(el, 'open'))
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ consent: { download: 'a1b2c3d4' } })
     expect(q(el, 'setup')?.textContent).toContain('第 1 步')
   })
 

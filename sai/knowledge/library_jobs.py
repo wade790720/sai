@@ -235,13 +235,21 @@ class LibraryJobs:
         scope = self.retrieval.status(self.library.workspace_id)
         grant = self._retrieval_grant()
         service = getattr(self.retrieval, "service", None)
+        setup = service.setup() if grant and service is not None else None
+        problem = self._retrieval_problem(grant)
+        if problem is None and setup and setup["state"] == "absent" and not self.retrieval_may_install():
+            problem = "download"
         return {"purpose": RETRIEVAL, "provider": embedder.name,
                 "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
                 "scope": {"passages": scope["passages"], "chars": scope["chars"]},
                 "index": {"rows": scope["rows"], "pending": scope["pending"]},
                 "grant": grant, "fallback": self._retrieval_fallback(),
-                "setup": service.setup() if grant and service is not None else None,
-                "problem": self._retrieval_problem(grant)}
+                "download": service.download if service is not None else None, "setup": setup, "problem": problem}
+
+    def retrieval_may_install(self) -> bool:
+        """The consent text of the current grant named what an install downloads now. Older grants have no `download`."""
+        grant, service = self._retrieval_grant(), getattr(self.retrieval, "service", None)
+        return grant is not None and service is not None and grant.get("download") == service.download
 
     def _retrieval_fallback(self) -> Optional[str]:
         notice = getattr(self.retrieval, "fallback_notice", None)
@@ -302,7 +310,8 @@ class LibraryJobs:
                          max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
         self._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         preview = self.retrieval_preview()
-        if any(consent.get(k) != preview[k] for k in ("provider", "models", "egress_host")):
+        if (any(consent.get(k) != preview[k] for k in ("provider", "models", "egress_host"))
+                or consent.get("download") not in (None, preview["download"])):
             raise ReorgError("consent_mismatch", 409)
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")
@@ -311,6 +320,7 @@ class LibraryJobs:
             "id": f"grant_{uuid4().hex[:12]}", "v": RETRIEVAL_GRANT_VERSION, "purpose": RETRIEVAL,
             "workspace_id": self.library.workspace_id,
             "provider": preview["provider"], "models": preview["models"], "egress_host": preview["egress_host"],
+            "download": consent.get("download"),
             "max_tokens": max(int(max_tokens or RETRIEVAL_DEFAULT_TOKENS), 1),
             "max_cost_usd": max_cost_usd, "price_per_mtok_usd": price_per_mtok_usd,
             "expires_at": _iso(_now() + timedelta(hours=hours)), "revoked_at": None,

@@ -1,10 +1,12 @@
 """Build the Python environment of Sai's own retrieval server, once a person has consented to retrieval.
 
 It lives in ~/.sai/retrieval (SAI_RETRIEVAL_HOME moves it): outside the checkout, so an update keeps it, and
-shared by every runtime of this user. Sai's own interpreter builds it with venv and pip.
+shared by every runtime of this user. An isolated runtime (SAI_REQUIRE_ISOLATED_ROOT=1) keeps its own under
+SAI_ROOT. Sai's own interpreter builds it with venv and pip.
 
-  env/           the virtualenv
-  installed.json written last; without it, or with other pins in it, env/ does not count
+  env-<pins>/    one virtualenv for each set of pins, so a checkout with other pins replaces nothing
+    installed.json  written last; without it the virtualenv does not count
+    doubted.json    installed.json, renamed when the server crashed: the next install checks before it builds
   install.log    pip's output, and the lock: one process tree at a time holds it open
   step           the step of the running install, for another runtime to show
   pip-cache/, tmp/  kept after a failure so a retry downloads less, deleted after a success
@@ -23,6 +25,8 @@ import threading
 from pathlib import Path
 from typing import IO, Optional
 
+from sai.paths import get_sai_root
+
 REQUIREMENTS = Path(__file__).resolve().parents[1] / "retrieval_server_requirements.txt"
 #: The Python versions that the pinned torch has wheels for.
 PYTHONS = ((3, 10), (3, 13))
@@ -34,16 +38,47 @@ TORCH_INDEX = "https://download.pytorch.org/whl/"
 FREE_GB = {"cu124": 10, "cpu": 5}
 #: The server peaks at 3.2 GB of graphics memory. With a smaller card it runs on the CPU.
 GPU_MIN_MB = 3900
+#: The compute capabilities that the cu124 build of torch 2.6.0 has kernels for. RTX 50 cards are 12.0.
+GPU_COMPUTE = (5.0, 9.0)
+#: CUDA 12 programs need at least this driver.
+GPU_DRIVER = 527 if sys.platform == "win32" else 525
+IMPORTS = "import torch, sentence_transformers, fastapi, uvicorn"
+#: The imports alone miss a damaged file that only a later call loads. It reads RECORD itself, because
+#: Distribution.files leaves out missing files since Python 3.12. Python rewrites the .pyc files.
+CHECK = """
+import base64, csv, hashlib
+from concurrent.futures import ThreadPoolExecutor
+from importlib import metadata
+
+def damaged(file):
+    path, (kind, _, wanted) = file
+    found = hashlib.new(kind)
+    try:
+        with open(path, "rb") as raw:
+            while part := raw.read(1 << 20):
+                found.update(part)
+    except OSError:
+        return True
+    return base64.urlsafe_b64encode(found.digest()).rstrip(b"=").decode() != wanted
+
+files = [(str(d.locate_file(row[0])), row[1].partition("=")) for d in metadata.distributions()
+         for row in csv.reader((d.read_text("RECORD") or "").splitlines()) if row[1] and not row[0].endswith(".pyc")]
+with ThreadPoolExecutor(4) as pool:
+    bad = [path for (path, _), is_bad in zip(files, pool.map(damaged, files)) if is_bad]
+if bad:
+    raise SystemExit(f"{len(bad)} damaged files: {bad[:5]}")
+""" + IMPORTS
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 #: What a failed step printed, and the reason the person sees. The first match wins.
 REASONS = (
     ("disk_full", ("no space left on device", "errno 28", "winerror 112", "not enough space", "os error 112")),
     ("vc_redist", ("visual c++ redistributable",)),
+    ("gpu", ("cuda out of memory", "cuda error", "no kernel image")),
     ("no_network", ("connection broken", "newconnectionerror", "max retries exceeded", "getaddrinfo failed",
                     "name resolution", "couldn't connect", "connecterror", "connecttimeout", "readtimeout",
                     "read timed out", "failed to establish a new connection", "cannot send a request")),
-    ("python", ("no matching distribution found", "ensurepip is not available", "no module named venv")),
+    ("python", ("no matching distribution found", "no module named ensurepip", "ensurepip is disabled", "no module named venv")),
 )
 
 log = logging.getLogger(__name__)
@@ -56,7 +91,11 @@ def reason_in(output: str) -> str:
 
 def home() -> Path:
     named = (os.environ.get("SAI_RETRIEVAL_HOME") or "").strip()
-    return Path(named).expanduser().resolve() if named else Path.home() / ".sai" / "retrieval"
+    if named:
+        return Path(named).expanduser().resolve()
+    if os.environ.get("SAI_REQUIRE_ISOLATED_ROOT") == "1":
+        return get_sai_root() / "retrieval"
+    return Path.home() / ".sai" / "retrieval"
 
 
 def _pins() -> list[str]:
@@ -64,51 +103,73 @@ def _pins() -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def _pins_digest() -> str:
-    return hashlib.sha256("\n".join(_pins()).encode()).hexdigest()
+def pins_digest() -> str:
+    return hashlib.sha256("\n".join(_pins()).encode()).hexdigest()[:8]
+
+
+def env_dir() -> Path:
+    return home() / f"env-{pins_digest()}"
 
 
 def _env_python() -> Path:
-    return home() / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    return env_dir() / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def installed_python() -> Optional[Path]:
-    """The environment's Python, or None when it is absent, half built, built for other pins, or its base Python is gone."""
+    """The environment's Python, or None when it is absent, half built or in doubt, or its base Python is gone."""
     try:
-        mark = json.loads((home() / "installed.json").read_text(encoding="utf-8"))
-        ok = mark["v"] == 1 and mark["pins"] == _pins_digest() and Path(mark["base"]).is_file()
+        mark = json.loads((env_dir() / "installed.json").read_text(encoding="utf-8"))
+        ok = mark["v"] == 1 and Path(mark["base"]).is_file()
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return _env_python() if ok and _env_python().is_file() else None
 
 
+def doubt() -> None:
+    """The server crashed: the environment counts again only after the next install has checked or rebuilt it."""
+    try:
+        os.replace(env_dir() / "installed.json", env_dir() / "doubted.json")
+    except OSError as exc:
+        log.warning("retrieval install: cannot set %s in doubt: %s", env_dir(), exc)
+
+
 def accelerator() -> str:
-    """cu124 with an NVIDIA card that holds both models, else cpu."""
+    """cu124 with an NVIDIA card that holds both models and that the pinned torch supports, else cpu."""
     smi = shutil.which("nvidia-smi")
     if smi is None:
         return "cpu"
     try:
-        out = subprocess.run([smi, "--query-gpu=memory.total", "--format=csv,noheader,nounits"], capture_output=True,
+        out = subprocess.run([smi, "--query-gpu=memory.total,compute_cap,driver_version", "--format=csv,noheader,nounits"], capture_output=True,
                              text=True, timeout=20, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
-        memory = [int(line) for line in out.stdout.split()] if out.returncode == 0 else []
-    except (OSError, subprocess.SubprocessError, ValueError):
+        if out.returncode:
+            return "cpu"
+        memory, compute, driver = out.stdout.splitlines()[0].split(",")
+        fits = (int(memory) >= GPU_MIN_MB and GPU_COMPUTE[0] <= float(compute) <= GPU_COMPUTE[1]
+                and int(driver.split(".")[0]) >= GPU_DRIVER)
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
         return "cpu"
-    return "cu124" if memory and memory[0] >= GPU_MIN_MB else "cpu"
+    return "cu124" if fits else "cpu"
+
+
+def check_command() -> list[str]:
+    return [str(_env_python()), "-I", "-c", CHECK]
 
 
 def commands(wheels: str) -> list[tuple[str, list[str]]]:
     """(step, command) in order. --isolated and PIP_CONFIG_FILE keep another index in a pip.ini out of it;
-    only torch comes from PyTorch's index, and nothing is built from source."""
+    only torch comes from PyTorch's index, and nothing is built from source. ensurepip is its own step because
+    venv runs it on a pipe: it would not hold install.log, the lock, after a cancel."""
     python = str(_env_python())
     pip = [python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input",
            "--cache-dir", str(home() / "pip-cache"), "install", "--progress-bar", "off", "--only-binary", ":all:"]
     torch = next(pin for pin in _pins() if pin.startswith("torch=="))
     return [
-        ("environment", [sys.executable, "-I", "-m", "venv", "--clear", str(home() / "env")]),
+        ("environment", [sys.executable, "-I", "-m", "venv", "--clear", "--without-pip", str(env_dir())]),
+        ("environment", [python, "-I", "-m", "ensurepip"]),
         ("environment", [*pip, "--index-url", PYPI, PIP]),
         ("torch", [*pip, "--index-url", TORCH_INDEX + wheels, "--no-deps", torch]),
         ("packages", [*pip, "--index-url", PYPI, "-r", str(REQUIREMENTS)]),
-        ("packages", [python, "-I", "-c", "import torch, sentence_transformers, fastapi, uvicorn"]),
+        ("packages", [python, "-I", "-c", IMPORTS]),
     ]
 
 
@@ -141,7 +202,7 @@ def _lock() -> Optional[IO[bytes]]:
 
 
 class Installer:
-    """The install as one runtime sees it. A failure stays until a person retries, so no chat turn starts a download again."""
+    """The install as one runtime sees it. A failure stays until a person retries, so no chat turn starts an install again."""
 
     def __init__(self) -> None:
         self.failure: Optional[str] = None
@@ -214,37 +275,67 @@ class Installer:
     def _install(self, out: IO[bytes], cancel: threading.Event) -> Optional[str]:
         base = home()
         out.truncate(0)
-        (base / "installed.json").unlink(missing_ok=True)
         if not PYTHONS[0] <= sys.version_info[:2] <= PYTHONS[1]:
             out.write(f"Python {sys.version} has no build of {_pins()[0]}\n".encode())
             return "python"
         shutil.rmtree(base / "tmp", ignore_errors=True)
         (base / "tmp").mkdir(exist_ok=True)
         wheels = accelerator()
+        tmp = str(base / "tmp")
+        env = {**os.environ, "TMP": tmp, "TEMP": tmp, "TMPDIR": tmp, "PIP_CONFIG_FILE": os.devnull}
+        installed, doubted = env_dir() / "installed.json", env_dir() / "doubted.json"
+        if self._built_for(doubted) == wheels:
+            failure = self._command("check", check_command(), out, env, cancel)
+            if cancel.is_set():
+                return None
+            if failure is None:
+                os.replace(doubted, installed)
+            if failure != "stopped":
+                return failure
         free = shutil.disk_usage(base).free / 1e9
         out.write(f"installing for {wheels}; {free:.1f} GB free\n".encode())
         if free < FREE_GB[wheels]:
             return "disk_full"
-        tmp = str(base / "tmp")
-        env = {**os.environ, "TMP": tmp, "TEMP": tmp, "TMPDIR": tmp, "PIP_CONFIG_FILE": os.devnull}
+        env_dir().mkdir(exist_ok=True)
+        for stale in (installed, doubted):
+            stale.unlink(missing_ok=True)
         for step, command in commands(wheels):
-            self._step = step
-            (base / "step").write_text(step, encoding="utf-8")
-            began = out.seek(0, os.SEEK_END)
-            with self._guard:
-                if cancel.is_set():
-                    return None
-                self._child = subprocess.Popen(command, cwd=base, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                                               stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
-            code = self._child.wait()
-            if code or cancel.is_set():
-                out.seek(began)
-                said = out.read().decode("utf-8", "replace")
-                out.write(f"\nstep {step} ended with exit code {code}\n".encode())
-                return reason_in(said)
-        mark = {"v": 1, "pins": _pins_digest(), "base": getattr(sys, "_base_executable", None) or sys.executable, "wheels": wheels}
-        (base / "installed.json.new").write_text(json.dumps(mark), encoding="utf-8")
-        os.replace(base / "installed.json.new", base / "installed.json")
+            failure = self._command(step, command, out, env, cancel)
+            if failure or cancel.is_set():
+                return failure
+        mark = {"v": 1, "base": getattr(sys, "_base_executable", None) or sys.executable, "wheels": wheels}
+        fresh = env_dir() / "installed.json.new"
+        fresh.write_text(json.dumps(mark), encoding="utf-8")
+        os.replace(fresh, installed)
         for leftover in ("pip-cache", "tmp"):
             shutil.rmtree(base / leftover, ignore_errors=True)
         return None
+
+    @staticmethod
+    def _built_for(doubted: Path) -> Optional[str]:
+        try:
+            return json.loads(doubted.read_text(encoding="utf-8"))["wheels"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _command(self, step: str, command: list[str], out: IO[bytes], env: dict[str, str], cancel: threading.Event) -> Optional[str]:
+        """Run one step. None when it worked or was cancelled, else the reason it failed."""
+        self._step = step
+        (home() / "step").write_text(step, encoding="utf-8")
+        began = out.seek(0, os.SEEK_END)
+        try:
+            with self._guard:
+                if cancel.is_set():
+                    return None
+                self._child = subprocess.Popen(command, cwd=home(), env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                               stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+            code = self._child.wait()
+        except OSError as exc:
+            out.write(f"{exc}\n".encode())
+            code = -1
+        if not code or cancel.is_set():
+            return None
+        out.seek(began)
+        said = out.read().decode("utf-8", "replace")
+        out.write(f"\nstep {step} ended with exit code {code}\n".encode())
+        return reason_in(said)

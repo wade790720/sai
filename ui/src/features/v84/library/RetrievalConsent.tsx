@@ -12,8 +12,8 @@ import { Spinner } from '../../../components/Spinner'
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
-const FAILURES = ['disk_full', 'no_network', 'python', 'vc_redist']
-const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed']
+const FAILURES = ['disk_full', 'no_network', 'python', 'vc_redist', 'gpu']
+const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'download']
 
 /**
  * 用語意找資料: the consent for hybrid retrieval. Everything shown (service, host, models, counts) comes from
@@ -78,7 +78,7 @@ export function RetrievalConsent() {
   const grant = preview?.grant ?? null
   const problem = preview?.problem ? (PROBLEMS.includes(preview.problem) ? preview.problem : 'other') : null
   const reason = asRetrievalFallback(preview?.fallback)
-  const fallback = reason === 'unreachable' && (settling || failed) ? null : reason
+  const fallback = reason === 'unreachable' && (settling || failed || problem === 'download') ? null : reason
   const phase = setup?.state === 'installing' ? setup.step ?? 'environment' : setup?.state === 'downloading' ? 'models' : 'starting'
   const state = on ? 'on' : preview ? (problem ? 'lapsed' : 'off') : String(view)
 
