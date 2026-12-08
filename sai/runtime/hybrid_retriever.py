@@ -26,6 +26,7 @@ from sai.runtime.knowledge_retriever import (
     KnowledgeRetriever,
     Ranked,
     RetrievedKnowledgeItem,
+    to_passages,
 )
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
@@ -77,13 +78,14 @@ def retrieval_notice(trace: Any) -> Optional[dict[str, str]]:
 
 
 class Retrieved(list):
-    """The retrieved items, with how they were found: {mode, reason?, ...}."""
+    """The retrieved items, with how they were found: {mode, reason?, ...}.
+    `matched_sources` is the Source of each best segment before any were joined."""
 
-    trace: dict[str, Any]
-
-    def __init__(self, items: list[RetrievedKnowledgeItem], trace: dict[str, Any]) -> None:
+    def __init__(self, items: list[RetrievedKnowledgeItem], trace: dict[str, Any],
+                 matched_sources: Optional[list[str]] = None) -> None:
         super().__init__(items)
         self.trace = trace
+        self.matched_sources = matched_sources
 
 
 def passage(candidate: Any) -> str:
@@ -181,7 +183,8 @@ class HybridRetriever:
             trace: dict[str, Any] = {"mode": "lexical", "reason": reason}
             if reason == "provider_resting" and self._fallback_reason:
                 trace["cause"] = self._fallback_reason
-            return Retrieved(self.lexical.select(ranked, **limits), trace)
+            return Retrieved(self.lexical.select(to_passages(ranked, request_text), **limits), trace,
+                             [i.source_id for i in self.lexical.select(ranked, **limits) if i.source_id])
 
         if explicit_ids or explicit_refs:
             return lexical("explicit_selection")

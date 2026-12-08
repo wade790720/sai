@@ -75,8 +75,25 @@ workspace_knowledge_retrieval:
     retriever supplies the lexical candidates of hybrid retrieval and is its fallback (SPEC hybrid_retrieval).
     Its scoring, threshold, aliases and limits above are unchanged. The class is split into candidates
     (everything retrievable), rank (explicit or lexically relevant, best first) and select (the prompt
-    limits); retrieve is rank then select. On a turn where hybrid retrieval ran, the query rewrite below
+    limits); retrieve is rank, to_passages, then select. On a turn where hybrid retrieval ran, the query rewrite below
     does not run.
+  passages: >
+    SAI-518. to_passages runs between rank and select on lexical retrieval (a chat turn without hybrid
+    retrieval, its lexical fallback, /v1/knowledge/search and the Domain report). An imported web page is
+    many segments of a few characters under one heading. Matched segments that are neighbours in the Source
+    under the same heading are joined in order until the passage has 200 characters; a short rest joins the
+    passage before it unless it matches better. A passage has the score of its best segment and takes one of
+    the 8 places. A segment without a short neighbour stays as it is, whatever its length.
+    The score decides the order, so a short answer under a matching heading ("8492#" under 辦公室密碼) keeps its
+    place. Between equal scores, a heading with no body and a passage under 10 characters that shares no word
+    with the question come last. Not changed: explicit selections, alias_only segments, segments without a
+    heading of their own, Knowledge objects, and the passages hybrid retrieval ranks. The text of a joined
+    passage is the segments' own text with a line break between them, and object_id is the first segment.
+    segments (on the [S#] catalog entry and in knowledge_basis, only when joined) gives each segment in the
+    sent text as {id, start}. check_support accepts a quote only inside one segment, for chat growth, Research
+    and the Domain report; a quote that spans two list lines is refused, as before the join. knowledge_used and
+    /v1/knowledge/search keep the first id, because their readers use the Source or open a Concept. Triggered
+    Discovery counts the segments matched before the join (retrieval.matched_sources).
   chat_budget: >
     SAI-444 (Owner 2026-11-13: the window size comes from the model's capability). A chat turn's
     character limit is 2 % of the expected answering model's window (tokens, counted as characters),

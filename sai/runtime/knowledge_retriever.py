@@ -12,7 +12,7 @@ object_id), and an explicit bare id that is ambiguous in the scope is rejected.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Optional
 
 from sai.errors import AmbiguousReferenceError
@@ -37,6 +37,11 @@ _KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
 #: question's content words or names the item, so one common word ("help") in
 #: unrelated text does not.
 _SINGLE_TERM_COVERAGE = 0.5
+#: A web page or a list is stored as many segments of a few characters. Below this
+#: length, neighbours under one heading share a place in the prompt.
+_PASSAGE_MIN_CHARS = 200
+#: At the same score, a passage shorter than this that shares no word with the question ranks last.
+_THIN_CHARS = 10
 #: LIVING-004R.2: Chinese function words and bigrams, dropped for this
 #: retriever's scoring only. Without them "我們的預算" matched any text with 我們 or 們的.
 _CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
@@ -71,6 +76,8 @@ class RetrievedKnowledgeItem:
     #: Found by meaning only, with no word shared with the question. Like
     #: alias_only, it is not growth material.
     semantic_only: bool = False
+    #: Each segment of a joined excerpt as {id, start in the excerpt}. Empty when nothing was joined.
+    segments: tuple[dict[str, Any], ...] = ()
 
     def to_ref(self) -> dict[str, Any]:
         return {
@@ -94,6 +101,9 @@ class _Candidate:
     #: LIVING-004R.2: every content token of one human alias of this Source is in
     #: the request. It makes the Source a candidate, not each segment support.
     alias_hit: bool = False
+    #: Place of a segment in its Source. None without a heading of its own.
+    position: Optional[int] = None
+    segments: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass
@@ -169,6 +179,70 @@ def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
     return matched == 1 and content_count > 0 and 1 / content_count >= _SINGLE_TERM_COVERAGE
 
 
+def _thin(c: _Candidate, request_tokens: set[str]) -> bool:
+    """True for a heading match with almost no text under it. The few characters
+    can still be the answer (a password), so this only breaks a tie."""
+    return c.text == c.title or (len(c.text) < _THIN_CHARS and not request_tokens & _retrieval_tokens(c.text))
+
+
+def _group_short(run: list[Ranked]) -> list[list[Ranked]]:
+    """Split neighbouring segments into groups of at least _PASSAGE_MIN_CHARS.
+    A short rest joins the group before it unless it matches better, because the
+    end of a long group can be cut at the character limit."""
+    groups: list[list[Ranked]] = []
+    size = _PASSAGE_MIN_CHARS
+    for r in run:
+        if size >= _PASSAGE_MIN_CHARS:
+            groups.append([])
+            size = 0
+        groups[-1].append(r)
+        size += len(r.candidate.text)
+    if len(groups) > 1 and size < _PASSAGE_MIN_CHARS and (
+            max(r.score for r in groups[-1]) <= max(r.score for r in groups[-2])):
+        rest = groups.pop()
+        groups[-1] += rest
+    return groups
+
+
+def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
+    """Lexical matches as prompt passages, best first. Neighbouring segments
+    under one heading are joined while they are short, and rank as their best
+    one. Explicit selections, alias-only matches, text without a heading and
+    Knowledge objects stay as they are."""
+    request_tokens = expand_tokens(_retrieval_tokens(request_text or ""), request_text or "")
+    order = {id(r): i for i, r in enumerate(ranked)}
+    keyed, segments = [], []
+    for r in ranked:
+        if r.explicit or r.alias_only or r.candidate.position is None:
+            keyed.append(((not r.explicit, -r.score, False, order[id(r)]), r))
+        else:
+            segments.append(r)
+    segments.sort(key=lambda r: (r.candidate.bundle_id or "", r.candidate.source_id or "", r.candidate.position))
+
+    runs: list[list[Ranked]] = []
+    expected = None
+    for r in segments:
+        c = r.candidate
+        section = (c.bundle_id, c.source_id, c.title)
+        if (*section, c.position) != expected:
+            runs.append([])
+        runs[-1].append(r)
+        expected = (*section, c.position + 1)
+
+    for group in (g for run in runs for g in _group_short(run)):
+        best = min(group, key=lambda r: order[id(r)])
+        c = best.candidate
+        if len(group) > 1:
+            text, parts = "", []
+            for r in group:
+                text += "\n" if text else ""
+                parts.append({"id": r.candidate.object_id, "start": len(text)})
+                text += r.candidate.text
+            c = replace(group[0].candidate, text=text, segments=tuple(parts))
+        keyed.append(((True, -best.score, _thin(c, request_tokens), order[id(best)]), replace(best, candidate=c)))
+    return [r for _, r in sorted(keyed, key=lambda pair: pair[0])]
+
+
 def char_budget_for(context_window: Optional[int]) -> int:
     """Chat retrieval characters for a model that takes `context_window` tokens.
     An unknown or small window keeps DEFAULT_CHAR_BUDGET."""
@@ -239,9 +313,9 @@ class KnowledgeRetriever:
                 alias_hit = bool(base_tokens) and self._alias_hit(workspace_id, source.id, set(base_tokens))
                 # AUDIT-CORR-001 F08: fetch by bundle too. Fetching by (scope,
                 # source) alone labelled another bundle's text with this bundle's id.
-                for seg in self.store.get_segments(
+                for position, seg in enumerate(self.store.get_segments(
                     source.id, scope_id=workspace_id, bundle_id=bundle.id
-                ):
+                )):
                     candidates.append(
                         _Candidate(
                             scope_id=workspace_id,
@@ -252,6 +326,7 @@ class KnowledgeRetriever:
                             title=seg.heading or source.title,
                             text=seg.text,
                             alias_hit=alias_hit,
+                            position=position if seg.heading else None,
                         )
                     )
             for obj in bundle.all_objects():
@@ -278,7 +353,8 @@ class KnowledgeRetriever:
     ) -> list[RetrievedKnowledgeItem]:
         ranked = self.rank(request_text=request_text, workspace_id=workspace_id,
                            explicit_ids=explicit_ids, explicit_refs=explicit_refs)
-        return self.select(ranked, max_objects=max_objects, max_sources=max_sources, char_budget=char_budget)
+        return self.select(to_passages(ranked, request_text), max_objects=max_objects, max_sources=max_sources,
+                           char_budget=char_budget)
 
     def rank(
         self,
@@ -372,6 +448,7 @@ class KnowledgeRetriever:
             title = c.title if len(c.title) <= remaining else c.title[:remaining]
             excerpt = _truncate_to_budget(title, c.text, remaining)
             item_len = len(title) + len(excerpt)
+            sent = len(excerpt) if excerpt == c.text else len(excerpt) - len(_TRUNCATION_MARKER)
             selected.append(
                 RetrievedKnowledgeItem(
                     scope_id=c.scope_id,
@@ -384,6 +461,7 @@ class KnowledgeRetriever:
                     score=r.score,
                     alias_only=r.alias_only,
                     semantic_only=r.semantic_only,
+                    segments=tuple(s for s in c.segments if s["start"] < sent),
                 )
             )
             used_chars += item_len

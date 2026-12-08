@@ -584,7 +584,8 @@ class ResearchService:
                                title=str(e.get("title") or ""), authority=str(e.get("authority") or "UNKNOWN"),
                                kind="web" if e.get("read_now") else "workspace",
                                text=(texts.get(e.get("content_hash")) if e.get("read_now") else None)
-                               or str(e.get("snippet") or ""))
+                               or str(e.get("snippet") or ""),
+                               segments=tuple(e.get("segments") or ()))
                 for e in catalog])
             plan = rec.get("plan") or {}
             prompt = research_mod.ledger_prompt(plan, materials)

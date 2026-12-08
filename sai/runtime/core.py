@@ -1235,8 +1235,11 @@ class SaiCore:
         status_label = "degraded" if degraded else "ok"
         from sai.runtime.discovery import safe_collect
 
+        # Discovery counts matched segments per domain, and a joined passage hides how many matched.
+        matched = (run.metadata.get("retrieval") or {}).get("matched_sources")
         _discovery = safe_collect(
-            self, request.input or "", list(getattr(run, "knowledge_basis", None) or []),
+            self, request.input or "",
+            [{"source_id": s} for s in matched] if matched else list(getattr(run, "knowledge_basis", None) or []),
         )
         return SaiResponse(
             run_id=run.run_id,

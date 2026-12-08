@@ -330,8 +330,8 @@ def test_web_window_is_used_except_for_existence_checks(tmp_path):
     assert pairs["q1 exists"] is None and pairs["q1 support"] == "year"
 
 
-def _item(type_, title, text, oid):
-    return SimpleNamespace(type=type_, title=title, excerpt=text, object_id=oid, source_id=f"src_{oid}",
+def _item(type_, title, text, oid, segments=()):
+    return SimpleNamespace(type=type_, title=title, excerpt=text, segments=segments, object_id=oid, source_id=f"src_{oid}",
                            bundle_id="b1")
 
 
@@ -353,6 +353,16 @@ def test_library_cites_originals_only_and_never_votes(tmp_path):
     assert [s["segment_id"] for s in rep["library"]] == ["seg1"]
     assert claim["independent_sources"] == 1 and claim["verdict"] == dr.UNVERIFIED
     assert rep["phases"]["phase3"] == dr.COMPLETE
+
+
+def test_a_library_quote_across_two_joined_segments_is_not_cited(tmp_path):
+    text = "筆記：Skool 的 Pro 方案每月 99 美元，我自己付過。"
+    for segments, cited in (((), ["L1"]), (({"id": "a", "start": 0}, {"id": "b", "start": text.index("每月")}), [])):
+        jobs, reports, _ = _setup(tmp_path / str(len(segments)), FakeRouter(), library_items=[
+            _item("SOURCE", "我的課程筆記", text, "a", segments)])
+        _, job = _run(jobs, reports)
+        claim = next(c for c in _report(reports, job)["claims"] if c["text"].startswith("Skool"))
+        assert claim["library_cite_ids"] == cited
 
 
 def test_report_persists_and_regenerating_adds_a_version(tmp_path):
