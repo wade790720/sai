@@ -71,15 +71,19 @@ ESSENCE_SYSTEM = (
     "itself, with the other quotes covered, about the same subject. A sentence that fits only because it is general "
     "(plan ahead, arrange the conditions, judge by the situation) is a theme, not shared logic, and neither is a link "
     "that only you draw between two quotes. "
-    "When one source does not say it, leave that source out of source_ids and name in the sentence the sources that do; "
-    "two sources that say one thing are better than three under a theme. When no two say one thing, say that. "
+    "When one source does not say it, leave that source out of source_ids; "
+    "two sources that say one thing are better than three under a theme. "
+    "A logic text holds one point and never joins one source's point to another's with and or or. It states the point "
+    "itself and does not name or count sources or authors: source_ids shows the reader who holds it. "
+    "Only when no two say one thing, say that, with kind inferred. "
     "When two sources give different answers to the QUESTION, or one rejects what the other advises, put it in "
     "conflicts with exactly two sides and a quote for each. First look for these: opposite advice, opposite "
     "explanations, another thing to weigh first, a limit that the other tells the reader to go past. "
     "Then test each pair on same_case. Both quotes must speak of that same decision, for the same kind of person and "
-    "situation; a general value (be honest, be sincere) does not answer a question about one technique. can_both_hold is true when the person can do or believe "
-    "both: another topic, emphasis, step, case or audience. Such a pair is no conflict, and neither the logic nor the "
-    "summary presents it as one. An empty list is a good answer when nothing passes. "
+    "situation; a general value (be honest, be sincere) does not answer a question about one technique. "
+    "can_both_hold is true when the person can do or believe both: another topic, emphasis, step, case or audience. "
+    "Such a pair is no conflict, and neither the logic nor the summary presents it as one. "
+    "An empty list is a good answer when nothing passes. "
     "The summary claims nothing beyond the logic, stances and conflicts, and says all only of what every source says. "
     "A sentence or a stance without a catalogue id is useless. "
     + FENCE_RULE
@@ -679,8 +683,6 @@ def evidence(raw: Any, item: dict[str, Any], materials: list[Any]) -> dict[str, 
 
 def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any]], int]:
     """Declared conflicts, each side checked on its own source.
-
-    Only a pair the model itself marked can_both_hold: false is kept; a missing verdict is not one.
 
     CONFLICTED only when both sides pass; a declared conflict that does not is
     UNCONFIRMED (待確認). Both claims, both quotes and both results are kept.

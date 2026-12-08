@@ -198,3 +198,11 @@ def test_an_inferred_sentence_keeps_its_quote_and_its_label(tmp_path):
     assert "stated or inferred, give for each cited source a short quote" in router.requests[0].system
     assert result["evidence"][0]["label"] == "INFERRED"
     assert result["evidence"][0]["checks"][0]["segment_id"] == "segment.0001"
+
+
+@pytest.mark.parametrize("question", ["", "怎麼定價？"])
+def test_a_logic_sentence_is_asked_for_without_source_names(tmp_path, question):
+    """A region sentence is stored as a claim; a quote from one book cannot support what another book says."""
+    _, router = ask(tmp_path, "先算成本", {"source_ids": ["s0", "s1"], "question": question})
+    assert "does not name or count sources" in router.requests[0].system
+    assert "name in the sentence the sources" not in router.requests[0].system
