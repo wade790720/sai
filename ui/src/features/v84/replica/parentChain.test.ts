@@ -6,6 +6,7 @@ import { setAppLocale } from '../../../i18n'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
 import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
+import { keepForwardEntries } from './history.testing'
 import { MARKUP } from './markup'
 import { zhText } from './zhText.testing'
 
@@ -362,6 +363,77 @@ describe('sidebar pages', () => {
     b.click()
     await until(() => here() === routeOf[label])
     expect(here()).toBe(routeOf[label])
+  }, 30_000)
+})
+
+describe('a restart with other regions and sources', () => {
+  const recent = () => [...mapRoot.querySelectorAll('#v84recent button')].map((b) => b.textContent)
+  let kept: ReturnType<typeof keepForwardEntries>
+  beforeEach(() => { kept = keepForwardEntries() })
+  afterEach(() => kept.mockRestore())
+  const press = async (button: '#v84back' | '#v84forward', expected: string) => {
+    await until(() => disabled(button) === false)
+    mapRoot.querySelector<HTMLElement>(button)?.click()
+    await until(() => here() === expected)
+    expect(here()).toBe(expected)
+    await settle()
+  }
+  const disabled = (button: string) => mapRoot.querySelector<HTMLButtonElement>(button)?.disabled
+  function restart(domains: ReplicaAdapter['domains'], goneSource = '') {
+    const trail = handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, { ...adapter(), domains, library: { ...library, gone: (r) => r.view === 'src' && r.source === goneSource } }, trail)
+  }
+
+  it('drops the pages that are gone, and ← and → step over them from the same place', async () => {
+    await open('district:dom_a', 'district:r_0')
+    await open('district:dom_b', 'district:r_1')
+    await open('src:s1')
+    await open('src:s2')
+    await open('doc:chats')
+    await open('doc:self')
+    await press('#v84back', 'doc:chats')
+
+    restart([DOMAINS[1]], 's1')
+    await settle()
+    expect(here()).toBe('doc:chats')
+    expect(recent()).not.toContain('甲區')
+    await press('#v84back', 'src:s2')
+    await press('#v84back', 'district:r_0')
+    expect(labels()).toEqual(['Sai', '星圖', '乙區'])
+    await press('#v84back', 'doc:letter')
+    expect(disabled('#v84back')).toBe(true)
+    await press('#v84forward', 'district:r_0')
+    await press('#v84forward', 'src:s2')
+    await press('#v84forward', 'doc:chats')
+    await press('#v84forward', 'doc:self')
+    expect(disabled('#v84forward')).toBe(true)
+  }, 30_000)
+
+  it('the page showing goes away: the star map takes its place once', async () => {
+    await open('city')
+    await open('district:dom_a', 'district:r_0')
+    restart([DOMAINS[1]])
+    await settle()
+    expect(here()).toBe('city')
+    expect(recent()).toEqual(['今天'])
+    await press('#v84back', 'doc:letter')
+    await press('#v84forward', 'city')
+    await until(() => disabled('#v84forward') === true)
+    expect(disabled('#v84forward')).toBe(true)
+  }, 30_000)
+
+  it('the browser back button on a dropped page opens the star map, and ← and → go on from there', async () => {
+    await open('district:dom_a', 'district:r_0')
+    await open('doc:chats')
+    restart([DOMAINS[1]])
+    history.back()
+    await until(() => here() === 'city')
+    expect(here()).toBe('city')
+    await settle()
+    await press('#v84forward', 'doc:chats')
+    await press('#v84back', 'city')
+    await press('#v84back', 'doc:letter')
   }, 30_000)
 })
 

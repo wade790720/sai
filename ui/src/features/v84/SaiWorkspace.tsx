@@ -26,10 +26,10 @@ import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './r
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
 import { conceptRoute } from './conceptActions'
 import { ConceptPanel } from './ConceptPanel'
-import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
+import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel, type ReplicaTrail } from './replica/engine'
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
-import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
+import { around, crumbs, gone, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
 import { LibrarySourceContext } from '../home/citationTitle'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
@@ -131,6 +131,7 @@ function Frame() {
   const rootRef = useRef<HTMLDivElement>(null)
   const drawn = useRef<ChildNode[]>([])
   const engine = useRef<ReplicaHandle | null>(null)
+  const trail = useRef<ReplicaTrail | undefined>(undefined)
   const [data, setData] = useState<Loaded | null>(null)
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
   const [page, setPage] = useState<string | null>(null)
@@ -421,6 +422,7 @@ function Frame() {
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
+        gone: (route) => gone(route, libRef.current),
         around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources, failed: libRef.current.failed }),
         palette: () => (libRef.current.sources ?? []).map((x) => ({
           go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
@@ -455,7 +457,7 @@ function Frame() {
         lang: () => currentLanguage(),
       },
     }
-    const handle = startReplica(root, adapter)
+    const handle = startReplica(root, adapter, trail.current)
     const onLetterClick = (e: Event) => {
       const target = e.target as HTMLElement
       if (target.closest('[data-letter-retry]')) { loadLetter(true); return }
@@ -503,7 +505,7 @@ function Frame() {
       root.removeEventListener('click', onLetterClick)
       root.removeEventListener('keydown', onLetterKey)
       root.removeEventListener('input', onLetterDraft)
-      handle.destroy()
+      trail.current = handle.destroy()
       engine.current = null
       setHost(null)
       setLibHost(null)

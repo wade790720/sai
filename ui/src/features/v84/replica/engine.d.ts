@@ -35,6 +35,8 @@ export interface ReplicaLibrary {
   mount(el: HTMLElement, route: LibraryRoute): void
   /** Breadcrumb steps after 「檔案庫」, the last one current. */
   crumbs(route: LibraryRoute): { label: string; route: string }[]
+  /** True when the Library has loaded and no longer has the region, source or refined document of this page. */
+  gone?(route: LibraryRoute): boolean
   /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id. Null while unknown. */
   around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null; /** False until the Library has loaded. */ ready: boolean }
   /** ⌘ K rows: `go` is a route such as `src:<key>`. */
@@ -115,6 +117,9 @@ export interface ReplicaAdapter {
   you: YouClaim[] | null
 }
 
+/** 最近造訪 and the ← → history, handed from one engine to the next when the map is drawn again. */
+export type ReplicaTrail = { readonly eng: string }
+
 export interface ReplicaHandle {
   go(route: string): Promise<void>
   /** Resolves once a page change in progress has finished (at most about 2 s), so a restart then reads the new page from the URL. */
@@ -127,12 +132,12 @@ export interface ReplicaHandle {
   relabel(): void
   /** The library's sources or suggestions changed: draw the timeline again so its rows pick up their names, the star map's 新進來源 with the new count, and the side panel. */
   redrawTimeline(): void
-  destroy(): void
+  destroy(): ReplicaTrail
 }
 
 /** The saved theme ('sai-theme'), else the system preference. */
 export function storedTheme(): string
-export function startReplica(root: HTMLElement, adapter: ReplicaAdapter): ReplicaHandle
+export function startReplica(root: HTMLElement, adapter: ReplicaAdapter, trail?: ReplicaTrail): ReplicaHandle
 
 /** Character diff of two texts as escaped HTML with `<del>` and `<ins>`. */
 export function diff(a: string, b: string): string
