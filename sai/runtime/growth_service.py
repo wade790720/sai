@@ -148,7 +148,7 @@ class GrowthService:
             )
             engine = KnowledgeGrowthEngine(plane, router=self.router, model=self.model,
                                            provider=provider, models=models)
-            return engine.grow(growth_input, existing=self.existing_context(growth_input.text))
+            return engine.grow(growth_input, existing=self.existing_context(growth_input.text, growth_input.source_ref))
         except Exception as exc:
             return GrowthOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
 
@@ -312,20 +312,22 @@ class GrowthService:
                 self.domain_formation.evaluate_source_growth(outcome, source_ref=source_ref, run_id=run_id)
             return outcome
 
-    def existing_context(self, request_text: str) -> list[dict[str, Any]]:
-        """What the extractor is shown so it can say "already have this": candidates, then activated concepts."""
-        rows: list[dict[str, Any]] = []
-        for candidate in retrieve_candidates(
+    def existing_context(self, request_text: str, source_ref: Optional[str] = None) -> list[dict[str, Any]]:
+        """What the extractor is shown so it can say "already have this": the concepts this document grew before,
+        then candidates that match the text, then activated concepts."""
+        found = self._grown_from(source_ref) if source_ref else []
+        for hit in retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
             limit=MAX_EXISTING_CONTEXT,
             min_score=DEDUP_MIN_SCORE,
         ):
-            stored = self.candidates.get(candidate.id)
-            aliases = list((stored.payload.get("aliases") if stored else None) or [])
-            rows.append({"id": candidate.id, "label": f"{candidate.title} ({candidate.status})",
-                         "name": candidate.title, "aliases": aliases})
+            stored = self.candidates.get(hit.id)
+            if stored is not None and stored.id not in {c.id for c in found}:
+                found.append(stored)
+        rows = [{"id": c.id, "label": f"{c.title} ({c.status})", "name": c.title,
+                 "aliases": list(c.payload.get("aliases") or [])} for c in found]
 
         if self.knowledge is not None:
             for bundle in self.knowledge.list_bundles(scope_id=self.ref.workspace_id):
@@ -335,6 +337,13 @@ class GrowthService:
                     if len(rows) >= MAX_EXISTING_CONTEXT:
                         return rows[:MAX_EXISTING_CONTEXT]
         return rows[:MAX_EXISTING_CONTEXT]
+
+    def _grown_from(self, source_ref: str) -> list[Any]:
+        resolver = self._resolver()
+        key = resolver.key(source_ref)
+        return [c for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000)
+                if c.status != REJECTED_STATUS and not (c.metadata or {}).get("merged_into")
+                and key in resolver.candidate_refs(c)]
 
     def known_concepts(self) -> dict[str, str]:
         """id -> label of every concept a highlight may be filed under:
