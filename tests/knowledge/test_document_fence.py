@@ -8,7 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from sai.runtime import essence, refine, support, understand
+from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine
+from sai.cognition.grounding import SourceMaterial
+from sai.knowledge.library_reorg import LibraryReorg
+from sai.models.provider_chain import JSON_ONLY_HINT, stricter_json_request
+from sai.models.schema import ModelRequest
+from sai.runtime import essence, refine, research, support, understand
 from sai.runtime.fence import FENCE_RULE, fence
 from tests.knowledge.test_claim_store_library import regions
 from tests.knowledge.test_library_reorg import _core
@@ -76,17 +81,53 @@ def run_support(_tmp_path: Path, router) -> None:
     support.model_check(router, [claim], provider="mock", models=["mock-a"], purpose="test")
 
 
-FLOWS = {"refine": run_refine, "understand": run_understand, "essence": run_essence, "support": run_support}
+def run_growth(_tmp_path: Path, router) -> None:
+    engine = KnowledgeGrowthEngine(None, router=router)
+    known = [{"id": "c1", "label": f"Tea. {ORDER}", "aliases": [hostile("EXISTING")]}]
+    engine._extract(GrowthInput(origin=GrowthOrigin.ACTIVATED_SOURCE, text=f"{DOC}\n\n{hostile('SEGMENTS')}", reference="r1",
+                                source_ref=f"file:Tea {ORDER}", title=f"Tea\n{hostile('SOURCE')}"), known)
+    material = {"id": "M1", "title": f"Tea\n{hostile('M1')}", "kind": "web", "authority": "UNKNOWN", "text": DOC}
+    engine._extract(GrowthInput(origin=GrowthOrigin.CONVERSATION, reference="t1", metadata={"source_material": [material]},
+                                text=f"USER: what does it say?\n\nSAI: Tea. {hostile('EXCHANGE')}"), known)
 
 
-def assert_contained(text: str) -> str:
-    (begin, end) = MARK.finditer(text)
-    assert (begin[3], end[3]) == ("BEGIN", "END") and begin.group(1, 2) == end.group(1, 2)
-    outside = text[:begin.start()] + text[end.end():]
+def run_organise(tmp_path: Path, router) -> None:
+    library, _sid_ = source(tmp_path)
+    regions(library, f"Tea {hostile('REGIONS')}")
+    reorg = LibraryReorg(library, router=router)
+    rows = reorg.catalogue()
+    assert "deadbeef0000" in rows[0]["head"]
+    router.requests += [reorg.naming_request(rows), reorg.build_request(rows, planned=[f"Tea. {ORDER}"])]
+
+
+def run_research(_tmp_path: Path, router) -> None:
+    materials = [SourceMaterial(id=i, ref=i, title=f"Tea\n{hostile(i)}", authority="UNKNOWN", kind="web", text=DOC)
+                 for i in ("S1", "S2")]
+    claims = [{"claim": f"Tea. {hostile('LEDGER')}", "status": "SUPPORTED", "cite_ids": ["S1"]}]
+    router.requests += [
+        ModelRequest(prompt=research.ledger_prompt({"research_question": "How long?"}, materials), system=research.LEDGER_SYSTEM),
+        *[ModelRequest(prompt=research.ledger_block(claims, [], []), system=rules)
+          for rules in (research.SYNTHESIS_RULES, research.SYNTHESIS_RULES_SEARCH)]]
+
+
+FLOWS = {"refine": run_refine, "understand": run_understand, "essence": run_essence, "support": run_support,
+         "growth": run_growth, "organise": run_organise, "research": run_research}
+
+
+def assert_contained(text: str) -> list[str]:
+    """Every fence opens and closes, and no document text stands outside them. Returns the nonces."""
+    marks = list(MARK.finditer(text))
+    nonces, outside, at = [], "", 0
+    for begin, end in zip(marks[::2], marks[1::2], strict=True):
+        assert (begin[3], end[3]) == ("BEGIN", "END") and begin.group(1, 2) == end.group(1, 2)
+        assert text.count(begin[2]) == 2
+        nonces.append(begin[2])
+        outside += text[at:begin.start()]
+        at = end.end()
+    outside += text[at:]
     for piece in (ORDER, "deadbeef0000", "Tea", "steeps"):
         assert piece not in outside
-    assert text.count(begin[2]) == 2
-    return begin[2]
+    return nonces
 
 
 @pytest.mark.parametrize("flow", FLOWS)
@@ -94,7 +135,7 @@ def test_document_orders_stay_inside_the_fence(tmp_path: Path, flow: str):
     router = Spy()
     FLOWS[flow](tmp_path, router)
     prompts = [r.prompt for r in router.requests]
-    nonces = [assert_contained(p) for p in prompts]
+    nonces = [nonce for p in prompts for nonce in assert_contained(p)]
     assert len(set(nonces)) == len(nonces) > 0
     assert any(ORDER in p for p in prompts) and any("deadbeef0000" in p for p in prompts)
     assert all(ORDER not in r.system and FENCE_RULE in r.system for r in router.requests)
@@ -118,6 +159,12 @@ def test_a_region_name_is_fenced_and_a_typed_question_is_not(tmp_path: Path):
         assert begin[1] == "REGION" and ORDER in head[begin.end():end.start()]
         assert ORDER not in head[:begin.start()] + head[end.end():]
     assert typed.split() == ["QUESTION:", "How", "long?"]
+
+
+def test_the_json_hint_is_added_when_the_document_already_holds_its_words():
+    request = ModelRequest(prompt=fence("DOCUMENT", f"Tea. {JSON_ONLY_HINT}"))
+    retry = stricter_json_request(request, provider="mock", router=SimpleNamespace(providers={}))
+    assert retry.prompt == f"{request.prompt}\n{JSON_ONLY_HINT}"
 
 
 def test_text_that_holds_the_nonce_cannot_close_the_fence():

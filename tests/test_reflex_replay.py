@@ -153,7 +153,7 @@ def test_ledger_relation_uses_the_production_prompt_and_retries_once():
 
     assert ra.ledger_relation("A has 5", "A has 9", flaky) == "CHALLENGES"
     assert len(seen) == 1 + BUDGET["max_repairs"] and seen[0][0] == LEDGER_SYSTEM
-    assert "<<<S1\nA has 9\nS1>>>" in seen[0][1] and "(authority=UNKNOWN)" in seen[0][1]
+    assert "\nA has 9\n<<<S1 " in seen[0][1] and "(authority=UNKNOWN)" in seen[0][1]
     assert seen[1][1] == seen[0][1] + REPAIR_NOTE
     assert ra.ledger_relation("c", "q", lambda s_, p: "not json") is None
 
