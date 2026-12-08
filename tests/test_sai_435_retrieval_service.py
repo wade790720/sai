@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from sai.models.embedding import OpenAICompatibleEmbedding
-from sai.retrieval_server import as_probability, fit_dim, load_models
+from sai.retrieval_server import as_probability, fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid
@@ -780,13 +780,17 @@ def test_the_server_is_ready_only_after_one_embedding_and_one_ranking_worked(mon
 class _Cache:
     """MOCK of huggingface_hub over a cache that holds one revision of each model; `damaged` are its bad files."""
 
-    def __init__(self, *damaged: tuple[str, str], cached: bool = True) -> None:
-        self.damaged, self.cached, self.fetched = set(damaged), cached, []
+    errors = types.SimpleNamespace(HfHubHTTPError=ConnectionRefusedError)
 
-    def verify_repo_checksums(self, repo_id: str) -> types.SimpleNamespace:
+    def __init__(self, *damaged: tuple[str, str], cached: bool = True, ref: str = "cached-commit", refused: bool = False) -> None:
+        self.damaged, self.cached, self.ref, self.refused, self.fetched = set(damaged), cached, ref, refused, []
+
+    def verify_repo_checksums(self, repo_id: str, revision: str) -> types.SimpleNamespace:
+        if self.refused:
+            raise self.errors.HfHubHTTPError("404: no such revision")
         if not self.cached:
             raise ValueError("Repo is not present in cache")
-        return types.SimpleNamespace(revision="cached-commit", mismatches=[{"path": p} for repo, p in sorted(self.damaged) if repo == repo_id])
+        return types.SimpleNamespace(revision=self.ref, mismatches=[{"path": p} for repo, p in sorted(self.damaged) if repo == repo_id])
 
     def hf_hub_download(self, repo_id: str, filename: str, revision: str, force_download: bool) -> None:
         assert force_download, "without it Hugging Face keeps the file that is there"
@@ -803,6 +807,7 @@ class _Cache:
 @pytest.mark.parametrize("cache, fetched, revision", [
     (_Cache((RERANK, "model.safetensors"), ("BAAI/bge-m3", "model.safetensors")), [(RERANK, "model.safetensors", "cached-commit")], "cached-commit"),
     (_Cache(cached=False), [], None),
+    (_Cache(cached=False, refused=True), [], None),
 ])
 def test_the_server_downloads_only_the_damaged_files_of_its_own_models_again(monkeypatch, cache, fetched, revision) -> None:
     others = {file for file in cache.damaged if file[0] not in (EMBED, RERANK)}
@@ -812,6 +817,11 @@ def test_the_server_downloads_only_the_damaged_files_of_its_own_models_again(mon
     monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
     assert load_models(EMBED, RERANK, None, threading.Event())["dim"] == 1024
     assert (cache.fetched, cache.revision, cache.damaged) == (fetched, revision, others)
+
+
+def test_an_empty_ref_in_the_model_cache_asks_the_hub_for_the_current_revision(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "huggingface_hub", _Cache(ref=""))
+    assert repair(EMBED) is None
 
 
 def test_the_loser_of_a_port_race_waits_for_the_winner(stub, answering, monkeypatch) -> None:

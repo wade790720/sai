@@ -43,18 +43,18 @@ def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
 
 
 def repair(name: str) -> str | None:
-    """Download the damaged files of a cached model again. The revision the cache holds, or None when it holds none.
-    Hugging Face itself never checks a file that is already there."""
-    from huggingface_hub import hf_hub_download, verify_repo_checksums
+    """Download the damaged files of a cached model again. The revision the cache holds, or None when the load must
+    ask the hub for the current one. Hugging Face itself never checks a file that is already there."""
+    from huggingface_hub import errors, hf_hub_download, verify_repo_checksums
 
     try:
-        found = verify_repo_checksums(name)
-    except ValueError:
+        found = verify_repo_checksums(name, revision="main")
+    except (ValueError, errors.HfHubHTTPError):  # not in the cache, or the hub no longer has the cached revision
         return None
     for file in found.mismatches:
         print(f"{name}: {file['path']} is damaged, downloading it again", flush=True)
         hf_hub_download(name, file["path"], revision=found.revision, force_download=True)
-    return found.revision
+    return found.revision or None  # a power loss can leave refs/main empty
 
 
 def load_models(embed: str, rerank: str, device: str | None, downloading: threading.Event) -> dict[str, Any]:
