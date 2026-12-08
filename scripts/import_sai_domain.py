@@ -36,17 +36,21 @@ from sai.models.secrets import _SECRET_PATTERNS
 
 _TAIL = r"[A-Za-z0-9_\-]{16,}"
 _LABEL = r"(?:api[_-]?key|secret|passw(?:or)?d|token|密碼|金鑰|密鑰|憑證|令牌)\w*"
+# \b finds no edge between a key and a Chinese character or an underscore in front of it. There, a name
+# made of words (client_secret_rotation_policy, n_1//batch_size) is not a key.
+_NAME = r"[A-Za-z]{1,20}\d{0,4}(?:[_\-][A-Za-z]{0,20}\d{0,4}){0,9}(?![A-Za-z0-9_\-])"
+_START = r"(?<![A-Za-z0-9])(?!(?<=\w)(?:gsk_|secret_|1//|(?i:bearer)\s+)" + _NAME + ")"
 SECRET_RULES = {
-    **{f"runtime_key_shape_{n}": re.compile(r"\b" + p.pattern) for n, p in enumerate(_SECRET_PATTERNS, 1)},
-    "google_api_key": re.compile(r"\bAIza" + _TAIL),
-    "nvidia_key": re.compile(r"\bnvapi-" + _TAIL),
-    "cerebras_key": re.compile(r"\bcsk-" + _TAIL),
-    "notion_token": re.compile(r"\b(?:ntn_|secret_)" + _TAIL),
-    "slack_token": re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
-    "bearer_token": re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]{16,}"),
-    "jwt": re.compile(r"\beyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}"),
-    "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    "github_token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),
+    **{f"runtime_key_shape_{n}": re.compile(_START + p.pattern) for n, p in enumerate(_SECRET_PATTERNS, 1)},
+    "google_api_key": re.compile(_START + r"AIza" + _TAIL),
+    "nvidia_key": re.compile(_START + r"nvapi-" + _TAIL),
+    "cerebras_key": re.compile(_START + r"csk-" + _TAIL),
+    "notion_token": re.compile(_START + r"(?:ntn_|secret_)" + _TAIL),
+    "slack_token": re.compile(_START + r"xox[abprs]-[A-Za-z0-9\-]{10,}"),
+    "bearer_token": re.compile(_START + r"(?i:bearer)\s+[A-Za-z0-9._~+/=\-]{16,}"),
+    "jwt": re.compile(_START + r"eyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}"),
+    "aws_access_key": re.compile(_START + r"AKIA[0-9A-Z]{16}(?![A-Za-z0-9])"),
+    "github_token": re.compile(_START + r"gh[pousr]_[A-Za-z0-9]{30,}"),
     "private_key_block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "credential_assignment": re.compile(
         r"(?i)" + _LABEL + r"[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"),

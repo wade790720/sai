@@ -708,6 +708,31 @@ describe('週回顧 appears after a finished week', () => {
     expect(await hasReview()).toBe(true)
   })
 
+  it('shows 週回顧 in the sidebar when the first read fails and a later one answers', async () => {
+    history.replaceState(null, '', '#/review')
+    const loaded: (string | undefined)[] = []
+    const load = (w?: string) => {
+      loaded.push(w)
+      return loaded.length === 1 ? Promise.reject(new Error('offline')) : Promise.resolve(ended)
+    }
+    start({ dev: false, weekly: { load, write: () => Promise.reject(new Error('x')) } })
+    await new Promise((r) => setTimeout(r, 400))
+    const { side } = entries()
+    expect(side.hidden).toBe(false)
+    expect(loaded).toEqual([undefined, undefined, '2026-11-02'])
+    expect(side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(true)
+    expect(root.querySelector('#doc')!.textContent).toContain('週回顧 · 11/2–11/8')
+  })
+
+  it('opens 今天 when the first read fails and a later one says no week has ended', async () => {
+    history.replaceState(null, '', '#/review')
+    let n = 0
+    start({ dev: false, weekly: { load: () => (n++ ? Promise.resolve(emptyWeek) : Promise.reject(new Error('offline'))), write: () => Promise.reject(new Error('x')) } })
+    await new Promise((r) => setTimeout(r, 400))
+    expect(entries().side.hidden).toBe(true)
+    expect(location.hash).toBe('#/today')
+  })
+
   it('plays the entrance once per new week and keeps NEW after a reload', async () => {
     start({ dev: false, weekly: loads(ended) })
     await settle()

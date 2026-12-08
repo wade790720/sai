@@ -511,6 +511,46 @@ describe('a restart with other regions and sources', () => {
     expect(disabled('#v84forward')).toBe(false)
   }, 30_000)
 
+  describe('a page load on #/review before any week has ended', () => {
+    let slow: ReturnType<typeof slowWeek>
+    beforeEach(async () => {
+      handle?.destroy()
+      handle = null
+      history.replaceState(null, '', '#/review')
+      slow = slowWeek(emptyWeek)
+      restart(DOMAINS, '', slow.over)
+      await settle()
+    })
+
+    it('a person who left for 關於你 sees 今天, not 週回顧, in 最近造訪', async () => {
+      await open('doc:self')
+      expect(recent()).toEqual(['週回顧'])
+      slow.answer()
+      await settle()
+      expect(recent()).toEqual(['今天'])
+    }, 30_000)
+
+    it('a person who left for 今天 has 今天 once in the history', async () => {
+      await open('doc:letter')
+      slow.answer()
+      await settle()
+      expect(here()).toBe('doc:letter')
+      expect(disabled('#v84back')).toBe(true)
+      await open('doc:self')
+      await press('#v84back', 'doc:letter')
+      expect(disabled('#v84back')).toBe(true)
+    }, 30_000)
+
+    it('an answer that lands before 關於你 is in the history keeps both pages', async () => {
+      await handle?.go('doc:self')
+      slow.answer()
+      await settle()
+      expect(here()).toBe('doc:self')
+      await press('#v84back', 'doc:letter')
+      await press('#v84forward', 'doc:self')
+    }, 30_000)
+  })
+
   it('a region opened from 最近造訪 while the map moves to the Library opens on the redrawn map', async () => {
     await open('district:dom_b', 'district:r_1')
     let stale = false
@@ -525,6 +565,55 @@ describe('a restart with other regions and sources', () => {
     await settle()
     expect(here()).toBe('district:r_1')
     await press('#v84back', 'city')
+  }, 30_000)
+})
+
+describe('from a concept to the page of another region', () => {
+  const regions: ReplicaAdapter['domains'] = ['a', 'b'].map((k) => ({ id: `dom_${k}`, label: NAMES[`dom_${k}`], count: 1, concepts: [{ kind: 'concept', id: `c_${k}`, label: `概念 ${k}`, n: 1 }] }))
+  const onMap = () => mapRoot.querySelector<HTMLElement>('#topicView')?.style.opacity === '0'
+  let kept: ReturnType<typeof keepForwardEntries>
+  beforeEach(async () => {
+    kept = keepForwardEntries()
+    handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, { ...adapter(), domains: regions })
+    await open('district:dom_a', 'district:r_0')
+  })
+  afterEach(() => kept.mockRestore())
+  async function regionA() {
+    await until(() => here() === 'district:r_0')
+    expect(here()).toBe('district:r_0')
+    expect(labels()).toEqual(['Sai', '星圖', '甲區'])
+    expect(onMap()).toBe(true)
+  }
+
+  it('最近造訪 opens the region', async () => {
+    await open('city')
+    await open('topic:rc_c_b')
+    ;[...mapRoot.querySelectorAll<HTMLElement>('#v84recent button')].find((b) => b.textContent === '甲區')?.click()
+    await regionA()
+  }, 30_000)
+
+  it('← and → open the region once the concept between the two pages is gone', async () => {
+    const press = async (button: string, expected: string) => {
+      await until(() => mapRoot.querySelector<HTMLButtonElement>(button)?.disabled === false)
+      mapRoot.querySelector<HTMLElement>(button)?.click()
+      await until(() => here() === expected)
+      expect(here()).toBe(expected)
+      await settle()
+    }
+    for (const route of ['topic:rc_c_a', 'topic:rc_c_b', 'topic:rc_c_a', 'district:r_0']) await open(route)
+    await press('#v84back', 'topic:rc_c_a')
+    await press('#v84back', 'topic:rc_c_b')
+    const trail = handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, { ...adapter(), domains: [{ ...regions[0], concepts: [] }, regions[1]] }, trail)
+    await settle()
+    await press('#v84back', 'district:r_0')
+    await regionA()
+    await press('#v84forward', 'topic:rc_c_b')
+    await press('#v84forward', 'district:r_0')
+    await regionA()
   }, 30_000)
 })
 

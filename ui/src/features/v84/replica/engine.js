@@ -211,8 +211,9 @@ const WKFILTER=[['all',null],['made',['concept_created','domain_created']],['yes
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
 function wkOpen(){WKBOOT.then(()=>{if(__dead||DOC!=='review')return;if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}wkLoad(WK.week)})}
+function wkKnow(d){LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start;wkSide();if(wkHidden())v84NoReview()}
 function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
- return ADAPT.weekly.load(week).then(d=>{if(__dead||WK.week!==week)return;WK.data=d;if(!week)WK.cur=d.week.start;WK.state='ready'}).catch(()=>{if(!__dead&&WK.week===week)WK.state='failed'})
+ return ADAPT.weekly.load(week).then(d=>{if(__dead||WK.week!==week)return;if(LEW===undefined){wkKnow(d);if(wkHidden())return;if(wkNew())return wkOpen()}WK.data=d;if(!week)WK.cur=d.week.start;WK.state='ready'}).catch(()=>{if(!__dead&&WK.week===week)WK.state='failed'})
   .then(()=>{if(!__dead&&WK.week===week&&DOC==='review'&&LV==='doc')renderDoc()})}
 function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';renderDoc();
  return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'wk.noModel':'wk.writeFailed'})
@@ -504,7 +505,7 @@ function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.tr
 function originOf(e,v){if(!e)return '50% 40%';const r=e.getBoundingClientRect(),q=v.getBoundingClientRect();return `${r.left+r.width/2-q.left}px ${r.top+Math.min(r.height,40)/2-q.top}px`}
 async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#mapView'),T=fast?.6:1;
  if(a==='doc'&&b==='topic'){FD=TOP[FT].d;const s=$('#doc .s.focus')||$(`#doc [data-topic="${FT}"]`),o=originOf(s,dv);leave(dv,'scale(.9)',o);renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin=o;enter(tv,'scale(1.06)');LV='topic';updateUI();await sleep(650*T)}
- else if(a==='topic'&&b==='district'){FD=TOP[FT].d;leave(tv,'scale(.5)',originOf($('#mini'),tv));Object.assign(cam,camTopic(TOP[FT]));LV='district';updateUI();applyCam();enter(mv,'none');await tween(camDist(D(FD)),1150*T)}
+ else if(a==='topic'&&b==='district'){/* No FT: setFD already chose another region. */const t=TOP[FT];if(t)FD=t.d;leave(tv,'scale(.5)',originOf($('#mini'),tv));Object.assign(cam,t?camTopic(t):camDist(D(FD)));LV='district';updateUI();applyCam();enter(mv,'none');await tween(camDist(D(FD)),1150*T)}
  else if(a==='district'&&b==='city'){LV='city';updateUI();await tween(camCity(),950*T)}
  else if(a==='city'&&b==='district'){LV='district';updateUI();await tween(camDist(D(FD)),950*T)}
  else if(a==='district'&&b==='topic'){const p=tween(camTopic(TOP[FT]),800*T);await sleep(430*T);leave(mv,'none');renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin='50% 45%';enter(tv,'scale(.86)');LV='topic';updateUI();await p}
@@ -989,8 +990,8 @@ function v84Known(s){
  if(s.kind==='topic'){const t=[s.t,String(s.t).split('~')[0]].find(k=>TOP[k]);return t?{...s,t}:null}
  return LIBDOCS.has(s.doc)&&ADAPT.library.gone?.({view:s.doc,shelf:s.lt,source:s.ls,domain:null,refined:s.lr})?null:s;
 }
-/* Puts the page showing in the current place, and joins neighbours that became the same page. */
-function v84Settle(){const s=v84Snapshot(),cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
+/* Puts a page, by default the one showing, in the current place, and joins neighbours that became the same page. */
+function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
  const items=[];for(const x of V84.items){const y={s:x===cur?s:as(x.s),at:x.at},last=items.at(-1);if(!last||!v84Match(last.s,y.s))items.push(y);else if(x===cur)items[items.length-1]=y}
  V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
  try{history.replaceState(v84State(),'',v84Url(s))}catch(e){}
@@ -1055,9 +1056,10 @@ function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snap
  else{try{history.replaceState(v84State(),'',v84Url(initial))}catch(e){}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
 /* No week has ended, so 今天 takes the place of 週回顧. */
-function v84NoReview(){const to=s=>s.doc==='review'?{...s,doc:'letter'}:s;
+function v84NoReview(){const is=s=>s.doc==='review',to=s=>is(s)?{...s,doc:'letter'}:s,listed=V84.items.some(x=>is(x.s))||V84.recent.some(is);
  V84.items=V84.items.map(x=>({...x,s:to(x.s)}));V84.recent=v84Uniq(V84.recent.map(to));
- if(LV==='doc'&&DOC==='review'){DOC='letter';renderDoc();updateUI();if(V84.items[V84.index].s.doc==='letter')v84Settle()}}
+ if(LV==='doc'&&DOC==='review'){DOC='letter';renderDoc();updateUI()}
+ if(listed)v84Settle(V84.items[V84.index].s)}
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
 $('#v84indexOpen').onclick=()=>v84OpenIndex();$('#v84close').onclick=v84CloseIndex;
@@ -1104,7 +1106,7 @@ renderDoc();if(LV==='topic')renderTopic();initMapOrb();initGLOrb();ambient();
 updateUI();Object.assign(cam,LV==='district'?camDist(D(FD)):LV==='topic'?camTopic(TOP[FT]):camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();
-const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(__dead)return;wkSide();if(wkHidden())v84NoReview()});
+const WKBOOT=ADAPT.weekly.load().then(d=>{if(!__dead)wkKnow(d)},()=>{});
 v84Init();
 
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;

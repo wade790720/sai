@@ -30,6 +30,8 @@ ORDINARY = [
     "risk-assessment.pdf", "task-management", "disk-encryption", "Risk-Assessment_Final-v2.pdf",
     "task-20261208-review.md", "disk-encryption-2024-Q1", "risk-assessment2024.pdf", "風險 risk-assessment 報告",
     "https://example.com/flask-application-structure/", "ask-the-librarian", "risk-task-management",
+    "desk-photo-20261209103000.png", "task-management-1796750000000.md", "task-261209-notes.md",
+    "my_disk-20261209103000", "Risk-1234567.pdf", "helpdesk-ticket-123456789",
 ]
 
 
@@ -53,6 +55,12 @@ def test_a_cut_cerebras_key_is_redacted():
         assert cut[:8] not in redact("csk-" + cut)
 
 
+def test_the_digits_of_a_cut_key_are_redacted():
+    for before in ["", " ", "=", "c", "key", "value", "data", "&lt", "=0A", "\\x0", "3"]:
+        for cut in ["123456789", "12345678901234", "or-v1-1234567890", "kimi-1234567890", "svcacct-12345_1234567890"]:
+            assert redact(f"{before}sk-{cut}") == f"{before}[REDACTED]"
+
+
 @pytest.mark.parametrize("wrap", [str, lambda m: json.dumps({"error": m}),
                                   lambda m: json.dumps({"error": {"message": m}})])
 def test_a_provider_error_is_redacted_before_it_is_cut(wrap):
@@ -72,4 +80,5 @@ def test_a_long_run_of_words_does_not_stall():
     started = time.perf_counter()
     redact("ask-" * 50_000)
     redact("ask-the " * 50_000)
+    redact(("task-12345678" + "-12345678" * 30 + "-x1x ") * 1_000)
     assert time.perf_counter() - started < 5
