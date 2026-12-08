@@ -207,7 +207,7 @@ def _group_short(run: list[Ranked]) -> list[list[Ranked]]:
 
 
 def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
-    """Lexical matches as prompt passages, best first. Neighbouring segments
+    """Matches as prompt passages, best first. Neighbouring segments
     under one heading are joined while they are short, and rank as their best
     one. Records of a page's script data stay apart by a blank line. Explicit
     selections, alias-only matches, text without a heading and Knowledge objects
@@ -243,7 +243,8 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
                 parts.append({"id": r.candidate.object_id, "start": len(text)})
                 text += r.candidate.text
             c = replace(group[0].candidate, text=text, segments=tuple(parts))
-        keyed.append(((True, -best.score, _thin(c, request_tokens), order[id(best)]), replace(best, candidate=c)))
+        keyed.append(((True, -best.score, _thin(c, request_tokens), order[id(best)]),
+                      replace(best, candidate=c, semantic_only=any(r.semantic_only for r in group))))
     return [r for _, r in sorted(keyed, key=lambda pair: pair[0])]
 
 

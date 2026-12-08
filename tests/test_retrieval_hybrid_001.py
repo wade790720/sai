@@ -18,7 +18,7 @@ from sai.models import embedding
 from sai.models.embedding import Embedded, EmbeddingError, EmbeddingProvider, OpenAICompatibleEmbedding, Reranked
 from sai.runtime.core import SaiCore
 from sai.runtime.hybrid_retriever import RELEVANCE_MIN, HybridRetriever, retrieval_notice
-from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime.knowledge_retriever import KnowledgeRetriever, Ranked, _Candidate
 from sai.runtime.schema import SaiRequest
 from tests.test_living_004r1 import WS, build_workspace
 
@@ -92,6 +92,17 @@ def test_a_word_match_that_the_reranker_calls_irrelevant_stays_out(tmp_path: Pat
 def test_a_lexical_hit_is_not_semantic_only(tmp_path: Path) -> None:
     found = _hybrid(tmp_path).retrieve(request_text="running shoes", workspace_id=WS)
     assert _sources(found) == ["source.shoes"] and not found[0].semantic_only
+
+
+def test_short_segments_under_one_heading_take_one_place_and_stay_out_of_growth(tmp_path: Path, monkeypatch) -> None:
+    hybrid = _hybrid(tmp_path)
+    parts = [_Candidate(WS, "b", f"segment.{n}", "source.compost", "SOURCE", "Hot pile", text, position=n)
+             for n, text in enumerate(["Compost list", "0 / 0", "Turn the pile"])]
+    monkeypatch.setattr(hybrid, "reranked", lambda *a: (
+        [Ranked(parts[0], 0.9), Ranked(parts[2], 0.8, semantic_only=True), Ranked(parts[1], 0.7, semantic_only=True)], 0))
+    found = hybrid.retrieve(request_text="compost", workspace_id=WS)
+    assert [i.excerpt for i in found] == ["Compost list\n0 / 0\nTurn the pile"]
+    assert found[0].semantic_only and found[0].score == 0.9
 
 
 @pytest.mark.parametrize("reason", ["no_grant", "cost_budget", "token_budget", "engine_changed"])

@@ -111,6 +111,7 @@ def _norm(text: str) -> str:
 def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) -> list[dict[str, Any]]:
     """One row per question: what the chat path put in the prompt, and why a support document is missing."""
     from sai.runtime.hybrid_retriever import RELEVANCE_MIN
+    from sai.runtime.knowledge_retriever import to_passages
     from sai.runtime.schema import SaiRequest
     from sai.runtime.session import ConversationSession
 
@@ -175,8 +176,8 @@ def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) 
                     row["cause"] = "below_floor"
                 row["floors"] = {}
                 for f in FLOORS:
-                    kept = [doc_of.get(i.source_id) for i in select([r for r in scored if r.score >= f],
-                                                                    char_budget=char_budget)]
+                    passages = to_passages([r for r in scored if r.score >= f], q["text"])
+                    kept = [doc_of.get(i.source_id) for i in select(passages, char_budget=char_budget)]
                     row["floors"][str(f)] = {"hit": any(d in gold for d in kept), "kept": len(kept),
                                              "good": sum(1 for d in kept if d in gold), "all_support": bool(
                         q.get("support")) and all(any(d in eq[s["doc"]] for d in kept) for s in q["support"])}

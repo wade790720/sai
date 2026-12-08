@@ -209,11 +209,12 @@ class HybridRetriever:
         scored, pending = scored
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
         self._fallback_reason = None
-        return Retrieved(self.lexical.select(kept, **limits), {
+        matched = [i.source_id for i in self.lexical.select(kept, **limits) if i.source_id]
+        return Retrieved(self.lexical.select(to_passages(kept, request_text), **limits), {
             "mode": "hybrid", "pool": len(scored), "kept": len(kept),
             "top_score": round(scored[0].score, 3) if scored else None,
             "pending": pending,
-        })
+        }, matched)
 
     def reranked(self, request_text: str, workspace_id: str, ranked: list[Ranked]) -> tuple[list[Ranked], int] | str:
         """Every pooled candidate with its reranker score, best first, before the
