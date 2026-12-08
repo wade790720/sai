@@ -882,9 +882,21 @@ def test_weights_that_are_damaged_but_still_load_are_downloaded_again_before_the
     assert cache.file(name).read_bytes() == good
 
     cache.write(name, good[:-4] + bytes(4))
+    cache.refused = True  # the model still loads from the cache
+    with pytest.raises(RuntimeError, match=f"{name} in the Hugging Face cache are damaged"):
+        load_models(EMBED, RERANK, None, threading.Event())
+
     monkeypatch.setattr(cache, "verify_repo_checksums", lambda *_a, **_k: (_ for _ in ()).throw(OSError("no network")))
     with pytest.raises(OSError, match="no network"):
         load_models(EMBED, RERANK, None, threading.Event())
+
+
+def test_a_large_file_that_cannot_be_read_does_not_count_as_damaged(monkeypatch, tmp_path) -> None:
+    cache = _Files(tmp_path, links=False)
+    cache.file(EMBED).with_name("unused.bin").mkdir()
+    monkeypatch.setattr(retrieval_server, "CHECKSUMS", {f"commit-{EMBED[5:]}/unused.bin": "0" * 64})
+    monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
+    assert not retrieval_server.damaged(EMBED)
 
 
 def test_an_empty_ref_in_the_model_cache_asks_the_hub_for_the_current_revision(monkeypatch) -> None:

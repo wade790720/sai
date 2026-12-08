@@ -50,7 +50,7 @@ _WORDS_AFTER_LETTER = (
 # The length limit keeps the scan linear.
 _GSK_NAMES = r"(?:renderer|render_node|transform|rounded_rect)_[a-z_]{1,60}(?![A-Za-z0-9_\-])"
 _AFTER_SLASHES = r"(?:completions|embeddings|responses|messages|denominator)(?![A-Za-z0-9_\-])"
-_FILE_NAME = r"(?<=apaya29\.|alaya29\.)[a-z]{6,20}\.[a-z]{2,4}(?!\.?[A-Za-z0-9_\-])"
+_FILE_NAME = r"(?<=apaya29\.|alaya29\.)[a-z]{6,20}\.[a-z]{2,4}(?!\.*[A-Za-z0-9_\-])"
 
 _SECRET_PATTERNS = [
     re.compile(r"sk-(?!" + _WORDS_AFTER_LETTER + r")[A-Za-z0-9_\-]{8,}"),

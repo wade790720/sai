@@ -64,9 +64,12 @@ def damaged(name: str) -> bool:
         if len(expected) != 64:  # small files are named by their git hash
             continue
         digest = hashlib.sha256()
-        with open(file, "rb") as stream:
-            while chunk := stream.read(1 << 20):
-                digest.update(chunk)
+        try:
+            with open(file, "rb") as stream:
+                while chunk := stream.read(1 << 20):
+                    digest.update(chunk)
+        except OSError:  # a file the model may not use; if it does, the load fails
+            continue
         if digest.hexdigest() != expected:
             return True
     return False
@@ -108,6 +111,8 @@ def load_models(embed: str, rerank: str, device: str | None, downloading: thread
         print(f"downloading what the Hugging Face cache lacks of {name}", flush=True)
         downloading.set()
         model = kind(name, revision=repair(name), **options)
+        if damaged(name):  # the hub refused the repair, and the load fell back to the same files
+            raise RuntimeError(f"the files of {name} in the Hugging Face cache are damaged, and the hub did not replace them")
         downloading.clear()
         return model
 
