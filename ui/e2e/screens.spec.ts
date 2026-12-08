@@ -75,6 +75,11 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
           await tip.getByRole('button', { name: '知道了' }).click()
           await expect(tip).not.toHaveClass(/\bon\b/)
         }
+        if (id === 'about') {
+          // The page is a lazy chunk with an empty fallback, then two reads: the statements and the article.
+          await expect(page.locator('.sn-about').getByRole('button', { name: '變更紀錄' })).toBeVisible({ timeout: 20_000 })
+          await expect(page.locator('.sn-portrait-lead')).toBeVisible({ timeout: 20_000 })
+        }
         await shot(page, `${id}-${volume}-${theme}.png`)
       }
     })

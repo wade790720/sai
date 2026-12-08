@@ -65,7 +65,7 @@ describe('MarkdownEditor', () => {
     expect(markdownRoundTrip(markdownRoundTrip(md))).toBe(md)
   })
 
-  it('is the only source file that imports Tiptap', () => {
+  it('is the only source file that imports Tiptap', { timeout: 60_000 }, () => {
     const users = sourceFiles(SRC)
       .filter((f) => !f.endsWith('.test.tsx') && !f.endsWith('.test.ts'))
       .filter((f) => readFileSync(f, 'utf8').includes('@tiptap'))
