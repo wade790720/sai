@@ -12,23 +12,34 @@ retrieval_server_requirements.txt), never inside Sai's runtime, and imports noth
 It binds its port first and loads the models after, so a second start fails at once and a runtime
 that asks /health meanwhile sees state loading; the two POST calls answer 503 until the models are
 ready. Hugging Face downloads the weights into its cache (HF_HOME) on the first start only; later
-starts read the cache with no network call, unless a model no longer loads from it. The weights never go in git. sai/runtime/retrieval_service.py starts it; scripts/run_local_retrieval.py runs it by hand.
+starts read the cache with no network call, unless a model no longer loads from it
+or one of its large files is damaged. The weights never go in git. sai/runtime/retrieval_service.py starts it; scripts/run_local_retrieval.py runs it by hand.
 """
 
 # No `from __future__ import annotations`: FastAPI must resolve the request models defined in main().
 import argparse
+import hashlib
 import math
 import os
 import socket
 import threading
 import time
 import traceback
+from pathlib import Path
 from typing import Any
 
 
 #: Twenty Chinese passages of 1,200 characters in the library's default batch of 32 overflow an 8 GB card and take minutes;
 #: in fours they take 4 s and 3.2 GB.
 BATCH = 4
+#: sha256 of the large files of the default models, by commit. A cache with symlinks names it in the link; one without
+#: (Windows without Developer Mode) has it nowhere.
+CHECKSUMS = {
+    "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3/model.safetensors": "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd",
+    "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3/tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+    "e61197ed45024b0ed8a2d74b80b4d909f1255473/model.safetensors": "27cd75a405b9c1b46b59abfd88aaa209e6fed2a1972cde9b70e7659537c5e65b",
+    "e61197ed45024b0ed8a2d74b80b4d909f1255473/tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+}
 
 
 def as_probability(score: float) -> float:
@@ -40,6 +51,28 @@ def as_probability(score: float) -> float:
 
 def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
     return [v[:dim] + [0.0] * (dim - len(v)) for v in vectors]
+
+
+def damaged(name: str) -> bool:
+    """Whether a large file of the cached model differs from its checksum. Damaged weights can load and give useless
+    vectors. No network call; 2.2 s for both default models. A file with no known checksum passes."""
+    from huggingface_hub import try_to_load_from_cache
+
+    config = None if os.path.isdir(name) else try_to_load_from_cache(name, "config.json")
+    for file in Path(config).parent.iterdir() if isinstance(config, str) else ():
+        expected = os.path.basename(os.readlink(file)) if file.is_symlink() else CHECKSUMS.get(f"{file.parent.name}/{file.name}", "")
+        if len(expected) != 64:  # small files are named by their git hash
+            continue
+        digest = hashlib.sha256()
+        try:
+            with open(file, "rb") as stream:
+                while chunk := stream.read(1 << 20):
+                    digest.update(chunk)
+        except OSError:  # a file the model may not use; if it does, the load fails
+            continue
+        if digest.hexdigest() != expected:
+            return True
+    return False
 
 
 def repair(name: str) -> str | None:
@@ -69,7 +102,8 @@ def load_models(embed: str, rerank: str, device: str | None, downloading: thread
 
     def load(kind: Any, name: str) -> Any:
         try:
-            return kind(name, local_files_only=True, **options)
+            if not damaged(name):
+                return kind(name, local_files_only=True, **options)
         except torch.OutOfMemoryError:
             raise
         except Exception:
@@ -77,6 +111,8 @@ def load_models(embed: str, rerank: str, device: str | None, downloading: thread
         print(f"downloading what the Hugging Face cache lacks of {name}", flush=True)
         downloading.set()
         model = kind(name, revision=repair(name), **options)
+        if damaged(name):  # the hub refused the repair, and the load fell back to the same files
+            raise RuntimeError(f"the files of {name} in the Hugging Face cache are damaged, and the hub did not replace them")
         downloading.clear()
         return model
 

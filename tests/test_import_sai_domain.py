@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -164,6 +165,22 @@ def test_a_key_right_after_a_chinese_character_or_an_underscore_stops_the_run(tm
 def test_ordinary_text_after_a_chinese_character_or_an_underscore_passes(tmp_path, text):
     manifest = write_manifest(tmp_path, {**BODIES, "plain.md": ("整體架構", text)})
     assert imp.main(["--manifest", str(manifest), "--check"]) == 0
+
+
+@pytest.mark.parametrize("text", [
+    "token_api-key=abcd1234efgh", "my_secret_token_old: abcd1234efgh", "密碼token=abcd1234efgh", "tokentoken2 = abcd1234efgh",
+])
+def test_a_value_after_several_key_words_stops_the_run(tmp_path, text):
+    manifest = write_manifest(tmp_path, {**BODIES, "leaky.md": ("整體架構", text)})
+    assert imp.main(["--manifest", str(manifest), "--check"]) == 2
+
+
+@pytest.mark.parametrize("word", ["secret_", "token", "密碼", "api-key_", "passwd"])
+def test_a_long_run_of_key_words_does_not_stall_the_scan(word):
+    for size in (60_000, 480_000):  # a quadratic scan fails at the first size, in seconds
+        started = time.perf_counter()
+        assert not imp.SECRET_RULES["credential_assignment"].search(word * (size // len(word)))
+        assert time.perf_counter() - started < 2
 
 
 def test_a_utf16_file_is_decoded_before_the_scan_and_binary_is_refused(tmp_path, capsys):

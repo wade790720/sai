@@ -35,7 +35,7 @@ sys.path.insert(0, str(REPO))
 from sai.models.secrets import _SECRET_PATTERNS
 
 _TAIL = r"[A-Za-z0-9_\-]{16,}"
-_LABEL = r"(?:api[_-]?key|secret|passw(?:or)?d|token|密碼|金鑰|密鑰|憑證|令牌)\w*"
+_LABEL = r"(?:api[_-]?key|secret|passw(?:or)?d|token|密碼|金鑰|密鑰|憑證|令牌)"
 # \b finds no edge between a key and a Chinese character or an underscore in front of it. There, a name
 # made of words (client_secret_rotation_policy, n_1//batch_size) is not a key.
 _NAME = r"[A-Za-z]{1,20}\d{0,4}(?:[_\-][A-Za-z]{0,20}\d{0,4}){0,9}(?![A-Za-z0-9_\-])"
@@ -54,7 +54,8 @@ SECRET_RULES = {
     "github_token": re.compile(_START + r"gh[pousr]_[A-Za-z0-9]{30,}"),
     "private_key_block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "credential_assignment": re.compile(
-        r"(?i)" + _LABEL + r"[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"),
+        # The rest of the word holds no second label: the last label finds the same value, and the scan stays linear.
+        r"(?i)" + _LABEL + r"(?:(?!" + _LABEL + r")\w)*[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"),
 }
 
 

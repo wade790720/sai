@@ -8,6 +8,7 @@ it loads no model. The install steps are stub commands: no pip and no network. T
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import socket
@@ -24,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from sai.models.embedding import OpenAICompatibleEmbedding
+from sai import retrieval_server
 from sai.retrieval_server import as_probability, fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService
@@ -766,6 +768,7 @@ def test_the_server_is_ready_only_after_one_embedding_and_one_ranking_worked(mon
                                   OutOfMemoryError=type("OutOfMemoryError", (RuntimeError,), {}))
     monkeypatch.setitem(sys.modules, "torch", torch)
     monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=model, CrossEncoder=model))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", _Cache())
     downloading = threading.Event()
     if not fails:
         assert load_models(EMBED, RERANK, None, downloading)["device"] == "cuda"
@@ -784,6 +787,9 @@ class _Cache:
 
     def __init__(self, *damaged: tuple[str, str], cached: bool = True, ref: str = "cached-commit", refused: bool = False) -> None:
         self.damaged, self.cached, self.ref, self.refused, self.fetched = set(damaged), cached, ref, refused, []
+
+    def try_to_load_from_cache(self, repo_id: str, filename: str) -> None:
+        return None
 
     def verify_repo_checksums(self, repo_id: str, revision: str) -> types.SimpleNamespace:
         if self.refused:
@@ -817,6 +823,80 @@ def test_the_server_downloads_only_the_damaged_files_of_its_own_models_again(mon
     monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
     assert load_models(EMBED, RERANK, None, threading.Event())["dim"] == 1024
     assert (cache.fetched, cache.revision, cache.damaged) == (fetched, revision, others)
+
+
+class _Files(_Cache):
+    """The same over real files. Their models load whatever the weights hold."""
+
+    def __init__(self, hub: Path, links: bool) -> None:
+        super().__init__()
+        self.hub, self.links = hub, links
+        for name in (EMBED, RERANK):
+            self.write(name, f"weights of {name}".encode())
+
+    def file(self, name: str) -> Path:
+        return self.hub / name / "snapshots" / f"commit-{name[5:]}" / "model.safetensors"
+
+    def write(self, name: str, content: bytes) -> None:
+        file = self.file(name)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        if self.links and not file.is_symlink():
+            blob = self.hub / name / hashlib.sha256(content).hexdigest()
+            blob.touch()
+            try:
+                file.symlink_to(blob)
+            except OSError:
+                pytest.skip("this Windows account cannot make symlinks")
+        file.write_bytes(content)
+
+    def try_to_load_from_cache(self, repo_id: str, filename: str) -> str:
+        return str(self.file(repo_id).with_name(filename))
+
+    def hf_hub_download(self, repo_id: str, filename: str, revision: str, force_download: bool) -> None:
+        super().hf_hub_download(repo_id, filename, revision, force_download)
+        self.write(repo_id, f"weights of {repo_id}".encode())
+
+    def model(self, name, device, local_files_only=False, revision=None, **_options) -> _Model:
+        return _Model(name, device, local_files_only)
+
+
+@pytest.mark.parametrize("links", [True, False])
+@pytest.mark.parametrize("name", [EMBED, RERANK])
+def test_weights_that_are_damaged_but_still_load_are_downloaded_again_before_the_server_is_ready(monkeypatch, tmp_path, name, links) -> None:
+    cache = _Files(tmp_path, links)
+    if not links:
+        monkeypatch.setattr(retrieval_server, "CHECKSUMS", {
+            f"commit-{n[5:]}/model.safetensors": hashlib.sha256(f"weights of {n}".encode()).hexdigest() for n in (EMBED, RERANK)}, raising=False)
+    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True), OutOfMemoryError=MemoryError)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=cache.model, CrossEncoder=cache.model))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
+    load_models(EMBED, RERANK, None, threading.Event())
+    assert cache.fetched == [], "good files are not downloaded again"
+
+    good = cache.file(name).read_bytes()
+    cache.write(name, good[:-4] + bytes(4))
+    cache.damaged = {(name, "model.safetensors")}
+    load_models(EMBED, RERANK, None, threading.Event())
+    assert cache.fetched == [(name, "model.safetensors", "cached-commit")]
+    assert cache.file(name).read_bytes() == good
+
+    cache.write(name, good[:-4] + bytes(4))
+    cache.refused = True  # the model still loads from the cache
+    with pytest.raises(RuntimeError, match=f"{name} in the Hugging Face cache are damaged"):
+        load_models(EMBED, RERANK, None, threading.Event())
+
+    monkeypatch.setattr(cache, "verify_repo_checksums", lambda *_a, **_k: (_ for _ in ()).throw(OSError("no network")))
+    with pytest.raises(OSError, match="no network"):
+        load_models(EMBED, RERANK, None, threading.Event())
+
+
+def test_a_large_file_that_cannot_be_read_does_not_count_as_damaged(monkeypatch, tmp_path) -> None:
+    cache = _Files(tmp_path, links=False)
+    cache.file(EMBED).with_name("unused.bin").mkdir()
+    monkeypatch.setattr(retrieval_server, "CHECKSUMS", {f"commit-{EMBED[5:]}/unused.bin": "0" * 64})
+    monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
+    assert not retrieval_server.damaged(EMBED)
 
 
 def test_an_empty_ref_in_the_model_cache_asks_the_hub_for_the_current_revision(monkeypatch) -> None:
