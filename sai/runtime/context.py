@@ -10,7 +10,7 @@ from sai.attachments import reading as file_reading
 from sai.core.identity import SaiIdentity
 from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
-from sai.runtime.fence import new_nonce
+from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime import excerpts as excerpts_mod
@@ -326,12 +326,8 @@ class ContextAssembler:
     def _format_selected(self, selected: Optional[SelectedContext]) -> str:
         if selected is None:
             return ""
-        parts = [
-            f"[SelectedContext type={selected.type} id={selected.id} label={selected.label}]"
-        ]
-        if selected.summary:
-            parts.append(f"Summary: {selected.summary}")
-        return "\n".join(parts)
+        about = f"label={selected.label}" + (f"\nSummary: {selected.summary}" if selected.summary else "")
+        return f"[SelectedContext type={selected.type} id={selected.id}] {FENCE_RULE}\n{fence('SELECTED', about)}"
 
     def _format_personal_context(self, items: list) -> str:
         if not items:

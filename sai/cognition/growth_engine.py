@@ -646,8 +646,9 @@ def build_extraction_prompt(
             lines.append(f"[{sid}]\n{text or ''}")
         parts.append(fence("SEGMENTS", "\n".join(lines)))
     else:
-        # Sai's answer can repeat what a page said.
-        parts.append(fence("EXCHANGE", growth_input.bounded_text()))
+        # Sai's answer can repeat what a page said. The person's own words (「請記住…」) stay outside the fence.
+        said, sep, answer = growth_input.bounded_text().partition("\n\nSAI: ")
+        parts.append(f"{said}\n\nSAI:\n{fence('SAI', answer)}" if sep else said)
     return "\n".join(parts)
 
 

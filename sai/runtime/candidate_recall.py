@@ -21,6 +21,7 @@ from sai.cognition.candidates import (
 )
 from sai.cognition.universe import UniverseRef
 from sai.runtime.epistemics import candidate_status_note
+from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, _split_runs, scoring_tokens
 from sai.text_fold import fold_script
@@ -254,10 +255,11 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
         "explicitly accepted it into "
         "their own personal working model — treat it as the user's adopted view, but it "
         "is still not externally verified or scientifically proven. Do not paste these "
-        "brackets into your answer:"
+        f"brackets into your answer. {FENCE_RULE}"
     ]
+    nonce = new_nonce()
     for item in items:
-        line = f"[{item.kind} | status={item.status} | {item.title}] {item.excerpt}"
+        line = f"[{item.kind} | status={item.status}]"
         # KNOWLEDGE-TRUST-002: Sai's own inference stays a hypothesis however
         # often it is recalled or whether the user confirmed it.
         if item.provenance_origin == "ASSISTANT_INFERENCE":
@@ -274,7 +276,7 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
         line += _challenge_note(item)
         if item.status == CONFIRMED_STATUS:
             line += f" ({candidate_status_note(item.status)})"
-        lines.append(line)
+        lines.append(f"{line}\n{fence('CANDIDATE', f'{item.title}: {item.excerpt}', nonce)}")
     return "\n".join(lines)
 
 

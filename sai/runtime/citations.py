@@ -444,16 +444,13 @@ def format_knowledge_for_prompt(catalog: list[dict[str, Any]]) -> str:
     group_ids = {key: f"G{i}" for i, key in enumerate(groups, start=1)}
     for entry in catalog:
         cite = entry["cite_id"]
-        title = entry["title"]
-        snippet = entry.get("snippet") or ""
+        shown = "\n".join(filter(None, (entry["title"], entry.get("snippet"))))
         tag = f"{{authority={entry.get('authority')}, verification={entry.get('verification_state')}"
         group_key = cite_to_group.get(cite)
         if group_key:
             tag += f", group={group_ids[group_key]}"
         tag += "}"
-        lines.append(f"[{cite}] {title} {tag}")
-        if snippet:
-            lines.append(fence(cite, snippet, nonce))
+        lines.append(f"[{cite}] {tag}\n{fence(cite, shown, nonce)}")
     return "\n".join(lines)
 
 
