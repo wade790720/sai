@@ -1161,19 +1161,16 @@ class ModelRouter:
     def route_available(self, name: str, model: Optional[str]) -> bool:
         """True when Sai last saw this route succeed (success at/after any failure).
 
-        SAI-363: a never-tried ``model=""`` (Codex's configured default) counts as
-        open. Otherwise ``active_answer_route(chain=True)`` prefers a later free-tier
-        provider over the pinned subscription.
+        ``model=""`` (Codex's configured default) counts as open unless route_refusal refuses it.
+        Otherwise ``active_answer_route(chain=True)`` prefers a later free-tier provider over
+        the pinned subscription: before its first call (SAI-363), and for good after one
+        passing failure, because a route that is not chosen never succeeds again (SAI-524).
         """
         if model is None:
             return False
-        state = self.health.get(name, model)
         if model == "":
-            if state is None or (
-                state.last_success_at is None and state.last_failure_at is None
-            ):
-                return True
-            return (state.last_success_at or 0) >= (state.last_failure_at or 0)
+            return self.route_refusal(name, model) is None
+        state = self.health.get(name, model)
         if state is None or state.last_success_at is None:
             return False
         return (state.last_success_at or 0) >= (state.last_failure_at or 0)

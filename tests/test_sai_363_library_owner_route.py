@@ -20,7 +20,7 @@ from sai.knowledge.activate_growth import preview as activate_preview
 from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.provider_chain import LIBRARY_USES, answer_route, routing_task_type
 from sai.models.routing import ModelRouter
-from sai.models.schema import Capability, ModelRequest, ModelResponse
+from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode
 from tests.knowledge.test_library_reorg import FILES, _setup
 
 pytestmark = pytest.mark.quick
@@ -90,6 +90,31 @@ def test_subscription_on_first_leads_refine_reorg_and_essence(tmp_path: Path, mo
         router, task_type="library_refine", capability=Capability.FAST.value,
     )
     assert provider == SUB
+
+
+@pytest.mark.parametrize("code, after", [
+    (ProviderErrorCode.PROVIDER_ERROR, SUB), (ProviderErrorCode.TIMEOUT, SUB), (ProviderErrorCode.QUOTA_EXHAUSTED, "qwen"),
+])
+def test_subscription_leads_again_after_the_cooldown_of_a_passing_failure(monkeypatch, code, after) -> None:
+    router = _router_with(monkeypatch, ("qwen",), with_sub=True)
+    router.providers[SUB].model = ""
+    router.settings.update(SUB, enabled=True)
+    router.settings.update_chain(order=[SUB, "qwen"], fallback={})
+    router.apply_settings()
+    clock = [1000.0]
+    monkeypatch.setattr(router.health, "_clock", lambda: clock[0])
+
+    def leads() -> str:
+        return router.active_answer_route(chain=True, task_type="library")["provider"]
+
+    router.health.record_success("qwen", router.model_chain("qwen")[0], latency_ms=1.0)
+    router.health.record_success(SUB, "", latency_ms=1.0)
+    assert leads() == SUB
+    clock[0] += 1
+    router.health.record_failure(SUB, "", code=code.value)
+    assert leads() == "qwen"
+    clock[0] += 24 * 3600
+    assert leads() == after
 
 
 def test_subscription_off_falls_to_owner_next(tmp_path: Path, monkeypatch) -> None:
