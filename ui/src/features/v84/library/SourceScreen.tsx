@@ -369,6 +369,7 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
         setOverride(false)
         return
       }
+      if (doc.ok === false) { setError(doc.error ?? 'failed'); return }
       setResult(doc); setOpen(false); refresh()
     }, (err) => {
       const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'

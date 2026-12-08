@@ -193,7 +193,7 @@ def test_as_is_keeps_numbered_and_bulleted_lists_apart():
 def test_as_is_keeps_a_nested_bullet_inside_its_numbered_item():
     blocks = refine._as_is_blocks({"id": "s", "text": "1. a\n   - x\n2. b\n- c", "heading": None, "page": None})
     assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [
-        (True, ["a\n- x", "b"]), (False, ["c"])]
+        (True, ["a\n   - x", "b"]), (False, ["c"])]
 
 
 def test_a_code_fence_closes_only_on_a_fence_as_long():
@@ -229,7 +229,7 @@ def test_a_kind_change_at_a_deeper_indent_stays_in_the_parent_list():
     text = "1. a\n   - x\n   1. y\n2. b"
     assert structure.run_spans(text) == [("list", 0, 4)]
     blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
-    assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [(True, ["a\n- x\n1. y", "b"])]
+    assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [(True, ["a\n   - x\n   1. y", "b"])]
 
 
 def test_a_line_opening_with_an_inline_triple_backtick_span_is_no_fence():
@@ -241,8 +241,8 @@ def test_a_line_opening_with_an_inline_triple_backtick_span_is_no_fence():
 
 
 def test_a_less_indented_item_of_the_other_kind_starts_a_new_list():
-    text = "intro\n  1. a\n- b"
-    assert structure.run_spans(text) == [("list", 1, 2), ("list", 2, 3)]
+    text = "  1. a\n- b"
+    assert structure.run_spans(text) == [("list", 0, 1), ("list", 1, 2)]
     blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
     assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks if b["kind"] == "list"] == [
         (True, ["a"]), (False, ["b"])]
@@ -571,3 +571,61 @@ def test_region_counts_read_refined_documents_once_for_every_group(tmp_path: Pat
     assert len(calls) == 1
     assert [g["refined"] for g in groups] == [{"done": 1, "total": 1}, {"done": 0, "total": 0},
                                               {"done": 0, "total": 1}, {"done": 0, "total": 0}]
+
+
+def test_as_is_keeps_the_name_of_a_chapter_that_has_only_subchapters(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, "# 買房\n\n## 常見錯誤\n\n### 零元買房\n\n一毛錢不用出，就能買房。\n")
+    got = refine.mark_as_is(library, sid)
+    assert [(s["heading"], len(s["blocks"])) for s in got["body"]["sections"]][-2:] == [("常見錯誤", 0), ("零元買房", 1)]
+    assert got["omitted"] == []
+
+
+def test_a_source_of_headings_only_has_no_as_is_draft(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, "# 一\n\n## 二\n")
+    assert refine.mark_as_is(library, sid)["error"] == "no_text"
+
+
+def _older_as_is(library, sid: str, **changed) -> dict:
+    """An as-is row as the versions before as_is/3 stored it."""
+    old = {**refine._as_is_result(sid, library.content_hash(sid), list(library.segments(sid))),
+           "id": f"ref_old_{sid}", "pipeline": "refine/2", "body": {"sections": [{"heading": None, "blocks": []}]}, **changed}
+    refine._append(library, {"type": "result", "source_id": sid, "pipeline": "refine/2", "result": old})
+    return old
+
+
+def test_an_older_as_is_draft_is_built_again_without_a_call(tmp_path: Path):
+    library, sids = _drop_fixtures(tmp_path, ["finished_guide.md", "loose_notes.md"])
+    old = [_older_as_is(library, sid) for sid in sids]
+    before = refine.store_file(library).read_bytes()
+    assert all(refine.saved(library, sid)["stale_reason"] == "pipeline_changed" for sid in sids)
+    assert _counts(library, sids) == {"done": 2, "total": 2}
+    after = refine.store_file(library).read_bytes()
+    assert after.startswith(before) and len(after.splitlines()) == 4
+    for sid, was in zip(sids, old):
+        now = refine.saved(library, sid)
+        assert now["id"] != was["id"] and now["mode"] == refine.AS_IS and not now["stale"] and now["body"]["sections"][0]["blocks"]
+        assert refine.by_id(library, was["id"])["stale_reason"] == "pipeline_changed"
+    assert _counts(library, sids) == {"done": 2, "total": 2}
+    assert refine.store_file(library).read_bytes() == after
+    refine.delete(library, refine.saved(library, sids[1])["id"])
+    assert _counts(library, sids) == {"done": 1, "total": 2} and refine.saved(library, sids[1]) is None
+
+
+@pytest.mark.parametrize("changed", [
+    {"editor_notes": {"status": "written"}}, {"content_hash": "an earlier text"}, {"mode": "rebuild"},
+])
+def test_an_older_draft_with_notes_another_text_or_model_text_only_shows_as_out_of_date(tmp_path: Path, changed: dict):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    old = _older_as_is(library, sid, **changed)
+    before = refine.store_file(library).read_bytes()
+    assert _counts(library, [sid]) == {"done": 0, "total": 1}
+    assert refine.store_file(library).read_bytes() == before
+    assert refine.saved(library, sid)["id"] == old["id"] and refine.saved(library, sid)["stale"]
+
+
+def test_an_undo_while_an_older_as_is_draft_is_built_again_stays_undone(tmp_path: Path, monkeypatch):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    old = _older_as_is(library, sid)
+    real = library.segments
+    monkeypatch.setattr(library, "segments", lambda s: (refine.delete(library, old["id"]), real(s))[1])
+    assert _counts(library, [sid]) == {"done": 0, "total": 1} and refine.saved(library, sid) is None

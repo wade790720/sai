@@ -613,19 +613,10 @@ def test_not_json_retries_stay_inside_the_consented_calls(tmp_path: Path):
     assert got["status"] == "FAILED" and len(spy.asked) == got["counts"]["windows"] + refine.MAX_EXTRA_CALLS_PER_RUN
 
 
-def test_a_refine2_model_draft_is_stale_and_a_refine2_as_is_draft_is_not(tmp_path: Path):
-    library, _service, sid = _source(tmp_path, SHORT)
-    kept = refine.mark_as_is(library, sid)
-    assert kept["pipeline"] == "refine/2" and refine.saved(library, sid)["stale"] is False
-    model_draft = {**kept, "id": "ref_model", "mode": "rebuild"}
-    refine._append(library, {"type": "result", "source_id": sid, "pipeline": "refine/2", "result": model_draft})
-    got = refine.saved(library, sid)
-    assert got["id"] == "ref_model" and got["stale_reason"] == "pipeline_changed" and got["body"]["sections"]
-
 def test_text_equal_to_its_chapter_heading_stays_where_it_is_a_label(tmp_path: Path):
     segs = _segs(("租屋", "買房"), ("租屋", "好處是穩定"), ("租屋", "租屋"), ("租屋", "好處是彈性"), ("空章", "空章"))
-    want = [("租屋", ["買房", "好處是穩定", "租屋", "好處是彈性"])]
-    assert _outline(_draft(segs, [])[0]) == [*want, ("空章", [])]
+    want = [("租屋", ["買房", "好處是穩定", "租屋", "好處是彈性"]), ("空章", [])]
+    assert _outline(_draft(segs, [])[0]) == want
     assert _outline(refine.as_is_sections(segs)) == want
 
 

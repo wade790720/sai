@@ -43,8 +43,9 @@ from sai.runtime.fence import FENCE_RULE, fence
 
 PURPOSE = "library_refine"
 PIPELINE_VERSION = "refine/6"
-#: An as-is draft holds no model text, so a new prompt or assembly does not make it stale.
-AS_IS_PIPELINE = "refine/2"
+#: An as-is draft holds no model text, so a new prompt does not make it stale. Raise this when the as-is text changes:
+#: the next Library count builds the stored ones again, without a call.
+AS_IS_PIPELINE = "as_is/3"
 AS_IS = "as_is"
 MAX_KEY_POINTS = 5
 MIN_KEY_POINTS = 3
@@ -455,13 +456,13 @@ def _source_blocks(segments: list[Any]) -> list[dict[str, Any]]:
     for group in groups:
         joined = {"text": "\n".join(str(_field(s, "text")) for s in group),
                   **{k: _field(group[0], k) for k in ("id", "heading", "page")}}
-        blocks = _as_is_blocks(joined, whole=True)
+        blocks = _as_is_blocks(joined)
         lines = [s for s in group if not structure.TABLE_SEP.match(str(_field(s, "text")))]
         if len(group) > 1 and len(blocks) == 1 and len(_units(blocks[0])) == len(lines):
             for unit, seg in zip(_units(blocks[0]), lines):
                 unit["citations"][0]["segment_id"] = str(_field(seg, "id"))
         elif len(group) > 1:
-            blocks = [b for s in group for b in _as_is_blocks(s, whole=True)]
+            blocks = [b for s in group for b in _as_is_blocks(s)]
         out += blocks
     return out
 
@@ -892,8 +893,8 @@ def _flags(library: Any, source_ids: list[str], results: list[dict[str, Any]]) -
     return out
 
 
-def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
-    """The blocks of one segment, word for word. `whole` keeps its line breaks and indentation too."""
+def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
+    """The blocks of one segment, word for word, with its line breaks and indentation."""
     sid = str(_field(seg, "id"))
     text = str(_field(seg, "text") or "")
     heading = _field(seg, "heading")
@@ -909,7 +910,7 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
     para: list[str] = []
 
     def flush() -> None:
-        body = "\n".join(ln.rstrip() for ln in para) if whole else " ".join(" ".join(para).split())
+        body = "\n".join(ln.rstrip() for ln in para)
         if body:
             blocks.append({"kind": "paragraph", "text": body, **unit(body)})
         para.clear()
@@ -932,7 +933,7 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
 
     at = 0
     for kind, first, end in structure.run_spans(text):
-        if whole and kind == "list" and is_text(first, end):
+        if kind == "list" and is_text(first, end):
             continue
         prose(lines[at:first])
         if kind == "code":
@@ -946,7 +947,7 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
             base = structure._indent(run[0])
             for line in run:
                 if items and structure._indent(line) > base:
-                    body = items[-1]["text"] + "\n" + (line[base:].rstrip() if whole else " ".join(line.split()))
+                    body = items[-1]["text"] + "\n" + line[base:].rstrip()
                 else:
                     body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
                     items.append({})
@@ -965,11 +966,8 @@ def _as_is_blocks(seg: Any, *, whole: bool = False) -> list[dict[str, Any]]:
 
 
 def as_is_sections(segments: list[Any]) -> list[dict[str, Any]]:
-    """The source as it is, in the refine/2 shape: one section per source heading, blocks verbatim."""
-    sections = [{"heading": heading, "heading_from": "source" if heading else None,
-                 "blocks": [b for seg in _body(heading, members) for b in _as_is_blocks(seg)]}
-                for heading, members in structure.heading_runs(segments)]
-    return [s for s in sections if s["blocks"]]
+    """The source as it is: the body of a model draft without the names a model gives."""
+    return _source_sections(segments, [])
 
 
 def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
@@ -1007,7 +1005,7 @@ def _append_as_is(library: Any, result: dict[str, Any]) -> dict[str, Any]:
 def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dict[str, Any]:
     by_seg = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
     assembled = _assemble([], as_is_sections(segments), by_seg, source_id)
-    if not assembled["sections"]:
+    if not any(s["blocks"] for s in assembled["sections"]):
         return {"ok": False, "error": "no_text", "source_id": source_id}
     src = structure.structure_counts(segments)
     units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
@@ -1070,20 +1068,32 @@ def delete(library: Any, refined_id: str) -> dict[str, Any]:
     return {"ok": True, "refined_id": refined_id, "source_id": source_id, "refined": saved(library, source_id)}
 
 
+def _older_as_is(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """{source id: its draft} where that is an as-is draft of an earlier version that nobody wrote notes on."""
+    latest = {row["source_id"]: row["result"] for row in _results(rows) if _has_body(row["result"])}
+    return {sid: r for sid, r in latest.items() if r.get("mode") == AS_IS and r.get("pipeline") != AS_IS_PIPELINE
+            and (r.get("editor_notes") or {}).get("status", "empty") == "empty"}
+
+
 def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, Any]]:
+    """Saves the as-is draft of each clear source that has no row yet, and builds older as-is drafts again."""
     store = str(store_file(library))
     rows = _rows(library)
     touched = {str(r.get("source_id") or "") for r in rows}
+    older = _older_as_is(rows)
     drafts: list[dict[str, Any]] = []
     for sid in dict.fromkeys(source_ids):
-        if sid in touched:
+        if sid in touched and sid not in older:
             continue
         content_hash = library.content_hash(sid)
+        if sid in older and older[sid].get("content_hash") != content_hash:
+            continue
         key = (store, sid, str(content_hash))
         if key in _GATE_CHECKED:
             continue
         segments = list(library.segments(sid)) if content_hash is not None else []
-        draft = _as_is_result(sid, content_hash, segments) if segments and structure.has_clear_structure(segments)             else None
+        draft = (_as_is_result(sid, content_hash, segments)
+                 if segments and (sid in older or structure.has_clear_structure(segments)) else None)
         if draft is not None and draft["ok"]:
             drafts.append(draft)
         else:
@@ -1091,7 +1101,8 @@ def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, A
     if not drafts:
         return rows
     with _MARK_LOCK:
-        touched = {str(r.get("source_id") or "") for r in _rows(library)}
+        rows = _rows(library)
+        touched = {str(r.get("source_id") or "") for r in rows} - set(_older_as_is(rows))
         for draft in drafts:
             if draft["source_id"] not in touched:
                 _append_as_is(library, draft)

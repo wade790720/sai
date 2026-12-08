@@ -71,7 +71,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; unread?: number; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
+function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; unread?: number; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; refineAnswer?: Record<string, unknown>; refineSkips?: boolean; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
   let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -133,7 +133,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
         kept = { ...HEAVY, id: 'ref_a', mode: 'as_is', stale: false }
         return json({ ok: true, mode: 'skipped', refined_id: 'ref_a', rule: opts.refinePreview.rule, outline: opts.refinePreview.outline })
       }
-      return json({ ...HEAVY, ok: true, omitted: [] })
+      return json({ ...HEAVY, ok: true, omitted: [], ...opts.refineAnswer })
     }
     if (url.endsWith('/delete')) {
       return json(method === 'POST'
@@ -810,6 +810,18 @@ describe('source page', () => {
     const post = calls.find((c) => c.method === 'POST' && c.url.includes('/refine'))
     expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', provider: 'qwen' } })
     expect(el.querySelector('[data-testid="v85-open-refined"]')?.getAttribute('data-go')).toBe('refined:ref_1')
+  })
+
+  it('a refine run without an answer says so and offers no draft', async () => {
+    stub([], { refineAnswer: { id: 'ref_failed', ok: false, status: 'FAILED', error: 'windows_failed', partial: true, body: { sections: [] } } })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    await act(async () => { el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!.click() })
+    await click(el.querySelector('[data-testid="v85-refine-send"]'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-testid="v85-open-refined"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-refine-consent"] [role="alert"]')?.textContent).toBe('提煉失敗。')
   })
 
   it('skips a source with clear structure: plain reason, its outline, and 仍要提煉 with the call count', async () => {
