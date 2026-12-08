@@ -13,6 +13,6 @@ def _slow(text: str) -> str:
     return text
 
 
-def test_fast_path_matches_seven_substitutions():
+def test_fast_path_matches_every_substitution():
     for text in CORPUS:
         assert secrets.redact(text) == _slow(text), text

@@ -1,7 +1,10 @@
+import json
 import time
 
+import httpx
 import pytest
 
+from sai.models.errors import _native
 from sai.models.secrets import redact
 
 pytestmark = pytest.mark.quick
@@ -14,6 +17,7 @@ KEYS = [
     "sk-svcacct-" + "Ab1_-Cd2" * 5,
     "sk-or-v1-" + "0f3a9c7e" * 8,
     "gsk_" + "a1B2c3D4" * 6,
+    "nvapi-" + "Ab1_-Cd2" * 8,
     "tvly-dev-" + "a1B2c3D4" * 4,
     "ya29.a0" + "Ab1_-Cd2" * 5,
     "1//0g" + "Ab1_-Cd2" * 5,
@@ -40,8 +44,22 @@ def test_keys_are_redacted_after_any_text():
 
 
 def test_a_key_made_of_words_is_redacted_where_a_key_can_start():
-    for before in ["", " ", '"', "=", ":", "/", "_", "金鑰", "\\n", "%3D"]:
+    for before in ["", " ", '"', "=", ":", "/", "_", "金鑰", "\\n", "\\x0a", "%3D", json.dumps("：")[1:-1]]:
         assert redact(before + "sk-my-master-key") == before + "[REDACTED]"
+
+
+def test_a_cut_cerebras_key_is_redacted():
+    for cut in ["abcd1234", "abcdefgh", "12345678", "abcdefgh...wxyz", "ABCD-1234-EFGH-5678"]:
+        assert cut[:8] not in redact("csk-" + cut)
+
+
+@pytest.mark.parametrize("wrap", [str, lambda m: json.dumps({"error": m}),
+                                  lambda m: json.dumps({"error": {"message": m}})])
+def test_a_provider_error_is_redacted_before_it_is_cut(wrap):
+    text = wrap("x" * 270 + " sk-a1B2" + "a1B2c3D4" * 4)
+    for cut in range(0, 40):
+        message = _native(httpx.Response(401, text=text.replace("x" * 270, "x" * (270 + cut))))[1]
+        assert "a1B2" not in message
 
 
 def test_a_key_inside_a_run_of_words_is_redacted():

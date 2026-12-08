@@ -67,19 +67,20 @@ def _native(r: httpx.Response) -> tuple[str, str]:
     """(native code, safe message) from the three error shapes Sai talks to:
     OpenAI/DashScope `{"error": {"code", "type", "message"}}`, Anthropic
     `{"error": {"type", "message"}}`, and bare `{"code", "message"}`."""
+    # Redact before the cut: a key cut in two no longer looks like a key.
     try:
         payload = r.json()
     except Exception:
-        return "", redact(r.text[:300])
+        return "", redact(r.text)[:300]
     err: Any = payload.get("error") if isinstance(payload, dict) else None
     if isinstance(err, str):
-        return "", redact(err[:300])
+        return "", redact(err)[:300]
     if not isinstance(err, dict):
         err = payload if isinstance(payload, dict) else {}
     parts = [str(err.get(k) or "") for k in ("code", "type")]
     native = next((p for p in parts if p), "")
-    message = str(err.get("message") or r.text[:300])
-    return native, redact(message[:300])
+    message = str(err.get("message") or r.text)
+    return native, redact(message)[:300]
 
 
 def _retry_after(r: httpx.Response) -> Optional[float]:
