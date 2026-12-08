@@ -9,6 +9,7 @@ import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { afterEach, beforeEach, describe, expect, it as vitestIt, vi } from 'vitest'
 import '../../i18n'
+import { keepForwardEntries } from './replica/history.testing'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -424,6 +425,74 @@ describe('the star map reads the Library regions', () => {
     expect(labels).toContain('區域 · 乙區')
     expect(labels).not.toContain('區域 · 甲區')
     await unmount()
+  }, 30_000)
+
+  const crumb = (host: HTMLElement) => host.querySelector('#ladder .current')?.textContent
+  const recent = (host: HTMLElement) => [...host.querySelectorAll('#v84recent button')].map((b) => b.textContent)
+  const HASH: Record<string, string> = { 今天: '#/today', 檔案庫: '#/library', 對話: '#/conversations', 星圖: '#/atlas' }
+  async function visit(host: HTMLElement, button: string, name: string) {
+    await until(() => host.querySelector<HTMLButtonElement>(button)?.disabled === false, host)
+    await act(async () => { host.querySelector<HTMLElement>(button)?.click() })
+    await until(() => crumb(host) === name && location.hash === HASH[name], host)
+  }
+
+  it('最近造訪, ← and → survive a map re-read that comes back after the person left the tour and browsed', async () => {
+    vi.stubEnv('DEV', false)
+    libraryRoot(() => [librarySource('a', '檢索筆記甲')])
+    const { host, waitFor, unmount } = await mount()
+    await waitFor(() => mapState(host) === 'current')
+
+    let answer = () => {}
+    const gate = new Promise<void>((r) => { answer = r })
+    const answered = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      if (String(input).includes('/v1/universe')) await gate
+      if (String(input).includes('/v1/providers')) return json({ providers: [] })
+      return answered(input)
+    })
+    await act(async () => { host.querySelector<HTMLElement>('#v84indexOpen')?.click() })
+    await act(async () => { host.querySelector<HTMLElement>('[data-v84nav="tour:first"]')?.click() })
+    await waitFor(() => !!document.querySelector('.sn-set-modal'))
+    await act(async () => { document.querySelector('.sn-set-modal')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await waitFor(() => mapState(host) === 'loading')
+    await visit(host, '#bLib', '檔案庫')
+    await visit(host, '#bChats', '對話')
+    await visit(host, '#bMap', '星圖')
+    expect(recent(host)).toEqual(['對話', '檔案庫', '今天'])
+
+    const before = host.querySelector('#map')
+    await act(async () => { answer() })
+    await waitFor(() => mapState(host) === 'current' && host.querySelector('#map') !== before)
+    expect(crumb(host)).toBe('星圖')
+    expect(recent(host)).toEqual(['對話', '檔案庫', '今天'])
+    await visit(host, '#v84back', '對話')
+    await visit(host, '#v84back', '檔案庫')
+    await visit(host, '#v84forward', '對話')
+    await visit(host, '#v84forward', '星圖')
+    await waitFor(() => host.querySelector<HTMLButtonElement>('#v84forward')?.disabled === true)
+    await unmount()
+  }, 30_000)
+
+  it('← from a held Library page to the star map redraws the map and keeps →', async () => {
+    vi.stubEnv('DEV', false)
+    let sources = [librarySource('a', '檢索筆記甲')]
+    libraryRoot(() => sources)
+    const kept = keepForwardEntries()
+    const { host, waitFor, unmount } = await mount()
+    await waitFor(() => mapState(host) === 'current')
+    await visit(host, '#bMap', '星圖')
+    await visit(host, '#bLib', '檔案庫')
+    sources = [...sources, librarySource('b', '檢索筆記乙')]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await waitFor(() => mapState(host) === 'held')
+
+    await visit(host, '#v84back', '星圖')
+    await waitFor(() => mapState(host) === 'current' && (host.querySelector('#map')?.textContent ?? '').includes('2 份來源'))
+    await visit(host, '#v84forward', '檔案庫')
+    await visit(host, '#v84back', '星圖')
+    await visit(host, '#v84back', '今天')
+    await unmount()
+    kept.mockRestore()
   }, 30_000)
 
   it('a panel opened before the first data load does not stop the first map start', async () => {

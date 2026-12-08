@@ -12,7 +12,7 @@ export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&am
  return o.map(s=>s.t==='='?esc(s.s):s.t==='-'?`<del>${esc(s.s)}</del>`:`<ins>${esc(s.s)}</ins>`).join('')}
 
 export function storedTheme(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}return t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
-export function startReplica(ROOT, ADAPT) {
+export function startReplica(ROOT, ADAPT, TRAIL) {
 
 const __ac=new AbortController();let __dead=false;
 const __on=(t,ty,fn,o)=>t.addEventListener(ty,fn,Object.assign(typeof o==='boolean'?{capture:o}:(o||{}),{signal:__ac.signal}));
@@ -106,10 +106,12 @@ let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
 const wkStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const WKFORCE=ADAPT.dev?new URLSearchParams(location.search).get('weekly'):null;
-let LEW=null;
+/* undefined until the weekly read answers; null when no week has ended. */
+let LEW;
 const wkLastMonday=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7-7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const wkEnded=()=>WKFORCE==='new'?LEW||wkLastMonday():LEW;
 const wkShown=()=>WKFORCE==='locked'?false:WKFORCE==='new'||!!ADAPT.dev||!!LEW;
+const wkHidden=()=>LEW!==undefined&&!wkShown();
 const wkNew=()=>{const e=wkEnded(),seen=wkStore.get(WKSEEN);return wkShown()&&!!e&&(!seen||e>seen)};
 function wkSide(){const on=wkShown(),n=wkNew(),b=$('#bReview');$$('[data-weekly]').forEach(x=>{x.hidden=!on});
  b.querySelector('.v84r-newchip').hidden=!n;
@@ -202,12 +204,13 @@ const DOCS={
 <p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
 ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  chats:()=>'',settings:()=>'',
- review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
+ review:()=>{if(WK.state==='idle'){WK.state='loading';queueMicrotask(wkOpen)}return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
 const wkind=k=>T('kind.'+k,{defaultValue:k});
 const WKFILTER=[['all',null],['made',['concept_created','domain_created']],['yes',['concept_accepted','domain_accepted']],['no',['concept_rejected','domain_rejected']]];
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
+function wkOpen(){WKBOOT.then(()=>{if(__dead||DOC!=='review')return;if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}wkLoad(WK.week)})}
 function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
  return ADAPT.weekly.load(week).then(d=>{if(__dead||WK.week!==week)return;WK.data=d;if(!week)WK.cur=d.week.start;WK.state='ready'}).catch(()=>{if(!__dead&&WK.week===week)WK.state='failed'})
   .then(()=>{if(!__dead&&WK.week===week&&DOC==='review'&&LV==='doc')renderDoc()})}
@@ -857,7 +860,7 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}})}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}
+async function openDoc(kind){if(kind==='review'&&wkHidden())kind='letter';if(kind==='review')WK.state='idle';if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}
  if(kind==='lib')setTimeout(()=>{if(LV==='doc'&&DOC==='lib')hint('lib','hint.lib')},700)}
 const openReview=()=>{if(wkShown())openDoc('review')};
 $('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
@@ -893,7 +896,7 @@ __on(window,'resize',()=>{applyCam();renderNotes('doc');if(LV==='topic')renderNo
 $('#bTour').onclick=()=>ADAPT.startTour();
 
 
-const V84ENG=Math.random().toString(36).slice(2);
+const V84ENG=TRAIL?.eng||Math.random().toString(36).slice(2);
 const V84={ready:false,restoring:false,queue:null,items:[],index:-1,recent:[],nativeHistory:false};
 const v84Match=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function v84Snapshot(){
@@ -964,15 +967,39 @@ function v84RenderNav(){
  if($('#v84index').classList.contains('on'))v84DrawIndex();
 }
 function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);$('#v84recent').dataset.syncPending='true';V84.queue=setTimeout(()=>{V84.queue=null;if(__dead)return;if(busy){v84QueueSync();return}v84Commit()},280)}
-function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapshot();const old=V84.items[V84.index];
- if(v84Match(s,old)){v84RenderNav();return}
- V84.items=V84.items.slice(0,V84.index+1);V84.items.push(s);V84.index=V84.items.length-1;
- V84.recent=[...(old?[old]:[]),...V84.recent].filter((x,i,ar)=>ar.findIndex(y=>v84Match(y,x))===i).slice(0,8);
- try{history.pushState({saiV84:true,eng:V84ENG,snapshot:s,index:V84.index},'',v84Url(s));V84.nativeHistory=true}catch(e){V84.nativeHistory=false}
+function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapshot();
+ if(!v84Match(s,V84.items[V84.index].s))v84Push(s);
  v84RenderNav();
 }
+/* `at` is the entry's place in the browser history. A dropped page leaves a gap there, so ← and → jump by the difference. */
+const v84State=()=>({saiV84:true,eng:V84ENG,at:V84.items[V84.index].at});
+function v84Push(s){const old=V84.items[V84.index];
+ V84.items=[...V84.items.slice(0,V84.index+1),{s,at:old.at+1}];V84.index++;
+ V84.recent=v84Uniq([old.s,...V84.recent]).slice(0,8);
+ try{history.pushState(v84State(),'',v84Url(s));V84.nativeHistory=true}catch(e){V84.nativeHistory=false}
+}
+const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84Match(y,x))===i);
+/* A region's `r_<n>` id is its row on this map, so the trail carries the Workspace's own region id. */
+function v84Trail(){const out=s=>({...s,d:v84Sid(s.d),selected:v84Sid(s.selected)});
+ return{eng:V84ENG,index:V84.index,nativeHistory:V84.nativeHistory,items:V84.items.map(x=>({...x,s:out(x.s)})),recent:V84.recent.map(out)}}
+/* The page as this map knows it, or null when it is gone. */
+function v84Known(s){
+ if(s.kind==='city')return{...s,d:FD,selected:RID[s.selected]||null};
+ if(s.kind==='district')return RID[s.d]?{...s,d:RID[s.d]}:null;
+ if(s.kind==='topic'){const t=[s.t,String(s.t).split('~')[0]].find(k=>TOP[k]);return t?{...s,t}:null}
+ return LIBDOCS.has(s.doc)&&ADAPT.library.gone?.({view:s.doc,shelf:s.lt,source:s.ls,domain:null,refined:s.lr})?null:s;
+}
+/* Puts the page showing in the current place, and joins neighbours that became the same page. */
+function v84Settle(){const s=v84Snapshot(),cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
+ const items=[];for(const x of V84.items){const y={s:x===cur?s:as(x.s),at:x.at},last=items.at(-1);if(!last||!v84Match(last.s,y.s))items.push(y);else if(x===cur)items[items.length-1]=y}
+ V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
+ try{history.replaceState(v84State(),'',v84Url(s))}catch(e){}
+ v84RenderNav()}
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
-function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();try{history.pushState(null,'',v84Url(s))}catch(e){}ADAPT.restart();return true}
+function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
+ /* ← and → already stand on the map page they opened; anything else adds an entry for it. */
+ const path=x=>v84Url(x).split('?')[0];if(!V84.restoring||path(V84.items[V84.index].s)!==path(s))v84Push(s);
+ ADAPT.restart();return true}
 async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);closePal();
  try{
   await v84WaitIdle();
@@ -991,8 +1018,8 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
  }finally{V84.restoring=false;if(!__dead)v84RenderNav()}
 }
 function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.length)return;
- if(V84.nativeHistory){history.go(direction);return}
- V84.index=i;const s=V84.items[i];try{history.replaceState({saiV84:true,eng:V84ENG,snapshot:s,index:i},'',v84Url(s))}catch(e){}v84Restore(s)}
+ if(V84.nativeHistory){history.go(V84.items[i].at-V84.items[V84.index].at);return}
+ V84.index=i;const{s}=V84.items[i];try{history.replaceState(v84State(),'',v84Url(s))}catch(e){}v84Restore(s)}
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
@@ -1021,11 +1048,16 @@ function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAtt
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true')}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
  $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,status])=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}">${iconOf(route)}<span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small>${status&&ADAPT.dev?`<small class="v84r-status">${T('index.row.'+key+'.status')}</small>`:''}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
-function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
- try{history.replaceState({saiV84:true,eng:V84ENG,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
- v84RenderNav();
- if(first&&v84Url(first)!==v84Url(initial)){setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,eng:V84ENG,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
+function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot(),cur={s:initial,at:TRAIL?TRAIL.items[TRAIL.index].at:0};
+ V84.items=TRAIL?TRAIL.items.map((x,i)=>i===TRAIL.index?cur:{...x,s:v84Known(x.s)}).filter(x=>x.s):[cur];V84.index=V84.items.indexOf(cur);
+ if(TRAIL){V84.recent=TRAIL.recent.map(v84Known).filter(Boolean);V84.nativeHistory=TRAIL.nativeHistory}
+ if(!first||v84Url(first)===v84Url(initial))v84Settle();
+ else{try{history.replaceState(v84State(),'',v84Url(initial))}catch(e){}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
+/* No week has ended, so 今天 takes the place of 週回顧. */
+function v84NoReview(){const to=s=>s.doc==='review'?{...s,doc:'letter'}:s;
+ V84.items=V84.items.map(x=>({...x,s:to(x.s)}));V84.recent=v84Uniq(V84.recent.map(to));
+ if(LV==='doc'&&DOC==='review'){DOC='letter';renderDoc();updateUI();if(V84.items[V84.index].s.doc==='letter')v84Settle()}}
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
 $('#v84indexOpen').onclick=()=>v84OpenIndex();$('#v84close').onclick=v84CloseIndex;
@@ -1037,7 +1069,10 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
-__on(window,'popstate',e=>{const own=e.state?.saiV84&&e.state.eng===V84ENG,s=own?e.state.snapshot:v84FromUrl();if(!s)return;V84.index=own&&typeof e.state.index==='number'?e.state.index:Math.max(0,V84.items.findIndex(x=>v84Match(x,s)));v84Restore(s)});
+__on(window,'popstate',e=>{const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
+ /* The browser's own back button can reach a dropped page: what its URL opens now takes that place. */
+ if(at!==null&&i<0)V84.items=[...V84.items,{s:s.kind==='doc'?{kind:s.kind,doc:s.doc,lt:s.lt||null,ls:s.ls||null,lr:s.lr||null}:s,at}].sort((a,b)=>a.at-b.at);
+ V84.index=Math.max(0,V84.items.findIndex(x=>at===null?v84Match(x.s,s):x.at===at));v84Restore(s)});
 
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
@@ -1060,7 +1095,7 @@ function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textCo
 drawSince();
 applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();
 const __first=v84FromUrl();
-if(__first?.kind==='doc'&&__first.doc!=='review'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
+if(__first?.kind==='doc'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
 else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}
 else if(__first?.kind==='district'){LV='district';setFD(__first.d)}
 else if(__first?.kind==='topic'&&!TOP[__first.t].rf){LV='topic';FT=__first.t;FD=TOP[FT].d}
@@ -1069,12 +1104,12 @@ renderDoc();if(LV==='topic')renderTopic();initMapOrb();initGLOrb();ambient();
 updateUI();Object.assign(cam,LV==='district'?camDist(D(FD)):LV==='topic'?camTopic(TOP[FT]):camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();
-const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});
+const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(__dead)return;wkSide();if(wkHidden())v84NoReview()});
 v84Init();
 
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
 
-return { go: v84Go, idle: v84WaitIdle, setOrb(s,text) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT)) setOrb(s,text) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect() } }
+return { go: v84Go, idle: v84WaitIdle, setOrb(s,text) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT)) setOrb(s,text) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
 }

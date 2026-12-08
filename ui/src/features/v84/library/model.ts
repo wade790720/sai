@@ -299,6 +299,11 @@ export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sou
   return out
 }
 
+/** A region, source or refined document page whose subject a loaded Library no longer has. */
+export function gone(route: LibraryRoute, ctx: { tree: LibraryTree | null; sources: readonly AroundSource[] | null }): boolean {
+  return !!ctx.tree && !!ctx.sources && ['shelf', 'src', 'refined'].includes(route.view) && around(route, ctx).shelf === null
+}
+
 /** Source keys (its id and, for an upload, its folder key) to the library source id. */
 export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[]): Map<string, string> {
   const out = new Map<string, string>()

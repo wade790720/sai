@@ -6,6 +6,7 @@ import { setAppLocale } from '../../../i18n'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
 import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
+import { keepForwardEntries } from './history.testing'
 import { MARKUP } from './markup'
 import { zhText } from './zhText.testing'
 
@@ -362,6 +363,168 @@ describe('sidebar pages', () => {
     b.click()
     await until(() => here() === routeOf[label])
     expect(here()).toBe(routeOf[label])
+  }, 30_000)
+})
+
+describe('a restart with other regions and sources', () => {
+  const recent = () => [...mapRoot.querySelectorAll('#v84recent button')].map((b) => b.textContent)
+  let kept: ReturnType<typeof keepForwardEntries>
+  beforeEach(() => { kept = keepForwardEntries() })
+  afterEach(() => kept.mockRestore())
+  const press = async (button: '#v84back' | '#v84forward', expected: string) => {
+    await until(() => disabled(button) === false)
+    mapRoot.querySelector<HTMLElement>(button)?.click()
+    await until(() => here() === expected)
+    expect(here()).toBe(expected)
+    await settle()
+  }
+  const disabled = (button: string) => mapRoot.querySelector<HTMLButtonElement>(button)?.disabled
+  function restart(domains: ReplicaAdapter['domains'], goneSource = '', over: Partial<ReplicaAdapter> = {}) {
+    const trail = handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, { ...adapter(), domains, library: { ...library, gone: (r) => r.view === 'src' && r.source === goneSource }, ...over }, trail)
+  }
+  function slowWeek(week: WeeklyReview) {
+    let answer = () => {}
+    const gate = new Promise<void>((r) => { answer = r })
+    return { answer, over: { weekly: { ...adapter().weekly, load: () => gate.then(() => week) } } }
+  }
+  const endedWeek = { ...emptyWeek, latest_ended_week: '2026-11-02' }
+  async function openReview() {
+    restart(DOMAINS, '', { weekly: { ...adapter().weekly, load: () => Promise.resolve(endedWeek) } })
+    await settle()
+    await open('doc:chats')
+    await open('doc:review')
+  }
+
+  it('drops the pages that are gone, and ← and → step over them from the same place', async () => {
+    await open('district:dom_a', 'district:r_0')
+    await open('district:dom_b', 'district:r_1')
+    await open('src:s1')
+    await open('src:s2')
+    await open('doc:chats')
+    await open('doc:self')
+    await press('#v84back', 'doc:chats')
+
+    restart([DOMAINS[1]], 's1')
+    await settle()
+    expect(here()).toBe('doc:chats')
+    expect(recent()).not.toContain('甲區')
+    await press('#v84back', 'src:s2')
+    await press('#v84back', 'district:r_0')
+    expect(labels()).toEqual(['Sai', '星圖', '乙區'])
+    await press('#v84back', 'doc:letter')
+    expect(disabled('#v84back')).toBe(true)
+    await press('#v84forward', 'district:r_0')
+    await press('#v84forward', 'src:s2')
+    await press('#v84forward', 'doc:chats')
+    await press('#v84forward', 'doc:self')
+    expect(disabled('#v84forward')).toBe(true)
+  }, 30_000)
+
+  it('the page showing goes away: the star map takes its place once', async () => {
+    await open('city')
+    await open('district:dom_a', 'district:r_0')
+    restart([DOMAINS[1]])
+    await settle()
+    expect(here()).toBe('city')
+    expect(recent()).toEqual(['今天'])
+    await press('#v84back', 'doc:letter')
+    await press('#v84forward', 'city')
+    await until(() => disabled('#v84forward') === true)
+    expect(disabled('#v84forward')).toBe(true)
+  }, 30_000)
+
+  it('the browser back button on a dropped page opens the star map, and ← and → go on from there', async () => {
+    await open('district:dom_a', 'district:r_0')
+    await open('doc:chats')
+    restart([DOMAINS[1]])
+    history.back()
+    await until(() => here() === 'city')
+    expect(here()).toBe('city')
+    await settle()
+    await press('#v84forward', 'doc:chats')
+    await press('#v84back', 'city')
+    await press('#v84back', 'doc:letter')
+  }, 30_000)
+
+  it('a source page reached again with the browser back button is not added twice by the next restart', async () => {
+    await open('src:s1')
+    await open('doc:chats')
+    restart(DOMAINS, 's1')
+    history.back()
+    await until(() => here() === 'src:s1')
+    await settle()
+    restart(DOMAINS)
+    await settle()
+    await press('#v84forward', 'doc:chats')
+  }, 30_000)
+
+  it('週回顧 stays when the map restarts twice before the weekly read answers', async () => {
+    await openReview()
+    const slow = slowWeek(endedWeek)
+    restart(DOMAINS, '', slow.over)
+    await settle()
+    restart(DOMAINS, '', slow.over)
+    await settle()
+    slow.answer()
+    await settle()
+    expect(here()).toBe('doc:review')
+    expect(recent()).toEqual(['對話', '今天'])
+    await press('#v84back', 'doc:chats')
+    await press('#v84forward', 'doc:review')
+  }, 30_000)
+
+  it('a person who leaves 週回顧 during a slow weekly read stays where they went, and ← opens 週回顧', async () => {
+    await openReview()
+    const slow = slowWeek(endedWeek)
+    restart(DOMAINS, '', slow.over)
+    await settle()
+    await open('doc:self')
+    await press('#v84back', 'doc:review')
+    await press('#v84forward', 'doc:self')
+    slow.answer()
+    await settle()
+    expect(here()).toBe('doc:self')
+    expect(recent()).toEqual(['週回顧', '對話', '今天'])
+    await press('#v84back', 'doc:review')
+    await press('#v84back', 'doc:chats')
+    await press('#v84forward', 'doc:review')
+    await press('#v84forward', 'doc:self')
+  }, 30_000)
+
+  it('a page load on #/review before any week has ended: 今天 takes its place and → stays on after a restart', async () => {
+    handle?.destroy()
+    handle = null
+    history.replaceState(null, '', '#/review')
+    const slow = slowWeek(emptyWeek)
+    restart(DOMAINS, '', slow.over)
+    await settle()
+    await open('doc:self')
+    slow.answer()
+    await settle()
+    expect(here()).toBe('doc:self')
+    await press('#v84back', 'doc:letter')
+    restart(DOMAINS)
+    await settle()
+    expect(here()).toBe('doc:letter')
+    expect(disabled('#v84forward')).toBe(false)
+  }, 30_000)
+
+  it('a region opened from 最近造訪 while the map moves to the Library opens on the redrawn map', async () => {
+    await open('district:dom_b', 'district:r_1')
+    let stale = false
+    restart(DOMAINS, '', { stale: () => stale, restart: () => { setTimeout(() => restart(DOMAINS)) } })
+    await open('city')
+    mapRoot.querySelector<HTMLElement>('#bLib')?.click()
+    stale = true
+    await new Promise((r) => setTimeout(r, 150))
+    ;[...mapRoot.querySelectorAll<HTMLElement>('#v84recent button')].find((b) => b.textContent === '乙區')?.click()
+    const before = mapRoot.querySelector('#map')
+    await until(() => mapRoot.querySelector('#map') !== before)
+    await settle()
+    expect(here()).toBe('district:r_1')
+    await press('#v84back', 'city')
   }, 30_000)
 })
 
