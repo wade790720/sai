@@ -25,6 +25,21 @@ from sai.attachments.models import AttachmentRecord
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 
+def replace_when_free(tmp: Path, path: Path) -> None:
+    """os.replace, or remove `tmp` and raise. On Windows the rename is refused while another
+    process (a virus scanner, an indexer) has the file open. That lasts milliseconds, so wait
+    and try again before giving up."""
+    for wait in (0.02, 0.05, 0.1, 0.2, 0.4, None):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if wait is None:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(wait)
+
+
 class AttachmentStore:
     def __init__(self, *, persist: bool = False, root: Optional[Path] = None) -> None:
         self.persist = persist
@@ -153,4 +168,4 @@ class AttachmentStore:
             append_jsonl_line(path, json.dumps(rec.to_row(), ensure_ascii=False))
 
 
-__all__ = ["AttachmentStore"]
+__all__ = ["AttachmentStore", "replace_when_free"]

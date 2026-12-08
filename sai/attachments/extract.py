@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.attachments.models import LIMITS, AttachmentLimits, now_iso
+from sai.attachments.store import replace_when_free
 
 EXTRACTOR = "sai-003b.1"
 WORKER = Path(__file__).with_name("pdf_worker.py")
@@ -158,12 +159,12 @@ class SnapshotStore:
         return Path(self._root_fn()) / "snapshots" / sha[:2] / f"{sha}.{version_tag(version)}.json"
 
     def get(self, sha: str, version: str) -> Optional[Snapshot]:
-        key = (sha, version)
-        with self._lock:
-            hit = self._mem.get(key)
-        if hit is not None:
-            return hit
         path = self._path(sha, version)
+        with self._lock:
+            hit = self._mem.get((sha, version))
+        # Cleanup may have deleted the file, or it was never written. A Candidate must not cite it then.
+        if hit is not None and path.is_file():
+            return hit
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             snap = Snapshot(**data)
@@ -184,7 +185,7 @@ class SnapshotStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.part")
         tmp.write_text(json.dumps(asdict(snap), ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, path)
+        replace_when_free(tmp, path)
 
     def _remember(self, snap: Snapshot) -> None:
         with self._lock:

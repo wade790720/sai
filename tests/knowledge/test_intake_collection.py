@@ -364,7 +364,7 @@ def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monk
         real(src, dst)
 
     monkeypatch.setattr(os, "replace", replace)
-    monkeypatch.setattr("sai.knowledge.ingestion.collection.time.sleep", lambda _s: None)
+    monkeypatch.setattr("sai.attachments.store.time.sleep", lambda _s: None)
     svc.add_file(cid, "ws", "a/one.html", feed(page("One", "body")))
     monkeypatch.setattr(os, "replace", real)
 
