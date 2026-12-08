@@ -16,7 +16,7 @@ multimodal_admission:
   world: "Personal World placements point at the Candidate by id and copy no authority; the Candidate stays the one record of provenance"
   retention:
     raw: "blobs follow 003A (unreferenced 24 h, referenced 30 d, quota LRU); they may expire while provenance stays resolvable"
-    snapshot: "kept while a live attachment points at its blob OR a snapshot protector names it: any Candidate whose provenance.source_snapshot rests on it (every status. REJECTED is an audit record in an append-only store) or a cognition job still PENDING/RUNNING. Computed from those stores on each pass (no second index); released on the next pass once nothing names it"
+    snapshot: "kept while a live attachment points at its blob OR a snapshot protector names it: any Candidate whose provenance.source_snapshot or metadata.source_snapshots (files that grew the same concept again) names it (every status. REJECTED is an audit record in an append-only store), a cognition job still PENDING/RUNNING, or a growth pass in progress. Computed from those stores and the running passes each time (no second index); released on the next pass once nothing names it"
     fail_safe: "no protector registered yet (the AttachmentService restart sweep runs before the core registers), a protector error, or persistent attachments judged by in-memory candidate/job stores -> delete no snapshot"
     integrity: "a snapshot whose text OR description no longer matches its hash does not load; grounding then fails closed"
   not_in_scope: "scanned-PDF OCR, new formats, cross-turn semantic merging, a separate multimodal store"

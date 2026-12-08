@@ -21,6 +21,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -300,6 +301,110 @@ def test_d_a_refused_rename_never_leaves_a_reference_to_a_missing_snapshot(tmp_p
     grow(g, turn(core, "survey?", [rec], monkeypatch))
     assert refused and len(snapshot_files(tmp_path)) == stored
     assert bool(g.list_candidates()[0]["provenance"]["source_snapshot"]) == bool(stored)
+
+
+def alongside(action) -> threading.Thread:
+    """Run `action` on a second thread, as far as the locks of the calling thread let it."""
+    thread = threading.Thread(target=action)
+    thread.start()
+    thread.join(0.5)
+    return thread
+
+
+def test_d_cleanup_between_storing_the_bytes_and_the_record_keeps_the_upload(tmp_path, monkeypatch):
+    service = AttachmentService(root=tmp_path / "att")
+    save, threads = service.store.save, []
+
+    def cleanup_then_save(rec):
+        threads.append(alongside(service.lifecycle.run))
+        save(rec)
+
+    monkeypatch.setattr(service.store, "save", cleanup_then_save)
+    rec = up(service, DOC, "heron.txt")
+    threads[0].join()
+    assert service.store.blob_path(rec.sha256).is_file()
+
+
+def test_d_removing_one_copy_during_an_upload_of_the_same_bytes_keeps_the_new_one(tmp_path, monkeypatch):
+    service = AttachmentService(root=tmp_path / "att")
+    first = up(service, DOC, "a.txt")
+    delete, threads, again = service.store.delete_blob, [], []
+
+    def upload_then_delete(sha):
+        threads.append(alongside(lambda: again.append(up(service, DOC, "b.txt"))))
+        delete(sha)
+
+    monkeypatch.setattr(service.store, "delete_blob", upload_then_delete)
+    service.remove(first.attachment_id, WS)
+    threads[0].join()
+    assert service.resolve(again[0].attachment_id, WS)
+
+
+def test_d_a_concept_grown_again_from_a_file_keeps_that_files_snapshot(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    old = up(core.attachments, DOC, "heron.txt")
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    grow(g, turn(core, "survey?", [old], monkeypatch))
+    stored = json.loads((tmp_path / "g" / "cand" / "candidates.jsonl").read_text(encoding="utf-8"))
+    assert "source_snapshots" not in stored["metadata"]
+
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    new = up(core.attachments, DOC + b" Second edition.", "heron-2.txt")
+    basis = turn(core, "survey?", [new], monkeypatch)
+    grow(g, basis, run="run_2")
+    g = growth_for(tmp_path, core)
+    [concept_row] = g.list_candidates()
+    assert len(concept_row["source_refs"]) == 2
+    expire_blob(core, old)
+    expire_blob(core, new)
+    assert len(snapshot_files(tmp_path)) == 2
+    assert DOC_Q in (core.attachments.material_for(basis[0], WS) or "")
+
+
+def turn_growth(core, basis):
+    return core._turn_growth(provider="mock", thread_id="t", run_id="run_1", user_text="q", assistant_text="a",
+                             knowledge_basis=basis)
+
+
+def test_d_cleanup_during_inline_growth_keeps_the_snapshot(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    basis = turn(core, "survey?", [rec], monkeypatch)
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    extract = g.router.generate_request
+
+    def expire_then_extract(request, **kw):
+        expire_blob(core, rec)
+        return extract(request, **kw)
+
+    monkeypatch.setattr(g.router, "generate_request", expire_then_extract)
+    turn_growth(core, basis)
+    assert g.list_candidates()[0]["provenance"]["source_snapshot"]
+    assert len(snapshot_files(tmp_path)) == 1
+    g.candidates = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "empty")
+    core.attachments.lifecycle.run()
+    assert snapshot_files(tmp_path) == []
+
+
+def test_d_growth_that_starts_during_cleanup_never_cites_a_deleted_snapshot(tmp_path, monkeypatch):
+    core = isolated_core(tmp_path)
+    rec = up(core.attachments, DOC, "heron.txt")
+    basis = turn(core, "survey?", [rec], monkeypatch)
+    g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
+    read, threads = g.candidates.list, []
+
+    def read_then_grow(**kw):
+        rows = read(**kw)
+        if not threads:
+            threads.append(None)
+            threads[0] = alongside(lambda: turn_growth(core, basis))
+        return rows
+
+    monkeypatch.setattr(g.candidates, "list", read_then_grow)
+    expire_blob(core, rec)
+    threads[0].join()
+    [row] = g.list_candidates()
+    assert bool(row["provenance"]["source_snapshot"]) == bool(snapshot_files(tmp_path))
 
 
 def test_d_unfinished_job_protects_then_releases(tmp_path, monkeypatch):
