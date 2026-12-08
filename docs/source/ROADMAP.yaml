@@ -377,6 +377,9 @@ nodes:
     title: 觸發式發現
     layer: reasoning
     status: shipped
+    acceptance: fable_verified
+    accepted_on: '2026-12-08'
+    acceptance_note: SAI-182，Owner 委託協調者打分，沒有逐題看過。沒有量提示好不好用。
     state_key: systems.triggered-discovery
     serves:
       - feed
@@ -408,6 +411,9 @@ nodes:
     title: 語意抽取（K-003B）
     layer: knowledge
     status: shipped
+    acceptance: fable_verified
+    accepted_on: '2026-12-08'
+    acceptance_note: SAI-182，Owner 委託協調者打分，沒有逐題看過。
     tickets:
       - K-003B
       - SEMANTIC-EXTRACTION-001
@@ -550,6 +556,9 @@ nodes:
     title: 知識合併
     layer: knowledge
     status: shipped
+    acceptance: fable_verified
+    accepted_on: '2026-12-08'
+    acceptance_note: SAI-182，Owner 委託協調者打分，沒有逐題看過。
     tickets:
       - KNOWLEDGE-MERGE-001
       - V1-5-FIX-001
@@ -996,6 +1005,9 @@ nodes:
     title: Source 別名 UI
     layer: surface
     status: shipped
+    acceptance: fable_verified
+    accepted_on: '2026-12-08'
+    acceptance_note: SAI-182，Owner 委託協調者打分，沒有逐題看過。畫面沒有另外量。
     serves:
       - answer
       - feed
@@ -1008,6 +1020,9 @@ nodes:
     title: 知識圖書館：歸納整理與調閱
     layer: knowledge
     status: shipped
+    acceptance: fable_verified
+    accepted_on: '2026-12-08'
+    acceptance_note: SAI-182，Owner 委託協調者打分，沒有逐題看過。
     horizon: v1.5
     depends_on:
       - knowledge-intake
@@ -1039,6 +1054,9 @@ nodes:
     title: 本質萃取
     layer: reasoning
     status: shipped
+    acceptance: fable_verified
+    accepted_on: '2026-12-08'
+    acceptance_note: SAI-182，Owner 委託協調者打分，沒有逐題看過。
     horizon: v1.5
     depends_on:
       - knowledge-retrieval
@@ -1047,7 +1065,7 @@ nodes:
       - answer
       - feed
     why: 同一件事有一百種說法；編者的工作是給出底下那一條邏輯，再標各家立場與出處。
-    problem: 已合併：每句邏輯都要有出處，並標成「有引文」「推論」或「證據不足」；矛盾要雙方引文都對得上才算。這只是引文比對，不是查證或語意判斷。存好的結果在來源、成員或版本改變時標示過時。還沒做：過時後自動重算、萃取以耐久工作執行。真模型十題有九題認可（SAI-182，2026-12-08）。
+    problem: 已合併：每句邏輯都要有出處，並標成「有引文」「推論」或「證據不足」；矛盾要雙方引文都對得上才算。這只是引文比對，不是查證或語意判斷。存好的結果在來源、成員或版本改變時標示過時。還沒做：過時後自動重算、萃取以耐久工作執行。真模型評分：登記的十題認可 6 題，修正後的十題新題認可 9 題（SAI-182，2026-12-08）。
     tickets:
       - ESSENCE-SYNTHESIS-001
       - V1-5-FIX-001
