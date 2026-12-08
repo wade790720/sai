@@ -15,8 +15,9 @@ import logging
 import threading
 import time
 import unicodedata
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterator, Optional
 
 from sai.attachments import extract, sniff
 from sai.attachments.lifecycle import Lifecycle
@@ -137,14 +138,16 @@ class AttachmentService:
                 width, height = sniff.validate_image(temp, kind, self.limits.image_pixels)
 
             sha = hasher.hexdigest()
-            self.store.finalize(temp, sha)
-            temp = None
             rec = AttachmentRecord(
                 attachment_id=new_attachment_id(), workspace_id=workspace_id, sha256=sha, size=received,
                 kind=kind, mime=KINDS[kind][0], original_filename=(filename or "")[:255], display_name=name,
                 uploaded_at=now_iso(), width=width, height=height,
             )
-            self.store.save(rec)
+            # One lock hold: cleanup deletes bytes that no record names.
+            with self.store._lock:
+                self.store.finalize(temp, sha)
+                temp = None
+                self.store.save(rec)
             return rec
         finally:
             self.store.discard_temp(temp)
@@ -292,6 +295,25 @@ class AttachmentService:
                 return None
             parts.append(body[start:end])
         return "\n…\n".join(parts) or None
+
+    @contextmanager
+    def hold_snapshots(self, basis: list[dict[str, Any]]) -> Iterator[None]:
+        """Keep the snapshots `basis` names while growth reads them and writes the
+        Candidates that cite them. Cleanup judges and deletes under the same lock, so
+        a snapshot is either gone before the hold or kept until the hold ends."""
+        with self.store._lock:
+            held = {(rec.sha256, str(b["snapshot_version"])) for b in basis if b.get("snapshot_version")
+                    and (rec := self.store.records.get(str(b.get("attachment_id") or "")))}
+
+            def protector() -> set[tuple[str, str]]:
+                return held
+
+            self.lifecycle.snapshot_protectors.append(protector)
+        try:
+            yield
+        finally:
+            with self.store._lock:
+                self.lifecycle.snapshot_protectors.remove(protector)
 
     def _maybe_lifecycle(self, *, force: bool = False) -> None:
         if force or time.monotonic() - self._last_lifecycle > _LIFECYCLE_EVERY_S:

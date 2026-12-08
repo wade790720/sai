@@ -106,12 +106,13 @@ class Lifecycle:
 
     def collect_blobs(self, candidates: Iterable[str] | None = None) -> int:
         """Delete blobs no live attachment points at."""
-        live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
         n = 0
-        for sha in list(candidates if candidates is not None else self.store.blob_hashes()):
-            if sha not in live:
-                self.store.delete_blob(sha)
-                n += 1
+        with self.store._lock:
+            live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
+            for sha in list(candidates if candidates is not None else self.store.blob_hashes()):
+                if sha not in live:
+                    self.store.delete_blob(sha)
+                    n += 1
         return n
 
 

@@ -1864,8 +1864,9 @@ class SaiCore:
                 refs += [(b.get("attachment_id"), b.get("snapshot_version"))
                          for b in job.knowledge_basis if b.get("attachment")]
         for c in self.growth.candidates.list(limit=1_000_000):
-            snap = (c.provenance or {}).get("source_snapshot") or {}
-            refs.append((snap.get("attachment_id"), snap.get("snapshot_version")))
+            for snap in [(c.provenance or {}).get("source_snapshot"), *((c.metadata or {}).get("source_snapshots") or [])]:
+                if snap:
+                    refs.append((snap.get("attachment_id"), snap.get("snapshot_version")))
         out: set[tuple[str, str]] = set()
         for attachment_id, version in refs:
             rec = records.get(str(attachment_id or ""))
@@ -1879,7 +1880,8 @@ class SaiCore:
         reason = self._unbound_turn(provider)
         if reason:
             return GrowthOutcome(ran=False, no_change_reason=reason)
-        return self.growth.from_conversation(provider=provider, **turn)
+        with self.attachments.hold_snapshots(turn.get("knowledge_basis") or []):
+            return self.growth.from_conversation(provider=provider, **turn)
 
     def _turn_world(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
         """WORLD-ROUTE-PROVIDER-BIND-001: world routing runs after the answer, so it binds

@@ -327,6 +327,11 @@ class KnowledgeCandidateStore:
         meta = dict(keep.metadata or {})
         meta["synonym_hits"] = int(meta.get("synonym_hits") or 0) + 1
         meta["synonym_key"] = concept_key(keep.title)
+        # `provenance` stays the first grounding; cleanup must also keep the files that came later.
+        snapshot = (incoming.provenance or {}).get("source_snapshot")
+        later = list(meta.get("source_snapshots") or [])
+        if snapshot and snapshot not in [(keep.provenance or {}).get("source_snapshot"), *later]:
+            meta["source_snapshots"] = [*later, snapshot]
         return keep.model_copy(update={"source_refs": refs, "payload": payload, "metadata": meta})
 
     def merge(
