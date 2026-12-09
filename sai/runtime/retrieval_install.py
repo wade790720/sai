@@ -7,6 +7,8 @@ SAI_ROOT. Sai's own interpreter builds it with venv and pip.
   env-<pins>/    one virtualenv for each set of pins, so a checkout with other pins replaces nothing
     installed.json  written last; without it the virtualenv does not count
     doubted.json    installed.json, renamed by a retry after a crash: the next install checks before it builds
+  wheels.json    the wheels the last build started with, and its env-<pins>. venv --clear empties env-<pins>/, so
+                 after a stopped build only this file keeps the GPU packages when a retry cannot read the card
   install.log    pip's output, and the lock: one process tree at a time holds it open
   step           the step of the running install, for another runtime to show
   pip-cache/     kept after a failure so a retry downloads less, deleted after a successful build
@@ -284,7 +286,13 @@ class Installer:
         installed, doubted = env_dir() / "installed.json", env_dir() / "doubted.json"
         can_build = PYTHONS[0] <= sys.version_info[:2] <= PYTHONS[1]
         built = self._built_for(doubted)
-        wheels = (accelerator() if can_build else None) or built or self._built_for(installed) or "cpu"
+        wheels = (
+            (accelerator() if can_build else None)
+            or built
+            or self._built_for(installed)
+            or self._built_for(base / "wheels.json", env_dir().name)
+            or "cpu"
+        )
         if built == wheels:
             failure = self._command("check", check_command(), out, env, cancel)
             if cancel.is_set():
@@ -300,6 +308,9 @@ class Installer:
         out.write(f"installing for {wheels}; {free:.1f} GB free\n".encode())
         if free < FREE_GB[wheels]:
             return "disk_full"
+        started = base / "wheels.json.new"
+        started.write_text(json.dumps({"wheels": wheels, "env": env_dir().name}), encoding="utf-8")
+        os.replace(started, base / "wheels.json")
         env_dir().mkdir(exist_ok=True)
         for stale in (installed, doubted):
             stale.unlink(missing_ok=True)
@@ -316,9 +327,12 @@ class Installer:
         return None
 
     @staticmethod
-    def _built_for(mark: Path) -> Optional[str]:
+    def _built_for(mark: Path, env: str | None = None) -> Optional[str]:
+        """The wheels `mark` names, when they are a build this version knows and, with `env`, were for that environment."""
         try:
-            return json.loads(mark.read_text(encoding="utf-8"))["wheels"]
+            data = json.loads(mark.read_text(encoding="utf-8"))
+            wheels = data["wheels"]
+            return wheels if wheels in FREE_GB and (env is None or data.get("env") == env) else None
         except (OSError, ValueError, KeyError, TypeError):
             return None
 

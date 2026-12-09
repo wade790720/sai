@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -180,6 +181,35 @@ GROUNDING_PORTRAIT_BACKGROUND = (
 )
 
 RELEVANCE_LINE = "RELEVANCE. 若上面的資料與問題無關，忽略它們，不要為了用而用，也不要引用。"
+
+# The rule in ZH_TW_PROSE_STYLE sits far above a long prompt in Chinese, and the glm models answered most
+# English questions in Chinese. Said again right after the message, it holds.
+LANGUAGE_LINE = (
+    "LANGUAGE. The USER message above is not written in Chinese: answer in the language it is written in "
+    "(an English message gets an English answer), even when the notes, sources and rules above are in Chinese, "
+    "unless the message asks for another language."
+)
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]")
+# A pasted link, code, error output or file name says nothing about the language the person writes in.
+# No pattern here can backtrack across a whole line or message, so a long message is read in linear time.
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.DOTALL)
+_ERROR_LINE = re.compile(r'[ \t]*(?:Traceback \(|File "|at \S+ \(|\w+(?:Error|Exception|Warning):)')
+_CODE_TOKEN = re.compile(r"://|[/\\;{}=<>]|\w\.\w|\w\(|^[^A-Za-z]+$")
+_WORD = re.compile(r"[A-Za-z]+")
+
+
+def _written_in_latin(text: str) -> bool:
+    if _CJK.search(text):
+        return False
+    words = 0
+    for line in _CODE.sub("\n", text).splitlines():
+        if _ERROR_LINE.match(line) or line.rstrip().endswith((";", "{", "}")):
+            continue
+        tokens = line.split()
+        prose = [t for t in tokens if not _CODE_TOKEN.search(t)]
+        if 2 * len(prose) > len(tokens):  # a line that is mostly code is code
+            words += sum(len(_WORD.findall(t)) for t in prose)
+    return words >= 2
 
 
 GROUNDING_FILES = (
@@ -608,6 +638,8 @@ class ContextAssembler:
         if recalled or portrait_block:
             blocks.append(RELEVANCE_LINE)
         blocks.append(f"USER: {request.input}")
+        if _written_in_latin(request.input) and not any(i.category == "LANGUAGE" for i in pc_items):
+            blocks.append(LANGUAGE_LINE)
         prompt = "\n\n".join(blocks)
         return AssembledContext(
             # REALUSE-CORR-001 C: only knowledge or files retrieved in this run

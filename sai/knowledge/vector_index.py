@@ -52,12 +52,17 @@ class SyncReport:
     embedded: int
     kept: int
     dropped: int
-    pending: int  # still missing: `limit` was reached
+    pending: int  # still missing: `limit` was reached, or the vector had no direction
 
 
 def _unit(vec: Sequence[float]) -> list[float]:
     norm = math.sqrt(sum(x * x for x in vec)) or 1.0
     return [x / norm for x in vec]
+
+
+def _has_direction(vec: Sequence[float]) -> bool:
+    """Zeros, NaN and infinity point nowhere. A damaged model that still loads returned zeros."""
+    return any(vec) and math.isfinite(sum(vec))
 
 
 def _slug(text: str) -> str:
@@ -69,6 +74,7 @@ class VectorIndex:
         self.provider, self.model, self.dim = provider, model, dim
         self.file = Path(root) / f"{_slug(provider)}__{_slug(model)}__{dim}" / "index.bin"
         self._data: tuple[list[dict], array] = self._load()
+        self._no_direction: set[Key] = set()
 
     def _header(self, rows: list[dict]) -> dict:
         return {"version": INDEX_VERSION, "provider": self.provider, "model": self.model, "dim": self.dim, "rows": rows}
@@ -86,7 +92,13 @@ class VectorIndex:
                 or not all(isinstance(r, dict) and set(r) == _ROW_KEYS for r in rows)):
             return [], vectors
         vectors.frombytes(raw)
-        return rows, vectors
+        good = [n for n in range(len(rows)) if _has_direction(vectors[n * self.dim : (n + 1) * self.dim])]
+        if len(good) == len(rows):
+            return rows, vectors
+        kept = array("f")
+        for n in good:
+            kept.extend(vectors[n * self.dim : (n + 1) * self.dim])
+        return [rows[n] for n in good], kept
 
     def _save(self) -> None:
         rows, vectors = self._data
@@ -125,7 +137,8 @@ class VectorIndex:
             for n in keep:
                 kept_vectors.extend(vectors[n * self.dim:(n + 1) * self.dim])
             self._data = ([rows[n] for n in keep], kept_vectors)
-        missing = self.missing(items)
+        # Items that came back with no direction go last, so a turn limit still reaches the items behind them.
+        missing = sorted(self.missing(items), key=lambda i: i.key in self._no_direction)
         todo = missing if limit is None else missing[:limit]
         embedded, unsaved = 0, bool(dropped)
         try:
@@ -134,13 +147,22 @@ class VectorIndex:
                 new = embed([i.text for i in batch])
                 if len(new) != len(batch) or any(len(v) != self.dim for v in new):
                     raise ValueError("embedding provider returned a wrong shape")
+                # A vector of zeros, NaN or infinity is not stored: its item stays pending for the next sync.
+                good = [(i, v) for i, v in zip(batch, new) if _has_direction(v)]
+                self._no_direction = (self._no_direction | {i.key for i in batch}) - {i.key for i, _v in good}
                 rows, vectors = self._data
                 grown = array("f", vectors)
-                for vec in new:
+                for _item, vec in good:
                     grown.extend(_unit(vec))
-                self._data = (rows + [{"bundle_id": i.key[0], "object_id": i.key[1], "source_id": i.source_id,
-                                       "sha256": i.sha256} for i in batch], grown)
-                embedded, unsaved = embedded + len(batch), True
+                self._data = (
+                    rows
+                    + [
+                        {"bundle_id": i.key[0], "object_id": i.key[1], "source_id": i.source_id, "sha256": i.sha256}
+                        for i, _vec in good
+                    ],
+                    grown,
+                )
+                embedded, unsaved = embedded + len(good), True
                 if (start // BATCH + 1) % SAVE_EVERY == 0:
                     self._save()
                     unsaved = False

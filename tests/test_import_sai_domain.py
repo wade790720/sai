@@ -183,6 +183,50 @@ def test_a_long_run_of_key_words_does_not_stall_the_scan(word):
         assert time.perf_counter() - started < 2
 
 
+JWT = "eyJ" + "hbGciOiJIUzI1" + ".eyJzdWIiOiIxMjM0" + ".SflKxwRJSMeKKF2QT4"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        JWT,
+        f"token={JWT}",
+        f"https://x.test/cb?access_token={JWT}&state=1",
+        f"Authorization: Bearer {JWT}",
+        f"金鑰{JWT}是舊的",
+        f"my_{JWT}",
+        f"x-{JWT}",
+        f"-eyJabcdefgh-eyJabcdefgh{JWT[3:]}",
+        f"xeyJabcdefgh-{JWT}",
+        "eyJ" + "a_b-c" * 3 + "." + "x-y_z" * 3 + "." + "s_t-u" * 3,
+    ],
+)
+def test_the_jwt_rule_finds_every_token_it_found_before(text):
+    assert imp.SECRET_RULES["jwt"].search(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "xeyJabcdefgh.aaaaaaaa.bbbbbbbb",
+        "eyJabc.aaaaaaaa.bbbbbbbb",
+        "eyJabcdefgh.aaa.bbbbbbbb",
+        "eyJabcdefgh.aaaaaaaa.bb",
+        "eyJabcdefgh aaaaaaaa.bbbbbbbb.cccccccc",
+    ],
+)
+def test_the_jwt_rule_passes_text_it_passed_before(text):
+    assert not imp.SECRET_RULES["jwt"].search(text)
+
+
+@pytest.mark.parametrize("unit", ["-eyJabcdefgh", "eyJabcdefgh", "_eyJ", "金鑰eyJabc"])
+def test_a_long_run_of_token_starts_does_not_stall_the_jwt_rule(unit):
+    for size in (60_000, 480_000):  # a quadratic scan fails at the first size, in seconds
+        started = time.perf_counter()
+        assert not imp.SECRET_RULES["jwt"].search(unit * (size // len(unit)))
+        assert time.perf_counter() - started < 2
+
+
 def test_a_utf16_file_is_decoded_before_the_scan_and_binary_is_refused(tmp_path, capsys):
     manifest = write_manifest(tmp_path)
     leaky = tmp_path / "src" / "strategy.md"

@@ -3,6 +3,7 @@ changes, and a broken or foreign file is an empty index."""
 
 import pytest
 
+from sai.knowledge import vector_index
 from sai.knowledge.vector_index import IndexItem, VectorIndex
 
 pytestmark = pytest.mark.quick
@@ -125,3 +126,40 @@ def test_a_limit_embeds_only_that_many(tmp_path):
 def test_without_an_embed_function_nothing_is_sent(tmp_path):
     report = _index(tmp_path).sync(_items("aaa"))
     assert (report.embedded, report.pending) == (0, 1)
+
+
+def test_vectors_a_damaged_model_wrote_are_embedded_again_once_it_is_repaired(tmp_path):
+    """A damaged weights file that still loads embedded everything as zeros; an index from then holds them."""
+    index = _index(tmp_path)
+    index.sync(_items("aaa", "bbb"), _embed)
+    head, _, _vectors = index.file.read_bytes().partition(b"\n")
+    index.file.write_bytes(head + b"\n" + bytes(2 * 4 * 4))
+    repaired = _index(tmp_path)
+    report = repaired.sync(_items("aaa", "bbb"), _embed)
+    assert (report.embedded, report.kept) == (2, 0)
+    assert [key for key, _score in repaired.search(_embed(["aaa"])[0], top_n=1)] == [("b1", "seg.0")]
+
+
+@pytest.mark.parametrize("bad", [0.0, float("nan"), float("inf")])
+def test_a_vector_with_no_direction_stays_pending_and_the_batches_after_it_are_embedded(tmp_path, monkeypatch, bad):
+    monkeypatch.setattr(vector_index, "BATCH", 1)
+
+    def embed(texts):
+        return [[bad] * 4 if t == "aaa" else v for t, v in zip(texts, _embed(texts))]
+
+    index = _index(tmp_path)
+    report = index.sync(_items("aaa", "bbb", "ab"), embed)
+    assert (report.embedded, report.pending) == (2, 1)
+    assert [i.text for i in _index(tmp_path).missing(_items("aaa", "bbb", "ab"))] == ["aaa"]
+
+
+def test_an_item_with_no_direction_goes_last_so_a_turn_limit_reaches_the_items_behind_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(vector_index, "BATCH", 1)
+
+    def embed(texts):
+        return [[0.0] * 4 if t == "aaa" else v for t, v in zip(texts, _embed(texts))]
+
+    index = _index(tmp_path)
+    items = _items("aaa", "bbb", "ab")
+    assert [index.sync(items, embed, limit=1).embedded for _turn in range(3)] == [0, 1, 1]
+    assert [i.text for i in index.missing(items)] == ["aaa"]

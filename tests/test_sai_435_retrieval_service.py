@@ -408,7 +408,12 @@ def test_with_no_python_the_install_runs_first_and_then_the_server_starts(clean)
     try:
         assert service.setup() == {"state": "absent"} and not retrieval_install.home().exists(), "a look writes nothing"
         assert service.ready(timeout=20) and service.setup() == {"state": "ready"}
-        assert sorted(p.name for p in retrieval_install.home().iterdir()) == [retrieval_install.env_dir().name, "install.log", "step"]
+        assert sorted(p.name for p in retrieval_install.home().iterdir()) == [
+            retrieval_install.env_dir().name,
+            "install.log",
+            "step",
+            "wheels.json",
+        ]
     finally:
         service.stop()
 
@@ -642,6 +647,61 @@ def test_a_retry_keeps_the_gpu_packages_when_the_graphics_card_cannot_be_read(in
         assert json.loads(mark.read_text(encoding="utf-8"))["wheels"] == "cu124"
     finally:
         service.stop()
+
+
+def test_a_retry_after_a_stopped_gpu_rebuild_keeps_the_gpu_packages_when_the_card_cannot_be_read(
+    installed, clean, monkeypatch, tmp_path
+) -> None:
+    mark = retrieval_install.env_dir() / "installed.json"
+    mark.write_text(json.dumps({**json.loads(mark.read_text(encoding="utf-8")), "wheels": "cu124"}), encoding="utf-8")
+    monkeypatch.setattr(retrieval_install, "FREE_GB", {"cpu": 0, "cu124": 0})
+    monkeypatch.setattr(retrieval_install, "accelerator", lambda: None)  # nvidia-smi is missing, fails or times out
+    built, rebuilding = [], tmp_path / "rebuilding"
+    steps = clean["steps"]
+    clean["steps"] = [("torch", f"import time; open({str(rebuilding)!r}, 'w').close(); time.sleep(60)"), steps[1]]
+
+    def commands(wheels: str) -> list[tuple[str, list[str]]]:
+        built.append(wheels)
+        return [(step, [sys.executable, "-c", code]) for step, code in clean["steps"]]
+
+    monkeypatch.setattr(retrieval_install, "commands", commands)
+    installed["broken"].touch()
+    service = RetrievalService(_local())
+    try:
+        assert not service.ready(timeout=20)
+        service.retry()
+        service.ensure()
+        assert _until(rebuilding.exists), "the rebuild runs"
+    finally:
+        service.stop()
+    assert built == ["cu124"] and not mark.exists()
+
+    clean["steps"] = steps
+    service = RetrievalService(_local())
+    try:
+        service.retry()
+        assert service.ready(timeout=20)
+        assert built == ["cu124", "cu124"] and json.loads(mark.read_text(encoding="utf-8"))["wheels"] == "cu124"
+    finally:
+        service.stop()
+
+
+@pytest.mark.parametrize("started", [{"wheels": "cu124", "env": "env-other-pins"}, {"wheels": "rocm", "env": None}])
+def test_wheels_a_build_started_with_count_only_for_its_own_pins_and_a_known_build(clean, monkeypatch, started) -> None:
+    started = {**started, "env": started["env"] or retrieval_install.env_dir().name}
+    retrieval_install.home().mkdir(parents=True)
+    (retrieval_install.home() / "wheels.json").write_text(json.dumps(started), encoding="utf-8")
+    monkeypatch.setattr(retrieval_install, "accelerator", lambda: None)
+    monkeypatch.setattr(retrieval_install, "FREE_GB", {"cpu": 0, "cu124": 0})
+    built = []
+
+    def commands(wheels: str) -> list[tuple[str, list[str]]]:
+        built.append(wheels)
+        return [(step, [sys.executable, "-c", code]) for step, code in clean["steps"]]
+
+    monkeypatch.setattr(retrieval_install, "commands", commands)
+    retrieval_install.Installer().start()
+    assert _until(retrieval_install.installed_python) and built == ["cpu"]
 
 
 @pytest.mark.parametrize("card", ["cpu", "cu124"])

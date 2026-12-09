@@ -49,13 +49,16 @@ SECRET_RULES = {
     "notion_token": re.compile(_START + r"(?:ntn_|secret_)" + _TAIL),
     "slack_token": re.compile(_START + r"xox[abprs]-[A-Za-z0-9\-]{10,}"),
     "bearer_token": re.compile(_START + r"(?i:bearer)\s+[A-Za-z0-9._~+/=\-]{16,}"),
-    "jwt": re.compile(_START + r"eyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}"),
+    # A match starts only where a run of token characters starts. Every eyJ inside one run reaches the same end
+    # of that run, so the first that may start a key decides for all, and the scan stays linear.
+    "jwt": re.compile(r"(?<![\w\-])(?=[\w\-]*?(?=eyJ)" + _START + r"eyJ[\w\-]{8})[\w\-]+\.[\w\-]{8,}\.[\w\-]{8,}"),
     "aws_access_key": re.compile(_START + r"AKIA[0-9A-Z]{16}(?![A-Za-z0-9])"),
     "github_token": re.compile(_START + r"gh[pousr]_[A-Za-z0-9]{30,}"),
     "private_key_block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "credential_assignment": re.compile(
         # The rest of the word holds no second label: the last label finds the same value, and the scan stays linear.
-        r"(?i)" + _LABEL + r"(?:(?!" + _LABEL + r")\w)*[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"),
+        r"(?i)" + _LABEL + r"(?:(?!" + _LABEL + r")\w)*[\"'`*]*\s*[:：=]\s*[\"'`]*[\x21\x23-\x26\x28-\x7e]{8,}"
+    ),
 }
 
 
