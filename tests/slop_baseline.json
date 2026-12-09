@@ -10,7 +10,6 @@
   "big_file tests/knowledge/test_archive_export.py": 1,
   "big_file tests/test_living_002c.py": 1,
   "big_file tests/test_sai_435_retrieval_service.py": 1,
-  "big_file ui/src/features/home/home.css": 1,
   "big_file ui/src/features/v84/library/LibraryScreens.test.tsx": 1,
   "big_file ui/src/features/v84/replica/engine.js": 1,
   "big_file ui/src/lib/runtimeApi.ts": 1

@@ -16,7 +16,6 @@ import {
   type RuntimeSelectedContext,
   type SearchStatus,
 } from '../../lib/runtimeApi'
-import { getRuntimeReachability } from '../../lib/runtimeConnection'
 import { retrievalFallback } from '../../lib/retrievalFallback'
 import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
@@ -47,14 +46,8 @@ function rememberThreadId(id: string | null): void {
   }
 }
 
-function runtimeUnreachableCopy(t: (key: string) => string): string {
-  return getRuntimeReachability().process === 'RUNNING'
-    ? t('error.unreachableRunning')
-    : t('error.unreachable')
-}
-
 function failureCopy(err: unknown, t: (key: string) => string): string {
-  return err instanceof RuntimeHttpError ? t(`common:${failureKey(err)}`) : runtimeUnreachableCopy(t)
+  return err instanceof RuntimeHttpError ? t(`common:${failureKey(err)}`) : t('error.unreachable')
 }
 
 const chatOpts = (sent: PendingSend) => ({
@@ -331,7 +324,7 @@ export function useConversation() {
         attachments.setDelivery({ kind: 'failed', code: err instanceof RuntimeHttpError ? err.code : null })
         lastSend.current = null
       } else {
-        if (!(err instanceof RuntimeHttpError)) setError(runtimeUnreachableCopy(t))
+        if (!(err instanceof RuntimeHttpError)) setError(t('error.unreachable'))
         attachments.setDelivery({ kind: 'unknown' })
         void reconcileRef.current()
       }

@@ -2,14 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { RuntimeHttpError } from '../../lib/runtimeApi'
 
 const EN: Record<string, string> = {
-  "程序執行中": "Process running",
-  "程序已停止": "Process stopped",
-  "無法確認程序狀態": "Process unknown",
   "連線不穩定": "Connection unstable",
   "無法連線": "Disconnected",
-  "尚未確認連線": "Connection unknown",
-  "正在重新連線…": "Reconnecting…",
-  "Sai 正在執行，但這個頁面連不上它。請重新整理頁面。": "Sai is running, but this page can't reach it. Reload the page.",
   "連不上 Sai。請確認 Sai 已啟動，再試一次。": "Can't reach Sai. Check that Sai is running, then try again.",
   "操作失敗": "Operation failed",
   "暫時無法取得引擎狀態": "Engine status is unavailable",

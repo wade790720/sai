@@ -37,7 +37,6 @@
     { "file": "features/sai-home/chat/chat.css", "count": 5, "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant); the first text button under an answer starts on the answer edge" },
     { "file": "features/v84/library/library.css", "count": 2, "reason": "to clean up: font size on .d-link / .d-link-primary in the library header" },
     { "file": "features/home/home.css", "count": 1, "reason": "exception: the read-only checkbox a Markdown task list draws in an answer" },
-    { "file": "features/home/homeUx.css", "count": 5, "reason": "not converted yet: the old home shell (button reset, focus ring, language buttons)" },
     { "file": "features/v84/workspace.css", "count": 2, "reason": "not converted yet: the dev-mode data-volume switch" },
     { "file": "features/sai-home/shell/sai-home-next.css", "count": 31, "reason": "not converted yet: the shell and the dock beside the 星圖 engine" },
     { "file": "features/v84/replica/replica.css", "count": 18, "reason": "kept as the 星圖 engine's own: rules for its navigation and map controls" },

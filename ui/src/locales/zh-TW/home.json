@@ -30,8 +30,7 @@
     "touchHint": "換行繼續寫，按箭頭送出"
   },
   "error": {
-    "unreachable": "連不上 Sai。請確認 Sai 已啟動，再試一次。",
-    "unreachableRunning": "Sai 正在執行，但這個頁面連不上它。請重新整理頁面。"
+    "unreachable": "連不上 Sai。請確認 Sai 已啟動，再試一次。"
   },
   "nav": {
     "label": "Sai 區域",

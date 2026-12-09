@@ -30,8 +30,7 @@
     "touchHint": "Keep writing. Tap the arrow to send."
   },
   "error": {
-    "unreachable": "Can't reach Sai. Check that Sai is running, then try again.",
-    "unreachableRunning": "Sai is running, but this page can't reach it. Reload the page."
+    "unreachable": "Can't reach Sai. Check that Sai is running, then try again."
   },
   "nav": {
     "label": "Sai sections",
