@@ -30,6 +30,8 @@ _QUICK_RELPATHS = frozenset(
         "test_terminology.py",
         "test_prose_style.py",
         "test_slop_ratchet.py",
+        "test_code_rules.py",
+        "test_import_direction.py",
         "test_data_safety_001.py",
         "test_scripts_runtime_guard.py",
         "test_event_bus.py",

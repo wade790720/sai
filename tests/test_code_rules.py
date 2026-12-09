@@ -1,0 +1,399 @@
+"""Ruff and mypy findings may only shrink, file by file, the way the slop ratchet works.
+
+    python -m tests.test_code_rules          # list every finding
+    python -m tests.test_code_rules --write  # record lower counts
+    python -m tests.test_code_rules --init   # create the first baseline
+    python -m tests.test_code_rules --repin  # record new counts after a version bump
+
+A key counts one rule in one file ("ruff:F401 sai/x.py"), so a new finding fails even in a
+file that already has old findings of that rule. A fixed finding pays for a new one only when
+its file is gone from the working tree (a move or a rename). A file split into two, with the
+old file kept, therefore fails for the new file's findings. What a count cannot see: a new
+finding that lands in the same change that fixes an old one of the same rule in the same file.
+
+Only tracked files are checked (git ls-files): git add a new file before running this.
+
+The counts hold for the tool and library versions in constraints.txt, which CI installs.
+A version change there may move counts; --repin records them, only when a version in
+constraints.txt differs from the merge base with origin/main, no other file does except the
+baseline, and no untracked file ruff or mypy could read exists.
+
+The counts also hold only for the [tool.ruff*] and [tool.mypy*] tables in REVIEWED_CONFIG. Both
+tools run with --config pyproject.toml and without RUFF_* or MYPY* variables, so they read no other
+config, and a tracked ruff.toml, mypy.ini or nested tool section fails a test.
+
+ruff format checks only the lines this branch changed since its merge base with origin/main,
+so old files are not reformatted wholesale.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+import pytest
+
+from tests.test_slop_ratchet import assert_not_above_main, refused, require_origin_main, write_baseline
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
+
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())
+CONFIG = ROOT / "pyproject.toml"
+CONSTRAINTS = ROOT / "constraints.txt"
+BASELINE = Path(__file__).with_name("code_rules_baseline.json")
+REPIN_FILES = {"constraints.txt", "tests/code_rules_baseline.json"}
+# Every [tool.ruff*] and [tool.mypy*] table of pyproject.toml. An ignore, exclude or override there
+# hides findings the way an inline suppression comment does, so changing either side needs the Owner's yes.
+REVIEWED_CONFIG = {
+    "ruff": {"line-length": 120, "target-version": "py310", "lint": {"ignore": ["BLE001"]}},
+    "mypy": {
+        "files": ["sai", "scripts", "tests"],
+        "python_version": "3.10",
+        "platform": "linux",
+        "ignore_missing_imports": True,
+        "explicit_package_bases": True,
+    },
+}
+OTHER_CONFIGS = {"ruff.toml", ".ruff.toml", "mypy.ini", ".mypy.ini", "setup.cfg", "pyproject.toml"}
+HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
+PIN = re.compile(r"^([\w.-]+)==([^\s;]+)", re.MULTILINE)
+
+
+def _run(*args: str) -> subprocess.CompletedProcess:
+    # RUFF_* and MYPY* variables (RUFF_OUTPUT_FILE, MYPYPATH) would change what the tools read or print.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("RUFF_", "MYPY"))}
+    return subprocess.run(
+        [sys.executable, "-m", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False, env=env
+    )
+
+
+def _git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-c", "core.quotePath=false", *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=check,
+    )
+
+
+def _rel(path: str) -> str:
+    return (ROOT / path).resolve().relative_to(ROOT.resolve()).as_posix()
+
+
+def tracked(*pathspecs: str) -> list[str]:
+    # shortcut: the paths go on one command line (18k characters for 569 files on 2026-12-09); Windows allows
+    # 32767, so pass them in batches or through a file once the tracked Python files near 1000.
+    listed = _git("ls-files", "-z", "--", *pathspecs).stdout.split("\0")
+    return [rel for rel in listed if rel.endswith(".py") and (ROOT / rel).is_file()]
+
+
+def ruff_findings(*paths: str) -> list[tuple[str, str]]:
+    files = paths or tracked("*.py")
+    r = _run("ruff", "check", "--config", str(CONFIG), "--output-format", "json", "--exit-zero", *files)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return [(f"ruff:{d['code'] or 'syntax-error'}", _rel(d["filename"])) for d in json.loads(r.stdout)]
+
+
+def mypy_findings(*paths: str) -> list[tuple[str, str]]:
+    files = paths or tracked("sai", "scripts", "tests")
+    r = _run("mypy", "--config-file", str(CONFIG), "--output", "json", *files)
+    # Exit 2 means mypy stopped before checking (a syntax error, a module found twice).
+    assert r.returncode in (0, 1), r.stdout + r.stderr
+    rows = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
+    return [(f"mypy:{d['code'] or 'misc'}", _rel(d["file"])) for d in rows if d["severity"] == "error"]
+
+
+def counts(found: list[tuple[str, str]]) -> dict[str, int]:
+    return dict(sorted(Counter(f"{rule} {rel}" for rule, rel in found).items()))
+
+
+def merge_base() -> str | None:
+    return _git("merge-base", "origin/main", "HEAD", check=False).stdout.strip() or None
+
+
+def pinned(text: str) -> set[tuple[str, str]]:
+    return set(PIN.findall(text))
+
+
+def pins_changed() -> bool:
+    """A version in constraints.txt differs from the merge base, no tracked file but constraints.txt
+    and the baseline does, and no untracked file ruff or mypy could read exists, so every count that
+    moves comes from the new versions. A fix the new versions need lands first."""
+    base = merge_base()
+    if base is None:
+        return False
+    was = pinned(_git("show", f"{base}:constraints.txt", check=False).stdout)
+    if was == pinned((ROOT / "constraints.txt").read_text(encoding="utf-8")):
+        return False
+    changed = set(_git("diff", "--name-only", "-z", base).stdout.split("\0")) - {""}
+    readable = ["*.py", "*.pyi", "*.toml", "*.ini", "*.cfg"]
+    untracked = _git("ls-files", "-z", "--others", "--exclude-standard", "--", *readable).stdout.strip("\0")
+    return changed <= REPIN_FILES and not untracked
+
+
+def tool_config(text: str) -> dict:
+    tools = tomllib.loads(text).get("tool", {})
+    return {name: table for name, table in tools.items() if name.startswith(("ruff", "mypy"))}
+
+
+def stray_tool_configs() -> list[str]:
+    """Tracked config files ruff or mypy would read on their own, other than the root pyproject.toml."""
+    listed = _git("ls-files", "-z", "--", *(f"*{name}" for name in OTHER_CONFIGS)).stdout.split("\0")
+    stray = []
+    for rel in listed:
+        name = rel.rsplit("/", 1)[-1]
+        if name not in OTHER_CONFIGS or rel == "pyproject.toml" or not (ROOT / rel).is_file():
+            continue
+        text = (ROOT / rel).read_text(encoding="utf-8", errors="replace")
+        if name.endswith(("ruff.toml", "mypy.ini")) or re.search(r"^\[(mypy|tool[.:](ruff|mypy))", text, re.MULTILINE):
+            stray.append(rel)
+    return sorted(stray)
+
+
+def test_tools_are_the_pinned_versions():
+    pins = dict(re.findall(r'"(ruff|mypy)==([^"]+)"', CONFIG.read_text(encoding="utf-8")))
+    assert set(pins) == {"ruff", "mypy"}, pins
+    constrained = {name: v for name, v in pinned(CONSTRAINTS.read_text(encoding="utf-8")) if name in pins}
+    assert constrained == pins, "constraints.txt and pyproject.toml differ"
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert '-e ".[dev]" -c constraints.txt' in ci, "the ci.yml python job must install with -c constraints.txt"
+    for tool, want in pins.items():
+        try:
+            installed = version(tool)
+        except PackageNotFoundError:
+            installed = "missing"
+        assert installed == want, f"{tool} {installed}, the baseline needs {want}: pip install -e .[dev]"
+
+
+def test_findings_only_shrink():
+    now, was = counts(ruff_findings() + mypy_findings()), json.loads(BASELINE.read_text(encoding="utf-8"))
+    diff = [f"{k}: {was.get(k, 0)} -> {now.get(k, 0)}" for k in sorted(now | was) if now.get(k, 0) != was.get(k, 0)]
+    assert not diff, "More: fix the code. Fewer: run python -m tests.test_code_rules --write\n" + "\n".join(diff)
+
+
+def test_baseline_not_above_main():
+    if pins_changed():
+        pytest.skip(
+            "a version bump in constraints.txt with no other change, so --repin may raise counts: "
+            "check that each changed key fits the versions that changed"
+        )
+    assert_not_above_main(BASELINE)
+
+
+def test_checks_see_a_new_lint_and_type_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    monkeypatch.setenv("RUFF_OUTPUT_FILE", str(tmp_path / "elsewhere.json"))
+    monkeypatch.setenv("MYPYPATH", str(tmp_path / "stubs"))
+    _write(tmp_path, "stubs/typed.pyi", "count: str\n")
+    (tmp_path / "lint.py").write_text("import os\n", encoding="utf-8")
+    (tmp_path / "typed.py").write_text("count: int = 'one'\n", encoding="utf-8")
+    assert ("ruff:F401", "lint.py") in ruff_findings("lint.py")
+    assert mypy_findings("typed.py") == [("mypy:assignment", "typed.py")]
+
+
+def changed_python_lines() -> dict[str, list[str]] | None:
+    """Each Python file that differs from the merge base with origin/main, with the ruff format
+    --range of each changed hunk. An untracked file gets "", the whole file. None when origin/main
+    and HEAD share no commit here."""
+    base = merge_base()
+    if base is None:
+        return None
+    # Fixed prefixes: diff.noprefix or diff.mnemonicPrefix would hide every "+++ b/" line.
+    prefixes = ["--src-prefix=a/", "--dst-prefix=b/"]
+    diff = _git("diff", "-U0", "--no-color", "--no-ext-diff", *prefixes, "--diff-filter=AMR", base, "--", "*.py").stdout
+    out: dict[str, list[str]] = {}
+    for part in diff.split("\ndiff --git "):
+        name = re.search(r"^\+\+\+ b/(.+)$", part, re.MULTILINE)
+        if name:
+            # The end line is exclusive: "--range=5-7" formats lines 5 and 6.
+            ranges = [(int(start), int(n or 1)) for start, n in HUNK.findall(part)]
+            out[name.group(1)] = [f"{start}-{start + n}" for start, n in ranges if n]
+    untracked = _git("ls-files", "--others", "--exclude-standard", "--", "*.py").stdout
+    out.update((rel, [""]) for rel in untracked.splitlines())
+    return {rel: ranges for rel, ranges in out.items() if ranges}
+
+
+def test_changed_lines_are_formatted():
+    require_origin_main()
+    changed = changed_python_lines()
+    if changed is None:
+        pytest.skip("origin/main and HEAD share no commit here (a shallow fetch), so this branch's lines are unknown")
+    if not changed:
+        pytest.skip("no Python file differs from the merge base with origin/main, so no line is format-checked")
+    failed = []
+    for rel, ranges in changed.items():
+        for span in ranges:
+            r = _run("ruff", "format", "--check", "--config", str(CONFIG), *([f"--range={span}"] if span else []), rel)
+            if r.returncode != 0:
+                failed.append(r.stdout + r.stderr)
+    assert not failed, "Run ruff format on the lines you changed:\n" + "\n".join(failed)
+
+
+def test_a_fix_pays_only_for_a_moved_file():
+    # Both files exist: fixing the only F401 in events.py may not let one into weekly.py.
+    kept = {"ruff:F401 sai/runtime/events.py": 1}
+    assert refused(kept, {"ruff:F401 sai/runtime/weekly.py": 1}) == ["ruff:F401 sai/runtime/weekly.py: new, 1"]
+    assert refused({"ruff:F401 sai/runtime/gone.py": 1}, {"ruff:F401 sai/runtime/weekly.py": 1}) == []
+    # A split where the old file stays keeps its key, so the new file is refused.
+    split = {"ruff:F401 sai/runtime/events.py": 1, "ruff:F401 sai/runtime/weekly.py": 2}
+    assert refused({"ruff:F401 sai/runtime/events.py": 3}, split) == ["ruff:F401 sai/runtime/weekly.py: new, 2"]
+
+
+def _git_in(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout.strip()
+
+
+def _write(repo: Path, rel: str, text: str) -> None:
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def behind_main(tmp_path, monkeypatch):
+    """A repo whose branch was cut before main edited old.py, and which changed mine.py and 表.py."""
+    _git_in(tmp_path, "init", "-q")
+    for rel in ("old.py", "mine.py", "表.py"):
+        _write(tmp_path, rel, "x=1\ny=2\n")
+    _write(tmp_path, "constraints.txt", "ruff==1\n")
+    _git_in(tmp_path, "add", ".")
+    _git_in(tmp_path, "commit", "-qm", "base")
+    cut = _git_in(tmp_path, "rev-parse", "HEAD")
+    _write(tmp_path, "old.py", "x=1\ny=3\n")
+    _git_in(tmp_path, "commit", "-qam", "main edits an unformatted line")
+    _git_in(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git_in(tmp_path, "checkout", "-q", "-b", "branch", cut)
+    for rel in ("mine.py", "表.py"):
+        _write(tmp_path, rel, "x=1\ny=2\nz = 3\n")
+    _git_in(tmp_path, "commit", "-qam", "branch")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    return tmp_path
+
+
+def test_format_check_sees_only_the_branch_lines(behind_main):
+    assert changed_python_lines() == {"mine.py": ["3-4"], "表.py": ["3-4"]}
+
+
+def test_format_check_ignores_diff_prefix_settings(behind_main):
+    _git_in(behind_main, "config", "diff.noprefix", "true")
+    assert changed_python_lines() == {"mine.py": ["3-4"], "表.py": ["3-4"]}
+
+
+def test_lint_sees_tracked_files_only(behind_main):
+    _write(behind_main, ".gitignore", "ignored.py\n")
+    _write(behind_main, "ignored.py", "import os\n")
+    _git_in(behind_main, "add", "-f", "ignored.py")
+    _write(behind_main, "scratch.py", "import os\n")
+    assert {rel for rule, rel in ruff_findings() if rule == "ruff:F401"} == {"ignored.py"}
+
+
+def test_repin_needs_a_version_change_and_no_python_change(behind_main):
+    _git_in(behind_main, "checkout", "-q", "-b", "bump", "origin/main")
+    assert not pins_changed()
+    _write(behind_main, "constraints.txt", "# bump\nruff==1\n\n")
+    assert not pins_changed(), "a comment is not a version change"
+    _write(behind_main, "constraints.txt", "ruff==2 ; python_version >= '3.10'\n    # via sai\n")
+    assert pins_changed()
+    _write(behind_main, "mine.py", "x=1\ny=2\nz = 3\n")
+    assert not pins_changed(), "a pin bump lands without other changes"
+
+
+def test_the_branch_python_change_blocks_repin(behind_main):
+    _write(behind_main, "constraints.txt", "ruff==2\n")
+    assert not pins_changed()
+
+
+def test_repin_refuses_any_change_but_the_pins_and_the_baseline(behind_main):
+    _git_in(behind_main, "checkout", "-q", "-b", "bump", "origin/main")
+    _write(behind_main, "constraints.txt", "ruff==2\n")
+    _write(behind_main, "tests/code_rules_baseline.json", "{}\n")
+    _git_in(behind_main, "add", ".")
+    assert pins_changed()
+    _write(behind_main, "stubs/events.pyi", "x: int\n")
+    assert not pins_changed(), "mypy reads an untracked stub"
+    (behind_main / "stubs/events.pyi").unlink()
+    _write(behind_main, "pyproject.toml", '[tool.ruff.lint]\nignore = ["BLE001"]\n')
+    assert not pins_changed(), "an untracked config file"
+    _git_in(behind_main, "add", "pyproject.toml")
+    assert not pins_changed(), "a staged config change"
+
+
+def test_tool_config_is_the_reviewed_one():
+    assert tool_config(CONFIG.read_text(encoding="utf-8")) == REVIEWED_CONFIG, (
+        "[tool.ruff*] or [tool.mypy*] in pyproject.toml differs from REVIEWED_CONFIG. A config change decides what "
+        "the checks see, so it is a reviewed change: it needs the Owner's yes before either side is edited."
+    )
+
+
+def test_ruff_and_mypy_pin_the_same_python():
+    mypy_target = "py" + REVIEWED_CONFIG["mypy"]["python_version"].replace(".", "")
+    assert REVIEWED_CONFIG["ruff"].get("target-version") == mypy_target, (
+        "ruff needs its own target-version, or requires-python in [project] decides what it checks"
+    )
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        '[tool.ruff.lint.per-file-ignores]\n"sai/runtime/events.py" = ["F401"]\n',
+        '[[tool.mypy.overrides]]\nmodule = "sai.runtime.weekly"\nignore_errors = true\n',
+        "[tool.ruff-extra]\nx = 1\n",
+    ],
+)
+def test_a_config_ignore_or_override_is_not_the_reviewed_config(added):
+    assert tool_config(CONFIG.read_text(encoding="utf-8") + "\n" + added) != REVIEWED_CONFIG
+
+
+def test_no_other_ruff_or_mypy_config_is_tracked():
+    assert stray_tool_configs() == []
+
+
+def test_stray_configs_are_found(behind_main):
+    _write(behind_main, "sai/ruff.toml", "")
+    _write(behind_main, ".mypy.ini", "")
+    _write(behind_main, "setup.cfg", "[mypy]\nignore_errors = True\n")
+    _write(behind_main, "pkg/pyproject.toml", "[tool.ruff]\nexclude = ['*']\n")
+    _write(behind_main, "other/setup.cfg", "[metadata]\nname = x\n")
+    _write(behind_main, "other/pyproject.toml", "[project]\nname = 'x'\n")
+    _write(behind_main, "untracked/mypy.ini", "")
+    _git_in(behind_main, "add", "sai", ".mypy.ini", "setup.cfg", "pkg", "other")
+    assert stray_tool_configs() == [".mypy.ini", "pkg/pyproject.toml", "sai/ruff.toml", "setup.cfg"]
+
+
+def main() -> int:
+    found = ruff_findings() + mypy_findings()
+    for rule, rel in found:
+        print(f"{rel}  {rule}")
+    print(dict(Counter(rule for rule, _ in found)))
+    if "--repin" in sys.argv:
+        if not pins_changed():
+            print("--repin needs a version change in constraints.txt and no other change. Fix the code instead.")
+            return 1
+        BASELINE.write_text(json.dumps(counts(found), indent=2) + "\n", encoding="utf-8")
+        return 0
+    init = "--init" in sys.argv
+    if init or "--write" in sys.argv:
+        error = write_baseline(BASELINE, counts(found), init)
+        if error:
+            print(error)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

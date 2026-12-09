@@ -134,6 +134,10 @@ def _rule(key: str) -> str:
     return key.split(" ", 1)[0]
 
 
+def _file(key: str) -> str:
+    return key.split(" ", 1)[1]
+
+
 def per_rule(per_file: dict[str, int]) -> Counter:
     total = Counter()
     for key, n in per_file.items():
@@ -145,9 +149,11 @@ def refused(was: dict[str, int], now: dict[str, int]) -> list[str]:
     """Keys --write must not record: a file got more slop, or a new file has slop.
 
     A new key is allowed only as a moved or renamed file: the new keys of a rule
-    hold no more hits than the keys of that rule that disappeared.
+    hold no more hits than the keys of that rule whose file is gone from the
+    working tree. A fix in a file that still exists pays for nothing elsewhere.
+    A git rename always removes the old path, so it counts as gone.
     """
-    gone = per_rule({key: n for key, n in was.items() if key not in now})
+    gone = per_rule({key: n for key, n in was.items() if key not in now and not (ROOT / _file(key)).exists()})
     added = per_rule({key: n for key, n in now.items() if key not in was})
     out = []
     for key, n in now.items():
@@ -184,7 +190,8 @@ def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
 
 
-def test_baseline_not_above_main():
+def require_origin_main() -> None:
+    """Skip outside CI when origin/main is missing; in CI that is an error."""
     try:
         has_ref = _git("rev-parse", "--verify", "-q", "origin/main^{commit}").returncode == 0
     except FileNotFoundError:
@@ -192,14 +199,22 @@ def test_baseline_not_above_main():
     if not has_ref:
         assert not os.environ.get("GITHUB_ACTIONS"), "origin/main is missing: CI must fetch it before pytest"
         pytest.skip("origin/main is not available here")
-    rel = BASELINE.relative_to(ROOT).as_posix()
+
+
+def assert_not_above_main(baseline: Path) -> None:
+    require_origin_main()
+    rel = baseline.relative_to(ROOT).as_posix()
     if not _git("ls-tree", "--name-only", "origin/main", "--", rel).stdout.strip():
         return  # main has no baseline yet, nothing to compare
     shown = _git("show", f"origin/main:{rel}")
     assert shown.returncode == 0, shown.stderr.decode("utf-8", "replace")
     # A branch behind a main that lowered a key fails here until it is rebased (AGENTS.md rule 2).
-    bad = refused(json.loads(shown.stdout), json.loads(BASELINE.read_text(encoding="utf-8")))
-    assert not bad, "slop_baseline.json is above main's. Fix the code instead:\n" + "\n".join(bad)
+    bad = refused(json.loads(shown.stdout), json.loads(baseline.read_text(encoding="utf-8")))
+    assert not bad, f"{baseline.name} is above main's. Fix the code instead:\n" + "\n".join(bad)
+
+
+def test_baseline_not_above_main():
+    assert_not_above_main(BASELINE)
 
 
 def test_rules_catch_slop_and_pass_handled_code():

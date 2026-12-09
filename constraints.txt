@@ -1,0 +1,111 @@
+# The versions CI installs (ci.yml python job: uv pip install -e ".[dev]" -c constraints.txt).
+# tests/code_rules_baseline.json holds mypy's exact counts, which depend on these libraries'
+# annotations. Resolved for Python 3.10 and up, keeping what CI installed on 2026-12-09 (3.13):
+#    uv pip compile pyproject.toml --extra dev --python-version 3.10 --universal -o constraints.txt
+# After a version change, in a commit with no Python change: python -m tests.test_code_rules --repin
+annotated-types==0.8.0
+    # via pydantic
+anyio==4.16.0
+    # via httpx
+ast-serialize==0.13.1
+    # via mypy
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
+click==8.5.1
+    # via sai (pyproject.toml)
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via pytest
+cryptography==51.0.1
+    # via pypdf
+exceptiongroup==1.3.2 ; python_full_version < '3.11'
+    # via
+    #   anyio
+    #   pytest
+execnet==2.1.2
+    # via pytest-xdist
+h11==0.16.0
+    # via httpcore
+httpcore==1.0.9
+    # via httpx
+httpx==0.29.0
+    # via sai (pyproject.toml)
+idna==3.21
+    # via
+    #   anyio
+    #   httpx
+iniconfig==2.3.1
+    # via pytest
+librt==0.17.0 ; platform_python_implementation != 'PyPy'
+    # via mypy
+markdown-it-py==4.3.0
+    # via rich
+mdurl==0.1.2
+    # via markdown-it-py
+mypy==2.4.1
+    # via sai (pyproject.toml)
+mypy-extensions==1.2.0
+    # via
+    #   librt
+    #   mypy
+opencc-python-reimplemented==0.1.7
+    # via sai (pyproject.toml)
+packaging==26.4
+    # via pytest
+pathspec==1.1.1
+    # via mypy
+pillow==12.3.0 ; python_full_version < '3.11'
+    # via sai (pyproject.toml)
+pillow==13.0.0 ; python_full_version >= '3.11'
+    # via sai (pyproject.toml)
+pluggy==1.7.0
+    # via pytest
+pycparser==3.11 ; python_full_version < '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
+pycparser==3.12 ; python_full_version >= '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
+pydantic==2.14.4
+    # via sai (pyproject.toml)
+pydantic-core==2.50.5
+    # via pydantic
+pygments==2.21.0
+    # via
+    #   pytest
+    #   rich
+pypdf==6.21.4
+    # via sai (pyproject.toml)
+pytest==9.2.0
+    # via
+    #   sai (pyproject.toml)
+    #   pytest-xdist
+pytest-xdist==3.8.0
+    # via sai (pyproject.toml)
+python-dotenv==1.2.4
+    # via sai (pyproject.toml)
+pywin32==312 ; sys_platform == 'win32'
+    # via sai (pyproject.toml)
+pyyaml==6.0.4
+    # via sai (pyproject.toml)
+rich==15.0.0
+    # via sai (pyproject.toml)
+ruff==0.17.6
+    # via sai (pyproject.toml)
+tomli==2.5.0 ; python_full_version < '3.11'
+    # via
+    #   mypy
+    #   pytest
+typing-extensions==4.16.0
+    # via
+    #   anyio
+    #   cryptography
+    #   exceptiongroup
+    #   mypy
+    #   pydantic
+    #   pydantic-core
+    #   pypdf
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via pydantic

@@ -1,0 +1,7 @@
+{
+  "about": "Files in ui/src, other than lib/runtimeApi.ts and tests, that make a direct network call (fetch, EventSource, WebSocket, XMLHttpRequest, sendBeacon). Checked by runtimeApi.lint.test.ts: count must equal the file's real count. Lower an entry when you move a call into runtimeApi.ts; never raise one without the Owner's approval.",
+  "entries": [
+    { "file": "features/v84/DataVolumeSwitch.tsx", "count": 2, "reason": "exception: calls the vite dev server's /__sai/volume middleware (vite.config.ts), not the runtime; the developer-mode test data switch" },
+    { "file": "features/v84/library/TopicReview.tsx", "count": 1, "reason": "not a network call: useClaimList's parameter is named fetch and is a runtimeApi loader" }
+  ]
+}

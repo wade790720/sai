@@ -22,7 +22,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-xdist>=3.5"]
+# ruff and mypy are pinned: tests/code_rules_baseline.json holds their exact finding counts.
+dev = ["pytest>=8.0", "pytest-xdist>=3.5", "ruff==0.17.6", "mypy==2.4.1"]
 
 [project.scripts]
 sai = "sai.interfaces.cli.main:cli"
@@ -30,6 +31,24 @@ sai = "sai.interfaces.cli.main:cli"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["sai*"]
+
+[tool.ruff]
+line-length = 120
+# Without it ruff takes the target from requires-python, and editing that line would move the counts.
+target-version = "py310"
+
+[tool.ruff.lint]
+# BLE001 flags every broad except, logged ones too. Silent broad excepts are the slop
+# ratchet's silent_except rule; a logged broad except at a boundary is allowed.
+ignore = ["BLE001"]
+
+[tool.mypy]
+files = ["sai", "scripts", "tests"]
+# Fixed so Windows and the Linux CI runner report the same errors.
+python_version = "3.10"
+platform = "linux"
+ignore_missing_imports = true
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

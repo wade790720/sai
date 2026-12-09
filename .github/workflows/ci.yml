@@ -29,6 +29,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # Full history: the format check diffs against the merge base with origin/main.
+          fetch-depth: 0
       # uv's standalone Python finds libpython by itself. setup-python's build on a
       # self-hosted runner needs LD_LIBRARY_PATH, which the sandbox child's env drops.
       - uses: astral-sh/setup-uv@v10.3.2
@@ -37,7 +39,7 @@ jobs:
           uv venv --python 3.13 "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
-          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e ".[dev]"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e ".[dev]" -c constraints.txt
       # Some Python tests run UI checks through node (ui/scripts/*.mjs needs ui/node_modules).
       - uses: actions/setup-node@v6
         with:
@@ -55,7 +57,13 @@ jobs:
           TOKEN: ${{ github.token }}
         run: >-
           git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+          fetch origin +refs/heads/main:refs/remotes/origin/main
+      - name: Code rules (ruff check and format, mypy, import direction)
+        # -rs prints why the format check skipped, which it does on main itself (no diff).
+        # -o addopts="" keeps a --deselect added to [tool.pytest.ini_options] from reaching these tests.
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: python -m pytest -q -rs -o addopts="" tests/test_code_rules.py tests/test_import_direction.py
       - name: Full pytest suite
         # A fresh temp tree per job. /tmp persists on this runner, and pytest's cleanup of old
         # basetemp dirs uses rmdir(dir_fd=...), which tests/sandbox.py reads as a repo path.
