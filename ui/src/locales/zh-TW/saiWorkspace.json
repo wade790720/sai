@@ -358,7 +358,8 @@
       "refine": { "done": "提煉完成了", "failed": "提煉沒有完成" },
       "reorganise": { "done": "整理提議好了", "failed": "整理沒有完成" },
       "research": { "done": "研究完成了", "failed": "研究沒有完成" },
-      "import": { "done": "匯入的檔案處理好了", "failed": "匯入的檔案有些沒處理好" }
+      "import": { "done": "匯入的檔案處理好了", "failed": "匯入的檔案有些沒處理好" },
+      "grow": { "done": "新長出的概念到星圖上了" }
     }
   },
   "pal": {

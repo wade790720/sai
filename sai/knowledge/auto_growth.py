@@ -155,6 +155,8 @@ class AutoGrowth:
         #: (reason, until or None for "until a new grant", grant id): a wait the route health does not know about.
         self._hold: Optional[tuple[str, Optional[float], str]] = None
         self._lost_in_a_row = 0
+        #: The last source that grew since the page last heard growth end.
+        self._grown: str | None = None
 
     # What is stored
 
@@ -541,6 +543,7 @@ class AutoGrowth:
         grant = self.grant()
         item = next(iter(self.queue().pending()), None)
         if grant is None or item is None or self.problem(item["step"]):
+            self._flush_grown()
             return False
         guard = _Guard(self, item, grant)
         gone = self._source_check()(item["source_id"])
@@ -561,7 +564,26 @@ class AutoGrowth:
                 self._set(item, state, reason)
         guard.close()
         self._pause(item, state, reason, guard)
+        self._tell_grown(item, state)
         return True
+
+    def _tell_grown(self, item: dict[str, Any], state: str) -> None:
+        """One ending per pass, not one per source: the open page reads its knowledge again once growth stops."""
+        if item["step"] == GROWTH and state == DONE:
+            self._grown = item["source_id"]
+        # A new import is not held back by hours of backfill; the backfill is heard when it drains.
+        waiting = [
+            i
+            for i in self.queue().pending()
+            if i["step"] == GROWTH and (item["origin"] == "backfill" or i["origin"] != "backfill")
+        ]
+        if self.problem(GROWTH) or not waiting:
+            self._flush_grown()
+
+    def _flush_grown(self) -> None:
+        if self._grown:
+            self.core.note_job("grow", True, self._grown, {"view": "city"})
+            self._grown = None
 
     def _pause(self, item: dict[str, Any], state: str, reason: Optional[str], guard: "_Guard") -> None:
         grant_id = guard.grant["id"]

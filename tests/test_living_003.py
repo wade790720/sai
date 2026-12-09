@@ -658,6 +658,29 @@ def test_ah_a_conversation_produces_a_receipt_and_recalls_next_turn(
     assert [c.title for c in core.growth.recall("cash flow")] == ["Cash Flow Priority"]
 
 
+def test_ah2_the_page_hears_a_turn_that_grew_knowledge_and_not_one_that_did_not(tmp_path: Path) -> None:
+    from sai.runtime.conversation import ConversationStore
+    from sai.runtime.core import SaiCore
+    from sai.runtime.schema import SaiRequest
+
+    core = SaiCore(
+        prefer_mock=True,
+        development_mode=True,
+        conversations=ConversationStore(persist=True, persist_dir=tmp_path / "conv"),
+        persist_conversations=True,
+    )
+    core.growth.enabled = True
+    core.growth.router = FakeRouter(proposal(no_change_reason="a greeting"))
+    core.chat(SaiRequest(input="hi"))
+    assert core.job_events() == []
+
+    core.growth.router = FakeRouter(proposal(concepts=[concept("Cash Flow Priority"), concept("Fast Payback")]))
+    core.chat(SaiRequest(input="only invest where cash flow arrives fast"))
+    [ended] = core.job_events()
+    assert ended["safe_metadata"]["job"] == "grow" and ended["safe_metadata"]["result"] == "done"
+    assert ended["safe_metadata"]["open"] == {"view": "city"}
+
+
 def test_ai_an_ordinary_turn_produces_no_receipt(tmp_path: Path) -> None:
     from sai.runtime.conversation import ConversationStore
     from sai.runtime.core import SaiCore

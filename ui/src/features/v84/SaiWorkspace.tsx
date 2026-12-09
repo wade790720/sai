@@ -50,6 +50,8 @@ const TOPICS_PER_DOMAIN = 6
 const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
+/** Jobs whose ending changes the knowledge the map draws. */
+const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise'])
 const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
@@ -179,12 +181,24 @@ function Frame() {
   const place: Place = { page, source: page === 'src' && libRoute?.source ? routeId(libRoute.source) : null, thread: threadId ?? null }
   const placeRef = useRef(place)
   useLayoutEffect(() => { placeRef.current = place })
-  useEffect(() => watchJobEvents((job) => {
-    setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
-    if (onJobScreen(job.open, placeRef.current)) {
-      setSeen(writeSeen({ jobs: [job] }))
-    }
-  }), [])
+  useEffect(() => {
+    // The first read starts after this point, so an ending from before it is already in what it reads. Event times
+    // are whole seconds, so this second counts as after.
+    // shortcut: compares the runtime's clock with this browser's; send the runtime's time with the replay once the
+    // runtime runs on another machine.
+    const since = Math.floor(Date.now() / 1000) * 1000
+    const heard = new Set<string>()
+    return watchJobEvents((job) => {
+      setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
+      if (onJobScreen(job.open, placeRef.current)) {
+        setSeen(writeSeen({ jobs: [job] }))
+      }
+      if (job.result === 'done' && KNOWLEDGE_JOBS.has(job.job) && !heard.has(job.id) && Date.parse(job.at) >= since) {
+        heard.add(job.id)
+        setReloadData((n) => n + 1)
+      }
+    })
+  }, [])
   const threads = conv.threadsState.kind === 'ready' ? conv.threads : null
   const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources, threads)))
   const orb = orbState(conv, unseen)
@@ -277,12 +291,14 @@ function Frame() {
         setData((prev) => (prev && prev.claims !== null ? { ...prev, claims: null } : prev))
       })
     }
+    // A Library change reads everything again, the claims with it.
+    const reread = () => setReloadData((n) => n + 1)
     window.addEventListener(CLAIMS_CHANGED_EVENT, refresh)
-    window.addEventListener('sai:library', refresh)
+    window.addEventListener('sai:library', reread)
     return () => {
       alive = false
       window.removeEventListener(CLAIMS_CHANGED_EVENT, refresh)
-      window.removeEventListener('sai:library', refresh)
+      window.removeEventListener('sai:library', reread)
     }
   }, [])
 

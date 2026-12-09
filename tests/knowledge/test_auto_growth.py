@@ -710,3 +710,45 @@ def test_the_mock_answers_only_when_the_runtime_prefers_it(server) -> None:
     use(core, router)
     core.prefer_mock = False
     assert shown(base)["preview"]["provider"] is None and ask_on(base)[1]["error"] == "no_model"
+
+
+def grown(core: Any) -> list[dict[str, Any]]:
+    return [e for e in core.job_events() if e["safe_metadata"]["job"] == "grow"]
+
+
+def endings_per_pass(core: Any) -> list[int]:
+    seen = []
+    while core.auto_growth.run_next():
+        seen.append(len(grown(core)))
+    return seen
+
+
+def test_the_page_hears_growth_end_once_when_no_growth_waits(server) -> None:
+    core, base, _ = server
+    turn_on(base)
+    import_files(base, {"a.html": "甲", "b.html": "乙"})
+
+    assert endings_per_pass(core) == [0, 0, 1, 1], "growth, refine, growth, refine: one ending after the last growth"
+    assert grown(core)[0]["safe_metadata"]["result"] == "done"
+    assert grown(core)[0]["safe_metadata"]["open"] == {"view": "city"}
+
+
+def test_a_new_import_is_heard_without_waiting_for_the_backfill(server) -> None:
+    core, base, _ = server
+    import_files(base, {"a.html": "甲"})
+    turn_on(base, backfill=True)
+    import_files(base, {"c.html": "丙"})
+
+    assert endings_per_pass(core) == [1, 1, 2, 2], "new growth, new refine, backfill growth, backfill refine"
+
+
+def test_growth_that_stops_between_items_is_still_heard(server) -> None:
+    core, base, _ = server
+    grant = turn_on(base)
+    import_files(base, {"a.html": "甲", "b.html": "乙"})
+    assert core.auto_growth.run_next() and grown(core) == [], "the other source's growth still waits"
+
+    turn_off(base, grant)
+
+    assert core.auto_growth.run_next() is False
+    assert len(grown(core)) == 1

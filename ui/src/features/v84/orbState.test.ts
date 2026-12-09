@@ -78,8 +78,8 @@ describe('orb state from real events', () => {
   })
 
   it('a job that ended shows new and names itself until its screen is seen', () => {
-    const refine: JobEnded = { id: 'e1', job: 'refine', result: 'done', open: { view: 'src', id: 's1' } }
-    const failed: JobEnded = { id: 'e2', job: 'reorganise', result: 'failed', open: { view: 'reorg' } }
+    const refine: JobEnded = { id: 'e1', job: 'refine', result: 'done', open: { view: 'src', id: 's1' }, at: '2026-12-09T00:00:00+00:00' }
+    const failed: JobEnded = { id: 'e2', job: 'reorganise', result: 'failed', open: { view: 'reorg' }, at: '2026-12-09T00:00:00+00:00' }
     const idle = { revealing: false, reasoning: false, phase: -1 }
     const unseen = unseenOf('error', null, fresh, [refine, failed])
     expect(orbState(idle, unseen)).toBe('new')
@@ -107,7 +107,7 @@ describe('orb state from real events', () => {
   it('a stale tab marking a job ending keeps the pending ids another tab saw (R2-B1)', () => {
     localStorage.removeItem('sai-orb-seen')
     writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }] })
-    writeSeen({ jobs: [{ id: 'e1', job: 'refine', result: 'done', open: { view: 'src', id: 's' } }] })
+    writeSeen({ jobs: [{ id: 'e1', job: 'refine', result: 'done', open: { view: 'src', id: 's' }, at: '2026-12-09T00:00:00+00:00' }] })
     expect(unseenOf('error', [{ id: 'p1' }, { id: 'p2' }], readSeen()).pending).toBe(0)
     localStorage.removeItem('sai-orb-seen')
   })

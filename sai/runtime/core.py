@@ -1949,6 +1949,8 @@ class SaiCore:
         receipt = outcome.receipt()
         if receipt is not None:
             result["growth_receipt"] = receipt
+        if outcome.created:
+            self.note_job("grow", True, run_id, {"view": "city"})
 
         # WORLD-001A: a routing failure must never cost the reply either.
         world_outcome = self._turn_world(

@@ -1617,14 +1617,15 @@ export async function runtimeRunEvents(runId: string): Promise<RuntimeEvent[]> {
   return data.events || []
 }
 
-const JOB_KINDS = ['refine', 'reorganise', 'research', 'import'] as const
+const JOB_KINDS = ['refine', 'reorganise', 'research', 'import', 'grow'] as const
 
-/** SAI-474: a background job that ended. Its kind, its result and the screen that shows it; never content. */
+/** SAI-474: a background job that ended. Its kind, its result, when it ended and the screen that shows it; never content. */
 export type JobEnded = {
   id: string
   job: typeof JOB_KINDS[number]
   result: 'done' | 'failed'
   open: { view: string; id?: string }
+  at: string
 }
 
 function jobEnded(event: RuntimeEvent): JobEnded | null {
@@ -1632,7 +1633,7 @@ function jobEnded(event: RuntimeEvent): JobEnded | null {
   const open = m.open as JobEnded['open'] | undefined
   if (!JOB_KINDS.includes(m.job as JobEnded['job']) || (m.result !== 'done' && m.result !== 'failed')) return null
   if (typeof open?.view !== 'string') return null
-  return { id: event.event_id, job: m.job as JobEnded['job'], result: m.result, open: { view: open.view, ...(typeof open.id === 'string' ? { id: open.id } : {}) } }
+  return { id: event.event_id, job: m.job as JobEnded['job'], result: m.result, open: { view: open.view, ...(typeof open.id === 'string' ? { id: open.id } : {}) }, at: event.timestamp }
 }
 
 /** Job endings as the runtime pushes them on /v1/events?stream=jobs. The browser reconnects by itself and every

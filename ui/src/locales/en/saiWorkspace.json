@@ -358,7 +358,8 @@
       "refine": { "done": "Refining is done", "failed": "Refining did not finish" },
       "reorganise": { "done": "Organise suggestions are ready", "failed": "Organising did not finish" },
       "research": { "done": "Research is done", "failed": "Research did not finish" },
-      "import": { "done": "Imported files are processed", "failed": "Some imported files were not processed" }
+      "import": { "done": "Imported files are processed", "failed": "Some imported files were not processed" },
+      "grow": { "done": "New concepts are on the star map" }
     }
   },
   "pal": {
