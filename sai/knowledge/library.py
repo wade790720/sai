@@ -313,8 +313,8 @@ class Library:
         """
         if self.placements is None or self.domains is None:
             raise ValueError("regions_unavailable")
-        region = self.domains.get(str(region_id or ""))
-        if region is None or region.workspace_id != self.workspace_id or region.lifecycle == REJECTED_STATUS:
+        region = self.domains.get(str(region_id or ""), workspace_id=self.workspace_id)
+        if region is None or region.lifecycle == REJECTED_STATUS:
             raise ValueError("region_not_found")
         with self._lock:
             if not self._visible(source_id):

@@ -266,9 +266,11 @@ class DomainCandidateStore:
             except Exception:
                 logging.getLogger(__name__).exception("candidate store listener")
 
-    def get(self, candidate_id: str) -> Optional[DomainCandidate]:
+    def get(self, candidate_id: str, *, workspace_id: str) -> Optional[DomainCandidate]:
+        """None for an unknown id and for another Workspace's id alike, so a caller cannot tell them apart."""
         with self._lock:
-            return self._current.get(candidate_id)
+            candidate = self._current.get(candidate_id)
+        return candidate if candidate is not None and candidate.workspace_id == workspace_id else None
 
     def list_active(self, *, workspace_id: Optional[str] = None, limit: int = 200) -> list[DomainCandidate]:
         with self._lock:
@@ -403,9 +405,9 @@ class DomainCandidateStore:
             formation_reason=observation.reason or candidate.formation_reason,
         )
 
-    def reject(self, candidate_id: str, *, reason: str = "") -> Optional[DomainCandidate]:
+    def reject(self, candidate_id: str, *, workspace_id: str, reason: str = "") -> Optional[DomainCandidate]:
         with self._write:  # Track A R7: one write lock with reset/restore
-            old = self.get(candidate_id)
+            old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
                 return None
             meta = dict(old.metadata)
@@ -421,12 +423,12 @@ class DomainCandidateStore:
             record_change(kind, subject_kind="domain", subject_id=saved.id,
                           summary=f"{verb} domain: {saved.label}", tenant_id=saved.workspace_id)
 
-    def confirm(self, candidate_id: str, *, by: str = "user") -> Optional[DomainCandidate]:
+    def confirm(self, candidate_id: str, *, workspace_id: str, by: str = "user") -> Optional[DomainCandidate]:
         """WORLD-001D. Changes the lifecycle only: the same id survives, never
         becomes a knowledge.bundle Galaxy, and every DomainPlacement on this id
         keeps working."""
         with self._write:  # Track A R7: one write lock with reset/restore
-            old = self.get(candidate_id)
+            old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
                 return None
             if old.lifecycle == CONFIRMED_STATUS:
@@ -438,13 +440,15 @@ class DomainCandidateStore:
             self._record_decision(DOMAIN_ACCEPTED, "Accepted", saved)
             return saved
 
-    def rename(self, candidate_id: str, *, new_label: str, by: str = "user") -> Optional[DomainCandidate]:
+    def rename(
+        self, candidate_id: str, *, workspace_id: str, new_label: str, by: str = "user"
+    ) -> Optional[DomainCandidate]:
         """WORLD-001D. Same id; the old label becomes an alias, so a later
         signal under it still finds this domain. Refuses a label that belongs
         to a different candidate in this workspace, so a rename never merges
         two candidates."""
         with self._write:  # Track A R7: one write lock with reset/restore
-            old = self.get(candidate_id)
+            old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
                 return None
             new_label = str(new_label or "").strip()
@@ -467,11 +471,13 @@ class DomainCandidateStore:
                 replace(old, label=new_label, normalized_label=norm, aliases=aliases, updated_at=_utcnow(), metadata=meta)
             )
 
-    def set_display_name(self, candidate_id: str, *, name: Optional[str], by: str = "user") -> Optional[DomainCandidate]:
+    def set_display_name(
+        self, candidate_id: str, *, workspace_id: str, name: Optional[str], by: str = "user"
+    ) -> Optional[DomainCandidate]:
         """ADR-074. A person's action only (WORLD-001D: never auto-confirmed). None or "" clears it.
         Same id, same label, so every placement keeps working."""
         with self._write:
-            old = self.get(candidate_id)
+            old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
                 return None
             name = str(name or "").strip() or None
@@ -482,12 +488,14 @@ class DomainCandidateStore:
             meta["display_name_at"] = _utcnow()
             return self._append_and_index(replace(old, display_name=name, updated_at=_utcnow(), metadata=meta))
 
-    def set_automation(self, candidate_id: str, *, level: str, by: str = "user") -> Optional[DomainCandidate]:
+    def set_automation(
+        self, candidate_id: str, *, workspace_id: str, level: str, by: str = "user"
+    ) -> Optional[DomainCandidate]:
         """A person's setting for this domain. It is read back; nothing acts on it yet."""
         if level not in AUTOMATION_LEVELS:
             raise ValueError(f"automation must be one of {', '.join(AUTOMATION_LEVELS)}")
         with self._write:
-            old = self.get(candidate_id)
+            old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
                 return None
             meta = {**old.metadata, "automation": level, "automation_by": by, "automation_at": _utcnow()}

@@ -177,15 +177,15 @@ def test_the_setting_is_stored_survives_a_reload_and_only_three_levels_exist(tmp
     dom = store.form_or_reinforce(workspace_id="ws1", label="木工", observation=DomainObservation(
         observation_ref="o1", support_kind=SupportKind.DURABLE_KNOWLEDGE_SUPPORT, knowledge_ref="k1", independence_key="s1"))
     assert dom.metadata.get("automation") is None
-    store.set_automation(dom.id, level="do")
+    store.set_automation(dom.id, workspace_id="ws1", level="do")
     with pytest.raises(ValueError):
-        store.set_automation(dom.id, level="always")
-    assert store.set_automation("nope", level="tell") is None
+        store.set_automation(dom.id, workspace_id="ws1", level="always")
+    assert store.set_automation("nope", workspace_id="ws1", level="tell") is None
     again = DomainCandidateStore(persist=True, persist_dir=tmp_path)
-    assert again.get(dom.id).metadata["automation"] == "do"
+    assert again.get(dom.id, workspace_id="ws1").metadata["automation"] == "do"
     again.form_or_reinforce(workspace_id="ws1", label="木工", observation=DomainObservation(
         observation_ref="o2", support_kind=SupportKind.DURABLE_KNOWLEDGE_SUPPORT, knowledge_ref="k2", independence_key="s2"))
-    assert again.get(dom.id).metadata["automation"] == "do"
+    assert again.get(dom.id, workspace_id="ws1").metadata["automation"] == "do"
 
 
 def test_http_districts_are_private_and_the_setting_round_trips(monkeypatch):

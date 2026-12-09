@@ -270,7 +270,7 @@ def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
     formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_1"))
     formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_2"))
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
-    domains.reject(candidate.id, reason="not relevant")
+    domains.reject(candidate.id, workspace_id=WORKSPACE, reason="not relevant")
 
     replay = formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_2"))
     assert replay.formed == []

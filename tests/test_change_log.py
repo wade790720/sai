@@ -62,12 +62,17 @@ def test_each_change_point_writes_one_row(tmp_path):
     baking = domains.form_or_reinforce(
         workspace_id=WS, label="烘焙",
         observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1"))
-    domains.confirm(baking.id)
+    domains.confirm(baking.id, workspace_id=WS)
     store.set_status(keep.id, "CONFIRMED")
     store.set_status(drop.id, "REJECTED")
-    domains.reject(domains.form_or_reinforce(
-        workspace_id=WS, label="園藝",
-        observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r2")).id)
+    domains.reject(
+        domains.form_or_reinforce(
+            workspace_id=WS,
+            label="園藝",
+            observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r2"),
+        ).id,
+        workspace_id=WS,
+    )
     context = PersonalContextStore(persist=True, persist_dir=tmp_path / "ctx")
     first = context.create(category="PROJECT", title="Site", content="ship it", workspace_id=WS)
     context.update_supersede(first.id, content="ship it in May")
@@ -233,10 +238,10 @@ def test_decisions_are_logged_apart_from_proposals_and_never_twice(tmp_path):
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1")
     domain = domains.form_or_reinforce(workspace_id=WS, label="烘焙", observation=obs)
     for _ in range(2):
-        domains.confirm(domain.id)
+        domains.confirm(domain.id, workspace_id=WS)
     other = domains.form_or_reinforce(workspace_id=WS, label="園藝", observation=obs)
     for _ in range(2):
-        domains.reject(other.id)
+        domains.reject(other.id, workspace_id=WS)
 
     def line(kind):
         return [(r["subject_id"], r["summary"]) for r in _rows(kind=kind)]
@@ -255,7 +260,12 @@ def test_an_unpersisted_store_logs_no_decision():
     store = KnowledgeCandidateStore(persist=False)
     store.set_status(store.append(_concept("Quiet")).id, "CONFIRMED")
     domains = DomainCandidateStore(persist=False)
-    domains.confirm(domains.form_or_reinforce(
-        workspace_id=WS, label="靜",
-        observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r")).id)
+    domains.confirm(
+        domains.form_or_reinforce(
+            workspace_id=WS,
+            label="靜",
+            observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r"),
+        ).id,
+        workspace_id=WS,
+    )
     assert _rows() == []

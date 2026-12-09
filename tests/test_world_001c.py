@@ -201,7 +201,7 @@ def test_rejected_domain_candidate_hidden_from_active_graph() -> None:
     formation.evaluate_turn(outcome, run_id="run_1", knowledge_created=[concept])
     domain_id = domains.list_active(workspace_id=WORKSPACE)[0].id
 
-    domains.reject(domain_id, reason="not relevant")
+    domains.reject(domain_id, workspace_id=WORKSPACE, reason="not relevant")
     data = graph.build()
 
     assert all(d["id"] != domain_id for d in data["domains"])
@@ -229,7 +229,7 @@ def test_placement_audit_history_preserved_after_rejection() -> None:
     formation.evaluate_turn(outcome, run_id="run_1", knowledge_created=[concept])
     domain_id = domains.list_active(workspace_id=WORKSPACE)[0].id
 
-    domains.reject(domain_id, reason="not relevant")
+    domains.reject(domain_id, workspace_id=WORKSPACE, reason="not relevant")
 
     still_there = [p for p in placements.list_all(workspace_id=WORKSPACE) if p.domain_ref == domain_id]
     assert len(still_there) == 1

@@ -101,9 +101,9 @@ def test_an_owner_confirmed_domain_gains_a_joining_candidate_signal_but_is_never
         observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="seed"),
     )
     (mine,) = domains.list_active(workspace_id=WORKSPACE)
-    domains.confirm(mine.id, by="owner")
+    domains.confirm(mine.id, workspace_id=WORKSPACE, by="owner")
     _grow(formation, "酸種麵包配方", "c", "d")
-    after = domains.get(mine.id)
+    after = domains.get(mine.id, workspace_id=WORKSPACE)
     assert _labels(domains) == ["酸種麵包"]
     assert after.lifecycle == CONFIRMED_STATUS and after.label == "酸種麵包" and after.aliases == mine.aliases
     assert after.display_name == mine.display_name

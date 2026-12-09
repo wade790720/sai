@@ -118,7 +118,7 @@ def test_a_renamed_region_keeps_its_claims_and_its_saved_essence(tmp_path):
     library.move_to_region(a, rid)
     core = _core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估")))
     assert essence.respond(core, {"region_id": rid, "language": "zh-TW"})["ok"]
-    library.domains.set_display_name(rid, name="臨床護理")
+    library.domains.set_display_name(rid, workspace_id=WS, name="臨床護理")
     got = essence.saved(core, {"region_id": rid, "language": "zh-TW"})
     assert got is not None and got["stale"] is False and got["used"] == [a]
     assert [c.region_ids for c in ClaimStore.for_library(library).list()] == [[rid]]

@@ -177,7 +177,7 @@ def test_suggest_lets_jev_pick_or_flag_names():
     assert out["names"] == ["想事情的方法", "系統思考", "認知架構"]
     assert out["verdict"]["pick"] == "想事情的方法" and out["verdict"]["unclear"] == ["認知架構"]
     assert "Note: 心智模型" in router.seen[0][0].prompt
-    assert store.get(d.id).display_name is None
+    assert store.get(d.id, workspace_id=WS).display_name is None
 
 
 def test_suggest_without_jev_still_returns_names():
@@ -191,14 +191,13 @@ def test_suggest_without_jev_still_returns_names():
 def test_display_name_keeps_id_and_label_and_persists(tmp_path: Path):
     store = DomainCandidateStore(persist=True, persist_dir=tmp_path)
     (d,) = domains(store, "認知工程與系統設計")
-    store.set_display_name(d.id, name="想事情的方法")
-    again = DomainCandidateStore(persist=True, persist_dir=tmp_path).get(d.id)
+    store.set_display_name(d.id, workspace_id=WS, name="想事情的方法")
+    again = DomainCandidateStore(persist=True, persist_dir=tmp_path).get(d.id, workspace_id=WS)
     assert (again.id, again.label, again.display_name) == (d.id, "認知工程與系統設計", "想事情的方法")
     assert again.lifecycle == d.lifecycle
-    assert store.set_display_name(d.id, name=None).display_name is None
+    assert store.set_display_name(d.id, workspace_id=WS, name=None).display_name is None
     with pytest.raises(ValueError):
-        store.set_display_name(d.id, name="長" * 41)
-
+        store.set_display_name(d.id, workspace_id=WS, name="長" * 41)
 
 
 def _patch(url: str, body: dict) -> tuple[int, dict]:

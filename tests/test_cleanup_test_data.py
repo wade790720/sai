@@ -188,7 +188,8 @@ def test_apply_snapshots_first_archives_named_groups_only_and_restore_is_byte_id
     assert pc.get(ids["real_pc"]).status == "active"
     kc = KnowledgeCandidateStore(persist_dir=data / "cognition")
     assert kc.get(ids["real"]).status == "CANDIDATE" and kc.get(ids["old"]).status == "CANDIDATE"
-    assert DomainCandidateStore(persist_dir=data / "world").get(ids["demo_dom"]).lifecycle != "REJECTED"
+    kept = DomainCandidateStore(persist_dir=data / "world").get(ids["demo_dom"], workspace_id=WS)
+    assert kept.lifecycle != "REJECTED"
     for rel, old_bytes in pristine_bytes.items():
         new_bytes = (data / rel).read_bytes()
         assert new_bytes.startswith(old_bytes)
@@ -444,3 +445,16 @@ def test_apply_members_refusals_change_nothing(root, tmp_path):
         _apply(r, pj, gid, "CLEANUP", "--members", f"{sigs[0]},{sigs[0]}")
     assert _tree(r) == pristine
     assert not (r / "data" / "world_snapshots").exists()
+
+
+def test_archive_rejects_a_region_in_the_workspace_its_row_names(tmp_path):
+    dom = DomainCandidateStore(persist_dir=tmp_path)
+    obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="seed")
+    mine = dom.form_or_reinforce(workspace_id=WS, label="Mine", observation=obs)
+    demo = dom.form_or_reinforce(workspace_id=ctd.SANDBOX_WORKSPACE, label="Demo", observation=obs)
+    stores = {"domain_candidates": dom}
+    assert ctd._archive("domain_candidates", stores, None, demo.id, "g1") == "archived"
+    assert ctd._archive("domain_candidates", stores, None, mine.id, "g1") == "archived"
+    assert ctd._archive("domain_candidates", stores, None, "dom_nope", "g1") == "missing"
+    assert dom.get(demo.id, workspace_id=ctd.SANDBOX_WORKSPACE).lifecycle == "REJECTED"
+    assert dom.get(mine.id, workspace_id=WS).lifecycle == "REJECTED"

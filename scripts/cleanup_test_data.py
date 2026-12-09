@@ -299,11 +299,16 @@ def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: st
         reject_candidate(knowledge, item_id, rejected_by=ACTOR, reason=f"{TICKET} {note}")
         return "archived"
     store = stores[store_key]
+    if store_key == "domain_candidates":
+        from sai.vocabulary import DEFAULT_WORKSPACE_ID
+
+        # The preview lists rows of every workspace in the root, so each reject names the row's own workspace.
+        rows = [r for r in store.raw_rows() if r.get("id") == item_id]
+        workspace_id = str(rows[-1].get("workspace_id") or DEFAULT_WORKSPACE_ID) if rows else ""
+        return "archived" if store.reject(item_id, workspace_id=workspace_id, reason=f"{TICKET} {note}") else "missing"
     if store.get(item_id) is None:
         return "missing"
-    if store_key == "domain_candidates":
-        store.reject(item_id, reason=f"{TICKET} {note}")
-    elif store_key == "domain_placements":
+    if store_key == "domain_placements":
         store.detach(item_id, by=ACTOR, reason=f"{TICKET} {note}")
     else:
         old = store.get(item_id)

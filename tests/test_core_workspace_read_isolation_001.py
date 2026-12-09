@@ -258,8 +258,8 @@ def test_foreign_ids_read_as_missing_on_world_routes(world, http):
     for body in ({"reject": True}, {"confirm": True}, {"title": "stolen"}):
         assert http(a, "PATCH", f"/v1/context/{c_b}", body) == http(a, "PATCH", "/v1/context/x", body)
     assert http(a, "DELETE", f"/v1/context/{c_b}") == http(a, "DELETE", "/v1/context/x")
-    assert world["shared"]["domain_candidates"].get(d_b).label == f"{B}-domain"
-    assert world["shared"]["domain_candidates"].get(d_b).lifecycle == world["domain"][B].lifecycle
+    assert world["shared"]["domain_candidates"].get(d_b, workspace_id=B).label == f"{B}-domain"
+    assert world["shared"]["domain_candidates"].get(d_b, workspace_id=B).lifecycle == world["domain"][B].lifecycle
     assert world["shared"]["domain_placements"].get(p_b).lifecycle == world["placement"][B].lifecycle
     assert world["shared"]["personal_context"].get(c_b).status == "active"
     assert http(world["cores"][B], "GET", f"/v1/world/domains/{d_b}")[0] == 200

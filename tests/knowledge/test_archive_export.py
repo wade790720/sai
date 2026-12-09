@@ -444,7 +444,7 @@ def test_a_region_rename_keeps_edited_and_added_files_where_they_are_and_lists_t
     export.update(enabled=True, path=str(root))
     (root / "Sai" / "inbox" / "s-b.txt").write_bytes(b"user edit")
     (root / "Sai" / "mine.txt").write_bytes(b"user file")
-    library.domains.set_display_name(library.region_index().primary["s-a"], name="Sai 新名")
+    library.domains.set_display_name(library.region_index().primary["s-a"], workspace_id=WS, name="Sai 新名")
     export.sync()
     assert _files(root) == {"Sai 新名/inbox/s-a.txt": b"s-a", "Sai 新名/inbox/s-b.txt": b"s-b",
                             "Sai/inbox/s-b.txt": b"user edit", "Sai/mine.txt": b"user file",
@@ -957,10 +957,10 @@ def test_a_region_rename_alone_updates_the_folder(tmp_path: Path):
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     assert _files(root) == {"舊名/a.txt": b"aaa"}
-    core.domain_candidates.rename(region, new_label="新名")
+    core.domain_candidates.rename(region, workspace_id=WS, new_label="新名")
     _settle(export)
     assert _files(root) == {"新名/a.txt": b"aaa"}
-    core.domain_candidates.set_display_name(region, name="顯示名")
+    core.domain_candidates.set_display_name(region, workspace_id=WS, name="顯示名")
     _settle(export)
     assert _files(root) == {"顯示名/a.txt": b"aaa"}
 
@@ -976,7 +976,7 @@ def test_attach_detach_and_reject_outside_the_library_update_the_folder(tmp_path
     core.domain_placements.detach(placement.id)
     _settle(export)
     assert _files(root) == {"舊名/a.txt": b"aaa"}
-    core.domain_candidates.reject(region)
+    core.domain_candidates.reject(region, workspace_id=WS)
     _settle(export)
     assert _files(root) == {f"{archive_module.UNPLACED}/a.txt": b"aaa"}
 
@@ -995,7 +995,7 @@ def test_a_burst_of_writes_runs_one_sync(tmp_path: Path, monkeypatch):
     real = export._sync_locked
     monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
     for n in range(20):
-        core.domain_candidates.set_display_name(region, name=f"名{n}")
+        core.domain_candidates.set_display_name(region, workspace_id=WS, name=f"名{n}")
     gate.set()
     _settle(export)
     assert len(runs) == 1
@@ -1024,7 +1024,7 @@ def test_a_failed_sync_never_fails_the_region_write(tmp_path: Path, monkeypatch)
         raise RuntimeError("disk")
 
     monkeypatch.setattr(export, "_sync_locked", broken)
-    assert core.domain_candidates.rename(region, new_label="新名").label == "新名"
+    assert core.domain_candidates.rename(region, workspace_id=WS, new_label="新名").label == "新名"
     _settle(export)
     assert export.status()["last_error"]
 
@@ -1039,7 +1039,7 @@ def test_a_listener_error_never_fails_the_store_write():
 
 def test_without_an_export_folder_region_writes_start_no_sync(tmp_path: Path):
     core, export, region = _core_with_source(tmp_path)
-    core.domain_candidates.rename(region, new_label="新名")
+    core.domain_candidates.rename(region, workspace_id=WS, new_label="新名")
     assert export._worker is None and not export.ledger_path.exists()
 
 
@@ -1184,7 +1184,7 @@ def test_added_evidence_that_keeps_the_region_runs_no_sync(tmp_path: Path, monke
                                          observation_ref="turn:more", reason="chat"))
     _settle(export)
     assert runs == []
-    core.domain_candidates.rename(region, new_label="新名")
+    core.domain_candidates.rename(region, workspace_id=WS, new_label="新名")
     _settle(export)
     assert runs == [1]
     assert _files(tmp_path / "out") == {"新名/a.txt": b"aaa"}
@@ -1229,7 +1229,7 @@ def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkey
     monkeypatch.setattr(archive_module, "_replace_durably",
                         lambda tmp, data, dest: (writes.append(dest.name), real(tmp, data, dest)))
     region = next(iter(library.region_index().names))
-    library.domains.rename(region, new_label="新區")
+    library.domains.rename(region, workspace_id=WS, new_label="新區")
     export.sync()
     assert _files(root) == {f"新區/s{n}.txt": f"original {n}".encode() for n in range(6)}
     assert writes.count("archive.json") == 2
@@ -1252,7 +1252,7 @@ def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_
         return real(dest, data)
 
     monkeypatch.setattr(archive_module, "_create", create)
-    library.domains.rename(next(iter(library.region_index().names)), new_label="新區")
+    library.domains.rename(next(iter(library.region_index().names)), workspace_id=WS, new_label="新區")
     with pytest.raises(_Crash):
         export.sync()
     named = {row["rel"] for row in json.loads(export.ledger_path.read_text(encoding="utf-8"))["entries"].values()}

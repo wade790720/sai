@@ -166,7 +166,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     )
     domain = domains.form_or_reinforce(workspace_id=WS, label="定價", observation=_observation("obs-1"))
     assert domain is not None
-    domains.set_display_name(domain.id, name="定價學")
+    domains.set_display_name(domain.id, workspace_id=WS, name="定價學")
     direct = _source("source.ingest.direct", "直接放")
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=direct.id, domain_ref=domain.id, observation=_placement("obs-1"),
@@ -197,7 +197,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     rel = [item for item in library.page(via.id)["candidates"] if "relation" in item]
     assert rel[0]["relation"] == {"from": "三步驟週期", "to": "定價概念", "type": "RELATED_TO"}
 
-    domains.reject(domain.id, reason="不再使用")
+    domains.reject(domain.id, workspace_id=WS, reason="不再使用")
     rejected = _source("source.ingest.rejected", "被拒")
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=rejected.id, domain_ref=domain.id, observation=_placement("obs-3"),
@@ -406,7 +406,7 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         domain = core.domain_candidates.form_or_reinforce(
             workspace_id=WS, label="定價", observation=_observation("http-1"),
         )
-        core.domain_candidates.set_display_name(domain.id, name="定價學")
+        core.domain_candidates.set_display_name(domain.id, workspace_id=WS, name="定價學")
         core.domain_placements.record_or_reinforce(
             workspace_id=WS, knowledge_ref=source_id, domain_ref=domain.id, observation=_placement("http-1"),
         )

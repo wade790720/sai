@@ -56,7 +56,7 @@ def test_confirm_domain_preserves_id() -> None:
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     candidate = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
 
-    confirmed = domains.confirm(candidate.id)
+    confirmed = domains.confirm(candidate.id, workspace_id=WORKSPACE)
     assert confirmed.id == candidate.id
     assert confirmed.lifecycle == "CONFIRMED"
     assert confirmed.label == "Design"
@@ -73,7 +73,7 @@ def test_reject_domain_hides_active_domain_and_placements_retains_audit() -> Non
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Marketing", observation=obs)
     placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
 
-    domains.reject(domain.id, reason="not relevant")
+    domains.reject(domain.id, workspace_id=WORKSPACE, reason="not relevant")
     graph = PersonalWorldGraphService(workspace_id=WORKSPACE, personal_context=PersonalContextStore(persist=False), domain_candidates=domains, domain_placements=placements, knowledge_candidates=knowledge)
     data = graph.build()
     assert all(d["id"] != domain.id for d in data["domains"])
@@ -91,7 +91,7 @@ def test_rename_domain_preserves_id_and_placements() -> None:
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
     placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
 
-    renamed = domains.rename(domain.id, new_label="Product Design")
+    renamed = domains.rename(domain.id, workspace_id=WORKSPACE, new_label="Product Design")
     assert renamed.id == domain.id
     assert renamed.label == "Product Design"
     assert "Design" in renamed.aliases
@@ -111,10 +111,10 @@ def test_rename_collision_refused_not_silently_merged() -> None:
     import pytest
 
     with pytest.raises(ValueError):
-        domains.rename(b.id, new_label="Design")
+        domains.rename(b.id, workspace_id=WORKSPACE, new_label="Design")
 
-    assert domains.get(a.id).label == "Design"
-    assert domains.get(b.id).label == "Marketing"
+    assert domains.get(a.id, workspace_id=WORKSPACE).label == "Design"
+    assert domains.get(b.id, workspace_id=WORKSPACE).label == "Marketing"
 
 
 def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
@@ -126,7 +126,7 @@ def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
     domains = DomainCandidateStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Product Design", observation=obs)
-    domains.rename(domain.id, new_label="產品設計")
+    domains.rename(domain.id, workspace_id=WORKSPACE, new_label="產品設計")
 
     again = domains.form_or_reinforce(
         workspace_id=WORKSPACE,
@@ -185,7 +185,7 @@ def test_manual_detach_hides_active_but_preserves_audit() -> None:
     assert len(placements.list_all(workspace_id=WORKSPACE)) == 1, "row survives, never deleted"
 
     assert knowledge.get(concept.id) is not None
-    assert domains.get(domain.id) is not None
+    assert domains.get(domain.id, workspace_id=WORKSPACE) is not None
 
 
 def test_reattach_after_detach_revives_placement() -> None:
@@ -214,7 +214,7 @@ def test_multi_domain_still_supported_after_governance_actions() -> None:
     obs2 = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_2", explicit_user_named=True)
     d1 = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs1)
     d2 = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Marketing", observation=obs2)
-    domains.confirm(d1.id)
+    domains.confirm(d1.id, workspace_id=WORKSPACE)
 
     placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=d1.id)
     placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=d2.id)
@@ -231,13 +231,13 @@ def test_invalid_rename_empty_label_rejected() -> None:
     import pytest
 
     with pytest.raises(ValueError):
-        domains.rename(domain.id, new_label="   ")
+        domains.rename(domain.id, workspace_id=WORKSPACE, new_label="   ")
 
 
 def test_confirm_unknown_domain_id_returns_none_not_error() -> None:
     domains = DomainCandidateStore(persist=False)
-    assert domains.confirm("dom_does_not_exist") is None
-    assert domains.reject("dom_does_not_exist") is None
+    assert domains.confirm("dom_does_not_exist", workspace_id=WORKSPACE) is None
+    assert domains.reject("dom_does_not_exist", workspace_id=WORKSPACE) is None
 
 
 def test_cross_workspace_governance_isolation() -> None:
@@ -245,7 +245,7 @@ def test_cross_workspace_governance_isolation() -> None:
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain_a = domains.form_or_reinforce(workspace_id="workspace.a", label="Design", observation=obs)
 
-    domains.confirm(domain_a.id)
+    domains.confirm(domain_a.id, workspace_id="workspace.a")
     graph_b = PersonalWorldGraphService(
         workspace_id="workspace.b",
         personal_context=PersonalContextStore(persist=False),
@@ -253,6 +253,26 @@ def test_cross_workspace_governance_isolation() -> None:
         domain_placements=DomainPlacementStore(persist=False),
     )
     assert graph_b.build()["domains"] == [], "workspace.b's graph never shows workspace.a's confirmed domain"
+
+
+def test_a_workspace_cannot_govern_another_workspace_domain() -> None:
+    domains = DomainCandidateStore(persist=False)
+    obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1")
+    mine = domains.form_or_reinforce(workspace_id="workspace.a", label="Design", observation=obs)
+    theirs = domains.form_or_reinforce(workspace_id="workspace.b", label="Baking", observation=obs)
+    assert mine is not None and theirs is not None
+    before = domains.get(theirs.id, workspace_id="workspace.b")
+
+    assert domains.get(theirs.id, workspace_id="workspace.a") is None
+    assert domains.confirm(theirs.id, workspace_id="workspace.a") is None
+    assert domains.reject(theirs.id, workspace_id="workspace.a") is None
+    assert domains.rename(theirs.id, workspace_id="workspace.a", new_label="Cakes") is None
+    assert domains.set_display_name(theirs.id, workspace_id="workspace.a", name="烘焙") is None
+    assert domains.set_automation(theirs.id, workspace_id="workspace.a", level="do") is None
+    assert domains.get(theirs.id, workspace_id="workspace.b") == before, "workspace.b's domain is unchanged"
+
+    confirmed = domains.confirm(mine.id, workspace_id="workspace.a")
+    assert confirmed is not None and confirmed.lifecycle == "CONFIRMED"
 
 
 def test_governance_never_touches_knowledge_authority() -> None:

@@ -74,7 +74,7 @@ def test_region_rename_shows_one_name_in_the_library_and_the_star_map(core):
     growth = _region(core, "成長")
     sid = _source(core, "source.ingest.b", "B")
     _place(core, sid, growth.id, "source:b")
-    core.domain_candidates.set_display_name(growth.id, name="成長策略")
+    core.domain_candidates.set_display_name(growth.id, workspace_id=WS, name="成長策略")
 
     graph = core.world_graph.build()
     star_map_name = next(d["display_name"] for d in graph["domains"] if d["id"] == growth.id)
@@ -145,7 +145,7 @@ def test_a_rejected_region_and_a_detached_placement_place_nothing(core):
     sid = _source(core, "source.ingest.h", "H")
     _place(core, sid, gone.id, "source:h1", "source:h2")
     _place(core, sid, kept.id, "source:h3")
-    core.domain_candidates.reject(gone.id, reason="不用")
+    core.domain_candidates.reject(gone.id, workspace_id=WS, reason="不用")
     assert core.library.page(sid)["primary_region"]["id"] == kept.id
     placement = core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=sid)
     core.domain_placements.detach(next(p.id for p in placement if p.domain_ref == kept.id))
@@ -206,7 +206,7 @@ def test_another_workspaces_regions_and_placements_never_enter_the_index(core):
 
 def test_a_move_to_a_rejected_or_foreign_region_is_refused(core):
     rejected = _region(core, "舊")
-    core.domain_candidates.reject(rejected.id, reason="不用")
+    core.domain_candidates.reject(rejected.id, workspace_id=WS, reason="不用")
     theirs = core.domain_candidates.form_or_reinforce(workspace_id=OTHER, label="外人", observation=DomainObservation(
         support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="form:外人", explicit_user_named=True))
     sid = _source(core, "source.ingest.r", "R")

@@ -526,9 +526,13 @@ def test_a10_domain_and_signal_writes_during_reset_wait_for_the_reload(stores, r
     def replace_then_race(path, text):
         real(path, text)
         if not racers:
-            racers.extend([threading.Thread(target=cand.confirm, args=(domain.id,)),
-                           threading.Thread(target=sig.record, kwargs=dict(workspace_id=WORKSPACE, label="Late",
-                                                                           origin="INFERRED", reason="t", run_id="run_9"))])
+            late = dict(workspace_id=WORKSPACE, label="Late", origin="INFERRED", reason="t", run_id="run_9")
+            racers.extend(
+                [
+                    threading.Thread(target=cand.confirm, args=(domain.id,), kwargs={"workspace_id": WORKSPACE}),
+                    threading.Thread(target=sig.record, kwargs=late),
+                ]
+            )
             for t in racers:
                 t.start()
                 t.join(timeout=0.3)
@@ -539,7 +543,7 @@ def test_a10_domain_and_signal_writes_during_reset_wait_for_the_reload(stores, r
     for t in racers:
         t.join(timeout=5)
     assert not any(t.is_alive() for t in racers)
-    assert cand.get(domain.id) is None
+    assert cand.get(domain.id, workspace_id=WORKSPACE) is None
     assert [s.label for s in sig.list_recent(workspace_id=WORKSPACE)] == ["Late"]
 
 

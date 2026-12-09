@@ -265,7 +265,7 @@ def test_accept_writes_one_region_and_one_placement_and_nothing_else(tmp_path):
     assert _groups(core) == {"未歸屬": {a, b}}
     regions, placements, _shelves = _stores(core)
     done = core.library_reorg.accept(pa["id"])
-    region = core.domain_candidates.get(done["region_id"])
+    region = core.domain_candidates.get(done["region_id"], workspace_id=WS)
     assert region.label == "醫學" and region.workspace_id == WS
     after = _stores(core)
     assert after[:2] == (regions + 1, placements + 1)
@@ -348,7 +348,7 @@ def test_a_rejected_region_is_never_suggested_and_a_region_rejected_later_supers
     core, ids = _placing({**FILES, "drop/n3.html": _html("n3", "x")})
     a, b, c = ids["note.html"], ids["n2.html"], ids["n3.html"]
     gone = _region(core, "醫學")
-    core.domain_candidates.reject(gone.id)
+    core.domain_candidates.reject(gone.id, workspace_id=WS)
     for i in range(7):
         _region(core, f"區域{i}")
     out = _suggest(core, {"source_id": a, "new_region": "醫學"}, {"source_id": b, "new_region": "法律"})
@@ -356,7 +356,7 @@ def test_a_rejected_region_is_never_suggested_and_a_region_rejected_later_supers
     assert [p["to"]["new_region"] for p in out["proposals"]] == ["法律"]
     target = _region(core, "區域0")
     (proposal,) = _suggest(core, {"source_id": c, "region_id": target.id})["proposals"]
-    core.domain_candidates.reject(target.id)
+    core.domain_candidates.reject(target.id, workspace_id=WS)
     before = _stores(core)
     with pytest.raises(ReorgError) as err:
         core.library_reorg.accept(proposal["id"])
@@ -370,7 +370,7 @@ def test_a_new_name_that_is_a_region_alias_is_that_region(tmp_path):
     core, ids = _placing(FILES)
     a, b = ids["note.html"], ids["n2.html"]
     health = _region(core, "醫學")
-    core.domain_candidates.rename(health.id, new_label="健康醫療")
+    core.domain_candidates.rename(health.id, workspace_id=WS, new_label="健康醫療")
     for i in range(7):
         _region(core, f"區域{i}")
     out = _suggest(core, {"source_id": a, "new_region": "醫學"})
@@ -379,7 +379,7 @@ def test_a_new_name_that_is_a_region_alias_is_that_region(tmp_path):
     assert proposal["to"] == {"region_id": health.id, "region_name": "健康醫療", "new_region": None, "title": "note"}
     core.library_reorg.accept(proposal["id"])
     assert core.library.page(a)["primary_region"] == {"id": health.id, "name": "健康醫療"}
-    core.domain_candidates.set_display_name(health.id, name="身心健康")
+    core.domain_candidates.set_display_name(health.id, workspace_id=WS, name="身心健康")
     out = _suggest(core, {"source_id": b, "new_region": "身心健康"})
     assert out["proposals"][0]["to"]["region_id"] == health.id
 
@@ -388,17 +388,17 @@ def test_a_shown_name_wins_over_an_alias_and_a_shared_alias_is_refused(tmp_path)
     core, ids = _placing({**FILES, "drop/n3.html": _html("n3", "x")})
     a, b, c = ids["note.html"], ids["n2.html"], ids["n3.html"]
     first = _region(core, "醫學")
-    core.domain_candidates.rename(first.id, new_label="健康醫療")
+    core.domain_candidates.rename(first.id, workspace_id=WS, new_label="健康醫療")
     second = _region(core, "醫療")
-    core.domain_candidates.set_display_name(second.id, name="醫學")
+    core.domain_candidates.set_display_name(second.id, workspace_id=WS, name="醫學")
     out = _suggest(core, {"source_id": a, "new_region": "醫學"})
     assert out["proposals"][0]["to"]["region_id"] == second.id
     third = _region(core, "烘焙")
-    core.domain_candidates.rename(third.id, new_label="麵包")
+    core.domain_candidates.rename(third.id, workspace_id=WS, new_label="麵包")
     assert _suggest(core, {"source_id": b, "new_region": "烘焙"})["proposals"][0]["to"]["region_id"] == third.id
     fourth, fifth = _region(core, "投資"), _region(core, "存錢")
     for region in (fourth, fifth):
-        core.domain_candidates.set_display_name(region.id, name="理財")
+        core.domain_candidates.set_display_name(region.id, workspace_id=WS, name="理財")
     out = _suggest(core, {"source_id": c, "new_region": "理財"})
     assert out["proposals"] == [] and out["counts"]["ambiguous_name"] == 1
 
@@ -421,7 +421,7 @@ def test_a_new_region_name_rejected_after_the_suggestion_supersedes_on_accept(tm
     a = ids["note.html"]
     (proposal,) = _suggest(core, {"source_id": a, "new_region": "醫學"})["proposals"]
     late = _region(core, "醫學")
-    core.domain_candidates.reject(late.id)
+    core.domain_candidates.reject(late.id, workspace_id=WS)
     before = _stores(core)
     with pytest.raises(ReorgError) as err:
         core.library_reorg.accept(proposal["id"])
@@ -433,7 +433,7 @@ def test_a_new_region_name_rejected_after_the_suggestion_supersedes_on_accept(tm
 def test_a_long_shown_name_is_that_region_not_too_long(tmp_path):
     core, ids = _placing(FILES)
     care = _region(core, "照護")
-    core.domain_candidates.set_display_name(care.id, name="Health Care")
+    core.domain_candidates.set_display_name(care.id, workspace_id=WS, name="Health Care")
     out = _suggest(core, {"source_id": ids["note.html"], "new_region": "Health Care"})
     assert out["counts"]["too_long"] == 0
     assert out["proposals"][0]["to"]["region_id"] == care.id
@@ -447,13 +447,13 @@ def test_accept_re_resolves_a_new_name_a_region_took_meanwhile(tmp_path):
     first, second = _suggest(core, {"source_id": a, "new_region": "醫學"},
                              {"source_id": b, "new_region": "醫學"})["proposals"]
     other = _region(core, "醫療")
-    core.domain_candidates.set_display_name(other.id, name="醫學")
+    core.domain_candidates.set_display_name(other.id, workspace_id=WS, name="醫學")
     regions_before = len(core.domain_candidates.list_active(workspace_id=WS))
     assert core.library_reorg.accept(first["id"])["region_id"] == other.id
     assert len(core.domain_candidates.list_active(workspace_id=WS)) == regions_before
     assert core.library.page(a)["primary_region"]["id"] == other.id
     twin = _region(core, "健康")
-    core.domain_candidates.set_display_name(twin.id, name="醫學")
+    core.domain_candidates.set_display_name(twin.id, workspace_id=WS, name="醫學")
     before = _stores(core)
     with pytest.raises(ReorgError) as err:
         core.library_reorg.accept(second["id"])

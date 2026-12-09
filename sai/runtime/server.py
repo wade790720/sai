@@ -2224,8 +2224,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
             domain_id = path[len(prefix):]
-            domain = core.domain_candidates.get(domain_id)
-            if domain is None or domain.workspace_id != core.workspace_id:
+            domain = core.domain_candidates.get(domain_id, workspace_id=core.workspace_id)
+            if domain is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
@@ -3069,8 +3069,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": "only kind CONCEPT can be created here"})
                 return
             domain_ref = str(data.get("domain_ref") or "").strip()
-            domain = core.domain_candidates.get(domain_ref) if domain_ref else None
-            if domain_ref and (domain is None or domain.workspace_id != core.workspace_id or domain.lifecycle == "REJECTED"):
+            domain = core.domain_candidates.get(domain_ref, workspace_id=core.workspace_id) if domain_ref else None
+            if domain_ref and (domain is None or domain.lifecycle == "REJECTED"):
                 self._json(404, {"ok": False, "error": "domain_ref not found or not active"})
                 return
             try:
@@ -3312,8 +3312,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # ADR-074: three plain names from the model. It saves nothing; the person confirms one with
         # PATCH {display_name}.
         if path.startswith("/v1/world/domains/") and path.endswith("/name-suggestions"):
-            domain_id = _own_id(core, core.domain_candidates, path[len("/v1/world/domains/"):-len("/name-suggestions")])
-            domain = core.domain_candidates.get(domain_id) if domain_id else None
+            domain_id = path[len("/v1/world/domains/") : -len("/name-suggestions")]
+            domain = core.domain_candidates.get(domain_id, workspace_id=core.workspace_id)
             if domain is None or domain.lifecycle == "REJECTED":
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
@@ -3337,8 +3337,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if not knowledge_ref or not domain_ref:
                 self._json(400, {"ok": False, "error": "knowledge_ref and domain_ref are required"})
                 return
-            domain = core.domain_candidates.get(domain_ref)
-            if domain is None or domain.workspace_id != core.workspace_id or domain.lifecycle == "REJECTED":
+            domain = core.domain_candidates.get(domain_ref, workspace_id=core.workspace_id)
+            if domain is None or domain.lifecycle == "REJECTED":
                 self._json(404, {"ok": False, "error": "domain_ref not found or not active"})
                 return
             knowledge = core.growth.get_candidate(knowledge_ref)
@@ -3522,28 +3522,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
-            domain_id = _own_id(core, core.domain_candidates, path[len(prefix):])
+            domain_id, domains, ws = path[len(prefix) :], core.domain_candidates, core.workspace_id
             # WORLD-001D: exactly one action per call.
             if data.get("reject") is True:
-                domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
+                domain = domains.reject(domain_id, workspace_id=ws, reason=str(data.get("reason") or ""))
             elif data.get("confirm") is True:
-                domain = core.domain_candidates.confirm(domain_id)
+                domain = domains.confirm(domain_id, workspace_id=ws)
             elif data.get("rename"):
                 try:
-                    domain = core.domain_candidates.rename(domain_id, new_label=str(data.get("rename")))
+                    domain = domains.rename(domain_id, workspace_id=ws, new_label=str(data.get("rename")))
                 except ValueError as exc:
                     self._json(409, {"ok": False, "error": str(exc)})
                     return
             elif "display_name" in data:
                 # ADR-074: the person confirms a plain name; label and placements stay.
                 try:
-                    domain = core.domain_candidates.set_display_name(domain_id, name=data.get("display_name"))
+                    domain = domains.set_display_name(domain_id, workspace_id=ws, name=data.get("display_name"))
                 except ValueError as exc:
                     self._json(400, {"ok": False, "error": str(exc)})
                     return
             elif "automation" in data:
                 try:
-                    domain = core.domain_candidates.set_automation(domain_id, level=str(data.get("automation")))
+                    domain = domains.set_automation(domain_id, workspace_id=ws, level=str(data.get("automation")))
                 except ValueError as exc:
                     self._json(400, {"ok": False, "error": str(exc)})
                     return
