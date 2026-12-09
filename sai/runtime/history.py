@@ -31,7 +31,7 @@ def _row_to_event(row: dict[str, Any]) -> RuntimeEvent | None:
             entity_ref=entity_ref,
             safe_metadata=dict(row.get("safe_metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

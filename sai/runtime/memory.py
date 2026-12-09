@@ -74,7 +74,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[MemoryRecord]:
             metadata=dict(row.get("metadata") or {}),
             status=str(row.get("status") or "active"),
         )
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 

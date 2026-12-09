@@ -7,6 +7,7 @@ no write.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 from sai.cognition.candidates import CandidateKind
@@ -15,6 +16,7 @@ from sai.knowledge.concept_key import concept_key
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.vocabulary import REJECTED_STATUS
 
+_log = logging.getLogger(__name__)
 MAX_HINTS = 2
 
 
@@ -178,5 +180,6 @@ def safe_collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[
     """collect, or nothing when the shelves cannot be read. Never raises."""
     try:
         return collect(core, question, basis or [])
-    except Exception:
+    except Exception as exc:
+        _log.warning("discovery skipped, shelves not read (%s)", type(exc).__name__)
         return []

@@ -15,6 +15,7 @@ forgetting it on every restart would make the picker lie
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
@@ -24,6 +25,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from sai.models.schema import ProviderErrorCode, error_category
+
+_log = logging.getLogger(__name__)
 
 E = ProviderErrorCode
 
@@ -154,8 +157,8 @@ class RouteHealth:
                 tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
                 tmp.write_text(json.dumps({"routes": [asdict(s) for s in self._routes.values()]}), encoding="utf-8")
                 tmp.replace(self.path)
-            except Exception:
-                pass
+            except Exception as exc:  # health is a cache, so a failed save must not fail the model call
+                _log.warning("route health not saved to %s (%s)", self.path, type(exc).__name__)
 
     def _get(self, provider: str, model: str) -> RouteState:
         key = (provider, model)

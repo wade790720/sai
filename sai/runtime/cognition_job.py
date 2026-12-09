@@ -135,7 +135,7 @@ def _row_to_job(row: dict[str, Any]) -> Optional[CognitionJob]:
             assistant_text=str(row.get("assistant_text") or ""),
             knowledge_basis=list(row.get("knowledge_basis") or []),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

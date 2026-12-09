@@ -170,7 +170,7 @@ def _row_to_item(row: dict[str, Any]) -> Optional[PersonalContextItem]:
             # would give it, never CONFIRMED for an INFERRED row.
             lifecycle=str(row.get("lifecycle") or _default_lifecycle(origin)),
         )
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 

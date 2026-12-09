@@ -82,7 +82,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[SelfReviewRecord]:
             review_status=str(row["review_status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

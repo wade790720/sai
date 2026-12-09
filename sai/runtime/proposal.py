@@ -99,7 +99,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[AdjustmentProposal]:
             status=str(row["status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

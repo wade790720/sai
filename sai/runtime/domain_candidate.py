@@ -143,7 +143,7 @@ def _row_to_candidate(row: dict[str, Any]) -> Optional[DomainCandidate]:
             related_domain_labels=list(row.get("related_domain_labels") or []),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

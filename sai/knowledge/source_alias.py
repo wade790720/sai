@@ -133,7 +133,7 @@ def _row_to_alias(row: dict[str, Any]) -> Optional[SourceAlias]:
         )
         _require_human(alias.supplied_by)
         return alias
-    except Exception:
+    except (KeyError, ValueError):
         return None
 
 

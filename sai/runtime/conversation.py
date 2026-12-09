@@ -117,7 +117,7 @@ def _row_to_thread(row: dict[str, Any]) -> Optional[ConversationThread]:
             status=str(row["status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 
@@ -135,7 +135,7 @@ def _row_to_message(row: dict[str, Any]) -> Optional[ConversationMessage]:
             run_id=row.get("run_id"),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 

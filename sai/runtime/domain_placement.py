@@ -103,7 +103,7 @@ def _row_to_placement(row: dict[str, Any]) -> Optional[DomainPlacement]:
             origin_mix=dict(row.get("origin_mix") or {}),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

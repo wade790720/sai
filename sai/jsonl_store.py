@@ -82,16 +82,17 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Parse a JSONL file line by line. A malformed line is skipped, never raised.
 
     Returns (valid_dict_rows_in_file_order, stats) where stats has
-    total_lines / valid_lines / skipped_lines.
+    total_lines / valid_lines / skipped_lines. A missing file is no data; any
+    other OSError propagates, so a file that could not be read never looks empty.
+    Code that rewrites a file in place must hold the store's lock against readers:
+    on Windows a read beside an os.replace of the same file raises.
     """
     rows: list[dict[str, Any]] = []
     total = 0
     skipped = 0
-    if not path.exists():
-        return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
     try:
         raw = path.read_bytes()
-    except Exception:
+    except FileNotFoundError:
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
 
     # Decode per line, not per file (AUDIT-CORR-001 F05): a torn multibyte tail from a crash
@@ -106,7 +107,7 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
             if not isinstance(obj, dict):
                 raise ValueError("not a JSON object")
             rows.append(obj)
-        except Exception:
+        except (ValueError, RecursionError):  # bad UTF-8, bad JSON, a non-object, or nesting too deep
             skipped += 1
     return rows, {
         "total_lines": total,

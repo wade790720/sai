@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import threading
 from dataclasses import asdict, dataclass, field
@@ -46,6 +47,8 @@ from sai.paths import get_sai_root
 from sai.runtime.about_you import AboutYouRepository
 from sai.runtime.self_portrait import PortraitStore
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
+
+_log = logging.getLogger(__name__)
 
 RESET_CONFIRM_VALUE = "RESET"
 
@@ -258,10 +261,14 @@ class PersonalWorldResetService:
 
     def preview(self) -> ResetPreview:
         self._require_persistent_stores()
-        world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
-        signal_ids = self._distinct_ids_for_workspace(self.domain_signals.raw_rows())
-        candidate_ids = self._distinct_ids_for_workspace(self.domain_candidates.raw_rows())
-        placement_ids = self._distinct_ids_for_workspace(self.domain_placements.raw_rows())
+        try:
+            world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
+            signal_ids = self._distinct_ids_for_workspace(self.domain_signals.raw_rows())
+            candidate_ids = self._distinct_ids_for_workspace(self.domain_candidates.raw_rows())
+            placement_ids = self._distinct_ids_for_workspace(self.domain_placements.raw_rows())
+            note_counts = self._note_counts()
+        except OSError as exc:
+            raise WorldResetError(f"could not read the world stores ({type(exc).__name__})") from exc
 
         preserve: dict[str, int] = {"personal_context_legacy": len(legacy_ids)}
         preserve.update(self._preserved_counts())
@@ -274,7 +281,7 @@ class PersonalWorldResetService:
                 "domain_signals": len(signal_ids),
                 "domain_candidates": len(candidate_ids),
                 "domain_placements": len(placement_ids),
-                **self._note_counts(),
+                **note_counts,
             },
             preserve=preserve,
             preserve_note=(
@@ -299,19 +306,19 @@ class PersonalWorldResetService:
                 counts["knowledge_candidates"] = len(
                     self._growth_candidates.list(owner=owner, limit=10_000)
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("world reset preview: knowledge_candidates not counted (%s)", type(exc).__name__)
         if self._growth_events is not None:
             try:
                 stats = self._growth_events.stats()
                 counts["growth_events"] = int(stats.get("events") or stats.get("total") or 0)
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("world reset preview: growth_events not counted (%s)", type(exc).__name__)
         if self._knowledge is not None:
             try:
                 counts["activated_sources"] = len(self._knowledge.list_sources())
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("world reset preview: activated_sources not counted (%s)", type(exc).__name__)
         return counts
 
     def _capture_files(self) -> dict[str, str]:
@@ -344,14 +351,14 @@ class PersonalWorldResetService:
         """Writes a new timestamped snapshot dir. Raises WorldResetError if it
         cannot write."""
         self._require_persistent_stores()
-        world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
-        signal_ids = self._distinct_ids_for_workspace(self.domain_signals.raw_rows())
-        candidate_ids = self._distinct_ids_for_workspace(self.domain_candidates.raw_rows())
-        placement_ids = self._distinct_ids_for_workspace(self.domain_placements.raw_rows())
-
         snapshot_id = new_snapshot_id()
         snap_dir = self._snapshot_root / snapshot_id
         try:
+            world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
+            signal_ids = self._distinct_ids_for_workspace(self.domain_signals.raw_rows())
+            candidate_ids = self._distinct_ids_for_workspace(self.domain_candidates.raw_rows())
+            placement_ids = self._distinct_ids_for_workspace(self.domain_placements.raw_rows())
+            note_counts = self._note_counts()
             captured = self._capture_files()
             snap_dir.mkdir(parents=True, exist_ok=False)
             for key, text in captured.items():
@@ -378,7 +385,7 @@ class PersonalWorldResetService:
                     "domain_signals": len(signal_ids),
                     "domain_candidates": len(candidate_ids),
                     "domain_placements": len(placement_ids),
-                    **self._note_counts(),
+                    **note_counts,
                 },
                 files_captured=sorted(captured.keys()),
             )

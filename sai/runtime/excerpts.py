@@ -242,7 +242,7 @@ def _row_to_excerpt(row: dict[str, Any]) -> Optional[Excerpt]:
                 and isinstance(exc.quote, str) and isinstance(exc.note, str)):
             return None
         return exc
-    except Exception:
+    except (TypeError, AttributeError):
         return None
 
 

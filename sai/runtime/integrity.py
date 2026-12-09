@@ -79,7 +79,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[RunIntegrityRecord]:
             schema_version=str(row.get("schema_version") or "1"),
             transcript_persisted=None if row.get("transcript_persisted") is None else bool(row["transcript_persisted"]),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

@@ -8,12 +8,14 @@ behind an unfinished cognition job.
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Callable, Iterable
 
 from sai.attachments.models import EXPIRED, LIVE, REFERENCED, UPLOADED, AttachmentLimits, AttachmentRecord, now_iso, parse_iso
 from sai.attachments.store import AttachmentStore
 
+_log = logging.getLogger(__name__)
 Protector = Callable[[AttachmentRecord], bool]
 #: Returns the (blob sha256, snapshot version) pairs something durable still needs.
 SnapshotProtector = Callable[[], Iterable[tuple[str, str]]]
@@ -78,7 +80,8 @@ class Lifecycle:
         for protector in self.snapshot_protectors:
             try:
                 keys |= {(sha, version_tag(version)) for sha, version in protector() if sha and version}
-            except Exception:
+            except Exception as exc:
+                _log.warning("snapshot protector failed, keeping every snapshot (%s)", type(exc).__name__)
                 return {("*", "*")}
         return keys
 

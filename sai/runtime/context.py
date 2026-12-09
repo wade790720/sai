@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -34,6 +35,7 @@ from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.session import ConversationSession
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
+_log = logging.getLogger(__name__)
 
 DEFAULT_SYSTEM = (
     "You are Sai, the cognitive operating system for this Workspace. "
@@ -360,8 +362,8 @@ class ContextAssembler:
                             kind.value if hasattr(kind, "value") else str(kind) if kind else None
                         )
                         metadata_by_source[source.id] = getattr(source, "metadata", None)
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("citation catalog has no source details (%s)", type(exc).__name__)
         return build_citation_catalog(
             items,
             uri_by_source=uri_by_source,

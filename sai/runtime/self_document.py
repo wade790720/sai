@@ -84,7 +84,7 @@ def _row_to_narrative(row: dict[str, Any]) -> Optional[SelfNarrative]:
             created_at=str(row.get("created_at") or ""),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 

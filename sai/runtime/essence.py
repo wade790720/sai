@@ -740,8 +740,8 @@ def _field(segment: Any, name: str) -> Any:
     return segment.get(name) if isinstance(segment, dict) else getattr(segment, name, None)
 
 
-def _full_text(core: Any, source_id: str) -> str:
-    """The source's segments with their headings, which Library._text leaves out."""
+def _full_text(core: Any, source_id: str) -> Optional[str]:
+    """The source's segments with their headings, which Library._text leaves out. None when it could not be read."""
     library = getattr(core, "library", None)
     knowledge = getattr(core, "knowledge", None)
     try:
@@ -759,8 +759,9 @@ def _full_text(core: Any, source_id: str) -> str:
             if text and text != heading:
                 parts.append(text)
         return "\n\n".join(parts) or (library._text(source_id) if hasattr(library, "_text") else "") or ""
-    except Exception:
-        return ""
+    except Exception as exc:
+        _log.warning("source text for %s not read (%s)", source_id, type(exc).__name__)
+        return None
 
 
 def region_members(library: Any, region_id: str) -> list[str]:
@@ -794,17 +795,17 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
 
     name = library.region_index().names.get(region_id, "") if library is not None and region_id and not has_ids else ""
     sources: list[dict[str, Any]] = []
+    not_read: list[dict[str, str]] = []
     for sid in wanted:
         if library is None or library.page(sid) is None:
             continue
         page = library.page(sid)
         full = _full_text(core, sid)
-        sources.append({
-            "id": sid,
-            "title": str(page.get("title") or sid),
-            "text": full,
-            "chars_total": len(full),
-        })
+        source = {"id": sid, "title": str(page.get("title") or sid)}
+        if full is None:
+            not_read.append(_unread(source, "not_read"))
+            continue
+        sources.append({**source, "text": full, "chars_total": len(full)})
     router = getattr(core, "router", None)
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question, body.get("language"), region_name=name)
@@ -817,6 +818,9 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     result.setdefault("chars_read", 0)
     result.setdefault("unread", [])
     result.setdefault("calls", 0)
+    if not_read:
+        result["unread"] = not_read + list(result["unread"])
+        result["partial"] = True
     if result.get("ok") and library is not None:
         locate_quotes(library, result)
     if result.get("ok"):

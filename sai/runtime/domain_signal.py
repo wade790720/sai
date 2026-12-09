@@ -86,7 +86,7 @@ def _row_to_signal(row: dict[str, Any]) -> Optional[DomainSignal]:
             independence_keys=list(row.get("independence_keys") or []),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

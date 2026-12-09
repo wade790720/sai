@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Optional, Union
 
 import yaml
+from pydantic import ValidationError
 
 from sai.knowledge.ingestion.models import SourceSegment
 from sai.knowledge.ingestion.pipeline import default_staging_root
@@ -308,7 +309,7 @@ class WorkspaceKnowledgeStore:
                     for row in rows:
                         try:
                             seg = SourceSegment.model_validate(row)
-                        except Exception:
+                        except ValidationError:
                             continue
                         segments.setdefault(
                             (scope_id, bundle.id, seg.source_ref), []

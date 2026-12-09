@@ -218,7 +218,7 @@ def _row_to(cls: Any, check: Callable[[Any], bool], row: dict[str, Any]) -> Any:
                 and _valid_date(rec.date) and _int(rec.revision) and check(rec)):
             return None
         return rec
-    except Exception:
+    except (TypeError, AttributeError):
         return None
 
 

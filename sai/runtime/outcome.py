@@ -91,7 +91,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[OutcomeRecord]:
             origin=str(row.get("origin") or ORIGIN_RUN),  # rows before ADR-065 are RUN outcomes
             review_id=row.get("review_id") or None,
         )
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 

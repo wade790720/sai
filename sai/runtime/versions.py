@@ -138,8 +138,8 @@ def ensure_today_snapshot(core: Any) -> None:
             _append(file, {"id": "snap." + today, "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
                            "date": today, "domains": domains, "links": links,
                            "at": _now().isoformat(timespec="seconds")})
-    except Exception:
-        return
+    except Exception as exc:
+        _log.warning("world snapshot not written to %s (%s)", file, type(exc).__name__)
 
 
 def history(core: Any, since: str = "") -> list[dict[str, Any]]:
