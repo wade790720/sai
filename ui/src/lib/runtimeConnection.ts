@@ -18,20 +18,6 @@ export type RuntimeReachability = {
   lastFailureAt: number | null
 }
 
-const PROCESS_LABEL: Record<ProcessState, string> = {
-  RUNNING: '程序執行中',
-  STOPPED: '程序已停止',
-  UNKNOWN: '無法確認程序狀態',
-}
-
-const CONNECTION_LABEL: Record<ConnectionState, string> = {
-  CONNECTED: '已連線',
-  DEGRADED: '連線不穩定',
-  DISCONNECTED: '無法連線',
-  UNKNOWN: '尚未確認連線',
-  RECONNECTING: '正在重新連線…',
-}
-
 const RECENT_MS = 60_000
 
 let snapshot: RuntimeReachability = {
@@ -42,32 +28,13 @@ let snapshot: RuntimeReachability = {
 }
 
 let consecutiveFailures = 0
-const listeners = new Set<() => void>()
-
-function emit() {
-  for (const fn of listeners) fn()
-}
 
 function setSnapshot(partial: Partial<RuntimeReachability>) {
   snapshot = { ...snapshot, ...partial }
-  emit()
 }
 
 export function getRuntimeReachability(): RuntimeReachability {
   return snapshot
-}
-
-export function subscribeRuntimeReachability(fn: () => void): () => void {
-  listeners.add(fn)
-  return () => listeners.delete(fn)
-}
-
-export function processLabel(state: ProcessState = snapshot.process): string {
-  return PROCESS_LABEL[state]
-}
-
-export function connectionLabel(state: ConnectionState = snapshot.connection): string {
-  return CONNECTION_LABEL[state]
 }
 
 export function connectionErrorMessage(
@@ -83,20 +50,6 @@ export function connectionErrorMessage(
     return 'Sai 正在執行，但這個頁面連不上它。請重新整理頁面。'
   }
   return '連不上 Sai。請確認 Sai 已啟動，再試一次。'
-}
-
-export function setProcessState(process: ProcessState) {
-  setSnapshot({ process })
-}
-
-export function noteProcessFromDevStatus(runtimeUp: boolean | null) {
-  if (runtimeUp === null) setProcessState('UNKNOWN')
-  else setProcessState(runtimeUp ? 'RUNNING' : 'STOPPED')
-}
-
-export function beginReconnect() {
-  consecutiveFailures = 0
-  setSnapshot({ connection: 'RECONNECTING' })
 }
 
 export function noteRuntimeReachable() {
@@ -125,33 +78,4 @@ export function noteRuntimeUnreachable() {
   }
 
   setSnapshot({ connection, lastFailureAt: now })
-}
-
-export function deriveConnectionState(input: {
-  consecutiveFailures: number
-  lastSuccessAt: number | null
-  now: number
-  reconnecting?: boolean
-}): ConnectionState {
-  if (input.reconnecting) {
-    return input.consecutiveFailures >= 2 ? 'DISCONNECTED' : 'RECONNECTING'
-  }
-  const recentOk =
-    input.lastSuccessAt != null && input.now - input.lastSuccessAt < RECENT_MS
-  if (input.consecutiveFailures === 0 && input.lastSuccessAt != null) return 'CONNECTED'
-  if (input.consecutiveFailures === 0) return 'UNKNOWN'
-  if (recentOk && input.consecutiveFailures < 3) return 'DEGRADED'
-  if (input.consecutiveFailures >= 2 || input.lastSuccessAt == null) return 'DISCONNECTED'
-  return 'DEGRADED'
-}
-
-export function resetRuntimeReachabilityForTests() {
-  consecutiveFailures = 0
-  snapshot = {
-    process: 'UNKNOWN',
-    connection: 'UNKNOWN',
-    lastSuccessAt: null,
-    lastFailureAt: null,
-  }
-  emit()
 }

@@ -378,10 +378,6 @@ def answer_ok(phase: str, text: Any) -> bool:
     return _pairs_shape_ok(data)
 
 
-def _numbers_agree(a: str, b: str) -> bool:
-    return numbers.values_equal(a, b)
-
-
 def _concepts_fit(keep: dict[str, Any], other: dict[str, Any]) -> bool:
     """other may join keep's group only when the name spans are equal and the definition spans are equal,
     each compared on its own (or each empty on both sides). Tier 2 / week 3 and Tier 3 / week 2 never merge."""

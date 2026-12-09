@@ -92,9 +92,6 @@ describe('buildKnowledgeIndex', () => {
       },
     })
     expect(ix.relationsOf.get('a')!.map((r) => r.id)).toEqual(['rel'])
-    expect(ix.claim.size).toBe(0)
-    expect(ix.claimsOf.size).toBe(0)
-    expect(ix.looseClaims).toEqual([])
     expect(ix.evidenceOf.has('cl')).toBe(false)
     expect(ix.evidenceOf.get('b')!.map((e) => e.id)).toEqual(['ev2'])
     expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 2, claims: 0, evidence: 1 })

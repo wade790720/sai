@@ -21,7 +21,6 @@ from sai.models.secrets import get_api_key, redact
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-5.6-terra"
 DEFAULT_HEALTH_MODEL = "gpt-5.6-luna"
-DEFAULT_HIGH_MODEL = "gpt-5.6-sol"
 SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 

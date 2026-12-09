@@ -342,10 +342,6 @@ class ContextAssembler:
             lines.append(f"[{item.category}]{tag} {item.title}: {item.content}")
         return "\n".join(lines)
 
-    def _format_knowledge(self, items: list[RetrievedKnowledgeItem]) -> str:
-        catalog = self._catalog_for(items)
-        return format_knowledge_for_prompt(catalog)
-
     def _catalog_for(self, items: list[RetrievedKnowledgeItem], start: int = 1) -> list[dict]:
         uri_by_source: dict[str, Optional[str]] = {}
         kind_by_source: dict[str, Optional[str]] = {}

@@ -258,7 +258,7 @@ def char_budget_for(context_window: Optional[int]) -> int:
 
 def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
     """The budget counts title and excerpt only; the `[TYPE | title]` wrapper and
-    separators _format_knowledge() adds are not counted (FOUNDATION-CORR-001 §8).
+    separators format_knowledge_for_prompt() adds are not counted (FOUNDATION-CORR-001 §8).
     len(title) + len(result) <= remaining_budget holds even below the marker length.
     """
     available = max(0, remaining_budget - len(title))

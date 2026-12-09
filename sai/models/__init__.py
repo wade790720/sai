@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from sai.models.schema import (
     CONFIGURATION_ERRORS,
-    FALLBACKABLE_ERRORS,
     NO_FALLBACK_ERRORS,
     TRANSIENT_ERRORS,
     Capability,
@@ -29,7 +28,6 @@ __all__ = [
     "CAPABILITY_ROUTES",
     "CONFIGURATION_ERRORS",
     "Capability",
-    "FALLBACKABLE_ERRORS",
     "HermesProvider",
     "ModelProvider",
     "ModelRequest",

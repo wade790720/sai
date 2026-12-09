@@ -507,7 +507,7 @@ class _Writer:
             elif isinstance(key, str) and not _CJK.search(key) and key.lower() not in _NUMBER_KEYS:
                 continue
             if len(text) <= SHORT and "\n" not in text:
-                (run if body else head).append(text if body else (value, text))  # type: ignore[arg-type]
+                (run if body else head).append(text if body else (value, text))
             else:
                 end_run()
                 body += text.split("\n")

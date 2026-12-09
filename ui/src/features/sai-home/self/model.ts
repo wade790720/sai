@@ -3,8 +3,6 @@ import type { SelfDocItem } from '../../../lib/runtimeApi'
 /** Where the orbit sends the person: one section, or every section's guesses ("推測"). */
 export type SelfTarget = { category?: string; guesses?: boolean; review?: boolean }
 
-export const sectionId = (category: string) => `self-${category}`
-
 /** The orbit's memory item ids: m-PROFILE … m-LANGUAGE, and memory-guesses. Anything else: null. */
 export function targetForOrbitItem(id: string): SelfTarget | null {
   if (id === 'memory-guesses') return { guesses: true }

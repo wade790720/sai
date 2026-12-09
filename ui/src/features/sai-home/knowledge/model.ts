@@ -13,7 +13,6 @@ export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
 export interface KSource { id: string; label: string }
 /** `revision`: what a rename must name (KNOWLEDGE-GOV-001). `placements`: its active placements on the graph, which a move detaches (KNOWLEDGE-NODE-EDIT). */
 export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[] }
-export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; conceptIds: string[]; sources: KSource[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
 /** `status` is the relation's own epistemic status (HYPOTHESIZED when growth wrote it); `notes` is its stated basis. */
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle; status: string; notes: string; sources: KSource[] }
@@ -33,16 +32,12 @@ export interface KnowledgeIndex {
   domains: KDomain[]
   domain: Map<string, KDomain>
   concept: Map<string, KConcept>
-  claim: Map<string, KClaim>
   evidence: Map<string, KEvidence>
   relations: KRelation[]
   domainOf: Map<string, string>
-  claimsOf: Map<string, KClaim[]>
   /** By target: a concept, a claim or a relation id. */
   evidenceOf: Map<string, KEvidence[]>
   relationsOf: Map<string, KRelation[]>
-  /** Claims no relation ties to a concept on this map. Drawn with Unplaced. */
-  looseClaims: KClaim[]
   highlightsOf: Map<string, Excerpt[]>
   /** No concept, or a concept that is not on this map. */
   unfiled: Excerpt[]
@@ -123,9 +118,6 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
 
   const relations: KRelation[] = []
   const relationsOf = new Map<string, KRelation[]>()
-  const claim = new Map<string, KClaim>()
-  const claimsOf = new Map<string, KClaim[]>()
-  const looseClaims: KClaim[] = []
   for (const c of rows) {
     if (c.kind !== 'RELATION') continue
     const pay = rec(c.payload)
@@ -161,7 +153,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     else unfiled.push(h)
   }
 
-  if (unplaced.concepts.length || looseClaims.length) domain.set(UNPLACED, unplaced)
+  if (unplaced.concepts.length) domain.set(UNPLACED, unplaced)
   const domains = [...domain.values()].sort((a, b) => Number(!!a.unplaced) - Number(!!b.unplaced) || b.concepts.length - a.concepts.length)
 
   const memo = new Map<string, Counts>()
@@ -170,12 +162,10 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     if (hit) return hit
     const cs = domain.get(domId)?.concepts ?? []
     const ids = new Set(cs.map((c) => c.id))
-    const claims = new Set(cs.flatMap((c) => claimsOf.get(c.id) ?? []))
-    if (domId === UNPLACED) looseClaims.forEach((c) => claims.add(c))
     const out: Counts = {
       concepts: cs.length,
-      claims: claims.size,
-      evidence: [...cs.map((c) => c.id), ...[...claims].map((c) => c.id)].reduce((n, id) => n + (evidenceOf.get(id)?.length ?? 0), 0),
+      claims: 0,
+      evidence: cs.map((c) => c.id).reduce((n, id) => n + (evidenceOf.get(id)?.length ?? 0), 0),
       relations: relations.filter((r) => ids.has(r.from) && ids.has(r.to)).length,
       highlights: cs.reduce((n, c) => n + (highlightsOf.get(c.id)?.length ?? 0), 0),
     }
@@ -184,11 +174,11 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
   }
 
   return {
-    domains, domain, concept, claim, evidence, relations, domainOf, claimsOf, evidenceOf, relationsOf, looseClaims, highlightsOf, unfiled, counts,
+    domains, domain, concept, evidence, relations, domainOf, evidenceOf, relationsOf, highlightsOf, unfiled, counts,
     totals: {
       concepts: concept.size,
       confirmed: [...concept.values()].filter((c) => c.lifecycle === 'CONFIRMED').length,
-      claims: claim.size,
+      claims: 0,
       evidence: evidence.size,
       relations: relations.length,
       domains: domains.filter((d) => !d.unplaced).length,

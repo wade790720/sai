@@ -1,0 +1,26 @@
+tool	name	path	status	reason
+knip	vite.e2e.config.mts	ui/e2e/vite.e2e.config.mts	還在	ui/e2e/serve.mjs 以 --config 傳給 vite，knip 看不到命令列參數
+knip	check-contextual-hud.mjs	ui/scripts/check-contextual-hud.mjs	還在	手動跑仍通過（162 個斷言），也測到 runtimeTrace 與 useRuntimeCircuit；沒有接進 package.json 或 CI，要接上或刪掉由 Owner 決定
+knip	check-presence-label.mjs	ui/scripts/check-presence-label.mjs	已修	本工單刪除：沒有任何指令或 CI 執行它，手動跑已經失敗（4 !== 3），只測 presenceLabel.ts
+knip	motion.ts	ui/src/design/motion.ts	已修	本工單刪除：沒有任何 import，只在 ui/UI_IMPLEMENTATION.md 的檔案清單出現，那一行一起刪
+knip	presenceLabel.ts	ui/src/features/home/presenceLabel.ts	已修	本工單刪除：只有 check-presence-label.mjs 讀它
+knip	hudPresentation.ts	ui/src/features/runtime/hudPresentation.ts	還在	check-contextual-hud.mjs 還在用，見上一列
+knip	moduleRegistry.ts	ui/src/features/runtime/moduleRegistry.ts	已修	本工單刪除：全 repo 程式和設定都沒有引用
+knip	engine.d.ts	ui/src/features/v84/replica/engine.d.ts	還在	engine.js 的型別宣告，TypeScript 依檔名自動套用，import './engine' 的檔案都靠它
+knip	vite.fixtures.config.mts	ui/vite.fixtures.config.mts	還在	.claude/launch.json 以 --config 傳給 vite
+knip	hast	ui/src/features/docs/headingIds.ts	還在	只有 import type，型別來自間接安裝的 @types/hast；要不要列進 package.json 不在本工單範圍，記在 followups
+knip	fc-match	ui/playwright.config.ts	還在	系統的 fontconfig 指令，不是 npm 套件
+knip	RADIUS_STEPS	ui/src/components/layout/index.ts	已修	本工單刪除 index.ts 這一行轉出；layout 內的檔案直接從 ./space 匯入
+knip	SPACE_STEPS	ui/src/components/layout/index.ts	已修	同上
+knip	radiusVar	ui/src/components/layout/index.ts	已修	同上
+knip	spaceVar	ui/src/components/layout/index.ts	已修	同上
+knip	Radius	ui/src/components/layout/index.ts	已修	同上
+knip	Space	ui/src/components/layout/index.ts	已修	同上
+knip	imagesWithoutRoute	ui/src/features/home/attachments/model.ts	還在	npm run check:attachments（ui/scripts/check-attachments.mjs）呼叫它
+knip	groupReviewCandidates	ui/src/features/knowledge-universe/candidateReview.ts	還在	npm run check:review-ux（ui/scripts/check-review-ux.mjs）呼叫它
+knip	summaryTokens	ui/src/features/runtime/runtimeTrace.ts	還在	hudPresentation.ts 用它，見 check-contextual-hud.mjs
+knip	deriveConnectionState	ui/src/lib/runtimeConnection.ts	已修	本工單刪除；它是 noteRuntimeUnreachable 已經走樣的複本，唯一的「使用」是 tests/test_runtime_settings_002_3.py 檢查原始碼裡有這個字，那一行一起刪
+knip	resetRuntimeReachabilityForTests	ui/src/lib/runtimeConnection.ts	已修	本工單刪除；同上，只有原始碼字串檢查
+knip	SelectOption	ui/src/components/Select.tsx	還在	共用元件 Select 對外的型別，從 Listbox 轉出；元件規則要求畫面只用 ui/src/components 的控制項
+vulture	yt_dlp	sai/connectors/youtube/transcript.py	還在	available() 用 import 檢查 yt-dlp 有沒有裝，import 本身就是用途
+vulture	audit_log_dir	sai/runtime/world_reset.py	已修	本工單刪除這個參數；全 repo 沒有任何呼叫端傳入它

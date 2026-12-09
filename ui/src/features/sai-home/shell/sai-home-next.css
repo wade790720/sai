@@ -57,7 +57,6 @@
 .sn-composer .c-foot { text-align: center; font-size: var(--sai-fs-11-5); color: var(--sai-text-2); margin-top: var(--sai-space-8); }
 .sn-summon { all: unset; cursor: pointer; position: absolute; z-index: 15; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: var(--sai-fs-12); color: var(--sai-text-2); background: rgb(var(--sai-night-1-rgb) / 0.6); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-pill); padding: var(--sai-space-7) var(--sai-space-14); }
 
-.sn-orbit { position: absolute; inset: 0; animation: sn-fade 600ms ease both; }
 @keyframes sn-fade { from { opacity: 0; } }
 .sn-vp { position: absolute; inset: 0; cursor: grab; touch-action: none; background-image: radial-gradient(circle, rgb(var(--sai-white-rgb) / 0.05) 1px, transparent 1.2px); }
 .sn-vp:active { cursor: grabbing; }
@@ -69,9 +68,6 @@
 .sn-tick { stroke: rgb(var(--sai-white-rgb) / 0.07); stroke-width: 1; }
 .sn-tick.major { stroke: rgb(var(--sai-sem-cognition-soft-rgb) / 0.28); stroke-width: 1.4; }
 .sn-inner-dash { fill: none; stroke: rgb(var(--sai-sem-cognition-soft-rgb) / 0.18); stroke-width: 1; stroke-dasharray: 1 7; }
-.sn-spin { transform-box: view-box; transform-origin: 0 0; }
-.sn-orbit.is-flowing .sn-spin { animation: sn-rot 9s linear infinite reverse; }
-@keyframes sn-rot { to { transform: rotate(360deg); } }
 .sn-core-ring { fill: none; stroke: var(--sai-accent); stroke-opacity: 0.45; stroke-width: 1.4; filter: drop-shadow(0 0 6px rgb(var(--sai-accent-rgb) / 0.5)); transition: stroke-opacity 300ms ease; }
 .sn-core-ring.on { stroke: var(--sai-sem-cognition); stroke-opacity: 0.9; filter: drop-shadow(0 0 10px rgb(var(--sai-sem-cognition-rgb) / 0.7)); }
 
@@ -218,14 +214,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sn-orbit, .sn-node .pop, .sn-activity li { animation: none; }
-  .sn-orbit.is-flowing .sn-spin, .sn-edges.flowing .sn-edge, .sn-composer .c-orb.busy, .sn-panel .p-state i { animation: none !important; }
+  .sn-node .pop, .sn-activity li { animation: none; }
+  .sn-edges.flowing .sn-edge, .sn-composer .c-orb.busy, .sn-panel .p-state i { animation: none !important; }
   .sn-pulse { display: none; }
   .sn-world.animating, .sn-composer, .sn-panel, .sn-insp, .sn-activity, .sn-dock button span { transition: none; }
 }
 
-.sn-root.leaving .sn-orbit { transform-origin: var(--lx) var(--ly); animation: sn-leave 420ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards; pointer-events: none; }
-@keyframes sn-leave { to { transform: scale(2.4); opacity: 0; } }
 .sn-root.leaving .sn-composer { opacity: 0; transition: opacity 200ms ease; }
 
 /* HOME-CHAT-STAY: the answer card sits on the right so the left inspector and Recent activity stay clear. */

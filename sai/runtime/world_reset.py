@@ -167,7 +167,6 @@ class PersonalWorldResetService:
         growth_events: Optional[Any] = None,
         knowledge: Optional[Any] = None,
         snapshot_dir: Optional[Path] = None,
-        audit_log_dir: Optional[Path] = None,
         worker: Optional[Any] = None,
         extra_files: Optional[dict[str, Path]] = None,
         about_you: Optional[AboutYouRepository] = None,

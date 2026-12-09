@@ -23,12 +23,3 @@ export function readTheme(): Theme {
   }
   return cached
 }
-
-export function writeTheme(theme: Theme) {
-  cached = theme
-  try {
-    localStorage.setItem(KEY, theme)
-  } catch {
-    /* private window: the theme resets next visit */
-  }
-}

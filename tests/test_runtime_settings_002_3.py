@@ -1,7 +1,8 @@
 """RUNTIME-SETTINGS-002.3: Runtime process vs connection clarity.
 
-No paid calls. Pins human labels and that provider health stays separate
-from browser→runtime connection semantics.
+No paid calls. Pins the chat's unreachable copy, the connection updates in
+fetchJson, and that provider health stays separate from browser→runtime
+connection semantics.
 """
 
 from __future__ import annotations
@@ -17,18 +18,6 @@ LOCALES = UI / "locales"
 
 def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
-
-
-def test_process_and_connection_labels():
-    mod = _read(LIB / "runtimeConnection.ts")
-    assert "程序執行中" in mod
-    assert "程序已停止" in mod
-    assert "無法確認程序狀態" in mod
-    assert "已連線" in mod
-    assert "連線不穩定" in mod
-    assert "無法連線" in mod
-    assert "尚未確認連線" in mod
-    assert "正在重新連線" in mod
 
 
 def test_chat_copy_aligned():
@@ -60,8 +49,6 @@ def test_provider_health_vocabulary_untouched():
     assert "程序執行中" not in lang
 
 
-def test_derive_connection_state_helpers_exist():
+def test_connection_error_message_exists():
     mod = _read(LIB / "runtimeConnection.ts")
-    assert "deriveConnectionState" in mod
     assert "connectionErrorMessage" in mod
-    assert "resetRuntimeReachabilityForTests" in mod

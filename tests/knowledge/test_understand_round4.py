@@ -71,7 +71,7 @@ def test_an_explicit_empty_part_is_a_valid_answer(tmp_path):
                                  ("every twelve hours", "every twenty-four hours"), ("30%", "百分之四十"),
                                  ("1,000 g", "1.000 g")])
 def test_different_numbers_never_agree(a, b):
-    assert understand._numbers_agree(a, b) is False
+    assert numbers.values_equal(a, b) is False
 
 
 @pytest.mark.parametrize("a,b", [("老苔每十二小時餵一次。", "老苔每二十四小時餵一次。"),

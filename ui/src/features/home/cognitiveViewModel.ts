@@ -102,24 +102,3 @@ export function toCognitiveRunView(
     developmentFallback: summary.development_fallback === true,
   }
 }
-
-export interface CognitiveHomeView {
-  workspaceId: string
-  runtimeState: string
-  pendingProposals: number
-  recentLearning: number
-  attentionCount: number
-  activeThreadId?: string
-}
-
-export function toCognitiveHomeView(home: Record<string, unknown>): CognitiveHomeView {
-  const num = (v: unknown) => (typeof v === 'number' ? v : 0)
-  return {
-    workspaceId: asString(home.workspace_id) ?? '',
-    runtimeState: asString(home.runtime_state) ?? 'IDLE',
-    pendingProposals: num(home.pending_proposals),
-    recentLearning: num(home.recent_learning),
-    attentionCount: num(home.attention_count),
-    activeThreadId: asString(home.active_thread_id),
-  }
-}

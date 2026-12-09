@@ -1,0 +1,9 @@
+src/components/Toast.tsx:95:32: warning react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'sync' help: Either include it or remove the dependency array.
+src/components/Listbox.tsx:83:71: warning react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'close', and 'inside' help: Either include it or remove the dependency array.
+src/features/home/useConversation.ts:181:9: warning react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'reveal' help: Either include it or remove the dependency array.
+src/features/home/useConversation.ts:256:5: warning react-hooks(exhaustive-deps): React Hook useCallback has a missing dependency: 'reveal' help: Either include it or remove the dependency array.
+src/features/home/useConversation.ts:381:7: warning react-hooks(exhaustive-deps): React Hook useCallback has a missing dependency: 'reveal' help: Either include it or remove the dependency array.
+src/features/home/useConversation.ts:414:5: warning react-hooks(exhaustive-deps): React Hook useCallback has a missing dependency: 'reveal' help: Either include it or remove the dependency array.
+src/features/home/useConversation.ts:450:9: warning react-hooks(exhaustive-deps): React Hook useCallback has a missing dependency: 'reveal' help: Either include it or remove the dependency array.
+src/features/v84/library/ReorgScreen.tsx:55:10: warning react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'job' help: Either include it or remove the dependency array.
+src/features/v84/SaiWorkspace.tsx:594:17: warning react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'onThread', and 'onGo' help: Either include it or remove the dependency array.

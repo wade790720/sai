@@ -76,7 +76,6 @@ MAX_DOMAIN_SCAN = 500
 #: ADR-126 point 11: at most this many active regions in a Workspace. Formation and the accepted
 #: placement suggestion (library_reorg) both stop here.
 MAX_DOMAINS = 8
-NEEDS_SHELF_REASON = "needs a shelf: no close domain, and the domain limit is reached"
 #: LIB-GROWTH-DOMAIN-CANDIDATES-001: re-exported for tests and library_reorg.
 CANDIDATE_KIND = GROWTH_CANDIDATE_KIND
 CANDIDATE_STATUS_OPEN = _SIGNAL_OPEN
@@ -511,5 +510,4 @@ __all__ = [
     "CANDIDATE_KIND",
     "CANDIDATE_STATUS_OPEN",
     "CANDIDATE_STATUS_NEEDS_SHELF",
-    "NEEDS_SHELF_REASON",
 ]

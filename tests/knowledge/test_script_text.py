@@ -17,7 +17,7 @@ from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasStore
 from sai.runtime.refine_structure import has_clear_structure, structure_counts
 from tests.knowledge.test_intake_collection import WS, build, by_path, http, page, post, put
 from tests.knowledge.test_archive_export import _region
-from tests.knowledge.test_auto_growth import drain, server, states, turn_on  # noqa: F401
+from tests.knowledge.test_auto_growth import drain, server, states, turn_on
 
 SHELL = "<html><head><title>燈塔筆記</title></head><body><h1>燈塔筆記</h1><p>這一頁的章節由程式畫出來。</p>%s</body></html>"
 
@@ -250,7 +250,7 @@ def old_reader_import(base, monkeypatch) -> str:
     return cid
 
 
-def test_reread_updates_an_active_source_in_place(server, monkeypatch):  # noqa: F811
+def test_reread_updates_an_active_source_in_place(server, monkeypatch):
     core, base, router = server
     cid = old_reader_import(base, monkeypatch)
     _status, body = post(base, f"/v1/collections/{cid}/release", {})
@@ -293,7 +293,7 @@ def test_reread_updates_an_active_source_in_place(server, monkeypatch):  # noqa:
 
 
 @pytest.mark.parametrize("released", [False, True])
-def test_a_reread_file_moved_to_personal_leaves_with_every_version(server, monkeypatch, released):  # noqa: F811
+def test_a_reread_file_moved_to_personal_leaves_with_every_version(server, monkeypatch, released):
     core, base, _router = server
     cid = old_reader_import(base, monkeypatch)
     _status, body = post(base, f"/v1/collections/{cid}/release", {})
@@ -308,7 +308,7 @@ def test_a_reread_file_moved_to_personal_leaves_with_every_version(server, monke
     assert gone <= core.library.withdrawn_ids(core.workspace_id)
 
 
-def test_releases_at_the_same_time_end_with_the_new_text_active(server, monkeypatch):  # noqa: F811
+def test_releases_at_the_same_time_end_with_the_new_text_active(server, monkeypatch):
     core, base, _router = server
     cid = old_reader_import(base, monkeypatch)
     _status, body = post(base, f"/v1/collections/{cid}/release", {})

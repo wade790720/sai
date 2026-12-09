@@ -309,10 +309,6 @@ export function worldUnchanged(c: WorldChanges): boolean {
   return [c.knowledge, c.selfItems, c.signals, c.domains, c.placements].every((n) => n === 0)
 }
 
-export function traceBusy(t: RuntimeTrace): boolean {
-  return t.answer === 'running' || t.background === 'queued' || t.background === 'running'
-}
-
 export type SummaryToken =
   | { key: 'personal' | 'knowledge' | 'sources' | 'addedKnowledge' | 'read'; n: number }
   | { key: 'readTitleOnly' | 'readFailed' }

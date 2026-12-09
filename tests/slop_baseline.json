@@ -66,8 +66,6 @@
   "silent_except scripts/eval_claims_links_retrieval.py": 1,
   "silent_except tests/test_runtime_chat_003b.py": 1,
   "silent_except tests/test_runtime_shutdown_token_001.py": 1,
-  "suppression sai/connectors/web/script_data.py": 1,
-  "suppression tests/knowledge/test_script_text.py": 4,
   "suppression ui/src/components/Toast.tsx": 1,
   "suppression ui/src/features/home/attachments/model.ts": 1,
   "suppression ui/src/features/sai-home/highlight/HighlightStore.tsx": 2

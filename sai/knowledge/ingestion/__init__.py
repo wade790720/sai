@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from sai.knowledge.ingestion.extract import ExtractionProvider
 from sai.knowledge.ingestion.models import (
     IngestionRequest,
     IngestionRun,
@@ -13,7 +12,6 @@ from sai.knowledge.ingestion.models import (
 from sai.knowledge.ingestion.pipeline import IngestionError, run_ingestion
 
 __all__ = [
-    "ExtractionProvider",
     "IngestionError",
     "IngestionRequest",
     "IngestionRun",

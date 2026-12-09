@@ -21,7 +21,6 @@
 
 ```
 src/design/tokens.css
-src/design/motion.ts
 src/features/cognitive-map/
   CognitiveMap.tsx
   CognitiveEdge.tsx

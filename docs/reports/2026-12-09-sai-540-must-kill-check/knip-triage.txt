@@ -1,0 +1,194 @@
+## Unused files (9)
+FILE	ui/e2e/vite.e2e.config.mts	refs=1
+		ui/e2e/serve.mjs:25:const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort', ...(env.E2E_VITE_MODE ? ['--mode', env.E2E_VITE_MODE] : [])], {
+FILE	ui/scripts/check-contextual-hud.mjs	refs=0
+FILE	ui/scripts/check-presence-label.mjs	refs=0
+FILE	ui/src/design/motion.ts	refs=1
+		ui/UI_IMPLEMENTATION.md:24:src/design/motion.ts
+FILE	ui/src/features/home/presenceLabel.ts	refs=1
+		ui/scripts/check-presence-label.mjs:5:const src = fs.readFileSync(new URL('../src/features/home/presenceLabel.ts', import.meta.url), 'utf8')
+FILE	ui/src/features/runtime/hudPresentation.ts	refs=1
+		ui/scripts/check-contextual-hud.mjs:22:const presentation = moduleFrom('features/runtime/hudPresentation.ts', { './runtimeTrace': projector })
+FILE	ui/src/features/runtime/moduleRegistry.ts	refs=0
+FILE	ui/src/features/v84/replica/engine.d.ts	refs=0
+FILE	ui/vite.fixtures.config.mts	refs=1
+		.claude/launch.json:41:        "python scripts/ui_fixtures.py --scenario empty --root %CD%\\.sai-fixtures\\empty && set SAI_AUTOSTART=isolated&& set SAI_DATA_VOLUMES=1&& set SAI_ROOT=%CD%\\.sai-fixtures\\empty&& set SAI_RUNTIME_PORT=8811&& set SAI_ALLOWED_ORIGINS=http://localhost:5221,http://127.0.0.1:5221&& set SAI_VITE_CACHE_DIR=%CD%\\.sai-fixtures\\vite-cache&& set VITE_SAI_API=http://127.0.0.1:8811&& node ui/node_modules/vite/bin/vite.js ui --config ui/vite.fixtures.config.mts --port 5221 --strictPort"
+## Unlisted dependencies (1)
+OTHER	hast  src/features/docs/headingIds.ts:1:40
+## Unlisted binaries (1)
+OTHER	fc-match  playwright.config.ts
+## Unused exports (46)
+CHECK	RADIUS_STEPS	ui/src/components/layout/index.ts	own=1	elsewhere=4
+		ui/src/components/layout/layout.test.ts:3:import { RADIUS_STEPS, SPACE_STEPS, radiusVar, spaceVar } from './space'
+		ui/src/components/layout/layout.test.ts:15:    expect(RADIUS_STEPS).toContain('round')
+		ui/src/components/layout/space.ts:9:export const RADIUS_STEPS = [
+		ui/src/components/layout/space.ts:13:export type Radius = (typeof RADIUS_STEPS)[number]
+CHECK	SPACE_STEPS	ui/src/components/layout/index.ts	own=1	elsewhere=4
+		ui/src/components/layout/layout.test.ts:3:import { RADIUS_STEPS, SPACE_STEPS, radiusVar, spaceVar } from './space'
+		ui/src/components/layout/layout.test.ts:9:    expect(SPACE_STEPS).toContain(96)
+		ui/src/components/layout/space.ts:2:export const SPACE_STEPS = [
+		ui/src/components/layout/space.ts:6:export type Space = (typeof SPACE_STEPS)[number]
+CHECK	radiusVar	ui/src/components/layout/index.ts	own=1	elsewhere=8
+		ui/src/components/layout/DialogShell.tsx:2:import { radiusVar, type Radius } from './space'
+		ui/src/components/layout/DialogShell.tsx:47:        style={{ ...style, ['--sai-dialog-radius' as string]: radiusVar(radius) }}
+		ui/src/components/layout/Panel.tsx:2:import { radiusVar, spaceVar, type Radius, type Space } from './space'
+		ui/src/components/layout/Panel.tsx:36:        ['--sai-panel-radius' as string]: radiusVar(radius),
+		ui/src/components/layout/layout.test.ts:3:import { RADIUS_STEPS, SPACE_STEPS, radiusVar, spaceVar } from './space'
+		ui/src/components/layout/layout.test.ts:13:    expect(radiusVar(14)).toBe('var(--sai-radius-14)')
+		ui/src/components/layout/layout.test.ts:14:    expect(radiusVar('pill')).toBe('var(--sai-radius-pill)')
+		ui/src/components/layout/space.ts:19:export function radiusVar(step: Radius): string {
+CHECK	spaceVar	ui/src/components/layout/index.ts	own=1	elsewhere=17
+		ui/src/components/layout/Inset.tsx:2:import { spaceVar, type Space } from './space'
+		ui/src/components/layout/Inset.tsx:9:  if (typeof pad === 'number') return spaceVar(pad)
+		ui/src/components/layout/Inset.tsx:15:    return `${spaceVar(t)} ${spaceVar(r)} ${spaceVar(b)} ${spaceVar(l)}`
+		ui/src/components/layout/Inset.tsx:17:  if (pad.y != null && pad.x != null) return `${spaceVar(pad.y)} ${spaceVar(pad.x)}`
+		ui/src/components/layout/Inset.tsx:18:  if (t != null && r != null) return `${spaceVar(t)} ${spaceVar(r)}`
+		ui/src/components/layout/Inset.tsx:19:  if (pad.x != null) return `0 ${spaceVar(pad.x)}`
+		ui/src/components/layout/Inset.tsx:20:  if (pad.y != null) return `${spaceVar(pad.y)} 0`
+		ui/src/components/layout/Inset.tsx:21:  return spaceVar(16)
+		ui/src/components/layout/Panel.tsx:2:import { radiusVar, spaceVar, type Radius, type Space } from './space'
+		ui/src/components/layout/Panel.tsx:34:        ['--sai-panel-pad' as string]: spaceVar(pad),
+		ui/src/components/layout/Panel.tsx:35:        ['--sai-panel-gap' as string]: spaceVar(gap),
+		ui/src/components/layout/Stack.tsx:2:import { spaceVar, type Space } from './space'
+		ui/src/components/layout/Stack.tsx:28:      style={{ ...style, ['--sai-stack-gap' as string]: spaceVar(gap) }}
+		ui/src/components/layout/layout.test.ts:3:import { RADIUS_STEPS, SPACE_STEPS, radiusVar, spaceVar } from './space'
+		ui/src/components/layout/layout.test.ts:7:    expect(spaceVar(12)).toBe('var(--sai-space-12)')
+		ui/src/components/layout/layout.test.ts:8:    expect(spaceVar(3)).toBe('var(--sai-space-3)')
+		ui/src/components/layout/space.ts:15:export function spaceVar(step: Space): string {
+LOCAL	VIRTUAL_BASE	ui/src/features/dev-docs/devDocsPaths.ts	own=4
+LOCAL	repoRoot	ui/src/features/dev-docs/editor.ts	own=3
+LOCAL	NODE_W	ui/src/features/dev-docs/roadmapMap.ts	own=4
+LOCAL	NODE_H	ui/src/features/dev-docs/roadmapMap.ts	own=4
+LOCAL	BANDS	ui/src/features/dev-docs/roadmapMap.ts	own=2
+LOCAL	visibleIn	ui/src/features/dev-docs/roadmapMap.ts	own=3
+LOCAL	AtlasNumberCard	ui/src/features/docs/AtlasNarrativeViews.tsx	own=4
+LOCAL	statusColor	ui/src/features/docs/components/StatusBadge.tsx	own=2
+LOCAL	MB	ui/src/features/home/attachments/model.ts	own=4
+LOCAL	LIMITS	ui/src/features/home/attachments/model.ts	own=4
+LOCAL	displayName	ui/src/features/home/attachments/model.ts	own=4
+LOCAL	familyOf	ui/src/features/home/attachments/model.ts	own=2
+CHECK	imagesWithoutRoute	ui/src/features/home/attachments/model.ts	own=1	elsewhere=1
+		ui/scripts/check-attachments.mjs:62:assert.equal(m.imagesWithoutRoute(imgs), 1)
+LOCAL	codeSpans	ui/src/features/home/citationText.ts	own=2
+DEAD	toCognitiveHomeView	ui/src/features/home/cognitiveViewModel.ts	own=1	elsewhere=0
+LOCAL	dispositionFor	ui/src/features/home/conversationOwnership.ts	own=2
+LOCAL	prefersReducedMotion	ui/src/features/home/reveal.ts	own=2
+LOCAL	needsReviewContext	ui/src/features/knowledge-universe/candidateReview.ts	own=2
+CHECK	groupReviewCandidates	ui/src/features/knowledge-universe/candidateReview.ts	own=1	elsewhere=2
+		ui/scripts/check-review-ux.mjs:14:const { candidateLabel, candidateNames, groupReviewCandidates, needsReviewContext } =
+		ui/scripts/check-review-ux.mjs:47:const groups = groupReviewCandidates(rows, false, names)
+LOCAL	worldChanged	ui/src/features/runtime/runtimeTrace.ts	own=2
+LOCAL	worldUnchanged	ui/src/features/runtime/runtimeTrace.ts	own=2
+DEAD	traceBusy	ui/src/features/runtime/runtimeTrace.ts	own=1	elsewhere=0
+CHECK	summaryTokens	ui/src/features/runtime/runtimeTrace.ts	own=1	elsewhere=3
+		ui/src/features/runtime/hudPresentation.ts:1:import { summaryTokens, type RuntimeTrace, type SummaryToken, type TraceStep } from './runtimeTrace'
+		ui/src/features/runtime/hudPresentation.ts:46:  const parts = summaryTokens(trace).filter((token) => keys.has(token.key)).map((token) => summaryText(token, t))
+		ui/src/features/runtime/hudPresentation.ts:57:  const known = summaryTokens(trace).filter((token) => ['addedKnowledge', 'worldUpdated', 'noWorldUpdate'].includes(token.key))
+LOCAL	PhaseLine	ui/src/features/sai-home/chat/ChatView.tsx	own=2
+LOCAL	MATCH_MAX	ui/src/features/sai-home/highlight/model.ts	own=3
+LOCAL	TYPE_ORDER	ui/src/features/sai-home/knowledge/model.ts	own=2
+DEAD	sectionId	ui/src/features/sai-home/self/model.ts	own=1	elsewhere=0
+DEAD	writeTheme	ui/src/features/sai-home/shell/orbitTheme.ts	own=1	elsewhere=0
+LOCAL	isHttpUrl	ui/src/features/sai-home/video/model.ts	own=2
+LOCAL	webDomain	ui/src/features/sai-home/video/model.ts	own=2
+LOCAL	jumpToClaim	ui/src/features/v84/library/TopicReview.tsx	own=2
+LOCAL	DEPTH_WEIGHTS	ui/src/features/v84/replica/starMetrics.ts	own=4
+LOCAL	activityScore	ui/src/features/v84/replica/starMetrics.ts	own=2
+LOCAL	RETRIEVAL_FALLBACK_REASONS	ui/src/lib/retrievalFallback.ts	own=3
+DEAD	subscribeRuntimeReachability	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=0
+DEAD	processLabel	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=0
+DEAD	connectionLabel	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=0
+LOCAL	setProcessState	ui/src/lib/runtimeConnection.ts	own=3
+DEAD	noteProcessFromDevStatus	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=0
+DEAD	beginReconnect	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=0
+CHECK	deriveConnectionState	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=1
+		tests/test_runtime_settings_002_3.py:65:    assert "deriveConnectionState" in mod
+CHECK	resetRuntimeReachabilityForTests	ui/src/lib/runtimeConnection.ts	own=1	elsewhere=1
+		tests/test_runtime_settings_002_3.py:67:    assert "resetRuntimeReachabilityForTests" in mod
+## Unused exported types (50)
+CHECK	Radius	ui/src/components/layout/index.ts	own=1	elsewhere=7
+		ui/src/components/layout/DialogShell.tsx:2:import { radiusVar, type Radius } from './space'
+		ui/src/components/layout/DialogShell.tsx:24:  radius?: Radius
+		ui/src/components/layout/Panel.tsx:2:import { radiusVar, spaceVar, type Radius, type Space } from './space'
+		ui/src/components/layout/Panel.tsx:11:  radius?: Radius
+		ui/src/components/layout/space.ts:8:/** Radius steps that exist as `--sai-radius-N` (plus pill / round). */
+		ui/src/components/layout/space.ts:13:export type Radius = (typeof RADIUS_STEPS)[number]
+		ui/src/components/layout/space.ts:19:export function radiusVar(step: Radius): string {
+CHECK	Space	ui/src/components/layout/index.ts	own=1	elsewhere=24
+		tests/fixtures/library_benchmark/corpus.yaml:216:      - "Space Red Dawn 7 plants 60 cm apart; closer spacing invites leaf mould."
+		tests/fixtures/library_benchmark/questions.yaml:191:      - {doc: D014, quote: Space Red Dawn 7 plants 60 cm apart}
+		tests/fixtures/support_pairs/pairs.yaml:48:     quote: "Space Red Dawn 7 plants 60 cm apart; closer spacing invites leaf mould."}
+		tests/fixtures/support_pairs/pairs.yaml:173:     quote: "Space Red Dawn 7 plants 60 cm apart; closer spacing invites leaf mould."}
+		tests/fixtures/support_pairs/pairs.yaml:227:     claim: "Space Red Dawn 7 plants 60 cm apart.",
+		tests/fixtures/support_pairs/pairs.yaml:228:     quote: "Space Red Dawn 7 plants 60 cm apart, not 50 cm."}
+		tests/fixtures/support_pairs/pairs.yaml:330:     quote: "Space Red Dawn 7 plants 60 cm apart, not 50 cm."}
+		ui/src/components/Listbox.tsx:64: * A Ctrl or Meta shortcut (Ctrl+K search, Ctrl+Space hide) closes the list: else the list, on top of
+		ui/src/components/Menu.tsx:2: * A small action menu: a trigger button and a list of items. Keyboard: Enter, Space or ArrowDown opens it and
+		ui/src/components/Select.tsx:2: * The dropdown with the shared look. Keyboard: ArrowDown, ArrowUp, Enter or Space opens the list; the arrows,
+		ui/src/components/Select.tsx:3: * Home and End move; Enter or Space picks; Escape or Tab closes. The behaviour is the code in Listbox.
+		ui/src/components/Switch.tsx:4:/** The one switch: 36x20, accent colour. Space and Enter toggle it (a native button). */
+		ui/src/components/layout/Inset.tsx:2:import { spaceVar, type Space } from './space'
+		ui/src/components/layout/Inset.tsx:6:type Pad = Space | { x?: Space; y?: Space; t?: Space; r?: Space; b?: Space; l?: Space }
+		ui/src/components/layout/Panel.tsx:2:import { radiusVar, spaceVar, type Radius, type Space } from './space'
+		ui/src/components/layout/Panel.tsx:9:  pad?: Space
+		ui/src/components/layout/Panel.tsx:10:  gap?: Space
+		ui/src/components/layout/Stack.tsx:2:import { spaceVar, type Space } from './space'
+		ui/src/components/layout/Stack.tsx:8:  gap?: Space
+		ui/src/components/layout/space.ts:6:export type Space = (typeof SPACE_STEPS)[number]
+		ui/src/components/layout/space.ts:15:export function spaceVar(step: Space): string {
+		ui/src/features/sai-home/highlight/Sticky.keyboard.test.tsx:28:/** What a browser does with a key on a focused button: Enter clicks on keydown, Space on keyup. */
+		ui/src/features/sai-home/highlight/Sticky.keyboard.test.tsx:47:it('Tab reaches every control, each has a real name, and Enter and Space press the buttons', async () => {
+		ui/src/features/v84/replica/engine.js:1068:/* Enter or Space on a button becomes a click: flushing on the key would redraw 最近造訪 and drop the focused button. */
+CHECK	SelectOption	ui/src/components/Select.tsx	own=1	elsewhere=5
+		ui/src/components/Listbox.tsx:95:export type SelectOption = {
+		ui/src/components/Listbox.tsx:111:  options: SelectOption[]
+		ui/src/components/Listbox.tsx:166:  const pick = (o: SelectOption) => {
+		ui/src/components/Listbox.tsx:206:  const row = (o: SelectOption, i: number) => (
+		ui/src/components/Listbox.tsx:224:  const runs: { group?: string; rows: [SelectOption, number][] }[] = []
+LOCAL	RoadmapStatus	ui/src/features/dev-docs/roadmapMap.ts	own=7
+LOCAL	RoadmapAcceptance	ui/src/features/dev-docs/roadmapMap.ts	own=2
+LOCAL	RoadmapLayer	ui/src/features/dev-docs/roadmapMap.ts	own=2
+LOCAL	RoadmapHorizon	ui/src/features/dev-docs/roadmapMap.ts	own=2
+LOCAL	Family	ui/src/features/home/attachments/model.ts	own=6
+LOCAL	AnswerRoute	ui/src/features/home/attachments/model.ts	own=2
+LOCAL	ChipStatus	ui/src/features/home/attachments/model.ts	own=2
+LOCAL	DeliveryState	ui/src/features/home/attachments/useAttachments.tsx	own=4
+LOCAL	ProvenanceGroupKey	ui/src/features/home/cognitiveViewModel.ts	own=2
+LOCAL	ProvenanceItem	ui/src/features/home/cognitiveViewModel.ts	own=5
+LOCAL	ProvenanceGroup	ui/src/features/home/cognitiveViewModel.ts	own=3
+LOCAL	CognitiveHomeView	ui/src/features/home/cognitiveViewModel.ts	own=2
+LOCAL	OwnershipRejection	ui/src/features/home/conversationOwnership.ts	own=2
+LOCAL	ResponseDisposition	ui/src/features/home/conversationOwnership.ts	own=3
+LOCAL	ReviewGroup	ui/src/features/knowledge-universe/candidateReview.ts	own=3
+LOCAL	StepStatus	ui/src/features/runtime/runtimeTrace.ts	own=4
+LOCAL	Lane	ui/src/features/runtime/runtimeTrace.ts	own=2
+LOCAL	TraceStep	ui/src/features/runtime/runtimeTrace.ts	own=4
+LOCAL	ModelAttempt	ui/src/features/runtime/runtimeTrace.ts	own=3
+LOCAL	AnswerStatus	ui/src/features/runtime/runtimeTrace.ts	own=3
+LOCAL	BackgroundStatus	ui/src/features/runtime/runtimeTrace.ts	own=3
+LOCAL	ContextCounts	ui/src/features/runtime/runtimeTrace.ts	own=3
+LOCAL	WorldChanges	ui/src/features/runtime/runtimeTrace.ts	own=5
+LOCAL	SummaryToken	ui/src/features/runtime/runtimeTrace.ts	own=3
+LOCAL	RuntimeCircuitState	ui/src/features/runtime/useRuntimeCircuit.ts	own=2
+LOCAL	MixKind	ui/src/features/sai-home/chat/answerMix.ts	own=2
+LOCAL	MixPart	ui/src/features/sai-home/chat/answerMix.ts	own=3
+LOCAL	RelatedItem	ui/src/features/sai-home/chat/relate.ts	own=2
+LOCAL	PickKind	ui/src/features/sai-home/highlight/model.ts	own=2
+LOCAL	RegionGroup	ui/src/features/sai-home/knowledge/library/model.ts	own=3
+LOCAL	LibraryFigure	ui/src/features/sai-home/knowledge/library/model.ts	own=2
+LOCAL	LibraryRevision	ui/src/features/sai-home/knowledge/library/model.ts	own=2
+LOCAL	AutoGrowthStep	ui/src/features/sai-home/knowledge/library/model.ts	own=2
+LOCAL	PlacementSpot	ui/src/features/sai-home/knowledge/library/model.ts	own=3
+LOCAL	Lifecycle	ui/src/features/sai-home/knowledge/model.ts	own=7
+LOCAL	KClaim	ui/src/features/sai-home/knowledge/model.ts	own=7
+LOCAL	KEvidence	ui/src/features/sai-home/knowledge/model.ts	own=6
+LOCAL	KDomain	ui/src/features/sai-home/knowledge/model.ts	own=5
+LOCAL	Counts	ui/src/features/sai-home/knowledge/model.ts	own=5
+LOCAL	Layer	ui/src/features/sai-home/self/claims.ts	own=2
+LOCAL	LibraryView	ui/src/features/v84/library/model.ts	own=2
+LOCAL	MapNode	ui/src/features/v84/library/model.ts	own=4
+LOCAL	NeedTone	ui/src/features/v84/library/model.ts	own=2
+LOCAL	LibraryData	ui/src/features/v84/library/useLibraryData.ts	own=3
+LOCAL	StockSource	ui/src/features/v84/replica/domainStock.ts	own=2
+LOCAL	ProcessState	ui/src/lib/runtimeConnection.ts	own=5
+LOCAL	ConnectionState	ui/src/lib/runtimeConnection.ts	own=6
