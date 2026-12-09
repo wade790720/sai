@@ -73,7 +73,8 @@ class ModelSweep:
                 try:
                     if not p.available():
                         continue
-                except Exception:
+                except Exception as exc:
+                    log.warning("provider check failed, %s left out of the sweep (%s)", name, type(exc).__name__)
                     continue
             try:
                 listed = list(self.list_models(name, p))

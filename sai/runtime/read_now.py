@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -719,13 +720,20 @@ def youtube_transcript_setting(settings: Any, config: Optional[dict[str, Any]] =
 
 
 def read_now_config() -> dict[str, Any]:
-    try:
-        from sai.paths import load_yaml
+    from sai import paths
 
-        cfg = load_yaml("config/sai.yaml") or {}
-        return dict(cfg.get("read_now") or {})
-    except Exception:
+    try:
+        cfg = paths.load_yaml("config/sai.yaml") or {}
+    except paths.CONFIG_READ_ERRORS as exc:
+        logging.getLogger(__name__).warning("config/sai.yaml unreadable, read_now uses its defaults (%s)",
+                                            type(exc).__name__)
         return {}
+    value = cfg.get("read_now") or {}
+    if not isinstance(value, dict):
+        logging.getLogger(__name__).warning(
+            "config/sai.yaml read_now is a %s, not a mapping; read_now uses its defaults", type(value).__name__)
+        return {}
+    return dict(value)
 
 
 __all__ = [

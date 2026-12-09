@@ -9,6 +9,7 @@ Never stores API keys / secret-bearing payloads.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from collections import defaultdict
 from datetime import date
@@ -227,8 +228,8 @@ class RuntimeEventPublisher:
         for listener in listeners:
             try:
                 listener(event)
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).warning("runtime event listener failed (%s)", type(exc).__name__)
         return event
 
     def _finalize_run_integrity(self, run_id: str) -> None:

@@ -66,22 +66,19 @@ def get_active_window() -> ActiveWindowInfo:
 
 
 def _process_name_fallback(pid: int) -> str:
-    try:
-        import ctypes
-        from ctypes import wintypes
+    import ctypes
+    from ctypes import wintypes
 
-        kernel32 = ctypes.windll.kernel32
-        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-        if not handle:
-            return ""
-        try:
-            buf = ctypes.create_unicode_buffer(260)
-            size = wintypes.DWORD(260)
-            if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
-                return buf.value.split("\\")[-1]
-        finally:
-            kernel32.CloseHandle(handle)
-    except Exception:
+    kernel32 = ctypes.windll.kernel32
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
         return ""
+    try:
+        buf = ctypes.create_unicode_buffer(260)
+        size = wintypes.DWORD(260)
+        if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+            return buf.value.split("\\")[-1]
+    finally:
+        kernel32.CloseHandle(handle)
     return ""

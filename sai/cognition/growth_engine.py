@@ -15,6 +15,7 @@ Growth reads only what a person activated, never what a connector staged
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -25,7 +26,7 @@ from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCan
 from sai.cognition.grounding import SourceMaterial, check_support, quote_in_segment, segment_id_for_quote
 from sai.knowledge.ingestion.segment import segment_text
 from sai.knowledge.models import RelationType
-from sai.paths import load_sai_config
+from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.cognition.capabilities import (
     CapabilityDenied,
     CognitivePlane,
@@ -736,7 +737,9 @@ def require_quote_for_activated_source() -> bool:
     """TRACK-A B2 flag `growth.require_quote_for_activated_source`, default OFF."""
     try:
         section = (load_sai_config() or {}).get("growth")
-    except Exception:
+    except CONFIG_READ_ERRORS as exc:
+        logging.getLogger(__name__).warning(
+            "config/sai.yaml unreadable, growth.require_quote_for_activated_source stays off (%s)", type(exc).__name__)
         return False
     return isinstance(section, dict) and bool(section.get("require_quote_for_activated_source", False))
 

@@ -100,7 +100,4 @@ def test_shutdown_with_matching_token_stops_the_server(monkeypatch) -> None:
         else:
             pytest.fail("server still answering after an authorized shutdown")
     finally:
-        try:
-            httpd.shutdown()
-        except Exception:
-            pass
+        httpd.shutdown()

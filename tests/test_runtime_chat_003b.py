@@ -147,13 +147,14 @@ def _pid_alive(pid: int) -> bool:
             return True
         except OSError:
             return False
+    import pywintypes
     import win32api
     import win32con
     import win32process
 
     try:
         h = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-    except Exception:
+    except pywintypes.error:  # no such process
         return False
     try:
         return win32process.GetExitCodeProcess(h) == 259

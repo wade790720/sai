@@ -449,25 +449,29 @@ class PersonalWorldResetService:
                 with self._hold_store_writes():
                     manifest = self.snapshot(actor=actor, action="pre_reset")
 
-                    world_owned_ids, _legacy_ids = self.identify_world_owned_context_ids()
-
-                    context_rows = self.personal_context.raw_rows()
-                    kept_context_rows = [r for r in context_rows if r.get("id") not in world_owned_ids]
-                    context_text = "".join(
-                        json.dumps(row, ensure_ascii=False) + "\n" for row in kept_context_rows
-                    )
-
                     def _kept_other_workspace(store: Any) -> str:
                         rows = store.raw_rows()
                         kept = [r for r in rows if r.get("workspace_id") != self.workspace_id]
                         return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in kept)
 
-                    note_text = None if self.about_you is None else "".join(
-                        json.dumps(row, ensure_ascii=False) + "\n"
-                        for row in self.about_you.raw_rows() if not self._owns_note(row))
-                    signals_text = _kept_other_workspace(self.domain_signals)
-                    candidates_text = _kept_other_workspace(self.domain_candidates)
-                    placements_text = _kept_other_workspace(self.domain_placements)
+                    try:
+                        world_owned_ids, _legacy_ids = self.identify_world_owned_context_ids()
+                        context_rows = self.personal_context.raw_rows()
+                        kept_context_rows = [r for r in context_rows if r.get("id") not in world_owned_ids]
+                        context_text = "".join(
+                            json.dumps(row, ensure_ascii=False) + "\n" for row in kept_context_rows
+                        )
+                        note_text = None if self.about_you is None else "".join(
+                            json.dumps(row, ensure_ascii=False) + "\n"
+                            for row in self.about_you.raw_rows() if not self._owns_note(row))
+                        signals_text = _kept_other_workspace(self.domain_signals)
+                        candidates_text = _kept_other_workspace(self.domain_candidates)
+                        placements_text = _kept_other_workspace(self.domain_placements)
+                    except OSError as exc:
+                        raise WorldResetError(
+                            f"could not read the world stores after snapshot {manifest.snapshot_id} "
+                            f"({type(exc).__name__}); no store was changed"
+                        ) from exc
 
                     try:
                         _atomic_replace(self.personal_context.file_path(), context_text)

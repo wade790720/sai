@@ -41,7 +41,7 @@ def _git_info(cwd: Optional[str] = None) -> dict[str, Any]:
         ).strip()
         info["repo"] = root
         info["branch"] = branch
-    except Exception:
+    except (OSError, subprocess.SubprocessError):  # no git, or not a repository
         pass
     return info
 

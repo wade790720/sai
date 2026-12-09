@@ -49,7 +49,7 @@ def _desktop_app_codex() -> Optional[str]:
             ["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"],
             capture_output=True, text=True, timeout=20,
         )
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return None
     for loc in reversed([ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]):
         exe = os.path.join(loc, "app", "resources", "codex.exe")

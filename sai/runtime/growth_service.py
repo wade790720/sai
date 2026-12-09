@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import threading
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
@@ -38,7 +39,7 @@ from sai.knowledge.library_jobs import grant_models
 from sai.knowledge.models import Concept
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_formation import DomainFormationService
-from sai.paths import load_sai_config
+from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.vocabulary import REJECTED_STATUS
 from sai.runtime.candidate_recall import (
     DEDUP_MIN_SCORE,
@@ -49,6 +50,7 @@ from sai.runtime.candidate_recall import (
 #: The no_change_reason when no Owner grant paid for an activated source.
 GRANT_MISSING = "grant_missing"
 
+_log = logging.getLogger(__name__)
 MAX_EXISTING_CONTEXT = 24
 
 #: The same number as UNIVERSE_LIMIT in ui/src/features/sai-home/knowledge/model.ts.
@@ -59,7 +61,8 @@ def growth_enabled_from_config() -> bool:
     """True unless config growth.enabled is false. A missing key or an unreadable config means on."""
     try:
         config = load_sai_config() or {}
-    except Exception:
+    except CONFIG_READ_ERRORS as exc:
+        _log.warning("config/sai.yaml unreadable, growth.enabled stays on (%s)", type(exc).__name__)
         return True
     section = config.get("growth")
     if not isinstance(section, dict):
@@ -72,7 +75,8 @@ def conversation_growth_enabled_from_config() -> bool:
     config growth.conversation is true. A missing key means off."""
     try:
         section = (load_sai_config() or {}).get("growth")
-    except Exception:
+    except CONFIG_READ_ERRORS as exc:
+        _log.warning("config/sai.yaml unreadable, growth.conversation stays off (%s)", type(exc).__name__)
         return False
     return isinstance(section, dict) and section.get("conversation") is True
 

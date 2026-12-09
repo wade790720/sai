@@ -12,6 +12,7 @@ K-003A SourceSegment JSONL shape.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 from datetime import datetime, timezone
@@ -294,7 +295,9 @@ class WorkspaceKnowledgeStore:
                     scanned += 1
                     try:
                         bundle = load_knowledge_bundle(bundle_path, validate=True)
-                    except Exception:
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning("knowledge bundle %s skipped, not loaded (%s)",
+                                                            bundle_path, type(exc).__name__)
                         skipped += 1
                         continue
                     if bundle.scope.id != scope_id:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextvars
+import logging
 import os
 import threading
 import time
@@ -103,7 +104,7 @@ def _detect_git_commit() -> Optional[str]:
         )
         commit = result.stdout.strip()
         return commit or None
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return None
 
 
@@ -116,7 +117,8 @@ def _detect_spec_version() -> Optional[str]:
         if not spec_path.exists():
             return None
         return load_spec(spec_path).get("system", {}).get("version")
-    except Exception:
+    except Exception as exc:
+        logging.getLogger(__name__).warning("spec version not read from docs/source/SPEC.yaml (%s)", type(exc).__name__)
         return None
 
 
@@ -1968,8 +1970,8 @@ class SaiCore:
         result["domain_formation"] = formation_result.to_dict()
         try:  # ADR-074: shadow only; this method never raises
             self.domain_formation.shadow_place(outcome.created, formation_result, run_id=run_id)
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).warning("shadow placement failed (%s)", type(exc).__name__)
 
         return result
 

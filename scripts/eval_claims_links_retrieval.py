@@ -241,7 +241,7 @@ def semantic_walk(scores: dict[str, float], graph: dict[str, Any], world: dict[s
 
 
 def recall_store(graph: dict[str, Any]) -> tuple[Any, Any, dict[str, str]]:
-    from sai.cognition.candidates import KnowledgeCandidateStore
+    from sai.cognition.candidates import CandidateError, KnowledgeCandidateStore
     from sai.cognition.capabilities import CognitivePlane
     from sai.cognition.growth import GrowthEventStore
     from sai.cognition.universe import UniverseRef
@@ -265,7 +265,7 @@ def recall_store(graph: dict[str, Any]) -> tuple[Any, Any, dict[str, str]]:
         try:
             made = plane.propose_relation(source_ref=s, target_ref=t, relation_type=r["type"],
                                           notes=r["notes"] or None, provenance=prov)
-        except Exception:
+        except CandidateError:  # a duplicate or self-loop in the fixture graph is not proposed twice
             continue
         back[made.id] = r["id"]
     return store, owner, back

@@ -852,8 +852,8 @@ class ModelRouter:
                                 **({"model_switch": dict(arrived)} if arrived else {}),
                             }
                         )
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning("attempt listener failed (%s)", type(exc).__name__)
                 call_started = time.perf_counter()
                 cut_short = False
                 try:
@@ -946,8 +946,8 @@ class ModelRouter:
                                 "attempted_providers": list(attempted),
                             }
                         )
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning("attempt listener failed (%s)", type(exc).__name__)
 
                 if ok:
                     return finish(result, ok=True)

@@ -21,6 +21,7 @@ local check objected"; it says nothing about the world.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Optional
 
@@ -568,7 +569,8 @@ def claim_guard(text: str) -> dict[str, Any]:
                        | {"".join(m.group(0).split()) for m in _DATE_SHAPES.finditer(plain)})
         return {"quantities": quantities, "negated": _negated(plain), "directions": directions,
                 "conditions": _conditions(plain), "hedged": bool(_HEDGE.search(plain)), "times": times, "ok": True}
-    except Exception:
+    except Exception as exc:
+        logging.getLogger(__name__).warning("claim guard could not read a claim (%s)", type(exc).__name__)
         return {"quantities": [], "negated": False, "directions": {}, "conditions": [], "hedged": False,
                 "times": [], "ok": False}
 

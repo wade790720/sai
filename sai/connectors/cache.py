@@ -24,6 +24,7 @@ Callers with one text per item pass no variant and keep the flat layout.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -152,7 +153,8 @@ def _read_json(path: Path) -> Optional[dict[str, Any]]:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
+    except (OSError, ValueError, RecursionError) as exc:  # a cache entry that cannot be read is a miss
+        logging.getLogger(__name__).warning("cache entry %s not read (%s)", path, type(exc).__name__)
         return None
     return data if isinstance(data, dict) else None
 

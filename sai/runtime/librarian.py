@@ -10,9 +10,11 @@ counts as "none" and is not retried.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Optional
 
+from sai import paths
 from sai.models.call_log import call_scope
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.citations import HUMAN_SOURCE_TYPES
@@ -135,10 +137,10 @@ def answer_then_relate_from_config() -> bool:
     """Flag `runtime.answer_then_relate` in config/sai.yaml: the Librarian's second
     layer. Default ON; an unreadable config keeps the default."""
     try:
-        from sai.paths import load_sai_config
-
-        section = (load_sai_config() or {}).get("runtime")
-    except Exception:
+        section = (paths.load_sai_config() or {}).get("runtime")
+    except paths.CONFIG_READ_ERRORS as exc:
+        logging.getLogger(__name__).warning(
+            "config/sai.yaml unreadable, runtime.answer_then_relate stays on (%s)", type(exc).__name__)
         return True
     return not isinstance(section, dict) or bool(section.get("answer_then_relate", True))
 

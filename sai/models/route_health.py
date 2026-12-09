@@ -145,8 +145,10 @@ class RouteHealth:
                 for row in json.loads(path.read_text(encoding="utf-8")).get("routes") or []:
                     s = RouteState(**{k: v for k, v in row.items() if k in names})
                     self._routes[(s.provider, s.model)] = s
-            except (OSError, ValueError, TypeError, AttributeError):
+            except FileNotFoundError:
                 pass
+            except (OSError, ValueError, TypeError, AttributeError, RecursionError) as exc:
+                _log.warning("route health not read from %s, starting fresh (%s)", path, type(exc).__name__)
 
     def _save(self) -> None:
         if self.path is None:

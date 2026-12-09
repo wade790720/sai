@@ -294,16 +294,13 @@ def _client_keepalive_session(addr: str, port: int, n: int) -> list[Attempt]:
             out.append(Attempt(False, _classify(exc), (time.perf_counter() - t0) * 1000, f"{type(exc).__name__}:{exc}"))
             try:
                 conn.close()
-            except Exception:
-                pass
-            try:
-                conn = http.client.HTTPConnection(host, port, timeout=3)
-            except Exception:
-                break
+            except OSError as close_exc:
+                print(f"close after a failed attempt failed ({type(close_exc).__name__})", file=sys.stderr)
+            conn = http.client.HTTPConnection(host, port, timeout=3)
     try:
         conn.close()
-    except Exception:
-        pass
+    except OSError as exc:
+        print(f"closing the client connection failed ({type(exc).__name__})", file=sys.stderr)
     return out
 
 
@@ -411,8 +408,8 @@ def main() -> int:
         try:
             httpd.shutdown()
             httpd.server_close()
-        except Exception:
-            pass
+        except OSError as exc:
+            print(f"stopping a diag server failed ({type(exc).__name__})", file=sys.stderr)
     for p in node_procs:
         try:
             p.terminate()
@@ -420,8 +417,8 @@ def main() -> int:
         except Exception:
             try:
                 p.kill()
-            except Exception:
-                pass
+            except OSError as exc:
+                print(f"killing a node server failed ({type(exc).__name__})", file=sys.stderr)
 
     report = {
         "task": "RUNTIME-NET-001",

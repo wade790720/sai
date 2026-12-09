@@ -87,7 +87,7 @@ class OpenAICompatibleProvider(ModelProvider):
                     headers={"Authorization": f"Bearer {self.api_key}"},
                 )
             return r.status_code < 500
-        except Exception:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError):  # ValueError: a key httpx cannot put in a header
             return False
 
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:

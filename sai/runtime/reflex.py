@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import queue
@@ -390,7 +391,8 @@ class ReflexShadow:
         try:
             answers = self.provider.ask({"topic": about}, q)
             p_yes = {n: float(answers[f"n{i}"]["noul"]) for i, n in enumerate(names)}
-        except Exception:
+        except Exception as exc:
+            logging.getLogger(__name__).warning("name verdict from %s failed (%s)", self.provider.name, type(exc).__name__)
             return None
         best = max(p_yes, key=p_yes.get)
         return {"pick": best if p_yes[best] >= YES_MIN else None, "p_yes": p_yes,

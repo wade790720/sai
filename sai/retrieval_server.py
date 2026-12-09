@@ -106,8 +106,8 @@ def load_models(embed: str, rerank: str, device: str | None, downloading: thread
                 return kind(name, local_files_only=True, **options)
         except torch.OutOfMemoryError:
             raise
-        except Exception:
-            pass  # not only OSError: a download cut short can leave a snapshot that fails in other ways
+        except Exception as exc:  # not only OSError: a download cut short can leave a snapshot that fails in other ways
+            print(f"cached {name} did not load ({type(exc).__name__})", flush=True)
         print(f"downloading what the Hugging Face cache lacks of {name}", flush=True)
         downloading.set()
         model = kind(name, revision=repair(name), **options)

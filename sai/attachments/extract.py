@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -249,7 +250,8 @@ def _windows_job(pid: int, memory: int):
         finally:
             win32api.CloseHandle(handle)
         return job
-    except Exception:
+    except Exception as exc:
+        logging.getLogger(__name__).warning("PDF worker runs without a Job Object memory cap (%s)", type(exc).__name__)
         return None
 
 
@@ -291,8 +293,8 @@ def run_pdf_worker(blob: Path, limits: AttachmentLimits = LIMITS) -> tuple[dict[
 
                 info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
                 isolation["peak_memory_bytes"] = int(info["PeakProcessMemoryUsed"])
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).warning("PDF worker peak memory not read (%s)", type(exc).__name__)
             job.Close()  # KILL_ON_JOB_CLOSE terminates the worker when this handle closes
     if proc.returncode != 0 or not out:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation

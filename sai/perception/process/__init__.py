@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import List
 
 
@@ -10,7 +11,8 @@ def list_running_processes(limit: int = 200) -> List[str]:
         if sys.platform != "win32":
             return []
         return _toolhelp_processes(limit)
-    except Exception:
+    except Exception as exc:
+        logging.getLogger(__name__).warning("process list not read (%s)", type(exc).__name__)
         return []
 
 

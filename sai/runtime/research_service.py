@@ -319,12 +319,14 @@ class ResearchService:
         texts: list[str] = []
         try:
             texts += [f"{i.title} {i.content}" for i in self.core.personal_context.list_active(workspace_id=self.core.workspace_id)]
-        except Exception:
-            pass
+        except Exception as exc:
+            _log.warning("personal context unreadable; its terms are not on this run's search block list: %s",
+                         type(exc).__name__)
         try:
             texts += [f"{m.title} {m.content}" for m in self.core.memory.list_recent(500, workspace_id=self.core.workspace_id)]
-        except Exception:
-            pass
+        except Exception as exc:
+            _log.warning("memory unreadable; its terms are not on this run's search block list: %s",
+                         type(exc).__name__)
         try:
             names = []
             for b in self.core.knowledge.list_bundles():
@@ -342,13 +344,15 @@ class ResearchService:
                     elif isinstance(cur, list):
                         stack.extend(cur)
             texts += names
-        except Exception:
-            pass
+        except Exception as exc:
+            _log.warning("knowledge bundles unreadable; its terms are not on this run's search block list: %s",
+                         type(exc).__name__)
         if self.core.growth is not None:
             try:
                 texts += [c.title for c in self.core.growth.candidates.list(owner=self.core.growth.ref, limit=2000)]
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("knowledge candidates unreadable; its terms are not on this run's search block list: %s",
+                             type(exc).__name__)
         try:
             from sai.knowledge.claims import ClaimStore
 

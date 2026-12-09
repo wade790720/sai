@@ -610,7 +610,7 @@ class YtDlpTranscriptProvider:
     def available() -> bool:
         try:
             import yt_dlp
-        except Exception:
+        except ImportError:
             return False
         return True
 

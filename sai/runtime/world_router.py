@@ -29,6 +29,7 @@ A routing failure never reaches the chat: the person already has their answer.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 import unicodedata
@@ -45,8 +46,10 @@ from sai.runtime.personal_context import (
     PersonalContextProvenance,
     PersonalContextStore,
 )
-from sai.paths import load_sai_config
+from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.vocabulary import CANDIDATE_STATUS
+
+_log = logging.getLogger(__name__)
 
 
 def normalize(text: str) -> str:
@@ -85,7 +88,8 @@ def world_enabled_from_config() -> bool:
     to every non-transient turn."""
     try:
         config = load_sai_config() or {}
-    except Exception:
+    except CONFIG_READ_ERRORS as exc:
+        _log.warning("config/sai.yaml unreadable, world.enabled stays off (%s)", type(exc).__name__)
         return False
     section = config.get("world")
     if not isinstance(section, dict):
@@ -97,7 +101,9 @@ def require_verbatim_user_statement_from_config() -> bool:
     """TRACK-A B1 flag `world.require_verbatim_user_statement`, default OFF."""
     try:
         section = (load_sai_config() or {}).get("world")
-    except Exception:
+    except CONFIG_READ_ERRORS as exc:
+        _log.warning("config/sai.yaml unreadable, world.require_verbatim_user_statement stays off (%s)",
+                     type(exc).__name__)
         return False
     return isinstance(section, dict) and bool(section.get("require_verbatim_user_statement", False))
 
@@ -230,7 +236,7 @@ def parse_routing_response(raw: str) -> dict[str, Any]:
             text = text[start : end + 1]
     try:
         data = json.loads(text)
-    except Exception:
+    except (ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
 

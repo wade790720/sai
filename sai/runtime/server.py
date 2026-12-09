@@ -302,8 +302,8 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
         candidates = len(growth.list_candidates(limit=100_000))
         recent = growth.recent_events(1)
         last_growth = (recent[0].get("recorded_at") if recent else None)
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).warning("system view: candidates not counted (%s)", type(exc).__name__)
     stores.append(
         {
             "id": "candidates",
@@ -447,7 +447,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if getattr(self, "_headers_buffer", None) or not self._response_started:
                 try:
                     self._send_internal_error()
-                except Exception:
+                except (OSError, ValueError, AttributeError):  # socket gone, file closed, or no headers parsed
                     pass
             return
 
@@ -526,7 +526,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def _client_wants_close(self) -> bool:
         try:
             return (self.headers.get("Connection") or "").lower() == "close"
-        except Exception:
+        except AttributeError:  # no request line was parsed
             return False
 
     def _body_boundary_safe(self) -> bool:
@@ -534,7 +534,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return True
         try:
             headers = self.headers
-        except Exception:
+        except AttributeError:
             return False
         if headers.get("Transfer-Encoding"):
             return False
@@ -617,7 +617,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         try:
             sock = self.connection
             previous = sock.gettimeout()
-        except Exception:
+        except OSError as exc:
+            logging.getLogger(__name__).debug("drain skipped, socket unavailable (%s)", type(exc).__name__)
             return
         try:
             sock.settimeout(self._DRAIN_DEADLINE_S)
@@ -628,13 +629,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if not chunk:
                     break
                 total += len(chunk)
-        except Exception:
-            pass
+        except (OSError, ValueError) as exc:  # ValueError: rfile already closed
+            logging.getLogger(__name__).debug("drain stopped (%s)", type(exc).__name__)
         finally:
             try:
                 sock.settimeout(previous)
-            except Exception:
-                pass
+            except OSError as exc:
+                logging.getLogger(__name__).debug("restore socket timeout failed (%s)", type(exc).__name__)
 
     def finish(self) -> None:
         super().finish()  # response flushed; rfile/wfile closed, socket still open
@@ -658,8 +659,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if not chunk:
                     break
                 total += len(chunk)
-        except Exception:
-            pass
+        except OSError as exc:
+            logging.getLogger(__name__).debug("linger stopped (%s)", type(exc).__name__)
         return total
 
     def _finish_response_lifecycle(self) -> None:

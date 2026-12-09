@@ -7,6 +7,8 @@ from typing import Any
 import yaml
 
 DEFAULT_SAI_ROOT = Path(__file__).resolve().parent.parent
+#: What load_yaml raises for a config file that exists but cannot be read or parsed.
+CONFIG_READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 
 def get_sai_root() -> Path:

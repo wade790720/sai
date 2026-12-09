@@ -388,6 +388,9 @@ class _Sock:
     def settimeout(self, value: Optional[float]) -> None:
         pass
 
+    def recv(self, n: int) -> bytes:
+        return b""
+
 
 def http(method: str, path: str, body: Optional[dict] = None) -> tuple[int, dict]:
     from sai.runtime import server as server_module

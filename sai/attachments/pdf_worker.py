@@ -24,7 +24,7 @@ def main(path, max_pages, max_chars):
     warnings.simplefilter("ignore")
     try:
         from pypdf import PdfReader
-        from pypdf.errors import PdfReadError
+        from pypdf.errors import DependencyError, PdfReadError
     except ImportError:
         return {"ok": False, "code": "PARSER_UNAVAILABLE"}
     try:
@@ -35,7 +35,7 @@ def main(path, max_pages, max_chars):
             try:
                 if not reader.decrypt(""):
                     return {"ok": False, "code": "PDF_ENCRYPTED"}
-            except Exception:
+            except (NotImplementedError, ValueError, DependencyError, PdfReadError):  # an encryption pypdf cannot open
                 return {"ok": False, "code": "PDF_ENCRYPTED"}
         count = len(reader.pages)
     except (PdfReadError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):

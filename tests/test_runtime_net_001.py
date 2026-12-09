@@ -256,6 +256,9 @@ def test_in_memory_socket_handler_returns(monkeypatch, tmp_path: Path) -> None:
         def settimeout(self, value: Optional[float]) -> None:
             pass
 
+        def recv(self, n: int) -> bytes:
+            return b""
+
     dirs = _dirs(tmp_path)
     core, _ = _build_core(dirs)
     monkeypatch.setattr(server_module, "_CORE", core)

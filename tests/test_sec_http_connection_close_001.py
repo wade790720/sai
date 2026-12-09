@@ -140,6 +140,9 @@ class _Sock:
     def settimeout(self, value: Optional[float]) -> None:
         pass
 
+    def recv(self, n: int) -> bytes:
+        return b""
+
 
 def _in_memory(monkeypatch, tmp_path: Path, raw: bytes):
     core, _ = _build_core(_dirs(tmp_path))
