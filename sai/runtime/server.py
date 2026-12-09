@@ -1161,8 +1161,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             region_id = (qs.get("region_id") or [""])[0]
             q = (qs.get("q") or [""])[0]
             rewriter = getattr(getattr(core, "assembler", None), "query_rewriter", None)
-            found = search_sources(library, region_id=region_id, q=q, rewriter=rewriter)
-            items = found.sources
+            search = search_sources(library, region_id=region_id, q=q, rewriter=rewriter)
+            items = search.sources
             want_active = (qs.get("active") or [""])[0].strip().lower()
             if want_active in ("1", "true", "yes", "active"):
                 items = [row for row in items if row.get("active")]
@@ -1173,12 +1173,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             flags = refine_mod.source_flags(library, [str(row.get("id") or "") for row in items])
             for row in items:
                 row["refined"] = flags.get(str(row.get("id") or ""))
-            self._json(200, {
-                "ok": True,
-                "count": len(items),
-                "sources": items,
-                "search": found.as_meta(),
-            })
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "count": len(items),
+                    "sources": items,
+                    "search": search.as_meta(),
+                },
+            )
             return
         prefix = "/v1/library/sources/"
         if not path.startswith(prefix):
@@ -1485,7 +1488,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             elif len(parts) == 2 and parts[1] == "inventory":
                 self._json(200, {"ok": True, "collection": core.collections.inventory(parts[0], core.workspace_id)})
             elif len(parts) == 2 and parts[1] == "confirm":
-                routes = data.get("routes") if isinstance(data.get("routes"), dict) else {}
+                routes = got if isinstance(got := data.get("routes"), dict) else {}
                 normalized = {str(k): str(v) for k, v in routes.items()}
                 leaving = core.collections.runs_leaving_for_personal(parts[0], core.workspace_id, normalized)
                 view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
@@ -3366,11 +3369,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
                 return
             try:
-                preview = core.world_reset.preview()
+                reset_preview = core.world_reset.preview()
             except WorldResetError as exc:
                 self._json(409, {"ok": False, "error": str(exc)})
                 return
-            self._json(200, {"ok": True, "preview": preview.to_dict()})
+            self._json(200, {"ok": True, "preview": reset_preview.to_dict()})
             return
 
         if path in ("/v1/world/reset", "/world/reset"):
@@ -3418,6 +3421,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": f"only a FAILED job can be retried (current status: {job.status})"})
                 return
             requeued = core.cognition_jobs.requeue_pending(job_id, reset_attempts=True)
+            if requeued is None:  # a world reset reloaded the store after the get above
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
             self._json(200, {"ok": True, "job": requeued.to_summary_dict()})
             return
 

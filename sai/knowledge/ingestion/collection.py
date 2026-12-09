@@ -167,7 +167,7 @@ def _independence(meta: Optional[dict[str, Any]]) -> Optional[tuple]:
     """AUDIT-004: the fields a reused staged folder must still agree on with this inventory."""
     if meta is None:
         return None
-    figures = meta.get("figures") if isinstance(meta.get("figures"), list) else []
+    figures = got if isinstance(got := meta.get("figures"), list) else []
     return (tuple(meta.get(k) for k in ("independence_key", "same_bytes_as", "revision_of", "lineage", "restored_from"))
             + (tuple(f.get("present") if isinstance(f, dict) else None for f in figures),))
 

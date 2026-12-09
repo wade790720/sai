@@ -322,7 +322,7 @@ class NotionAdapter:
             me = self.client.whoami()
         except NotionError:
             return None
-        bot = me.get("bot") if isinstance(me.get("bot"), dict) else {}
+        bot = got if isinstance(got := me.get("bot"), dict) else {}
         workspace = bot.get("workspace_id") or bot.get("workspace_name")
         self._workspace_scope = str(workspace) if workspace else None
         return self._workspace_scope

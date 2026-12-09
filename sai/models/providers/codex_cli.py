@@ -150,10 +150,10 @@ class CodexCliProvider(ModelProvider):
     def login_state(self, *, refresh: bool = False) -> LoginState:
         """Usable only when Codex is signed in with ChatGPT."""
         now = time.monotonic()
-        waiting = self._login_proc is not None
-        if not refresh and not waiting and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
+        login_proc = self._login_proc
+        if not refresh and login_proc is None and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
             return self._login[1]
-        if waiting and self._login_proc.poll() is not None:
+        if login_proc is not None and login_proc.poll() is not None:
             self._login_proc = None
         cmd = self.resolve_command()
         if not cmd:

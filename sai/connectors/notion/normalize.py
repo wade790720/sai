@@ -163,7 +163,7 @@ def table_to_lines(table: dict[str, Any], *, depth: int = 0) -> list[str]:
     GFM drops cells beyond the header width, so every row is padded to the
     widest row.
     """
-    body = table.get("table") if isinstance(table.get("table"), dict) else {}
+    body = got if isinstance(got := table.get("table"), dict) else {}
     rows_raw = [
         b
         for b in (table.get("_children") or [])
@@ -171,7 +171,7 @@ def table_to_lines(table: dict[str, Any], *, depth: int = 0) -> list[str]:
     ]
     rows: list[list[str]] = []
     for row in rows_raw:
-        row_body = row.get("table_row") if isinstance(row.get("table_row"), dict) else {}
+        row_body = got if isinstance(got := row.get("table_row"), dict) else {}
         cells = row_body.get("cells")
         rows.append([cell_to_text(c) for c in cells] if isinstance(cells, list) else [])
 

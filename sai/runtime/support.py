@@ -498,7 +498,7 @@ def parse_labels(text: Any, ids: set[str]) -> dict[str, str]:
     from sai.runtime.understand import _json
 
     data = _json(str(text or "")) or {}
-    rows = data.get("labels") if isinstance(data.get("labels"), list) else []
+    rows = got if isinstance(got := data.get("labels"), list) else []
     out: dict[str, str] = {}
     for row in rows:
         if not isinstance(row, dict):

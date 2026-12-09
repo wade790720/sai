@@ -365,12 +365,14 @@ class KnowledgeCandidateStore:
                 raise KeyError(keep_id)
             if keep.kind is not CandidateKind.CONCEPT:
                 raise ValueError("only concepts merge")
-            drops = [self.get(drop_id) for drop_id in drop_ids]
-            for drop_id, drop in zip(drop_ids, drops):
-                if drop is None or (drop.metadata or {}).get("merged_into"):
+            drops: list[KnowledgeCandidate] = []
+            for drop_id in drop_ids:
+                found = self.get(drop_id)
+                if found is None or (found.metadata or {}).get("merged_into"):
                     raise KeyError(drop_id)
-                if drop.kind is not CandidateKind.CONCEPT or not drop.owner.matches(keep.owner):
+                if found.kind is not CandidateKind.CONCEPT or not found.owner.matches(keep.owner):
                     raise ValueError("drop is not a concept in the same universe")
+                drops.append(found)
             refs = list(keep.source_refs)
             payload = dict(keep.payload or {})
             aliases = [str(a) for a in (payload.get("aliases") or []) if str(a).strip()]

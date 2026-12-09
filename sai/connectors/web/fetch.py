@@ -293,9 +293,9 @@ def _charset(params: str, body: bytes) -> str:
     m = re.search(r"charset\s*=\s*\"?([A-Za-z0-9._:-]+)", params or "", re.I)
     if m:
         candidates.append(m.group(1))
-    m = _META_CHARSET.search(body[:4096])
-    if m:
-        candidates.append(m.group(1).decode("ascii", errors="ignore"))
+    meta = _META_CHARSET.search(body[:4096])
+    if meta:
+        candidates.append(meta.group(1).decode("ascii", errors="ignore"))
     for name in candidates:
         try:
             return codecs.lookup(name).name

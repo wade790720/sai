@@ -193,7 +193,7 @@ class HybridRetriever:
         if time.monotonic() < self._resting_until:
             return lexical("provider_resting")
         try:
-            scored = self.reranked(request_text, workspace_id, ranked)
+            reranked = self.reranked(request_text, workspace_id, ranked)
         except Exception as exc:
             log.warning("hybrid retrieval fell back to lexical: %s", exc)
             self._resting_until = time.monotonic() + PROVIDER_REST_SECONDS
@@ -204,9 +204,9 @@ class HybridRetriever:
                 reason = "host_unreachable"
             self._fallback_reason = reason if reason in VISIBLE_FALLBACK else None
             return lexical(reason)
-        if isinstance(scored, str):
-            return lexical(scored)
-        scored, pending = scored
+        if isinstance(reranked, str):
+            return lexical(reranked)
+        scored, pending = reranked
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
         self._fallback_reason = None
         matched = [i.source_id for i in self.lexical.select(kept, **limits) if i.source_id]

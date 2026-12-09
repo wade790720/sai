@@ -117,8 +117,8 @@ class DriveAdapter:
 
     def to_envelope(self, fetched: FetchedFile) -> SourceEnvelope:
         meta = fetched.meta
-        parents = meta.get("parents") if isinstance(meta.get("parents"), list) else []
-        owners = meta.get("owners") if isinstance(meta.get("owners"), list) else []
+        parents = got if isinstance(got := meta.get("parents"), list) else []
+        owners = got if isinstance(got := meta.get("owners"), list) else []
         return SourceEnvelope(
             envelope_id=f"env_gdrive_{fetched.file_id}",
             provider=SourceProvider.GOOGLE_DRIVE,

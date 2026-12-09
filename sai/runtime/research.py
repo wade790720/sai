@@ -223,7 +223,7 @@ _TWO_LABEL_SUFFIXES = frozenset({
 
 
 def publisher_domain(url_or_host: str) -> str:
-    host = (urlsplit(url_or_host).hostname if "://" in (url_or_host or "") else url_or_host or "").lower()
+    host = ((urlsplit(url_or_host).hostname or "") if "://" in (url_or_host or "") else url_or_host or "").lower()
     labels = [x for x in host.split(".") if x]
     if len(labels) >= 3 and ".".join(labels[-2:]) in _TWO_LABEL_SUFFIXES:
         return ".".join(labels[-3:])

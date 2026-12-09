@@ -1166,7 +1166,7 @@ class ModelRouter:
             return False
         state = self.health.get(name, model)
         succeeded, failed = (state.last_success_at, state.last_failure_at) if state else (None, None)
-        if self.pinned_first(name) and (failed is None or state.last_error_code in PASSING_FAILURES):
+        if self.pinned_first(name) and (state is None or failed is None or state.last_error_code in PASSING_FAILURES):
             return self.route_refusal(name, model) is None
         return succeeded is not None and succeeded >= (failed or 0)
 
