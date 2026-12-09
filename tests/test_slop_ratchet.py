@@ -2,10 +2,11 @@
 
     python tests/test_slop_ratchet.py          # list every hit
     python tests/test_slop_ratchet.py --write  # record lower counts
-    python tests/test_slop_ratchet.py --init   # create the first baseline
+    python tests/test_slop_ratchet.py --init   # create a missing baseline
 
-The baseline must equal the code, so a fix lowers it in the same commit.
-No key may sit above main's baseline (origin/main), so a hand edit cannot raise it.
+The baselines must equal the code, so a fix lowers them in the same commit.
+No key may sit above what the same rules find in origin/main's code, so a hand edit cannot raise it.
+A big file's key holds its line count, so it may not grow.
 """
 import ast
 import io
@@ -15,16 +16,20 @@ import re
 import subprocess
 import sys
 import tokenize
-from collections import Counter
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())
 BASELINE = Path(__file__).with_name("slop_baseline.json")
+# A big file's value is its line count, not a hit count, so it lives in its own file.
+LINES_BASELINE = Path(__file__).with_name("big_file_lines.json")
 MAX_LINES = 1000
-SCANNED = ["sai", "scripts", "tests", "extension", "ui/src", "ui/e2e", "ui/scripts", ":(glob)ui/*.config.*"]
-SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts", ".cjs", ".css"}
+SUFFIXES = {".py", ".pyi", ".ts", ".tsx", ".cts", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".css"}
+# Every tracked or untracked file with a listed suffix is scanned, except these exact paths.
+NOT_SCANNED: frozenset[str] = frozenset()
 PY_SUPPRESS = re.compile(
     r"#\s*(noqa|type:\s*ignore|pragma:\s*no cover|ruff:\s*noqa|pyright:|mypy:"
     r"|pylint:\s*(disable|skip-file)|nosec)",
@@ -36,27 +41,86 @@ JS_SUPPRESS = re.compile(
 BROAD = {"Exception", "BaseException"}
 
 
-def _is_broad(expr: ast.expr) -> bool:
-    if isinstance(expr, ast.Name):
-        return expr.id in BROAD
-    if isinstance(expr, ast.Attribute):
-        return expr.attr in BROAD
-    return False
+def _bindings(tree: ast.AST) -> dict[str, list[ast.expr]]:
+    """Each value a plain name is bound to anywhere in the file: `E = Exception`, `E, F = X, Y`, `import x as E`."""
+    bound: dict[str, list[ast.expr]] = defaultdict(list)
+
+    def bind(target: ast.expr, value: ast.expr) -> None:
+        if isinstance(target, ast.Name):
+            bound[target.id].append(value)
+        elif (
+            isinstance(target, (ast.Tuple, ast.List))
+            and isinstance(value, (ast.Tuple, ast.List))
+            and len(target.elts) == len(value.elts)
+        ):
+            for t, v in zip(target.elts, value.elts):
+                bind(t, v)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                bind(target, node.value)
+        elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and isinstance(node.target, ast.Name):
+            if node.value is not None:
+                bound[node.target.id].append(node.value)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                if alias.asname:
+                    bound[alias.asname].append(ast.Name(alias.name.rsplit(".", 1)[-1]))
+    return bound
 
 
-def _broad_handler(handler: ast.ExceptHandler) -> bool:
-    if handler.type is None:
-        return True
-    types = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
-    return any(_is_broad(t) for t in types)
+Matcher = Callable[[ast.expr], bool]
 
 
-def _broad_suppress(call: ast.Call) -> bool:
-    """contextlib.suppress(Exception) swallows errors the same way a silent except does."""
-    func = call.func
-    named_suppress = (isinstance(func, ast.Name) and func.id == "suppress") or (
-        isinstance(func, ast.Attribute) and func.attr == "suppress")
-    return named_suppress and any(_is_broad(arg) for arg in call.args)
+def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher]:
+    """(is_broad, is_suppress) for this file, following aliases to a fixed point.
+
+    Scope is ignored, so a rebound name counts if any binding matches: a false hit is loud, a miss is not.
+    """
+    bound = _bindings(tree)
+    broad, suppress = set(BROAD), {"suppress"}
+
+    def is_broad(expr: ast.expr) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in broad
+        if isinstance(expr, ast.Attribute):
+            return expr.attr in broad
+        if isinstance(expr, (ast.Tuple, ast.List)):
+            return any(map(is_broad, expr.elts))
+        if isinstance(expr, ast.NamedExpr):
+            return is_broad(expr.value)
+        if isinstance(expr, ast.BinOp):
+            return is_broad(expr.left) or is_broad(expr.right)
+        if isinstance(expr, ast.Starred):
+            value = expr.value
+            known = isinstance(value, (ast.Tuple, ast.List, ast.NamedExpr)) or (
+                isinstance(value, ast.Name) and value.id in bound
+            )
+            # Anything else unpacked (`*errs.ALL`, `*errs()`, an unbound name) may hold anything, so it counts.
+            return is_broad(value) if known else True
+        return False
+
+    def is_suppress(expr: ast.expr) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in suppress
+        return isinstance(expr, ast.Attribute) and expr.attr in suppress
+
+    for names, match in ((broad, is_broad), (suppress, is_suppress)):
+        grew = True
+        while grew:
+            new = {name for name, values in bound.items() if name not in names and any(map(match, values))}
+            names |= new
+            grew = bool(new)
+    return is_broad, is_suppress
+
+
+def _literal(expr: ast.expr) -> bool:
+    try:
+        ast.literal_eval(expr)
+    except (ValueError, TypeError):
+        return False
+    return True
 
 
 def _silent(stmt: ast.stmt) -> bool:
@@ -64,15 +128,25 @@ def _silent(stmt: ast.stmt) -> bool:
         return True
     if isinstance(stmt, ast.Expr):
         return isinstance(stmt.value, ast.Constant)
-    if not isinstance(stmt, ast.Return):
-        return False
-    if stmt.value is None:
-        return True
-    try:
-        ast.literal_eval(stmt.value)
-    except (ValueError, TypeError):
-        return False
-    return True
+    if isinstance(stmt, (ast.Return, ast.Assign, ast.AnnAssign)):
+        return stmt.value is None or _literal(stmt.value)
+    return False
+
+
+def _silent_body(body: list[ast.stmt]) -> bool:
+    """Every statement is silent, or returns a name the body only set to a literal: `x = None; return x`."""
+    assigned = {
+        target.id
+        for stmt in body
+        if isinstance(stmt, (ast.Assign, ast.AnnAssign))
+        for target in (stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target])
+        if isinstance(target, ast.Name)
+    }
+    return all(
+        _silent(stmt)
+        or (isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Name) and stmt.value.id in assigned)
+        for stmt in body
+    )
 
 
 def _always_true(test: ast.expr) -> bool:
@@ -91,18 +165,21 @@ def _line_count(src: str) -> int:
 
 
 def hits(rel: str, src: str) -> list[tuple[str, int]]:
-    """(rule, line) for each piece of slop in one file."""
+    """(rule, line) for each piece of slop in one file; for big_file the number is the line count."""
     out = []
     if _line_count(src) > MAX_LINES:
-        out.append(("big_file", 1))
-    if not rel.endswith(".py"):
+        out.append(("big_file", _line_count(src)))
+    if Path(rel).suffix.lower() not in {".py", ".pyi"}:
         for match in JS_SUPPRESS.finditer(src):
             out.append(("suppression", src.count("\n", 0, match.start()) + 1))
         return out
-    for node in ast.walk(ast.parse(src)):
-        if isinstance(node, ast.ExceptHandler) and _broad_handler(node) and all(map(_silent, node.body)):
-            out.append(("silent_except", node.lineno))
-        elif isinstance(node, ast.Call) and _broad_suppress(node):
+    tree = ast.parse(src)
+    is_broad, is_suppress = _matchers(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ExceptHandler) and (node.type is None or is_broad(node.type)):
+            if _silent_body(node.body):
+                out.append(("silent_except", node.lineno))
+        elif isinstance(node, ast.Call) and is_suppress(node.func) and any(map(is_broad, node.args)):
             out.append(("silent_except", node.lineno))
         elif isinstance(node, ast.Assert) and _always_true(node.test):
             out.append(("dead_assert", node.lineno))
@@ -112,22 +189,63 @@ def hits(rel: str, src: str) -> list[tuple[str, int]]:
     return out
 
 
+def scanned(rel: str) -> bool:
+    return Path(rel).suffix.lower() in SUFFIXES and rel not in NOT_SCANNED
+
+
+def _found(files: Iterable[tuple[str, str]]) -> list[tuple[str, str, int]]:
+    return [(rule, rel, line) for rel, src in files for rule, line in hits(rel, src)]
+
+
 def scan() -> list[tuple[str, str, int]]:
+    """Hits in the working tree, tracked and untracked files alike."""
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *SCANNED],
-        cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8")
-    out = []
-    for rel in sorted(filter(None, listed.split("\0"))):
-        path = ROOT / rel
-        if path.suffix not in SUFFIXES or rel.startswith("tests/fixtures/"):
-            continue
-        if path.is_file():
-            out += [(rule, rel, line) for rule, line in hits(rel, path.read_text(encoding="utf-8-sig"))]
-    return out
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8")
+    rels = [rel for rel in sorted(set(filter(None, listed.split("\0")))) if scanned(rel) and (ROOT / rel).is_file()]
+    return _found((rel, (ROOT / rel).read_text(encoding="utf-8-sig")) for rel in rels)
+
+
+def scan_ref(ref: str) -> list[tuple[str, str, int]]:
+    """Hits in the files of a commit, read from git without a checkout."""
+    tree = subprocess.run(["git", "ls-tree", "-r", "-z", ref], cwd=ROOT, capture_output=True, check=True)
+    blobs = []
+    for entry in filter(None, tree.stdout.decode("utf-8").split("\0")):
+        meta, rel = entry.split("\t", 1)
+        _, kind, sha = meta.split()
+        if kind == "blob" and scanned(rel):
+            blobs.append((rel, sha))
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+        input="".join(f"{sha}\n" for _, sha in blobs).encode(),
+    ).stdout
+    files, pos = [], 0
+    for rel, _ in blobs:
+        header_end = batch.index(b"\n", pos)
+        size = int(batch[pos:header_end].split()[2])
+        body = batch[header_end + 1 : header_end + 1 + size]
+        files.append((rel, body.decode("utf-8-sig").replace("\r\n", "\n")))
+        pos = header_end + 1 + size + 1
+    return _found(files)
 
 
 def counts(found: list[tuple[str, str, int]]) -> dict[str, int]:
-    return dict(sorted(Counter(f"{rule} {rel}" for rule, rel, _ in found).items()))
+    total: Counter[str] = Counter()
+    for rule, rel, line in found:
+        total[f"{rule} {rel}"] += line if rule == "big_file" else 1
+    return dict(sorted(total.items()))
+
+
+def split(per_file: dict[str, int]) -> dict[Path, dict[str, int]]:
+    """Each baseline file and the keys it holds."""
+    lines = {key: n for key, n in per_file.items() if _rule(key) == "big_file"}
+    return {BASELINE: {key: n for key, n in per_file.items() if key not in lines}, LINES_BASELINE: lines}
 
 
 def _rule(key: str) -> str:
@@ -181,8 +299,14 @@ def write_baseline(path: Path, now: dict[str, int], init: bool) -> str | None:
 
 
 def test_slop_only_shrinks():
-    now, was = counts(scan()), json.loads(BASELINE.read_text(encoding="utf-8"))
-    diff = [f"{k}: {was.get(k, 0)} -> {now.get(k, 0)}" for k in sorted(now | was) if now.get(k, 0) != was.get(k, 0)]
+    diff = []
+    for path, now in split(counts(scan())).items():
+        was = json.loads(path.read_text(encoding="utf-8"))
+        diff += [
+            f"{path.name} {k}: {was.get(k, 0)} -> {now.get(k, 0)}"
+            for k in sorted(now | was)
+            if now.get(k, 0) != was.get(k, 0)
+        ]
     assert not diff, "More: fix the code. Fewer: run python tests/test_slop_ratchet.py --write\n" + "\n".join(diff)
 
 
@@ -204,17 +328,35 @@ def require_origin_main() -> None:
 def assert_not_above_main(baseline: Path) -> None:
     require_origin_main()
     rel = baseline.relative_to(ROOT).as_posix()
-    if not _git("ls-tree", "--name-only", "origin/main", "--", rel).stdout.strip():
+    listed = _git("ls-tree", "--name-only", "origin/main", "--", rel)
+    assert listed.returncode == 0, listed.stderr.decode("utf-8", "replace")
+    if not listed.stdout.strip():
         return  # main has no baseline yet, nothing to compare
     shown = _git("show", f"origin/main:{rel}")
     assert shown.returncode == 0, shown.stderr.decode("utf-8", "replace")
-    # A branch behind a main that lowered a key fails here until it is rebased (AGENTS.md rule 2).
     bad = refused(json.loads(shown.stdout), json.loads(baseline.read_text(encoding="utf-8")))
-    assert not bad, f"{baseline.name} is above main's. Fix the code instead:\n" + "\n".join(bad)
+    assert not bad, (
+        f"{baseline.name} is above main's. Fix the code, or, when main lowered a key after this branch"
+        " was cut, rebase on origin/main:\n" + "\n".join(bad)
+    )
 
 
 def test_baseline_not_above_main():
-    assert_not_above_main(BASELINE)
+    """No key may sit above what these rules find in main's code.
+
+    Comparing with main's code, not main's baseline file, lets a new rule record slop main
+    already has, and still refuses slop this branch adds or a key raised by hand.
+    """
+    require_origin_main()
+    on_main = counts(scan_ref("origin/main"))
+    ours = {
+        key: n for path in (BASELINE, LINES_BASELINE) for key, n in json.loads(path.read_text(encoding="utf-8")).items()
+    }
+    bad = refused(on_main, ours)
+    assert not bad, (
+        "The slop baselines are above main's code. Fix the code, or, when main lowered a key after"
+        " this branch was cut, rebase on origin/main:\n" + "\n".join(bad)
+    )
 
 
 def test_rules_catch_slop_and_pass_handled_code():
@@ -226,7 +368,88 @@ def test_rules_catch_slop_and_pass_handled_code():
     assert hits("a.py", "assert x or True\nassert (x, 'm')\nassert x\n") == [("dead_assert", 1), ("dead_assert", 2)]
     assert hits("a.py", "s = '# noqa'\nimport b  # noqa: F401\n") == [("suppression", 2)]
     assert hits("a.ts", "// eslint-disable-next-line x\nconst a = 1\n") == [("suppression", 1)]
-    assert hits("a.css", "\n" * 1001) == [("big_file", 1)]
+    assert hits("a.css", "\n" * 1001) == [("big_file", 1001)]
+
+
+def test_every_file_with_a_code_suffix_is_scanned():
+    for rel in ("config/x.py", "x.py", "desktop/scripts/x.mjs", "tests/fixtures/x.py", "tools/x.pyi", "a/b.CTS"):
+        assert scanned(rel), rel
+    assert not scanned("docs/x.md")
+
+
+def test_a_big_file_may_not_grow():
+    was = {"big_file a.py": 1200}
+    assert hits("a.py", "x = 1\n" * 1201) == [("big_file", 1201)]
+    assert counts([("big_file", "a.py", 1201)]) == {"big_file a.py": 1201}
+    assert refused(was, {"big_file a.py": 1201}) == ["big_file a.py: 1200 -> 1201"]
+    assert refused(was, {"big_file a.py": 1100}) == []
+
+
+def test_each_baseline_file_holds_its_own_rules():
+    parts = split({"big_file a.py": 1200, "silent_except a.py": 1})
+    assert parts == {BASELINE: {"silent_except a.py": 1}, LINES_BASELINE: {"big_file a.py": 1200}}
+
+
+def test_silent_except_assigning_a_constant():
+    assert hits("a.py", "try:\n    f()\nexcept Exception:\n    x = None\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept Exception:\n    x: list = []\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept Exception as e:\n    x = str(e)\n") == []
+
+
+def test_silent_except_through_an_alias():
+    assert hits("a.py", "E = Exception\ntry:\n    f()\nexcept E:\n    pass\n") == [("silent_except", 4)]
+    assert hits("a.py", "E = Exception\nF = (OSError, E)\ntry:\n    f()\nexcept F:\n    pass\n") == [
+        ("silent_except", 5)
+    ]
+    assert hits("a.py", "from builtins import Exception as E\ntry:\n    f()\nexcept E:\n    pass\n") == [
+        ("silent_except", 4)
+    ]
+    assert hits("a.py", "try:\n    f()\nexcept (E := Exception):\n    pass\n") == [("silent_except", 3)]
+    assert hits("a.py", "E = OSError\ntry:\n    f()\nexcept E:\n    pass\n") == []
+
+
+def test_suppress_with_unpacked_arguments():
+    assert hits("a.py", "with suppress(*ERRS):\n    f()\n") == [("silent_except", 1)]
+    assert hits("a.py", "ERRS = (OSError, Exception)\nwith suppress(*ERRS):\n    f()\n") == [("silent_except", 2)]
+    assert hits("a.py", "ERRS = (OSError,)\nwith suppress(*ERRS):\n    f()\n") == []
+
+
+def test_suppress_with_unpacked_attributes_calls_and_sums():
+    assert hits("a.py", "import errs\nwith suppress(*errs.ALL):\n    f()\n") == [("silent_except", 2)]
+    assert hits("a.py", "with suppress(*errs()):\n    f()\n") == [("silent_except", 1)]
+    src = "ERRS = (OSError,)\nERRS = ERRS + (Exception,)\nwith suppress(*ERRS):\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 3)]
+    assert hits("a.py", "with suppress(*(OSError, ValueError)):\n    f()\n") == []
+
+
+def test_silent_except_through_a_sum():
+    assert hits("a.py", "try:\n    f()\nexcept (OSError,) + (Exception,):\n    pass\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept (OSError,) + (ValueError,):\n    pass\n") == []
+
+
+def test_silent_except_through_unpacking_and_attributes():
+    assert hits("a.py", "E, F = Exception, OSError\ntry:\n    f()\nexcept E:\n    pass\n") == [("silent_except", 4)]
+    assert hits("a.py", "E, F = Exception, OSError\ntry:\n    f()\nexcept F:\n    pass\n") == []
+    src = "class C:\n    E = Exception\ntry:\n    f()\nexcept C.E:\n    pass\n"
+    assert hits("a.py", src) == [("silent_except", 5)]
+
+
+def test_silent_except_returning_a_constant_it_set():
+    src = "def g():\n    try:\n        f()\n    except Exception:\n        x = None\n        return x\n"
+    assert hits("a.py", src) == [("silent_except", 4)]
+    src = "def g():\n    try:\n        f()\n    except Exception as e:\n        x = str(e)\n        return x\n"
+    assert hits("a.py", src) == []
+
+
+def test_upper_case_python_suffix_is_parsed_as_python():
+    assert hits("A.PY", "try:\n    f()\nexcept Exception:\n    pass\n") == [("silent_except", 3)]
+
+
+def test_suppress_under_another_name():
+    src = "from contextlib import suppress as quiet\nwith quiet(Exception):\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 2)]
+    assert hits("a.py", "q = contextlib.suppress\nwith q(Exception):\n    f()\n") == [("silent_except", 2)]
+    assert hits("a.py", "from contextlib import suppress as quiet\nwith quiet(OSError):\n    f()\n") == []
 
 
 def test_silent_except_forms():
@@ -267,7 +490,7 @@ def test_js_suppression_forms():
 
 
 def test_big_file_without_trailing_newline():
-    assert hits("a.py", "x = 1\n" * 1000 + "x = 1") == [("big_file", 1)]
+    assert hits("a.py", "x = 1\n" * 1000 + "x = 1") == [("big_file", 1001)]
     assert hits("a.py", "x = 1\n" * 1000) == []
 
 
@@ -305,15 +528,14 @@ def test_write_needs_init_for_the_first_baseline(tmp_path):
 def main() -> int:
     found = scan()
     for rule, rel, line in found:
-        print(f"{rel}:{line}  {rule}")
+        print(f"{rel}  big_file, {line} lines" if rule == "big_file" else f"{rel}:{line}  {rule}")
     print(dict(Counter(rule for rule, _, _ in found)))
     init = "--init" in sys.argv
-    if init or "--write" in sys.argv:
-        error = write_baseline(BASELINE, counts(found), init)
-        if error:
-            print(error)
-            return 1
-    return 0
+    if not init and "--write" not in sys.argv:
+        return 0
+    errors = [error for path, now in split(counts(found)).items() if (error := write_baseline(path, now, init))]
+    print("\n".join(errors))
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

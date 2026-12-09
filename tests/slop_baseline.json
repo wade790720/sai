@@ -1,16 +1,11 @@
 {
-  "big_file sai/models/routing.py": 1,
-  "big_file sai/runtime/core.py": 1,
-  "big_file sai/runtime/essence.py": 1,
-  "big_file sai/runtime/refine.py": 1,
-  "big_file sai/runtime/research.py": 1,
-  "big_file sai/runtime/server.py": 1,
-  "big_file sai/runtime/understand.py": 1,
-  "big_file scripts/library_benchmark.py": 1,
-  "big_file tests/knowledge/test_archive_export.py": 1,
-  "big_file tests/test_living_002c.py": 1,
-  "big_file tests/test_sai_435_retrieval_service.py": 1,
-  "big_file ui/src/features/v84/library/LibraryScreens.test.tsx": 1,
-  "big_file ui/src/features/v84/replica/engine.js": 1,
-  "big_file ui/src/lib/runtimeApi.ts": 1
+  "silent_except sai/attachments/pdf_worker.py": 1,
+  "silent_except sai/connectors/notion/client.py": 1,
+  "silent_except sai/connectors/youtube/gemini.py": 1,
+  "silent_except sai/models/routing.py": 1,
+  "silent_except sai/perception/sense.py": 1,
+  "silent_except sai/runtime/core.py": 1,
+  "silent_except sai/runtime/essence.py": 1,
+  "silent_except sai/runtime/research_service.py": 1,
+  "silent_except sai/runtime/search.py": 1
 }

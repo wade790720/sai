@@ -52,12 +52,15 @@ jobs:
       - name: Validate living docs (layout, BRIEF, reading budget)
         run: python scripts/validate_docs.py
       - name: Fetch main for the slop baseline check
-        # persist-credentials is off, so the token is passed to this one fetch only.
+        # persist-credentials is off, so the token is passed to this one fetch only. It goes through
+        # the environment, not git's argv, which any process on the host can read; the log masks the base64 form.
         env:
           TOKEN: ${{ github.token }}
-        run: >-
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          fetch origin +refs/heads/main:refs/remotes/origin/main
+        run: |
+          B64=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$B64"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $B64" \
+            git fetch origin +refs/heads/main:refs/remotes/origin/main
       - name: Code rules (ruff check and format, mypy, import direction)
         # -rs prints why the format check skipped, which it does on main itself (no diff).
         # -o addopts="" keeps a --deselect added to [tool.pytest.ini_options] from reaching these tests.
