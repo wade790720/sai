@@ -1,19 +1,5 @@
 import { expect, it } from 'vitest'
-import type { SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
-import { focusAfter, moveFocus, reviewGroups, reviewKey } from './review'
-
-const item = (id: string, lifecycle: 'CANDIDATE' | 'CONFIRMED' = 'CANDIDATE') => ({ id, lifecycle }) as unknown as SelfDocItem
-const doc = (sections: [string, SelfDocItem[]][]) => ({
-  sections: sections.map(([category, candidates]) => ({ category, narrative: null, confirmed: [], candidates })),
-  changes: [],
-  route: null,
-}) as SelfDocument
-
-it('lists CANDIDATE items only, grouped by category, empty groups left out', () => {
-  const g = reviewGroups(doc([['PROFILE', [item('a'), item('re', 'CONFIRMED')]], ['VALUE', []], ['GOAL', [item('b'), item('c')]]]))
-  expect(g.map((x) => [x.category, x.items.map((i) => i.id)])).toEqual([['PROFILE', ['a']], ['GOAL', ['b', 'c']]])
-  expect(reviewGroups(doc([['PROFILE', []]]))).toEqual([])
-})
+import { focusAfter, moveFocus, reviewKey } from './review'
 
 it('maps the shortcut keys and ignores typing and modifier keys', () => {
   const at = (tagName: string, type = '') => ({ tagName, type, isContentEditable: false }) as unknown as EventTarget

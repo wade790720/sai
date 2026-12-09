@@ -154,6 +154,89 @@ describe('SelfModelView', () => {
   })
 })
 
+describe('只看待確認', () => {
+  const instagram = { metadata: { source: 'collection_intake', signals: ['instagram_export'], collection_path: 'instagram/instagram-2024-05.md' } }
+  const pendingOnly = async () => {
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-pending-only]')!.click() })
+    await settle()
+  }
+  const key = async (claimId: string, k: string) => {
+    await act(async () => { document.querySelector(`[data-claim-id="${claimId}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })) })
+    await settle()
+  }
+
+  it('lists every candidate alone, with its import, and confirms the picked ones in one go', async () => {
+    const { posts } = runtime([
+      row('ctx_v', 'VALUE', '你重視邊界'),
+      row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate', 2),
+      row('ctx_b', 'GOAL', '你想跑半馬', instagram, 'candidate'),
+    ])
+    await draw()
+    expect(text()).toContain('只看待確認（2）')
+    await pendingOnly()
+    expect(document.querySelector('[data-claim-id="ctx_v"]')).toBeNull()
+    expect([...document.querySelectorAll('[data-review-row]')].map((r) => r.getAttribute('data-claim-id'))).toEqual(['ctx_a', 'ctx_b'])
+    expect(text()).toContain('來自 2024-05 的 Instagram 貼文')
+    await act(async () => { [...document.querySelectorAll('label')].find((l) => l.textContent === '全選（2）')!.querySelector('input')!.click() })
+    await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '確認勾選的（2）')!.click() })
+    await settle()
+    expect(posts).toEqual([
+      { path: '/v1/claims/ctx_a/confirm', body: { version: 2 } },
+      { path: '/v1/claims/ctx_b/confirm', body: { version: 1 } },
+    ])
+    expect(text()).toContain('已確認 2 條')
+  })
+
+  it('answers the review keys on a row and moves with the arrows', async () => {
+    const { posts } = runtime([
+      row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate'),
+      row('ctx_b', 'PREFERENCE', '你喜歡咖啡', {}, 'candidate'),
+    ])
+    await draw()
+    await pendingOnly()
+    document.querySelector<HTMLElement>('[data-claim-id="ctx_a"]')!.focus()
+    await key('ctx_a', 'ArrowDown')
+    expect(document.activeElement?.getAttribute('data-claim-id')).toBe('ctx_b')
+    await key('ctx_b', 'n')
+    expect(posts).toEqual([{ path: '/v1/claims/ctx_b/reject', body: { version: 1 } }])
+    await key('ctx_a', 'e')
+    expect(document.querySelector('textarea')?.value).toBe('你喜歡茶')
+  })
+
+  it('leaves the row alone for keys pressed in its ⋯ menu', async () => {
+    const { posts } = runtime([
+      row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate'),
+      row('ctx_b', 'PREFERENCE', '你喜歡咖啡', {}, 'candidate'),
+    ])
+    await draw()
+    await pendingOnly()
+    await openMenu('ctx_a')
+    await settle()
+    const press = async (k: string) => {
+      await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })) })
+      await settle()
+    }
+    expect(document.activeElement?.textContent).toBe('劃掉')
+    await press('ArrowDown')
+    expect(document.activeElement?.textContent).toBe('收起來')
+    await press('y')
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem')
+    expect(posts).toEqual([])
+  })
+
+  it('says so when no candidate is left', async () => {
+    const rows = [row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate')]
+    runtime(rows)
+    await draw()
+    await pendingOnly()
+    rows[0].claim.status = 'confirmed'
+    await act(async () => { buttonIn('ctx_a', '確認')!.click() })
+    await settle()
+    expect(text()).toContain('沒有待審的推測')
+    expect(document.querySelector('[data-pending-only]')).not.toBeNull()
+  })
+})
+
 describe('time layers', () => {
   it('uses the later of creation and confirmation', () => {
     const claim = { id: 'c', version: 1, text: '', status: 'confirmed' as const, at: '2020-01-01T00:00:00Z' }

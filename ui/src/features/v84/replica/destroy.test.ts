@@ -11,7 +11,7 @@ const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
   dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: [],
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
-  openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
+  startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
@@ -42,22 +42,20 @@ it('calls no adapter callback once destroyed, even with a transition in flight',
 }, 10_000)
 
 it('drops a go() that waits on a transition when destroy() comes first', async () => {
-  const openPanel = vi.fn()
   const startTour = vi.fn()
   const openChat = vi.fn()
   root = document.createElement('div')
   root.innerHTML = MARKUP
   document.body.append(root)
-  const handle = startReplica(root, adapter({ openPanel, startTour, openChat }))
+  const handle = startReplica(root, adapter({ startTour, openChat }))
   await handle.go('topic:rc_ca')
   await handle.idle()
   void handle.go('city')
   await new Promise((r) => setTimeout(r, 20))
-  void handle.go('panel:review')
   void handle.go('tour')
   void handle.go('chat:t1')
   await new Promise((r) => setTimeout(r, 20))
   handle.destroy()
   await new Promise((r) => setTimeout(r, 1500))
-  expect({ openPanel: openPanel.mock.calls.length, startTour: startTour.mock.calls.length, openChat: openChat.mock.calls.length }).toEqual({ openPanel: 0, startTour: 0, openChat: 0 })
+  expect({ startTour: startTour.mock.calls.length, openChat: openChat.mock.calls.length }).toEqual({ startTour: 0, openChat: 0 })
 }, 10_000)

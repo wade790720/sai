@@ -1,48 +1,4 @@
-import { runtimeClaimAct, type ClaimAction, type SelfDocItem, type SelfDocument } from '../../../lib/runtimeApi'
-import { loadSelfModel, SELF_CATEGORIES } from './claims'
-
-export type ReviewGroup = { category: string; items: SelfDocItem[] }
-
-/** CANDIDATE items only, in the document's category order; empty categories are left out. */
-export function reviewGroups(doc: SelfDocument): ReviewGroup[] {
-  return doc.sections
-    .map((s) => ({ category: s.category, items: s.candidates.filter((i) => i.lifecycle === 'CANDIDATE') }))
-    .filter((g) => g.items.length > 0)
-}
-
-/** What the review list reads and writes; ids are claim ids. */
-export type ReviewSource = {
-  load(): Promise<ReviewGroup[]>
-  confirm(id: string): Promise<unknown>
-  reject(id: string): Promise<unknown>
-  correct(id: string, content: string): Promise<unknown>
-  putAway(id: string): Promise<unknown>
-}
-
-/**
- * The candidates through the claim contract. Each action carries the version the person saw;
- * the versions are the ones of the last load.
- */
-export function claimsSource(): ReviewSource {
-  let seen = new Map<string, number>()
-  const act = (id: string, action: ClaimAction, text?: string) => runtimeClaimAct(id, action, seen.get(id) ?? 0, text)
-  return {
-    async load() {
-      const { statements } = await loadSelfModel('candidate')
-      seen = new Map(statements.map((s) => [s.claim.id, s.claim.version]))
-      return SELF_CATEGORIES
-        .map((category) => ({
-          category,
-          items: statements.filter((s) => s.category === category && s.item).map((s) => ({ ...s.item!, id: s.claim.id, title: s.claim.text, content: s.claim.text })),
-        }))
-        .filter((g) => g.items.length > 0)
-    },
-    confirm: (id) => act(id, 'confirm'),
-    reject: (id) => act(id, 'reject'),
-    correct: (id, content) => act(id, 'correct', content),
-    putAway: (id) => act(id, 'archive'),
-  }
-}
+import type { SelfDocItem } from '../../../lib/runtimeApi'
 
 export type ReviewKey = 'up' | 'down' | 'confirm' | 'reject' | 'rewrite'
 

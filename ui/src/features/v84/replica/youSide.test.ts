@@ -10,7 +10,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
-  openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
+  startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
@@ -118,11 +118,21 @@ describe('星圖的「你」這一側', () => {
     expect(root.querySelector('#map [data-ystart]')).toBeNull()
   })
 
-  it('opens the review list from a candidate', async () => {
-    const openPanel = vi.fn()
-    await start({ you: SPARSE, openPanel })
+  it('opens 「Sai 認識的你」 at a candidate row, with 「只看待確認」 turned off', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push((this as HTMLElement).dataset.claimId ?? '') }
+    let pendingOff = false
+    const mount = (el: HTMLElement) => {
+      el.innerHTML = '<button id="about-tab-sai" aria-selected="true"></button><button data-pending-only aria-checked="true"></button>'
+      el.querySelector('[data-pending-only]')!.addEventListener('click', () => { pendingOff = true })
+      setTimeout(() => { el.insertAdjacentHTML('beforeend', '<li data-claim-id="ctx_g">想跑半馬</li>') }, 150)
+    }
+    await start({ you: SPARSE, self: { mount } })
     root.querySelector('#map .dist[data-id="y_ctx_g"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect(openPanel).toHaveBeenCalledWith('review')
+    await new Promise((r) => setTimeout(r, 1200))
+    expect(location.hash).toBe('#/self')
+    expect(pendingOff).toBe(true)
+    expect(scrolled).toEqual(['ctx_g'])
   })
 
   it('opens 「Sai 認識的你」 at the confirmed claim\'s row', async () => {

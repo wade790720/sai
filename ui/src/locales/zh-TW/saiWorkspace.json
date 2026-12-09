@@ -105,7 +105,6 @@
   "index": {
     "section": {
       "library": "檔案庫",
-      "panels": "待你確認",
       "daily": "日常、對話與設定",
       "map": "星圖",
       "tour": "首次使用與導覽"
@@ -159,10 +158,6 @@
       "tour": {
         "title": "第一次導覽",
         "desc": "Sai 是什麼、連結社群、寫幾條個人脈絡"
-      },
-      "pending": {
-        "title": "待你確認",
-        "desc": "Sai 提出、還等你確認的知識與個人脈絡"
       }
     },
     "entries_one": "{{count}} 個入口",
@@ -441,15 +436,13 @@
     "pending": "待確認的知識"
   },
   "workspace": {
-    "loading": "正在讀取你的資料⋯",
-    "close": "關閉"
+    "loading": "正在讀取你的資料⋯"
   },
   "nav": {
     "search": "搜尋",
     "today": "今天",
     "indexTitle": "開啟完整畫面索引（G）",
     "allScreens": "所有畫面",
-    "pendingReview": "待你確認",
     "recent": "最近造訪",
     "historyAria": "導覽歷史",
     "back": "返回上一頁",

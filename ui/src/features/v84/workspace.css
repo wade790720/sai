@@ -19,9 +19,6 @@
 
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }
 .v84r #v84r-panel[hidden] { display: none; }
-.v84r .v84r-panelbar { flex: none; display: flex; align-items: center; gap: var(--sai-space-10); height: 44px; padding: 0 var(--sai-space-14) 0 var(--sai-space-18); border-bottom: 1px solid var(--line); font-size: var(--sai-fs-13); color: var(--t2); }
-.v84r .v84r-panelbar b { font-weight: 500; color: var(--t1); }
-.v84r .v84r-panelbar .d-btn { margin-left: auto; }
 .v84r .v84r-panelbody { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .v84r .v84r-panelbody > .sn-chat { position: absolute; inset: 0; }
 .v84r .v84r-panelbody .sn-set-page { position: relative; inset: auto; padding: calc(var(--sai-space-72) + var(--sai-space-30)) var(--sai-space-48) var(--sai-space-32) calc(var(--sai-space-48) + var(--sai-space-60)); }

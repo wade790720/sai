@@ -39,7 +39,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   send: () => undefined,
   search: () => undefined,
   startTour: () => undefined,
-  openPanel: () => undefined,
   onView: () => undefined,
   onTheme: () => undefined,
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
@@ -543,7 +542,7 @@ describe('real data on every screen', () => {
     expect(row('doc:letter')).toContain('今天')
     expect(row('doc:chats')).toContain('對話')
     expect(row('doc:settings')).toContain('設定')
-    expect(row('panel:review')).toContain('待你確認')
+    expect(row('panel:review')).toBe('')
     expect(root.querySelector('#v84indexList [data-v84nav="panel:knowledge"]')).toBeNull()
     expect(root.querySelector('#v84indexList')?.textContent).not.toContain('知識地圖')
     expect(row('panel:settings')).toBe('')

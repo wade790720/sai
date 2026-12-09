@@ -13,11 +13,11 @@
     "open": "Only the first source run that still resolves is shown; no counter-examples or alternative explanations (v2 hypothesis-contract)."
   },
   "pc_review": {
-    "task": "PC-REVIEW-001 個人候選審查畫面（簡易版）",
-    "status": "IMPLEMENTED + ENGINEERING VERIFIED on branch claude/pc-evidence-review-001-70b142 (PR pending; not merged; Owner acceptance pending). Self-contained: v2 hypothesis-contract (ADR-084) absorbs or replaces it.",
-    "behavior": "Sai 怎麼看你 header button 審查推測（n） opens one page of lifecycle CANDIDATE items grouped by category, each with the PC-EVIDENCE quote. 確認 = PATCH /v1/context/{id} {confirm}; 更正 = POST /v1/context/{id}/correct (new DECLARED item supersedes, old one REJECTED owner_corrected); 劃掉 = PATCH {reject} (archived). Checkbox + 全選 + 確認勾選的 confirms one by one. Keys ↑ ↓ Y N E (off while typing or a rewrite form is open). Empty state. Existing APIs only; no data format change; leaving the page confirms nothing (沉默不是確認).",
-    "tests": "vitest self/review.test.ts (grouping, keys, focus); full vitest 47 files / 264 passed; isolated runtime smoke on :8801 with fake candidates (Y, N, E, batch, empty state, 看原對話), screenshots in the session notes folder",
-    "open": "Confirmed items that need re-confirmation (needs_reconfirmation) are not listed here, only lifecycle CANDIDATE; batch confirm is sequential (one request per item); the orbit 推測 item still opens the Self document, not this screen."
+    "task": "PC-REVIEW-001 個人候選審查，SAI-468 起只在「關於你」",
+    "status": "SAI-468（2026-12-09）：「待你確認」面板和面板機制刪除，審查推測只在「關於你」的「Sai 認識的你」。",
+    "behavior": "「Sai 認識的你」有一顆「只看待確認（n）」開關，只在有推測或開關打開時出現。打開後隱藏肖像文章，只列 claim status candidate 的句子，依層、類別、時期分組；每列有勾選框，上方有「全選（n）」和「確認勾選的（n）」，逐條送 POST /v1/claims/{id}/confirm（帶看到的 version）。列上可按 ↑ ↓ 移動、Y 確認、N 劃掉、E 更正，打字時不算；確認或劃掉後焦點移到下一條。匯入來的推測照舊顯示 Instagram 月份（ItemOrigin）。全部處理完顯示空狀態。星圖「你」那一側的推測點開「關於你」並捲到那一列，開關若開著先關掉。全域搜尋的知識候選改連到今天頁。後端路由沒動。",
+    "tests": "vitest SelfModelView.test.tsx（只看待確認：只列推測與匯入來源、全選後一次確認、按鍵與焦點、空狀態）、review.test.ts（按鍵、焦點）、youSide.test.ts（推測點開關於你並關掉開關）；隔離執行環境 :18950 種 123 條推測截圖兩種主題。",
+    "open": "批次確認是逐條送出；needs_reconfirmation 的已確認項目不在待確認清單。"
   },
   "about_you": {
     "task": "SAI-330 「關於你」 and 「你認識的你」",

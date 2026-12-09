@@ -101,7 +101,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       key: `candidate:${candidate.id}`,
       label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
       kind: 'candidate',
-      path: `${HOME_NEXT_PATH}?go=panel:review`,
+      path: `${HOME_NEXT_PATH}?go=doc:letter`,
     }))
     const regionHits: Hit[] = regions.map((r) => ({
       key: `region:${r.id}`,

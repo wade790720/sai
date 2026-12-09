@@ -9,7 +9,7 @@ const NOW = new Date('2026-11-01T09:00:00+08:00')
 const side = (page: Page) => page.getByRole('complementary').first().getByRole('navigation')
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '目前位置與導覽路徑' })
 const index = (page: Page) => page.locator('#v84index')
-const LONG = '#docView .grid, #topicView .grid, .v84r-panelbody, .sn-rv, #v84indexList'
+const LONG = '#docView .grid, #topicView .grid, .v84r-panelbody, #v84indexList'
 const measure = (page: Page) => page.locator(LONG).evaluateAll((els) => Math.max(0, ...els
   .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
   .map((el) => el.scrollHeight - el.clientHeight)))
@@ -102,12 +102,6 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
       await expect(page.getByText(/^正在確認要送出什麼/)).toHaveCount(0, { timeout: 20_000 })
       await shot(page, `reorg-${volume}-${theme}.png`)
-
-      await viaIndex(page, 'panel:review')
-      await expect(page.getByRole('heading', { name: '審查推測' })).toBeVisible()
-      await shot(page, `pending-${volume}-${theme}.png`)
-      await page.getByRole('button', { name: '關閉', exact: true }).click()
-      await expect(page.getByRole('heading', { name: '審查推測' })).toHaveCount(0)
 
       await viaIndex(page, 'tour:first')
       const tour = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Sai 是什麼' }) })

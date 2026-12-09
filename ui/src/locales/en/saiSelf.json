@@ -95,12 +95,6 @@
     "LANGUAGE": "language habits"
   },
   "review": {
-    "open_one": "Review guesses ({{count}})",
-    "open_other": "Review guesses ({{count}})",
-    "crumb": "Review guesses",
-    "title": "Review guesses",
-    "subtitle": "Sai's guesses, each with what you said at the time. A guess you leave stays a guess and does not enter conversations.",
-    "toDocument": "Back to how Sai sees you",
     "empty": "No guesses to review. New ones from conversations or the daily review will show here.",
     "pickAll_one": "Select all ({{count}})",
     "pickAll_other": "Select all ({{count}})",
@@ -111,18 +105,13 @@
     "confirm": "Confirm",
     "rewrite": "Correct",
     "notMe": "Cross out",
-    "saveRewrite": "Save correction",
-    "rewriteNote": "Once saved, this becomes your own statement; the old guess moves to the change list.",
     "confirmed": "Confirmed.",
-    "rejected": "Crossed out.",
-    "rewritten": "Corrected. It is now your statement.",
     "batchDone_one": "Confirmed {{count}} item.",
     "batchDone_other": "Confirmed {{count}} items.",
     "batchPartial_one": "Confirmed {{count}} item; {{failed}} not saved.",
     "batchPartial_other": "Confirmed {{count}} items; {{failed}} not saved.",
     "failed": "Your decision was not saved this time.",
     "putAway": "Put away",
-    "putAwayDone": "Put away.",
     "fromInstagram": "From an Instagram post",
     "fromInstagramMonth": "From Instagram posts of {{month}}",
     "createdAt": "Added {{date}}"
@@ -199,7 +188,9 @@
       "year": "You this year",
       "earlier": "You before"
     },
-    "start": "Write your first personal context"
+    "start": "Write your first personal context",
+    "pendingOnly_one": "Only to confirm ({{count}})",
+    "pendingOnly_other": "Only to confirm ({{count}})"
   },
   "claim": {
     "rejected": "Crossed out. Sai no longer uses this sentence. It stays in the change list for 30 days.",

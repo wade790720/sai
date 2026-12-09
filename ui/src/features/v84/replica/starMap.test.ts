@@ -47,7 +47,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   send: () => undefined,
   search: () => undefined,
   startTour: () => undefined,
-  openPanel: () => undefined,
   onView: () => undefined,
   onTheme: () => undefined,
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('no model')) },

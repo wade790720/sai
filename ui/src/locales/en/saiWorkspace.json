@@ -105,7 +105,6 @@
   "index": {
     "section": {
       "library": "Archive",
-      "panels": "Waiting for you",
       "daily": "Daily use, conversations and settings",
       "map": "Star map",
       "tour": "First use and the tour"
@@ -159,10 +158,6 @@
       "tour": {
         "title": "First tour",
         "desc": "What Sai is, connecting communities, and writing some personal context"
-      },
-      "pending": {
-        "title": "Waiting for you",
-        "desc": "Knowledge and personal context Sai proposed that wait for your confirmation"
       }
     },
     "entries_one": "{{count}} entry",
@@ -441,15 +436,13 @@
     "pending": "Knowledge to confirm"
   },
   "workspace": {
-    "loading": "Reading your data…",
-    "close": "Close"
+    "loading": "Reading your data…"
   },
   "nav": {
     "search": "Search",
     "today": "Today",
     "indexTitle": "Open the full screen index (G)",
     "allScreens": "All screens",
-    "pendingReview": "Waiting for you",
     "recent": "Recently visited",
     "historyAria": "Navigation history",
     "back": "Back",

@@ -4,9 +4,6 @@ import type { MapLink } from './conceptLinks'
 import type { TimelineItem } from '../timeline'
 import type { OrbState } from '../orbState'
 
-/** Views drawn over a page with a close button. The conversation and settings are pages, not panels. */
-export type ReplicaPanel = 'review'
-
 export interface ReplicaConcept {
   label: string
   description: string
@@ -87,7 +84,6 @@ export interface ReplicaAdapter {
   search(): void
   /** Opens the first-run flow again (the real tour). */
   startTour(): void
-  openPanel(kind: ReplicaPanel): void
   /** Called on every redraw with the page showing: a doc kind (`chats`, `settings`, …) or a map level. */
   onView(page: string): void
   /** True while the map was drawn from older data than the workspace has (it waited while a React screen showed). */

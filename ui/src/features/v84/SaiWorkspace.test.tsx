@@ -194,7 +194,6 @@ describe('developer mode in the workspace', () => {
     await act(async () => { host.querySelector<HTMLElement>('#bSettings')?.click() })
     await until(() => host.querySelector('.v84r-panelwrap .sn-set-page') !== null, host)
     expect(host.querySelector('.v84r-panelwrap .sn-set-page')).not.toBeNull()
-    expect(host.querySelector('.v84r-panelbar')).toBeNull()
     expect(host.querySelector('#ladder')?.textContent).toContain('設定')
     expect(host.querySelector('#side')?.textContent).not.toContain('真資料')
 
@@ -298,18 +297,6 @@ describe('the star map reads the Library regions', () => {
     await act(async () => { host.querySelector<HTMLElement>('#bMap')?.click() })
     await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('3 份來源'))
     await waitFor(() => location.hash === '#/atlas' && !(host.querySelector('#ladder')?.textContent ?? '').includes('今天'))
-
-    const panelBar = () => host.querySelector('.v84r-panelbar')
-    await act(async () => { host.querySelector<HTMLElement>('#v84indexOpen')?.click() })
-    await act(async () => { host.querySelector<HTMLElement>('[data-v84nav="panel:review"]')?.click() })
-    await waitFor(() => !!panelBar())
-    const bar = panelBar()
-    sources = [...sources, src('d', '檢索筆記丁')]
-    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
-    await waitFor(() => mapState(host) === 'held')
-    expect(bar?.isConnected).toBe(true)
-    await act(async () => { host.querySelector<HTMLElement>('.v84r-panelbar button')?.click() })
-    await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('4 份來源'))
     await unmount()
   }, 30_000)
 
@@ -672,7 +659,6 @@ describe('one interface: nothing leads to the old home', () => {
     await waitFor(() => host.querySelector('.sn-chat-head h2')?.textContent !== '舊的對話')
     expect(host.querySelector('.sn-chat-list')?.textContent).toContain('舊的對話')
     expect(host.querySelector('.sn-chat-stream')?.textContent).not.toContain('你好')
-    expect(host.querySelector('.v84r-panelbar')).toBeNull()
     expect(host.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
     expect(host.querySelector('#ladder')?.textContent).toBe('Sai/對話')
     await act(async () => { host.querySelector<HTMLElement>('#bToday')?.click() })
@@ -699,10 +685,6 @@ describe('the orb after the navigation change', () => {
 
   it.each([
     ['今天', async (host: HTMLElement) => { host.querySelector<HTMLElement>('#side [data-go="doc:letter"]')!.click() }],
-    ['待你確認 from 所有畫面', async (host: HTMLElement) => {
-      host.querySelector<HTMLElement>('#v84indexOpen')!.click()
-      host.querySelector<HTMLElement>('[data-v84nav="panel:review"]')!.click()
-    }],
   ])('new stays on 設定 and clears after a second on %s', async (_name, open) => {
     vi.stubEnv('DEV', false)
     withPending()
@@ -918,7 +900,6 @@ describe('concepts live on the star map', () => {
     conceptRoot()
     const { host, waitFor, done } = await mountAt('/?view=knowledge')
     await waitFor(() => (host.querySelector('#ladder')?.textContent ?? '').includes('星圖'))
-    expect(host.querySelector('.v84r-panelbar')).toBeNull()
     expect(location.search).toBe('')
     await done()
   }, 30_000)

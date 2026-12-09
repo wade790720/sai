@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
-import { Button } from '../../components/Button'
 import { DEV_MODE } from '../../lib/devMode'
 import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
@@ -15,7 +14,6 @@ import { useHighlightActions } from '../sai-home/highlight/useHighlights'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
-import { ReviewView } from '../sai-home/self/ReviewView'
 import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
@@ -27,7 +25,7 @@ import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './r
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
 import { conceptRoute } from './conceptActions'
 import { ConceptPanel } from './ConceptPanel'
-import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel, type ReplicaTrail } from './replica/engine'
+import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaTrail } from './replica/engine'
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { around, crumbs, gone, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
@@ -48,7 +46,6 @@ const AboutYouView = lazy(() => import('../sai-home/self/AboutYouView').then((m)
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
 const currentLanguage = () => i18n.language
-const PANEL_TITLE: Record<ReplicaPanel, string> = { review: 'nav.pendingReview' }
 const TOPICS_PER_DOMAIN = 6
 const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
@@ -135,12 +132,10 @@ function Frame() {
   const engine = useRef<ReplicaHandle | null>(null)
   const trail = useRef<ReplicaTrail | undefined>(undefined)
   const [data, setData] = useState<Loaded | null>(null)
-  const [panel, setPanel] = useState<ReplicaPanel | null>(null)
   const [page, setPage] = useState<string | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   // The engine owns this node; the state above only tells React where to portal.
   const panelRef = useRef<HTMLElement | null>(null)
-  const shownPage = useRef<string | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
   const [reloadData, setReloadData] = useState(0)
   const [letter, setLetter] = useState<LetterState>('loading')
@@ -199,13 +194,13 @@ function Frame() {
   useLayoutEffect(() => { orbRef.current = { orb, orbText } })
   useEffect(() => { engine.current?.setOrb(orb, orbText) }, [orb, orbText])
   useEffect(() => {
-    if (!data || (!onToday && panel !== 'review')) return
+    if (!data || !onToday) return
     const timer = setTimeout(() => {
       const what = { letter: onToday ? letter : undefined, pending: data.pending }
       if (JSON.stringify(markSeen(seen, what)) !== JSON.stringify(seen)) setSeen(writeSeen(what))
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
-  }, [onToday, panel, letter, data, seen])
+  }, [onToday, letter, data, seen])
   const hereKey = unseen.jobs.filter((j) => onJobScreen(j.open, place)).map((j) => j.id).join(' ')
   useEffect(() => {
     if (!hereKey) return
@@ -217,7 +212,7 @@ function Frame() {
   }, [hereKey, ended])
 
   const [started, setStarted] = useState({ data, regionSig })
-  const held = started.data !== null && (panel !== null || conceptHeld || (page !== null && REACT_PAGES.has(page)))
+  const held = started.data !== null && (conceptHeld || (page !== null && REACT_PAGES.has(page)))
   const stale = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
   const staleRef = useRef(stale)
   useLayoutEffect(() => { staleRef.current = stale })
@@ -416,15 +411,11 @@ function Frame() {
       },
       search: openGlobalSearch,
       startTour: () => setFirstRun(true),
-      openPanel: (kind) => setPanel(kind),
       stale: () => staleRef.current !== null,
       restart: () => { const next = staleRef.current; if (next) setStarted(next) },
       onView: (shown) => {
         setPage(shown)
         setOnToday(shown === 'letter')
-        const crumbs = root.querySelector('#ladder')?.textContent ?? ''
-        if (crumbs !== shownPage.current) setPanel(null)
-        shownPage.current = crumbs
       },
       onTheme: () => undefined,
       weekly: { load: (week) => runtimeWeeklyReview(week), write: runtimeWriteWeeklySummary },
@@ -505,13 +496,7 @@ function Frame() {
     panelRef.current = root.querySelector<HTMLElement>('#v84r-panel')
     setHost(panelRef.current)
 
-    const closeOnNav = (e: Event) => {
-      const target = e.target as HTMLElement
-      if (target.closest('#side .navs .nav, #ladder button, #v84history button')) setPanel(null)
-    }
-    root.addEventListener('click', closeOnNav, true)
     return () => {
-      root.removeEventListener('click', closeOnNav, true)
       root.removeEventListener('click', onLetterClick)
       root.removeEventListener('keydown', onLetterKey)
       root.removeEventListener('input', onLetterDraft)
@@ -527,8 +512,8 @@ function Frame() {
 
   const onPage = page === 'chats' || page === 'settings'
   useEffect(() => {
-    if (panelRef.current) panelRef.current.hidden = panel === null && !onPage
-  }, [host, panel, onPage])
+    if (panelRef.current) panelRef.current.hidden = !onPage
+  }, [host, onPage])
 
   const openChatPage = useCallback(() => { void engine.current?.go('doc:chats') }, [])
   const openFromHighlight = useCallback(async (id: string) => {
@@ -544,7 +529,6 @@ function Frame() {
   const libCtx = useMemo(() => ({ lib, atlas, onAsk: askSource }), [lib, atlas, askSource])
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
-  const panelBody = panel === 'review' ? <ReviewView /> : null
   // ConceptPanel holds this callback across an await, so the count comes from a ref, not the closure.
   const reloadRef = useRef(reloadData)
   useLayoutEffect(() => { reloadRef.current = reloadData })
@@ -573,15 +557,10 @@ function Frame() {
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : stale === null ? 'current' : held ? 'held' : 'restarting'} />
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
-    {host && panel && createPortal(
-      <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
-        <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><Button variant="text" onClick={() => setPanel(null)}>{T('workspace.close')}</Button></div>
-        <div className="v84r-panelbody">{panelBody}</div>
-      </div>, host)}
-    {host && !panel && pageBody && createPortal(<div className="v84r-panelwrap"><div className="v84r-panelbody">{pageBody}</div></div>, host)}
+    {host && pageBody && createPortal(<div className="v84r-panelwrap"><div className="v84r-panelbody">{pageBody}</div></div>, host)}
     {selfHost && createPortal(<Suspense fallback={null}><AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} /></Suspense>, selfHost)}
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={libCtx} onDrawn={libraryDrawn} />}
-    {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
+    {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) void engine.current?.go('doc:self') }} />}
     <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
     {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} canon={started.data.canon} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
     {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onGo={(route) => { void engine.current?.go(goRoute(route)) }} />}
