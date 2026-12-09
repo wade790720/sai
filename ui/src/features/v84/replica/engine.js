@@ -56,7 +56,8 @@ const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 
 const PAGEICON={'doc:letter':'today','doc:chats':'chats','doc:lib':'lib','doc:review':'review','doc:self':'self','doc:settings':'settings',city:'city','panel:review':'pending'};
 const iconOf=r=>ICON[PAGEICON[r]||r.split(':')[0]]||ICON.doc;
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// After destroy() a pending sleep or tween never settles, so no awaited step (renderTopic, ADAPT callbacks) runs on an unmounted page.
+const sleep=ms=>new Promise(r=>setTimeout(()=>{if(!__dead)r()},ms));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rng(s){s=s%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
 
@@ -394,7 +395,7 @@ function declutter(force){if(!force&&cam.k===DCK)return;
  for(const d of ALL)d.g.classList.toggle('lhide',hide.has(d));
  DCK=k}
 function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
- const step=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
+ const step=now=>{if(__dead)return;const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=ALL;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
  for(const d of list){const lw=d.side==='you'?40:24+[...d.l].length*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
@@ -995,7 +996,7 @@ function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(
  V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
  try{history.replaceState(v84State(),'',v84Url(s))}catch{}
  v84RenderNav()}
-async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
+async function v84WaitIdle(){let x=0;while(busy&&!__dead&&x++<70)await new Promise(r=>setTimeout(r,30))}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
  /* ← and → already stand on the map page they opened; anything else adds an entry for it. */
  const path=x=>v84Url(x).split('?')[0];if(!V84.restoring||path(V84.items[V84.index].s)!==path(s))v84Push(s);
@@ -1014,7 +1015,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
    else if(s.kind==='district')await go('district');
    else if(s.kind==='city'){await go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
   }
-  updateUI();
+  if(!__dead)updateUI();
  }finally{V84.restoring=false;if(!__dead)v84RenderNav()}
 }
 function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.length)return;
@@ -1023,7 +1024,7 @@ function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.len
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
- await v84WaitIdle();
+ await v84WaitIdle();if(__dead)return;
  const [kind,rid]=route.split(':'),id=kind==='district'&&RID[rid]?RID[rid]:rid;
  if(kind==='city'){await go('city');return}
  if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await tween(camDist(D(FD)),600)}else await go('district');return}

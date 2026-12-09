@@ -71,6 +71,7 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
 
   it(`App at /?view=docs ${dev ? 'mounts' : 'does not mount'} the docs portal`, async () => {
     stub()
+    vi.stubGlobal('fetch', vi.fn(async () => json({ pending: false, problem: '' })))
     history.replaceState(null, '', '/?view=docs')
     await import('../i18n')
     const { default: App } = await import('../App')
