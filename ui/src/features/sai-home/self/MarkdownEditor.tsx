@@ -1,25 +1,13 @@
-import { Extension, type Editor, type Range } from '@tiptap/core'
+import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { noteExtensions } from './noteMarkdown'
+import { BLOCKS, noteExtensions, type Block } from './noteMarkdown'
 
-type Block = { id: string; run: (editor: Editor, range: Range) => void }
-
-const BLOCKS: Block[] = [
-  { id: 'h1', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 1 }).run() },
-  { id: 'h2', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 2 }).run() },
-  { id: 'h3', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 3 }).run() },
-  { id: 'bullet', run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
-  { id: 'ordered', run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
-  { id: 'todo', run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
-  { id: 'quote', run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
-  { id: 'divider', run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
-]
-
-type Menu = { items: Block[]; index: number; range: Range; rect: DOMRect | null }
+// The plugin's closure owns the menu; the component only draws it and hands a mouse pick back through `pick`.
+type Menu = { items: Block[]; index: number; rect: DOMRect | null; pick: (b: Block) => void }
 
 function slashMenu(onMenu: (m: Menu | null) => void, label: (id: string) => string) {
   return Extension.create({
@@ -35,9 +23,10 @@ function slashMenu(onMenu: (m: Menu | null) => void, label: (id: string) => stri
           let current: SuggestionProps<Block> | null = null
           let menu: Menu | null = null
           const setMenu = (m: Menu | null) => { menu = m; onMenu(m) }
+          const pick = (b: Block) => { current?.command(b); setMenu(null) }
           const show = (p: SuggestionProps<Block>, index = 0) => {
             current = p
-            setMenu(p.items.length ? { items: p.items, index, range: p.range, rect: p.clientRect?.() ?? null } : null)
+            setMenu(p.items.length ? { items: p.items, index, rect: p.clientRect?.() ?? null, pick } : null)
           }
           return {
             onStart: (p) => show(p),
@@ -52,7 +41,7 @@ function slashMenu(onMenu: (m: Menu | null) => void, label: (id: string) => stri
                 return true
               }
               if (event.key === 'Enter') {
-                current.command(m.items[m.index])
+                pick(m.items[m.index])
                 return true
               }
               if (event.key === 'Escape') {
@@ -112,7 +101,7 @@ export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: strin
             {menu.items.map((b, i) => (
               <li key={b.id} role="none">
                 <div role="option" aria-selected={i === menu.index} className={i === menu.index ? 'd-menu-focus' : undefined}
-                  onMouseDown={(e) => { e.preventDefault(); if (editor) { b.run(editor, menu.range); setMenu(null) } }}>
+                  onMouseDown={(e) => { e.preventDefault(); menu.pick(b) }}>
                   {label(b.id)}
                 </div>
               </li>

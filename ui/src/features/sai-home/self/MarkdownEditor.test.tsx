@@ -7,8 +7,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
+import type { Editor } from '@tiptap/core'
 import { MarkdownEditor } from './MarkdownEditor'
-import { markdownRoundTrip } from './noteMarkdown'
+import { BLOCKS, markdownRoundTrip } from './noteMarkdown'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -115,6 +116,45 @@ describe('MarkdownEditor with a new value from outside', () => {
     await m.render('## 最喜歡的電影', 1)
     expect(m.prose().lastElementChild?.tagName).toBe('P')
     expect(m.prose().contains(document.activeElement)).toBe(true)
+    await m.cleanup()
+  })
+})
+
+describe('MarkdownEditor slash menu', () => {
+  async function mount() {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MarkdownEditor value="" onChange={vi.fn()} />) })
+    const prose = host.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }
+    const slash = () => act(async () => { prose.editor.chain().focus().insertContent('/').run() })
+    const options = () => [...host.querySelectorAll('[role="option"]')] as HTMLElement[]
+    const pick = (i: number) => act(async () => { options()[i].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })) })
+    const enter = () => act(async () => { prose.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
+    const cleanup = async () => { await act(async () => { root.unmount() }); host.remove() }
+    return { prose, slash, options, pick, enter, cleanup }
+  }
+
+  it('turns the line into the block picked with the mouse and closes the menu', async () => {
+    const m = await mount()
+    await m.slash()
+    expect(m.options()).toHaveLength(BLOCKS.length)
+    await m.pick(BLOCKS.findIndex((b) => b.id === 'h2'))
+    expect(m.prose.querySelector('h2')).toBeTruthy()
+    expect(m.prose.textContent).toBe('')
+    expect(m.options()).toHaveLength(0)
+    await m.cleanup()
+  })
+
+  it('after a mouse pick, Enter does not run a block again even when the block keeps the /query', async () => {
+    const run = vi.spyOn(BLOCKS[0], 'run').mockImplementation(() => undefined)
+    const m = await mount()
+    await m.slash()
+    await m.pick(0)
+    expect(m.options()).toHaveLength(0)
+    await m.enter()
+    expect(run).toHaveBeenCalledTimes(1)
+    run.mockRestore()
     await m.cleanup()
   })
 })

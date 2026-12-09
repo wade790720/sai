@@ -65,8 +65,7 @@ jobs:
           TMPDIR: ${{ runner.temp }}
         run: python -m pytest -q -rs -o addopts="" tests/test_code_rules.py tests/test_import_direction.py
       - name: Full pytest suite
-        # A fresh temp tree per job. /tmp persists on this runner, and pytest's cleanup of old
-        # basetemp dirs uses rmdir(dir_fd=...), which tests/sandbox.py reads as a repo path.
+        # A fresh temp tree per job, since /tmp persists on this runner.
         env:
           TMPDIR: ${{ runner.temp }}
         run: python -m pytest -q -n 12 --dist loadgroup

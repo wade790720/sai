@@ -32,6 +32,7 @@ import contextlib
 import json
 import logging
 import os
+import shutil
 import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -353,6 +354,7 @@ class PersonalWorldResetService:
         self._require_persistent_stores()
         snapshot_id = new_snapshot_id()
         snap_dir = self._snapshot_root / snapshot_id
+        created = False
         try:
             world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
             signal_ids = self._distinct_ids_for_workspace(self.domain_signals.raw_rows())
@@ -361,6 +363,7 @@ class PersonalWorldResetService:
             note_counts = self._note_counts()
             captured = self._capture_files()
             snap_dir.mkdir(parents=True, exist_ok=False)
+            created = True
             for key, text in captured.items():
                 (snap_dir / f"{key}.jsonl").write_text(text, encoding="utf-8", newline="")
             manifest = SnapshotManifest(
@@ -395,6 +398,13 @@ class PersonalWorldResetService:
                 encoding="utf-8",
             )
         except Exception as exc:
+            if created:
+                try:
+                    shutil.rmtree(snap_dir)
+                except OSError as cleanup_exc:
+                    _log.warning(
+                        "world reset: unfinished snapshot %s not removed (%s)", snapshot_id, type(cleanup_exc).__name__
+                    )
             raise WorldResetError(f"snapshot failed, reset aborted: {exc}") from exc
 
         self._append_audit(manifest)
@@ -491,7 +501,7 @@ class PersonalWorldResetService:
                     finally:
                         # RC1 N1: memory follows disk even after a partial replace, so a
                         # later write cannot re-append a row the disk no longer has.
-                        self._reload_all()
+                        self._reload_all(manifest.snapshot_id)
             finally:
                 if paused:
                     self.worker.start()
@@ -499,9 +509,21 @@ class PersonalWorldResetService:
         result = ResetResult(snapshot_id=manifest.snapshot_id, counts=manifest.object_counts)
         return result
 
-    def _reload_all(self) -> None:
+    def _reload_all(self, snapshot_id: str) -> None:
+        failed: list[str] = []
+        first: Exception | None = None
         for store in self._stores():
-            store.reload_from_disk()
+            try:
+                store.reload_from_disk()
+            except Exception as exc:
+                _log.warning("world reset: %s not reloaded (%s)", type(store).__name__, type(exc).__name__)
+                failed.append(type(store).__name__)
+                first = first or exc
+        if failed:
+            raise WorldResetError(
+                f"{', '.join(failed)} did not reload from disk and show no rows or part of their rows "
+                f"until Sai restarts (snapshot_id={snapshot_id})"
+            ) from first
 
     def _hold_store_writes(self) -> contextlib.ExitStack:
         stack = contextlib.ExitStack()
@@ -578,7 +600,7 @@ class PersonalWorldResetService:
                             f"restore of snapshot {snapshot_id} failed part-way; run restore again: {exc}"
                         ) from exc
                     finally:
-                        self._reload_all()
+                        self._reload_all(snapshot_id)
             finally:
                 if paused:
                     self.worker.start()

@@ -364,7 +364,9 @@ def test_provider_probes_that_cannot_run_report_unavailable(monkeypatch):
     with monkeypatch.context() as m:
         m.setattr(codex_cli.os, "name", "nt")
         m.setattr(codex_cli.subprocess, "run", no_powershell)
+        codex_cli._desktop_app_codex.cache_clear()  # lru_cache: neither read an earlier test's answer nor leave this one
         assert codex_cli._desktop_app_codex() is None
+        codex_cli._desktop_app_codex.cache_clear()
     for key in ("k", "kéy"):
         p = OpenAICompatibleProvider("t", "http://127.0.0.1:1/v1", "m", api_key=key)
         assert p.available() is False

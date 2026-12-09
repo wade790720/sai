@@ -168,7 +168,7 @@ class Sandbox:
 
         def guarded_os_open(path, flags, *a, **kw):
             if flags & write_flags:
-                sb.check_write(path, "os.open")
+                sb.check_write(_at(path, kw.get("dir_fd")), "os.open")
             return o["os.open"](path, flags, *a, **kw)
 
         os.open = guarded_os_open
@@ -181,7 +181,7 @@ class Sandbox:
             def guarded(*a, **kw):
                 for i in written:
                     if i < len(a):
-                        sb.check_write(a[i], name)
+                        sb.check_write(_at(a[i], kw.get("dir_fd")) if i == 0 else a[i], name)
                 return orig(*a, **kw)
 
             setattr(module, name, guarded)
@@ -243,6 +243,14 @@ class Sandbox:
         socket.socket.connect = guarded_connect
         socket.socket.connect_ex = guarded_connect_ex
         socket.getaddrinfo = guarded_getaddrinfo
+
+
+def _at(path: Any, dir_fd: int | None) -> Any:
+    """A name given with dir_fd (shutil.rmtree's os.rmdir(name, dir_fd=fd)) is relative to that folder, not the cwd.
+    Reads the folder from /proc: Windows has no dir_fd, and the tests do not run on macOS."""
+    if dir_fd is None or isinstance(path, int) or os.path.isabs(path):
+        return path
+    return os.path.join(os.readlink(f"/proc/self/fd/{dir_fd}"), os.fsdecode(path))
 
 
 def _is_local(host: Any) -> bool:

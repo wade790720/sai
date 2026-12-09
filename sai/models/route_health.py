@@ -154,13 +154,17 @@ class RouteHealth:
         if self.path is None:
             return
         with self._lock:
+            tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
                 tmp.write_text(json.dumps({"routes": [asdict(s) for s in self._routes.values()]}), encoding="utf-8")
                 tmp.replace(self.path)
             except Exception as exc:  # health is a cache, so a failed save must not fail the model call
                 _log.warning("route health not saved to %s (%s)", self.path, type(exc).__name__)
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError as cleanup_exc:
+                    _log.warning("route health temp file %s not removed (%s)", tmp, type(cleanup_exc).__name__)
 
     def _get(self, provider: str, model: str) -> RouteState:
         key = (provider, model)

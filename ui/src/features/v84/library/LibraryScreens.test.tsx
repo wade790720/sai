@@ -1186,6 +1186,28 @@ describe('library on a language switch', () => {
       expect(el.querySelector('[data-testid="v85-lib-source-page"]')).toBeTruthy()
     }
   })
+  it('shows loading, not the old failure, when the language comes back before its refetch answers', async () => {
+    stub([])
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    const held: (() => void)[] = []
+    let mode: 'fail' | 'hold' | 'answer' = 'fail'
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (!String(input).endsWith('/v1/library/sources/a') || mode === 'answer') return answer(input, init)
+      if (mode === 'fail') return json({}, 500) as unknown as Response
+      await new Promise<void>((r) => { held.push(r) })
+      return answer(input, init)
+    })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    expect(el.querySelector('.lnone[role="alert"]')).toBeTruthy()
+    mode = 'hold'
+    await act(async () => { await setAppLocale('en') })
+    await act(async () => { await setAppLocale('zh-TW') })
+    expect(el.querySelector('.lnone[role="alert"]')).toBeNull()
+    expect(el.querySelector('.lnone[role="status"]')?.textContent).toBe('正在讀取來源⋯')
+    mode = 'answer'
+    await act(async () => { held.forEach((r) => r()); await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-testid="v85-lib-source-page"]')).toBeTruthy()
+  })
 })
 
 describe('提煉稿 actions and the Library layout', () => {

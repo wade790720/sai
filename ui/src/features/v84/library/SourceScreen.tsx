@@ -71,7 +71,8 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
     }, () => { if (live) { setPage(null); setFailedKey(loadKey) } })
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
       .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
-    return () => { live = false }
+    // Coming back to a load key that failed before starts a new load, so the old failure must not show while it runs.
+    return () => { live = false; setFailedKey(null) }
   }, [id, loadKey, i18n.language, notePage])
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])

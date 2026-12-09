@@ -1,4 +1,4 @@
-import { Editor } from '@tiptap/core'
+import { Editor, type Range } from '@tiptap/core'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Markdown } from '@tiptap/markdown'
@@ -32,3 +32,17 @@ export function markdownRoundTrip(markdown: string): string {
   editor.destroy()
   return out
 }
+
+// The blocks the note editor's slash menu offers.
+export type Block = { id: string; run: (editor: Editor, range: Range) => void }
+
+export const BLOCKS: Block[] = [
+  { id: 'h1', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 1 }).run() },
+  { id: 'h2', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 2 }).run() },
+  { id: 'h3', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 3 }).run() },
+  { id: 'bullet', run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
+  { id: 'ordered', run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
+  { id: 'todo', run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
+  { id: 'quote', run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
+  { id: 'divider', run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
+]
