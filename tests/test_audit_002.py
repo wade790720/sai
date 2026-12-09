@@ -103,7 +103,8 @@ def test_reload_reader_never_sees_a_cleared_dict(tmp_path: Path, monkeypatch: py
 
 
 def test_confirmed_concept_is_not_rewritten_by_a_synonym(tmp_path: Path) -> None:
-    """Finding 6: a page that shares a confirmed concept's key does not edit it."""
+    """Finding 6: a page that shares a confirmed concept's key does not edit its names or status.
+    SAI-555: the page is still recorded as one more source."""
     owner = UniverseRef.for_workspace("workspace.local-default")
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path)
     keep = store.append(KnowledgeCandidate(
@@ -125,5 +126,5 @@ def test_confirmed_concept_is_not_rewritten_by_a_synonym(tmp_path: Path) -> None
     after = store.get(keep.id)
     assert after is not None
     assert after.status == CONFIRMED_STATUS
-    assert after.source_refs == ["s1"]
+    assert after.source_refs == ["s1", "page-1"]
     assert (after.payload or {}).get("aliases") == ["甲"]

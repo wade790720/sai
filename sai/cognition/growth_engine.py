@@ -348,6 +348,11 @@ class KnowledgeGrowthEngine:
                     )
                     continue
                 created_names[_norm(name)] = existing_ref
+                # Without a rationale the reuse still resolves the name; it only cites no file.
+                if _text(item.get("rationale")):
+                    prov = self._provenance(item, growth_input, outcome, kind="concept", segments=segments)
+                    if prov is not None:
+                        self.plane.cite_existing(existing_ref, prov)
                 continue
             if not name:
                 outcome.rejected.append({"kind": "concept", "reason": "no canonical_name"})

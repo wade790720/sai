@@ -191,6 +191,22 @@ class KnowledgeCandidate(BaseModel):
         return scrub_secrets(self.model_dump(mode="json"))
 
 
+def _with_sources(
+    keep: KnowledgeCandidate, source_refs: list[str], snapshot: dict[str, Any] | None
+) -> KnowledgeCandidate:
+    """`keep` itself when nothing is new, so a caller can skip the write."""
+    refs = list(dict.fromkeys([*keep.source_refs, *source_refs]))
+    meta = dict(keep.metadata or {})
+    # `provenance` stays the first grounding; cleanup must also keep the files that came later.
+    later = list(meta.get("source_snapshots") or [])
+    new_snapshot = bool(snapshot) and snapshot not in [(keep.provenance or {}).get("source_snapshot"), *later]
+    if refs == list(keep.source_refs) and not new_snapshot:
+        return keep
+    if new_snapshot:
+        meta["source_snapshots"] = [*later, snapshot]
+    return keep.model_copy(update={"source_refs": refs, "metadata": meta})
+
+
 def default_candidate_dir() -> Path:
     return get_sai_root() / "data" / "cognition"
 
@@ -255,7 +271,8 @@ class KnowledgeCandidateStore:
                 hit = self._synonym_hit(candidate)
                 if hit is not None:
                     if hit.status == CONFIRMED_STATUS:
-                        return hit
+                        snapshot = (candidate.provenance or {}).get("source_snapshot")
+                        return self.add_sources(hit.id, candidate.source_refs, snapshot) or hit
                     candidate = self._reinforced(hit, candidate)
             is_new_concept = candidate.kind is CandidateKind.CONCEPT and candidate.id not in self._by_id
             self._write_row(candidate)
@@ -314,8 +331,22 @@ class KnowledgeCandidateStore:
                 return other
         return None
 
+    def add_sources(
+        self, candidate_id: str, source_refs: list[str], source_snapshot: dict[str, Any] | None = None
+    ) -> KnowledgeCandidate | None:
+        """Record more files that ground a stored candidate, or the concept it was merged into.
+        Writes a row only when one is new."""
+        with self._write:
+            current = self.resolve(candidate_id)
+            if current is None or current.status == REJECTED_STATUS:
+                return None
+            merged = _with_sources(current, source_refs, source_snapshot)
+            if merged is not current:
+                self._write_row(merged)
+            return merged
+
     def _reinforced(self, keep: KnowledgeCandidate, incoming: KnowledgeCandidate) -> KnowledgeCandidate:
-        refs = list(dict.fromkeys([*keep.source_refs, *incoming.source_refs]))
+        keep = _with_sources(keep, incoming.source_refs, (incoming.provenance or {}).get("source_snapshot"))
         payload = dict(keep.payload or {})
         aliases = [str(a) for a in (payload.get("aliases") or []) if str(a).strip()]
         extra = ((incoming.payload or {}).get("aliases") or [])
@@ -327,12 +358,7 @@ class KnowledgeCandidateStore:
         meta = dict(keep.metadata or {})
         meta["synonym_hits"] = int(meta.get("synonym_hits") or 0) + 1
         meta["synonym_key"] = concept_key(keep.title)
-        # `provenance` stays the first grounding; cleanup must also keep the files that came later.
-        snapshot = (incoming.provenance or {}).get("source_snapshot")
-        later = list(meta.get("source_snapshots") or [])
-        if snapshot and snapshot not in [(keep.provenance or {}).get("source_snapshot"), *later]:
-            meta["source_snapshots"] = [*later, snapshot]
-        return keep.model_copy(update={"source_refs": refs, "payload": payload, "metadata": meta})
+        return keep.model_copy(update={"payload": payload, "metadata": meta})
 
     def merge(
         self,

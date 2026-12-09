@@ -289,6 +289,17 @@ class CognitivePlane:
                     problem = "use_existing_not_a_concept"
         return problem
 
+    def cite_existing(self, target_ref: str, provenance: Any) -> KnowledgeCandidate | None:
+        """SAI-555: the files behind `provenance` become sources of the concept `target_ref` names.
+        Not a capability (absent from CAPABILITIES). A concept in activated knowledge is not a
+        candidate and is left alone."""
+        prov = self._provenance(provenance)
+        ref = str(target_ref)
+        for cand in self._candidates.list(owner=self._ref, kind=CandidateKind.CONCEPT, limit=10_000):
+            if cand.status != REJECTED_STATUS and ref in (cand.id, str((cand.payload or {}).get("id") or "")):
+                return self._candidates.add_sources(cand.id, list(prov.source_refs), prov.source_snapshot)
+        return None
+
     def _require_known(self, label: str, ref: str, known: set[str]) -> None:
         if str(ref) not in known:
             raise CandidateError(
@@ -470,6 +481,7 @@ class CognitivePlane:
             payload={"target_ref": str(target_ref), "note": note or ""},
             provenance=prov,
         )
+        self.cite_existing(target_ref, prov)
         self._delta = self._delta + GrowthDelta(concepts_strengthened=1)
         return cand
 
