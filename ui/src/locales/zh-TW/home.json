@@ -469,6 +469,7 @@
         "NOT_CONFIGURED": "伺服器沒有搜尋金鑰，這次沒有搜尋。",
         "CONSENT_INVALID": "搜尋授權和目前設定不符，這次沒有搜尋。",
         "MONTHLY_BUDGET": "已達本月搜尋上限，這次沒有搜尋。",
+        "PRIVATE_TERMS_UNAVAILABLE": "Sai 讀不到你的私人資料，無法確保它不被送出，這次沒有搜尋。",
         "OTHER": "這次沒有搜尋。"
       },
       "unit": {

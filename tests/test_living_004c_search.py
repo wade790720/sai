@@ -115,7 +115,7 @@ def test_3a_search_needs_config_permission_and_reading(tmp_path: Path, setup: di
     _go(core)
     run = _run(core)
     assert brave.queries == [] and run["search"]["refused"] == reason and run["search"]["consent"] is None
-    assert "SEARCH_NOT_AVAILABLE" in run["limitations"]
+    assert "SEARCH_NOT_AVAILABLE" in run["limitations"], {k: run.get(k) for k in ("state", "stop_reason", "limitations", "sources")}
 
 
 def test_3b_missing_key_or_wrong_route_is_no_search(tmp_path: Path) -> None:
@@ -284,6 +284,165 @@ def test_9b_attachment_body_terms_never_leave(tmp_path: Path) -> None:
                                                               "_client_turn_id": "k-srch-att",
                                                               "_search_consent": GRANT}))
     assert brave.queries == [Q1["query"]]
+
+
+def test_9c_an_unreadable_private_store_sends_no_search(tmp_path: Path, monkeypatch) -> None:
+    from sai.knowledge.claims import ClaimStore
+
+    def locked(_self):
+        raise PermissionError(13, "claim_ops.jsonl is locked")
+
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1, {"query": "JEV Kaohsiung marathon",
+                                                                         "origin": "RESEARCH_DERIVED"})))
+    monkeypatch.setattr(ClaimStore, "_load", locked)
+    _go(core, key="k-srch-locked")
+    run = _run(core)
+    assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+    assert "SEARCH_NOT_AVAILABLE" in run["limitations"] and run["state"] == "COMPLETED"
+
+
+def _lock(monkeypatch, method: str, path: Path) -> None:
+    """Make one file raise PermissionError on read, as a scanner holding it does."""
+    real = getattr(Path, method)
+
+    def locked(self, *a, **k):
+        if self == path:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, method, locked)
+
+
+def _turn(core, key: str) -> dict:
+    _go(core, key=key)
+    return next(r for r in _runs(core) if r["client_turn_id"] == key)
+
+
+def test_9d_a_failed_personal_context_reload_sends_no_search(tmp_path: Path, monkeypatch) -> None:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan({"query": "JEV Kaohsiung marathon",
+                                                                     "origin": "RESEARCH_DERIVED"}, Q1)),
+                 persist_personal_context=True)
+    core.personal_context.create(category="GOAL", title="Kaohsiung marathon", content="Training for Kaohsiung marathon",
+                                 origin="DECLARED", workspace_id=WS)
+    with monkeypatch.context() as m:
+        _lock(m, "read_bytes", core.personal_context.file_path())
+        with pytest.raises(PermissionError):
+            core.personal_context.reload_from_disk()
+    run = _turn(core, "k-srch-pc-locked")
+    assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+
+    core.personal_context.reload_from_disk()
+    run = _turn(core, "k-srch-pc-back")
+    assert brave.queries == [Q1["query"]] and run["search"]["refused"] is None
+
+
+def _private_bundle_core(tmp_path: Path, brave) -> tuple[SaiCore, Path]:
+    """A core whose knowledge store holds one bundle titled with the private term Zqbundle."""
+    import yaml
+
+    from sai.knowledge.models import KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source, SourceKind
+
+    bundle = KnowledgeBundle(id="bundle.priv", scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS),
+                             created_at="2026-12-09T00:00:00+00:00",
+                             sources=[Source(id="s1", source_kind=SourceKind.ARTICLE, title="Zqbundle trial")])
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan({"query": "JEV Zqbundle trial",
+                                                                     "origin": "RESEARCH_DERIVED"}, Q1)),
+                 persist_knowledge=True)
+    path = core.knowledge.root / WS / "bundle.priv.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True), encoding="utf-8")
+    return core, path
+
+
+def test_9e_an_unreadable_knowledge_bundle_sends_no_search(tmp_path: Path, monkeypatch) -> None:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core, path = _private_bundle_core(tmp_path, brave)
+    with monkeypatch.context() as m:
+        _lock(m, "read_text", path)
+        core.knowledge.reload()
+        run = _turn(core, "k-srch-kb-locked")
+    assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+
+    core.knowledge.reload()
+    run = _turn(core, "k-srch-kb-back")
+    assert brave.queries == [Q1["query"]] and run["search"]["refused"] is None
+
+
+def test_9f_a_knowledge_folder_that_cannot_be_listed_sends_no_search(tmp_path: Path, monkeypatch) -> None:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core, path = _private_bundle_core(tmp_path, brave)
+    scope = path.parent
+    real_iterdir, real_glob = Path.iterdir, Path.glob
+
+    def denied_iterdir(self):
+        if self == scope:
+            raise PermissionError(13, "Permission denied", str(scope))
+        return real_iterdir(self)
+
+    def denied_glob(self, pattern):
+        # pathlib's glob yields nothing when the folder listing raises PermissionError.
+        return iter(()) if self == scope else real_glob(self, pattern)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "iterdir", denied_iterdir)
+        m.setattr(Path, "glob", denied_glob)
+        core.knowledge.reload()
+        run = _turn(core, "k-srch-kb-dir-denied")
+    assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+
+    core.knowledge.reload()
+    run = _turn(core, "k-srch-kb-dir-back")
+    assert brave.queries == [Q1["query"]] and run["search"]["refused"] is None
+
+
+def test_9g_a_strict_personal_context_read_during_a_reload_raises(tmp_path: Path, monkeypatch) -> None:
+    from sai.runtime import personal_context as pc_mod
+
+    store = pc_mod.PersonalContextStore(persist=True, persist_dir=tmp_path / "context")
+    store.create(category="GOAL", title="Kaohsiung marathon", content="Training", origin="DECLARED", workspace_id=WS)
+    reading, release = threading.Event(), threading.Event()
+    real_read = pc_mod.read_jsonl_safe
+
+    def held_read(path):
+        reading.set()
+        release.wait(5)
+        return real_read(path)
+
+    monkeypatch.setattr(pc_mod, "read_jsonl_safe", held_read)
+    reloader = threading.Thread(target=store.reload_from_disk)
+    reloader.start()
+    try:
+        assert reading.wait(5)
+        assert store.list_active() == []
+        with pytest.raises(RuntimeError):
+            store.list_active(strict=True)
+    finally:
+        release.set()
+        reloader.join(5)
+    assert [i.title for i in store.list_active(strict=True)] == ["Kaohsiung marathon"]
+
+
+def test_9h_a_strict_bundle_list_reads_the_count_and_bundles_in_one_snapshot(tmp_path: Path) -> None:
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+
+    store = WorkspaceKnowledgeStore(persist=False)
+    result: list = []
+
+    def strict_list():
+        try:
+            result.append(store.list_bundles(strict=True))
+        except OSError as exc:
+            result.append(exc)
+
+    with store._lock:
+        reader = threading.Thread(target=strict_list)
+        reader.start()
+        reader.join(0.2)
+        store._unreadable_files = 1
+    reader.join(5)
+    assert len(result) == 1 and isinstance(result[0], OSError)
 
 
 def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:

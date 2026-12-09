@@ -222,26 +222,47 @@ def test_a_claim_guard_helper_that_raises_is_logged(monkeypatch, caplog):
     assert _logged(caplog, "ZeroDivisionError"), caplog.text
 
 
-def test_private_terms_a_store_could_not_give_are_logged(caplog):
+# Personal context and knowledge bundles hide a failed load behind an in-memory index;
+# test_living_004c_search 9d and 9e drive them from a locked file instead.
+@pytest.mark.parametrize("store", ["memory", "knowledge candidates"])
+def test_a_private_store_that_cannot_be_read_is_logged_and_gives_no_terms(caplog, store):
     from sai.runtime.research_service import ResearchService
 
     def broken(*_a, **_k):
-        raise PermissionError(13, "Permission denied")
+        raise PermissionError(13, "Permission denied secret-body")
+
+    def ok(*_a, **_k):
+        return []
 
     core = SimpleNamespace(
         workspace_id="workspace.local-default",
-        personal_context=SimpleNamespace(list_active=broken),
-        memory=SimpleNamespace(list_recent=lambda *_a, **_k: [SimpleNamespace(title="kept", content="memo")]),
-        knowledge=SimpleNamespace(list_bundles=broken),
-        growth=SimpleNamespace(candidates=SimpleNamespace(list=broken), ref="u"),
+        personal_context=SimpleNamespace(list_active=ok),
+        memory=SimpleNamespace(list_recent=broken if store == "memory" else ok),
+        knowledge=SimpleNamespace(list_bundles=ok),
+        growth=SimpleNamespace(candidates=SimpleNamespace(list=broken if store == "knowledge candidates" else ok),
+                               ref="u"),
         library=None,
         research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
     )
     with caplog.at_level(logging.WARNING, logger="sai.runtime.research_service"):
-        texts = ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), [])
-    assert "kept memo" in texts
-    for store in ("personal context", "knowledge bundles", "knowledge candidates"):
-        assert _logged(caplog, store, "PermissionError"), caplog.text
+        assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) is None
+    assert _logged(caplog, store, "PermissionError"), caplog.text
+    assert "secret-body" not in caplog.text
+
+
+def test_missing_private_store_files_are_no_data_not_a_refusal(tmp_path):
+    from sai.runtime.research_service import ResearchService
+
+    core = SimpleNamespace(
+        workspace_id="workspace.local-default",
+        personal_context=SimpleNamespace(list_active=lambda **_k: []),
+        memory=SimpleNamespace(list_recent=lambda *_a, **_k: [SimpleNamespace(title="kept", content="memo")]),
+        knowledge=SimpleNamespace(list_bundles=lambda **_k: []),
+        growth=None,
+        library=SimpleNamespace(file=str(tmp_path / "absent" / "library.jsonl"), workspace_id="workspace.local-default"),
+        research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
+    )
+    assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) == ["kept memo"]
 
 
 def test_the_system_view_logs_candidates_it_could_not_count(caplog):

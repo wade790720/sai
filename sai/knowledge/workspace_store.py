@@ -278,6 +278,7 @@ class WorkspaceKnowledgeStore:
         # as provenance.
         self._segments_by_key: dict[tuple[str, str, str], list[SourceSegment]] = {}
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
+        self._unreadable_files = 0
         if self._persist:
             self._load_existing()
 
@@ -288,13 +289,31 @@ class WorkspaceKnowledgeStore:
         scanned = 0
         loaded = 0
         skipped = 0
+        unreadable = 0
         if self._root.exists():
             for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
                 scope_id = scope_dir.name
-                for bundle_path in sorted(scope_dir.glob("*.yaml")):
+                try:
+                    # Not glob(): it yields nothing when the listing fails, which reads as a scope with no bundles.
+                    bundle_paths = sorted(p for p in scope_dir.iterdir() if p.match("*.yaml"))
+                except OSError as exc:
+                    logging.getLogger(__name__).warning("knowledge scope folder %s could not be listed (%s)",
+                                                        scope_dir, type(exc).__name__)
+                    if not isinstance(exc, FileNotFoundError):
+                        unreadable += 1
+                    continue
+                for bundle_path in bundle_paths:
                     scanned += 1
                     try:
                         bundle = load_knowledge_bundle(bundle_path, validate=True)
+                    except OSError as exc:
+                        # A missing file is gone; any other OSError means the bundle exists but was not read.
+                        logging.getLogger(__name__).warning("knowledge bundle %s could not be read (%s)",
+                                                            bundle_path, type(exc).__name__)
+                        if not isinstance(exc, FileNotFoundError):
+                            unreadable += 1
+                        skipped += 1
+                        continue
                     except Exception as exc:
                         logging.getLogger(__name__).warning("knowledge bundle %s skipped, not loaded (%s)",
                                                             bundle_path, type(exc).__name__)
@@ -328,6 +347,7 @@ class WorkspaceKnowledgeStore:
             self._redirect = redirect
             self._merge_rows = merge_rows
             self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
+            self._unreadable_files = unreadable
             self._bundles = bundles
 
     def _read_merges(self) -> tuple[list[dict[str, Any]], dict[tuple[str, str], str]]:
@@ -351,10 +371,13 @@ class WorkspaceKnowledgeStore:
     def root(self) -> Path:
         return self._root
 
-    def list_bundles(self, *, scope_id: Optional[str] = None) -> list[KnowledgeBundle]:
-        if scope_id:
-            return [b for (sid, _bid), b in self._bundles.items() if sid == scope_id]
-        return list(self._bundles.values())
+    def list_bundles(self, *, scope_id: Optional[str] = None, strict: bool = False) -> list[KnowledgeBundle]:
+        """strict=True raises when the last load could not read a bundle file,
+        for a caller that must not act on a partial list."""
+        with self._lock:
+            if strict and self._unreadable_files:
+                raise OSError(f"{self._unreadable_files} knowledge bundle file(s) or folder(s) could not be read")
+            return [b for (sid, _bid), b in self._bundles.items() if not scope_id or sid == scope_id]
 
     def list_sources(self, *, scope_id: Optional[str] = None) -> list[Source]:
         out: list[Source] = []

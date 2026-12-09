@@ -61,7 +61,7 @@ STOP_REASONS = ("URL_LIMIT", "MODEL_CALL_LIMIT", "TIME_BUDGET", "CANCELLED", "SO
                 "UNSUPPORTED_CONTENT", "MODEL_FAILURE", "SEARCH_FAILURE", "RUNTIME_RESTART", "COMPLETED")
 #: LIVING-004C: why a requested web search did not run (shown to the person).
 SEARCH_REFUSALS = ("SEARCH_DISABLED", "WORKSPACE_NOT_PERMITTED", "READING_DISABLED", "NOT_CONFIGURED",
-                   "CONSENT_INVALID", "MONTHLY_BUDGET")
+                   "CONSENT_INVALID", "MONTHLY_BUDGET", "PRIVATE_TERMS_UNAVAILABLE")
 SOURCE_STATES = ("ACQUIRED_CURRENT_RUN", "HISTORICAL_REFERENCE", "UNVERIFIED_LEGACY", "FAILED", "UNSUPPORTED")
 #: A recalled Candidate's own trust class, never current evidence. CONFIRMED is
 #: a separate governance fact (the person adopted it), not a trust class.

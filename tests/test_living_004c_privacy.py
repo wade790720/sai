@@ -311,7 +311,7 @@ def test_another_workspaces_claim_does_not_block_a_term(tmp_path: Path, monkeypa
     assert _refusals(core) == ["GATEWAY_PRIVATE_TERM"]
 
 
-def test_a_failed_claim_read_only_shrinks_the_block_list(tmp_path: Path, monkeypatch, caplog) -> None:
+def test_a_failed_claim_read_sends_no_search(tmp_path: Path, monkeypatch, caplog) -> None:
     queries = [LEAK, {"query": "JEV Heronfield", "origin": "NORMALIZED"}, OWN_WORDS]
     core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["REJECT"])
     _propose(ClaimStore.for_library(core.library))
@@ -321,8 +321,7 @@ def test_a_failed_claim_read_only_shrinks_the_block_list(tmp_path: Path, monkeyp
 
     monkeypatch.setattr(ClaimStore, "_load", unreadable)
     _research(core, thread)
-    assert wire.queries() == ["JEV Culex"]
-    assert _refusals(core) == ["GATEWAY_PRIVATE_TERM", "GATEWAY_UNGROUNDED"]
-    [check] = rec.stage("query_check")
-    assert "JEV Marshwick" in check.prompt and "Zqclaim" not in check.prompt
+    assert wire.queries() == [] and rec.stage("query_check") == []
+    run = next(r for r in core.research.store.list(workspace_id=WS) if r.get("client_turn_id") == "k-priv-0001")
+    assert run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE" and _refusals(core) == []
     assert any("OSError" in r.getMessage() for r in caplog.records if r.name == "sai.runtime.research_service")

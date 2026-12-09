@@ -189,6 +189,7 @@ class PersonalContextStore:
         self._current: dict[str, PersonalContextItem] = {}
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        self._load_error: Optional[Exception] = None
         if self._persist:
             self._load_existing()
 
@@ -222,12 +223,20 @@ class PersonalContextStore:
     def reload_from_disk(self) -> None:
         """WORLD-001E.1: rebuild the in-memory index after world_reset.py
         replaces the file. Clears the index first, because _load_existing()
-        only adds."""
+        only adds. While it loads, and after a failed load until a later
+        reload succeeds, list_active(strict=True) raises instead of returning
+        the empty index."""
         with self._write:
             with self._lock:
                 self._current.clear()
                 self._order.clear()
-            self._load_existing()
+                self._load_error = RuntimeError("personal context reloading")
+            try:
+                self._load_existing()
+            except Exception as exc:
+                self._load_error = exc
+                raise
+            self._load_error = None
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -313,8 +322,14 @@ class PersonalContextStore:
         with self._lock:
             return self._current.get(item_id)
 
-    def list_active(self, *, workspace_id: Optional[str] = None, limit: int = 200) -> list[PersonalContextItem]:
+    def list_active(self, *, workspace_id: Optional[str] = None, limit: int = 200,
+                    strict: bool = False) -> list[PersonalContextItem]:
+        """strict=True raises the error of a reload in progress or the last
+        failed one instead of returning the empty index; a caller that must not
+        act on missing items uses it."""
         with self._lock:
+            if strict and self._load_error is not None:
+                raise self._load_error.with_traceback(None)
             items = [i for i in self._current.values() if i.status == "active"]
         if workspace_id:
             items = [i for i in items if i.workspace_id == workspace_id]

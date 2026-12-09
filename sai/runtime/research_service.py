@@ -315,21 +315,24 @@ class ResearchService:
             coord.search_consent = consent
         coord.save()
 
-    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> list[str]:
+    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> Optional[list[str]]:
+        """Texts whose terms no query may carry, or None when a store could not be
+        read: searching without its terms on the block list could leak them."""
         texts: list[str] = []
         try:
-            texts += [f"{i.title} {i.content}" for i in self.core.personal_context.list_active(workspace_id=self.core.workspace_id)]
+            active = self.core.personal_context.list_active(workspace_id=self.core.workspace_id, strict=True)
+            texts += [f"{i.title} {i.content}" for i in active]
         except Exception as exc:
-            _log.warning("personal context unreadable; its terms are not on this run's search block list: %s",
-                         type(exc).__name__)
+            _log.warning("personal context unreadable; no web search this run: %s", type(exc).__name__)
+            return None
         try:
             texts += [f"{m.title} {m.content}" for m in self.core.memory.list_recent(500, workspace_id=self.core.workspace_id)]
         except Exception as exc:
-            _log.warning("memory unreadable; its terms are not on this run's search block list: %s",
-                         type(exc).__name__)
+            _log.warning("memory unreadable; no web search this run: %s", type(exc).__name__)
+            return None
         try:
             names = []
-            for b in self.core.knowledge.list_bundles():
+            for b in self.core.knowledge.list_bundles(strict=True):
                 stack = [b.model_dump()]
                 while stack:
                     cur = stack.pop()
@@ -345,20 +348,21 @@ class ResearchService:
                         stack.extend(cur)
             texts += names
         except Exception as exc:
-            _log.warning("knowledge bundles unreadable; its terms are not on this run's search block list: %s",
-                         type(exc).__name__)
+            _log.warning("knowledge bundles unreadable; no web search this run: %s", type(exc).__name__)
+            return None
         if self.core.growth is not None:
             try:
                 texts += [c.title for c in self.core.growth.candidates.list(owner=self.core.growth.ref, limit=2000)]
             except Exception as exc:
-                _log.warning("knowledge candidates unreadable; its terms are not on this run's search block list: %s",
-                             type(exc).__name__)
+                _log.warning("knowledge candidates unreadable; no web search this run: %s", type(exc).__name__)
+                return None
         try:
             from sai.knowledge.claims import ClaimStore
 
             texts += ClaimStore.for_library(self.core.library).all_wordings()
         except Exception as exc:
-            _log.warning("claim store unreadable; its terms are not on this run's search block list: %s", type(exc).__name__)
+            _log.warning("claim store unreadable; no web search this run: %s", type(exc).__name__)
+            return None
         texts += [str(r.get("request") or "") for r in self.core.research.store.list(workspace_id=self.core.workspace_id, limit=500)
                   if r.get("client_turn_id") != (request.metadata or {}).get("_client_turn_id")]
         for fr in file_reads:
@@ -387,10 +391,17 @@ class ResearchService:
             except research_mod.Stop:
                 raise search_mod.Abandoned() from None
 
-        denied = search_mod.private_terms(self._private_search_texts(request, file_reads), request.input or "")
+        rid = coord.run["research_run_id"]
+        texts = self._private_search_texts(request, file_reads)
+        if texts is None:
+            s["refused"] = "PRIVATE_TERMS_UNAVAILABLE"
+            self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid,
+                                reason="PRIVATE_TERMS_UNAVAILABLE")
+            coord.save()
+            return []
+        denied = search_mod.private_terms(texts, request.input or "")
         session = search_mod.SearchSession(consent=consent, budget=self.core.search_budget, stop=stop, invoke=invoke,
                                            audit=s["audit"], denied_terms=denied)
-        rid = coord.run["research_run_id"]
         candidates = []
         for query, origin in coord.planned_queries:
             out, why = search_mod.check_query(query, origin, denied_terms=denied, question=request.input or "")

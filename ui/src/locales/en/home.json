@@ -469,6 +469,7 @@
         "NOT_CONFIGURED": "There's no search key on the server, so nothing was searched.",
         "CONSENT_INVALID": "The search permission didn't match the current setup, so nothing was searched.",
         "MONTHLY_BUDGET": "This month's search limit is reached, so nothing was searched.",
+        "PRIVATE_TERMS_UNAVAILABLE": "Sai couldn't read your private data to keep it out of searches, so nothing was searched.",
         "OTHER": "Nothing was searched this time."
       },
       "unit": {
