@@ -17,7 +17,7 @@ from sai.knowledge.concept_key import concept_key
 from sai.runtime import world_links
 from sai.runtime.domain_candidate import AUTOMATION_LEVELS, DEFAULT_AUTOMATION
 from sai.runtime.letter import confirmed_context
-from sai.runtime.versions import _shape, ensure_today_snapshot, history
+from sai.runtime.versions import _shape, concept_regions, ensure_today_snapshot, history
 from sai.text_fold import fold_script
 
 MAX_MONTHS = 8
@@ -89,8 +89,9 @@ def districts(core: Any, offset_minutes: int = 0, now: Optional[datetime] = None
     unknowns = world_links.unknowns(core)
 
     placed: dict[str, set[str]] = {}
-    for p in graph.get("placements", []):
-        placed.setdefault(str(p["domain_ref"]), set()).add(str(p["knowledge_ref"]))
+    for know, doms in concept_regions(graph).items():
+        for dom in doms:
+            placed.setdefault(dom, set()).add(know)
     nodes = {str(n["id"]): n for n in graph.get("knowledge_nodes", [])}
 
     log = ChangeLogStore().query(since=min(month + "-01", tidy_from), kind=f"{CONCEPT_CREATED},{CONCEPTS_MERGED}",

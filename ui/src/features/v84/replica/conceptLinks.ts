@@ -19,12 +19,12 @@ export interface MapLink {
   sources: KSource[]
 }
 
-/** Each region's concepts. A concept placed in two regions is listed in both, its home region's list first. */
+/** Each region's concepts. A concept in two regions is listed in both, its home region's list first. */
 export function regionConcepts(ix: KnowledgeIndex): Map<string, KConcept[]> {
   const out = new Map(ix.domains.map((d) => [d.id, [...d.concepts]]))
   for (const c of ix.concept.values()) {
-    for (const p of c.placements) {
-      const list = out.get(p.domainId)
+    for (const id of c.regions) {
+      const list = out.get(id)
       if (list && !list.includes(c)) list.push(c)
     }
   }
@@ -36,7 +36,7 @@ export function conceptLinks(ix: KnowledgeIndex, rejected: ReadonlySet<string>):
   const link = (r: KRelation): MapLink[] => {
     const a = ix.concept.get(r.from), b = ix.concept.get(r.to)
     if (!a || !b || rejected.has(r.id)) return []
-    const of = (c: KConcept) => (c.placements.length ? c.placements.map((p) => p.domainId) : [c.domainId])
+    const of = (c: KConcept) => (c.regions.length ? c.regions : [c.domainId])
     const shared = of(a).find((id) => of(b).includes(id))
     const placed = !ix.domain.get(a.domainId)?.unplaced && !ix.domain.get(b.domainId)?.unplaced
     return [{

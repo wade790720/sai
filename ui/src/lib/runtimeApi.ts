@@ -1376,7 +1376,8 @@ export type PersonalWorldGraph = {
   universe_id: string
   self_items: SelfItemView[]
   domains: DomainCandidateView[]
-  knowledge_nodes: (KnowledgeCandidate & { domain_placements?: DomainPlacementView[] })[]
+  /** `derived_region_ids`: a concept with no placement of its own shows in its sources' regions (SAI-554). */
+  knowledge_nodes: (KnowledgeCandidate & { domain_placements?: DomainPlacementView[]; derived_region_ids?: string[] })[]
   placements: DomainPlacementView[]
   metadata: {
     self_item_count: number

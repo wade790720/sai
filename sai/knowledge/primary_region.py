@@ -39,6 +39,15 @@ class RegionIndex:
     names: dict[str, str] = field(default_factory=dict)
     #: source id -> the id of its active Owner placement on the primary region, if any.
     owner_placement: dict[str, str] = field(default_factory=dict)
+    #: A key a concept cites a source by -> the sources it names.
+    sources_of_key: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: region id -> its place in creation order.
+    rank: dict[str, int] = field(default_factory=dict)
+
+    def regions_of(self, keys: Iterable[str]) -> list[str]:
+        """The primary regions of the sources these keys name, in region creation order."""
+        found = {self.primary[sid] for key in keys for sid in self.sources_of_key.get(key, ()) if sid in self.primary}
+        return sorted(found, key=self.rank.__getitem__)
 
     def by_source(self) -> dict[str, dict[str, Any]]:
         return {sid: self.of(sid) for sid in self.source_ids}
@@ -65,8 +74,13 @@ def build_region_index(
     """
     sources = list(sources)
     ids = tuple(sid for sid, _keys in sources)
+    sources_of_key: dict[str, list[str]] = {}
+    for sid, keys in sources:
+        for key in keys:
+            sources_of_key.setdefault(key, []).append(sid)
+    keyed = {key: tuple(found) for key, found in sources_of_key.items()}
     if domains is None:
-        return RegionIndex(source_ids=ids)
+        return RegionIndex(source_ids=ids, sources_of_key=keyed)
     active = [d for d in domains.in_creation_order(workspace_id=workspace_id) if d.lifecycle != REJECTED_STATUS]
     names = {d.id: " ".join(str(d.display_name or d.label or "").split()) or d.id for d in active}
     rank = {dom_id: i for i, dom_id in enumerate(names)}
@@ -108,7 +122,15 @@ def build_region_index(
         primary[source_id] = best
         others[source_id] = tuple(sorted((d for d in support if d != best),
                                          key=lambda dom_id: (-support[dom_id], rank[dom_id])))
-    return RegionIndex(source_ids=ids, primary=primary, others=others, names=names, owner_placement=owner_placement)
+    return RegionIndex(
+        source_ids=ids,
+        primary=primary,
+        others=others,
+        names=names,
+        owner_placement=owner_placement,
+        sources_of_key=keyed,
+        rank=rank,
+    )
 
 
 __all__ = ["RegionIndex", "UNPLACED", "build_region_index", "is_owner_placement"]

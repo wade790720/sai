@@ -49,3 +49,27 @@ describe('concept links on the star map', () => {
     expect(conceptLinks(ix, new Set(['r-cross'])).map((l) => l.id)).toEqual(['r-same', 'r-loose', 'r-shared'])
   })
 })
+
+describe('a concept with no placement of its own (SAI-554)', () => {
+  const derived = buildKnowledgeIndex({
+    universe: { candidates: [cand('d', 'CONCEPT'), cand('e', 'CONCEPT'), cand('own', 'CONCEPT'), relation('r-de', 'd', 'e')] } as never,
+    graph: {
+      domains: [domain('dom_1'), domain('dom_2')], placements: [placement('own', 'dom_2')],
+      knowledge_nodes: [{ id: 'd', derived_region_ids: ['dom_1', 'dom_2'] }, { id: 'e', derived_region_ids: ['dom_2'] }, { id: 'own', derived_region_ids: [] }],
+    } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements' | 'knowledge_nodes'>,
+    highlights: [],
+    unplacedLabel: '未歸屬',
+  })
+
+  it('shows in every region its sources sit in, with no placement to detach', () => {
+    const regions = regionConcepts(derived)
+    expect(regions.get('dom_1')?.map((c) => c.id)).toEqual(['d'])
+    expect(regions.get('dom_2')?.map((c) => c.id).sort()).toEqual(['d', 'e', 'own'])
+    expect(regions.has(UNPLACED)).toBe(false)
+    expect(derived.concept.get('d')).toMatchObject({ domainId: 'dom_1', regions: ['dom_1', 'dom_2'], placements: [] })
+  })
+
+  it('draws a link inside a region the two ends share through their sources', () => {
+    expect(conceptLinks(derived, new Set()).find((l) => l.id === 'r-de')).toMatchObject({ fromRegion: 'dom_2', toRegion: 'dom_2', cross: false })
+  })
+})

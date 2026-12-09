@@ -215,3 +215,67 @@ def test_a_move_to_a_rejected_or_foreign_region_is_refused(core):
             core.library.move_to_region(sid, region_id)
     assert core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=sid) == []
     assert core.domain_placements.for_knowledge(workspace_id=OTHER, knowledge_ref=sid) == []
+
+
+def _node(core: SaiCore, concept_id: str) -> tuple[dict, dict]:
+    graph = core.world_graph.build()
+    return next(n for n in graph["knowledge_nodes"] if n["id"] == concept_id), graph
+
+
+def test_a_concept_without_a_placement_shows_in_its_sources_region(core):
+    """SAI-554: growth and accepting an organise proposal place the source, never the concept."""
+    care = _region(core, "護理")
+    sid = _source(core, "source.ingest.n", "N")
+    core.library.move_to_region(sid, care.id)
+    concept = _concept(core, "高血壓護理", sid)
+    node, graph = _node(core, concept)
+    assert node["domain_placements"] == [] and node["derived_region_ids"] == [care.id]
+    assert graph["metadata"]["unassigned_knowledge_count"] == 0
+    assert [p["knowledge_ref"] for p in graph["placements"]] == [], "a derived region writes no placement"
+
+    other = _region(core, "營養")
+    core.library.move_to_region(sid, other.id)
+    assert _node(core, concept)[0]["derived_region_ids"] == [other.id]
+
+
+def test_a_concepts_own_placement_wins_over_its_sources_region(core):
+    care, food = _region(core, "護理"), _region(core, "營養")
+    sid = _source(core, "source.ingest.o", "O")
+    core.library.move_to_region(sid, care.id)
+    concept = _concept(core, "飲食", sid)
+    _place(core, concept, food.id, "source:o1")
+    node, _graph = _node(core, concept)
+    assert [p["domain_ref"] for p in node["domain_placements"]] == [food.id]
+    assert node["derived_region_ids"] == []
+
+
+def test_a_concept_citing_sources_in_two_regions_shows_in_both(core):
+    care, food = _region(core, "護理"), _region(core, "營養")
+    a, b = _source(core, "source.ingest.p", "P"), _source(core, "source.ingest.q", "Q")
+    core.library.move_to_region(b, food.id)
+    core.library.move_to_region(a, care.id)
+    concept = core.growth.candidates.append(
+        KnowledgeCandidate(
+            kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="兩邊", source_refs=[b, a]
+        )
+    ).id
+    lone = _concept(core, "無處", _source(core, "source.ingest.s", "S"))
+    graph = core.world_graph.build()
+    nodes = {n["id"]: n for n in graph["knowledge_nodes"]}
+    assert nodes[concept]["derived_region_ids"] == [care.id, food.id], "regions in creation order"
+    assert nodes[lone]["derived_region_ids"] == []
+    assert graph["metadata"]["unassigned_knowledge_count"] == 1
+
+
+def test_a_concept_the_owner_removed_from_its_last_region_stays_unplaced(core):
+    """SAI-554 fix round 1: a detached placement is the Owner's decision; the sources' region does not come back."""
+    care = _region(core, "護理")
+    sid = _source(core, "source.ingest.r", "R")
+    core.library.move_to_region(sid, care.id)
+    concept = _concept(core, "移出後", sid)
+    _place(core, concept, care.id, "source:r1")
+    (row,) = core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=concept)
+    core.domain_placements.detach(row.id)
+    node, graph = _node(core, concept)
+    assert node["domain_placements"] == [] and node["derived_region_ids"] == []
+    assert graph["metadata"]["unassigned_knowledge_count"] == 1

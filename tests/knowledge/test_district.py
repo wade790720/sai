@@ -85,6 +85,29 @@ def test_concepts_new_and_tidy_count_this_domains_concepts_only_in_the_window(tm
     assert later["d1"]["month"]["concepts_new"] == 0 and later["d1"]["tidy"] == 0
 
 
+def test_a_concept_shown_through_its_sources_counts_for_that_region(tmp_path):
+    """SAI-554: the region page lists it, so its month counters and opens count it too."""
+    graph = {
+        **GRAPH,
+        "knowledge_nodes": [
+            *GRAPH["knowledge_nodes"],
+            {
+                "id": "k6",
+                "title": "刨刀",
+                "kind": "CONCEPT",
+                "derived_region_ids": ["d2"],
+                "growth_history": [{"kind": "challenged"}],
+            },
+        ],
+    }
+    core = _core(tmp_path, graph)
+    record_change(CONCEPT_CREATED, subject_kind="concept", subject_id="k6", summary="x", tenant_id="ws1")
+    record_change(CONCEPTS_MERGED, subject_kind="concept", subject_id="k6", summary="y", tenant_id="ws1")
+    d2 = districts(core, now=datetime.now(timezone.utc))["d2"]
+    assert d2["month"]["concepts_new"] == 1 and d2["tidy"] == 1
+    assert [(o["k"], o["title"]) for o in d2["opens"]] == [("red", "刨刀")]
+
+
 def test_a_change_just_before_local_midnight_belongs_to_the_local_day(tmp_path):
     core = _core(tmp_path)
     record_change(CONCEPT_CREATED, subject_kind="concept", subject_id="k1", summary="x", tenant_id="ws1")

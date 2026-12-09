@@ -39,6 +39,29 @@ def test_a_link_is_a_concept_placed_in_both_domains_and_matches_the_snapshot_cou
     assert _shape(GRAPH)[1] == [{"a": "d1", "b": "d2", "count": 2}]
 
 
+def test_a_concept_shown_in_two_regions_through_its_sources_links_them():
+    """SAI-554: the snapshot and the link list count a derived region the same as a placement."""
+    graph = {
+        **GRAPH,
+        "knowledge_nodes": [
+            *GRAPH["knowledge_nodes"],
+            {"id": "k4", "title": "來源", "created_at": "2026-04-01", "derived_region_ids": ["d1", "d3"]},
+        ],
+    }
+    assert links(_core(graph))[0] == {
+        "a": "d1",
+        "b": "d2",
+        "count": 2,
+        "since": "2026-03-01",
+        "concepts": [{"id": "k1", "label": "Workspace 邊界"}, {"id": "k2", "label": "路由"}],
+    }
+    (link,) = [x for x in links(_core(graph)) if (x["a"], x["b"]) == ("d1", "d3")]
+    assert link["count"] == 1 and link["since"] == "2026-04-01"
+    domains, shape_links = _shape(graph)
+    assert {d["id"]: d["concept_count"] for d in domains} == {"d1": 3, "d2": 2, "d3": 2}
+    assert {"a": "d1", "b": "d3", "count": 1} in shape_links
+
+
 def test_no_shared_concept_means_no_link():
     assert links(_core()) == []
     assert links(_core({**GRAPH, "placements": [GRAPH["placements"][0], GRAPH["placements"][4]]})) == []

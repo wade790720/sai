@@ -101,6 +101,26 @@ describe('區域 on the concept page', () => {
     await render(index([domain('d1', '商業')], []))
     expect(document.querySelector('[data-testid="v84-concept-unplaced"]')).not.toBeNull()
   })
+
+  it("a concept with no placement lists its sources' 區域 with nothing to remove, and adding it elsewhere says it leaves them (SAI-554)", async () => {
+    const domains = [domain('d1', '商業'), domain('d2', '人'), domain('d3', '法律')]
+    const at = (placements: ReturnType<typeof placement>[], derived: string[]) => buildKnowledgeIndex({ universe: { candidates: [concept('a', '定價')] },
+      graph: { domains, placements, knowledge_nodes: [{ id: 'a', derived_region_ids: derived }] } as unknown as PersonalWorldGraph, highlights: [], unplacedLabel: '未歸屬' })
+    const rows = () => [...document.querySelectorAll('[data-testid="v84-concept-regions"] li')].map((li) => li.textContent)
+    await render(at([], ['d1', 'd2']))
+    expect(rows()).toEqual(['商業它的來源在這裡', '人它的來源在這裡'])
+    expect(document.querySelector('[data-testid="v84-concept-unplaced"]')).toBeNull()
+    expect(button('移出')).toBeUndefined()
+    await act(async () => { document.querySelector<HTMLButtonElement>('button[aria-label="加入其他區域"]')!.click() })
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['法律'])
+    await act(async () => { document.querySelector<HTMLElement>('[role="option"]')!.click() })
+    await flush()
+    expect(runtimeAttachPlacement).toHaveBeenCalledWith('a', 'd3')
+    expect(onChanged).toHaveBeenCalledWith('a', '已加入「法律」。它不再依來源顯示在「商業」、「人」。')
+    act(() => root.unmount()); host.remove()
+    await render(at([placement('a', 'd3')], []))
+    expect(rows()).toEqual(['法律移出'])
+  })
 })
 
 describe('merge on the concept page', () => {

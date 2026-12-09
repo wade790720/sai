@@ -1,10 +1,18 @@
 import type { Excerpt } from '../../lib/runtimeApi'
 import type { KnowledgeIndex } from '../sai-home/knowledge/model'
 
-/** The 區域 a concept is placed in, each with the placements a 移出 detaches (one concept can have two rows in one 區域). 未歸屬 is not a 區域 and takes no placement. */
+/** The 區域 a concept is placed in, each with the placements a 移出 detaches (one concept can have two rows in one 區域). 未歸屬 is not a 區域 and takes no placement.
+ *  A concept with no placement lists its sources' 區域 with no placement ids: nothing to detach there (SAI-554). */
 export function conceptRegions(ix: KnowledgeIndex, cid: string): { placementIds: string[]; domainId: string; label: string }[] {
+  const concept = ix.concept.get(cid)
+  if (concept && !concept.placements.length) {
+    return concept.regions.flatMap((id) => {
+      const d = ix.domain.get(id)
+      return d && !d.unplaced ? [{ placementIds: [], domainId: d.id, label: d.label }] : []
+    })
+  }
   const byDomain = new Map<string, { placementIds: string[]; domainId: string; label: string }>()
-  for (const p of ix.concept.get(cid)?.placements ?? []) {
+  for (const p of concept?.placements ?? []) {
     const d = ix.domain.get(p.domainId)
     if (!d || d.unplaced) continue
     const row = byDomain.get(d.id)
@@ -14,7 +22,7 @@ export function conceptRegions(ix: KnowledgeIndex, cid: string): { placementIds:
   return [...byDomain.values()]
 }
 
-/** The 區域 a concept can be added to: every 區域 it is not in yet. */
+/** The 區域 a concept can be added to: every 區域 it does not show in yet, through a placement or its sources. */
 export function attachTargets(ix: KnowledgeIndex, cid: string): { id: string; label: string }[] {
   const inside = new Set(conceptRegions(ix, cid).map((r) => r.domainId))
   return ix.domains.filter((d) => !d.unplaced && !inside.has(d.id)).map((d) => ({ id: d.id, label: d.label }))

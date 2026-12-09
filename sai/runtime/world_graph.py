@@ -7,6 +7,7 @@ answers, for the current state of those stores:
 
     What domains are forming?          -> domains[]
     What knowledge belongs where?      -> knowledge_nodes[].domain_placements
+    Where does an unplaced concept show? -> knowledge_nodes[].derived_region_ids (its sources' regions)
     What remains unassigned?           -> metadata.unassigned_knowledge_count
     Which region holds each source?    -> source_regions (the Library reads the same index)
     What is about me vs knowledge?     -> self_items[] vs knowledge_nodes[]
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from sai.cognition.candidates import KnowledgeCandidateStore
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
 from sai.cognition.projection import project_knowledge_nodes
 from sai.cognition.universe import DEFAULT_OWNER_ID, UniverseRef, universe_id_for_workspace
 from sai.runtime.domain_candidate import DomainCandidateStore
@@ -68,15 +69,19 @@ class PersonalWorldGraphService:
 
         knowledge_nodes: list[dict[str, Any]] = []
         visible_knowledge_ids: set[str] = set()
+        all_candidates: list[Any] = []
         if self.knowledge_candidates is not None:
             ref = UniverseRef.for_workspace(self.workspace_id)
-            all_candidates = self.knowledge_candidates.list(owner=ref, limit=MAX_KNOWLEDGE_SCAN)
-            knowledge_nodes = project_knowledge_nodes(list(all_candidates))
+            all_candidates = list(self.knowledge_candidates.list(owner=ref, limit=MAX_KNOWLEDGE_SCAN))
+            knowledge_nodes = project_knowledge_nodes(all_candidates)
             visible_knowledge_ids = {str(n.get("id")) for n in knowledge_nodes}
 
         placements: list[dict[str, Any]] = []
+        #: Every concept with a placement row, detached ones too: a detach is the Owner's decision (SAI-554).
+        ever_placed: set[str] = set()
         if self.domain_placements is not None:
             for p in self.domain_placements.list_all(workspace_id=self.workspace_id):
+                ever_placed.add(p.knowledge_ref)
                 if p.lifecycle == REJECTED_STATUS:
                     continue
                 if p.domain_ref not in active_domain_ids:
@@ -88,8 +93,21 @@ class PersonalWorldGraphService:
         placements_by_knowledge: dict[str, list[dict[str, Any]]] = {}
         for p in placements:
             placements_by_knowledge.setdefault(str(p["knowledge_ref"]), []).append(p)
+        index = self.region_index() if self.region_index is not None else None
+        by_id = {c.id: c for c in all_candidates}
         for node in knowledge_nodes:
             node["domain_placements"] = placements_by_knowledge.get(str(node.get("id")), [])
+            # SAI-554: read-time only; growth and organising place the source, never the concept.
+            candidate = by_id.get(str(node.get("id")))
+            node["derived_region_ids"] = []
+            if (
+                index is not None
+                and candidate is not None
+                and candidate.kind == CandidateKind.CONCEPT
+                and candidate.id not in ever_placed
+            ):
+                keys = resolver.candidate_refs(candidate) if resolver is not None else candidate.source_refs
+                node["derived_region_ids"] = index.regions_of(keys)
 
         self_ref_to_domains: dict[str, list[str]] = {}
         for d in active_domains:
@@ -98,8 +116,8 @@ class PersonalWorldGraphService:
         for item in self_items:
             item["supporting_domain_ids"] = self_ref_to_domains.get(str(item.get("id")), [])
 
-        unassigned = sum(1 for n in knowledge_nodes if not n.get("domain_placements"))
-        source_regions = self.region_index().by_source() if self.region_index is not None else {}
+        unassigned = sum(1 for n in knowledge_nodes if not n["domain_placements"] and not n["derived_region_ids"])
+        source_regions = index.by_source() if index is not None else {}
 
         return {
             "owner_id": DEFAULT_OWNER_ID,

@@ -94,11 +94,20 @@ def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: lis
     return row
 
 
-def shared_concepts(graph: dict[str, Any]) -> dict[tuple[str, str], list[str]]:
-    """Per domain pair (sorted): the concepts placed in both. This is what a star-map link is."""
+def concept_regions(graph: dict[str, Any]) -> dict[str, set[str]]:
+    """Knowledge id -> the domains it shows in: its placements, or the regions of its sources (SAI-554)."""
     by_concept: dict[str, set[str]] = {}
     for p in graph.get("placements", []):
         by_concept.setdefault(str(p["knowledge_ref"]), set()).add(str(p["domain_ref"]))
+    for n in graph.get("knowledge_nodes", []):
+        for dom in n.get("derived_region_ids") or []:
+            by_concept.setdefault(str(n["id"]), set()).add(str(dom))
+    return by_concept
+
+
+def shared_concepts(graph: dict[str, Any]) -> dict[tuple[str, str], list[str]]:
+    """Per domain pair (sorted): the concepts shown in both. This is what a star-map link is."""
+    by_concept = concept_regions(graph)
     pairs: dict[tuple[str, str], list[str]] = {}
     for know in sorted(by_concept):
         ordered = sorted(by_concept[know])
@@ -115,10 +124,13 @@ def _shape(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, 
         concepts[str(d["id"])] = set()
         sources[str(d["id"])] = set()
     for p in graph.get("placements", []):
-        dom, know = str(p["domain_ref"]), str(p["knowledge_ref"])
-        concepts.setdefault(dom, set()).add(know)
-        sources.setdefault(dom, set()).update(str(s) for s in p.get("support_refs") or [])
-    domains = [{"id": k, "source_count": len(sources[k]), "concept_count": len(concepts[k])} for k in sorted(concepts)]
+        sources.setdefault(str(p["domain_ref"]), set()).update(str(s) for s in p.get("support_refs") or [])
+    for know, doms in concept_regions(graph).items():
+        for dom in doms:
+            concepts.setdefault(dom, set()).add(know)
+    domains = [
+        {"id": k, "source_count": len(sources.get(k, ())), "concept_count": len(concepts[k])} for k in sorted(concepts)
+    ]
     links = [{"a": a, "b": b, "count": len(ks)} for (a, b), ks in sorted(shared_concepts(graph).items())]
     return domains, links
 

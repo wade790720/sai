@@ -1,7 +1,7 @@
 """Star-map links between domains and the questions Sai answered badly.
 
 Both read what is already stored. No model call and no write.
-A link is a concept placed in two domains (the same definition the daily snapshot counts).
+A link is a concept shown in two domains, by placement or through its sources (the same definition the daily snapshot counts).
 An unknown is a question whose stored answer cites nothing.
 """
 
@@ -11,7 +11,7 @@ from typing import Any
 
 from sai.knowledge.concept_key import concept_key
 from sai.runtime.conversation import MessageRole
-from sai.runtime.versions import shared_concepts
+from sai.runtime.versions import concept_regions, shared_concepts
 
 MAX_LISTED_CONCEPTS = 20
 MAX_UNKNOWNS = 12
@@ -21,10 +21,12 @@ MIN_QUESTION_KEY = 4
 def links(core: Any) -> list[dict[str, Any]]:
     graph = core.world_graph.build()
     label = {str(n["id"]): str(n.get("title") or n["id"]) for n in graph.get("knowledge_nodes", [])}
+    #: A region a concept shows in through its sources has no placement date; the concept's own date stands in.
+    born = {str(n["id"]): str(n.get("created_at") or "") for n in graph.get("knowledge_nodes", [])}
     created = {(str(p["knowledge_ref"]), str(p["domain_ref"])): str(p.get("created_at") or "") for p in graph.get("placements", [])}
     out = []
     for (a, b), ids in sorted(shared_concepts(graph).items()):
-        since = min(max(created[(k, a)], created[(k, b)]) for k in ids)
+        since = min(max(created.get((k, a), born.get(k, "")), created.get((k, b), born.get(k, ""))) for k in ids)
         out.append({"a": a, "b": b, "count": len(ids), "since": since,
                     "concepts": [{"id": k, "label": label.get(k, k)} for k in ids[:MAX_LISTED_CONCEPTS]]})
     return out
@@ -65,9 +67,10 @@ def unknowns(core: Any) -> list[dict[str, Any]]:
     graph = core.world_graph.build()
     names = {str(n["id"]): concept_key(str(n.get("title") or "")) for n in graph.get("knowledge_nodes", [])}
     domain_keys: dict[str, set[str]] = {}
-    for p in graph.get("placements", []):
-        if names.get(str(p["knowledge_ref"])):
-            domain_keys.setdefault(str(p["domain_ref"]), set()).add(names[str(p["knowledge_ref"])])
+    for know, doms in concept_regions(graph).items():
+        for dom in doms:
+            if names.get(know):
+                domain_keys.setdefault(dom, set()).add(names[know])
     ranked = sorted(groups.values(), key=lambda g: (g["asked"], g["last_at"]), reverse=True)
     return [{"id": "u." + g["key"][:40], "question": g["question"][:120], "asked": g["asked"], "last_at": g["last_at"],
              "near": _near_domain(g["key"], domain_keys)} for g in ranked[:MAX_UNKNOWNS]]

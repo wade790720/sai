@@ -11,8 +11,9 @@ import { isKnowledge } from '../shell/useHomeLive'
 export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
 
 export interface KSource { id: string; label: string }
-/** `revision`: what a rename must name (KNOWLEDGE-GOV-001). `placements`: its active placements on the graph, which a move detaches (KNOWLEDGE-NODE-EDIT). */
-export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[] }
+/** `revision`: what a rename must name (KNOWLEDGE-GOV-001). `placements`: its active placements on the graph, which a move detaches (KNOWLEDGE-NODE-EDIT).
+ *  `regions`: every region it shows in, from its placements, else from its sources' regions (SAI-554). */
+export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[]; regions: string[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
 /** `status` is the relation's own epistemic status (HYPOTHESIZED when growth wrote it); `notes` is its stated basis. */
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle; status: string; notes: string; sources: KSource[] }
@@ -67,7 +68,7 @@ export function sourceNames(rows: { title: string; refs?: string[] }[]): Map<str
 
 export interface KnowledgeInput {
   universe: Pick<PersonalUniverseView, 'candidates'> | null
-  graph: Pick<PersonalWorldGraph, 'domains' | 'placements'> | null
+  graph: (Pick<PersonalWorldGraph, 'domains' | 'placements'> & Partial<Pick<PersonalWorldGraph, 'knowledge_nodes'>>) | null
   highlights: Excerpt[]
   unplacedLabel: string
   /** Source key → title, from the library. Without it a source shows its key. */
@@ -99,17 +100,19 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     if (!placed.has(ref)) placed.set(ref, p.domain_ref)
     push(placementsOf, ref, { id: p.id, domainId: p.domain_ref })
   }
+  const derived = new Map((graph?.knowledge_nodes ?? []).map((n) => [n.id, (n.derived_region_ids ?? []).filter((id) => domain.has(id))]))
   const unplaced: KDomain = { id: UNPLACED, label: unplacedLabel, lifecycle: 'CANDIDATE', unplaced: true, concepts: [] }
   const concept = new Map<string, KConcept>()
   const domainOf = new Map<string, string>()
   for (const c of rows) {
     if (c.kind !== 'CONCEPT') continue
     const pay = rec(c.payload)
-    const domId = placed.get(c.id) ?? ''
-    const d = domain.get(domId) ?? unplaced
+    const own = placementsOf.get(c.id) ?? []
+    const regions = own.length ? [...new Set(own.map((p) => p.domainId))] : derived.get(c.id) ?? []
+    const d = domain.get(placed.get(c.id) ?? regions[0] ?? '') ?? unplaced
     const k: KConcept = {
       id: c.id, label: c.display_title || c.title, description: str(pay.description), lifecycle: lifecycleOf(c), domainId: d.id, sources: refSources(c.source_refs, names),
-      revision: Number(rec(c.metadata).revision) || 0, placements: placementsOf.get(c.id) ?? [],
+      revision: Number(rec(c.metadata).revision) || 0, placements: own, regions,
     }
     concept.set(k.id, k)
     domainOf.set(k.id, d.id)

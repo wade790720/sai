@@ -63,7 +63,10 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   }
   const add = (domainId: string) => {
     const label = ix.domain.get(domainId)?.label ?? ''
-    void run(`add:${domainId}`, 'region', () => runtimeAttachPlacement(cid, domainId), t('concept.added', { region: label }))
+    // The first placement replaces the 區域 the concept showed in through its sources (SAI-554), so the line names them.
+    const left = regions.filter((r) => !r.placementIds.length).map((r) => t('concept.regionName', { region: r.label }))
+    void run(`add:${domainId}`, 'region', () => runtimeAttachPlacement(cid, domainId),
+      t(left.length ? 'concept.addedLeavesSources' : 'concept.added', { region: label, from: left.join(t('concept.listSep')) }))
   }
   const remove = (r: { placementIds: string[]; domainId: string; label: string }) => {
     const last = regions.length === 1
@@ -84,8 +87,10 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
       {regions.length
         ? <ul className="v84r-crow">{regions.map((r) => <li key={r.domainId}>
             <b>{r.label}</b>
-            <Button variant="text" busy={busy === `remove:${r.domainId}`} disabled={busy !== null && busy !== `remove:${r.domainId}`}
-              aria-label={t('concept.removeAria', { region: r.label })} onClick={() => remove(r)}>{t('concept.remove')}</Button>
+            {r.placementIds.length
+              ? <Button variant="text" busy={busy === `remove:${r.domainId}`} disabled={busy !== null && busy !== `remove:${r.domainId}`}
+                  aria-label={t('concept.removeAria', { region: r.label })} onClick={() => remove(r)}>{t('concept.remove')}</Button>
+              : <span className="why" data-testid="v84-concept-from-sources">{t('concept.fromSources')}</span>}
           </li>)}</ul>
         : <p className="why" data-testid="v84-concept-unplaced">{t('concept.unplaced')}</p>}
       {targets.length
