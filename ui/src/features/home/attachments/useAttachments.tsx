@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   RuntimeHttpError,
   runtimeAttachment,
@@ -18,6 +18,7 @@ import {
   type Chip,
   type EgressRoute,
 } from './model'
+import { AttachmentsContext } from './attachmentsContext'
 
 /* RUNTIME-CHAT-003D: files live only in memory for a retry; nothing here persists bytes, base64 or paths. */
 
@@ -73,9 +74,7 @@ export type AttachmentsApi = {
   onResend?: () => void
 }
 
-const Ctx = createContext<AttachmentsApi | null>(null)
-export const AttachmentsProvider = Ctx.Provider
-export const useAttachments = () => use(Ctx)
+export const useAttachments = () => use(AttachmentsContext)
 
 export function useAttachmentsState(opts: {
   onFirstAttach?: () => void

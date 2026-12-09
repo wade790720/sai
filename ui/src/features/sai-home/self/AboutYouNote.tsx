@@ -104,30 +104,27 @@ export function AboutYouNote() {
     live.current.offer = next; setOffer(next)
   }
 
-  const load = useCallback(async (offerDraft: boolean) => {
-    try {
-      const data = await runtimeAboutYou()
-      const md = data.note?.markdown ?? ''
-      const key = draftKey(data.tenant_id)
-      let pending = offerDraft ? null : live.current.offer
-      if (offerDraft) {
-        const offers = readOffers(key)
-        const draft = readDraft(key)
-        if (draft !== null && draft.markdown !== md) offers.push(draft)
-        const kept = offers.filter((d) => d.markdown !== md)
-        if (writeOffers(key, kept)) dropDraft(key)
-        pending = kept.length > 0 ? kept[kept.length - 1] : null
-      }
-      live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
-      remember()
-      setValue(md); setOffer(pending); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')
-    } catch {
-      setLoaded('failed')
+  const load = useCallback((offerDraft: boolean) => runtimeAboutYou().then((data) => {
+    const md = data.note?.markdown ?? ''
+    const key = draftKey(data.tenant_id)
+    let pending = offerDraft ? null : live.current.offer
+    if (offerDraft) {
+      const offers = readOffers(key)
+      const draft = readDraft(key)
+      if (draft !== null && draft.markdown !== md) offers.push(draft)
+      const kept = offers.filter((d) => d.markdown !== md)
+      if (writeOffers(key, kept)) dropDraft(key)
+      pending = kept.length > 0 ? kept[kept.length - 1] : null
     }
-  }, [remember])
+    live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
+    remember()
+    setValue(md); setOffer(pending); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')
+  }).catch(() => {
+    setLoaded('failed')
+  }), [remember])
   useEffect(() => { void load(true) }, [load])
 
-  const save = useCallback(async (keepalive = false) => {
+  const save = useCallback(async function saveNote(keepalive = false) {
     if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null }
     const l = live.current
     if (l.status === 'conflict' || l.status === 'saving' || l.status === 'tooLong' || l.base === undefined) return
@@ -140,7 +137,7 @@ export function AboutYouNote() {
       live.current.base = res.note?.version_id ?? live.current.base
       remember()
       show(live.current.value === sent ? 'saved' : 'dirty')
-      if (live.current.value !== sent) timer.current = window.setTimeout(() => void save(), SAVE_PAUSE_MS)
+      if (live.current.value !== sent) timer.current = window.setTimeout(() => void saveNote(), SAVE_PAUSE_MS)
     } catch (e) {
       const code = e instanceof RuntimeHttpError ? e.status : 0
       show(code === 409 ? 'conflict' : code === 413 ? 'tooLong' : 'failed')
@@ -229,7 +226,7 @@ export function AboutYouNote() {
       {offer !== null && (
         <div className="sn-note-draft" role="alert">
           <span>{t('note.draft.found')}</span>
-          <Button onClick={restoreDraft} disabled={value !== live.current.saved || status !== 'saved'}>{t('note.draft.restore')}</Button>
+          <Button onClick={restoreDraft} disabled={status !== 'saved'}>{t('note.draft.restore')}</Button>
           <Button variant="text" onClick={discardDraft}>{t('note.draft.discard')}</Button>
         </div>
       )}

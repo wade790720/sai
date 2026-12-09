@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
 import { runtimeCapturePair, runtimeCaptureStatus, runtimeCaptureUnpair, type CaptureStatus } from '../../../lib/runtimeApi'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 import { fmtTime } from '../video/model'
 
 /** SPEC capture_surface.pairing: a one-time code is valid 5 minutes. */

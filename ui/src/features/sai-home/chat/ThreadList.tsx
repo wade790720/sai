@@ -7,8 +7,8 @@ import { Dialog } from '../../../components/Dialog'
 import { Input } from '../../../components/Input'
 import { Menu } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
-import { useHighlights } from '../highlight/HighlightStore'
-import { useToast } from '../../../components/Toast'
+import { useHighlights } from '../highlight/useHighlights'
+import { useToast } from '../../../components/useToast'
 import { filterThreads, groupThreads } from './threadGroups'
 
 export function ThreadList({ conv }: { conv: Conversation }) {

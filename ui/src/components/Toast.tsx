@@ -4,11 +4,12 @@
  * Rewritten for Sai: no code or package from it; CSS transitions on transform and opacity, Sai tokens, a close
  * button that is always there, an alert role for errors, both reduced-motion switches.
  */
-import { createContext, use, useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { cx, layerRoot, prefersStill } from './cx'
+import { ToastContext, type ShowToast } from './useToast'
 
 export type ToastTone = 'info' | 'error'
 export type ToastCloseReason = 'timeout' | 'swipe' | 'close' | 'escape'
@@ -63,7 +64,19 @@ export function ClosableToast({ tone = 'info', className, children, onClose, clo
   const closed = useRef(false)
   const drag = useRef<{ id: number; startY: number; dy: number } | null>(null)
   const latest = useRef(onClose)
-  latest.current = onClose
+  useLayoutEffect(() => { latest.current = onClose })
+
+  const close = (reason: ToastCloseReason, fall = 0) => {
+    if (closed.current) return
+    closed.current = true
+    window.clearTimeout(timer.current)
+    timer.current = undefined
+    const el = card.current
+    if (el && fall) el.style.transform = `translateY(${OUT * fall}px)`
+    setLeaving(true)
+    if (reason === 'escape' || prefersStill(el)) latest.current(reason)
+    else window.setTimeout(() => latest.current(reason), TOAST_EXIT_MS)
+  }
 
   const sync = () => {
     const h = hold.current
@@ -77,23 +90,12 @@ export function ClosableToast({ tone = 'info', className, children, onClose, clo
       timer.current = window.setTimeout(() => close('timeout'), Math.max(0, left.current))
     }
   }
-
-  const close = (reason: ToastCloseReason, fall = 0) => {
-    if (closed.current) return
-    closed.current = true
-    sync()
-    const el = card.current
-    if (el && fall) el.style.transform = `translateY(${OUT * fall}px)`
-    setLeaving(true)
-    if (reason === 'escape' || prefersStill(el)) latest.current(reason)
-    else window.setTimeout(() => latest.current(reason), TOAST_EXIT_MS)
-  }
-  const closeRef = useRef(close)
-  closeRef.current = close
+  const syncNow = useEffectEvent(sync)
+  const closeNow = useEffectEvent(close)
 
   useEffect(() => {
-    const onVisibility = () => sync()
-    sync()
+    const onVisibility = () => syncNow()
+    syncNow()
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
@@ -103,7 +105,7 @@ export function ClosableToast({ tone = 'info', className, children, onClose, clo
     }
   }, [])
 
-  useEffect(() => { if (closing) closeRef.current(closing) }, [closing])
+  useEffect(() => { if (closing) closeNow(closing) }, [closing])
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || closed.current || (e.target as HTMLElement).closest('button')) return
@@ -152,11 +154,6 @@ export function ClosableToast({ tone = 'info', className, children, onClose, clo
     </div>
   )
 }
-
-/** Shows a short notice. `tone: 'error'` makes it an alert. */
-export type ShowToast = (message: string, tone?: ToastTone) => void
-
-const ToastContext = createContext<ShowToast>(() => undefined)
 
 interface Shown { id: number; message: string; tone: ToastTone; from: Element | null; closing?: ToastCloseReason }
 
@@ -252,6 +249,3 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </ToastContext.Provider>
   )
 }
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const useToast = () => use(ToastContext)

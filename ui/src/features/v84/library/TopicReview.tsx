@@ -243,7 +243,7 @@ function when(iso: string): string {
 }
 
 /** Scrolls to the claim card and flashes it. False when the claim is not on the page (another status filter). */
-export function jumpToClaim(claimId: string): boolean {
+function jumpToClaim(claimId: string): boolean {
   const card = [...document.querySelectorAll<HTMLElement>('[data-testid="v85-claim"]')].find((el) => el.dataset.claimId === claimId)
   if (!card) return false
   card.scrollIntoView?.({ block: 'center' })
@@ -296,11 +296,15 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const [job, setJob] = useState<ClaimCheckJob | null>(null)
   const [stopping, setStopping] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const load = useCallback(() => {
-    setAgree(false)
+  const fetchState = useCallback(() => {
     runtimeClaimCheckState(regionId, kind).then((s) => { setState(s); if (s.job) setJob(s.job) }, () => setState(null))
   }, [regionId, kind])
-  useEffect(() => { setState(undefined); load() }, [load])
+  const load = useCallback(() => {
+    setAgree(false)
+    fetchState()
+  }, [fetchState])
+  // The callers key this by region, so the first fetch starts from the initial state.
+  useEffect(() => { fetchState() }, [fetchState])
   useEffect(() => {
     if (!job || job.state !== 'running') return
     const timer = window.setTimeout(() => {
@@ -449,7 +453,7 @@ function Contradictions({ regionId, claims, title, onDone, onStale }: {
           {open.map((c) => <Contradiction key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
         </>
         : <p className="lnone">{t('library.claim.contraNone')}</p>}
-      {claims.length > 0 && <SupportCheck regionId={regionId} onChecked={onStale} kind="contradiction" />}
+      {claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={onStale} kind="contradiction" />}
     </section>
   )
 }
@@ -524,7 +528,7 @@ export function TopicClaims({ regionId, title, stamp }: { regionId: string | nul
   return (<>
     {data && <Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} />}
     <ClaimList list={list} n="lclaims" testId="v85-claims" heading={t('library.claim.heading')} note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
-      {data && data.claims.length > 0 && <SupportCheck regionId={regionId} onChecked={load} />}
+      {data && data.claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={load} />}
     </ClaimList>
   </>)
 }

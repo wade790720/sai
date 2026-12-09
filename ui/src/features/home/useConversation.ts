@@ -154,19 +154,26 @@ export function useConversation() {
     [loadCircuit, clearCircuit],
   )
 
+  const loadThreads = useCallback(
+    () =>
+      runtimeListThreads()
+        .then((list) => {
+          setThreads(list)
+          setThreadsState({ kind: 'ready', value: null })
+        })
+        .catch((error: unknown) => setThreadsState({ kind: 'failed', error })),
+    [],
+  )
+
   const refreshThreads = useCallback(async () => {
     setThreadsState({ kind: 'loading' })
-    try {
-      setThreads(await runtimeListThreads())
-      setThreadsState({ kind: 'ready', value: null })
-    } catch (error: unknown) {
-      setThreadsState({ kind: 'failed', error })
-    }
-  }, [])
+    await loadThreads()
+  }, [loadThreads])
 
+  // threadsState starts as loading, so the first load needs no reset.
   useEffect(() => {
-    void refreshThreads()
-  }, [refreshThreads])
+    void loadThreads()
+  }, [loadThreads])
 
   useEffect(() => {
     const last = readLastThreadId()
@@ -187,7 +194,7 @@ export function useConversation() {
         rememberThreadId(null)
       }
     })()
-  }, [lifecycle, restoreLatestTurn])
+  }, [lifecycle, reveal, restoreLatestTurn])
 
   // WORLD-UI-003: phases come from this run's own events; /v1/status probes
   // providers and took seconds.
@@ -338,7 +345,7 @@ export function useConversation() {
       if (lifecycle.settle(owned)) setReasoning(false)
     }
     return true
-  }, [reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
+  }, [reasoning, threadId, refreshThreads, lifecycle, reveal, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
   useEffect(() => {
     submitRef.current = () => void submit()
   }, [submit])
@@ -397,7 +404,7 @@ export function useConversation() {
         return false
       }
     },
-    [lifecycle, t, restoreLatestTurn],
+    [lifecycle, reveal, t, restoreLatestTurn],
   )
 
   const askAbout = useCallback((ctx: RuntimeSelectedContext, draft: string) => {
@@ -419,7 +426,7 @@ export function useConversation() {
     setMessages([])
     clearCircuit()
     void refreshThreads()
-  }, [lifecycle, refreshThreads, clearCircuit])
+  }, [lifecycle, reveal, refreshThreads, clearCircuit])
 
   const renameThread = useCallback(async (id: string, rawTitle: string): Promise<boolean> => {
     const title = rawTitle.trim()
@@ -458,7 +465,7 @@ export function useConversation() {
       await refreshThreads()
       return true
     },
-    [threadId, refreshThreads, lifecycle, t, clearCircuit],
+    [threadId, refreshThreads, lifecycle, reveal, t, clearCircuit],
   )
 
   const research = useMemo(

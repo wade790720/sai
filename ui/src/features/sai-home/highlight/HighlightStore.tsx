@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   RuntimeHttpError,
@@ -10,11 +10,12 @@ import {
   type Excerpt,
 } from '../../../lib/runtimeApi'
 import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, UNPLACED } from '../knowledge/model'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 import { excerptSource } from '../video/model'
 import { Flight, type FlightState } from './Flight'
 import { onPageReturn, saveErrorKey, type ConceptOption, type DomainOption } from './model'
 import type { LiveAnchor } from './Sticky'
+import { ActionsCtx, StateCtx, type HighlightActions, type HighlightState, type Patch } from './useHighlights'
 
 export type { ConceptOption, DomainOption } from './model'
 export interface SourceRef { thread_id: string; message_id: string; excerpt_id?: string }
@@ -22,41 +23,6 @@ export interface SourceRef { thread_id: string; message_id: string; excerpt_id?:
 export interface HighlightFocus { messageId: string; excerptId?: string; seq: number }
 /** `live` lets the note follow its mark (chat, video); without it the note stays at `rect`. */
 export interface HighlightView { id: string; rect: DOMRect; live?: LiveAnchor }
-type Patch = Omit<Parameters<typeof runtimeUpdateHighlight>[1], 'expected_revision'>
-
-interface HighlightState {
-  items: Excerpt[]
-  loaded: boolean
-  concepts: ConceptOption[]
-  domains: DomainOption[]
-  inspecting: string | null
-  /** The floating sticky note over a mark or pin on screen (chat, video transcript). */
-  viewing: HighlightView | null
-  focus: HighlightFocus | null
-}
-
-interface HighlightActions {
-  refresh: () => Promise<void>
-  /** Re-read the concepts and domains (after the person made a concept). */
-  reloadConcepts: () => Promise<void>
-  /** A highlight was just saved: show it, fly it to the Knowledge dock icon, then say +1. */
-  landed: (ex: Excerpt, from: DOMRect | null) => void
-  patch: (ex: Excerpt, patch: Patch) => Promise<boolean>
-  remove: (ex: Excerpt) => Promise<boolean>
-  /** The full side inspector: Knowledge, Ctrl+K / ?highlight= links, and highlights whose source is gone. */
-  inspect: (id: string | null) => void
-  view: (v: HighlightView | null) => void
-  clearFocus: () => void
-  /** Chat: the message in its thread. Video: the in-Sai video page at t_start. Web: the highlight card (its link opens the page). */
-  openSource: (src: SourceRef | Excerpt) => void
-}
-
-type HighlightStore = HighlightState & HighlightActions
-
-// Two contexts: a component that only calls actions does not re-render when a note opens or the list changes.
-const StateCtx = createContext<HighlightState | null>(null)
-const ActionsCtx = createContext<HighlightActions | null>(null)
-
 
 /**
  * The person's highlights for the whole V4 page: the chat marks, the
@@ -179,20 +145,4 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
       </StateCtx>
     </ActionsCtx>
   )
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function useHighlights(): HighlightStore {
-  const state = use(StateCtx)
-  const actions = use(ActionsCtx)
-  if (!state || !actions) throw new Error('useHighlights needs HighlightProvider')
-  return useMemo(() => ({ ...state, ...actions }), [state, actions])
-}
-
-/** The actions alone; stable across highlight changes. */
-// eslint-disable-next-line react-refresh/only-export-components
-export function useHighlightActions(): HighlightActions {
-  const actions = use(ActionsCtx)
-  if (!actions) throw new Error('useHighlightActions needs HighlightProvider')
-  return actions
 }

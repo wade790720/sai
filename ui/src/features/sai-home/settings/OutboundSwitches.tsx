@@ -4,7 +4,7 @@ import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtime
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 import { notSavedReason, useSettingsCopy } from '../../settings/settingsCopy'
 import { AutoGrowthSwitch } from './AutoGrowthSwitch'
 

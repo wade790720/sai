@@ -1,7 +1,7 @@
 import { cloneElement, useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { layerRoot } from './cx'
-import { usePopStyle } from './Listbox'
+import { usePopStyle } from './popover'
 
 /** The first hint waits this long, so a pointer passing over a row of controls does not flash hints. */
 export const TOOLTIP_DELAY_MS = 500

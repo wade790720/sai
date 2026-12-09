@@ -13,7 +13,7 @@
     "dev": "npm run start:dev --",
     "prebuild": "npm run docs:validate && npm run docs:bundle",
     "build": "tsc -b && vite build",
-    "lint": "oxlint --max-warnings 122",
+    "lint": "oxlint --max-warnings 0",
     "preview": "vite preview",
     "check:review-ux": "node scripts/check-review-ux.mjs",
     "check:attachments": "node scripts/check-attachments.mjs",

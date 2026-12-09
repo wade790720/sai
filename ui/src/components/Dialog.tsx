@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { layerRoot } from './cx'
@@ -23,9 +23,8 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  // Read at key time: an inline onClose would otherwise re-bind the listener on every render.
-  const latest = useRef(onClose)
-  latest.current = onClose
+  // An inline onClose would otherwise re-bind the listener on every render.
+  const onEscape = useEffectEvent(() => onClose())
 
   useEffect(() => {
     if (!open) return
@@ -43,7 +42,7 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        latest.current()
+        onEscape()
         return
       }
       if (e.key !== 'Tab') return

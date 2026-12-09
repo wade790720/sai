@@ -28,18 +28,25 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const [decided, setDecided] = useState<{ p: LibraryProposal; v: 'accept' | 'reject' }[]>([])
   const proposals = lib.proposals
 
+  const fetchPreview = useCallback(
+    () =>
+      runtimeLibraryReorgPreview()
+        .then((next) => {
+          setPreview(next)
+          if (!next.provider && next.count > 0) setNote('nomodel')
+        })
+        .catch(() => {
+          setPreview(null)
+          setNote('failed')
+        }),
+    [],
+  )
   const loadPreview = useCallback(async () => {
     setConsent(false)
-    try {
-      const next = await runtimeLibraryReorgPreview()
-      setPreview(next)
-      if (!next.provider && next.count > 0) setNote('nomodel')
-    } catch {
-      setPreview(null)
-      setNote('failed')
-    }
-  }, [])
-  useEffect(() => { void loadPreview() }, [loadPreview])
+    await fetchPreview()
+  }, [fetchPreview])
+  // consent starts false, so the first load needs no reset.
+  useEffect(() => { void fetchPreview() }, [fetchPreview])
   useEffect(() => {
     let gone = false
     runtimeLibraryJobs()
@@ -51,10 +58,11 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     return () => { gone = true }
   }, [])
   const finished = job ? batchProgress(job).done : 0
+  const jobId = job?.id
   useEffect(() => {
-    if (!job || finished === 0) return
+    if (!jobId || finished === 0) return
     runtimeLibraryProposals().then(setProposals).catch(() => undefined)
-  }, [job?.id, finished, setProposals])
+  }, [jobId, finished, setProposals])
   useEffect(() => {
     if (!job || !jobActive(job)) return
     const id = window.setTimeout(() => {

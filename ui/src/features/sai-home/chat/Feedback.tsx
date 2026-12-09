@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { runtimeRecordFeedback, runtimeRunOutcome } from '../../../lib/runtimeApi'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 import { feedbackOf, type Feedback as State } from '../skills/model'
 
 /**

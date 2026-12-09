@@ -5,7 +5,7 @@ import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { RowButton } from '../../components/RowButton'
 import { Select } from '../../components/Select'
-import { useHighlights } from '../sai-home/highlight/HighlightStore'
+import { useHighlights } from '../sai-home/highlight/useHighlights'
 import type { KnowledgeIndex } from '../sai-home/knowledge/model'
 import { attachTargets, conceptRegions, highlightsFor, mergeTargets } from './conceptActions'
 

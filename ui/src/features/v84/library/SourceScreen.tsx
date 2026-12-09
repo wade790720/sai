@@ -51,7 +51,10 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   const id = key ? routeId(key) : null
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState<LibraryPage | null>(null)
-  const [failed, setFailed] = useState(false)
+  // A failure belongs to one load: a new revision or language starts from a clean slate, and a load that succeeds clears it.
+  const loadKey = `${id}|${revision}|${i18n.language}`
+  const [failedKey, setFailedKey] = useState<string | null>(null)
+  const failed = failedKey === loadKey
   const [summary, setSummary] = useState<string | null>(null)
   const [originalFailed, setOriginalFailed] = useState(false)
   const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
@@ -60,16 +63,16 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   useEffect(() => {
     if (!id) return
     let live = true
-    setFailed(false)
     runtimeLibrarySource(id).then((next) => {
       if (!live) return
       setPage(next)
+      setFailedKey(null)
       notePage(next)
-    }, () => { if (live) { setPage(null); setFailed(true) } })
+    }, () => { if (live) { setPage(null); setFailedKey(loadKey) } })
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
       .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
     return () => { live = false }
-  }, [id, revision, i18n.language, notePage])
+  }, [id, loadKey, i18n.language, notePage])
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
   const refine = useRefine(id, revision, reload, refresh)

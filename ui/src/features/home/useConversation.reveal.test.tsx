@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act } from 'react'
+import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -29,7 +29,11 @@ afterEach(() => { localStorage.clear(); mock.reply = null })
 type Conv = ReturnType<typeof useConversation>
 function renderHook() {
   const result = { current: null as unknown as Conv }
-  function Probe() { result.current = useConversation(); return null }
+  function Probe() {
+    const conv = useConversation()
+    useLayoutEffect(() => { result.current = conv })
+    return null
+  }
   const host = document.createElement('div')
   const root = createRoot(host)
   act(() => { root.render(<Probe />) })

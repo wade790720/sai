@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FlaskConical, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../components/Badge'
@@ -13,27 +13,12 @@ import {
   runtimeResearchList,
   runtimeResearchRun,
   type ResearchSummary,
-  type SearchStatus,
 } from '../../lib/runtimeApi'
-import { ClaimEvidence, sourceAnchor } from './ResearchEvidence'
+import { ClaimEvidence } from './ResearchEvidence'
+import { sourceAnchor } from './researchAnchor'
+import { useResearch } from './useResearch'
 
 /* LIVING-004B: Research is armed for the next send only (I3), and arming sends nothing. */
-
-export type ResearchUi = {
-  armed: boolean
-  setArmed: (on: boolean) => void
-  /** client_turn_id of the send in flight, if any. */
-  activeKey: string | null
-  /** LIVING-004C: this send's explicit web-search choice (default: existing sources only). */
-  searchChoice: 'existing' | 'web'
-  setSearchChoice: (c: 'existing' | 'web') => void
-  /** null until known; search is offered only when `available`. */
-  searchStatus: SearchStatus | null
-}
-
-const ResearchContext = createContext<ResearchUi | null>(null)
-export const ResearchProvider = ResearchContext.Provider
-export const useResearch = () => use(ResearchContext)
 
 const TERMINAL = new Set(['COMPLETED', 'PARTIAL', 'CANCELLED', 'TIMED_OUT', 'FAILED'])
 const HANDLED = new Set(['FRESH_FETCH', 'CACHE_REINCLUSION', 'SEARCH_DISCOVERY'])

@@ -11,7 +11,7 @@ export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&am
  for(const s of r){if(s.t==='='){fl();o.push(s)}else if(s.t==='-')del+=s.s;else ins+=s.s}fl();
  return o.map(s=>s.t==='='?esc(s.s):s.t==='-'?`<del>${esc(s.s)}</del>`:`<ins>${esc(s.s)}</ins>`).join('')}
 
-export function storedTheme(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}return t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
+export function storedTheme(){let t=null;try{t=localStorage.getItem('sai-theme')}catch{}return t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
 export function startReplica(ROOT, ADAPT, TRAIL) {
 
 const __ac=new AbortController();let __dead=false;
@@ -59,7 +59,6 @@ const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)]
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rng(s){s=s%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
-function hash(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))%2147483647;return h||1}
 
 const SAI={x:0,y:0},YOU={x:-440,y:0};
 const mk=o=>{const d=Object.assign({auto:1,conf:.7,q:3,side:'k',topics:[]},o);if(!d.r)d.r=16+Math.sqrt(d.src)*1.9;return d};
@@ -104,7 +103,7 @@ const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 const ORDER=['doc','topic','district','city'];
 let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
-const wkStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const wkStore={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const WKFORCE=ADAPT.dev?new URLSearchParams(location.search).get('weekly'):null;
 /* undefined until the weekly read answers; null when no week has ended. */
 let LEW;
@@ -354,7 +353,7 @@ function buildGrowthTL(){
    for(const b of BRIDGES){const c=snap?links.get(pair(RREV[b.a],RREV[b.b])):b.w,on=!!c;b.p.style.display=b.t.style.display=on?'':'none';if(on){nb++;if(snap)b.p.style.setProperty('--bw',Math.min(1.2+c*.5,4).toFixed(1)+'px');else b.p.style.setProperty('--bw',b.bw0)}}
    layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):T('docName.today'));
    lab.textContent=`${snap?md(snap.date):T('docName.today')} · ${T('growth.domains',{count:nd})} · ${T('growth.links',{count:nb})}`+(snap?T('growth.sized'):'')+(off?T('growth.off',{count:off}):'')};
-  const stop=()=>{if(!timer)return;clearInterval(timer);timer=0;play.textContent=T('growth.play');play.setAttribute('aria-pressed','false');lab.setAttribute('aria-live','polite');lab.textContent=lab.textContent};
+  const stop=()=>{if(!timer)return;clearInterval(timer);timer=0;play.textContent=T('growth.play');play.setAttribute('aria-pressed','false');lab.setAttribute('aria-live','polite');lab.replaceChildren(lab.textContent)/* a new text node, so the now polite region reads the label */};
   __on(range,'input',()=>{stop();show(+range.value)});
   __on(play,'click',()=>{if(timer){stop();return}
    let i=0;show(0);play.textContent=T('growth.stop');play.setAttribute('aria-pressed','true');lab.setAttribute('aria-live','off');
@@ -488,8 +487,8 @@ $('#mapside').addEventListener('click',e=>{
  const t=e.target.closest('[data-t]');if(t)openMapped(t.dataset.t)});
 
 function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
-function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
- for(const t of Object.values(TOP))t.el&&t.el.classList.remove('far');
+function setFocusClasses(){if(LV!=='city'){CSEL=null;if(TLRESET)TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
+ for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}}
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
@@ -498,9 +497,9 @@ function updateUI(){
  $('#stage').className='lv-'+LV;SV.classList.toggle('lv-city',LV==='city');SV.classList.toggle('lv-district',LV!=='city');
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
  const hc=$('#hint');if(hc.classList.contains('on')&&hc._h.at!==hintAt())dismissHint();
- $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView(LV==='doc'?DOC:LV)}
+ $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();if(ADAPT.onView)ADAPT.onView(LV==='doc'?DOC:LV)}
 $('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)go(b.dataset.l)});
-function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.offsetWidth;v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto';v.inert=false}
+function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.getBoundingClientRect();/* a layout read, so the transition starts from `from` */v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto';v.inert=false}
 function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.transform=to||'none';v.style.opacity=0;v.style.pointerEvents='none';v.inert=true}
 function originOf(e,v){if(!e)return '50% 40%';const r=e.getBoundingClientRect(),q=v.getBoundingClientRect();return `${r.left+r.width/2-q.left}px ${r.top+Math.min(r.height,40)/2-q.top}px`}
 async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#mapView'),T=fast?.6:1;
@@ -556,7 +555,7 @@ SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-w
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);go('district')}
  else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
-$('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;e.deltaY>0?zoomOut():zoomIn()},{passive:false});
+$('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
@@ -574,7 +573,7 @@ SV.addEventListener('mouseover',e=>{if(e.target.closest('.neb'))hint('frontier',
 let FSEL=null;
 const NEAR=f=>D(f.near)||{x:0,y:0,l:'Sai'};
 const FR_DONE_KEY='sai.frontier.done.v1';
-function frDoneLoad(){try{return JSON.parse(wkStore.get(FR_DONE_KEY)||'{}')||{}}catch(e){return{}}}
+function frDoneLoad(){try{return JSON.parse(wkStore.get(FR_DONE_KEY)||'{}')||{}}catch{return{}}}
 function frDoneSave(map){wkStore.set(FR_DONE_KEY,JSON.stringify(map))}
 function frKey(u){return String(u.id||u.question||'')}
 const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>{
@@ -668,11 +667,11 @@ async function openClaim(id){const seq=++CLAIMSEQ;await openDoc('self');const t0
 
 let VIEWMODE='star';
 function starMode(){if(VIEWMODE!=='star'){VIEWMODE='star';syncTerrain()}}
-function setMode(m){if(m===VIEWMODE)return;TLRESET&&TLRESET();if(m==='terrain'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}
+function setMode(m){if(m===VIEWMODE)return;if(TLRESET)TLRESET();if(m==='terrain'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}
  VIEWMODE=m;if(m==='star'){Object.assign(cam,camCity());applyCam()}$('#terrain').dataset.ok='';updateUI()}
 function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMODE==='terrain'&&LV==='city';t.classList.toggle('on',on);SV.classList.toggle('dimmed',on);
  if(on){Object.assign(cam,camCity());applyCam();if(redraw||!t.dataset.ok)drawTerrainV8()}}
-function drawTerrainV8(){TLRESET&&TLRESET();const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
+function drawTerrainV8(){if(TLRESET)TLRESET();const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
  const light=ROOT.dataset.theme==='light',list=DIST.filter(d=>d.side==='k');
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50}))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
  const kk=Math.min(.8,(W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
@@ -859,14 +858,14 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(k!=='topic'||!TOP[id])return;
  await openMapped(id,async()=>{
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
- else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}})}
+ else if(LV==='doc')go('topic');else{if(LV==='city')await go('district');else{updateUI();await tween(camDist(D(FD)),600)}go('topic')}})}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
 async function openDoc(kind){if(kind==='review'&&wkHidden())kind='letter';if(kind==='review')WK.state='idle';if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}
  if(kind==='lib')setTimeout(()=>{if(LV==='doc'&&DOC==='lib')hint('lib','hint.lib')},700)}
 const openReview=()=>{if(wkShown())openDoc('review')};
 $('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
-function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
+function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch{}if(ADAPT.onTheme)ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
 $('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');$('#bSettings').onclick=()=>openDoc('settings');
 
@@ -977,7 +976,7 @@ const v84State=()=>({saiV84:true,eng:V84ENG,at:V84.items[V84.index].at});
 function v84Push(s){const old=V84.items[V84.index];
  V84.items=[...V84.items.slice(0,V84.index+1),{s,at:old.at+1}];V84.index++;
  V84.recent=v84Uniq([old.s,...V84.recent]).slice(0,8);
- try{history.pushState(v84State(),'',v84Url(s));V84.nativeHistory=true}catch(e){V84.nativeHistory=false}
+ try{history.pushState(v84State(),'',v84Url(s));V84.nativeHistory=true}catch{V84.nativeHistory=false}
 }
 const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84Match(y,x))===i);
 /* A region's `r_<n>` id is its row on this map, so the trail carries the Workspace's own region id. */
@@ -994,7 +993,7 @@ function v84Known(s){
 function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
  const items=[];for(const x of V84.items){const y={s:x===cur?s:as(x.s),at:x.at},last=items.at(-1);if(!last||!v84Match(last.s,y.s))items.push(y);else if(x===cur)items[items.length-1]=y}
  V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
- try{history.replaceState(v84State(),'',v84Url(s))}catch(e){}
+ try{history.replaceState(v84State(),'',v84Url(s))}catch{}
  v84RenderNav()}
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
@@ -1020,7 +1019,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
 }
 function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.length)return;
  if(V84.nativeHistory){history.go(V84.items[i].at-V84.items[V84.index].at);return}
- V84.index=i;const{s}=V84.items[i];try{history.replaceState(v84State(),'',v84Url(s))}catch(e){}v84Restore(s)}
+ V84.index=i;const{s}=V84.items[i];try{history.replaceState(v84State(),'',v84Url(s))}catch{}v84Restore(s)}
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
@@ -1053,7 +1052,7 @@ function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snap
  V84.items=TRAIL?TRAIL.items.map((x,i)=>i===TRAIL.index?cur:{...x,s:v84Known(x.s)}).filter(x=>x.s):[cur];V84.index=V84.items.indexOf(cur);
  if(TRAIL){V84.recent=TRAIL.recent.map(v84Known).filter(Boolean);V84.nativeHistory=TRAIL.nativeHistory}
  if(!first||v84Url(first)===v84Url(initial))v84Settle();
- else{try{history.replaceState(v84State(),'',v84Url(initial))}catch(e){}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
+ else{try{history.replaceState(v84State(),'',v84Url(initial))}catch{}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
 /* No week has ended, so 今天 takes the place of 週回顧. */
 function v84NoReview(){const is=s=>s.doc==='review',to=s=>is(s)?{...s,doc:'letter'}:s,listed=V84.items.some(x=>is(x.s))||V84.recent.some(is);
@@ -1086,7 +1085,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics){const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
  for(const d of ALL)d.lb=null;
- layout();drawIntake();GTLTEXT&&GTLTEXT();renderTL();
+ layout();drawIntake();if(GTLTEXT)GTLTEXT();renderTL();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
  if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc();
  $('#ctx').textContent=ctxText();v84RenderNav();
@@ -1104,7 +1103,7 @@ else if(__first?.kind==='topic'&&!TOP[__first.t].rf){LV='topic';FT=__first.t;FD=
 renderDoc();if(LV==='topic')renderTopic();initMapOrb();initGLOrb();ambient();
 {const shown=LV==='doc'?'#docView':LV==='topic'?'#topicView':'#mapView';['#docView','#topicView','#mapView'].forEach(s=>{if(s===shown)return;const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true})}
 updateUI();Object.assign(cam,LV==='district'?camDist(D(FD)):LV==='topic'?camTopic(TOP[FT]):camCity());applyCam();
-document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
+if(document.fonts)document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();
 const WKBOOT=ADAPT.weekly.load().then(d=>{if(!__dead)wkKnow(d)},()=>{});
 v84Init();

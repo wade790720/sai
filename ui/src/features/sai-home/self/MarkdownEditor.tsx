@@ -1,13 +1,10 @@
-import { Editor, Extension, type Range } from '@tiptap/core'
-import { Paragraph } from '@tiptap/extension-paragraph'
-import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { Extension, type Editor, type Range } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extensions'
-import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { noteExtensions } from './noteMarkdown'
 
 type Block = { id: string; run: (editor: Editor, range: Range) => void }
 
@@ -24,7 +21,7 @@ const BLOCKS: Block[] = [
 
 type Menu = { items: Block[]; index: number; range: Range; rect: DOMRect | null }
 
-function slashMenu(setMenu: (m: Menu | null) => void, label: (id: string) => string, menuRef: { current: Menu | null }) {
+function slashMenu(onMenu: (m: Menu | null) => void, label: (id: string) => string) {
   return Extension.create({
     name: 'slashMenu',
     addProseMirrorPlugins() {
@@ -36,6 +33,8 @@ function slashMenu(setMenu: (m: Menu | null) => void, label: (id: string) => str
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => {
           let current: SuggestionProps<Block> | null = null
+          let menu: Menu | null = null
+          const setMenu = (m: Menu | null) => { menu = m; onMenu(m) }
           const show = (p: SuggestionProps<Block>, index = 0) => {
             current = p
             setMenu(p.items.length ? { items: p.items, index, range: p.range, rect: p.clientRect?.() ?? null } : null)
@@ -45,7 +44,7 @@ function slashMenu(setMenu: (m: Menu | null) => void, label: (id: string) => str
             onUpdate: (p) => show(p),
             onExit: () => { current = null; setMenu(null) },
             onKeyDown: ({ event }: SuggestionKeyDownProps) => {
-              const m = menuRef.current
+              const m = menu
               if (!current || !m) return false
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 const step = event.key === 'ArrowDown' ? 1 : -1
@@ -69,51 +68,20 @@ function slashMenu(setMenu: (m: Menu | null) => void, label: (id: string) => str
   })
 }
 
-// Lines of paragraph text that Markdown would read as a heading, list, quote, fence, rule or setext underline.
-const BLOCK_MARKER = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+*](?=[ \t]|$)|>|`{3}|~{3}|[-=_]+[ \t]*$)/gm
-const ORDERED_MARKER = /^( {0,3}\d{1,9})([.)])(?=[ \t]|$)/gm
-
-const escapeBlockMarkers = (markdown: string) =>
-  markdown.replace(ORDERED_MARKER, '$1\\$2').replace(BLOCK_MARKER, '$1\\$2')
-
-const NoteParagraph = Paragraph.extend({
-  renderMarkdown(node, helpers, context) {
-    return escapeBlockMarkers(this.parent?.(node, helpers, context) ?? '')
-  },
-})
-
-const noteExtensions = (todoLabel: (text: string) => string = (text) => text) => [
-  StarterKit.configure({ paragraph: false, code: false, codeBlock: false, strike: false, underline: false, link: false }),
-  NoteParagraph,
-  TaskList,
-  TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => todoLabel(node.textContent) } }),
-  Markdown,
-]
-
-/** Markdown in, through the editor's document, Markdown out: what a save stores and a reload shows. */
-export function markdownRoundTrip(markdown: string): string {
-  const editor = new Editor({ extensions: noteExtensions(), content: markdown, contentType: 'markdown' })
-  const out = editor.getMarkdown()
-  editor.destroy()
-  return out
-}
-
 /**
  * `focusEnd`: each new number puts the cursor at the end, on the empty line under a closing heading.
  * The caller bumps it when the person picks a suggested heading; a new `value` alone never moves focus.
  */
 export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: string; onChange: (markdown: string) => void; focusEnd?: number }) {
   const { t } = useTranslation('saiSelf')
-  const [menu, setMenuState] = useState<Menu | null>(null)
-  const menuRef = useRef<Menu | null>(null)
-  const setMenu = (m: Menu | null) => { menuRef.current = m; setMenuState(m) }
+  const [menu, setMenu] = useState<Menu | null>(null)
   const emitted = useRef(value)
   const onChangeRef = useRef(onChange)
   useLayoutEffect(() => { onChangeRef.current = onChange })
   const label = (id: string) => t(`note.block.${id}`)
 
   const editor = useEditor({
-    extensions: [...noteExtensions((text) => t('note.todoLabel', { text })), Placeholder.configure({ placeholder: t('note.placeholder') }), slashMenu(setMenu, label, menuRef)],
+    extensions: [...noteExtensions((text) => t('note.todoLabel', { text })), Placeholder.configure({ placeholder: t('note.placeholder') }), slashMenu(setMenu, label)],
     content: value,
     contentType: 'markdown',
     editorProps: { attributes: { 'aria-label': t('note.editorLabel'), 'aria-multiline': 'true', role: 'textbox', class: 'sn-note-prose' } },

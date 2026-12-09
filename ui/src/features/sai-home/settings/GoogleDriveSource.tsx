@@ -5,7 +5,7 @@ import {
   type DrivePickerSession, type DriveStatus,
 } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 
 /** What the first version reads (Owner decision, ADR-072). */
 const MIME_TYPES = 'application/vnd.google-apps.document,application/pdf,text/plain,text/markdown'

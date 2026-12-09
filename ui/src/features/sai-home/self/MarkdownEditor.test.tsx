@@ -7,7 +7,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
-import { MarkdownEditor, markdownRoundTrip } from './MarkdownEditor'
+import { MarkdownEditor } from './MarkdownEditor'
+import { markdownRoundTrip } from './noteMarkdown'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -65,12 +66,12 @@ describe('MarkdownEditor', () => {
     expect(markdownRoundTrip(markdownRoundTrip(md))).toBe(md)
   })
 
-  it('is the only source file that imports Tiptap', { timeout: 60_000 }, () => {
+  it('keeps Tiptap inside the note editor files', { timeout: 60_000 }, () => {
     const users = sourceFiles(SRC)
       .filter((f) => !f.endsWith('.test.tsx') && !f.endsWith('.test.ts'))
       .filter((f) => readFileSync(f, 'utf8').includes('@tiptap'))
       .map((f) => relative(SRC, f).replaceAll('\\', '/'))
-    expect(users).toEqual(['features/sai-home/self/MarkdownEditor.tsx'])
+    expect(users.sort()).toEqual(['features/sai-home/self/MarkdownEditor.tsx', 'features/sai-home/self/noteMarkdown.ts'])
   })
 
   it('uses MIT Tiptap packages only (no Tiptap Pro)', () => {

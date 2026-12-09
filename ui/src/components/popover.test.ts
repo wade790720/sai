@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeOnShortcut, placePop } from './Listbox'
+import { closeOnShortcut, placePop } from './popover'
 
 describe('closeOnShortcut', () => {
   const key = (init: Partial<KeyboardEvent>) => Object.assign(new Event('keydown', { cancelable: true }), init)

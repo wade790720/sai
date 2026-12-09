@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../i18n'
 import { Dialog } from './Dialog'
 import { Menu } from './Menu'
-import { TOAST_EDGE, TOAST_EXIT_MS, TOAST_MS, ToastProvider, useToast, type ShowToast, type ToastTone } from './Toast'
+import { TOAST_EDGE, TOAST_EXIT_MS, TOAST_MS, ToastProvider, type ToastTone } from './Toast'
+import { useToast, type ShowToast } from './useToast'
 import { TOOLTIP_DELAY_MS, TOOLTIP_WARM_MS, Tooltip } from './Tooltip'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

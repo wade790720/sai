@@ -6,6 +6,7 @@ import { Dialog } from '../../components/Dialog'
 import { Link } from '../../components/Link'
 import { RowButton } from '../../components/RowButton'
 import { Textarea } from '../../components/Textarea'
+import { sourceAnchor } from './researchAnchor'
 import {
   runtimeResearchClaimPreview,
   runtimeResearchClaimPropose,
@@ -21,8 +22,6 @@ import {
  * verification. Only the preview's Save writes (one CLAIM Knowledge Candidate, OQ-028);
  * confirming it happens in the Personal Universe.
  */
-
-export const sourceAnchor = (runId: string, cite: string) => `rs-${runId}-${cite}`
 
 const CHALLENGED = new Set(['CONTESTED', 'TEXTUALLY_CHALLENGED', 'QUOTE_MISMATCH'])
 

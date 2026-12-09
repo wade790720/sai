@@ -52,7 +52,7 @@
     { "file": "features/v84/library/ReorgScreen.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
     { "file": "features/v84/library/TopicReview.tsx", "marker": "<progress", "reason": "exception: <progress> of the support check; no shared control" },
     { "file": "features/home/ResearchPanel.tsx", "marker": "<details", "reason": "exception: <details>/<summary> of the research card; the browser's own disclosure" },
-    { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "TaskItem.configure", "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX" },
+    { "file": "features/sai-home/self/noteMarkdown.ts", "marker": "TaskItem.configure", "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX" },
     { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "role=\"option\"", "reason": "exception: the slash-menu rows are div role=option; focus stays in the editor, which handles the keys" },
     { "file": "features/home/CitationMark.tsx", "marker": "role=\"button\"", "reason": "exception: the [S1] mark is a span role=button; it stays inside a line of the answer text" }
   ]

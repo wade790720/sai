@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../components/Badge'
-import type { SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
+import type { SelfDocument } from '../../../lib/runtimeApi'
 
 export type Act = (run: () => Promise<unknown>, done?: string, fail?: string) => Promise<boolean>
 
@@ -23,11 +23,4 @@ export function ChangeList({ changes }: { changes: SelfDocument['changes'] }) {
       ))}
     </section>
   )
-}
-
-/** Where an item came from, in one line: its thread, its runs, or how it was written. */
-export function sourceLine(t: (key: string, opts?: Record<string, unknown>) => string, src: SelfDocItem['source']): string {
-  return src.thread_title ? t('item.sourceThread', { title: src.thread_title })
-    : src.run_count ? t('item.sourceRuns', { count: src.run_count })
-    : t(src.origin === 'INFERRED' ? 'item.sourceInferred' : 'item.sourceManual')
 }

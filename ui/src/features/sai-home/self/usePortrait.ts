@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RuntimeHttpError, runtimePortrait, runtimeRefreshPortrait, type PortraitState } from '../../../lib/runtimeApi'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 
 const POLL_MS = 1500
 
@@ -18,19 +18,18 @@ export function usePortrait(onChange?: () => void) {
   const opened = useRef(false)
   const wasRunning = useRef(false)
 
-  const load = useCallback(async () => {
-    try {
-      const next = await runtimePortrait()
+  const load = useCallback(() => runtimePortrait()
+    .then((next) => {
       setState(next)
       setFailed(false)
       if (wasRunning.current && !next.running) onChange?.()
       wasRunning.current = next.running
       return next
-    } catch {
+    })
+    .catch(() => {
       setFailed(true)
       return null
-    }
-  }, [onChange])
+    }), [onChange])
 
   const refresh = useCallback(async (trigger: 'open' | 'button') => {
     try {

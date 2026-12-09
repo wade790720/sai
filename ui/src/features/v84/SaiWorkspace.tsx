@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -7,10 +7,11 @@ import { Button } from '../../components/Button'
 import { DEV_MODE } from '../../lib/devMode'
 import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
-import { AttachmentsProvider } from '../home/attachments/useAttachments'
-import { ResearchProvider } from '../home/ResearchPanel'
+import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
+import { ResearchProvider } from '../home/useResearch'
 import { ChatView } from '../sai-home/chat/ChatView'
-import { HighlightProvider, useHighlightActions } from '../sai-home/highlight/HighlightStore'
+import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
+import { useHighlightActions } from '../sai-home/highlight/useHighlights'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
@@ -121,10 +122,11 @@ function Frame() {
   const { t, i18n } = useTranslation('saiKnowledge')
   const unplacedLabel = t('library.unplaced', { ns: 'saiShell' })
   const unplacedRef = useRef(unplacedLabel)
-  unplacedRef.current = unplacedLabel
   const tRef = useRef(t)
-  tRef.current = t
-
+  useLayoutEffect(() => {
+    unplacedRef.current = unplacedLabel
+    tRef.current = t
+  })
 
   const conv = useConversation()
   const { openThread, startNewThread, submit, threadId } = conv
@@ -136,16 +138,18 @@ function Frame() {
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
   const [page, setPage] = useState<string | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
+  // The engine owns this node; the state above only tells React where to portal.
+  const panelRef = useRef<HTMLElement | null>(null)
   const shownPage = useRef<string | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
   const [reloadData, setReloadData] = useState(0)
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
-  letterRef.current = letter
+  useLayoutEffect(() => { letterRef.current = letter })
   const letterDrafts = useRef(new Map<number, string>())
   const lib = useLibraryData(i18n.language)
   const libRef = useRef<LibraryStore>(lib)
-  libRef.current = lib
+  useLayoutEffect(() => { libRef.current = lib })
   useEffect(() => {
     if (!page || LIBRARY_PAGES.has(page)) return
     const timer = setTimeout(() => {
@@ -179,7 +183,7 @@ function Frame() {
   const [ended, setEnded] = useState<JobEnded[]>([])
   const place: Place = { page, source: page === 'src' && libRoute?.source ? routeId(libRoute.source) : null, thread: threadId ?? null }
   const placeRef = useRef(place)
-  placeRef.current = place
+  useLayoutEffect(() => { placeRef.current = place })
   useEffect(() => watchJobEvents((job) => {
     setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
     if (onJobScreen(job.open, placeRef.current)) {
@@ -192,7 +196,7 @@ function Frame() {
   const [orbKey, orbVars] = orbLine(orb, unseen)
   const orbText = T(`orb.${orbKey}`, orbVars)
   const orbRef = useRef({ orb, orbText })
-  orbRef.current = { orb, orbText }
+  useLayoutEffect(() => { orbRef.current = { orb, orbText } })
   useEffect(() => { engine.current?.setOrb(orb, orbText) }, [orb, orbText])
   useEffect(() => {
     if (!data || (!onToday && panel !== 'review')) return
@@ -214,8 +218,9 @@ function Frame() {
 
   const [started, setStarted] = useState({ data, regionSig })
   const held = started.data !== null && (panel !== null || conceptHeld || (page !== null && REACT_PAGES.has(page)))
-  const staleRef = useRef<typeof started | null>(null)
-  staleRef.current = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
+  const stale = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
+  const staleRef = useRef(stale)
+  useLayoutEffect(() => { staleRef.current = stale })
   useEffect(() => {
     if (held || (started.data === data && started.regionSig === regionSig)) return
     let alive = true
@@ -289,11 +294,13 @@ function Frame() {
   useLayoutEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel); engine.current?.relabel() }, [unplacedLabel, i18n.language])
   useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources, lib.proposals])
 
+  const fetchLetter = useCallback((retry: boolean) => runtimeLetter(retry).then(setLetter, () => setLetter('error')), [])
   const loadLetter = useCallback((retry: boolean) => {
     setLetter('loading')
-    runtimeLetter(retry).then(setLetter, () => setLetter('error'))
-  }, [])
-  useEffect(() => { loadLetter(false) }, [loadLetter])
+    void fetchLetter(retry)
+  }, [fetchLetter])
+  // letter starts as 'loading', so the first load needs no reset.
+  useEffect(() => { void fetchLetter(false) }, [fetchLetter])
   useEffect(() => {
     const parts = renderLetter(letter, letterDrafts.current)
     const props = rootRef.current?.querySelector('#v84r-lprops')
@@ -302,15 +309,17 @@ function Frame() {
     if (body) body.innerHTML = parts.html
   }, [letter])
 
-  const [pendingSend, setPendingSend] = useState<string | null>(null)
+  // A send from the map waits for the new thread; each send is its own object, so it goes out once.
+  const [pendingSend, setPendingSend] = useState<{ text: string } | null>(null)
+  const sentRef = useRef<{ text: string } | null>(null)
   useEffect(() => {
-    if (pendingSend === null || threadId !== null) return
-    setPendingSend(null)
-    void submit(pendingSend)
+    if (pendingSend === null || threadId !== null || sentRef.current === pendingSend) return
+    sentRef.current = pendingSend
+    void submit(pendingSend.text)
   }, [pendingSend, threadId, submit])
 
   const actions = useRef({ openThread, startNewThread })
-  actions.current = { openThread, startNewThread }
+  useLayoutEffect(() => { actions.current = { openThread, startNewThread } })
 
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -402,7 +411,7 @@ function Frame() {
       send: (text) => {
         void engine.current?.go('doc:chats').then(() => {
           actions.current.startNewThread()
-          setPendingSend(text)
+          setPendingSend({ text })
         })
       },
       search: openGlobalSearch,
@@ -493,7 +502,8 @@ function Frame() {
       setConceptNotice({ id: after.cid, text: after.done })
       void handle.go(conceptRoute(ix, topics, after.cid))
     }
-    setHost(root.querySelector<HTMLElement>('#v84r-panel'))
+    panelRef.current = root.querySelector<HTMLElement>('#v84r-panel')
+    setHost(panelRef.current)
 
     const closeOnNav = (e: Event) => {
       const target = e.target as HTMLElement
@@ -507,6 +517,7 @@ function Frame() {
       root.removeEventListener('input', onLetterDraft)
       trail.current = handle.destroy()
       engine.current = null
+      panelRef.current = null
       setHost(null)
       setLibHost(null)
       setSelfHost(null)
@@ -516,7 +527,7 @@ function Frame() {
 
   const onPage = page === 'chats' || page === 'settings'
   useEffect(() => {
-    if (host) host.hidden = panel === null && !onPage
+    if (panelRef.current) panelRef.current.hidden = panel === null && !onPage
   }, [host, panel, onPage])
 
   const openChatPage = useCallback(() => { void engine.current?.go('doc:chats') }, [])
@@ -534,11 +545,14 @@ function Frame() {
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'review' ? <ReviewView /> : null
+  // ConceptPanel holds this callback across an await, so the count comes from a ref, not the closure.
+  const reloadRef = useRef(reloadData)
+  useLayoutEffect(() => { reloadRef.current = reloadData })
   const conceptChanged = useCallback((next: string, done: string) => {
-    setReloadData((n) => {
-      openAfterStart.current = { cid: next, seq: n + 1, done }
-      return n + 1
-    })
+    const seq = reloadRef.current + 1
+    reloadRef.current = seq
+    openAfterStart.current = { cid: next, seq, done }
+    setReloadData(seq)
   }, [])
   const noticeShown = useRef(false)
   useEffect(() => {
@@ -557,7 +571,7 @@ function Frame() {
 
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}><LibrarySourceContext value={lib.source}>
     {data
-      ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : staleRef.current === null ? 'current' : held ? 'held' : 'restarting'} />
+      ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : stale === null ? 'current' : held ? 'held' : 'restarting'} />
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
@@ -578,6 +592,8 @@ function Frame() {
 function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
   const { inspect } = useHighlightActions()
+  const openThreadLink = useEffectEvent(onThread)
+  const goLink = useEffectEvent(onGo)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const thread = params.get('thread')
@@ -591,10 +607,10 @@ function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (
     if (knowledge) params.delete('view')
     const rest = params.toString()
     history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
-    if (thread) onThread(thread)
+    if (thread) openThreadLink(thread)
     if (highlight) inspect(highlight)
-    if (go) onGo(go)
-    else if (knowledge) onGo('city')
+    if (go) goLink(go)
+    else if (knowledge) goLink('city')
   }, [key, inspect])
   return null
 }

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Check } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { cx, layerRoot } from './cx'
-import { useClickOutside, usePopStyle } from './Listbox'
+import { useClickOutside, usePopStyle } from './popover'
 
 export interface MenuItem {
   key: string

@@ -1169,6 +1169,23 @@ describe('library on a language switch', () => {
     expect(el.querySelector('.greet')?.textContent).toBe('Your originals are all here.')
     expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toContain('1 new source is waiting')
   })
+
+  it('shows a source that loads after a failed load and a language round trip', async () => {
+    stub([])
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    let fail = true
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      fail && String(input).endsWith('/v1/library/sources/a') ? json({}, 500) as unknown as Response : answer(input, init))
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    expect(el.querySelector('.lnone[role="alert"]')).toBeTruthy()
+    fail = false
+    for (const locale of ['en', 'zh-TW'] as const) {
+      await act(async () => { await setAppLocale(locale) })
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+      expect(el.querySelector('.lnone[role="alert"]')).toBeNull()
+      expect(el.querySelector('[data-testid="v85-lib-source-page"]')).toBeTruthy()
+    }
+  })
 })
 
 describe('提煉稿 actions and the Library layout', () => {

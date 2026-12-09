@@ -76,3 +76,11 @@ export function focusAfter(before: string[], after: string[], done: string): str
   const at = before.indexOf(done)
   return after[Math.min(Math.max(at, 0), after.length - 1)]
 }
+
+/** An import's own words for where the item came from, or null: the item is not from an import. */
+export function importOrigin(item: SelfDocItem): { month: string | null } | null {
+  const path = item.metadata?.collection_path
+  const signals = item.metadata?.signals
+  if (item.metadata?.source !== 'collection_intake' || !Array.isArray(signals) || !signals.includes('instagram_export')) return null
+  return { month: typeof path === 'string' ? /(\d{4}-\d{2})\.md$/.exec(path)?.[1] ?? null : null }
+}

@@ -4,8 +4,9 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ResearchProvider, type ResearchUi } from '../../home/ResearchPanel'
-import { AttachmentsProvider, type AttachmentsApi } from '../../home/attachments/useAttachments'
+import { ResearchProvider, type ResearchUi } from '../../home/useResearch'
+import { AttachmentsProvider } from '../../home/attachments/attachmentsContext'
+import type { AttachmentsApi } from '../../home/attachments/useAttachments'
 import { ChatComposer } from './ChatComposer'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))

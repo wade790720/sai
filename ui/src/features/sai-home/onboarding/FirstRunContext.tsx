@@ -5,6 +5,7 @@ import { Checkbox } from '../../../components/Checkbox'
 import { Input } from '../../../components/Input'
 import { Select } from '../../../components/Select'
 import { runtimeAddContext, runtimeDeleteContext, runtimeEditContext } from '../../../lib/runtimeApi'
+import type { ChoiceKey, ContextDraft, Pick } from './contextDraft'
 
 const FIELDS = [
   { key: 'profile', category: 'PROFILE' },
@@ -13,20 +14,12 @@ const FIELDS = [
   { key: 'preference', category: 'PREFERENCE' },
 ] as const
 
-type ChoiceKey = 'profile' | 'project' | 'preference'
 const CHOICES: Record<ChoiceKey, { options: readonly string[]; multiple: boolean }> = {
   profile: { options: ['engineer', 'designer', 'pm', 'marketer', 'sales', 'founder', 'researcher', 'teacher', 'student'], multiple: false },
   project: { options: ['work', 'venture', 'learning', 'exam', 'writing', 'creating'], multiple: true },
   preference: { options: ['short', 'conclusion', 'examples', 'plain', 'direct'], multiple: true },
 }
 const OTHER = 'other'
-
-export type Pick = { ids: string[]; other: string }
-export type ContextDraft = { goal: string; picks: Record<ChoiceKey, Pick> }
-export const emptyContextDraft = (): ContextDraft => ({
-  goal: '',
-  picks: { profile: { ids: [], other: '' }, project: { ids: [], other: '' }, preference: { ids: [], other: '' } },
-})
 
 export type SavedContext = { id: string; content: string }
 type Props = {

@@ -17,7 +17,7 @@ vi.mock('../../lib/runtimeApi', () => ({
   runtimeDetachPlacement: vi.fn(async () => ({})),
   runtimeKnowledgeMerge: vi.fn(async () => ({ keep: 'b', drop: ['a'], citation_count: 0 })),
 }))
-vi.mock('../sai-home/highlight/HighlightStore', () => ({
+vi.mock('../sai-home/highlight/useHighlights', () => ({
   useHighlights: () => ({ items: highlights, loaded: true, inspect, reloadConcepts: vi.fn(async () => undefined) }),
 }))
 

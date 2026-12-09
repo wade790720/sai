@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { highlightsFor } from './UsedLine'
+import { highlightsFor } from './recalled'
 import { relateOf } from './relate'
 
 const item = { id: '1', display_id: '1', cite_id: 'S1', title: '深度工作', why: 'w' }

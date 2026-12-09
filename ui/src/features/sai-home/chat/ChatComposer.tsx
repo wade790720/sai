@@ -1,5 +1,6 @@
 import { ArrowUp, FlaskConical, History, Paperclip, Plus } from 'lucide-react'
-import { ResearchChip, ResearchHistory, ResearchLive, useResearch } from '../../home/ResearchPanel'
+import { ResearchChip, ResearchHistory, ResearchLive } from '../../home/ResearchPanel'
+import { useResearch } from '../../home/useResearch'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from '../../../components/IconButton'
@@ -47,7 +48,7 @@ export function ChatComposer({
   // some browsers report keyCode 229 instead. Either way the Enter is the IME's.
   const composing = useRef(false)
   const att = useAttachments()
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [fileInput, setFileInput] = useState<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
   const research = useResearch()
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -114,7 +115,7 @@ export function ChatComposer({
 
   const tools: MenuItem[] = [
     ...(att ? [{ key: 'file', label: t('attachments.add'), icon: <Paperclip size={15} strokeWidth={1.8} aria-hidden />,
-      disabled, onSelect: () => fileRef.current?.click() }] : []),
+      disabled, onSelect: () => fileInput?.click() }] : []),
     ...(research ? [
       { key: 'research', label: t('research.mode'), icon: <FlaskConical size={15} strokeWidth={1.8} aria-hidden />,
         checked: research.armed, disabled, onSelect: () => research.setArmed(!research.armed) },
@@ -153,7 +154,7 @@ export function ChatComposer({
           <div className="sai-composer__tools">
             {att && (
               <input
-                ref={fileRef}
+                ref={setFileInput}
                 className="sai-att__file"
                 type="file"
                 multiple

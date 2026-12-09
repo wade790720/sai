@@ -45,7 +45,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   useEffect(() => {
     if (!refinedId || removedRefined.has(refinedId)) return
     let live = true
-    setFailed(false)
     runtimeLibraryRefined(refinedId).then((next) => { if (live) setDoc(next) }, () => { if (live) setFailed(true) })
     return () => { live = false }
   }, [refinedId])

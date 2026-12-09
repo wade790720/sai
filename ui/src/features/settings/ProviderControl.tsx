@@ -12,7 +12,8 @@ import {
   type RouteState,
 } from '../../lib/runtimeApi'
 import { isNotSavedText, notSavedReason, useSettingsCopy } from './settingsCopy'
-import { ModelPicker, describeModel } from './ModelPicker'
+import { ModelPicker } from './ModelPicker'
+import { describeModel } from './modelStatus'
 import { TONE_BADGE, checkReport, humanStatus, providerStatus, reasonWord, routeSentence } from './statusLanguage'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Badge } from '../../components/Badge'
@@ -22,7 +23,8 @@ import { Input } from '../../components/Input'
 import { Select } from '../../components/Select'
 import { Switch } from '../../components/Switch'
 import { SubscriptionLogin } from './SubscriptionLogin'
-import { ChainOrder, PINNED_HINT, moved, saveChain } from './ChainOrder'
+import { ChainOrder, PINNED_HINT } from './ChainOrder'
+import { moved, saveChain } from './chain'
 import './settings.css'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras'
@@ -66,14 +68,12 @@ export function ProviderControl({
   const [drawer, setDrawer] = useState<DrawerMode>(null)
   const closeDrawer = useCallback(() => setDrawer(null), [])
 
-  const load = useCallback(async () => {
-    try {
-      setView(await runtimeProviders())
+  const load = useCallback(() => runtimeProviders()
+    .then((next) => {
+      setView(next)
       setError(null)
-    } catch (err) {
-      setError(softError(err))
-    }
-  }, [])
+    })
+    .catch((err: unknown) => setError(softError(err))), [])
 
   useEffect(() => {
     void load()

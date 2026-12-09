@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { runtimeCreateConcept } from '../../../lib/runtimeApi'
-import { useHighlights } from './HighlightStore'
+import { useHighlights } from './useHighlights'
 import { pickerRows, type ConceptOption, type PickRow } from './model'
 
 /**

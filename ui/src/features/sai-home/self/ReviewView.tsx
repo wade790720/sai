@@ -7,25 +7,17 @@ import { Checkbox } from '../../../components/Checkbox'
 import { IconButton } from '../../../components/IconButton'
 import { Textarea } from '../../../components/Textarea'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
-import { useToast } from '../../../components/Toast'
+import { useToast } from '../../../components/useToast'
 import { Evidence } from './Evidence'
 import { localDate } from './model'
 import { claimErrorKey } from './claims'
-import { claimsSource, focusAfter, moveFocus, reviewKey, type ReviewGroup, type ReviewSource } from './review'
+import { claimsSource, focusAfter, importOrigin, moveFocus, reviewKey, type ReviewGroup, type ReviewSource } from './review'
 import '../growth/growth.css'
 import './selfDocument.css'
 
 type Draft = { id: string; content: string }
 const defaultSource = claimsSource()
 const idsOf = (groups: ReviewGroup[]) => groups.flatMap((g) => g.items.map((i) => i.id))
-
-/** An import's own words for where the item came from, or null: the item is not from an import. */
-export function importOrigin(item: SelfDocItem): { month: string | null } | null {
-  const path = item.metadata?.collection_path
-  const signals = item.metadata?.signals
-  if (item.metadata?.source !== 'collection_intake' || !Array.isArray(signals) || !signals.includes('instagram_export')) return null
-  return { month: typeof path === 'string' ? /(\d{4}-\d{2})\.md$/.exec(path)?.[1] ?? null : null }
-}
 
 /**
  * PC-REVIEW-001 審查推測: every Personal Context CANDIDATE on one page.
@@ -44,12 +36,11 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
   const [actionError, setActionError] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
-  const load = useCallback(async () => {
-    const g = await source.load()
+  const load = useCallback(() => source.load().then((g) => {
     setGroups(g)
     setFailed(false)
     return g
-  }, [source])
+  }), [source])
   useEffect(() => { load().catch(() => setFailed(true)) }, [load])
 
   const shown = groups ?? []

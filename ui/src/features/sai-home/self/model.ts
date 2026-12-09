@@ -57,3 +57,10 @@ export function narrativeParts(text: string, items: { id: string }[]): Narrative
   if (last < text.length) out.push({ text: text.slice(last) })
   return out
 }
+
+/** Where an item came from, in one line: its thread, its runs, or how it was written. */
+export function sourceLine(t: (key: string, opts?: Record<string, unknown>) => string, src: SelfDocItem['source']): string {
+  return src.thread_title ? t('item.sourceThread', { title: src.thread_title })
+    : src.run_count ? t('item.sourceRuns', { count: src.run_count })
+    : t(src.origin === 'INFERRED' ? 'item.sourceInferred' : 'item.sourceManual')
+}

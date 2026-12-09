@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act } from 'react'
+import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -19,7 +19,11 @@ describe('GlobalSearchDialog keyboard', () => {
     document.body.append(host)
     const root = createRoot(host)
     const here = { path: '' }
-    const Where = () => { here.path = useLocation().pathname; return null }
+    const Where = () => {
+      const { pathname } = useLocation()
+      useLayoutEffect(() => { here.path = pathname })
+      return null
+    }
     await act(async () => { root.render(<MemoryRouter><Where /><GlobalSearchDialog onClose={onClose} /></MemoryRouter>) })
 
     const key = async (target: Element, k: string, init: KeyboardEventInit = {}) =>

@@ -108,11 +108,15 @@ function LibrarySearch() {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<{ sources: LibrarySource[]; search: LibrarySearchMeta | null } | 'failed' | null>(null)
   useEffect(() => {
-    const id = window.setTimeout(() => setQ(searchQuery(query)), 200)
+    const id = window.setTimeout(() => {
+      const next = searchQuery(query)
+      setQ(next)
+      if (!next) setHits(null)
+    }, 200)
     return () => window.clearTimeout(id)
   }, [query])
   useEffect(() => {
-    if (!q) { setHits(null); return }
+    if (!q) return
     let live = true
     runtimeLibrarySources({ q }).then((body) => { if (live) setHits(body) }, () => { if (live) setHits('failed') })
     return () => { live = false }

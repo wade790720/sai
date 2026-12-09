@@ -6,7 +6,8 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../components/Toast'
-import { HighlightProvider, useHighlights } from './HighlightStore'
+import { HighlightProvider } from './HighlightStore'
+import { useHighlights } from './useHighlights'
 import { useChatHighlights } from './useChatHighlights'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

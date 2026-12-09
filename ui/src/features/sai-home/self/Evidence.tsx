@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 import { Link } from '../../../components/Link'
-import { useHighlightActions } from '../highlight/HighlightStore'
+import { useHighlightActions } from '../highlight/useHighlights'
 import { evidenceOf } from './model'
 
 /** PC-EVIDENCE-001: the person's own words behind an item, with a link to that turn. */

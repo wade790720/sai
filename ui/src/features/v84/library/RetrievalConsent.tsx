@@ -15,6 +15,16 @@ const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
 const FAILURES = ['disk_full', 'no_network', 'python', 'vc_redist', 'gpu']
 const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'download']
 
+function stateOf(view: View) {
+  const preview = view !== null && typeof view === 'object' ? view : null
+  const on = preview !== null && preview.grant !== null && preview.problem === null
+  const setup = on && preview.setup ? preview.setup : null
+  const failed = setup?.state === 'failed'
+  const settling = setup !== null && !failed && setup.state !== 'ready'
+  const pending = on && !settling && !failed ? preview.index.pending : 0
+  return { preview, on, setup, failed, settling, pending }
+}
+
 /**
  * 用語意找資料: the consent for hybrid retrieval. Everything shown (service, host, models, counts) comes from
  * GET /v1/library/retrieval, and the grant sends exactly those values back.
@@ -26,30 +36,26 @@ export function RetrievalConsent() {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<'changed' | 'failed' | null>(null)
 
-  const load = useCallback(async () => {
-    try { setView(await runtimeLibraryRetrieval()) } catch (err) {
-      setView(err instanceof RuntimeHttpError && err.code === 'not_available' ? 'missing' : 'failed')
-    }
-  }, [])
-  useEffect(() => { void load() }, [load])
-
-  const preview = view !== null && typeof view === 'object' ? view : null
-  const on = preview !== null && preview.grant !== null && preview.problem === null
-  const setup = on && preview.setup ? preview.setup : null
-  const failed = setup?.state === 'failed'
-  const settling = setup !== null && !failed && setup.state !== 'ready'
-  const pending = on && !settling && !failed ? preview.index.pending : 0
   const lastPending = useRef<number | null>(null)
   const idlePolls = useRef(0)
   const [stalled, setStalled] = useState(false)
-  useEffect(() => {
+  // Each answer counts as one poll: three in a row with no fewer pending rows stop the polling.
+  const show = useCallback((next: View) => {
+    setView(next)
+    const { pending } = stateOf(next)
     if (pending === 0) { lastPending.current = null; idlePolls.current = 0; setStalled(false); return }
     if (lastPending.current !== null) {
       idlePolls.current = pending >= lastPending.current ? idlePolls.current + 1 : 0
       if (idlePolls.current >= 3) setStalled(true)
     }
     lastPending.current = pending
-  }, [pending, preview])
+  }, [])
+  const load = useCallback(() => runtimeLibraryRetrieval()
+    .then(show)
+    .catch((err: unknown) => show(err instanceof RuntimeHttpError && err.code === 'not_available' ? 'missing' : 'failed')), [show])
+  useEffect(() => { void load() }, [load])
+
+  const { preview, on, setup, failed, settling, pending } = stateOf(view)
   const polling = settling || (pending > 0 && !stalled)
   useEffect(() => {
     if (!polling) return
@@ -101,7 +107,7 @@ export function RetrievalConsent() {
         <p data-testid="v85-retrieval-index">{t('library.retrieval.index', { rows: n(preview.index.rows), pending: n(preview.index.pending) })}</p>
         {settling && <p role="status" data-testid="v85-retrieval-setup" data-phase={phase}>
           <span aria-hidden="true"><Spinner size="sm" label="" /></span> {t(`library.retrieval.setup.${phase}`)}{phase !== 'starting' && <><br />{t('library.retrieval.setup.meanwhile')}</>}</p>}
-        {failed && <>
+        {setup?.state === 'failed' && <>
           <p className="lerr" role="alert" data-testid="v85-retrieval-setup-failed" data-reason={setup.reason}>
             {t(`library.retrieval.setupFailed.${FAILURES.includes(setup.reason ?? '') ? setup.reason : 'stopped'}`)}{setup.log && <><br />{t('library.retrieval.setupFailed.log', { path: setup.log })}</>}</p>
           <div className="opts"><Button variant="primary" data-testid="v85-retrieval-setup-retry" disabled={busy} onClick={() => void retry()}>{t('library.retrieval.retry')}</Button></div>

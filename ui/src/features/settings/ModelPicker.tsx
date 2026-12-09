@@ -6,8 +6,7 @@
 
 import { Badge } from '../../components/Badge'
 import { Select } from '../../components/Select'
-import type { RouteState } from '../../lib/runtimeApi'
-import { TONE_BADGE, humanStatus, statusTone } from './statusLanguage'
+import { TONE_BADGE } from './statusLanguage'
 import { useSettingsCopy } from './settingsCopy'
 import './settings.css'
 
@@ -22,23 +21,6 @@ const GROUPS: { tone: Tone[]; title: string }[] = [
   { tone: ['muted'], title: '尚未檢查' },
   { tone: ['warn', 'bad'], title: '無法使用' },
 ]
-
-/** One row's status, from observed route health and the live list. */
-export function describeModel(
-  id: string,
-  routes: RouteState[],
-  retired: boolean,
-  /** Waiting in the background check that is running now. */
-  checking = false,
-): PickerModel {
-  if (retired) return { id, tone: 'bad', label: '已不提供' }
-  if (checking) return { id, tone: 'checking', label: '檢查中' }
-  const route = routes.find((r) => r.model === id)
-  if (!route || route.health === 'UNKNOWN') return { id, tone: 'muted', label: '尚未檢查' }
-  const tone = statusTone(route.health, route)
-  const note = tone === 'ok' && route.last_latency_ms ? `${Math.round(route.last_latency_ms)} ms` : undefined
-  return { id, tone: tone === 'muted' ? 'warn' : tone, label: humanStatus(route.health, route), note }
-}
 
 /** The shared dropdown with one row per model: a status dot, the id, the status word, grouped by status. */
 export function ModelPicker({ value, models, onChange, label = '模型' }: {

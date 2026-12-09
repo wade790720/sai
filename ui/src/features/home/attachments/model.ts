@@ -57,8 +57,7 @@ export type Chip = {
 /** A person's file name, never a path; control characters dropped. */
 export function displayName(raw: string): string {
   const last = (raw || '').replace(/\\/g, '/').split('/').pop() || ''
-  // eslint-disable-next-line no-control-regex
-  const clean = last.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^\.+|\.+$/g, '')
+  const clean = [...last].filter((c) => c > '\u001f' && c !== '\u007f').join('').trim().replace(/^\.+|\.+$/g, '')
   return clean.slice(0, 120) || 'attachment'
 }
 
