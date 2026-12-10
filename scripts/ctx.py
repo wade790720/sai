@@ -128,23 +128,22 @@ def cmd_state(args) -> int:
 
 
 def cmd_adr(args) -> int:
-    rows = json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8"))
+    rows = [r for r in json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8")) if "file" in r]
     if not args.id:
-        for row in rows:
-            if "file" in row:
-                _out(f"{row.get('id', ''):10s} {row.get('status', ''):10s} {row.get('title', '')}")
-            elif args.all:
-                _out(f"{row.get('id', ''):10s} {'retired':10s} {row.get('title', '')}")
+        retired = list(ds.retired_index(SOURCE)["adr"].values()) if args.all else []
+        for row in sorted(rows + retired, key=lambda r: str(r.get("id", ""))):
+            status = row.get("status", "") if "file" in row else "retired"
+            _out(f"{row.get('id', ''):10s} {status:10s} {row.get('title', '')}")
         return 0
     wanted = args.id.upper() if args.id.upper().startswith("ADR-") else f"ADR-{args.id.zfill(3)}"
     for row in rows:
         if str(row.get("id", "")).upper() == wanted:
-            if "file" not in row:
-                return 0 if _retired("adr", row["id"]) else 1
             path = SOURCE / row["file"]
             _out(f"# docs/source/{row['file']}")
             _out(path.read_text(encoding="utf-8").rstrip("\n"))
             return 0
+    if _retired("adr", wanted):
+        return 0
     _out(f"no decision {wanted}")
     return 1
 
@@ -181,8 +180,8 @@ def cmd_reindex(args) -> int:
             out.append(ds.decision_index_row(json.loads(target.read_text(encoding="utf-8")), row["file"]))
         else:
             _out(f"dropped {row.get('id')}: {row['file']} is missing")
-    for target in sorted((SOURCE / "decisions").glob("*.json")):
-        rel = f"decisions/{target.name}"
+    for target in ds.adr_files(SOURCE):
+        rel = target.relative_to(SOURCE).as_posix()
         if rel not in by_file:
             out.append(ds.decision_index_row(json.loads(target.read_text(encoding="utf-8")), rel))
             _out(f"added {rel}")

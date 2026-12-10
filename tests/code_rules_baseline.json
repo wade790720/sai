@@ -280,7 +280,6 @@
   "mypy:misc scripts/refine_eval.py": 2,
   "mypy:misc scripts/ui_fixtures.py": 1,
   "mypy:misc scripts/v1_5_acceptance_prep.py": 1,
-  "mypy:misc scripts/validate_docs.py": 1,
   "mypy:misc tests/knowledge/test_lib_grant_chain_001.py": 1,
   "mypy:misc tests/knowledge/test_lib_reorg_notjson_retry_001.py": 1,
   "mypy:misc tests/knowledge/test_library_delete.py": 2,

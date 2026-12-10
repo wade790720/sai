@@ -42,21 +42,24 @@ docs_layout:
     DECISIONS.json: >
       One row per ADR {id, title, status, date, area, file}; the file holds the
       whole ADR. python scripts/ctx.py reindex rebuilds the rows from the files.
-      A retired ADR keeps a row without `file` (see retired).
+      It lists ADRs in effect only; a retired ADR's line is in
+      decisions/RETIRED.json (see retired).
     LOG.jsonl: >
       Unchanged single append-only file. verify_log_corrections references rows
       by number, so rows are never moved or split. Read it with
       `python scripts/ctx.py log` or `python scripts/devlog.py tail`.
   retired:
-    decision: ADR-100 (Owner 2026-11-06); replaces "archive, never delete" of ADR-095
+    decision: ADR-100 (Owner 2026-11-06; amended 2026-12-10); replaces "archive, never delete" of ADR-095
     rule: >
       Material that no longer serves the core layer is deleted. Retiring a
       SPEC section, a STATE entry or an ADR removes its file and leaves one
       line in its index: {id or key, title, retired_on, replaced_by};
       replaced_by is "nothing" when nothing took its place. The lines are
-      SPEC.yaml `retired`, CURRENT_STATE.json `_retired` and the
-      DECISIONS.json rows without `file`. A retired part is no longer part of
-      the SPEC, the state or the decisions in effect. Its content is in git
+      SPEC.yaml `retired`, CURRENT_STATE.json `_retired` and the rows of
+      decisions/RETIRED.json, so DECISIONS.json grows only with ADRs in
+      effect. RETIRED.json is not an ADR file and has the part budget of any
+      file. A retired part is no longer part of the SPEC, the state or the
+      decisions in effect. Its content is in git
       history only; no archive/ folder exists under spec/, state/ or
       decisions/. ROADMAP drops exempt_keys and state_key links to a retired
       STATE entry. An amendment to an ADR in effect records the date,
@@ -69,8 +72,9 @@ docs_layout:
     checks: >
       validate_docs fails on an index line whose file is missing, a file no
       index names, a retired line that is incomplete or names something that
-      still has content, a replaced_by that names an unknown ADR, and an ADR
-      file whose status is not accepted or proposed.
+      still has content, a replaced_by that names an unknown ADR, a
+      DECISIONS.json row without `file`, and an ADR file whose status is not
+      accepted or proposed.
     log: LOG.jsonl is append-only; rows that name a retired id stay as they are
     scenes: >
       docs/source/archive/scenes/ (the retired scene graph) is the one

@@ -278,8 +278,10 @@ def check_adr_scan_fields(decisions: list, known_ids: set[str]) -> list[str]:
             continue
         checked = d.get("checked_against")
         if not (isinstance(checked, list) and checked and all(c in known_ids for c in checked)):
-            errors.append(f"{d['id']}: checked_against must list the ADR ids it was read against "
-                          "(ids in DECISIONS.json); see working-with-docs.md")
+            errors.append(
+                f"{d['id']}: checked_against must list the ADR ids it was read against "
+                "(ids in DECISIONS.json or decisions/RETIRED.json); see working-with-docs.md"
+            )
         replaces = d.get("replaces")
         if not (replaces == "nothing" or (isinstance(replaces, list) and replaces)):
             errors.append(f"{d['id']}: replaces must list the ids or clauses it replaces, or be \"nothing\"")
@@ -354,8 +356,8 @@ def main() -> int:
                                   f"(to retire it: python scripts/ctx.py retire adr {d.get('id')})")
             if len(ids) != len(set(ids)):
                 errors.append("Duplicate decision IDs")
-            index = json.loads(decisions_path.read_text(encoding="utf-8"))
-            errors.extend(check_adr_scan_fields(decisions, {r.get("id") for r in index if isinstance(r, dict)}))
+            known = {str(i) for i in ids} | set(docs_source.retired_index(SOURCE)["adr"])
+            errors.extend(check_adr_scan_fields(decisions, known))
     except Exception as exc:
         errors.append(f"DECISIONS.json parse error: {exc}")
 

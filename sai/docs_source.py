@@ -11,7 +11,9 @@ loads it here; the result is the same object the single file used to parse to.
                        {"$dir": dir, "order": [names]} (one JSON file per name)
     DECISIONS.json     rows {id, title, status, ..., "file"}; each file holds one ADR
     retired parts      the file is deleted; the index keeps one line
-                       {id or key, title, retired_on, replaced_by} (see retired_index)
+                       {id or key, title, retired_on, replaced_by} (see retired_index).
+                       Retired ADR lines sit in decisions/RETIRED.json, so
+                       DECISIONS.json grows only with ADRs in effect
     LOG.jsonl          unchanged single file (row numbers are referenced by
                        scripts/verify_log_corrections.py)
 
@@ -36,6 +38,7 @@ RETIRED_FIELDS = ("title", "retired_on", "replaced_by")
 SPEC_FILE = "SPEC.yaml"
 STATE_FILE = "CURRENT_STATE.json"
 DECISIONS_FILE = "DECISIONS.json"
+RETIRED_ADRS_FILE = "decisions/RETIRED.json"
 LOG_FILE = "LOG.jsonl"
 BRIEF_FILE = "BRIEF.md"
 
@@ -297,6 +300,9 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
         named = set()
         for row in rows:
             if "file" not in row:
+                errors.append(
+                    f"DECISIONS.json row {row.get('id')} has no file: a retired ADR's line belongs in {RETIRED_ADRS_FILE}"
+                )
                 continue
             path = source / row["file"]
             if not path.is_file():
@@ -306,12 +312,22 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
             full = _load_json(path)
             if decision_index_row(full, row["file"]) != row:
                 errors.append(f"DECISIONS.json row {row.get('id')} differs from {row['file']} (run: python scripts/ctx.py reindex)")
-        for path in sorted((source / "decisions").rglob("*.json")):
+        for path in adr_files(source):
             if path.resolve() not in named:
                 errors.append(f"{_rel(path, source)} is not in DECISIONS.json (run: python scripts/ctx.py reindex)")
 
     errors.extend(_check_retired(source))
     return errors, warnings
+
+
+def adr_files(source: Path) -> list[Path]:
+    retired = (source / RETIRED_ADRS_FILE).resolve()
+    return [p for p in sorted((source / "decisions").rglob("*.json")) if p.resolve() != retired]
+
+
+def _retired_adr_rows(source: Path) -> list[dict]:
+    path = source / RETIRED_ADRS_FILE
+    return _load_json(path) if path.is_file() else []
 
 
 def _live_names(source: Path) -> dict[str, set[str]]:
@@ -322,7 +338,7 @@ def _live_names(source: Path) -> dict[str, set[str]]:
         live_state |= {k for k in state if not k.startswith("_")}
     rows = _load_json(source / DECISIONS_FILE)
     adrs = {str(r.get("id")) for r in rows if "file" in r} if _is_decision_index(rows) else set()
-    adrs |= {p.stem for p in (source / "decisions").rglob("*.json")}
+    adrs |= {p.stem for p in adr_files(source)}
     sections = (spec_index(source / SPEC_FILE) or {}).get("sections") or []
     spec = {_first_key(_read(source / rel)) or "" for rel in sections if (source / rel).is_file()}
     return {"spec": spec, "state": live_state, "adr": adrs}
@@ -346,7 +362,9 @@ def _check_retired(source: Path) -> list[str]:
                 errors.append(f"{label} is also live: a retired part has no file and no live index line")
             for adr in _ADR_ID.findall(str(line.get("replaced_by", ""))):
                 if adr not in known_adrs:
-                    errors.append(f"{label}: replaced_by names {adr}, which is not in DECISIONS.json")
+                    errors.append(
+                        f"{label}: replaced_by names {adr}, which is in neither DECISIONS.json nor {RETIRED_ADRS_FILE}"
+                    )
     return errors
 
 
@@ -456,9 +474,11 @@ def build_brief(source: Path) -> str:
     lines.append("- CURRENT_STATE parts: systems (docs/source/state/systems/<name>.json), " + ", ".join(state_keys) + ".")
     if decisions:
         last = decisions[-1]
-        lines.append(f"- Decisions: {len(decisions)} in effect in docs/source/decisions/ "
-                     f"({len(retired_index(source)['adr'])} retired: one line each in DECISIONS.json, content in git history); "
-                     f"latest {last.get('id')}: {_clip(last.get('title', ''), 120)}.")
+        lines.append(
+            f"- Decisions: {len(decisions)} in effect in docs/source/decisions/ "
+            f"({len(retired_index(source)['adr'])} retired: one line each in {RETIRED_ADRS_FILE}, content in git history); "
+            f"latest {last.get('id')}: {_clip(last.get('title', ''), 120)}."
+        )
     lines.append(f"- Open questions: {len(open_questions)} in docs/source/OPEN_QUESTIONS.json.")
     lines += [
         "",
@@ -482,11 +502,10 @@ def retired_index(source: Path) -> dict[str, dict[str, dict]]:
     """The retired lines of the three indexes: {'spec': {key: line}, 'state': {key: line}, 'adr': {id: line}}."""
     spec = spec_index(source / SPEC_FILE) or {}
     state = _load_json(source / STATE_FILE)
-    rows = _load_json(source / DECISIONS_FILE)
     return {
         "spec": {str(r.get("key")): r for r in spec.get("retired") or []},
         "state": {str(r.get("key")): r for r in (state.get(RETIRED_KEY) or [] if isinstance(state, dict) else [])},
-        "adr": {str(r.get("id")): r for r in rows if "file" not in r} if _is_decision_index(rows) else {},
+        "adr": {str(r.get("id")): r for r in _retired_adr_rows(source)},
     }
 
 
@@ -558,12 +577,13 @@ def retire_state(source: Path, key: str, title: str, on: str, replaced_by: str =
 
 
 def retire_adr(source: Path, adr_id: str, on: str, replaced_by: str = "nothing") -> None:
-    """Delete one ADR file; its index row becomes the retired line."""
+    """Delete one ADR file; its index row moves to decisions/RETIRED.json as the retired line."""
     path = source / DECISIONS_FILE
     rows = _load_json(path)
     row = next((r for r in rows if r.get("id") == adr_id and "file" in r), None)
     if row is None:
         raise ValueError(f"no decision in effect with id {adr_id}")
+    retired = [*_retired_adr_rows(source), _retired_line("id", adr_id, row.get("title", ""), on, replaced_by)]
     (source / row["file"]).unlink()
-    rows = [_retired_line("id", adr_id, row.get("title", ""), on, replaced_by) if r is row else r for r in rows]
-    path.write_text(dump_decision_index(rows), encoding="utf-8", newline="\n")
+    (source / RETIRED_ADRS_FILE).write_text(dump_decision_index(retired), encoding="utf-8", newline="\n")
+    path.write_text(dump_decision_index([r for r in rows if r is not row]), encoding="utf-8", newline="\n")

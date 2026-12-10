@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.61"
+  version: "0.62"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-10 (SAI-591, ADR-100 amended): version 0.62. Retired ADR lines
+    move from DECISIONS.json to decisions/RETIRED.json with the same fields,
+    so the DECISIONS.json index lists only ADRs in effect and stays under its
+    reading budget as ADRs are added. No retired line is deleted.
     2026-12-10 (SAI-582, ADR-130): version 0.61. A chat turn skips a model
     whose quota, key, bill or model was refused until that model answers
     again, instead of calling it every 30 minutes. A refused key covers every

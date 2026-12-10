@@ -32,7 +32,7 @@
 | 新增一個 system | `state/systems/<name>.json`，並把名稱加進 `CURRENT_STATE.json` 的 `systems.order` |
 | 新增 ADR | 先做下面的「新增 ADR 之前」。然後寫 `docs/source/decisions/ADR-NNN.json`，再跑 `python scripts/ctx.py reindex` |
 | LOG | 只用 `python scripts/devlog.py add`；不改、不搬舊列（`verify_log_corrections.py` 用列號核對） |
-| 退役 SPEC 段落、state 部分或 ADR | `python scripts/ctx.py retire spec|state|adr ...` 會刪除檔案，並在索引留一行：代號、標題、退役日期、由什麼取代。不留 `archive/` 資料夾 |
+| 退役 SPEC 段落、state 部分或 ADR | `python scripts/ctx.py retire spec|state|adr ...` 會刪除檔案，並在索引留一行：代號、標題、退役日期、由什麼取代。SPEC 和 state 的那一行留在自己的索引；ADR 的那一行搬到 `docs/source/decisions/RETIRED.json`，所以 `DECISIONS.json` 只列生效中的 ADR。不留 `archive/` 資料夾 |
 | 查已退役的代號 | `python scripts/ctx.py adr <代號>`（`spec`、`state` 相同）會印出索引那一行，以及從 git 歷史讀內容的指令 |
 
 `LOG.jsonl` 用 `merge=union` 合併（`.gitattributes`）：新增的列不會衝突。更新分支用 `git rebase main`，`main` 的列會排在前面。`git merge main` 會把自己的列排到上面，等於搬動舊列，所以不用。`data/dev/executions.jsonl` 只是本機鏡像，不進 git。

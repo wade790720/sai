@@ -174,14 +174,24 @@ def test_retire_deletes_the_file_and_keeps_one_index_line(retired_tree):
     assert ds.load_state(src / "CURRENT_STATE.json") == {"systems": {"b": {"status": "verified"}}}
     assert [d["id"] for d in ds.load_decisions(src / "DECISIONS.json")] == ["ADR-002"]
     left = sorted(p.relative_to(src).as_posix() for p in src.rglob("*") if p.is_file())
-    assert left == ["CURRENT_STATE.json", "DECISIONS.json", "SPEC.yaml", "decisions/ADR-002.json",
-                    "spec/system.yaml", "state/systems/b.json"], "no retired file and no archive folder is left"
+    assert left == [
+        "CURRENT_STATE.json",
+        "DECISIONS.json",
+        "SPEC.yaml",
+        "decisions/ADR-002.json",
+        "decisions/RETIRED.json",
+        "spec/system.yaml",
+        "state/systems/b.json",
+    ], "no retired file and no archive folder is left"
 
     retired = ds.retired_index(src)
     assert retired["spec"] == {"growth": {"key": "growth", "title": "Growth rules", "retired_on": "2026-11-06", "replaced_by": "nothing"}}
     assert retired["state"]["systems.a"]["replaced_by"] == "systems.b"
     assert list(retired["state"]) == ["systems.a", "phase", "last_updated"]
     assert retired["adr"] == {"ADR-001": {"id": "ADR-001", "title": "One", "retired_on": "2026-11-06", "replaced_by": "ADR-002"}}
+    assert all("file" in r for r in json.loads((src / "DECISIONS.json").read_text())), (
+        "DECISIONS.json holds only ADRs in effect"
+    )
     index_lines = (src / "CURRENT_STATE.json").read_text().splitlines()
     assert sum('"retired_on"' in line for line in index_lines) == 3, "one line per retired entry"
 
@@ -222,8 +232,15 @@ def _restore_adr(src: Path) -> None:
 
 
 def _edit_adr_line(src: Path, **changes) -> None:
-    rows = json.loads((src / "DECISIONS.json").read_text())
+    path = src / ds.RETIRED_ADRS_FILE
+    rows = json.loads(path.read_text())
     rows[0] = {k: v for k, v in {**rows[0], **changes}.items() if v is not None}
+    path.write_text(ds.dump_decision_index(rows))
+
+
+def _retired_line_back_in_index(src: Path) -> None:
+    rows = json.loads((src / "DECISIONS.json").read_text())
+    rows += json.loads((src / ds.RETIRED_ADRS_FILE).read_text())
     (src / "DECISIONS.json").write_text(ds.dump_decision_index(rows))
 
 
@@ -250,6 +267,14 @@ def test_validate_docs_fails_on_retired_drift(retired_tree, damage, expected):
     assert any(expected in e for e in errors), errors
 
 
+def test_validate_docs_fails_on_a_retired_line_left_in_decisions_json(retired_tree):
+    validate = _load_script("validate_docs")
+    _write(retired_tree / ds.BRIEF_FILE, ds.build_brief(retired_tree))
+    _retired_line_back_in_index(retired_tree)
+    errors = validate.validate_split_and_budget(retired_tree.parent.parent)
+    assert any("a retired ADR's line belongs in decisions/RETIRED.json" in e for e in errors), errors
+
+
 def test_an_adr_after_the_scan_rule_names_what_it_was_read_against_and_what_it_replaces():
     check = _load_script("validate_docs").check_adr_scan_fields
     known = {"ADR-101", "ADR-102"}
@@ -262,8 +287,8 @@ def test_an_adr_after_the_scan_rule_names_what_it_was_read_against_and_what_it_r
 
 def test_repo_has_no_retired_file_and_the_brief_counts_only_decisions_in_effect():
     rows = json.loads((SOURCE / ds.DECISIONS_FILE).read_text(encoding="utf-8"))
-    retired = [r for r in rows if "file" not in r]
-    assert retired and all(not (SOURCE / "decisions" / f"{r['id']}.json").exists() for r in retired)
+    retired = list(ds.retired_index(SOURCE)["adr"])
+    assert retired and all(not (SOURCE / "decisions" / f"{r}.json").exists() for r in retired)
     assert not [p for folder in ("spec", "state", "decisions") for p in (SOURCE / folder).rglob("archive")]
     brief = (SOURCE / ds.BRIEF_FILE).read_text(encoding="utf-8")
-    assert f"{len(rows) - len(retired)} in effect" in brief and f"({len(retired)} retired" in brief
+    assert f"{len(rows)} in effect" in brief and f"({len(retired)} retired" in brief
