@@ -1,15 +1,17 @@
 """Run the refine pipeline on tests/fixtures/refine and score the drafts with the scripted rubric items.
 
   python scripts/refine_eval.py --mock --out DIR                      # MOCK router, no network
-  python scripts/refine_eval.py --spawn --env-file PATH --out DIR     # real Qwen, scratch SAI_ROOT
-  python scripts/refine_eval.py --spawn --provider codex_subscription --model gpt-6.1-sol --out DIR
+  python scripts/refine_eval.py --spawn --out DIR                     # the ChatGPT plan, scratch SAI_ROOT
+  python scripts/refine_eval.py --spawn --provider qwen --env-file PATH --out DIR
 
 --spawn reruns this script in a child process with SAI_ROOT set to a new temporary folder (a copy of
 config/, an empty data/), SAI_REQUIRE_ISOLATED_ROOT=1, every *_API_KEY removed, and only DASHSCOPE_API_KEY
 added from --env-file. The key is never written or printed. No server, no port. With --provider
-codex_subscription the child also gets SAI_CODEX_SUBSCRIPTION=1 (the ChatGPT plan through the Codex CLI).
+codex_subscription (the default) the child also gets SAI_CODEX_SUBSCRIPTION=1 (the ChatGPT plan through
+the Codex CLI).
 
-Only the model named by --model is called (no chain): a free-quota Qwen model, or the plan's model.
+Only the model named by --model is called (no chain): by default the plan's own model, or for qwen
+DEFAULT_MODEL["qwen"].
 The run goes through refine.extract, so the clear-structure gate and Qwen's thinking-off apply as in the product.
 
 Writes into DIR: runs/<fixture>.json (the stored result), drafts/<fixture>.md (the draft as a reader sees it,
@@ -39,7 +41,8 @@ from sai.runtime.refine_structure import _field, has_clear_structure, sections_p
 FIXTURES = ROOT / "tests" / "fixtures" / "refine"
 WS = "workspace.local-default"
 KEY_NAME = "DASHSCOPE_API_KEY"
-DEFAULT_MODEL = "qwen3.8-flash"
+#: "" is the plan's default model: the call sends no model name.
+DEFAULT_MODEL = {"codex_subscription": "", "qwen": "qwen3.8-flash"}
 KINDS = {
     "transcript_meeting.txt": "messy",
     "chat_log.txt": "messy",
@@ -50,7 +53,7 @@ KINDS = {
     "finished_guide.md": "finished",
     "finished_policy.md": "finished",
 }
-PROVIDERS = ("qwen", "codex_subscription")
+PROVIDERS = ("codex_subscription", "qwen")
 FORMAL_NUMERALS = set("壹貳參肆伍陸柒捌玖拾佰仟")
 MARKER = re.compile(r"\[\d+\]|\[\?\]")
 LATIN = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*[A-Za-z0-9]|[A-Za-z]")
@@ -279,8 +282,17 @@ def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
     return library, ids
 
 
-def run(out: Path, *, mock: bool, model: str, provider: str = "qwen", only: Optional[set[str]] = None,
-        rescore: bool = False, override: bool = False, replay: bool = False) -> dict[str, Any]:
+def run(
+    out: Path,
+    *,
+    mock: bool,
+    model: str,
+    provider: str = PROVIDERS[0],
+    only: Optional[set[str]] = None,
+    rescore: bool = False,
+    override: bool = False,
+    replay: bool = False,
+) -> dict[str, Any]:
     from sai.runtime import refine
 
     names = [n for n in KINDS if not only or n in only]
@@ -339,8 +351,9 @@ def run(out: Path, *, mock: bool, model: str, provider: str = "qwen", only: Opti
         shutil.rmtree(work, ignore_errors=True)
 
 
-def spawn(argv: list[str], env_file: Optional[Path], call_timeout: Optional[float] = None,
-          provider: str = "qwen") -> int:
+def spawn(
+    argv: list[str], env_file: Optional[Path], call_timeout: Optional[float] = None, provider: str = PROVIDERS[0]
+) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai418-root-"))
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     if call_timeout:
@@ -377,10 +390,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--spawn", action="store_true")
     parser.add_argument("--env-file", type=Path)
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--model", help="default: the provider's entry in DEFAULT_MODEL")
     parser.add_argument("--only", default="", help="comma-separated fixture file names")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--provider", default="qwen", choices=PROVIDERS)
+    parser.add_argument("--provider", default=PROVIDERS[0], choices=PROVIDERS)
     parser.add_argument("--fixtures", type=Path, help="fixture folder (default tests/fixtures/refine); for an old run")
     parser.add_argument("--rescore", action="store_true", help="score DIR/runs/*.json again, no model call")
     parser.add_argument("--replay", action="store_true",
@@ -394,6 +407,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.fixtures:
         global FIXTURES
         FIXTURES = args.fixtures.resolve()
+    if args.model is None:
+        args.model = DEFAULT_MODEL[args.provider]
     scores = run(args.out.resolve(), mock=args.mock, model=args.model, provider=args.provider, only=only,
                  rescore=args.rescore, override=args.override, replay=args.replay)
     print(json.dumps({n: {k: s.get(k) for k in ("status", "windows", "calls", "errors")}

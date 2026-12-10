@@ -264,7 +264,8 @@ def test_the_baseline_runs_on_qwen(tmp_path):
     env_file = os.environ.get("SAI392_ENV_FILE")
     if not env_file:
         pytest.skip("set SAI392_ENV_FILE")
-    assert h.main(["run", "--approach", "baseline", "--env-file", env_file, "--out", str(tmp_path)]) == 0
+    argv = ["run", "--approach", "baseline", "--provider", "qwen", "--env-file", env_file, "--out", str(tmp_path)]
+    assert h.main(argv) == 0
     summary = h.score(tmp_path, h.load_corpus(), None)
     assert summary["runs"]["baseline"]["usage_total"]["calls"] >= len(h.load_corpus()["order"])
 
@@ -319,6 +320,7 @@ def test_the_thinking_switch_reaches_every_qwen_call_of_its_phase(monkeypatch):
                 "completion_tokens": 9, "completion_tokens_details": {"reasoning_tokens": 7}})
 
     monkeypatch.setattr(routing, "ModelRouter", Router)
+    monkeypatch.setattr(h, "PROVIDER", "qwen")
     monkeypatch.setattr(h, "THINKING", {"growth": True, "link": False, "answer": None})
     meter = h.Meter()
     router = h.counted_router(meter)

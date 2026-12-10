@@ -2,7 +2,11 @@
 
   python scripts/eval_long_documents.py --mock                      # mock router, no network
   python scripts/eval_long_documents.py --spawn --env-file PATH \
-      --models groq:openai/gpt-oss-120b,qwen:qwen-plus [--benchmark PATH --corpus PATH] [--out FILE.json]
+      [--models codex_subscription:,groq:openai/gpt-oss-120b] [--benchmark PATH --corpus PATH] [--out FILE.json]
+
+--models is a comma list of provider:model. The default is the ChatGPT plan with its own model
+(codex_subscription:, an empty model), then Groq; qwen:qwen-plus picks Qwen. The Groq row needs
+--env-file with GROQ_API_KEY: without it every Groq call ends NOT_CONFIGURED.
 
 Documents: tests/fixtures/long_documents/gold.yaml. D081-D084 are rendered by the LIB-IDEAL-001
 benchmark (--benchmark, default `scripts/library_benchmark.py`, and --corpus, default its corpus.yaml);
@@ -11,7 +15,7 @@ they are skipped when the benchmark is absent. L001 is a file in that folder.
 --spawn reruns this script in a child process with SAI_ROOT set to a new temporary folder (a copy of
 config/, an empty data/), SAI_REQUIRE_ISOLATED_ROOT=1 and every *_API_KEY removed, then only
 GROQ_API_KEY and DASHSCOPE_API_KEY added from --env-file. Keys are never written to a file or printed.
-No server, no port.
+With codex_subscription in --models the child also gets SAI_CODEX_SUBSCRIPTION=1. No server, no port.
 """
 
 from __future__ import annotations
@@ -225,7 +229,7 @@ def run(models: list[tuple[str, str]], mock: bool, benchmark: Optional[Path], co
         run_row: dict[str, Any] = {"provider": provider, "model": model, "tried": tried, "docs": {}}
         for doc_id, sid in ids.items():
             start = time.perf_counter()
-            pin = {"provider": None if mock else provider, "model": None if mock else model}
+            pin = {"provider": None if mock else provider, "model": None if mock else model or None}
             result = understand.extract(library, router, sid, force=True, **pin)
             spent = list(result.get("calls") or [])
             attempts = 1
@@ -267,7 +271,9 @@ def totals(run_row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def spawn(argv: list[str], env_file: Optional[Path], provider_timeout: Optional[float] = None) -> int:
+def spawn(
+    argv: list[str], env_file: Optional[Path], provider_timeout: Optional[float] = None, codex: bool = False
+) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai-lib003-root-"))
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     if provider_timeout:
@@ -280,6 +286,8 @@ def spawn(argv: list[str], env_file: Optional[Path], provider_timeout: Optional[
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
+    if codex:
+        env["SAI_CODEX_SUBSCRIPTION"] = "1"
     if env_file:
         from dotenv import dotenv_values
 
@@ -301,7 +309,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--spawn", action="store_true")
     parser.add_argument("--env-file", type=Path)
-    parser.add_argument("--models", default="groq:openai/gpt-oss-120b,qwen:qwen-plus")
+    parser.add_argument("--models", default="codex_subscription:,groq:openai/gpt-oss-120b")
     parser.add_argument("--benchmark", type=Path, default=ROOT / "scripts" / "library_benchmark.py")
     parser.add_argument("--corpus", type=Path, default=ROOT / "tests" / "fixtures" / "library_benchmark" / "corpus.yaml")
     parser.add_argument("--out", type=Path)
@@ -309,9 +317,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--provider-timeout", type=float, help="seconds; only in the --spawn copy of config/")
     parser.add_argument("--rounds", type=int, default=1, help="runs per document; a rerun follows a failed part")
     args = parser.parse_args(argv)
-    if args.spawn:
-        return spawn(argv, args.env_file, args.provider_timeout)
     models = [tuple(m.split(":", 1)) for m in args.models.split(",") if ":" in m]
+    if args.spawn:
+        return spawn(
+            argv, args.env_file, args.provider_timeout, codex=any(p == "codex_subscription" for p, _ in models)
+        )
     only = {d for d in args.only.split(",") if d} or None
     result = run(models, args.mock, args.benchmark, args.corpus, only, max(args.rounds, 1))
     for row in result["runs"]:

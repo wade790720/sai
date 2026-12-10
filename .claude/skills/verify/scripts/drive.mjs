@@ -197,6 +197,23 @@ const JOURNEYS = {
     await expect(pills.filter({ hasText: /未設定金鑰|停用|尚未檢查/ })).toHaveCount(providers.length - 1)
     await scrollTo(rows.first())
     await proof('engines')
+    const add = page.getByRole('dialog', { name: '新增供應商' })
+    const theme = page.getByRole('button', { name: '切換深色/淺色（T）' })
+    // The open dialog covers the theme button, so each theme gets its own opening.
+    for (const step of ['add-provider', 'add-provider-other-theme']) {
+      await page.getByRole('button', { name: '+ 新增供應商' }).click()
+      await expect(add.getByRole('combobox', { name: '服務商' })).toHaveText(/^Groq/)
+      await proof(step)
+      await add.getByRole('combobox', { name: '服務商' }).click()
+      const options = page.getByRole('option')
+      await expect(options.last()).toHaveText(/自訂/)
+      await expect(options.nth((await options.count()) - 2)).toHaveText(/^Qwen/)
+      await proof(`${step}-list`)
+      await page.keyboard.press('Escape')
+      await add.getByRole('button', { name: '關閉' }).click()
+      await expect(add).toBeHidden()
+      await theme.click()
+    }
     const outbound = page.getByRole('region', { name: '哪些東西會離開你的電腦' })
     await outbound.getByRole('textbox', { name: '貼上你的 Tavily API 金鑰' }).fill('tvly-verify-not-a-real-key-0000')
     await outbound.getByRole('button', { name: '儲存', exact: true }).click()

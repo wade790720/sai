@@ -223,7 +223,7 @@
   "mypy:index tests/knowledge/test_refined_documents.py": 7,
   "mypy:index tests/knowledge/test_source_revisions.py": 1,
   "mypy:index tests/test_knowledge_gov_001.py": 1,
-  "mypy:index tests/test_lib_routing_rule_001.py": 4,
+  "mypy:index tests/test_lib_routing_rule_001.py": 3,
   "mypy:index tests/test_living_001.py": 2,
   "mypy:index tests/test_living_002c.py": 1,
   "mypy:index tests/test_living_003.py": 2,

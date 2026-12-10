@@ -94,6 +94,19 @@ describe('the page', () => {
   })
 })
 
+describe('新增供應商', () => {
+  it('starts on Groq with its model, and lists Qwen last before 自訂', async () => {
+    await mount({ ...keyCard('groq', 'Groq'), billing: 'free', model: 'openai/gpt-oss-120b', known_models: ['openai/gpt-oss-120b'] })
+    await act(async () => { button(document.body, '+ 新增供應商').click() })
+    const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((d) => d.textContent?.includes('已知服務商的 endpoint 已內建'))!
+    const [provider, model] = [...dialog.querySelectorAll('[role="combobox"]')].map((c) => c.querySelector('.sai-listbox__value')?.textContent)
+    expect([provider, model]).toEqual(['Groq', 'openai/gpt-oss-120b'])
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('[role="combobox"]')!.click() })
+    const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim())
+    expect(options.slice(-2)).toEqual(['Qwen', '自訂（本機/OpenAI 相容）'])
+  })
+})
+
 describe('subscription sign in, in the editor', () => {
   it('offers sign out when signed in', async () => {
     const drawer = await mount(codexCard({ state: 'SIGNED_IN', in_progress: false }))

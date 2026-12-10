@@ -1,16 +1,17 @@
 """Cross-region link experiment: can Sai grow source-backed links between concepts
 of different regions, and does an answer use them?
 
-    python scripts/eval_cross_region_links.py run --approach baseline  --env-file <dotenv> --out <dir> [--run r1]
-    python scripts/eval_cross_region_links.py run --approach candidate --env-file <dotenv> --out <dir> [--run r1]
-    python scripts/eval_cross_region_links.py run --approach verified --provider codex_subscription --model gpt-6.1-sol ...
+    python scripts/eval_cross_region_links.py run --approach baseline  --out <dir> [--run r1]
+    python scripts/eval_cross_region_links.py run --approach candidate --out <dir> [--run r1]
+    python scripts/eval_cross_region_links.py run --approach verified --provider qwen --env-file <dotenv> --out <dir>
     python scripts/eval_cross_region_links.py run ... [--growth-thinking off] [--link-thinking off] [--answer-thinking on]
     python scripts/eval_cross_region_links.py sheet --out <dir> [<dir> ...] [--seed 409]
     python scripts/eval_cross_region_links.py score --out <dir> [--judgments <yaml>]
 
 `run` reads tests/fixtures/cross_region/corpus.yaml in its fixed order into an
 in-memory candidate store, then answers the corpus questions. Generation calls go
-to --provider only (`qwen` by default, or `codex_subscription`, the ChatGPT plan);
+to --provider only (`codex_subscription` by default, the ChatGPT plan, with the plan's own model unless
+--model names one; or `qwen`, which needs --env-file with DASHSCOPE_API_KEY);
 the `retrieval:` embedding model is the configured engine. It works in a scratch SAI_ROOT and never touches data/.
 
 - baseline: the production path, unchanged. Growth is
@@ -61,9 +62,10 @@ import yaml
 from sai.cognition.grounding import normalize, segment_id_for_quote
 
 CORPUS = ROOT / "tests" / "fixtures" / "cross_region" / "corpus.yaml"
-PROVIDER = "qwen"
-GEN_PROVIDERS = ("qwen", "codex_subscription")
-DEFAULT_MODEL = "qwen3.8-max"
+PROVIDER = "codex_subscription"
+GEN_PROVIDERS = ("codex_subscription", "qwen")
+#: "" is the plan's default model: the call sends no model name.
+DEFAULT_MODEL = {"codex_subscription": "", "qwen": "qwen3.8-max"}
 
 LINK_NEIGHBOURS = 5
 LINK_SHOWN_MAX = 16
@@ -840,10 +842,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_run = sub.add_parser("run")
     p_run.add_argument("--approach", choices=tuple(APPROACHES), required=True)
-    p_run.add_argument("--env-file", required=True, help="dotenv file with DASHSCOPE_API_KEY")
-    p_run.add_argument("--model", default=DEFAULT_MODEL)
-    p_run.add_argument("--provider", choices=GEN_PROVIDERS, default="qwen",
-                       help="generation provider; embeddings use the configured retrieval engine")
+    p_run.add_argument("--env-file", help="dotenv file with DASHSCOPE_API_KEY (for --provider qwen)")
+    p_run.add_argument("--model", help="default: the provider's entry in DEFAULT_MODEL")
+    p_run.add_argument(
+        "--provider",
+        choices=GEN_PROVIDERS,
+        default=GEN_PROVIDERS[0],
+        help="generation provider; embeddings use the configured retrieval engine",
+    )
     p_run.add_argument("--out", required=True)
     p_run.add_argument("--run", default="", help="run label; the file is <approach>-<run>.json")
     for phase in THINKING:
@@ -861,19 +867,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.cmd == "run":
         from dotenv import dotenv_values
 
-        key = dotenv_values(args.env_file).get("DASHSCOPE_API_KEY") or ""
-        if not key:
-            raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
-        os.environ["DASHSCOPE_API_KEY"] = key
-        os.environ["SAI_ROOT"] = str(scratch_root())
         global PROVIDER
         PROVIDER = args.provider
+        if PROVIDER == "qwen":
+            key = (dotenv_values(args.env_file).get("DASHSCOPE_API_KEY") if args.env_file else None) or ""
+            if not key:
+                raise SystemExit("--provider qwen needs --env-file with DASHSCOPE_API_KEY")
+            os.environ["DASHSCOPE_API_KEY"] = key
+        os.environ["SAI_ROOT"] = str(scratch_root())
         if PROVIDER == "codex_subscription":
             os.environ["SAI_CODEX_SUBSCRIPTION"] = "1"
         for phase in THINKING:
             value = getattr(args, f"{phase}_thinking")
             THINKING[phase] = None if value is None else value == "on"
-        run(args.approach, args.model, Path(args.out), corpus, args.run)
+        model = DEFAULT_MODEL[PROVIDER] if args.model is None else args.model
+        run(args.approach, model, Path(args.out), corpus, args.run)
         return 0
     if args.cmd == "sheet":
         rows = judging_sheet([Path(o) for o in args.out], corpus, seed=args.seed)

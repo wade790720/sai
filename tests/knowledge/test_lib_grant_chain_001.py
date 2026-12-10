@@ -213,8 +213,8 @@ def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
     provider (GROWTH-PROVIDER-BIND-001), and source activation either binds to the library grant's
     provider or skips with grant_missing (LIB-ACTIVATE-GROWTH-GRANT-001), never this route.
 
-    The KNOWLEDGE_EXTRACTION order is anthropic, openai, kimi, qwen, mock, and a failing
-    provider still hands the pass to the next one, exactly as before LIB-GRANT-CHAIN-001.
+    It follows the Settings order (groq leads), and a failing provider still hands the pass to
+    the next one, exactly as before LIB-GRANT-CHAIN-001.
     """
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}},
@@ -224,8 +224,12 @@ def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "groq", "openai"]}},
     }
     r = ModelRouter(config=cfg)
-    r.providers = {"mock": Fake("mock", "mock-v0"), "groq": Fake("groq", "groq-a"),
-                   "openai": Fake("openai", "oa-a", {"oa-a": "QUOTA_EXHAUSTED"}), "qwen": Fake("qwen", "qwen-a")}
+    r.providers = {
+        "mock": Fake("mock", "mock-v0"),
+        "groq": Fake("groq", "groq-a", {"groq-a": "QUOTA_EXHAUSTED"}),
+        "openai": Fake("openai", "oa-a"),
+        "qwen": Fake("qwen", "qwen-a"),
+    }
     r.model_sources = {}
     r.providers["qwen"].reply = json.dumps({"no_change_reason": "nothing new", "concepts": [], "relations": [],
                                             "evidence": [], "strengthen": [], "challenge": []})
@@ -234,9 +238,8 @@ def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
                            growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "g"), run_id="run_test")
     outcome = KnowledgeGrowthEngine(plane, router=r).grow(
         GrowthInput(origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="thr_1", run_id="run_1"))
-    assert r.providers["openai"].calls == ["oa-a"]
-    assert outcome.ok and outcome.provider not in ("openai", "mock")
-    r.providers["openai"].calls.clear()
+    assert r.providers["groq"].calls == ["groq-a"]
+    assert outcome.ok and outcome.provider not in ("groq", "mock")
     from sai.models.schema import Capability
     plain = r.generate_request(ModelRequest(prompt="x", capability=Capability.KNOWLEDGE_EXTRACTION.value),
                                task_type="knowledge_extraction")

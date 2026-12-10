@@ -91,6 +91,8 @@ def _router(*, qwen_chain: list[str], groq_model: str = "groq-a") -> ModelRouter
         "groq": {"env_var": "GROQ_MODEL", "env_model": None, "config_model": groq_model},
     }
     r.apply_settings()
+    # A saved Settings order with Qwen first; the built-in order would put Groq ahead.
+    r.settings.update_chain(order=["qwen", "groq"], fallback={})
     return r
 
 

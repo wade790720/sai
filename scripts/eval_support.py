@@ -1,7 +1,9 @@
 """LIB-IDEAL-004: score the local support checks against the hand-labelled pairs. Without --live: no model, no network.
 
     python scripts/eval_support.py [--fixture tests/fixtures/support_pairs/pairs.yaml] [--json]
-    python scripts/eval_support.py --live --spawn --env-file PATH [--provider qwen] [--batch 51] [--json]
+    python scripts/eval_support.py --live --spawn [--provider qwen --env-file PATH] [--batch 51] [--json]
+
+--live uses the ChatGPT plan (codex_subscription) by default; another provider needs --env-file with its key.
 
 The local checks never say ENTAILED (only a consented model may). So a pair counts as right when:
   gold ENTAILED     -> UNCHECKED (no check objected);
@@ -146,7 +148,7 @@ def render_live(r: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def spawn(argv: list[str], env_file: Path) -> int:
+def spawn(argv: list[str], env_file: Path | None, provider: str) -> int:
     import shutil
     import subprocess
     import tempfile
@@ -161,11 +163,14 @@ def spawn(argv: list[str], env_file: Path) -> int:
         return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
     env = {k: v for k, v in os.environ.items() if not secret(k)}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
-    values = dotenv_values(env_file)
-    env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+    if provider == "codex_subscription":
+        env["SAI_CODEX_SUBSCRIPTION"] = "1"
     child = [a for a in argv if a != "--spawn"]
-    i = child.index("--env-file")
-    del child[i:i + 2]
+    if env_file:
+        values = dotenv_values(env_file)
+        env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+        i = child.index("--env-file")
+        del child[i : i + 2]
     try:
         return subprocess.call([sys.executable, "-u", str(Path(__file__).resolve()), *child], cwd=ROOT, env=env)
     finally:
@@ -176,16 +181,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fixture", type=Path, default=FIXTURE)
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--live", action="store_true", help="real support model check (needs --spawn --env-file)")
+    parser.add_argument("--live", action="store_true", help="real support model check (needs --spawn)")
     parser.add_argument("--spawn", action="store_true")
     parser.add_argument("--env-file", type=Path)
-    parser.add_argument("--provider", default="qwen")
+    parser.add_argument("--provider", default="codex_subscription")
     parser.add_argument("--batch", type=int, default=51, help=f"claims per call, at most {support.MAX_MODEL_CLAIMS}")
     args = parser.parse_args()
     if args.spawn:
-        if not args.env_file:
-            parser.error("--spawn needs --env-file")
-        return spawn(sys.argv[1:], args.env_file)
+        if not args.env_file and args.provider != "codex_subscription":
+            parser.error(f"--spawn --provider {args.provider} needs --env-file")
+        return spawn(sys.argv[1:], args.env_file, args.provider)
     sys.stdout.reconfigure(encoding="utf-8")
     if args.live:
         result = live(args.fixture.resolve(), args.provider, min(args.batch, support.MAX_MODEL_CLAIMS))

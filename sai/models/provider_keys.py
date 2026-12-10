@@ -168,7 +168,17 @@ def billing(name: str) -> str:
     return "free" if slot is not None and slot.tier == "free" else "paid"
 
 
-_ORDER = ("codex_subscription", "anthropic", "openai", "kimi", "groq", "qwen", "nvidia", "cerebras", "local_openai_compatible")
+_ORDER = (
+    "codex_subscription",
+    "groq",
+    "cerebras",
+    "nvidia",
+    "kimi",
+    "anthropic",
+    "openai",
+    "qwen",
+    "local_openai_compatible",
+)
 
 
 def _chain_view(

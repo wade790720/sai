@@ -215,12 +215,17 @@ retrieval:
       rerank_path: "reranks"
 
 routing_rules:
-  # task_type → preferred providers (fallback order)
+  # task_type -> preferred providers. The chain built from a list is then sorted by the
+  # Settings order (provider_keys._ORDER, or the saved order; ADR-102), which decides who
+  # leads: Groq and the other free tiers, paid keys, Qwen last (free quota ends 2026-12-14).
+  # The ChatGPT subscription is not listed: when it is on it leads every chain (pinned_first).
   classification:
+    - groq
+    - cerebras
+    - nvidia
+    - kimi
     - openai
     - anthropic
-    - kimi
-    - groq
     - qwen
     - local_openai_compatible
     - mock
@@ -229,10 +234,12 @@ routing_rules:
     - anthropic
     - mock
   simple_summary:
+    - groq
+    - cerebras
+    - nvidia
+    - kimi
     - openai
     - anthropic
-    - kimi
-    - groq
     - qwen
     - local_openai_compatible
     - mock
@@ -245,29 +252,33 @@ routing_rules:
     - local_openai_compatible
     - mock
   knowledge_extraction:
+    - groq
+    - cerebras
+    - nvidia
+    - kimi
     - anthropic
     - openai
-    - kimi
     - qwen
     - mock
   # Library uses (reorg, refine, activate growth, understand, essence) seed here.
-  # Owner Settings order then applies (ADR-102). The ChatGPT subscription is not
-  # listed: when it is on, active_answer_route appends it before sorting (SAI-363),
-  # same as _fallback_chain. Chat / knowledge_extraction stay on their own rules.
+  # Owner Settings order then applies (ADR-102). When the subscription is on,
+  # active_answer_route appends it before sorting (SAI-363), same as _fallback_chain.
   # LIB-ROUTE-DEPLETED-001: a half-dead free-tier house yields to a later AVAILABLE one.
   library:
-    - qwen
+    - groq
     - cerebras
     - nvidia
-    - groq
     - kimi
     - openai
     - anthropic
+    - qwen
   default:
+    - groq
+    - cerebras
+    - nvidia
+    - kimi
     - anthropic
     - openai
-    - kimi
-    - groq
     - qwen
     - local_openai_compatible
     - mock
@@ -276,7 +287,7 @@ latency_preference:
   low:
     prefer: [groq, openai, kimi, qwen, local_openai_compatible, mock]
   medium:
-    prefer: [anthropic, openai, kimi, groq, qwen, local_openai_compatible, mock]
+    prefer: [groq, cerebras, nvidia, kimi, anthropic, openai, qwen, local_openai_compatible, mock]
   high:
     prefer: [anthropic, openai, kimi, groq, qwen, local_openai_compatible, mock]
 

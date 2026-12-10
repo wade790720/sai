@@ -8,6 +8,8 @@ from sai.models.schema import ModelRequest, ModelResponse, ProviderErrorCode
 
 PINNED = "openai"
 NAMES = ("anthropic", PINNED, "kimi", "groq", "qwen", "local_openai_compatible", "mock")
+#: The head of the router's default order: the provider an unpinned or fallback call reaches first.
+FIRST = "groq"
 
 
 class Adapter:
@@ -129,15 +131,17 @@ def test_explicit_fallback_still_calls_another_provider(skip):
     else:
         router.providers[PINNED].code = "AUTH_FAILED"
     response = router.generate_request(ModelRequest(prompt="x"), provider=PINNED, allow_fallback=True)
-    assert response.status == "ok" and response.provider == "anthropic"
+    assert response.status == "ok" and response.provider == FIRST
     expected = [(PINNED, f"{PINNED}-first")] if skip == "failure" else []
-    assert called == expected + [("anthropic", "anthropic-first")]
+    assert called == expected + [(FIRST, f"{FIRST}-first")]
 
 
 @pytest.mark.parametrize("fallback", [False, True])
 def test_unpinned_normal_routing_still_skips_unavailable_providers(fallback):
     router, called = _router()
-    router.providers["anthropic"].ready = False
+    router.settings.update_chain(order=[], fallback={PINNED: True})
+    for ahead in (FIRST, "kimi", "anthropic"):
+        router.providers[ahead].ready = False
     response = router.generate_request(ModelRequest(prompt="x"), allow_fallback=fallback)
     assert response.status == "ok" and response.provider == PINNED
     assert called == [(PINNED, f"{PINNED}-first")]
@@ -222,12 +226,12 @@ def test_core_unpinned_development_rescue_is_preserved():
     from sai.runtime.schema import SaiRequest
 
     router, called = _router()
-    router.providers["anthropic"].code = "NETWORK"
+    router.providers[FIRST].code = "NETWORK"
     core = SaiCore(router=router, prefer_mock=False, allow_fallback=False,
                    development_mode=True, growth_enabled=False)
     response = core.handle(SaiRequest(input="hello"))
     assert response.development_fallback and response.status == "degraded"
-    assert called == [("anthropic", "anthropic-first"), ("mock", "mock-first")]
+    assert called == [(FIRST, f"{FIRST}-first"), ("mock", "mock-first")]
 
 
 def test_core_explicit_fallback_is_preserved():
@@ -239,8 +243,8 @@ def test_core_explicit_fallback_is_preserved():
     core = SaiCore(router=router, prefer_mock=False, allow_fallback=True,
                    development_mode=True, growth_enabled=False)
     response = core.handle(SaiRequest(input="hello", metadata={"provider": PINNED}))
-    assert response.provider == "anthropic" and not response.development_fallback
-    assert called == [("anthropic", "anthropic-first")]
+    assert response.provider == FIRST and not response.development_fallback
+    assert called == [(FIRST, f"{FIRST}-first")]
 
 
 def test_research_stage_returns_no_result_without_another_adapter():

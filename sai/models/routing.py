@@ -27,7 +27,7 @@ from sai.models.schema import (
     ProviderErrorCode,
     ProviderStatus,
 )
-from sai.models.provider_keys import billing
+from sai.models.provider_keys import _ORDER, billing
 from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, PASSING_FAILURES, RouteHealth, check_reason
 from sai.models.secrets import get_api_key, get_api_keys, load_dotenv_once, scrub_secrets
@@ -50,10 +50,12 @@ def _reported_tokens(usage: Optional[dict[str, Any]]) -> Optional[dict[str, int]
 
 CAPABILITY_ROUTES: dict[str, list[str]] = {
     Capability.GENERAL.value: [
+        "groq",
+        "cerebras",
+        "nvidia",
+        "kimi",
         "anthropic",
         "openai",
-        "kimi",
-        "groq",
         "qwen",
         "local_openai_compatible",
         "mock",
@@ -71,12 +73,21 @@ CAPABILITY_ROUTES: dict[str, list[str]] = {
         "openai",
         "anthropic",
         "kimi",
-        "qwen",
         "groq",
+        "qwen",
         "local_openai_compatible",
         "mock",
     ],
-    Capability.KNOWLEDGE_EXTRACTION.value: ["anthropic", "openai", "kimi", "qwen", "mock"],
+    Capability.KNOWLEDGE_EXTRACTION.value: [
+        "groq",
+        "cerebras",
+        "nvidia",
+        "kimi",
+        "anthropic",
+        "openai",
+        "qwen",
+        "mock",
+    ],
     Capability.VISUAL_DESIGN.value: ["anthropic", "openai", "mock"],
     Capability.FAST.value: [
         "groq",
@@ -267,7 +278,7 @@ class ModelRouter:
         return name == "codex_subscription" and name in self.providers and not self.route_disabled(name)
 
     def _owner_sorted(self, names: list[str]) -> list[str]:
-        rank = {n: i for i, n in enumerate(self.settings.get_chain()["order"])}
+        rank = {n: i for i, n in enumerate(self.settings.get_chain()["order"] or _ORDER)}
         return sorted(names, key=lambda n: (not self.pinned_first(n), rank.get(n, len(rank))))
 
     def fallback_allowed(self, name: str) -> bool:
@@ -428,7 +439,7 @@ class ModelRouter:
         order = list(rules.get(task_type) or rules.get("default") or ["mock"])
 
         # LIB-ROUTING-RULE-001: the library order is final. Capability, latency and
-        # complex_reasoning ordering exist for chat; FAST would put groq ahead of qwen.
+        # complex_reasoning ordering exist for chat; FAST would put openai ahead of the free tiers.
         library = task_type == "library"
         if capability and capability in CAPABILITY_ROUTES and not library:
             order = list(CAPABILITY_ROUTES[capability]) + [p for p in order if p not in CAPABILITY_ROUTES[capability]]
@@ -576,21 +587,10 @@ class ModelRouter:
             provider=provider,
         )
         chain = [primary.name]
-        for name in (
-            "anthropic",
-            "openai",
-            "kimi",
-            "groq",
-            "qwen",
-            "nvidia",
-            "cerebras",
-            "local_openai_compatible",
-            "mock",
-        ):
-            if name not in chain and name in self.providers:
+        pinned = self.pinned_first("codex_subscription")
+        for name in (*_ORDER, "mock"):
+            if name not in chain and name in self.providers and (pinned or name != "codex_subscription"):
                 chain.append(name)
-        if self.pinned_first("codex_subscription") and "codex_subscription" not in chain:
-            chain.append("codex_subscription")
         chain = [n for n in self._owner_sorted(chain) if not self.hidden(n)]
         if provider and provider in self.providers:
             rest = [n for n in chain if n != provider]

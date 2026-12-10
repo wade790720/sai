@@ -403,11 +403,11 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
 }
 
 const ADD_PRESETS = [
+  { id: 'groq', label: 'Groq' },
+  { id: 'kimi', label: 'Kimi' },
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Claude' },
   { id: 'qwen', label: 'Qwen' },
-  { id: 'kimi', label: 'Kimi' },
-  { id: 'groq', label: 'Groq' },
   { id: 'custom', label: '自訂（本機/OpenAI 相容）' },
 ] as const
 
@@ -423,9 +423,9 @@ function AddEngineDrawer({
   onDone: () => Promise<void>
 }) {
   const copy = useSettingsCopy()
-  const [preset, setPreset] = useState<string>('qwen')
+  const [preset, setPreset] = useState<string>(ADD_PRESETS[0].id)
   const [key, setKey] = useState('')
-  const [model, setModel] = useState(() => providers.find((p) => p.id === presetProvider('qwen'))?.model ?? '')
+  const [model, setModel] = useState(() => providers.find((p) => p.id === presetProvider(ADD_PRESETS[0].id))?.model ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 

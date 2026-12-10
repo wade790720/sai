@@ -8,13 +8,13 @@ and writes a dated report.
 
   python scripts/library_benchmark.py --check              # render and self-check, no runtime
   python scripts/library_benchmark.py --export DIR         # write the 100 files, to read them
-  python scripts/library_benchmark.py --spawn --env-file PATH --answer-providers groq,qwen
+  python scripts/library_benchmark.py --spawn --env-file PATH [--answer-providers groq,qwen]
   python scripts/library_benchmark.py --base http://127.0.0.1:PORT [--root SAI_ROOT]
 
 --spawn starts `python -m sai.runtime.server` on a free port, with SAI_ROOT set
 to a new folder and SAI_REQUIRE_ISOLATED_ROOT=1. --env-file names a dotenv file;
 only GROQ_API_KEY and DASHSCOPE_API_KEY go from it into the child's environment,
-never into a file or the report.
+never into a file or the report. A codex_subscription answer provider adds SAI_CODEX_SUBSCRIPTION=1.
 """
 
 from __future__ import annotations
@@ -82,7 +82,6 @@ NUMBER = re.compile(r"(?:(?:US|NT)?\$\s*\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)
                     r"|seconds?\b|km\b|kg\b|ml\b|usd\b|dollars?\b))", re.I)
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
 STATE_FILE = "benchmark_state.json"
-
 
 
 
@@ -680,13 +679,15 @@ def secret_name(name: str) -> bool:
     return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
 
 
-def spawn(root: Path, env_file: Optional[Path], log: Path) -> tuple[subprocess.Popen, str]:
+def spawn(root: Path, env_file: Optional[Path], log: Path, codex: bool = False) -> tuple[subprocess.Popen, str]:
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not secret_name(k)}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
+    if codex:
+        env["SAI_CODEX_SUBSCRIPTION"] = "1"
     if env_file:
         from dotenv import dotenv_values
 
@@ -733,8 +734,6 @@ def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
         rt.call("POST", "/v1/providers/groq/settings", {"enabled": False})
         groq = {"ok": False, "error": "off for this run (deferred)"}
     return {"qwen": qwen, "groq": groq, "isolated_config": tuning, "quota_exhausted": rt.exhausted()}
-
-
 
 
 def _tokens(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
@@ -1282,7 +1281,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--root", default="", help="that runtime's SAI_ROOT, to read its usage ledger")
     parser.add_argument("--spawn", action="store_true", help="start an isolated runtime for this run")
     parser.add_argument("--env-file", default="", help="dotenv file with GROQ_API_KEY / DASHSCOPE_API_KEY (for --spawn)")
-    parser.add_argument("--answer-providers", default="groq,qwen", help="comma list; 'auto' lets the router choose")
+    parser.add_argument("--answer-providers", default="codex_subscription,groq", help="comma list, or auto")
     parser.add_argument("--docs", type=int, default=0, help="only the first N documents (a slice)")
     parser.add_argument("--questions", type=int, default=0, help="only the first N questions (a slice)")
     parser.add_argument("--phases", default="", help=f"comma list from {', '.join(STAGES[2:])}; import and activate always run")
@@ -1337,6 +1336,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"results: {folder / stem}.md")
         return 0
 
+    providers = [p.strip() for p in args.answer_providers.split(",") if p.strip()]
     proc = None
     if (args.prepare or args.reuse or args.hybrid) and not args.spawn:
         parser.error("--prepare, --reuse and --hybrid need --spawn")
@@ -1346,7 +1346,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             if not (Path(args.reuse) / STATE_FILE).is_file():
                 parser.error(f"--reuse: {args.reuse} has no {STATE_FILE}; make it with --prepare")
             shutil.copytree(args.reuse, root, dirs_exist_ok=True)
-        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log")
+        codex = "codex_subscription" in providers
+        proc, base = spawn(root, Path(args.env_file) if args.env_file else None, root / "runtime.log", codex)
         rt = Runtime(base, root)
         where = (f"隔離 runtime（`python -m sai.runtime.server`，SAI_ROOT 是新的暫存資料夾，"
                  f"SAI_REQUIRE_ISOLATED_ROOT=1，port {base.rsplit(':', 1)[-1]}）")
@@ -1355,7 +1356,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         rt, where = Runtime(args.base, Path(args.root) if args.root else None), f"既有 runtime {args.base}"
     else:
         parser.error("give --check, --export, --spawn or --base")
-    providers = [p.strip() for p in args.answer_providers.split(",") if p.strip()]
     phases = set() if args.prepare else ({p.strip() for p in args.phases.split(",") if p.strip()} or None)
     if phases and not phases <= set(STAGES[2:]):
         parser.error(f"--phases takes {', '.join(STAGES[2:])}")

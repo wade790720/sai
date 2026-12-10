@@ -239,9 +239,9 @@ def test_attempt_chain_names_every_hop_and_the_real_root_cause(monkeypatch):
     meta = result.metadata
     hops = [(a["provider"], a["outcome"], a.get("error_code")) for a in meta["attempts"]]
     assert hops[:4] == [
+        ("kimi", "SKIPPED_UNAVAILABLE", E.NOT_CONFIGURED.value),
         ("anthropic", "FAILED", E.BILLING_REQUIRED.value),
         ("openai", "FAILED", E.QUOTA_EXHAUSTED.value),
-        ("kimi", "SKIPPED_UNAVAILABLE", E.NOT_CONFIGURED.value),
         ("qwen", "SUCCESS", None),
     ]
     assert meta["failed_provider"] == "anthropic"
@@ -528,7 +528,7 @@ def test_run_metadata_keeps_the_attempt_chain(monkeypatch):
     assert meta["failed_provider"] == "anthropic"
     assert meta["failure_code"] == E.BILLING_REQUIRED.value
     providers = [a["provider"] for a in meta["attempts"]]
-    assert providers[:4] == ["anthropic", "openai", "kimi", "qwen"]
+    assert providers[:4] == ["kimi", "anthropic", "openai", "qwen"]
 
 
 def test_active_is_the_last_route_that_answered(monkeypatch):
