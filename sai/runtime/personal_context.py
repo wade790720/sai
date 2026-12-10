@@ -322,17 +322,14 @@ class PersonalContextStore:
         with self._lock:
             return self._current.get(item_id)
 
-    def list_active(self, *, workspace_id: Optional[str] = None, limit: int = 200,
-                    strict: bool = False) -> list[PersonalContextItem]:
+    def list_active(self, *, workspace_id: str, limit: int = 200, strict: bool = False) -> list[PersonalContextItem]:
         """strict=True raises the error of a reload in progress or the last
         failed one instead of returning the empty index; a caller that must not
         act on missing items uses it."""
         with self._lock:
             if strict and self._load_error is not None:
                 raise self._load_error.with_traceback(None)
-            items = [i for i in self._current.values() if i.status == "active"]
-        if workspace_id:
-            items = [i for i in items if i.workspace_id == workspace_id]
+            items = [i for i in self._current.values() if i.workspace_id == workspace_id and i.status == "active"]
         items.sort(key=lambda i: i.updated_at, reverse=True)
         return items[:limit]
 

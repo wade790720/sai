@@ -7,6 +7,7 @@ placement, because it holds one value and covers only the static galaxy set.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore, reject_candidate
@@ -16,7 +17,7 @@ from sai.cognition.universe import UniverseRef
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
-from sai.runtime.domain_placement import DomainPlacementStore
+from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.schema import SaiRequest
@@ -356,3 +357,17 @@ def test_no_extra_model_call_for_placement() -> None:
     assert not hasattr(DomainFormationService, "router")
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     assert not hasattr(formation, "router")
+
+
+def test_listing_placements_never_returns_another_workspaces_rows() -> None:
+    import pytest
+
+    placements = DomainPlacementStore(persist=False)
+    placements.attach(workspace_id="workspace.a", knowledge_ref="cand_a", domain_ref="dom_a")
+    placements.attach(workspace_id="workspace.b", knowledge_ref="cand_b", domain_ref="dom_b")
+
+    listing: Callable[..., list[DomainPlacement]] = placements.list_all
+    with pytest.raises(TypeError):
+        listing()
+    assert [p.knowledge_ref for p in placements.list_all(workspace_id="workspace.a")] == ["cand_a"]
+    assert placements.list_all(workspace_id="") == [], "an empty id names no Workspace"

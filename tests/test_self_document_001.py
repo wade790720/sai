@@ -401,7 +401,10 @@ def test_narratives_never_reach_growth_or_world(shared, http):
 
     item = shared["personal_context"].create(category="INTEREST", title="i", content="管理", workspace_id=A)
     core, _ = _stub_core(shared, f"你對管理有興趣。[{item.id}]")
-    seen = lambda: (core.growth.candidates.stats(), [i.id for i in shared["personal_context"].list_active()])
+    seen = lambda: (
+        core.growth.candidates.stats(),
+        [i.id for i in shared["personal_context"].list_active(workspace_id=A)],
+    )
     before = seen()
     assert http(core, "POST", "/v1/self/narrative/INTEREST/generate", {})[0] == 200
     assert seen() == before

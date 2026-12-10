@@ -293,7 +293,11 @@ def _inner_context_post(marker: str = MARKER) -> bytes:
 
 
 def _marker_count(core) -> int:
-    return sum(1 for i in core.personal_context.list_active() if getattr(i, "title", None) == MARKER)
+    return sum(
+        1
+        for i in core.personal_context.list_active(workspace_id=core.workspace_id)
+        if getattr(i, "title", None) == MARKER
+    )
 
 
 def _smuggle(port: int, outer: bytes) -> bytes:
@@ -443,4 +447,7 @@ def test_consumed_post_then_second_request_keepalive(server) -> None:
         s.sendall(second)
         r2 = read_one_response(s, timeout=5)
     assert r2.startswith(b"HTTP/1.1 200"), r2[:80]
-    assert any(getattr(i, "title", None) == "keepalive-ok" for i in core.personal_context.list_active())
+    assert any(
+        getattr(i, "title", None) == "keepalive-ok"
+        for i in core.personal_context.list_active(workspace_id=core.workspace_id)
+    )

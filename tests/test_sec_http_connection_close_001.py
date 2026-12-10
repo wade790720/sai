@@ -43,7 +43,11 @@ def _inner_post() -> bytes:
 
 
 def _marker_count(core) -> int:
-    return sum(1 for i in core.personal_context.list_active() if getattr(i, "title", None) == MARKER)
+    return sum(
+        1
+        for i in core.personal_context.list_active(workspace_id=core.workspace_id)
+        if getattr(i, "title", None) == MARKER
+    )
 
 
 @pytest.fixture()

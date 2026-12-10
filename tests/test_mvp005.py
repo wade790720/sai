@@ -196,7 +196,7 @@ def test_proposal_generation_never_mutates_config_source_context_or_knowledge(tm
     source_path = _REPO_ROOT / "sai" / "runtime" / "self_review.py"
     before_config_mtime = config_path.stat().st_mtime
     before_source_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
-    before_pc = [i.to_safe_dict() for i in core.personal_context.list_active()]
+    before_pc = [i.to_safe_dict() for i in core.personal_context.list_active(workspace_id=core.workspace_id)]
     before_knowledge = [s.id for s in core.knowledge.list_sources()]
 
     r1, r2 = _two_repeated_rejections(core)
@@ -205,7 +205,7 @@ def test_proposal_generation_never_mutates_config_source_context_or_knowledge(tm
 
     assert config_path.stat().st_mtime == before_config_mtime
     assert hashlib.sha256(source_path.read_bytes()).hexdigest() == before_source_hash
-    assert [i.to_safe_dict() for i in core.personal_context.list_active()] == before_pc
+    assert [i.to_safe_dict() for i in core.personal_context.list_active(workspace_id=core.workspace_id)] == before_pc
     assert [s.id for s in core.knowledge.list_sources()] == before_knowledge
 
 
@@ -217,14 +217,14 @@ def test_approved_records_status_only(tmp_path: Path):
 
     config_path = _REPO_ROOT / "config" / "sai.yaml"
     before_mtime = config_path.stat().st_mtime
-    before_pc = [i.to_safe_dict() for i in core.personal_context.list_active()]
+    before_pc = [i.to_safe_dict() for i in core.personal_context.list_active(workspace_id=core.workspace_id)]
     before_prefer_mock = core.prefer_mock
 
     approved = core.update_proposal_status(proposal_id, "approved")
     assert approved["status"] == "APPROVED"
 
     assert config_path.stat().st_mtime == before_mtime
-    assert [i.to_safe_dict() for i in core.personal_context.list_active()] == before_pc
+    assert [i.to_safe_dict() for i in core.personal_context.list_active(workspace_id=core.workspace_id)] == before_pc
     assert core.prefer_mock == before_prefer_mock
 
 

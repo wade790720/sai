@@ -606,7 +606,7 @@ def test_f11_untrusted_origin_cannot_mutate_personal_context(tmp_path: Path) -> 
     """
     httpd, core, base = _serve(tmp_path)
     try:
-        before = len(core.personal_context.list_active())
+        before = len(core.personal_context.list_active(workspace_id=core.workspace_id))
 
         status = _post(
             f"{base}/v1/context",
@@ -615,7 +615,7 @@ def test_f11_untrusted_origin_cannot_mutate_personal_context(tmp_path: Path) -> 
             content_type="text/plain",
         )
         assert status == 403
-        assert len(core.personal_context.list_active()) == before
+        assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == before
 
         status = _post(
             f"{base}/v1/context",
@@ -624,7 +624,7 @@ def test_f11_untrusted_origin_cannot_mutate_personal_context(tmp_path: Path) -> 
             content_type="text/plain",
         )
         assert status == 403
-        assert len(core.personal_context.list_active()) == before
+        assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == before
     finally:
         httpd.shutdown()
 
@@ -633,7 +633,7 @@ def test_f11_legitimate_local_ui_mutation_still_succeeds(tmp_path: Path) -> None
     """The boundary must not break the real Sai UI."""
     httpd, core, base = _serve(tmp_path)
     try:
-        before = len(core.personal_context.list_active())
+        before = len(core.personal_context.list_active(workspace_id=core.workspace_id))
         status = _post(
             f"{base}/v1/context",
             json.dumps({"title": "real", "content": "from the local UI"}),
@@ -641,6 +641,6 @@ def test_f11_legitimate_local_ui_mutation_still_succeeds(tmp_path: Path) -> None
             content_type="application/json",
         )
         assert status in (200, 201)
-        assert len(core.personal_context.list_active()) == before + 1
+        assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == before + 1
     finally:
         httpd.shutdown()

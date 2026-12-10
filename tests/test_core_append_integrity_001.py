@@ -211,9 +211,11 @@ def _memory(d: Path):
 
 
 def _personal_context(d: Path):
-    return (lambda: PersonalContextStore(persist=True, persist_dir=d),
-            lambda s, tag: s.create(category="preference", title=tag, content=tag),
-            lambda s: {i.title for i in s.list_active()})
+    return (
+        lambda: PersonalContextStore(persist=True, persist_dir=d),
+        lambda s, tag: s.create(category="preference", title=tag, content=tag),
+        lambda s: {i.title for i in s.list_active(workspace_id=DEFAULT_WORKSPACE_ID)},
+    )
 
 
 def _review(d: Path):

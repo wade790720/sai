@@ -415,13 +415,13 @@ def test_9g_a_strict_personal_context_read_during_a_reload_raises(tmp_path: Path
     reloader.start()
     try:
         assert reading.wait(5)
-        assert store.list_active() == []
+        assert store.list_active(workspace_id=WS) == []
         with pytest.raises(RuntimeError):
-            store.list_active(strict=True)
+            store.list_active(workspace_id=WS, strict=True)
     finally:
         release.set()
         reloader.join(5)
-    assert [i.title for i in store.list_active(strict=True)] == ["Kaohsiung marathon"]
+    assert [i.title for i in store.list_active(workspace_id=WS, strict=True)] == ["Kaohsiung marathon"]
 
 
 def test_9h_a_strict_bundle_list_reads_the_count_and_bundles_in_one_snapshot(tmp_path: Path) -> None:

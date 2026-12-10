@@ -103,7 +103,8 @@ def test_language_survives_many_constraints():
         store.create(category="CONSTRAINT", title=f"Constraint {i}", content=f"unrelated rule number {i}")
 
     selected = select_relevant_context(
-        store.list_active(), request_text="a query sharing nothing with any constraint's wording"
+        store.list_active(workspace_id=DEFAULT_WORKSPACE_ID),
+        request_text="a query sharing nothing with any constraint's wording",
     )
     assert any(i.category == "LANGUAGE" for i in selected)
 
@@ -112,7 +113,8 @@ def test_unrelated_constraint_not_selected_automatically():
     store = PersonalContextStore(persist=False)
     store.create(category="CONSTRAINT", title="Unrelated", content="totally unrelated topic never mentioned")
     selected = select_relevant_context(
-        store.list_active(), request_text="a query about something completely different"
+        store.list_active(workspace_id=DEFAULT_WORKSPACE_ID),
+        request_text="a query about something completely different",
     )
     assert selected == []
 
@@ -123,7 +125,8 @@ def test_unrelated_constraint_not_selected_automatically():
         metadata={"global_priority": True},
     )
     selected2 = select_relevant_context(
-        store.list_active(), request_text="a query about something completely different"
+        store.list_active(workspace_id=DEFAULT_WORKSPACE_ID),
+        request_text="a query about something completely different",
     )
     assert any(i.title == "Global rule" for i in selected2)
     assert all(i.title != "Unrelated" for i in selected2)
@@ -305,7 +308,8 @@ def test_chinese_category_hints_select_relevant_items():
     store.create(category="VALUE", title="Unrelated value", content="Something never referenced.")
 
     selected = select_relevant_context(
-        store.list_active(), request_text="根據我目前的目標、限制與專案，我現在最應該先做什麼？"
+        store.list_active(workspace_id=DEFAULT_WORKSPACE_ID),
+        request_text="根據我目前的目標、限制與專案，我現在最應該先做什麼？",
     )
     titles = {i.title for i in selected}
     assert "Goal" in titles

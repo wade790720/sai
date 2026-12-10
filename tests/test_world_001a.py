@@ -12,6 +12,7 @@ regressions, docs validation) run as the existing suites and
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from sai.runtime.core import SaiCore
 from sai.runtime.domain_signal import DomainSignal, DomainSignalStore
 from sai.runtime.personal_context import (
     CANDIDATE_STATUS,
+    PersonalContextItem,
     PersonalContextOrigin,
     PersonalContextProvenance,
     PersonalContextStore,
@@ -355,3 +357,17 @@ def test_explicit_sensitive_statement_from_user_is_allowed_with_strong_provenanc
     assert len(items) == 1
     assert items[0].provenance == PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value
     assert items[0].origin == PersonalContextOrigin.DECLARED.value
+
+
+def test_listing_active_self_items_never_returns_another_workspaces_rows() -> None:
+    import pytest
+
+    context = PersonalContextStore(persist=False)
+    context.create(category="PREFERENCE", title="A", content="workspace A preference", workspace_id="workspace.a")
+    context.create(category="PREFERENCE", title="B", content="workspace B preference", workspace_id="workspace.b")
+
+    listing: Callable[..., list[PersonalContextItem]] = context.list_active
+    with pytest.raises(TypeError):
+        listing()
+    assert [i.title for i in context.list_active(workspace_id="workspace.a")] == ["A"]
+    assert context.list_active(workspace_id="") == [], "an empty id names no Workspace"

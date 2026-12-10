@@ -44,7 +44,7 @@ def _personal_context(d: Path):
         store.create(category="preference", title="ghost", content="must not survive")
 
     def visible(store: Any) -> bool:
-        return any(i.title == "ghost" for i in store.list_active())
+        return any(i.title == "ghost" for i in store.list_active(workspace_id=DEFAULT_WORKSPACE_ID))
 
     return build, write, visible
 
@@ -200,8 +200,11 @@ def test_f04_successful_persist_is_still_visible_and_survives_reload(tmp_path: P
     store = PersonalContextStore(persist=True, persist_dir=d)
     store.create(category="preference", title="kept", content="this one succeeds")
 
-    assert any(i.title == "kept" for i in store.list_active())
-    assert any(i.title == "kept" for i in PersonalContextStore(persist=True, persist_dir=d).list_active())
+    assert any(i.title == "kept" for i in store.list_active(workspace_id=DEFAULT_WORKSPACE_ID))
+    assert any(
+        i.title == "kept"
+        for i in PersonalContextStore(persist=True, persist_dir=d).list_active(workspace_id=DEFAULT_WORKSPACE_ID)
+    )
 
 
 def _spy_on_every_provider(router: ModelRouter) -> list[str]:

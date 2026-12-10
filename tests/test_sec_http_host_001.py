@@ -116,7 +116,10 @@ def test_bad_host_post_is_refused_before_body_is_read(server, wire) -> None:
            b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body)
     conns = _tcp(port, raw, wire, hold=0.5)
     assert _dispatches(conns) == [] and _codes(conns) == [421]
-    assert not any(getattr(i, "title", None) == "HOST001" for i in core.personal_context.list_active())
+    assert not any(
+        getattr(i, "title", None) == "HOST001"
+        for i in core.personal_context.list_active(workspace_id=core.workspace_id)
+    )
 
 
 @pytest.mark.parametrize(

@@ -12,6 +12,7 @@ from sai.runtime.events import RuntimeEventType
 from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import (
     DEFAULT_CHAR_BUDGET,
+    DEFAULT_WORKSPACE_ID,
     PersonalContextItem,
     PersonalContextStore,
     select_relevant_context,
@@ -43,7 +44,7 @@ def test_list_active(tmp_path: Path):
     store = PersonalContextStore(persist=True, persist_dir=tmp_path)
     store.create(category="GOAL", title="Goal 1", content="Ship MVP.")
     store.create(category="GOAL", title="Goal 2", content="Keep tests green.")
-    active = store.list_active()
+    active = store.list_active(workspace_id=DEFAULT_WORKSPACE_ID)
     assert len(active) == 2
 
 
@@ -74,9 +75,9 @@ def test_supersede_preserves_history(tmp_path: Path):
 def test_deactivate_removes_from_active(tmp_path: Path):
     store = PersonalContextStore(persist=True, persist_dir=tmp_path)
     item = store.create(category="PROJECT", title="p", content="x")
-    assert len(store.list_active()) == 1
+    assert len(store.list_active(workspace_id=DEFAULT_WORKSPACE_ID)) == 1
     store.deactivate(item.id)
-    assert len(store.list_active()) == 0
+    assert len(store.list_active(workspace_id=DEFAULT_WORKSPACE_ID)) == 0
     assert store.get(item.id).status == "archived"
 
 
@@ -93,7 +94,7 @@ def test_inferred_origin_accepted_but_never_auto_created(tmp_path: Path):
 
     core = SaiCore(prefer_mock=True, development_mode=True, personal_context=store)
     core.handle(SaiRequest(input="hello"))
-    assert [i.id for i in core.personal_context.list_active()] == [item.id]
+    assert [i.id for i in core.personal_context.list_active(workspace_id=core.workspace_id)] == [item.id]
 
 
 def test_malformed_line_skipped_safely(tmp_path: Path):
@@ -104,7 +105,7 @@ def test_malformed_line_skipped_safely(tmp_path: Path):
         f.write(json.dumps({"id": "ctx_missing_fields"}) + "\n")
 
     reloaded = PersonalContextStore(persist=True, persist_dir=tmp_path)
-    assert len(reloaded.list_active()) == 1
+    assert len(reloaded.list_active(workspace_id=DEFAULT_WORKSPACE_ID)) == 1
     assert reloaded.stats()["skipped_lines"] >= 2
 
 
@@ -290,7 +291,7 @@ def test_conversation_session_remains_separate(tmp_path: Path):
     )
     core.handle(SaiRequest(input="hello"))
     assert core.session.turn_count() > 0
-    assert core.personal_context.list_active() == []
+    assert core.personal_context.list_active(workspace_id=core.workspace_id) == []
 
 
 def test_memory_store_remains_separate(tmp_path: Path):
@@ -303,7 +304,7 @@ def test_memory_store_remains_separate(tmp_path: Path):
     core.personal_context.create(category="GOAL", title="g", content="x")
     core.handle(SaiRequest(input="hello"))
     assert core.memory.count() == 0
-    assert len(core.personal_context.list_active()) == 1
+    assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == 1
 
 
 # SAI-321: a row persisted before confidence was removed still loads, and the

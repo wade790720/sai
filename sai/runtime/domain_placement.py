@@ -306,11 +306,9 @@ class DomainPlacementStore:
             formation_reason=observation.reason or placement.formation_reason,
         )
 
-    def list_all(self, *, workspace_id: Optional[str] = None, limit: int = 2000) -> list[DomainPlacement]:
+    def list_all(self, *, workspace_id: str, limit: int = 2000) -> list[DomainPlacement]:
         with self._lock:
-            items = list(self._current.values())
-        if workspace_id:
-            items = [p for p in items if p.workspace_id == workspace_id]
+            items = [p for p in self._current.values() if p.workspace_id == workspace_id]
         items.sort(key=lambda p: p.updated_at, reverse=True)
         return items[:limit]
 

@@ -34,7 +34,7 @@ from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.lexical_bridge import tokenize
 from sai.text_fold import fold_script
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
-from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 
 SCOPE = "workspace.cjk"
 
@@ -115,7 +115,9 @@ def test_d_chinese_personal_context_is_selected(tmp_path: Path) -> None:
                  content="我偏好現金流穩定的標的，不碰高波動的投機性資產。")
     store.create(category="goal", title="今年目標", content="完成 Sai 的知識匯入流程。")
 
-    picked = select_relevant_context(store.list_active(), request_text="我的投資風格是什麼？")
+    picked = select_relevant_context(
+        store.list_active(workspace_id=DEFAULT_WORKSPACE_ID), request_text="我的投資風格是什麼？"
+    )
     assert any("現金流" in i.content for i in picked), (
         f"Chinese personal context not selected: {[i.title for i in picked]}")
 

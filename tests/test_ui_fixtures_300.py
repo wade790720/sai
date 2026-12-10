@@ -51,19 +51,26 @@ def _counts(root: Path, monkeypatch) -> dict:
         threads = _get(base, "/v1/conversations?limit=500")
         full = _get(base, "/v1/world/graph")["graph"]
         graph, kinds = full["metadata"], [n.get("kind") for n in full["knowledge_nodes"]]
-        return {"domains": len(tree["groups"]) - 1, "sources": sources["count"], "threads": threads["count"],
-                "context": len(core.personal_context.list_active(limit=500)),
-                "candidates": sum(i.lifecycle == "CANDIDATE" for i in core.personal_context.list_active(limit=500)),
-                "world_domains": graph["domain_count"],
-                "placements": graph["placement_count"],
-                "concepts": kinds.count("CONCEPT"),
-                "relations": kinds.count("RELATION"),
-                "refined": sum(1 for s in sources["sources"] if s.get("refined")),
-                "links": len(_get(base, "/v1/world/links")["links"]),
-                "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"]),
-                "claims": _get(base, "/v1/claims?scope=library&status=all")["count"],
-                "disputed": _get(base, "/v1/claims?scope=library&review=disputed")["count"],
-                "unplaced": tree["groups"][-1]["count"]}
+        return {
+            "domains": len(tree["groups"]) - 1,
+            "sources": sources["count"],
+            "threads": threads["count"],
+            "context": len(core.personal_context.list_active(workspace_id=core.workspace_id, limit=500)),
+            "candidates": sum(
+                i.lifecycle == "CANDIDATE"
+                for i in core.personal_context.list_active(workspace_id=core.workspace_id, limit=500)
+            ),
+            "world_domains": graph["domain_count"],
+            "placements": graph["placement_count"],
+            "concepts": kinds.count("CONCEPT"),
+            "relations": kinds.count("RELATION"),
+            "refined": sum(1 for s in sources["sources"] if s.get("refined")),
+            "links": len(_get(base, "/v1/world/links")["links"]),
+            "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"]),
+            "claims": _get(base, "/v1/claims?scope=library&status=all")["count"],
+            "disputed": _get(base, "/v1/claims?scope=library&review=disputed")["count"],
+            "unplaced": tree["groups"][-1]["count"],
+        }
     finally:
         httpd.shutdown()
         httpd.server_close()

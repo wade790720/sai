@@ -480,7 +480,7 @@ def test_a10_confirm_during_reset_cannot_resurrect_a_removed_item(stores, reset_
     reset_service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     racer[0].join(timeout=5)
     assert not racer[0].is_alive()
-    assert pc.get(target) is None and target not in {i.id for i in pc.list_active()}
+    assert pc.get(target) is None and target not in {i.id for i in pc.list_active(workspace_id=WORKSPACE)}
     assert target not in {r.get("id") for r in pc.raw_rows()}
 
 
@@ -500,7 +500,7 @@ def test_a10_failed_reset_or_restore_leaves_memory_equal_to_disk(stores, reset_s
 
     def memory_matches_disk() -> bool:
         on_disk = {r["id"] for r in pc.raw_rows()}
-        return {i.id for i in pc.list_active()} <= on_disk
+        return {i.id for i in pc.list_active(workspace_id=WORKSPACE)} <= on_disk
 
     monkeypatch.setattr(world_reset_module, "_atomic_replace", fail_second)
     with pytest.raises(WorldResetError):
