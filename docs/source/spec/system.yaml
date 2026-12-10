@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.63"
+  version: "0.64"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-11 (SAI-592, ADR-131 and ADR-102 amended): version 0.64. Chat
+    images follow the provider order Settings shows, like text chat: one
+    route per provider with an image model, the GPT subscription first by
+    default, and a changed order wins. The hand-ordered vision.routes list
+    is gone. Each route is still ticked on its own. model_chain and
+    provider_control now say every task follows the Settings order.
     2026-12-10 (SAI-586, ADR-131): version 0.63. Chat images go to the GPT
     subscription first, then Groq qwen/qwen3.8-27b, then qwen3-vl-plus, with
     fallback on. The composer asks for each route on its own, and an unticked

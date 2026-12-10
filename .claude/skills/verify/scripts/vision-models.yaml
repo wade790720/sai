@@ -1,12 +1,14 @@
-# launch.mjs copies this into the run's SAI_ROOT (ui/e2e/serve.mjs, E2E_MODELS_CONFIG): a vision route and a
-# fallback on the fake model, so the chat-image journey can attach an image and see one approval per route.
-# Everything else keeps the built-in defaults.
+# launch.mjs copies this into the run's SAI_ROOT (ui/e2e/serve.mjs, E2E_MODELS_CONFIG). Two providers read images, both
+# on the fake model (launch.mjs points GROQ_BASE_URL at it), so the chat-image journey sees one approval per route in
+# the order Settings shows. Groq has no key until the journey saves a fake one. Everything else keeps the built-in defaults.
 providers:
   local_openai_compatible:
-    vision_models: ["qwen2.5:7b", "qwen2.5:7b-backup"]
+    vision_models: ["qwen2.5:7b"]
+  groq:
+    type: openai_compatible
+    enabled: true
+    vision_models: ["qwen/qwen3.8-27b"]
+    api_key_env: "GROQ_API_KEY"
 vision:
   enabled: true
   allow_fallback: true
-  routes:
-    - {provider: local_openai_compatible, model: "qwen2.5:7b"}
-    - {provider: local_openai_compatible, model: "qwen2.5:7b-backup"}

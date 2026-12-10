@@ -175,20 +175,15 @@ providers:
     api_key_env: "OPENAI_API_KEY"
     timeout_seconds: 60
 
-# RUNTIME-CHAT-003C, who may see an attached image. Routes are tried in order;
-# the image goes to each route's egress host, shown on the attachment receipt
-# before sending, and the person approves every route per message (ADR-049),
-# so a fallback never reaches another company unapproved. Only models listed
-# under the provider's vision_models are eligible. SAI-586: the GPT
-# subscription first (model "" follows the subscription's model; every model
-# `codex debug models` lists takes images), Groq as backup.
+# RUNTIME-CHAT-003C, who may see an attached image. Every provider with
+# vision_models is a route, with the first model listed, in the order Settings
+# shows (the same order text chat uses). The image goes to each route's egress
+# host, shown on the attachment receipt before sending, and the person
+# approves every route per message (ADR-049), so a fallback never reaches
+# another company unapproved.
 vision:
   enabled: true
   allow_fallback: true
-  routes:
-    - {provider: codex_subscription, model: ""}
-    - {provider: groq, model: qwen/qwen3.8-27b}
-    - {provider: qwen, model: qwen3-vl-plus}
   max_side_px: 1600
   max_pixels: 2400000
   max_payload_bytes: 3500000

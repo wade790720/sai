@@ -11,10 +11,10 @@
     "With no saved order and a subscription or free-quota provider first, a used-up plan or quota ends the turn in an error when no other free or local provider can answer; it does not bill a pay-per-use API",
     "With two pay-per-use keys, one does not back the other up unless the Owner turns the switch on",
     "A provider with several keys has that many times the free quota before the chain moves to the next model",
-    "nvidia and cerebras are free-tier providers on the OpenAI-compatible adapter; they are allowed when privacy is balanced or any, never for a local-only request. They are in the Library's routing list after qwen, so a Library consent or grant may name them, and documents can then go to them. NVIDIA's terms limit its service to evaluation; the Owner accepted this for personal use",
+    "nvidia and cerebras are free-tier providers on the OpenAI-compatible adapter; they are allowed when privacy is balanced or any, never for a local-only request. They are in the Library's routing list, so a Library consent or grant may name them, and documents can then go to them. NVIDIA's terms limit its service to evaluation; the Owner accepted this for personal use",
     "Providers that the Settings list does not show (hermes, cloud_openai_compatible; both off in config) count as pay per use",
     "The models of each provider are listed in config/models.yaml, not in this ADR",
-    "Image routes have their own rule (ADR-048) and do not use this chain",
+    "Image routes follow the order of point (1), one route per provider with an image model, and each route needs the person's approval for that message (ADR-049, ADR-131). They do not use the models inside a provider (point 10)",
     "The quota baseline of ADR-077 point 3 is gone: QUOTA-BASELINE-REMOVE-001 deleted its code on 2026-11-06. A model leaves the chain only when the provider refuses it or while it rests; a used-up quota rests the model for 30 minutes. Quota entries in an older providers.json are ignored and kept",
     "No spending cap and no separate chain for each kind of task"
   ],
@@ -77,6 +77,11 @@
       "on": "2026-12-08",
       "by": "SAI-513",
       "change": "The Domain report is deleted (the Owner cancelled SAI-279 on 2026-12-08). Its sentences about the report are removed; the rules for a Library job and growth are unchanged."
+    },
+    {
+      "on": "2026-12-11",
+      "by": "SAI-592 (Owner 2026-12-11)",
+      "change": "Two consequences. nvidia and cerebras are no longer described as after qwen: since SAI-584 qwen is last in the Library list. Image routes now follow the order of point (1) (ADR-131 amended); they used to have a fixed order of their own."
     }
   ]
 }

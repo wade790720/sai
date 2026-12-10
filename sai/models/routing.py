@@ -1073,24 +1073,24 @@ class ModelRouter:
         return bool(p is not None and getattr(p, "supports_images", False) and model in self.vision_models(provider))
 
     def vision_routes(self) -> list[dict[str, Any]]:
-        """The declared vision routes, in order, each with whether it may be
-        used now and the host an image would be sent to. Fallback routes are
-        listed only when the config explicitly allows them (a fallback sends
-        the person's image to a second company)."""
+        """One route per provider with an image model (its first vision_models
+        entry), in Settings order, with whether it may be used now and the host
+        the image goes to. Fallbacks only when the config allows them: a
+        fallback sends the person's image to a second company."""
         from urllib.parse import urlsplit
 
         cfg = self.config.get("vision") or {}
         if not cfg.get("enabled", False):
             return []
-        routes = list(cfg.get("routes") or [])
+        names = self._owner_sorted([n for n in self.providers if self.vision_models(n)])
         if not cfg.get("allow_fallback", False):
-            routes = routes[:1]
+            names = names[:1]
         out: list[dict[str, Any]] = []
-        for r in routes:
-            name, model = str(r.get("provider") or ""), str(r.get("model") or "")
-            p = self.providers.get(name)
+        for name in names:
+            model = str(self.vision_models(name)[0] or "")
+            p = self.providers[name]
             reason: Optional[str] = None
-            if p is None or (hasattr(p, "configured") and not p.configured()):
+            if hasattr(p, "configured") and not p.configured():
                 reason = ProviderErrorCode.NOT_CONFIGURED.value
             elif not self.can_see(name, model):
                 reason = ProviderErrorCode.VISION_UNSUPPORTED.value
@@ -1098,7 +1098,7 @@ class ModelRouter:
                 reason = "DISABLED"
             elif self.health.cooling(name, model):
                 reason = "COOLING_DOWN"
-            host = urlsplit(str(getattr(p, "base_url", "") or "")).hostname if p is not None else None
+            host = urlsplit(str(getattr(p, "base_url", "") or "")).hostname
             out.append({"provider": name, "model": model, "egress_host": host, "eligible": reason is None,
                         "reason": reason})
         return out

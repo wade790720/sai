@@ -8,7 +8,7 @@ The user asks Sai something, sees the question and Sai's answer in a thread, and
 - `chat-ask-thread`: ask a follow-up in an open thread.
 - `chat-new`: start an empty thread with `新對話` in the 對話 list.
 - `chat-list`: the new thread appears at the top of the list under 今天.
-- `chat-image`: attach an image in a new thread, tick routes and see the notice name only the ticked ones, and get an answer that quotes the image's text.
+- `chat-image`: attach an image and see its routes in the Settings order, move 本機模型 to the top in 設定 and see the routes follow, tick routes and see the notice name only the ticked ones, and get an answer that quotes the image's text.
 
 ## How to get to it (user POV)
 
@@ -26,11 +26,11 @@ Preconditions: baseline, scenario `1m` (40 seeded threads).
 - **Stored.** `api('/v1/conversations?limit=500')` count grows by one; the thread whose title starts with `q` has both texts in `api('/v1/conversations/<id>/messages')`.
 - **Proof.** `node .claude/skills/verify/scripts/drive.mjs chat` does all of the above and prints `PASS chat`.
 
-- **Image.** In 對話, `新對話`, then the composer's `加入檔案和工具` menu (`data-testid="composer-plus"`), menu item `新增檔案或相片`, and a PNG through the file chooser. The group `附件會送到哪裡` has one checkbox per route and names only the ticked ones: with only the fallback `同意送到 local_openai_compatible · qwen2.5:7b-backup（127.0.0.1）` checked it says `會送到 local_openai_compatible · qwen2.5:7b-backup（127.0.0.1）`; then check `同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）`, uncheck the fallback, ask `圖上寫什麼`, press `送出`. For an image, the fake model returns the vision JSON with `MOCK 圖上文字：總額 NT$ 1,280`, and a chat prompt that carries that text gets a reply quoting it and citing its `[S#]`. The thread shows `由 local_openai_compatible · qwen2.5:7b 辨識`, the reply and the mark `來源 1：<file> · 模型文字辨識`; the stored messages hold the text. `drive.mjs chat-image` does this.
+- **Image.** In 對話, `新對話`, then the composer's `加入檔案和工具` menu (`data-testid="composer-plus"`), menu item `新增檔案或相片`, and a PNG through the file chooser. The journey first saves a fake Groq key and the built-in order. The group `附件會送到哪裡` has one checkbox per route, in the order 設定 shows: `同意送到 groq · qwen/qwen3.8-27b（127.0.0.1）`, then `同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）`. In 設定, `編輯 本機模型` and `上移` until it is first; a new attachment then lists the local route first. The notice names only the ticked routes: with only the Groq fallback checked it says `會送到 groq · qwen/qwen3.8-27b（127.0.0.1）`; then check the local route, uncheck the fallback, ask `圖上寫什麼`, press `送出`. For an image, the fake model returns the vision JSON with `MOCK 圖上文字：總額 NT$ 1,280`, and a chat prompt that carries that text gets a reply quoting it and citing its `[S#]`. The thread shows `由 local_openai_compatible · qwen2.5:7b 辨識`, the reply and the mark `來源 1：<file> · 模型文字辨識`; the stored messages hold the text. `drive.mjs chat-image` does this.
 
 ## Gotchas
 
 - `?limit=` defaults to 50; with larger scenarios the new thread may not be in a short list. The script asks for 500.
 - The answer shows 背景工作尚未完成… for a moment after the reply; wait for the reply text, not for that line to go away.
-- The vision route exists only because launch copies `scripts/vision-models.yaml` (a route and a fallback, both on the fake model) into the run's `config/`; the e2e suite does not, so its runtime has no vision route.
+- The vision route exists only because launch copies `scripts/vision-models.yaml` (local and Groq read images; launch points `GROQ_BASE_URL` at the fake model; the journey removes the Groq key at the end) into the run's `config/`; the e2e suite does not, so its runtime has no vision route.
 - `chat-ask-thread` and `chat-new` have no journey in `drive.mjs` yet; drive them by hand from this file and add one when they matter.

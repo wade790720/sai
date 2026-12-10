@@ -97,11 +97,12 @@ def use_vision(core: Any, *providers: FakeVision, allow_fallback: bool = False) 
     """Point the core's vision routes at fake providers only."""
     cfg = copy.deepcopy(core.router.config)
     cfg.setdefault("providers", {})
+    for other in cfg["providers"].values():
+        other.pop("vision_models", None)
     for p in providers:
         core.router.providers[p.name] = p
         cfg["providers"][p.name] = {"type": "fake", "enabled": True, "vision_models": [p.model]}
-    cfg["vision"] = {"enabled": True, "allow_fallback": allow_fallback,
-                     "routes": [{"provider": p.name, "model": p.model} for p in providers]}
+    cfg["vision"] = {"enabled": True, "allow_fallback": allow_fallback}
     core.router.config = cfg
     if core.attachments.vision is None:
         from sai.attachments.vision import VisionExtractor

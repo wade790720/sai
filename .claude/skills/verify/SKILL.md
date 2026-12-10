@@ -35,7 +35,7 @@ PowerShell: `$env:VERIFY_RUN_ID='my-check'; node .claude/skills/verify/scripts/l
 | `VERIFY_SCENARIO` | `1m` | `empty`, `1m`, `3m`, `3y`, `10y` (see `scripts/ui_fixtures.py`) |
 | `VERIFY_PORT_BASE` | `18850` | UI = base, runtime = base+1, fake model = base+2 |
 
-What it does: refuses Owner ports and busy ports, puts `scripts/vision-models.yaml` (a vision route and a fallback, both on the fake model) in the run's `config/`, makes `%TEMP%\sai-verify-<id>\` (`root\` = `SAI_ROOT`, `vite-cache\`, `serve.log`, `run.json`), starts `node ui/e2e/serve.mjs` detached, writes `artifacts/.current`.
+What it does: refuses Owner ports and busy ports, puts `scripts/vision-models.yaml` (two providers that read images, local and Groq, both on the fake model) in the run's `config/`, makes `%TEMP%\sai-verify-<id>\` (`root\` = `SAI_ROOT`, `vite-cache\`, `serve.log`, `run.json`), starts `node ui/e2e/serve.mjs` detached, writes `artifacts/.current`.
 
 Ready means usable, and launch waits for all of it: `GET /v1/status` is `ok`, `GET /v1/library` lists the scenario's sources (skipped for `empty`), and the UI port serves the page. Then it prints `READY ...` and exits 0. A start takes 30 to 45 seconds, or about 3 minutes when vite and Python caches are cold (docs bundle, fixtures, runtime boot). On failure it prints the tail of `serve.log`; run cleanup before retrying.
 

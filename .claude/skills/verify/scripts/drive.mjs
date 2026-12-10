@@ -62,21 +62,56 @@ const JOURNEYS = {
     if (!mine || !text.includes(question) || !text.includes(MOCK_REPLY)) throw new Error(`thread not stored (before ${before}, after ${after.count})`)
   },
 
-  async 'chat-image'({ page, side, goto, proof, api, meta }) {
-    await goto()
-    await side.getByRole('button', { name: /^對話/ }).click()
-    await page.getByRole('button', { name: '新對話' }).first().click()
-    const name = `verify-image-${Date.now()}.png`
-    const chooser = page.waitForEvent('filechooser')
-    await page.getByTestId('composer-plus').click()
-    await page.getByRole('menuitem', { name: '新增檔案或相片' }).click()
-    await (await chooser).setFiles({ name, mimeType: 'image/png', buffer: PNG_8PX })
+  async 'chat-image'({ page, side, goto, proof, api, meta, run }) {
+    const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
+    const GROQ = '同意送到 groq · qwen/qwen3.8-27b（127.0.0.1）'
     const notice = page.getByRole('group', { name: '附件會送到哪裡' })
-    const primary = notice.getByRole('checkbox', { name: '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）' })
-    const backup = notice.getByRole('checkbox', { name: '同意送到 local_openai_compatible · qwen2.5:7b-backup（127.0.0.1）' })
-    await expect(backup).toBeVisible({ timeout: 30_000 })
+    const attach = async () => {
+      await side.getByRole('button', { name: /^對話/ }).click()
+      await page.getByRole('button', { name: '新對話' }).first().click()
+      // The draft keeps an earlier chip, and the notice shows that chip's routes.
+      const remove = page.getByRole('button', { name: /^移除 verify-image-/ })
+      for (let n = await remove.count(); n > 0; n--) {
+        await remove.first().click()
+        await expect(remove).toHaveCount(n - 1, { timeout: 10_000 })
+      }
+      const chooser = page.waitForEvent('filechooser')
+      await page.getByTestId('composer-plus').click()
+      await page.getByRole('menuitem', { name: '新增檔案或相片' }).click()
+      await (await chooser).setFiles({ name: `verify-image-${Date.now()}.png`, mimeType: 'image/png', buffer: PNG_8PX })
+      await expect(notice.getByRole('checkbox')).toHaveCount(2, { timeout: 30_000 })
+      return notice.getByRole('checkbox').evaluateAll((boxes) => boxes.map((b) => b.getAttribute('aria-label') ?? b.closest('label')?.textContent?.trim()))
+    }
+    await goto()
+    const post = (p, body) => page.evaluate(async ([url, b]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status, [`http://127.0.0.1:${run.ports.api}${p}`, body])
+    if (await post('/v1/providers/keys', { GROQ_API_KEY: 'verify-fake-groq-key' }) !== 200) throw new Error('saving the fake Groq key failed')
+    // provider_keys._ORDER for this run's providers, so a rerun starts where a fresh run does.
+    const builtIn = () => post('/v1/providers/chain', { order: ['groq', 'anthropic', 'openai', 'local_openai_compatible'], fallback: {} })
+    if (await builtIn() !== 200) throw new Error('resetting the order failed')
+    const before = await attach()
+    if (before[0] !== GROQ || before[1] !== LOCAL) throw new Error(`built-in order: expected Groq then local, got ${before.join(' | ')}`)
+    await proof('default-order')
+
+    await side.getByRole('button', { name: '設定' }).click()
+    await page.getByRole('button', { name: '編輯 本機模型' }).click()
+    const drawer = page.getByRole('dialog', { name: '本機模型' })
+    const up = drawer.getByRole('button', { name: '上移' })
+    const place = async () => Number((await drawer.getByText(/^模型鏈順序 \d+\//).textContent()).match(/(\d+)\//)[1])
+    for (let at = await place(); at > 1; at--) {
+      const [savedOrder] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/v1/providers/chain') && r.request().method() === 'POST'), up.click()])
+      if (savedOrder.status() !== 200) throw new Error('上移 did not save the order')
+      await expect(drawer.getByText(`模型鏈順序 ${at - 1}/`, { exact: false })).toBeVisible()
+    }
+    await drawer.getByRole('button', { name: '關閉' }).click()
+    await expect(page.locator('.sai-chain__row').first()).toHaveAttribute('data-id', 'local_openai_compatible')
+    await proof('settings-local-first')
+
+    const after = await attach()
+    if (after[0] !== LOCAL || after[1] !== GROQ) throw new Error(`after moving 本機模型 up: expected local then Groq, got ${after.join(' | ')}`)
+    const primary = notice.getByRole('checkbox', { name: LOCAL })
+    const backup = notice.getByRole('checkbox', { name: GROQ })
     await backup.check()
-    await expect(notice.getByText('會送到 local_openai_compatible · qwen2.5:7b-backup（127.0.0.1） 做', { exact: false })).toBeVisible()
+    await expect(notice.getByText('會送到 groq · qwen/qwen3.8-27b（127.0.0.1） 做', { exact: false })).toBeVisible()
     await expect(notice.getByText(/會送到 local_openai_compatible · qwen2\.5:7b（/)).toHaveCount(0)
     await proof('fallback-only')
     await primary.check()
@@ -93,7 +128,9 @@ const JOURNEYS = {
     const threads = (await api('/v1/conversations?limit=500')).body.threads
     const mine = threads.find((t) => t.title?.startsWith('圖上寫什麼'))
     const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
-    meta({ file: name, thread_id: mine?.id ?? null })
+    meta({ routes_before: before, routes_after: after, thread_id: mine?.id ?? null })
+    // settings-keys runs later in the same runtime and counts the keyed providers.
+    if (await post('/v1/providers/keys', { remove: ['groq'] }) !== 200 || await builtIn() !== 200) throw new Error('could not remove the fake Groq key')
     if (!text.includes(MOCK_IMAGE_TEXT)) throw new Error('the stored answer does not quote the image text')
   },
 
