@@ -9,8 +9,8 @@ provider_control:
     added_codes: [QUOTA_EXHAUSTED, BILLING_REQUIRED, INVALID_REQUEST]
     display_categories: "schema.error_category maps INVALID_MODEL->MODEL_UNAVAILABLE, NETWORK/TIMEOUT->NETWORK_ERROR, PROVIDER_ERROR->PROVIDER_UNAVAILABLE"
   attempt_chain:
-    outcomes: [SUCCESS, FAILED, SKIPPED_COOLDOWN, SKIPPED_UNAVAILABLE, SKIPPED_DISABLED, SKIPPED_DEADLINE]
-    root_cause: "first FAILED or SKIPPED_COOLDOWN hop; an unconfigured provider is a root cause only when it was the preferred one"
+    outcomes: [SUCCESS, FAILED, SKIPPED_COOLDOWN, SKIPPED_REFUSED, SKIPPED_UNAVAILABLE, SKIPPED_DISABLED, SKIPPED_DEADLINE]
+    root_cause: "first FAILED, SKIPPED_COOLDOWN or SKIPPED_REFUSED hop (SKIPPED_REFUSED: lasting_refusal); an unconfigured provider is a root cause only when it was the preferred one"
   cooldown:
     module: sai/models/route_health.py
     persistence: "memory for tests/throwaway routers; the live runtime persists to data/settings/route_health.json (RUNTIME-SETTINGS-MODELS-002)"
@@ -18,7 +18,14 @@ provider_control:
     transient: "exponential from 15-20s, capped 2-5 min; Retry-After wins for RATE_LIMITED"
     timeout: "TIMEOUT cools the model a flat timeout_cooldown_seconds (config/models.yaml, default 300; RUNTIME-CHAT-LATENCY-001). A timeout costs a whole call timeout, and the old 15 s cooldown had expired before the next call of the same turn. A call that a deadline cut short and that then timed out records no cooldown. A passing failure of the library_reorg_names call records none either (SPEC library_reorg.naming). A library_refine call records none for the first passing failure in a row of its run, nor for a lost resend after an answer; a rate limit with Retry-After is always recorded (SPEC refined_documents.lost_calls)."
     deadline: "generate_request(deadline_s) bounds the whole chain: each call's timeout is shortened to what is left, and when nothing is left the chain stops with error_code TIMEOUT, metadata deadline_exceeded, and a SKIPPED_DEADLINE hop. A chat answer uses chat_deadline_seconds (default 180, the Codex call timeout, so no single call gets less time than before); the Librarian uses librarian_deadline_seconds (default 20)."
-    cleared_by: [Test on that route, a settings change to that route, runtime restart]
+    cleared_by: [Test on that route, a settings change to that route, a key save for that provider, runtime restart]
+  lasting_refusal:
+    source_task: SAI-582 (ADR-130)
+    rule: "A route whose last failure is QUOTA_EXHAUSTED, BILLING_REQUIRED, AUTH_FAILED or INVALID_MODEL, with no answer since, stays refused after its cooldown (RouteHealth.refusal, ModelRouter.route_refusal). A call that allows a fallback (a chat turn) skips it with no call and records a SKIPPED_REFUSED hop. A call without fallback (automatic growth, a pinned call) checks only the cooldown. Library walks and active_answer_route read route_refusal, as before."
+    key_level: "AUTH_FAILED or BILLING_REQUIRED with HTTP 401, or with a native code naming the key or the account (invalid_api_key, InvalidApiKey, Arrearage, billing; errors.refuses_the_key), marks the provider: every model of it is refused until any of its models answers. A bare 403 refuses that one model: DashScope answers 403 AccessDenied for a model the account has not activated. An answer from another model lifts the mark, not the cooldown of the model that failed."
+    cleared_by: [an answer from that route (a chat call, 測試連線, the model check), for a provider mark an answer from any model of that provider, a key save for that provider (POST /v1/providers/keys; its routes read UNVERIFIED until the next call or check), saving that model without a test (UNVERIFIED; ends that model's refusal, and when that model recorded the provider mark, the mark too)]
+    not_lasting: "codex_subscription only cools down: its usage limit resets on its own, and a login check can fail for a moment (CHECK_FAILED is AUTH_FAILED). Owner, 2026-12-10."
+    disclosure: "predicted_answer_route (the provider and model chat tries first) and the Settings chain row in use (chain_next, in_use) read route_refusal, the predicate chat uses."
   model_check:
     source_task: MODEL-STATUS-LIVE-001 (ADR-101; replaces MODEL-STARTUP-CHECK-001's current-model-only check)
     module: sai/models/model_sweep.py (ModelSweep; the runtime keeps one per router)

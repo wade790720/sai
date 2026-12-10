@@ -3433,21 +3433,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             try:
                 removed = remove_keys(remove)
-                result = save_keys({str(k): str(v) for k, v in data.items() if v is not None and k != "remove"})
+                updates = {str(k): str(v) for k, v in data.items() if v is not None and k != "remove"}
+                result = save_keys(updates, core.router.health)
                 result["removed"] = removed
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             reset_core()
             refreshed = get_core().safe_status()
-            self._json(
-                200,
-                {
-                    **result,
-                    "runtime_reloaded": True,
-                    "prefer_mock": refreshed.get("prefer_mock"),
-                },
-            )
+            self._json(200, {**result, "runtime_reloaded": True, "prefer_mock": refreshed.get("prefer_mock")})
             return
 
         self._json(404, {"ok": False, "error": "not_found"})

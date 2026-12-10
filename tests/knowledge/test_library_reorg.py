@@ -761,7 +761,7 @@ def test_a_provider_that_needs_payment_is_not_the_engine_in_use(tmp_path, monkey
     router = _router_with(monkeypatch)
     router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     _fail(router, "anthropic", "BILLING_REQUIRED")
-    assert router.predicted_answer_route()["provider"] == "anthropic"
+    assert router.predicted_answer_route()["provider"] == "openai"
     assert router.active_answer_route()["provider"] == "openai"
     assert LibraryReorg(library, router=router).preview()["provider"] == "openai"
 

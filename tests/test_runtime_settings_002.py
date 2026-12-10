@@ -389,7 +389,9 @@ def test_check_route_reports_expiry_reason_and_tokens(monkeypatch):
 
 
 def test_settings_change_clears_cooldown(monkeypatch):
-    ant, ant_calls = _counting(anthropic_no_credit)
+    # A passing failure. A lasting refusal such as no credit waits for a call that answers.
+    overloaded = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+    ant, ant_calls = _counting(lambda _: httpx.Response(529, json=overloaded))
     router = _router(monkeypatch, anthropic=ant, qwen_model="qwen-plus-latest")
     router.generate("one")
     assert router.health.cooling("anthropic", "claude-sonnet-5")

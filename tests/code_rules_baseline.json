@@ -8,7 +8,7 @@
   "mypy:arg-type sai/knowledge/ingestion/collection.py": 1,
   "mypy:arg-type sai/knowledge/library_jobs.py": 2,
   "mypy:arg-type sai/models/provider_chain.py": 4,
-  "mypy:arg-type sai/models/routing.py": 8,
+  "mypy:arg-type sai/models/routing.py": 7,
   "mypy:arg-type sai/runtime/context.py": 1,
   "mypy:arg-type sai/runtime/core.py": 4,
   "mypy:arg-type sai/runtime/discovery.py": 1,

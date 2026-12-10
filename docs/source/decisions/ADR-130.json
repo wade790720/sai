@@ -1,0 +1,32 @@
+{
+  "id": "ADR-130",
+  "title": "Chat skips a model with a lasting refusal",
+  "status": "accepted",
+  "date": "2026-12-10",
+  "spec_version": "0.61",
+  "area": "models",
+  "context": "SAI-582. The Qwen free quota ends on 2026-12-14. After that, every 30 minutes one chat turn called all 14 qwen models again, because a used-up quota only cooled a model for 30 minutes. A refused key cost one more qwen call every turn, and an account in arrears was asked once per model. The Owner approved the change of SPEC on 2026-12-10 (「582 同意改 SPEC」) and kept the ChatGPT subscription on the cooldown only.",
+  "decision": "(1) A route whose last failure is QUOTA_EXHAUSTED, BILLING_REQUIRED, AUTH_FAILED or INVALID_MODEL, with no answer since, keeps that refusal after its cooldown ends. A call that allows a fallback (a chat turn) skips it with no call and records the hop as SKIPPED_REFUSED. A call without fallback (automatic growth, a pinned call) checks only the cooldown, so its owner decides when a used-up quota is worth a try. (2) AUTH_FAILED or BILLING_REQUIRED with HTTP 401, or with a native code that names the key or the account (invalid_api_key, InvalidApiKey, Arrearage, billing), refuses every model of the provider until any of its models answers. A bare 403 refuses that one model, because DashScope answers 403 for a model the account has not activated. An answer from another model lifts this mark, not the cooldown of the model that failed. (3) A refusal ends with an answer from that route: a chat call, 測試連線 or the model check (ADR-101), which still checks refused models. A key saved for the provider ends every refusal of that provider, and its routes read UNVERIFIED until the next call or check. Saving a model without a test ends that model's refusal, and the provider mark when that model recorded it. (4) The ChatGPT subscription (codex_subscription) is never refused for good: its usage limit resets on its own, and a login check can fail for a moment. It cools down as before (Owner, 2026-12-10). (5) The route disclosed before a turn (predicted_answer_route) and the model Settings shows in use read the same rule as the chat turn.",
+  "consequences": [
+    "SPEC 0.61: model_chain.no_baseline and model_chain.routing; provider_control.attempt_chain (SKIPPED_REFUSED), provider_control.cooldown.cleared_by (a key save), provider_control.lasting_refusal",
+    "After the Qwen quota ends a chat turn makes no qwen call until a qwen model answers again, instead of 14 calls every 30 minutes",
+    "A daily quota that resets on its own is not tried by chat until 測試連線, the model check when Sai opens, a key save or automatic growth gets an answer from it",
+    "The attempt list of a chat turn holds one SKIPPED_REFUSED row for each refused model"
+  ],
+  "checked_against": [
+    "ADR-048",
+    "ADR-085",
+    "ADR-087",
+    "ADR-097",
+    "ADR-101",
+    "ADR-102",
+    "ADR-122",
+    "ADR-129"
+  ],
+  "replaces": [
+    "ADR-077, amendment of 2026-11-06 (QUOTA-BASELINE-REMOVE-001), the sentence 「A model leaves the chain only when the provider refuses it or while it cools down; QUOTA_EXHAUSTED cools down 30 minutes.」, carried into ADR-102 as the consequence 「A model leaves the chain only when the provider refuses it or while it rests; a used-up quota rests the model for 30 minutes」: a model also leaves a chat turn while it carries a lasting refusal (points 1 to 4). The 30-minute cooldown stays",
+    "ADR-102 point (12) and ADR-087 point (2), the words 「a route that is cooling down」: a route with a lasting refusal is refused before a call in the same way. A library walk already read this rule (route_refusal); the chat turn now reads it too",
+    "ADR-102 point (12), the words \"then the next model\" after \"billing is required\", limited to a key-level refusal: a BILLING_REQUIRED that refuses the key (provider_control lasting_refusal.key_level) skips every remaining model of that provider with no call. A model-level BILLING_REQUIRED still moves to the next model"
+  ],
+  "acceptance_note": "Owner on 2026-12-10, in chat: 「GPT 訂閱為主、Groq 備援，582 同意改 SPEC」. Points (2) and (3) follow the review of SAI-582 (round 1). The executor chose that a model saved without a test also ends its refusal, because the route then reads UNVERIFIED like a new key."
+}

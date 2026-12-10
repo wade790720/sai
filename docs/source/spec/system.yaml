@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.60"
+  version: "0.61"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-10 (SAI-582, ADR-130): version 0.61. A chat turn skips a model
+    whose quota, key, bill or model was refused until that model answers
+    again, instead of calling it every 30 minutes. A refused key covers every
+    model of its provider; a key save ends it. The ChatGPT subscription only
+    cools down.
     2026-12-08 (SAI-435 with SAI-496, ADR-108 amended): version 0.60. Once a
     person consents to semantic retrieval, Sai installs the Python of its own
     retrieval server with venv and pip, shows the steps in the library, and

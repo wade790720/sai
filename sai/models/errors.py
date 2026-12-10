@@ -38,6 +38,17 @@ _MESSAGE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
 )
 
 
+_KEY_NATIVE = ("invalid_api_key", "invalidapikey", "arrearage", "billing")
+
+
+def refuses_the_key(code: str | None, status: int | None, native_code: str | None) -> bool:
+    """An AUTH_FAILED or BILLING_REQUIRED that every model of the provider would answer the same:
+    a 401, or a native code naming the key or the account. A bare 403 can refuse one model."""
+    if code not in (E.AUTH_FAILED.value, E.BILLING_REQUIRED.value):
+        return False
+    return status == 401 or any(n in (native_code or "").lower() for n in _KEY_NATIVE)
+
+
 def classify(status: int, native_code: str = "", message: str = "") -> ProviderErrorCode:
     native = native_code.lower()
     for needles, code in _NATIVE_RULES:

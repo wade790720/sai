@@ -709,6 +709,10 @@ class ModelRouter:
                 return [model]
             return self.model_chain(n, request.capability)[: None if allow_fallback else 1]
 
+        # A pinned call without fallback skips only a cooldown: its owner decides when a used up quota is worth a try.
+        def refusal(n: str, m: str) -> str | None:
+            return self.route_refusal(n, m) if allow_fallback else self.health.refusal(n, m, lasting=False)
+
         preferred = chain[0]
         if not provider:
             preferred = next(
@@ -719,7 +723,7 @@ class ModelRouter:
                     and n != "mock"
                     and not self.route_disabled(n)
                     and self.provider_eligible(n, privacy_requirement=privacy_requirement)
-                    and any(self.health.cooling(n, m) is None for m in models_of(n))
+                    and any(refusal(n, m) is None for m in models_of(n))
                 ),
                 chain[0],
             )
@@ -791,31 +795,34 @@ class ModelRouter:
             for i, model_name in enumerate(models):
                 hop = {"provider": name, "model": model_name}
                 nxt = models[i + 1] if i + 1 < len(models) else None
-                cooling = self.health.cooling(name, model_name)
-                if cooling is not None:
-                    code = cooling.last_error_code
+                code = refusal(name, model_name)
+                if code is not None:
+                    cooling = self.health.cooling(name, model_name)
+                    seen = cooling or self.health.key_mark(name) or self.health.get(name, model_name)
                     attempts.append(
                         {
                             **hop,
-                            "outcome": "SKIPPED_COOLDOWN",
+                            "outcome": "SKIPPED_COOLDOWN" if cooling else "SKIPPED_REFUSED",
                             "error_code": code,
-                            "native_code": cooling.last_provider_error_code,
-                            "message": cooling.last_safe_error_message,
-                            "cooldown_until": cooling.to_dict(time.time())["cooldown_until"],
+                            "native_code": getattr(seen, "last_provider_error_code", None),
+                            "message": getattr(seen, "last_safe_error_message", None),
+                            "cooldown_until": cooling.to_dict(time.time())["cooldown_until"] if cooling else None,
                         }
                     )
                     if root is None:
                         root = attempts[-1]
                     if code in config_codes and config_failure is None:
                         config_failure = (name, code)
+                    said = None if cooling else getattr(seen, "last_safe_error_message", None)
+                    why = "is cooling down after" if cooling else "refused earlier with"
                     last = ModelResponse(
                         text="",
                         provider=name,
                         model=model_name,
                         status="error",
-                        error=f"{name}:{model_name} is cooling down after {code}",
+                        error=said or f"{name}:{model_name} {why} {code}",
                         error_code=code,
-                        metadata={"cooldown": True},
+                        metadata={"cooldown": True} if cooling else {"refused": True},
                     )
                     if not allow_fallback:
                         return finish(last, ok=False)
@@ -993,6 +1000,7 @@ class ModelRouter:
             message=result.error,
             latency_ms=result.latency_ms,
             retry_after_s=meta.get("retry_after_s"),
+            http_status=meta.get("http_status"),
         )
 
     def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:
@@ -1107,7 +1115,7 @@ class ModelRouter:
 
     def predicted_answer_route(self) -> Optional[dict[str, Any]]:
         """RUNTIME-CHAT-003D: the engine the next chat turn would try first
-        (configured, enabled, not cooling down) and the host that would receive
+        (configured, enabled, a chain model route_refusal allows, as chat picks it) and the host that would receive
         the prompt. Calls no provider: disclosing where text would go must not
         itself send anything."""
         from urllib.parse import urlsplit
@@ -1119,7 +1127,7 @@ class ModelRouter:
             if hasattr(p, "configured") and not p.configured():
                 continue
             model = getattr(p, "model", None)
-            if self.route_disabled(name) or self.health.cooling(name, model):
+            if self.route_disabled(name) or all(self.route_refusal(name, m) for m in self.model_chain(name)):
                 continue
             base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
             host = urlsplit(str(base)).hostname
@@ -1127,33 +1135,11 @@ class ModelRouter:
                     "external": host not in (None, "127.0.0.1", "localhost", "::1")}
         return None
 
-    LASTING_ROUTE_ERRORS = frozenset({
-        ProviderErrorCode.BILLING_REQUIRED.value,
-        ProviderErrorCode.AUTH_FAILED.value,
-        ProviderErrorCode.QUOTA_EXHAUSTED.value,
-        ProviderErrorCode.INVALID_MODEL.value,
-    })
-
     def route_refusal(self, name: str, model: Optional[str]) -> Optional[str]:
-        """Error code when this (provider, model) must not be called now, else None.
-
-        A route is refused while it cools down, or when its last outcome is a lasting
-        refusal (LASTING_ROUTE_ERRORS) with no success since. ``model=""`` is a real
-        key (Codex's configured default); only ``None`` skips the check.
-        """
-        if model is None:
-            return None
-        cooling = self.health.cooling(name, model)
-        if cooling is not None:
-            return getattr(cooling, "last_error_code", None) or ProviderErrorCode.PROVIDER_ERROR.value
-        state = self.health.get(name, model)
-        if (
-            state is not None
-            and state.last_error_code in self.LASTING_ROUTE_ERRORS
-            and (state.last_failure_at or 0) > (state.last_success_at or 0)
-        ):
-            return state.last_error_code
-        return None
+        """Error code when this (provider, model) must not be called now, else None (RouteHealth.refusal).
+        The ChatGPT subscription's usage limit resets on its own, so it only cools down (Owner, 2026-12-10).
+        ``model=""`` is a real key (Codex's configured default); only ``None`` skips the check."""
+        return None if model is None else self.health.refusal(name, model, lasting=name != "codex_subscription")
 
     def route_available(self, name: str, model: Optional[str]) -> bool:
         """True when Sai last saw this route succeed (success at/after any failure).

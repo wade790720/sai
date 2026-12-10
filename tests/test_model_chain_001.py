@@ -20,6 +20,7 @@ class Fake:
     def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None, available: bool = True):
         self.name, self.model, self.script, self._available = name, model, dict(script or {}), available
         self.calls: list[str] = []
+        self.status = 403
 
     def available(self) -> bool:
         return self._available
@@ -34,8 +35,16 @@ class Fake:
         if code is None:
             return ModelResponse(text=f"answer from {m}", provider=self.name, model=m, status="ok", latency_ms=1.0,
                                  usage={"total_tokens": 10})
-        return ModelResponse(text="", provider=self.name, model=m, status="error", error=f"{code} from {m}",
-                             error_code=code, latency_ms=1.0, metadata={"native_code": code.lower(), "http_status": 403})
+        return ModelResponse(
+            text="",
+            provider=self.name,
+            model=m,
+            status="error",
+            error=f"{code} from {m}",
+            error_code=code,
+            latency_ms=1.0,
+            metadata={"native_code": code.lower(), "http_status": self.status},
+        )
 
 
 def router(
@@ -149,8 +158,7 @@ def test_1_the_switch_is_in_the_run_summary_and_on_the_message():
 
 
 def test_1_each_reason_that_belongs_to_the_model_moves_inside_the_provider():
-    for code in ("QUOTA_EXHAUSTED", "BILLING_REQUIRED", "INVALID_MODEL", "RATE_LIMITED", "TIMEOUT", "NETWORK",
-                 "PROVIDER_ERROR", "UNKNOWN"):
+    for code in ("QUOTA_EXHAUSTED", "INVALID_MODEL", "RATE_LIMITED", "TIMEOUT", "NETWORK", "PROVIDER_ERROR", "UNKNOWN"):
         r = router({"qwen": {"qwen-a": code}})
         res = ask(r)
         assert (res.provider, res.model) == ("qwen", "qwen-b"), code

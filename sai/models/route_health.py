@@ -24,6 +24,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
+from sai.models.errors import refuses_the_key
 from sai.models.schema import ProviderErrorCode, error_category
 
 _log = logging.getLogger(__name__)
@@ -43,6 +44,8 @@ _TRANSIENT = {
     E.UNKNOWN.value: (15, 120),
 }
 PASSING_FAILURES = frozenset({E.TIMEOUT.value, *_TRANSIENT})
+#: Refusals that come back after the cooldown: a route keeps them until it answers again.
+LASTING = frozenset(_BLOCKING)
 DEFAULT_TIMEOUT_COOLDOWN_S = 300.0
 
 _CHECK_REASON = {
@@ -80,6 +83,8 @@ class RouteState:
     cooldown_until: Optional[float] = None
     consecutive_failures: int = 0
     unverified_since: Optional[float] = None
+    #: The last failure refused the key or the account (errors.refuses_the_key), not this model alone.
+    key_refused: bool = False
 
     def health(self, now: float) -> str:
         cooling = self.cooldown_until is not None and self.cooldown_until > now
@@ -186,6 +191,31 @@ class RouteHealth:
             s.unverified_since = None
             self._save()
 
+    def key_mark(self, provider: str) -> RouteState | None:
+        """The route whose key_refused failure covers every model of this provider, until any of its models
+        answers or a new key is saved (forgive)."""
+        with self._lock:
+            states = [s for (p, _), s in self._routes.items() if p == provider]
+            answered = max((s.last_success_at or 0 for s in states), default=0)
+            marks = [
+                s
+                for s in states
+                if s.key_refused and s.unverified_since is None and (s.last_failure_at or 0) > answered
+            ]
+            return max(marks, key=lambda s: s.last_failure_at or 0) if marks else None
+
+    def forgive(self, provider: str) -> None:
+        """A new key for this provider: lift its cooldowns and lasting refusals. Its routes read UNVERIFIED
+        until the next call or the model check."""
+        with self._lock:
+            now = self._clock()
+            for (p, _), s in self._routes.items():
+                if p == provider:
+                    s.cooldown_until = None
+                    s.consecutive_failures = 0
+                    s.unverified_since = now
+            self._save()
+
     def ever_succeeded(self, provider: str) -> bool:
         """Has any model of this provider ever answered? Survives restarts when persisted."""
         with self._lock:
@@ -215,6 +245,7 @@ class RouteHealth:
         message: Optional[str] = None,
         latency_ms: Optional[float] = None,
         retry_after_s: Optional[float] = None,
+        http_status: int | None = None,
     ) -> None:
         if code == E.NOT_CONFIGURED.value:
             return
@@ -226,6 +257,7 @@ class RouteHealth:
             s.last_error_code = code
             s.last_provider_error_code = native_code
             s.last_safe_error_message = message
+            s.key_refused = refuses_the_key(code, http_status, native_code)
             s.consecutive_failures += 1
             s.unverified_since = None
             wait: Optional[float] = None
@@ -247,6 +279,28 @@ class RouteHealth:
         s = self._routes.get((provider, model))
         if s and s.cooldown_until is not None and s.cooldown_until > self._clock():
             return s
+        return None
+
+    def refusal(self, provider: str, model: str, *, lasting: bool = True) -> str | None:
+        """Error code while the route cools down. With lasting, also while its provider carries a key mark
+        (key_mark), or its own LASTING failure has had no answer and no new key since. Else None."""
+        cooling = self.cooling(provider, model)
+        if cooling is not None:
+            return getattr(cooling, "last_error_code", None) or E.PROVIDER_ERROR.value
+        if not lasting:
+            return None
+        mark = self.key_mark(provider)
+        if mark is not None:
+            return mark.last_error_code
+        s = self._routes.get((provider, model))
+        if (
+            s
+            and s.last_error_code in LASTING
+            and not s.key_refused
+            and s.unverified_since is None
+            and (s.last_failure_at or 0) > (s.last_success_at or 0)
+        ):
+            return s.last_error_code
         return None
 
     def clear(self, provider: Optional[str] = None, model: Optional[str] = None) -> None:
