@@ -4,6 +4,7 @@
 
 ## Sub-features
 
+- `settings-engines`: one row per model provider (cloud, local, subscription; not the mock), exactly one marked 可用.
 - `settings-key-save`: paste a Tavily key and `儲存`; a remove button appears.
 - `settings-key-remove`: `移除 Tavily 金鑰`; the paste box returns.
 
@@ -15,7 +16,8 @@
 
 Preconditions: baseline.
 
-- **Save.** `side.getByRole('button', { name: '設定' }).click()`. In `getByRole('region', { name: '哪些東西會離開你的電腦' })` fill `getByRole('textbox', { name: '貼上你的 Tavily API 金鑰' })` with `tvly-verify-not-a-real-key-0000`, click `儲存` (exact).
+- **Engines.** After `side.getByRole('button', { name: '設定' }).click()`, `.sai-chain__row` has as many rows as `api('/v1/providers')` lists with kind `cloud`, `local` or `subscription` (id not `mock`). In `[data-testid="provider-status"]`, one says `可用`; the rest say 未設定金鑰, 停用 or 尚未檢查.
+- **Save.** In `getByRole('region', { name: '哪些東西會離開你的電腦' })` fill `getByRole('textbox', { name: '貼上你的 Tavily API 金鑰' })` with `tvly-verify-not-a-real-key-0000`, click `儲存` (exact).
 - **Stored.** `getByRole('button', { name: '移除 Tavily 金鑰' })` is visible within 20 s; `api('/v1/providers/keys')` lists Tavily as set without showing the value.
 - **Remove.** Click it; it disappears and the paste box is back.
 

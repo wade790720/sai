@@ -21,6 +21,7 @@ Preconditions: baseline, scenario `1m` (40 seeded threads).
 
 - **Ask from 今天.** `page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(q)`, then `page.getByRole('button', { name: '↑' }).click()`.
 - **See the thread.** `page.getByRole('region', { name: '對話內容' })` holds a heading named `q` and the text of the mock reply; the breadcrumb shows `對話`.
+- **Orb.** Before sending, the orb (`.v84r`, attribute `data-orb`) is `idle` or `new`. A MutationObserver records its changes: it must pass `think`, then `answer`, and end on the value it started with. `meta.json` keeps the sequence under `orb`.
 - **Stored.** `api('/v1/conversations?limit=500')` count grows by one; the thread whose title starts with `q` has both texts in `api('/v1/conversations/<id>/messages')`.
 - **Proof.** `node .claude/skills/verify/scripts/drive.mjs chat` does all of the above and prints `PASS chat`.
 

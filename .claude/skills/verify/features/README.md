@@ -28,8 +28,11 @@ The maintained list of user-facing Sai journeys and how to prove each one. Read 
 The journey names in brackets are the arguments to `scripts/drive.mjs`; with no argument it runs all of them in the order of the journey list in `SKILL.md`.
 
 - First run (`first-run`): the four-step tour on an empty first visit, walked with 下一步 and 略過. No feature file; the steps are in `drive.mjs`.
-- [Chat](./chat.md) (`chat`): ask Sai from 今天 or 對話, see the answer, find the stored thread.
+- [Chat](./chat.md) (`chat`): ask Sai from 今天 or 對話, see the answer and the orb's 思考中 and 回答中, find the stored thread.
 - [Library](./library.md) (`library-import`, `library-refine`, `library-proposals`, `library-claims`): import a file, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
 - [Navigation](./navigation.md) (`theme`, `navigation`): sidebar, breadcrumb, 所有畫面 index, theme toggle.
 - [About you](./about-you.md) (`about-you`): write a note in 關於你 that survives a reload.
-- [Settings keys](./settings-keys.md) (`settings-keys`): save and remove a search API key in 設定 without any outbound call.
+- [Settings keys](./settings-keys.md) (`settings-keys`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call.
+- [Star map concept](./starmap.md) (`starmap-concept`): add a concept to a second 區域 from its page; it stays after a reload.
+- [Quick search](./quick-search.md) (`quick-search`): Ctrl+K, find a stored thread by its title, open it.
+- [Screens](./screens.md) (`screens`): every sidebar screen and the index screens in the scenario the run was launched with.

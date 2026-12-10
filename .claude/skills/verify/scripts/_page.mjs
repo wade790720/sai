@@ -22,6 +22,8 @@ export const launchBrowser = () => chromium.launch({
 export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = false } = {}) {
   const run = loadRun()
   const out = path.join(run.evidence, feature)
+  // A rerun of a journey in the same run replaces its proof, so no stale FAILED shot sits beside a pass.
+  fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei' })
   const page = await context.newPage()

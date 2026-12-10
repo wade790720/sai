@@ -61,9 +61,11 @@ Run every journey in one go (one browser, a fresh context per journey, in the or
 VERIFY_RUN_ID=my-check node .claude/skills/verify/scripts/drive.mjs
 ```
 
-Or only some: `drive.mjs chat library-import`. Journey names: `first-run`, `chat`, `library-import`, `library-refine`, `library-proposals`, `library-claims`, `settings-keys`, `theme`, `navigation`, `about-you`. Each prints `PASS` or `FAIL` with its time; the run exits 1 if any failed and writes `summary.json`. A failed journey leaves a `NN-FAILED` screenshot. The steps are ported from `ui/e2e/smoke.spec.ts`.
+Or only some: `drive.mjs chat library-import`. Journey names: `first-run`, `chat`, `library-import`, `library-refine`, `library-proposals`, `library-claims`, `settings-keys`, `theme`, `navigation`, `about-you`, `starmap-concept`, `quick-search`, `screens`. Each prints `PASS` or `FAIL` with its time; the run exits 1 if any failed and writes `summary.json`. A failed journey leaves a `NN-FAILED` screenshot, and a rerun of a journey in the same run replaces its folder. The steps are ported from `ui/e2e`: `smoke.spec.ts`, the first test of `concept.spec.ts`, `orb.spec.ts` (in `chat`), `settings-engines.spec.ts` (in `settings-keys`), the quick search of `dropdowns.spec.ts`, and `screens.spec.ts` without its pixel baselines. Those specs stay in CI.
 
-Measured on 2026-12-10 (Windows, scenario `1m`): all ten journeys 1 minute 52 seconds, launch to cleanup 2 minutes 29 seconds warm; a cold start adds about 2.5 minutes.
+Scenarios. With `VERIFY_SCENARIO=empty`, a run without names skips the journeys that need seeded data (`library-refine`, `library-proposals`, `library-claims`, `starmap-concept`, `quick-search`) and runs `screens` first, so it sees the real empty states. Check every screen in the three data amounts the Owner asked for: launch `empty` and run all, launch `1m` and run all, launch `3m` and run `drive.mjs screens starmap-concept quick-search`. Clean up between launches.
+
+Measured on 2026-12-10 (Windows, warm caches): `1m` all thirteen journeys 3 minutes 1 second; `empty` launch, eight journeys and cleanup 78 seconds; `3m` launch, three journeys and cleanup 2 minutes 52 seconds. All three about 8 minutes; a cold start adds about 2.5 minutes.
 
 The result proof of each journey is taken in both themes through the real `切換深色/淺色（T）` button, which then switches back.
 

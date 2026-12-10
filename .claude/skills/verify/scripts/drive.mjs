@@ -1,4 +1,4 @@
-// Every journey in features/, ported from ui/e2e/smoke.spec.ts, with proof per step.
+// Every journey in features/, ported from ui/e2e (smoke, concept, orb, settings-engines, quick search, screens), with proof per step.
 // Usage: node .claude/skills/verify/scripts/drive.mjs [journey ...]   (no names = all, in the order below)
 //        env: VERIFY_RUN_ID, VERIFY_HEADED=1 to watch
 // Journeys share one runtime and run in this order: later ones may see earlier ones' writes.
@@ -33,6 +33,14 @@ const JOURNEYS = {
     await goto()
     const question = `verify 問題 ${Date.now()}`
     const before = (await api('/v1/conversations?limit=500')).body?.count
+    const orb = page.locator('.v84r')
+    await expect(orb).toHaveAttribute('data-orb', /idle|new/, { timeout: 30_000 })
+    const orbBefore = await orb.getAttribute('data-orb')
+    await page.evaluate(() => {
+      const el = document.querySelector('.v84r')
+      window.orbSeen = []
+      new MutationObserver(() => window.orbSeen.push(el.getAttribute('data-orb') ?? '')).observe(el, { attributes: true, attributeFilter: ['data-orb'] })
+    })
     await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(question)
     await proof('typed')
     await page.getByRole('button', { name: '↑' }).click()
@@ -40,11 +48,15 @@ const JOURNEYS = {
     await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
     await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 60_000 })
     await expect(crumbs.getByRole('button', { name: '對話' })).toBeVisible()
+    await expect(orb).toHaveAttribute('data-orb', orbBefore, { timeout: 10_000 })
+    const orbSeen = await page.evaluate(() => window.orbSeen)
     await proof('answered', { themes: true })
     const after = (await api('/v1/conversations?limit=500')).body
     const mine = after.threads.find((t) => t.title?.includes(question.slice(0, 12)))
     const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
-    meta({ question, threads_before: before, threads_after: after.count, thread_id: mine?.id ?? null })
+    meta({ question, threads_before: before, threads_after: after.count, thread_id: mine?.id ?? null, orb: orbSeen })
+    const think = orbSeen.indexOf('think'), answer = orbSeen.indexOf('answer')
+    if (think < 0 || answer < think || orbSeen.at(-1) !== orbBefore) throw new Error(`orb went ${orbBefore} -> ${orbSeen.join(' -> ')}, expected think, then answer, then ${orbBefore}`)
     if (!mine || !text.includes(question) || !text.includes(MOCK_REPLY)) throw new Error(`thread not stored (before ${before}, after ${after.count})`)
   },
 
@@ -140,6 +152,14 @@ const JOURNEYS = {
   async 'settings-keys'({ page, side, goto, proof, api, meta }) {
     await goto()
     await side.getByRole('button', { name: '設定' }).click()
+    const providers = ((await api('/v1/providers')).body?.providers ?? []).filter((p) => p.id !== 'mock' && ['cloud', 'local', 'subscription'].includes(p.kind))
+    const rows = page.locator('.sai-chain__row')
+    await expect(rows).toHaveCount(providers.length, { timeout: 20_000 })
+    const pills = rows.locator('[data-testid="provider-status"]')
+    await expect(pills.filter({ hasText: /^可用$/ })).toHaveCount(1)
+    await expect(pills.filter({ hasText: /未設定金鑰|停用|尚未檢查/ })).toHaveCount(providers.length - 1)
+    await scrollTo(rows.first())
+    await proof('engines')
     const outbound = page.getByRole('region', { name: '哪些東西會離開你的電腦' })
     await outbound.getByRole('textbox', { name: '貼上你的 Tavily API 金鑰' }).fill('tvly-verify-not-a-real-key-0000')
     await outbound.getByRole('button', { name: '儲存', exact: true }).click()
@@ -210,9 +230,125 @@ const JOURNEYS = {
     await expect(page.getByRole('textbox', { name: '你認識的你' })).toContainText(note)
     await proof('after-reload')
   },
+
+  async 'starmap-concept'({ page, goto, proof, api, meta, run }) {
+    await goto()
+    const graph = (await api('/v1/world/graph')).body.graph
+    const universe = (await api('/v1/universe')).body
+    const live = graph.placements.filter((p) => p.lifecycle !== 'REJECTED')
+    const domains = graph.domains.filter((d) => d.lifecycle !== 'REJECTED')
+    const size = (id) => live.filter((p) => p.domain_ref === id).length
+    const placed = universe.candidates
+      .filter((c) => c.kind === 'CONCEPT' && c.status !== 'REJECTED')
+      .map((c) => ({ c, in: [...new Set(live.filter((p) => p.knowledge_ref === c.id).map((p) => p.domain_ref))] }))
+      .filter((x) => x.in.length === 1 && domains.some((d) => d.id === x.in[0]))
+      .sort((a, b) => size(a.in[0]) - size(b.in[0]))
+    const first = placed[0]
+    const other = first && domains.find((d) => !first.in.includes(d.id))
+    if (!first || !other) throw new Error('the scenario needs a concept in exactly one 區域 and a second 區域 (use 1m or 3m)')
+    const pick = { id: first.c.id, title: first.c.display_title || first.c.title, to: other.display_name?.trim() || other.label, toId: other.id }
+    const open = async () => {
+      await page.goto(`http://127.0.0.1:${run.ports.ui}/?go=${encodeURIComponent(`concept:${pick.id}`)}`)
+      await expect(page.locator('#tdoc h1')).toHaveText(pick.title, { timeout: 30_000 })
+    }
+    await open()
+    const regions = page.getByTestId('v84-concept-regions')
+    await expect(regions).not.toContainText(pick.to)
+    await proof('concept')
+    await page.getByRole('combobox', { name: '加入其他區域' }).click()
+    await page.getByRole('option', { name: pick.to, exact: true }).click()
+    await expect(page.getByTestId('v84-concept-done')).toHaveText(`已加入「${pick.to}」。`, { timeout: 30_000 })
+    await expect(regions).toContainText(pick.to)
+    await proof('added', { themes: true })
+    const stored = (await api('/v1/world/graph')).body.graph.placements
+      .some((p) => p.knowledge_ref === pick.id && p.domain_ref === pick.toId && p.lifecycle !== 'REJECTED')
+    meta({ concept: pick.id, title: pick.title, added_to: pick.toId, stored })
+    if (!stored) throw new Error(`/v1/world/graph has no placement of ${pick.id} in ${pick.toId}`)
+    await page.reload()
+    await open()
+    await expect(page.getByTestId('v84-concept-regions')).toContainText(pick.to)
+    await proof('after-reload')
+  },
+
+  async 'quick-search'({ page, crumbs, goto, proof, api, meta }) {
+    await goto()
+    const thread = ((await api('/v1/conversations?limit=500')).body?.threads ?? []).find((t) => t.title)
+    if (!thread) throw new Error('the scenario has no stored thread to search for (use 1m or 3m)')
+    const search = page.getByRole('combobox', { name: '快速搜尋' })
+    await expect(async () => {
+      await page.keyboard.press('Control+k')
+      await expect(search).toBeVisible({ timeout: 2_000 })
+    }).toPass({ timeout: 30_000 })
+    await search.fill(thread.title)
+    const results = page.locator('#sai-search-results')
+    const hit = results.getByRole('option').filter({ hasText: thread.title }).first()
+    await expect(hit).toBeVisible({ timeout: 10_000 })
+    await proof('results')
+    await hit.click()
+    await expect(results).toBeHidden()
+    await expect(crumbs.getByRole('button', { name: '對話' })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('region', { name: '對話內容' })).toContainText(thread.title, { timeout: 20_000 })
+    await proof('opened')
+    meta({ query: thread.title, thread_id: thread.id })
+  },
+
+  // Every screen once, in whatever scenario the run was launched with: run it after launching with
+  // VERIFY_SCENARIO=empty and again with 3m (was ui/e2e/screens.spec.ts, without the pixel baselines).
+  async screens({ page, side, crumbs, goto, proof, run, meta }) {
+    await goto()
+    const empty = run.scenario === 'empty'
+    const seen = []
+    for (const name of ['今天', '對話', '檔案庫', '週回顧', '關於你', '星圖', '設定']) {
+      if (empty && name === '週回顧') continue
+      await expect(async () => {
+        await side.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+        await expect(crumbs.getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
+      }).toPass({ timeout: 20_000 })
+      if (name === '關於你') await expect(page.locator('.sn-about').getByRole('button', { name: '變更紀錄' })).toBeVisible({ timeout: 20_000 })
+      await proof(name, { themes: true })
+      seen.push(name)
+    }
+    const index = page.locator('#v84index')
+    const viaIndex = async (route) => {
+      await page.locator('#v84indexOpen').click()
+      await index.locator(`[data-v84nav^="${route}"]`).click()
+      await expect(index).not.toHaveClass(/\bon\b/)
+    }
+    await page.locator('#v84indexOpen').click()
+    await expect(index).toHaveClass(/\bon\b/)
+    await proof('所有畫面')
+    await page.keyboard.press('Escape')
+    await viaIndex('doc:intake')
+    await expect(crumbs.getByRole('button')).toHaveText(['Sai', '檔案庫', '新進來源'])
+    await proof('新進來源', { themes: true })
+    await viaIndex('doc:reorg')
+    await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
+    await expect(page.getByText(/^正在確認要送出什麼/)).toHaveCount(0, { timeout: 20_000 })
+    await proof('整理提議', { themes: true })
+    seen.push('所有畫面', '新進來源', '整理提議')
+    if (!empty) {
+      await viaIndex('district:')
+      await expect(crumbs.getByRole('button')).toHaveCount(3)
+      await proof('區域', { themes: true })
+      const concept = page.locator('#topicView h1')
+      await expect(async () => {
+        if (!(await concept.isVisible())) await page.locator('#mapside [data-t^="rc_cand_"]').first().click({ timeout: 2_000 })
+        await expect(concept).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 20_000 })
+      await proof('概念', { themes: true })
+      seen.push('區域', '概念')
+    }
+    meta({ scenario: run.scenario, screens: seen })
+  },
 }
 
-const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(JOURNEYS)
+// Journeys that need data the empty scenario does not have; with no names they are skipped there.
+const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'quick-search']
+
+const scenario = loadRun().scenario
+// With empty data, screens goes first so it sees the empty states before other journeys write anything.
+const all = scenario === 'empty' ? ['screens', ...Object.keys(JOURNEYS).filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : Object.keys(JOURNEYS)
+const names = process.argv.slice(2).length ? process.argv.slice(2) : all
 const unknown = names.filter((n) => !JOURNEYS[n])
 if (unknown.length) throw new Error(`Unknown journey: ${unknown.join(', ')}. Known: ${Object.keys(JOURNEYS).join(', ')}`)
 
