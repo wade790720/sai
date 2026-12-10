@@ -5,7 +5,7 @@ The maintained list of user-facing Sai journeys and how to prove each one. Read 
 ## Baseline preconditions
 
 - A run launched with `scripts/launch.mjs` (scenario `1m` unless the feature says otherwise) and `scripts/doctor.mjs` PASS.
-- The page is opened with `openSai()` from `scripts/_page.mjs`: Edge, 1440×900, `sai.ui.locale=zh-TW`, `GET /v1/first-run` answered `needed:false`, landing on `Sai / 今天`.
+- Each journey gets a fresh page from `openPage()` in `scripts/_page.mjs`: Edge, 1440×900, `sai.ui.locale=zh-TW`, `GET /v1/first-run` answered `needed:false`, landing on `Sai / 今天`.
 - Fixture names come from `scripts/ui_fixtures.py` at seed 300 and are the same every run (for example the source `行銷retention 0007 文章` and the claim `這是第 0 份來源的第 0 段（甲）`).
 - Never drive the Owner's Sai on `:8787` / `:5173`.
 
@@ -25,8 +25,11 @@ The maintained list of user-facing Sai journeys and how to prove each one. Read 
 
 ## Features
 
-- [Chat](./chat.md): ask Sai from 今天 or 對話, see the answer, find the stored thread. Driven by `scripts/drive-chat.mjs`.
-- [Library](./library.md): import a file, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
-- [Navigation](./navigation.md): sidebar, breadcrumb, 所有畫面 index, theme toggle.
-- [About you](./about-you.md): write a note in 關於你 that survives a reload.
-- [Settings keys](./settings-keys.md): save and remove a search API key in 設定 without any outbound call.
+The journey names in brackets are the arguments to `scripts/drive.mjs`; with no argument it runs all of them in the order of the journey list in `SKILL.md`.
+
+- First run (`first-run`): the four-step tour on an empty first visit, walked with 下一步 and 略過. No feature file; the steps are in `drive.mjs`.
+- [Chat](./chat.md) (`chat`): ask Sai from 今天 or 對話, see the answer, find the stored thread.
+- [Library](./library.md) (`library-import`, `library-refine`, `library-proposals`, `library-claims`): import a file, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
+- [Navigation](./navigation.md) (`theme`, `navigation`): sidebar, breadcrumb, 所有畫面 index, theme toggle.
+- [About you](./about-you.md) (`about-you`): write a note in 關於你 that survives a reload.
+- [Settings keys](./settings-keys.md) (`settings-keys`): save and remove a search API key in 設定 without any outbound call.

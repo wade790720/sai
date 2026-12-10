@@ -37,7 +37,7 @@ PowerShell: `$env:VERIFY_RUN_ID='my-check'; node .claude/skills/verify/scripts/l
 
 What it does: refuses Owner ports and busy ports, makes `%TEMP%\sai-verify-<id>\` (`root\` = `SAI_ROOT`, `vite-cache\`, `serve.log`, `run.json`), starts `node ui/e2e/serve.mjs` detached, writes `artifacts/.current`.
 
-Ready means usable, and launch waits for all of it: `GET /v1/status` is `ok`, `GET /v1/library` lists the scenario's sources (skipped for `empty`), and the UI port serves the page. Then it prints `READY ...` and exits 0. A cold start takes about 3 minutes (docs bundle, fixtures, runtime boot). On failure it prints the tail of `serve.log`; run cleanup before retrying.
+Ready means usable, and launch waits for all of it: `GET /v1/status` is `ok`, `GET /v1/library` lists the scenario's sources (skipped for `empty`), and the UI port serves the page. Then it prints `READY ...` and exits 0. A start takes 30 to 45 seconds, or about 3 minutes when vite and Python caches are cold (docs bundle, fixtures, runtime boot). On failure it prints the tail of `serve.log`; run cleanup before retrying.
 
 Do not wrap the launch in `timeout`: in Git Bash that kills the detached server when the wrapper ends. Use the tool's own timeout (300000 ms is enough).
 
@@ -55,21 +55,31 @@ Read-only. Run it first, and again whenever anything looks off. PASS requires: n
 
 Read [features/README.md](features/README.md), then the feature file for the journey.
 
-`scripts/_page.mjs` exports `openSai(featureId, { locale })`. It launches installed Edge (headless; `VERIFY_HEADED=1` to watch), stubs `GET /v1/first-run` so the tour stays away (as `ui/e2e/firstRun.ts` does), sets `sai.ui.locale` (default `zh-TW`), opens `/`, and waits for the breadcrumb `Sai / 今天`. It returns `{ page, side, crumbs, proof, meta, api, out, browser, run }`:
-
-- `side`: the sidebar navigation; `side.getByRole('button', { name: /^檔案庫/ })`.
-- `crumbs`: `getByRole('navigation', { name: '目前位置與導覽路徑' })`.
-- `proof(name)`: writes `NN-name.aria.txt` and `NN-name.png` to the evidence folder.
-- `meta(extra)`: writes `meta.json` with the run, ports, `SAI_ROOT` and your fields.
-- `api(path)`: GET against this run's runtime, for side-effect checks.
-
-The shipped journey:
+Run every journey in one go (one browser, a fresh context per journey, in the order of the names below):
 
 ```bash
-VERIFY_RUN_ID=my-check node .claude/skills/verify/scripts/drive-chat.mjs
+VERIFY_RUN_ID=my-check node .claude/skills/verify/scripts/drive.mjs
 ```
 
-For another journey, copy `drive-chat.mjs` to the scratchpad (keep the import path absolute, or put the copy next to it as `drive-<feature>.mjs` if it is worth keeping) and replace the steps with the ones in the feature file. Selectors come from `ui/e2e/smoke.spec.ts`; prefer role + accessible name, then `data-testid`, never coordinates.
+Or only some: `drive.mjs chat library-import`. Journey names: `first-run`, `chat`, `library-import`, `library-refine`, `library-proposals`, `library-claims`, `settings-keys`, `theme`, `navigation`, `about-you`. Each prints `PASS` or `FAIL` with its time; the run exits 1 if any failed and writes `summary.json`. A failed journey leaves a `NN-FAILED` screenshot. The steps are ported from `ui/e2e/smoke.spec.ts`.
+
+Measured on 2026-12-10 (Windows, scenario `1m`): all ten journeys 1 minute 52 seconds, launch to cleanup 2 minutes 29 seconds warm; a cold start adds about 2.5 minutes.
+
+The result proof of each journey is taken in both themes through the real `切換深色/淺色（T）` button, which then switches back.
+
+Load. Launch and drive set themselves to below-normal priority, and the runtime, vite and Edge inherit it, so other work on the machine comes first. Journeys run one at a time. Do not run two verify runs and the e2e suite at once on the Owner's machine.
+
+To add a journey, add a function to `JOURNEYS` in `scripts/drive.mjs`. It receives `openPage()`'s result from `scripts/_page.mjs`:
+
+- `goto()`: open `/` and wait for the breadcrumb `Sai / 今天`.
+- `side`: the sidebar navigation; `side.getByRole('button', { name: /^檔案庫/ })`.
+- `crumbs`: `getByRole('navigation', { name: '目前位置與導覽路徑' })`.
+- `proof(name, { themes })`: writes `NN-name.aria.txt` and `NN-name.png`; with `themes: true` also the other theme.
+- `meta(extra)`: writes `meta.json` with the run, ports, `SAI_ROOT` and your fields.
+- `api(path)`: GET against this run's runtime, for side-effect checks.
+- `expect` from `@playwright/test`, as in the e2e specs.
+
+Prefer role + accessible name, then `data-testid`, never coordinates. Add the journey to the feature file and to the list above.
 
 ## Evidence
 
@@ -95,8 +105,8 @@ Kills the PID tree recorded in `run.json` (`serve.mjs` → fake model + vite →
 |---|---|
 | `scripts/launch.mjs` | Start an isolated run; prints `READY` and the ports |
 | `scripts/doctor.mjs` | Read-only health check of a run |
-| `scripts/drive-chat.mjs` | The chat journey with proof and a stored-thread check |
-| `scripts/_page.mjs` | `openSai()` for writing other journeys |
+| `scripts/drive.mjs` | Every journey, or the ones named; PASS/FAIL per journey |
+| `scripts/_page.mjs` | `openPage()` and `proof()` used by the journeys |
 | `scripts/cleanup.mjs` | Stop the run's process tree, delete its scratch folder |
 | `scripts/_run.mjs` | Paths and `run.json` reading shared by the others |
 

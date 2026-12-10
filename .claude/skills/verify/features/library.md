@@ -14,7 +14,7 @@
 - Sidebar `檔案庫` for import, sources and claims.
 - Sidebar `所有畫面`, then `整理提議` in the index, for proposals.
 
-## Driving it with Playwright (openSai)
+## Driving it with Playwright (drive.mjs)
 
 Preconditions: baseline, scenario `1m`. Steps mirror `ui/e2e/smoke.spec.ts`.
 

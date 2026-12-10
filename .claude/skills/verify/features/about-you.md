@@ -10,7 +10,7 @@
 
 - Sidebar `關於你`, then the tab `你認識的你`.
 
-## Driving it with Playwright (openSai)
+## Driving it with Playwright (drive.mjs)
 
 Preconditions: baseline.
 

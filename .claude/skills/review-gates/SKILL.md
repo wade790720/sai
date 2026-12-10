@@ -36,7 +36,7 @@ pstack 決定做事的方法，工單決定範圍。pstack 建議的額外工作
    - `pyproject.toml` 的 `[tool.ruff]`、`[tool.mypy]` 和底下的表，以及 `test_code_rules.py` 裡對應的 `REVIEWED_CONFIG`，改動前要先取得 Owner 同意，和 `import_rules.json` 的例外一樣。其他地方不能放 ruff 或 mypy 的設定檔。改動 `tests/test_code_rules.py`、`tests/test_slop_ratchet.py`、`tests/test_import_direction.py`、`.github/workflows/ci.yml` 的 "Code rules" 步驟、`[tool.pytest.ini_options]` 或 `conftest.py` 的 pytest hook，也要先取得 Owner 同意，因為這些地方都能讓檢查略過。
 2. **清理 diff。** 依序用 `pstack:deslop` 和 `pstack:no-comments`，範圍只有這次的 diff。帶工單或 ADR 編號、又說明了原因的註解要保留。
 3. **專項檢查。** 照下面的表。
-4. **實際操作。** 畫面或 runtime 行為有變時，用 `verify` skill（`.claude/skills/verify/SKILL.md`）開隔離的環境操作一次，深色和淺色主題都看。入口或操作方式有變時，用 `pstack:maintain-verification-skill` 更新它的 `features/`。
+4. **實際操作。** 畫面或 runtime 行為有變時，用 `verify` skill（`.claude/skills/verify/SKILL.md`）開隔離的環境操作一次，深色和淺色主題都看。入口或操作方式有變時，用 `pstack:maintain-verification-skill` 更新它的 `features/`。新增使用者看得到的功能時，在 `features/` 加一個功能檔，並在 `features/README.md` 的清單加一行。
 5. **獨立審查。** 下面任一項成立時才需要，審查者不能是寫程式的代理：
    - 改到 `data/` 的格式、遷移、刪除、金鑰、Workspace 隔離或對外連線：`pstack:thermo-nuclear-review`。
    - 重構，或讓已經超過 1000 行的檔案再變長：`pstack:thermo-nuclear-code-quality-review`。

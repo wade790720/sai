@@ -15,17 +15,17 @@ The user asks Sai something, sees the question and Sai's answer in a thread, and
 - Sidebar `對話`, then `新對話`, then the composer `問 Sai…` at the bottom of the thread.
 - An existing thread in the 對話 list.
 
-## Driving it with Playwright (openSai)
+## Driving it with Playwright (drive.mjs)
 
 Preconditions: baseline, scenario `1m` (40 seeded threads).
 
 - **Ask from 今天.** `page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(q)`, then `page.getByRole('button', { name: '↑' }).click()`.
 - **See the thread.** `page.getByRole('region', { name: '對話內容' })` holds a heading named `q` and the text of the mock reply; the breadcrumb shows `對話`.
 - **Stored.** `api('/v1/conversations?limit=500')` count grows by one; the thread whose title starts with `q` has both texts in `api('/v1/conversations/<id>/messages')`.
-- **Proof.** `node .claude/skills/verify/scripts/drive-chat.mjs` does all of the above and exits 0 with `PASS chat`.
+- **Proof.** `node .claude/skills/verify/scripts/drive.mjs chat` does all of the above and prints `PASS chat`.
 
 ## Gotchas
 
 - `?limit=` defaults to 50; with larger scenarios the new thread may not be in a short list. The script asks for 500.
 - The answer shows 背景工作尚未完成… for a moment after the reply; wait for the reply text, not for that line to go away.
-- `chat-ask-thread` and `chat-new` have no driver yet; drive them by hand from this file and add one when they matter.
+- `chat-ask-thread` and `chat-new` have no journey in `drive.mjs` yet; drive them by hand from this file and add one when they matter.

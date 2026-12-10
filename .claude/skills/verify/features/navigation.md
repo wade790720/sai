@@ -13,7 +13,7 @@ The user moves between screens with the sidebar, sees where they are in the brea
 - Sidebar buttons: 今天, 對話, 檔案庫, 週回顧, 關於你, 星圖, 所有畫面 (key G), 設定.
 - The moon button at the top right, or the T key.
 
-## Driving it with Playwright (openSai)
+## Driving it with Playwright (drive.mjs)
 
 Preconditions: baseline.
 

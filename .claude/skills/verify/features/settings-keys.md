@@ -11,7 +11,7 @@
 
 - Sidebar `設定`, region `哪些東西會離開你的電腦`.
 
-## Driving it with Playwright (openSai)
+## Driving it with Playwright (drive.mjs)
 
 Preconditions: baseline.
 

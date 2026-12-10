@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
+import os from 'node:os'
 import path from 'node:path'
 import { ARTIFACTS, OWNER_PORTS, REPO, evidenceDir, getJson, pidAlive, runDir } from './_run.mjs'
 
@@ -42,6 +43,8 @@ const env = {
   SAI_ALLOWED_ORIGINS: `http://127.0.0.1:${ports.ui}`,
   SAI_VITE_CACHE_DIR: path.join(dir, 'vite-cache'),
 }
+// Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
+os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
 const child = spawn(process.execPath, ['e2e/serve.mjs'], {
   cwd: path.join(REPO, 'ui'),
   env,
