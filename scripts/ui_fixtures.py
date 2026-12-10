@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 7
+VERSION = 8
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -245,39 +245,47 @@ def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime]
     return shelves
 
 
-def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datetime], every: int) -> int:
+def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datetime], every: int) -> list[str]:
     """Promote every n-th staged source, so the library shows both active and shelved sources."""
     from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
     from sai.knowledge.workspace_store import promote_bundle
 
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
-    n = 0
     for sid, moment in zip(source_ids[::every], moments[::every]):
         _Clock.at(moment + timedelta(hours=2))
         bundle = promote_bundle(sid.removeprefix("source.ingest."), destination_scope=scope)
         stores["library"].on_promoted(bundle)
-        n += 1
-    return n
+    return source_ids[::every]
 
 
-def _write_concepts(rng: random.Random, count: int, source_ids: list[str]) -> None:
+def _write_concepts(rng: random.Random, count: int, active_ids: list[str]) -> None:
+    """Each concept goes into the bundle of the active source it cites, because the loader skips a bundle whose
+    source_refs name a source outside it."""
     import yaml
 
-    from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind
+    from sai.knowledge.loader import load_knowledge_bundle
+    from sai.knowledge.models import Concept
     from sai.knowledge.workspace_store import default_workspace_root, safe_scope_dir
 
-    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
-    concepts = [
-        Concept(id=f"concept.fixture.{n:04d}", canonical_name=f"{rng.choice(_WORDS_ZH)}{rng.choice(_WORDS_EN)} {n}",
-                description=f"測試概念 {n}", source_refs=source_ids[n:n + 1])
-        for n in range(count)
-    ]
-    bundle = KnowledgeBundle(id="bundle.workspace.fixture-concepts", scope=scope, title="fixture concepts",
-                             concepts=concepts)
     folder = safe_scope_dir(default_workspace_root(), WS)
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{bundle.id}.yaml").write_text(
-        yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    by_source: dict[str, list[Concept]] = {}
+    for n in range(count):
+        sid = active_ids[n % len(active_ids)]
+        by_source.setdefault(sid, []).append(
+            Concept(
+                id=f"concept.fixture.{n:04d}",
+                canonical_name=f"{rng.choice(_WORDS_ZH)}{rng.choice(_WORDS_EN)} {n}",
+                description=f"測試概念 {n}",
+                source_refs=[sid],
+            )
+        )
+    for sid, concepts in by_source.items():
+        path = folder / f"bundle.workspace.{sid.removeprefix('source.ingest.')}.yaml"
+        bundle = load_knowledge_bundle(path)
+        bundle.concepts.extend(concepts)
+        path.write_text(
+            yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False), encoding="utf-8"
+        )
 
 
 def _write_threads(rng: random.Random, moments: list[datetime], store: Any, unknowns: int) -> None:
@@ -615,10 +623,11 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     source_times = _spread(times, as_of, days, spec["sources"])
     shelves = _write_sources(rng, spec, source_times, stores) if spec["sources"] else {}
     source_ids = list(shelves)
-    active = _activate(stores, source_ids, source_times, 2 if spec["sources"] <= 100 else 10) if source_ids else 0
+    active_ids = _activate(stores, source_ids, source_times, 2 if spec["sources"] <= 100 else 10) if source_ids else []
+    active = len(active_ids)
     claim_moments = _spread(times, as_of, days, spec["claims"])
     if spec["concepts"]:
-        _write_concepts(rng, spec["concepts"], source_ids)
+        _write_concepts(rng, spec["concepts"], active_ids)
     _write_threads(rng, _spread(times, as_of, days, spec["threads"]), conversations, spec["unknowns"])
     _write_context(rng, _spread(times, as_of, days, spec["context"]), PersonalContextStore(persist=True))
     world = _write_world(spec, as_of, times)

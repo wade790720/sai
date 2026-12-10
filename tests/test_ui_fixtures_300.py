@@ -102,6 +102,18 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
         assert got["links"] > 0 and got["placements"] > got["concepts"]
 
 
+def test_every_knowledge_bundle_loads(tmp_path, monkeypatch, caplog):
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+
+    root = tmp_path / "1m"
+    monkeypatch.setenv("SAI_ROOT", str(root))
+    fx.generate("1m", root)
+    store = WorkspaceKnowledgeStore(persist=True)
+    skipped = [r.getMessage() for r in caplog.records if "knowledge bundle" in r.getMessage()]
+    assert store.stats()["skipped_files"] == 0, skipped
+    assert sum(len(b.concepts) for b in store.list_bundles(scope_id=fx.WS)) == fx.SCENARIOS["1m"]["concepts"]
+
+
 SPREAD_STORES = [
     "conversations/threads.jsonl", "context/items.jsonl", "changes/changes.jsonl", "letter/letters.jsonl",
     "knowledge/staging/*/source.json", "knowledge/workspace/*/library/claim_ops.jsonl",
