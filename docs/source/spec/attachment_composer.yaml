@@ -16,9 +16,9 @@ attachment_composer:
   vision_consent:
     rule: "an image leaves this machine only for a vision route the person approved: /v1/chat carries vision_consent [{provider, model, egress_host}] and the runtime sends the image only to eligible routes that match exactly"
     refusals: "no approval -> VISION_CONSENT_REQUIRED; approval for a route that no longer matches (model or host changed) -> VISION_ROUTE_CHANGED; both: no provider call, no image.extract event; the image is named unread on the receipt"
-    fallbacks: "each declared fallback needs its own approval (NOT_APPROVED attempt); allow_fallback stays false by default"
+    fallbacks: "each declared fallback needs its own approval (NOT_APPROVED attempt, never called); allow_fallback is true by default since SAI-586 (ADR-131)"
     cache: "a cached derivation of the same bytes (003B snapshot) is reused without a new approval and without a new call (reused=true)"
-    ui: "per exact route approval remembered in localStorage (sai.visionConsent.v1, route keys only); the notice names the image route + host, fallbacks, and the predicted answer route for the derived text (receipt.answer_route, a prediction, a fallback engine may answer); a changed route shows 影像辨識路線變了 and needs re-approval"
+    ui: "one checkbox per disclosed route, the first route and each fallback (ADR-131); only ticked routes go in vision_consent; per exact route approval remembered in localStorage (sai.visionConsent.v1, route keys only); the notice names only the ticked routes + hosts, in the order they are tried, and the predicted answer route for the derived text (receipt.answer_route, a prediction, a fallback engine may answer); a route that replaces an approved one of the same provider shows 影像辨識路線變了 and needs re-approval"
     disclosure: "receipt.vision_egress, vision_fallbacks, answer_route {provider, model, egress_host, external}, computed without any network probe"
   delivery:
     definite: "an HTTP 4xx answer to /v1/chat means nothing was recorded: draft and chips come back, banner 沒有送出：<reason>, resend offered"

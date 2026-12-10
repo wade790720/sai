@@ -72,6 +72,19 @@ def test_20_fallback_needs_its_own_approval(tmp_path: Path) -> None:
         (a["provider"], a["sent"], a["outcome"], a["error_code"]) for a in r["vision"]["attempts"]]
 
 
+def test_20_an_unticked_primary_is_skipped_and_the_ticked_fallback_answers(tmp_path: Path) -> None:
+    primary, backup = FakeVision("prim"), FakeVision("back")
+    core = isolated_core(tmp_path, vision=primary)
+    use_vision(core, primary, backup, allow_fallback=True)
+    rec = up(core.attachments, image(), "s.png")
+    only_backup = core.attachments.vision.eligible()[1:]
+    r = send(core, [rec], consent=only_backup).metadata["attachment_reads"][0]
+    assert r["status"] == "READ" and primary.calls == [] and len(backup.calls) == 1
+    assert ("prim", False, "SKIPPED", "NOT_APPROVED") in [
+        (a["provider"], a["sent"], a["outcome"], a["error_code"]) for a in r["vision"]["attempts"]
+    ]
+
+
 def test_23_cached_derivation_needs_no_new_egress(tmp_path: Path) -> None:
     fake = FakeVision()
     core = isolated_core(tmp_path, vision=fake)
@@ -168,7 +181,9 @@ def test_18_http_chat_carries_consent_through(tmp_path: Path) -> None:
         assert status == 200 and reads[0]["status"] == "READ" and len(fake.calls) == 1
         body = {"input": "看圖", "attachment_ids": [up(core.attachments, image(size=(50, 50)), "t.png").attachment_id]}
         status, _, raw = _http(base, "/v1/chat", method="POST", body=json.dumps(body).encode())
-        assert json.loads(raw)["response"]["metadata"]["attachment_reads"][0]["failure_code"] == "VISION_CONSENT_REQUIRED"
+        assert (
+            json.loads(raw)["response"]["metadata"]["attachment_reads"][0]["failure_code"] == "VISION_CONSENT_REQUIRED"
+        )
         assert len(fake.calls) == 1
     finally:
         httpd.shutdown()
@@ -178,8 +193,10 @@ def test_full_width_citation_markers_bind_like_ascii_ones():
     # found in the 003D browser smoke: a model wrote 【S1】, which leaked raw
     from sai.runtime.citations import finalize_citations
 
-    catalog = [{"cite_id": "S1", "display_id": "1", "source_type": "SOURCE"},
-               {"cite_id": "S2", "display_id": "2", "source_type": "SOURCE"}]
+    catalog = [
+        {"cite_id": "S1", "display_id": "1", "source_type": "SOURCE"},
+        {"cite_id": "S2", "display_id": "2", "source_type": "SOURCE"},
+    ]
     text, used, rejected = finalize_citations("卡片【S1】，同樣的文字［S2］，捏造【S9】。", catalog)
     assert text == "卡片[1]，同樣的文字[2]，捏造。"
     assert [c["cite_id"] for c in used] == ["S1", "S2"] and rejected == ["S9"]

@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startFakeModel } from './fakeModel.mjs'
 
@@ -21,6 +23,11 @@ const fixtures = spawnSync(python, ['scripts/ui_fixtures.py', '--scenario', env.
   stdio: 'inherit',
 })
 if (fixtures.status !== 0) process.exit(fixtures.status ?? 1)
+// Without it the runtime runs on built-in defaults, which declare no vision route.
+if (env.E2E_MODELS_CONFIG) {
+  fs.mkdirSync(path.join(env.SAI_ROOT, 'config'), { recursive: true })
+  fs.copyFileSync(env.E2E_MODELS_CONFIG, path.join(env.SAI_ROOT, 'config', 'models.yaml'))
+}
 
 const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort', ...(env.E2E_VITE_MODE ? ['--mode', env.E2E_VITE_MODE] : [])], {
   cwd: ui,

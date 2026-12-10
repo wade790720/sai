@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.62"
+  version: "0.63"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-10 (SAI-586, ADR-131): version 0.63. Chat images go to the GPT
+    subscription first, then Groq qwen/qwen3.8-27b, then qwen3-vl-plus, with
+    fallback on. The composer asks for each route on its own, and an unticked
+    route is never called.
     2026-12-10 (SAI-591, ADR-100 amended): version 0.62. Retired ADR lines
     move from DECISIONS.json to decisions/RETIRED.json with the same fields,
     so the DECISIONS.json index lists only ADRs in effect and stays under its

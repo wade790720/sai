@@ -8,6 +8,8 @@ import { loadRun } from './_run.mjs'
 import { expect, launchBrowser, openPage } from './_page.mjs'
 
 const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。' // ui/e2e/fakeModel.mjs
+const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280' // ui/e2e/fakeModel.mjs
+const PNG_8PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFUlEQVR4nGP8//8/AzbAhFV00EoAAFbUAw037MyjAAAAAElFTkSuQmCC', 'base64')
 // Only for framing the screenshot: a row that re-renders mid-scroll is not a failure.
 const scrollTo = (locator) => locator.scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => {})
 const libraryCount = async (api) => ((await api('/v1/library')).body?.groups ?? []).reduce((n, g) => n + (g.count ?? 0), 0)
@@ -58,6 +60,41 @@ const JOURNEYS = {
     const think = orbSeen.indexOf('think'), answer = orbSeen.indexOf('answer')
     if (think < 0 || answer < think || orbSeen.at(-1) !== orbBefore) throw new Error(`orb went ${orbBefore} -> ${orbSeen.join(' -> ')}, expected think, then answer, then ${orbBefore}`)
     if (!mine || !text.includes(question) || !text.includes(MOCK_REPLY)) throw new Error(`thread not stored (before ${before}, after ${after.count})`)
+  },
+
+  async 'chat-image'({ page, side, goto, proof, api, meta }) {
+    await goto()
+    await side.getByRole('button', { name: /^對話/ }).click()
+    await page.getByRole('button', { name: '新對話' }).first().click()
+    const name = `verify-image-${Date.now()}.png`
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByTestId('composer-plus').click()
+    await page.getByRole('menuitem', { name: '新增檔案或相片' }).click()
+    await (await chooser).setFiles({ name, mimeType: 'image/png', buffer: PNG_8PX })
+    const notice = page.getByRole('group', { name: '附件會送到哪裡' })
+    const primary = notice.getByRole('checkbox', { name: '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）' })
+    const backup = notice.getByRole('checkbox', { name: '同意送到 local_openai_compatible · qwen2.5:7b-backup（127.0.0.1）' })
+    await expect(backup).toBeVisible({ timeout: 30_000 })
+    await backup.check()
+    await expect(notice.getByText('會送到 local_openai_compatible · qwen2.5:7b-backup（127.0.0.1） 做', { exact: false })).toBeVisible()
+    await expect(notice.getByText(/會送到 local_openai_compatible · qwen2\.5:7b（/)).toHaveCount(0)
+    await proof('fallback-only')
+    await primary.check()
+    await backup.uncheck()
+    await expect(notice.getByText(/會送到 local_openai_compatible · qwen2\.5:7b（127\.0\.0\.1） 做/)).toBeVisible()
+    await page.getByRole('textbox', { name: '問 Sai…' }).fill('圖上寫什麼')
+    await proof('approved')
+    await page.getByRole('button', { name: '送出' }).click()
+    const thread = page.getByRole('region', { name: '對話內容' })
+    await expect(thread.getByText(MOCK_IMAGE_TEXT).first()).toBeVisible({ timeout: 60_000 })
+    await expect(thread.getByText(/由 local_openai_compatible · qwen2\.5:7b 辨識/)).toBeVisible()
+    await expect(thread.getByRole('button', { name: /^來源 1：.* · 模型文字辨識$/ })).toBeVisible()
+    await proof('answered', { themes: true })
+    const threads = (await api('/v1/conversations?limit=500')).body.threads
+    const mine = threads.find((t) => t.title?.startsWith('圖上寫什麼'))
+    const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
+    meta({ file: name, thread_id: mine?.id ?? null })
+    if (!text.includes(MOCK_IMAGE_TEXT)) throw new Error('the stored answer does not quote the image text')
   },
 
   async 'library-import'({ page, side, goto, proof, api, meta }) {

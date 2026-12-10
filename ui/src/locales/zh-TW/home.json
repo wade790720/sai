@@ -253,14 +253,15 @@
     "egress": {
       "title": "附件會送到哪裡",
       "none": "目前沒有可用的影像辨識模型，圖片只會上傳到本機，不會被讀取。",
-      "image": "圖片像素（已移除 EXIF/GPS）會送到 {{route}} 做文字辨識與視覺解析。",
-      "fallback": "若失敗，另有備援：{{routes}}（需各自同意）。",
+      "image": "圖片像素（已移除 EXIF/GPS）會送到 {{routes}} 做文字辨識與視覺解析。",
+      "fallback": "依序嘗試，前一個失敗才改送下一個。",
+      "listSeparator": "、",
       "text": "辨識出的文字會送到回答模型 {{route}}（預估，實際可能改用備援引擎）。",
       "textLocal": "辨識出的文字交給本機的回答模型 {{route}}。",
       "textUnknown": "辨識出的文字會交給回答模型（目前無法預估是哪一個）。",
       "changed": "影像辨識路線變了，請重新確認。",
-      "approve": "同意把這些圖片送到上面的影像辨識服務",
-      "notApproved": "未同意：圖片仍會附上，但這次不會被讀取。"
+      "approveRoute": "同意送到 {{route}}",
+      "notApproved": "一個都沒勾：圖片仍會附上，但這次不會被讀取。"
     },
     "delivery": {
       "failed": "沒有送出：{{reason}}。草稿和附件都還在。",

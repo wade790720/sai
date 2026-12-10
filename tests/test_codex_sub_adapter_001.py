@@ -2,6 +2,8 @@
 no model is called, no login is read."""
 from __future__ import annotations
 
+import json
+import os
 import sys
 import textwrap
 import threading
@@ -11,10 +13,10 @@ import pytest
 
 from sai.models.providers.codex_cli import CodexCliProvider, LoginState
 from sai.models.routing import ModelRouter
-from sai.models.schema import ModelRequest, ModelResponse
+from sai.models.schema import ImageInput, ModelRequest, ModelResponse
 
 FAKE = textwrap.dedent(
-    r'''
+    r"""
     import json, os, sys, time
     mode = sys.argv[1]
     prompt = sys.stdin.read()
@@ -43,7 +45,11 @@ FAKE = textwrap.dedent(
         ev(type="turn.completed", usage={"input_tokens": 1, "output_tokens": 0})
     elif mode == "slow":
         time.sleep(30)
-    '''
+    elif mode == "image":
+        seen = [(os.path.basename(p), open(p, "rb").read()[:4].hex()) for p in sys.argv[2:]]
+        ev(type="item.completed", item={"id": "i1", "type": "agent_message", "text": json.dumps(seen)})
+        ev(type="turn.completed", usage={"input_tokens": 1, "output_tokens": 1})
+    """
 )
 
 
@@ -62,9 +68,10 @@ class FakeCodex(CodexCliProvider):
     def login_state(self, *, refresh=False):
         return self._fake_login
 
-    def build_command(self, cmd, workdir, model):
+    def build_command(self, cmd, workdir, model, images=()):
         self.started += 1
-        return [sys.executable, str(self.script), self.mode]
+        self.images = list(images)
+        return [sys.executable, str(self.script), self.mode, *images]
 
 
 def test_answer_usage_and_backend_label(tmp_path):
@@ -143,6 +150,21 @@ def test_command_is_least_privilege():
     assert args[-1] == "-"
     assert "danger" not in joined and "workspace-write" not in joined
 
+
+def test_images_reach_codex_as_files_and_are_removed(tmp_path):
+    fake = FakeCodex(tmp_path, "image")
+    png, jpg = ImageInput("image/png", b"\x89PNGrest", 2, 2), ImageInput("image/jpeg", b"\xff\xd8\xff\xe0rest", 2, 2)
+    r = fake.generate_request(ModelRequest(prompt="read it", images=[png, jpg]))
+    assert r.status == "ok"
+    assert json.loads(r.text) == [["image-0.png", "89504e47"], ["image-1.jpg", "ffd8ffe0"]]
+    assert fake.images and not any(os.path.exists(p) for p in fake.images)
+
+
+def test_image_flags_precede_the_stdin_prompt():
+    # --image takes several values: placed last it would swallow "-" as an image.
+    args = CodexCliProvider().build_command("codex", "/tmp/empty", "", ["/tmp/empty/a.png", "/tmp/empty/b.jpg"])
+    assert args[:6] == ["codex", "exec", "--image", "/tmp/empty/a.png", "--image", "/tmp/empty/b.jpg"]
+    assert args[6].startswith("--") and args[-1] == "-"
 
 
 NAMES = ("anthropic", "openai", "local_openai_compatible", "mock")
@@ -233,3 +255,17 @@ def test_codex_answers_first_and_its_failure_is_visible_on_fallback(monkeypatch)
     before = sum(p.calls for p in others)
     r = router.generate_request(ModelRequest(prompt="z"), provider="codex_subscription", allow_fallback=False)
     assert r.status == "error" and sum(p.calls for p in others) == before
+
+
+def test_shipped_vision_routes_lead_with_the_subscription_and_name_its_host(monkeypatch):
+    from sai.paths import load_models_config
+
+    monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", "1")
+    monkeypatch.setattr(CodexCliProvider, "login_state", lambda self, refresh=False: LoginState.SIGNED_IN)
+    cfg = load_models_config()
+    routes = ModelRouter(config=cfg).vision_routes()
+    assert [(r["provider"], r["model"]) for r in routes[:2]] == [
+        ("codex_subscription", ""),
+        ("groq", "qwen/qwen3.8-27b"),
+    ]
+    assert routes[0]["eligible"] and routes[0]["egress_host"] == "chatgpt.com"

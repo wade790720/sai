@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from '../../../components/Link'
 import type { AttachmentRead } from '../../../lib/runtimeApi'
+import { routeName } from './model'
 import { useAttachments } from './useAttachments'
 import './attachments.css'
 
@@ -56,7 +57,7 @@ export function AttachmentReadReceipt({ reads }: { reads: AttachmentRead[] }) {
           const pages = r.pages_shown?.length
             ? t('attachments.read.pages', { pages: r.pages_shown.join(', '), total: r.page_count ?? '?' })
             : ''
-          const via = r.vision?.provider ? t('attachments.read.via', { route: `${r.vision.provider} · ${r.vision.model ?? ''}` }) : ''
+          const via = r.vision?.provider ? t('attachments.read.via', { route: routeName(r.vision) }) : ''
           const empty = r.vision?.ocr_state === 'NO_VISIBLE_TEXT' ? t('attachments.read.noText') : ''
           line = [t(r.reused ? 'attachments.read.reused' : 'attachments.read.read', { name }), pages, via, empty]
             .filter(Boolean)

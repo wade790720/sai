@@ -277,7 +277,7 @@ def test_codex_joins_system_and_prompt_and_the_fence_holds(tmp_path: Path, flow:
     seen = tmp_path / "stdin.txt"
 
     class Recorder(FakeCodex):
-        def build_command(self, cmd, workdir, model):
+        def build_command(self, cmd, workdir, model, images=()):
             code = "import sys, pathlib; pathlib.Path(sys.argv[1]).write_bytes(sys.stdin.buffer.read())"
             return [sys.executable, "-c", code, str(seen)]
 

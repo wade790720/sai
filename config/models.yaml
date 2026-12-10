@@ -65,6 +65,7 @@ providers:
     model: ""            # override: SAI_CODEX_MODEL
     known_models: []     # fallback only: Settings lists `codex debug models`
     command: null        # override: SAI_CODEX_BIN; else `codex` on PATH, else the desktop app's copy
+    vision_models: [""]  # SAI-586: images through `codex exec --image`, probed 2026-12-10
     timeout_seconds: 180
 
   hermes:
@@ -174,17 +175,20 @@ providers:
     api_key_env: "OPENAI_API_KEY"
     timeout_seconds: 60
 
-# RUNTIME-CHAT-003C, who may see an attached image. The first route is the one
-# used; the image goes to its egress host (disclosed on the attachment receipt
-# before sending). A fallback sends the person's image to another company, so
-# it is off unless allow_fallback is true. Only models listed under the
-# provider's vision_models are eligible.
+# RUNTIME-CHAT-003C, who may see an attached image. Routes are tried in order;
+# the image goes to each route's egress host, shown on the attachment receipt
+# before sending, and the person approves every route per message (ADR-049),
+# so a fallback never reaches another company unapproved. Only models listed
+# under the provider's vision_models are eligible. SAI-586: the GPT
+# subscription first (model "" follows the subscription's model; every model
+# `codex debug models` lists takes images), Groq as backup.
 vision:
   enabled: true
-  allow_fallback: false
+  allow_fallback: true
   routes:
-    - {provider: qwen, model: qwen3-vl-plus}
+    - {provider: codex_subscription, model: ""}
     - {provider: groq, model: qwen/qwen3.8-27b}
+    - {provider: qwen, model: qwen3-vl-plus}
   max_side_px: 1600
   max_pixels: 2400000
   max_payload_bytes: 3500000

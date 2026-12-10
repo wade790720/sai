@@ -134,7 +134,20 @@ export function sendState(chips: Chip[]): { ids: string[]; busy: boolean } {
   }
 }
 
+/** "" as a model means the provider's own default (the GPT subscription), so it is left out. */
+export const routeName = (r: { provider?: string | null; model?: string | null }) => [r.provider, r.model].filter(Boolean).join(' · ')
+
 export const routeKey = (r: EgressRoute) => `${r.provider}|${r.model}|${r.egress_host ?? ''}`
+
+export const approvedRoutes = (routes: EgressRoute[], keys: Set<string>) => routes.filter((r) => keys.has(routeKey(r)))
+
+/** True when an unapproved route replaces one the person approved earlier for the same provider
+ *  (its model or host changed). An unticked fallback beside its approved primary is not a change. */
+export function routeChanged(routes: EgressRoute[], keys: Set<string>): boolean {
+  const current = new Set(routes.map(routeKey))
+  const stale = [...keys].filter((k) => !current.has(k))
+  return routes.some((r) => !keys.has(routeKey(r)) && stale.some((k) => k.startsWith(`${r.provider}|`)))
+}
 
 /** Every route an uploaded image in the composer could be sent to (first route
  *  and any declared fallback), de-duplicated, in order. */

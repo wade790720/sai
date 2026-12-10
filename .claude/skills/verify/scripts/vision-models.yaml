@@ -1,0 +1,12 @@
+# launch.mjs copies this into the run's SAI_ROOT (ui/e2e/serve.mjs, E2E_MODELS_CONFIG): a vision route and a
+# fallback on the fake model, so the chat-image journey can attach an image and see one approval per route.
+# Everything else keeps the built-in defaults.
+providers:
+  local_openai_compatible:
+    vision_models: ["qwen2.5:7b", "qwen2.5:7b-backup"]
+vision:
+  enabled: true
+  allow_fallback: true
+  routes:
+    - {provider: local_openai_compatible, model: "qwen2.5:7b"}
+    - {provider: local_openai_compatible, model: "qwen2.5:7b-backup"}

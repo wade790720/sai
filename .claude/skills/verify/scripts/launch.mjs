@@ -42,6 +42,7 @@ const env = {
   VITE_SAI_API: `http://127.0.0.1:${ports.api}`,
   SAI_ALLOWED_ORIGINS: `http://127.0.0.1:${ports.ui}`,
   SAI_VITE_CACHE_DIR: path.join(dir, 'vite-cache'),
+  E2E_MODELS_CONFIG: path.join(REPO, '.claude/skills/verify/scripts/vision-models.yaml'),
 }
 // Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
 os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)

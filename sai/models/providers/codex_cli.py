@@ -28,6 +28,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Sequence
 from typing import Any, Optional
 
 from sai.models.base import ModelProvider
@@ -116,6 +117,9 @@ class CodexCliProvider(ModelProvider):
         Capability.CODING.value,
         Capability.KNOWLEDGE_EXTRACTION.value,
     }
+    supports_images = True
+    # The CLI opens the connection itself; this names the host for egress disclosure, Sai never calls it.
+    base_url = "https://chatgpt.com/backend-api/codex"
 
     LOGIN_CHECK_TTL_S = 60.0
     ROWS_CACHE_S = 600.0
@@ -271,7 +275,7 @@ class CodexCliProvider(ModelProvider):
             metadata={"backend": "codex_cli_agent", **meta},
         )
 
-    def build_command(self, cmd: str, workdir: str, model: str) -> list[str]:
+    def build_command(self, cmd: str, workdir: str, model: str, images: Sequence[str] = ()) -> list[str]:
         args = [
             cmd, "exec", "--json", "--ephemeral", "--skip-git-repo-check",
             "--ignore-user-config", "--ignore-rules",
@@ -282,6 +286,8 @@ class CodexCliProvider(ModelProvider):
             args += ["--disable", feature]
         if model:
             args += ["-m", model]
+        # --image takes several values, so it goes before the flags that end its list, never next to "-".
+        args[2:2] = [a for path in images for a in ("--image", path)]
         return args + ["-"]  # prompt on stdin: no length limit, never in the process list
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
@@ -304,11 +310,23 @@ class CodexCliProvider(ModelProvider):
 
         workdir = tempfile.mkdtemp(prefix="sai-codex-")
         try:
+            images = []
+            for i, image in enumerate(kwargs.get("images") or []):
+                path = os.path.join(workdir, f"image-{i}.{'png' if image.mime == 'image/png' else 'jpg'}")
+                with open(path, "wb") as fh:
+                    fh.write(image.data)
+                images.append(path)
             try:
                 proc = subprocess.Popen(
-                    self.build_command(cmd, workdir, model),
-                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    text=True, encoding="utf-8", errors="replace", env=_child_env(), cwd=workdir,
+                    self.build_command(cmd, workdir, model, images),
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=_child_env(),
+                    cwd=workdir,
                 )
             except OSError as exc:
                 return self._error(E.NOT_CONFIGURED, f"cannot start codex: {exc}", shown_model, started)

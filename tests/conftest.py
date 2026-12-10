@@ -194,6 +194,17 @@ def _no_real_image_egress(monkeypatch):
 
     monkeypatch.setattr(OpenAICompatibleProvider, "generate", guarded)
 
+    from sai.models.providers.codex_cli import CodexCliProvider
+
+    real_codex = CodexCliProvider.generate
+
+    def guarded_codex(self, prompt, **kwargs):
+        if kwargs.get("images") and type(self).build_command is CodexCliProvider.build_command:
+            pytest.fail("a test tried to send an image to the real codex CLI")
+        return real_codex(self, prompt, **kwargs)
+
+    monkeypatch.setattr(CodexCliProvider, "generate", guarded_codex)
+
 
 @pytest.fixture
 def conversation_growth_on():

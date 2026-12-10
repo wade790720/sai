@@ -253,14 +253,15 @@
     "egress": {
       "title": "Where attachments go",
       "none": "No vision model is available: images are only stored on this machine and will not be read.",
-      "image": "Image pixels (EXIF/GPS removed) go to {{route}} for text recognition and a visual description.",
-      "fallback": "If that fails, a fallback exists: {{routes}} (each needs its own approval).",
+      "image": "Image pixels (EXIF/GPS removed) go to {{routes}} for text recognition and a visual description.",
+      "fallback": "They are tried in order; the next one gets the images only if the one before fails.",
+      "listSeparator": ", ",
       "text": "Recognised text goes to the answering model {{route}} (predicted; a fallback engine may answer instead).",
       "textLocal": "Recognised text goes to the local answering model {{route}}.",
       "textUnknown": "Recognised text goes to the answering model (which one cannot be predicted right now).",
       "changed": "The vision route has changed. Please confirm again.",
-      "approve": "Allow sending these images to the vision service above",
-      "notApproved": "Not approved: the images stay attached, but will not be read this time."
+      "approveRoute": "Allow sending to {{route}}",
+      "notApproved": "Nothing ticked: the images stay attached, but will not be read this time."
     },
     "delivery": {
       "failed": "Not sent: {{reason}}. Your draft and attachments are still here.",

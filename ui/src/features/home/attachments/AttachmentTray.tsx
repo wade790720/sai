@@ -1,12 +1,11 @@
 import { FileText, Image as ImageIcon, RotateCcw, X } from 'lucide-react'
-import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../components/Badge'
 import { Checkbox } from '../../../components/Checkbox'
 import { IconButton } from '../../../components/IconButton'
 import { Link } from '../../../components/Link'
 import type { AttachmentsApi } from './useAttachments'
-import type { Chip, EgressRoute } from './model'
+import { routeKey, routeName, type Chip, type EgressRoute } from './model'
 import './attachments.css'
 
 /* RUNTIME-CHAT-003D: each chip states its state in words, never colour alone. */
@@ -61,33 +60,40 @@ function ChipView({ chip, preview, api }: { chip: Chip; preview?: string; api: A
   )
 }
 
-const routeText = (r: EgressRoute) => `${r.provider} · ${r.model}${r.egress_host ? `（${r.egress_host}）` : ''}`
+const routeText = (r: EgressRoute) => `${routeName(r)}${r.egress_host ? `（${r.egress_host}）` : ''}`
+
+function RouteConsent({ api, route }: { api: AttachmentsApi; route: EgressRoute }) {
+  const { t } = useTranslation('home')
+  return (
+    <label className="sai-att__consent">
+      <Checkbox checked={api.isApproved(route)} onChange={(on) => api.setApproved(route, on)} />
+      <span>{t('attachments.egress.approveRoute', { route: routeText(route) })}</span>
+    </label>
+  )
+}
 
 function EgressNotice({ api }: { api: AttachmentsApi }) {
   const { t } = useTranslation('home')
-  const checkboxId = useId()
   const images = api.chips.filter((c) => c.status === 'uploaded' && c.family === 'image')
   if (!images.length) return null
   if (!api.routes.length) {
     return <p className="sai-att__notice" role="note">{t('attachments.egress.none')}</p>
   }
-  const [first, ...fallbacks] = api.routes
   const answer = api.answerRoute
   return (
     <div className="sai-att__notice" role="group" aria-label={t('attachments.egress.title')}>
-      <p>{t('attachments.egress.image', { route: routeText(first) })}</p>
-      {fallbacks.length > 0 && <p>{t('attachments.egress.fallback', { routes: fallbacks.map(routeText).join('、') })}</p>}
+      {api.routes.map((r) => <RouteConsent key={routeKey(r)} api={api} route={r} />)}
+      {api.approved.length > 0 && (
+        <p>{t('attachments.egress.image', { routes: api.approved.map(routeText).join(t('attachments.egress.listSeparator')) })}</p>
+      )}
+      {api.approved.length > 1 && <p>{t('attachments.egress.fallback')}</p>}
       <p>
         {answer
           ? t(answer.external === false ? 'attachments.egress.textLocal' : 'attachments.egress.text', { route: routeText(answer) })
           : t('attachments.egress.textUnknown')}
       </p>
       {api.approvalChanged && <p className="sai-att__warn">{t('attachments.egress.changed')}</p>}
-      <label className="sai-att__consent" htmlFor={checkboxId}>
-        <Checkbox id={checkboxId} checked={api.approved} onChange={api.setApproved} />
-        <span>{t('attachments.egress.approve')}</span>
-      </label>
-      {!api.approved && <p className="sai-att__muted">{t('attachments.egress.notApproved')}</p>}
+      {!api.approved.length && <p className="sai-att__muted">{t('attachments.egress.notApproved')}</p>}
     </div>
   )
 }

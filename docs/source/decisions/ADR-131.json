@@ -1,0 +1,29 @@
+{
+  "id": "ADR-131",
+  "title": "Chat images go to the GPT subscription first, then Groq; each route is approved on its own",
+  "status": "accepted",
+  "date": "2026-12-10",
+  "spec_version": "0.63",
+  "area": "runtime",
+  "context": "SAI-586. The only vision route was qwen qwen3-vl-plus, whose free quota ends on 2026-12-14. On 2026-12-10 the Owner chose the GPT subscription as the image route and Groq qwen/qwen3.8-27b as its backup. A live probe on one synthetic zh-TW image showed both transcribe it exactly. Until now allow_fallback was false, so a declared fallback never ran, and the composer approved every disclosed route with one checkbox.",
+  "decision": "(1) The default vision routes are codex_subscription with an empty model (the subscription's own model), then groq qwen/qwen3.8-27b, then qwen qwen3-vl-plus, and allow_fallback is true. (2) ADR-049 point 1 stands unchanged: the runtime sends an image only to a route the person approved for that message, matched on provider, model and host. A route that was not approved is recorded as NOT_APPROVED and never called. (3) The composer shows one checkbox per disclosed route, the first route and each fallback, so a fallback needs its own tick. Only ticked routes go in vision_consent. Approvals stay remembered per exact route (ADR-049 point 2). (4) codex_subscription stays off until the Owner turns it on (ADR-097). While it is off or signed out, the next approved route answers.",
+  "consequences": [
+    "SPEC 0.63: vision_acquisition.routing.config, attachment_composer.vision_consent.fallbacks and .ui",
+    "An image can reach a second or third company only when the person ticked that company's route",
+    "The receipt names the host that received the image, after a fallback too",
+    "A person who ticks only the first route gets no fallback when it fails: the image stays unread and the receipt says why"
+  ],
+  "checked_against": [
+    "ADR-048",
+    "ADR-049",
+    "ADR-053",
+    "ADR-087",
+    "ADR-097",
+    "ADR-102"
+  ],
+  "replaces": [
+    "ADR-048, in part: its rejection of automatic cross-company fallback. A fallback to another company is now declared by default (allow_fallback true), but it still runs only for a route the person ticked for that message",
+    "The qwen qwen3-vl-plus default and the allow_fallback false default in SPEC vision_acquisition.routing.config and attachment_composer.vision_consent.fallbacks"
+  ],
+  "acceptance_note": "The Owner chose the GPT subscription first and Groq as backup on 2026-12-10. The coordinator decided that each route gets its own checkbox, so ADR-049 point 1 needs no change."
+}

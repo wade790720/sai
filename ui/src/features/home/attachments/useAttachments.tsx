@@ -8,9 +8,11 @@ import {
 } from '../../../lib/runtimeApi'
 import {
   admit,
+  approvedRoutes,
   imageRoutes,
   newKey,
   reduce,
+  routeChanged,
   routeKey,
   sendState,
   uploadRetryable,
@@ -64,9 +66,12 @@ export type AttachmentsApi = {
   /** Image-egress approval for the routes the current uploads would use. */
   routes: EgressRoute[]
   answerRoute: AttachmentReceipt['answer_route'] | null
-  approved: boolean
+  /** Each route is approved on its own (ADR-049 (1)); only approved routes are ever called. */
+  isApproved: (route: EgressRoute) => boolean
+  /** The ticked routes, in the order the runtime tries them. */
+  approved: EgressRoute[]
   approvalChanged: boolean
-  setApproved: (on: boolean) => void
+  setApproved: (route: EgressRoute, on: boolean) => void
   consentPayload: () => EgressRoute[] | undefined
   delivery: DeliveryState
   setDelivery: (d: DeliveryState) => void
@@ -246,27 +251,22 @@ export function useAttachmentsState(opts: {
     () => chips.find((c) => c.status === 'uploaded' && c.receipt?.answer_route)?.receipt?.answer_route ?? null,
     [chips],
   )
-  const approved = routes.length > 0 && routes.every((r) => approvals.has(routeKey(r)))
-  const approvalChanged = !approved && routes.length > 0 && approvals.size > 0 &&
-    routes.some((r) => [...approvals].some((k) => k.startsWith(`${r.provider}|`)))
+  const approved = useMemo(() => approvedRoutes(routes, approvals), [routes, approvals])
+  const isApproved = useCallback((r: EgressRoute) => approvals.has(routeKey(r)), [approvals])
+  const approvalChanged = routeChanged(routes, approvals)
 
-  const setApproved = useCallback(
-    (on: boolean) => {
-      setApprovals((prev) => {
-        const next = new Set(prev)
-        for (const r of routes) {
-          if (on) next.add(routeKey(r))
-          else next.delete(routeKey(r))
-        }
-        saveApprovals(next)
-        return next
-      })
-    },
-    [routes],
-  )
+  const setApproved = useCallback((r: EgressRoute, on: boolean) => {
+    setApprovals((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(routeKey(r))
+      else next.delete(routeKey(r))
+      saveApprovals(next)
+      return next
+    })
+  }, [])
 
   const { ids, busy } = useMemo(() => sendState(chips), [chips])
-  const consentPayload = useCallback(() => (approved ? routes : undefined), [approved, routes])
+  const consentPayload = useCallback(() => (approved.length ? approved : undefined), [approved])
   const { onReconcile, onResend } = opts
   return useMemo(() => ({
     chips,
@@ -281,6 +281,7 @@ export function useAttachmentsState(opts: {
     markSent,
     routes,
     answerRoute,
+    isApproved,
     approved,
     approvalChanged,
     setApproved,
@@ -289,6 +290,6 @@ export function useAttachmentsState(opts: {
     setDelivery,
     onReconcile,
     onResend,
-  }), [chips, previews, announcement, busy, ids, addFiles, retry, remove, reattach, markSent, routes, answerRoute, approved,
-    approvalChanged, setApproved, consentPayload, delivery, onReconcile, onResend])
+  }), [chips, previews, announcement, busy, ids, addFiles, retry, remove, reattach, markSent, routes, answerRoute, isApproved,
+    approved, approvalChanged, setApproved, consentPayload, delivery, onReconcile, onResend])
 }

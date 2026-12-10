@@ -1,6 +1,7 @@
 import http from 'node:http'
 
 export const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
+export const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280'
 
 function refine(prompt) {
   const last = [...prompt.matchAll(/^\[(segment\.[^\s\]·]+)[^\]]*\]\s*([^，。\n]+)/gm)].at(-1)
@@ -16,10 +17,20 @@ function reorg(prompt) {
 }
 
 function answer(body) {
+  // A vision route sends the image as a content part; answer in the vision extractor's JSON.
+  if (body.messages?.some((m) => Array.isArray(m.content) && m.content.some((p) => p.type === 'image_url'))) {
+    return JSON.stringify({ image_kind: 'screenshot', visible_text: MOCK_IMAGE_TEXT, description: 'MOCK 圖片描述', uncertain: '' })
+  }
   const system = body.messages?.find((m) => m.role === 'system')?.content ?? ''
   const prompt = body.messages?.filter((m) => m.role === 'user').map((m) => m.content).join('\n') ?? ''
   if (prompt.includes('\nRUN TITLES: ')) return JSON.stringify(reorg(prompt))
   if (system.includes('You choose its key points')) return JSON.stringify(refine(prompt))
+  const at = prompt.indexOf(MOCK_IMAGE_TEXT)
+  if (at >= 0) {
+    // Cite the [S#] block that holds the image text, as a real model is asked to.
+    const cite = [...prompt.slice(0, at).matchAll(/^\[(S\d+)\]/gm)].at(-1)?.[1]
+    return `${MOCK_REPLY}圖上寫「${MOCK_IMAGE_TEXT}」${cite ? `[${cite}]` : ''}。`
+  }
   return MOCK_REPLY
 }
 
