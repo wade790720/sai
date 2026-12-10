@@ -135,6 +135,11 @@ def _shown_retrieval(trace: Any) -> dict[str, Any]:
     return {"retrieval": notice} if notice else {}
 
 
+#: Turn metadata a saved message keeps only when set. LIVING-004B: research is the summary, no page text.
+#: SAI-581: error_code lets a reload explain a failed turn.
+_KEPT_WHEN_SET = ("source_mix", "follow_ups", "relate", "discovery", "model_switches", "research", "error_code")
+
+
 #: ADR-065: serialises check-then-create of Daily Sync observations.
 _INFERENCE_LOCK = threading.Lock()
 #: ADR-068 N4: serialises check-then-create of a review's Case.
@@ -1712,8 +1717,6 @@ class SaiCore:
                     "status": response.status,
                     "truncated": bool(response.metadata.get("truncated")),
                     "citations": list(response.metadata.get("citations") or []),
-                    **({"source_mix": response.metadata["source_mix"]} if response.metadata.get("source_mix") else {}),
-                    **({"follow_ups": response.metadata["follow_ups"]} if response.metadata.get("follow_ups") else {}),
                     "candidates_used": list(response.metadata.get("candidates_used") or []),
                     "excerpts_used": list(response.metadata.get("excerpts_used") or []),
                     "skills_used": list(response.metadata.get("skills_used") or []),
@@ -1723,19 +1726,20 @@ class SaiCore:
                     "read_sources": list(response.metadata.get("read_sources") or []),
                     # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
                     "attachment_reads": list(response.metadata.get("attachment_reads") or []),
-                    **({"relate": response.metadata["relate"]} if response.metadata.get("relate") else {}),
-                    **({"discovery": response.metadata["discovery"]} if response.metadata.get("discovery") else {}),
-                    **({"model_switches": response.metadata["model_switches"]} if response.metadata.get("model_switches") else {}),
                     **_shown_retrieval(response.metadata.get("retrieval")),
-                    # LIVING-004B: the research summary (states and refs, no page text).
-                    **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
+                    **{k: response.metadata[k] for k in _KEPT_WHEN_SET if response.metadata.get(k)},
                     # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
                     # needs to enqueue a missing job with the same inputs (never served).
                     **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
                     "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
-                    **({"post_turn_basis": list(response.metadata.get("knowledge_basis") or []),
-                        "post_turn_provider": response.provider}
-                       if key and async_post else {}),
+                    **(
+                        {
+                            "post_turn_basis": list(response.metadata.get("knowledge_basis") or []),
+                            "post_turn_provider": response.provider,
+                        }
+                        if key and async_post
+                        else {}
+                    ),
                 },
             )
         except PersistenceError as exc:
@@ -1822,15 +1826,11 @@ class SaiCore:
             **_portrait_used(md.get("portrait_used")),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
-            **({"source_mix": md["source_mix"]} if md.get("source_mix") else {}),
-            **({"follow_ups": md["follow_ups"]} if md.get("follow_ups") else {}),
-            **({"relate": md["relate"]} if md.get("relate") else {}),
-            **({"discovery": md["discovery"]} if md.get("discovery") else {}),
-            **({"model_switches": md["model_switches"]} if md.get("model_switches") else {}),
             **_shown_retrieval(md.get("retrieval")),
-            **({"research": md["research"]} if md.get("research") else {}),
-            "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,
-                                    enqueue_failed=enqueue_failed),
+            **{k: md[k] for k in _KEPT_WHEN_SET if md.get(k)},
+            "turn": turns.turn_view(
+                user, assistant, job, replayed=True, job_reused=reused, enqueue_failed=enqueue_failed
+            ),
         }
         if tracked:
             metadata["cognition"] = {"job_id": job.id if job else None,

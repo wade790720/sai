@@ -221,6 +221,31 @@
   opacity: 0.85;
 }
 
+.sai-msg__failure {
+  font-size: var(--sai-fs-body);
+  line-height: 1.55;
+  color: var(--sai-sem-attention);
+}
+
+.sai-msg__failure p {
+  margin: 0;
+}
+
+.sai-msg__failure-detail {
+  margin-top: var(--sai-space-8);
+  font-size: var(--sai-fs-11-5);
+  color: var(--sai-muted);
+}
+
+.sai-msg__failure-detail summary {
+  cursor: pointer;
+}
+
+.sai-msg__failure-detail p {
+  margin-top: var(--sai-space-4);
+  overflow-wrap: anywhere;
+}
+
 /* WORLD-001E.2: a footnote like .sai-msg__truncated, never a card, so it cannot read as the
    answer itself failing. */
 .sai-msg__cognition-status {

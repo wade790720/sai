@@ -70,6 +70,7 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
   const retrieval = retrievalFallback(meta?.retrieval)
   return {
     truncated: Boolean(meta?.truncated),
+    error_code: meta?.error_code,
     citations: Array.isArray(meta?.citations)
       ? meta.citations
       : [],
@@ -297,8 +298,9 @@ export function useConversation() {
         result.events,
         response.metadata?.cognition as { job_id?: string; status?: CognitionJobStatus } | undefined,
       )
-      const replyText =
-        response.text || response.errors?.join('; ') || response.warnings?.join('; ') || ''
+      // SAI-581: a failed turn has no reply; AssistantMessage explains it from error_code.
+      const failed = response.status === 'error'
+      const replyText = failed ? '' : response.text || response.warnings?.join('; ') || ''
       setMessages((prev) => [
         ...prev.map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
         {
@@ -309,7 +311,7 @@ export function useConversation() {
           content: replyText,
           created_at: new Date().toISOString(),
           run_id: response.run_id,
-          metadata: replyMetadata(response.metadata),
+          metadata: { ...replyMetadata(response.metadata), ...(failed ? { status: 'error', errors: response.errors ?? [] } : {}) },
         },
       ])
       if (response.text) reveal.start(`assistant-${response.run_id}`, [...replyText].length)

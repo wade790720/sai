@@ -83,12 +83,13 @@ describe('the reveal follows the conversation', () => {
     expect(reveal.active()).toBe(false)
   })
 
-  it('an errors-only reply shows at once and never reveals', async () => {
-    mock.reply = { text: '', errors: ['MOCK provider failed'] }
+  it('a failed turn is not written as a reply and never reveals', async () => {
+    mock.reply = { text: '', status: 'error', errors: ['MOCK provider failed'], metadata: { error_code: 'QUOTA_EXHAUSTED' } }
     const { result, unmount } = await answered()
     expect(result.current.revealing).toBe(false)
     const last = result.current.messages.at(-1)!
-    expect(last.content).toBe('MOCK provider failed')
+    expect(last.content).toBe('')
+    expect(last.metadata).toMatchObject({ status: 'error', error_code: 'QUOTA_EXHAUSTED', errors: ['MOCK provider failed'] })
     expect(result.current.reveal.shown(last.id)).toBeNull()
     unmount()
   })

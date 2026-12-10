@@ -169,7 +169,8 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           )}
         </div>
       )}
-      {message.run_id && <Feedback runId={message.run_id} />}
+      {/* SAI-581: a failed turn has no answer to rate. */}
+      {message.run_id && message.metadata?.status !== 'error' && <Feedback runId={message.run_id} />}
       {message.run_id && (
         <Link variant="quiet" data-why-toggle aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
           {whyOpen ? t('used.hideDetail') : t('used.detail')}
