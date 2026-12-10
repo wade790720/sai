@@ -145,20 +145,6 @@ def test_cleanup_guard_uses_the_shared_check_on_its_port(busy_port, free_port):
     ctd.guard_runtime_stopped(free_port)
 
 
-def test_backup_restore_replace_live_checks_only_its_port(busy_port, free_port, tmp_path):
-    from sai.paths import get_data_dir
-
-    data = get_data_dir()
-    (data / "context").mkdir(parents=True, exist_ok=True)
-    (data / "context" / "items.jsonl").write_text('{"k": "v"}\n', encoding="utf-8")
-    archive = bk.create_backup(data, tmp_path / "backups", ports=()).path
-    bd = _script("backup_data")
-    assert bd.main(["restore", str(archive), "--replace-live", "--port", str(busy_port)]) == 1
-    assert not list(data.parent.glob("data.before-restore-*"))
-    assert bd.main(["restore", str(archive), "--replace-live", "--port", str(free_port)]) == 0
-    assert list(data.parent.glob("data.before-restore-*"))
-
-
 def _cli(*args: str):
     from sai.interfaces.cli.main import cli
 

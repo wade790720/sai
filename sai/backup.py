@@ -12,7 +12,7 @@ works:
 Backups live outside the repository (default ~/SaiBackups, or SAI_BACKUP_DIR)
 so deleting or re-cloning the checkout cannot take them with it. Nothing here
 writes into `data/` except `restore(..., replace_live=True)`, which refuses
-while a runtime answers on its port and first moves the current folder aside.
+while any runtime has the data open and first moves the current folder aside.
 """
 
 from __future__ import annotations
@@ -235,34 +235,51 @@ def verify_backup(archive: Path) -> list[str]:
     return problems
 
 
-def restore_backup(archive: Path, *, to: Optional[Path] = None, data_dir: Optional[Path] = None,
-                   replace_live: bool = False, ports: Iterable[int] = DEFAULT_PORTS,
-                   now: Optional[datetime] = None) -> Path:
+def restore_backup(
+    archive: Path,
+    *,
+    to: Optional[Path] = None,
+    data_dir: Optional[Path] = None,
+    replace_live: bool = False,
+    ports: Iterable[int] = (),
+    now: Optional[datetime] = None,
+) -> Path:
     """Restore into a new folder (`to`), or, with replace_live, into `data_dir`
     after moving the current folder aside. Always verifies first."""
     problems = verify_backup(archive)
     if problems:
         raise BackupError("backup does not verify: " + "; ".join(problems[:5]))
-    if replace_live:
-        if data_dir is None:
-            raise BackupError("replace_live needs data_dir")
-        running = runtime_listening(ports)
-        if running:
-            raise BackupError(f"a runtime answers on port {running}; stop it before replacing live data")
-        target = Path(data_dir)
-    else:
+    if not replace_live:
         if to is None:
             raise BackupError("give a target folder, or replace_live with data_dir")
         target = Path(to)
         if target.exists() and any(target.iterdir()):
             raise BackupError(f"{target} is not empty")
-    staging = Path(tempfile.mkdtemp(prefix=f"{target.name}.restoring-", dir=target.parent if target.parent.exists() else None))
+        return _unpack(archive, target, replace_live=False, now=now)
+    if data_dir is None:
+        raise BackupError("replace_live needs data_dir")
+    target = Path(data_dir)
+    # Held until data/ is replaced, so no Sai starts on the data being moved aside.
+    with erase.starting(target):
+        if live := erase.runtimes(target):
+            where = ", ".join(f"127.0.0.1:{port}" for port in live)
+            raise BackupError(f"Sai has this data open on {where}; stop it before replacing live data")
+        # A Sai started before SAI-578 holds no runtime lock; its port is the only sign of it.
+        if running := runtime_listening(ports):
+            raise BackupError(f"a runtime answers on port {running}; stop it before replacing live data")
+        return _unpack(archive, target, replace_live=True, now=now)
+
+
+def _unpack(archive: Path, target: Path, *, replace_live: bool, now: datetime | None) -> Path:
+    staging = Path(
+        tempfile.mkdtemp(prefix=f"{target.name}.restoring-", dir=target.parent if target.parent.exists() else None)
+    )
     try:
         with zipfile.ZipFile(archive) as zf:
             for name in zf.namelist():
                 if not name.startswith("data/"):
                     continue
-                rel = Path(name[len("data/"):])
+                rel = Path(name[len("data/") :])
                 if rel.is_absolute() or ".." in rel.parts:
                     raise BackupError(f"unsafe path in archive: {name}")
                 out = staging / rel

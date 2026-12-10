@@ -5,6 +5,7 @@ Two runtimes share one data folder: A on 8787 (the default port) and B on anothe
 Each action is one step in the code, named in brackets; a crash can fall between any two.
 A runtime holds its lock in data.runtimes/ from its first step until it stops or crashes,
 and every start holds start.lock while it checks the marker and deletes, one at a time.
+A live restore holds start.lock from its check of the runtime locks until data/ is replaced.
 """
 
 from __future__ import annotations
@@ -17,13 +18,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 PORTS = {"A": 8787, "B": 18850}
-RESTORE_PORTS = (8787,)  # backup.DEFAULT_PORTS; scripts/backup_data.py passes its --port, default 8787
 DOWN, HELD, CHECKING, ERASING, UP = "down", "held", "checking", "erasing", "up"
 # HELD: erase.hold took the runtime's lock; CHECKING and ERASING also hold start.lock.
 # run_pending order: children of data/, then the before-restore copies, then the restoring copies, then the marker.
 ERASE_STEPS = ("live", "aside", "staging", "marker")
-# restore_backup(replace_live=True) order after verify_backup.
-RESTORE_STEPS = ("check", "unpack", "aside", "cancel", "move")
+# restore_backup(replace_live=True) order after verify_backup; every step after "lock" holds start.lock.
+RESTORE_STEPS = ("lock", "check", "unpack", "aside", "cancel", "move")
 MAX_RESTORES = 1
 
 
@@ -38,17 +38,17 @@ class State:
     restores: int = 0
 
 
-def up_ports(s: State) -> set[int]:
-    return {PORTS[n] for n, st, _ in s.rt if st == UP}
-
-
-def holders(s: State, but: str) -> set[str]:
+def holders(s: State, but: str | None) -> set[str]:
     """What erase.runtimes(data_dir, but=port) sees: every other runtime whose lock is held."""
     return {n for n, st, _ in s.rt if st != DOWN and n != but}
 
 
-def start_lock_free(s: State) -> bool:
-    return all(st not in (CHECKING, ERASING) for _, st, _ in s.rt)
+def restore_holds_start_lock(s: State, broken: str | None) -> bool:
+    return s.restore > 0 and broken != "restore-no-lock"
+
+
+def start_lock_free(s: State, broken: str | None) -> bool:
+    return all(st not in (CHECKING, ERASING) for _, st, _ in s.rt) and not restore_holds_start_lock(s, broken)
 
 
 def set_rt(s: State, name: str, status: str, step: int = 0) -> State:
@@ -63,7 +63,7 @@ def successors(s: State, *, broken: str | None, scope: str = "all") -> Iterable[
             else:
                 yield (f"{name}:start, lock taken [serve -> erase.hold]", set_rt(s, name, HELD))
         elif status == HELD:
-            if start_lock_free(s) or broken == "no-start-lock":
+            if start_lock_free(s, broken) or broken == "no-start-lock":
                 yield (f"{name}:start.lock taken [_erase_if_requested -> erase.starting]", set_rt(s, name, CHECKING))
             yield (f"{name}:crash while starting", set_rt(s, name, DOWN))
         elif status == CHECKING:
@@ -116,12 +116,22 @@ def restore_steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]
         return
     step = RESTORE_STEPS[s.restore]
     after = s.restore + 1 if s.restore + 1 < len(RESTORE_STEPS) else -1
+    if step == "lock":
+        if broken == "restore-no-lock":
+            yield ("restore: goes on without start.lock [restore_backup]", replace(s, restore=after))
+        elif start_lock_free(s, broken):
+            yield ("restore: start.lock taken [restore_backup -> erase.starting]", replace(s, restore=after))
+        yield ("restore: process stops", replace(s, restore=-1))
+        return
     if step == "check":
-        ports = set(RESTORE_PORTS)
-        if up_ports(s) & ports:
-            yield (f"restore refused: a runtime answers on {sorted(ports)} [runtime_listening]", replace(s, restore=-1))
+        live = holders(s, None)
+        if broken == "restore-one-port":
+            live = {n for n in live if PORTS[n] == 8787}
+        if live:
+            yield (f"restore refused: {sorted(live)} hold a lock [erase.runtimes]", replace(s, restore=-1))
         else:
-            yield (f"restore: nobody listens on {sorted(ports)} [runtime_listening]", replace(s, restore=after))
+            yield ("restore: no runtime holds a lock [erase.runtimes]", replace(s, restore=after))
+        yield ("restore: process stops", replace(s, restore=-1))
         return
     if step == "unpack":
         nxt = replace(s, staging=True)
@@ -131,7 +141,7 @@ def restore_steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]
         nxt = replace(s, marker=False)
     else:
         nxt = replace(s, live=True, staging=False)
-    yield (f"restore: {step} [restore_backup]", replace(nxt, restore=after))
+    yield (f"restore: {step} [_unpack]", replace(nxt, restore=after))
     yield ("restore: process stops", replace(s, restore=-1))
 
 
@@ -161,13 +171,12 @@ SOURCE_ORDER = [
     (
         "sai/backup.py",
         "def restore_backup",
-        [
-            "runtime_listening(ports)",
-            "out.write_bytes",
-            "target.rename(",
-            "erase.cancel(target)",
-            "shutil.move(str(staging)",
-        ],
+        ["with erase.starting(target)", "erase.runtimes(target)", "_unpack(archive, target, replace_live=True"],
+    ),
+    (
+        "sai/backup.py",
+        "def _unpack",
+        ["out.write_bytes", "target.rename(", "erase.cancel(target)", "shutil.move(str(staging)"],
     ),
     (
         "sai/runtime/server.py",
@@ -185,7 +194,24 @@ SOURCE_ORDER = [
         ],
     ),
 ]
-SOURCE_VALUES = {"sai/backup.py": ["DEFAULT_PORTS = (8787,)"]}
+# Steps the model runs under a lock: (file, line that takes the lock, step that must sit in its block).
+SOURCE_INSIDE = [
+    ("sai/backup.py", "with erase.starting(target)", "_unpack(archive, target, replace_live=True"),
+]
+
+
+def inside_block(text: str, head: str, step: str) -> bool:
+    lines = text.split("\n")
+    start = next((i for i, line in enumerate(lines) if head in line), None)
+    if start is None:
+        return False
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    for line in lines[start + 1 :]:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            return False
+        if step in line:
+            return True
+    return False
 
 
 def stale_against_code() -> list[str]:
@@ -202,9 +228,9 @@ def stale_against_code() -> list[str]:
             problems.append(f"{rel} {start}: not found {missing or start}")
         elif at != sorted(at):
             problems.append(f"{rel} {start}: steps are in another order than the model's {steps}")
-    for rel, values in SOURCE_VALUES.items():
-        text = (ROOT / rel).read_text(encoding="utf-8")
-        problems += [f"{rel}: {v} changed" for v in values if v not in text]
+    for rel, head, step in SOURCE_INSIDE:
+        if not inside_block((ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n"), head, step):
+            problems.append(f"{rel}: {step} is not inside {head}")
     return problems
 
 
@@ -226,7 +252,9 @@ def explore(*, broken: str | None, scope: str = "all", one_runtime: bool = False
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "--broken", choices=["marker-first", "no-hold", "no-start-lock"], help="Break the code; the check must catch it"
+        "--broken",
+        choices=["marker-first", "no-hold", "no-start-lock", "restore-no-lock", "restore-one-port"],
+        help="Break the code; the check must catch it",
     )
     p.add_argument("--scope", choices=["all", "erase"], default="all", help="erase: leave restore out")
     p.add_argument("--one-runtime", action="store_true", help="only runtime A, on 8787")

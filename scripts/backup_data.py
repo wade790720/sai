@@ -5,7 +5,7 @@
   python scripts/backup_data.py list [--dest DIR]
   python scripts/backup_data.py verify ARCHIVE
   python scripts/backup_data.py restore ARCHIVE --to NEW_DIR
-  python scripts/backup_data.py restore ARCHIVE --replace-live      # runtime stopped; current data is moved aside
+  python scripts/backup_data.py restore ARCHIVE --replace-live      # every Sai on this data stopped; current data is moved aside
   python scripts/backup_data.py check                               # JSONL lines that are not JSON, torn tails
 
 Backups go to SAI_BACKUP_DIR, else ~/SaiBackups (outside the repository).
@@ -46,8 +46,7 @@ def main(argv=None) -> int:
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--to", type=Path)
     g.add_argument("--replace-live", action="store_true")
-    p.add_argument("--port", type=int, default=8787,
-                   help="port of the Sai that owns this data; --replace-live stops while it listens")
+    p.add_argument("--port", type=int, default=8787, help="--replace-live also stops while a Sai answers on this port")
     sub.add_parser("check")
     args = parser.parse_args(argv)
     data_dir = get_data_dir()
@@ -75,8 +74,9 @@ def main(argv=None) -> int:
             print("verify: OK" if not problems else "verify: FAIL\n  " + "\n  ".join(problems))
             return 1 if problems else 0
         if args.cmd == "restore":
-            target = restore_backup(args.archive, to=args.to, data_dir=data_dir, replace_live=args.replace_live,
-                                    ports=[args.port])
+            target = restore_backup(
+                args.archive, to=args.to, data_dir=data_dir, replace_live=args.replace_live, ports=[args.port]
+            )
             print(f"restored into {target}")
             return 0
         if args.cmd == "check":

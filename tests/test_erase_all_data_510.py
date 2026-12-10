@@ -156,7 +156,7 @@ def test_a_backup_never_carries_the_request_and_a_restore_drops_it(root, tmp_pat
     erase.request(root / "data")
     made = backup.create_backup(root / "data", tmp_path / "backups", ports=())
     assert not [f for f in backup.read_manifest(made.path)["files"] if "erase" in f["path"]]
-    backup.restore_backup(made.path, data_dir=root / "data", replace_live=True, ports=())
+    backup.restore_backup(made.path, data_dir=root / "data", replace_live=True)
     assert not erase.is_pending(root / "data")
 
 

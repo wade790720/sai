@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO
 
-from sai.file_lock import file_lock, try_lock
+from sai.file_lock import try_lock
 
 CONFIRM_VALUE = "ERASE_ALL"
 #: Part of the checkout or the developer's log, not the person's data.
@@ -70,8 +70,17 @@ def runtimes(data_dir: Path, but: int | None = None) -> list[int]:
 @contextlib.contextmanager
 def starting(data_dir: Path) -> Iterator[None]:
     """Every start passes through here, so none opens its stores while a holder deletes or replaces data/."""
-    # The lock drops when the deleting process ends, so this wait cannot outlast it.
-    with file_lock(_held_by_runtimes(data_dir) / "start.lock", timeout=float("inf")):
+    lock = _held_by_runtimes(data_dir) / "start.lock"
+    say_at, said = time.monotonic() + 1, False  # another start holds it for milliseconds; a restore for a whole unpack
+    # The lock drops when the holding process ends, so this wait cannot outlast it.
+    while (handle := try_lock(lock)) is None:
+        if not said and time.monotonic() > say_at:
+            print(
+                f"Waiting: a restore or a delete of all data is changing {data_dir}. Going on when it ends.", flush=True
+            )
+            said = True
+        time.sleep(0.02)
+    with handle:
         yield
 
 

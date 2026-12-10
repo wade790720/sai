@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import socket
 import sqlite3
 import zipfile
 from datetime import datetime
@@ -12,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from sai import backup as bk
+from sai import erase
 
 NO_PORTS: tuple[int, ...] = ()
 
@@ -97,25 +97,17 @@ def test_retention_keeps_the_newest(data, tmp_path):
     assert [p.name for p in r.pruned] == ["sai-data-20261102-030000.zip"]
 
 
-def test_replacing_live_data_refuses_while_a_runtime_answers(data, tmp_path):
+def test_replacing_live_data_refuses_while_a_runtime_has_it_open(data, tmp_path):
     r = _backup(data, tmp_path)
-    srv = socket.socket()
-    srv.bind(("127.0.0.1", 0))
-    srv.listen(1)
-    port = srv.getsockname()[1]
-    try:
-        with pytest.raises(bk.BackupError, match="stop it"):
-            bk.restore_backup(r.path, data_dir=data, replace_live=True, ports=(port,))
-    finally:
-        srv.close()
+    with erase.hold(data, 18950), pytest.raises(bk.BackupError, match="127.0.0.1:18950; stop it"):
+        bk.restore_backup(r.path, data_dir=data, replace_live=True)
     assert (data / "cache" / "big.bin").exists(), "live data untouched"
 
 
 def test_replacing_live_data_moves_the_current_folder_aside(data, tmp_path):
     r = _backup(data, tmp_path)
     _write(data / "context" / "items.jsonl", '{"k": "newer"}\n')
-    out = bk.restore_backup(r.path, data_dir=data, replace_live=True, ports=NO_PORTS,
-                            now=datetime(2026, 11, 2, 9, 0, 0))
+    out = bk.restore_backup(r.path, data_dir=data, replace_live=True, now=datetime(2026, 11, 2, 9, 0, 0))
     assert out == data and (data / "context" / "items.jsonl").read_text() == '{"k": "v"}\n'
     aside = data.with_name("data.before-restore-20261102-090000")
     assert (aside / "context" / "items.jsonl").read_text() == '{"k": "newer"}\n'
