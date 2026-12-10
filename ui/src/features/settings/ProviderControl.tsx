@@ -23,7 +23,7 @@ import { Input } from '../../components/Input'
 import { Select } from '../../components/Select'
 import { Switch } from '../../components/Switch'
 import { SubscriptionLogin } from './SubscriptionLogin'
-import { ChainOrder, PINNED_HINT } from './ChainOrder'
+import { ChainOrder } from './ChainOrder'
 import { moved, saveChain } from './chain'
 import './settings.css'
 
@@ -283,7 +283,6 @@ function EngineDrawer({
                 onClick={() => void chain(moved(providers, position, position + 1))}>{copy('下移')}</Button>
             </span>
           </div>
-          {card.pinned_first && <p className="sai-drawer__hint">{copy(PINNED_HINT)}</p>}
 
           <div className="sai-drawer__field">
             <span>{copy("模型")}</span>

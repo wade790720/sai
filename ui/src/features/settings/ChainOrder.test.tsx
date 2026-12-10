@@ -26,7 +26,7 @@ afterEach(() => {
 
 const base = () => [card('anthropic', 'paid', { health: 'AVAILABLE' }), card('qwen', 'free', { enabled: false }), card('local_openai_compatible', 'local')]
 const subscription = (extra: Partial<ProviderCard> = {}) =>
-  card('codex_subscription', 'subscription', { kind: 'subscription', label: 'ChatGPT 訂閱（Codex）', pinned_first: true, ...extra })
+  card('codex_subscription', 'subscription', { kind: 'subscription', label: 'ChatGPT 訂閱（Codex）', ...extra })
 
 async function mount(start: ProviderCard[] = base()) {
   await i18n.changeLanguage('zh-TW')
@@ -35,8 +35,8 @@ async function mount(start: ProviderCard[] = base()) {
     const body = JSON.parse(String(init?.body))
     posts.push(body)
     const byId = Object.fromEntries(start.map((c) => [c.id, c]))
-    const ids = [...start.filter((c) => c.pinned_first).map((c) => c.id), ...body.order]
-    return { ok: true, status: 200, json: async () => view(ids.map((id: string) => ({ ...byId[id], fallback: body.fallback[id] }))) }
+    const ids: string[] = body.order
+    return { ok: true, status: 200, json: async () => view(ids.map((id) => ({ ...byId[id], fallback: body.fallback[id] }))) }
   }))
   const onEdit = vi.fn()
   // Like the real parent: the saved view comes back as the new prop.
@@ -82,39 +82,18 @@ describe('model chain order', () => {
     expect(onView).toHaveBeenCalled()
   })
 
-  it('keeps the subscription first while it is on: its row does not move, the others do', async () => {
+  it('the subscription row moves like the others while it is on, and the save names it', async () => {
     const { host, posts } = await mount([subscription(), ...base()])
-    expect(host.textContent).toContain('ChatGPT 訂閱開啟時固定排第一，先用訂閱回答。')
+    expect(host.textContent).not.toContain('固定排第一')
     const rows = host.querySelectorAll('li')
-    expect([...rows].map((li) => li.getAttribute('draggable'))).toEqual(['false', 'true', 'true', 'true'])
+    expect([...rows].map((li) => li.getAttribute('draggable'))).toEqual(['true', 'true', 'true', 'true'])
     await act(async () => {
       rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
       rows[2].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
     })
-    await act(async () => {
-      rows[3].dispatchEvent(new Event('dragstart', { bubbles: true }))
-      rows[0].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
-    })
-    expect(order(host)).toEqual(['codex_subscription', 'anthropic', 'qwen', 'local_openai_compatible'])
-    expect(posts).toHaveLength(0)
-    await act(async () => {
-      rows[3].dispatchEvent(new Event('dragstart', { bubbles: true }))
-      rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
-    })
-    expect(order(host)).toEqual(['codex_subscription', 'local_openai_compatible', 'anthropic', 'qwen'])
-    expect(posts.at(-1)?.order).toEqual(['local_openai_compatible', 'anthropic', 'qwen'])
+    expect(order(host)).toEqual(['anthropic', 'qwen', 'codex_subscription', 'local_openai_compatible'])
+    expect(posts.at(-1)?.order).toEqual(['anthropic', 'qwen', 'codex_subscription', 'local_openai_compatible'])
     expect(posts.at(-1)?.fallback).toHaveProperty('codex_subscription', true)
-  })
-
-  it('lets the subscription row move while it is off', async () => {
-    const { host, posts } = await mount([subscription({ pinned_first: false, enabled: false }), ...base()])
-    expect(host.textContent).not.toContain('固定排第一')
-    const rows = host.querySelectorAll('li')
-    await act(async () => {
-      rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
-      rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
-    })
-    expect(posts.at(-1)?.order).toEqual(['anthropic', 'codex_subscription', 'qwen', 'local_openai_compatible'])
   })
 
   it('a failed save puts the old order back', async () => {

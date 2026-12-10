@@ -233,12 +233,24 @@ def _with_subscription(store: ProviderSettingsStore | None = None, signed_in: bo
     return r
 
 
-def test_subscription_on_leads_a_saved_order_that_lists_it_last():
+def test_subscription_on_follows_a_saved_order_that_lists_it_third():
     r = _with_subscription()
-    r.settings.update_chain(order=["qwen", "openai", "anthropic", SUB], fallback={})
+    for name in ("groq", "nvidia"):
+        r.providers[name] = _Fake(name)
+    r.config["privacy_preference"]["balanced"]["allow"] += ["groq", "nvidia"]
+    r.settings.update_chain(order=["groq", "nvidia", SUB], fallback={})
+    assert chain(r)[:3] == ["groq", "nvidia", SUB]
+    assert r.predicted_answer_route()["provider"] == "groq"
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "groq"
+    assert r.providers[SUB].calls == 0
+
+
+def test_a_saved_order_that_does_not_name_the_subscription_keeps_it_first():
+    """Orders saved while it was pinned left it out; Settings showed it first, so it stays there."""
+    r = _with_subscription()
+    r.settings.update_chain(order=["qwen", "openai", "anthropic"], fallback={})
     assert chain(r)[:4] == [SUB, "qwen", "openai", "anthropic"]
     assert r.generate_request(ModelRequest(prompt="x")).provider == SUB
-    assert r.providers["qwen"].calls == 0
 
 
 def test_subscription_on_leads_and_the_rest_keep_the_built_in_order_with_nothing_saved():
@@ -285,28 +297,51 @@ def test_subscription_limit_does_not_fall_back_to_a_provider_that_is_not_a_fallb
 
 def test_saved_file_with_the_subscription_lower_loads_and_is_not_rewritten(tmp_path):
     path = tmp_path / "providers.json"
-    path.write_text(json.dumps({
-        "workspace_id": "local", "providers": {SUB: {"enabled": True}},
-        "chain": {"version": 1, "order": ["qwen", "anthropic", SUB, "openai"], "fallback": {"openai": True}},
-    }), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {
+                "workspace_id": "local",
+                "providers": {SUB: {"enabled": True}},
+                "chain": {"version": 1, "order": ["qwen", "anthropic", SUB, "openai"], "fallback": {"openai": True}},
+            }
+        ),
+        encoding="utf-8",
+    )
     before = path.read_bytes()
     r = _with_subscription(ProviderSettingsStore(path))
-    assert r.settings.get_chain()["order"] == ["qwen", "anthropic", SUB, "openai"]
+    assert chain(r)[:4] == ["qwen", "anthropic", SUB, "openai"]
+    assert r.generate_request(ModelRequest(prompt="x")).provider == "qwen"
+    assert path.read_bytes() == before
+
+
+def test_saved_file_from_before_without_the_subscription_keeps_it_first_and_is_not_rewritten(tmp_path):
+    path = tmp_path / "providers.json"
+    path.write_text(
+        json.dumps(
+            {
+                "workspace_id": "local",
+                "providers": {SUB: {"enabled": True}},
+                "chain": {"version": 1, "order": ["qwen", "anthropic", "openai"], "fallback": {"openai": True}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    before = path.read_bytes()
+    r = _with_subscription(ProviderSettingsStore(path))
+    assert [c["id"] for c in control_view(r)["providers"]][:4] == [SUB, "qwen", "anthropic", "openai"]
     assert chain(r)[:4] == [SUB, "qwen", "anthropic", "openai"]
     assert r.generate_request(ModelRequest(prompt="x")).provider == SUB
     assert path.read_bytes() == before
 
 
-def test_settings_view_lists_the_subscription_first_and_says_it_is_pinned():
+def test_settings_view_lists_the_subscription_where_the_saved_order_puts_it():
     r = ModelRouter()
     r.providers[SUB] = _Fake(SUB)
-    r.settings.update(SUB, enabled=False)
     names = [c["id"] for c in control_view(r)["providers"]]
     saved = [n for n in names if n != SUB] + [SUB]
     r.settings.update_chain(order=saved, fallback={})
-    off = control_view(r)["providers"]
-    assert [c["id"] for c in off] == saved and not any(c["pinned_first"] for c in off)
-    r.settings.update(SUB, enabled=True)
-    on = control_view(r)
-    assert [c["id"] for c in on["providers"]] == [SUB] + saved[:-1] == on["fallback_order"]
-    assert [c["id"] for c in on["providers"] if c["pinned_first"]] == [SUB]
+    for enabled in (False, True):
+        r.settings.update(SUB, enabled=enabled)
+        view = control_view(r)
+        assert [c["id"] for c in view["providers"]] == saved == view["fallback_order"]
+        assert not any("pinned_first" in c for c in view["providers"])

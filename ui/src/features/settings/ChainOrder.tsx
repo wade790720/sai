@@ -13,8 +13,6 @@ const BILLING: Record<string, string> = {
   local: '本機',
 }
 
-export const PINNED_HINT = 'ChatGPT 訂閱開啟時固定排第一，先用訂閱回答。'
-
 /** The Owner's provider order: Sai tries the providers top to bottom.
  *  Drag a row to reorder; the change saves at once. 編輯 opens the provider. */
 export function ChainOrder({ view, onView, onEdit }: {
@@ -49,7 +47,6 @@ export function ChainOrder({ view, onView, onEdit }: {
     <div className="sai-chain">
       <p className="sai-engines__label">{copy('模型鏈順序')}</p>
       <p className="sai-chain__hint">{copy('Sai 由上往下試。拖拉調整順序；沒開「可以當備援」的供應商，只在排第一時使用。')}</p>
-      {rows.some((c) => c.pinned_first) && <p className="sai-chain__hint">{copy(PINNED_HINT)}</p>}
       <ol className="sai-chain__list">
         {rows.map((c, i) => {
           const status = providerStatus(c)
@@ -57,8 +54,8 @@ export function ChainOrder({ view, onView, onEdit }: {
             <li
               key={c.id}
               data-id={c.id}
-              className={`sai-chain__row${c.enabled ? '' : ' is-off'}${c.pinned_first ? ' is-pinned' : ''}${dragging === i ? ' is-dragging' : ''}`}
-              draggable={!c.pinned_first}
+              className={`sai-chain__row${c.enabled ? '' : ' is-off'}${dragging === i ? ' is-dragging' : ''}`}
+              draggable
               onDragStart={(e) => { dragFrom.current = i; setDragging(i); e.dataTransfer?.setData('text/plain', c.id) }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); if (dragFrom.current !== null) void move(dragFrom.current, i); dragFrom.current = null; setDragging(null) }}

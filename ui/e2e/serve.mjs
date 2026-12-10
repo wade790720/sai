@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url'
 import { startFakeModel } from './fakeModel.mjs'
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/API_KEY|TOKEN|SECRET|PASSWORD/i.test(k)))
-env.SAI_CODEX_SUBSCRIPTION = '0'
+// The subscription is removed unless a verify run stands a fake Codex CLI in for it (VERIFY_CODEX=1).
+env.SAI_CODEX_SUBSCRIPTION = env.E2E_FAKE_CODEX ? '1' : '0'
+if (env.E2E_FAKE_CODEX) env.SAI_CODEX_BIN = env.E2E_FAKE_CODEX
 env.SAI_LOCAL_BASE_URL = `http://127.0.0.1:${env.E2E_MODEL_PORT}/v1`
 for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) env[k] = 'http://127.0.0.1:9'
 env.NO_PROXY = env.no_proxy = '127.0.0.1,localhost'

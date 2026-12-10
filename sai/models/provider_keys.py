@@ -253,7 +253,6 @@ def control_view(router: Any) -> dict[str, Any]:
                 "kind": kind,
                 "billing": billing(name),
                 "fallback": router.fallback_allowed(name),
-                "pinned_first": router.pinned_first(name),
                 "configured": configured,
                 "enabled": not router.route_disabled(name),
                 "enabled_forced_by": enabled_forced_by(router, name),

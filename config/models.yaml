@@ -213,7 +213,7 @@ routing_rules:
   # task_type -> preferred providers. The chain built from a list is then sorted by the
   # Settings order (provider_keys._ORDER, or the saved order; ADR-102), which decides who
   # leads: Groq and the other free tiers, paid keys, Qwen last (free quota ends 2026-12-14).
-  # The ChatGPT subscription is not listed: when it is on it leads every chain (pinned_first).
+  # The ChatGPT subscription is not listed: when it is on it joins every chain in its Settings place.
   classification:
     - groq
     - cerebras

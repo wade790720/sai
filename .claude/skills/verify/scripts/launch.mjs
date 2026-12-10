@@ -45,6 +45,8 @@ const env = {
   E2E_MODELS_CONFIG: path.join(REPO, '.claude/skills/verify/scripts/vision-models.yaml'),
   GROQ_BASE_URL: `http://127.0.0.1:${ports.model}/v1`,
 }
+const codex = process.env.VERIFY_CODEX === '1'
+if (codex) env.E2E_FAKE_CODEX = path.join(REPO, '.claude/skills/verify/scripts', process.platform === 'win32' ? 'fake-codex.cmd' : 'fake-codex.mjs')
 // Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
 os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
 const child = spawn(process.execPath, ['e2e/serve.mjs'], {
@@ -56,7 +58,7 @@ const child = spawn(process.execPath, ['e2e/serve.mjs'], {
 })
 child.unref()
 
-const run = { id, scenario, ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
+const run = { id, scenario, codex, ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
 fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2))
 fs.writeFileSync(path.join(ARTIFACTS, '.current'), id)
 console.log(`launching run ${id} (scenario ${scenario}, ui :${ports.ui}, api :${ports.api}, model :${ports.model})`)

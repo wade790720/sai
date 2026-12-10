@@ -6,7 +6,7 @@
   "spec_version": "0.63",
   "area": "runtime",
   "context": "SAI-586. The only vision route was qwen qwen3-vl-plus, whose free quota ends on 2026-12-14. On 2026-12-10 the Owner chose the GPT subscription as the image route and Groq qwen/qwen3.8-27b as its backup. A live probe on one synthetic zh-TW image showed both transcribe it exactly. Until now allow_fallback was false, so a declared fallback never ran, and the composer approved every disclosed route with one checkbox.",
-  "decision": "(1) Every provider with an image model is one vision route, with its first image model, in the order Settings shows: the saved order, else the built-in order, with the GPT subscription first while it is on (ADR-102 points 1 and 2). By default that is codex_subscription with an empty model (the subscription's own model), then groq qwen/qwen3.8-27b, then qwen qwen3-vl-plus. allow_fallback is true. (2) ADR-049 point 1 stands unchanged: the runtime sends an image only to a route the person approved for that message, matched on provider, model and host. A route that was not approved is recorded as NOT_APPROVED and never called. (3) The composer shows one checkbox per disclosed route, the first route and each fallback, so a fallback needs its own tick. Only ticked routes go in vision_consent. Approvals stay remembered per exact route (ADR-049 point 2). (4) codex_subscription stays off until the Owner turns it on (ADR-097). While it is off or signed out, the next approved route answers.",
+  "decision": "(1) Every provider with an image model is one vision route, with its first image model, in the order Settings shows: the saved order, else the built-in order (ADR-102 points 1 and 2); the GPT subscription has no fixed place. By default that is codex_subscription with an empty model (the subscription's own model), then groq qwen/qwen3.8-27b, then qwen qwen3-vl-plus. allow_fallback is true. (2) ADR-049 point 1 stands unchanged: the runtime sends an image only to a route the person approved for that message, matched on provider, model and host. A route that was not approved is recorded as NOT_APPROVED and never called. (3) The composer shows one checkbox per disclosed route, the first route and each fallback, so a fallback needs its own tick. Only ticked routes go in vision_consent. Approvals stay remembered per exact route (ADR-049 point 2). (4) codex_subscription stays off until the Owner turns it on (ADR-097). While it is off or signed out, the next approved route answers.",
   "consequences": [
     "SPEC 0.63: vision_acquisition.routing.config, attachment_composer.vision_consent.fallbacks and .ui",
     "An image can reach a second or third company only when the person ticked that company's route",
@@ -32,6 +32,11 @@
       "on": "2026-12-11",
       "by": "SAI-592 (Owner 2026-12-11: 「對話裡的圖片 也是照設定頁的排序走」)",
       "change": "Point (1): the fixed list of three routes is replaced by the Settings order, so a changed order wins for images as it does for text. Points (2) to (4) are unchanged. Read against ADR-049 and ADR-102: no contradiction."
+    },
+    {
+      "on": "2026-12-11",
+      "by": "SAI-593 (Owner 2026-12-11: 「拿掉，照我排的」)",
+      "change": "Point (1): the GPT subscription has no fixed first place for images either; it is first by default because the built-in order lists it first, and a changed order wins. Points (2) to (4) are unchanged."
     }
   ]
 }

@@ -32,7 +32,7 @@ The journey names in brackets are the arguments to `scripts/drive.mjs`; with no 
 - [Library](./library.md) (`library-import`, `library-refine`, `library-proposals`, `library-claims`): import a file, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
 - [Navigation](./navigation.md) (`theme`, `navigation`): sidebar, breadcrumb, 所有畫面 index, theme toggle.
 - [About you](./about-you.md) (`about-you`): write a note in 關於你 that survives a reload.
-- [Settings keys](./settings-keys.md) (`settings-keys`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call.
+- [Settings keys](./settings-keys.md) (`settings-keys`, `subscription-order`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call; drag the ChatGPT subscription below 本機模型 and see the next answer come from 本機模型.
 - [Star map concept](./starmap.md) (`starmap-concept`): add a concept to a second 區域 from its page; it stays after a reload.
 - [Quick search](./quick-search.md) (`quick-search`): Ctrl+K, find a stored thread by its title, open it.
 - [Screens](./screens.md) (`screens`): every sidebar screen and the index screens in the scenario the run was launched with.

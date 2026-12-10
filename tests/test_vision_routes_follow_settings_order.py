@@ -35,10 +35,10 @@ def test_a_saved_order_reorders_the_image_routes(monkeypatch):
     assert _routes(router) == [("qwen", "qwen3-vl-plus"), ("groq", "qwen/qwen3.8-27b")]
 
 
-def test_the_subscription_stays_first_when_it_is_on(subscription_on):
+def test_the_subscription_follows_the_saved_order_when_it_is_on(subscription_on):
     router = ModelRouter(config=load_models_config())
-    router.settings.update_chain(order=["qwen", "groq", "codex_subscription"], fallback={})
-    assert _routes(router) == [("codex_subscription", ""), ("qwen", "qwen3-vl-plus"), ("groq", "qwen/qwen3.8-27b")]
+    router.settings.update_chain(order=["groq", "nvidia", "codex_subscription"], fallback={})
+    assert _routes(router) == [("groq", "qwen/qwen3.8-27b"), ("codex_subscription", ""), ("qwen", "qwen3-vl-plus")]
 
 
 def test_only_providers_with_an_image_model_become_routes(monkeypatch):

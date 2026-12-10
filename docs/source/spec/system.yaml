@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.64"
+  version: "0.65"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-11 (SAI-593, ADR-102 and ADR-131 amended, Owner decision): version
+    0.65. The ChatGPT subscription is no longer pinned first while it is on.
+    It follows the Settings order like every other provider, and its row can
+    be dragged and moved. With no saved order it still leads, and a saved
+    order that does not name it still puts it first, so an older save keeps
+    the order Settings showed (provider_control.chain_order.order).
     2026-12-11 (SAI-592, ADR-131 and ADR-102 amended): version 0.64. Chat
     images follow the provider order Settings shows, like text chat: one
     route per provider with an image model, the GPT subscription first by
@@ -167,7 +173,7 @@ system:
     2026-11-06 (SUBSCRIPTION-LEADS-001 / ADR-102 point 2, Owner decision):
     version 0.35. The ChatGPT subscription leads the automatic chain
     whenever it is on, whatever order is saved; the other providers follow
-    the saved order (provider_control.chain_order.pinned_first).
+    the saved order (provider_control.chain_order.order; SAI-593 removed the pin).
     2026-11-06 (RETRIEVAL-HYBRID-001 / ADR-108, Owner decision): version
     0.34. Library retrieval can be hybrid: lexical and embedding
     candidates, fused and reranked, under a Library retrieval grant; the

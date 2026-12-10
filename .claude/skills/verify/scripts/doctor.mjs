@@ -39,7 +39,7 @@ else {
   ours ? ok(`runtime pid ${pid} is a child of this run`) : bad(`runtime pid ${pid} on :${run.ports.api} was not started by this run`)
   const local = status.body.providers?.local_openai_compatible
   local?.available ? ok('fake model reachable as local_openai_compatible') : bad('local_openai_compatible provider unavailable; chat would fall back')
-  const paid = Object.entries(status.body.providers ?? {}).filter(([k, v]) => !['mock', 'local_openai_compatible'].includes(k) && v.configured)
+  const paid = Object.entries(status.body.providers ?? {}).filter(([k, v]) => !['mock', 'local_openai_compatible', ...(run.codex ? ['codex_subscription'] : [])].includes(k) && v.configured)
   paid.length ? bad(`paid providers configured: ${paid.map(([k]) => k).join(', ')}`) : ok('no paid provider configured')
 }
 

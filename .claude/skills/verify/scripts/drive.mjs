@@ -267,6 +267,53 @@ const JOURNEYS = {
     if (saved.includes('tvly-verify-not-a-real-key')) throw new Error('/v1/providers/keys returned the key value')
   },
 
+  async 'subscription-order'({ page, side, goto, proof, api, meta, run }) {
+    const SUB_REPLY = 'MOCK 訂閱回答：這是測試用的模擬訂閱。' // fake-codex.mjs
+    if (!run.codex) throw new Error('launch this run with VERIFY_CODEX=1: the journey needs the fake Codex CLI')
+    const ask = async (question, reply) => {
+      await goto()
+      await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(question)
+      await page.getByRole('button', { name: '↑' }).click()
+      const thread = page.getByRole('region', { name: '對話內容' })
+      await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
+      await expect(thread.getByText(reply)).toBeVisible({ timeout: 60_000 })
+    }
+    const rows = () => page.locator('.sai-chain__row').evaluateAll((els) => els.map((el) => el.getAttribute('data-id')))
+    await goto()
+    const post = (p, body) => page.evaluate(async ([url, b]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status, [`http://127.0.0.1:${run.ports.api}${p}`, body])
+    if (await post('/v1/providers/chain', { order: ['codex_subscription', 'local_openai_compatible'], fallback: {} }) !== 200) throw new Error('resetting the order failed')
+
+    await side.getByRole('button', { name: '設定' }).click()
+    await expect(page.locator('.sai-chain__row').first()).toHaveAttribute('data-id', 'codex_subscription')
+    await expect(page.getByText('固定排第一', { exact: false })).toHaveCount(0)
+    const sub = page.locator('.sai-chain__row[data-id="codex_subscription"]')
+    await expect(sub).toHaveAttribute('draggable', 'true')
+    await proof('subscription-first', { themes: true })
+    await ask(`verify 訂閱在前 ${Date.now()}`, SUB_REPLY)
+    await proof('answered-by-subscription', { themes: true })
+    const routeBefore = (await api('/v1/providers')).body?.next_route?.provider
+
+    await side.getByRole('button', { name: '設定' }).click()
+    const [saved] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/v1/providers/chain') && r.request().method() === 'POST'),
+      sub.dragTo(page.locator('.sai-chain__row[data-id="local_openai_compatible"]')),
+    ])
+    if (saved.status() !== 200) throw new Error('dragging the subscription did not save the order')
+    const order = JSON.parse(saved.request().postData() ?? '{}').order ?? []
+    if (order[0] !== 'local_openai_compatible' || order[1] !== 'codex_subscription') throw new Error(`saved order ${order.join(', ')}`)
+    await expect(page.locator('.sai-chain__row').nth(1)).toHaveAttribute('data-id', 'codex_subscription')
+    await proof('subscription-second', { themes: true })
+    const routeAfter = (await api('/v1/providers')).body?.next_route?.provider
+    await ask(`verify 訂閱在後 ${Date.now()}`, MOCK_REPLY)
+    await proof('answered-by-local', { themes: true })
+
+    await page.reload()
+    await side.getByRole('button', { name: '設定' }).click()
+    await expect(page.locator('.sai-chain__row').nth(1)).toHaveAttribute('data-id', 'codex_subscription')
+    meta({ saved_order: order, rows_after_reload: await rows(), next_route_before: routeBefore, next_route_after: routeAfter })
+    if (routeBefore !== 'codex_subscription' || routeAfter !== 'local_openai_compatible') throw new Error(`next_route ${routeBefore} -> ${routeAfter}`)
+  },
+
   async theme({ page, crumbs, goto, proof }) {
     await goto()
     const root = page.locator('[data-theme]').first()
@@ -434,11 +481,13 @@ const JOURNEYS = {
 }
 
 // Journeys that need data the empty scenario does not have; with no names they are skipped there.
+const NEEDS_CODEX = ['subscription-order']
 const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'quick-search']
 
-const scenario = loadRun().scenario
+const { scenario, codex } = loadRun()
 // With empty data, screens goes first so it sees the empty states before other journeys write anything.
-const all = scenario === 'empty' ? ['screens', ...Object.keys(JOURNEYS).filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : Object.keys(JOURNEYS)
+const known = Object.keys(JOURNEYS).filter((n) => codex || !NEEDS_CODEX.includes(n))
+const all = scenario === 'empty' ? ['screens', ...known.filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : known
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all
 const unknown = names.filter((n) => !JOURNEYS[n])
 if (unknown.length) throw new Error(`Unknown journey: ${unknown.join(', ')}. Known: ${Object.keys(JOURNEYS).join(', ')}`)

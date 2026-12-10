@@ -1056,8 +1056,6 @@ export type ProviderCard = {
   billing?: 'subscription' | 'free' | 'paid' | 'local'
   /** false: used only when it leads the chain, never fallen back to. */
   fallback?: boolean
-  /** true: it leads whatever order is saved, and its row does not move. */
-  pinned_first?: boolean
   configured: boolean
   enabled: boolean
   /** Env var that fixes the switch on or off; Settings cannot change it. */

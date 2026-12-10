@@ -272,14 +272,14 @@ class ModelRouter:
         does not list it and the automatic chain skips it until its first answer."""
         return name == "local_openai_compatible" and not self.health.ever_succeeded(name)
 
-    def pinned_first(self, name: str) -> bool:
-        """The ChatGPT subscription leads whenever it is on, because it answers on
-        the Owner's plan and later providers can charge per call."""
+    def subscription_on(self, name: str) -> bool:
         return name == "codex_subscription" and name in self.providers and not self.route_disabled(name)
 
     def _owner_sorted(self, names: list[str]) -> list[str]:
-        rank = {n: i for i, n in enumerate(self.settings.get_chain()["order"] or _ORDER)}
-        return sorted(names, key=lambda n: (not self.pinned_first(n), rank.get(n, len(rank))))
+        # Orders saved while the subscription was pinned first leave it out; Settings showed it on top.
+        order = self.settings.get_chain()["order"] or _ORDER
+        rank = {n: i for i, n in enumerate(order if "codex_subscription" in order else ["codex_subscription", *order])}
+        return sorted(names, key=lambda n: rank.get(n, len(rank)))
 
     def fallback_allowed(self, name: str) -> bool:
         saved = self.settings.get_chain()["fallback"].get(name)
@@ -587,9 +587,9 @@ class ModelRouter:
             provider=provider,
         )
         chain = [primary.name]
-        pinned = self.pinned_first("codex_subscription")
+        subscription = self.subscription_on("codex_subscription")
         for name in (*_ORDER, "mock"):
-            if name not in chain and name in self.providers and (pinned or name != "codex_subscription"):
+            if name not in chain and name in self.providers and (subscription or name != "codex_subscription"):
                 chain.append(name)
         chain = [n for n in self._owner_sorted(chain) if not self.hidden(n)]
         if provider and provider in self.providers:
@@ -1104,12 +1104,10 @@ class ModelRouter:
         return out
 
     def _seed_with_subscription(self, names: list[str]) -> list[str]:
-        """ADR-102 / SAI-363: CAPABILITY_ROUTES and routing_rules omit
-        codex_subscription. Without it the predicted and active routes disagreed
-        with generate_request, which leads with the subscription when it is on.
-        """
+        """CAPABILITY_ROUTES and routing_rules omit codex_subscription; adding it when on keeps the
+        predicted and active routes in step with generate_request."""
         order = list(names)
-        if self.pinned_first("codex_subscription") and "codex_subscription" not in order:
+        if self.subscription_on("codex_subscription") and "codex_subscription" not in order:
             order.append("codex_subscription")
         return self._drop_no_fallback(self._owner_sorted(order))
 
@@ -1144,7 +1142,7 @@ class ModelRouter:
     def route_available(self, name: str, model: Optional[str]) -> bool:
         """True when Sai last saw this route succeed (success at/after any failure).
 
-        The pinned subscription is also open before its first call and after the
+        The subscription, when on, is also open before its first call and after the
         cooldown of a passing failure: a route that is not chosen never succeeds again,
         so it would lose its place to a later provider for good.
         """
@@ -1152,7 +1150,8 @@ class ModelRouter:
             return False
         state = self.health.get(name, model)
         succeeded, failed = (state.last_success_at, state.last_failure_at) if state else (None, None)
-        if self.pinned_first(name) and (state is None or failed is None or state.last_error_code in PASSING_FAILURES):
+        open_until_refused = state is None or failed is None or state.last_error_code in PASSING_FAILURES
+        if self.subscription_on(name) and open_until_refused:
             return self.route_refusal(name, model) is None
         return succeeded is not None and succeeded >= (failed or 0)
 
