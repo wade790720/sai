@@ -112,4 +112,14 @@ Kills the PID tree recorded in `run.json` (`serve.mjs` → fake model + vite →
 
 Without `VERIFY_RUN_ID`, doctor, drive and cleanup use the last launch (`artifacts/.current`).
 
-Keep the feature map current with `/maintain-verification-skill` when screens or labels change.
+## Maintenance
+
+Keep the feature map current with `/maintain-verification-skill` when screens or labels change. A scheduled task (`verify-map-weekly` in the Claude desktop app) runs it every Monday morning.
+
+`MAINTAINED` holds the commit at which the map was last checked against the app. The weekly run skips when nothing under `ui/src`, `ui/e2e` or this skill changed since that commit:
+
+```bash
+git diff --quiet "$(cat .claude/skills/verify/MAINTAINED)" HEAD -- ui/src ui/e2e .claude/skills/verify
+```
+
+After a maintenance pass ends `clean` or `changed`, set `MAINTAINED` to the commit it checked and commit it with the map changes. A `blocked` pass leaves it alone.
