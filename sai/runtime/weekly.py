@@ -30,6 +30,7 @@ from sai.paths import get_data_dir
 from sai.runtime import daily as daily_mod
 from sai.runtime.daily import DailyError
 from sai.runtime.self_document import split_sentences
+from sai.runtime.sync_call import call_within
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 _log = logging.getLogger(__name__)
@@ -212,10 +213,21 @@ def _write_summary(core: Any, week: Optional[str], offset_minutes: int, store: W
     run_id = f"weekly_{uuid4().hex[:12]}"
     try:
         with call_scope(run_id=run_id, stage="weekly_review"):
-            resp = core.router.generate_request(
-                ModelRequest(prompt=_prompt(keyed), system=SYSTEM, capability=Capability.GENERAL.value,
-                             temperature=0.2, max_tokens=700, metadata={"sai_run_id": run_id, "task": "weekly_review"}),
-                provider="mock" if core.prefer_mock else None, allow_fallback=core.allow_fallback)
+            resp = call_within(
+                lambda deadline_s: core.router.generate_request(
+                    ModelRequest(
+                        prompt=_prompt(keyed),
+                        system=SYSTEM,
+                        capability=Capability.GENERAL.value,
+                        temperature=0.2,
+                        max_tokens=700,
+                        metadata={"sai_run_id": run_id, "task": "weekly_review"},
+                    ),
+                    provider="mock" if core.prefer_mock else None,
+                    allow_fallback=core.allow_fallback,
+                    deadline_s=deadline_s,
+                )
+            )
     except Exception:
         _log.exception("weekly summary failed: %s", monday)
         raise DailyError("model_failed", 502)

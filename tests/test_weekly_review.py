@@ -13,6 +13,7 @@ from sai.runtime.core import SaiCore
 from sai.runtime.weekly import WeeklyStore
 from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve
+from tests.test_sync_call import returns_in_time, stuck_model
 
 
 class Router:
@@ -286,3 +287,13 @@ def test_sunday_night_in_the_persons_zone_has_not_ended_the_week(api, monkeypatc
     _at(monkeypatch, "2026-11-08T16:30:00+00:00")
     assert _latest(base, offset=480) == "2026-11-02"
     assert _latest(base, offset=0) is None
+
+
+def test_a_stuck_model_is_a_502_at_the_deadline_and_stores_nothing(api, monkeypatch):
+    core, base = api
+    _change(core, "2026-11-03T10:00:00+00:00")
+    with stuck_model(monkeypatch) as stuck:
+        core.router = stuck
+        got, body = returns_in_time(lambda: _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"}))
+    assert (got, body["error"]) == (502, "model_failed") and stuck.kwargs[0]["deadline_s"] == 0.2
+    assert _get(base)["summary"] is None and WeeklyStore().latest(core.workspace_id, "2026-11-02") is None

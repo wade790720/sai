@@ -29,11 +29,12 @@ from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHAN
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claims import CANDIDATE, ClaimStore
 from sai.knowledge.library_jobs import SUCCEEDED
-from sai.models.schema import Capability
+from sai.models.schema import Capability, ModelRequest
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
 from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_SUCCEEDED
+from sai.runtime.sync_call import call_within
 from sai.runtime.personal_context import PersonalContextCategory, PersonalContextOrigin, PersonalContextProvenance
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
@@ -305,9 +306,15 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
 def router_writer(router: Any) -> Writer:
     """A Writer that makes one router call. A mock answer counts as no answer."""
     def write(system: str, prompt: str) -> tuple[Optional[str], str, dict[str, Any]]:
+        request = ModelRequest(
+            prompt=prompt, system=system, capability=Capability.FAST.value, max_tokens=1500, temperature=0.3
+        )
         with call_scope(stage="daily_letter"):
-            resp = router.generate(prompt, task_type="daily_letter", system=system, capability=Capability.FAST.value,
-                                   privacy_requirement="balanced", max_tokens=1500, temperature=0.3)
+            resp = call_within(
+                lambda deadline_s: router.generate_request(
+                    request, task_type="daily_letter", privacy_requirement="balanced", deadline_s=deadline_s
+                )
+            )
         meta = {"provider": getattr(resp, "provider", None), "model": getattr(resp, "model", None)}
         if resp.status != "ok" or resp.mock:
             return None, "mock_provider" if resp.mock else (getattr(resp, "error_code", None) or "provider_error"), meta

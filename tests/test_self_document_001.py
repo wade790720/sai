@@ -30,6 +30,7 @@ from sai.runtime.self_document import (
     check_cites,
     split_sentences,
 )
+from tests.test_sync_call import returns_in_time, stuck_model
 
 A, B = "workspace.a", "workspace.b"
 
@@ -415,3 +416,12 @@ def test_narratives_never_reach_growth_or_world(shared, http):
     for path in readers:
         text = path.read_text(encoding="utf-8")
         assert "narratives" not in text and "self_document" not in text, path.name
+
+
+def test_a_stuck_model_is_a_502_at_the_deadline_and_stores_nothing(cores, shared, http, monkeypatch):
+    shared["personal_context"].create(category="VALUE", title="沉澱", content="你需要時間沉澱", workspace_id=A)
+    with stuck_model(monkeypatch) as stuck:
+        cores[A].router = stuck
+        status, body = returns_in_time(lambda: http(cores[A], "POST", "/v1/self/narrative/VALUE/generate", {}))
+    assert (status, body["error"]) == (502, "model_failed") and stuck.kwargs[0]["deadline_s"] == 0.2
+    assert shared["narratives"].latest(A, "VALUE") is None

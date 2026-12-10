@@ -19,6 +19,7 @@ from sai.runtime.letter import AnswerError, LetterStore, answer_question, confir
 from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
 from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve
+from tests.test_sync_call import returns_in_time, stuck_model
 
 WS = "workspace.local-default"
 
@@ -446,3 +447,19 @@ def test_http_answer_route_is_for_the_local_ui_only(monkeypatch):
         assert status == 200 and got["letter"]["questions"][0]["context_id"]
     finally:
         httpd.shutdown()
+
+
+def test_a_stuck_model_fails_the_letter_at_the_deadline_and_a_retry_still_writes(monkeypatch):
+    row = _change()
+    core = SaiCore(prefer_mock=True, development_mode=True)
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        with stuck_model(monkeypatch) as stuck:
+            core.router = stuck
+            status, body = returns_in_time(lambda: _call("GET", f"{base}/v1/letter/today?tz_offset_minutes=0"))
+    finally:
+        httpd.shutdown()
+    got = body["letter"]
+    assert (status, got["status"], got["error"], got["paragraphs"]) == (200, "failed", "TIMEOUT", [])
+    assert stuck.kwargs[0]["deadline_s"] == 0.2 and stuck.kwargs[0]["task_type"] == "daily_letter"
+    assert _letter(Writer(_answer(row)), retry=True)["status"] == "written"

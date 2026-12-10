@@ -28,6 +28,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.personal_context import PersonalContextProvenance
+from sai.runtime.sync_call import call_within
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
@@ -357,12 +358,20 @@ def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> 
         raise NarrativeError(409, "no_confirmed_items")
     run_id = f"selfdoc_{uuid4().hex[:12]}"
     with call_scope(run_id=run_id, stage="self_narrative"):
-        resp = core.router.generate_request(
-            ModelRequest(prompt=narrative_prompt(cat, items), system=NARRATIVE_SYSTEM,
-                         capability=Capability.GENERAL.value, temperature=0.2, max_tokens=900,
-                         metadata={"sai_run_id": run_id, "task": "self_narrative"}),
-            provider="mock" if core.prefer_mock else None,
-            allow_fallback=core.allow_fallback,
+        resp = call_within(
+            lambda deadline_s: core.router.generate_request(
+                ModelRequest(
+                    prompt=narrative_prompt(cat, items),
+                    system=NARRATIVE_SYSTEM,
+                    capability=Capability.GENERAL.value,
+                    temperature=0.2,
+                    max_tokens=900,
+                    metadata={"sai_run_id": run_id, "task": "self_narrative"},
+                ),
+                provider="mock" if core.prefer_mock else None,
+                allow_fallback=core.allow_fallback,
+                deadline_s=deadline_s,
+            )
         )
     if resp.status != "ok":
         raise NarrativeError(502, "model_failed")
