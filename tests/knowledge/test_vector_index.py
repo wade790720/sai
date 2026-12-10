@@ -2,6 +2,7 @@
 changes, and a broken or foreign file is an empty index."""
 
 import json
+import threading
 from array import array
 
 import pytest
@@ -230,3 +231,42 @@ def test_an_index_written_before_the_model_named_its_files_still_loads(tmp_path)
     assert old.sync(_items("aaa", "bbb"), _embed).embedded == 0
     old.adopt("local")
     assert old.sync(_items("aaa", "bbb"), _embed_from("local")).embedded == 2
+
+
+def test_other_model_files_adopted_while_sync_writes_leave_no_old_vector(tmp_path, monkeypatch):
+    """A turn's search adopts new files from another thread while the build thread is inside sync."""
+    index = _index(tmp_path)
+    index.sync(_items("aaa", "bbb"), _embed_from("old"))
+    reached = threading.Event()
+
+    class Announcing:
+        """The index lock, telling the test when the turn thread waits for it."""
+
+        def __init__(self, lock):
+            self.lock = lock
+
+        def __enter__(self):
+            if threading.current_thread().name == "turn":
+                reached.set()
+            self.lock.acquire()
+
+        def __exit__(self, *exc):
+            self.lock.release()
+
+    index._lock = Announcing(threading.RLock())
+    turn = threading.Thread(target=lambda: (index.adopt("new"), reached.set()), name="turn")
+    unit = vector_index._unit
+
+    def unit_then_turn(vec):
+        """Between reading the rows and writing them back, the turn adopts the new files."""
+        if not turn.is_alive() and turn.ident is None:
+            turn.start()
+            assert reached.wait(10), "the turn thread neither adopted nor waited for the lock"
+        return unit(vec)
+
+    monkeypatch.setattr(vector_index, "_unit", unit_then_turn)
+    index.sync(_items("aaa", "bbb", "ab"), _embed_from("old"))
+    turn.join(10)
+    assert (index.fingerprint, len(index)) == ("new", 0), "no vector of the old files is kept under the new ones"
+    reopened = _index(tmp_path)
+    assert reopened.fingerprint == "old" or len(reopened) == 0, "the file holds no old vector under the new files"

@@ -5,8 +5,10 @@ lexical retriever does. The embedding provider here is a MOCK.
 
 from __future__ import annotations
 
+import threading
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -16,6 +18,7 @@ from sai.knowledge.library_reorg import ReorgError
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models import embedding
 from sai.models.embedding import Embedded, EmbeddingError, EmbeddingProvider, OpenAICompatibleEmbedding, Reranked
+from sai.runtime import retrieval_service
 from sai.runtime.core import SaiCore
 from sai.runtime.hybrid_retriever import PROBE, RELEVANCE_MIN, HybridRetriever, retrieval_notice
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, Ranked, _Candidate
@@ -85,7 +88,8 @@ def test_a_question_in_another_language_finds_the_source_by_meaning(tmp_path: Pa
     assert found.trace["mode"] == "hybrid"
 
 
-def test_after_the_model_files_change_the_next_turn_embeds_the_library_again(tmp_path: Path) -> None:
+def test_after_the_model_files_change_the_next_turn_embeds_the_library_again(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(retrieval_service, "prepare", lambda retriever, workspace_id: None)
     hybrid = _hybrid(tmp_path)
     hybrid.build(WS)
     hybrid.embedder = MockEmbedding(fingerprint="repaired")
@@ -94,6 +98,80 @@ def test_after_the_model_files_change_the_next_turn_embeds_the_library_again(tmp
     assert first.trace["pending"] == 3, "the turn counts what the new files have not embedded yet"
     assert _sources(hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)) == ["source.compost"]
     assert len(hybrid.embedder.sent) > 2, "the second turn embedded the passages again"
+
+
+def test_a_turn_that_finds_other_model_files_starts_one_background_build(tmp_path: Path, monkeypatch) -> None:
+    started: list[str] = []
+    monkeypatch.setattr(retrieval_service, "prepare", lambda retriever, workspace_id: started.append(workspace_id))
+    hybrid = _hybrid(tmp_path)
+    hybrid.build(WS)
+    hybrid.embedder = MockEmbedding(fingerprint="repaired")
+    hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert started == [WS], "the emptied index is built again in the background, not 20 passages a turn"
+    hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert started == [WS], "a turn on the same files starts no build"
+
+
+def test_a_change_seen_while_a_build_runs_starts_one_build_once_it_ends(tmp_path: Path, monkeypatch) -> None:
+    started: list[str] = []
+    monkeypatch.setattr(retrieval_service, "prepare", lambda retriever, workspace_id: started.append(workspace_id))
+    hybrid = _hybrid(tmp_path)
+    hybrid.build(WS)
+    hybrid.embedder = MockEmbedding(fingerprint="repaired")
+    with hybrid._build_lock:
+        hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert started == [], "no second build while one runs"
+    hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert started == [WS], "the running build kept none of the emptied rows, so the next turn starts one"
+    hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert started == [WS]
+
+
+def test_two_turns_that_find_other_model_files_start_one_build(tmp_path: Path, monkeypatch) -> None:
+    started: list[str] = []
+    monkeypatch.setattr(retrieval_service, "prepare", lambda retriever, workspace_id: started.append(workspace_id))
+    hybrid = _hybrid(tmp_path)
+    hybrid.build(WS)
+    hybrid.embedder = MockEmbedding(fingerprint="repaired")
+    both_asked = threading.Barrier(2, timeout=10)
+    embed = hybrid.embedder.embed
+
+    def embed_question_together(texts: list[str]) -> Embedded:
+        """Both turns embed the question before either searches, so both see the old files go."""
+        if texts == [ZH_COMPOST]:
+            both_asked.wait()
+        return embed(texts)
+
+    hybrid.embedder.embed = embed_question_together
+    turns = [threading.Thread(target=hybrid.reranked, args=(ZH_COMPOST, WS, [])) for _ in range(2)]
+    for turn in turns:
+        turn.start()
+    for turn in turns:
+        turn.join(10)
+    assert started == [WS]
+
+
+def test_the_background_build_after_a_model_change_embeds_the_whole_library(tmp_path: Path, monkeypatch) -> None:
+    builds: list[dict] = []
+    monkeypatch.setattr(retrieval_service, "threading", SimpleNamespace(Thread=_Inline))
+    hybrid = _hybrid(tmp_path)
+    hybrid.build(WS)
+    monkeypatch.setattr(
+        hybrid, "build", lambda workspace_id: builds.append(HybridRetriever.build(hybrid, workspace_id))
+    )
+    hybrid.embedder = MockEmbedding(fingerprint="repaired")
+    hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert builds == [{"rows": 3, "embedded": 3, "pending": 0, "stopped": None}]
+
+
+class _Inline:
+    """threading.Thread that runs its target on start(), so the build ends before the turn returns."""
+
+    def __init__(self, target, **_kwargs) -> None:
+        self.target = target
+
+    def start(self) -> None:
+        self.target()
 
 
 def test_a_build_after_the_model_files_change_embeds_the_whole_library_again(tmp_path: Path) -> None:

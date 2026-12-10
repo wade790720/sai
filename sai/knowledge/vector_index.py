@@ -27,6 +27,7 @@ import math
 import os
 import re
 import shutil
+import threading
 from array import array
 from dataclasses import dataclass
 from pathlib import Path
@@ -85,6 +86,10 @@ class VectorIndex:
         self.fingerprint = ""
         self._data: tuple[list[dict], array] = self._load()
         self._no_direction: set[Key] = set()
+        # A turn's search may adopt other model files while a build thread is inside sync: the fingerprint
+        # and every read-modify-write of _data change together under this lock.
+        self._lock = threading.RLock()
+        self._emptied = False
 
     def _header(self, rows: list[dict]) -> dict:
         model = f"{self.model}@{self.fingerprint}" if self.fingerprint else self.model
@@ -92,8 +97,16 @@ class VectorIndex:
 
     def adopt(self, fingerprint: str) -> None:
         """Name the model files that answer now. Vectors other files made are not comparable, so the index empties."""
-        if fingerprint != self.fingerprint:
-            self.fingerprint, self._data = fingerprint, ([], array("f"))
+        with self._lock:
+            if fingerprint != self.fingerprint:
+                self._emptied = self._emptied or bool(self._data[0])
+                self.fingerprint, self._data = fingerprint, ([], array("f"))
+
+    def take_emptied(self) -> bool:
+        """Whether `adopt` dropped rows since the last call, so the whole library needs embedding again."""
+        with self._lock:
+            emptied, self._emptied = self._emptied, False
+            return emptied
 
     def _load(self) -> tuple[list[dict], array]:
         vectors = array("f")
@@ -120,11 +133,13 @@ class VectorIndex:
         return [rows[n] for n in good], kept
 
     def _save(self) -> None:
-        rows, vectors = self._data
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
-        tmp.write_bytes(json.dumps(self._header(rows), ensure_ascii=False).encode("utf-8") + b"\n" + vectors.tobytes())
-        os.replace(tmp, self.file)
+        with self._lock:
+            rows, vectors = self._data
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.file.with_suffix(".tmp")
+            header = json.dumps(self._header(rows), ensure_ascii=False).encode("utf-8")
+            tmp.write_bytes(header + b"\n" + vectors.tobytes())
+            os.replace(tmp, self.file)
 
     def drop_others(self) -> None:
         """Delete the index folders of other embedding models or dimensions beside this one.
@@ -151,18 +166,19 @@ class VectorIndex:
         `embed` raises (budget used up, provider down) the error goes to the
         caller and the batches embedded before it are kept and written. An
         answer from other model files empties the index first (`adopt`)."""
-        rows, vectors = self._data
         want = {i.key: i.sha256 for i in items}
         self._no_direction &= want.keys()
-        keep = [n for n, r in enumerate(rows) if want.get((r["bundle_id"], r["object_id"])) == r["sha256"]]
-        dropped = len(rows) - len(keep)
-        if dropped:
-            kept_vectors = array("f")
-            for n in keep:
-                kept_vectors.extend(vectors[n * self.dim : (n + 1) * self.dim])
-            self._data = ([rows[n] for n in keep], kept_vectors)
-        # Items that came back with no direction go last, so a turn limit still reaches the items behind them.
-        missing = sorted(self.missing(items), key=lambda i: i.key in self._no_direction)
+        with self._lock:
+            rows, vectors = self._data
+            keep = [n for n, r in enumerate(rows) if want.get((r["bundle_id"], r["object_id"])) == r["sha256"]]
+            dropped = len(rows) - len(keep)
+            if dropped:
+                kept_vectors = array("f")
+                for n in keep:
+                    kept_vectors.extend(vectors[n * self.dim : (n + 1) * self.dim])
+                self._data = ([rows[n] for n in keep], kept_vectors)
+            # Items that came back with no direction go last, so a turn limit still reaches the items behind them.
+            missing = sorted(self.missing(items), key=lambda i: i.key in self._no_direction)
         todo = missing if limit is None else missing[:limit]
         embedded, unsaved = 0, bool(dropped)
         try:
@@ -175,19 +191,20 @@ class VectorIndex:
                 # A vector of zeros, NaN or infinity is not stored: its item stays pending for the next sync.
                 good = [(i, v) for i, v in zip(batch, new) if _has_direction(v)]
                 self._no_direction = (self._no_direction | {i.key for i in batch}) - {i.key for i, _v in good}
-                self.adopt(answer.fingerprint)
-                rows, vectors = self._data
-                grown = array("f", vectors)
-                for _item, vec in good:
-                    grown.extend(_unit(vec))
-                self._data = (
-                    rows
-                    + [
-                        {"bundle_id": i.key[0], "object_id": i.key[1], "source_id": i.source_id, "sha256": i.sha256}
-                        for i, _vec in good
-                    ],
-                    grown,
-                )
+                with self._lock:
+                    self.adopt(answer.fingerprint)
+                    rows, vectors = self._data
+                    grown = array("f", vectors)
+                    for _item, vec in good:
+                        grown.extend(_unit(vec))
+                    self._data = (
+                        rows
+                        + [
+                            {"bundle_id": i.key[0], "object_id": i.key[1], "source_id": i.source_id, "sha256": i.sha256}
+                            for i, _vec in good
+                        ],
+                        grown,
+                    )
                 embedded, unsaved = embedded + len(good), True
                 if (start // BATCH + 1) % SAVE_EVERY == 0:
                     self._save()
@@ -199,8 +216,9 @@ class VectorIndex:
 
     def search(self, query: Sequence[float], top_n: int, fingerprint: str = "") -> list[tuple[Key, float]]:
         """Cosine similarity, best first. `fingerprint` names the files that embedded `query`."""
-        self.adopt(fingerprint)
-        rows, vectors = self._data
+        with self._lock:
+            self.adopt(fingerprint)
+            rows, vectors = self._data
         if len(query) != self.dim or not rows:
             return []
         q, dim = _unit(query), self.dim

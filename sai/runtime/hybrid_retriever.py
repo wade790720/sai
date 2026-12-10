@@ -20,6 +20,7 @@ from typing import Any, Callable, Optional
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
 from sai.models.embedding import Embedded
+from sai.runtime import retrieval_service
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_OBJECTS,
@@ -135,6 +136,7 @@ class HybridRetriever:
         try:
             if limit is None:  # a build learns which model files answer before it decides which rows to keep
                 index.adopt(self._embed_paid([PROBE]).fingerprint)
+                index.take_emptied()  # this build embeds what that adopt dropped
             embedded = index.sync(items, self._embed_paid, limit=limit).embedded
         except PermissionError as exc:
             stopped = str(exc)
@@ -249,6 +251,13 @@ class HybridRetriever:
         asked = self.embedder.embed([question])
         hits = index.search(asked.vectors[0], VECTOR_TOP_N, asked.fingerprint)
         pending = len(index.missing(items))
+        # Other model files emptied the index (the server repaired itself): embed the library again as a start
+        # would. Only with no build running, since a running build listed its passages before the rows went.
+        if self._build_lock.acquire(blocking=False):
+            emptied = index.take_emptied()
+            self._build_lock.release()
+            if emptied:
+                retrieval_service.prepare(self, workspace_id)
 
         fused: dict[tuple, float] = {}
         lexical_by_key = {(r.candidate.bundle_id, r.candidate.object_id): r for r in ranked}
