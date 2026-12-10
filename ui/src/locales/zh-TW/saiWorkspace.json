@@ -558,6 +558,8 @@
     "noTarget": "沒有其他區域可以加入。",
     "added": "已加入「{{region}}」。",
     "addedLeavesSources": "已加入「{{region}}」。它不再依來源顯示在{{from}}。",
+    "pinned": "「{{region}}」現在是它自己的區域。",
+    "pinnedLeavesSources": "「{{region}}」現在是它自己的區域。它不再依來源顯示在{{from}}。",
     "regionName": "「{{region}}」",
     "listSep": "、",
     "removed": "已從「{{region}}」移出。",

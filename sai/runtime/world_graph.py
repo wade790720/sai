@@ -77,15 +77,16 @@ class PersonalWorldGraphService:
             visible_knowledge_ids = {str(n.get("id")) for n in knowledge_nodes}
 
         placements: list[dict[str, Any]] = []
-        #: Every concept with a placement row, detached ones too: a detach is the Owner's decision (SAI-554).
+        #: A detach is the Owner's decision (SAI-554); a deleted region is not (SAI-558).
         ever_placed: set[str] = set()
         if self.domain_placements is not None:
             for p in self.domain_placements.list_all(workspace_id=self.workspace_id):
-                ever_placed.add(p.knowledge_ref)
                 if p.lifecycle == REJECTED_STATUS:
+                    ever_placed.add(p.knowledge_ref)
                     continue
                 if p.domain_ref not in active_domain_ids:
                     continue
+                ever_placed.add(p.knowledge_ref)
                 if p.knowledge_ref not in visible_knowledge_ids:
                     continue
                 placements.append(p.to_safe_dict(resolver))

@@ -64,9 +64,12 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   const add = (domainId: string) => {
     const label = ix.domain.get(domainId)?.label ?? ''
     // The first placement replaces the 區域 the concept showed in through its sources (SAI-554), so the line names them.
-    const left = regions.filter((r) => !r.placementIds.length).map((r) => t('concept.regionName', { region: r.label }))
+    const derived = regions.filter((r) => !r.placementIds.length)
+    const pinned = derived.some((r) => r.domainId === domainId)
+    const left = derived.filter((r) => r.domainId !== domainId).map((r) => t('concept.regionName', { region: r.label }))
+    const key = pinned ? (left.length ? 'concept.pinnedLeavesSources' : 'concept.pinned') : (left.length ? 'concept.addedLeavesSources' : 'concept.added')
     void run(`add:${domainId}`, 'region', () => runtimeAttachPlacement(cid, domainId),
-      t(left.length ? 'concept.addedLeavesSources' : 'concept.added', { region: label, from: left.join(t('concept.listSep')) }))
+      t(key, { region: label, from: left.join(t('concept.listSep')) }))
   }
   const remove = (r: { placementIds: string[]; domainId: string; label: string }) => {
     const last = regions.length === 1

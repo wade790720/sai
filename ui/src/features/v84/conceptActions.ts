@@ -22,9 +22,9 @@ export function conceptRegions(ix: KnowledgeIndex, cid: string): { placementIds:
   return [...byDomain.values()]
 }
 
-/** The 區域 a concept can be added to: every 區域 it does not show in yet, through a placement or its sources. */
+/** The 區域 a concept can be added to: every 區域 it has no placement in. One it shows in through its sources is offered too, so picking it makes it its own (SAI-558). */
 export function attachTargets(ix: KnowledgeIndex, cid: string): { id: string; label: string }[] {
-  const inside = new Set(conceptRegions(ix, cid).map((r) => r.domainId))
+  const inside = new Set(conceptRegions(ix, cid).filter((r) => r.placementIds.length).map((r) => r.domainId))
   return ix.domains.filter((d) => !d.unplaced && !inside.has(d.id)).map((d) => ({ id: d.id, label: d.label }))
 }
 

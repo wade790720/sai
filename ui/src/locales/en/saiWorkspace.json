@@ -558,6 +558,8 @@
     "noTarget": "There is no other region to add it to.",
     "added": "Added to \"{{region}}\".",
     "addedLeavesSources": "Added to \"{{region}}\". It no longer shows in {{from}} through its sources.",
+    "pinned": "\"{{region}}\" is now its own region.",
+    "pinnedLeavesSources": "\"{{region}}\" is now its own region. It no longer shows in {{from}} through its sources.",
     "regionName": "\"{{region}}\"",
     "listSep": ", ",
     "removed": "Removed from \"{{region}}\".",

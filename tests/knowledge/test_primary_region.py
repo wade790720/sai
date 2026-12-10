@@ -279,3 +279,16 @@ def test_a_concept_the_owner_removed_from_its_last_region_stays_unplaced(core):
     node, graph = _node(core, concept)
     assert node["domain_placements"] == [] and node["derived_region_ids"] == []
     assert graph["metadata"]["unassigned_knowledge_count"] == 1
+
+
+def test_a_concept_placed_only_in_a_deleted_region_shows_in_its_sources_region(core):
+    """SAI-558 N1: deleting a region is not the Owner removing the concept, so its sources' region shows."""
+    gone, kept = _region(core, "刪掉"), _region(core, "護理")
+    sid = _source(core, "source.ingest.t", "T")
+    core.library.move_to_region(sid, kept.id)
+    concept = _concept(core, "跟著來源", sid)
+    _place(core, concept, gone.id, "source:t1")
+    core.domain_candidates.reject(gone.id, workspace_id=WS)
+    node, graph = _node(core, concept)
+    assert node["domain_placements"] == [] and node["derived_region_ids"] == [kept.id]
+    assert graph["metadata"]["unassigned_knowledge_count"] == 0

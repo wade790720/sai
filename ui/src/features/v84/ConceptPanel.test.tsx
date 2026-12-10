@@ -112,14 +112,30 @@ describe('區域 on the concept page', () => {
     expect(document.querySelector('[data-testid="v84-concept-unplaced"]')).toBeNull()
     expect(button('移出')).toBeUndefined()
     await act(async () => { document.querySelector<HTMLButtonElement>('button[aria-label="加入其他區域"]')!.click() })
-    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['法律'])
-    await act(async () => { document.querySelector<HTMLElement>('[role="option"]')!.click() })
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['商業', '人', '法律'])
+    await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === '法律')!.click() })
     await flush()
     expect(runtimeAttachPlacement).toHaveBeenCalledWith('a', 'd3')
     expect(onChanged).toHaveBeenCalledWith('a', '已加入「法律」。它不再依來源顯示在「商業」、「人」。')
     act(() => root.unmount()); host.remove()
     await render(at([placement('a', 'd3')], []))
     expect(rows()).toEqual(['法律移出'])
+  })
+
+  it('picking a 區域 the concept shows in through its sources makes it its own in one step (SAI-558)', async () => {
+    const domains = [domain('d1', '商業'), domain('d2', '人')]
+    const at = (derived: string[]) => buildKnowledgeIndex({ universe: { candidates: [concept('a', '定價')] },
+      graph: { domains, placements: [], knowledge_nodes: [{ id: 'a', derived_region_ids: derived }] } as unknown as PersonalWorldGraph, highlights: [], unplacedLabel: '未歸屬' })
+    await render(at(['d1', 'd2']))
+    await pick('加入其他區域', '商業')
+    expect(runtimeAttachPlacement).toHaveBeenCalledWith('a', 'd1')
+    expect(onChanged).toHaveBeenCalledWith('a', '「商業」現在是它自己的區域。它不再依來源顯示在「人」。')
+    act(() => root.unmount()); host.remove()
+    vi.clearAllMocks()
+    await render(at(['d1']))
+    await pick('加入其他區域', '商業')
+    expect(runtimeAttachPlacement).toHaveBeenCalledWith('a', 'd1')
+    expect(onChanged).toHaveBeenCalledWith('a', '「商業」現在是它自己的區域。')
   })
 })
 
