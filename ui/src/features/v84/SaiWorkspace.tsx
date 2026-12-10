@@ -361,12 +361,13 @@ function Frame() {
     const perRegion = ix ? regionConcepts(ix) : null
     const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
       const all = perRegion?.get(d.id) ?? []
+      const ranked = pickConceptsForMap(all, all.length, linked).map((c) => ({
+        id: c.id, label: c.label, n: c.sources.length, home: c.domainId === d.id,
+        alsoIn: c.regions.filter((id) => id !== d.id).flatMap((id) => ix?.domain.get(id)?.label ?? []),
+      }))
       return {
         id: d.id, label: d.label, unplaced: d.unplaced, count: all.length,
-        concepts: pickConceptsForMap(all, TOPICS_PER_DOMAIN, linked).map((c) => ({
-          id: c.id, label: c.label, n: c.sources.length, home: c.domainId === d.id,
-          alsoIn: c.regions.filter((id) => id !== d.id).flatMap((id) => ix?.domain.get(id)?.label ?? []),
-        })),
+        concepts: ranked.slice(0, TOPICS_PER_DOMAIN), more: ranked.slice(TOPICS_PER_DOMAIN),
       }
     }), tree, libRef.current.sources, unplacedRef.current)
     const sourceGo = (s: KSource) => {
@@ -380,7 +381,7 @@ function Frame() {
       sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.primary_region?.id ?? '' })) ?? null,
     })
     const stocked = domains.map((d, i) => ({ ...d, ...stock[i] }))
-    const topics = new Set(stocked.flatMap((d) => d.concepts.flatMap((c) => (c.kind === 'concept' ? [c.id] : []))))
+    const topics = new Set(stocked.flatMap((d) => [...d.concepts, ...d.more].flatMap((c) => (c.kind === 'concept' ? [c.id] : []))))
     const now = new Date()
     const adapter: ReplicaAdapter = {
       dev: DEV_MODE,

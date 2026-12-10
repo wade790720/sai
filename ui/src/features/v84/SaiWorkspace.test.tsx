@@ -895,6 +895,73 @@ describe('concepts live on the star map', () => {
     await done()
   }, 30_000)
 
+  it('a 區域 with more concepts than the map draws lists every one in its panel, and each opens', async () => {
+    vi.stubEnv('DEV', false)
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    const many = Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, kind: 'CONCEPT', status: 'CANDIDATE', title: `概念${String(i).padStart(2, '0')}`, created_at: '2026-11-01T00:00:00Z', payload: {} }))
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/universe')) return json({ ok: true, totals: {}, growth_enabled: false, candidates: many })
+      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [domain('d2', '招募')], placements: many.map((c) => placed(c.id, 'd2')), links: [] } })
+      return base(input, init)
+    }))
+    // Reduced motion keeps twenty round trips through the map short.
+    const media = window.matchMedia.bind(window)
+    vi.stubGlobal('matchMedia', (q: string) => (q.includes('reduced-motion') ? { ...media(q), matches: true } : media(q)))
+    const { host, waitFor, done } = await mountAt('/#/atlas/d2')
+    const rows = () => [...host.querySelectorAll<HTMLElement>('#mapside li[data-t^="rc_m"]')]
+    await waitFor(() => rows().length > 0)
+    expect(rows().length).toBe(6)
+    const all = host.querySelector<HTMLElement>('#mapside [data-kmore="c:d2"]')
+    expect(all?.textContent).toBe('全部 20 個概念')
+    await act(async () => { all!.click() })
+    for (let i = 0; i < 20 && rows().length < many.length; i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(rows().length).toBe(many.length)
+    for (const { title } of many) {
+      await act(async () => { rows().find((r) => r.textContent?.startsWith(title))!.click() })
+      await waitFor(() => host.querySelector('#tdoc h1')?.textContent === title && location.hash.startsWith('#/atlas/d2/rc_'))
+      await act(async () => { [...host.querySelectorAll<HTMLButtonElement>('#ladder button')].find((b) => b.textContent?.includes('招募'))!.click() })
+      await waitFor(() => location.hash === '#/atlas/d2' && rows().length === many.length)
+    }
+    await done()
+  }, 90_000)
+
+  it('a 區域 with six or fewer concepts lists them all and has no 全部 button', async () => {
+    vi.stubEnv('DEV', false)
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    const few = Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, kind: 'CONCEPT', status: 'CANDIDATE', title: `少${i}`, created_at: '2026-11-01T00:00:00Z', payload: {} }))
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/universe')) return json({ ok: true, totals: {}, growth_enabled: false, candidates: few })
+      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [domain('d2', '招募')], placements: few.map((c) => placed(c.id, 'd2')), links: [] } })
+      return base(input, init)
+    }))
+    const { host, waitFor, done } = await mountAt('/#/atlas/d2')
+    await waitFor(() => host.querySelectorAll('#mapside li[data-t^="rc_f"]').length === few.length)
+    expect(host.querySelector('#mapside [data-kmore^="c:"]')).toBeNull()
+    await done()
+  }, 30_000)
+
+  it('search opens the drawn copy of a concept whose home 區域 does not draw it', async () => {
+    vi.stubEnv('DEV', false)
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    const crowd = Array.from({ length: 6 }, (_, i) => ({ id: `x${i}`, kind: 'CONCEPT', status: 'CANDIDATE', title: `其他${i}`, created_at: '2026-11-01T00:00:00Z', payload: {} }))
+    const target = { id: 't1', kind: 'CONCEPT', status: 'CANDIDATE', title: '兩區概念', created_at: '2026-11-01T00:00:00Z', payload: {} }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/universe')) return json({ ok: true, totals: {}, growth_enabled: false, candidates: [...crowd, target] })
+      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [domain('d1', '定價'), domain('d2', '招募')], placements: [...crowd.map((c) => placed(c.id, 'd1')), placed('t1', 'd1'), placed('t1', 'd2')], links: [] } })
+      return base(input, init)
+    }))
+    const { host, waitFor, done } = await mountAt(`/?go=${encodeURIComponent('concept:t1')}`)
+    await waitFor(() => host.querySelector('#tdoc h1')?.textContent === '兩區概念')
+    expect(host.querySelector('#ladder')?.textContent).toContain('招募')
+    await done()
+  }, 30_000)
+
   it('?view=knowledge, the retired knowledge map, opens the star map and no panel', async () => {
     vi.stubEnv('DEV', false)
     conceptRoot()

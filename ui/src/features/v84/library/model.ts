@@ -50,6 +50,8 @@ export interface MapDomain {
   libraryKey: string
   unplaced: boolean
   concepts: MapNode[]
+  /** The region's other concepts: not drawn, listed in its side panel. */
+  more: Extract<MapNode, { kind: 'concept' }>[]
 }
 
 export interface KnowledgeMapDomain {
@@ -60,6 +62,8 @@ export interface KnowledgeMapDomain {
   /** Concept count, before the concept list is trimmed for the map. */
   count: number
   concepts: { id: string; label: string; n: number; alsoIn: string[]; home?: boolean }[]
+  /** The concepts past the ones drawn, in the same order. */
+  more?: { id: string; label: string; n: number; alsoIn: string[]; home?: boolean }[]
 }
 
 /** Refined documents drawn per region. The region's side panel and the Library list the rest. */
@@ -87,6 +91,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
     id, label, unplaced, count: d?.count ?? 0, sources: null, toRefine: null,
     libraryKey: unplaced ? UNPLACED_KEY : routeKey(id),
     concepts: (d?.concepts ?? []).map((c): MapNode => ({ kind: 'concept', ...c })),
+    more: (d?.more ?? []).map((c) => ({ kind: 'concept' as const, ...c })),
   })
   const out = knowledge.filter((d) => !d.unplaced).map((d) => row(d.id, d.label, false, d))
   const byId = new Map(out.map((r) => [r.id, r]))

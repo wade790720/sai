@@ -75,6 +75,8 @@
     "toRefine_other": "待提煉 {{count}}",
     "crossLinks": "跨區域的連結",
     "conceptLinks": "概念之間的連結",
+    "conceptsAll_one": "全部 {{count}} 個概念",
+    "conceptsAll_other": "全部 {{count}} 個概念",
     "linksAll_one": "全部 {{count}} 條",
     "linksAll_other": "全部 {{count}} 條",
     "linksDrawn_one": "{{count}} 條，星圖上畫出 {{drawn}} 條。實線是你已確認的，虛線是還沒確認的假設。",

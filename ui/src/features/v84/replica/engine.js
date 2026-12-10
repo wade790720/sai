@@ -19,9 +19,9 @@ const __on=(t,ty,fn,o)=>t.addEventListener(ty,fn,Object.assign(typeof o==='boole
 const __raf=f=>__dead?0:requestAnimationFrame(f);
 const RID={};
 const T=(k,v)=>ADAPT.text(k,v);
-const __KEYS=new Set();
-function __topicTuple(c,rid,homed){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
- const k='rc_'+c.id,key=c.home||(!homed.has(c.id)&&!__KEYS.has(k))?k:k+'~'+rid;__KEYS.add(key);return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
+const __OWN={};
+function __topicTuple(c,rid){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
+ const k='rc_'+c.id,key=__OWN[c.id]===rid?k:k+'~'+rid;return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
 function __count(v){return typeof v==='number'&&isFinite(v)?v:null}
 const INSUFFICIENT_ORBIT_R=16;
 function __metric(r){
@@ -35,10 +35,10 @@ function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
- const homed=new Set(rows.flatMap(r=>r.concepts.filter(c=>c.home).map(c=>c.id)));
- rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id,homed));
+ /* Search, the timeline and old links open the plain rc_<id> key, so it goes to a drawn copy first: the home one, else the first. */for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts,r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id;
+ rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id)),more=(r.more||[]).map(c=>__topicTuple(c,r.id));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
-  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
+  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics,more}))})}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
 <section class="sec" data-n="srcs"><h3>${T('topic.basis')}</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">'+T('topic.noSources')+'</li>'}</ul></section>
@@ -86,7 +86,7 @@ const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.coun
   concepts0:l.concepts[0]?l.concepts[0].label:'',l:''})).map(b=>{b.l=bridgeLabel(b);return b});
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
-const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||''}}
+/* A concept past the drawn ones has no node: its page zooms to the region's centre. */const TOP={};for(const d of ALL){for(const t of d.topics.concat(d.more||[]))TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||'',lx:0,ly:0}}
 function topicSat(t){return [t[1],t[3]?T('map.refinedNode'):t[2],t[5]].filter(x=>x!=='').join(' · ')}
 function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.rf)return libOpen('refined',top.rf);return enter?enter():go('topic')}
 const LINK_CAP=150,NODE={};for(const d of DIST)for(const t of d.topics)if(t[4]){NODE[d.rid+'|'+t[4]]=t[0];if(!NODE['*|'+t[4]])NODE['*|'+t[4]]=t[0]}
@@ -367,7 +367,7 @@ function buildGrowthTL(){
  $('#mapView').appendChild(box)}
 function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
-  for(const t of d.topics){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
+  for(const t of d.topics.concat(d.more||[])){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
   if(d.sub){const sub=d.nsrc!=null&&!SV.classList.contains('tl')?[T('district.sources',{count:d.nsrc}),d.nsrc?T('map.toRefine',{count:d.toRefine||0}):''].filter(Boolean).join(' · '):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub)d.sub.textContent=sub}}
  for(const k of KLINKS){if(!k.g)continue;const a=TOP[k.a],b=TOP[k.b],p=`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;k.g.firstChild.setAttribute('d',p);k.p.setAttribute('d',p)}
@@ -435,8 +435,8 @@ ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="d-btn d-btn-secondary" data-nd="yes">${T('district.nudgeYes')}</button><button class="d-btn d-btn-ghost" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function topicBlocks(d){
  const row=t=>`<li data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></li>`;
- const cs=d.topics.filter(t=>!t[3]),rs=d.topics.filter(t=>t[3]);
- return `<h4>${T('map.conceptsHeading')}</h4>${cs.length?`<ul class="rec">${cs.map(row).join('')}</ul>`:`<p class="empty">${T('map.noConcepts')}</p>`}${rs.length?`<h4>${T('map.refinedHeading')}</h4><ul class="rec">${rs.map(row).join('')}</ul>`:''}`}
+ const cs=d.topics.filter(t=>!t[3]),rs=d.topics.filter(t=>t[3]),more=d.more||[],all=!more.length||KOPEN.has('c:'+d.rid);
+ return `<h4>${T('map.conceptsHeading')}</h4>${cs.length?`<ul class="rec">${(all?cs.concat(more):cs).map(row).join('')}</ul>${all?'':`<button type="button" class="d-btn d-btn-ghost" data-kmore="c:${esc(d.rid)}">${T('map.conceptsAll',{count:cs.length+more.length})}</button>`}`:`<p class="empty">${T('map.noConcepts')}</p>`}${rs.length?`<h4>${T('map.refinedHeading')}</h4><ul class="rec">${rs.map(row).join('')}</ul>`:''}`}
 function linkSide(k){const end=(id,label,region)=>{const c=ADAPT.concept(id),r=D(RID[region]);return `<li><b>${esc(label)}</b><span>${r?esc(r.l):''}</span></li>${c&&c.description?`<li class="expl">${esc(c.description)}</li>`:''}`};
  return `<small class="over">${T('link.over')}</small><h2>${esc(k.fromLabel)} → ${esc(k.toLabel)}</h2>
 <p class="meta">${esc(linkType(k))} · ${esc(linkStatus(k))}${k.cross?' · '+T('link.cross'):''}</p>

@@ -41,9 +41,9 @@ export function highlightsFor(items: readonly Excerpt[], canon: ReadonlyMap<stri
   })
 }
 
-/** The star-map route that shows a concept: its page when the map draws it, else its 區域, else the whole map. */
-export function conceptRoute(ix: KnowledgeIndex | null, drawn: ReadonlySet<string>, cid: string): string {
-  if (drawn.has(cid)) return `topic:rc_${cid}`
+/** The star-map route that shows a concept: its page when a region on the map has it, else its 區域, else the whole map. */
+export function conceptRoute(ix: KnowledgeIndex | null, onMap: ReadonlySet<string>, cid: string): string {
+  if (onMap.has(cid)) return `topic:rc_${cid}`
   const home = ix?.concept.get(cid)?.domainId
   const d = home ? ix?.domain.get(home) : undefined
   return d && !d.unplaced ? `district:${d.id}` : 'city'
