@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import time
+from collections.abc import Callable
 
 import pytest
 
@@ -13,6 +13,7 @@ from sai.runtime.schema import SaiRequest
 from sai.runtime.self_portrait.inputs import system_prompt as portrait_system
 from sai.runtime.session import ConversationSession
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
+from tests.timing import LINEAR_8X, growth
 
 pytestmark = pytest.mark.quick
 
@@ -115,11 +116,15 @@ def test_a_declared_language_in_personal_context_keeps_its_place() -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
-    ["a" * 200_000, "hello world\n" + " \n" * 40_000, "\n" * 40_000 + "x"],
+    "message",
+    [lambda n: "a" * n, lambda n: "hello world\n" + " \n" * (n // 2), lambda n: "\n" * n + "x"],
     ids=["one long word", "blank lines", "leading newlines"],
 )
-def test_a_long_message_does_not_stall_the_language_check(text: str) -> None:
-    started = time.perf_counter()  # a quadratic scan takes minutes on these
-    ContextAssembler().assemble(SaiRequest(input=text), ConversationSession())
-    assert time.perf_counter() - started < 1
+def test_a_long_message_does_not_stall_the_language_check(message: Callable[[int], str]) -> None:
+    assembler, session = ContextAssembler(), ConversationSession()  # built once: building takes longer than the scan
+
+    def assemble(text: str) -> None:
+        assembler.assemble(SaiRequest(input=text), session)
+
+    ratio, small, large = growth(assemble, message(10_000), message(80_000))
+    assert ratio < LINEAR_8X, f"{small:.4f}s -> {large:.4f}s (x{ratio:.1f})"

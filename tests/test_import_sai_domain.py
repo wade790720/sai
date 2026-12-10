@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import time
 from pathlib import Path
 
 import pytest
+
+from tests.timing import LINEAR_8X, growth
 
 pytestmark = pytest.mark.quick
 
@@ -177,10 +178,14 @@ def test_a_value_after_several_key_words_stops_the_run(tmp_path, text):
 
 @pytest.mark.parametrize("word", ["secret_", "token", "密碼", "api-key_", "passwd"])
 def test_a_long_run_of_key_words_does_not_stall_the_scan(word):
-    for size in (60_000, 480_000):  # a quadratic scan fails at the first size, in seconds
-        started = time.perf_counter()
-        assert not imp.SECRET_RULES["credential_assignment"].search(word * (size // len(word)))
-        assert time.perf_counter() - started < 2
+    assert_linear(imp.SECRET_RULES["credential_assignment"], word)
+
+
+def assert_linear(rule, unit: str) -> None:
+    small, large = (unit * (size // len(unit)) for size in (4_000, 32_000))
+    assert not rule.search(large)
+    ratio, t_small, t_large = growth(rule.search, small, large)
+    assert ratio < LINEAR_8X, f"{t_small:.5f}s -> {t_large:.5f}s (x{ratio:.1f})"
 
 
 JWT = "eyJ" + "hbGciOiJIUzI1" + ".eyJzdWIiOiIxMjM0" + ".SflKxwRJSMeKKF2QT4"
@@ -221,10 +226,7 @@ def test_the_jwt_rule_passes_text_it_passed_before(text):
 
 @pytest.mark.parametrize("unit", ["-eyJabcdefgh", "eyJabcdefgh", "_eyJ", "金鑰eyJabc"])
 def test_a_long_run_of_token_starts_does_not_stall_the_jwt_rule(unit):
-    for size in (60_000, 480_000):  # a quadratic scan fails at the first size, in seconds
-        started = time.perf_counter()
-        assert not imp.SECRET_RULES["jwt"].search(unit * (size // len(unit)))
-        assert time.perf_counter() - started < 2
+    assert_linear(imp.SECRET_RULES["jwt"], unit)
 
 
 def test_a_utf16_file_is_decoded_before_the_scan_and_binary_is_refused(tmp_path, capsys):
