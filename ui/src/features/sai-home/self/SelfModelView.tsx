@@ -128,7 +128,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
       {pendingOnly && model && (candidates.length === 0 ? <p className="sn-g-empty">{t('review.empty')}</p> : (
         <div className="sn-rv-bar" ref={bar}>
           <label className="sn-rv-check">
-            <Checkbox checked={allPicked} onChange={() => !busy && setPicked(allPicked ? new Set() : new Set(candidates.map((s) => s.claim.id)))} />
+            <Checkbox checked={allPicked} aria-disabled={busy || undefined} onChange={() => !busy && setPicked(allPicked ? new Set() : new Set(candidates.map((s) => s.claim.id)))} />
             {t('review.pickAll', { count: candidates.length })}
           </label>
           <div className="sn-g-actions">
@@ -217,7 +217,7 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
   return (
     <li className="sn-self-item" data-claim-id={claim.id} {...(pick && { 'data-review-row': '', tabIndex: 0, onKeyDown })}>
       <div className="sn-g-prop-top">
-        {pick && <Checkbox checked={pick.picked} label={t('review.pick', { title: claim.text })} onChange={() => pick.toggle(claim.id)} />}
+        {pick && <Checkbox checked={pick.picked} aria-disabled={pick.busy || undefined} label={t('review.pick', { title: claim.text })} onChange={() => pick.toggle(claim.id)} />}
         <b>{claim.text}</b>
         <Badge {...ITEM_BADGE[badge]}>{t(`item.badge.${badge}`)}</Badge>
       </div>

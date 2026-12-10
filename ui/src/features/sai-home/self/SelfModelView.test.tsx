@@ -223,6 +223,8 @@ describe('只看待確認', () => {
       expect(buttonIn(id, '更正')!.disabled).toBe(true)
     }
     expect(document.activeElement).toBe(pickAll)
+    const locked = () => [rowBox('ctx_a'), rowBox('ctx_b'), pickAll].map((b) => b.getAttribute('aria-disabled'))
+    expect(locked()).toEqual(['true', 'true', 'true'])
     const picks = () => [rowBox('ctx_a').checked, rowBox('ctx_b').checked, pickAll.checked]
     await act(async () => { pickAll.click() })
     expect(picks()).toEqual([true, false, false])
@@ -232,6 +234,7 @@ describe('只看待確認', () => {
     expect(posts.map((p) => p.path)).toEqual(['/v1/claims/ctx_a/confirm'])
     expect(document.querySelector('[data-claim-id="ctx_b"]')).not.toBeNull()
     expect(document.activeElement).toBe(pickAll)
+    expect([rowBox('ctx_b'), pickAll].map((b) => b.getAttribute('aria-disabled'))).toEqual([null, null])
   })
 
   it('moves focus to the 只看待確認 switch when the batch confirms the last candidate', async () => {

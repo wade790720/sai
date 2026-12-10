@@ -138,8 +138,9 @@
   border-radius: var(--sai-radius-4);
 }
 
-.d-checkbox:disabled {
+.d-checkbox:is(:disabled, [aria-disabled='true']) {
   opacity: 0.5;
+  cursor: not-allowed;
 }
 .d-radio {
   --d-size: var(--sai-space-16);

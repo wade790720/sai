@@ -28,6 +28,7 @@
 .sn-rv-bar .sn-g-actions { margin-top: 0; }
 .sn-rv-bar .sn-g-note { flex-basis: 100%; margin-top: var(--sai-space-2); }
 .sn-rv-check { display: inline-flex; align-items: center; gap: var(--sai-space-6); font-size: var(--sai-fs-12); color: var(--sai-text-2); cursor: pointer; }
+.sn-rv-check:has([aria-disabled='true']) { color: var(--sai-text-3); cursor: not-allowed; }
 .sn-self-item[data-review-row] { padding-left: var(--sai-space-8); padding-right: var(--sai-space-8); border-left: 2px solid transparent; outline: none; }
 .sn-self-item[data-review-row]:focus-visible { border-left-color: var(--ce); background: color-mix(in srgb, var(--ce) 6%, transparent); }
 .sn-self-item[data-review-row] .sn-g-prop-top b { flex: 1 1 0; min-width: 0; }
