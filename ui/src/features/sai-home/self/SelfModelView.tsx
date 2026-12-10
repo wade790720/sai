@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeClaimAct, type ClaimAction, type PortraitSection } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
@@ -36,8 +36,9 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   const [pendingOnly, setPendingOnly] = useState(false)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
+  const bar = useRef<HTMLDivElement>(null)
 
-  const reload = useCallback(() => loadSelfModel().then((m) => { setModel(m); setFailed(false) }, () => setFailed(true)), [])
+  const reload = useCallback(() => loadSelfModel().then((m) => { setModel(m); setFailed(false); return m }, () => { setFailed(true) }), [])
   useEffect(() => { void reload() }, [reload])
 
   const act: Act = useCallback(async (run, done, fail) => {
@@ -64,12 +65,17 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   const statements = useMemo(() => pendingOnly ? candidates : (all ?? []).filter((s) => !s.item || !cited.has(s.item.id)), [pendingOnly, candidates, all, cited])
   const chosen = candidates.filter((s) => picked.has(s.claim.id))
   const allPicked = candidates.length > 0 && chosen.length === candidates.length
-  const togglePick = useCallback((id: string) => setPicked((p) => {
-    const n = new Set(p)
-    if (!n.delete(id)) n.add(id)
-    return n
-  }), [])
+  const togglePick = useCallback((id: string) => {
+    if (busy) return
+    setPicked((p) => {
+      const n = new Set(p)
+      if (!n.delete(id)) n.add(id)
+      return n
+    })
+  }, [busy])
   const confirmPicked = async () => {
+    // Every button in the rows and the bar is disabled while the batch runs; a focused one would drop focus to body.
+    bar.current?.querySelector('input')?.focus()
     setBusy(true)
     let failed = 0
     for (const s of chosen) {
@@ -77,8 +83,10 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
     }
     setPicked(new Set())
     toast(failed ? t('review.batchPartial', { count: chosen.length - failed, failed }) : t('review.batchDone', { count: chosen.length }), failed ? 'error' : undefined)
-    await reload()
+    const m = await reload()
     setBusy(false)
+    // The bar and its focused 全選 box give way to the empty state; the switch stays on screen.
+    if (m && !m.statements.some((s) => s.claim.status === 'candidate')) document.querySelector<HTMLElement>('[data-pending-only]')?.focus()
   }
   const basis = useCallback((section: PortraitSection) => {
     const mine = (all ?? []).filter((s) => s.item && section.items.includes(s.item.id))
@@ -118,9 +126,9 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
       {!pendingOnly && model && portrait && statements.length > 0 && <h2 className="sn-portrait-rest">{t('portrait.otherBasis')}</h2>}
 
       {pendingOnly && model && (candidates.length === 0 ? <p className="sn-g-empty">{t('review.empty')}</p> : (
-        <div className="sn-rv-bar">
+        <div className="sn-rv-bar" ref={bar}>
           <label className="sn-rv-check">
-            <Checkbox checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(candidates.map((s) => s.claim.id)))} />
+            <Checkbox checked={allPicked} onChange={() => !busy && setPicked(allPicked ? new Set() : new Set(candidates.map((s) => s.claim.id)))} />
             {t('review.pickAll', { count: candidates.length })}
           </label>
           <div className="sn-g-actions">
@@ -218,7 +226,7 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
       {item && <Evidence source={item.source} />}
       <div className="sn-g-actions">
         {claim.status === 'candidate' && <Button variant="primary" disabled={pick?.busy} onClick={() => void run('confirm', 'review.confirmed')}>{t('review.confirm')}</Button>}
-        <Button onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</Button>
+        <Button disabled={pick?.busy} onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</Button>
         <Menu icon disabled={pick?.busy} label={t('item.actions', { title: claim.text })} items={[
           { key: 'reject', label: t('review.notMe'), onSelect: () => void run('reject', 'claim.rejected') },
           { key: 'archive', label: t('review.putAway'), onSelect: () => void run('archive', 'item.archived') },

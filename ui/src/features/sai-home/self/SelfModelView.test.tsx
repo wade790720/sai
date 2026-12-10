@@ -40,14 +40,14 @@ const portraitState = (over: Partial<PortraitState> = {}): PortraitState => ({
 
 function runtime(rows: Row[], fail?: { status: number; error: string }, portrait: PortraitState = portraitState({ has_material: rows.length > 0 }),
   answer: (path: string, body: unknown) => unknown = () => ({ ok: true, portrait: portrait.portrait })) {
-  const doc: SelfDocument = {
+  const doc = (): SelfDocument => ({
     sections: ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE'].map((category) => ({
       category, narrative: null,
       confirmed: rows.filter((r) => r.item.category === category && r.claim.status === 'confirmed').map((r) => r.item),
       candidates: rows.filter((r) => r.item.category === category && r.claim.status === 'candidate').map((r) => r.item),
     })),
     changes: [], route: null,
-  }
+  })
   const posts: { path: string; body: unknown }[] = []
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '')
@@ -55,9 +55,11 @@ function runtime(rows: Row[], fail?: { status: number; error: string }, portrait
     if (init?.method === 'POST') {
       posts.push({ path, body: JSON.parse(String(init.body)) })
       if (path.startsWith('/v1/self/portrait/')) return reply(path.endsWith('/refresh') ? 202 : 200, answer(path, posts[posts.length - 1].body))
+      const confirmed = path.match(/^\/v1\/claims\/([^/]+)\/confirm$/)
+      if (!fail && confirmed) rows.filter((r) => r.claim.id === confirmed[1]).forEach((r) => { r.claim.status = 'confirmed' })
       return fail ? reply(fail.status, { ok: false, error: fail.error }) : reply(200, { ok: true, claim: rows[0].claim })
     }
-    if (path.startsWith('/v1/self/document')) return reply(200, { ok: true, document: doc })
+    if (path.startsWith('/v1/self/document')) return reply(200, { ok: true, document: doc() })
     if (path.startsWith('/v1/self/portrait')) return reply(200, { ok: true, ...portrait })
     const scope = new URL(`http://x${path}`).searchParams.get('scope') ?? ''
     const category = scope.split(':')[1]
@@ -185,6 +187,62 @@ describe('只看待確認', () => {
       { path: '/v1/claims/ctx_b/confirm', body: { version: 1 } },
     ])
     expect(text()).toContain('已確認 2 條')
+  })
+
+  // Holds every POST open, so the test sees the batch while it runs.
+  const heldBatch = async () => {
+    const { posts } = runtime([
+      row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate'),
+      row('ctx_b', 'PREFERENCE', '你喜歡咖啡', {}, 'candidate'),
+    ])
+    const answer = globalThis.fetch
+    let release = () => {}
+    const held = new Promise<void>((r) => { release = r })
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') await held
+      return answer(url, init)
+    })
+    await draw()
+    await pendingOnly()
+    const pickAll = [...document.querySelectorAll('label')].find((l) => l.textContent === '全選（2）')!.querySelector('input')!
+    const start = async () => {
+      document.querySelector<HTMLButtonElement>('[data-claim-id="ctx_a"] [aria-haspopup="menu"]')!.focus()
+      await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent!.startsWith('確認勾選的'))!.click() })
+    }
+    const finish = async () => { await act(async () => { release() }); await settle() }
+    return { posts, pickAll, start, finish }
+  }
+  const rowBox = (id: string) => document.querySelector<HTMLInputElement>(`[data-claim-id="${id}"] input[type="checkbox"]`)!
+
+  it('locks every row control and the picks while a batch runs, and keeps focus on 全選 while candidates remain', async () => {
+    const { posts, pickAll, start, finish } = await heldBatch()
+    await act(async () => { rowBox('ctx_a').click() })
+    await start()
+    for (const id of ['ctx_a', 'ctx_b']) {
+      expect(buttonIn(id, '確認')!.disabled).toBe(true)
+      expect(buttonIn(id, '更正')!.disabled).toBe(true)
+    }
+    expect(document.activeElement).toBe(pickAll)
+    const picks = () => [rowBox('ctx_a').checked, rowBox('ctx_b').checked, pickAll.checked]
+    await act(async () => { pickAll.click() })
+    expect(picks()).toEqual([true, false, false])
+    await act(async () => { rowBox('ctx_b').click() })
+    expect(picks()).toEqual([true, false, false])
+    await finish()
+    expect(posts.map((p) => p.path)).toEqual(['/v1/claims/ctx_a/confirm'])
+    expect(document.querySelector('[data-claim-id="ctx_b"]')).not.toBeNull()
+    expect(document.activeElement).toBe(pickAll)
+  })
+
+  it('moves focus to the 只看待確認 switch when the batch confirms the last candidate', async () => {
+    const { posts, pickAll, start, finish } = await heldBatch()
+    await act(async () => { pickAll.click() })
+    await start()
+    expect(document.activeElement).toBe(pickAll)
+    await finish()
+    expect(posts.map((p) => p.path)).toEqual(['/v1/claims/ctx_a/confirm', '/v1/claims/ctx_b/confirm'])
+    expect(text()).toContain('沒有待審的推測')
+    expect(document.activeElement).toBe(document.querySelector('[data-pending-only]'))
   })
 
   it('answers the review keys on a row and moves with the arrows', async () => {
