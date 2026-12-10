@@ -67,16 +67,25 @@ describe('star map timeline', () => {
   it('starts at today and hides domains that did not exist yet while dragged back', () => {
     start()
     expect(shown()).toBe(3)
-    expect(label()).toBe('今天 · 3 個區域 · 1 條連線')
+    expect(label()).toBe('今天 · 3 個區域 · 1 對區域共用概念')
     drag(0)
     expect(shown()).toBe(1)
-    expect(label()).toContain('10/1 · 1 個區域 · 0 條連線')
+    expect(label()).toContain('10/1 · 1 個區域 · 0 對區域共用概念')
     drag(1)
     expect(shown()).toBe(2)
-    expect(label()).toContain('10/5 · 2 個區域 · 1 條連線')
+    expect(label()).toContain('10/5 · 2 個區域 · 1 對區域共用概念')
     drag(2)
     expect(shown()).toBe(3)
     expect(root.querySelector('#map')?.classList.contains('tl')).toBe(false)
+  })
+
+  it('names what it counts, so a cross-region link with no shared concept does not read as zero links', async () => {
+    const rel = { id: 'rel_ab', from: 'ca', to: 'cb', fromLabel: 'a', toLabel: 'b', fromRegion: 'a', toRegion: 'b', cross: true, confirmed: false, type: 'SUPPORTS', status: 'HYPOTHESIZED', notes: '', sources: [] }
+    start({ links: [], conceptLinks: [rel], history: [{ date: '2026-10-01', domains: [dom('a', 1), dom('b', 1)], links: [] }] })
+    await handle!.go('city')
+    expect(root.querySelector('#mapside')?.textContent).toContain('跨區域的連結')
+    expect(root.querySelector('#mapside')?.textContent).toContain('1 條，星圖上畫出 1 條')
+    expect(label()).toBe('今天 · 3 個區域 · 0 對區域共用概念')
   })
 
   it('keeps a domain no snapshot ever recorded out of the rewound map and says why', () => {
@@ -97,7 +106,7 @@ describe('star map timeline', () => {
     drag(1)
     expect(label()).toContain('10/5')
     drag(2)
-    expect(label()).toBe('今天 · 3 個區域 · 1 條連線')
+    expect(label()).toBe('今天 · 3 個區域 · 1 對區域共用概念')
   })
 
   it('puts the live map back when the view leaves the star map', async () => {
