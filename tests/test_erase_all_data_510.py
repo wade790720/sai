@@ -110,19 +110,46 @@ def test_a_failed_delete_names_the_file_and_the_next_start_finishes(root, monkey
     assert not erase.is_pending(root / "data") and not (root / "data/conversations/messages.jsonl").exists()
 
 
-def test_a_second_start_does_not_delete_under_a_running_sai(root):
-    erase.request(root / "data")
-    with socket.create_server(("127.0.0.1", 0)) as live:
-        port = live.getsockname()[1]
-        assert srv._erase_if_requested(port) == f"127.0.0.1:{port}"
-        erase.request(root / "data", port)
-        assert srv._erase_if_requested(1) == f"127.0.0.1:{port}"
-        with socket.create_server(("127.0.0.1", 0)) as second:
-            blocked = second.getsockname()[1]
-            erase.request(root / "data", blocked)
-            live.close()
-            assert srv._erase_if_requested(port) == f"127.0.0.1:{blocked}"
-    assert (root / "data/conversations/messages.jsonl").exists()
+class _StoresWouldOpen(Exception):
+    pass
+
+
+def test_a_start_does_not_delete_under_a_sai_that_never_asked(root, monkeypatch):
+    """B starts first on the same data; A asks to delete, stops and starts again."""
+
+    def stop_before_the_stores(_prefer_mock):
+        raise _StoresWouldOpen
+
+    monkeypatch.setattr(srv, "load_dotenv_once", lambda: None)
+    monkeypatch.setattr(srv, "_build_core", stop_before_the_stores)
+    for name in ("_DATA_HOLD", "_BOUND_PORT", "_ERASE_PROBLEM"):
+        monkeypatch.setattr(srv, name, None, raising=False)
+    with socket.create_server(("127.0.0.1", 0)) as a_socket, socket.create_server(("127.0.0.1", 0)) as b_socket:
+        a, b = a_socket.getsockname()[1], b_socket.getsockname()[1]
+    try:
+        with pytest.raises(_StoresWouldOpen):
+            srv.serve(port=b)
+        erase.request(root / "data")
+        assert srv._erase_if_requested(a) == f"127.0.0.1:{b}"
+        assert (root / "data/conversations/messages.jsonl").exists() and erase.is_pending(root / "data")
+        with pytest.raises(SystemExit, match=str(b)):
+            srv.serve(port=b)
+    finally:
+        if getattr(srv, "_DATA_HOLD", None) is not None:
+            srv._DATA_HOLD.close()
+    assert srv._erase_if_requested(a) == ""
+    assert not (root / "data/conversations/messages.jsonl").exists()
+
+
+def test_a_start_with_nothing_pending_waits_for_whoever_holds_start_lock(root):
+    """A restore will hold start.lock while it replaces data/, with no erase marker on disk."""
+    start = threading.Thread(target=srv._erase_if_requested, args=(1,), daemon=True)
+    with erase.starting(root / "data"):
+        start.start()
+        start.join(0.3)
+        assert start.is_alive(), "the start went on to open its stores while start.lock was held"
+    start.join(5)
+    assert not start.is_alive()
 
 
 def test_a_backup_never_carries_the_request_and_a_restore_drops_it(root, tmp_path):

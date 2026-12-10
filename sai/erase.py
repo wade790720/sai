@@ -3,14 +3,23 @@
 A running runtime keeps rows in memory and writes them back, so nothing is deleted
 while it runs. A request leaves a marker, and the next start deletes before it opens
 any store. The marker sits beside `data/`, not in it, so no backup can carry it.
+
+Each runtime holds a lock in `data.runtimes/` for its whole life, named by its port,
+and the operating system drops it when the process ends. Whatever deletes or replaces
+`data/` does so inside `starting()` and only when `runtimes()` is empty.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import stat
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Callable
+from typing import IO
+
+from sai.file_lock import file_lock, try_lock
 
 CONFIRM_VALUE = "ERASE_ALL"
 #: Part of the checkout or the developer's log, not the person's data.
@@ -25,14 +34,45 @@ def is_pending(data_dir: Path) -> bool:
     return marker(data_dir).exists()
 
 
-def request(data_dir: Path, port: int = 0) -> None:
-    """Adds `port` to the runtimes known to use this data, so no start deletes it under one of them."""
-    ports = {port, *(ports_in_use(data_dir) if is_pending(data_dir) else ())}
-    marker(data_dir).write_text(" ".join(map(str, sorted(ports))), encoding="utf-8")
+def request(data_dir: Path) -> None:
+    marker(data_dir).touch()
 
 
-def ports_in_use(data_dir: Path) -> list[int]:
-    return [int(word) for word in marker(data_dir).read_text(encoding="utf-8").split() if word.isdecimal()]
+def _held_by_runtimes(data_dir: Path) -> Path:
+    return data_dir.with_name(f"{data_dir.name}.runtimes")
+
+
+def hold(data_dir: Path, port: int) -> IO[bytes] | None:
+    """Marks this process as a runtime with `data_dir` open, until the file closes or the process ends.
+
+    None: another runtime on this port has the same data open."""
+    path = _held_by_runtimes(data_dir) / f"{port}.lock"
+    deadline = time.monotonic() + 2  # runtimes() locks each file for a moment to test it
+    while (handle := try_lock(path)) is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return handle
+
+
+def runtimes(data_dir: Path, but: int | None = None) -> list[int]:
+    """Ports of the runtimes other than `but` that have `data_dir` open."""
+    live = []
+    for path in sorted(_held_by_runtimes(data_dir).glob("*.lock")):
+        if not path.stem.isdecimal() or int(path.stem) == but:
+            continue
+        handle = try_lock(path)
+        if handle is None:
+            live.append(int(path.stem))
+        else:
+            handle.close()
+    return live
+
+
+@contextlib.contextmanager
+def starting(data_dir: Path) -> Iterator[None]:
+    """Every start passes through here, so none opens its stores while a holder deletes or replaces data/."""
+    # The lock drops when the deleting process ends, so this wait cannot outlast it.
+    with file_lock(_held_by_runtimes(data_dir) / "start.lock", timeout=float("inf")):
+        yield
 
 
 def cancel(data_dir: Path) -> None:

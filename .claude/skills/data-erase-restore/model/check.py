@@ -3,6 +3,8 @@
 
 Two runtimes share one data folder: A on 8787 (the default port) and B on another port.
 Each action is one step in the code, named in brackets; a crash can fall between any two.
+A runtime holds its lock in data.runtimes/ from its first step until it stops or crashes,
+and every start holds start.lock while it checks the marker and deletes, one at a time.
 """
 
 from __future__ import annotations
@@ -16,7 +18,8 @@ from pathlib import Path
 
 PORTS = {"A": 8787, "B": 18850}
 RESTORE_PORTS = (8787,)  # backup.DEFAULT_PORTS; scripts/backup_data.py passes its --port, default 8787
-DOWN, ERASING, UP = "down", "erasing", "up"
+DOWN, HELD, CHECKING, ERASING, UP = "down", "held", "checking", "erasing", "up"
+# HELD: erase.hold took the runtime's lock; CHECKING and ERASING also hold start.lock.
 # run_pending order: children of data/, then the before-restore copies, then the restoring copies, then the marker.
 ERASE_STEPS = ("live", "aside", "staging", "marker")
 # restore_backup(replace_live=True) order after verify_backup.
@@ -27,7 +30,7 @@ MAX_RESTORES = 1
 @dataclass(frozen=True)
 class State:
     rt: tuple[tuple[str, str, int], ...] = (("A", DOWN, 0), ("B", DOWN, 0))  # (name, status, erase step)
-    marker: frozenset[int] | None = None  # data.erase-pending and the ports written in it
+    marker: bool = False  # data.erase-pending exists
     live: bool = True  # data/ holds the person's data
     aside: bool = False  # data.before-restore-* holds data
     staging: bool = False  # data.restoring-* holds data
@@ -39,29 +42,42 @@ def up_ports(s: State) -> set[int]:
     return {PORTS[n] for n, st, _ in s.rt if st == UP}
 
 
+def holders(s: State, but: str) -> set[str]:
+    """What erase.runtimes(data_dir, but=port) sees: every other runtime whose lock is held."""
+    return {n for n, st, _ in s.rt if st != DOWN and n != but}
+
+
+def start_lock_free(s: State) -> bool:
+    return all(st not in (CHECKING, ERASING) for _, st, _ in s.rt)
+
+
 def set_rt(s: State, name: str, status: str, step: int = 0) -> State:
     return replace(s, rt=tuple((n, status, step) if n == name else (n, st, k) for n, st, k in s.rt))
 
 
-def successors(s: State, *, broken: str | None, scope: str = "all", known: bool = False) -> Iterable[tuple[str, State]]:
+def successors(s: State, *, broken: str | None, scope: str = "all") -> Iterable[tuple[str, State]]:
     for name, status, step in s.rt:
-        port = PORTS[name]
         if status == DOWN:
-            if s.marker is None:
-                yield (f"{name}:start, nothing pending [serve]", set_rt(s, name, UP))
+            if broken == "no-hold":
+                yield (f"{name}:start without a lock [serve]", set_rt(s, name, HELD))
             else:
-                checked = {port} if broken == "check-own-port-only" else {port, *s.marker}
-                if up_ports(s) & checked:
-                    marker = s.marker | {port}
-                    yield (
-                        f"{name}:start, a runtime is in the way, port added [_erase_if_requested -> request]",
-                        set_rt(replace(s, marker=marker), name, UP),
-                    )
-                else:
-                    yield (
-                        f"{name}:start, nobody listens on {sorted(checked)} [_erase_if_requested]",
-                        set_rt(s, name, ERASING, 0),
-                    )
+                yield (f"{name}:start, lock taken [serve -> erase.hold]", set_rt(s, name, HELD))
+        elif status == HELD:
+            if start_lock_free(s) or broken == "no-start-lock":
+                yield (f"{name}:start.lock taken [_erase_if_requested -> erase.starting]", set_rt(s, name, CHECKING))
+            yield (f"{name}:crash while starting", set_rt(s, name, DOWN))
+        elif status == CHECKING:
+            others = set() if broken == "no-hold" else holders(s, name)
+            if not s.marker:
+                yield (f"{name}:nothing pending, stores open [_erase_if_requested]", set_rt(s, name, UP))
+            elif others:
+                yield (
+                    f"{name}:{sorted(others)} in the way, marker kept, stores open [erase.runtimes]",
+                    set_rt(s, name, UP),
+                )
+            else:
+                yield (f"{name}:no other runtime holds a lock [erase.runtimes]", set_rt(s, name, ERASING, 0))
+            yield (f"{name}:crash while checking", set_rt(s, name, DOWN))
         elif status == ERASING:
             what = ERASE_STEPS[step]
             if broken == "marker-first":
@@ -74,18 +90,17 @@ def successors(s: State, *, broken: str | None, scope: str = "all", known: bool 
             elif what == "staging":
                 nxt = replace(s, staging=False)
             else:
-                nxt = replace(s, marker=None)
+                nxt = replace(s, marker=False)
             done = step + 1 == len(ERASE_STEPS)
             yield (f"{name}:erase {what} [run_pending]", set_rt(nxt, name, UP if done else ERASING, step + 1))
             yield (f"{name}:crash while erasing", set_rt(s, name, DOWN))
         else:
             yield (
                 f"{name}:delete all data in Settings [POST /v1/data/erase -> erase.request]",
-                # --assume-known-runtimes: every runtime up at the request is written in the marker.
-                replace(s, marker=(s.marker or frozenset()) | ({port} | up_ports(s) if known else {port})),
+                replace(s, marker=True),
             )
-            if s.marker is not None:
-                yield (f"{name}:cancel in Settings [DELETE /v1/data/erase]", replace(s, marker=None))
+            if s.marker:
+                yield (f"{name}:cancel in Settings [DELETE /v1/data/erase]", replace(s, marker=False))
             yield (f"{name}:stop", set_rt(s, name, DOWN))
     if scope != "erase":
         yield from restore_steps(s, broken=broken)
@@ -113,7 +128,7 @@ def restore_steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]
     elif step == "aside":
         nxt = replace(s, aside=s.aside or s.live, live=False)
     elif step == "cancel":
-        nxt = replace(s, marker=None)
+        nxt = replace(s, marker=False)
     else:
         nxt = replace(s, live=True, staging=False)
     yield (f"restore: {step} [restore_backup]", replace(nxt, restore=after))
@@ -130,24 +145,21 @@ def changed_under(prev: State, nxt: State, name: str) -> str | None:
 
 def erase_incomplete(prev: State, nxt: State, name: str) -> str | None:
     """run_pending cleared the marker while the person's data is still on disk."""
-    if (
-        "erase marker" in name
-        and prev.marker is not None
-        and nxt.marker is None
-        and (nxt.live or nxt.aside or nxt.staging)
-    ):
+    if "erase marker" in name and prev.marker and not nxt.marker and (nxt.live or nxt.aside or nxt.staging):
         return "ERASE_INCOMPLETE: the marker is gone, data remains, and no start will try again"
     return None
 
 
 ROOT = Path(__file__).resolve().parents[4]
 # Text in the code that each modeled step stands for, in the order the model runs them.
-SOURCE_ORDER = {
-    "sai/erase.py": (
+SOURCE_ORDER = [
+    (
+        "sai/erase.py",
         "def run_pending",
         ["_remove(child, keep)", ".before-restore-*", ".restoring-*", "cancel(data_dir)"],
     ),
-    "sai/backup.py": (
+    (
+        "sai/backup.py",
         "def restore_backup",
         [
             "runtime_listening(ports)",
@@ -157,22 +169,29 @@ SOURCE_ORDER = {
             "shutil.move(str(staging)",
         ],
     ),
-    "sai/runtime/server.py": (
+    (
+        "sai/runtime/server.py",
+        "def serve(",
+        ["erase.hold(get_data_dir(), port)", "_erase_if_requested(port)", "_build_core("],
+    ),
+    (
+        "sai/runtime/server.py",
         "def _erase_if_requested",
         [
-            "runtime_listening([port, *erase.ports_in_use(data_dir)])",
-            "erase.request(data_dir, port)",
+            "with erase.starting(data_dir)",
+            "erase.is_pending(data_dir)",
+            "erase.runtimes(data_dir, but=port)",
             "erase.run_pending(data_dir)",
         ],
     ),
-}
+]
 SOURCE_VALUES = {"sai/backup.py": ["DEFAULT_PORTS = (8787,)"]}
 
 
 def stale_against_code() -> list[str]:
     """Places where the code no longer reads the way the model assumes."""
     problems = []
-    for rel, (start, steps) in SOURCE_ORDER.items():
+    for rel, start, steps in SOURCE_ORDER:
         text = (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
         body = text[text.find(start) :]
         end = body.find("\ndef ", 1)
@@ -189,15 +208,13 @@ def stale_against_code() -> list[str]:
     return problems
 
 
-def explore(
-    *, broken: str | None, scope: str = "all", one_runtime: bool = False, known: bool = False
-) -> tuple[bool, int, list[str] | None]:
+def explore(*, broken: str | None, scope: str = "all", one_runtime: bool = False) -> tuple[bool, int, list[str] | None]:
     start = State(rt=(("A", DOWN, 0),)) if one_runtime else State()
     q: deque[tuple[State, list[str]]] = deque([(start, ["Start"])])
     seen = {start}
     while q:
         cur, path = q.popleft()
-        for name, nxt in successors(cur, broken=broken, scope=scope, known=known):
+        for name, nxt in successors(cur, broken=broken, scope=scope):
             if (bad := changed_under(cur, nxt, name) or erase_incomplete(cur, nxt, name)) is not None:
                 return False, len(seen), path + [name, bad]
             if nxt not in seen:
@@ -209,21 +226,16 @@ def explore(
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "--broken", choices=["marker-first", "check-own-port-only"], help="Break the code; the check must catch it"
+        "--broken", choices=["marker-first", "no-hold", "no-start-lock"], help="Break the code; the check must catch it"
     )
     p.add_argument("--scope", choices=["all", "erase"], default="all", help="erase: leave restore out")
     p.add_argument("--one-runtime", action="store_true", help="only runtime A, on 8787")
-    p.add_argument(
-        "--assume-known-runtimes", action="store_true", help="every runtime up at the request is in the marker"
-    )
     args = p.parse_args(argv)
     if stale := stale_against_code():
         print("MODEL_STALE: the code changed under the model; update model/check.py (see SKILL.md)")
         print("\n".join(stale))
         return 2
-    ok, n, cex = explore(
-        broken=args.broken, scope=args.scope, one_runtime=args.one_runtime, known=args.assume_known_runtimes
-    )
+    ok, n, cex = explore(broken=args.broken, scope=args.scope, one_runtime=args.one_runtime)
     if args.broken:
         if ok:
             print(f"FAIL(broken-{args.broken}): expected a counterexample; explored={n}")

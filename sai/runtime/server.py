@@ -15,7 +15,6 @@ import threading
 import time
 from pathlib import Path
 from collections import Counter
-from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from urllib.parse import quote, unquote
@@ -24,11 +23,10 @@ from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
 from sai.runtime import about_you, data_compat, domain_names, http_input, retrieval_service, self_document, self_portrait, turns
 from sai.runtime.ui_static import UiFiles, UiResponse
-from typing import Any, Optional
+from typing import IO, Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 from sai import erase
-from sai.backup import runtime_listening
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion.quality import is_low_quality
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -102,6 +100,7 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
 _ERASE_PROBLEM = ""
+_DATA_HOLD: IO[bytes] | None = None  # held for the process's life, so other starts see this runtime
 _GDRIVE_OAUTH: Optional[Any] = None
 
 
@@ -2682,7 +2681,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if data.get("confirm") != erase.CONFIRM_VALUE:
                 self._json(400, {"ok": False, "error": "confirm_required"})
                 return
-            erase.request(get_data_dir(), self.server.server_address[1])
+            erase.request(get_data_dir())
             self._json(200, {"ok": True, "pending": True})
             return
 
@@ -3834,26 +3833,24 @@ def _erase_if_requested(port: int) -> str:
     Sai starts either way: the desktop app and vite discard this process's output,
     so the waiting page is the only place where the person can read the reason."""
     data_dir = get_data_dir()
-    if not erase.is_pending(data_dir):
-        return ""
     try:
-        live = runtime_listening([port, *erase.ports_in_use(data_dir)])
-        if live:
-            erase.request(data_dir, port)
-            return f"127.0.0.1:{live[0]}"
-        erase.run_pending(data_dir)
+        with erase.starting(data_dir):
+            if not erase.is_pending(data_dir):
+                return ""
+            if live := erase.runtimes(data_dir, but=port):
+                return f"127.0.0.1:{live[0]}"
+            erase.run_pending(data_dir)
     except OSError as exc:
-        with suppress(OSError):
-            erase.request(data_dir, port)
         return str(exc.filename or exc)
     print("All data was deleted, as requested in Settings.")
     return ""
 
 
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
-    global _CORE, _BOUND_PORT, _ERASE_PROBLEM
+    global _CORE, _BOUND_PORT, _ERASE_PROBLEM, _DATA_HOLD
     _BOUND_PORT = port
     load_dotenv_once()  # .env.local can set SAI_ROOT, which says where the data is
+    _DATA_HOLD = erase.hold(get_data_dir(), port) or sys.exit(f"Another Sai has this data open on port {port}.")
     _ERASE_PROBLEM = _erase_if_requested(port)
     if _ERASE_PROBLEM:
         print(f"The data was not deleted. In the way: {_ERASE_PROBLEM}")
