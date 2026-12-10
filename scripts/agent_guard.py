@@ -21,7 +21,7 @@ KILL_BY_NAME = [
     re.compile(r"\btaskkill\b[^\n]*?/IM\b", re.IGNORECASE),
     re.compile(r"\bStop-Process\b[^\n|;]*?-(Name|ProcessName)\b", re.IGNORECASE),
     re.compile(
-        r"\b(Get-Process|gps|ps)\s+(-Name\s+)?['\"]?[A-Za-z][\w.*]*['\"]?\s*\|\s*(Stop-Process|kill|spps)\b",
+        r"\b(Get-Process|gps|ps)\s+(-Name\s+)?(''|\"\"|[A-Za-z][\w.*]*)\s*\|\s*(Stop-Process|kill|spps)\b",
         re.IGNORECASE,
     ),
     re.compile(r"(^|[\s;&|(])(pkill|killall)\b"),
@@ -47,6 +47,46 @@ WORKTREE_REMOVE = re.compile(
     r"\bgit\b(\s+-C\s+\S+)?\s+worktree\s+remove\b((?:\s+(?:-f|--force))*)\s+(['\"]?)([^\s'\";&|]+)\3", re.IGNORECASE
 )
 REPARSE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][\w-]*)\1")
+HERE_STRING = re.compile(r"@(['\"])\r?\n.*?\r?\n\1@", re.DOTALL)
+QUOTED = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'")
+SHELL = re.compile(r"(^|[\s;&|(])(bash|sh|zsh|powershell|pwsh)(\.exe)?\b[^\n]*$", re.IGNORECASE)
+RUNS_ITS_ARGUMENT = re.compile(r"(\s-c|\s-Command|\s/c)\s*$", re.IGNORECASE)
+
+
+def _drop_heredoc_bodies(command: str) -> str:
+    """Heredoc and here-string bodies are data unless a shell reads them as its script."""
+    command = HERE_STRING.sub("''", command)
+    out, pos = [], 0
+    for match in HEREDOC.finditer(command):
+        if match.start() < pos:
+            continue
+        line_end = command.find("\n", match.end())
+        if line_end < 0:
+            break
+        body_end = re.search(rf"^\s*{re.escape(match.group(2))}\s*$", command[line_end + 1 :], re.MULTILINE)
+        if body_end is None:
+            break
+        header = command[command.rfind("\n", 0, match.start()) + 1 : match.start()]
+        stop = line_end + 1 + body_end.end()
+        keep = SHELL.search(header) is not None
+        out.append(command[pos:stop] if keep else command[pos : line_end + 1] + "EOF")
+        pos = stop
+    out.append(command[pos:])
+    return "".join(out)
+
+
+def _code(command: str) -> str:
+    """The command with data removed: heredoc bodies and quoted text, except a shell's -c script."""
+
+    def quoted(match: re.Match[str]) -> str:
+        before = text[: match.start()]
+        return match.group(0)[1:-1] if RUNS_ITS_ARGUMENT.search(before) else match.group(0)[0] * 2
+
+    text = _drop_heredoc_bodies(command)
+    return QUOTED.sub(quoted, text)
 
 
 def _segments(command: str) -> list[str]:
@@ -77,13 +117,14 @@ def _links_under(root: Path, depth: int = 3) -> list[Path]:
 
 def verdict(command: str, cwd: str | None = None) -> str | None:
     """The block message for `command`, or None when it may run."""
-    if any(p.search(command) for p in KILL_BY_NAME):
+    code = _code(command)
+    if any(p.search(code) for p in KILL_BY_NAME):
         return KILL_MSG
-    if PUSH.search(command):
-        others = [s for s in _segments(command) if not PUSH.search(s) and not CD_ONLY.match(s)]
+    if PUSH.search(code):
+        others = [s for s in _segments(code) if not PUSH.search(s) and not CD_ONLY.match(s)]
         if others:
             return PUSH_MSG
-    for match in WORKTREE_REMOVE.finditer(command):
+    for match in WORKTREE_REMOVE.finditer(_drop_heredoc_bodies(command)):
         target = Path(match.group(4))
         if not target.is_absolute() and cwd:
             target = Path(cwd) / target

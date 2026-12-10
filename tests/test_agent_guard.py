@@ -23,6 +23,9 @@ PAST_MISTAKES = [
     "python -m pytest -q; git push origin main",  # 2026-10-31: pushed although a test failed
     "bash rebase.sh sai-300 && git push --force-with-lease origin HEAD:sai-300-world-graph-fixtures",  # 2026-11-08
     "git push origin main:main 2>&1 | tail -1",
+    'bash -c "git fetch && git push origin main:main"',
+    "bash <<'EOF'\ngit fetch\ngit push origin main:main\nEOF",
+    'Stop-Process -Name "python"',
 ]
 
 ALLOWED = [
@@ -34,6 +37,12 @@ ALLOWED = [
     "git log --oneline -3 && git status --short",
     "grep -n 'git push' AGENTS.md",
     "ps aux",
+    # Data that mentions a blocked command: heredoc bodies, here-strings and quoted text.
+    "cat > notes.md <<'EOF'\nRun the tests; then git push origin main:main.\nNever taskkill /IM python.exe.\nEOF",
+    "python - <<'EOF'\nmsg = 'check && git push'\nEOF\ngit status",
+    'git commit -m "Run git push alone; never chain it"',
+    'grep -rn "taskkill /IM" docs; echo done',
+    "$msg = @'\nfetch; git push\n'@\nWrite-Output $msg",
 ]
 
 
