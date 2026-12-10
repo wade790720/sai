@@ -1,0 +1,31 @@
+# Library
+
+檔案庫 holds the user's untouched originals. The user imports files, opens a source, asks Sai to refine it (提煉) into a refined document, reviews the claims Sai proposed, and accepts or declines Sai's reorganize proposals (整理提議).
+
+## Sub-features
+
+- `library-import`: `匯入檔案` adds an original; importing the same file again stores nothing new.
+- `library-refine`: `提煉` on a source, consent, then `打開提煉稿` shows the refined body.
+- `library-claims`: `確認` on a proposed claim; it stays confirmed after reload.
+- `library-proposals`: `送出並取得提議` then `接受` on a proposal; it leaves the pending list after reload.
+
+## How to get to it (user POV)
+
+- Sidebar `檔案庫` for import, sources and claims.
+- Sidebar `所有畫面`, then `整理提議` in the index, for proposals.
+
+## Driving it with Playwright (openSai)
+
+Preconditions: baseline, scenario `1m`. Steps mirror `ui/e2e/smoke.spec.ts`.
+
+- **Import.** Click `side.getByRole('button', { name: '檔案庫' })`. Start `page.waitForEvent('filechooser')`, click `getByRole('button', { name: '匯入檔案', exact: true })`, `setFiles({ name, mimeType: 'text/plain', buffer })`. `getByTestId('v85-lib-import-summary')` reads `匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。`; `getByTestId('v85-lib-unplaced')` has one button starting with the file name. A second import reads `新增 0 份原件，1 份已在檔案庫`.
+- **Refine.** Open `getByRole('button', { name: /^行銷retention 0007 文章/ })`; heading level 1 `行銷retention 0007`. Click `提煉`, check `我同意把上面寫的內容送給模型`, click `送出並提煉`, then `打開提煉稿` (up to 30 s). `getByTestId('v85-refined-body')` has heading level 5 `這是第 7 份來源的第 3 段`.
+- **Claim.** On 檔案庫, heading level 3 `檔案庫的主張`. The row with text `這是第 0 份來源的第 0 段（甲）` reads `Sai 提出，你還沒表態`; click its `確認`; it reads `你已確認`, and still does after `page.reload()`.
+- **Proposals.** Open `所有畫面` → `#v84index` button `/^整理提議/`; heading `Sai 的整理提議`. Check the consent box, click `送出並取得提議`; the first `getByTestId('v85-proposal')` contains `MOCK 提議`. Click its `接受`; `POST /v1/library/proposals/<id>/accept` returns ok and the row reads `已接受`. After reload that `data-proposal-id` is gone.
+- **Side effects.** `api('/v1/library')`: group counts grow by one after the import.
+
+## Gotchas
+
+- Consent checkboxes guard every model call; without the check the send button does nothing.
+- Refine and proposals depend on the fake model's parsers in `ui/e2e/fakeModel.mjs`. If a prompt format changes, the fake model returns an empty answer and the journey fails there: a real finding, not a driver bug.
+- In scenario `empty` there is no `行銷retention 0007` and no claims; only `library-import` applies.

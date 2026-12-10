@@ -1,4 +1,0 @@
-# Callers: git. Keeps artifacts/ in tree without committing proof PNGs.
-# User: "1. 要 2.要"
-*
-!.gitignore
