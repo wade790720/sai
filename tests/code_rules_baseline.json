@@ -1191,7 +1191,7 @@
   "ruff:UP045 sai/runtime/data_compat.py": 2,
   "ruff:UP045 sai/runtime/discovery.py": 1,
   "ruff:UP045 sai/runtime/district.py": 1,
-  "ruff:UP045 sai/runtime/domain_candidate.py": 21,
+  "ruff:UP045 sai/runtime/domain_candidate.py": 19,
   "ruff:UP045 sai/runtime/domain_formation.py": 22,
   "ruff:UP045 sai/runtime/domain_names.py": 1,
   "ruff:UP045 sai/runtime/domain_placement.py": 8,

@@ -7,9 +7,11 @@ authority/verification (KNOWLEDGE-TRUST-001).
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
-from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.personal_context import PersonalContextOrigin, PersonalContextStore
 from sai.runtime.world_graph import PersonalWorldGraphService
@@ -273,6 +275,22 @@ def test_a_workspace_cannot_govern_another_workspace_domain() -> None:
 
     confirmed = domains.confirm(mine.id, workspace_id="workspace.a")
     assert confirmed is not None and confirmed.lifecycle == "CONFIRMED"
+
+
+def test_listing_domains_never_returns_another_workspaces_rows() -> None:
+    import pytest
+
+    domains = DomainCandidateStore(persist=False)
+    obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1")
+    domains.form_or_reinforce(workspace_id="workspace.a", label="Design", observation=obs)
+    domains.form_or_reinforce(workspace_id="workspace.b", label="Baking", observation=obs)
+
+    listings: tuple[Callable[..., list[DomainCandidate]], ...] = (domains.list_active, domains.list_all)
+    for listing in listings:
+        with pytest.raises(TypeError):
+            listing()
+        assert [d.label for d in listing(workspace_id="workspace.a")] == ["Design"]
+        assert listing(workspace_id="") == [], "an empty id names no Workspace"
 
 
 def test_governance_never_touches_knowledge_authority() -> None:
