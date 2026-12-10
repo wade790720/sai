@@ -32,6 +32,7 @@ pstack 決定做事的方法，工單決定範圍。pstack 建議的額外工作
    - 數量取決於 `constraints.txt` 裡的套件版本，CI 照它安裝。本機要和 CI 數字一致，就用 `pip install -e .[dev] -c constraints.txt`。`constraints.txt` 適用 Python 3.10 以上，每個 Python 版本各取對應的那一行。升版本要單獨一個 commit，不改任何 Python 檔，再用 `python -m tests.test_code_rules --repin` 記錄變動的數量。版本沒變（只改註解或空白），`constraints.txt` 和基準檔以外有檔案改動，或有 ruff、mypy 讀得到的未追蹤檔時，`--repin` 會拒絕。
    - 審查 `--repin` 的 commit：只能改 `constraints.txt` 和基準檔。逐一確認每個變動的鍵符合升級的版本：函式庫升級只動 mypy 的鍵，ruff 的鍵只在 ruff 升級時才動。
    - `ruff format` 只檢查這次分支和 origin/main 分岔點之間改到的行，用 `ruff format --range=<第一行>-<最後一行的下一行> <檔案>` 只排自己改的行，不要整個舊檔重排。
+   - 改到 `sai/knowledge/library_jobs.py` 的送出、`process`、`recover`、`retry` 或扣費時，跑 `verify-library-jobs-send-once` skill 的形式檢查；模型和程式對不上時，先用 `pstack:maintain-formal-verification-skill` 更新模型。
    - import 方向寫在 `tests/import_rules.json`：runtime 不引用 `sai/core/`、`sai/universes/` 的舊模組，`sai/models/` 不引用存放個人資料的模組。畫面呼叫 runtime 一律經過 `ui/src/lib/runtimeApi.ts`，由 `runtimeApi.lint.test.ts` 檢查。新增例外要先取得 Owner 同意。
    - `pyproject.toml` 的 `[tool.ruff]`、`[tool.mypy]` 和底下的表，以及 `test_code_rules.py` 裡對應的 `REVIEWED_CONFIG`，改動前要先取得 Owner 同意，和 `import_rules.json` 的例外一樣。其他地方不能放 ruff 或 mypy 的設定檔。改動 `tests/test_code_rules.py`、`tests/test_slop_ratchet.py`、`tests/test_import_direction.py`、`.github/workflows/ci.yml` 的 "Code rules" 步驟、`[tool.pytest.ini_options]` 或 `conftest.py` 的 pytest hook，也要先取得 Owner 同意，因為這些地方都能讓檢查略過。
 2. **清理 diff。** 依序用 `pstack:deslop` 和 `pstack:no-comments`，範圍只有這次的 diff。帶工單或 ADR 編號、又說明了原因的註解要保留。

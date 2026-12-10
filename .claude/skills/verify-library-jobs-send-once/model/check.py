@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""BFS model of LibraryJobs send-once (LIBRARY-JOBS-001), as of the sync commit in SKILL.md.
+
+One organise job with a region-naming request and one batch request, both under one grant.
+Each action below is one append (or one HTTP call) in sai/knowledge/library_jobs.py; the
+name in brackets is the code that does it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections import deque
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+
+# Job states (library_jobs.py constants).
+PENDING, RUNNING, PARTIAL, FAILED, WAITING, SUCCEEDED = (
+    "PENDING",
+    "RUNNING",
+    "PARTIAL",
+    "FAILED",
+    "WAITING",
+    "SUCCEEDED",
+)
+# A request's progress. MARKED, CHARGED and FLIGHT are all status "sent" in the code:
+# MARKED = the sent row is written, CHARGED = the grant row is written too, FLIGHT = the HTTP call is out.
+REQ_PENDING, MARKED, CHARGED, FLIGHT = "pending", "marked", "charged", "flight"
+DONE, REQ_FAILED, AMBIGUOUS = "done", "failed", "ambiguous"
+SENT_LIKE = (MARKED, CHARGED, FLIGHT)
+
+MAX_CALLS = 2  # calls per grant
+OWNER_ACTIONS = 2  # Owner retries or presses (each may bring a new grant)
+NOT_JSON_RETRIES = 1  # in-walk retry after a reply that is not JSON (walk_json)
+
+
+@dataclass(frozen=True)
+class Req:
+    status: str = REQ_PENDING
+    http: int = 0  # HTTP calls made for this request
+    unknown: bool = False  # the last call's outcome is unknown (it may have been charged)
+    retries: int = NOT_JSON_RETRIES
+
+
+@dataclass(frozen=True)
+class State:
+    job: str = PENDING
+    naming: Req = Req()
+    batch: Req = Req()
+    used: int = 0  # used_calls of the grant attached now
+    charged: int = 0  # charges across every grant
+    owner_left: int = OWNER_ACTIONS
+
+
+def http_total(s: State) -> int:
+    return s.naming.http + s.batch.http
+
+
+def invariant(s: State) -> str | None:
+    if s.used > MAX_CALLS:
+        return f"GRANT_OVERDRAWN used={s.used} max={MAX_CALLS}"
+    if http_total(s) > s.charged:
+        return f"SEND_NOT_CHARGED http={http_total(s)} charged={s.charged}"
+    return None
+
+
+def send_once_broken(prev: State, nxt: State) -> str | None:
+    for name in ("naming", "batch"):
+        a, b = getattr(prev, name), getattr(nxt, name)
+        if b.http > a.http and a.unknown:
+            return f"SEND_ONCE_BROKEN {name}: resent after an unknown outcome without the Owner"
+    return None
+
+
+def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -> Iterable[tuple[str, State]]:
+    """Mark sent, charge, call: three separate writes, as in _name_regions and _run_batch."""
+
+    def put(**kw: object) -> State:
+        new = replace(r, **kw)  # type: ignore[arg-type]
+        return replace(s, naming=new) if name == "naming" else replace(s, batch=new)
+
+    if r.status == MARKED:
+        yield (f"{name}:Charge [_charge]", replace(put(status=CHARGED), used=s.used + 1, charged=s.charged + 1))
+    if r.status == MARKED and broken == "send-before-charge":
+        yield (f"BROKEN {name}:Call before the charge", put(status=FLIGHT, http=r.http + 1))
+    if r.status == CHARGED:
+        yield (f"{name}:Call [walk]", put(status=FLIGHT, http=r.http + 1))
+    if r.status == FLIGHT:
+        yield (f"{name}:Answer", replace(put(status=DONE, unknown=False), job=then if then else s.job))
+        yield (f"{name}:ProviderError [status != ok]", put(status=REQ_FAILED, unknown=False))
+        yield (f"{name}:Timeout [TIMED_OUT]", put(status=REQ_FAILED, unknown=True))  # may have been charged
+        if r.retries > 0 and s.used < MAX_CALLS:
+            # walk_json: a reply that is not JSON is a known outcome; charge() pays, then it calls again.
+            yield (
+                f"{name}:NotJsonRetry [walk_json charge]",
+                replace(put(http=r.http + 1, retries=r.retries - 1), used=s.used + 1, charged=s.charged + 1),
+            )
+
+
+def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
+    n, b = s.naming, s.batch
+    if s.job == PENDING:
+        yield ("Process:start [process]", replace(s, job=RUNNING))
+
+    if s.job == RUNNING:
+        # Naming first (_name_regions).
+        if n.status == REQ_PENDING:
+            if MAX_CALLS - s.used <= 1:
+                yield ("naming:Skip calls_used_up", replace(s, naming=replace(n, status=REQ_FAILED)))
+            else:
+                yield ("naming:MarkSent [_save naming SENT]", replace(s, naming=replace(n, status=MARKED)))
+        yield from _send_steps(s, "naming", n, then="", broken=broken)
+        if n.status == FLIGHT:
+            yield (
+                "naming:Exception [request_outcome_unknown]",
+                replace(s, naming=replace(n, status=REQ_FAILED, unknown=True)),
+            )
+
+        # Then the batch (_run_batch), once naming is settled.
+        if n.status in (DONE, REQ_FAILED):
+            if b.status == REQ_PENDING:
+                if s.used >= MAX_CALLS:
+                    yield ("batch:Wait calls_used_up [_wait]", replace(s, job=WAITING))
+                else:
+                    yield ("batch:MarkSent [_batch SENT]", replace(s, batch=replace(b, status=MARKED)))
+            yield from _send_steps(s, "batch", b, then=SUCCEEDED, broken=broken)
+            if b.status == FLIGHT:
+                yield (
+                    "batch:Exception [_ambiguous, PARTIAL]",
+                    replace(s, job=PARTIAL, batch=replace(b, status=AMBIGUOUS, unknown=True)),
+                )
+            if b.status == REQ_FAILED:
+                yield ("Finish batches_failed [_finish]", replace(s, job=FAILED))
+
+        # Crash at any point while RUNNING, then recover() on restart.
+        if b.status in SENT_LIKE:
+            yield (
+                "Crash+Recover: batch sent [recover -> PARTIAL]",
+                replace(s, job=PARTIAL, batch=replace(b, status=AMBIGUOUS, unknown=b.status == FLIGHT)),
+            )
+        else:
+            yield ("Crash+Recover [recover -> PENDING]", replace(s, job=PENDING))
+
+    # A new process() on a job whose request is already out never sends it.
+    if s.job == PENDING and n.status in SENT_LIKE:
+        # process -> _name_regions sees naming SENT and ends it as ambiguous.
+        yield (
+            "naming:SeenSent -> failed ambiguous [_name_regions]",
+            replace(s, naming=replace(n, status=REQ_FAILED, unknown=n.status == FLIGHT)),
+        )
+        if broken == "naming-resend" and n.status == FLIGHT and s.used < MAX_CALLS:
+            yield (
+                "BROKEN naming:SeenSent -> send again",
+                replace(
+                    s,
+                    naming=replace(n, status=CHARGED, unknown=n.status == FLIGHT),
+                    used=s.used + 1,
+                    charged=s.charged + 1,
+                ),
+            )
+    if s.job == PENDING and b.status in (*SENT_LIKE, AMBIGUOUS):
+        yield (
+            "batch:SeenSent -> PARTIAL [process]",
+            replace(s, job=PARTIAL, batch=replace(b, status=AMBIGUOUS, unknown=b.unknown or b.status == FLIGHT)),
+        )
+
+    if broken == "auto-resend" and s.job == PARTIAL and b.status == AMBIGUOUS:
+        yield (
+            "BROKEN Recover resets ambiguous to pending",
+            replace(s, job=PENDING, batch=replace(b, status=REQ_PENDING)),
+        )
+
+    # Owner retry, or a press of 送出並取得提議 that resumes this job (create -> _resume).
+    if s.job in (FAILED, PARTIAL, WAITING) and s.owner_left > 0:
+        reset = b if b.status == DONE else replace(b, status=REQ_PENDING, unknown=False, retries=NOT_JSON_RETRIES)
+        base = replace(s, job=PENDING, batch=reset, owner_left=s.owner_left - 1)
+        yield ("OwnerRetry same grant [retry]", base)
+        yield ("OwnerRetry/Press new grant [retry grant_id / create]", replace(base, used=0))
+
+
+def explore(*, broken: str | None) -> tuple[bool, int, list[str] | None]:
+    start = State()
+    q: deque[tuple[State, list[str]]] = deque([(start, ["Start"])])
+    seen = {start}
+    while q:
+        cur, path = q.popleft()
+        if (bad := invariant(cur)) is not None:
+            return False, len(seen), path + [bad]
+        for name, nxt in successors(cur, broken=broken):
+            if (bad := send_once_broken(cur, nxt)) is not None:
+                return False, len(seen), path + [name, bad]
+            if nxt not in seen:
+                seen.add(nxt)
+                q.append((nxt, path + [name]))
+    return True, len(seen), None
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--broken",
+        choices=["auto-resend", "naming-resend", "send-before-charge"],
+        help="Add an illegal resend; the check must catch it",
+    )
+    p.add_argument(
+        "--broken-auto-resend",
+        action="store_const",
+        const="auto-resend",
+        dest="broken",
+        help="Same as --broken auto-resend",
+    )
+    args = p.parse_args(argv)
+    ok, n, cex = explore(broken=args.broken)
+    if args.broken:
+        if ok:
+            print(f"FAIL(broken-{args.broken}): expected a counterexample; explored={n}")
+            return 1
+        print(f"PASS(broken-{args.broken}): checker caught the break; explored={n}")
+        print("path:", " -> ".join(cex or []))
+        return 0
+    if not ok:
+        print(f"FAIL(faithful): invariant violated; explored={n}")
+        print("path:", " -> ".join(cex or []))
+        return 1
+    print(f"PASS(faithful): invariant holds in all reachable states; explored={n}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
