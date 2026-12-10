@@ -190,12 +190,27 @@ LANGUAGE_LINE = (
     "unless the message asks for another language."
 )
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]")
-# A pasted link, code, error output or file name says nothing about the language the person writes in.
-# No pattern here can backtrack across a whole line or message, so a long message is read in linear time.
+# A pasted link, code, shell command, error output or file name says nothing about the language the person
+# writes in. No pattern here can backtrack across a whole line or message, so a long message is read in
+# linear time.
 _CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.DOTALL)
 _ERROR_LINE = re.compile(r'[ \t]*(?:Traceback \(|File "|at \S+ \(|\w+(?:Error|Exception|Warning):)')
 _CODE_TOKEN = re.compile(r"://|[/\\;{}=<>]|\w\.\w|\w\(|^[^A-Za-z]+$")
 _WORD = re.compile(r"[A-Za-z]+")
+# Programs whose name is not also an English word, so "make sure ..." and "brew coffee" still read as English.
+_COMMAND = re.compile(
+    r"npm|npx|pnpm|yarn|pip3?|pipx|uvx?|conda|python3?|deno|git|gh|docker|kubectl|rustup|apt-get|sudo|choco|"
+    r"winget|curl|wget|ssh|scp|cd|ls|mkdir|rm|chmod|chown|dotnet|mvn|gradle"
+)
+# A line that starts with a program is still a sentence when it has sentence punctuation, or when it has a
+# function word and no flag, operator or code token: "docker or podman for a home lab". The pronoun counts
+# only as a capital I: "npm i react" is a command.
+_SENTENCE = re.compile(r", |[A-Za-z]\.$|\?$")
+_FUNCTION_WORD = re.compile(
+    r"a|an|the|of|for|to|in|on|at|by|with|about|from|and|or|but|vs|than|is|are|was|were|be|do|does|can|"
+    r"should|would|could|will|(?-i:I)|you|we|it|this|that|which|what|how|why",
+    re.IGNORECASE,
+)
 
 
 def _written_in_latin(text: str) -> bool:
@@ -204,6 +219,17 @@ def _written_in_latin(text: str) -> bool:
     words = 0
     for line in _CODE.sub("\n", text).splitlines():
         if _ERROR_LINE.match(line) or line.rstrip().endswith((";", "{", "}")):
+            continue
+        command = line.lstrip(" \t$>").split()
+        if (
+            command
+            and _COMMAND.fullmatch(command[0])
+            and not _SENTENCE.search(line.rstrip())
+            and (
+                any(t[0] == "-" or t in ("&&", "|") or _CODE_TOKEN.search(t) for t in command)
+                or not any(_FUNCTION_WORD.fullmatch(t) for t in command)
+            )
+        ):
             continue
         tokens = line.split()
         prose = [t for t in tokens if not _CODE_TOKEN.search(t)]
