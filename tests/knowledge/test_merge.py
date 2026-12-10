@@ -7,6 +7,7 @@ import yaml
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
+from sai.knowledge.loader import load_knowledge_bundle
 from sai.knowledge.models import (
     Concept,
     KnowledgeBundle,
@@ -121,3 +122,107 @@ def test_workspace_merge_refuses_a_bad_drop_list_and_changes_nothing(tmp_path: P
         assert {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()} == files
         assert store.get_concept("concept.drop", scope_id=scope).id == "concept.drop"
         assert "定价" not in store.get_concept("concept.keep", scope_id=scope).aliases
+
+
+def _write(root: Path, scope_id: str, bundle_id: str, sources: list[str], concepts: list[Concept]) -> Path:
+    bundle = KnowledgeBundle(
+        id=bundle_id,
+        scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=scope_id),
+        created_at="2026-12-10T00:00:00+00:00",
+        sources=[Source(id=sid, source_kind=SourceKind.ARTICLE, title=sid) for sid in sources],
+        concepts=concepts,
+    )
+    path = root / scope_id / f"{bundle_id}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True), encoding="utf-8")
+    return path
+
+
+def _two_bundles(root: Path, scope_id: str, keep_refs: list[str]) -> Path:
+    _write(root, scope_id, "bundle.b", ["s2"], [Concept(id="concept.drop", canonical_name="定价", source_refs=["s2"])])
+    return _write(
+        root, scope_id, "bundle.a", ["s1"], [Concept(id="concept.keep", canonical_name="定價", source_refs=keep_refs)]
+    )
+
+
+def _keep_refs(store: WorkspaceKnowledgeStore, scope_id: str) -> list[str]:
+    keep = store.get_concept("concept.keep", scope_id=scope_id)
+    assert keep is not None
+    return keep.source_refs
+
+
+def test_a_merge_across_bundles_keeps_every_bundle_loadable(tmp_path: Path):
+    scope = "workspace.local-default"
+    _two_bundles(tmp_path, scope, ["s1"])
+    store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    result = store.merge_concepts(scope_id=scope, keep="concept.keep", drop=["concept.drop"])
+    assert result["source_refs"] == ["s1", "s2"]
+    assert _keep_refs(store, scope) == ["s1", "s2"]
+    load_knowledge_bundle(tmp_path / scope / "bundle.a.yaml", validate=True)
+
+    reloaded = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    assert reloaded.stats()["skipped_files"] == 0
+    assert {b.id for b in reloaded.list_bundles(scope_id=scope)} == {"bundle.a", "bundle.b"}
+    keep = reloaded.get_concept("concept.drop", scope_id=scope)
+    assert keep is not None and keep.id == "concept.keep" and keep.source_refs == ["s1", "s2"]
+
+    _write(
+        tmp_path, scope, "bundle.c", ["s3"], [Concept(id="concept.third", canonical_name="價格", source_refs=["s3"])]
+    )
+    reloaded.reload()
+    reloaded.merge_concepts(scope_id=scope, keep="concept.keep", drop=["concept.third"])
+    again = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    assert again.stats()["skipped_files"] == 0
+    assert _keep_refs(again, scope) == ["s1", "s2", "s3"]
+
+
+def test_a_bundle_broken_by_an_earlier_cross_bundle_merge_loads_again(tmp_path: Path):
+    scope = "workspace.local-default"
+    broken = _two_bundles(tmp_path, scope, ["s1", "s2"])
+    log = tmp_path / scope / "merges.jsonl"
+    log.write_text(
+        json.dumps({"keep": "concept.keep", "drop": ["concept.drop"], "source_refs": ["s1", "s2"]}) + "\n",
+        encoding="utf-8",
+    )
+    before = {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()}
+
+    store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    assert store.stats()["skipped_files"] == 0
+    assert _keep_refs(store, scope) == ["s1", "s2"]
+    assert {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()} == before
+    assert broken.exists()
+
+
+def test_a_source_ref_no_merge_explains_still_skips_the_bundle(tmp_path: Path):
+    scope = "workspace.local-default"
+    _two_bundles(tmp_path, scope, ["s1", "s2"])
+    store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    assert store.stats()["skipped_files"] == 1
+    assert store.get_concept("concept.keep", scope_id=scope) is None
+
+
+def test_a_merged_source_ref_no_merge_gave_is_dropped_on_load(tmp_path: Path, caplog):
+    scope = "workspace.local-default"
+    _two_bundles(tmp_path, scope, ["s1"])
+    WorkspaceKnowledgeStore(persist_dir=tmp_path).merge_concepts(
+        scope_id=scope, keep="concept.keep", drop=["concept.drop"]
+    )
+    path = tmp_path / scope / "bundle.a.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["concepts"][0]["metadata"]["merged_source_refs"] = ["s2", "typo"]
+    data["concepts"].append({"id": "concept.other", "canonical_name": "售價", "source_refs": ["s1"]})
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+    store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
+    assert store.stats()["skipped_files"] == 0
+    assert _keep_refs(store, scope) == ["s1", "s2"]
+    assert "typo" in caplog.text
+
+    _write(
+        tmp_path, scope, "bundle.c", ["s3"], [Concept(id="concept.third", canonical_name="價格", source_refs=["s3"])]
+    )
+    store.reload()
+    store.merge_concepts(scope_id=scope, keep="concept.other", drop=["concept.third"])
+    keep = yaml.safe_load(path.read_text(encoding="utf-8"))["concepts"][0]
+    assert "typo" in keep["metadata"]["merged_source_refs"]
+    assert "typo" not in keep["source_refs"]

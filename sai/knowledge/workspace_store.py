@@ -32,11 +32,16 @@ from sai.knowledge.loader import (
 )
 from sai.knowledge.concept_key import concept_key
 from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source
+from sai.knowledge.validator import KnowledgeValidationError, validate_all
 from sai.changes import CONCEPTS_MERGED, SOURCE_ACTIVATED, record_change
 from sai.paths import get_sai_root
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 PathLike = Union[str, Path]
+
+# A merge can give a concept sources from another bundle. On disk they sit here, so the
+# bundle file only cites its own sources; in memory they rejoin source_refs.
+_MERGED_SOURCE_REFS = "merged_source_refs"
 
 
 class WorkspaceKnowledgeError(ValueError):
@@ -290,6 +295,7 @@ class WorkspaceKnowledgeStore:
         loaded = 0
         skipped = 0
         unreadable = 0
+        read: list[tuple[str, Path, KnowledgeBundle]] = []
         if self._root.exists():
             for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
                 scope_id = scope_dir.name
@@ -305,42 +311,52 @@ class WorkspaceKnowledgeStore:
                 for bundle_path in bundle_paths:
                     scanned += 1
                     try:
-                        bundle = load_knowledge_bundle(bundle_path, validate=True)
+                        read.append((scope_id, bundle_path, load_knowledge_bundle(bundle_path, validate=False)))
                     except OSError as exc:
                         # A missing file is gone; any other OSError means the bundle exists but was not read.
-                        logging.getLogger(__name__).warning("knowledge bundle %s could not be read (%s)",
-                                                            bundle_path, type(exc).__name__)
+                        logging.getLogger(__name__).warning(
+                            "knowledge bundle %s could not be read (%s)", bundle_path, type(exc).__name__
+                        )
                         if not isinstance(exc, FileNotFoundError):
                             unreadable += 1
                         skipped += 1
-                        continue
                     except Exception as exc:
-                        logging.getLogger(__name__).warning("knowledge bundle %s skipped, not loaded (%s)",
-                                                            bundle_path, type(exc).__name__)
+                        logging.getLogger(__name__).warning(
+                            "knowledge bundle %s skipped, not loaded (%s)", bundle_path, type(exc).__name__
+                        )
                         skipped += 1
-                        continue
-                    if bundle.scope.id != scope_id:
-                        skipped += 1
-                        continue
-                    bundles[(scope_id, bundle.id)] = bundle
-                    paths[(scope_id, bundle.id)] = bundle_path
-                    loaded += 1
 
-                    seg_path = _segments_path_for(bundle_path)
-                    rows, _stats = read_jsonl_safe(seg_path)
-                    for row in rows:
-                        try:
-                            seg = SourceSegment.model_validate(row)
-                        except ValidationError:
-                            continue
-                        segments.setdefault(
-                            (scope_id, bundle.id, seg.source_ref), []
-                        ).append(seg)
+        # Read after the bundles. A merge writes its bundles before its log row,
+        # so a merge that lands mid-load is still vouched for.
+        merge_rows, redirect, merged_refs = self._read_merges()
+        for scope_id, bundle_path, raw in read:
+            try:
+                bundle = check_workspace_bundle(raw, scope_id, merged_refs)
+            except Exception as exc:
+                logging.getLogger(__name__).warning(
+                    "knowledge bundle %s skipped, not loaded (%s)", bundle_path, type(exc).__name__
+                )
+                skipped += 1
+                continue
+            if bundle.scope.id != scope_id:
+                skipped += 1
+                continue
+            bundles[(scope_id, bundle.id)] = bundle
+            paths[(scope_id, bundle.id)] = bundle_path
+            loaded += 1
+
+            seg_path = _segments_path_for(bundle_path)
+            rows, _stats = read_jsonl_safe(seg_path)
+            for row in rows:
+                try:
+                    seg = SourceSegment.model_validate(row)
+                except ValidationError:
+                    continue
+                segments.setdefault((scope_id, bundle.id, seg.source_ref), []).append(seg)
 
         for segs in segments.values():
             segs.sort(key=lambda s: s.ordinal)
 
-        merge_rows, redirect = self._read_merges()
         with self._lock:
             self._paths = paths
             self._segments_by_key = segments
@@ -350,11 +366,15 @@ class WorkspaceKnowledgeStore:
             self._unreadable_files = unreadable
             self._bundles = bundles
 
-    def _read_merges(self) -> tuple[list[dict[str, Any]], dict[tuple[str, str], str]]:
+    def _read_merges(
+        self,
+    ) -> tuple[list[dict[str, Any]], dict[tuple[str, str], str], dict[tuple[str, str], set[str]]]:
+        """The merge log rows, the drop-to-keep redirects, and the source refs each keep was given."""
         rows: list[dict[str, Any]] = []
         redirect: dict[tuple[str, str], str] = {}
+        merged_refs: dict[tuple[str, str], set[str]] = {}
         if not self._root.exists():
-            return rows, redirect
+            return rows, redirect, merged_refs
         for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
             file_rows, _stats = read_jsonl_safe(scope_dir / "merges.jsonl")
             for row in file_rows:
@@ -365,7 +385,10 @@ class WorkspaceKnowledgeStore:
                 for drop_id in row.get("drop") or []:
                     if keep and drop_id:
                         redirect[(scope_dir.name, str(drop_id))] = keep
-        return rows, redirect
+                refs = row.get("source_refs")
+                if keep and isinstance(refs, list):
+                    merged_refs.setdefault((scope_dir.name, keep), set()).update(str(ref) for ref in refs)
+        return rows, redirect, merged_refs
 
     @property
     def root(self) -> Path:
@@ -588,7 +611,7 @@ class WorkspaceKnowledgeStore:
         tmp = path.with_suffix(path.suffix + ".tmp")
         try:
             tmp.write_text(
-                yaml.safe_dump(bundle.model_dump(mode="json"), allow_unicode=True, sort_keys=False),
+                yaml.safe_dump(_refs_to_metadata(bundle).model_dump(mode="json"), allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
             )
             os.replace(tmp, path)
@@ -598,6 +621,78 @@ class WorkspaceKnowledgeStore:
                     tmp.unlink()
                 except OSError:
                     pass
+
+
+def _refs_to_metadata(bundle: KnowledgeBundle, allowed: dict[str, set[str]] | None = None) -> KnowledgeBundle:
+    """Move concept source refs this bundle does not hold into metadata. With `allowed`,
+    only the refs the merge log gave that concept move; any other stays and fails validation."""
+    own = {source.id for source in bundle.sources}
+    concepts = []
+    for concept in bundle.concepts:
+        foreign = [
+            ref
+            for ref in concept.source_refs
+            if ref not in own and (allowed is None or ref in allowed.get(concept.id, set()))
+        ]
+        if foreign:
+            meta = dict(concept.metadata or {})
+            earlier = meta.get(_MERGED_SOURCE_REFS)
+            meta[_MERGED_SOURCE_REFS] = list(dict.fromkeys([*(earlier if isinstance(earlier, list) else []), *foreign]))
+            concept = concept.model_copy(
+                update={
+                    "source_refs": [ref for ref in concept.source_refs if ref not in foreign],
+                    "metadata": meta,
+                }
+            )
+        concepts.append(concept)
+    return bundle.model_copy(update={"concepts": concepts})
+
+
+def _refs_from_metadata(bundle: KnowledgeBundle, allowed: dict[str, set[str]]) -> KnowledgeBundle:
+    """Fold metadata refs back into source_refs, but only those the merge log gave that concept.
+    The others stay in metadata, so the next write keeps them on disk for a hand repair."""
+    concepts = []
+    for concept in bundle.concepts:
+        meta = dict(concept.metadata or {})
+        if _MERGED_SOURCE_REFS in meta:
+            merged = meta[_MERGED_SOURCE_REFS]
+            vouched = allowed.get(concept.id, set())
+            extra = [str(ref) for ref in merged] if isinstance(merged, list) else []
+            unknown = [ref for ref in extra if ref not in vouched]
+            if unknown or not isinstance(merged, list):
+                logging.getLogger(__name__).warning(
+                    "concept %s in bundle %s: %s refs no merge gave it stay out of source_refs: %s",
+                    concept.id,
+                    bundle.id,
+                    _MERGED_SOURCE_REFS,
+                    unknown or merged,
+                )
+            if unknown:
+                meta[_MERGED_SOURCE_REFS] = unknown
+            elif isinstance(merged, list):
+                del meta[_MERGED_SOURCE_REFS]
+            concept = concept.model_copy(
+                update={
+                    "source_refs": list(dict.fromkeys([*concept.source_refs, *(r for r in extra if r in vouched)])),
+                    "metadata": meta,
+                }
+            )
+        concepts.append(concept)
+    return bundle.model_copy(update={"concepts": concepts})
+
+
+def check_workspace_bundle(
+    bundle: KnowledgeBundle, scope_id: str, merged_refs: dict[tuple[str, str], set[str]]
+) -> KnowledgeBundle:
+    """The store's one check of a bundle file it read: validate it with its merged-in refs set aside.
+    A file written before SAI-575 holds them in source_refs; the merge log vouches for them, so it loads too."""
+    allowed = {concept_id: refs for (sid, concept_id), refs in merged_refs.items() if sid == scope_id}
+    bundle = _refs_to_metadata(bundle, allowed)
+    try:
+        validate_all(bundle)
+    except KnowledgeValidationError as exc:
+        raise KnowledgeLoadError(str(exc)) from exc
+    return _refs_from_metadata(bundle, allowed)
 
 
 def _concept_citations(concept: Concept) -> int:

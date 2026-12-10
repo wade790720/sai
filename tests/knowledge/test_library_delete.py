@@ -302,10 +302,9 @@ def _rekey(root: Path, keys: dict[str, str], refs: dict[str, list[str]]) -> Path
 
 
 def _keyed_library(monkeypatch, tmp_path: Path, keys: dict[str, str], refs: dict[str, list[str]]):
-    from sai.knowledge import loader, workspace_store
+    from sai.knowledge import workspace_store
 
-    monkeypatch.setattr(workspace_store, "load_knowledge_bundle",
-                        lambda path, validate=True: loader.load_knowledge_bundle(path, validate=False))
+    monkeypatch.setattr(workspace_store, "check_workspace_bundle", lambda bundle, *_: bundle)
     store = WorkspaceKnowledgeStore(persist_dir=_rekey(build_workspace(tmp_path / "ws"), keys, refs))
     library = Library(WS, root=tmp_path / "k", knowledge=store, staging_root=tmp_path / "s")
     retriever = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
