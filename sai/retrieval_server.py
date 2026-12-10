@@ -4,7 +4,7 @@
         --embed-model Qwen/Qwen3-Embedding-0.6B --rerank-model Qwen/Qwen3-Reranker-0.6B
 
   GET  /health          {models {embed, rerank}, state loading|ready, downloading (while loading), device, dim (once ready)}
-  POST /v1/embeddings   {model, input, dimensions?}
+  POST /v1/embeddings   {model, input, dimensions?}; the answer adds fingerprint, which names the embedding model's files
   POST /v1/reranks      {model, query, documents, top_n?}
 
 It runs in its own Python (torch, sentence-transformers, fastapi, uvicorn; see
@@ -53,25 +53,52 @@ def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
     return [v[:dim] + [0.0] * (dim - len(v)) for v in vectors]
 
 
-def damaged(name: str) -> bool:
-    """Whether a large file of the cached model differs from its checksum. Damaged weights can load and give useless
-    vectors. No network call; 2.2 s for both default models. A file with no known checksum passes."""
+def _sha256(file: Path) -> str:
+    digest = hashlib.sha256()
+    with open(file, "rb") as stream:
+        while chunk := stream.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _snapshot(name: str) -> Path | None:
+    """The model's revision folder in the Hugging Face cache; None for a local folder or a model not in the cache."""
     from huggingface_hub import try_to_load_from_cache
 
     config = None if os.path.isdir(name) else try_to_load_from_cache(name, "config.json")
-    for file in Path(config).parent.iterdir() if isinstance(config, str) else ():
+    return Path(config).parent if isinstance(config, str) else None
+
+
+def fingerprint(name: str) -> str:
+    """sha256 over the path and content of every file of the cached model. Other or damaged files, small ones
+    included, give another fingerprint, and Sai embeds the vectors they made again. A symlink is named by its
+    target's hash, so only a cache without symlinks is read; "" when the model is not in the cache."""
+    folder = _snapshot(name)
+    if folder is None:
+        return ""
+    digest = hashlib.sha256()
+    for file in sorted(p for p in folder.rglob("*") if p.is_file()):
+        try:
+            named = os.path.basename(os.readlink(file)) if file.is_symlink() else _sha256(file)
+        except OSError:
+            named = "unreadable"
+        digest.update(f"{file.relative_to(folder).as_posix()} {named}\n".encode())
+    return digest.hexdigest()
+
+
+def damaged(name: str) -> bool:
+    """Whether a large file of the cached model differs from its checksum. Damaged weights can load and give useless
+    vectors. No network call; 2.2 s for both default models. A file with no known checksum passes."""
+    folder = _snapshot(name)
+    for file in folder.iterdir() if folder else ():
         expected = os.path.basename(os.readlink(file)) if file.is_symlink() else CHECKSUMS.get(f"{file.parent.name}/{file.name}", "")
         if len(expected) != 64:  # small files are named by their git hash
             continue
-        digest = hashlib.sha256()
         try:
-            with open(file, "rb") as stream:
-                while chunk := stream.read(1 << 20):
-                    digest.update(chunk)
+            if _sha256(file) != expected:
+                return True
         except OSError:  # a file the model may not use; if it does, the load fails
             continue
-        if digest.hexdigest() != expected:
-            return True
     return False
 
 
@@ -119,7 +146,13 @@ def load_models(embed: str, rerank: str, device: str | None, downloading: thread
     embedder, reranker = load(SentenceTransformer, embed), load(CrossEncoder, rerank)
     embedder.encode(["熱堆肥"], batch_size=BATCH, normalize_embeddings=True)
     reranker.predict([["熱堆肥", "堆肥每三天翻一次。"]], batch_size=BATCH)
-    return {"embedder": embedder, "reranker": reranker, "device": device, "dim": int(embedder.get_embedding_dimension())}
+    return {
+        "embedder": embedder,
+        "reranker": reranker,
+        "device": device,
+        "dim": int(embedder.get_embedding_dimension()),
+        "fingerprint": fingerprint(embed),
+    }
 
 
 def _exit_with(parent: int) -> None:
@@ -209,7 +242,13 @@ def main() -> None:
         vectors = fit_dim(loaded["embedder"].encode(texts, batch_size=BATCH, normalize_embeddings=True).tolist(), req.dimensions or loaded["dim"])
         data = [{"object": "embedding", "index": i, "embedding": v} for i, v in enumerate(vectors)]
         tokens = sum(max(1, len(t) // 2) for t in texts)
-        return {"object": "list", "data": data, "model": req.model, "usage": {"total_tokens": tokens}}
+        return {
+            "object": "list",
+            "data": data,
+            "model": req.model,
+            "fingerprint": loaded["fingerprint"],
+            "usage": {"total_tokens": tokens},
+        }
 
     @app.post("/v1/reranks")
     def reranks(req: RerankReq) -> dict[str, Any]:

@@ -42,6 +42,8 @@ class EmbeddingError(RuntimeError):
 class Embedded:
     vectors: list[list[float]]
     tokens: int
+    #: Names the model files that made the vectors; "" when the service names none.
+    fingerprint: str = ""
 
 
 @dataclass(frozen=True)
@@ -116,7 +118,12 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
             raise EmbeddingError(f"{self.embedding_model}: unreadable answer") from exc
         if len(vectors) != len(texts) or any(len(v) != self.dim for v in vectors):
             raise EmbeddingError(f"{self.embedding_model}: wrong shape")
-        return Embedded(vectors, int((body.get("usage") or {}).get("total_tokens") or 0))
+        fingerprint = body.get("fingerprint")
+        return Embedded(
+            vectors,
+            int((body.get("usage") or {}).get("total_tokens") or 0),
+            fingerprint if isinstance(fingerprint, str) else "",
+        )
 
     def rerank(self, query: str, documents: list[str]) -> Reranked:
         body = self._post(self.rerank_url, self.rerank_model,

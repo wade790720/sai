@@ -19,6 +19,7 @@ from typing import Any, Callable, Optional
 
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
+from sai.models.embedding import Embedded
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_OBJECTS,
@@ -42,6 +43,7 @@ RRF_K = 60
 RELEVANCE_MIN = 0.5
 PASSAGE_CHARS = 1200
 TURN_SYNC_ROWS = 2 * BATCH
+PROBE = "probe"
 PROVIDER_REST_SECONDS = 60
 
 log = logging.getLogger(__name__)
@@ -122,15 +124,17 @@ class HybridRetriever:
     def _items(self, candidates: Any) -> list[IndexItem]:
         return [IndexItem(key=(c.bundle_id, c.object_id), source_id=c.source_id, text=passage(c)) for c in candidates]
 
-    def _embed_paid(self, texts: list[str]) -> list[list[float]]:
+    def _embed_paid(self, texts: list[str]) -> Embedded:
         reason = self.permit(sum(len(t) for t in texts))
         if reason:
             raise PermissionError(reason)
-        return self.embedder.embed(texts).vectors
+        return self.embedder.embed(texts)
 
     def _sync(self, workspace_id: str, items: list[IndexItem], limit: Optional[int] = None) -> dict[str, Any]:
         index, stopped, embedded = self.index(workspace_id), None, None
         try:
+            if limit is None:  # a build learns which model files answer before it decides which rows to keep
+                index.adopt(self._embed_paid([PROBE]).fingerprint)
             embedded = index.sync(items, self._embed_paid, limit=limit).embedded
         except PermissionError as exc:
             stopped = str(exc)
@@ -239,11 +243,12 @@ class HybridRetriever:
                 self._build_lock.release()
             if stopped:
                 return stopped
-        pending = len(index.missing(items))
         reason = self.permit(len(question))
         if reason:
             return reason
-        hits = index.search(self.embedder.embed([question]).vectors[0], VECTOR_TOP_N)
+        asked = self.embedder.embed([question])
+        hits = index.search(asked.vectors[0], VECTOR_TOP_N, asked.fingerprint)
+        pending = len(index.missing(items))
 
         fused: dict[tuple, float] = {}
         lexical_by_key = {(r.candidate.bundle_id, r.candidate.object_id): r for r in ranked}

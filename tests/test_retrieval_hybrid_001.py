@@ -17,7 +17,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models import embedding
 from sai.models.embedding import Embedded, EmbeddingError, EmbeddingProvider, OpenAICompatibleEmbedding, Reranked
 from sai.runtime.core import SaiCore
-from sai.runtime.hybrid_retriever import RELEVANCE_MIN, HybridRetriever, retrieval_notice
+from sai.runtime.hybrid_retriever import PROBE, RELEVANCE_MIN, HybridRetriever, retrieval_notice
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, Ranked, _Candidate
 from sai.runtime.schema import SaiRequest
 from tests.test_living_004r1 import WS, build_workspace
@@ -37,10 +37,11 @@ class MockEmbedding(EmbeddingProvider):
 
     name, embedding_model, rerank_model, dim, host = "mock", "mock-embed", "mock-rerank", 4, "local"
 
-    def __init__(self, fail: bool = False, code: str = "PROVIDER_ERROR") -> None:
+    def __init__(self, fail: bool = False, code: str = "PROVIDER_ERROR", fingerprint: str = "") -> None:
         self.sent: list[str] = []
         self.fail = fail
         self.code = code
+        self.fingerprint = fingerprint
 
     def _vector(self, text: str) -> list[float]:
         vec = [0.0, 0.0, 0.0, 0.01]
@@ -53,7 +54,7 @@ class MockEmbedding(EmbeddingProvider):
         self.sent += texts
         if self.fail:
             raise EmbeddingError("mock provider is down", code=self.code)
-        return Embedded([self._vector(t) for t in texts], sum(len(t) for t in texts))
+        return Embedded([self._vector(t) for t in texts], sum(len(t) for t in texts), self.fingerprint)
 
     def rerank(self, query: str, documents: list[str]) -> Reranked:
         self.sent += [query, *documents]
@@ -82,6 +83,23 @@ def test_a_question_in_another_language_finds_the_source_by_meaning(tmp_path: Pa
     assert _sources(found) == ["source.compost"]
     assert found[0].semantic_only and found[0].score >= RELEVANCE_MIN
     assert found.trace["mode"] == "hybrid"
+
+
+def test_after_the_model_files_change_the_next_turn_embeds_the_library_again(tmp_path: Path) -> None:
+    hybrid = _hybrid(tmp_path)
+    hybrid.build(WS)
+    hybrid.embedder = MockEmbedding(fingerprint="repaired")
+    first = hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)
+    assert first == [], "no vector of the old files is searched"
+    assert first.trace["pending"] == 3, "the turn counts what the new files have not embedded yet"
+    assert _sources(hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS)) == ["source.compost"]
+    assert len(hybrid.embedder.sent) > 2, "the second turn embedded the passages again"
+
+
+def test_a_build_after_the_model_files_change_embeds_the_whole_library_again(tmp_path: Path) -> None:
+    _hybrid(tmp_path, embedder=MockEmbedding(fingerprint="damaged")).build(WS)
+    restarted = _hybrid(tmp_path, embedder=MockEmbedding(fingerprint="repaired"))
+    assert restarted.build(WS) == {"rows": 3, "embedded": 3, "pending": 0, "stopped": None}
 
 
 def test_a_word_match_that_the_reranker_calls_irrelevant_stays_out(tmp_path: Path) -> None:
@@ -263,7 +281,8 @@ def test_the_index_is_built_once_and_follows_the_library(tmp_path: Path) -> None
     assert hybrid.status(WS) == {"rows": 0, "pending": 3, "passages": 3, "chars": hybrid.status(WS)["chars"]}
     assert hybrid.build(WS) == {"rows": 3, "embedded": 3, "pending": 0, "stopped": None}
     assert hybrid.build(WS)["embedded"] == 0
-    assert len(embedder.sent) == 3
+    assert len([t for t in embedder.sent if t != PROBE]) == 3, "each passage once"
+    assert embedder.sent.count(PROBE) == 2, "each build learns which model files answer"
 
 
 def _core(tmp_path: Path, embedder: MockEmbedding) -> SaiCore:
@@ -539,14 +558,29 @@ def _adapter(replies: dict, seen: list, calls: list) -> OpenAICompatibleEmbeddin
 
 def test_the_adapter_sends_the_openai_shape_and_reads_the_answer() -> None:
     seen, calls = [], []
-    adapter = _adapter({
-        "embeddings": (200, {"data": [{"index": 1, "embedding": [0, 1]}, {"index": 0, "embedding": [1, 0]}],
-                             "usage": {"total_tokens": 7}}),
-        "reranks": (200, {"results": [{"index": 1, "relevance_score": 0.2}, {"index": 0, "relevance_score": 0.8}],
-                          "usage": {"total_tokens": 9}}),
-    }, seen, calls)
+    adapter = _adapter(
+        {
+            "embeddings": (
+                200,
+                {
+                    "data": [{"index": 1, "embedding": [0, 1]}, {"index": 0, "embedding": [1, 0]}],
+                    "fingerprint": "f1",
+                    "usage": {"total_tokens": 7},
+                },
+            ),
+            "reranks": (
+                200,
+                {
+                    "results": [{"index": 1, "relevance_score": 0.2}, {"index": 0, "relevance_score": 0.8}],
+                    "usage": {"total_tokens": 9},
+                },
+            ),
+        },
+        seen,
+        calls,
+    )
     assert adapter.host == "example.test"
-    assert adapter.embed(["a", "b"]) == Embedded([[1.0, 0.0], [0.0, 1.0]], 7)
+    assert adapter.embed(["a", "b"]) == Embedded([[1.0, 0.0], [0.0, 1.0]], 7, "f1")
     assert adapter.rerank("q", ["a", "b"]) == Reranked([(0, 0.8), (1, 0.2)], 9)
     assert seen == [
         ("https://example.test/compatible-mode/v1/embeddings",

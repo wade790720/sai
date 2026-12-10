@@ -8,6 +8,12 @@ float32 vectors of unit length. One file means one atomic replace: a stop in
 the middle of a write leaves the earlier index. Deleting the folder loses
 nothing: `sync` rebuilds it from the sources.
 
+The model name alone does not name the vectors: repaired or updated files
+under the same name give other ones. So the header's model is the name plus
+`@<fingerprint>` when the embedding answer carries one (the sha256 of the
+model's files), and an index another fingerprint made is foreign: emptied and
+embedded again whole, like an index of another model.
+
 Search is a brute-force dot product in plain Python.
 shortcut: about 0.1 s per 2,000 rows of 512 dimensions; past roughly 20,000
 rows a turn waits over a second, then move to numpy or an ANN index.
@@ -25,6 +31,8 @@ from array import array
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional, Sequence
+
+from sai.models.embedding import Embedded
 
 INDEX_VERSION = 1
 #: Rows embedded per provider call.
@@ -73,11 +81,19 @@ class VectorIndex:
     def __init__(self, root: Path, *, provider: str, model: str, dim: int) -> None:
         self.provider, self.model, self.dim = provider, model, dim
         self.file = Path(root) / f"{_slug(provider)}__{_slug(model)}__{dim}" / "index.bin"
+        #: The fingerprint of the model files that embedded every row; "" when they named none.
+        self.fingerprint = ""
         self._data: tuple[list[dict], array] = self._load()
         self._no_direction: set[Key] = set()
 
     def _header(self, rows: list[dict]) -> dict:
-        return {"version": INDEX_VERSION, "provider": self.provider, "model": self.model, "dim": self.dim, "rows": rows}
+        model = f"{self.model}@{self.fingerprint}" if self.fingerprint else self.model
+        return {"version": INDEX_VERSION, "provider": self.provider, "model": model, "dim": self.dim, "rows": rows}
+
+    def adopt(self, fingerprint: str) -> None:
+        """Name the model files that answer now. Vectors other files made are not comparable, so the index empties."""
+        if fingerprint != self.fingerprint:
+            self.fingerprint, self._data = fingerprint, ([], array("f"))
 
     def _load(self) -> tuple[list[dict], array]:
         vectors = array("f")
@@ -87,6 +103,9 @@ class VectorIndex:
         except (OSError, ValueError):
             return [], vectors
         rows = header.get("rows") if isinstance(header, dict) else None
+        model = header.get("model") if isinstance(header, dict) else None
+        if isinstance(model, str) and model.startswith(f"{self.model}@"):
+            self.fingerprint = model[len(self.model) + 1 :]
         if (not isinstance(rows, list) or header != self._header(rows)
                 or len(raw) != len(rows) * self.dim * 4
                 or not all(isinstance(r, dict) and set(r) == _ROW_KEYS for r in rows)):
@@ -121,21 +140,26 @@ class VectorIndex:
         have = {(r["bundle_id"], r["object_id"]): r["sha256"] for r in self._data[0]}
         return [i for i in items if have.get(i.key) != i.sha256]
 
-    def sync(self, items: Sequence[IndexItem],
-             embed: Optional[Callable[[list[str]], list[list[float]]]] = None,
-             limit: Optional[int] = None) -> SyncReport:
+    def sync(
+        self,
+        items: Sequence[IndexItem],
+        embed: Optional[Callable[[list[str]], Embedded]] = None,
+        limit: Optional[int] = None,
+    ) -> SyncReport:
         """Make the index match `items`: drop rows whose item is gone or whose
         text changed, then embed what is missing (at most `limit` rows). When
         `embed` raises (budget used up, provider down) the error goes to the
-        caller and the batches embedded before it are kept and written."""
+        caller and the batches embedded before it are kept and written. An
+        answer from other model files empties the index first (`adopt`)."""
         rows, vectors = self._data
         want = {i.key: i.sha256 for i in items}
+        self._no_direction &= want.keys()
         keep = [n for n, r in enumerate(rows) if want.get((r["bundle_id"], r["object_id"])) == r["sha256"]]
         dropped = len(rows) - len(keep)
         if dropped:
             kept_vectors = array("f")
             for n in keep:
-                kept_vectors.extend(vectors[n * self.dim:(n + 1) * self.dim])
+                kept_vectors.extend(vectors[n * self.dim : (n + 1) * self.dim])
             self._data = ([rows[n] for n in keep], kept_vectors)
         # Items that came back with no direction go last, so a turn limit still reaches the items behind them.
         missing = sorted(self.missing(items), key=lambda i: i.key in self._no_direction)
@@ -143,13 +167,15 @@ class VectorIndex:
         embedded, unsaved = 0, bool(dropped)
         try:
             for start in range(0, len(todo) if embed else 0, BATCH):
-                batch = todo[start:start + BATCH]
-                new = embed([i.text for i in batch])
+                batch = todo[start : start + BATCH]
+                answer = embed([i.text for i in batch])
+                new = answer.vectors
                 if len(new) != len(batch) or any(len(v) != self.dim for v in new):
                     raise ValueError("embedding provider returned a wrong shape")
                 # A vector of zeros, NaN or infinity is not stored: its item stays pending for the next sync.
                 good = [(i, v) for i, v in zip(batch, new) if _has_direction(v)]
                 self._no_direction = (self._no_direction | {i.key for i in batch}) - {i.key for i, _v in good}
+                self.adopt(answer.fingerprint)
                 rows, vectors = self._data
                 grown = array("f", vectors)
                 for _item, vec in good:
@@ -169,10 +195,11 @@ class VectorIndex:
         finally:
             if unsaved:
                 self._save()
-        return SyncReport(embedded=embedded, kept=len(keep), dropped=dropped, pending=len(missing) - embedded)
+        return SyncReport(embedded=embedded, kept=len(keep), dropped=dropped, pending=len(self.missing(items)))
 
-    def search(self, query: Sequence[float], top_n: int) -> list[tuple[Key, float]]:
-        """Cosine similarity, best first."""
+    def search(self, query: Sequence[float], top_n: int, fingerprint: str = "") -> list[tuple[Key, float]]:
+        """Cosine similarity, best first. `fingerprint` names the files that embedded `query`."""
+        self.adopt(fingerprint)
         rows, vectors = self._data
         if len(query) != self.dim or not rows:
             return []
