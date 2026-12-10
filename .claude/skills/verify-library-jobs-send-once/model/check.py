@@ -75,8 +75,15 @@ def send_once_broken(prev: State, nxt: State) -> str | None:
 def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -> Iterable[tuple[str, State]]:
     """Mark sent, charge, call: three separate writes, as in _name_regions and _run_batch."""
 
-    def put(**kw: object) -> State:
-        new = replace(r, **kw)  # type: ignore[arg-type]
+    def put(
+        status: str | None = None, http: int | None = None, unknown: bool | None = None, retries: int | None = None
+    ) -> State:
+        new = Req(
+            status=r.status if status is None else status,
+            http=r.http if http is None else http,
+            unknown=r.unknown if unknown is None else unknown,
+            retries=r.retries if retries is None else retries,
+        )
         return replace(s, naming=new) if name == "naming" else replace(s, batch=new)
 
     if r.status == MARKED:
