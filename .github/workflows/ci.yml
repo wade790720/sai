@@ -64,8 +64,10 @@ jobs:
       - name: Code rules (ruff check and format, mypy, import direction)
         # -rs prints why the format check skipped, which it does on main itself (no diff).
         # -o addopts="" keeps a --deselect added to [tool.pytest.ini_options] from reaching these tests.
+        # CODE_RULES_BASE: on a push to main, origin/main is the pushed commit, so the strict list is compared with the one before it.
         env:
           TMPDIR: ${{ runner.temp }}
+          CODE_RULES_BASE: ${{ github.event.before }}
         run: python -m pytest -q -rs -o addopts="" tests/test_code_rules.py tests/test_import_direction.py
       - name: Full pytest suite
         # A fresh temp tree per job, since /tmp persists on this runner.

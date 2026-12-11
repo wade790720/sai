@@ -7,7 +7,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from sai.runtime.research import independence_group, publisher_domain
+from sai.runtime.publisher import publisher_domain
+from sai.runtime.research import independence_group
 from tests.test_audit_corr_001 import _serve
 
 

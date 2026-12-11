@@ -34,12 +34,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.runtime.fence import FENCE_RULE, fence
+from sai.runtime.publisher import publisher_domain
 
 #: Hard ceilings for Research v0.1. SafeFetcher's own limits (timeout, bytes,
 #: redirects, addresses, content types) still apply to every link.
@@ -214,20 +214,6 @@ def research_trigger(request_text: str, metadata: dict[str, Any]) -> Optional[tu
     if ui:
         return "UI_ONE_SHOT", True
     return None
-
-
-_TWO_LABEL_SUFFIXES = frozenset({
-    "co.uk", "ac.uk", "gov.uk", "org.uk", "com.tw", "org.tw", "gov.tw", "edu.tw", "net.tw", "idv.tw",
-    "com.au", "net.au", "org.au", "co.jp", "ne.jp", "or.jp", "com.cn", "com.hk", "co.kr", "com.sg",
-})
-
-
-def publisher_domain(url_or_host: str) -> str:
-    host = ((urlsplit(url_or_host).hostname or "") if "://" in (url_or_host or "") else url_or_host or "").lower()
-    labels = [x for x in host.split(".") if x]
-    if len(labels) >= 3 and ".".join(labels[-2:]) in _TWO_LABEL_SUFFIXES:
-        return ".".join(labels[-3:])
-    return ".".join(labels[-2:]) if len(labels) >= 2 else host
 
 
 def independence_group(entry: dict[str, Any]) -> str:

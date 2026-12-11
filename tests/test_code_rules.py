@@ -24,6 +24,11 @@ config, and a tracked ruff.toml, mypy.ini or nested tool section fails a test.
 
 ruff format checks only the lines this branch changed since its merge base with origin/main,
 so old files are not reformatted wholesale.
+
+The files in tests/strict_modules.json, and every Python file under sai/ that the merge base with
+origin/main does not have, must pass mypy --strict with no error. Every listed file exists. The list only grows:
+
+    python -m tests.test_code_rules --strict-add  # add every sai/ file that passes mypy --strict today
 """
 
 import json
@@ -48,6 +53,7 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml"
 CONFIG = ROOT / "pyproject.toml"
 CONSTRAINTS = ROOT / "constraints.txt"
 BASELINE = Path(__file__).with_name("code_rules_baseline.json")
+STRICT = Path(__file__).with_name("strict_modules.json")
 REPIN_FILES = {"constraints.txt", "tests/code_rules_baseline.json"}
 # Every [tool.ruff*] and [tool.mypy*] table of pyproject.toml. An ignore, exclude or override there
 # hides findings the way an inline suppression comment does, so changing either side needs the Owner's yes.
@@ -110,6 +116,58 @@ def mypy_findings(*paths: str) -> list[tuple[str, str]]:
     assert r.returncode in (0, 1), r.stdout + r.stderr
     rows = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
     return [(f"mypy:{d['code'] or 'misc'}", _rel(d["file"])) for d in rows if d["severity"] == "error"]
+
+
+def strict_errors(*paths: str) -> dict[str, list[str]]:
+    """mypy --strict errors of each given file, as "file:line: message  [code]". Files the given ones
+    import are checked too, and their errors are left out."""
+    # Its own cache, so the strict run does not invalidate the cache of the baseline run.
+    flags = ["--strict", "--cache-dir", ".mypy_cache/strict", "--output", "json"]
+    r = _run("mypy", "--config-file", str(CONFIG), *flags, *paths)
+    assert r.returncode in (0, 1), r.stdout + r.stderr
+    out: dict[str, list[str]] = {rel: [] for rel in paths}
+    for line in r.stdout.splitlines():
+        d = json.loads(line) if line.startswith("{") else {}
+        rel = _rel(d["file"]) if d.get("severity") == "error" else None
+        if rel in out:
+            out[rel].append(f"{rel}:{d['line']}: {d['message']}  [{d['code'] or 'misc'}]")
+    return out
+
+
+def strict_list() -> list[str]:
+    return json.loads(STRICT.read_text(encoding="utf-8"))
+
+
+def require_merge_base() -> str:
+    base = merge_base()
+    assert base, (
+        "origin/main is missing, or shares no commit with HEAD (a shallow fetch), so the strict list cannot be "
+        "compared with main: run git fetch origin main. CI fetches it before the Code rules step."
+    )
+    return base
+
+
+def strict_base() -> str:
+    """The commit the strict list is compared with: the merge base with origin/main. On a push to main that
+    is the pushed commit itself, so CI passes the commit before the push in CODE_RULES_BASE, used unless it
+    is unset, all zeros (a new branch) or missing from the clone."""
+    base = require_merge_base()
+    before = os.environ.get("CODE_RULES_BASE", "").strip()
+    if base != _git("rev-parse", "HEAD").stdout.strip() or not before.strip("0"):
+        return base
+    return before if _git("cat-file", "-e", f"{before}^{{commit}}", check=False).returncode == 0 else base
+
+
+def new_sai_files(base: str) -> list[str]:
+    """Tracked Python files under sai/ that `base` does not have: new, moved or split out."""
+    old = set(_git("ls-tree", "-r", "--name-only", "-z", base, "--", "sai").stdout.split("\0"))
+    return [rel for rel in tracked("sai") if rel not in old]
+
+
+def dropped_entries(on_main: list[str], ours: list[str]) -> list[str]:
+    """Entries main has and this branch lost while their file still exists. A file that is gone
+    (deleted, or moved and listed under its new path) takes its entry with it."""
+    return [rel for rel in on_main if rel not in ours and (ROOT / rel).is_file()]
 
 
 def counts(found: list[tuple[str, str]]) -> dict[str, int]:
@@ -198,6 +256,85 @@ def test_checks_see_a_new_lint_and_type_error(tmp_path, monkeypatch):
     (tmp_path / "typed.py").write_text("count: int = 'one'\n", encoding="utf-8")
     assert ("ruff:F401", "lint.py") in ruff_findings("lint.py")
     assert mypy_findings("typed.py") == [("mypy:assignment", "typed.py")]
+
+
+def test_strict_modules_pass_mypy_strict():
+    listed = strict_list()
+    assert listed == sorted(set(listed)), "keep tests/strict_modules.json sorted, each file once"
+    checked = sorted(set(listed) | set(new_sai_files(strict_base())))
+    errors = [e for found in strict_errors(*checked).values() for e in found]
+    assert not errors, (
+        "These files are on tests/strict_modules.json, or are new under sai/, and must pass mypy --strict. "
+        "Fix each line in the code: handle the None branch before using the value, give each function, "
+        "parameter and container its real type. No # type: ignore, Any or cast, and the file stays on the list.\n"
+        + "\n".join(errors)
+    )
+
+
+def test_strict_list_files_exist():
+    gone = [rel for rel in strict_list() if not (ROOT / rel).is_file()]
+    assert not gone, (
+        "tests/strict_modules.json lists files that no longer exist. Remove these lines, or run "
+        "python -m tests.test_code_rules --strict-add, which drops them:\n" + "\n".join(gone)
+    )
+
+
+def test_strict_list_only_grows():
+    base = strict_base()
+    rel = STRICT.relative_to(ROOT).as_posix()
+    if not _git("ls-tree", "--name-only", base, "--", rel).stdout.strip():
+        return  # the base has no strict list yet
+    dropped = dropped_entries(json.loads(_git("show", f"{base}:{rel}").stdout), strict_list())
+    assert not dropped, (
+        "tests/strict_modules.json lost entries that main has. Put them back and fix the file's mypy --strict "
+        "errors instead. An entry may leave only when its file no longer exists in the working tree (deleted, or "
+        "moved and listed under its new path):\n" + "\n".join(dropped)
+    )
+
+
+def test_new_sai_files_are_on_the_strict_list():
+    listed = set(strict_list())
+    missing = [rel for rel in new_sai_files(strict_base()) if rel not in listed]
+    assert not missing, (
+        "New Python files under sai/ go on tests/strict_modules.json and pass mypy --strict. Add them with "
+        "python -m tests.test_code_rules --strict-add, or by hand in sorted order:\n" + "\n".join(missing)
+    )
+
+
+def test_strict_checks_see_a_none_path_and_a_new_file(behind_main):
+    _write(behind_main, "sai/__init__.py", "")
+    _write(behind_main, "sai/host.py", "def host(x: str | None) -> str:\n    return x.lower()\n")
+    _git_in(behind_main, "add", "sai")
+    assert new_sai_files(merge_base() or "") == ["sai/__init__.py", "sai/host.py"]
+    assert [e.split(": ", 1)[0] for e in strict_errors("sai/host.py")["sai/host.py"]] == ["sai/host.py:2"]
+    assert dropped_entries(["sai/host.py", "sai/gone.py"], []) == ["sai/host.py"]
+
+
+def test_strict_checks_compare_a_push_to_main_with_the_commit_before_it(tmp_path, monkeypatch):
+    _git_in(tmp_path, "init", "-q")
+    _write(tmp_path, "sai/kept.py", "")
+    _write(tmp_path, "tests/strict_modules.json", '["sai/kept.py"]\n')
+    _git_in(tmp_path, "add", ".")
+    _git_in(tmp_path, "commit", "-qm", "main before the push")
+    before = _git_in(tmp_path, "rev-parse", "HEAD")
+    _write(tmp_path, "sai/new.py", "")
+    _write(tmp_path, "tests/strict_modules.json", "[]\n")
+    _git_in(tmp_path, "add", ".")
+    _git_in(tmp_path, "commit", "-qm", "pushed: drops a listed file that exists, adds an unlisted one")
+    _git_in(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    head = _git_in(tmp_path, "rev-parse", "HEAD")
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "STRICT", tmp_path / "tests" / "strict_modules.json")
+    for unusable in ("", "0" * 40, "1" * 40):
+        monkeypatch.setenv("CODE_RULES_BASE", unusable)
+        assert strict_base() == head
+    monkeypatch.setenv("CODE_RULES_BASE", before)
+    assert strict_base() == before
+    with pytest.raises(AssertionError, match="sai/kept.py"):
+        test_strict_list_only_grows()
+    with pytest.raises(AssertionError, match="sai/new.py"):
+        test_new_sai_files_are_on_the_strict_list()
 
 
 def changed_python_lines() -> dict[str, list[str]] | None:
@@ -375,7 +512,18 @@ def test_stray_configs_are_found(behind_main):
     assert stray_tool_configs() == [".mypy.ini", "pkg/pyproject.toml", "sai/ruff.toml", "setup.cfg"]
 
 
+def strict_add() -> int:
+    """Add each tracked sai/ file that passes mypy --strict to the list. Drops only entries whose file is gone."""
+    passing = [rel for rel, found in strict_errors(*tracked("sai")).items() if not found]
+    listed = [rel for rel in strict_list() if (ROOT / rel).is_file()]
+    STRICT.write_text(json.dumps(sorted(set(listed) | set(passing)), indent=2) + "\n", encoding="utf-8")
+    print(f"{len(set(listed) | set(passing))} files on {STRICT.name}")
+    return 0
+
+
 def main() -> int:
+    if "--strict-add" in sys.argv:
+        return strict_add()
     found = ruff_findings() + mypy_findings()
     for rule, rel in found:
         print(f"{rel}  {rule}")
