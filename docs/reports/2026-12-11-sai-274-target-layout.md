@@ -2,6 +2,8 @@
 
 這頁是 SAI-274 第 0 批的產出。第 1 到 4 批照這頁搬程式，要偏離就先改這頁。行號、行數都以 SAI-459 的 commit `0208f62a` 為準：`sai/runtime/server.py` 3,345 行、`sai/runtime/core.py` 2,405 行、`ui/src/lib/runtimeApi.ts` 2,324 行、`sai/models/routing.py` 1,315 行。
 
+四批都已完成，整合在 `wave2-int` 的 `4316ef5e`。各批和原計畫不同的地方已改進下面的版面，實際行數見「拆分後實際行數」，讀取量是在 `4316ef5e` 實測的數字。
+
 目的是讓一張工單只讀它那個功能的模組。拆檔不改任何行為：HTTP 狀態碼、回應鍵、錯誤代碼、資料格式、log 名稱都不變。
 
 ## 契約快照
@@ -75,7 +77,8 @@ def _dispatch(self, core, method, path, qs, data) -> None:
         return
     fn(self, core, method, path, qs, data)
 
-SaiRuntimeHandler.srv = sys.modules[__name__]   # 路由模組經 h.srv 取 get_core、reset_core、_ERASE_PROBLEM
+# http_transport.py：RuntimeTransport.srv 是 property，回傳 sys.modules[type(self).__module__]
+# 路由模組經 h.srv 取 get_core、reset_core、_ERASE_PROBLEM
 ```
 
 ```python
@@ -90,13 +93,14 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 - 現在排在 `get_core()` 之前的步驟留在 `do_*`，原樣呼叫搬出去的函式：capture、chrome-extension 的 403、UI 靜態檔、gdrive、`POST /v1/attachments` 上傳、`DELETE /v1/data/erase`、PUT 的 501。
 - 每個方法進入某段的條件原樣保留。例如 DELETE 只把 `/v1/library/refined/` 交給 `_library_route`；`POST /v1/claims`、`GET /v1/collections`（沒有結尾斜線）現在落到通用 404，搬完也一樣。快照會抓到差異。
 - 共用請求處理放 `sai/runtime/http_transport.py` 的 `RuntimeTransport(BaseHTTPRequestHandler)`，`SaiRuntimeHandler` 繼承它。裡面只用 `self.X` 取屬性，測試 patch 子類別仍然有效。
+- `srv` 放在 `RuntimeTransport`，回傳具體 handler 類別所在的模組，不寫 `SaiRuntimeHandler.srv = sys.modules[__name__]`。`tests/test_desktop_ui_dist.py` 用 `exec_module` 重跑 server.py，模組不在 `sys.modules` 裡，後者會 KeyError。`python -m` 時具體類別在 `__main__`，一樣不會建出第二個 core。
 - `Handler` 是 `routes/_handler.py` 的 Protocol，新檔不 import server 也能過 strict mypy。
 - alias 的寫入、列表、`_alias_old_name`、`KnowledgeRetriever(..., aliases=...)` 的建構，收成 `server.py` 裡的 helper，路由經 `h.srv` 呼叫。
 
 | 模組 | 收哪些段與函式 | 估計行數 |
 | --- | --- | --- |
 | `sai/runtime/server.py` | `_CORE`、`_BOUND_PORT`、`_ERASE_PROBLEM`、`_GDRIVE_OAUTH`；`_build_core`、`get_core`、`reset_core`；`do_*` 前段、`_dispatch`、`_RESOURCES`、`_library_route`；alias helper；`_ExclusiveHTTPServer`、`_erase_if_requested`、`serve`、`main` | 470 |
-| `sai/runtime/http_transport.py` | keep-alive 與 linger（356 到 607 行）、`_cors`、`_json`、`_read_json` 與 `_BODY_REQUIRED`、`_reject_body`、`_bounded_int`、`_reject_untrusted_mutation`、origin 檢查、`do_OPTIONS`、`do_HEAD` | 560 |
+| `sai/runtime/http_transport.py` | keep-alive 與 linger（356 到 607 行）、`_cors`、`_json`、`_read_json` 與 `_BODY_REQUIRED`、`_reject_body`、`_bounded_int`、`_reject_untrusted_mutation`、origin 檢查與 `_capture_cors_ok`（只有 `_cors` 呼叫它）、`do_OPTIONS`、`do_HEAD` | 560 |
 | `routes/_handler.py` | `Handler` Protocol 與型別別名 | 50 |
 | `routes/chat.py` | `chat`、`conversations`、`turns`、`runs`、`events`（含 `_job_stream`）、`cognition` | 320 |
 | `routes/attachments.py` | `attachments`（上傳、預覽、metadata、刪除） | 105 |
@@ -111,7 +115,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 | `routes/personal_context.py` | `context`、`about-you`、`self` | 180 |
 | `routes/excerpts.py` | `highlights` | 50 |
 | `routes/skills.py` | `skills` | 90 |
-| `routes/capture.py` | `_capture_route`、`_capture_cors_ok` | 110 |
+| `routes/capture.py` | `_capture_route` | 110 |
 | `routes/gdrive.py` | `_gdrive_route`、`_gdrive_callback` | 90 |
 | `routes/system.py` | `status`、`data`（erase）、`runtime`（shutdown） | 80 |
 
@@ -119,28 +123,29 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 
 ### 第 2 批：core.py
 
-**SaiCore 的屬性型別留在 facade。** `__init__` 搬走後，mypy 只看得到類別本體宣告的屬性。所以 `core.py` 的 `class SaiCore` 為 `__init__` 指派的每個屬性寫一行類別層級註記（例如 `library: Library`、`source_aliases: SourceAliasStore`，約 40 行，已算進 380 行），`core_wiring.py` 只負責填值。新增或改名屬性時，註記和指派一起改。沒有這些註記，`server.py`、`routes/*`（strict）和各 service 裡每個 `core.x` 都會報 `attr-defined`，以檔名為鍵的基線會擋下。第 1、2 批平行跑，第 1 批照現在的屬性名寫，不等第 2 批。
+**SaiCore 的屬性型別留在 facade。** `__init__` 搬走後，mypy 只看得到類別本體宣告的屬性。所以 `core.py` 的 `class SaiCore` 為 `__init__` 指派的每個屬性寫一行類別層級註記（例如 `library: Library`、`source_aliases: SourceAliasStore`，實際 64 行），`core_wiring.py` 只負責填值。新增或改名屬性時，註記和指派一起改。沒有這些註記，`server.py`、`routes/*`（strict）和各 service 裡每個 `core.x` 都會報 `attr-defined`，以檔名為鍵的基線會擋下。第 1、2 批平行跑，第 1 批照現在的屬性名寫，不等第 2 批。
 
 每個 service 照 `ResearchService(core)`：只存 `self.core`，呼叫時才讀屬性，logger 用 `sai.runtime.core`。service 要用另一個功能時呼叫 `self.core.<方法>`，不直接呼叫別的 service，這樣測試替換 `core.handle` 或 core 的屬性仍然有效。
 
 | 模組 | 收哪些方法 | 估計行數 |
 | --- | --- | --- |
-| `sai/runtime/core.py` | 模組 helper（`_detect_git_commit`、`_detect_spec_version`、`research_summary` 的 import）；`SaiCore.__init__` 外殼；50 個公開方法的一行轉發，簽名照抄；私有轉發 `_turn_growth`、`_turn_world`、`_tz_offset`、`_referenced_snapshots`、`_emit_event`；`handle`；skills 的 5 個方法（43 行） | 380 |
+| `sai/runtime/core.py` | 模組 helper（`_detect_git_commit`、`_detect_spec_version`、`research_summary` 的 import）；`SaiCore.__init__` 外殼；50 個公開方法的一行轉發，簽名照抄；私有轉發 `_turn_growth`、`_turn_world`、`_tz_offset`、`_referenced_snapshots`、`_emit_event`；`handle`；`safe_status`（帶一個 `silent_except` 基線發現，搬到新檔會在新檔名下多一筆，所以留在原檔） | 380 |
 | `sai/runtime/core_wiring.py` | `__init__` 150 到 491 行的建構內容，順序不變；只給 `core.<屬性>` 指派值，型別宣告留在 facade | 360 |
 | `sai/runtime/turn_service.py` | `_handle_turn`、`_relate`、`_retrieval_budget` | 300 |
-| `sai/runtime/turn_finalize.py` | `_finalize` | 320 |
+| `sai/runtime/turn_finalize.py` | `_finalize`；模組常數與 helper `CLOUD_PROVIDERS`、`DEV_FALLBACK_PROVIDERS`、`_KEPT_WHEN_SET`、`_about_you_used`、`_portrait_used`、`_shown_retrieval`（放在第一個使用它的模組，別的模組從這裡 import） | 320 |
 | `sai/runtime/turn_reading.py` | `_read_now`、`_read_attachments`、`_read_image`、`_referenced_snapshots` | 170 |
 | `sai/runtime/thread_service.py` | `chat`、`_run_turn`、`_replay_turn`、`turn_status`、`_visible_thread`、`_sync_session_to_thread`、對話串的列出、讀取、開啟、改名、刪除 | 420 |
 | `sai/runtime/post_turn.py` | `run_post_turn_cognition`、`_run_post_turn_cognition`、`_turn_growth`、`_turn_world`、`_unbound_turn` | 110 |
 | `sai/runtime/run_ledger.py` | 事件（493 到 549 行）、`safe_status` 與擁有權、run 歷史、outcome、`get_review` | 310 |
 | `sai/runtime/daily_service.py` | daily 與 recall（2123 到 2353 行）、`_INFERENCE_LOCK`、`_REVIEW_CASE_LOCK`（模組層級，`core.py` 需要時 import 同一個物件） | 250 |
 | `sai/runtime/excerpt_service.py` | `excerpt_view`、`_excerpt_filing`、`create_excerpt`、`update_excerpt`、`suggest_excerpt` | 100 |
+| `sai/runtime/skill_service.py` | `_confirmed_pattern`、`skill_draft`、`skill_import`、`skill_create`、`skill_trial`。第 2 批加的：skills 留在門面的話，門面會到 629 行，超過 600 | 80（實際） |
 
 `self.session` 會在 `_sync_session_to_thread` 裡整個換掉，`session` 和 `active_thread_id` 留在 core 上，兩個 service 都經 `self.core` 讀。`growth.attachment_resolver` 的 lambda 要繼續晚綁定 `core.attachments`。
 
 ### 第 3 批：runtimeApi.ts
 
-`runtimeApi.ts` 變成約 25 行的 index，每行 `export * from './runtimeApi/<功能>'`，另外保留 `export type { AttachmentReceipt, EgressRoute }`。不建 `runtimeApi/index.ts`，因為同名的 `.ts` 檔會蓋過資料夾。89 個正式檔的 import 不用改。
+`runtimeApi.ts` 變成 19 行的 index，多數功能檔一行 `export * from './runtimeApi/<功能>'`，另外保留 `export type { AttachmentReceipt, EgressRoute }`。`http.ts` 和 `claimsEvent.ts` 改用明列的 export：`fetchJson`、`httpError`、`claimsChanged` 原本是檔內私有，拆開後功能檔之間要互相 import，明列之後 index 匯出的名稱和原檔相同。不建 `runtimeApi/index.ts`，因為同名的 `.ts` 檔會蓋過資料夾。89 個正式檔的 import 不用改。
 
 | 模組 | 收哪些段（`0208f62a` 的起始行） | 估計行數 |
 | --- | --- | --- |
@@ -172,9 +177,9 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 
 | 模組 | 收哪些方法 | 估計行數 |
 | --- | --- | --- |
-| `sai/models/routing.py` | import、重新匯出 `CAPABILITY_ROUTES`、`class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus)`、類別常數、`__init__`、`_probe` | 190 |
-| `sai/models/routing_state.py` | 只有屬性型別宣告的基底類別，給 strict mypy 用 | 60 |
-| `sai/models/routing_config.py` | `_pick_model`、`apply_settings`、`model_source`、timeout 與 deadline、`_init_providers` | 240 |
+| `sai/models/routing.py` | import、`__all__` 重新匯出 `CAPABILITY_ROUTES`、`class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus)`、類別常數 `AVAILABILITY_TTL_S` 與 `RECENT_ANSWER_S`、`__init__`、`_probe` | 190 |
+| `sai/models/routing_state.py` | 基底類別 `RouterState`：屬性型別宣告，加上 `if TYPE_CHECKING:` 裡 16 個跨 mixin 呼叫的方法簽名（例如 dispatch 呼叫 select 的 `_fallback_chain`）。`mypy --strict` 單獨檢查一個 mixin 時看不到別的 mixin 的方法；改成 mixin 依序繼承的話，`ModelRouter` 那一行的 MRO 會不一致。這些簽名執行時不存在，和實作不一致時 mypy 會報錯 | 60 |
+| `sai/models/routing_config.py` | `_pick_model`、`apply_settings`、`model_source`、timeout 與 deadline、`_init_providers`；類別常數 `DEFAULT_LIBRARY_CALL_TIMEOUT_S`（只有 timeout 方法用，原本就寫在它上面；`ModelRouter.DEFAULT_LIBRARY_CALL_TIMEOUT_S` 經繼承照樣讀得到） | 240 |
 | `sai/models/routing_select.py` | `CAPABILITY_ROUTES`、`model_chain` 到 `_drop_no_fallback`、`route_model`、`privacy_allowed`、`provider_available`、`cached_available`、`provider_eligible`、`_fallback_chain`、`eligible_providers`、`_seed_with_subscription`、`route_refusal`、`route_available`、`provider_chain_depleted` | 360 |
 | `sai/models/routing_dispatch.py` | `_SKIP_PROVIDER`、`_accepts_kwarg`、`_no_eligible_provider`、`generate`、`generate_request`、`_log_call`、`_record_success`、`_record_failure`、`vision_models`、`can_see`、`vision_routes`、`generate_vision`；logger 寫死 `sai.models.routing` | 470 |
 | `sai/models/routing_status.py` | `_reported_tokens`、`check_route`、`predicted_answer_route`、`active_answer_route`、`provider_statuses`、`status` | 230 |
@@ -188,7 +193,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 | 批次 | 新增 | 修改 | 共用 JSON 與狀態檔 |
 | --- | --- | --- | --- |
 | 1 | `sai/runtime/http_transport.py`、`sai/runtime/routes/*.py` | `sai/runtime/server.py` | `big_file_lines.json`、`strict_modules.json`、`code_rules_baseline.json`、`slop_baseline.json`、`working.json`、`LOG.jsonl` |
-| 2 | `core_wiring.py`、`turn_service.py`、`turn_finalize.py`、`turn_reading.py`、`thread_service.py`、`post_turn.py`、`run_ledger.py`、`daily_service.py`、`excerpt_service.py`（都在 `sai/runtime/`） | `sai/runtime/core.py`、`tests/test_living_004r2_source_aliases.py`（兩份清單都改，見「重要決定」） | 同上六個 |
+| 2 | `core_wiring.py`、`turn_service.py`、`turn_finalize.py`、`turn_reading.py`、`thread_service.py`、`post_turn.py`、`run_ledger.py`、`daily_service.py`、`excerpt_service.py`、`skill_service.py`（都在 `sai/runtime/`） | `sai/runtime/core.py`、`tests/test_living_004r2_source_aliases.py`（兩份清單都改，見「重要決定」）、`tests/test_realuse_corr_001.py`（讀的原文搬到 `turn_service.py`、`turn_finalize.py`）、`tests/test_track_a_correctness.py`（patch 改經 `run_ledger.learning`） | 同上六個 |
 | 3 | `ui/src/lib/runtimeApi/*.ts` | `ui/src/lib/runtimeApi.ts`、`runtimeApi.lint.test.ts`、`runtime-api.allowlist.json`、`EraseData.test.tsx`（需要時）、上面四個 Python 測試 | `big_file_lines.json`、`working.json`、`LOG.jsonl` |
 | 4 | `sai/models/routing_{state,config,select,dispatch,status}.py` | `sai/models/routing.py` | `big_file_lines.json`、`strict_modules.json`、`code_rules_baseline.json`、`slop_baseline.json`、`working.json`、`LOG.jsonl` |
 
@@ -198,24 +203,93 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 - 計數只能變少。帶著基線發現的函式（例如 `routing.py` 的 `_probe` 有一個 `silent_except`，`core.py` 也有一個）要嘛留在原檔，要嘛在不改行為的前提下修掉，不能提高基線。
 - 搬到新檔的程式碼要過 `mypy --strict`。`routing.py` 目前有 14 個 strict 錯誤，`server.py` 和 `core.py` 的基線裡也有 mypy 計數。只補型別註記、不改執行路徑；需要 `cast` 時寫在搬過去的那一行。這是各批最大的隱藏工作量。
 
+## 拆分後實際行數
+
+`wc -l`，拆分前是 `0208f62a`，拆分後是 `4316ef5e`。新模組最大的是 `routing_dispatch.py` 536 行，全部在 600 行以內。
+
+| 檔案 | 拆分前 | 拆分後 |
+| --- | --- | --- |
+| `sai/runtime/server.py` | 3,345 | 486 |
+| `sai/runtime/http_transport.py` | 無 | 573 |
+| `sai/runtime/routes/_handler.py` | 無 | 70 |
+| `sai/runtime/routes/attachments.py` | 無 | 144 |
+| `sai/runtime/routes/capture.py` | 無 | 107 |
+| `sai/runtime/routes/chat.py` | 無 | 377 |
+| `sai/runtime/routes/claims.py` | 無 | 203 |
+| `sai/runtime/routes/collections.py` | 無 | 221 |
+| `sai/runtime/routes/daily.py` | 無 | 207 |
+| `sai/runtime/routes/excerpts.py` | 無 | 75 |
+| `sai/runtime/routes/gdrive.py` | 無 | 84 |
+| `sai/runtime/routes/knowledge.py` | 無 | 342 |
+| `sai/runtime/routes/library.py` | 無 | 353 |
+| `sai/runtime/routes/library_jobs.py` | 無 | 148 |
+| `sai/runtime/routes/personal_context.py` | 無 | 214 |
+| `sai/runtime/routes/research.py` | 無 | 71 |
+| `sai/runtime/routes/settings.py` | 無 | 255 |
+| `sai/runtime/routes/skills.py` | 無 | 118 |
+| `sai/runtime/routes/system.py` | 無 | 48 |
+| `sai/runtime/routes/__init__.py` | 無 | 0 |
+| 第 1 批合計 | 3,345 | 4,096 |
+| `sai/runtime/core.py` | 2,405 | 576 |
+| `sai/runtime/core_wiring.py` | 無 | 393 |
+| `sai/runtime/turn_service.py` | 無 | 339 |
+| `sai/runtime/turn_finalize.py` | 無 | 343 |
+| `sai/runtime/turn_reading.py` | 無 | 188 |
+| `sai/runtime/thread_service.py` | 無 | 411 |
+| `sai/runtime/post_turn.py` | 無 | 129 |
+| `sai/runtime/run_ledger.py` | 無 | 331 |
+| `sai/runtime/daily_service.py` | 無 | 350 |
+| `sai/runtime/excerpt_service.py` | 無 | 124 |
+| `sai/runtime/skill_service.py` | 無 | 80 |
+| 第 2 批合計 | 2,405 | 3,264 |
+| `ui/src/lib/runtimeApi.ts` | 2,324 | 19 |
+| `ui/src/lib/runtimeApi/attachments.ts` | 無 | 37 |
+| `ui/src/lib/runtimeApi/capture.ts` | 無 | 18 |
+| `ui/src/lib/runtimeApi/chat.ts` | 無 | 354 |
+| `ui/src/lib/runtimeApi/claims.ts` | 無 | 217 |
+| `ui/src/lib/runtimeApi/claimsEvent.ts` | 無 | 7 |
+| `ui/src/lib/runtimeApi/collections.ts` | 無 | 101 |
+| `ui/src/lib/runtimeApi/daily.ts` | 無 | 92 |
+| `ui/src/lib/runtimeApi/data.ts` | 無 | 47 |
+| `ui/src/lib/runtimeApi/excerpts.ts` | 無 | 78 |
+| `ui/src/lib/runtimeApi/gdrive.ts` | 無 | 34 |
+| `ui/src/lib/runtimeApi/http.ts` | 無 | 81 |
+| `ui/src/lib/runtimeApi/knowledge.ts` | 無 | 296 |
+| `ui/src/lib/runtimeApi/library.ts` | 無 | 376 |
+| `ui/src/lib/runtimeApi/personal_context.ts` | 無 | 157 |
+| `ui/src/lib/runtimeApi/research.ts` | 無 | 195 |
+| `ui/src/lib/runtimeApi/settings.ts` | 無 | 254 |
+| 第 3 批合計 | 2,324 | 2,363 |
+| `sai/models/routing.py` | 1,315 | 68 |
+| `sai/models/routing_state.py` | 無 | 83 |
+| `sai/models/routing_config.py` | 無 | 202 |
+| `sai/models/routing_select.py` | 無 | 373 |
+| `sai/models/routing_dispatch.py` | 無 | 536 |
+| `sai/models/routing_status.py` | 無 | 235 |
+| 第 4 批合計 | 1,315 | 1,497 |
+
+合計從 9,389 行變成 11,220 行。多出的行數是每個新檔自己的 import 與 docstring、門面的一行轉發和類別註記、`routing_state.py` 的型別宣告，以及 ruff format 把長行拆開。
+
 ## 讀取量基準
 
 ### 算法
 
 1. 對每張工單，用 `git log --grep="^SAI-<n>:"` 找到它的 commit，再用 `git show -U0` 的 hunk 對應到函式（`ast` 找包住該行的最小函式）。
 2. 入口清單是工單改到的函式，加上該功能從畫面一路經過的 client 函式和 HTTP 路由。沒有改到四個檔的工單（585、586）只列經過的入口。
-3. 「現在」是四個檔中至少含一個入口的檔案，在 `0208f62a` 的 `wc -l` 總和。
-4. 「拆完」是含這些入口的新模組 `wc -l` 總和。表中的拆完欄位是依上面版面的估計值，第 4 批完成後用同一份入口清單和實際行數重算。數字沒有變少的那一批，要在報告裡說明原因。
+3. 「拆分前」是四個檔中至少含一個入口的檔案，在 `0208f62a` 的 `wc -l` 總和。
+4. 「拆分後」是在 `4316ef5e` 用 grep 找到含每個入口的模組，`wc -l` 總和，入口清單和拆分前相同。只做分派的 `server.py`，和 `routing_state.py` 裡只給型別檢查看的方法簽名，都不算入口所在。腳本與輸出在 `.audit/sai-594-597/evidence/sai-274/read-volume-after.py`、`read-volume-after.txt`。
 
 ### 入口與結果
 
-| 工單 | commit | 入口（*＝這張票改到） | 現在要讀的檔（行數） | 拆完要讀的模組（估計） |
-| --- | --- | --- | --- | --- |
-| SAI-581 回答失敗顯示中文說明 | `e12c35e8` | `runtimeChat`、`runtimeTurn`；`POST /v1/chat`、`GET /v1/turns/{id}`；`SaiCore._run_turn`*、`_replay_turn`*、模組常數* | runtimeApi.ts 2,324、server.py 3,345、core.py 2,405，共 8,074 | `runtimeApi/chat.ts`、`routes/chat.py`、`core.py`、`thread_service.py`，約 1,470 |
-| SAI-582 跳過持續拒絕的模型 | `2d28080f` | `runtimeSaveProviderKeys`；`POST /v1/providers/keys`*；`generate_request`*、`_record_failure`*、`route_refusal`*、`predicted_answer_route`* | runtimeApi.ts、server.py、routing.py，共 6,984 | `runtimeApi/settings.ts`、`routes/settings.py`、`routing_dispatch.py`、`routing_select.py`、`routing_status.py`，約 1,575 |
-| SAI-584 依設定頁順序試 provider | `ecc514ea` | `runtimeProviders`、`runtimeProviderChain`；`GET /v1/providers`、`POST /v1/providers/chain`；`CAPABILITY_ROUTES`*、`route_model`*、`_fallback_chain`*、`_owner_sorted`* | runtimeApi.ts、server.py、routing.py，共 6,984 | `runtimeApi/settings.ts`、`routes/settings.py`、`routing_select.py`，約 875 |
-| SAI-585 每日信、週回顧、自我敘事 60 秒截止 | `e47e8248` | `runtimeLetter`、`runtimeWeeklyReview`、`runtimeWriteWeeklySummary`、`runtimeSelfDocument`；`GET /v1/letter/today`、`GET`／`POST /v1/reviews/weekly`、`GET /v1/self/document` | runtimeApi.ts、server.py，共 5,669 | `runtimeApi/daily.ts`、`runtimeApi/personal_context.ts`、`routes/daily.py`、`routes/personal_context.py`，約 595 |
-| SAI-586 圖片先走 GPT 訂閱 | `1947bf34` | `runtimeUploadAttachment`、`runtimeChat`；`POST /v1/attachments`、`POST /v1/chat`；`SaiCore._read_image`；`vision_routes`、`generate_vision` | 四個檔全部，共 9,389 | `runtimeApi/attachments.ts`、`runtimeApi/chat.ts`、`routes/attachments.py`、`routes/chat.py`、`core.py`、`turn_reading.py`、`routing_dispatch.py`，約 1,830 |
+| 工單 | commit | 入口（*＝這張票改到） | 拆分前要讀的檔（行數） | 拆分後要讀的模組（實測） | 原估計 |
+| --- | --- | --- | --- | --- | --- |
+| SAI-581 回答失敗顯示中文說明 | `e12c35e8` | `runtimeChat`、`runtimeTurn`；`POST /v1/chat`、`GET /v1/turns/{id}`；`SaiCore._run_turn`*、`_replay_turn`*、模組常數 `_KEPT_WHEN_SET`* | runtimeApi.ts 2,324、server.py 3,345、core.py 2,405，共 8,074 | `runtimeApi/chat.ts` 354、`routes/chat.py` 377、`core.py` 576、`thread_service.py` 411、`turn_finalize.py` 343，共 2,061（26%） | 1,470 |
+| SAI-582 跳過持續拒絕的模型 | `2d28080f` | `runtimeSaveProviderKeys`；`POST /v1/providers/keys`*；`generate_request`*、`_record_failure`*、`route_refusal`*、`predicted_answer_route`* | runtimeApi.ts、server.py、routing.py，共 6,984 | `runtimeApi/settings.ts` 254、`routes/settings.py` 255、`routing_dispatch.py` 536、`routing_select.py` 373、`routing_status.py` 235，共 1,653（24%） | 1,575 |
+| SAI-584 依設定頁順序試 provider | `ecc514ea` | `runtimeProviders`、`runtimeProviderChain`；`GET /v1/providers`、`POST /v1/providers/chain`；`CAPABILITY_ROUTES`*、`route_model`*、`_fallback_chain`*、`_owner_sorted`* | runtimeApi.ts、server.py、routing.py，共 6,984 | `runtimeApi/settings.ts` 254、`routes/settings.py` 255、`routing_select.py` 373，共 882（13%） | 875 |
+| SAI-585 每日信、週回顧、自我敘事 60 秒截止 | `e47e8248` | `runtimeLetter`、`runtimeWeeklyReview`、`runtimeWriteWeeklySummary`、`runtimeSelfDocument`；`GET /v1/letter/today`、`GET`／`POST /v1/reviews/weekly`、`GET /v1/self/document` | runtimeApi.ts、server.py，共 5,669 | `runtimeApi/daily.ts` 92、`runtimeApi/personal_context.ts` 157、`routes/daily.py` 207、`routes/personal_context.py` 214，共 670（12%） | 595 |
+| SAI-586 圖片先走 GPT 訂閱 | `1947bf34` | `runtimeUploadAttachment`、`runtimeChat`；`POST /v1/attachments`、`POST /v1/chat`；`SaiCore._read_image`；`vision_routes`、`generate_vision` | 四個檔全部，共 9,389 | `runtimeApi/attachments.ts` 37、`runtimeApi/chat.ts` 354、`routes/attachments.py` 144、`routes/chat.py` 377、`core.py` 576、`turn_reading.py` 188、`routing_dispatch.py` 536，共 2,212（24%） | 1,830 |
+
+五張票的讀取量都變少，降到拆分前的 12% 到 26%。比估計多的部分：SAI-581 多讀 `turn_finalize.py`，因為 `_KEPT_WHEN_SET` 和其他模組常數放在第一個使用它的模組；`core.py` 實際 576 行，估計是 380 行，類別註記和照抄的簽名比預期長，這也讓 SAI-581、SAI-586 各多約 200 行；`routing_dispatch.py` 實際 536 行，估計是 470 行，多的是它自己的 import 和 ruff format 拆開的長行。
 
 SAI-585 改的是 `letter.py`、`weekly.py`、`self_document.py`、`sync_call.py`，SAI-586 改的是 `codex_cli.py`，都不在四個檔裡。它們的入口仍經過這四個檔，所以列入。`core.py` 拆完仍算一次，因為路由呼叫的是 facade 上的轉發。
 
