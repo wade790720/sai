@@ -1,0 +1,353 @@
+"""The Library under /v1/library: tree, sources, originals, refined documents, archive."""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from sai.errors import PersistenceError
+from sai.runtime.core import SaiCore
+from sai.runtime.routes._handler import Body, Handler, Qs
+from sai.runtime.routes.library_jobs import _library_reorg_route
+
+_ORIGINAL_INLINE = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
+    ".markdown": "text/plain; charset=utf-8",
+}
+
+
+def _library_original_file(core: Any, source_id: str) -> Any:
+    collections = getattr(core, "collections", None)
+    library = getattr(core, "library", None)
+    if collections is None or library is None:
+        return None
+    source = library._find_source(source_id)
+    if source is None:
+        return None
+    return collections.original(core.workspace_id, str(getattr(source, "uri", "") or ""))
+
+
+def _library_original(h: Handler, core: Any, library: Any, source_id: str) -> None:
+    """GET /v1/library/sources/{id}/original, for the allowed UI origin only. Anything but a PDF, an
+    image or plain text downloads, so no script in an uploaded file runs with the app's origin."""
+    if not h._ui_request_allowed():
+        h._json(403, {"ok": False, "error": "forbidden_origin"})
+        return
+    if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None:
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    found = _library_original_file(core, source_id)
+    if found is None:
+        h._json(404, {"ok": False, "error": "original_not_stored"})
+        return
+    blob, name = found
+    ext = os.path.splitext(name)[1].lower()
+    ctype = _ORIGINAL_INLINE.get(ext)
+    disposition = "inline" if ctype else "attachment"
+    body = blob.read_bytes()
+    h.send_response(200)
+    h.send_header("Content-Type", ctype or "application/octet-stream")
+    h.send_header("Content-Disposition", f"{disposition}; filename*=UTF-8''{quote(name)}")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("Cache-Control", "private, no-store")
+    h.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+    h._cors()
+    h.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+    h.send_header("Content-Length", str(len(body)))
+    h._send_connection_header()
+    h.end_headers()
+    h.wfile.write(body)
+    h._finish_response_lifecycle()
+
+
+def _library_archive_zip(h: Handler, export: Any) -> None:
+    """GET /v1/library/archive.zip. Same names as the folder. This Workspace only."""
+    if not h._ui_request_allowed():
+        h._json(403, {"ok": False, "error": "forbidden_origin"})
+        return
+    body = export.zip_bytes()
+    h.send_response(200)
+    h.send_header("Content-Type", "application/zip")
+    h.send_header("Content-Disposition", "attachment; filename*=UTF-8''Sai-archive.zip")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("Cache-Control", "private, no-store")
+    h._cors()
+    h.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+    h.send_header("Content-Length", str(len(body)))
+    h._send_connection_header()
+    h.end_headers()
+    h.wfile.write(body)
+    h._finish_response_lifecycle()
+
+
+def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any] | None = None) -> None:
+    """KNOWLEDGE-LIBRARY-001. This Workspace only; another Workspace's id is not found."""
+    library = getattr(core, "library", None)
+    if library is None:
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    export = getattr(library, "archive_export", None)
+    if path in ("/v1/library/archive", "/v1/library/archive.zip"):
+        if export is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "GET" and path == "/v1/library/archive.zip":
+            _library_archive_zip(h, export)
+            return
+        if method == "GET" and path == "/v1/library/archive":
+            h._json(200, {"ok": True, **export.status()})
+            return
+        if method == "POST" and path == "/v1/library/archive":
+            body = data or {}
+            enabled = body.get("enabled")
+            folder = body.get("path") if "path" in body else None
+            try:
+                status = export.update(
+                    enabled=None if enabled is None else bool(enabled),
+                    path=None if folder is None else str(folder),
+                )
+            except ValueError:
+                h._json(400, {"ok": False, "error": "path"})
+                return
+            h._json(200, {"ok": True, **status})
+            return
+        h._json(405, {"ok": False, "error": "method"})
+        return
+    if method == "GET" and path == "/v1/library":
+        tree = library.tree()
+        from sai.runtime import refine as refine_mod
+
+        refine_mod.add_region_counts(library, tree["groups"])
+        h._json(200, {"ok": True, **tree})
+        return
+    if path == "/v1/library/refined/as-is":
+        from sai.runtime import refine as refine_mod
+
+        ids = (data or {}).get("source_ids")
+        if method != "POST":
+            h._json(405, {"ok": False, "error": "method"})
+            return
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+            h._json(400, {"ok": False, "error": "source_ids"})
+            return
+        h._json(200, refine_mod.mark_many(library, [i for i in ids if library._visible(i)]))
+        return
+    if path.startswith("/v1/library/refined/") and method == "DELETE":
+        from sai.runtime import refine as refine_mod
+
+        refined_id = unquote(path[len("/v1/library/refined/") :]).strip("/")
+        result = (
+            refine_mod.delete(library, refined_id)
+            if refined_id and "/" not in refined_id
+            else {"ok": False, "error": "not_found"}
+        )
+        h._json(200 if result.get("ok") else 404, result)
+        return
+    if path.startswith("/v1/library/refined/"):
+        from sai.runtime import refine as refine_mod
+
+        refined_id = unquote(path[len("/v1/library/refined/") :]).strip("/")
+        if method != "GET" or not refined_id or "/" in refined_id or "\\" in refined_id:
+            h._json(
+                404 if method == "GET" else 405, {"ok": False, "error": "not_found" if method == "GET" else "method"}
+            )
+            return
+        found = refine_mod.by_id(library, refined_id)
+        refined_source = str(
+            ((found or {}).get("sources") or [{}])[0].get("id") or (found or {}).get("source_id") or ""
+        )
+        if found is None or not library._visible(refined_source):
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        concepts, _others = library._grown(refined_source, library._find_source(refined_source))
+        h._json(200, {"ok": True, "refined": {**found, "concepts": concepts}})
+        return
+    if path.startswith(
+        (
+            "/v1/library/reorganize",
+            "/v1/library/proposals",
+            "/v1/library/grants",
+            "/v1/library/jobs",
+            "/v1/library/auto-growth",
+            "/v1/library/retrieval",
+        )
+    ):
+        _library_reorg_route(h, core, method, path, data or {})
+        return
+    qs = parse_qs(urlparse(h.path).query)
+    if method == "GET" and path == "/v1/library/sources":
+        # LIB-IDEAL-005: the Library's own search, cross-language through QueryRewriter, not Runtime retrieval.
+        from sai.knowledge.library_search import search_sources
+
+        region_id = (qs.get("region_id") or [""])[0]
+        q = (qs.get("q") or [""])[0]
+        rewriter = getattr(getattr(core, "assembler", None), "query_rewriter", None)
+        search = search_sources(library, region_id=region_id, q=q, rewriter=rewriter)
+        items = search.sources
+        want_active = (qs.get("active") or [""])[0].strip().lower()
+        if want_active in ("1", "true", "yes", "active"):
+            items = [row for row in items if row.get("active")]
+        elif want_active in ("0", "false", "shelf", "inactive"):
+            items = [row for row in items if not row.get("active")]
+        from sai.runtime import refine as refine_mod
+
+        flags = refine_mod.source_flags(library, [str(row.get("id") or "") for row in items])
+        for row in items:
+            row["refined"] = flags.get(str(row.get("id") or ""))
+        h._json(
+            200,
+            {
+                "ok": True,
+                "count": len(items),
+                "sources": items,
+                "search": search.as_meta(),
+            },
+        )
+        return
+    prefix = "/v1/library/sources/"
+    if not path.startswith(prefix):
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    rest = unquote(path[len(prefix) :])
+    if rest.endswith("/delete"):
+        source_id = rest[: -len("/delete")].strip("/")
+        if not source_id or "/" in source_id or "\\" in source_id:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "POST" and (data or {}).get("confirm") is not True:
+            h._json(400, {"ok": False, "error": "confirm_required"})
+            return
+        try:
+            result = library.delete(source_id) if method == "POST" else library.delete_impact(source_id)
+        except PersistenceError as exc:
+            h._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+        if result is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        if method == "POST" and not result["already_deleted"] and not result.get("deleted"):
+            h._json(500, {"ok": False, "error": "nothing_deleted"})
+            return
+        h._json(200, {"ok": True, **result})
+        return
+    if method == "POST" and rest.endswith("/region"):
+        source_id = rest[: -len("/region")].strip("/")
+        if not source_id or "/" in source_id or "\\" in source_id:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        try:
+            moved = library.move_to_region(source_id, str((data or {}).get("region_id") or "").strip())
+        except ValueError as exc:
+            h._json(404 if str(exc) == "region_not_found" else 400, {"ok": False, "error": str(exc)})
+            return
+        except PersistenceError as exc:
+            h._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+        if moved is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        h._json(200, {"ok": True, **moved})
+        return
+    if method == "POST" and rest.endswith("/title"):
+        source_id = rest[: -len("/title")].strip("/")
+        if not source_id or "/" in source_id or "\\" in source_id:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        try:
+            result = library.rename(source_id, str((data or {}).get("title") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        if result is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        old = result["old_title"]
+        alias = h.srv._alias_old_name(core, {"source_id": source_id, "old_title": old}) if old else None
+        h._json(200, {"ok": True, "shelf": result["shelf"], "alias": alias})
+        return
+    if method == "POST" and rest.endswith("/aliases"):
+        h.srv._alias_route(h, core, library, rest, data)
+        return
+    if rest.endswith("/refine"):
+        from sai.runtime import refine as refine_mod
+
+        source_id = rest[: -len("/refine")].strip("/")
+        reorg = getattr(core, "library_reorg", None)
+        if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None or reorg is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        reorg.router = getattr(core, "router", None)
+        route = reorg.route()
+        if method == "GET":
+            h._json(
+                200,
+                {
+                    "ok": True,
+                    "preview": refine_mod.preview(library, reorg.router, route, source_id),
+                    "result": refine_mod.saved(library, source_id),
+                },
+            )
+            return
+        if method != "POST":
+            h._json(405, {"ok": False, "error": "method"})
+            return
+        opened = {"view": "src", "id": source_id}
+        try:
+            result = refine_mod.respond(library, reorg.router, route, source_id, data or {})
+        except Exception:
+            core.note_job("refine", False, source_id, opened)
+            raise
+        if result.get("status") in ("SUCCEEDED", "PARTIAL", "FAILED"):
+            core.note_job("refine", result["status"] != "FAILED", source_id, opened)
+        status = {
+            "consent_required": 400,
+            "consent_mismatch": 409,
+            "already_running": 409,
+            "no_model": 400,
+            "no_text": 400,
+            "not_found": 404,
+        }.get(str(result.get("error")), 200)
+        h._json(status, result)
+        return
+    if method == "GET" and rest.endswith("/original"):
+        _library_original(h, core, library, rest[: -len("/original")].strip("/"))
+        return
+    if method == "GET" and "/" not in rest:
+        detail = library.page(rest)
+        if detail is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        stored = _library_original_file(core, rest)
+        detail["original"]["file"] = stored is not None
+        ext = os.path.splitext(stored[1])[1].lower() if stored is not None else ""
+        detail["original"]["inline"] = ext in _ORIGINAL_INLINE
+        detail["original"]["markdown"] = ext in {".md", ".markdown"}
+        detail["aliases"] = h.srv._alias_names(core, rest)
+        detail["auto_growth"] = core.auto_growth.source_view(rest)
+        h._json(200, {"ok": True, "source": detail})
+        return
+    h._json(404, {"ok": False, "error": "not_found"})
+
+
+def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body) -> None:
+    if method == "GET" and (path == "/v1/library" or path.startswith("/v1/library/")):
+        h._library_route(core, "GET", path)
+        return
+
+    if method == "POST" and path.startswith("/v1/library/"):
+        h._library_route(core, "POST", path, data)
+        return
+
+    if method == "DELETE" and path.startswith("/v1/library/refined/"):
+        h._library_route(core, "DELETE", path)
+        return
+
+    h._json(404, {"ok": False, "error": "not_found"})

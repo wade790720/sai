@@ -1,0 +1,148 @@
+"""Library jobs, grants, retrieval, reorganize, proposals and auto-growth under /v1/library."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sai.runtime import retrieval_service
+from sai.runtime.routes._handler import Handler
+
+
+def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+    """LIBRARY-JOBS-001: only these Owner routes create or revoke a grant."""
+    jobs = core.library_jobs
+    parts = path.strip("/").split("/")
+    kind, ident, action = parts[2], (parts[3] if len(parts) > 3 else ""), (parts[4] if len(parts) > 4 else "")
+    if len(parts) > 5:
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+
+    def public(job: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in job.items() if k != "checkpoint"}
+
+    if kind == "retrieval":
+        if method == "GET" and not ident:
+            h._json(200, {"ok": True, **jobs.retrieval_preview()})
+        elif (
+            method == "POST"
+            and ident == "retry"
+            and not action
+            and getattr(jobs.retrieval, "service", None) is not None
+        ):
+            if not jobs.retrieval.consented():
+                h._json(409, {"ok": False, "error": "no_grant"})
+                return
+            jobs.retrieval.service.retry()
+            retrieval_service.prepare(jobs.retrieval, core.workspace_id)
+            h._json(202, {"ok": True})
+        else:
+            h._json(404, {"ok": False, "error": "not_found"})
+    elif kind == "grants":
+        if method == "POST" and not ident:
+
+            def number(key: str, cast: Any) -> Any:
+                value = data.get(key)
+                return None if value is None else cast(value)
+
+            try:
+                options = {
+                    k: v
+                    for k, v in {
+                        "max_calls": number("max_calls", int),
+                        "max_tokens": number("max_tokens", int),
+                        "ttl_hours": number("ttl_hours", float),
+                        "max_cost_usd": number("max_cost_usd", float),
+                        "price_per_mtok_usd": number("price_per_mtok_usd", float),
+                    }.items()
+                    if v is not None
+                }
+            except (TypeError, ValueError):
+                h._json(400, {"ok": False, "error": "bad_number"})
+                return
+            grant = jobs.grant(consent=data.get("consent"), **options)
+            if grant["purpose"] == "library_retrieval":
+                if getattr(jobs.retrieval, "service", None) is not None:
+                    jobs.retrieval.service.retry()
+                retrieval_service.prepare(jobs.retrieval, core.workspace_id)
+            h._json(201, {"ok": True, "grant": grant})
+        elif method == "POST" and ident and action == "revoke":
+            grant = jobs.revoke(ident)
+            if (
+                grant["purpose"] == "library_retrieval"
+                and getattr(jobs.retrieval, "service", None) is not None
+                and not jobs.retrieval.consented()
+            ):
+                jobs.retrieval.service.cancel()
+            h._json(200, {"ok": True, "grant": grant})
+        elif method == "GET" and ident and not action:
+            grant = jobs.get_grant(ident)
+            h._json(
+                200 if grant else 404,
+                {"ok": bool(grant), "grant": grant} if grant else {"ok": False, "error": "not_found"},
+            )
+        else:
+            h._json(404, {"ok": False, "error": "not_found"})
+        return
+    if method == "POST" and not ident:
+        job = jobs.create(str(data.get("grant_id") or ""))
+        jobs.start()
+        h._json(201, {"ok": True, "job": public(job)})
+    elif method == "GET" and not ident:
+        jobs.start()
+        h._json(200, {"ok": True, "jobs": [public(j) for j in jobs.list()]})
+    elif method == "GET" and ident and not action:
+        job = jobs.get(ident)
+        if job is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+        else:
+            h._json(200, {"ok": True, "job": public(job)})
+    elif method == "POST" and ident and action == "cancel":
+        h._json(200, {"ok": True, "job": public(jobs.cancel(ident))})
+    elif method == "POST" and ident and action == "retry":
+        grant_id = data.get("grant_id")
+        job = jobs.retry(ident, grant_id=str(grant_id) if grant_id else None)
+        jobs.start()
+        h._json(200, {"ok": True, "job": public(job)})
+    else:
+        h._json(404, {"ok": False, "error": "not_found"})
+
+
+def _library_reorg_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+    """LIBRARY-REORG-001. Sai suggests placements; only these Owner calls write a region or a placement."""
+    from sai.knowledge.library_reorg import ReorgError
+
+    reorg = getattr(core, "library_reorg", None)
+    if reorg is None:
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    try:
+        reorg.router = getattr(core, "router", None)
+        if method == "GET" and path == "/v1/library/reorganize/preview":
+            h._json(200, reorg.preview())
+        elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
+            _library_jobs_route(h, core, method, path, data)
+        elif method == "GET" and path == "/v1/library/auto-growth":
+            h._json(200, {"ok": True, **core.auto_growth.status(), "preview": core.auto_growth.preview()})
+        elif method == "POST" and path == "/v1/library/auto-growth/retry":
+            h._json(200, {"ok": True, "auto_growth": core.auto_growth.retry(str(data.get("source_id") or ""))})
+        elif method == "POST" and path == "/v1/library/reorganize/ask-again":
+            h._json(200, {"ok": True, **reorg.ask_again(str(data.get("source_id") or ""))})
+        elif method == "GET" and path == "/v1/library/proposals":
+            rows = reorg.pending()
+            h._json(200, {"ok": True, "count": len(rows), "proposals": rows})
+        elif method == "POST" and path == "/v1/library/proposals/accept-all":
+            result = reorg.accept_all()
+            result["aliases"] = [a for a in (h.srv._alias_old_name(core, r) for r in result.pop("renames")) if a]
+            h._json(200, {"ok": True, **result})
+        elif method == "POST" and path.endswith("/accept"):
+            pid = path[len("/v1/library/proposals/") : -len("/accept")]
+            result = reorg.accept(pid)
+            result["alias"] = h.srv._alias_old_name(core, result.pop("rename"))
+            h._json(200, {"ok": True, **result})
+        elif method == "POST" and path.endswith("/reject"):
+            pid = path[len("/v1/library/proposals/") : -len("/reject")]
+            h._json(200, {"ok": True, "proposal": reorg.reject(pid)})
+        else:
+            h._json(404, {"ok": False, "error": "not_found"})
+    except ReorgError as exc:
+        h._json(exc.status, {"ok": False, "error": exc.code})

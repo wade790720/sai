@@ -1,0 +1,221 @@
+"""Collection intake under /v1/collections, and the promote path every activation shares."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable, Mapping
+from typing import Any, cast
+from urllib.parse import unquote
+
+from sai.knowledge.ingestion.quality import is_low_quality
+from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
+from sai.runtime import http_input
+from sai.runtime.core import SaiCore
+from sai.runtime.routes._handler import Body, Handler, Qs
+
+#: Two promotes of one run at the same time can leave neither file in place. A reload holds the files open, and
+#: Windows then refuses to archive them.
+_PROMOTE_LOCK = threading.Lock()
+
+
+def _promote(core: Any, run_id: str, scope: KnowledgeScope) -> Any:
+    """Promote one staged run. A re-read source then takes the place of its older text in Knowledge."""
+    with _PROMOTE_LOCK:
+        bundle = promote_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+        if scope.id == core.workspace_id and any(s.metadata.get("reread") for s in bundle.sources):
+            for old in core.library.replaced_ids(f"source.ingest.{run_id}"):
+                archive_promoted_bundle(
+                    old.removeprefix("source.ingest."), destination_scope=scope, workspace_root=core.knowledge.root
+                )
+        return bundle
+
+
+def _shelve_activated(core: Any, *bundles: Any) -> None:
+    """Record activated bundles in the Library, then queue them for growth and refining. Neither waits for a model."""
+    library = getattr(core, "library", None)
+    if library is None:
+        return
+    added: list[str] = []
+    for bundle in filter(None, bundles):
+        try:
+            added += [row["source_id"] for row in library.on_promoted(bundle)]
+        except Exception:
+            import logging
+
+            logging.getLogger("sai.runtime.server").exception("library record after promote failed")
+    if added and getattr(core, "auto_growth", None) is not None:
+        core.auto_growth.on_activated(added)
+
+
+def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]]) -> dict[str, Any]:
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    bundles, failed = [], []
+    # INGEST-CLEAN-001: garbled text is not activated in bulk. The Owner can still
+    # activate one run on purpose (POST /v1/knowledge/{run_id}/activate).
+    held = [
+        {
+            "path": i["path"],
+            "run_id": i["run_id"],
+            "reason": "low_text_quality",
+            "flags": (i.get("text_quality") or {}).get("flags", []),
+        }
+        for i in targets
+        if is_low_quality(i.get("text_quality"))
+    ]
+    targets = [i for i in targets if not is_low_quality(i.get("text_quality"))]
+    for item in targets:
+        try:
+            bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
+        except WorkspaceKnowledgeError as exc:
+            failed.append({"path": item["path"], "error": str(exc)})
+    with _PROMOTE_LOCK:
+        core.knowledge.reload()
+    _shelve_activated(core, *(bundle for _run, bundle in bundles))
+    collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
+    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "held": held}
+
+
+def _imported(core: Any, collection_id: str, targets: Any) -> dict[str, Any]:
+    """SAI-474: shelving an import is a background job the orb reports when it ends. With nothing to
+    shelve no job ran, so nothing is reported; a first-run Instagram export leaves no Knowledge."""
+    from sai.knowledge.ingestion.collection import CollectionError
+
+    if not targets:
+        return _activate_collection(core, collection_id, targets)
+    try:
+        out = _activate_collection(core, collection_id, targets)
+    except CollectionError:
+        raise
+    except Exception:
+        core.note_job("import", False, collection_id, {"view": "lib"})
+        raise
+    core.note_job("import", not out["failed"], collection_id, {"view": "lib"})
+    return out
+
+
+def _upload_collection_file(h: Handler, core: Any) -> None:
+    """INTAKE-COLLECTION-001: one file of a collection, through the same
+    bounded upload reader. X-Sai-Path is the file's path inside the
+    collection (percent-encoded UTF-8): a label kept with the bytes,
+    never a path Sai opens."""
+    from sai.knowledge.ingestion.collection import ZIP_BYTES, CollectionError
+
+    limits = core.attachments.limits
+    try:
+        rel = unquote(h.headers.get("X-Sai-Path") or h.headers.get("X-Sai-Filename") or "", errors="strict")
+    except UnicodeDecodeError:
+        rel = ""
+
+    def stream(sink: Callable[[bytes], None]) -> int:
+        n = http_input.stream_body(
+            h.rfile,
+            cast("Mapping[str, str]", h.headers),
+            h.connection,
+            max_bytes=ZIP_BYTES,
+            deadline_s=limits.upload_deadline_s * 5,
+            required=True,
+            sink=sink,
+        )
+        h._mark_body_consumed()
+        return n
+
+    try:
+        declared = http_input.declared_length(cast("Mapping[str, str]", h.headers))
+        if declared is None or h.headers.get("Transfer-Encoding"):
+            stream(lambda _chunk: None)
+        result = core.collections.add_file(
+            h.headers.get("X-Sai-Collection", ""),
+            core.workspace_id,
+            rel,
+            stream,
+            source=h.headers.get("X-Sai-Source", ""),
+        )
+    except http_input.BodyError as exc:
+        if exc.code == "body_too_large":
+            h._json(413, {"ok": False, "error": "file_too_large", "message": "the file is too large"})
+            return
+        h._reject_body(exc)
+        return
+    except CollectionError as exc:
+        h._json(exc.status, exc.payload())
+        return
+    h._json(201, {"ok": True, "collection_file": result})
+
+
+def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
+    """INTAKE-COLLECTION-001. Upload and inventory never activate.
+    release (INTAKE-ONEFLOW-001) activates Knowledge through the same
+    activate path. activate itself still requires a confirmed split."""
+    from sai.knowledge.ingestion.collection import CollectionError
+
+    parts = path[len("/v1/collections") :].strip("/").split("/")
+    try:
+        if method == "GET" and len(parts) == 1 and parts[0]:
+            h._json(200, {"ok": True, "collection": core.collections.get(parts[0], core.workspace_id)})
+        elif method != "POST":
+            h._json(404, {"ok": False, "error": "not_found"})
+        elif parts == [""]:
+            h._json(
+                201,
+                {
+                    "ok": True,
+                    "collection": core.collections.create(
+                        core.workspace_id, str(data.get("name") or ""), loose_is_new=data.get("loose_is_new") is True
+                    ),
+                },
+            )
+        elif len(parts) == 2 and parts[1] == "inventory":
+            h._json(200, {"ok": True, "collection": core.collections.inventory(parts[0], core.workspace_id)})
+        elif len(parts) == 2 and parts[1] == "confirm":
+            routes = got if isinstance(got := data.get("routes"), dict) else {}
+            normalized = {str(k): str(v) for k, v in routes.items()}
+            leaving = core.collections.runs_leaving_for_personal(parts[0], core.workspace_id, normalized)
+            view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
+            library = getattr(core, "library", None)
+            if library is not None:
+                ids = [sid for run_id in leaving for sid in library.document_ids(f"source.ingest.{run_id}")]
+                for sid in ids:
+                    library.withdraw(sid, reason="reclassified_personal")
+                leaving = [sid.removeprefix("source.ingest.") for sid in ids]
+            if leaving:
+                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+                with _PROMOTE_LOCK:
+                    for run_id in leaving:
+                        archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+                    core.knowledge.reload()
+            h._json(200, {"ok": True, "collection": view})
+        elif len(parts) == 2 and parts[1] == "reread":
+            h._json(200, {"ok": True, **core.collections.reread(parts[0], core.workspace_id)})
+        elif len(parts) == 2 and parts[1] == "release":
+            current = core.collections.get(parts[0], core.workspace_id)
+            if current["status"] == "OPEN":
+                core.collections.inventory(parts[0], core.workspace_id)
+            with core.collections.release_lock(parts[0]):
+                targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
+                out = _imported(core, parts[0], targets)
+            h._json(200, {"ok": True, **out})
+        elif len(parts) == 2 and parts[1] == "activate":
+            folder = data.get("folder")
+            with core.collections.release_lock(parts[0]):
+                targets = core.collections.activation_targets(
+                    parts[0], core.workspace_id, None if folder is None else str(folder)
+                )
+                out = _imported(core, parts[0], targets)
+            h._json(200, {"ok": True, **out})
+        else:
+            h._json(404, {"ok": False, "error": "not_found"})
+    except CollectionError as exc:
+        h._json(exc.status, exc.payload())
+
+
+def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body) -> None:
+    if method == "GET" and path.startswith("/v1/collections/"):
+        _collection_route(h, core, "GET", path, {})
+        return
+
+    if method == "POST" and (path == "/v1/collections" or path.startswith("/v1/collections/")):
+        _collection_route(h, core, "POST", path, data)
+        return
+
+    h._json(404, {"ok": False, "error": "not_found"})
