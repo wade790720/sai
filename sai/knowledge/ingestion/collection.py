@@ -11,7 +11,9 @@ drop becomes one collection.
     -> Personal files stay on the confirmation card until the Owner confirms
        (Personal Context CANDIDATEs are written then).
 
-Nothing here calls a model or reads an image. Release does not activate by
+Inventory calls no model and reads no image. read_images reads the images
+the person approved sending to a vision route (their text becomes the source,
+image_ocr, MODEL_DERIVED); nothing else here calls a model. Release does not activate by
 itself: the runtime route does, through the same promote path as a manual
 activate. One document is one independence group (LIB-IDEAL-004): its versions and same-bytes copies share
 the document root's key; two documents in one folder are two groups.
@@ -19,6 +21,7 @@ the document root's key; two documents in one folder are two groups.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -38,7 +41,7 @@ from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore, replace_when_free
 from sai.knowledge.ingestion import instagram
-from sai.knowledge.ingestion.intake import IngestionIntakeError, load_source
+from sai.knowledge.ingestion.intake import IMAGE_NO_TEXT, IngestionIntakeError, OcrReader, load_source
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
@@ -577,10 +580,64 @@ class CollectionService:
                                                                              if latest["sha"] and latest["sha"] not in older else {})}
         return prior
 
-    def _stage(self, collection_id: str, n: int, path: str, folder: str, sha: str, scope: KnowledgeScope,
-               page: Any, files: dict[str, Any], *, root: str = "",
-               prior: Optional[dict[str, dict[str, Any]]] = None, reread_run_id: str = "") -> dict[str, Any]:
-        source_type = DOC_TYPES[_ext(path)]
+    def read_images(self, collection_id: str, workspace_id: str, ocr: OcrReader) -> dict[str, Any]:
+        """Stage each image of an inventoried collection that is not a page's figure, its text read by `ocr`.
+
+        An image without text stays out for good. One the route could not read stays out with the reason until a
+        later run reads it.
+        """
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            if state["status"] == OPEN:
+                raise CollectionError(409, "inventory_required", "build the inventory first")
+            files, root = _layout(state)
+            prior = self._prior_copies(workspace_id, collection_id)
+            todo = [
+                (n, i["path"], i["folder"])
+                for n, i in enumerate(state["items"])
+                if _unread_image(i, files.get(i["path"]) or {})
+            ]
+        scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=workspace_id)
+        # Same bytes share one blob path, so two copies of an image in the batch cost one vision call.
+        ocr = functools.cache(ocr)
+        # The vision calls run outside the service lock. The routes hold release_lock for read-images, confirm,
+        # release and activate, and an item another writer changed meanwhile is not overwritten.
+        # shortcut: the request waits for the whole batch and reports no progress; move it to a job if a batch
+        # takes minutes.
+        for n, path, folder in todo:
+            new = self._stage(
+                collection_id, n, path, folder, files[path]["sha"], scope, None, files, root=root, prior=prior, ocr=ocr
+            )
+            with self._lock:
+                state = self._load(collection_id, workspace_id)
+                item = state["items"][n]
+                if not _unread_image(item, files.get(path) or {}):
+                    continue
+                for key in ("reason", "message", "route", "route_proposed", "category", "signals"):
+                    item.pop(key, None)
+                item.update(new)
+                state["summary"] = _summary(state["items"])
+                self._save(state)
+        with self._lock:
+            return self.view(self._load(collection_id, workspace_id))
+
+    def _stage(
+        self,
+        collection_id: str,
+        n: int,
+        path: str,
+        folder: str,
+        sha: str,
+        scope: KnowledgeScope,
+        page: Any,
+        files: dict[str, Any],
+        *,
+        root: str = "",
+        prior: Optional[dict[str, dict[str, Any]]] = None,
+        reread_run_id: str = "",
+        ocr: OcrReader | None = None,
+    ) -> dict[str, Any]:
+        source_type = IngestionSourceType.IMAGE if _ext(path) in IMAGE_EXT else DOC_TYPES[_ext(path)]
         stem = posixpath.splitext(posixpath.basename(path))[0]
         title = (page.title if page is not None and page.title else stem)[:300]
         figs = []
@@ -643,7 +700,7 @@ class CollectionService:
                     raise CollectionError(500, "staging_path_invalid", "a staging folder is outside the staging root")
                 shutil.rmtree(art)
             try:
-                run = run_ingestion(request, staging_root=self.staging_root)
+                run = run_ingestion(request, staging_root=self.staging_root, ocr=ocr)
             except IngestionError as exc:
                 return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
         text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
@@ -807,6 +864,18 @@ class CollectionService:
             state["summary"] = _summary(state["items"])
             self._save(state)
             return self.view(state)
+
+
+def _unread_image(item: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """An uploaded image no page uses, not yet staged, not a style reference, and not already found to hold no text."""
+    return (
+        _ext(item["path"]) in IMAGE_EXT
+        and bool(entry.get("sha"))
+        and not entry.get("reason")
+        and item.get("reason") != IMAGE_NO_TEXT
+        and item["status"] in (IMAGE, UNSUPPORTED, UNREADABLE)
+        and not item.get("personal_context_id")
+    )
 
 
 def _resolve(html_path: str, src: str) -> Optional[str]:

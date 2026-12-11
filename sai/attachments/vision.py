@@ -15,11 +15,13 @@ and nothing here claims the pixels were read correctly.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import math
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
 
@@ -154,6 +156,11 @@ class VisionExtractor:
         keys = {(str(c.get("provider")), str(c.get("model")), str(c.get("egress_host")))
                 for c in consent if isinstance(c, dict)}
         return [r for r in eligible if (r["provider"], r["model"], str(r["egress_host"])) in keys]
+
+    def reader(self, approved: list[dict[str, Any]]) -> Callable[[Path], Snapshot]:
+        """Library intake: one image file to its snapshot, over the routes the person approved for that import.
+        Re-encoded as PNG, which keeps small print sharper than JPEG; sanitize falls back to JPEG past the byte cap."""
+        return lambda path: self.extract(path, hashlib.sha256(path.read_bytes()).hexdigest(), "png", approved)
 
     def extract(self, blob: Path, sha: str, kind: str, approved: Optional[list[dict[str, Any]]] = None) -> Snapshot:
         started = time.monotonic()

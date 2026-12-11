@@ -143,6 +143,27 @@ def _upload_collection_file(h: Handler, core: Any) -> None:
     h._json(201, {"ok": True, "collection_file": result})
 
 
+def _with_vision_routes(core: Any, view: dict[str, Any]) -> dict[str, Any]:
+    """The collection, and every route its images could be sent to for reading, shown before anything is sent."""
+    vision = getattr(core.attachments, "vision", None)
+    return {**view, "vision_routes": vision.eligible() if vision is not None else []}
+
+
+def _read_images(h: Handler, core: Any, collection_id: str, consent: Any) -> None:
+    """The images go only to the routes the person ticked for this import (ADR-049), matched on provider, model
+    and host, so a route that changed since is not covered."""
+    vision = getattr(core.attachments, "vision", None)
+    eligible = vision.eligible() if vision is not None else []
+    approved = vision.approved_routes(eligible, consent) if vision is not None else []
+    if vision is None or not approved:
+        code = "vision_consent_required" if eligible else "vision_provider_unavailable"
+        h._json(409, {"ok": False, "error": code, "message": "no approved route can read images"})
+        return
+    with core.collections.release_lock(collection_id):
+        view = core.collections.read_images(collection_id, core.workspace_id, vision.reader(approved))
+    h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
+
+
 def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
     """INTAKE-COLLECTION-001. Upload and inventory never activate.
     release (INTAKE-ONEFLOW-001) activates Knowledge through the same
@@ -152,7 +173,8 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
     parts = path[len("/v1/collections") :].strip("/").split("/")
     try:
         if method == "GET" and len(parts) == 1 and parts[0]:
-            h._json(200, {"ok": True, "collection": core.collections.get(parts[0], core.workspace_id)})
+            view = core.collections.get(parts[0], core.workspace_id)
+            h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
         elif method != "POST":
             h._json(404, {"ok": False, "error": "not_found"})
         elif parts == [""]:
@@ -166,12 +188,16 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                 },
             )
         elif len(parts) == 2 and parts[1] == "inventory":
-            h._json(200, {"ok": True, "collection": core.collections.inventory(parts[0], core.workspace_id)})
+            view = core.collections.inventory(parts[0], core.workspace_id)
+            h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
+        elif len(parts) == 2 and parts[1] == "read-images":
+            _read_images(h, core, parts[0], data.get("vision_consent"))
         elif len(parts) == 2 and parts[1] == "confirm":
             routes = got if isinstance(got := data.get("routes"), dict) else {}
             normalized = {str(k): str(v) for k, v in routes.items()}
-            leaving = core.collections.runs_leaving_for_personal(parts[0], core.workspace_id, normalized)
-            view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
+            with core.collections.release_lock(parts[0]):
+                leaving = core.collections.runs_leaving_for_personal(parts[0], core.workspace_id, normalized)
+                view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
             library = getattr(core, "library", None)
             if library is not None:
                 ids = [sid for run_id in leaving for sid in library.document_ids(f"source.ingest.{run_id}")]

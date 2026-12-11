@@ -23,6 +23,8 @@ class IngestionSourceType(str, Enum):
     MARKDOWN = "MARKDOWN"
     HTML = "HTML"
     PDF = "PDF"
+    #: A standalone image whose text a vision route transcribed (image_ocr, MODEL_DERIVED).
+    IMAGE = "IMAGE"
 
 
 class IngestionRunStatus(str, Enum):
@@ -82,7 +84,8 @@ class SourceSegment(BaseModel):
 
 
 class ExtractorState(BaseModel):
-    """Reserved for K-003B: remains not-run in K-003A."""
+    """Who turned the source into text when a model did: status "ocr" names the vision
+    provider, model and prompt version. Text read without a model stays "not_run"."""
 
     model_config = ConfigDict(extra="forbid")
 

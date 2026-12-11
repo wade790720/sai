@@ -159,6 +159,49 @@ const JOURNEYS = {
     if (after !== before + 1) throw new Error(`library count ${before} -> ${after}, expected +1`)
   },
 
+  async 'library-image'({ page, side, goto, proof, api, meta }) {
+    const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
+    await goto()
+    await side.getByRole('button', { name: '檔案庫' }).click()
+    const name = `verify-image-${Date.now()}`
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
+    // Bytes after IEND make each run's file new; the same bytes again would be an earlier original.
+    await (await chooser).setFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.concat([PNG_8PX, Buffer.from(name)]) })
+    const report = page.getByTestId('v85-lib-import-report')
+    const ask = report.getByRole('group', { name: '讀取圖片文字' })
+    await expect(report.getByText('圖片還沒讀。在下面勾選服務，讀出圖片裡的文字，就會放進檔案庫。')).toBeVisible({ timeout: 30_000 })
+    const read = ask.getByRole('button', { name: '讀取圖片文字' })
+    await expect(read).toBeDisabled()
+    await proof('consent')
+    await ask.getByRole('checkbox', { name: LOCAL }).check()
+    await read.click()
+    await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 60_000 })
+    await proof('read', { themes: true })
+    await report.getByRole('button', { name: '打開', exact: true }).click()
+    const ocr = page.getByTestId('v85-source-ocr')
+    await expect(ocr.getByText(MOCK_IMAGE_TEXT)).toBeVisible({ timeout: 30_000 })
+    await expect(ocr.getByText(/由 local_openai_compatible · qwen2\.5:7b 從圖片辨識出來/)).toBeVisible()
+    await expect(ocr.getByText(/MOCK 圖片描述/)).toBeVisible()
+    await proof('source', { themes: true })
+    await page.getByTestId('v85-activate-open').click()
+    await expect(page.getByTestId('v85-activate-open')).toHaveCount(0, { timeout: 30_000 })
+    await page.getByTestId('v85-ask').click()
+    const box = page.getByRole('textbox', { name: /問 Sai…|跟 Sai 說說…/ })
+    await box.fill('這張圖的總額是多少？')
+    await page.getByRole('button', { name: /^(送出|↑)$/ }).click()
+    const thread = page.getByRole('region', { name: '對話內容' })
+    await expect(thread.getByText(`圖上寫「${MOCK_IMAGE_TEXT}」`, { exact: false })).toBeVisible({ timeout: 60_000 })
+    // A rerun in the same runtime may cite an earlier run's image: the fake model reads every image the same.
+    await expect(thread.getByRole('button', { name: /^來源 \d+：verify-image-\d+$/ }).first()).toBeVisible()
+    await proof('cited', { themes: true })
+    const threads = (await api('/v1/conversations?limit=500')).body.threads
+    const mine = threads.find((t) => t.title?.startsWith('這張圖的總額'))
+    const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
+    meta({ file: `${name}.png`, thread_id: mine?.id ?? null })
+    if (!text.includes(MOCK_IMAGE_TEXT)) throw new Error('the stored answer does not quote the image text')
+  },
+
   async 'library-refine'({ page, side, goto, proof }) {
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()

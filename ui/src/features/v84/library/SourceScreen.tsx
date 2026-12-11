@@ -22,6 +22,19 @@ import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
 import { Concepts, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 
+/** An image source shows the transcribed text it is cited by. The model's description is shown apart and never cited. */
+function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
+  const { t } = useTranslation('saiShell')
+  return (
+    <div data-testid="v85-source-ocr">
+      <p className="why">{t('library.ocr.by', { route: [ocr.provider, ocr.model].filter(Boolean).join(' · ') })}</p>
+      <p className="locr">{ocr.text}</p>
+      {ocr.uncertain && <p className="why">{t('library.ocr.uncertain', { text: ocr.uncertain })}</p>}
+      {ocr.description && <p className="why">{t('library.ocr.description', { text: ocr.description })}</p>}
+    </div>
+  )
+}
+
 function CitedBy({ rows, total, onOpen }: { rows: readonly LibraryCitedBy[]; total: number; onOpen: LibraryContext['onOpenAnswer'] }) {
   const { t, i18n } = useTranslation('saiShell')
   const when = (iso: string) => {
@@ -173,7 +186,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       <section className="sec" data-n="lorig">
         <h3>{t('library.originalFile')}</h3>
         {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
-        <OriginalBody id={page.id} markdown={page.original.markdown} />
+        {page.ocr ? <OcrText ocr={page.ocr} /> : <OriginalBody id={page.id} markdown={page.original.markdown} />}
         {page.original.uri && <p className="lpath">{page.original.uri}</p>}
         {page.figures.map((figure, i) => figure.src
           ? <img key={`${figure.src}:${i}`} className="lfig" src={figure.src} alt="" />

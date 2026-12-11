@@ -319,15 +319,20 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
   return out
 }
 
-export type ImportOutcome = 'added' | 'duplicate' | 'figure' | 'image' | 'too_large' | 'unsupported' | 'unreadable' | 'offline' | 'failed'
+export type ImportOutcome = 'added' | 'duplicate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'read_failed' | 'too_large' | 'unsupported'
+  | 'unreadable' | 'offline' | 'failed'
 
 /**
  * What one 「匯入檔案」 batch did, one row per file. Upload failures come first; then each inventoried
  * file. Same bytes as an earlier import is a hidden copy, so it is shown as already in the library.
- * An image a page uses is saved with that page; any other image is not an original.
+ * An image a page uses is saved with that page. One confirmed as a personal reference is 'personal'. Any other
+ * image is an original once a vision route read its text; until then it is 'image', and one with no text is
+ * 'image_no_text'. A failed reading is 'read_failed' with its code, and can be read again.
  */
 export function importOutcomes(
-  items: readonly Pick<CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'reason' | 'run_id'>[],
+  items: readonly Pick<
+    CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'reason' | 'run_id' | 'personal_context_id'
+  >[],
   failedUploads: readonly { path: string; code: string }[],
 ): { path: string; outcome: ImportOutcome; code?: string; sourceId?: string }[] {
   const failed = failedUploads.map(({ path, code }) => (
@@ -337,13 +342,20 @@ export function importOutcomes(
   const outcome = (i: (typeof items)[number]): ImportOutcome => {
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : 'added'
     if (i.status === 'FIGURE') return 'figure'
+    if (i.personal_context_id) return 'personal'
     if (i.status === 'IMAGE' || i.reason === 'image_not_knowledge') return 'image'
+    if (i.reason === 'image_no_text') return 'image_no_text'
+    if (i.reason?.startsWith('vision_')) return 'read_failed'
     if (i.reason === 'file_too_large') return 'too_large'
     return i.status === 'UNREADABLE' ? 'unreadable' : 'unsupported'
   }
   return [...failed, ...items.map((i) => {
     const o = outcome(i)
-    return { path: i.original_path || i.path, outcome: o, ...(o === 'added' && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}) }
+    return {
+      path: i.original_path || i.path, outcome: o,
+      ...(o === 'read_failed' ? { code: i.reason } : {}),
+      ...(o === 'added' && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
+    }
   })]
 }
 

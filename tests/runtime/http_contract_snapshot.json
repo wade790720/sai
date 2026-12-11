@@ -2454,6 +2454,7 @@
      "figures": [],
      "id": "str",
      "imported_at": "str",
+     "ocr": "null",
      "original": {
       "file": "bool",
       "inline": "bool",
@@ -2856,7 +2857,8 @@
      "items": [],
      "name": "str",
      "status": "str",
-     "summary": "null"
+     "summary": "null",
+     "vision_routes": []
     },
     "ok": "bool"
    },
@@ -2888,6 +2890,15 @@
     "ok": "bool"
    },
    "request": "POST /v1/collections/{collection}/reread",
+   "status": 409
+  },
+  {
+   "body": {
+    "error": "=vision_provider_unavailable",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections/{collection}/read-images",
    "status": 409
   },
   {

@@ -7,6 +7,8 @@
  * The runtime decides what each file is. Personal files wait, and the card says why.
  */
 
+import type { EgressRoute } from '../../home/attachments/model'
+
 export type Route = 'knowledge' | 'personal'
 
 export type CollectionItem = {
@@ -27,6 +29,8 @@ export type CollectionItem = {
   signals?: string[]
   activated?: boolean
   figure_of?: string[]
+  /** Set once the Owner confirmed the file as Personal Context. */
+  personal_context_id?: string
 }
 
 export type CollectionFolder = {
@@ -57,6 +61,8 @@ export type Collection = {
     activated: number
     folders: CollectionFolder[]
   }
+  /** Where this collection's images could be sent to read their text, before anything is sent. Empty: nowhere. */
+  vision_routes?: EgressRoute[]
 }
 
 /** One picked or dropped file and its path inside the collection. */

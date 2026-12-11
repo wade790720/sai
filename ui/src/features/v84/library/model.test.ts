@@ -301,4 +301,18 @@ describe('importOutcomes', () => {
       { path: 'z/huge.pdf', outcome: 'too_large' },
     ])
   })
+
+  it('an image with no text, or one a vision route failed to read, says so', () => {
+    expect(importOutcomes([
+      { path: 'blank.png', status: 'UNREADABLE', reason: 'image_no_text' },
+      { path: 'slow.png', status: 'UNREADABLE', reason: 'vision_timeout' },
+      { path: 'label.png', status: 'STAGED', run_id: 'col_2-0001' },
+      { path: 'style.png', status: 'IMAGE', personal_context_id: 'pc-1' },
+    ], [])).toEqual([
+      { path: 'blank.png', outcome: 'image_no_text' },
+      { path: 'slow.png', outcome: 'read_failed', code: 'vision_timeout' },
+      { path: 'label.png', outcome: 'added', sourceId: 'source.ingest.col_2-0001' },
+      { path: 'style.png', outcome: 'personal' },
+    ])
+  })
 })

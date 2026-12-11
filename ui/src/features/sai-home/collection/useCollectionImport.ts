@@ -6,8 +6,10 @@ import {
   runtimeReleaseCollection,
   runtimeCollectionInventory,
   runtimeCreateCollection,
+  runtimeReadCollectionImages,
   runtimeUploadCollectionFile,
 } from '../../../lib/runtimeApi'
+import type { EgressRoute } from '../../home/attachments/model'
 import { pickedPath, type Collection, type Phase, type Picked, type Route } from './model'
 
 const PARALLEL = 3
@@ -27,6 +29,8 @@ export type CollectionImport = {
   /** Release Knowledge, then confirm Personal routes. */
   confirm: (routes: Record<string, Route>) => void
   activate: (folder?: string) => void
+  /** Read the text of the batch's images through the routes the person ticked. */
+  readImages: (consent: EgressRoute[]) => void
   close: () => void
 }
 
@@ -100,13 +104,17 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
     if (!collection) return
     run('activating', async () => (await runtimeActivateCollection(collection.id, folder)).collection)
   }, [collection, run])
+  const readImages = useCallback((consent: EgressRoute[]) => {
+    if (!collection) return
+    run('inventory', () => runtimeReadCollectionImages(collection.id, consent))
+  }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()
     setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([])
   }, [])
 
-  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, close }),
-    [phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, close])
+  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, readImages, close }),
+    [phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, readImages, close])
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */

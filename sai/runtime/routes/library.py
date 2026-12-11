@@ -332,6 +332,9 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         detail["original"]["markdown"] = ext in {".md", ".markdown"}
         detail["aliases"] = h.srv._alias_names(core, rest)
         detail["auto_growth"] = core.auto_growth.source_view(rest)
+        # An image source's text, its route and the model's description, which the page shows apart (ADR-048).
+        ocr = (getattr(library._find_source(rest), "metadata", None) or {}).get("ocr")
+        detail["ocr"] = {**ocr, "text": library._text(rest).strip()} if isinstance(ocr, dict) else None
         h._json(200, {"ok": True, "source": detail})
         return
     h._json(404, {"ok": False, "error": "not_found"})

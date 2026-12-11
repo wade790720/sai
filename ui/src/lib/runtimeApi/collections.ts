@@ -1,5 +1,6 @@
 import { noteRuntimeReachable, noteRuntimeUnreachable } from '../runtimeConnection'
 import type { Collection, Route } from '../../features/sai-home/collection/model'
+import type { EgressRoute } from '../../features/home/attachments/model'
 import { fetchJson, getRuntimeApiBase, httpError } from './http'
 
 /** INTAKE-COLLECTION-001: one collection (folder, zip or multi-file drop). Types in features/sai-home/collection/model. */
@@ -34,6 +35,8 @@ const collectionPost = async (id: string, action: string, body: object): Promise
   (await fetchJson<{ collection: Collection }>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).collection
 
 export const runtimeCollectionInventory = (id: string) => collectionPost(id, 'inventory', {})
+/** Read the text of this collection's images, sent only to the routes the person ticked. */
+export const runtimeReadCollectionImages = (id: string, consent: EgressRoute[]) => collectionPost(id, 'read-images', { vision_consent: consent })
 /** Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed. */
 export async function runtimeReleaseCollection(id: string): Promise<{ collection: Collection; failed: { path: string; error: string }[] }> {
   return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, { method: 'POST', body: '{}' })

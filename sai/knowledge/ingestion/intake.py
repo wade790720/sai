@@ -1,12 +1,13 @@
-"""Load and classify local text/markdown/HTML/PDF sources for ingestion."""
+"""Load and classify local text/markdown/HTML/PDF/image sources for ingestion."""
 
 from __future__ import annotations
 
 import hashlib
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from sai.knowledge.ingestion.models import IngestionSourceType
 
@@ -29,6 +30,12 @@ SUPPORTED_EXTENSIONS = {
 }
 
 PDF_NO_TEXT_LAYER = "pdf_no_text_layer"
+#: An image is read only through a vision route the person approved for this import.
+VISION_CONSENT_REQUIRED = "vision_consent_required"
+IMAGE_NO_TEXT = "image_no_text"
+
+#: One image file to its vision snapshot (sai.attachments.extract.Snapshot), over approved routes only.
+OcrReader = Callable[[Path], Any]
 #: An HTML file is incomplete when its scripts still hold this many characters of text and this share of it all.
 UNREAD_CHARS = 500
 UNREAD_SHARE = 0.2
@@ -43,6 +50,8 @@ class LoadedSource:
     pages: Optional[list[list[int]]] = None
     #: HTML only, 0 when it is a small part of the page's text.
     unread_chars: int = 0
+    #: Text a vision model transcribed (image_ocr, MODEL_DERIVED): provider, model, host, usage.
+    ocr: dict[str, Any] | None = None
 
 
 def resolve_source_type(
@@ -78,7 +87,7 @@ def load_source_text(path: Path) -> str:
     return text
 
 
-def load_source(path: Path, source_type: IngestionSourceType) -> LoadedSource:
+def load_source(path: Path, source_type: IngestionSourceType, ocr: OcrReader | None = None) -> LoadedSource:
     if source_type == IngestionSourceType.HTML:
         from sai.connectors.web.extract import extract_page
 
@@ -92,7 +101,43 @@ def load_source(path: Path, source_type: IngestionSourceType) -> LoadedSource:
                             warnings=[f"about {unread} characters of text stay in the page's scripts"])
     if source_type == IngestionSourceType.PDF:
         return _load_pdf(path)
+    if source_type == IngestionSourceType.IMAGE:
+        return _load_image(path, ocr)
     return LoadedSource(load_source_text(path))
+
+
+def _load_image(path: Path, ocr: OcrReader | None) -> LoadedSource:
+    """The image's transcribed text is the source (ADR-048); the model's description is kept apart and never cited."""
+    from sai.attachments.extract import READY
+
+    _check_file(path)
+    if ocr is None:
+        raise IngestionIntakeError("圖片要經你同意的圖片服務辨識文字", code=VISION_CONSENT_REQUIRED)
+    snap = ocr(path)
+    if snap.status != READY:
+        code = str(snap.failure_code or "VISION_PROVIDER_ERROR")
+        raise IngestionIntakeError(f"圖片沒有讀到（{code}）", code=code.lower())
+    if not snap.text.strip():
+        raise IngestionIntakeError("圖片裡沒有可辨識的文字", code=IMAGE_NO_TEXT)
+    return LoadedSource(snap.text, ocr=ocr_record(snap))
+
+
+def ocr_record(snap: Any) -> dict[str, Any]:
+    v = snap.vision or {}
+    attempts = v.get("attempts") or []
+    return {
+        "representation": "image_ocr",
+        "authority": "MODEL_DERIVED",
+        "provider": v.get("provider"),
+        "model": v.get("model"),
+        "egress_host": v.get("egress_host"),
+        "prompt_version": v.get("prompt_version"),
+        "usage": v.get("usage"),
+        "uncertain": v.get("uncertain") or "",
+        "description": snap.description[:1000],
+        "latency_ms": sum(int(a.get("latency_ms") or 0) for a in attempts if a.get("sent")),
+        "egress_hosts": sorted({str(a["egress_host"]) for a in attempts if a.get("sent")}),
+    }
 
 
 def _load_pdf(path: Path) -> LoadedSource:

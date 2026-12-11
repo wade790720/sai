@@ -12,6 +12,7 @@ import yaml
 
 from sai.knowledge.ingestion.intake import (
     IngestionIntakeError,
+    OcrReader,
     load_source,
     resolve_source_type,
 )
@@ -96,11 +97,13 @@ def run_ingestion(
     request: IngestionRequest,
     *,
     staging_root: Optional[PathLike] = None,
+    ocr: OcrReader | None = None,
 ) -> IngestionRun:
     """Normalize and segment a source into a staging KnowledgeBundle.
 
     Never writes into the requested destination scope. Always stages first.
-    No AI or Concept extraction.
+    No Concept extraction. A model reads only an image, through `ocr`, which
+    the caller builds from the vision routes the person approved.
     """
     root = Path(staging_root) if staging_root else default_staging_root()
     root.mkdir(parents=True, exist_ok=True)
@@ -127,12 +130,19 @@ def run_ingestion(
 
     try:
         source_type = resolve_source_type(source_path, request.source_type)
-        loaded = load_source(source_path, source_type)
+        loaded = load_source(source_path, source_type, ocr)
     except (IngestionIntakeError, ValueError) as exc:
         run.status = IngestionRunStatus.FAILED
         run.errors.append(str(exc))
         raise IngestionError(str(exc), code=getattr(exc, "code", None)) from exc
     warnings.extend(loaded.warnings)
+    if loaded.ocr:
+        run.extractor = ExtractorState(
+            status="ocr",
+            provider=loaded.ocr["provider"],
+            model=loaded.ocr["model"],
+            prompt_schema_version=loaded.ocr["prompt_version"],
+        )
     raw, pages, boilerplate = strip_boilerplate(loaded.text, loaded.pages)
     if boilerplate["skipped"]:
         warnings.append(f"boilerplate not removed: {boilerplate['skipped']}")
@@ -232,6 +242,8 @@ def run_ingestion(
             "fixture": bool(request.metadata.get("fixture")),
             **({"images": loaded.images} if loaded.images else {}),
             **({"unread_chars": loaded.unread_chars} if loaded.unread_chars else {}),
+            # ADR-048: the citation profile and growth read transcript_authority, so a model's transcription says so.
+            **({"ocr": loaded.ocr, "transcript_authority": "MODEL_DERIVED"} if loaded.ocr else {}),
             # INGEST-CLEAN-001: a garbled source is flagged for the Library, not activated in bulk.
             "text_quality": {"low_quality": run.text_quality["low_quality"], "flags": run.text_quality["flags"]},
             **{k: v for k, v in request.metadata.items() if k != "fixture"},

@@ -29,7 +29,7 @@ The journey names in brackets are the arguments to `scripts/drive.mjs`; with no 
 
 - First run (`first-run`): the four-step tour on an empty first visit, walked with 下一步 and 略過. No feature file; the steps are in `drive.mjs`.
 - [Chat](./chat.md) (`chat`, `chat-image`): ask Sai from 今天 or 對話, see the answer and the orb's 思考中 and 回答中, find the stored thread; attach an image, approve its route, and see the answer quote the image text.
-- [Library](./library.md) (`library-import`, `library-refine`, `library-proposals`, `library-claims`): import a file, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
+- [Library](./library.md) (`library-import`, `library-image`, `library-refine`, `library-proposals`, `library-claims`): import a file or read an image's text, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
 - [Navigation](./navigation.md) (`theme`, `navigation`): sidebar, breadcrumb, 所有畫面 index, theme toggle.
 - [About you](./about-you.md) (`about-you`): write a note in 關於你 that survives a reload.
 - [Settings keys](./settings-keys.md) (`settings-keys`, `subscription-order`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call; drag the ChatGPT subscription below 本機模型 and see the next answer come from 本機模型.

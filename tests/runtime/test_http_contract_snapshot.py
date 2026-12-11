@@ -196,6 +196,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/collections/{collection}/inventory", {}),
     ("POST", "/v1/collections/{collection}/confirm", {"routes": "x"}),
     ("POST", "/v1/collections/{collection}/reread", {}),
+    ("POST", "/v1/collections/{collection}/read-images", {"vision_consent": []}),
     ("POST", "/v1/collections/c-missing/release", {}),
     ("POST", "/v1/collections/c-missing/activate", {}),
     ("GET", "/v1/collections/c-missing", None),

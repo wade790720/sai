@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.68"
+  version: "0.69"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-12 (SAI-588, Owner decision 2026-12-12): version 0.69. A
+    Library image no page uses is read by a vision route the person ticked
+    for that import, and its transcribed text becomes a citable source
+    (knowledge_intake_collections.images, knowledge_library.not_in_scope,
+    vision_acquisition.library; vision_acquisition.not_in_scope keeps only
+    chat images out of Knowledge activation).
     2026-12-11 (SAI-459, Owner decision): version 0.68. Routes, functions
     and modules the new UI never reaches are deleted: memory, proposals,
     POST reviews, north-star, sources/read, GET context, world reset,

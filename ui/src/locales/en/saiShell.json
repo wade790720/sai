@@ -135,6 +135,11 @@
     "originalTitle": "Original name: {{title}}",
     "originalFile": "Original file",
     "readViaOriginal": "Read this one with Open original.",
+    "ocr": {
+      "by": "{{route}} read this text from the image (model transcription). It can misread or miss characters. Chat cites this text.",
+      "description": "The model's description of the image (model interpretation), for reference only, never cited: {{text}}",
+      "uncertain": "What the model could not read reliably: {{text}}"
+    },
     "noCode": {
       "region_full": "Not applied. Regions are full: at most 8. Skip this one, or move the source to an existing region."
     },
@@ -719,13 +724,25 @@
       "busy": "The last batch is still importing. Wait until it finishes, then drop the files again.",
       "dropUnreadable": "Sai could not read the dropped files. Use Import files to pick them.",
       "open": "Open",
+      "images": {
+        "title": "Read text in images",
+        "lead_one": "{{count}} image in this batch is not read yet. Sai removes EXIF and GPS data and sends it only to the services you tick. The text read from it becomes a source that chat can cite; it may have misread characters.",
+        "lead_other": "{{count}} images in this batch are not read yet. Sai removes EXIF and GPS data and sends them only to the services you tick. The text read from them becomes a source that chat can cite; it may have misread characters.",
+        "route": "Send to {{route}}",
+        "read": "Read text in images"
+      },
       "outcome": {
         "added": "Added to the archive, under Unplaced.",
         "duplicate": "Already in the archive. No second copy was saved.",
         "too_large": "The file is too large. A file can be at most 20 MB. Split it into smaller files and import again.",
         "unsupported": "This format is not supported. You can import PDF, Markdown, HTML, plain text and zip files.",
         "figure": "An image, saved in the archive with the page that uses it.",
-        "image": "The image was not added. The archive keeps documents; an image in a web page is imported with that page.",
+        "image": "The image was not added: no model service that reads images is set up. An image in a web page is imported with that page.",
+        "imageUnread": "The image is not read yet. Tick a service below to read its text, and it goes into the archive.",
+        "personal": "Confirmed as a personal reference, so it is not added to the archive.",
+        "image_no_text": "No text was found in the image, so it was not added.",
+        "read_failed": "The image was not read ({{code}}), so it was not added. No service that reads images is set up.",
+        "read_failedUnread": "The image was not read ({{code}}). Press \"Read text in images\" below to read it again.",
         "unreadable": "Sai could not read text from it. Check that the file is not damaged, or save it as PDF or plain text and import again.",
         "offline": "The runtime did not respond. Check that Sai is running, then import again.",
         "failed": "Not imported ({{code}}). Import again."
