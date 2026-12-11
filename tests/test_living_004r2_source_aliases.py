@@ -124,8 +124,8 @@ def test_no_other_module_writes_aliases() -> None:
             or "SourceAliasStore" in p.read_text(encoding="utf-8")
         )
     )
-    assert users == ["core.py", "data_compat.py", "knowledge_retriever.py", "server.py"]
-    for name in ("core.py", "data_compat.py", "knowledge_retriever.py"):
+    assert users == ["core.py", "core_wiring.py", "data_compat.py", "knowledge_retriever.py", "server.py"]
+    for name in ("core.py", "core_wiring.py", "data_compat.py", "knowledge_retriever.py"):
         text = next(p for p in root.rglob(name)).read_text(encoding="utf-8")
         for write in ("HUMAN_SUPPLIED", "aliases.add(", "aliases.remove(", "supplied_by"):
             assert write not in text, name

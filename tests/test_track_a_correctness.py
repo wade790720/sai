@@ -21,7 +21,7 @@ from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
 from sai.jsonl_store import read_jsonl_safe
 from sai.models import secrets
-from sai.runtime import core as core_module
+from sai.runtime import run_ledger
 from sai.runtime import world_reset as world_reset_module
 from sai.runtime import world_router as world_router_module
 from sai.runtime.cognition_job import JOB_PENDING, JOB_SUCCEEDED, PHASE_DOMAIN_FORMATION, PHASE_FAILED, PHASE_GROWTH
@@ -390,8 +390,9 @@ def test_a8_http_caller_gets_500_durable_false(tmp_path: Path, monkeypatch: pyte
 def test_a9_learning_persistence_failure_marks_outcome_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     core, *_ = core_at(tmp_path)
     response = core.handle(SaiRequest(input="summarise the quarterly report"))
-    monkeypatch.setattr(core_module.learning, "generate_learning_from_outcome",
-                        lambda **kw: (_ for _ in ()).throw(_persistence_error()))
+    monkeypatch.setattr(
+        run_ledger.learning, "generate_learning_from_outcome", lambda **kw: (_ for _ in ()).throw(_persistence_error())
+    )
 
     result = core.record_outcome(response.run_id, outcome_type="SUCCESS", feedback="fine")
 
@@ -405,8 +406,9 @@ def test_a9_learning_persistence_failure_marks_outcome_pending(tmp_path: Path, m
 def test_a9_pending_flag_write_failure_still_returns_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     core, *_ = core_at(tmp_path)
     response = core.handle(SaiRequest(input="summarise the quarterly report"))
-    monkeypatch.setattr(core_module.learning, "generate_learning_from_outcome",
-                        lambda **kw: (_ for _ in ()).throw(_persistence_error()))
+    monkeypatch.setattr(
+        run_ledger.learning, "generate_learning_from_outcome", lambda **kw: (_ for _ in ()).throw(_persistence_error())
+    )
     real_append, calls = core.outcomes.append, {"n": 0}
 
     def flaky(record):

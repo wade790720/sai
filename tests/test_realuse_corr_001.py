@@ -130,7 +130,10 @@ def test_a4_default_output_budget_is_large_enough_for_a_structured_answer() -> N
 def test_a5_core_sends_the_default_budget_when_the_caller_names_none() -> None:
     """The UI sends no max_tokens, so the runtime default IS the real budget."""
     import sai.runtime.core as core_mod
-    source = Path(core_mod.__file__).read_text(encoding="utf-8")
+
+    # SAI-274: the turn code moved out of core.py; these two modules build the model request.
+    runtime = Path(core_mod.__file__).parent
+    source = "".join((runtime / f).read_text(encoding="utf-8") for f in ("turn_service.py", "turn_finalize.py"))
     assert "DEFAULT_MAX_OUTPUT_TOKENS" in source, (
         "core must use the shared budget constant, not a local magic number")
     assert "or 512" not in source, "the 512-token budget must be gone"

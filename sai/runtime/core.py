@@ -5,88 +5,65 @@ from __future__ import annotations
 import contextvars
 import logging
 import os
-import threading
-import time
-from dataclasses import replace
-from typing import Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from sai.errors import PersistenceError
+from sai.attachments import AttachmentService
 from sai.cognition.growth_engine import GrowthOutcome
-from sai.cognition.universe import universe_id_for_workspace
-from sai.models.call_log import CallLog, bind_call_scope
-from sai.models.call_log import summarize as summarize_calls
-from sai.models.routing import ModelRouter
-from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
-from sai.models.secrets import scrub_secrets
-from sai.runtime.classify import classify_capability
-from sai.runtime.answer_shape import source_mix, split_follow_ups
-from sai.runtime.citations import finalize_citations
-from sai.runtime.context import ContextAssembler
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
-from sai.runtime.events import EntityRef, RuntimeEventType
-from sai.runtime.hybrid_retriever import HybridRetriever, retrieval_notice
-from sai.runtime.knowledge_retriever import KnowledgeRetriever, char_budget_for
-from sai.runtime.query_rewrite import QueryRewriter
-from sai.runtime import learning, librarian
-from sai.runtime.growth_service import GrowthService
-from sai.runtime.domain_signal import DomainSignalStore
-from sai.runtime.domain_candidate import DomainCandidateStore
-from sai.runtime.domain_placement import DomainPlacementStore
-from sai.runtime.domain_formation import DomainFormationService
-from sai.runtime import turns
-from sai.runtime.cognition_job import JOB_PENDING, JOB_RUNNING, CognitionJobStore
-from sai.runtime.cognition_worker import CognitionWorker, Workers
-from sai.runtime.world_graph import PersonalWorldGraphService
-from sai.runtime.world_reset import PersonalWorldResetService
-from sai.runtime.world_router import (
-    PersonalWorldRouter,
-    WorldRouterInput,
-    WorldRouterOutcome,
-    world_enabled_from_config,
-)
-from sai.runtime.conversation import (
-    TITLE_MAX_CHARS,
-    ConversationStore,
-    MessageRole,
-    ThreadStatus,
-    derive_title,
-)
-from sai.runtime.memory import MemoryStore
-from sai.runtime import excerpts as excerpts_mod
+from sai.models.routing import ModelRouter
+from sai.models.schema import ModelResponse
+from sai.models.secrets import scrub_secrets
+from sai.runtime import research as research_mod
+from sai.runtime import search as search_mod
+from sai.runtime.about_you import AboutYouRepository
 from sai.runtime.capture import CaptureStore
-from sai.runtime.excerpts import ExcerptError, ExcerptStore
-from sai.runtime import daily as daily_mod
+from sai.runtime.cognition_job import CognitionJobStore
+from sai.runtime.cognition_worker import CognitionWorker, Workers
+from sai.runtime.context import ContextAssembler
+from sai.runtime.conversation import ConversationStore
+from sai.runtime.core_wiring import wire
 from sai.runtime.daily import DailyStore
-from sai.runtime import skills as skills_mod
-from sai.runtime.skills import SkillError, SkillStore
-from sai.runtime.outcome import ORIGIN_DAILY_REVIEW, OutcomeRecord, OutcomeStore, OutcomeType
+from sai.runtime.daily_service import DailyService
+from sai.runtime.domain_candidate import DomainCandidateStore
+from sai.runtime.domain_formation import DomainFormationService
+from sai.runtime.domain_placement import DomainPlacementStore
+from sai.runtime.events import EntityRef, RuntimeEventType
+from sai.runtime.excerpt_service import ExcerptService
+from sai.runtime.excerpts import ExcerptStore
+from sai.runtime.growth_service import GrowthService
+from sai.runtime.memory import MemoryStore
+from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
+from sai.runtime.post_turn import PostTurn
+from sai.runtime.proposal import ProposalStore
+from sai.runtime.read_now import ReadNowService
+from sai.runtime.research_service import ResearchService, research_summary
+from sai.runtime.review import SelfReviewStore
+from sai.runtime.run_ledger import RunLedger
+from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
 from sai.runtime.self_document import SelfNarrativeStore
 from sai.runtime.self_portrait import PortraitService, PortraitStore
-from sai.runtime.about_you import AboutYouRepository
-from sai.runtime.proposal import ProposalStore
-from sai.attachments import AttachmentError, AttachmentService
-from sai.attachments import reading as file_reading
-from sai.runtime.read_now import ReadNowService, link_kind, read_now_config, youtube_transcript_setting
-from sai.runtime import research as research_mod
-from sai.runtime.research_service import ResearchService, research_summary
-from sai.runtime import search as search_mod
-from sai.runtime.review import SelfReviewStore
-from sai.runtime.schema import (
-    RuntimeState,
-    SaiRequest,
-    SaiResponse,
-    SaiRun,
-    _utcnow,
-)
 from sai.runtime.session import ConversationSession
+from sai.runtime.skill_service import SkillService
+from sai.runtime.skills import SkillStore
 from sai.runtime.stream import RuntimeEventPublisher
+from sai.runtime.thread_service import ThreadService
+from sai.runtime.turn_finalize import CLOUD_PROVIDERS, TurnFinalize
+from sai.runtime.turn_reading import TurnReading
+from sai.runtime.turn_service import TurnService
+from sai.runtime.world_graph import PersonalWorldGraphService
+from sai.runtime.world_reset import PersonalWorldResetService
+from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput, WorldRouterOutcome
+
+if TYPE_CHECKING:
+    from sai.knowledge.auto_growth import AutoGrowth
+    from sai.knowledge.ingestion.collection import CollectionService
+    from sai.knowledge.library import Library
+    from sai.knowledge.library_jobs import LibraryJobs
+    from sai.knowledge.library_reorg import LibraryReorg
 
 StateCallback = Callable[[RuntimeState, dict[str, Any]], None]
-
-CLOUD_PROVIDERS = frozenset({"anthropic", "openai", "cloud_openai_compatible"})
-DEV_FALLBACK_PROVIDERS = frozenset({"mock"})
 
 
 def _detect_git_commit() -> Optional[str]:
@@ -122,31 +99,73 @@ def _detect_spec_version() -> Optional[str]:
         return None
 
 
-def _about_you_used(value: Optional[dict]) -> dict[str, Any]:
-    return {"about_you_used": value} if value else {}
-
-
-def _portrait_used(value: Optional[dict]) -> dict[str, Any]:
-    return {"portrait_used": value} if value else {}
-
-
-def _shown_retrieval(trace: Any) -> dict[str, Any]:
-    notice = retrieval_notice(trace)
-    return {"retrieval": notice} if notice else {}
-
-
-#: Turn metadata a saved message keeps only when set. LIVING-004B: research is the summary, no page text.
-#: SAI-581: error_code lets a reload explain a failed turn.
-_KEPT_WHEN_SET = ("source_mix", "follow_ups", "relate", "discovery", "model_switches", "research", "error_code")
-
-
-#: ADR-065: serialises check-then-create of Daily Sync observations.
-_INFERENCE_LOCK = threading.Lock()
-#: ADR-068 N4: serialises check-then-create of a review's Case.
-_REVIEW_CASE_LOCK = threading.Lock()
-
-
 class SaiCore:
+    # core_wiring.wire assigns these; they are declared here so every caller sees their types.
+    router: ModelRouter
+    session: ConversationSession
+    personal_context: PersonalContextStore
+    knowledge: WorkspaceKnowledgeStore
+    workspace_id: str
+    memory: MemoryStore
+    growth: GrowthService
+    domain_candidates: DomainCandidateStore
+    world: PersonalWorldRouter
+    domain_placements: DomainPlacementStore
+    domain_formation: DomainFormationService
+    world_graph: PersonalWorldGraphService
+    about_you: AboutYouRepository
+    portrait: PortraitService
+    world_reset: PersonalWorldResetService
+    cognition_jobs: CognitionJobStore
+    cognition_worker: CognitionWorker
+    excerpts: ExcerptStore
+    capture: CaptureStore
+    daily: DailyStore
+    skills: SkillStore
+    narratives: SelfNarrativeStore
+    source_aliases: SourceAliasStore
+    assembler: ContextAssembler
+    read_now: ReadNowService
+    reflex: Any
+    attachments: AttachmentService
+    collections: CollectionService
+    research: research_mod.ResearchService
+    search_config: dict[str, Any]
+    search_adapter: Any
+    search_budget: search_mod.SearchBudget
+    development_mode: bool
+    prefer_mock: bool
+    allow_fallback: bool
+    _on_state_change: Optional[StateCallback]
+    events: RuntimeEventPublisher
+    outcomes: OutcomeStore
+    reviews: SelfReviewStore
+    proposals: ProposalStore
+    conversations: ConversationStore
+    library: Library
+    library_reorg: LibraryReorg
+    library_jobs: LibraryJobs
+    research_service: ResearchService
+    auto_growth: AutoGrowth
+    workers: Workers
+    active_thread_id: Optional[str]
+    _sessions: dict[str, ConversationSession]
+    state: RuntimeState
+    last_run: Optional[SaiRun]
+    _pid: int
+    _started_at: str
+    _git_commit: Optional[str]
+    _spec_version: Optional[str]
+    _turn_service: TurnService
+    _turn_finalize: TurnFinalize
+    _turn_reading: TurnReading
+    _thread_service: ThreadService
+    _post_turn: PostTurn
+    _run_ledger: RunLedger
+    _daily_service: DailyService
+    _excerpt_service: ExcerptService
+    _skill_service: SkillService
+
     def __init__(
         self,
         *,
@@ -211,279 +230,18 @@ class SaiCore:
         answer_then_relate: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
-        if development_mode is None:
-            development_mode = os.environ.get("SAI_DEV_MODE", "1").strip() not in {
-                "0",
-                "false",
-                "False",
-                "no",
-            }
-        self.router = router or ModelRouter()
-        self.session = session or ConversationSession()
-        self.personal_context = (
-            personal_context
-            if personal_context is not None
-            else PersonalContextStore(persist=persist_personal_context)
-        )
-        self.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
-        self.workspace_id = workspace_id
-        self.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
-        # LIVING-003: growth borrows this runtime's router, so a growth pass follows the same routing rules.
-        self.growth = (
-            growth
-            if growth is not None
-            else GrowthService(
-                workspace_id=self.workspace_id,
-                knowledge=self.knowledge,
-                router=self.router,
-                enabled=(
-                    growth_enabled
-                    if growth_enabled is not None
-                    else (None if not prefer_mock else False)
-                ),
-                persist=persist_knowledge,
-            )
-        )
-        # WORLD-001B: domain formation shares self.world's enabled flag, one kill switch for the
-        # Personal World pipeline. Built before self.world for WORLD-001E's existing-label dedup.
-        self.domain_candidates = (
-            domain_candidates if domain_candidates is not None else DomainCandidateStore(persist=persist_world)
-        )
-        self.world = (
-            world
-            if world is not None
-            else PersonalWorldRouter(
-                workspace_id=self.workspace_id,
-                personal_context=self.personal_context,
-                domain_signals=DomainSignalStore(persist=persist_world),
-                domain_candidates=self.domain_candidates,
-                router=self.router,
-                enabled=(
-                    world_enabled if world_enabled is not None else world_enabled_from_config()
-                ),
-            )
-        )
-        self.domain_placements = (
-            domain_placements if domain_placements is not None else DomainPlacementStore(persist=persist_world)
-        )
-        self.domain_formation = (
-            domain_formation
-            if domain_formation is not None
-            else DomainFormationService(
-                workspace_id=self.workspace_id,
-                personal_context=self.personal_context,
-                domain_signals=self.world.domain_signals,
-                domain_candidates=self.domain_candidates,
-                knowledge_candidates=self.growth.candidates,
-                domain_placements=self.domain_placements,
-                enabled=self.world.enabled,
-            )
-        )
-        self.world_graph = PersonalWorldGraphService(
-            workspace_id=self.workspace_id,
-            personal_context=self.personal_context,
-            domain_candidates=self.domain_candidates,
-            domain_placements=self.domain_placements,
-            knowledge_candidates=self.growth.candidates,
-        )
-        self.about_you = about_you if about_you is not None else AboutYouRepository(persist=persist_about_you)
-        self.portrait = PortraitService(self, portrait if portrait is not None
-                                        else PortraitStore(persist=persist_portrait))
-        # WORLD-001E.1: restarts Personal World formation if real-use data gets polluted.
-        # Construction writes nothing to disk.
-        self.world_reset = PersonalWorldResetService(
-            workspace_id=self.workspace_id,
-            personal_context=self.personal_context,
-            domain_signals=self.world.domain_signals,
-            domain_candidates=self.domain_candidates,
-            domain_placements=self.domain_placements,
-            growth_candidates=self.growth.candidates,
-            growth_events=self.growth.growth,
-            knowledge=self.knowledge,
-            about_you=self.about_you,
-            portrait=self.portrait.store,
-        )
-        # WORLD-001E.2: constructing the job ledger or the worker starts nothing; only the live server starts the worker.
-        self.cognition_jobs = (
-            cognition_jobs
-            if cognition_jobs is not None
-            else CognitionJobStore(persist=persist_cognition_jobs)
-        )
-        self.cognition_worker = CognitionWorker(core=self)
-        if self.growth.domain_formation is None:
-            self.growth.domain_formation = self.domain_formation
-        self.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
-        self.capture = capture if capture is not None else CaptureStore(persist=persist_capture)
-        self.daily = daily if daily is not None else DailyStore(persist=persist_daily)
-        self.skills = skills if skills is not None else SkillStore(persist=persist_skills)
-        self.narratives = narratives if narratives is not None else SelfNarrativeStore(persist=persist_narratives)
-        # ADR-061: search and chat share one alias store. The write route sets the supplier, never the client.
-        self.source_aliases = SourceAliasStore(persist=persist_knowledge)
-        self.assembler = assembler or ContextAssembler(
-            personal_context=self.personal_context,
-            knowledge_retriever=KnowledgeRetriever(self.knowledge, aliases=self.source_aliases),
-            memory=self.memory,
-            workspace_id=self.workspace_id,
-            growth=self.growth,
-            excerpts=self.excerpts,
-            skills=self.skills,
-            query_rewriter=None if prefer_mock else QueryRewriter(self.router),
-            about_you=self.about_you,
-            portrait=self.portrait,
-            answer_then_relate=(answer_then_relate if answer_then_relate is not None
-                                else librarian.answer_then_relate_from_config()),
-        )
-        # RUNTIME-CHAT-002: Read-Now is off under prefer_mock, so no test touches the network.
-        if read_now is None:
-            cfg = read_now_config()
-            read_now = ReadNowService(
-                enabled=bool(cfg.get("enabled", True)) and not prefer_mock,
-                # RUNTIME-SETTINGS-003: Settings > config > default ON
-                model_transcript=youtube_transcript_setting(getattr(self.router, "settings", None), cfg)[0],
-                persist=persist_read_now,
-            )
-        self.read_now = read_now
-        # ADR-073: the Reflex shadow logs a provider's decision beside ours and never changes behavior.
-        if reflex is None:
-            from sai.runtime import reflex as reflex_mod
-
-            reflex = reflex_mod.ReflexShadow(settings=getattr(self.router, "settings", None),
-                                             allowed=not prefer_mock,
-                                             path=reflex_mod.default_path() if persist_reflex else None)
-        self.reflex = reflex
-        self.domain_formation.reflex = reflex
-        # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
-        self.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
-        from sai.knowledge.ingestion.collection import CollectionService
-
-        self.collections = CollectionService(persist=persist_attachments)
-        # LIVING-004B: construction closes any run a previous process left unfinished.
-        # Research never resumes by itself.
-        self.research = research_mod.ResearchService(research_store, persist=persist_research)
-        # LIVING-004C (ADR-054): web search runs only when config enables it, the Workspace
-        # permits it, a key is configured and the person consents per run.
-        self.search_config = dict(search_config) if search_config is not None else search_mod.search_config()
-        cfg = self.search_config
-        self.search_adapter = search_adapter if search_adapter is not None else search_mod.build_adapter(cfg)
-        if search_budget is None:
-            from sai.paths import get_data_dir
-
-            search_budget = search_mod.SearchBudget(
-                get_data_dir() / "research" / "search_budget.jsonl" if persist_research else None,
-                monthly_limit=float(cfg["monthly_budget"]), cost_per_search=float(cfg["cost_per_search"]),
-                unit=str(cfg["budget_unit"]), provider=str(cfg["provider"]), workspace_id=self.workspace_id)
-        self.search_budget = search_budget
-        # KNOWLEDGE-TRUST-002: background growth checks SOURCE_GROUNDED claims
-        # against the text Read-Now actually acquired.
-        if self.growth.material_resolver is None:
-            self.growth.material_resolver = self.read_now.store.text_for
-        # RUNTIME-CHAT-003B: growth also checks them against the attachment excerpts a turn showed.
-        if self.growth.attachment_resolver is None:
-            self.growth.attachment_resolver = lambda b: self.attachments.material_for(b, self.workspace_id)
-        # RUNTIME-CHAT-003E: snapshot cleanup asks what durable state still
-        # rests on a snapshot (Candidates of every status, unfinished jobs).
-        self.attachments.lifecycle.snapshot_protectors.append(self._referenced_snapshots)
-        # RUNTIME-CHAT-003C: images go only to the router's declared vision routes. Off under
-        # prefer_mock, so no test sends an image to a real provider.
-        if (self.attachments.vision is None and not prefer_mock
-                and (self.router.config.get("vision") or {}).get("enabled")):
-            from sai.attachments.vision import VisionExtractor
-
-            self.attachments.vision = VisionExtractor(self.router)
-        self.development_mode = bool(development_mode)
-        self.prefer_mock = prefer_mock
-        self.allow_fallback = allow_fallback
-        self._on_state_change = on_state_change
-        self.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
-        self.outcomes = outcomes if outcomes is not None else OutcomeStore(persist=persist_outcomes)
-        self.reviews = reviews if reviews is not None else SelfReviewStore(persist=persist_reviews)
-        self.proposals = proposals if proposals is not None else ProposalStore(persist=persist_proposals)
-        self.conversations = (
-            conversations if conversations is not None else ConversationStore(persist=persist_conversations)
-        )
-        from sai.knowledge.ingestion.pipeline import default_staging_root
-        from sai.knowledge.library import Library
-
-        self.library = Library(
-            self.workspace_id,
-            root=self.knowledge.root,
-            knowledge=self.knowledge,
-            placements=self.domain_placements,
-            domains=self.domain_candidates,
-            candidates=getattr(self.growth, "candidates", None),
-            conversations=self.conversations,
-            staging_root=default_staging_root(),
-        )
-        self.collections.library = self.library
-        self.library.aliases = self.source_aliases
-        if getattr(self.assembler, "knowledge_retriever", None) is not None:
-            self.assembler.knowledge_retriever.withdrawn = self.library.withdrawn_refs
-        from sai.knowledge.archive_export import ArchiveExport
-
-        def _archive_upload(source: Any) -> Optional[tuple[str, Any]]:
-            found = self.collections.original(self.workspace_id, str(getattr(source, "uri", "") or ""))
-            if found is None:
-                return None
-            blob, name = found
-            return name, blob
-
-        # ADR-116: optional copy of originals. Off until Settings turns it on.
-        self.library.archive_export = ArchiveExport(self.library, _archive_upload)
-        self.domain_candidates.on_change = self.library.archive_export.request_sync
-        self.domain_placements.on_change = self.library.archive_export.request_sync
-        if getattr(self.library.candidates, "on_change", False) is None:
-            self.library.candidates.on_change = self.library.archive_export.request_sync
-        self.library.archive_export.request_sync()
-        # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
-        self.domain_formation.key_resolver = self.key_resolver
-        self.world_graph.key_resolver = self.key_resolver
-        self.world_graph.region_index = self.library.region_index
-        if hasattr(self.growth, "key_resolver"):
-            self.growth.key_resolver = self.key_resolver
-        from sai.knowledge.library_reorg import LibraryReorg
-
-        # LIBRARY-REORG-001 (ADR-126 point 12): placement suggestions only; the Owner accepts.
-        self.library_reorg = LibraryReorg(self.library, router=getattr(self, "router", None))
-        from sai.knowledge.library_jobs import LibraryJobs
-
-        # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
-        # the worker starts from a library route, never here.
-        self.library_jobs = LibraryJobs(self.library_reorg)
-        self.library_jobs.on_finish = lambda job: self.note_job(
-            "reorganise",
-            job["state"] == "SUCCEEDED" or (job["state"] == "PARTIAL" and job.get("reason") == "batches_failed"),
-            job["id"], {"view": "reorg"})
-        from sai.models import embedding
-
-        # ADR-108: lexical plus embedding candidates, reranked, under a Library grant. The lexical
-        # retriever stays inside it as the fallback; with no grant it answers alone and sends nothing.
-        if getattr(self.assembler, "knowledge_retriever", None) is not None:
-            from sai.runtime import retrieval_service
-
-            engine = embedding.from_router(self.router)
-            self.assembler.hybrid_retriever = self.library_jobs.retrieval = HybridRetriever(
-                self.assembler.knowledge_retriever, embedder=engine,
-                index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit,
-                service=retrieval_service.local(engine), may_install=self.library_jobs.retrieval_may_install)
-        self.assembler.retrieval_budget = self._retrieval_budget
-        self.research_service = ResearchService(self)
-        from sai.knowledge.auto_growth import AutoGrowth
-
-        self.auto_growth = self.library_jobs.auto_growth = AutoGrowth(self)
-        # Growth writes the stores a world reset replaces, so both workers pause around one.
-        self.workers = self.world_reset.worker = Workers(self.cognition_worker, self.auto_growth)
-        try:
-            self.library_jobs.recover()
-        except Exception:
-            import logging
-
-            logging.getLogger(__name__).exception("library job recovery failed")
-        self.active_thread_id: Optional[str] = None
-        # AUDIT-CORR-001 F01: one session per thread, so a late completion appends to the session
-        # it started with, even after the user opens another thread.
-        self._sessions: dict[str, ConversationSession] = {}
-        self.state = RuntimeState.IDLE
-        self.last_run: Optional[SaiRun] = None
+        options = dict(locals())
+        del options["self"]
+        self._turn_service = TurnService(self)
+        self._turn_finalize = TurnFinalize(self)
+        self._turn_reading = TurnReading(self)
+        self._thread_service = ThreadService(self)
+        self._post_turn = PostTurn(self)
+        self._run_ledger = RunLedger(self)
+        self._daily_service = DailyService(self)
+        self._excerpt_service = ExcerptService(self)
+        self._skill_service = SkillService(self)
+        wire(self, **options)
         # FOUNDATION-CORR-001 §19: tells a reviewer which process answered when several run.
         self._pid = os.getpid()
         self._started_at = _utcnow()
@@ -491,9 +249,7 @@ class SaiCore:
         self._spec_version = _detect_spec_version()
 
     def _emit_state(self, state: RuntimeState, **metadata: Any) -> None:
-        self.state = state
-        if self._on_state_change is not None:
-            self._on_state_change(state, scrub_secrets(metadata))
+        self._run_ledger._emit_state(state, **metadata)
 
     def _emit_event(
         self,
@@ -504,321 +260,24 @@ class SaiCore:
         entity_ref: Optional[EntityRef] = None,
         **safe_metadata: Any,
     ) -> None:
-        self.events.emit(
-            run_id=run.run_id,
-            event_type=event_type,
-            request_id=run.request_id,
-            status=status,
-            entity_ref=entity_ref,
-            # AUDIT-CORR-001 F03: the stamp makes run ownership derivable from history after a restart.
-            safe_metadata={**safe_metadata, "workspace_id": self.workspace_id},
-            source="sai.runtime.SaiCore",
-        )
+        self._run_ledger._emit_event(run, event_type, status=status, entity_ref=entity_ref, **safe_metadata)
 
     def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
-        """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
-        review, a growth pass) on the same feed Home reads. The id it is about
-        is its run id; the workspace stamp keeps it visible to its owner only."""
-        self.events.emit(run_id=about_id, event_type=event_type, status="ok", source="sai.runtime.SaiCore",
-                         safe_metadata={**safe_metadata, "workspace_id": self.workspace_id})
+        self._run_ledger.note_event(about_id, event_type, **safe_metadata)
 
     def note_job(self, kind: str, ok: bool, about_id: str, open_at: dict[str, Any]) -> None:
-        """SAI-474: a background job ended. `open_at` names the screen that shows it (a view and an id), never content."""
-        self.note_event(f"job:{kind}:{about_id}", RuntimeEventType.JOB_FINISHED, job=kind,
-                        result="done" if ok else "failed", open=open_at)
+        self._run_ledger.note_job(kind, ok, about_id, open_at)
 
     def job_events(self, limit: int = 20) -> list[dict[str, Any]]:
-        """The latest job endings of this Workspace, oldest first. Read from the per-run index, which keeps full
-        history, so an ending is not pushed out by the shared recent feed's other events."""
-        done = RuntimeEventType.JOB_FINISHED.value
-        store = self.events.store
-        ends = [e for run in store.job_run_ids() if self._run_visible(run)
-                for e in store.get_events_for_run(run) if e.event_type == done]
-        ends.sort(key=lambda e: e.timestamp)
-        return [e.to_safe_dict() for e in ends[-limit:]]
+        return self._run_ledger.job_events(limit)
 
     def watch_jobs(self, listener: Any) -> Any:
-        """Calls `listener` with each new job ending of this Workspace; returns the call that stops it."""
-        done = RuntimeEventType.JOB_FINISHED.value
-
-        def on(event: Any) -> None:
-            if event.event_type == done and self._run_visible(event.run_id):
-                listener(event.to_safe_dict())
-
-        self.events.subscribe(on)
-        return lambda: self.events.unsubscribe(on)
+        return self._run_ledger.watch_jobs(listener)
 
     def handle(self, request: SaiRequest) -> SaiResponse:
         """Execute one Sai Core turn and emit ordered RuntimeEvents."""
         # A copied context, so the run's model-call scope (call log) ends with the turn.
-        return contextvars.copy_context().run(self._handle_turn, request)
-
-    def _handle_turn(self, request: SaiRequest) -> SaiResponse:
-        # Ownership is captured up front, not resolved at completion time (F01).
-        owning_session = self.session
-        run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
-        bind_call_scope(run_id=run.run_id, stage="answer")
-        started = time.perf_counter()
-        self.last_run = run
-
-        try:
-            self._emit_state(RuntimeState.RECEIVING, request_id=request.request_id)
-            run.state_trace.append(RuntimeState.RECEIVING.value)
-            self._emit_event(
-                run,
-                RuntimeEventType.CORE_REQUEST_RECEIVED,
-                status="ok",
-                entity_ref=EntityRef(type="core_module", id="core.sai"),
-                input_chars=len(request.input or ""),
-                has_selected_context=request.selected_context is not None,
-            )
-
-            if not (request.input or "").strip():
-                run.status = RuntimeState.ERROR.value
-                run.completed_at = _utcnow()
-                run.errors.append("empty input")
-                self._emit_event(
-                    run,
-                    RuntimeEventType.CORE_RUN_FAILED,
-                    status="error",
-                    error="empty input",
-                )
-                self._emit_state(RuntimeState.ERROR, run_id=run.run_id)
-                return SaiResponse(
-                    run_id=run.run_id,
-                    text="",
-                    status="error",
-                    errors=list(run.errors),
-                    run=run,
-                )
-
-            self._emit_state(RuntimeState.UNDERSTANDING, request_id=request.request_id)
-            run.state_trace.append(RuntimeState.UNDERSTANDING.value)
-
-            capability = classify_capability(request.input, explicit=request.capability)
-            run.selected_capability = capability
-            self._emit_event(
-                run,
-                RuntimeEventType.CORE_CAPABILITY_SELECTED,
-                status="ok",
-                entity_ref=EntityRef(type="core_module", id="core.sai"),
-                capability=capability,
-                explicit=bool(request.capability),
-            )
-
-            # LIVING-004B: an explicitly requested research turn plans, then reads
-            # up to 8 of the person's links instead of Read-Now's 2.
-            research = self.research_service._research_begin(run, request)
-            if research is not None:
-                file_reads = self._read_attachments(run, request)
-                read_sources = self.research_service._research_acquire(research, run, request, file_reads)
-            else:
-                read_sources = self._read_now(run, request)
-                file_reads = self._read_attachments(run, request)
-            assembled = self.assembler.assemble(request, owning_session, read_sources=read_sources,
-                                                file_reads=file_reads)
-            run.read_sources = list(assembled.read_sources)
-            run.attachment_reads = list(assembled.attachment_reads)
-            run.personal_context_used = list(assembled.personal_context_ids)
-            run.knowledge_used = list(assembled.knowledge_used)
-            run.knowledge_sources_used = list(assembled.knowledge_sources_used)
-            run.knowledge_types_used = list(assembled.knowledge_types_used)
-            run.knowledge_basis = list(assembled.knowledge_basis)
-            run.citation_catalog = list(assembled.citation_catalog)
-            run.memory_used = list(assembled.memory_used)
-            run.candidates_used = list(assembled.candidates_used)
-            run.excerpts_used = list(assembled.excerpts_used)
-            run.skills_used = list(getattr(assembled, "skills_used", None) or [])
-            run.about_you_used = assembled.about_you_used
-            run.portrait_used = assembled.portrait_used
-            if assembled.retrieval:
-                run.metadata["retrieval"] = assembled.retrieval
-            if run.skills_used:
-                self._emit_event(run, RuntimeEventType.SKILL_USED, status="ok", count=len(run.skills_used))
-            if research is not None:
-                self.research_service._research_ledger(research, run, assembled, read_sources)
-            self._emit_event(
-                run,
-                RuntimeEventType.CORE_CONTEXT_ASSEMBLED,
-                status="ok",
-                entity_ref=EntityRef(type="core_module", id="core.sai"),
-                recent_turn_count=assembled.recent_turn_count,
-                selected_context_included=assembled.selected_context_included,
-                prompt_chars=len(assembled.prompt),
-                personal_context_ids=assembled.personal_context_ids,
-                personal_context_categories=assembled.personal_context_categories,
-                knowledge_used=assembled.knowledge_used,
-                knowledge_sources_used=assembled.knowledge_sources_used,
-                knowledge_types_used=assembled.knowledge_types_used,
-                memory_used=assembled.memory_used,
-                query_rewrite=assembled.query_rewrite,
-                **({"retrieval": assembled.retrieval} if assembled.retrieval else {}),
-                read_sources=[
-                    {"kind": s["kind"], "status": s["status"], "host": s["host"]} for s in assembled.read_sources
-                ],
-                attachment_reads=[
-                    {"kind": a["kind"], "status": a["status"], "reused": a["reused"],
-                     "pages_shown": len(a["pages_shown"]), "chars_shown": a["chars_shown"]}
-                    for a in assembled.attachment_reads
-                ],
-            )
-
-            self._emit_state(
-                RuntimeState.ROUTING,
-                capability=capability,
-                prefer_mock=self.prefer_mock or self.development_mode,
-            )
-            run.state_trace.append(RuntimeState.ROUTING.value)
-
-            provider_hint: Optional[str] = None
-            if request.metadata.get("provider"):
-                provider_hint = str(request.metadata["provider"])
-            elif self.prefer_mock:
-                provider_hint = "mock"
-
-            self._emit_event(
-                run,
-                RuntimeEventType.MODEL_ROUTING_STARTED,
-                status="ok",
-                entity_ref=EntityRef(type="core_module", id="models.router"),
-                capability=capability,
-                preferred_hint=provider_hint or "auto",
-            )
-
-            model_req = ModelRequest(
-                prompt=assembled.prompt,
-                system=assembled.system,
-                capability=capability,
-                max_tokens=request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
-                metadata={
-                    "sai_request_id": request.request_id,
-                    "sai_run_id": run.run_id,
-                    "selected_context": bool(assembled.selected_context_included),
-                },
-            )
-
-            self._emit_state(RuntimeState.WAITING_MODEL, provider=provider_hint or "auto")
-            run.state_trace.append(RuntimeState.WAITING_MODEL.value)
-
-            def on_attempt(info: dict[str, Any]) -> None:
-                phase = info.get("phase")
-                pname = str(info.get("provider") or "unknown")
-                pref = EntityRef(type="model_provider", id=f"provider.{pname}")
-                if phase == "start":
-                    self._emit_event(
-                        run,
-                        RuntimeEventType.MODEL_PROVIDER_SELECTED,
-                        status="ok",
-                        entity_ref=pref,
-                        provider=pname,
-                        model=info.get("model"),
-                        preferred_provider=info.get("preferred_provider"),
-                        capability=capability,
-                        **({"model_switch": info["model_switch"]} if info.get("model_switch") else {}),
-                    )
-                    self._emit_event(
-                        run,
-                        RuntimeEventType.MODEL_REQUEST_STARTED,
-                        status="ok",
-                        entity_ref=pref,
-                        provider=pname,
-                        model=info.get("model"),
-                        capability=capability,
-                    )
-                elif phase == "end":
-                    if info.get("ok"):
-                        self._emit_event(
-                            run,
-                            RuntimeEventType.MODEL_REQUEST_COMPLETED,
-                            status="ok",
-                            entity_ref=pref,
-                            provider=pname,
-                            model=info.get("model"),
-                            latency_ms=info.get("latency_ms"),
-                            capability=capability,
-                        )
-                    else:
-                        self._emit_event(
-                            run,
-                            RuntimeEventType.MODEL_REQUEST_FAILED,
-                            status="error",
-                            entity_ref=pref,
-                            provider=pname,
-                            model=info.get("model"),
-                            error_code=info.get("error_code"),
-                            latency_ms=info.get("latency_ms"),
-                            capability=capability,
-                        )
-
-            if research is not None:
-                # LIVING-004B.1: synthesis is inside the research deadline too.
-                def live_attempt(info: dict[str, Any]) -> None:
-                    if not research.abandoned:
-                        on_attempt(info)
-
-                model_resp = self.research_service._research_answer(research, request, lambda: self.router.generate_request(
-                    model_req, provider=provider_hint, allow_fallback=self.allow_fallback, on_attempt=live_attempt))
-                self.research_service._research_finish(research, request, model_resp)
-            else:
-                deadline = getattr(self.router, "chat_deadline_seconds", None)
-                model_resp = self.router.generate_request(
-                    model_req,
-                    provider=provider_hint,
-                    allow_fallback=self.allow_fallback,
-                    on_attempt=on_attempt,
-                    **({"deadline_s": deadline()} if deadline else {}),
-                )
-            # RUNTIME-ANSWER-THEN-RELATE-001 §5: after the answer, before finalize.
-            relate = None if research is not None else self._relate(run, request, assembled, model_resp, provider_hint)
-            response = self._finalize(request, run, model_resp, started, owning_session, relate=relate)
-            if research is not None:
-                response.metadata["research"] = self.research_service._research_summary(research, response)
-            return response
-
-        except Exception as exc:
-            from sai.models.secrets import redact
-
-            run.status = RuntimeState.ERROR.value
-            run.completed_at = _utcnow()
-            run.timing_ms = (time.perf_counter() - started) * 1000
-            run.errors.append(redact(str(exc)))
-            run.state_trace.append(RuntimeState.ERROR.value)
-            self._emit_event(
-                run,
-                RuntimeEventType.CORE_RUN_FAILED,
-                status="error",
-                error=run.errors[-1],
-            )
-            self._emit_state(RuntimeState.ERROR, run_id=run.run_id, error=run.errors[-1])
-            return SaiResponse(
-                run_id=run.run_id,
-                text="",
-                status="error",
-                errors=list(run.errors),
-                run=run,
-            )
-
-    def _relate(self, run: Any, request: SaiRequest, assembled: Any, model_resp: ModelResponse,
-                provider_hint: Optional[str]) -> Optional[dict[str, Any]]:
-        if not getattr(self.assembler, "answer_then_relate", False):
-            return None
-        catalog = list(getattr(assembled, "relate_catalog", None) or [])
-        if model_resp.status != "ok" or not (model_resp.text or "").strip():
-            return librarian.skipped("no_answer", len(catalog))
-        if not librarian.catalogue_rows(catalog):
-            return librarian.skipped("empty_catalogue")
-        deadline = getattr(self.router, "librarian_deadline_seconds", None)
-        self._emit_event(run, RuntimeEventType.LIBRARIAN_STARTED, status="ok")
-        t0 = time.perf_counter()
-        result = librarian.judge(self.router, request.input, split_follow_ups(model_resp.text)[0], catalog,
-                                 provider=provider_hint, allow_fallback=self.allow_fallback,
-                                 deadline_s=deadline() if deadline else None)
-        self._emit_event(run, RuntimeEventType.LIBRARIAN_COMPLETED,
-                         status="ok" if result.get("ran") else "skipped",
-                         provider=result.get("provider"), model=result.get("model"),
-                         latency_ms=round((time.perf_counter() - t0) * 1000),
-                         outcome="ran" if result.get("ran") else "skipped", reason=result.get("reason"))
-        return result
+        return contextvars.copy_context().run(self._turn_service._handle_turn, request)
 
     def search_status(self) -> dict:
         return self.research_service.search_status()
@@ -843,139 +302,13 @@ class SaiCore:
         return self.research_service.research_claim_propose(research_run_id, claim_index, wording)
 
     def _retrieval_budget(self, request: SaiRequest) -> dict[str, Any]:
-        name = (request.metadata or {}).get("provider") or ("mock" if self.prefer_mock else None)
-        model = None
-        if not name:
-            pick = getattr(self.router, "active_answer_route", None)
-            route = (pick() if callable(pick) else None) or {}
-            name, model = route.get("provider"), route.get("model")
-        provider = (getattr(self.router, "providers", None) or {}).get(name) if name else None
-        if model is None:
-            model = getattr(provider, "model", None)
-        lookup = getattr(provider, "context_window", None)
-        window = lookup(model or "") if callable(lookup) else None
-        return {"budget_provider": name, "budget_model": model, "context_window": window,
-                "char_budget": char_budget_for(window)}
+        return self._turn_service._retrieval_budget(request)
 
     def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
-        """RUNTIME-CHAT-002: events fire only around a real fetch, so a link merely
-        mentioned emits nothing. They carry safe metadata, never the page text."""
-        if self.read_now is None:
-            return []
-        intent = self.read_now.detect(request.input or "")
-        if not intent.should_read:
-            return []
-        sources = []
-        for url in intent.urls:
-            kind = link_kind(url)
-            ref = EntityRef(type="source", id=f"read.{kind}")
-            self._emit_event(
-                run,
-                RuntimeEventType.SOURCE_READ_STARTED,
-                status="ok",
-                entity_ref=ref,
-                kind=kind,
-                intent=intent.reason,
-            )
-            source = self.read_now.read(url, run_id=run.run_id, workspace_id=self.workspace_id)
-            failed = source.status == "FAILED"
-            self._emit_event(
-                run,
-                RuntimeEventType.SOURCE_READ_FAILED if failed else RuntimeEventType.SOURCE_READ_COMPLETED,
-                status="error" if failed else "ok",
-                entity_ref=ref,
-                kind=source.kind,
-                host=source.host,
-                read_status=source.status,
-                failure_code=source.failure_code,
-                chars=len(source.text),
-                truncated=source.truncated,
-                transcript=bool(source.transcript),
-                authority=source.authority,
-                elapsed_ms=source.elapsed_ms,
-            )
-            sources.append(source)
-        return sources
+        return self._turn_reading._read_now(run, request)
 
     def _read_attachments(self, run: SaiRun, request: SaiRequest) -> list:
-        """RUNTIME-CHAT-003B: each id is resolved again here, whoever called. source.extract.*
-        events fire only for an extraction this turn ran, and never carry a file name or its text."""
-        reads = []
-        for summary in (request.metadata or {}).get("attachments") or []:
-            try:
-                rec = self.attachments.resolve(summary.get("attachment_id"), self.workspace_id)
-            except AttachmentError as exc:
-                reads.append(file_reading.unavailable(summary, exc.code))
-                continue
-            if not self.attachments.readable(rec):
-                reads.append(file_reading.file_read(rec, None, reused=False, image=True))
-                continue
-            snap = self.attachments.cached_snapshot(rec)
-            reused = snap is not None
-            if snap is None and self.attachments.is_image(rec):
-                reads.append(self._read_image(run, rec, request))
-                continue
-            if snap is None:
-                ref = EntityRef(type="source", id=f"extract.{rec.kind}")
-                self._emit_event(run, RuntimeEventType.SOURCE_EXTRACT_STARTED, status="ok", entity_ref=ref,
-                                 kind=rec.kind, size=rec.size)
-                snap = self.attachments.extract(rec)
-                ok = snap.status == "READY"
-                self._emit_event(
-                    run,
-                    RuntimeEventType.SOURCE_EXTRACT_COMPLETED if ok else RuntimeEventType.SOURCE_EXTRACT_FAILED,
-                    status="ok" if ok else "error",
-                    entity_ref=ref,
-                    kind=rec.kind,
-                    extract_status=snap.status,
-                    failure_code=snap.failure_code,
-                    method=snap.method,
-                    chars=len(snap.text),
-                    page_count=snap.page_count,
-                    truncated=snap.truncated,
-                    elapsed_ms=snap.elapsed_ms,
-                )
-            reads.append(file_reading.file_read(rec, snap, reused=reused))
-        return reads
-
-    def _read_image(self, run: SaiRun, rec: Any, request: SaiRequest) -> Any:
-        """RUNTIME-CHAT-003C: with no eligible route the image stays unread and no event fires.
-        Events name the provider, model and egress host that got the image, never its bytes, EXIF or a path."""
-        egress = self.attachments.vision.disclosure()
-        if egress is None:
-            return file_reading.file_read(rec, None, reused=False, failure="VISION_PROVIDER_UNAVAILABLE")
-        # RUNTIME-CHAT-003D: the image leaves this machine only for a route the person approved for
-        # this message. Without that approval, or if the route changed since, nothing is sent.
-        consent = (request.metadata or {}).get("vision_consent")
-        approved = self.attachments.vision.approved_routes(self.attachments.vision.eligible(), consent)
-        if not approved:
-            code = "VISION_ROUTE_CHANGED" if consent else "VISION_CONSENT_REQUIRED"
-            return file_reading.file_read(rec, None, reused=False, failure=code)
-        egress = approved[0]
-        ref = EntityRef(type="source", id=f"vision.{rec.kind}")
-        self._emit_event(run, RuntimeEventType.IMAGE_EXTRACT_STARTED, status="ok", entity_ref=ref,
-                         kind=rec.kind, size=rec.size, **egress)
-        snap = self.attachments.extract(rec, approved=approved)
-        ok = snap.status == "READY"
-        v = snap.vision or {}
-        self._emit_event(
-            run,
-            RuntimeEventType.IMAGE_EXTRACT_COMPLETED if ok else RuntimeEventType.IMAGE_EXTRACT_FAILED,
-            status="ok" if ok else "error",
-            entity_ref=ref,
-            kind=rec.kind,
-            provider=v.get("provider") or egress["provider"],
-            model=v.get("model") or egress["model"],
-            egress_hosts=sorted({a["egress_host"] for a in v.get("attempts") or [] if a.get("sent")}),
-            failure_code=snap.failure_code,
-            image_kind=v.get("image_kind"),
-            ocr_state=v.get("ocr_state"),
-            ocr_chars=len(snap.text),
-            description_chars=len(snap.description),
-            sanitized_bytes=(v.get("sanitized") or {}).get("bytes"),
-            elapsed_ms=snap.elapsed_ms,
-        )
-        return file_reading.file_read(rec, snap, reused=False)
+        return self._turn_reading._read_attachments(run, request)
 
     def _finalize(
         self,
@@ -986,294 +319,7 @@ class SaiCore:
         owning_session: Optional[ConversationSession] = None,
         relate: Optional[dict[str, Any]] = None,
     ) -> SaiResponse:
-        meta = dict(model_resp.metadata or {})
-        preferred = meta.get("preferred_provider")
-        final = model_resp.provider
-        degraded = bool(meta.get("degraded")) or bool(model_resp.mock)
-        development_fallback = False
-        warnings: list[str] = []
-
-        if model_resp.mock or final in DEV_FALLBACK_PROVIDERS:
-            development_fallback = True
-            degraded = True
-            warnings.append(
-                "Development fallback active — mock output is not a real cloud model answer."
-            )
-
-        if preferred and preferred in CLOUD_PROVIDERS and final in DEV_FALLBACK_PROVIDERS:
-            degraded = True
-            warnings.append(
-                "Configured cloud providers are currently unavailable; using development fallback."
-            )
-
-        if model_resp.status != "ok" or model_resp.error:
-            # #25: the development rescue must respect the same provider pin
-            # as the router, including the implicit mock pin from prefer_mock.
-            provider_pinned = not self.allow_fallback and bool(request.metadata.get("provider") or self.prefer_mock)
-            if self.development_mode and not provider_pinned and final not in DEV_FALLBACK_PROVIDERS:
-                mock = self.router.providers.get("mock")
-                if mock is not None:
-                    self._emit_event(
-                        run,
-                        RuntimeEventType.MODEL_PROVIDER_SELECTED,
-                        status="ok",
-                        entity_ref=EntityRef(type="model_provider", id="provider.mock"),
-                        provider="mock",
-                        model="mock-v0",
-                        development_fallback=True,
-                        capability=run.selected_capability,
-                    )
-                    self._emit_event(
-                        run,
-                        RuntimeEventType.MODEL_REQUEST_STARTED,
-                        status="ok",
-                        entity_ref=EntityRef(type="model_provider", id="provider.mock"),
-                        provider="mock",
-                        development_fallback=True,
-                    )
-                    model_resp = mock.generate_request(
-                        ModelRequest(
-                            prompt=request.input,
-                            system="You are Sai (development mock).",
-                            capability=run.selected_capability or "GENERAL",
-                            max_tokens=256,
-                        )
-                    )
-                    preferred = preferred or final
-                    final = "mock"
-                    development_fallback = True
-                    degraded = True
-                    warnings.append(
-                        "Configured cloud providers are currently unavailable; "
-                        "using development fallback."
-                    )
-                    # RUNTIME-SETTINGS-002: the router's account of why every real route failed is the
-                    # only thing that explains a mock answer, so it carries over.
-                    carried = {
-                        k: meta[k]
-                        for k in ("attempts", "attempted_providers", "failure_code", "failed_provider")
-                        if k in meta
-                    }
-                    meta = {**dict(model_resp.metadata or {}), **carried}
-                    meta["preferred_provider"] = preferred
-                    meta["final_provider"] = "mock"
-                    meta["degraded"] = True
-                    meta["development_fallback"] = True
-                    model_resp.metadata = meta
-                    self._emit_event(
-                        run,
-                        RuntimeEventType.MODEL_REQUEST_COMPLETED,
-                        status="ok",
-                        entity_ref=EntityRef(type="model_provider", id="provider.mock"),
-                        provider="mock",
-                        model=model_resp.model,
-                        development_fallback=True,
-                    )
-
-        run.preferred_provider = preferred or final
-        run.selected_provider = model_resp.provider
-        run.selected_model = model_resp.model
-        run.degraded = degraded
-        run.development_fallback = development_fallback
-        run.warnings = list(warnings)
-        run.timing_ms = (time.perf_counter() - started) * 1000
-        run.completed_at = _utcnow()
-        retrieval_trace = run.metadata.get("retrieval")
-        run.metadata = scrub_secrets(
-            {
-                "router_metadata": meta,
-                "attempted_providers": meta.get("attempted_providers"),
-                "attempts": meta.get("attempts"),
-                "failure_code": meta.get("failure_code"),
-                "failed_provider": meta.get("failed_provider"),
-                "mock": bool(model_resp.mock),
-                **({"model_switches": meta["model_switches"]} if meta.get("model_switches") else {}),
-                **({"retrieval": retrieval_trace} if retrieval_trace else {}),
-            }
-        )
-
-        if model_resp.status != "ok" and not development_fallback:
-            run.status = RuntimeState.ERROR.value
-            if model_resp.error:
-                run.errors.append(model_resp.error)
-            self._emit_event(
-                run,
-                RuntimeEventType.CORE_RUN_FAILED,
-                status="error",
-                entity_ref=EntityRef(type="core_module", id="core.sai"),
-                provider=model_resp.provider,
-                model=model_resp.model,
-                error_code=model_resp.error_code,
-                error=model_resp.error,
-            )
-            self._emit_state(RuntimeState.ERROR, run_id=run.run_id)
-            return SaiResponse(
-                run_id=run.run_id,
-                text="",
-                status="error",
-                provider=model_resp.provider,
-                model=model_resp.model,
-                capability=run.selected_capability,
-                degraded=True,
-                development_fallback=False,
-                errors=list(run.errors),
-                warnings=warnings,
-                metadata=scrub_secrets(
-                    {
-                        "error_code": model_resp.error_code,
-                        "personal_context_used": run.personal_context_used,
-                        "knowledge_basis": run.knowledge_basis,
-                        "memory_used": run.memory_used,
-                        "candidates_used": run.candidates_used,
-                    }
-                ),
-                run=run,
-            )
-
-        self._emit_state(RuntimeState.RESPONDING, provider=model_resp.provider)
-        run.state_trace.append(RuntimeState.RESPONDING.value)
-        self._emit_event(
-            run,
-            RuntimeEventType.CORE_RESPONSE_STARTED,
-            status="ok",
-            entity_ref=EntityRef(type="core_module", id="core.sai"),
-            provider=model_resp.provider,
-            model=model_resp.model,
-            development_fallback=development_fallback,
-        )
-
-        text = model_resp.text or ""
-        # RUNTIME-CHAT-001: provenance stays on knowledge_basis, so the transcript and the UI never show RAG syntax.
-        # RUNTIME-CHAT-003B: a PDF page citation must name the page the claim's figures are on.
-        text, repointed = file_reading.repoint_page_citations(
-            text, list(run.citation_catalog or []),
-            lambda e: self.attachments.material_for(e, self.workspace_id),
-        )
-        if repointed:
-            warnings.append(
-                "re-pointed page citation(s): "
-                + ", ".join(f"{m['from']}(p.{m['page_from']})->{m['to']}(p.{m['page_to']})" for m in repointed[:8])
-            )
-        text, follow_ups = split_follow_ups(text)
-        if model_resp.truncated:
-            follow_ups = []
-        text, citations, rejected_cites = finalize_citations(
-            text, list(run.citation_catalog or [])
-        )
-        if rejected_cites:
-            warnings.append(
-                "dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8])
-            )
-
-        # F01: self.session may now be another thread's, which would leak this turn into it.
-        session = owning_session if owning_session is not None else self.session
-        session.append("user", request.input, run_id=run.run_id)
-        session.append("assistant", text, run_id=run.run_id)
-
-        self._emit_event(
-            run,
-            RuntimeEventType.CORE_RESPONSE_COMPLETED,
-            status="ok",
-            entity_ref=EntityRef(type="core_module", id="core.sai"),
-            provider=model_resp.provider,
-            model=model_resp.model,
-            response_chars=len(text),
-            development_fallback=development_fallback,
-            degraded=degraded,
-        )
-
-        if degraded:
-            self._emit_event(
-                run,
-                RuntimeEventType.CORE_RUN_DEGRADED,
-                status="degraded",
-                entity_ref=EntityRef(type="core_module", id="core.sai"),
-                provider=model_resp.provider,
-                model=model_resp.model,
-                development_fallback=development_fallback,
-                preferred_provider=run.preferred_provider,
-                failure_code=meta.get("failure_code"),
-                degraded=True,
-            )
-
-        self._emit_event(
-            run,
-            RuntimeEventType.CORE_RUN_COMPLETED,
-            status="degraded" if degraded else "ok",
-            entity_ref=EntityRef(type="core_module", id="core.sai"),
-            provider=model_resp.provider,
-            model=model_resp.model,
-            capability=run.selected_capability,
-            development_fallback=development_fallback,
-            degraded=degraded,
-            timing_ms=run.timing_ms,
-            **({"answer_then_relate": librarian.summary(relate)} if relate else {}),
-        )
-
-        final_state = RuntimeState.DEGRADED if degraded else RuntimeState.COMPLETED
-        run.status = final_state.value
-        run.state_trace.append(final_state.value)
-        self._emit_state(final_state, run_id=run.run_id, development_fallback=development_fallback)
-
-        # REALUSE-CORR-001: an answer the provider cut off must not look like a finished reply.
-        if model_resp.truncated:
-            warnings.append(
-                "回答因長度限制中止 — the model reached its output budget before finishing."
-            )
-
-        status_label = "degraded" if degraded else "ok"
-        from sai.runtime.discovery import safe_collect
-
-        # Discovery counts matched segments per domain, and a joined passage hides how many matched.
-        matched = (run.metadata.get("retrieval") or {}).get("matched_sources")
-        _discovery = safe_collect(
-            self, request.input or "",
-            [{"source_id": s} for s in matched] if matched else list(getattr(run, "knowledge_basis", None) or []),
-        )
-        return SaiResponse(
-            run_id=run.run_id,
-            text=text,
-            status=status_label,
-            provider=model_resp.provider,
-            model=model_resp.model,
-            capability=run.selected_capability,
-            degraded=degraded,
-            development_fallback=development_fallback,
-            warnings=warnings,
-            metadata=scrub_secrets(
-                {
-                    "preferred_provider": run.preferred_provider,
-                    "final_provider": model_resp.provider,
-                    "error_code": model_resp.error_code,
-                    "latency_ms": model_resp.latency_ms,
-                    "usage": model_resp.usage,
-                    "finish_reason": model_resp.finish_reason,
-                    "truncated": bool(model_resp.truncated),
-                    "max_tokens": request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
-                    "development_fallback": development_fallback,
-                    "personal_context_used": run.personal_context_used,
-                    "knowledge_basis": run.knowledge_basis,
-                    "memory_used": run.memory_used,
-                    "candidates_used": run.candidates_used,
-                    "excerpts_used": run.excerpts_used,
-                    "skills_used": run.skills_used,
-                    **_about_you_used(run.about_you_used),
-                    **_portrait_used(run.portrait_used),
-                    "citations": citations,
-                    **({} if development_fallback else {"source_mix": source_mix(citations)}),
-                    **({"follow_ups": follow_ups} if follow_ups and not development_fallback else {}),
-                    "read_sources": run.read_sources,
-                    "attachment_reads": run.attachment_reads,
-                    # RUNTIME-ANSWER-THEN-RELATE-001: kept apart from `citations`, the model's own [S#].
-                    **({"relate": relate} if relate else {}),
-                    # TRIGGERED-DISCOVERY-001: at most two cross-domain hints. No model call.
-                    **({"discovery": _discovery} if _discovery else {}),
-                    **({"model_switches": run.metadata["model_switches"]} if run.metadata.get("model_switches") else {}),
-                    **_shown_retrieval(run.metadata.get("retrieval")),
-                }
-            ),
-            run=run,
-        )
+        return self._turn_finalize._finalize(request, run, model_resp, started, owning_session, relate)
 
     def safe_status(self) -> dict[str, Any]:
         """Safe runtime status, prefer derivation from RuntimeEvents when available.
@@ -1337,72 +383,16 @@ class SaiCore:
         )
 
     def _workspace_store_status(self) -> dict[str, Any]:
-        """OQ-031: record counts of THIS Workspace only, filtered before counting.
-        The shared files' line/file counters span every Workspace, so they are
-        omitted; store health is the single `degraded` flag."""
-        ws, every = self.workspace_id, 10**9
-
-        def health(stats: dict[str, Any], **counts: Any) -> dict[str, Any]:
-            bad = any(int(stats.get(k) or 0) for k in ("skipped_lines", "write_errors", "skipped_files"))
-            return {"persistent": bool(stats.get("persistent", True)), "degraded": bad, **counts}
-
-        runs = [r for r in self.events.store.list_run_ids(None) if self._run_visible(r)]
-        integrity = [self.events.history_integrity(r)["status"] for r in runs]
-        proposals = self.proposals.list_recent(every, workspace_id=ws)
-        threads = self.conversations.list_threads(workspace_id=ws, limit=every)
-        bundles = self.knowledge.list_bundles(scope_id=ws)
-        history = self.events.store.stats()
-        return {
-            "runtime_history": {
-                **health(history, runs_indexed=len(runs)),
-                "history_persistence_degraded": bool(history.get("history_persistence_degraded")),
-                "integrity_supported": True,
-                "incomplete_runs": integrity.count("INCOMPLETE"),
-                "unknown_runs": integrity.count("UNKNOWN"),
-            },
-            "memory_store": health(self.memory.stats(), records=len(self.memory.list_recent(every, workspace_id=ws))),
-            "outcomes": health(self.outcomes.stats(), outcomes=len(self.outcomes.list_recent(every, workspace_id=ws))),
-            "self_reviews": health(self.reviews.stats(), total=len(self.reviews.list_recent(every, workspace_id=ws))),
-            "adjustment_proposals": health(
-                self.proposals.stats(), total=len(proposals),
-                **{s: sum(1 for p in proposals if p.status.lower() == s)
-                   for s in ("proposed", "approved", "rejected", "applied")}),
-            "conversations": health(
-                self.conversations.stats(), threads=len(threads),
-                messages=sum(len(self.conversations.list_messages(t.id, workspace_id=ws)) for t in threads)),
-            "personal_context": health(
-                self.personal_context.stats(),
-                active_items=len(self.personal_context.list_active(workspace_id=ws, limit=every))),
-            "workspace_knowledge": health(
-                self.knowledge.stats(), bundles=len(bundles), sources=sum(len(b.sources) for b in bundles)),
-            "highlights": health(self.excerpts.stats(),
-                                 active=len(self.excerpts.list(workspace_id=ws, limit=every))),
-            "daily": health(self.daily.stats(), plans=len(self.daily.list_plans(ws)),
-                            reviews=len(self.daily.list_reviews(ws))),
-            "skills": health(self.skills.stats(), skills=len(self.skills.list(ws))),
-            "capture": health(self.capture.stats(), paired=self.capture.pairing(ws) is not None),
-        }
+        return self._run_ledger._workspace_store_status()
 
     def get_events_for_run(self, run_id: str) -> list[dict[str, Any]]:
-        if not self._run_visible(run_id):
-            return []
-        return [e.to_safe_dict() for e in self.events.get_events_for_run(run_id)]
+        return self._run_ledger.get_events_for_run(run_id)
 
     def recent_events(self, limit: int = 100) -> list[dict[str, Any]]:
-        """The recent feed, this Workspace's runs only, filtered before the limit."""
-        return [e.to_safe_dict() for e in self._visible_recent_events()[-limit:]]
+        return self._run_ledger.recent_events(limit)
 
     def run_summary(self, run_id: Optional[str] = None) -> dict[str, Any]:
-        rid = run_id or (self.last_run.run_id if self.last_run else None)
-        if not rid:
-            return {}
-        if not self._run_visible(rid):
-            return {**self.events.run_summary(""), "run_id": rid}
-        summary = self.events.run_summary(rid)
-        calls = getattr(self.router, "calls", None)
-        if isinstance(calls, CallLog):
-            summary["model_calls"] = summarize_calls(calls.for_run(rid))
-        return summary
+        return self._run_ledger.run_summary(run_id)
 
     def record_outcome(
         self,
@@ -1415,158 +405,36 @@ class SaiCore:
         user_confirmed: bool = False,
         metadata: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
-        """Persist an Outcome for `run_id`, then attempt trust-gated learning.
-
-        The Outcome is always stored, even when the run's history turns out
-        to be untrustworthy, only learning generation (CASE/PATTERN) stops
-        in that case (MVP-004 §4/§21).
-        """
-        self._assert_run_owned(run_id)
-        outcome_type = str(outcome_type).strip().upper() or "SUCCESS"
-        record = OutcomeRecord(
-            run_id=run_id,
-            workspace_id=self.workspace_id,
+        return self._run_ledger.record_outcome(
+            run_id,
             outcome_type=outcome_type,
-            result=result if result is not None else outcome_type,
-            feedback=feedback or "",
+            feedback=feedback,
+            result=result,
             rating=rating,
-            user_confirmed=bool(user_confirmed),
-            metadata=dict(metadata or {}),
+            user_confirmed=user_confirmed,
+            metadata=metadata,
         )
-        self.outcomes.append(record)
-
-        history = self.events.history_integrity(run_id)
-        trustworthy = history["status"] == "COMPLETE"
-        run_summary = self.events.run_summary(run_id) if trustworthy else {}
-        try:
-            result_payload = learning.generate_learning_from_outcome(
-                outcome=record,
-                trustworthy=trustworthy,
-                history_status=history["status"],
-                run_summary=run_summary,
-                memory=self.memory,
-            )
-        except PersistenceError as exc:
-            # TRACK-A A9: the outcome is stored; the learning it owes is
-            # recorded as pending on the same id, never silently dropped.
-            reason = f"learning persistence failed: {type(exc).__name__}"
-            try:
-                record = self.outcomes.append(replace(record, metadata={**record.metadata, "learning_pending": True}))
-            except PersistenceError:
-                reason = "outcome stored; pending flag not persisted"
-            result_payload = {"learning_status": "PENDING", "reason": reason, "case_id": None, "pattern_id": None}
-        return {"outcome": record.to_safe_dict(), **result_payload}
 
     def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
-        record = self.outcomes.get_latest_for_run(run_id, workspace_id=self.workspace_id)
-        return record.to_safe_dict() if record else None
+        return self._run_ledger.get_outcome(run_id)
 
     def run_workspace_id(self, run_id: str) -> Optional[str]:
-        """Which workspace a run belongs to, or None for a run that predates
-        ownership stamping (legacy data must keep loading)."""
-        for event in self.events.get_events_for_run(run_id):
-            metadata = event.get("safe_metadata") if isinstance(event, dict) else event.safe_metadata
-            owner = (metadata or {}).get("workspace_id")
-            if owner:
-                return str(owner)
-        return None
-
-    def _run_exists(self, run_id: str) -> bool:
-        """A writable run has events: they carry its owner stamp. A finalization record
-        alone has no owner, so a run whose events were all lost fails closed for every
-        Workspace (MVP-004's untrustworthy-history Outcome still holds while events remain)."""
-        return bool(self.events.get_events_for_run(run_id))
-
-    def _assert_run_owned(self, run_id: str) -> None:
-        """OQ-030: write only to an existing run of this Workspace. A missing and a
-        foreign run raise the same error, so a write never reveals that a run exists."""
-        if not self._run_visible(run_id):
-            raise PermissionError("run not found")
+        return self._run_ledger.run_workspace_id(run_id)
 
     def _owns(self, owner: Optional[str]) -> bool:
-        """Read and write (OQ-030). Unstamped legacy data belongs to the default
-        Workspace (conversation.py's row mapping), so any other one never sees it."""
-        return (owner or DEFAULT_WORKSPACE_ID) == self.workspace_id
-
-    def _run_visible(self, run_id: str) -> bool:
-        """Reads and writes. Only surviving events prove a run and its owner; a run with
-        none (an ownerless integrity record at most) is hidden from every Workspace (B1)."""
-        return self._run_exists(run_id) and self._owns(self.run_workspace_id(run_id))
+        return self._run_ledger._owns(owner)
 
     def key_resolver(self) -> Any:
-        """LIB-IDEAL-004: a KeyResolver over this Workspace's activated sources; staged ones by lookup."""
-        from sai.knowledge.independence import KeyResolver
-
-        sources = [src for bundle in self.knowledge.list_bundles(scope_id=self.workspace_id)
-                   for src in (getattr(bundle, "sources", None) or [])]
-        library = getattr(self, "library", None)
-        return KeyResolver(sources, find=library._find_source if library is not None else None)
+        return self._run_ledger.key_resolver()
 
     def staging_run_visible(self, run_id: str) -> bool:
-        """OQ-030 for K-003A staging runs: the owner is the manifest's requested
-        workspace destination; a pack destination or no manifest counts as unstamped."""
-        import json
-
-        from sai.knowledge.ingestion.pipeline import default_staging_root
-
-        if not run_id or run_id in (".", "..") or any(c in run_id for c in "/\\:"):
-            return False
-        owner = None
-        try:
-            manifest = json.loads((default_staging_root() / run_id / "manifest.json").read_text(encoding="utf-8"))
-            scope = manifest.get("requested_destination_scope") or {}
-            if scope.get("kind") == "workspace":
-                owner = scope.get("id")
-        except (OSError, ValueError, AttributeError):
-            pass
-        return self._owns(owner)
-
-    def _visible_recent_events(self) -> list[Any]:
-        visible: dict[str, bool] = {}
-        out = []
-        for event in self.events.recent(None):
-            if event.run_id not in visible:
-                visible[event.run_id] = self._run_visible(event.run_id)
-            if visible[event.run_id]:
-                out.append(event)
-        return out
+        return self._run_ledger.staging_run_visible(run_id)
 
     def _derive_core_status(self, run_id: Optional[str]) -> dict[str, Any]:
-        if run_id is None:
-            own = self._visible_recent_events()
-            if not own:
-                return {"sai_core": "IDLE", "state": "IDLE", "from_events": False}
-            run_id = own[-1].run_id
-        return self.events.derive_core_status(run_id=run_id)
+        return self._run_ledger._derive_core_status(run_id)
 
     def _visible_thread(self, thread_id: str):
-        thread = self.conversations.get_thread(thread_id)
-        if thread is None or thread.workspace_id != self.workspace_id:
-            return None
-        if thread.status == ThreadStatus.DELETED.value:
-            return None
-        return thread
-
-    def _sync_session_to_thread(self, thread_id: str, *, exclude_message_id: Optional[str] = None) -> None:
-        # RUNTIME-DURABILITY-001: a resumed turn rebuilds without its saved user message, which
-        # handle() adds back once.
-        if self.active_thread_id == thread_id and exclude_message_id is None:
-            return
-        session = self._sessions.get(thread_id)
-        if session is None:
-            session = ConversationSession(max_turns=self.session.max_turns)
-            self._sessions[thread_id] = session
-        session.clear()
-        recent = self.conversations.list_messages(
-            thread_id, workspace_id=self.workspace_id, limit=session.max_turns
-        )
-        for message in recent:
-            if message.id == exclude_message_id:
-                continue
-            role = "user" if message.role == MessageRole.USER.value else "assistant"
-            session.append(role, message.content, run_id=message.run_id)
-        self.session = session
-        self.active_thread_id = thread_id
+        return self._thread_service._visible_thread(thread_id)
 
     def chat(
         self,
@@ -1577,288 +445,25 @@ class SaiCore:
         client_turn_id: Optional[str] = None,
         attachment_records: Optional[list[Any]] = None,
     ) -> tuple[SaiResponse, dict[str, Any]]:
-        """Run one turn inside a persistent thread.
-
-        Without `thread_id` a new thread is started. With one, the thread is
-        reopened: its recent tail rebuilds the session, then the turn is
-        appended. Raises KeyError for an unknown or foreign-workspace thread
-        so the caller can 404 rather than silently starting a new one.
-
-        WORLD-001E.2: with `async_cognition` False, post-turn cognition runs inline. With
-        True, a CognitionJob is enqueued durably and the call returns at once;
-        response.metadata["cognition"] then carries {job_id, status} instead of
-        {growth, world, domain_formation}, and a CognitionWorker processes the queue.
-
-        RUNTIME-DURABILITY-001: with `client_turn_id`, every retry of the same
-        send converges on one logical turn (sai.runtime.turns): an answer
-        already saved is replayed with no model call and no new messages; a
-        saved user message without an answer is resumed, never re-appended; a
-        missing cognition job is enqueued once. A different payload under the
-        same key raises TurnConflict. Without a key: exactly the old behavior.
-        """
-        if thread_id and self._visible_thread(thread_id) is None:
-            raise KeyError(thread_id)
-        if not client_turn_id:
-            return self._run_turn(request, thread_id=thread_id, async_cognition=async_cognition,
-                                  attachment_records=attachment_records)
-        fp = turns.fingerprint(request)
-        with turns.turn_lock(self.workspace_id, client_turn_id):
-            user, assistant = turns.find_turn(self.conversations, self.workspace_id, client_turn_id, thread_id)
-            if user is None:
-                key = {"client_turn_id": client_turn_id, "turn_id": turns.new_turn_id(),
-                       "turn_fingerprint": fp, "turn_new_thread": not thread_id}
-                return self._run_turn(request, thread_id=thread_id, async_cognition=async_cognition,
-                                      attachment_records=attachment_records, key=key)
-            if user.metadata.get("turn_fingerprint") != fp:
-                raise turns.TurnConflict()
-            if self._visible_thread(user.thread_id) is None:
-                raise KeyError(user.thread_id)
-            if assistant is None:
-                return self._run_turn(request, thread_id=user.thread_id, async_cognition=async_cognition,
-                                      attachment_records=attachment_records, resume=user)
-            return self._replay_turn(user, assistant, async_cognition=async_cognition,
-                                     attachment_records=attachment_records)
-
-    def _run_turn(
-        self,
-        request: SaiRequest,
-        *,
-        thread_id: Optional[str],
-        async_cognition: bool,
-        attachment_records: Optional[list[Any]] = None,
-        key: Optional[dict[str, Any]] = None,
-        resume: Optional[Any] = None,
-    ) -> tuple[SaiResponse, dict[str, Any]]:
-        if thread_id:
-            thread = self._visible_thread(thread_id)
-            if thread is None:
-                raise KeyError(thread_id)
-        else:
-            thread = self.conversations.create_thread(
-                workspace_id=self.workspace_id, title=derive_title(request.input)
-            )
-
-        if resume is not None:
-            user = resume
-            key = {k: user.metadata.get(k) for k in ("client_turn_id", "turn_id")}
-            self._sync_session_to_thread(thread.id, exclude_message_id=user.id)
-        else:
-            self._sync_session_to_thread(thread.id)
-            attachments = (request.metadata or {}).get("attachments") or []
-            user = self.conversations.append_message(
-                thread_id=thread.id,
-                role=MessageRole.USER.value,
-                content=request.input,
-                workspace_id=self.workspace_id,
-                # RUNTIME-CHAT-003A: safe summaries only, no bytes, no paths.
-                metadata={**({"attachments": attachments} if attachments else {}), **(key or {})},
-            )
-        if attachment_records:
-            self.attachments.mark_referenced(attachment_records, thread.id)
-
-        # LIVING-004B: internal keys; the HTTP layer strips any client-supplied "_" key.
-        request.metadata["_thread_id"] = thread.id
-        if key:
-            request.metadata["_client_turn_id"] = key.get("client_turn_id")
-        response = self.handle(request)
-
-        # LIVING-004D: research findings never flow into Knowledge on their own.
-        # A research turn runs no post-turn growth; proposing is an explicit act.
-        research_turn = bool(response.metadata.get("research"))
-        async_post = async_cognition and response.status != "error" and not research_turn
-        try:
-            assistant = self.conversations.append_message(
-                thread_id=thread.id,
-                role=MessageRole.ASSISTANT.value,
-                content=response.text,
-                workspace_id=self.workspace_id,
-                run_id=response.run_id,
-                metadata={
-                    "status": response.status,
-                    "truncated": bool(response.metadata.get("truncated")),
-                    "citations": list(response.metadata.get("citations") or []),
-                    "candidates_used": list(response.metadata.get("candidates_used") or []),
-                    "excerpts_used": list(response.metadata.get("excerpts_used") or []),
-                    "skills_used": list(response.metadata.get("skills_used") or []),
-                    **_about_you_used(response.metadata.get("about_you_used")),
-                    **_portrait_used(response.metadata.get("portrait_used")),
-                    # RUNTIME-CHAT-002: the message keeps its read receipt after a reload.
-                    "read_sources": list(response.metadata.get("read_sources") or []),
-                    # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
-                    "attachment_reads": list(response.metadata.get("attachment_reads") or []),
-                    **_shown_retrieval(response.metadata.get("retrieval")),
-                    **{k: response.metadata[k] for k in _KEPT_WHEN_SET if response.metadata.get(k)},
-                    # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
-                    # needs to enqueue a missing job with the same inputs (never served).
-                    **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
-                    "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
-                    **(
-                        {
-                            "post_turn_basis": list(response.metadata.get("knowledge_basis") or []),
-                            "post_turn_provider": response.provider,
-                        }
-                        if key and async_post
-                        else {}
-                    ),
-                },
-            )
-        except PersistenceError as exc:
-            # TRACK-A A8: handle() already emitted core.run.completed, and another RuntimeEvent would
-            # break the integrity counts, so the integrity record is annotated instead.
-            self.events.integrity_store.annotate(response.run_id, transcript_persisted=False)
-            raise
-        # Audit H5: the answer is durable now, and nothing below may report the send as failed.
-        try:
-            thread = self.conversations.update_thread(thread.id)
-        except PersistenceError:
-            pass
-
-        job = None
-        enqueue_failed = False
-        if response.status != "error" and not research_turn:
-            if async_cognition:
-                try:
-                    job = self.cognition_jobs.enqueue(
-                        run_id=response.run_id,
-                        thread_id=thread.id,
-                        workspace_id=self.workspace_id,
-                        universe_id=universe_id_for_workspace(self.workspace_id),
-                        user_text=request.input,
-                        assistant_text=response.text,
-                        knowledge_basis=response.metadata.get("knowledge_basis") or [],
-                        provider=response.provider,
-                    )
-                    response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
-                except PersistenceError:
-                    enqueue_failed = True
-                    response.metadata["cognition"] = {"job_id": None, "status": "ENQUEUE_FAILED"}
-            else:
-                cognition = self.run_post_turn_cognition(
-                    thread_id=thread.id,
-                    run_id=response.run_id,
-                    user_text=request.input,
-                    assistant_text=response.text,
-                    knowledge_basis=response.metadata.get("knowledge_basis") or [],
-                    provider=response.provider,
-                )
-                response.metadata.update(cognition)
-
-        if key:
-            response.metadata["turn"] = turns.turn_view(user, assistant, job, replayed=False,
-                                                        enqueue_failed=enqueue_failed)
-        return response, thread.to_safe_dict()
-
-    def _replay_turn(
-        self, user: Any, assistant: Any, *, async_cognition: bool, attachment_records: Optional[list[Any]] = None
-    ) -> tuple[SaiResponse, dict[str, Any]]:
-        thread = self._visible_thread(user.thread_id)
-        if attachment_records:
-            self.attachments.mark_referenced(attachment_records, thread.id)
-        md = assistant.metadata
-        tracked = md.get("post_turn") == "async" and md.get("status") != "error"
-        job = None
-        reused = False
-        enqueue_failed = False
-        if tracked:
-            job = self.cognition_jobs.get_for_run(assistant.run_id, workspace_id=self.workspace_id)
-            reused = job is not None
-            if job is None and async_cognition:
-                try:
-                    job = self.cognition_jobs.enqueue(
-                        run_id=assistant.run_id,
-                        thread_id=thread.id,
-                        workspace_id=self.workspace_id,
-                        universe_id=universe_id_for_workspace(self.workspace_id),
-                        user_text=user.content,
-                        assistant_text=assistant.content,
-                        knowledge_basis=list(md.get("post_turn_basis") or []),
-                        provider=md.get("post_turn_provider"),
-                    )
-                except PersistenceError:
-                    enqueue_failed = True
-        metadata: dict[str, Any] = {
-            "truncated": bool(md.get("truncated")),
-            "citations": list(md.get("citations") or []),
-            "candidates_used": list(md.get("candidates_used") or []),
-            "excerpts_used": list(md.get("excerpts_used") or []),
-            "skills_used": list(md.get("skills_used") or []),
-            **_about_you_used(md.get("about_you_used")),
-            **_portrait_used(md.get("portrait_used")),
-            "read_sources": list(md.get("read_sources") or []),
-            "attachment_reads": list(md.get("attachment_reads") or []),
-            **_shown_retrieval(md.get("retrieval")),
-            **{k: md[k] for k in _KEPT_WHEN_SET if md.get(k)},
-            "turn": turns.turn_view(
-                user, assistant, job, replayed=True, job_reused=reused, enqueue_failed=enqueue_failed
-            ),
-        }
-        if tracked:
-            metadata["cognition"] = {"job_id": job.id if job else None,
-                                     "status": job.status if job else "ENQUEUE_FAILED"}
-        response = SaiResponse(run_id=assistant.run_id or "", text=assistant.content,
-                               status=str(md.get("status") or "ok"), metadata=metadata,
-                               degraded=md.get("status") in ("degraded", "error"))
-        return response, thread.to_safe_dict()
+        return self._thread_service.chat(
+            request,
+            thread_id=thread_id,
+            async_cognition=async_cognition,
+            client_turn_id=client_turn_id,
+            attachment_records=attachment_records,
+        )
 
     def turn_status(self, client_turn_id: str, thread_id: Optional[str] = None) -> Optional[dict[str, Any]]:
-        """Read-only: where one logical turn stands (None if unknown here)."""
-        if thread_id and self._visible_thread(thread_id) is None:
-            return None
-        user, assistant = turns.find_turn(self.conversations, self.workspace_id, client_turn_id, thread_id)
-        if user is None or self._visible_thread(user.thread_id) is None:
-            return None
-        job = None
-        if assistant is not None and assistant.run_id:
-            job = self.cognition_jobs.get_for_run(assistant.run_id, workspace_id=self.workspace_id)
-        return turns.turn_view(user, assistant, job, replayed=False)
+        return self._thread_service.turn_status(client_turn_id, thread_id)
 
     def _referenced_snapshots(self) -> set[tuple[str, str]]:
-        records = self.attachments.store.records
-        if self.attachments.store.persist and not (
-            getattr(self.growth.candidates, "_persist", True) and getattr(self.cognition_jobs, "_persist", True)
-        ):
-            raise RuntimeError("snapshot references cannot be judged from in-memory stores")
-        refs: list[tuple[Any, Any]] = []
-        # Jobs first: a job writes its Candidate before it finishes, so one that
-        # finishes between the two reads is still seen as a Candidate.
-        for job in self.cognition_jobs.list_recent(limit=1_000_000):
-            if job.status in (JOB_PENDING, JOB_RUNNING):
-                refs += [(b.get("attachment_id"), b.get("snapshot_version"))
-                         for b in job.knowledge_basis if b.get("attachment")]
-        for c in self.growth.candidates.list(limit=1_000_000):
-            for snap in [(c.provenance or {}).get("source_snapshot"), *((c.metadata or {}).get("source_snapshots") or [])]:
-                if snap:
-                    refs.append((snap.get("attachment_id"), snap.get("snapshot_version")))
-        out: set[tuple[str, str]] = set()
-        for attachment_id, version in refs:
-            rec = records.get(str(attachment_id or ""))
-            if rec is not None and version:
-                out.add((rec.sha256, str(version)))
-        return out
+        return self._turn_reading._referenced_snapshots()
 
     def _turn_growth(self, *, provider: Optional[str], **turn: Any) -> GrowthOutcome:
-        """GROWTH-PROVIDER-BIND-001: growth uses only the provider that answered. An unknown
-        provider, or a mock answer with prefer_mock off, skips growth and calls no provider."""
-        reason = self._unbound_turn(provider)
-        if reason:
-            return GrowthOutcome(ran=False, no_change_reason=reason)
-        with self.attachments.hold_snapshots(turn.get("knowledge_basis") or []):
-            return self.growth.from_conversation(provider=provider, **turn)
+        return self._post_turn._turn_growth(provider=provider, **turn)
 
     def _turn_world(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
-        """WORLD-ROUTE-PROVIDER-BIND-001: world routing runs after the answer, so it binds
-        to the provider that answered, with the same skips as `_turn_growth`."""
-        reason = self._unbound_turn(routed_input.provider)
-        if reason:
-            return WorldRouterOutcome(ran=False, no_change_reason=reason)
-        return self.world.route(routed_input)
-
-    def _unbound_turn(self, provider: Optional[str]) -> Optional[str]:
-        if not provider:
-            return "provider_unknown"
-        if provider in DEV_FALLBACK_PROVIDERS and not self.prefer_mock:
-            return "skipped_mock_answer"
-        return None
+        return self._post_turn._turn_world(routed_input)
 
     def run_post_turn_cognition(
         self,
@@ -1870,536 +475,102 @@ class SaiCore:
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
         provider: Optional[str] = None,
     ) -> dict[str, Any]:
-        """Post-turn cognition for one run, with its model calls logged under that run."""
-
-        def scoped() -> dict[str, Any]:
-            bind_call_scope(run_id=run_id, stage="post_turn")
-            return self._run_post_turn_cognition(
-                thread_id=thread_id, run_id=run_id, user_text=user_text, assistant_text=assistant_text,
-                knowledge_basis=knowledge_basis, provider=provider,
-            )
-
-        return contextvars.copy_context().run(scoped)
-
-    def _run_post_turn_cognition(
-        self,
-        *,
-        thread_id: str,
-        run_id: str,
-        user_text: str,
-        assistant_text: str,
-        knowledge_basis: Optional[list[dict[str, Any]]] = None,
-        provider: Optional[str] = None,
-    ) -> dict[str, Any]:
-        """Growth runs first: DomainFormationService.evaluate_turn pairs this turn's new domain
-        signals with this turn's new Knowledge. WORLD-001E.2: chat() and CognitionWorker
-        both call this. Each phase contains its own failures (LIVING-003, WORLD-001A)."""
-        result: dict[str, Any] = {}
-
-        # LIVING-003: the answer is already persisted, so a growth failure must never cost the reply.
-        outcome = self._turn_growth(
+        return self._post_turn.run_post_turn_cognition(
             thread_id=thread_id,
             run_id=run_id,
             user_text=user_text,
             assistant_text=assistant_text,
-            knowledge_basis=knowledge_basis or [],
+            knowledge_basis=knowledge_basis,
             provider=provider,
         )
-        result["growth"] = outcome.to_dict()
-        receipt = outcome.receipt()
-        if receipt is not None:
-            result["growth_receipt"] = receipt
-        if outcome.created:
-            self.note_job("grow", True, run_id, {"view": "city"})
-
-        # WORLD-001A: a routing failure must never cost the reply either.
-        world_outcome = self._turn_world(
-            WorldRouterInput(
-                workspace_id=self.workspace_id,
-                thread_id=thread_id,
-                run_id=run_id,
-                user_text=user_text,
-                assistant_text=assistant_text,
-                provider=provider,
-            )
-        )
-        result["world"] = world_outcome.to_dict()
-
-        # WORLD-001B/C: only this turn's new signals and Knowledge, never a history rescan.
-        formation_result = self.domain_formation.evaluate_turn(
-            world_outcome, run_id=run_id, knowledge_created=outcome.created
-        )
-        result["domain_formation"] = formation_result.to_dict()
-        try:  # ADR-074: shadow only; this method never raises
-            self.domain_formation.shadow_place(outcome.created, formation_result, run_id=run_id)
-        except Exception as exc:
-            logging.getLogger(__name__).warning("shadow placement failed (%s)", type(exc).__name__)
-
-        return result
 
     def list_threads(
         self, *, status: Optional[str] = None, limit: int = 50, include_empty: bool = False
     ) -> list[dict[str, Any]]:
-        """Threads with at least one message. `include_empty` is for diagnostics;
-        the UI never asks for it."""
-        wanted = limit or 0
-        fetch = max(wanted * 4, 20) if wanted else 0
-        seen = 0
-        while True:
-            threads = self.conversations.list_threads(
-                workspace_id=self.workspace_id, status=status, limit=fetch
-            )
-            out: list[dict[str, Any]] = []
-            for t in threads:
-                count = self.conversations.message_count(t.id)
-                if count == 0 and not include_empty:
-                    continue
-                out.append({**t.to_safe_dict(), "message_count": count})
-                if wanted and len(out) >= wanted:
-                    return out
-            if not wanted or len(threads) <= seen or len(threads) < fetch:
-                return out
-            seen = len(threads)
-            fetch *= 4
+        return self._thread_service.list_threads(status=status, limit=limit, include_empty=include_empty)
 
     def get_thread(self, thread_id: str, *, include_messages: bool = True) -> Optional[dict[str, Any]]:
-        thread = self._visible_thread(thread_id)
-        if thread is None:
-            return None
-        payload: dict[str, Any] = {
-            **thread.to_safe_dict(),
-            "message_count": self.conversations.message_count(thread_id),
-        }
-        if include_messages:
-            payload["messages"] = [
-                m.to_public_dict()
-                for m in self.conversations.list_messages(thread_id, workspace_id=self.workspace_id)
-            ]
-        return payload
+        return self._thread_service.get_thread(thread_id, include_messages=include_messages)
 
     def list_thread_messages(
         self, thread_id: str, *, limit: Optional[int] = None
     ) -> Optional[list[dict[str, Any]]]:
-        thread = self._visible_thread(thread_id)
-        if thread is None:
-            return None
-        return [
-            m.to_public_dict()
-            for m in self.conversations.list_messages(
-                thread_id, workspace_id=self.workspace_id, limit=limit
-            )
-        ]
+        return self._thread_service.list_thread_messages(thread_id, limit=limit)
 
     def open_thread(self, thread_id: str) -> Optional[dict[str, Any]]:
-        """Reopen a thread: rebuild the bounded session from its tail."""
-        thread = self._visible_thread(thread_id)
-        if thread is None:
-            return None
-        self.active_thread_id = None
-        self._sync_session_to_thread(thread_id)
-        return self.get_thread(thread_id)
+        return self._thread_service.open_thread(thread_id)
 
     def update_thread(
         self, thread_id: str, *, title: Optional[str] = None, status: Optional[str] = None
     ) -> dict[str, Any]:
-        if self._visible_thread(thread_id) is None:
-            raise KeyError(thread_id)
-        if title is not None:
-            title = " ".join(title.split())[:TITLE_MAX_CHARS]
-            if not title:
-                raise ValueError("title must not be empty")
-        updated = self.conversations.update_thread(
-            thread_id, title=title, status=status, touch=False
-        )
-        return updated.to_safe_dict()
+        return self._thread_service.update_thread(thread_id, title=title, status=status)
 
     def delete_thread(self, thread_id: str) -> dict[str, Any]:
-        """Tombstone a thread so nothing can reach it again.
-
-        The rows stay on disk (append-only store, and learned memory may still
-        cite this thread's run_ids), but every read path treats a DELETED
-        thread as absent. If it was the open thread, the bounded session is
-        cleared too. The model must not keep talking about a conversation the
-        user just deleted.
-        """
-        if self._visible_thread(thread_id) is None:
-            raise KeyError(thread_id)
-        # ADR-064: the highlights stay, marked SOURCE_DELETED; the anchor is kept for the record.
-        # Marked first: if that write fails the thread is not gone yet, so nothing points at a missing source.
-        self.excerpts.mark_source_deleted(thread_id, workspace_id=self.workspace_id)
-        updated = self.conversations.update_thread(
-            thread_id, status=ThreadStatus.DELETED.value, touch=False
-        )
-        if self.active_thread_id == thread_id:
-            self.session.clear()
-            self.active_thread_id = None
-        return updated.to_safe_dict()
+        return self._thread_service.delete_thread(thread_id)
 
     def excerpt_view(self, exc: Any, labels: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """The stored row plus read-time-only fields: the filed concept's label
-        and each linked highlight's short quote."""
-        labels = self.growth.known_concepts() if labels is None else labels
-        data = exc.to_dict()
-        data["filing"] = {**data["filing"], "label": labels.get(str(data["filing"].get("concept_ref")))}
-        for link in data["links"]:
-            other = self.excerpts.get_active(link["excerpt_id"], self.workspace_id)
-            link["quote"] = other.quote[:120] if other is not None else None
-        return data
-
-    def _excerpt_filing(self, concept_ref: Any, origin: Any = "USER") -> dict[str, Any]:
-        if concept_ref is None:
-            return excerpts_mod.filing_for(None)
-        if not isinstance(concept_ref, str) or concept_ref not in self.growth.known_concepts():
-            raise ExcerptError("unknown_concept")
-        if origin not in excerpts_mod.FILING_ORIGINS:
-            raise ExcerptError("invalid_filing_origin")
-        return excerpts_mod.filing_for(concept_ref, origin)
+        return self._excerpt_service.excerpt_view(exc, labels)
 
     def create_excerpt(self, data: dict[str, Any], *, via_capture: bool = False) -> Any:
-        """quote_origin, quote_hash, workspace and confirmation are derived
-        here, never taken from the client. The Sai UI anchors chat messages;
-        the paired extension anchors video and web captures (ADR-067)."""
-        quote = excerpts_mod.clean_quote(data.get("quote"))
-        note = excerpts_mod.clean_note(data.get("note"))
-        intent = excerpts_mod.clean_intent(data.get("intent"))
-        anchor = excerpts_mod.clean_anchor(data.get("anchor"), quote,
-                                           ("video", "web") if via_capture else ("chat",))
-        if anchor["kind"] != "chat":
-            origin = excerpts_mod.ANCHOR_ORIGIN[anchor["kind"]]
-        else:
-            if self._visible_thread(anchor["thread_id"]) is None:
-                raise ExcerptError("thread_not_found", 404)
-            message = next((m for m in self.conversations.list_messages(anchor["thread_id"],
-                                                                        workspace_id=self.workspace_id)
-                            if m.id == anchor["message_id"]), None)
-            if message is None:
-                raise ExcerptError("message_not_found", 404)
-            origin = excerpts_mod.QUOTE_ORIGIN_BY_ROLE.get(str(message.role).upper())
-            if origin is None:
-                raise ExcerptError("message_role_not_supported")
-            if not excerpts_mod.quote_in_message(quote, message.content):
-                raise ExcerptError("quote_not_in_message")
-        if via_capture:
-            filing, link_ids, basis = excerpts_mod.filing_for(None), [], "CAPTURE_TOKEN"
-        else:
-            link_ids = data.get("link_ids") or []
-            if not isinstance(link_ids, list) or not all(isinstance(i, str) for i in link_ids):
-                raise ExcerptError("invalid_link_ids")
-            filing = self._excerpt_filing(data.get("filing_ref"), data.get("filing_origin") or "USER")
-            basis = "ALLOWED_ORIGIN_LOCAL_SEAM"
-        excerpt = self.excerpts.create(
-            workspace_id=self.workspace_id, quote=quote, note=note, intent=intent, anchor=anchor,
-            quote_origin=origin, filing=filing, link_ids=link_ids[:20], actor_basis=basis,
-        )
-        self.note_event(excerpt.id, RuntimeEventType.HIGHLIGHT_SAVED)
-        return excerpt
+        return self._excerpt_service.create_excerpt(data, via_capture=via_capture)
 
     def update_excerpt(self, excerpt_id: str, data: dict[str, Any]) -> Any:
-        changes = {k: data[k] for k in ("note", "intent", "remove_link") if k in data}
-        if "filing_ref" in data:
-            changes["filing"] = self._excerpt_filing(data["filing_ref"])
-        return self.excerpts.update(excerpt_id, workspace_id=self.workspace_id,
-                                    expected_revision=data.get("expected_revision"), **changes)
+        return self._excerpt_service.update_excerpt(excerpt_id, data)
 
     def suggest_excerpt(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Deterministic token overlap; writes nothing."""
-        text = f"{excerpts_mod.clean_quote(data.get('quote'))} {excerpts_mod.clean_note(data.get('note'))}"
-        best = None
-        for cid, label in self.growth.known_concepts().items():
-            score = excerpts_mod.overlap(text, label)
-            if score >= excerpts_mod.MIN_SHARED_TOKENS and (best is None or score > best[0]):
-                best = (score, cid, label)
-        links = []
-        for exc in self.excerpts.list(workspace_id=self.workspace_id, limit=10_000):
-            score = excerpts_mod.overlap(text, f"{exc.quote} {exc.note}")
-            if score >= excerpts_mod.MIN_SHARED_TOKENS:
-                links.append((score, exc))
-        links.sort(key=lambda t: t[0], reverse=True)
-        return {
-            "filing": {"concept_ref": best[1], "label": best[2]} if best else None,
-            "links": [{"excerpt_id": e.id, "quote": e.quote[:120]} for _, e in links[: excerpts_mod.MAX_SUGGESTED_LINKS]],
-        }
-
-    def _daily_projects(self) -> list[Any]:
-        return [i for i in self.personal_context.list_by_category("PROJECT", workspace_id=self.workspace_id,
-                                                                  limit=10_000)
-                if i.origin == "DECLARED" or (i.lifecycle == "CONFIRMED" and not i.needs_reconfirmation)]
-
-    def _daily_source(self, kind: str, ref: str) -> Any:
-        if kind == "PROJECT":
-            succ = {i.supersedes: i.id for i in self.personal_context.list_by_category(
-                "PROJECT", workspace_id=self.workspace_id, active_only=False, limit=10**9) if i.supersedes}
-            seen = {ref}
-            while ref in succ and succ[ref] not in seen:
-                ref = succ[ref]
-                seen.add(ref)
-            return next((p for p in self._daily_projects() if p.id == ref), None)
-        return self.excerpts.get_active(ref, self.workspace_id)
+        return self._excerpt_service.suggest_excerpt(data)
 
     def daily_sources(self) -> dict[str, Any]:
-        """Sources a person may pick for a plan item; writes nothing."""
-        return {"sources": daily_mod.pickable_sources(
-            self._daily_projects(), self.excerpts.list(workspace_id=self.workspace_id, limit=daily_mod.MAX_SOURCES))}
+        return self._daily_service.daily_sources()
 
     def daily_view(self, day: str) -> dict[str, Any]:
-        daily_mod.parse_date(day)
-        plan, review = self.daily.get_plan(self.workspace_id, day), self.daily.get_review(self.workspace_id, day)
-        return {"plan": plan.to_dict() if plan else None, "review": review.to_dict() if review else None}
+        return self._daily_service.daily_view(day)
 
     def daily_draft(self, day: str) -> dict[str, Any]:
-        """Deterministic proposal; writes nothing."""
-        daily_mod.parse_date(day)
-        apply = [e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=10_000) if e.intent == "APPLY"]
-        items = daily_mod.draft_items(daily_mod.active_projects(self._daily_projects(), now=_utcnow()), apply)
-        return {"plan": {"items": items}} if items else {"plan": None, "reason": "NO_SOURCES"}
+        return self._daily_service.daily_draft(day)
 
     def save_daily_plan(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        daily_mod.parse_date(day)
-        status = data.get("status")
-        stored = self.daily.get_plan(self.workspace_id, day)
-        items = daily_mod.clean_plan_items(data.get("items") if "items" in data else [], status, self._daily_source,
-                                           stored.items if stored else ())
-        plan = self.daily.save_plan(self.workspace_id, day, items=items, status=status,
-                                    expected_revision=data.get("expected_revision"))
-        if plan.status == "CONFIRMED" and (stored is None or stored.status != "CONFIRMED"):
-            self.note_event(plan.id, RuntimeEventType.DAILY_PLAN_CONFIRMED)
-        return {"plan": plan.to_dict()}
+        return self._daily_service.save_daily_plan(day, data)
 
     def set_daily_item_done(self, day: str, item_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        daily_mod.parse_date(day)
-        plan = self.daily.set_item_done(self.workspace_id, day, item_id, done=data.get("done"),
-                                        expected_revision=data.get("expected_revision"))
-        return {"plan": plan.to_dict()}
+        return self._daily_service.set_daily_item_done(day, item_id, data)
 
     def record_review_outcome(self, review_id: str, learned: str) -> OutcomeRecord:
-        """ADR-065: a review's learned sentence as a REFLECTION Outcome. No run,
-        so no run ownership check and never run-based learning."""
-        return self.outcomes.append(OutcomeRecord(
-            run_id="", workspace_id=self.workspace_id, outcome_type=OutcomeType.REFLECTION.value,
-            result=learned, user_confirmed=True, origin=ORIGIN_DAILY_REVIEW, review_id=review_id))
+        return self._daily_service.record_review_outcome(review_id, learned)
 
     def save_daily_review(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        daily_mod.parse_date(day)
-        fields = daily_mod.clean_review(data)
-        review = self.daily.save_review(self.workspace_id, day, fields,
-                                        expected_revision=data.get("expected_revision"),
-                                        record_learned=lambda rid, text: self.record_review_outcome(rid, text).id)
-        if review.revision == 1:
-            self.note_event(review.id, RuntimeEventType.DAILY_REVIEW_SAVED)
-        try:
-            inferences, pending = self._recompute_daily_inferences(), False
-        except PersistenceError:
-            inferences, pending = [], True
-        return {"review": review.to_dict(), "inferences": inferences, "inferences_pending": pending}
-
-    def _recompute_daily_inferences(self) -> list[dict[str, Any]]:
-        ws, pc = self.workspace_id, self.personal_context
-        plans = {p.date: p for p in self.daily.list_plans(ws)}
-        out = []
-        for obs in daily_mod.observations(self.daily.list_reviews(ws), plans):
-            meta = {"inference_key": obs["inference_key"], "sources": obs["sources"], "counts": obs["counts"],
-                    "inferred_by": "daily_sync"}
-            with _INFERENCE_LOCK:
-                versions = pc.with_inference_key(ws, obs["inference_key"])
-                if not versions:
-                    item = pc.create(category="PROFILE", title=obs["title"], content=obs["content"], origin="INFERRED",
-                                     provenance="future_inference_proposal", workspace_id=ws, metadata=meta)
-                elif len(versions) == 1 and (versions[0].content, versions[0].metadata) == (obs["content"], meta):
-                    live = versions[0].status == "active" and versions[0].lifecycle != "REJECTED"
-                    item = versions[0] if live else None
-                elif len(versions) == 1:
-                    item = pc.refresh_candidate(versions[0].id, content=obs["content"], metadata=meta)
-                else:
-                    item = None
-            if item is not None:
-                out.append(item.to_safe_dict())
-        return out
+        return self._daily_service.save_daily_review(day, data)
 
     def activity_year(self, days: int, offset_minutes: int) -> list[dict[str, Any]]:
-        """Derived from stored timestamps; offset_minutes is local time minus UTC (Taipei = 480)."""
-        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-
-        today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
-        return daily_mod.activity(
-            today=today, days=days, offset_minutes=offset_minutes, plans=self.daily.list_plans(self.workspace_id),
-            reviews=self.daily.list_reviews(self.workspace_id),
-            capture_times=[e.created_at for e in self.excerpts.list(workspace_id=self.workspace_id, limit=100_000)])
+        return self._daily_service.activity_year(days, offset_minutes)
 
     def together(self, offset_minutes: int) -> dict[str, Any]:
-        """The local date of the earliest real record (conversation, source or personal context) and today's.
-
-        `since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
-        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-
-        from sai.knowledge.claims import _pc_chains
-
-        threads = self.list_threads(limit=1_000_000)
-        items = [chain[0].created_at for chain in _pc_chains(self.personal_context, self.workspace_id).values()
-                 if chain[-1].status == "active"]
-        stamps = [t["created_at"] for t in threads] + items + [self.library.earliest_shelved_at()]
-        days = [d for d in (daily_mod.local_date(str(s), offset_minutes) for s in stamps if s) if d]
-        today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
-        return {"since": min(days).isoformat() if days else None, "today": today.isoformat(),
-                "conversations": len(threads)}
+        return self._daily_service.together(offset_minutes)
 
     def daily_review_case(self, day: str) -> dict[str, Any]:
-        """N4: the person turns that day's review into one CASE. Idempotent per review revision."""
-        daily_mod.parse_date(day)
-        review = self.daily.get_review(self.workspace_id, day)
-        if review is None:
-            raise daily_mod.DailyError("review_not_found", 404)
-        if not (review.learned or review.blocked or review.done):
-            raise daily_mod.DailyError("review_has_no_content")
-        with _REVIEW_CASE_LOCK:
-            case = learning.review_case(self.memory, review)
-            if case is not None:
-                return {"case": case.to_safe_dict(), "created": False, "pattern_id": None}
-            made = learning.generate_case_from_review(review=review, memory=self.memory)
-        return {"case": made["case"].to_safe_dict(), "created": True, "pattern_id": made["pattern_id"]}
-
-    def _highlight_recalls(self, active: Any, offset_minutes: int = 0) -> tuple[dict[str, str], set[str]]:
-        """Recall history: {highlight id -> last LOCAL date (YYYY-MM-DD, `offset_minutes` =
-        local minus UTC) it was recalled}
-        and the ids used in a decision. Recalled = in an answer's excerpts_used (M6b) or
-        answered USED / NOT_USED in an evening review (DAILY-RECALL-001); used in a decision =
-        recalled in a run whose latest outcome is ACCEPTED, or answered USED."""
-        last: dict[str, str] = {}
-        decided: set[str] = set()
-
-        def seen(i: str, day: str) -> None:
-            last[i] = max(last.get(i, ""), day)
-
-        for m in self.conversations.all_messages(self.workspace_id):
-            if str(m.role).upper() != MessageRole.ASSISTANT.value:
-                continue
-            ids = {u.get("excerpt_id") for u in (m.metadata or {}).get("excerpts_used") or []
-                   if isinstance(u, dict)} & set(active)
-            if not ids:
-                continue
-            at = daily_mod.local_date(str(m.created_at), offset_minutes)
-            for i in ids:
-                seen(i, at.isoformat() if at else "")
-            latest = self.outcomes.get_latest_for_run(m.run_id, workspace_id=self.workspace_id) if m.run_id else None
-            if latest is not None and latest.outcome_type == "ACCEPTED":
-                decided |= ids
-        for r in self.daily.list_recalls(self.workspace_id):
-            if r["recall_id"] in active and r["answer"] in daily_mod.RECALLED_ANSWERS:
-                seen(r["recall_id"], r["date"])
-                if r["answer"] == "USED":
-                    decided.add(r["recall_id"])
-        return last, decided
-
-    def _recall_candidate(self, day: str, offset_minutes: int) -> Any:
-        highlights = self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)
-        last, _ = self._highlight_recalls({e.id for e in highlights}, offset_minutes)
-        plan = self.daily.get_plan(self.workspace_id, day)
-        items = plan.items if plan else []
-        refs = {i["source"].get("ref") for i in items if i["source"].get("kind") == "EXCERPT"}
-        projects = daily_mod.active_projects(self._daily_projects(), now=_utcnow(), limit=10_000)
-        texts = [i["text"] for i in items] + [f"{p.title} {p.content}" for p in projects]
-        return daily_mod.pick_recall(highlights, day=daily_mod.parse_date(day), last_recalled=last,
-                                     plan_refs=refs, link_texts=texts, offset_minutes=offset_minutes)
+        return self._daily_service.daily_review_case(day)
 
     @staticmethod
     def _tz_offset(value: Any) -> int:
-        if value is None:
-            return 0
-        if not (isinstance(value, int) and not isinstance(value, bool) and -840 <= value <= 840):
-            raise daily_mod.DailyError("invalid_tz_offset")
-        return value
+        return DailyService._tz_offset(value)
 
     def daily_recall(self, day: str, offset_minutes: Any = 0) -> dict[str, Any]:
-        """DAILY-RECALL-001: that day's one highlight to ask about, or null once the day was answered.
-        `day` and every date compared with it are the person's local dates."""
-        daily_mod.parse_date(day)
-        offset_minutes = self._tz_offset(offset_minutes)
-        if self.daily.get_recall(self.workspace_id, day) is not None:
-            return {"recall": None}
-        exc = self._recall_candidate(day, offset_minutes)
-        if exc is None:
-            return {"recall": None}
-        a = exc.anchor
-        if a.get("kind") == "web":
-            from urllib.parse import urlsplit
-
-            label = a.get("title") or urlsplit(str(a.get("url") or "")).hostname
-        elif a.get("kind") == "chat":
-            thread = self._visible_thread(str(a.get("thread_id")))
-            label = thread.title if thread is not None else None
-        else:
-            label = None
-        return {"recall": {"recall_id": exc.id, "quote": exc.quote, "note": exc.note, "created_at": exc.created_at,
-                           "source": {"kind": a.get("kind"), "label": label or None}}}
+        return self._daily_service.daily_recall(day, offset_minutes)
 
     def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        """DAILY-RECALL-001: USED / NOT_USED / NOT_NEEDED. NOT_NEEDED deletes the highlight first
-        (the existing tombstone; no archived state), so a failed delete records nothing and can be retried."""
-        daily_mod.parse_date(day)
-        offset_minutes = self._tz_offset(data.get("tz_offset_minutes"))
-        answer = data.get("answer")
-        if answer not in daily_mod.RECALL_ANSWERS:
-            raise daily_mod.DailyError("invalid_answer")
-        if self.daily.get_recall(self.workspace_id, day) is not None:
-            raise daily_mod.DailyError("recall_already_answered", 409)
-        exc = self._recall_candidate(day, offset_minutes)
-        if exc is None:
-            raise daily_mod.DailyError("no_recall", 404)
-        if data.get("recall_id") not in (None, exc.id):
-            raise daily_mod.DailyError("recall_changed", 409)
-        if answer == "NOT_NEEDED":
-            self.excerpts.delete(exc.id, workspace_id=self.workspace_id, expected_revision=exc.revision)
-        review = self.daily.save_recall(self.workspace_id, day, exc.id, answer)
-        return {"recall": {"recall_id": exc.id, "answer": answer}, "review": review.to_dict() if review else None}
-
-    def _confirmed_pattern(self, pattern_id: Any) -> Any:
-        rec = self.memory.get(pattern_id) if isinstance(pattern_id, str) else None
-        if rec is None or rec.kind != "PATTERN" or not self._owns(rec.workspace_id):
-            raise SkillError("pattern_not_found", 404)
-        if rec.status != learning.CONFIRMED_STATUS:
-            raise SkillError("pattern_not_confirmed", 409)
-        return rec
+        return self._daily_service.answer_daily_recall(day, data)
 
     def skill_draft(self, pattern_id: Any) -> dict[str, Any]:
-        """A SKILL.md draft from a CONFIRMED Pattern and its Cases; writes nothing, no model call."""
-        pattern = self._confirmed_pattern(pattern_id)
-        cases = [c for c in (self.memory.get(i) for i in (pattern.metadata or {}).get("evidence_case_ids") or [])
-                 if c is not None and c.kind == "CASE" and self._owns(c.workspace_id)]
-        return {"skill_md": skills_mod.draft_from_pattern(pattern, cases),
-                "source": {"kind": "GROWN", "pattern_id": pattern.id}}
+        return self._skill_service.skill_draft(pattern_id)
 
     def skill_import(self, data: dict[str, Any]) -> Any:
-        import base64
-        import binascii
-
-        raw = data.get("zip_base64")
-        if not isinstance(raw, str) or not raw:
-            raise SkillError("zip_base64_required")
-        if len(raw) > skills_mod.MAX_PACKAGE_BYTES * 4 // 3 + 8:
-            raise SkillError("package_too_large", 413)
-        try:
-            blob = base64.b64decode(raw, validate=True)
-        except (binascii.Error, ValueError):
-            raise SkillError("invalid_base64") from None
-        return self.skills.save(self.workspace_id, skills_mod.read_package(blob), {"kind": "INSTALLED"},
-                                replaces=data.get("replaces"))
+        return self._skill_service.skill_import(data)
 
     def skill_create(self, data: dict[str, Any]) -> Any:
-        source = data.get("source")
-        if not isinstance(source, dict) or source.get("kind") != "GROWN":
-            raise SkillError("invalid_source")
-        pattern = self._confirmed_pattern(source.get("pattern_id"))
-        text = data.get("skill_md")
-        if not isinstance(text, str):
-            raise SkillError("skill_md_must_be_text")
-        return self.skills.save(self.workspace_id, {"SKILL.md": text.encode("utf-8")},
-                                {"kind": "GROWN", "pattern_id": pattern.id}, replaces=data.get("replaces"))
+        return self._skill_service.skill_create(data)
 
     def skill_trial(self, skill_id: str) -> list[dict[str, Any]]:
-        sk = self.skills.get(skill_id, self.workspace_id)
-        return skills_mod.trial_cases(sk, self.memory.list_by_kind("CASE", workspace_id=self.workspace_id,
-                                                                    limit=100_000))
+        return self._skill_service.skill_trial(skill_id)
 
     def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
-        record = self.reviews.get(review_id)
-        return record.to_safe_dict() if record and record.workspace_id == self.workspace_id else None
-
+        return self._run_ledger.get_review(review_id)
