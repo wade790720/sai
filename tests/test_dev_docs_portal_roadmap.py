@@ -108,7 +108,7 @@ def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
 
 
 def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
-    assert 40 <= len(roadmap["nodes"]) <= 75
+    assert 40 <= len(roadmap["nodes"]) <= 80
     exempt = roadmap["exempt_keys"]
     for key in ("systems.pr5-chief-review", "systems.multimodal-acceptance", "systems.living-004-epic", "systems.docs-handbook", "universes.general"):
         assert exempt[key].strip(), key
@@ -177,15 +177,18 @@ def test_built_but_not_accepted_is_never_shipped(roadmap, state):
     assert "ROADMAP.yaml node 'saas-prep': fable_verified needs accepted_on and acceptance_note" in vd.validate_roadmap(roadmap, state)
 
 
-def test_every_node_serves_a_goal_and_says_why(roadmap, state):
-    """ROADMAP v3: goals exist, every node serves one and has a why; unfinished nodes name their problem."""
-    assert {g["id"] for g in roadmap["goals"]} == {"feed", "answer", "remember", "trust", "own", "see"}
+def test_every_node_serves_a_scenario_and_says_why(roadmap, state):
+    """Nodes are grouped by the handbook's S01-S08 plus base; every node names one and has a why; unfinished nodes name their problem."""
+    assert [s["id"] for s in roadmap["scenarios"]] == ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "base"]
+    assert "goals" not in roadmap and not any("serves" in n for n in roadmap["nodes"])
     assert vd.validate_roadmap(roadmap, state) == []
-    node(roadmap, "read-now")["serves"] = ["nope"]
+    node(roadmap, "read-now")["scenarios"] = ["nope"]
+    del node(roadmap, "providers")["scenarios"]
     del node(roadmap, "model-router")["why"]
     del node(roadmap, "knowledge-intake")["problem"]
     errors = vd.validate_roadmap(roadmap, state)
-    assert "ROADMAP.yaml node 'read-now': serves 'nope' is not a goal" in errors
+    assert "ROADMAP.yaml node 'read-now': scenario 'nope' is not in scenarios" in errors
+    assert "ROADMAP.yaml node 'providers': missing 'scenarios' (at least one)" in errors
     assert "ROADMAP.yaml node 'model-router': missing 'why'" in errors
     assert "ROADMAP.yaml node 'knowledge-intake': in_progress needs 'problem' (what it solves now)" in errors
 
@@ -215,3 +218,27 @@ def test_validate_docs_runs_the_roadmap_check(monkeypatch, tmp_path):
     monkeypatch.setattr(vd, "validate_roadmap", lambda r, s: calls.append((r, s)) or ["ROADMAP.yaml: injected"])
     assert vd.main() == 1
     assert calls and isinstance(calls[0][0], dict) and "systems" in calls[0][1]
+
+
+def test_node_items_have_a_text_a_known_state_a_sai_ticket_and_a_horizon(roadmap, state):
+    items = node(roadmap, "knowledge-retrieval")["items"]
+    items[0]["state"] = "d"
+    items[1]["ticket"] = "RETRIEVAL-HYBRID-001"
+    items[2]["version"] = "之後"
+    items[3] = {"state": "todo"}
+    errors = vd.validate_roadmap(roadmap, state)
+    assert "ROADMAP.yaml node 'knowledge-retrieval' item 1: state 'd' is not done, half or todo" in errors
+    assert "ROADMAP.yaml node 'knowledge-retrieval' item 2: ticket 'RETRIEVAL-HYBRID-001' is not SAI-<n>" in errors
+    assert "ROADMAP.yaml node 'knowledge-retrieval' item 3: version '之後' is not in horizons" in errors
+    assert "ROADMAP.yaml node 'knowledge-retrieval' item 4: needs text" in errors
+
+
+def test_a_node_repeating_a_scenario_or_an_item_text_fails(roadmap, state):
+    node(roadmap, "read-now")["scenarios"] = ["S01", "S01"]
+    items = node(roadmap, "knowledge-retrieval")["items"]
+    items[1]["text"] = items[0]["text"]
+    errors = vd.validate_roadmap(roadmap, state)
+    assert "ROADMAP.yaml node 'read-now': scenarios repeat an id" in errors
+    assert (
+        f"ROADMAP.yaml node 'knowledge-retrieval' item 2: text '{items[0]['text']}' repeats an earlier item" in errors
+    )

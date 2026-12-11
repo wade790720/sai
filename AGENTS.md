@@ -49,7 +49,7 @@ Read [`working-with-docs.md`](docs/handbook/reference/developer/working-with-doc
 6. **Closing a ticket has two levels.**
    - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
    - **Everything else** needs one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
-   - **Notion status follows the work.** Start: In Progress. Branch pushed: Review. On `main`: Done, append the report to the ticket; the architect runs `python docs/atlas/sync_progress.py`.
+   - **Notion status follows the work.** Start: In Progress. Pushed: Review. Landed: Done, report on ticket. Progress: ROADMAP node `items`, then `docs/atlas/sync_progress.py`, one commit.
 7. Writing follows `.claude/skills/unslop/SKILL.md`; core handbook pages carry no ADR or SPEC codes.
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/reference/tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
 9. **One ticket, one session**, to keep context small. Sessions can run at the same time; a ticket waits only for its `Depends On`. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket is on `main`, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.

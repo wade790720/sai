@@ -1,18 +1,23 @@
 {
   "id": "ADR-079",
-  "title": "ROADMAP is a map of capabilities with goals; shipped needs acceptance",
+  "title": "ROADMAP is a map of capabilities grouped by S01-S08; shipped needs acceptance",
   "status": "accepted",
   "date": "2026-10-26",
   "spec_version": "0.17",
   "area": "documentation",
   "context": "ROADMAP v1 listed batches of work, not capabilities, and work that was built but not accepted showed as shipped (ADR-078, 2026-10-25). The Owner then said the ROADMAP must not be a line: it must show what each capability serves, what it prepares, what is being solved now and every future item, and asked Fable to close the pending acceptances (「待驗收的幫我驗收完畢」). This ADR states the rules of ADR-078 and ADR-079 together.",
-  "decision": "(1) One ROADMAP node is one capability, in one of 7 layers (intake, reasoning, knowledge, self, growth, platform, surface), with the status shipped, in_progress, planned or future. (2) The ROADMAP carries goals (the Owner's six questions). Every node says which goals it serves and why. A node that is in_progress or planned also names the problem it solves. (3) Nodes point into CURRENT_STATE through state_key (one key or a list); one key belongs to one node. CURRENT_STATE keys that are not capabilities (work records, reviews, docs content, the v0.1 core) are listed as exempt with a one-line reason. (4) Acceptance. shipped needs one of three: acceptance by the Owner, a live check, or fable_verified (accepted by Fable on the Owner's explicit delegation, with tests and an isolated sandbox, recorded with its date and a note). Work that is built and engineering-verified but not accepted is in_progress with owner_pending. live_pending means the capability needs a real key or a real browser; it stays in_progress until the Owner runs it once. owner_pending and live_pending are never shipped. (5) validate_docs enforces this: every capability key that is not exempt is on a node; a shipped node never points at a partial, planned or unaccepted status; the fields of point (2) are present.",
-  "consequences": "Every new top-level CURRENT_STATE entry with a status needs a node or an exempt reason in the same change, or validate_docs fails. CURRENT_STATE stays the truth about what is built; the map is not proof of it. The dev-docs map draws goal columns by status rows.",
+  "decision": "(1) One ROADMAP node is one capability, in one of 7 layers (intake, reasoning, knowledge, self, growth, platform, surface), with the status shipped, in_progress, planned or future. (2) The ROADMAP carries scenarios: the handbook's S01-S08 plus base (foundations). Every node names the scenarios it serves and why. A node that is in_progress or planned also names the problem it solves. A node's items ({text, state done|half|todo, ticket SAI-<n>, version}) are the one list of progress; the Atlas shows them through docs/atlas/sync_progress.py and keeps none of its own. (3) Nodes point into CURRENT_STATE through state_key (one key or a list); one key belongs to one node. CURRENT_STATE keys that are not capabilities (work records, reviews, docs content, the v0.1 core) are listed as exempt with a one-line reason. (4) Acceptance. shipped needs one of three: acceptance by the Owner, a live check, or fable_verified (accepted by Fable on the Owner's explicit delegation, with tests and an isolated sandbox, recorded with its date and a note). Work that is built and engineering-verified but not accepted is in_progress with owner_pending. live_pending means the capability needs a real key or a real browser; it stays in_progress until the Owner runs it once. owner_pending and live_pending are never shipped. (5) validate_docs enforces this: every capability key that is not exempt is on a node; a shipped node never points at a partial, planned or unaccepted status; the fields of point (2) are present.",
+  "consequences": "Every new top-level CURRENT_STATE entry with a status needs a node or an exempt reason in the same change, or validate_docs fails. CURRENT_STATE stays the truth about what is built; the map is not proof of it. The dev-docs map draws scenario columns by status rows. An Atlas card that keeps its own items, or points at a node that does not exist, fails sync_progress.py.",
   "amended": [
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "absorbed ADR-078 (points 1, 2, 3 and 5; its point 4 was already replaced by this ADR). The title no longer carries a version number. No rule changed."
+    },
+    {
+      "on": "2026-12-11",
+      "by": "SAI-595 (Owner direction of 2026-12-11: progress has one source)",
+      "change": "point 2: the six goals and serves are replaced by the S01-S08 scenarios plus base and a node's scenarios; nodes gain items, which replace the Atlas cards' own items (g). Title and consequences follow."
     }
   ]
 }

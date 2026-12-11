@@ -4,15 +4,18 @@ import { MarkerType, Position, type Edge, type Node } from '@xyflow/react'
 export type RoadmapStatus = 'shipped' | 'in_progress' | 'planned' | 'future'
 export type RoadmapAcceptance = 'owner_pending' | 'fable_verified' | 'live_pending'
 export interface RoadmapLayer { id: string; title: string; summary?: string }
-/** What the Owner is trying to get. Every node serves at least one goal; the map is laid out by goal. */
-export interface RoadmapGoal { id: string; title: string; question: string; summary?: string }
+/** The handbook's S01-S08 plus base. Every node serves at least one; the map is laid out by scenario. */
+export interface RoadmapScenario { id: string; title: string; summary?: string }
+/** One piece of work inside a node; the Atlas shows it on the cards that point at the node. */
+export interface RoadmapItem { text: string; state: 'done' | 'half' | 'todo'; ticket?: string; version?: string }
 export interface RoadmapNode {
   id: string
   title: string
   layer: string
   status: RoadmapStatus
-  /** Goals this capability serves; the first one is where the map places it. */
-  serves?: string[]
+  /** Scenarios this capability serves; the first one is where the map places it. */
+  scenarios?: string[]
+  items?: RoadmapItem[]
   /** Why it exists, one line. */
   why?: string
   /** While unfinished: the problem it is solving right now. */
@@ -34,7 +37,7 @@ export interface RoadmapNode {
 }
 /** One version of the plan: what it proves, and the criterion that says it is done. */
 export interface RoadmapHorizon { id: string; title: string; proves?: string; criterion?: string }
-export interface RoadmapV2 { layers: RoadmapLayer[]; nodes: RoadmapNode[]; goals?: RoadmapGoal[]; horizons?: RoadmapHorizon[] }
+export interface RoadmapV2 { layers: RoadmapLayer[]; nodes: RoadmapNode[]; scenarios?: RoadmapScenario[]; horizons?: RoadmapHorizon[] }
 
 /** The three toggles: only shipped (how Sai works today), everything, only the future. */
 export type RoadmapFilter = 'shipped' | 'all' | 'future'
@@ -43,7 +46,7 @@ export const NODE_W = 188
 export const NODE_H = 38
 const GAP = 10
 const PAD = 14
-const GOAL_HEAD_H = 64
+const SCENARIO_HEAD_H = 64
 const BAND_LABEL_W = 70
 const BAND_GAP = 18
 const COL_GAP = 26
@@ -52,12 +55,12 @@ export const BANDS: RoadmapStatus[] = ['shipped', 'in_progress', 'planned', 'fut
 
 export const isRoadmapV2 = (value: unknown): value is RoadmapV2 =>
   !!value && Array.isArray((value as RoadmapV2).layers) && Array.isArray((value as RoadmapV2).nodes)
-export const hasGoals = (map: RoadmapV2): map is RoadmapV2 & { goals: RoadmapGoal[] } => Array.isArray(map.goals) && map.goals.length > 0
+export const hasScenarios = (map: RoadmapV2): map is RoadmapV2 & { scenarios: RoadmapScenario[] } => Array.isArray(map.scenarios) && map.scenarios.length > 0
 
 export const visibleIn = (filter: RoadmapFilter, status: RoadmapStatus) =>
   filter === 'all' || (filter === 'shipped' ? status === 'shipped' : status === 'future')
 
-export const primaryGoal = (n: RoadmapNode) => n.serves?.[0] ?? ''
+export const primaryScenario = (n: RoadmapNode) => n.scenarios?.[0] ?? ''
 
 /** Transitive depends_on (what it is built on) and the reverse (what it enables). */
 export function chainOf(map: RoadmapV2, id: string): { up: Set<string>; down: Set<string> } {
@@ -72,15 +75,15 @@ export function chainOf(map: RoadmapV2, id: string): { up: Set<string>; down: Se
 }
 
 /**
- * Goal-first layout, plain arithmetic (no layout dependency): one column per goal, four status bands
+ * Scenario-first layout, plain arithmetic (no layout dependency): one column per scenario, four status bands
  * top to bottom (shipped → in progress → planned → future), bands aligned across columns so a row reads
  * as one status everywhere. depends_on edges run from the foundation downward. With `focus`, the chain of
  * that node (what it builds on, what it enables) is lit and everything else dims. Read-only.
  */
 export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: string | null = null, horizon: string | null = null): { nodes: Node[]; edges: Edge[] } {
-  const goals = hasGoals(map) ? map.goals : [{ id: '', title: '', question: '' }]
-  const members = (g: string, s: RoadmapStatus) => map.nodes.filter((n) => primaryGoal(n) === g && n.status === s && visibleIn(filter, n.status))
-  const rowsFor = (s: RoadmapStatus) => Math.max(1, ...goals.map((g) => Math.ceil(members(g.id, s).length / ACROSS)))
+  const scenarios = hasScenarios(map) ? map.scenarios : [{ id: '', title: '' }]
+  const members = (g: string, s: RoadmapStatus) => map.nodes.filter((n) => primaryScenario(n) === g && n.status === s && visibleIn(filter, n.status))
+  const rowsFor = (s: RoadmapStatus) => Math.max(1, ...scenarios.map((g) => Math.ceil(members(g.id, s).length / ACROSS)))
   const bands = BANDS.filter((s) => visibleIn(filter, s))
   const bandH = Object.fromEntries(bands.map((s) => [s, PAD + rowsFor(s) * NODE_H + (rowsFor(s) - 1) * GAP + PAD])) as Record<RoadmapStatus, number>
   const colW = PAD * 2 + ACROSS * NODE_W + (ACROSS - 1) * GAP
@@ -91,7 +94,7 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
   const nodes: Node[] = []
   const shown = new Set<string>()
 
-  let y = GOAL_HEAD_H + BAND_GAP
+  let y = SCENARIO_HEAD_H + BAND_GAP
   const bandY: Record<string, number> = {}
   for (const s of bands) {
     bandY[s] = y
@@ -100,10 +103,10 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
   }
   const totalH = y - BAND_GAP
 
-  goals.forEach((g, gi) => {
+  scenarios.forEach((g, gi) => {
     const x = BAND_LABEL_W + COL_GAP + gi * (colW + COL_GAP)
     const focusNode = focus ? map.nodes.find((n) => n.id === focus) : undefined
-    nodes.push({ id: `goal:${g.id}`, type: 'goal', position: { x, y: 0 }, data: { title: g.title, question: g.question, focus: !!focusNode?.serves?.includes(g.id) }, width: colW, height: totalH, style: { width: colW, height: totalH }, className: 'rm-goal', selectable: false, draggable: false, zIndex: -2 })
+    nodes.push({ id: `scenario:${g.id}`, type: 'scenario', position: { x, y: 0 }, data: { id: g.id, title: g.title, summary: g.summary ?? '', focus: !!focusNode?.scenarios?.includes(g.id) }, width: colW, height: totalH, style: { width: colW, height: totalH }, className: 'rm-scenario', selectable: false, draggable: false, zIndex: -2 })
     for (const s of bands) {
       members(g.id, s).forEach((n, i) => {
         shown.add(n.id)
@@ -114,7 +117,7 @@ export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: st
           id: n.id,
           type: 'cap',
           position: { x: x + PAD + (i % ACROSS) * (NODE_W + GAP), y: bandY[s] + PAD + Math.floor(i / ACROSS) * (NODE_H + GAP) },
-          data: { label: n.title, status: n.status, acceptance: n.acceptance, maturity: n.maturity, also: (n.serves ?? []).slice(1).length },
+          data: { label: n.title, status: n.status, acceptance: n.acceptance, maturity: n.maturity, also: (n.scenarios ?? []).slice(1).length },
           className: `rm-node is-${n.status}${n.acceptance === 'owner_pending' || n.acceptance === 'live_pending' ? ' is-pending' : ''}${n.acceptance === 'fable_verified' ? ' is-verified' : ''}${n.maturity ? ' is-prototype' : ''}${role}`,
           width: NODE_W,
           height: NODE_H,

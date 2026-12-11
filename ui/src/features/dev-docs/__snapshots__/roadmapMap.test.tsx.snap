@@ -1,21 +1,21 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`roadmap map (ROADMAP v3: goals × progress) > lays goals as columns and statuses as rows, shipped at the top and future at the bottom 1`] = `
+exports[`roadmap map (ROADMAP: scenarios × progress) > lays scenarios as columns and statuses as rows, shipped at the top and future at the bottom 1`] = `
 [
   "BAND band:shipped             rm-band is-shipped                       0,82",
   "BAND band:in_progress         rm-band is-in_progress                   0,214",
   "BAND band:planned             rm-band is-planned                       0,394",
   "BAND band:future              rm-band is-future                        0,478",
-  "GOAL goal:feed                rm-goal                                  96,0",
+  "SCENARIO scenario:S05             rm-scenario                              96,0",
   "CAP  read-now                 rm-node is-shipped                       110,96",
   "CAP  semantic-extraction      rm-node is-planned                       110,408",
-  "GOAL goal:answer              rm-goal                                  338,0",
+  "SCENARIO scenario:S01             rm-scenario                              338,0",
   "CAP  model-router             rm-node is-shipped                       352,96",
   "CAP  knowledge-retrieval      rm-node is-shipped                       352,144",
   "CAP  providers                rm-node is-in_progress is-prototype      352,228",
   "CAP  model-chain              rm-node is-in_progress is-pending        352,276",
   "CAP  answer-then-relate       rm-node is-in_progress is-pending        352,324",
-  "GOAL goal:see                 rm-goal                                  580,0",
+  "SCENARIO scenario:base            rm-scenario                              580,0",
   "CAP  self-document            rm-node is-shipped is-verified           594,96",
   "CAP  dev-docs-portal          rm-node is-in_progress is-pending        594,228",
   "CAP  companion                rm-node is-future                        594,492",
@@ -29,15 +29,15 @@ exports[`roadmap map (ROADMAP v3: goals × progress) > lays goals as columns and
 ]
 `;
 
-exports[`roadmap map (ROADMAP v3: goals × progress) > only shipped shows how Sai works today; only future shows what has no ticket yet 1`] = `
+exports[`roadmap map (ROADMAP: scenarios × progress) > only shipped shows how Sai works today; only future shows what has no ticket yet 1`] = `
 [
   "BAND band:shipped             rm-band is-shipped                       0,82",
-  "GOAL goal:feed                rm-goal                                  96,0",
+  "SCENARIO scenario:S05             rm-scenario                              96,0",
   "CAP  read-now                 rm-node is-shipped                       110,96",
-  "GOAL goal:answer              rm-goal                                  338,0",
+  "SCENARIO scenario:S01             rm-scenario                              338,0",
   "CAP  model-router             rm-node is-shipped                       352,96",
   "CAP  knowledge-retrieval      rm-node is-shipped                       352,144",
-  "GOAL goal:see                 rm-goal                                  580,0",
+  "SCENARIO scenario:base            rm-scenario                              580,0",
   "CAP  self-document            rm-node is-shipped is-verified           594,96",
 ]
 `;

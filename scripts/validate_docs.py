@@ -95,6 +95,8 @@ def validate_handbook() -> list[str]:
 ROADMAP_STATUSES = {"shipped", "in_progress", "planned", "future"}
 ROADMAP_ACCEPTANCE = {"owner_pending", "fable_verified", "live_pending"}
 ROADMAP_MATURITY = {"prototype"}
+ROADMAP_SCENARIOS = ("S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "base")
+ROADMAP_ITEM_STATES = {"done", "half", "todo"}
 OWNER_PENDING = re.compile(r"owner acceptance[^;]*pending")
 
 
@@ -121,6 +123,33 @@ def state_status(state: dict, key: str) -> str | None:
     return None
 
 
+def _roadmap_item_errors(nid: str, items: object, horizon_ids: list[str]) -> list[str]:
+    """A node's items: {text, state, ticket?, version?}; the Atlas shows them on every card that points at the node."""
+    if items is None:
+        return []
+    if not isinstance(items, list):
+        return [f"ROADMAP.yaml node '{nid}': items must be a list"]
+    errors = []
+    texts: set[str] = set()
+    for i, item in enumerate(items, 1):
+        where = f"ROADMAP.yaml node '{nid}' item {i}"
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip():
+            errors.append(f"{where}: needs text")
+            continue
+        if item["text"] in texts:
+            errors.append(f"{where}: text '{item['text']}' repeats an earlier item")
+        texts.add(item["text"])
+        if item.get("state") not in ROADMAP_ITEM_STATES:
+            errors.append(f"{where}: state '{item.get('state')}' is not done, half or todo")
+        if "ticket" in item and not re.fullmatch(r"SAI-\d+", str(item["ticket"])):
+            errors.append(f"{where}: ticket '{item['ticket']}' is not SAI-<n>")
+        if "version" in item and str(item["version"]) not in horizon_ids:
+            errors.append(f"{where}: version '{item['version']}' is not in horizons")
+        if set(item) - {"text", "state", "ticket", "version"}:
+            errors.append(f"{where}: unknown keys {sorted(set(item) - {'text', 'state', 'ticket', 'version'})}")
+    return errors
+
+
 def validate_roadmap(roadmap: object, state: object) -> list[str]:
     """ROADMAP v2: a layered capability map whose nodes point into CURRENT_STATE."""
     if not isinstance(roadmap, dict):
@@ -136,21 +165,21 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
     layer_ids = [str(layer.get("id")) for layer in layers if isinstance(layer, dict) and layer.get("id")]
     if len(layer_ids) != len(set(layer_ids)):
         errors.append("ROADMAP.yaml: duplicate layer ids")
-    goals = roadmap.get("goals")
-    if not isinstance(goals, list) or not goals:
-        errors.append("ROADMAP.yaml: missing goals (ROADMAP v3)")
-        goals = []
-    goal_ids: list[str] = []
-    for goal in goals:
-        if not isinstance(goal, dict) or not goal.get("id"):
-            errors.append("ROADMAP.yaml: goal missing id")
+    scenarios = roadmap.get("scenarios")
+    if not isinstance(scenarios, list) or not scenarios:
+        errors.append("ROADMAP.yaml: missing scenarios (S01-S08 and base)")
+        scenarios = []
+    scenario_ids: list[str] = []
+    for sc in scenarios:
+        if not isinstance(sc, dict) or not sc.get("id"):
+            errors.append("ROADMAP.yaml: scenario missing id")
             continue
-        goal_ids.append(str(goal["id"]))
-        for key in ("title", "question"):
-            if not isinstance(goal.get(key), str) or not goal[key].strip():
-                errors.append(f"ROADMAP.yaml goal '{goal['id']}': missing '{key}'")
-    if len(goal_ids) != len(set(goal_ids)):
-        errors.append("ROADMAP.yaml: duplicate goal ids")
+        scenario_ids.append(str(sc["id"]))
+        for key in ("title", "summary"):
+            if not isinstance(sc.get(key), str) or not sc[key].strip():
+                errors.append(f"ROADMAP.yaml scenario '{sc['id']}': missing '{key}'")
+    if sorted(scenario_ids) != sorted(ROADMAP_SCENARIOS):
+        errors.append(f"ROADMAP.yaml: scenarios must be {', '.join(ROADMAP_SCENARIOS)}")
     horizons = roadmap.get("horizons")
     horizon_ids: list[str] = []
     if isinstance(horizons, list) and horizons:
@@ -199,18 +228,24 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
             hz = node.get("horizon")
             if hz not in horizon_ids:
                 errors.append(f"ROADMAP.yaml node '{nid}': horizon '{hz}' is not in horizons")
-        serves = node.get("serves")
-        if goal_ids:
-            if not isinstance(serves, list) or not serves:
-                errors.append(f"ROADMAP.yaml node '{nid}': missing 'serves' (at least one goal)")
-            else:
-                for g in serves:
-                    if g not in goal_ids:
-                        errors.append(f"ROADMAP.yaml node '{nid}': serves '{g}' is not a goal")
-            if not isinstance(node.get("why"), str) or not node["why"].strip():
-                errors.append(f"ROADMAP.yaml node '{nid}': missing 'why'")
-            if status in ("in_progress", "planned") and not (isinstance(node.get("problem"), str) and node["problem"].strip()):
-                errors.append(f"ROADMAP.yaml node '{nid}': {status} needs 'problem' (what it solves now)")
+        node_scenarios = node.get("scenarios")
+        if not isinstance(node_scenarios, list) or not node_scenarios:
+            errors.append(f"ROADMAP.yaml node '{nid}': missing 'scenarios' (at least one)")
+        else:
+            errors.extend(
+                f"ROADMAP.yaml node '{nid}': scenario '{s}' is not in scenarios"
+                for s in node_scenarios
+                if s not in scenario_ids
+            )
+            if len(set(node_scenarios)) != len(node_scenarios):
+                errors.append(f"ROADMAP.yaml node '{nid}': scenarios repeat an id")
+        if not isinstance(node.get("why"), str) or not node["why"].strip():
+            errors.append(f"ROADMAP.yaml node '{nid}': missing 'why'")
+        if status in ("in_progress", "planned") and not (
+            isinstance(node.get("problem"), str) and node["problem"].strip()
+        ):
+            errors.append(f"ROADMAP.yaml node '{nid}': {status} needs 'problem' (what it solves now)")
+        errors.extend(_roadmap_item_errors(nid, node.get("items"), horizon_ids))
         maturity = node.get("maturity")
         if maturity is not None and maturity not in ROADMAP_MATURITY:
             errors.append(f"ROADMAP.yaml node '{nid}': unknown maturity '{maturity}'")

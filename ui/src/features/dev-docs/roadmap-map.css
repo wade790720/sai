@@ -15,11 +15,11 @@
 .rm-horizon__proves { margin: 0; font-size: var(--sai-fs-12-5); line-height: 1.5; color: var(--sai-text-2); }
 .rm-lead { margin: 0; max-width: 78ch; font-size: var(--sai-fs-13); line-height: 1.5; color: var(--sai-text-2); }
 
-.rm .react-flow__node.rm-goal { padding: 0; border: 1px solid rgb(var(--sai-white-rgb) / 0.09); border-radius: var(--sai-radius-14); background: rgb(var(--sai-white-rgb) / 0.025); box-shadow: none; cursor: default; }
-.rm-goal__head { display: flex; flex-direction: column; gap: var(--sai-space-3); padding: var(--sai-space-10) var(--sai-space-14); text-align: left; }
-.rm-goal__head strong { font-size: var(--sai-fs-13); font-weight: 600; color: var(--sai-text); }
-.rm-goal__head span { font-size: var(--sai-fs-11); line-height: 1.35; color: var(--sai-text-3); white-space: normal; }
-.rm-goal__head.is-focus { background: rgb(var(--sai-white-rgb) / 0.05); border-radius: var(--sai-radius-14) var(--sai-radius-14) 0 0; }
+.rm .react-flow__node.rm-scenario { padding: 0; border: 1px solid rgb(var(--sai-white-rgb) / 0.09); border-radius: var(--sai-radius-14); background: rgb(var(--sai-white-rgb) / 0.025); box-shadow: none; cursor: default; }
+.rm-scenario__head { display: flex; flex-direction: column; gap: var(--sai-space-3); padding: var(--sai-space-10) var(--sai-space-14); text-align: left; }
+.rm-scenario__head strong { font-size: var(--sai-fs-13); font-weight: 600; color: var(--sai-text); }
+.rm-scenario__head span { font-size: var(--sai-fs-11); line-height: 1.35; color: var(--sai-text-3); white-space: normal; }
+.rm-scenario__head.is-focus { background: rgb(var(--sai-white-rgb) / 0.05); border-radius: var(--sai-radius-14) var(--sai-radius-14) 0 0; }
 .rm .react-flow__node.rm-band { display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: default; }
 .rm-band__label { writing-mode: vertical-rl; font: 500 var(--sai-fs-11) var(--sai-mono); letter-spacing: 0.18em; color: var(--c); }
 
@@ -33,10 +33,10 @@
 .rm-now { padding: var(--sai-space-12) var(--sai-space-16); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-12); background: var(--sai-panel); }
 .rm-now h2 { margin: 0 0 var(--sai-space-8); font-size: var(--sai-fs-14); font-weight: 500; }
 .rm-now__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sai-space-10) var(--sai-space-18); }
-.rm-now__goal h3 { margin: 0 0 var(--sai-space-4); font-size: var(--sai-fs-12); font-weight: 500; color: var(--sai-text-3); }
-.rm-now__goal ul { display: flex; flex-direction: column; gap: var(--sai-space-5); margin: 0; padding: 0; list-style: none; }
-.rm-now__goal li { font-size: var(--sai-fs-12-5); line-height: 1.4; }
-.rm-now__goal li span { display: block; color: var(--sai-text-2); }
+.rm-now__scenario h3 { margin: 0 0 var(--sai-space-4); font-size: var(--sai-fs-12); font-weight: 500; color: var(--sai-text-3); }
+.rm-now__scenario ul { display: flex; flex-direction: column; gap: var(--sai-space-5); margin: 0; padding: 0; list-style: none; }
+.rm-now__scenario li { font-size: var(--sai-fs-12-5); line-height: 1.4; }
+.rm-now__scenario li span { display: block; color: var(--sai-text-2); }
 
 .rm .react-flow__node.rm-node {
   display: flex; align-items: center; box-sizing: border-box; padding: 0 var(--sai-space-10) 0 var(--sai-space-22);
@@ -71,7 +71,7 @@ a.rm-ticket { color: #b9b0ff; }
 .rm-why { margin: var(--sai-space-10) 0 0; line-height: 1.55; }
 .rm-problem { margin: var(--sai-space-10) 0 0; padding: var(--sai-space-8) var(--sai-space-10); border-radius: var(--sai-radius-8); background: rgba(110, 168, 255, 0.08); line-height: 1.5; }
 .rm-problem strong { display: block; margin-bottom: var(--sai-space-2); font-size: var(--sai-fs-11); font-weight: 500; color: var(--rm-progress); }
-.rm-serve { display: inline-block; margin: 0 var(--sai-space-6) var(--sai-space-4) 0; padding: 0 var(--sai-space-7); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-12); line-height: 18px; }
+.rm-scenario-tag { display: inline-block; margin: 0 var(--sai-space-6) var(--sai-space-4) 0; padding: 0 var(--sai-space-7); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-12); line-height: 18px; }
 .rm-note { display: block; margin-top: var(--sai-space-2); color: var(--sai-text-2); }
 .rm-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sai-space-6) var(--sai-space-12); margin: var(--sai-space-14) 0 0; }
 .rm-panel dt { color: var(--sai-text-3); }

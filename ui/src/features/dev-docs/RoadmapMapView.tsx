@@ -7,7 +7,7 @@ import { atlasSystems } from '../docs/atlasData'
 import { atlasCapabilityHref } from '../docs/atlasModel'
 import { useDocsHref } from '../docs/docsLinks'
 import type { DocsBundle } from '../docs/types'
-import { buildRoadmapMap, hasGoals, isRoadmapV2, primaryGoal, type RoadmapFilter, type RoadmapNode, type RoadmapV2 } from './roadmapMap'
+import { buildRoadmapMap, hasScenarios, isRoadmapV2, primaryScenario, type RoadmapFilter, type RoadmapNode, type RoadmapV2 } from './roadmapMap'
 import { SourceActions } from './SourceActions'
 import './devDocsLocales'
 import './roadmap-map.css'
@@ -17,11 +17,11 @@ const FILTERS: RoadmapFilter[] = ['shipped', 'all', 'future']
 const STATUSES = ['shipped', 'in_progress', 'planned', 'future'] as const
 const isPending = (n: { acceptance?: unknown }) => n.acceptance === 'owner_pending' || n.acceptance === 'live_pending'
 
-function GoalNode({ data }: NodeProps) {
+function ScenarioNode({ data }: NodeProps) {
   return (
-    <div className={`rm-goal__head${data.focus ? ' is-focus' : ''}`}>
+    <div className={`rm-scenario__head${data.focus ? ' is-focus' : ''}`} title={String(data.summary)}>
       <strong>{String(data.title)}</strong>
-      <span>{String(data.question)}</span>
+      <span>{data.id === 'base' ? '' : String(data.id)}</span>
     </div>
   )
 }
@@ -42,7 +42,7 @@ function CapNode({ data, targetPosition = Position.Top, sourcePosition = Positio
     </>
   )
 }
-const nodeTypes = { goal: GoalNode, band: BandNode, cap: CapNode }
+const nodeTypes = { scenario: ScenarioNode, band: BandNode, cap: CapNode }
 
 function Ticket({ ticket }: { ticket: NonNullable<RoadmapNode['tickets']>[number] }) {
   if (typeof ticket === 'string') return <span className="rm-ticket">{ticket}</span>
@@ -70,7 +70,7 @@ export function RoadmapMap({ roadmap, lines, size, focusId }: { roadmap: Roadmap
   const horizons = roadmap.horizons ?? []
   const { nodes, edges } = useMemo(() => buildRoadmapMap(roadmap, filter, selected, horizon), [roadmap, filter, selected, horizon])
   const byId = useMemo(() => new Map(roadmap.nodes.map((n) => [n.id, n])), [roadmap])
-  const goals = useMemo(() => new Map((hasGoals(roadmap) ? roadmap.goals : []).map((g) => [g.id, g])), [roadmap])
+  const scenarios = useMemo(() => new Map((hasScenarios(roadmap) ? roadmap.scenarios : []).map((g) => [g.id, g])), [roadmap])
   const horizonTitle = (id?: string) => horizons.find((h) => h.id === id)?.title ?? id ?? '—'
   const node = selected ? byId.get(selected) : undefined
   const counts = useMemo(() => roadmap.nodes.reduce<Record<string, number>>((acc, n) => ({
@@ -131,7 +131,7 @@ export function RoadmapMap({ roadmap, lines, size, focusId }: { roadmap: Roadmap
             <Controls showInteractive={false} />
           </ReactFlow>
         </div>
-        {node && <NodePanel node={node} line={lines.find((l) => l.title === node.id)?.line} byId={byId} goalTitle={(id) => goals.get(id)?.title ?? id} horizonTitle={horizonTitle} onSelect={setSelected} />}
+        {node && <NodePanel node={node} line={lines.find((l) => l.title === node.id)?.line} byId={byId} scenarioTitle={(id) => scenarios.get(id)?.title ?? id} horizonTitle={horizonTitle} onSelect={setSelected} />}
       </div>
       <InProgressTable nodes={roadmap.nodes.filter((n) => n.status === 'in_progress')} onSelect={setSelected} />
     </div>
@@ -141,16 +141,16 @@ export function RoadmapMap({ roadmap, lines, size, focusId }: { roadmap: Roadmap
 function NowStrip({ roadmap, onSelect }: { roadmap: RoadmapV2; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
   const working = roadmap.nodes.filter((n) => n.status === 'in_progress' && n.problem)
-  const goals = hasGoals(roadmap) ? roadmap.goals : [{ id: '', title: '', question: '' }]
+  const scenarios = hasScenarios(roadmap) ? roadmap.scenarios : [{ id: '', title: '' }]
   if (working.length === 0) return null
   return (
     <section className="rm-now" aria-labelledby="rm-now-title">
       <h2 id="rm-now-title">{t('now')}</h2>
       <div className="rm-now__grid">
-        {goals.map((g) => {
-          const list = working.filter((n) => primaryGoal(n) === g.id)
+        {scenarios.map((g) => {
+          const list = working.filter((n) => primaryScenario(n) === g.id)
           return list.length === 0 ? null : (
-            <div key={g.id} className="rm-now__goal">
+            <div key={g.id} className="rm-now__scenario">
               <h3>{g.title}</h3>
               <ul>
                 {list.map((n) => <li key={n.id}><button type="button" className="rm-link" onClick={() => onSelect(n.id)}>{n.title}</button><span>{n.problem}</span></li>)}
@@ -188,7 +188,7 @@ function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: 
   )
 }
 
-function NodePanel({ node, line, byId, goalTitle, horizonTitle, onSelect }: { node: RoadmapNode; line?: number; byId: Map<string, RoadmapNode>; goalTitle: (id: string) => string; horizonTitle: (id?: string) => string; onSelect: (id: string) => void }) {
+function NodePanel({ node, line, byId, scenarioTitle, horizonTitle, onSelect }: { node: RoadmapNode; line?: number; byId: Map<string, RoadmapNode>; scenarioTitle: (id: string) => string; horizonTitle: (id?: string) => string; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
   const { i18n } = useTranslation()
   const docsHref = useDocsHref()
@@ -210,7 +210,7 @@ function NodePanel({ node, line, byId, goalTitle, horizonTitle, onSelect }: { no
       {node.problem && <p className="rm-problem"><strong>{t('panel.problem')}</strong>{node.problem}</p>}
       <dl>
         {node.horizon && row(t('panel.horizon'), horizonTitle(node.horizon))}
-        {node.serves?.length ? row(t('panel.serves'), node.serves.map((g) => <span key={g} className="rm-serve">{goalTitle(g)}</span>)) : null}
+        {node.scenarios?.length ? row(t('panel.scenarios'), node.scenarios.map((g) => <span key={g} className="rm-scenario-tag">{scenarioTitle(g)}</span>)) : null}
         {node.acceptance && row(t('panel.acceptance'), <>{t(`acceptanceLabel.${node.acceptance}`)}{node.accepted_on && ` · ${node.accepted_on}`}{node.acceptance_note && <span className="rm-note">{node.acceptance_note}</span>}</>)}
         {row(t('panel.dependsOn'), node.depends_on?.length ? ids(node.depends_on) : '—')}
         {row(t('panel.dependents'), enables.length ? ids(enables.map((n) => n.id)) : '—')}

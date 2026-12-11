@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.65"
+  version: "0.66"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-11 (SAI-595, ADR-079 amended, Owner decision): version 0.66.
+    ROADMAP nodes name scenarios (S01 to S08 or base) instead of serving
+    goals, and carry the progress items the Atlas shows
+    (dev_docs_portal.roadmap_v2.node_fields).
     2026-12-11 (SAI-593, ADR-102 and ADR-131 amended, Owner decision): version
     0.65. The ChatGPT subscription is no longer pinned first while it is on.
     It follows the Settings order like every other provider, and its row can

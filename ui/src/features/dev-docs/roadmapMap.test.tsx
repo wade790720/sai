@@ -9,10 +9,10 @@ const FIXTURE: RoadmapV2 = {
     { id: 'v1.5', title: 'v1.5 編者', proves: '碎片變體系。', criterion: '十題認可七題。' },
     { id: 'later', title: '擱置' },
   ],
-  goals: [
-    { id: 'feed', title: '丟進去就會長', question: '它會自己變成我的知識嗎？' },
-    { id: 'answer', title: '問它，用我的東西答本質', question: '它的回答是真的嗎？' },
-    { id: 'see', title: '一眼看見 Sai 在做什麼', question: '哪裡需要我？' },
+  scenarios: [
+    { id: 'S05', title: '知識結構的生長與理解', summary: '來源進來後，知識結構逐步長出來。' },
+    { id: 'S01', title: '以使用者知識為本的對話', summary: '它的回答是真的嗎？' },
+    { id: 'base', title: '基礎能力', summary: '支撐所有情境。' },
   ],
   layers: [
     { id: 'intake', title: '入口與感知' },
@@ -22,17 +22,17 @@ const FIXTURE: RoadmapV2 = {
     { id: 'surface', title: '介面與體驗' },
   ],
   nodes: [
-    { id: 'read-now', title: 'Read-Now', layer: 'intake', status: 'shipped', horizon: 'v1', serves: ['feed'], why: '丟網址就讀。' },
-    { id: 'companion', title: 'Companion', layer: 'intake', status: 'future', horizon: 'later', serves: ['see', 'feed'], why: '桌面上的球。' },
-    { id: 'model-router', title: '模型路由', layer: 'reasoning', status: 'shipped', serves: ['answer'], why: 'Sai 不等於任何一家模型。' },
-    { id: 'providers', title: '模型供應商', layer: 'reasoning', status: 'in_progress', maturity: 'prototype', depends_on: ['model-router'], serves: ['answer'], why: '多家供應商。', problem: '三家供應商還是原型。' },
-    { id: 'model-chain', title: '模型鏈', layer: 'reasoning', status: 'in_progress', acceptance: 'owner_pending', depends_on: ['model-router'], tickets: ['MODEL-CHAIN-001'], serves: ['answer'], why: '額度用完自動換下一個模型。', problem: '免費額度用完時對話會中斷。' },
-    { id: 'answer-then-relate', title: '先答本質、再說關聯', layer: 'reasoning', status: 'in_progress', acceptance: 'owner_pending', depends_on: ['model-router', 'knowledge-retrieval'], decisions: ['ADR-076'], since: '2026-10-25', serves: ['answer'], why: '回答不為了湊資料。', problem: '回答常為了引用而扭曲。' },
-    { id: 'knowledge-retrieval', title: '知識檢索', layer: 'knowledge', status: 'shipped', serves: ['answer', 'feed'], why: '找到你的東西。' },
-    { id: 'semantic-extraction', title: '語意抽取', layer: 'knowledge', status: 'planned', horizon: 'v1.5', depends_on: ['knowledge-retrieval'], serves: ['feed'], why: '抽出概念。', problem: '匯入的東西只是文字塊。' },
-    { id: 'self-document', title: '自我文件', layer: 'self', status: 'shipped', acceptance: 'fable_verified', accepted_on: '2026-10-25', acceptance_note: '測試與沙盒通過。', serves: ['see'], why: 'Sai 說明自己。' },
-    { id: 'weekly-review', title: '每週回顧', layer: 'self', status: 'future', depends_on: ['self-document'], serves: ['see'], why: '一週長了什麼。' },
-    { id: 'dev-docs-portal', title: '開發用文件入口', layer: 'surface', status: 'in_progress', acceptance: 'owner_pending', tickets: [{ id: 'DEV-DOCS-PORTAL-001', url: 'https://app.notion.com/p/example' }], serves: ['see'], why: '開發時看文件。', problem: '文件散在倉庫裡。' },
+    { id: 'read-now', title: 'Read-Now', layer: 'intake', status: 'shipped', horizon: 'v1', scenarios: ['S05'], why: '丟網址就讀。' },
+    { id: 'companion', title: 'Companion', layer: 'intake', status: 'future', horizon: 'later', scenarios: ['base', 'S05'], why: '桌面上的球。' },
+    { id: 'model-router', title: '模型路由', layer: 'reasoning', status: 'shipped', scenarios: ['S01'], why: 'Sai 不等於任何一家模型。' },
+    { id: 'providers', title: '模型供應商', layer: 'reasoning', status: 'in_progress', maturity: 'prototype', depends_on: ['model-router'], scenarios: ['S01'], why: '多家供應商。', problem: '三家供應商還是原型。' },
+    { id: 'model-chain', title: '模型鏈', layer: 'reasoning', status: 'in_progress', acceptance: 'owner_pending', depends_on: ['model-router'], tickets: ['MODEL-CHAIN-001'], scenarios: ['S01'], why: '額度用完自動換下一個模型。', problem: '免費額度用完時對話會中斷。' },
+    { id: 'answer-then-relate', title: '先答本質、再說關聯', layer: 'reasoning', status: 'in_progress', acceptance: 'owner_pending', depends_on: ['model-router', 'knowledge-retrieval'], decisions: ['ADR-076'], since: '2026-10-25', scenarios: ['S01'], why: '回答不為了湊資料。', problem: '回答常為了引用而扭曲。' },
+    { id: 'knowledge-retrieval', title: '知識檢索', layer: 'knowledge', status: 'shipped', scenarios: ['S01', 'S05'], why: '找到你的東西。' },
+    { id: 'semantic-extraction', title: '語意抽取', layer: 'knowledge', status: 'planned', horizon: 'v1.5', depends_on: ['knowledge-retrieval'], scenarios: ['S05'], why: '抽出概念。', problem: '匯入的東西只是文字塊。' },
+    { id: 'self-document', title: '自我文件', layer: 'self', status: 'shipped', acceptance: 'fable_verified', accepted_on: '2026-10-25', acceptance_note: '測試與沙盒通過。', scenarios: ['base'], why: 'Sai 說明自己。' },
+    { id: 'weekly-review', title: '每週回顧', layer: 'self', status: 'future', depends_on: ['self-document'], scenarios: ['base'], why: '一週長了什麼。' },
+    { id: 'dev-docs-portal', title: '開發用文件入口', layer: 'surface', status: 'in_progress', acceptance: 'owner_pending', tickets: [{ id: 'DEV-DOCS-PORTAL-001', url: 'https://app.notion.com/p/example' }], scenarios: ['base'], why: '開發時看文件。', problem: '文件散在倉庫裡。' },
   ],
 }
 
@@ -46,8 +46,8 @@ const summary = (filter: RoadmapFilter, focus: string | null = null) => {
 const caps = (filter: RoadmapFilter) => buildRoadmapMap(FIXTURE, filter).nodes.filter((n) => n.type === 'cap')
 const render = () => renderToStaticMarkup(<RoadmapMap roadmap={FIXTURE} lines={[]} size={{ width: 1800, height: 900 }} />)
 
-describe('roadmap map (ROADMAP v3: goals × progress)', () => {
-  it('lays goals as columns and statuses as rows, shipped at the top and future at the bottom', () => {
+describe('roadmap map (ROADMAP: scenarios × progress)', () => {
+  it('lays scenarios as columns and statuses as rows, shipped at the top and future at the bottom', () => {
     expect(summary('all')).toMatchSnapshot()
     const { nodes } = buildRoadmapMap(FIXTURE, 'all')
     const y = (id: string) => nodes.find((n) => n.id === id)!.position.y
@@ -58,7 +58,7 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(x('read-now')).toBeLessThan(x('model-router'))
     expect(x('model-router')).toBeLessThan(x('self-document'))
     expect(y('read-now')).toBe(y('model-router'))
-    expect(nodes.filter((n) => n.type === 'goal').map((n) => n.id)).toEqual(['goal:feed', 'goal:answer', 'goal:see'])
+    expect(nodes.filter((n) => n.type === 'scenario').map((n) => n.id)).toEqual(['scenario:S05', 'scenario:S01', 'scenario:base'])
     expect(nodes.filter((n) => n.type === 'band').map((n) => n.id)).toEqual(['band:shipped', 'band:in_progress', 'band:planned', 'band:future'])
   })
 
@@ -105,13 +105,13 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(caps('all').every((n) => n.connectable === false)).toBe(true)
   })
 
-  it('renders the toolbar, legend, the goal questions and every node with its status class', () => {
+  it('renders the toolbar, legend, the scenario heads and every node with its status class', () => {
     const html = render()
     expect(html).toContain('data-testid="roadmap-map"')
     for (const label of ['只看已完善', '全部', '只看未來']) expect(html).toContain(label)
     for (const n of FIXTURE.nodes) expect(html).toContain(`data-id="${n.id}"`)
     for (const s of ['shipped', 'in_progress', 'planned', 'future']) expect(html).toMatch(new RegExp(`rm-node is-${s}`))
-    expect(html.match(/rm-goal__head/g)).toHaveLength(3)
+    expect(html.match(/rm-scenario__head/g)).toHaveLength(3)
     expect(html).toContain('它的回答是真的嗎？')
     expect(html.match(/rm-band__label/g)).toHaveLength(4)
   })
@@ -124,12 +124,12 @@ describe('roadmap map (ROADMAP v3: goals × progress)', () => {
     expect(html).toMatch(/data-id="providers"[^>]*>.*?原型/)
   })
 
-  it('says what is being solved now, under the goal it serves', () => {
+  it('says what is being solved now, under the scenario it serves', () => {
     const html = render()
     const now = html.slice(html.indexOf('class="rm-now"'), html.indexOf('class="rm-body"'))
     expect(now).toContain('現在在解什麼')
     expect(now).toContain('免費額度用完時對話會中斷。')
-    expect(now.indexOf('問它，用我的東西答本質')).toBeLessThan(now.indexOf('模型鏈'))
+    expect(now.indexOf('以使用者知識為本的對話')).toBeLessThan(now.indexOf('模型鏈'))
     expect(now).not.toContain('Read-Now')
   })
 
