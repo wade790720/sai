@@ -1,0 +1,4315 @@
+{
+ "empty_lists": {
+  "GET /v1/connectors/gdrive/status": "an import downloads from Google Drive",
+  "GET /v1/library/jobs": "a library job needs a grant",
+  "GET /v1/library/proposals": "a proposal comes only from a reorganize job under a grant",
+  "GET /v1/research": "a research run calls a model and searches the web",
+  "GET /v1/world/links": "a link joins two regions through shared Knowledge; not seeded"
+ },
+ "falls_through": {
+  "GET /v1/claims/contradiction-check/jobs/j-missing": "a check job calls the model under a consent",
+  "GET /v1/library/grants/g-missing": "a grant needs a reorganize preview with a provider and sources",
+  "GET /v1/library/jobs/j-missing": "a library job needs a grant",
+  "POST /v1/claims/contradiction-check/jobs/j-missing/cancel": "a check job calls the model under a consent",
+  "POST /v1/library/auto-growth/retry": "only a source whose automatic growth failed can be retried",
+  "POST /v1/library/grants/g-missing/revoke": "a grant needs a reorganize preview with a provider and sources",
+  "POST /v1/library/jobs": "a library job needs a grant",
+  "POST /v1/library/jobs/j-missing/cancel": "a library job needs a grant",
+  "POST /v1/library/jobs/j-missing/retry": "a library job needs a grant",
+  "POST /v1/library/proposals/p-missing/accept": "a proposal comes only from a reorganize job under a grant",
+  "POST /v1/library/proposals/p-missing/reject": "a proposal comes only from a reorganize job under a grant",
+  "POST /v1/runtime/shutdown": "without the process token it answers like an unknown path on purpose"
+ },
+ "responses": [
+  {
+   "body": {
+    "letter": {
+     "background_jobs": "number",
+     "contradictions": "number",
+     "counts": {},
+     "date": "str",
+     "evidence": {},
+     "insight": "null",
+     "paragraphs": [],
+     "questions": [],
+     "since": "str",
+     "status": "str",
+     "through": "str",
+     "total": "number"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/letter/today",
+   "status": 200
+  },
+  {
+   "body": {
+    "item": {
+     "category": "str",
+     "content": "str",
+     "created_at": "str",
+     "id": "str",
+     "legacy_auto_admitted": "bool",
+     "lifecycle": "str",
+     "metadata": {},
+     "needs_reconfirmation": "bool",
+     "origin": "str",
+     "provenance": "str",
+     "source_run_ids": [],
+     "status": "str",
+     "supersedes": "null",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "POST /v1/context",
+   "status": 200
+  },
+  {
+   "body": {
+    "events": [
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "answer_then_relate": {
+        "dropped": "number",
+        "k": "number",
+        "librarian_ran": "bool",
+        "reason": "str",
+        "related_ids": []
+       },
+       "capability": "str",
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "model": "str",
+       "provider": "str",
+       "timing_ms": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "attachment_reads": [],
+       "knowledge_sources_used": [],
+       "knowledge_types_used": [],
+       "knowledge_used": [],
+       "memory_used": [],
+       "personal_context_categories": [],
+       "personal_context_ids": [],
+       "prompt_chars": "number",
+       "query_rewrite": "null",
+       "read_sources": [],
+       "recent_turn_count": "number",
+       "retrieval": {
+        "budget_model": "null",
+        "budget_provider": "str",
+        "char_budget": "number",
+        "chars_used": "number",
+        "context_window": "null",
+        "mode": "str",
+        "reason": "str"
+       },
+       "selected_context_included": "bool",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "explicit": "bool",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "latency_ms": "null",
+       "model": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "model": "str",
+       "preferred_provider": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "model": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "preferred_hint": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "failure_code": "null",
+       "model": "str",
+       "preferred_provider": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "model": "str",
+       "provider": "str",
+       "response_chars": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "development_fallback": "bool",
+       "model": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "has_selected_context": "bool",
+       "input_chars": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     }
+    ],
+    "ok": "bool",
+    "response": {
+     "capability": "str",
+     "confidence": "null",
+     "degraded": "bool",
+     "development_fallback": "bool",
+     "errors": [],
+     "metadata": {
+      "attachment_reads": [],
+      "candidates_used": [],
+      "citations": [],
+      "cognition": {
+       "job_id": "str",
+       "status": "str"
+      },
+      "development_fallback": "bool",
+      "error_code": "null",
+      "excerpts_used": [],
+      "final_provider": "str",
+      "finish_reason": "null",
+      "knowledge_basis": [],
+      "latency_ms": "null",
+      "max_tokens": "number",
+      "memory_used": [],
+      "personal_context_used": [],
+      "preferred_provider": "str",
+      "read_sources": [],
+      "relate": {
+       "dropped": "number",
+       "k": "number",
+       "none": "bool",
+       "ran": "bool",
+       "reason": "str",
+       "related": [],
+       "related_ids": []
+      },
+      "skills_used": [],
+      "truncated": "bool",
+      "usage": "null"
+     },
+     "model": "str",
+     "provider": "str",
+     "run": {
+      "about_you_used": "null",
+      "attachment_reads": [],
+      "candidates_used": [],
+      "citation_catalog": [],
+      "completed_at": "str",
+      "degraded": "bool",
+      "development_fallback": "bool",
+      "errors": [],
+      "excerpts_used": [],
+      "knowledge_basis": [],
+      "knowledge_sources_used": [],
+      "knowledge_types_used": [],
+      "knowledge_used": [],
+      "memory_used": [],
+      "metadata": {
+       "attempted_providers": [
+        "str"
+       ],
+       "attempts": [
+        {
+         "latency_ms": "null",
+         "model": "str",
+         "outcome": "str",
+         "provider": "str"
+        }
+       ],
+       "failed_provider": "null",
+       "failure_code": "null",
+       "mock": "bool",
+       "retrieval": {
+        "budget_model": "null",
+        "budget_provider": "str",
+        "char_budget": "number",
+        "chars_used": "number",
+        "context_window": "null",
+        "mode": "str",
+        "reason": "str"
+       },
+       "router_metadata": {
+        "attempted_providers": [
+         "str"
+        ],
+        "attempts": [
+         {
+          "latency_ms": "null",
+          "model": "str",
+          "outcome": "str",
+          "provider": "str"
+         }
+        ],
+        "degraded": "bool",
+        "development_fallback": "bool",
+        "final_provider": "str",
+        "preferred_provider": "str"
+       }
+      },
+      "personal_context_used": [],
+      "portrait_used": "null",
+      "preferred_provider": "str",
+      "read_sources": [],
+      "request_id": "str",
+      "run_id": "str",
+      "selected_capability": "str",
+      "selected_model": "str",
+      "selected_provider": "str",
+      "skills_used": [],
+      "started_at": "str",
+      "state_trace": [
+       "str"
+      ],
+      "status": "str",
+      "timing_ms": "number",
+      "warnings": [
+       "str"
+      ]
+     },
+     "run_id": "str",
+     "status": "str",
+     "text": "str",
+     "warnings": [
+      "str"
+     ]
+    },
+    "run_summary": {
+     "answer_then_relate": {
+      "dropped": "number",
+      "k": "number",
+      "librarian_ran": "bool",
+      "reason": "str",
+      "related_ids": []
+     },
+     "capability": "str",
+     "completed_at": "str",
+     "degraded": "bool",
+     "development_fallback": "bool",
+     "errors": [],
+     "event_count": "number",
+     "event_sequence": [
+      "str"
+     ],
+     "final_model": "str",
+     "final_provider": "str",
+     "final_status": "str",
+     "history_integrity": {
+      "durable": "bool",
+      "expected_event_count": "number",
+      "expected_max_sequence": "number",
+      "finalized": "bool",
+      "missing_sequence_ranges": [],
+      "persisted_event_count": "number",
+      "persisted_max_sequence": "number",
+      "persistence_enabled": "bool",
+      "status": "str",
+      "transcript_persisted": "null",
+      "write_errors": "number"
+     },
+     "knowledge_sources_used": [],
+     "knowledge_types_used": [],
+     "knowledge_used": [],
+     "latency_ms": "null",
+     "memory_used": [],
+     "model_calls": {
+      "by_stage": {
+       "answer": {
+        "cached_tokens": "number",
+        "calls": "number",
+        "failed": "number",
+        "input_tokens": "number",
+        "latency_ms": "number",
+        "mock": "number",
+        "ok": "number",
+        "output_tokens": "number",
+        "tokens": "number"
+       }
+      },
+      "cached_tokens": "number",
+      "calls": "number",
+      "failed": "number",
+      "input_tokens": "number",
+      "latency_ms": "number",
+      "mock": "number",
+      "ok": "number",
+      "output_tokens": "number",
+      "tokens": "number"
+     },
+     "personal_context_categories": [],
+     "personal_context_used": [],
+     "provenance_complete": "bool",
+     "provider_attempts": [
+      "str"
+     ],
+     "query_rewrite": "null",
+     "request_id": "str",
+     "retrieval": {
+      "budget_model": "null",
+      "budget_provider": "str",
+      "char_budget": "number",
+      "chars_used": "number",
+      "context_window": "null",
+      "mode": "str",
+      "reason": "str"
+     },
+     "run_id": "str",
+     "started_at": "str"
+    },
+    "thread": {
+     "created_at": "str",
+     "id": "str",
+     "metadata": {},
+     "status": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "turn": "null"
+   },
+   "request": "POST /v1/chat",
+   "status": 200
+  },
+  {
+   "body": {
+    "collection": {
+     "created_at": "str",
+     "file_count": "number",
+     "id": "str",
+     "items": [],
+     "name": "str",
+     "status": "str",
+     "summary": "null"
+    },
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections",
+   "status": 201
+  },
+  {
+   "body": {
+    "count": "number",
+    "messages": [
+     {
+      "content": "str",
+      "created_at": "str",
+      "id": "str",
+      "metadata": {
+       "attachment_reads": [],
+       "candidates_used": [],
+       "citations": [],
+       "excerpts_used": [],
+       "post_turn": "str",
+       "read_sources": [],
+       "relate": {
+        "dropped": "number",
+        "k": "number",
+        "none": "bool",
+        "ran": "bool",
+        "reason": "str",
+        "related": [],
+        "related_ids": []
+       },
+       "skills_used": [],
+       "status": "str",
+       "truncated": "bool"
+      },
+      "role": "str",
+      "run_id": "str",
+      "thread_id": "str",
+      "workspace_id": "str"
+     },
+     {
+      "content": "str",
+      "created_at": "str",
+      "id": "str",
+      "metadata": {},
+      "role": "str",
+      "run_id": "null",
+      "thread_id": "str",
+      "workspace_id": "str"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/conversations/{thread}/messages",
+   "status": 200
+  },
+  {
+   "body": {
+    "excerpt": {
+     "actor_basis": "str",
+     "anchor": {
+      "end": "number",
+      "kind": "str",
+      "message_id": "str",
+      "quote_hash": "str",
+      "start": "number",
+      "thread_id": "str"
+     },
+     "confirmation_means": "str",
+     "confirmation_status": "str",
+     "created_at": "str",
+     "created_by": "str",
+     "filing": {
+      "concept_ref": "null",
+      "label": "null",
+      "origin": "null",
+      "status": "null"
+     },
+     "id": "str",
+     "intent": "str",
+     "links": [],
+     "note": "str",
+     "quote": "str",
+     "quote_origin": "str",
+     "revision": "number",
+     "source_state": "str",
+     "status": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "POST /v1/highlights",
+   "status": 201
+  },
+  {
+   "body": {
+    "adjustment_proposals": {
+     "applied": "number",
+     "approved": "number",
+     "degraded": "bool",
+     "persistent": "bool",
+     "proposed": "number",
+     "rejected": "number",
+     "total": "number"
+    },
+    "capture": {
+     "degraded": "bool",
+     "paired": "bool",
+     "persistent": "bool"
+    },
+    "conversation_turns": "number",
+    "conversations": {
+     "degraded": "bool",
+     "messages": "number",
+     "persistent": "bool",
+     "threads": "number"
+    },
+    "daily": {
+     "degraded": "bool",
+     "persistent": "bool",
+     "plans": "number",
+     "reviews": "number"
+    },
+    "derived_from_events": "bool",
+    "development_mode": "bool",
+    "highlights": {
+     "active": "number",
+     "degraded": "bool",
+     "persistent": "bool"
+    },
+    "last_event_type": "str",
+    "last_run": {
+     "about_you_used": "null",
+     "attachment_reads": [],
+     "candidates_used": [],
+     "citation_catalog": [],
+     "completed_at": "str",
+     "degraded": "bool",
+     "development_fallback": "bool",
+     "errors": [],
+     "excerpts_used": [],
+     "knowledge_basis": [],
+     "knowledge_sources_used": [],
+     "knowledge_types_used": [],
+     "knowledge_used": [],
+     "memory_used": [],
+     "metadata": {
+      "attempted_providers": [
+       "str"
+      ],
+      "attempts": [
+       {
+        "latency_ms": "null",
+        "model": "str",
+        "outcome": "str",
+        "provider": "str"
+       }
+      ],
+      "failed_provider": "null",
+      "failure_code": "null",
+      "mock": "bool",
+      "retrieval": {
+       "budget_model": "null",
+       "budget_provider": "str",
+       "char_budget": "number",
+       "chars_used": "number",
+       "context_window": "null",
+       "mode": "str",
+       "reason": "str"
+      },
+      "router_metadata": {
+       "attempted_providers": [
+        "str"
+       ],
+       "attempts": [
+        {
+         "latency_ms": "null",
+         "model": "str",
+         "outcome": "str",
+         "provider": "str"
+        }
+       ],
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "final_provider": "str",
+       "preferred_provider": "str"
+      }
+     },
+     "personal_context_used": [],
+     "portrait_used": "null",
+     "preferred_provider": "str",
+     "read_sources": [],
+     "request_id": "str",
+     "run_id": "str",
+     "selected_capability": "str",
+     "selected_model": "str",
+     "selected_provider": "str",
+     "skills_used": [],
+     "started_at": "str",
+     "state_trace": [
+      "str"
+     ],
+     "status": "str",
+     "timing_ms": "number",
+     "warnings": [
+      "str"
+     ]
+    },
+    "memory_store": {
+     "degraded": "bool",
+     "persistent": "bool",
+     "records": "number"
+    },
+    "ok": "bool",
+    "outcomes": {
+     "degraded": "bool",
+     "outcomes": "number",
+     "persistent": "bool"
+    },
+    "personal_context": {
+     "active_items": "number",
+     "degraded": "bool",
+     "persistent": "bool"
+    },
+    "prefer_mock": "bool",
+    "providers": {
+     "anthropic": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "cerebras": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "groq": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "kimi": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "local_openai_compatible": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "mock": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "null"
+     },
+     "nvidia": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "openai": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     },
+     "qwen": {
+      "available": "bool",
+      "configured": "bool",
+      "enabled": "bool",
+      "model": "str"
+     }
+    },
+    "runtime_history": {
+     "degraded": "bool",
+     "history_persistence_degraded": "bool",
+     "incomplete_runs": "number",
+     "integrity_supported": "bool",
+     "persistent": "bool",
+     "runs_indexed": "number",
+     "unknown_runs": "number"
+    },
+    "runtime_identity": {
+     "git_commit": "null",
+     "pid": "number",
+     "port": "null",
+     "spec_version": "null",
+     "started_at": "str",
+     "workspace_id": "str"
+    },
+    "sai_core": "str",
+    "self_reviews": {
+     "degraded": "bool",
+     "persistent": "bool",
+     "total": "number"
+    },
+    "skills": {
+     "degraded": "bool",
+     "persistent": "bool",
+     "skills": "number"
+    },
+    "state": "str",
+    "workspace_knowledge": {
+     "bundles": "number",
+     "degraded": "bool",
+     "persistent": "bool",
+     "sources": "number"
+    }
+   },
+   "request": "GET /v1/status",
+   "status": 200
+  },
+  {
+   "body": {
+    "active": {
+     "at": "str",
+     "latency_ms": "null",
+     "model": "str",
+     "provider": "str"
+    },
+    "check_all": "null",
+    "fallback_order": [
+     "str"
+    ],
+    "generated_at": "str",
+    "next_route": "null",
+    "ok": "bool",
+    "providers": [
+     {
+      "billing": "str",
+      "chain_next": "null",
+      "config_model": "str",
+      "configured": "bool",
+      "credential": {
+       "docs_url": "str",
+       "env": "str",
+       "hint": "null",
+       "key_count": "number",
+       "note": "str"
+      },
+      "enabled": "bool",
+      "enabled_forced_by": "null",
+      "endpoint": "null",
+      "env_model": "null",
+      "env_overridden": "bool",
+      "env_var": "str",
+      "fallback": "bool",
+      "health": "str",
+      "id": "str",
+      "kind": "str",
+      "known_models": [
+       "str"
+      ],
+      "label": "str",
+      "login": "null",
+      "model": "str",
+      "model_chain": [],
+      "model_source": "str",
+      "other_routes": [],
+      "route": "null",
+      "usage_capability": "str",
+      "usage_observed": [],
+      "usage_provider_reported": "null"
+     },
+     {
+      "billing": "str",
+      "chain_next": "null",
+      "config_model": "str",
+      "configured": "bool",
+      "credential": {
+       "docs_url": "str",
+       "env": "str",
+       "hint": "null",
+       "key_count": "number",
+       "note": "str"
+      },
+      "enabled": "bool",
+      "enabled_forced_by": "null",
+      "endpoint": "str",
+      "env_model": "null",
+      "env_overridden": "bool",
+      "env_var": "str",
+      "fallback": "bool",
+      "health": "str",
+      "id": "str",
+      "kind": "str",
+      "known_models": [
+       "str"
+      ],
+      "label": "str",
+      "login": "null",
+      "model": "str",
+      "model_chain": [],
+      "model_source": "str",
+      "other_routes": [],
+      "route": "null",
+      "usage_capability": "str",
+      "usage_observed": [],
+      "usage_provider_reported": "null"
+     },
+     {
+      "billing": "str",
+      "chain_next": {
+       "length": "number",
+       "model": "str",
+       "position": "number"
+      },
+      "config_model": "str",
+      "configured": "bool",
+      "credential": {
+       "docs_url": "str",
+       "env": "str",
+       "hint": "null",
+       "key_count": "number",
+       "note": "str"
+      },
+      "enabled": "bool",
+      "enabled_forced_by": "null",
+      "endpoint": "str",
+      "env_model": "null",
+      "env_overridden": "bool",
+      "env_var": "str",
+      "fallback": "bool",
+      "health": "str",
+      "id": "str",
+      "kind": "str",
+      "known_models": [
+       "str"
+      ],
+      "label": "str",
+      "login": "null",
+      "model": "str",
+      "model_chain": [
+       {
+        "capability": "str",
+        "models": [
+         {
+          "cooldown_until": "null",
+          "first": "bool",
+          "health": "str",
+          "in_use": "bool",
+          "last_error_code": "null",
+          "model": "str"
+         },
+         {
+          "cooldown_until": "null",
+          "first": "bool",
+          "health": "str",
+          "last_error_code": "null",
+          "model": "str"
+         }
+        ]
+       }
+      ],
+      "model_source": "str",
+      "other_routes": [],
+      "route": "null",
+      "usage_capability": "str",
+      "usage_observed": [],
+      "usage_provider_reported": "null"
+     }
+    ],
+    "unavailable_routes": "number"
+   },
+   "request": "GET /v1/providers",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "providers": [
+     {
+      "configured": "bool",
+      "docs_url": "str",
+      "env": "str",
+      "hint": "null",
+      "id": "str",
+      "label": "str",
+      "note": "str",
+      "provider": "str",
+      "tier": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/providers/keys",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=unknown_provider",
+    "ok": "bool"
+   },
+   "request": "GET /v1/providers/mock/models",
+   "status": 404
+  },
+  {
+   "body": {
+    "active": "bool",
+    "dropped": "number",
+    "jev_domain_shadow": "bool",
+    "jev_evidence_formal": "bool",
+    "jev_shadow": "bool",
+    "key_configured": "bool",
+    "ok": "bool",
+    "provider": "str",
+    "recent": "number"
+   },
+   "request": "GET /v1/settings/reflex",
+   "status": 200
+  },
+  {
+   "body": {
+    "active": "bool",
+    "ok": "bool",
+    "source": "str",
+    "youtube_model_transcript": "bool"
+   },
+   "request": "GET /v1/settings/read-now",
+   "status": 200
+  },
+  {
+   "body": {
+    "available": "bool",
+    "budget_unit": "str",
+    "cost_per_search": "number",
+    "egress_host": "str",
+    "enabled": "bool",
+    "key_configured": "bool",
+    "key_env": "str",
+    "max_searches_per_run": "number",
+    "monthly_budget": "number",
+    "ok": "bool",
+    "provider": "str",
+    "reading_enabled": "bool",
+    "spent_this_month": "number",
+    "standing_consent": "null",
+    "workspace_allowed": "bool"
+   },
+   "request": "GET /v1/settings/research-search",
+   "status": 200
+  },
+  {
+   "body": {
+    "kept": {},
+    "ok": "bool",
+    "skipped": {}
+   },
+   "request": "GET /v1/settings/data-skips",
+   "status": 200
+  },
+  {
+   "body": {
+    "done": "bool",
+    "empty": "bool",
+    "needed": "bool",
+    "ok": "bool",
+    "tenant_id": "str"
+   },
+   "request": "GET /v1/first-run",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "pending": "bool",
+    "problem": "str"
+   },
+   "request": "GET /v1/data/erase",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=expected one of jev_shadow, jev_domain_shadow, jev_evidence_formal",
+    "ok": "bool"
+   },
+   "request": "POST /v1/settings/reflex",
+   "status": 400
+  },
+  {
+   "body": {
+    "active": "bool",
+    "ok": "bool",
+    "source": "str",
+    "youtube_model_transcript": "bool"
+   },
+   "request": "POST /v1/settings/read-now",
+   "status": 200
+  },
+  {
+   "body": {
+    "available": "bool",
+    "budget_unit": "str",
+    "cost_per_search": "number",
+    "egress_host": "str",
+    "enabled": "bool",
+    "key_configured": "bool",
+    "key_env": "str",
+    "max_searches_per_run": "number",
+    "monthly_budget": "number",
+    "ok": "bool",
+    "provider": "str",
+    "reading_enabled": "bool",
+    "spent_this_month": "number",
+    "standing_consent": "null",
+    "workspace_allowed": "bool"
+   },
+   "request": "POST /v1/settings/research-search",
+   "status": 200
+  },
+  {
+   "body": {
+    "done": "bool",
+    "empty": "bool",
+    "needed": "bool",
+    "ok": "bool",
+    "tenant_id": "str"
+   },
+   "request": "POST /v1/first-run",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=confirm_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/data/erase",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=order must be a list of provider ids",
+    "ok": "bool"
+   },
+   "request": "POST /v1/providers/chain",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=remove_must_be_list",
+    "ok": "bool"
+   },
+   "request": "POST /v1/providers/keys",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=unknown_provider",
+    "ok": "bool"
+   },
+   "request": "POST /v1/providers/nope/settings",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=unknown_provider",
+    "ok": "bool"
+   },
+   "request": "POST /v1/providers/nope/check",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=unknown_provider",
+    "ok": "bool"
+   },
+   "request": "POST /v1/providers/nope/login",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=unknown_provider",
+    "ok": "bool"
+   },
+   "request": "POST /v1/providers/nope/logout",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/runtime/shutdown",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=turn_not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/turns/contract-turn-0001",
+   "status": 404
+  },
+  {
+   "body": {
+    "count": "number",
+    "ok": "bool",
+    "threads": [
+     {
+      "created_at": "str",
+      "id": "str",
+      "message_count": "number",
+      "metadata": {},
+      "status": "str",
+      "title": "str",
+      "updated_at": "str",
+      "workspace_id": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/conversations",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "thread": {
+     "created_at": "str",
+     "id": "str",
+     "message_count": "number",
+     "messages": [
+      {
+       "content": "str",
+       "created_at": "str",
+       "id": "str",
+       "metadata": {
+        "attachment_reads": [],
+        "candidates_used": [],
+        "citations": [],
+        "excerpts_used": [],
+        "post_turn": "str",
+        "read_sources": [],
+        "relate": {
+         "dropped": "number",
+         "k": "number",
+         "none": "bool",
+         "ran": "bool",
+         "reason": "str",
+         "related": [],
+         "related_ids": []
+        },
+        "skills_used": [],
+        "status": "str",
+        "truncated": "bool"
+       },
+       "role": "str",
+       "run_id": "str",
+       "thread_id": "str",
+       "workspace_id": "str"
+      },
+      {
+       "content": "str",
+       "created_at": "str",
+       "id": "str",
+       "metadata": {},
+       "role": "str",
+       "run_id": "null",
+       "thread_id": "str",
+       "workspace_id": "str"
+      }
+     ],
+     "metadata": {},
+     "status": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "GET /v1/conversations/{thread}",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "thread": {
+     "created_at": "str",
+     "id": "str",
+     "message_count": "number",
+     "messages": [
+      {
+       "content": "str",
+       "created_at": "str",
+       "id": "str",
+       "metadata": {
+        "attachment_reads": [],
+        "candidates_used": [],
+        "citations": [],
+        "excerpts_used": [],
+        "post_turn": "str",
+        "read_sources": [],
+        "relate": {
+         "dropped": "number",
+         "k": "number",
+         "none": "bool",
+         "ran": "bool",
+         "reason": "str",
+         "related": [],
+         "related_ids": []
+        },
+        "skills_used": [],
+        "status": "str",
+        "truncated": "bool"
+       },
+       "role": "str",
+       "run_id": "str",
+       "thread_id": "str",
+       "workspace_id": "str"
+      },
+      {
+       "content": "str",
+       "created_at": "str",
+       "id": "str",
+       "metadata": {},
+       "role": "str",
+       "run_id": "null",
+       "thread_id": "str",
+       "workspace_id": "str"
+      }
+     ],
+     "metadata": {},
+     "status": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "POST /v1/conversations/{thread}/open",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "thread": {
+     "created_at": "str",
+     "id": "str",
+     "metadata": {},
+     "status": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "PATCH /v1/conversations/{thread}",
+   "status": 200
+  },
+  {
+   "body": {
+    "count": "number",
+    "events": [
+     {
+      "entity_ref": "null",
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "null",
+      "run_id": "str",
+      "safe_metadata": {
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "answer_then_relate": {
+        "dropped": "number",
+        "k": "number",
+        "librarian_ran": "bool",
+        "reason": "str",
+        "related_ids": []
+       },
+       "capability": "str",
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "model": "str",
+       "provider": "str",
+       "timing_ms": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "attachment_reads": [],
+       "knowledge_sources_used": [],
+       "knowledge_types_used": [],
+       "knowledge_used": [],
+       "memory_used": [],
+       "personal_context_categories": [],
+       "personal_context_ids": [],
+       "prompt_chars": "number",
+       "query_rewrite": "null",
+       "read_sources": [],
+       "recent_turn_count": "number",
+       "retrieval": {
+        "budget_model": "null",
+        "budget_provider": "str",
+        "char_budget": "number",
+        "chars_used": "number",
+        "context_window": "null",
+        "mode": "str",
+        "reason": "str"
+       },
+       "selected_context_included": "bool",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "explicit": "bool",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "latency_ms": "null",
+       "model": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "model": "str",
+       "preferred_provider": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "model": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "capability": "str",
+       "preferred_hint": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "failure_code": "null",
+       "model": "str",
+       "preferred_provider": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "degraded": "bool",
+       "development_fallback": "bool",
+       "model": "str",
+       "provider": "str",
+       "response_chars": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "development_fallback": "bool",
+       "model": "str",
+       "provider": "str",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "has_selected_context": "bool",
+       "input_chars": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/events",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "summary": {
+     "answer_then_relate": {
+      "dropped": "number",
+      "k": "number",
+      "librarian_ran": "bool",
+      "reason": "str",
+      "related_ids": []
+     },
+     "capability": "str",
+     "completed_at": "str",
+     "degraded": "bool",
+     "development_fallback": "bool",
+     "errors": [],
+     "event_count": "number",
+     "event_sequence": [
+      "str"
+     ],
+     "final_model": "str",
+     "final_provider": "str",
+     "final_status": "str",
+     "history_integrity": {
+      "durable": "bool",
+      "expected_event_count": "number",
+      "expected_max_sequence": "number",
+      "finalized": "bool",
+      "missing_sequence_ranges": [],
+      "persisted_event_count": "number",
+      "persisted_max_sequence": "number",
+      "persistence_enabled": "bool",
+      "status": "str",
+      "transcript_persisted": "null",
+      "write_errors": "number"
+     },
+     "knowledge_sources_used": [],
+     "knowledge_types_used": [],
+     "knowledge_used": [],
+     "latency_ms": "null",
+     "memory_used": [],
+     "model_calls": {
+      "by_stage": {
+       "answer": {
+        "cached_tokens": "number",
+        "calls": "number",
+        "failed": "number",
+        "input_tokens": "number",
+        "latency_ms": "number",
+        "mock": "number",
+        "ok": "number",
+        "output_tokens": "number",
+        "tokens": "number"
+       }
+      },
+      "cached_tokens": "number",
+      "calls": "number",
+      "failed": "number",
+      "input_tokens": "number",
+      "latency_ms": "number",
+      "mock": "number",
+      "ok": "number",
+      "output_tokens": "number",
+      "tokens": "number"
+     },
+     "personal_context_categories": [],
+     "personal_context_used": [],
+     "provenance_complete": "bool",
+     "provider_attempts": [
+      "str"
+     ],
+     "query_rewrite": "null",
+     "request_id": "str",
+     "retrieval": {
+      "budget_model": "null",
+      "budget_provider": "str",
+      "char_budget": "number",
+      "chars_used": "number",
+      "context_window": "null",
+      "mode": "str",
+      "reason": "str"
+     },
+     "run_id": "str",
+     "started_at": "str"
+    }
+   },
+   "request": "GET /v1/runs/{run}/summary",
+   "status": 200
+  },
+  {
+   "body": {
+    "case_id": "str",
+    "learning_status": "str",
+    "ok": "bool",
+    "outcome": {
+     "created_at": "str",
+     "feedback": "str",
+     "id": "str",
+     "metadata": {},
+     "origin": "str",
+     "outcome_type": "str",
+     "rating": "null",
+     "result": "str",
+     "review_id": "null",
+     "run_id": "str",
+     "user_confirmed": "bool",
+     "workspace_id": "str"
+    },
+    "pattern_id": "null",
+    "reason": "null"
+   },
+   "request": "POST /v1/runs/{run}/outcome",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "outcome": {
+     "created_at": "str",
+     "feedback": "str",
+     "id": "str",
+     "metadata": {},
+     "origin": "str",
+     "outcome_type": "str",
+     "rating": "null",
+     "result": "str",
+     "review_id": "null",
+     "run_id": "str",
+     "user_confirmed": "bool",
+     "workspace_id": "str"
+    }
+   },
+   "request": "GET /v1/runs/{run}/outcome",
+   "status": 200
+  },
+  {
+   "body": {
+    "count": "number",
+    "jobs": [
+     {
+      "attempt_count": "number",
+      "completed_at": "null",
+      "created_at": "str",
+      "current_phase": "null",
+      "elapsed_ms": {},
+      "error_class": "null",
+      "error_message": "null",
+      "id": "str",
+      "model": "null",
+      "not_before": "null",
+      "phases": {
+       "domain_formation": {
+        "status": "str",
+        "summary": "null"
+       },
+       "growth": {
+        "status": "str",
+        "summary": "null"
+       },
+       "world": {
+        "status": "str",
+        "summary": "null"
+       }
+      },
+      "provider": "str",
+      "run_id": "str",
+      "started_at": "null",
+      "status": "str",
+      "thread_id": "str",
+      "universe_id": "str",
+      "updated_at": "str",
+      "workspace_id": "str"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/cognition/jobs",
+   "status": 200
+  },
+  {
+   "body": {
+    "job": {
+     "attempt_count": "number",
+     "completed_at": "null",
+     "created_at": "str",
+     "current_phase": "null",
+     "elapsed_ms": {},
+     "error_class": "null",
+     "error_message": "null",
+     "id": "str",
+     "model": "null",
+     "not_before": "null",
+     "phases": {
+      "domain_formation": {
+       "status": "str",
+       "summary": "null"
+      },
+      "growth": {
+       "status": "str",
+       "summary": "null"
+      },
+      "world": {
+       "status": "str",
+       "summary": "null"
+      }
+     },
+     "provider": "str",
+     "run_id": "str",
+     "started_at": "null",
+     "status": "str",
+     "thread_id": "str",
+     "universe_id": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/cognition/jobs/{cognition_job}",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "review": {
+     "confidence": "number",
+     "created_at": "str",
+     "evidence": {
+      "untrustworthy_run_ids": []
+     },
+     "id": "str",
+     "impact": "str",
+     "metadata": {},
+     "observation": "str",
+     "outcome_ids": [],
+     "review_status": "str",
+     "review_type": "null",
+     "source_run_ids": [],
+     "workspace_id": "str"
+    }
+   },
+   "request": "GET /v1/reviews/{review}",
+   "status": 200
+  },
+  {
+   "body": {
+    "events": [
+     {
+      "entity_ref": "null",
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "error": "=empty input",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     },
+     {
+      "entity_ref": {
+       "id": "str",
+       "type": "str"
+      },
+      "event_id": "str",
+      "event_type": "str",
+      "request_id": "str",
+      "run_id": "str",
+      "safe_metadata": {
+       "has_selected_context": "bool",
+       "input_chars": "number",
+       "workspace_id": "str"
+      },
+      "sequence": "number",
+      "source": "str",
+      "status": "str",
+      "timestamp": "str"
+     }
+    ],
+    "ok": "bool",
+    "response": {
+     "capability": "null",
+     "confidence": "null",
+     "degraded": "bool",
+     "development_fallback": "bool",
+     "errors": [
+      "str"
+     ],
+     "metadata": {},
+     "model": "null",
+     "provider": "null",
+     "run": {
+      "about_you_used": "null",
+      "attachment_reads": [],
+      "candidates_used": [],
+      "citation_catalog": [],
+      "completed_at": "str",
+      "degraded": "bool",
+      "development_fallback": "bool",
+      "errors": [
+       "str"
+      ],
+      "excerpts_used": [],
+      "knowledge_basis": [],
+      "knowledge_sources_used": [],
+      "knowledge_types_used": [],
+      "knowledge_used": [],
+      "memory_used": [],
+      "metadata": {},
+      "personal_context_used": [],
+      "portrait_used": "null",
+      "preferred_provider": "null",
+      "read_sources": [],
+      "request_id": "str",
+      "run_id": "str",
+      "selected_capability": "null",
+      "selected_model": "null",
+      "selected_provider": "null",
+      "skills_used": [],
+      "started_at": "str",
+      "state_trace": [
+       "str"
+      ],
+      "status": "str",
+      "timing_ms": "null",
+      "warnings": []
+     },
+     "run_id": "str",
+     "status": "str",
+     "text": "str",
+     "warnings": []
+    },
+    "run_summary": {
+     "answer_then_relate": "null",
+     "capability": "null",
+     "completed_at": "str",
+     "degraded": "bool",
+     "development_fallback": "bool",
+     "errors": [
+      "str"
+     ],
+     "event_count": "number",
+     "event_sequence": [
+      "str"
+     ],
+     "final_model": "null",
+     "final_provider": "null",
+     "final_status": "str",
+     "history_integrity": {
+      "durable": "bool",
+      "expected_event_count": "number",
+      "expected_max_sequence": "number",
+      "finalized": "bool",
+      "missing_sequence_ranges": [],
+      "persisted_event_count": "number",
+      "persisted_max_sequence": "number",
+      "persistence_enabled": "bool",
+      "status": "str",
+      "transcript_persisted": "null",
+      "write_errors": "number"
+     },
+     "knowledge_sources_used": [],
+     "knowledge_types_used": [],
+     "knowledge_used": [],
+     "latency_ms": "null",
+     "memory_used": [],
+     "model_calls": {
+      "by_stage": {},
+      "cached_tokens": "number",
+      "calls": "number",
+      "failed": "number",
+      "input_tokens": "number",
+      "latency_ms": "number",
+      "mock": "number",
+      "ok": "number",
+      "output_tokens": "number",
+      "tokens": "number"
+     },
+     "personal_context_categories": [],
+     "personal_context_used": [],
+     "provenance_complete": "bool",
+     "provider_attempts": [],
+     "query_rewrite": "null",
+     "request_id": "str",
+     "run_id": "str",
+     "started_at": "str"
+    },
+    "thread": {
+     "created_at": "str",
+     "id": "str",
+     "metadata": {},
+     "status": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "turn": "null"
+   },
+   "request": "POST /v1/chat",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=upload_content_type_required",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/attachments",
+   "status": 415
+  },
+  {
+   "body": {
+    "error": "=invalid_attachment_id",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "GET /v1/attachments/a-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=invalid_attachment_id",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "GET /v1/attachments/a-missing/preview",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=invalid_attachment_id",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "DELETE /v1/attachments/a-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "item": {
+     "category": "str",
+     "content": "str",
+     "created_at": "str",
+     "id": "str",
+     "legacy_auto_admitted": "bool",
+     "lifecycle": "str",
+     "metadata": {},
+     "needs_reconfirmation": "bool",
+     "origin": "str",
+     "provenance": "str",
+     "source_run_ids": [],
+     "status": "str",
+     "supersedes": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/context/{context}",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=metadata must be an object",
+    "ok": "bool"
+   },
+   "request": "POST /v1/context",
+   "status": 400
+  },
+  {
+   "body": {
+    "max_chars": "number",
+    "note": "null",
+    "ok": "bool",
+    "portrait_enabled": "bool",
+    "reading_enabled": "bool",
+    "tenant_id": "str"
+   },
+   "request": "GET /v1/about-you",
+   "status": 200
+  },
+  {
+   "body": {
+    "note": {
+     "markdown": "str",
+     "updated_at": "str",
+     "version_id": "str"
+    },
+    "ok": "bool",
+    "written": "bool"
+   },
+   "request": "PUT /v1/about-you/note",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=setting_invalid",
+    "ok": "bool"
+   },
+   "request": "PUT /v1/about-you/settings",
+   "status": 400
+  },
+  {
+   "body": {
+    "enabled": "bool",
+    "has_material": "bool",
+    "last_outcome": "null",
+    "last_run": "null",
+    "ok": "bool",
+    "portrait": "null",
+    "reading_page": "bool",
+    "route": {
+     "external": "bool",
+     "model": "null",
+     "provider": "str"
+    },
+    "running": "bool"
+   },
+   "request": "GET /v1/self/portrait",
+   "status": 200
+  },
+  {
+   "body": {
+    "document": {
+     "changes": [
+      {
+       "at": "str",
+       "category": "str",
+       "content": "str",
+       "item_id": "str",
+       "kind": "str",
+       "previous": {
+        "content": "str",
+        "title": "str"
+       },
+       "title": "str"
+      }
+     ],
+     "route": {
+      "external": "bool",
+      "model": "null",
+      "provider": "str"
+     },
+     "sections": [
+      {
+       "candidates": [],
+       "category": "str",
+       "confirmed": [],
+       "narrative": "null"
+      },
+      {
+       "candidates": [],
+       "category": "str",
+       "confirmed": [
+        {
+         "category": "str",
+         "claim": {
+          "id": "str",
+          "version": "number"
+         },
+         "content": "str",
+         "created_at": "str",
+         "id": "str",
+         "legacy_auto_admitted": "bool",
+         "lifecycle": "str",
+         "metadata": {},
+         "needs_reconfirmation": "bool",
+         "origin": "str",
+         "provenance": "str",
+         "source": {
+          "daily_review": "bool",
+          "origin": "str",
+          "provenance": "str",
+          "quote": "null",
+          "run_count": "number",
+          "thread_title": "null",
+          "turn": "null"
+         },
+         "source_run_ids": [],
+         "status": "str",
+         "supersedes": "str",
+         "title": "str",
+         "updated_at": "str",
+         "workspace_id": "str"
+        }
+       ],
+       "narrative": "null"
+      }
+     ]
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/self/document",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=text_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/self/portrait/sections/s-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=action_invalid",
+    "ok": "bool"
+   },
+   "request": "POST /v1/self/portrait/sections/s-missing/proposal",
+   "status": 400
+  },
+  {
+   "body": {
+    "groups": [
+     {
+      "count": "number",
+      "name": "str",
+      "refined": {
+       "done": "number",
+       "total": "number"
+      },
+      "region_id": "null",
+      "sources": [
+       {
+        "id": "str",
+        "title": "str"
+       }
+      ]
+     },
+     {
+      "count": "number",
+      "name": "str",
+      "refined": {
+       "done": "number",
+       "total": "number"
+      },
+      "region_id": "str",
+      "sources": []
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/library",
+   "status": 200
+  },
+  {
+   "body": {
+    "blocked": [],
+    "default_path": "str",
+    "enabled": "bool",
+    "kept": [],
+    "last_error": "str",
+    "modified": [],
+    "needs_path": "bool",
+    "ok": "bool",
+    "path": "str",
+    "path_is_default": "bool"
+   },
+   "request": "GET /v1/library/archive",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=path",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/archive",
+   "status": 400
+  },
+  {
+   "content_type": "application/zip",
+   "request": "GET /v1/library/archive.zip",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "refined": {
+     "body": {
+      "paragraphs": [
+       {
+        "text": "str"
+       }
+      ]
+     },
+     "concepts": [],
+     "id": "str",
+     "source_id": "str",
+     "stale": "bool",
+     "stale_reason": "str"
+    }
+   },
+   "request": "GET /v1/library/refined/refined.contract",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=source_ids",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/refined/as-is",
+   "status": 400
+  },
+  {
+   "body": {
+    "count": "number",
+    "ok": "bool",
+    "search": {
+     "fallback": "str",
+     "q": "str",
+     "rewritten": "bool",
+     "terms": []
+    },
+    "sources": [
+     {
+      "active": "bool",
+      "also_in": [],
+      "citation_count": "number",
+      "id": "str",
+      "imported_at": "str",
+      "original_title": "str",
+      "primary_region": "null",
+      "refined": {
+       "as_is": "bool",
+       "id": "str",
+       "stale": "bool",
+       "status": "null"
+      },
+      "refs": [
+       "str"
+      ],
+      "source_folder": "str",
+      "source_kind": "str",
+      "text_quality": "null",
+      "title": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/library/sources",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "source": {
+     "active": "bool",
+     "aliases": [],
+     "also_in": [],
+     "auto_growth": {
+      "growth": {
+       "reason": "str",
+       "state": "null",
+       "until": "null"
+      },
+      "refine": {
+       "reason": "null",
+       "state": "str",
+       "until": "null"
+      }
+     },
+     "candidates": [],
+     "citation_count": "number",
+     "cited_by": [],
+     "concepts": [],
+     "content_hash": "null",
+     "figures": [],
+     "id": "str",
+     "imported_at": "str",
+     "original": {
+      "file": "bool",
+      "inline": "bool",
+      "location": "str",
+      "markdown": "bool",
+      "uri": "null"
+     },
+     "original_title": "str",
+     "primary_region": "null",
+     "refs": [
+      "str"
+     ],
+     "restored_from": "null",
+     "revisions": [],
+     "same_bytes_as": "null",
+     "same_content": [],
+     "source_folder": "str",
+     "source_kind": "str",
+     "summary": "str",
+     "text_quality": "null",
+     "title": "str",
+     "unread_chars": "number"
+    }
+   },
+   "request": "GET /v1/library/sources/source.contract",
+   "status": 200
+  },
+  {
+   "body": {
+    "already_deleted": "bool",
+    "claims": "number",
+    "concepts": "number",
+    "ids": [
+     "str"
+    ],
+    "ok": "bool",
+    "refined": "number",
+    "source_id": "str",
+    "title": "str"
+   },
+   "request": "GET /v1/library/sources/source.contract/delete",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=confirm_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/sources/source.contract/delete",
+   "status": 400
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "preview": {
+     "calls": "number",
+     "chain": [
+      "str"
+     ],
+     "chars": "number",
+     "content_hash": "null",
+     "error": "null",
+     "mode": "str",
+     "model": "null",
+     "ok": "bool",
+     "override": "bool",
+     "provider": "str",
+     "purpose": "str",
+     "scope": "str",
+     "source_id": "str",
+     "sources": [
+      {
+       "content_hash": "null",
+       "id": "str"
+      }
+     ],
+     "title": "str",
+     "window_chars": "number",
+     "windows": "number"
+    },
+    "result": {
+     "body": {
+      "paragraphs": [
+       {
+        "text": "str"
+       }
+      ]
+     },
+     "id": "str",
+     "newer_failed": "null",
+     "source_id": "str",
+     "stale": "bool",
+     "stale_reason": "str"
+    }
+   },
+   "request": "GET /v1/library/sources/source.contract/refine",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=consent_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/sources/source.contract/refine",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=original_not_stored",
+    "ok": "bool"
+   },
+   "request": "GET /v1/library/sources/source.contract/original",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=region_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/sources/source.contract/region",
+   "status": 404
+  },
+  {
+   "body": {
+    "detached": "null",
+    "ok": "bool",
+    "placement": {
+     "created_at": "str",
+     "domain_ref": "str",
+     "explicit": "bool",
+     "formation_reason": "str",
+     "id": "str",
+     "independence_groups": [],
+     "knowledge_ref": "str",
+     "last_observed_at": "str",
+     "lifecycle": "str",
+     "metadata": {},
+     "observation_count": "number",
+     "observation_refs": [
+      "str"
+     ],
+     "origin_mix": {
+      "EXPLICIT_USER_NAMED": "number"
+     },
+     "support_refs": [
+      "str"
+     ],
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "source_id": "str"
+   },
+   "request": "POST /v1/library/sources/source.contract/region",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=title_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/sources/source.contract/title",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=alias_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/sources/source.contract/aliases",
+   "status": 400
+  },
+  {
+   "body": {
+    "batch_size": "number",
+    "batches": "number",
+    "chain": [
+     "str"
+    ],
+    "count": "number",
+    "error": "null",
+    "excluded_ids": [],
+    "head_chars": "number",
+    "max_calls": "number",
+    "model": "null",
+    "naming_calls": "number",
+    "ok": "bool",
+    "provider": "str",
+    "purpose": "str",
+    "retries_per_batch": "number",
+    "scope": "str",
+    "source_ids": []
+   },
+   "request": "GET /v1/library/reorganize/preview",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=not_rejected",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/reorganize/ask-again",
+   "status": 404
+  },
+  {
+   "body": {
+    "counts": {
+     "done": "number",
+     "failed": "number",
+     "pending": "number",
+     "skipped": "number",
+     "uncertain": "number"
+    },
+    "grant": "null",
+    "ok": "bool",
+    "on": "bool",
+    "preview": {
+     "backfill": {
+      "calls": "number",
+      "scope": "str",
+      "sources": "number",
+      "tokens": "number"
+     },
+     "chains": {
+      "growth": [
+       "str"
+      ],
+      "refine": [
+       "str"
+      ]
+     },
+     "default_tokens": "number",
+     "egress_host": "str",
+     "max_ttl_hours": "number",
+     "provider": "str",
+     "purpose": "str",
+     "waiting": {
+      "calls": "number",
+      "scope": "str",
+      "sources": "number",
+      "tokens": "number"
+     },
+     "window_chars": "number"
+    },
+    "problem": {
+     "reason": "str",
+     "until": "null"
+    }
+   },
+   "request": "GET /v1/library/auto-growth",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/auto-growth/retry",
+   "status": 404
+  },
+  {
+   "body": {
+    "count": "number",
+    "ok": "bool",
+    "proposals": []
+   },
+   "request": "GET /v1/library/proposals",
+   "status": 200
+  },
+  {
+   "body": {
+    "accepted": [],
+    "aliases": [],
+    "ok": "bool",
+    "over_cap": {},
+    "stale": []
+   },
+   "request": "POST /v1/library/proposals/accept-all",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/proposals/p-missing/accept",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/proposals/p-missing/reject",
+   "status": 404
+  },
+  {
+   "body": {
+    "download": "str",
+    "egress_host": "str",
+    "fallback": "null",
+    "grant": "null",
+    "index": {
+     "pending": "number",
+     "rows": "number"
+    },
+    "models": [
+     "str"
+    ],
+    "ok": "bool",
+    "problem": "null",
+    "provider": "str",
+    "purpose": "str",
+    "scope": {
+     "chars": "number",
+     "passages": "number"
+    },
+    "setup": "null"
+   },
+   "request": "GET /v1/library/retrieval",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=no_grant",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/retrieval/retry",
+   "status": 409
+  },
+  {
+   "body": {
+    "error": "=consent_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/grants",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/library/grants/g-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/grants/g-missing/revoke",
+   "status": 404
+  },
+  {
+   "body": {
+    "jobs": [],
+    "ok": "bool"
+   },
+   "request": "GET /v1/library/jobs",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/jobs",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/library/jobs/j-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/jobs/j-missing/cancel",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/jobs/j-missing/retry",
+   "status": 404
+  },
+  {
+   "body": {
+    "collection": {
+     "created_at": "str",
+     "file_count": "number",
+     "id": "str",
+     "items": [],
+     "name": "str",
+     "status": "str",
+     "summary": "null"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/collections/{collection}",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=collection_empty",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections/{collection}/inventory",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=inventory_required",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections/{collection}/confirm",
+   "status": 409
+  },
+  {
+   "body": {
+    "error": "=inventory_required",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections/{collection}/reread",
+   "status": 409
+  },
+  {
+   "body": {
+    "error": "=collection_not_found",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections/c-missing/release",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=collection_not_found",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/collections/c-missing/activate",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=collection_not_found",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "GET /v1/collections/c-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=staging run not found: r-missing",
+    "ok": "bool"
+   },
+   "request": "POST /v1/knowledge/r-missing/activate",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=scope_required",
+    "ok": "bool"
+   },
+   "request": "GET /v1/claims",
+   "status": 400
+  },
+  {
+   "body": {
+    "claims": [
+     {
+      "at": "str",
+      "conditions": [],
+      "counter": [],
+      "counter_count": "number",
+      "evidence_at": "str",
+      "id": "str",
+      "mismatch_count": "number",
+      "quote_only_count": "number",
+      "region_ids": [
+       "str"
+      ],
+      "review": "str",
+      "status": "str",
+      "support": [
+       {
+        "at": "str",
+        "counted": "str",
+        "current": "bool",
+        "id": "str",
+        "labeled_at": "str",
+        "model": "null",
+        "model_label": "null",
+        "quote_check": {
+         "label": "str"
+        },
+        "ref": {
+         "context": "null",
+         "independence_key": "str",
+         "origin": "str",
+         "quote": "str",
+         "research": "null",
+         "segment_id": "null",
+         "source_id": "str",
+         "source_rev": "str"
+        },
+        "set_by": "str",
+        "side": "str",
+        "source_check": {
+         "reason": "str",
+         "state": "str"
+        },
+        "source_rev": "str",
+        "support_label": "str",
+        "support_version": "str"
+       }
+      ],
+      "support_count": "number",
+      "tenant_id": "str",
+      "text": "str",
+      "version": "number"
+     }
+    ],
+    "count": "number",
+    "integrity": {
+     "duplicate_ops": "number",
+     "invalid_ops": "number",
+     "skipped_lines": "number"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/claims?scope=library",
+   "status": 200
+  },
+  {
+   "body": {
+    "claim": {
+     "at": "str",
+     "conditions": [],
+     "counter": [],
+     "counter_count": "number",
+     "evidence_at": "str",
+     "id": "str",
+     "mismatch_count": "number",
+     "quote_only_count": "number",
+     "region_ids": [
+      "str"
+     ],
+     "review": "str",
+     "status": "str",
+     "support": [
+      {
+       "at": "str",
+       "counted": "str",
+       "current": "bool",
+       "id": "str",
+       "labeled_at": "str",
+       "model": "null",
+       "model_label": "null",
+       "quote_check": {
+        "label": "str"
+       },
+       "ref": {
+        "context": "null",
+        "independence_key": "str",
+        "origin": "str",
+        "quote": "str",
+        "research": "null",
+        "segment_id": "null",
+        "source_id": "str",
+        "source_rev": "str"
+       },
+       "set_by": "str",
+       "side": "str",
+       "source_check": {
+        "reason": "str",
+        "state": "str"
+       },
+       "source_rev": "str",
+       "support_label": "str",
+       "support_version": "str"
+      }
+     ],
+     "support_count": "number",
+     "tenant_id": "str",
+     "text": "str",
+     "version": "number"
+    },
+    "integrity": {
+     "duplicate_ops": "number",
+     "invalid_ops": "number",
+     "skipped_lines": "number"
+    },
+    "ok": "bool",
+    "versions": [
+     {
+      "at": "str",
+      "by": "str",
+      "event": "str",
+      "guard": {
+       "conditions": [],
+       "directions": {},
+       "hedged": "bool",
+       "negated": "bool",
+       "ok": "bool",
+       "quantities": [
+        [
+         "null",
+         "str"
+        ]
+       ],
+       "times": []
+      },
+      "guard_key": "str",
+      "id": "str",
+      "prior_status": "null",
+      "status": "str",
+      "tenant_id": "str",
+      "text": "str",
+      "text_key": "str",
+      "version": "number"
+     }
+    ]
+   },
+   "request": "GET /v1/claims/{claim}",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=version_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/claims/{claim}/confirm",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=scope_required",
+    "ok": "bool"
+   },
+   "request": "GET /v1/claims/support-check",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=scope_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/claims/support-check",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=scope_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/claims/support-check/jobs",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/claims/contradiction-check/jobs/j-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/claims/contradiction-check/jobs/j-missing/cancel",
+   "status": 404
+  },
+  {
+   "body": {
+    "essence": "null",
+    "ok": "bool"
+   },
+   "request": "GET /v1/essence?topic=x",
+   "status": 200
+  },
+  {
+   "body": {
+    "dropped": "number",
+    "error": "=target_required",
+    "logic": [],
+    "logic_dropped": "number",
+    "ok": "bool",
+    "stances": [],
+    "used": []
+   },
+   "request": "POST /v1/essence",
+   "status": 400
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "runs": []
+   },
+   "request": "GET /v1/research",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=research_run_not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/research/r-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=research_run_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/research/cancel",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=research_claim_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/research/r-missing/claims/0/preview",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=research_claim_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/research/r-missing/claims/0/propose",
+   "status": 404
+  },
+  {
+   "body": {
+    "count": "number",
+    "domains": [
+     {
+      "aliases": [],
+      "created_at": "str",
+      "description": "null",
+      "display_name": "null",
+      "explicit_user_named": "bool",
+      "formation_reason": "str",
+      "id": "str",
+      "independence_groups": [],
+      "label": "str",
+      "last_observed_at": "str",
+      "lifecycle": "str",
+      "metadata": {},
+      "normalized_label": "str",
+      "observation_count": "number",
+      "observation_refs": [
+       "str"
+      ],
+      "origin_mix": {
+       "EXPLICIT_USER_NAMED": "number"
+      },
+      "owner_id": "str",
+      "related_domain_labels": [],
+      "suggested_parent_label": "null",
+      "supporting_knowledge_refs": [],
+      "supporting_self_refs": [],
+      "supporting_signal_ids": [],
+      "supporting_source_refs": [],
+      "universe_id": "str",
+      "updated_at": "str",
+      "workspace_id": "str"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/world/domains",
+   "status": 200
+  },
+  {
+   "body": {
+    "graph": {
+     "domains": [
+      {
+       "aliases": [],
+       "created_at": "str",
+       "description": "null",
+       "display_name": "null",
+       "explicit_user_named": "bool",
+       "formation_reason": "str",
+       "id": "str",
+       "independence_groups": [],
+       "label": "str",
+       "last_observed_at": "str",
+       "lifecycle": "str",
+       "metadata": {},
+       "normalized_label": "str",
+       "observation_count": "number",
+       "observation_refs": [
+        "str"
+       ],
+       "origin_mix": {
+        "EXPLICIT_USER_NAMED": "number"
+       },
+       "owner_id": "str",
+       "related_domain_labels": [],
+       "suggested_parent_label": "null",
+       "supporting_knowledge_refs": [],
+       "supporting_self_refs": [],
+       "supporting_signal_ids": [],
+       "supporting_source_refs": [],
+       "universe_id": "str",
+       "updated_at": "str",
+       "workspace_id": "str"
+      }
+     ],
+     "knowledge_nodes": [],
+     "metadata": {
+      "domain_count": "number",
+      "knowledge_node_count": "number",
+      "placement_count": "number",
+      "self_item_count": "number",
+      "unassigned_knowledge_count": "number"
+     },
+     "owner_id": "str",
+     "placements": [],
+     "self_items": [
+      {
+       "category": "str",
+       "content": "str",
+       "created_at": "str",
+       "id": "str",
+       "legacy_auto_admitted": "bool",
+       "lifecycle": "str",
+       "metadata": {},
+       "needs_reconfirmation": "bool",
+       "origin": "str",
+       "provenance": "str",
+       "source_run_ids": [],
+       "status": "str",
+       "supersedes": "str",
+       "supporting_domain_ids": [],
+       "title": "str",
+       "updated_at": "str",
+       "workspace_id": "str"
+      }
+     ],
+     "source_regions": {
+      "source.contract": {
+       "other_region_ids": [],
+       "primary_region_id": "str"
+      }
+     },
+     "universe_id": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/world/graph",
+   "status": 200
+  },
+  {
+   "body": {
+    "links": [],
+    "ok": "bool"
+   },
+   "request": "GET /v1/world/links",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "unknowns": [
+     {
+      "asked": "number",
+      "id": "str",
+      "last_at": "str",
+      "near": "str",
+      "question": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/world/unknowns",
+   "status": 200
+  },
+  {
+   "body": {
+    "districts": {
+     "<key>": {
+      "automation": "str",
+      "goals": [],
+      "last_seen": "str",
+      "month": {
+       "concepts_new": "number",
+       "sources_added": "null"
+      },
+      "months": [
+       {
+        "month": "str",
+        "sources": "number"
+       }
+      ],
+      "opens": [],
+      "opens_more": "number",
+      "since": "str",
+      "sources": "number",
+      "tidy": "number"
+     }
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/world/districts",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "snapshots": [
+     {
+      "at": "str",
+      "date": "str",
+      "domains": [
+       {
+        "concept_count": "number",
+        "id": "str",
+        "source_count": "number"
+       }
+      ],
+      "id": "str",
+      "links": [],
+      "tenant_id": "str",
+      "version": "number"
+     }
+    ]
+   },
+   "request": "GET /v1/world/history",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "subject_id": "str",
+    "versions": []
+   },
+   "request": "GET /v1/versions/v-missing",
+   "status": 200
+  },
+  {
+   "body": {
+    "candidates": [],
+    "growth": {
+     "conversation_enabled": "bool",
+     "enabled": "bool"
+    },
+    "growth_enabled": "bool",
+    "ok": "bool",
+    "totals": {
+     "concepts_added": "number",
+     "concepts_challenged": "number",
+     "concepts_strengthened": "number",
+     "evidence_added": "number",
+     "galaxies_proposed": "number",
+     "relations_added": "number"
+    },
+    "universe": {
+     "id": "str",
+     "owner_id": "str",
+     "title": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "GET /v1/universe",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=knowledge_ref and domain_ref are required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/world/placements",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=expected one of {display_name: '...' | null}, {automation: 'suggest' | 'tell' | 'do'}",
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/world/domains/d-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=only {detach: true} is supported",
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/world/placements/p-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=canonical_name must be 1 to 120 characters",
+    "ok": "bool"
+   },
+   "request": "POST /v1/growth/candidates",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=candidate_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/growth/candidates/c-missing/reject",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=keep_and_drop_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/knowledge/merge",
+   "status": 400
+  },
+  {
+   "body": {
+    "count": "number",
+    "items": [
+     {
+      "bundle_id": "str",
+      "excerpt": "str",
+      "object_id": "str",
+      "scope_id": "str",
+      "score": "number",
+      "source_id": "str",
+      "title": "str",
+      "type": "str"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/knowledge/search?q=cash",
+   "status": 200
+  },
+  {
+   "body": {
+    "inferences": [],
+    "inferences_pending": "bool",
+    "ok": "bool",
+    "review": {
+     "blocked": "str",
+     "created_at": "str",
+     "date": "str",
+     "deferred": [],
+     "done": [],
+     "energy": "number",
+     "id": "str",
+     "learned": "str",
+     "metadata": {},
+     "outcome_id": "str",
+     "revision": "number",
+     "updated_at": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "POST /v1/daily/2026-12-11/review",
+   "status": 200
+  },
+  {
+   "body": {
+    "count": "number",
+    "ok": "bool",
+    "reviews": [
+     {
+      "blocked": "str",
+      "created_at": "str",
+      "date": "str",
+      "deferred": [],
+      "done": [],
+      "energy": "number",
+      "id": "str",
+      "learned": "str",
+      "metadata": {},
+      "outcome_id": "str",
+      "revision": "number",
+      "updated_at": "str",
+      "workspace_id": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/daily/reviews",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "sources": [
+     {
+      "kind": "str",
+      "label": "str",
+      "note": "str",
+      "ref": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/daily/sources",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "plan": "null",
+    "review": {
+     "blocked": "str",
+     "created_at": "str",
+     "date": "str",
+     "deferred": [],
+     "done": [],
+     "energy": "number",
+     "id": "str",
+     "learned": "str",
+     "metadata": {},
+     "outcome_id": "str",
+     "revision": "number",
+     "updated_at": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "GET /v1/daily/2026-12-11",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "recall": "null"
+   },
+   "request": "GET /v1/daily/2026-12-11/recall",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=invalid_status",
+    "ok": "bool"
+   },
+   "request": "PUT /v1/daily/2026-12-11",
+   "status": 400
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "plan": "null",
+    "reason": "str"
+   },
+   "request": "POST /v1/daily/2026-12-11/draft",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=invalid_energy",
+    "ok": "bool"
+   },
+   "request": "POST /v1/daily/2026-12-11/review",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=invalid_answer",
+    "ok": "bool"
+   },
+   "request": "POST /v1/daily/2026-12-11/recall",
+   "status": 400
+  },
+  {
+   "body": {
+    "case": {
+     "content": "str",
+     "created_at": "str",
+     "id": "str",
+     "kind": "str",
+     "metadata": {
+      "blocked": "str",
+      "capability": "str",
+      "done": [],
+      "feedback": "str",
+      "independence_key": "str",
+      "kind": "str",
+      "learned": "str",
+      "origin": "str",
+      "outcome_type": "str",
+      "review_date": "str",
+      "review_id": "str",
+      "review_revision": "number",
+      "user_confirmed": "bool",
+      "workspace_id": "str"
+     },
+     "source_run_ids": [],
+     "status": "str",
+     "title": "str",
+     "workspace_id": "str"
+    },
+    "created": "bool",
+    "ok": "bool",
+    "pattern_id": "null"
+   },
+   "request": "POST /v1/daily/2026-12-11/review/case",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=done_must_be_boolean",
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/daily/2026-12-11/items/i-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "evidence": [
+     {
+      "at": "str",
+      "id": "str",
+      "kind": "str",
+      "text": "str"
+     }
+    ],
+    "latest_ended_week": "null",
+    "numbers": {
+     "changes": "number",
+     "changes_by_kind": {
+      "domain_created": "number",
+      "library_restructured": "number",
+      "personal_context_changed": "number"
+     },
+     "empty": "bool",
+     "observations": "number",
+     "plan_items": "number",
+     "plan_items_done": "number",
+     "plans_confirmed": "number",
+     "recall_answers": "number",
+     "reviews": "number"
+    },
+    "ok": "bool",
+    "summary": "null",
+    "week": {
+     "end": "str",
+     "start": "str"
+    }
+   },
+   "request": "GET /v1/reviews/weekly",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=invalid_date",
+    "ok": "bool"
+   },
+   "request": "POST /v1/reviews/weekly",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=answer_empty",
+    "ok": "bool"
+   },
+   "request": "POST /v1/letter/answer",
+   "status": 400
+  },
+  {
+   "body": {
+    "changes": [
+     {
+      "at": "str",
+      "id": "str",
+      "kind": "str",
+      "refs": [
+       "str"
+      ],
+      "subject_id": "str",
+      "subject_kind": "str",
+      "summary": "str",
+      "tenant_id": "str",
+      "version": "number"
+     },
+     {
+      "at": "str",
+      "id": "str",
+      "kind": "str",
+      "refs": [],
+      "subject_id": "str",
+      "subject_kind": "str",
+      "summary": "str",
+      "tenant_id": "str",
+      "version": "number"
+     }
+    ],
+    "counts": {
+     "domain_created": "number",
+     "library_restructured": "number",
+     "personal_context_changed": "number"
+    },
+    "ok": "bool",
+    "skipped_lines": "number"
+   },
+   "request": "GET /v1/changes",
+   "status": 200
+  },
+  {
+   "body": {
+    "conversations": "number",
+    "ok": "bool",
+    "since": "str",
+    "today": "str"
+   },
+   "request": "GET /v1/workspace/together",
+   "status": 200
+  },
+  {
+   "body": {
+    "days": [
+     {
+      "captures": "number",
+      "date": "str",
+      "plan_confirmed": "bool",
+      "rest": "bool",
+      "reviewed": "bool"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/activity/year",
+   "status": 200
+  },
+  {
+   "body": {
+    "count": "number",
+    "items": [
+     {
+      "actor_basis": "str",
+      "anchor": {
+       "end": "number",
+       "kind": "str",
+       "message_id": "str",
+       "quote_hash": "str",
+       "start": "number",
+       "thread_id": "str"
+      },
+      "confirmation_means": "str",
+      "confirmation_status": "str",
+      "created_at": "str",
+      "created_by": "str",
+      "filing": {
+       "concept_ref": "null",
+       "label": "null",
+       "origin": "null",
+       "status": "null"
+      },
+      "id": "str",
+      "intent": "str",
+      "links": [],
+      "note": "str",
+      "quote": "str",
+      "quote_origin": "str",
+      "revision": "number",
+      "source_state": "str",
+      "status": "str",
+      "updated_at": "str",
+      "workspace_id": "str"
+     }
+    ],
+    "ok": "bool"
+   },
+   "request": "GET /v1/highlights",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=quote_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/highlights/suggest",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=quote_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/highlights",
+   "status": 400
+  },
+  {
+   "body": {
+    "excerpt": {
+     "actor_basis": "str",
+     "anchor": {
+      "end": "number",
+      "kind": "str",
+      "message_id": "str",
+      "quote_hash": "str",
+      "start": "number",
+      "thread_id": "str"
+     },
+     "confirmation_means": "str",
+     "confirmation_status": "str",
+     "created_at": "str",
+     "created_by": "str",
+     "filing": {
+      "concept_ref": "null",
+      "label": "null",
+      "origin": "null",
+      "status": "null"
+     },
+     "id": "str",
+     "intent": "str",
+     "links": [],
+     "note": "str",
+     "quote": "str",
+     "quote_origin": "str",
+     "revision": "number",
+     "source_state": "str",
+     "status": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/highlights/{highlight}",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "skill": {
+     "created_at": "str",
+     "description": "str",
+     "file_count": "number",
+     "files": [
+      {
+       "path": "str",
+       "script": "bool",
+       "size": "number"
+      }
+     ],
+     "frontmatter": {
+      "description": "str",
+      "name": "str"
+     },
+     "has_scripts": "bool",
+     "id": "str",
+     "name": "str",
+     "revision": "number",
+     "scripts_note": "null",
+     "skill_md": "str",
+     "source": {
+      "kind": "str"
+     },
+     "status": "str",
+     "updated_at": "str"
+    }
+   },
+   "request": "POST /v1/skills/import",
+   "status": 201
+  },
+  {
+   "body": {
+    "count": "number",
+    "ok": "bool",
+    "skills": [
+     {
+      "created_at": "str",
+      "description": "str",
+      "file_count": "number",
+      "has_scripts": "bool",
+      "id": "str",
+      "name": "str",
+      "revision": "number",
+      "source": {
+       "kind": "str"
+      },
+      "status": "str",
+      "updated_at": "str"
+     }
+    ]
+   },
+   "request": "GET /v1/skills",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "skill": {
+     "created_at": "str",
+     "description": "str",
+     "file_count": "number",
+     "files": [
+      {
+       "path": "str",
+       "script": "bool",
+       "size": "number"
+      }
+     ],
+     "frontmatter": {
+      "description": "str",
+      "name": "str"
+     },
+     "has_scripts": "bool",
+     "id": "str",
+     "name": "str",
+     "revision": "number",
+     "scripts_note": "null",
+     "skill_md": "str",
+     "source": {
+      "kind": "str"
+     },
+     "status": "str",
+     "updated_at": "str"
+    }
+   },
+   "request": "GET /v1/skills/{skill}",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=skill_not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/skills/s-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=skill_not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/skills/s-missing/export",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=skill_not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/skills/s-missing/trial",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=zip_base64_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/skills/import",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=pattern_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/skills/draft",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=invalid_source",
+    "ok": "bool"
+   },
+   "request": "POST /v1/skills",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=skill_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/skills/s-missing/install",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=enabled_must_be_boolean",
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/skills/s-missing",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=skill_not_found",
+    "ok": "bool"
+   },
+   "request": "DELETE /v1/skills/s-missing",
+   "status": 404
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "paired": "bool"
+   },
+   "request": "GET /v1/capture/status",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=forbidden_origin",
+    "ok": "bool"
+   },
+   "request": "GET /v1/capture/hello?challenge=abc",
+   "status": 403
+  },
+  {
+   "body": {
+    "code": "str",
+    "expires_at": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/capture/pair",
+   "status": 201
+  },
+  {
+   "body": {
+    "error": "=forbidden_origin",
+    "ok": "bool"
+   },
+   "request": "POST /v1/capture/pair/complete",
+   "status": 403
+  },
+  {
+   "body": {
+    "error": "=capture_unauthorized",
+    "ok": "bool"
+   },
+   "request": "POST /v1/capture/highlight",
+   "status": 401
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "revoked": "bool"
+   },
+   "request": "DELETE /v1/capture/pair",
+   "status": 200
+  },
+  {
+   "body": {
+    "configured": "bool",
+    "connected": "bool",
+    "imports": [],
+    "ok": "bool",
+    "picker_configured": "bool",
+    "scope": "str"
+   },
+   "request": "GET /v1/connectors/gdrive/status",
+   "status": 200
+  },
+  {
+   "content_type": "text/html",
+   "request": "GET /v1/connectors/gdrive/callback",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=not_configured",
+    "hint": "str",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/connectors/gdrive/connect",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=picker_not_configured",
+    "hint": "str",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/connectors/gdrive/picker",
+   "status": 400
+  },
+  {
+   "body": {
+    "error": "=bad_file_id",
+    "hint": "str",
+    "message": "str",
+    "ok": "bool"
+   },
+   "request": "POST /v1/connectors/gdrive/import",
+   "status": 400
+  },
+  {
+   "body": {
+    "hint": "str",
+    "ok": "bool",
+    "removed_locally": "bool",
+    "revoked": "bool"
+   },
+   "request": "DELETE /v1/connectors/gdrive/connection",
+   "status": 200
+  },
+  {
+   "body": {
+    "excerpt": {
+     "actor_basis": "str",
+     "anchor": {
+      "end": "number",
+      "kind": "str",
+      "message_id": "str",
+      "quote_hash": "str",
+      "start": "number",
+      "thread_id": "str"
+     },
+     "confirmation_means": "str",
+     "confirmation_status": "str",
+     "created_at": "str",
+     "created_by": "str",
+     "filing": {
+      "concept_ref": "null",
+      "label": "null",
+      "origin": "null",
+      "status": "null"
+     },
+     "id": "str",
+     "intent": "str",
+     "links": [],
+     "note": "str",
+     "quote": "str",
+     "quote_origin": "str",
+     "revision": "number",
+     "source_state": "str",
+     "status": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "DELETE /v1/highlights/{highlight}?expected_revision=2",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "refined": "null",
+    "refined_id": "str",
+    "source_id": "str"
+   },
+   "request": "DELETE /v1/library/refined/refined.contract",
+   "status": 200
+  },
+  {
+   "body": {
+    "item": {
+     "category": "str",
+     "content": "str",
+     "created_at": "str",
+     "id": "str",
+     "legacy_auto_admitted": "bool",
+     "lifecycle": "str",
+     "metadata": {},
+     "needs_reconfirmation": "bool",
+     "origin": "str",
+     "provenance": "str",
+     "source_run_ids": [],
+     "status": "str",
+     "supersedes": "null",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    },
+    "ok": "bool"
+   },
+   "request": "DELETE /v1/context/{context}",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "thread": {
+     "created_at": "str",
+     "id": "str",
+     "metadata": {},
+     "status": "str",
+     "title": "str",
+     "updated_at": "str",
+     "workspace_id": "str"
+    }
+   },
+   "request": "DELETE /v1/conversations/{thread}",
+   "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "pending": "bool"
+   },
+   "request": "DELETE /v1/data/erase",
+   "status": 200
+  },
+  {
+   "content_type": "",
+   "request": "OPTIONS /v1/status",
+   "status": 204
+  },
+  {
+   "content_type": "text/html",
+   "request": "HEAD /v1/status",
+   "status": 501
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "GET /v1/no-such-route",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/no-such-route",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "PATCH /v1/no-such-route",
+   "status": 404
+  },
+  {
+   "content_type": "text/html",
+   "request": "PUT /v1/no-such-route",
+   "status": 501
+  },
+  {
+   "body": {
+    "error": "=not_found",
+    "ok": "bool"
+   },
+   "request": "DELETE /v1/no-such-route",
+   "status": 404
+  }
+ ],
+ "unprobed": {
+  "GET /v1/events?stream=jobs": "server-sent events, the stream never ends",
+  "POST /v1/providers/check-all": "starts a background sweep that keeps calling providers"
+ }
+}
