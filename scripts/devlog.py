@@ -96,7 +96,7 @@ def normalize_entry(
         "model": raw.get("model"),
         "objective": raw.get("objective") or "",
         "starting_state": raw.get("starting_state") or "",
-        "changes": _as_list(raw.get("changes") or raw.get("files_changed")),
+        "changes": _as_list(raw.get("changes")),
         "verification": verification,
         "result": result,
         "successes": _as_list(raw.get("successes")),
@@ -106,7 +106,7 @@ def normalize_entry(
         "next_action": raw.get("next_action") or "",
         "spec_impact": raw.get("spec_impact") or "NONE",
         "verified": bool(raw.get("verified", False)),
-        "files_changed": _as_list(raw.get("files_changed") or raw.get("changes")),
+        "files_changed": _as_list(raw.get("files_changed")),
         "tests": _as_list(raw.get("tests")),
         "spec_version": resolve_spec_version(raw.get("spec_version"), spec_path, allow_spec_override),
     }

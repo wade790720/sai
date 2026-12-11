@@ -62,9 +62,9 @@ jobs:
           GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $B64" \
             git fetch origin +refs/heads/main:refs/remotes/origin/main
       - name: Code rules (ruff check and format, mypy, import direction)
-        # -rs prints why the format check skipped, which it does on main itself (no diff).
+        # -rs prints why the format check skipped, which it does when no Python file changed.
         # -o addopts="" keeps a --deselect added to [tool.pytest.ini_options] from reaching these tests.
-        # CODE_RULES_BASE: on a push to main, origin/main is the pushed commit, so the strict list is compared with the one before it.
+        # CODE_RULES_BASE: on a push to main, origin/main is the pushed commit, so the strict list and the format check compare with the one before it.
         env:
           TMPDIR: ${{ runner.temp }}
           CODE_RULES_BASE: ${{ github.event.before }}

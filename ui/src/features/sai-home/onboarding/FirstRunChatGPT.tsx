@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeProviderLogin, runtimeProviderSettings, runtimeProviders, type ControlCenter, type ProviderCard } from '../../../lib/runtimeApi'
 import { useLoginPoll } from '../../settings/useLoginPoll'
@@ -17,11 +17,22 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
   const [failed, setFailed] = useState<'login' | 'enable' | null>(null)
   const [busy, setBusy] = useState(false)
   const [signedInAtStart] = useState(card.login?.state === 'SIGNED_IN')
-  const follow = useCallback((view: ControlCenter) => setLogin(view.providers.find((p) => p.id === card.id)?.login ?? null), [card.id])
+  const [stillMissing, setStillMissing] = useState(false)
+  const loginIn = useCallback((view: ControlCenter) => view.providers.find((p) => p.id === card.id)?.login ?? null, [card.id])
+  const follow = useCallback((view: ControlCenter) => setLogin(loginIn(view)), [loginIn])
   const { waiting, restart } = useLoginPoll(!!login?.in_progress, follow)
   const signedIn = login?.state === 'SIGNED_IN'
+  // A parent redraw makes a new onSignedIn and re-runs the effect below while the switch is still on its way.
+  const enabling = useRef(false)
   const enable = useCallback(async () => {
-    if (!card.enabled) await runtimeProviderSettings(card.id, { enabled: true })
+    if (enabling.current) return
+    enabling.current = true
+    try {
+      if (!card.enabled) await runtimeProviderSettings(card.id, { enabled: true })
+    } catch (e) {
+      enabling.current = false
+      throw e
+    }
     onSignedIn()
   }, [card.enabled, card.id, onSignedIn])
   // A sign-in finished here moves on by itself; one already there waits for the person to pick it.
@@ -57,7 +68,9 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
   const recheck = async () => {
     setBusy(true)
     try {
-      follow(await runtimeProviders())
+      const view = await runtimeProviders()
+      follow(view)
+      setStillMissing(loginIn(view)?.state === 'NOT_FOUND')
     } catch {
       // Unreachable runtime: the state stays as it was and the button can be pressed again.
     } finally {
@@ -69,7 +82,10 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
   return (
     <>
       {state === 'NOT_FOUND' ? (
-        <p>{t('first.chatgpt.notFound')} <Link href={INSTALL_URL} target="_blank" rel="noreferrer">{t('first.chatgpt.install')}</Link></p>
+        <>
+          <p>{t('first.chatgpt.notFound')} <Link href={INSTALL_URL} target="_blank" rel="noreferrer">{t('first.chatgpt.install')}</Link></p>
+          {stillMissing && <p role="status">{t('first.chatgpt.stillNotFound')}</p>}
+        </>
       ) : waiting ? (
         <p role="status">{t('first.chatgpt.waiting')}</p>
       ) : signedIn ? (

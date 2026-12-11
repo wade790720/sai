@@ -48,3 +48,10 @@ def test_override_allows_mismatch(spec):
 
 def test_real_spec_is_readable():
     assert devlog.canonical_spec_version()
+
+
+def test_one_of_changes_and_files_changed_is_not_copied_into_the_other(spec):
+    only_changes = _norm(spec, changes=["what changed"])
+    assert (only_changes["changes"], only_changes["files_changed"]) == (["what changed"], [])
+    only_files = _norm(spec, files_changed=["a.py"])
+    assert (only_files["changes"], only_files["files_changed"]) == ([], ["a.py"])

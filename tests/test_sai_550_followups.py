@@ -95,10 +95,10 @@ def test_a_codex_path_cached_by_an_earlier_test_does_not_decide_the_probe_test(t
     exe = tmp_path / "app" / "resources" / "codex.exe"
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b"")
-    codex_cli._desktop_app_codex.cache_clear()
+    monkeypatch.setattr(codex_cli, "_desktop_seen", None)
     with monkeypatch.context() as m:
         m.setattr(codex_cli.os, "name", "nt")
         m.setattr(codex_cli.subprocess, "run", lambda *_a, **_k: SimpleNamespace(stdout=str(tmp_path)))
         assert codex_cli._desktop_app_codex() == str(exe)
     t542.test_provider_probes_that_cannot_run_report_unavailable(monkeypatch)
-    assert codex_cli._desktop_app_codex.cache_info().currsize == 0
+    assert codex_cli._desktop_seen is not None and codex_cli._desktop_seen[1] == str(exe)

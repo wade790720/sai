@@ -709,7 +709,52 @@ describe('model step: ChatGPT subscription', () => {
     expect(document.body.textContent).not.toContain('這台電腦找不到 Codex')
     expect(button('用 ChatGPT 登入')?.disabled).toBe(false)
     expect(button('我裝好了，重新檢查')).toBeUndefined()
+    expect(document.body.textContent).not.toContain('還是找不到 Codex')
     expect(loginCalls()).toEqual([])
+  })
+
+  it('says so when the recheck still finds no Codex', async () => {
+    serve(() => 'NOT_FOUND')
+    await draw()
+    await toModelStep()
+    expect(document.querySelector('.sn-set-first [role="status"]')).toBeNull()
+    await click('我裝好了，重新檢查')
+    await settle()
+    expect(document.querySelector('.sn-set-first [role="status"]')?.textContent).toBe('還是找不到 Codex。')
+    expect(button('我裝好了，重新檢查')?.disabled).toBe(false)
+  })
+
+  it('switches the subscription on and finishes the first run once, even when the page redraws during the switch', async () => {
+    let state: State = 'SIGNED_OUT'
+    let running = false
+    serve(() => state, () => running, false)
+    let release = () => {}
+    const held = new Promise<void>((r) => { release = r })
+    const served = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/v1/providers/codex_subscription/settings')) await held
+      return served(input, init)
+    }))
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const done = vi.fn()
+      await draw(() => done())
+      await toModelStep()
+      running = true
+      await click('用 ChatGPT 登入')
+      state = 'SIGNED_IN'
+      running = false
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      await act(async () => { root?.render(<ToastProvider><FirstRun onDone={() => done()} /></ToastProvider>) })
+      await click('使用這個訂閱')
+      release()
+      await settle()
+      expect(enableCalls()).toHaveLength(1)
+      expect(done).toHaveBeenCalledTimes(1)
+      expect(calls.filter((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('on a fresh install, where the subscription ships switched off, offers it and switches it on after the sign-in', async () => {

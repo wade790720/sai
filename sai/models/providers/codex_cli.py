@@ -20,7 +20,6 @@ commercial services. Keep this provider local and single-user.
 from __future__ import annotations
 
 import enum
-import functools
 import json
 import os
 import shutil
@@ -39,12 +38,28 @@ from sai.models.secrets import redact
 E = ProviderErrorCode
 
 
-@functools.lru_cache(maxsize=1)
-def _desktop_app_codex() -> Optional[str]:
+_desktop_seen: tuple[float, str | None] | None = None
+
+
+def _desktop_app_codex() -> str | None:
     """The CLI the Codex desktop app bundles on Windows. Its WindowsApps folder
-    cannot be listed, so ask Windows where the package lives."""
+    cannot be listed, so ask Windows where the package lives. A found path is kept
+    while it exists (an app update moves it); "none" is kept for NOT_FOUND_TTL_S,
+    so an app installed while Sai runs is found on the next recheck."""
+    global _desktop_seen
     if os.name != "nt":
         return None
+    seen = _desktop_seen
+    if seen and seen[1] and os.path.isfile(seen[1]):
+        return seen[1]
+    if seen and not seen[1] and time.monotonic() - seen[0] < CodexCliProvider.NOT_FOUND_TTL_S:
+        return None
+    found = _ask_windows_for_desktop_codex()
+    _desktop_seen = (time.monotonic(), found)
+    return found
+
+
+def _ask_windows_for_desktop_codex() -> str | None:
     try:
         proc = subprocess.run(
             ["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"],

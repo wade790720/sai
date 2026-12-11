@@ -31,6 +31,7 @@
       "signIn": "用 ChatGPT 登入",
       "signingIn": "登入中…",
       "recheck": "我裝好了，重新檢查",
+      "stillNotFound": "還是找不到 Codex。",
       "signedIn": "這台電腦的 Codex 已用 ChatGPT 登入。按下「使用這個訂閱」，Sai 就會開啟它並用它對話。",
       "use": "使用這個訂閱",
       "enableFailed": "已登入，但沒能開啟 ChatGPT 訂閱。請再試一次，或到設定開啟。"

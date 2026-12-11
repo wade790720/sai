@@ -22,8 +22,8 @@ The counts also hold only for the [tool.ruff*] and [tool.mypy*] tables in REVIEW
 tools run with --config pyproject.toml and without RUFF_* or MYPY* variables, so they read no other
 config, and a tracked ruff.toml, mypy.ini or nested tool section fails a test.
 
-ruff format checks only the lines this branch changed since its merge base with origin/main,
-so old files are not reformatted wholesale.
+ruff format checks only the lines this branch changed since its merge base with origin/main (on a
+push to main, since CODE_RULES_BASE), so old files are not reformatted wholesale.
 
 The files in tests/strict_modules.json, and every Python file under sai/ that the merge base with
 origin/main does not have, must pass mypy --strict with no error. Every listed file exists. The list only grows:
@@ -338,12 +338,11 @@ def test_strict_checks_compare_a_push_to_main_with_the_commit_before_it(tmp_path
 
 
 def changed_python_lines() -> dict[str, list[str]] | None:
-    """Each Python file that differs from the merge base with origin/main, with the ruff format
-    --range of each changed hunk. An untracked file gets "", the whole file. None when origin/main
-    and HEAD share no commit here."""
-    base = merge_base()
-    if base is None:
+    """Each Python file that differs from strict_base(), with the ruff format --range of each changed
+    hunk. An untracked file gets "", the whole file. None when origin/main and HEAD share no commit here."""
+    if merge_base() is None:
         return None
+    base = strict_base()
     # Fixed prefixes: diff.noprefix or diff.mnemonicPrefix would hide every "+++ b/" line.
     prefixes = ["--src-prefix=a/", "--dst-prefix=b/"]
     diff = _git("diff", "-U0", "--no-color", "--no-ext-diff", *prefixes, "--diff-filter=AMR", base, "--", "*.py").stdout
@@ -365,7 +364,7 @@ def test_changed_lines_are_formatted():
     if changed is None:
         pytest.skip("origin/main and HEAD share no commit here (a shallow fetch), so this branch's lines are unknown")
     if not changed:
-        pytest.skip("no Python file differs from the merge base with origin/main, so no line is format-checked")
+        pytest.skip("no Python file differs from the base (strict_base), so no line is format-checked")
     failed = []
     for rel, ranges in changed.items():
         for span in ranges:
@@ -429,6 +428,22 @@ def test_format_check_sees_only_the_branch_lines(behind_main):
 def test_format_check_ignores_diff_prefix_settings(behind_main):
     _git_in(behind_main, "config", "diff.noprefix", "true")
     assert changed_python_lines() == {"mine.py": ["3-4"], "表.py": ["3-4"]}
+
+
+def test_format_check_on_a_push_to_main_sees_the_pushed_lines(tmp_path, monkeypatch):
+    _git_in(tmp_path, "init", "-q")
+    _write(tmp_path, "kept.py", "x = 1\n")
+    _git_in(tmp_path, "add", ".")
+    _git_in(tmp_path, "commit", "-qm", "main before the push")
+    before = _git_in(tmp_path, "rev-parse", "HEAD")
+    _write(tmp_path, "kept.py", "x = 1\ny=2\n")
+    _git_in(tmp_path, "commit", "-qam", "pushed: an unformatted line")
+    _git_in(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    monkeypatch.setenv("CODE_RULES_BASE", before)
+    assert changed_python_lines() == {"kept.py": ["2-3"]}
+    with pytest.raises(AssertionError, match="kept.py"):
+        test_changed_lines_are_formatted()
 
 
 def test_lint_sees_tracked_files_only(behind_main):

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { buildRoadmapMap, chainOf, type RoadmapFilter, type RoadmapV2 } from './roadmapMap'
+import i18n from '../../i18n'
+import { BANDS, buildRoadmapMap, chainOf, type RoadmapFilter, type RoadmapV2 } from './roadmapMap'
 import { RoadmapMap } from './RoadmapMapView'
 
 const FIXTURE: RoadmapV2 = {
@@ -141,5 +142,14 @@ describe('roadmap map (ROADMAP: scenarios × progress)', () => {
     expect(table).toContain('三家供應商還是原型。')
     expect(table).toContain('<a class="rm-ticket" href="https://app.notion.com/p/example" target="_blank" rel="noreferrer">DEV-DOCS-PORTAL-001</a>')
     expect(table).not.toContain('Read-Now')
+  })
+
+  it('the lead names the rows in the order the map draws them', () => {
+    for (const lng of ['zh-TW', 'en']) {
+      const lead = i18n.t('mapLead', { ns: 'devDocs', lng }).toLowerCase()
+      const at = (s: string) => lead.indexOf(i18n.t(`status.${s}`, { ns: 'devDocs', lng }).toLowerCase())
+      expect(at(BANDS[0]), lng).toBeGreaterThanOrEqual(0)
+      expect(at(BANDS[0]), lng).toBeLessThan(at(BANDS[BANDS.length - 1]))
+    }
   })
 })

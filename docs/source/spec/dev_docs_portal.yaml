@@ -22,6 +22,6 @@ dev_docs_portal:
     rule_1: "Every CURRENT_STATE capability key (systems.*, universes.* and every other top-level object with a string status) that is not in exempt_keys is the state_key of exactly one node. An exempt key needs a reason, must exist in CURRENT_STATE and must not be on a node."
     rule_2: "A shipped node never points at a CURRENT_STATE status that starts with partial or planned, says owner acceptance ... pending, or is implemented with no Owner record."
     schema: "validate_docs also fails an unknown layer or status, a depends_on that is not a node, a state_key that does not resolve, and a wrong acceptance, maturity or ticket shape."
-  map: "RoadmapMapView (@xyflow/react) draws one band per layer, top to bottom or left to right, with the filters 全部, 只看已完善 and 只看未來, a node panel with tickets and evidence, and an in-progress table of tickets. It replaces the portal's 架構 entry."
+  map: "RoadmapMapView (@xyflow/react) draws one column per scenario (S01 to S08, then base) and four status rows aligned across columns, shipped at the top, then in progress, planned and future, with the filters 全部, 只看已完善 and 只看未來, a version picker that dims other horizons, a node panel with tickets and evidence, and an in-progress table of tickets. It replaces the portal's 架構 entry."
   not_in_scope: "section-level 在編輯器開啟 outside handbook headings and ADR titles; the ?source=1 raw view inside the V4 portal; a branch column; the /map SceneExplorer chunk still carries docs bundle data text (accepted)"
 

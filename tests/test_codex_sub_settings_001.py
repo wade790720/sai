@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from types import SimpleNamespace
 
 import pytest
 
@@ -126,6 +127,35 @@ def test_codex_installed_after_a_not_found_check_shows_within_seconds(fake_cli, 
     assert p.login_state() is LoginState.NOT_FOUND
     clock[0] += 2
     assert p.login_state() is LoginState.SIGNED_OUT
+
+
+def test_a_desktop_app_installed_while_sai_runs_is_found_by_a_recheck(tmp_path, monkeypatch):
+    # Only str and os.path inside the os.name patch: on Linux a Path built under os.name == "nt" raises.
+    folder, exe = str(tmp_path), str(tmp_path / "app" / "resources" / "codex.exe")
+    asked = []
+    clock = [1000.0]
+
+    def get_appx_package(*_a, **_k):
+        asked.append(1)
+        return SimpleNamespace(stdout=folder if os.path.isfile(exe) else "")
+
+    monkeypatch.setattr(codex_cli, "_desktop_seen", None)
+    monkeypatch.setattr(codex_cli.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(codex_cli.shutil, "which", lambda *_a, **_k: None)
+    monkeypatch.delenv("SAI_CODEX_BIN", raising=False)
+    p = CodexCliProvider()
+    with monkeypatch.context() as m:
+        m.setattr(codex_cli.os, "name", "nt")
+        m.setattr(codex_cli.subprocess, "run", get_appx_package)
+        assert [p.resolve_command() for _ in range(3)] == [None, None, None]
+        assert len(asked) == 1, "a request inside the not-found window does not start powershell"
+        os.makedirs(os.path.dirname(exe))
+        open(exe, "wb").close()
+        clock[0] += codex_cli.CodexCliProvider.NOT_FOUND_TTL_S + 1
+        assert p.resolve_command() == exe
+        clock[0] += 3600
+        assert [p.resolve_command() for _ in range(3)] == [exe] * 3
+        assert len(asked) == 2, "a found desktop app is remembered"
 
 
 def test_logout_calls_the_cli_and_drops_the_cache(fake_cli):

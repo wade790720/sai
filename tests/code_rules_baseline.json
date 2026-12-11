@@ -1138,7 +1138,7 @@
   "ruff:UP045 sai/models/provider_keys.py": 7,
   "ruff:UP045 sai/models/provider_settings.py": 7,
   "ruff:UP045 sai/models/providers/anthropic.py": 4,
-  "ruff:UP045 sai/models/providers/codex_cli.py": 14,
+  "ruff:UP045 sai/models/providers/codex_cli.py": 13,
   "ruff:UP045 sai/models/providers/hermes.py": 1,
   "ruff:UP045 sai/models/providers/openai.py": 4,
   "ruff:UP045 sai/models/providers/openai_compatible.py": 2,
