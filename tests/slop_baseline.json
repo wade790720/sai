@@ -1,6 +1,5 @@
 {
   "silent_except sai/attachments/pdf_worker.py": 1,
-  "silent_except sai/connectors/notion/client.py": 1,
   "silent_except sai/connectors/youtube/gemini.py": 1,
   "silent_except sai/models/routing.py": 1,
   "silent_except sai/runtime/core.py": 1,

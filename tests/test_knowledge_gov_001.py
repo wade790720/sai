@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import threading
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -32,7 +31,7 @@ from sai.cognition.capabilities import CAPABILITIES, CognitivePlane
 from sai.cognition.growth import GrowthEventStore
 from sai.cognition.universe import UniverseRef
 from sai.runtime.growth_service import GrowthService
-from tests.test_runtime_settings_002 import _post
+from tests.growth_rows import candidate_rows
 
 WS = "workspace.local-default"
 SNAP = {"attachment_id": "att_1", "snapshot_version": 1, "text_hash": "h" * 64, "representation": "file"}
@@ -199,7 +198,7 @@ def test_retry_replay_and_restart(tmp_path: Path) -> None:
     after = svc2.get_candidate(c.id)
     assert after["payload"]["description"] == "revised" and after["metadata"]["revision"] == 1
     assert svc2.confirm(c.id, expected_revision=1)["status"] == "CONFIRMED"
-    assert len(svc2.list_candidates()) == len(svc.list_candidates())
+    assert len(candidate_rows(svc2)) == len(candidate_rows(svc))
     assert len(growth.list(limit=1000)) == events_before
 
 
@@ -208,42 +207,3 @@ def test_the_plane_cannot_edit() -> None:
     assert not hasattr(CognitivePlane, "revise") and not hasattr(CognitivePlane, "revise_candidate")
 
 
-def test_http_revise_confirm_and_guards(monkeypatch, tmp_path: Path) -> None:
-    from sai.runtime import server as server_module
-    from sai.runtime.core import SaiCore
-
-    core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=True)
-    store = core.growth.candidates
-    plane = CognitivePlane(core.growth.ref, candidates=store, growth=core.growth.growth, run_id="run_1")
-    c = _concept(plane)
-    monkeypatch.setattr(server_module, "_CORE", core)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{httpd.server_address[1]}/v1/growth/candidates/{c.id}"
-    try:
-        status, body = _post(f"{base}/revise", {"fields": {"description": "revised"}, "expected_revision": 0})
-        assert status == 200 and body["candidate"]["metadata"]["revision"] == 1 and body["changed"] is True
-        status, body = _post(f"{base}/revise", {"fields": {"description": "other"}, "expected_revision": 0})
-        assert status == 409 and body["error"] == "revision_conflict" and body["current_revision"] == 1
-        status, _ = _post(f"{base}/revise", {"fields": {"description": "x"}, "expected_revision": 1},
-                          origin="https://evil.example")
-        assert status == 403
-        status, _ = _post(f"{base}/revise", {"fields": {"canonical_name": ""}, "expected_revision": 1})
-        assert status == 400
-        status, _ = _post(f"{base}/confirm", {"by": "user", "expected_revision": 0})
-        assert status == 409
-        status, body = _post(f"{base}/confirm", {"by": "user", "expected_revision": 1})
-        assert status == 200 and body["candidate"]["status"] == "CONFIRMED"
-        status, _ = _post(f"{base}/revise", {"fields": {"description": "late"}, "expected_revision": 1})
-        assert status == 400
-        status, _ = _post(f"http://127.0.0.1:{httpd.server_address[1]}/v1/growth/candidates/cand_nope/revise",
-                          {"fields": {"description": "x"}, "expected_revision": 0})
-        assert status == 404
-    finally:
-        httpd.shutdown()
-
-
-def test_revise_api_is_still_on_the_runtime_client() -> None:
-    root = Path(__file__).resolve().parents[1]
-    api = (root / "ui" / "src" / "lib" / "runtimeApi.ts").read_text(encoding="utf-8")
-    assert "/revise" in api and "expected_revision" in api

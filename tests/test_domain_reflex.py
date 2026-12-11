@@ -20,7 +20,6 @@ import pytest
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
 from sai.cognition.universe import UniverseRef
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.runtime import domain_names
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_formation import DomainFormationService, FormationResult
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore
@@ -153,11 +152,6 @@ def test_formation_shadow_uses_this_pass_placements_and_writes_none():
 
 
 
-def test_parse_names_keeps_only_short_plain_chinese():
-    text = "1. 讀書筆記\n2、Cognitive 工程\n- 「工作方法」\n3. 認知工程與系統設計之研究\n讀書筆記\n思考"
-    assert domain_names.parse_names(text) == ["讀書筆記", "工作方法", "思考"]
-
-
 def _router(text: str):
     seen = []
 
@@ -165,27 +159,6 @@ def _router(text: str):
         seen.append((request, kw))
         return SimpleNamespace(text=text)
     return SimpleNamespace(generate_request=generate_request, seen=seen)
-
-
-def test_suggest_lets_jev_pick_or_flag_names():
-    store = DomainCandidateStore(persist=False)
-    (d,) = domains(store, "認知工程與系統設計")
-    router = _router("想事情的方法\n系統思考\n認知架構")
-    p = NoulProvider({"n0": 0.96, "n1": 0.7, "n2": 0.2})
-    out = domain_names.suggest(router=router, reflex=shadow(p, domain_names=True), domain=d,
-                               titles=["心智模型", "決策"])
-    assert out["names"] == ["想事情的方法", "系統思考", "認知架構"]
-    assert out["verdict"]["pick"] == "想事情的方法" and out["verdict"]["unclear"] == ["認知架構"]
-    assert "Note: 心智模型" in router.seen[0][0].prompt
-    assert store.get(d.id, workspace_id=WS).display_name is None
-
-
-def test_suggest_without_jev_still_returns_names():
-    store = DomainCandidateStore(persist=False)
-    (d,) = domains(store, "x")
-    for reflex in (shadow(NoulProvider(fail=True), domain_names=True), shadow(NoulProvider())):
-        out = domain_names.suggest(router=_router("讀書\n工作\n健康"), reflex=reflex, domain=d, titles=[])
-        assert out == {"names": ["讀書", "工作", "健康"], "verdict": None}
 
 
 def test_display_name_keeps_id_and_label_and_persists(tmp_path: Path):
@@ -200,6 +173,17 @@ def test_display_name_keeps_id_and_label_and_persists(tmp_path: Path):
         store.set_display_name(d.id, workspace_id=WS, name="長" * 41)
 
 
+def test_old_settings_with_domain_names_still_load(tmp_path: Path):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"reflex": {"domain_names": True, "jev_domain_shadow": True}}), encoding="utf-8")
+    settings = ProviderSettingsStore(path)
+    assert settings.skipped_files == 0
+    status = ReflexShadow(settings=settings, provider=NoulProvider(), configured=lambda: True).status()
+    assert status["jev_domain_shadow"] is True and "domain_names" not in status
+    with pytest.raises(ValueError):
+        settings.update_reflex(domain_names=True)
+
+
 def _patch(url: str, body: dict) -> tuple[int, dict]:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="PATCH",
                                  headers={"Content-Type": "application/json", "Origin": "http://localhost:5173"})
@@ -210,7 +194,7 @@ def _patch(url: str, body: dict) -> tuple[int, dict]:
         return exc.code, json.loads(exc.read() or b"{}")
 
 
-def test_http_name_suggestions_and_display_name(monkeypatch, tmp_path: Path):
+def test_http_display_name(monkeypatch, tmp_path: Path):
     from sai.models.routing import ModelRouter
     from sai.runtime import server as server_module
     from sai.runtime.core import SaiCore
@@ -219,21 +203,12 @@ def test_http_name_suggestions_and_display_name(monkeypatch, tmp_path: Path):
                    development_mode=True, growth_enabled=False)
     assert core.domain_formation.reflex is core.reflex
     (d,) = domains(core.domain_candidates, "認知工程與系統設計", ws=core.workspace_id)
-    monkeypatch.setattr(core.router, "generate_request", _router("想事情的方法\n系統思考\n認知架構").generate_request)
     monkeypatch.setattr(server_module, "_CORE", core)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     try:
-        url = f"{base}/v1/world/domains/{d.id}/name-suggestions"
-        assert _post(url, {})[0] == 403
-        assert _post(f"{base}/v1/settings/reflex", {"domain_names": True})[0] == 200
         assert _post(f"{base}/v1/settings/reflex", {"nope": True})[0] == 400
-        status, body = _post(url, {})
-        assert status == 200 and body["names"] == ["想事情的方法", "系統思考", "認知架構"]
-        assert body["verdict"] is None
-        assert _post(f"{base}/v1/world/domains/dom_missing/name-suggestions", {})[0] == 404
-
         status, body = _patch(f"{base}/v1/world/domains/{d.id}", {"display_name": "想事情的方法"})
         assert status == 200 and body["domain"]["display_name"] == "想事情的方法"
         assert body["domain"]["label"] == "認知工程與系統設計" and body["domain"]["id"] == d.id

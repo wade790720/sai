@@ -424,24 +424,6 @@ class PersonalWorldResetService:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         return SnapshotManifest(**data)
 
-    def list_snapshots(self, *, limit: int = 20) -> list[dict[str, Any]]:
-        if not self._snapshot_root.exists():
-            return []
-        entries = []
-        for child in self._snapshot_root.iterdir():
-            manifest_path = child / "manifest.json"
-            if not manifest_path.exists():
-                continue
-            try:
-                data = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            if data.get("workspace_id") != self.workspace_id:
-                continue
-            entries.append(data)
-        entries.sort(key=lambda d: d.get("created_at") or "", reverse=True)
-        return entries[:limit]
-
     def reset(self, *, actor: str, confirm: str) -> ResetResult:
         """Takes a snapshot before changing any file. A crash between two file
         replaces leaves an inconsistent state; restoring the pre-reset snapshot

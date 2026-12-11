@@ -1,15 +1,15 @@
 {
   "big_file sai/models/routing.py": 1315,
-  "big_file sai/runtime/core.py": 2615,
+  "big_file sai/runtime/core.py": 2405,
   "big_file sai/runtime/essence.py": 1006,
   "big_file sai/runtime/refine.py": 1174,
-  "big_file sai/runtime/server.py": 3920,
+  "big_file sai/runtime/server.py": 3345,
   "big_file sai/runtime/understand.py": 1016,
   "big_file scripts/library_benchmark.py": 1393,
   "big_file tests/knowledge/test_archive_export.py": 1260,
-  "big_file tests/test_living_002c.py": 1641,
+  "big_file tests/test_living_002c.py": 1423,
   "big_file tests/test_sai_435_retrieval_service.py": 1071,
   "big_file ui/src/features/v84/library/LibraryScreens.test.tsx": 1346,
   "big_file ui/src/features/v84/replica/engine.js": 1115,
-  "big_file ui/src/lib/runtimeApi.ts": 2540
+  "big_file ui/src/lib/runtimeApi.ts": 2324
 }

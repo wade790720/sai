@@ -251,10 +251,6 @@ class RuntimeEventPublisher:
     def recent(self, limit: Optional[int] = 100) -> list[RuntimeEvent]:
         return self.store.recent(limit)
 
-    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Compact, safe summaries for recent runs, no full event payloads."""
-        return [self.run_summary(rid) for rid in self.store.list_run_ids(limit)]
-
     def history_integrity(self, run_id: str) -> dict[str, Any]:
         """COMPLETE | INCOMPLETE | UNKNOWN, works identically live or
         post-restart (FOUNDATION-CORR-002 §1/§5)."""

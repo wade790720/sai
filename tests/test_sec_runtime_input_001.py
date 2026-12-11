@@ -88,7 +88,7 @@ LIMIT = http_input.LIMITS.json_body_bytes
 
 def test_1_declared_oversize_is_413_without_reading(server) -> None:
     _, _, port = server
-    status, payload, elapsed = send(port, post("/v1/session/clear", length=10_000_000_000))
+    status, payload, elapsed = send(port, post("/v1/research/cancel", length=10_000_000_000))
     assert status == 413 and payload["error"] == "body_too_large" and payload["limit"] == LIMIT
     assert elapsed < 2
 
@@ -96,15 +96,18 @@ def test_1_declared_oversize_is_413_without_reading(server) -> None:
 def test_2_3_limit_is_exact(server) -> None:
     _, _, port = server
     at = json_of_size(LIMIT)
-    assert send(port, post("/v1/session/clear", length=len(at)), at)[0] == 200
+    assert send(port, post("/v1/research/cancel", length=len(at)), at)[:2] == (
+        404,
+        {"ok": False, "error": "research_run_not_found"},
+    )
     over = json_of_size(LIMIT + 1)
-    assert send(port, post("/v1/session/clear", length=len(over)), over)[0] == 413
+    assert send(port, post("/v1/research/cancel", length=len(over)), over)[0] == 413
 
 
 @pytest.mark.parametrize("value", ["abc", "-5", "12x", "1e3", " "])
 def test_4_5_invalid_content_length(server, value: str) -> None:
     _, _, port = server
-    status, payload, _ = send(port, post("/v1/session/clear", length=value), b"{}")
+    status, payload, _ = send(port, post("/v1/research/cancel", length=value), b"{}")
     assert_sai_error(status, payload, code="invalid_content_length", expect_status=400)
 
 
@@ -144,13 +147,6 @@ def test_11_12_origin_and_simple_types_still_refused_first(server) -> None:
     assert status == 403 and payload["error"] == "forbidden_origin" and elapsed < 2
     status, payload, _ = send(port, post("/v1/chat", length=2, content_type="text/plain"), b"{}")
     assert status == 403 and payload["error"] == "unsupported_content_type"
-
-
-def test_13_import_metadata_is_bounded(server) -> None:
-    _, _, port = server
-    big = json_of_size(http_input.LIMITS.import_body_bytes + 1)
-    status, payload, _ = send(port, post("/v1/knowledge/import", length=len(big)), big)
-    assert status == 413 and payload["limit"] == http_input.LIMITS.import_body_bytes
 
 
 def test_14_15_recovery_after_each_failure(server) -> None:

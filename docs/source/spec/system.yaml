@@ -1,11 +1,26 @@
 system:
   name: Sai
-  version: "0.67"
+  version: "0.68"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-11 (SAI-459, Owner decision): version 0.68. Routes, functions
+    and modules the new UI never reaches are deleted: memory, proposals,
+    POST reviews, north-star, sources/read, GET context, world reset,
+    world debug and domain signals, growth list/confirm/revise, the domain
+    confirm, reject and rename actions, domain name suggestions with their
+    domain_names switch, outcomes,
+    home, runs, world, knowledge list and import, self narrative, context
+    correct, library source understand, system, session clear, POST
+    conversations, cognition job retry and the 49 aliases without /v1. The
+    Notion and NotebookLM connectors, source collections, the permission
+    layer and the CLI commands chat, doctor, record-outcome, notion and
+    notebooklm are gone; `sai` keeps YouTube import only, without
+    --collection. Sections notebooklm_bridge,
+    notion_connector_live_findings, source_collection,
+    permission_hard_rules and permissions are retired.
     2026-12-11 (SAI-600): version 0.67. dev_docs_portal.roadmap_v2.map
     describes the scenario columns and status rows the map draws.
     2026-12-11 (SAI-595, ADR-079 amended, Owner decision): version 0.66.

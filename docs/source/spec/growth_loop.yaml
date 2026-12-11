@@ -3,8 +3,6 @@ growth_loop:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M6b
   decision: ADR-068
-  memory_list: "N1: GET /v1/memory?kind=CASE|PATTERN|PROCEDURE&status=&limit=1..200 -> {ok, count, items:[{id, kind, status, title, content (bounded), source_run_ids, independence_keys, evidence_count, created_at}]}; workspace-scoped, read-only. Confirm/reject keeps the existing PATCH /v1/memory/{id} (PATTERN/PROCEDURE only)."
-  memory_list_metadata: "GROWTH-ZH-TW-001 (2026-10-24): each GET /v1/memory item also carries `metadata`, an object with only the allow-listed keys learning.SUMMARY_KEYS (kind, capability, outcome_type, feedback, learned, blocked, done, case_count); other stored metadata never leaves; old records are not backfilled."
   reply_feedback: "N2: the UI records 'useful' / 'not useful' on an answer through the existing POST /v1/runs/{id}/outcome (ACCEPTED / REJECTED, user_confirmed true). Existing trust-gated learning is unchanged."
   review_to_case: >
     N4 (amends ADR-065 (2)): POST /v1/daily/{date}/review/case, an explicit
@@ -13,8 +11,4 @@ growth_loop:
     review (learned sentence, blocked, done). Idempotent per review revision.
     Never automatic; a REFLECTION Outcome alone still never enters learning.
     Pattern detection may count review Cases as independent by date.
-  self_review: "N5: a Growth button runs the existing POST /v1/reviews over recent RUN outcomes; never automatic or scheduled."
-  north_star: "GET /v1/metrics/north-star -> {recalled (highlights that appeared in any excerpts_used), used_in_decision (recalled in a run whose latest outcome is ACCEPTED), not_recalled_60d (ACTIVE highlights older than 60 days never recalled)}; counts only, local, shown to the person."
-  north_star_daily_recall: "DAILY-RECALL-001 (2026-10-25): a daily-recall answer is a second source for the same counts: USED and NOT_USED count as recalled, USED also counts as used_in_decision; NOT_NEEDED deletes the highlight, so it leaves all three counts. No new field on the highlight."
-  proposals_metadata: "PROPOSAL-ZH-TW-001 (2026-10-25): GET /v1/proposals, GET/PATCH /v1/proposals/{id} and POST /v1/reviews return in each proposal's `metadata` only the allow-listed keys review_class, outcome_count, outcome_type, capability, direction, failed_provider, suggested_target; other stored metadata (signature, review_type, review_ids) never leaves; workspace-scoped as before; old proposals are not backfilled and show their stored English text."
 

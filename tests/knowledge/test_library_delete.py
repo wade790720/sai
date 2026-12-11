@@ -450,10 +450,8 @@ def test_http_an_activated_source_leaves_every_reader(monkeypatch, tmp_path: Pat
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, knowledge=store)
     httpd, base = _serve(monkeypatch, core)
     try:
-        assert "source.cash" in {s["id"] for s in _call(f"{base}/v1/knowledge")[1]["sources"]}
         status, body = _call(f"{base}/v1/library/sources/source.cash/delete", {"confirm": True})
         assert status == 200 and body["deleted"] == ["source.cash"]
-        assert "source.cash" not in {s["id"] for s in _call(f"{base}/v1/knowledge")[1]["sources"]}
         assert _call(f"{base}/v1/library/sources/source.cash/aliases", {"alias": "錢"})[0] == 404
         assert _call(f"{base}/v1/library/sources/source.lunch/aliases", {"alias": "午餐"})[0] == 200
         found = _call(f"{base}/v1/knowledge/search?q=" + urllib.parse.quote("現金流是什麼"))[1]

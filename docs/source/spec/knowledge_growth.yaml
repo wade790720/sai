@@ -143,12 +143,7 @@ knowledge_growth:
   kill_switch: config/sai.yaml growth.enabled (default true; off in development/mock mode)
   api:
     - GET  /v1/universe                              Personal Universe root and candidates (the newest 2000 live objects)
-    - GET  /v1/growth                                totals + recent GrowthEvents
-    - GET  /v1/growth/candidates                     list, filterable by status/kind
-    - GET  /v1/growth/candidates/{id}                inspector payload
-    - POST /v1/growth/candidates/{id}/confirm        HUMAN only (optional expected_revision -> 409 when newer)
     - POST /v1/growth/candidates/{id}/reject         HUMAN only
-    - POST /v1/growth/candidates/{id}/revise         HUMAN only, KNOWLEDGE-GOV-001 Edit Before Confirm
   edit_before_confirm: >
     KNOWLEDGE-GOV-001. A person may reword an undecided (CANDIDATE/OBSERVED) candidate
     before deciding: CONCEPT canonical_name/description, RELATION notes, EVIDENCE summary

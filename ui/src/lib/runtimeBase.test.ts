@@ -14,9 +14,8 @@ it('accepts a same-origin base such as /api/ and strips the trailing slash', asy
   try {
     const mod = await import('./runtimeApi')
     expect(mod.getRuntimeApiBase()).toBe('/api')
-    expect(mod.isRuntimeApiConfigured()).toBe(true)
-    await mod.runtimeStatus()
-    expect(urls).toEqual(['/api/v1/status'])
+    await mod.runtimeDataSkips()
+    expect(urls).toEqual(['/api/v1/settings/data-skips'])
   } finally {
     vi.unstubAllEnvs()
     vi.resetModules()
@@ -31,9 +30,8 @@ it('uses the page origin in production', async () => {
   try {
     const mod = await import('./runtimeApi')
     expect(mod.getRuntimeApiBase()).toBe('http://localhost:19327')
-    expect(mod.isRuntimeApiConfigured()).toBe(true)
-    await mod.runtimeStatus()
-    expect(urls).toEqual(['http://localhost:19327/v1/status'])
+    await mod.runtimeDataSkips()
+    expect(urls).toEqual(['http://localhost:19327/v1/settings/data-skips'])
   } finally {
     vi.unstubAllEnvs()
     vi.resetModules()

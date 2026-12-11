@@ -234,9 +234,8 @@ def test_http_context_crud(tmp_path: Path):
             created = json.loads(r.read().decode())
         item_id = created["item"]["id"]
 
-        with urllib.request.urlopen(f"{base}/v1/context") as r:
-            listed = json.loads(r.read().decode())
-        assert any(i["id"] == item_id for i in listed["items"])
+        active = srv._CORE.personal_context.list_active(workspace_id=srv._CORE.workspace_id)
+        assert any(i.id == item_id for i in active)
 
         patch_req = urllib.request.Request(
             f"{base}/v1/context/{item_id}",
@@ -257,9 +256,8 @@ def test_http_context_crud(tmp_path: Path):
             deleted = json.loads(r.read().decode())
         assert deleted["item"]["status"] == "archived"
 
-        with urllib.request.urlopen(f"{base}/v1/context") as r:
-            after_delete = json.loads(r.read().decode())
-        assert not any(i["id"] == new_id for i in after_delete["items"])
+        active = srv._CORE.personal_context.list_active(workspace_id=srv._CORE.workspace_id)
+        assert not any(i.id == new_id for i in active)
     finally:
         httpd.shutdown()
 

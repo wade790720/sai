@@ -22,6 +22,7 @@ from sai.cognition.projection import (
     title_leaks_internal_ref,
 )
 from tests.test_living_003 import conversation, engine_for, proposal, concept, service
+from tests.growth_rows import candidate_rows
 
 
 def _grow_value_loop(tmp_path: Path):
@@ -188,7 +189,7 @@ def test_confirm_reject_only_on_knowledge_candidate(tmp_path: Path) -> None:
     concept_id = nodes[0]["id"]
     assert nodes[0]["governable"] is True
 
-    raw = svc.list_candidates()
+    raw = candidate_rows(svc)
     reinforce = next(c for c in raw if c["kind"] == "REINFORCEMENT")
     with pytest.raises(KeyError):
         svc.confirm(reinforce["id"])
@@ -255,7 +256,7 @@ def test_universe_api_projection_via_service(tmp_path: Path) -> None:
     totals = svc.totals()
     assert totals["concepts_added"] == 2
     assert totals["concepts_strengthened"] == 1
-    assert len(svc.list_candidates()) == 3
+    assert len(candidate_rows(svc)) == 3
 
 
 def test_old_concepts_stay_in_the_universe_behind_newer_growth_records(tmp_path: Path) -> None:

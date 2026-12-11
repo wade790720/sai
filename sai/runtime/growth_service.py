@@ -378,22 +378,6 @@ class GrowthService:
     def totals(self) -> dict[str, int]:
         return self.growth.total_for(self.ref).model_dump(mode="json")
 
-    def list_candidates(
-        self, *, status: Optional[str] = None, kind: Optional[str] = None, limit: int = 100
-    ) -> list[dict[str, Any]]:
-        """Raw candidate rows (including REINFORCEMENT bookkeeping).
-
-        Prefer `list_knowledge_nodes` for anything a person sees as Emerging
-        Knowledge. Reinforcement records are not Knowledge objects.
-        """
-        kind_enum = CandidateKind(kind) if kind else None
-        return [
-            c.to_safe_dict()
-            for c in self.candidates.list(
-                owner=self.ref, kind=kind_enum, status=status, limit=limit
-            )
-        ]
-
     def list_knowledge_nodes(
         self, *, status: Optional[str] = None, limit: int = UNIVERSE_LIMIT
     ) -> list[dict[str, Any]]:

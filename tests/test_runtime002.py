@@ -188,21 +188,12 @@ def test_runtime_state_sequence_valid():
     assert "WAITING_MODEL" in core.last_run.state_trace
 
 
-def test_multi_turn_retains_alpha_then_clear():
+def test_multi_turn_retains_alpha():
     core = SaiCore(prefer_mock=True, development_mode=True)
     core.handle(SaiRequest(input="My project name is Alpha."))
     resp = core.handle(SaiRequest(input="What project did I just mention?"))
     assert "Alpha" in resp.text
     assert core.session.turn_count() >= 4
-    core.clear_session()
-    assert core.session.turn_count() == 0
-    assembled = ContextAssembler().assemble(
-        SaiRequest(input="What project did I just mention?"),
-        core.session,
-    )
-    assert "Alpha" not in assembled.prompt
-    core.handle(SaiRequest(input="What project did I just mention?"))
-    assert core.session.turn_count() == 2
 
 
 def test_safe_status_contains_no_key():

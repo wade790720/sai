@@ -246,7 +246,7 @@ def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
     assert basis[0]["cite_id"].startswith("S")
 
 
-def test_http_knowledge_import_activate_search(tmp_path: Path):
+def test_http_knowledge_activate_search(tmp_path: Path):
     from http.server import ThreadingHTTPServer
     from threading import Thread
     import time
@@ -269,20 +269,6 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
 
     run_id = f"http-run-{uuid4().hex[:12]}"
     try:
-        # RUNTIME-CHAT-003A: an HTTP client cannot name a local file for Sai to read.
-        import urllib.error
-
-        import_req = urllib.request.Request(
-            f"{base}/v1/knowledge/import",
-            data=json.dumps({"source_path": str(FIXTURE_TXT), "run_id": run_id}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with pytest.raises(urllib.error.HTTPError) as refused:
-            urllib.request.urlopen(import_req)
-        assert refused.value.code == 403
-        assert json.loads(refused.value.read().decode())["error"] == "local_path_import_not_allowed"
-
         imported = run_ingestion(
             IngestionRequest(
                 source_path=str(FIXTURE_TXT),
@@ -294,9 +280,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         )
         assert imported.status.value == "STAGED"
 
-        with urllib.request.urlopen(f"{base}/v1/knowledge") as r:
-            before_activate = json.loads(r.read().decode())
-        assert before_activate["count"] == 0
+        assert srv._CORE.knowledge.list_sources(scope_id=DEFAULT_WORKSPACE_ID) == []
 
         activate_req = urllib.request.Request(
             f"{base}/v1/knowledge/{run_id}/activate",
@@ -309,9 +293,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         assert activated["ok"] is True
         assert activated["sources"]
 
-        with urllib.request.urlopen(f"{base}/v1/knowledge") as r:
-            after_activate = json.loads(r.read().decode())
-        assert after_activate["count"] == 1
+        assert len(srv._CORE.knowledge.list_sources(scope_id=DEFAULT_WORKSPACE_ID)) == 1
 
         text = FIXTURE_TXT.read_text(encoding="utf-8")
         word = text.split()[5]

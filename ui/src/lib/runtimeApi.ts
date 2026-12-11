@@ -25,10 +25,6 @@ export function getRuntimeApiBase(): string {
   return BASE
 }
 
-export function isRuntimeApiConfigured(): boolean {
-  return Boolean(BASE)
-}
-
 export type RuntimeSelectedContext = {
   type: string
   id: string
@@ -148,10 +144,6 @@ async function fetchJson<T>(path: string, init?: RequestInit, base = getRuntimeA
     noteRuntimeUnreachable()
     throw err
   }
-}
-
-export async function runtimeStatus(): Promise<Record<string, unknown>> {
-  return fetchJson('/v1/status')
 }
 
 export async function runtimeChat(
@@ -776,14 +768,6 @@ export async function runtimeLibraryJobCancel(id: string): Promise<LibraryJob> {
   return body.job
 }
 
-/** Owner retry. `grantId` attaches a new grant (for example when the old one has no calls left). */
-export async function runtimeLibraryJobRetry(id: string, grantId?: string): Promise<LibraryJob> {
-  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/retry`, {
-    method: 'POST', body: JSON.stringify(grantId ? { grant_id: grantId } : {}),
-  })
-  return body.job
-}
-
 export async function runtimeLibraryProposals(): Promise<LibraryProposal[]> {
   const body = await fetchJson<{ proposals: LibraryProposal[] }>('/v1/library/proposals')
   return body.proposals
@@ -941,22 +925,6 @@ export async function runtimeOpenThread(threadId: string): Promise<ConversationT
   return data.thread
 }
 
-export async function runtimeNewThread(): Promise<ConversationThread> {
-  const data = await fetchJson<{ thread: ConversationThread }>('/v1/conversations', {
-    method: 'POST',
-    body: '{}',
-  })
-  return data.thread
-}
-
-export async function runtimeArchiveThread(threadId: string): Promise<ConversationThread> {
-  const data = await fetchJson<{ thread: ConversationThread }>(
-    `/v1/conversations/${encodeURIComponent(threadId)}`,
-    { method: 'PATCH', body: JSON.stringify({ status: 'ARCHIVED' }) },
-  )
-  return data.thread
-}
-
 export async function runtimeRenameThread(
   threadId: string,
   title: string,
@@ -981,13 +949,6 @@ export async function runtimeRunSummary(runId: string): Promise<RuntimeRunSummar
   return data.summary || {}
 }
 
-export async function runtimeClearSession(): Promise<void> {
-  await fetchJson('/v1/session/clear', {
-    method: 'POST',
-    body: '{}',
-  })
-}
-
 export type ProviderKeyStatus = {
   id: string
   label: string
@@ -998,13 +959,6 @@ export type ProviderKeyStatus = {
   note?: string
   configured: boolean
   hint?: string | null
-}
-
-export async function runtimeProviderKeys(): Promise<ProviderKeyStatus[]> {
-  const data = await fetchJson<{ ok: boolean; providers: ProviderKeyStatus[] }>(
-    '/v1/providers/keys',
-  )
-  return data.providers || []
 }
 
 export type RouteHealthState = 'AVAILABLE' | 'DEGRADED' | 'BLOCKED' | 'UNKNOWN' | 'NOT_CONFIGURED' | 'UNVERIFIED'
@@ -1136,7 +1090,7 @@ export async function runtimeSetReadNowSettings(on: boolean): Promise<ReadNowSet
 }
 
 /** ADR-073 / ADR-074: the Reflex switches (each off by default). `active` also needs the key. */
-export type ReflexSwitches = { jev_shadow: boolean; jev_domain_shadow: boolean; domain_names: boolean; jev_evidence_formal: boolean }
+export type ReflexSwitches = { jev_shadow: boolean; jev_domain_shadow: boolean; jev_evidence_formal: boolean }
 export type ReflexSettings = ReflexSwitches & { key_configured: boolean; active: boolean }
 
 export async function runtimeReflexSettings(): Promise<ReflexSettings> {
@@ -1301,15 +1255,6 @@ export type KnowledgeCandidate = {
   lifecycle?: 'PROVISIONAL' | 'CONFIRMED'
 }
 
-export type GrowthEvent = {
-  id: string
-  recorded_at: string
-  delta: GrowthDelta
-  summary: string
-  candidate_ids: string[]
-  run_id?: string | null
-}
-
 export type PersonalUniverseView = {
   universe: {
     id: string
@@ -1447,35 +1392,6 @@ export async function runtimeWorldGraph(): Promise<PersonalWorldGraph> {
   return data.graph
 }
 
-export async function runtimeGrowth(
-  limit = 20,
-): Promise<{ enabled: boolean; totals: GrowthDelta; events: GrowthEvent[] }> {
-  return fetchJson(`/v1/growth?limit=${limit}`)
-}
-
-export async function runtimeCandidate(id: string): Promise<KnowledgeCandidate> {
-  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
-    `/v1/growth/candidates/${encodeURIComponent(id)}`,
-  )
-  return data.candidate
-}
-
-/** Confirm and reject are HUMAN decisions. Sai has no capability for either.
- *  KNOWLEDGE-GOV-001: `expectedRevision` confirms exactly the wording shown;
- *  a newer edit answers 409 instead of being confirmed unseen. */
-export async function runtimeConfirmCandidate(id: string, expectedRevision?: number): Promise<KnowledgeCandidate> {
-  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
-    `/v1/growth/candidates/${encodeURIComponent(id)}/confirm`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ by: 'user', ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }) }),
-    },
-  )
-  return data.candidate
-}
-
-/** KNOWLEDGE-GOV-001 Edit Before Confirm: reword an undecided candidate. Not a
- *  confirmation; the candidate stays proposed until the person confirms it. */
 export async function runtimeKnowledgeMerge(
   keep: string,
   drop: string[],
@@ -1484,18 +1400,6 @@ export async function runtimeKnowledgeMerge(
     method: 'POST',
     body: JSON.stringify({ keep, drop }),
   })
-}
-
-export async function runtimeReviseCandidate(
-  id: string,
-  fields: Record<string, string>,
-  expectedRevision: number,
-): Promise<{ candidate: KnowledgeCandidate; changed: boolean }> {
-  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate; changed: boolean }>(
-    `/v1/growth/candidates/${encodeURIComponent(id)}/revise`,
-    { method: 'POST', body: JSON.stringify({ by: 'user', fields, expected_revision: expectedRevision }) },
-  )
-  return { candidate: data.candidate, changed: data.changed }
 }
 
 export async function runtimeRejectCandidate(
@@ -1517,30 +1421,6 @@ export async function runtimeCreateConcept(name: string, domainRef?: string): Pr
   })
 }
 
-export async function runtimeConfirmDomain(id: string): Promise<DomainCandidateView> {
-  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
-    `/v1/world/domains/${encodeURIComponent(id)}`,
-    { method: 'PATCH', body: JSON.stringify({ confirm: true }) },
-  )
-  return data.domain
-}
-
-export async function runtimeRejectDomain(id: string, reason = ''): Promise<DomainCandidateView> {
-  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
-    `/v1/world/domains/${encodeURIComponent(id)}`,
-    { method: 'PATCH', body: JSON.stringify({ reject: true, reason }) },
-  )
-  return data.domain
-}
-
-export async function runtimeRenameDomain(id: string, label: string): Promise<DomainCandidateView> {
-  const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
-    `/v1/world/domains/${encodeURIComponent(id)}`,
-    { method: 'PATCH', body: JSON.stringify({ rename: label }) },
-  )
-  return data.domain
-}
-
 export async function runtimeAttachPlacement(
   knowledgeRef: string,
   domainRef: string,
@@ -1558,49 +1438,6 @@ export async function runtimeDetachPlacement(id: string, reason = ''): Promise<D
     { method: 'PATCH', body: JSON.stringify({ detach: true, reason }) },
   )
   return data.placement
-}
-
-export type WorldResetPreview = {
-  workspace_id: string
-  universe_id: string
-  reset: {
-    personal_context_self_items: number
-    domain_signals: number
-    domain_candidates: number
-    domain_placements: number
-  }
-  preserve: Record<string, number>
-  preserve_note: string
-}
-
-export type WorldResetResult = {
-  snapshot_id: string
-  counts: Record<string, number>
-}
-
-export async function runtimeWorldResetPreview(): Promise<WorldResetPreview> {
-  const data = await fetchJson<{ ok: boolean; preview: WorldResetPreview }>('/v1/world/reset/preview', {
-    method: 'POST',
-    body: JSON.stringify({}),
-  })
-  return data.preview
-}
-
-/** confirm must be the literal string "RESET", enforced server-side too, this is not just a UI nicety. */
-export async function runtimeWorldReset(confirm: string): Promise<WorldResetResult> {
-  const data = await fetchJson<{ ok: boolean; snapshot_id: string; counts: Record<string, number> }>(
-    '/v1/world/reset',
-    { method: 'POST', body: JSON.stringify({ confirm }) },
-  )
-  return { snapshot_id: data.snapshot_id, counts: data.counts }
-}
-
-export async function runtimeWorldResetRestore(snapshotId: string): Promise<WorldResetResult> {
-  const data = await fetchJson<{ ok: boolean; snapshot_id: string; counts: Record<string, number> }>(
-    '/v1/world/reset/restore',
-    { method: 'POST', body: JSON.stringify({ snapshot_id: snapshotId }) },
-  )
-  return { snapshot_id: data.snapshot_id, counts: data.counts }
 }
 
 /** The most recent runtime events. Order is not guaranteed: sort by sequence within a run. */
@@ -1663,26 +1500,6 @@ export function watchJobEvents(on: (job: JobEnded) => void): () => void {
   }
 }
 
-export type StoreState = 'OK' | 'DEGRADED' | 'OFF'
-
-export type SystemView = {
-  generated_at: string
-  runtime: {
-    state: 'UP'
-    pid: number | null
-    started_at: string | null
-    uptime_s: number | null
-    port: number | null
-    git_commit: string | null
-  }
-  stores: { id: string; state: StoreState; count: number }[]
-  growth: { enabled: boolean; last_event_at: string | null }
-}
-
-export async function runtimeSystem(): Promise<SystemView> {
-  return fetchJson('/v1/system')
-}
-
 export type CognitionJobStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'
 
 export type CognitionJobSummary = {
@@ -1714,14 +1531,6 @@ export async function runtimeCognitionJobForRun(runId: string): Promise<Cognitio
 export async function runtimeCognitionJob(jobId: string): Promise<CognitionJobSummary> {
   const data = await fetchJson<{ ok: boolean; job: CognitionJobSummary }>(
     `/v1/cognition/jobs/${encodeURIComponent(jobId)}`,
-  )
-  return data.job
-}
-
-export async function runtimeRetryCognitionJob(jobId: string): Promise<CognitionJobSummary> {
-  const data = await fetchJson<{ ok: boolean; job: CognitionJobSummary }>(
-    `/v1/cognition/jobs/${encodeURIComponent(jobId)}/retry`,
-    { method: 'POST', body: JSON.stringify({}) },
   )
   return data.job
 }
@@ -2317,7 +2126,7 @@ export async function runtimePersonalContextClaims(category: string, status?: st
   return (await fetchJson<{ ok: boolean; claims: PersonalContextClaim[] }>(`/v1/claims?${q}`)).claims
 }
 
-/** An Outcome as GET /v1/outcomes returns it. DAILY_REVIEW outcomes are review reflections: no run, never learned from (ADR-065). */
+/** An Outcome as GET /v1/runs/{id}/outcome returns it. DAILY_REVIEW outcomes are review reflections: no run, never learned from (ADR-065). */
 export type GrowthOutcome = {
   id: string
   run_id: string
@@ -2328,31 +2137,6 @@ export type GrowthOutcome = {
   user_confirmed: boolean
   origin: 'RUN' | 'DAILY_REVIEW'
   review_id: string | null
-}
-
-/** An Adjustment Proposal. APPLIED exists in the schema only: no executor writes it (MVP-005). */
-export type AdjustmentProposal = {
-  id: string
-  created_at: string
-  source_review_id: string
-  source_run_ids: string[]
-  observation: string
-  proposed_change: string
-  target_scope: string
-  expected_benefit: string
-  risk: string
-  confidence: number
-  status: 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'APPLIED'
-  /** PROPOSAL-ZH-TW-001: the allow-listed data behind the English sentences. Empty on a proposal made before it. */
-  metadata?: {
-    review_class?: string
-    outcome_count?: number
-    outcome_type?: string | null
-    capability?: string | null
-    direction?: 'positive' | 'negative'
-    failed_provider?: string | null
-    suggested_target?: string | null
-  }
 }
 
 /** The latest Outcome of a run, or null when it has none. */

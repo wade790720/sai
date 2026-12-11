@@ -1,9 +1,8 @@
 """Outcome -> Case -> Pattern/Procedure learning (MVP-004).
 
 One trusted (run, Outcome) pair makes an OBSERVED CASE. PATTERN_MIN_EVIDENCE
-independent similar CASEs make a PATTERN CANDIDATE. A PROCEDURE CANDIDATE
-comes only from create_procedure_candidate(). Nothing here sets CONFIRMED;
-only confirm_or_reject_memory() does.
+independent similar CASEs make a PATTERN CANDIDATE. Nothing here sets
+CONFIRMED.
 
 Learning runs only when the run's Runtime History is durably COMPLETE. The
 Outcome is stored either way.
@@ -56,9 +55,7 @@ def _truncate(text: str, limit: int) -> str:
 
 
 # A12: the structured data behind each English title and content, so the UI
-# can say it in the person's language. GET /v1/memory passes these metadata
-# keys through and no others. Old records are not backfilled.
-SUMMARY_KEYS = ("kind", "capability", "outcome_type", "feedback", "learned", "blocked", "done", "case_count")
+# can say it in the person's language. Old records are not backfilled.
 
 
 def _case_title(outcome: OutcomeRecord, run_summary: dict[str, Any]) -> str:
@@ -297,48 +294,6 @@ def generate_case_from_review(*, review: Any, memory: MemoryStore) -> dict[str, 
     ))
     pattern = _maybe_create_pattern_candidate(memory, review.workspace_id, case)
     return {"case": case, "pattern_id": pattern.id if pattern else None}
-
-
-def create_procedure_candidate(
-    *,
-    memory: MemoryStore,
-    workspace_id: str,
-    title: str,
-    content: str,
-    evidence_case_ids: list[str],
-    metadata: Optional[dict[str, Any]] = None,
-) -> MemoryRecord:
-    """Explicit seam (MVP-004 §10), never called from an outcome or a pattern.
-    The caller picks which successful CASEs form the repeated sequence."""
-    if not evidence_case_ids:
-        raise ValueError("evidence_case_ids is required to create a Procedure Candidate")
-    for cid in evidence_case_ids:
-        case = memory.get(cid)
-        if case is None or case.kind != MemoryRecordKind.CASE.value or case.workspace_id != workspace_id:
-            raise ValueError(f"evidence case not found in workspace {workspace_id!r}: {cid}")
-    record = MemoryRecord(
-        kind=MemoryRecordKind.PROCEDURE.value,
-        workspace_id=workspace_id,
-        title=title,
-        content=content,
-        status=CANDIDATE_STATUS,
-        metadata={**(metadata or {}), "evidence_case_ids": list(evidence_case_ids), "workspace_id": workspace_id},
-    )
-    return memory.append(record)
-
-
-def confirm_or_reject_memory(memory: MemoryStore, record_id: str, status: str) -> MemoryRecord:
-    """MVP-004 §16: only PATTERN and PROCEDURE records may move, and only to
-    CONFIRMED or REJECTED. A CASE stays OBSERVED."""
-    status = str(status).upper()
-    if status not in _ALLOWED_TRANSITIONS:
-        raise ValueError(f"status must be one of {sorted(_ALLOWED_TRANSITIONS)}")
-    record = memory.get(record_id)
-    if record is None:
-        raise KeyError(record_id)
-    if record.kind not in _CONFIRMABLE_KINDS:
-        raise ValueError(f"only PATTERN/PROCEDURE records can be confirmed or rejected, not {record.kind}")
-    return memory.update_status(record_id, status)
 
 
 @dataclass

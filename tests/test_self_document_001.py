@@ -15,9 +15,6 @@ from typing import Any, Optional
 
 import pytest
 
-from sai.models.providers.mock import MockProvider
-from sai.models.routing import ModelRouter
-from sai.models.schema import ModelResponse
 from sai.paths import get_sai_root
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
@@ -27,10 +24,8 @@ from sai.runtime.self_document import (
     AUTHOR_OWNER,
     SelfNarrative,
     SelfNarrativeStore,
-    check_cites,
     split_sentences,
 )
-from tests.test_sync_call import returns_in_time, stuck_model
 
 A, B = "workspace.a", "workspace.b"
 
@@ -100,24 +95,6 @@ def test_split_sentences_keeps_trailing_cites_with_their_sentence():
     ]
 
 
-def test_cites_check_drops_uncited_and_unknown_ids():
-    allowed = {"ctx_aaaaaaaaaaaa", "ctx_bbbbbbbbbbbb"}
-    text = ("你重視安靜。[ctx_aaaaaaaaaaaa] 這句沒有引用。"
-            "這句只引用了別段的項目。[ctx_cccccccccccc] 你喜歡早起[ctx_bbbbbbbbbbbb][ctx_cccccccccccc]。")
-    out = check_cites(text, allowed)
-    assert out.kept == 2 and out.dropped == 2
-    assert out.cites == ["ctx_aaaaaaaaaaaa", "ctx_bbbbbbbbbbbb"]
-    assert "ctx_cccccccccccc" not in out.text and "沒有引用" not in out.text
-    nothing = check_cites("全部都沒有引用。真的沒有。", allowed)
-    assert nothing.kept == 0 and nothing.text == "" and nothing.dropped == 2
-
-
-def test_cites_check_caps_the_text_at_600_characters():
-    long = "長" * 400 + "。[ctx_aaaaaaaaaaaa]"
-    out = check_cites(long + long, {"ctx_aaaaaaaaaaaa"})
-    assert out.kept == 1 and out.dropped == 1 and len(out.text) <= 600
-
-
 def test_owner_rows_round_trip():
     store = SelfNarrativeStore()
     store.append(SelfNarrative(workspace_id=A, category="VALUE", text="mine", author=AUTHOR_OWNER,
@@ -152,7 +129,7 @@ def test_document_holds_only_this_workspace(cores, shared, http):
 
 def test_document_shows_the_source_and_the_change_list(cores, shared, http):
     core = cores[A]
-    thread = core.new_thread(title="聊人類圖")
+    thread = core.conversations.create_thread(workspace_id=core.workspace_id, title="聊人類圖").to_safe_dict()
     item = shared["personal_context"].create(
         category="VALUE", title="沉澱", content="你在決策前需要時間沉澱", workspace_id=A, source_run_ids=["run_1"],
         metadata={"source_thread_id": thread["id"], "quote_span": "情緒權威"})
@@ -170,7 +147,7 @@ def test_document_shows_the_source_and_the_change_list(cores, shared, http):
 
 def test_source_turn_quotes_the_persons_own_words(cores, shared, http):
     core, pc, conv = cores[A], shared["personal_context"], shared["conversations"]
-    thread = core.new_thread(title="t")
+    thread = core.conversations.create_thread(workspace_id=core.workspace_id, title="t").to_safe_dict()
     conv.append_message(thread_id=thread["id"], role="USER", content="我  其實每天\n早上跑步" + "。" * 200, workspace_id=A)
     conv.append_message(thread_id=thread["id"], role="ASSISTANT", content="好", workspace_id=A, run_id="run_x")
     said = pc.create(category="GOAL", title="跑步", content="你每天跑步", origin="INFERRED", workspace_id=A,
@@ -205,27 +182,24 @@ def test_correcting_a_settled_item_declares_a_new_one(cores, shared, http):
     assert _assembled_ids(cores[A], "我的咖啡") == [old.id]
     assert _assembled_ids(cores[A], "咖啡") == [old.id]
     assert _assembled_ids(cores[A], "今天天氣如何") == []
-    status, body = http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "你喜歡茶，不喝咖啡"})
-    assert status == 200
-    new = body["item"]
-    assert (new["origin"], new["provenance"], new["lifecycle"], new["status"]) == (
-        "DECLARED", "manual", "CONFIRMED", "active")
-    assert new["supersedes"] == old.id and new["title"] == "咖啡" and new["id"] != old.id
+    new = pc.correct(old.id, content="你喜歡茶，不喝咖啡")
+    assert (new.origin, new.provenance, new.lifecycle, new.status) == ("DECLARED", "manual", "CONFIRMED", "active")
+    assert new.supersedes == old.id and new.title == "咖啡" and new.id != old.id
     retired = pc.get(old.id)
     assert retired.status == "archived" and retired.lifecycle == "CONFIRMED"
     assert retired.metadata["archived_reason"] == "owner_corrected"
     assert retired.content == "你喜歡咖啡"
-    assert _assembled_ids(cores[A], "我的咖啡") == [new["id"]]
-    assert http(cores[A], "POST", f"/v1/context/{old.id}/correct", {"content": "x"})[0] == 404
+    assert _assembled_ids(cores[A], "我的咖啡") == [new.id]
+    with pytest.raises(KeyError):
+        pc.correct(old.id, content="x")
 
 
 def test_correcting_a_guess_rejects_it(cores, shared, http):
     pc = shared["personal_context"]
     guess = pc.create(category="GOAL", title="跑馬拉松", content="你想跑馬拉松", origin="INFERRED",
                       provenance="future_inference_proposal", workspace_id=A)
-    status, body = http(cores[A], "POST", f"/v1/context/{guess.id}/correct",
-                        {"title": "半馬", "content": "我想跑半程馬拉松"})
-    assert status == 200 and body["item"]["origin"] == "DECLARED" and body["item"]["title"] == "半馬"
+    new = pc.correct(guess.id, title="半馬", content="我想跑半程馬拉松")
+    assert new.origin == "DECLARED" and new.title == "半馬"
     old = pc.get(guess.id)
     assert (old.status, old.lifecycle, old.metadata["reason"]) == ("archived", "REJECTED", "owner_corrected")
     changes = {c["kind"]: c for c in http(cores[A], "GET", "/v1/self/document")[1]["document"]["changes"]}
@@ -285,143 +259,3 @@ def test_correct_leaves_the_old_item_unchanged_when_a_step_fails(shared, monkeyp
     assert PersonalContextStore().get(old.id).status == "active"
 
 
-def test_correct_refuses_a_foreign_item_and_empty_content(cores, shared, http):
-    theirs = shared["personal_context"].create(category="VALUE", title="B", content="B value", workspace_id=B)
-    assert http(cores[A], "POST", f"/v1/context/{theirs.id}/correct", {"content": "stolen"}) ==         http(cores[A], "POST", "/v1/context/ctx_nope/correct", {"content": "stolen"})
-    assert shared["personal_context"].get(theirs.id).status == "active"
-    assert http(cores[B], "POST", f"/v1/context/{theirs.id}/correct", {"content": "  "})[0] == 400
-
-
-class _Stub(MockProvider):
-    """MOCK: a scripted model reply that poses as a real one (mock=False); records its prompt."""
-
-    def __init__(self, reply: str) -> None:
-        super().__init__()
-        self.reply, self.prompts = reply, []
-
-    def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
-        self.prompts.append(prompt)
-        return ModelResponse(text=self.reply, provider=self.name, model="stub-v1", mock=False, status="ok")
-
-
-def _stub_core(shared, reply: str, ws: str = A, **kw) -> tuple[SaiCore, _Stub]:
-    stub = _Stub(reply)
-    router = ModelRouter()
-    router.providers = {"mock": stub}
-    return SaiCore(router=router, prefer_mock=True, development_mode=True, workspace_id=ws, **shared, **kw), stub
-
-
-def test_generate_keeps_cited_sentences_only(shared, http):
-    pc = shared["personal_context"]
-    item = pc.create(category="VALUE", title="沉澱", content="你在決策前需要時間沉澱", workspace_id=A,
-                     metadata={"quote_span": "情緒權威"})
-    guess = pc.create(category="VALUE", title="猜", content="Sai 的猜測", origin="INFERRED",
-                      provenance="future_inference_proposal", workspace_id=A)
-    other = pc.create(category="GOAL", title="別段", content="別段的項目", workspace_id=A)
-    core, stub = _stub_core(shared, f"你做決定前需要時間。[{item.id}] 你可能是內向的人。你很有耐心。[{other.id}]")
-    status, body = http(core, "POST", "/v1/self/narrative/VALUE/generate", {})
-    assert status == 200 and body["dropped_sentences"] == 2
-    n = body["narrative"]
-    assert n["text"] == f"你做決定前需要時間。[{item.id}]" and n["cites"] == [item.id]
-    assert (n["author"], n["lifecycle"], n["provenance"], n["route"]) == (
-        "SAI", "CANDIDATE", "future_inference_proposal", "mock/stub-v1")
-    assert n["metadata"]["dropped_sentences"] == 2 and n["id"].startswith("nar_")
-    prompt = stub.prompts[0]
-    assert item.id in prompt and "情緒權威" in prompt and guess.id not in prompt and other.id not in prompt
-    bare, _ = _stub_core(shared, "沒有任何引用的一句。")
-    status, body = http(bare, "POST", "/v1/self/narrative/VALUE/generate", {})
-    assert (status, body["error"], body["dropped_sentences"]) == (422, "no_usable_narrative", 1)
-    assert shared["narratives"].latest(A, "VALUE").id == n["id"]
-
-
-def test_generate_with_the_plain_mock_stores_nothing(cores, shared, http):
-    """The mock echoes its prompt, item ids included: that must not pass as a narrative."""
-    shared["personal_context"].create(category="PROFILE", title="x", content="y", workspace_id=A)
-    status, body = http(cores[A], "POST", "/v1/self/narrative/PROFILE/generate", {})
-    assert status == 503 and body["error"] == "no_model_available"
-    assert shared["narratives"].latest(A, "PROFILE") is None
-    assert http(cores[A], "POST", "/v1/self/narrative/GOAL/generate", {})[1]["error"] == "no_confirmed_items"
-    assert http(cores[A], "POST", "/v1/self/narrative/PROJECT/generate", {})[0] == 404
-
-
-def test_owner_rewrite_is_not_overwritten_without_consent(shared, http):
-    item = shared["personal_context"].create(category="GOAL", title="g", content="跑半馬", workspace_id=A)
-    core, _ = _stub_core(shared, f"你想跑半馬。[{item.id}]")
-    first = http(core, "POST", "/v1/self/narrative/GOAL/generate", {})[1]["narrative"]
-    status, body = http(core, "POST", "/v1/self/narrative/GOAL", {"text": "我想在明年春天跑完半馬。"})
-    assert status == 200
-    mine = body["narrative"]
-    assert (mine["author"], mine["lifecycle"], mine["provenance"], mine["supersedes"], mine["cites"]) == (
-        "OWNER", "CONFIRMED", "manual", first["id"], [item.id])
-    status, body = http(core, "POST", "/v1/self/narrative/GOAL/generate", {})
-    assert status == 409 and body["error"] == "owner_narrative_exists" and body["needs_overwrite_confirmation"]
-    assert shared["narratives"].latest(A, "GOAL").id == mine["id"]
-    status, body = http(core, "POST", "/v1/self/narrative/GOAL/generate", {"overwrite": True})
-    assert status == 200 and body["narrative"]["supersedes"] == mine["id"]
-    assert [i.id for i in shared["personal_context"].list_active(workspace_id=A)] == [item.id]
-
-
-def test_confirm_marks_the_same_narrative_confirmed(shared, http):
-    item = shared["personal_context"].create(category="LANGUAGE", title="l", content="中文", workspace_id=A)
-    core, _ = _stub_core(shared, f"你用中文。[{item.id}]")
-    n = http(core, "POST", "/v1/self/narrative/LANGUAGE/generate", {})[1]["narrative"]
-    status, body = http(core, "POST", "/v1/self/narrative/LANGUAGE", {"confirm": True})
-    assert status == 200 and body["narrative"]["id"] == n["id"] and body["narrative"]["lifecycle"] == "CONFIRMED"
-    assert SelfNarrativeStore().latest(A, "LANGUAGE").lifecycle == "CONFIRMED"
-    assert http(core, "POST", "/v1/self/narrative/LANGUAGE", {"confirm": "yes"})[0] == 400
-
-
-def test_narrative_routes_stay_in_their_workspace(cores, shared, http):
-    item = shared["personal_context"].create(category="VALUE", title="v", content="B 的價值", workspace_id=B)
-    core_b, _ = _stub_core(shared, f"你重視誠實。[{item.id}]", ws=B)
-    assert http(core_b, "POST", "/v1/self/narrative/VALUE/generate", {})[0] == 200
-    b_narrative = shared["narratives"].latest(B, "VALUE")
-    assert http(cores[A], "POST", "/v1/self/narrative/VALUE", {"confirm": True})[0] == 404
-    assert http(cores[A], "POST", "/v1/self/narrative/VALUE/generate", {})[1]["error"] == "no_confirmed_items"
-    status, body = http(cores[A], "POST", "/v1/self/narrative/VALUE", {"text": "A 自己寫的"})
-    assert status == 200 and body["narrative"]["supersedes"] is None and body["narrative"]["cites"] == []
-    assert shared["narratives"].latest(B, "VALUE") == b_narrative and b_narrative.lifecycle == "CANDIDATE"
-    assert "A 自己寫的" not in json.dumps(http(cores[B], "GET", "/v1/self/document")[1], ensure_ascii=False)
-
-
-def test_owner_may_write_a_section_first(cores, shared, http):
-    status, body = http(cores[A], "POST", "/v1/self/narrative/INTEREST", {"text": "我對城市散步和老建築有興趣。"})
-    assert status == 200
-    n = body["narrative"]
-    assert (n["author"], n["lifecycle"], n["provenance"], n["cites"], n["supersedes"], n["route"]) == (
-        "OWNER", "CONFIRMED", "manual", [], None, "")
-    assert _section(http(cores[A], "GET", "/v1/self/document")[1]["document"], "INTEREST")["narrative"]["id"] == n["id"]
-    assert shared["personal_context"].list_active(workspace_id=A) == []
-    assert http(cores[A], "POST", "/v1/self/narrative/GOAL", {"confirm": True})[0] == 404
-
-
-def test_narratives_never_reach_growth_or_world(shared, http):
-    import pathlib
-
-    import sai
-
-    item = shared["personal_context"].create(category="INTEREST", title="i", content="管理", workspace_id=A)
-    core, _ = _stub_core(shared, f"你對管理有興趣。[{item.id}]")
-    seen = lambda: (
-        core.growth.candidates.stats(),
-        [i.id for i in shared["personal_context"].list_active(workspace_id=A)],
-    )
-    before = seen()
-    assert http(core, "POST", "/v1/self/narrative/INTEREST/generate", {})[0] == 200
-    assert seen() == before
-    root = pathlib.Path(sai.__file__).parent
-    readers = [*root.glob("cognition/*.py"), *root.glob("runtime/growth*.py"), *root.glob("runtime/world*.py"),
-               *root.glob("runtime/domain*.py")]
-    assert readers
-    for path in readers:
-        text = path.read_text(encoding="utf-8")
-        assert "narratives" not in text and "self_document" not in text, path.name
-
-
-def test_a_stuck_model_is_a_502_at_the_deadline_and_stores_nothing(cores, shared, http, monkeypatch):
-    shared["personal_context"].create(category="VALUE", title="沉澱", content="你需要時間沉澱", workspace_id=A)
-    with stuck_model(monkeypatch) as stuck:
-        cores[A].router = stuck
-        status, body = returns_in_time(lambda: http(cores[A], "POST", "/v1/self/narrative/VALUE/generate", {}))
-    assert (status, body["error"]) == (502, "model_failed") and stuck.kwargs[0]["deadline_s"] == 0.2
-    assert shared["narratives"].latest(A, "VALUE") is None

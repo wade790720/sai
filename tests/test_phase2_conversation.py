@@ -15,7 +15,7 @@ from sai.core.event_bus import EventBus
 from sai.runtime.conversation import TITLE_MAX_CHARS, ConversationStore, derive_title
 from sai.runtime.core import SaiCore
 from sai.runtime.integrity import RunIntegrityStore
-from sai.runtime.memory import MemoryRecord, MemoryStore
+from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.proposal import ProposalStore
@@ -121,25 +121,6 @@ def test_reopen_rebuilds_bounded_session(tmp_path: Path):
     assert visible > reloaded.session.turn_count()
 
 
-def test_new_conversation_keeps_long_term_memory(tmp_path: Path):
-    dirs = _dirs(tmp_path)
-    core = _build_core(dirs)
-    core.memory.append(
-        MemoryRecord(kind="CASE", workspace_id=core.workspace_id, title="kept", content="x")
-    )
-    core.personal_context.create(category="GOAL", title="goal", content="ship", workspace_id=core.workspace_id)
-    core.chat(SaiRequest(input="hi"))
-
-    before_memory = core.memory.count()
-    before_context = len(core.personal_context.list_active(workspace_id=core.workspace_id))
-
-    core.new_thread()
-
-    assert core.session.turn_count() == 0
-    assert core.memory.count() == before_memory
-    assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == before_context
-
-
 def test_restart_preserves_transcript_and_provenance(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -187,28 +168,6 @@ def test_transcript_stores_only_visible_turns(tmp_path: Path):
     assert "Recent conversation (bounded" not in raw
     stored_user = [m for m in core.get_thread(thread["id"])["messages"] if m["role"] == "USER"][0]
     assert stored_user["content"] == "what should I do"
-
-
-def test_cognitive_home_state_is_workspace_safe(tmp_path: Path):
-    dirs = _dirs(tmp_path)
-    core_a = _build_core(dirs, workspace_id="workspace.A")
-    core_a.memory.append(
-        MemoryRecord(kind="PATTERN", workspace_id="workspace.A", title="p", content="c", status="CANDIDATE")
-    )
-    core_a.chat(SaiRequest(input="hello"))
-
-    home_a = core_a.cognitive_home_state()
-    assert home_a["workspace_id"] == "workspace.A"
-    assert home_a["recent_learning"] == 1
-
-    core_b = _build_core(dirs, workspace_id="workspace.B")
-    home_b = core_b.cognitive_home_state()
-    assert home_b["recent_learning"] == 0
-    assert home_b["pending_proposals"] == 0
-    assert home_b["active_thread_id"] is None
-
-    blob = json.dumps(home_a)
-    assert "hello" not in blob
 
 
 def test_thread_title_is_deterministic():

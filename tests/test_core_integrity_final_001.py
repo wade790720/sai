@@ -34,7 +34,7 @@ from sai.runtime.integrity import RunIntegrityRecord, RunIntegrityStore
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-from sai.runtime.proposal import AdjustmentProposal, ProposalStore
+from sai.runtime.proposal import ProposalStore
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
@@ -143,37 +143,20 @@ def test_run_whose_events_were_all_lost_fails_closed_for_everyone(world):
     assert cores[D].outcomes.count() == before
 
 
-def test_patch_with_bad_status_answers_foreign_like_missing(world, http):
-    a, b = world["cores"][A], world["cores"][B]
-    proposal = a.proposals.append(AdjustmentProposal(workspace_id=A, observation="A-private"))
-    case_id = world["out_a"]["case_id"]
-    for kind, own_id in (("proposals", proposal.id), ("memory", case_id)):
-        got = http(b, "PATCH", f"/v1/{kind}/{own_id}", {"status": "BOGUS"})
-        want = http(b, "PATCH", f"/v1/{kind}/nope_{kind}", {"status": "BOGUS"})
-        assert got == want == (404, {"ok": False, "error": "not_found"}), kind
-
-
 def test_cross_workspace_run_writes_create_nothing(world):
-    a, b = world["cores"][A], world["cores"][B]
+    b = world["cores"][B]
     before = _counts(b)
     assert _raises(lambda: b.record_outcome(world["a_run"], outcome_type="SUCCESS")) == "run not found"
-    assert _raises(lambda: b.run_self_review(source_run_ids=[world["a_run"]])) == "run not found"
-    assert _raises(lambda: b.run_self_review(outcome_ids=[world["out_a"]["outcome"]["id"]])) == "outcome not found"
-    assert _raises(lambda: a.run_self_review(source_run_ids=[LEGACY_RUN])) == "run not found"
     assert _counts(b) == before
     assert not [m for m in b.memory.list_recent(10**6) if world["a_run"] in m.source_run_ids and m.workspace_id == B]
 
 
 def test_missing_and_foreign_ids_answer_the_same(world, http):
-    b, a_run, out_a = world["cores"][B], world["a_run"], world["out_a"]["outcome"]["id"]
+    b, a_run = world["cores"][B], world["a_run"]
     assert _raises(lambda: b.record_outcome("run_nope", outcome_type="SUCCESS")) == \
         _raises(lambda: b.record_outcome(a_run, outcome_type="SUCCESS"))
     assert http(b, "POST", f"/v1/runs/{a_run}/outcome", {"outcome_type": "SUCCESS"}) == \
         http(b, "POST", "/v1/runs/run_nope/outcome", {"outcome_type": "SUCCESS"}) == (404, {"ok": False, "error": "not_found"})
-    assert http(b, "POST", "/v1/reviews", {"source_run_ids": [a_run]}) == \
-        http(b, "POST", "/v1/reviews", {"source_run_ids": ["run_nope"]}) == (404, {"ok": False, "error": "not_found"})
-    assert http(b, "POST", "/v1/reviews", {"outcome_ids": [out_a]}) == \
-        http(b, "POST", "/v1/reviews", {"outcome_ids": ["out_nope"]}) == (404, {"ok": False, "error": "not_found"})
     assert http(b, "GET", f"/v1/runs/{a_run}/outcome") == http(b, "GET", "/v1/runs/run_nope/outcome")
     got, want = http(b, "GET", f"/v1/runs/{a_run}/summary"), http(b, "GET", "/v1/runs/run_nope/summary")
     got[1]["summary"]["run_id"] = want[1]["summary"]["run_id"] = "*"
@@ -236,9 +219,6 @@ def test_status_counts_are_this_workspace_only(world, http):
     for key in ("runtime_history", "memory_store", "outcomes", "self_reviews", "adjustment_proposals",
                 "conversations", "personal_context", "workspace_knowledge"):
         assert not GLOBAL_COUNTERS & set(status[key]), key
-    _, body = http(a, "GET", "/v1/system")
-    counts = {s["id"]: s.get("count") for s in body["stores"]}
-    assert counts["events"] == 1 and counts["memory"] == status["memory_store"]["records"]
     _, body = http(a, "GET", "/v1/status")
     assert body["outcomes"]["outcomes"] == 1
 
@@ -247,8 +227,6 @@ def test_degraded_flag_still_reports_store_health(world, http):
     a = world["cores"][A]
     a.memory._load_stats["skipped_lines"] = 2
     assert a.safe_status()["memory_store"]["degraded"] is True
-    _, body = http(a, "GET", "/v1/system")
-    assert next(s for s in body["stores"] if s["id"] == "memory")["state"] == "DEGRADED"
 
 
 def test_foreign_attachment_reads_exactly_like_a_missing_one(world, http):
@@ -278,7 +256,6 @@ def test_isolation_holds_after_restart(world):
     assert _raises(lambda: a.record_outcome(world["b_run"], outcome_type="SUCCESS")) == "run not found"
     assert _raises(lambda: a.record_outcome(LEGACY_RUN, outcome_type="SUCCESS")) == "run not found"
     assert d.record_outcome(LEGACY_RUN, outcome_type="SUCCESS")["outcome"]["workspace_id"] == D
-    assert [o["feedback"] for o in a.list_outcomes(50)] == ["A-secret-feedback"]
     assert a.safe_status()["outcomes"]["outcomes"] == 1
 
 
@@ -317,7 +294,7 @@ def test_b1_lost_foreign_run_summary_reads_exactly_like_a_missing_run(world, htt
         assert _neutral(got[1]["summary"]) == _neutral(want[1]["summary"])
         override = http(core, "GET", f"/v1/runs/{b_run}/summary?workspace_id={B}")
         assert _neutral(override[1]["summary"]) == _neutral(want[1]["summary"])
-        assert core.get_events_for_run(b_run) == [] and b_run not in {r["run_id"] for r in core.list_runs(50)}
+        assert core.get_events_for_run(b_run) == []
     assert (d.outcomes.count(), d.memory.count()) == before
 
 

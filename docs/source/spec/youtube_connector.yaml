@@ -1,4 +1,4 @@
-# LIVING-002C: YouTube Source + NotebookLM Bridge
+# LIVING-002C: YouTube Source
 youtube_connector:
   status: implemented
   source_task: LIVING-002C
@@ -82,5 +82,5 @@ youtube_connector:
   identity: provider + external_id (the 11-character video id)
   url_hosts: [youtube.com, www.youtube.com, m.youtube.com, music.youtube.com, youtu.be, youtube-nocookie.com]
   url_forms: ["watch?v=", "youtu.be/", "/shorts/", "/live/", "/embed/", "/v/", "bare id"]
-  cli: "sai youtube import <url> --transcript <file> [--collection <id>] [--offline]"
+  cli: "sai youtube import <url> --transcript <file> [--offline]"
 

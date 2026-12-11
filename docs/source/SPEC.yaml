@@ -4,7 +4,7 @@
 # Change a section in its file. A new section is a new file plus a line here.
 # Bumping the version: spec/system.yaml system.version and system_version below.
 _index: 'DOCS-CONTEXT-BUDGET-001 (ADR-093): SPEC split into one file per top-level key'
-system_version: '0.67'
+system_version: '0.68'
 sections:
 - spec/system.yaml
 - spec/desktop.yaml
@@ -12,10 +12,8 @@ sections:
 - spec/cognitive_loop.yaml
 - spec/principles.yaml
 - spec/intervention_levels.yaml
-- spec/permissions.yaml
 - spec/reflex_shadow.yaml
 - spec/domain_reflex.yaml
-- spec/permission_hard_rules.yaml
 - spec/localization.yaml
 - spec/persistence.yaml
 - spec/knowledge_universe.yaml
@@ -32,10 +30,7 @@ sections:
 - spec/source_envelope.yaml
 - spec/growth_delta.yaml
 - spec/source_connectors.yaml
-- spec/notion_connector_live_findings.yaml
 - spec/youtube_connector.yaml
-- spec/source_collection.yaml
-- spec/notebooklm_bridge.yaml
 - spec/connector_cache.yaml
 - spec/transcript_fidelity.yaml
 - spec/gemini_transcript_provider.yaml
@@ -97,3 +92,8 @@ retired:
 - {"key": "topics", "title": "Topic registry (topics.jsonl)", "retired_on": "2026-11-13", "replaced_by": "ADR-126 regions; claims derive region_ids (SPEC claims)"}
 - {"key": "sandbox", "title": "Sandbox runtime (removed)", "retired_on": "2026-11-16", "replaced_by": "ADR-127 (SAI-449)"}
 - {"key": "domain_report", "title": "Domain research report", "retired_on": "2026-12-08", "replaced_by": "nothing; deleted with SAI-513"}
+- {"key": "notebooklm_bridge", "title": "NotebookLM bridge: import an exported notebook folder", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
+- {"key": "notion_connector_live_findings", "title": "Notion connector findings from the live run", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
+- {"key": "source_collection", "title": "Source collections: named groups of sources (sai/cognition/collection.py)", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
+- {"key": "permission_hard_rules", "title": "Permission hard rules read from the action text (R-001)", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
+- {"key": "permissions", "title": "Permission levels READ, SUGGEST, WRITE, EXECUTE, EXTERNAL_ACTION", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}

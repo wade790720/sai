@@ -21,6 +21,7 @@ from sai.knowledge.auto_growth import AutoGrowth
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import refine
+from tests.growth_rows import candidate_rows
 from tests.knowledge.test_intake_collection import http, page, post, put
 from tests.knowledge.test_lib_grant_chain_001 import CHAIN, Fake, _others_untouched, _router
 from tests.test_living_003 import concept, proposal
@@ -164,7 +165,7 @@ def test_one_import_grows_and_is_refined_once_and_the_concept_waits_for_the_pers
     assert states(base, sid) == ("done", "done")
     source = http("GET", f"{base}/v1/library/sources/{sid}")[1]["source"]
     assert [(c["title"], c["status"]) for c in source["concepts"]] == [("Alpha Idea", "CANDIDATE")]
-    assert [c["source_refs"] for c in core.growth.list_candidates()] == [[sid]]
+    assert [c["source_refs"] for c in candidate_rows(core.growth)] == [[sid]]
     refined_id = refine.saved(core.library, sid)["id"]
     refined = http("GET", f"{base}/v1/library/refined/{refined_id}")[1]["refined"]
     assert refined["concepts"] == source["concepts"] and refined["editor_notes"] == {"status": "empty"}

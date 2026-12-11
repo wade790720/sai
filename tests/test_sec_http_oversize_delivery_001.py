@@ -44,7 +44,7 @@ ORIGIN = "http://localhost:5173"
 
 def _oversize_head(declared: int) -> bytes:
     return (
-        b"POST /v1/session/clear HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        b"POST /v1/research/cancel HTTP/1.1\r\nHost: 127.0.0.1\r\n"
         b"Content-Type: application/json\r\nOrigin: " + ORIGIN.encode() + b"\r\n"
         b"Content-Length: " + str(declared).encode() + b"\r\n\r\n"
     )
@@ -113,8 +113,8 @@ def test_in_memory_oversize_then_pipelined_post(monkeypatch, tmp_path, wire, fla
     status, payload = _parse(sock.out.getvalue())
     assert (status, payload["error"]) == (413, "body_too_large")
     assert b"Connection: close" in sock.out.getvalue().split(b"\r\n\r\n", 1)[0]
-    assert [e for e in wire[0] if e[0] != "code"] == [("dispatch", "do_POST /v1/session/clear"), ("closed", None)]
-    assert _dispatches(wire) == ["do_POST /v1/session/clear"] and _marker_count(core) == 0
+    assert [e for e in wire[0] if e[0] != "code"] == [("dispatch", "do_POST /v1/research/cancel"), ("closed", None)]
+    assert _dispatches(wire) == ["do_POST /v1/research/cancel"] and _marker_count(core) == 0
     assert sock.recv_total == (len(_inner_post()) * 3 if flag else 0)
 
 
@@ -223,7 +223,7 @@ def test_tcp_pipelined_post_after_refusal_never_runs(server, linger_on, wire) ->
     time.sleep(0.1)
     assert_sai_error(status, payload, code="body_too_large", expect_status=413)
     assert _marker_count(core) == before
-    assert _dispatches(wire) == ["do_POST /v1/session/clear"], wire
+    assert _dispatches(wire) == ["do_POST /v1/research/cancel"], wire
     assert all(events[-1] == ("closed", None) for events in wire), wire
 
 

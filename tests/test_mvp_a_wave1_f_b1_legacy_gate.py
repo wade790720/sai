@@ -13,7 +13,6 @@ until the person confirms it again. Rows are read, never rewritten."""
 from __future__ import annotations
 
 import json
-import urllib.request
 from pathlib import Path
 
 from sai.runtime.core import SaiCore
@@ -81,7 +80,7 @@ def test_declared_and_g10_never_need_reconfirmation() -> None:
     assert declared.to_safe_dict()["needs_reconfirmation"] is False
 
 
-def test_http_world_flags_unprovable_rows_and_confirm_restores(monkeypatch, tmp_path: Path) -> None:
+def test_http_unprovable_rows_stay_out_until_confirmed(monkeypatch, tmp_path: Path) -> None:
     pc, path, before = _store(tmp_path)
     other = pc.create(category="PREFERENCE", title="x", content="likes light grey themes", origin="INFERRED",
                       provenance="future_inference_proposal", workspace_id="workspace.other")
@@ -93,9 +92,8 @@ def test_http_world_flags_unprovable_rows_and_confirm_restores(monkeypatch, tmp_
         return list(core.last_run.personal_context_used)
 
     try:
-        with urllib.request.urlopen(f"{base}/v1/world", timeout=15) as resp:
-            items = {i["id"]: i for i in json.loads(resp.read())["self_items"]}
-        assert {k for k, v in items.items() if v["needs_reconfirmation"]} == set(UNPROVABLE)
+        items = pc.list_active(workspace_id=WS)
+        assert {i.id for i in items if i.needs_reconfirmation} == set(UNPROVABLE)
         assert not any(i in used() for i in UNPROVABLE)
         assert _req("PATCH", f"{base}/v1/context/ctx_edit_then_confirmed", {"confirm": True})[0] == 200
         assert "ctx_edit_then_confirmed" in used()

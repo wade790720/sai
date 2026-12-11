@@ -121,7 +121,6 @@ class YouTubeAdapter:
         metadata: VideoMetadata,
         transcript: TranscriptResult,
         *,
-        collection_id: Optional[str] = None,
         artifact: Optional[str] = None,
     ) -> SourceEnvelope:
         """`youtube_metadata_source` says who supplied the title,
@@ -145,7 +144,6 @@ class YouTubeAdapter:
                 **transcript.provenance(),
                 "transcript_variant": transcript_variant(transcript),
                 "transcript_artifact": artifact,
-                "collection_id": collection_id,
             },
         )
 
@@ -155,7 +153,6 @@ class YouTubeAdapter:
         *,
         transcript: Optional[Path] = None,
         provider: Optional[TranscriptProvider] = None,
-        collection_id: Optional[str] = None,
         claimed_origin: Optional[str] = None,
     ) -> YouTubeImportResult:
         """One video, end to end. Stops at STAGING, never activates.
@@ -185,7 +182,7 @@ class YouTubeAdapter:
         variant = transcript_variant(result)
         previous = self.cache.previous(video_id, variant=variant)
 
-        envelope = self.to_envelope(metadata, result, collection_id=collection_id)
+        envelope = self.to_envelope(metadata, result)
         body = envelope.content or ""
         content_hash = content_sha256(normalize_text(body))
 

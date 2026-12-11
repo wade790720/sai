@@ -989,7 +989,7 @@ def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id:
 
 def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]], source_id: str,
             body: dict[str, Any]) -> dict[str, Any]:
-    """POST /v1/library/sources/{id}/understand. Runs only under a consent for this document version and provider."""
+    """Runs only under a consent for this document version and provider."""
     consent = body.get("consent")
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
         return {"ok": False, "error": "consent_required"}

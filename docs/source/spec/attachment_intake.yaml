@@ -49,6 +49,6 @@ attachment_intake:
   never_persisted: "no absolute path, no content outside the blob, no extracted text, no secrets; the registry holds hash, size, kind, names, scope and lifecycle only; request bodies are never logged or echoed"
   model_boundary: "003A sent ZERO attachment bytes to any model. Since 003B (attachment_reading) the extracted TEXT of TXT/MD/PDF attachments reaches the model as fenced, untrusted, bounded excerpts; raw bytes never do, and images are still not read (003C)"
   knowledge_boundary: "an upload never creates Knowledge, a candidate, or a staging run"
-  closed: "POST /v1/knowledge/import no longer accepts a browser-supplied source_path: always 403 local_path_import_not_allowed. Local-path ingestion stays with the trusted CLI (scripts/ingest_knowledge.py) and connectors"
+  closed: "No HTTP route takes a local path: POST /v1/knowledge/import is gone (404). Local-path ingestion stays with the trusted CLI (scripts/ingest_knowledge.py) and connectors"
   not_in_scope: "images/vision (003C), UI composer (003D), durable Knowledge provenance pinning (003E), OCR, Office formats. Text and PDF reading is attachment_reading (003B)"
 

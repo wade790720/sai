@@ -151,54 +151,13 @@ def _cli(*args: str):
     return CliRunner().invoke(cli, list(args))
 
 
-@pytest.mark.parametrize("command", [
-    ["record-outcome", "ep-1", "positive"],
-    ["notion", "import", "abc"],
-    ["youtube", "import", "dQw4w9WgXcQ", "--offline"],
-    ["notebooklm", "import", "."],
-])
-def test_cli_writing_commands_stop_while_their_sai_listens(command, busy_port):
-    result = _cli(*command, "--port", str(busy_port))
+def test_cli_writing_commands_stop_while_their_sai_listens(busy_port):
+    result = _cli("youtube", "import", "dQw4w9WgXcQ", "--offline", "--port", str(busy_port))
     assert result.exit_code != 0
     assert f"127.0.0.1:{busy_port}" in result.output and "Stop Sai first" in result.output
 
 
 def test_cli_writing_command_runs_when_nothing_listens(free_port):
-    result = _cli("record-outcome", "no-such-episode", "positive", "--port", str(free_port))
+    result = _cli("youtube", "import", "dQw4w9WgXcQ", "--offline", "--port", str(free_port))
     assert "Stop Sai first" not in result.output
-    assert "Episode not found" in result.output
-
-
-def test_record_outcome_updates_a_stored_episode(free_port):
-    import sqlite3
-
-    db = Path(os.environ["SAI_ROOT"]) / "data" / "memory" / "sai_memory.db"
-    db.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db)
-    with conn:
-        conn.execute("CREATE TABLE episodes (id TEXT PRIMARY KEY, outcome TEXT, evaluation TEXT)")
-        conn.execute("INSERT INTO episodes (id) VALUES ('ep-1')")
-    conn.close()
-
-    result = _cli("record-outcome", "ep-1", "negative", "--note", "too late", "--port", str(free_port))
-
-    assert result.exit_code == 0, result.output
-    conn = sqlite3.connect(db)
-    assert conn.execute("SELECT outcome, evaluation FROM episodes").fetchall() == [("negative", "too late")]
-    conn.close()
-
-
-def test_record_outcome_reports_a_broken_episode_table(free_port):
-    import sqlite3
-
-    db = Path(os.environ["SAI_ROOT"]) / "data" / "memory" / "sai_memory.db"
-    db.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db)
-    with conn:
-        conn.execute("CREATE TABLE episodes (id TEXT PRIMARY KEY, outcome TEXT)")
-    conn.close()
-
-    result = _cli("record-outcome", "ep-1", "negative", "--port", str(free_port))
-
-    assert isinstance(result.exception, sqlite3.OperationalError), result.output
-    assert "Episode not found" not in result.output
+    assert "transcript" in result.output.lower()

@@ -49,7 +49,8 @@ def test_a_store_that_cannot_reload_does_not_stop_the_others(tmp_path, monkeypat
         pytest.raises(WorldResetError) as raised,
     ):
         service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
-    snapshot_id = service.list_snapshots()[0]["snapshot_id"]
+    [snapshot_dir] = [p for p in (tmp_path / "snapshots").iterdir() if p.is_dir()]
+    snapshot_id = snapshot_dir.name
     assert str(raised.value) == (
         "PersonalContextStore did not reload from disk and show no rows or part of their rows "
         f"until Sai restarts (snapshot_id={snapshot_id})"

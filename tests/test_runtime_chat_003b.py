@@ -24,6 +24,7 @@ from sai.attachments import reading
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest
 from tests.test_living_003 import concept, proposal, service
+from tests.growth_rows import candidate_rows
 
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
@@ -372,7 +373,7 @@ def test_15_16_17_growth_grounds_only_in_the_shown_excerpt(tmp_path: Path, monke
     g.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
     outcome = g.from_conversation(thread_id="thr", run_id="run_f", user_text="launch code name?",
                                   assistant_text="ZEBRA-42 [3]", knowledge_basis=basis)
-    prov = {c["title"]: c["provenance"] for c in g.list_candidates()}
+    prov = {c["title"]: c["provenance"] for c in candidate_rows(g)}
     prompt = g.router.requests[0].prompt
     assert "SOURCE MATERIAL" in prompt and "ZEBRA-42" in prompt and "report.pdf · 第 3 頁" in prompt
     assert prov["Launch Code"]["origin"] == "SOURCE_GROUNDED"
@@ -397,7 +398,7 @@ def test_g_missing_snapshot_downgrades_instead_of_grounding(tmp_path: Path, monk
     g.attachment_resolver = lambda b: fresh.material_for(b, core.workspace_id)
     g.from_conversation(thread_id="t", run_id="r", user_text="warranty?", assistant_text="18 months [1]",
                         knowledge_basis=basis)
-    assert [c["provenance"]["origin"] for c in g.list_candidates()] == ["ASSISTANT_INFERENCE"]
+    assert [c["provenance"]["origin"] for c in candidate_rows(g)] == ["ASSISTANT_INFERENCE"]
 
 
 def test_g_snapshot_outlives_blob_while_something_needs_it(tmp_path: Path) -> None:
@@ -483,7 +484,7 @@ def test_x4_growth_never_grounds_a_page_2_quote_on_page_3(tmp_path: Path, monkey
     g.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
     outcome = g.from_conversation(thread_id="t", run_id="r", user_text="q", assistant_text="a",
                                   knowledge_basis=basis)
-    prov = {c["title"]: c["provenance"] for c in g.list_candidates()}
+    prov = {c["title"]: c["provenance"] for c in candidate_rows(g)}
     assert prov["Wrong Page"]["origin"] == "ASSISTANT_INFERENCE"
     assert prov["Right Page"]["origin"] == "SOURCE_GROUNDED" and prov["Right Page"]["support"].startswith("M2 ")
     assert [d["reason"] for d in outcome.downgraded] == ["the quote is not in M3"]

@@ -40,6 +40,7 @@ from tests.isolation import FakeVision, isolated_core
 from tests.test_living_003 import FakeRouter, concept, proposal
 from tests.test_runtime_chat_003b import make_pdf, up
 from tests.test_runtime_chat_003c import image
+from tests.growth_rows import candidate_rows
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -88,7 +89,7 @@ def grow(g, basis, run="run_1"):
 
 
 def prov_by_title(g) -> dict[str, dict]:
-    return {c["title"]: c["provenance"] for c in g.list_candidates()}
+    return {c["title"]: c["provenance"] for c in candidate_rows(g)}
 
 
 def grounded(name, material, quote, **over):
@@ -158,8 +159,8 @@ def test_b_confirm_recall_and_restart_never_upgrade_ocr_authority(tmp_path, char
     basis = turn(core, "what does the chart say?", [rec], monkeypatch)
     g = growth_for(tmp_path, core, grounded("Chart Title", mats(basis)["ocr"], "SALES BY QUARTER"))
     grow(g, basis)
-    cid = g.list_candidates()[0]["id"]
-    before = dict(g.list_candidates()[0]["provenance"])
+    cid = candidate_rows(g)[0]["id"]
+    before = dict(candidate_rows(g)[0]["provenance"])
     g.candidates.set_status(cid, CONFIRMED_STATUS)
     restarted = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "g" / "cand")
     c = restarted.get(cid)
@@ -186,7 +187,7 @@ def test_c_visual_description_never_grounds_or_becomes_evidence(tmp_path, chart,
     assert p["Sales Are Growing"]["origin"] == "ASSISTANT_INFERENCE"
     assert p["Sales Are Growing"]["source_authority"] is None and p["Sales Are Growing"]["source_snapshot"] is None
     assert p["Upward Trend"]["origin"] == "ASSISTANT_INFERENCE"
-    assert not [c for c in g.list_candidates() if c["kind"] == "evidence"]
+    assert not [c for c in candidate_rows(g) if c["kind"] == "evidence"]
     reasons = [d["reason"] for d in outcome.downgraded] + [r["reason"] for r in outcome.rejected]
     assert any("interpretation, not a source" in r for r in reasons)
     assert any("not evidence" in r for r in reasons)
@@ -227,7 +228,7 @@ def test_d_confirmed_and_rejected_candidates_both_keep_provenance(tmp_path, monk
     rec = up(core.attachments, DOC, "heron.txt")
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
     grow(g, turn(core, "survey?", [rec], monkeypatch))
-    g.candidates.set_status(g.list_candidates()[0]["id"], status)
+    g.candidates.set_status(candidate_rows(g)[0]["id"], status)
     expire_blob(core, rec)
     assert len(snapshot_files(tmp_path)) == 1
 
@@ -240,7 +241,7 @@ def test_d_an_id_drawn_from_any_random_bytes_keeps_provenance(tmp_path, monkeypa
     rec = up(core.attachments, DOC, "heron.txt")
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
     grow(g, turn(core, "survey?", [rec], monkeypatch))
-    g.candidates.set_status(g.list_candidates()[0]["id"], REJECTED_STATUS)
+    g.candidates.set_status(candidate_rows(g)[0]["id"], REJECTED_STATUS)
     expire_blob(core, rec)
     assert len(snapshot_files(tmp_path)) == 1
 
@@ -267,7 +268,7 @@ def test_d_a_job_that_finishes_during_cleanup_keeps_its_snapshot(tmp_path, monke
     monkeypatch.setattr(g.candidates, "list", then_finish_job(g.candidates.list))
     monkeypatch.setattr(core.cognition_jobs, "list_recent", then_finish_job(core.cognition_jobs.list_recent))
     expire_blob(core, rec)
-    assert finished and g.list_candidates()[0]["provenance"]["source_snapshot"]
+    assert finished and candidate_rows(g)[0]["provenance"]["source_snapshot"]
     assert len(snapshot_files(tmp_path)) == 1
 
 
@@ -280,7 +281,7 @@ def test_d_a_file_sent_again_after_cleanup_gets_a_stored_snapshot(tmp_path, monk
     again = up(core.attachments, DOC, "heron.txt")
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
     grow(g, turn(core, "survey?", [again], monkeypatch))
-    assert g.list_candidates()[0]["provenance"]["source_snapshot"]["attachment_id"] == again.attachment_id
+    assert candidate_rows(g)[0]["provenance"]["source_snapshot"]["attachment_id"] == again.attachment_id
     assert len(snapshot_files(tmp_path)) == 1
 
 
@@ -300,7 +301,7 @@ def test_d_a_refused_rename_never_leaves_a_reference_to_a_missing_snapshot(tmp_p
     monkeypatch.setattr("os.replace", replace)
     grow(g, turn(core, "survey?", [rec], monkeypatch))
     assert refused and len(snapshot_files(tmp_path)) == stored
-    assert bool(g.list_candidates()[0]["provenance"]["source_snapshot"]) == bool(stored)
+    assert bool(candidate_rows(g)[0]["provenance"]["source_snapshot"]) == bool(stored)
 
 
 def alongside(action) -> threading.Thread:
@@ -353,7 +354,7 @@ def test_d_a_concept_grown_again_from_a_file_keeps_that_files_snapshot(tmp_path,
     basis = turn(core, "survey?", [new], monkeypatch)
     grow(g, basis, run="run_2")
     g = growth_for(tmp_path, core)
-    [concept_row] = g.list_candidates()
+    [concept_row] = candidate_rows(g)
     assert len(concept_row["source_refs"]) == 2
     expire_blob(core, old)
     expire_blob(core, new)
@@ -379,7 +380,7 @@ def test_d_cleanup_during_inline_growth_keeps_the_snapshot(tmp_path, monkeypatch
 
     monkeypatch.setattr(g.router, "generate_request", expire_then_extract)
     turn_growth(core, basis)
-    assert g.list_candidates()[0]["provenance"]["source_snapshot"]
+    assert candidate_rows(g)[0]["provenance"]["source_snapshot"]
     assert len(snapshot_files(tmp_path)) == 1
     g.candidates = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "empty")
     core.attachments.lifecycle.run()
@@ -403,7 +404,7 @@ def test_d_growth_that_starts_during_cleanup_never_cites_a_deleted_snapshot(tmp_
     monkeypatch.setattr(g.candidates, "list", read_then_grow)
     expire_blob(core, rec)
     threads[0].join()
-    [row] = g.list_candidates()
+    [row] = candidate_rows(g)
     assert bool(row["provenance"]["source_snapshot"]) == bool(snapshot_files(tmp_path))
 
 
@@ -478,7 +479,7 @@ def test_d_deleting_the_conversation_does_not_release_knowledge_provenance(tmp_p
     rec = up(core.attachments, DOC, "heron.txt")
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
     grow(g, turn(core, "survey?", [rec], monkeypatch))
-    thread = core.new_thread(title="t")
+    thread = core.conversations.create_thread(workspace_id=core.workspace_id, title="t").to_safe_dict()
     core.delete_thread(thread["id"])
     expire_blob(core, rec)
     assert len(snapshot_files(tmp_path)) == 1
@@ -501,7 +502,7 @@ def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_p
     first, _ = core.chat(req, async_cognition=True, client_turn_id="ctid-003e-0001", attachment_records=[rec])
     worker = CognitionWorker(core=core)
     worker.process_job(core.cognition_jobs.get(first.metadata["cognition"]["job_id"]))
-    cands = core.growth.list_candidates()
+    cands = candidate_rows(core.growth)
     placements = core.domain_placements.list_all(workspace_id=core.workspace_id)
     survey = next(c for c in cands if c["title"] == "Survey Start")
     assert survey["provenance"]["source_authority"] == "USER_SUPPLIED"
@@ -510,10 +511,13 @@ def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_p
         again, _ = core.chat(req, async_cognition=True, client_turn_id="ctid-003e-0001", attachment_records=[rec])
         assert again.metadata["turn"]["replayed"]
     worker.process_job(core.cognition_jobs.get(first.metadata["cognition"]["job_id"]))
-    assert len(core.growth.list_candidates()) == len(cands)
+    assert len(candidate_rows(core.growth)) == len(cands)
     assert len(core.domain_placements.list_all(workspace_id=core.workspace_id)) == len(placements)
     assert len(growth_router.requests) == 1 and len(world_router.requests) == 1
-    assert next(c for c in core.growth.list_candidates() if c["title"] == "Survey Start")["provenance"] == survey["provenance"]
+    assert (
+        next(c for c in candidate_rows(core.growth) if c["title"] == "Survey Start")["provenance"]
+        == survey["provenance"]
+    )
 
 
 def test_n_provenance_holds_references_not_bytes_or_paths(tmp_path, chart, monkeypatch):
@@ -521,9 +525,9 @@ def test_n_provenance_holds_references_not_bytes_or_paths(tmp_path, chart, monke
     basis = turn(core, "chart?", [rec], monkeypatch)
     g = growth_for(tmp_path, core, grounded("Chart Title", mats(basis)["ocr"], "SALES BY QUARTER"))
     grow(g, basis)
-    blob = json.dumps(g.list_candidates(), ensure_ascii=False)
+    blob = json.dumps(candidate_rows(g), ensure_ascii=False)
     assert str(tmp_path) not in blob and ":\\\\" not in blob and "base64" not in blob and "\\\\x89PNG" not in blob
-    snap = g.list_candidates()[0]["provenance"]["source_snapshot"]
+    snap = candidate_rows(g)[0]["provenance"]["source_snapshot"]
     assert set(snap) == {"attachment_id", "snapshot_version", "text_hash", "representation"}
     assert "vision-003c" in snap["snapshot_version"] and "fakevis:see-1" in snap["snapshot_version"]
 

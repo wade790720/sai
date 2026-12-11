@@ -15,6 +15,7 @@ from sai.cognition.growth_engine import GrowthInput, GrowthOrigin
 from sai.cognition.grounding import SourceMaterial, check_support
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from tests.test_living_003 import concept, engine_for, proposal, service
+from tests.growth_rows import candidate_rows
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -155,7 +156,7 @@ def test_17_retry_is_idempotent(tmp_path: Path) -> None:
     basis = [{"source_id": "web:abc", "content_hash": "h", "read_now": True, "read_status": "READ", "title": "A"}]
     first = svc.from_conversation(thread_id="t", run_id="run_r", user_text="u", assistant_text="a", knowledge_basis=basis)
     again = svc.from_conversation(thread_id="t", run_id="run_r", user_text="u", assistant_text="a", knowledge_basis=basis)
-    assert len(first.created) == 1 and again.already_grown and len(svc.list_candidates()) == 1
+    assert len(first.created) == 1 and again.already_grown and len(candidate_rows(svc)) == 1
 
 
 def test_material_is_bounded_and_resolved_from_what_was_read(tmp_path: Path) -> None:

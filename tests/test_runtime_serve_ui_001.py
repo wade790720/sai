@@ -99,21 +99,25 @@ def test_file_symlink_escape_refused(runtime, tmp_path):
     assert status in (403, 404) and b"PRIVATE" not in body
 
 
-@pytest.mark.parametrize("path", ["/status", "/health", "/events", "/v1/status"])
-def test_existing_api_aliases_keep_json(runtime, path):
+@pytest.mark.parametrize("path", ["/v1/status", "/v1/events"])
+def test_api_paths_answer_json(runtime, path):
     status, headers, _ = request(runtime, path)
     assert status == 200 and headers["Content-Type"].startswith("application/json")
 
 
 def test_own_origin_mutation_and_cli_contract(runtime):
     for headers in ({"Origin": runtime[2]}, {}):
-        status, _, _ = request(runtime, "/v1/session/clear", "POST", {"Content-Type": "application/json", **headers}, "{}")
-        assert status == 200
+        status, _, body = request(
+            runtime, "/v1/research/cancel", "POST", {"Content-Type": "application/json", **headers}, "{}"
+        )
+        assert status == 404 and b"research_run_not_found" in body
 
 
 @pytest.mark.parametrize("origin", ["http://evil.example", "http://127.0.0.1:1", "null", "http://localhost:5173/path"])
 def test_foreign_origin_mutation_refused(runtime, origin):
-    status, _, _ = request(runtime, "/v1/session/clear", "POST", {"Origin": origin, "Content-Type": "application/json"}, "{}")
+    status, _, _ = request(
+        runtime, "/v1/research/cancel", "POST", {"Origin": origin, "Content-Type": "application/json"}, "{}"
+    )
     assert status == 403
 
 

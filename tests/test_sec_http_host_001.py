@@ -48,7 +48,7 @@ def test_loopback_hosts_are_served(server, wire, host) -> None:
     assert _dispatches(conns) == ["do_GET /v1/events?limit=1"]
 
 
-@pytest.mark.parametrize("path", ["/v1/world", "/v1/context", "/v1/events?limit=1", "/v1/conversations"])
+@pytest.mark.parametrize("path", ["/v1/world/domains", "/v1/self/document", "/v1/events?limit=1", "/v1/conversations"])
 @pytest.mark.parametrize(
     "host",
     ["attacker.example", "attacker.example:{port}", "ATTACKER.example:{port}",
@@ -66,7 +66,7 @@ def test_rebinding_host_is_refused_before_dispatch(server, wire, path, host) -> 
 
 def test_missing_host_on_http11_is_400(server, wire) -> None:
     _, port = server
-    conns = _tcp(port, _get("/v1/world") + _GET, wire, hold=0.5)
+    conns = _tcp(port, _get("/v1/world/domains") + _GET, wire, hold=0.5)
     assert _dispatches(conns) == []
     assert _closing_conn(conns, 400)[-1] == ("closed", None)
 
@@ -79,7 +79,7 @@ def test_missing_host_on_http10_is_served(server, wire) -> None:
 
 def test_bad_host_on_http10_is_still_refused(server, wire) -> None:
     _, port = server
-    conns = _tcp(port, _get("/v1/world", "Host: attacker.example", version="HTTP/1.0"), wire, hold=0.5)
+    conns = _tcp(port, _get("/v1/world/domains", "Host: attacker.example", version="HTTP/1.0"), wire, hold=0.5)
     assert _dispatches(conns) == [] and _codes(conns) == [421]
 
 
@@ -90,7 +90,7 @@ def test_bad_host_on_http10_is_still_refused(server, wire) -> None:
 )
 def test_duplicate_host_is_400(server, wire, headers) -> None:
     _, port = server
-    conns = _tcp(port, _get("/v1/world", *headers) + _GET, wire, hold=0.5)
+    conns = _tcp(port, _get("/v1/world/domains", *headers) + _GET, wire, hold=0.5)
     assert _dispatches(conns) == []
     assert _closing_conn(conns, 400)[-1] == ("closed", None)
 
@@ -129,7 +129,7 @@ def test_bad_host_post_is_refused_before_body_is_read(server, wire) -> None:
 )
 def test_invalid_host_syntax_is_400(server, wire, host) -> None:
     _, port = server
-    conns = _tcp(port, _get("/v1/world", f"Host: {host.format(port=port)}") + _GET, wire, hold=0.5)
+    conns = _tcp(port, _get("/v1/world/domains", f"Host: {host.format(port=port)}") + _GET, wire, hold=0.5)
     assert _dispatches(conns) == []
     assert _closing_conn(conns, 400)[-1] == ("closed", None)
 
@@ -149,8 +149,12 @@ def test_absolute_form_loopback_is_served(server, wire, target) -> None:
 
 @pytest.mark.parametrize(
     "target",
-    ["http://attacker.example/v1/world", "http://attacker.example:{port}/v1/world",
-     "https://attacker.example/v1/context", "http://127.0.0.1:{other}/v1/world"],
+    [
+        "http://attacker.example/v1/world/domains",
+        "http://attacker.example:{port}/v1/world/domains",
+        "https://attacker.example/v1/self/document",
+        "http://127.0.0.1:{other}/v1/world/domains",
+    ],
 )
 def test_absolute_form_foreign_authority_is_421(server, wire, target) -> None:
     _, port = server
@@ -162,8 +166,15 @@ def test_absolute_form_foreign_authority_is_421(server, wire, target) -> None:
 
 @pytest.mark.parametrize(
     "target",
-    ["http:///v1/world", "http://user@127.0.0.1:{port}/v1/world", "ftp://127.0.0.1/v1/world",
-     "http://[::1/v1/world", "http://localhost:/v1/world", "127.0.0.1:{port}/v1/world", "v1/world"],
+    [
+        "http:///v1/world/domains",
+        "http://user@127.0.0.1:{port}/v1/world/domains",
+        "ftp://127.0.0.1/v1/world/domains",
+        "http://[::1/v1/world/domains",
+        "http://localhost:/v1/world/domains",
+        "127.0.0.1:{port}/v1/world/domains",
+        "v1/world/domains",
+    ],
 )
 def test_absolute_form_malformed_is_400(monkeypatch, tmp_path, wire, target) -> None:
     # In memory: the local proxy on a dev machine resets loopback connections
@@ -176,7 +187,7 @@ def test_absolute_form_malformed_is_400(monkeypatch, tmp_path, wire, target) -> 
 
 def test_absolute_form_still_needs_a_loopback_host(server, wire) -> None:
     _, port = server
-    raw = _get(f"http://127.0.0.1:{port}/v1/world", "Host: attacker.example")
+    raw = _get(f"http://127.0.0.1:{port}/v1/world/domains", "Host: attacker.example")
     conns = _tcp(port, raw, wire, hold=0.5)
     assert _dispatches(conns) == [] and _codes(conns) == [421]
 

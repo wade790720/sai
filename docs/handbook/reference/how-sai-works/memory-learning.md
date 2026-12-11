@@ -14,14 +14,14 @@
 |------|----------|------|
 | CASE | 一個可信 run 的 Outcome，自動產生 | 永遠是 OBSERVED |
 | PATTERN | 至少 2 個獨立 run 的相似 CASE，自動產生 | CANDIDATE |
-| PROCEDURE | 只能明確呼叫建立 | CANDIDATE |
+| PROCEDURE | 舊資料才有，現在沒有路徑建立 | CANDIDATE |
 
 - 「相似」是同一 Workspace、同一結果類型、同一能力。不用 embeddings。
 - 「獨立」看來源 run。同一個 run 的兩筆 CASE 只算一次。
 - 只有 Runtime History 是 COMPLETE 時才學習。見 [信任與完整性](../architecture/trust-integrity.md)。
-- 只有你能把 PATTERN 或 PROCEDURE 改成 CONFIRMED 或 REJECTED（`PATCH /v1/memory/{id}`）。
+- PATTERN 和 PROCEDURE 停在 CANDIDATE。確認與拒絕的路由（`PATCH /v1/memory/{id}`）在 SAI-459 刪掉了，現在沒有路徑能改它們的狀態。
 
-圖：三條流怎麼變成經驗。只有可信的 run 才學習；自動產生的最多到 PATTERN 候選，確認永遠是你。
+圖：三條流怎麼變成經驗。只有可信的 run 才學習；自動產生的最多到 PATTERN 候選。
 
 ```mermaid
 flowchart LR
@@ -29,8 +29,6 @@ flowchart LR
   OC[(Outcome<br/>你的評價)] --> G
   G -->|可信的 Outcome + run| CASE[CASE · OBSERVED]
   CASE -->|至少 2 個獨立 run 相似| PAT[PATTERN · CANDIDATE]
-  PROC[PROCEDURE · CANDIDATE<br/>只能明確建立] --> YOU
-  PAT -->|CONFIRMED / REJECTED| YOU[你]
   REF[每日回顧的一句話<br/>REFLECTION Outcome，沒有 run] -. 不進學習 .-> G
   CASE --> LE[Learned Experience 區塊<br/>最多 3 CASE · 2 PATTERN · 1 PROCEDURE]
   PAT --> LE

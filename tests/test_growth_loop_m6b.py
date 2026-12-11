@@ -44,57 +44,10 @@ def _cases(core: SaiCore) -> list[MemoryRecord]:
     return core.memory.list_by_kind("CASE", workspace_id=core.workspace_id, limit=1000)
 
 
-def test_memory_list_is_read_only_scoped_and_bounded(served, tmp_path):
-    core, base = served
-    a = core.memory.append(MemoryRecord(kind="CASE", workspace_id=WS, source_run_ids=["run_a"], title="A",
-                                        content="x" * 5000, status="OBSERVED"))
-    core.memory.append(MemoryRecord(kind="CASE", workspace_id="ws.other", source_run_ids=["run_z"], title="Z",
-                                    content="foreign", status="OBSERVED"))
-    p = core.memory.append(MemoryRecord(kind="PATTERN", workspace_id=WS, source_run_ids=["run_a", "run_b"],
-                                        title="P", content="pattern", status="CANDIDATE",
-                                        metadata={"evidence_case_ids": [a.id, "mem_b"]}))
-    before = (tmp_path / "memory" / "records.jsonl").read_bytes()
-    status, body = _call("GET", f"{base}/v1/memory")
-    assert status == 200 and body["count"] == 2
-    assert {i["id"] for i in body["items"]} == {a.id, p.id}
-    case = next(i for i in body["items"] if i["id"] == a.id)
-    assert len(case["content"]) <= 1000 and case["evidence_count"] == 1 and case["independence_keys"] == ["run:run_a"]
-    pat = next(i for i in body["items"] if i["id"] == p.id)
-    assert pat["evidence_count"] == 2 and pat["independence_keys"] == ["run:run_a", "run:run_b"]
-    assert set(case) == {"id", "kind", "status", "title", "content", "source_run_ids", "independence_keys",
-                         "evidence_count", "created_at", "metadata"}
-    assert case["metadata"] == {}
-
-    assert [i["id"] for i in _call("GET", f"{base}/v1/memory?kind=PATTERN")[1]["items"]] == [p.id]
-    assert _call("GET", f"{base}/v1/memory?kind=CASE&status=CANDIDATE")[1]["count"] == 0
-    assert _call("GET", f"{base}/v1/memory?limit=1")[1]["count"] == 1
-    assert _call("GET", f"{base}/v1/memory?kind=NOTE")[0] == 400
-    assert _call("GET", f"{base}/v1/memory?limit=0")[0] == 400
-    assert _call("GET", f"{base}/v1/memory?limit=201")[0] == 400
-    assert (tmp_path / "memory" / "records.jsonl").read_bytes() == before
-
-
-def test_memory_list_passes_only_the_summary_keys_of_this_workspace(served):
-    core, base = served
-    md = {"kind": "run_case", "capability": "chat", "outcome_type": "PARTIAL", "feedback": "half of it",
-          "run_id": "run_secret", "personal_context_refs": ["ctx_secret"], "provider": "p", "workspace_id": WS}
-    own = core.memory.append(MemoryRecord(kind="CASE", workspace_id=WS, source_run_ids=["run_a"], title="t",
-                                          content="Outcome: PARTIAL.", status="OBSERVED", metadata=md))
-    core.memory.append(MemoryRecord(kind="CASE", workspace_id="ws.other", source_run_ids=["run_z"], title="Z",
-                                    content="foreign", status="OBSERVED", metadata={**md, "feedback": "foreign"}))
-    body = _call("GET", f"{base}/v1/memory")[1]
-    assert [i["id"] for i in body["items"]] == [own.id]
-    assert body["items"][0]["metadata"] == {"kind": "run_case", "capability": "chat", "outcome_type": "PARTIAL",
-                                            "feedback": "half of it"}
-    assert "run_secret" not in str(body) and "ctx_secret" not in str(body)
-
-
 def test_new_run_case_metadata_names_its_kind():
     out = OutcomeRecord(run_id="run_1", workspace_id=WS, outcome_type="PARTIAL", result="PARTIAL", feedback="half")
     md = learning._case_metadata(out, {"capability": "chat"}, WS)
     assert (md["kind"], md["capability"], md["outcome_type"], md["feedback"]) == ("run_case", "chat", "PARTIAL", "half")
-    assert set(learning.SUMMARY_KEYS) == {"kind", "capability", "outcome_type", "feedback", "learned", "blocked",
-                                          "done", "case_count"}
 
 
 def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served, monkeypatch):
@@ -183,8 +136,6 @@ def test_review_case_workspace_isolation(monkeypatch, tmp_path):
     httpd, base = _serve(monkeypatch, other)
     try:
         assert _call("POST", f"{base}/v1/daily/2026-10-21/review/case", {})[0] == 404
-        assert _call("GET", f"{base}/v1/memory")[1]["count"] == 0
-        assert _call("GET", f"{base}/v1/metrics/north-star")[1]["recalled"] == 0
     finally:
         httpd.shutdown()
 
@@ -199,27 +150,3 @@ def _excerpt(core: SaiCore, quote: str, *, days_old: int = 0) -> str:
     return e.id
 
 
-def test_north_star_counts(served):
-    core, base = served
-    assert _call("GET", f"{base}/v1/metrics/north-star")[1] == {"ok": True, "recalled": 0, "used_in_decision": 0,
-                                                               "not_recalled_60d": 0}
-    used = _excerpt(core, "runway first", days_old=90)
-    recalled_only = _excerpt(core, "hire slowly", days_old=90)
-    stale = _excerpt(core, "never recalled", days_old=61)
-    _excerpt(core, "new and unrecalled")
-    deleted = _excerpt(core, "deleted later")
-    t = core.conversations.create_thread(workspace_id=WS, title="t")
-    core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="a", workspace_id=WS, run_id="run_1",
-                                      metadata={"excerpts_used": [{"excerpt_id": used}, {"excerpt_id": deleted}]})
-    core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="b", workspace_id=WS, run_id="run_2",
-                                      metadata={"excerpts_used": [{"excerpt_id": recalled_only}]})
-    core.conversations.append_message(thread_id=t.id, role="USER", content="u", workspace_id=WS,
-                                      metadata={"excerpts_used": [{"excerpt_id": stale}]})
-    core.outcomes.append(OutcomeRecord(run_id="run_1", workspace_id=WS, outcome_type="REJECTED", result="no"))
-    core.outcomes.append(OutcomeRecord(run_id="run_1", workspace_id=WS, outcome_type="ACCEPTED", result="ok"))
-    core.outcomes.append(OutcomeRecord(run_id="run_2", workspace_id=WS, outcome_type="ACCEPTED", result="ok"))
-    core.outcomes.append(OutcomeRecord(run_id="run_2", workspace_id=WS, outcome_type="REJECTED", result="no"))
-    core.excerpts.delete(deleted, workspace_id=WS, expected_revision=1)
-    status, body = _call("GET", f"{base}/v1/metrics/north-star")
-    assert status == 200
-    assert body == {"ok": True, "recalled": 2, "used_in_decision": 1, "not_recalled_60d": 1}

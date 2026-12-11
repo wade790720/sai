@@ -226,7 +226,6 @@ def test_http_flow_inventory_then_activate_per_folder(server):
         status, body = put(base, cid, path, data)
         assert status == 201, body
     assert put(base, cid, "../escape.md", b"x")[1]["error"] == "invalid_path"
-    assert post(base, "/v1/knowledge/import", {"source_path": "C:/x.md"})[0] == 403
 
     status, body = post(base, f"/v1/collections/{cid}/inventory", {})
     assert status == 200 and body["collection"]["summary"]["readable"] == 6

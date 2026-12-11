@@ -10,7 +10,6 @@ import json
 import shutil
 from pathlib import Path
 
-import pytest
 
 from sai.core.event_bus import EventBus
 from sai.runtime import learning
@@ -212,28 +211,6 @@ def test_pattern_and_learning_respect_workspace_isolation(tmp_path: Path):
     assert items == []
 
 
-def test_procedure_candidate_requires_explicit_seam(tmp_path: Path):
-    core, _ = _build_core(tmp_path)
-    _, r1 = _outcome_run(
-        core, "ship the change", "ACCEPTED", "Incremental refinement accepted.", capability="VISUAL_DESIGN"
-    )
-    assert core.memory.list_by_kind("PROCEDURE") == []
-
-    item = core.create_procedure_candidate(
-        title="Reference -> Confirm -> Local test -> Expand",
-        content="Curated successful workflow observed across accepted cases.",
-        evidence_case_ids=[r1["case_id"]],
-    )
-    assert item["kind"] == "PROCEDURE"
-    assert item["status"] == "CANDIDATE"
-    assert item["metadata"]["evidence_case_ids"] == [r1["case_id"]]
-
-    with pytest.raises(ValueError):
-        core.create_procedure_candidate(title="x", content="y", evidence_case_ids=["mem_nonexistent"])
-    with pytest.raises(ValueError):
-        core.create_procedure_candidate(title="x", content="y", evidence_case_ids=[])
-
-
 def test_retrieve_learned_experience_is_bounded(tmp_path: Path):
     memory = MemoryStore(persist=False)
     for i in range(10):
@@ -289,61 +266,6 @@ def test_context_assembler_and_runtime_trace_expose_memory_refs_only(tmp_path: P
 
     summary = core.run_summary(resp.run_id)
     assert summary["memory_used"] == memory_used
-
-
-def test_rejected_pattern_not_retrieved(tmp_path: Path):
-    core, _ = _build_core(tmp_path)
-    _outcome_run(
-        core,
-        "redo the whole ui layout",
-        "REJECTED",
-        "The UI redesign changed too much at once.",
-        capability="VISUAL_DESIGN",
-    )
-    _, r2 = _outcome_run(
-        core,
-        "redesign the whole ui palette",
-        "REJECTED",
-        "Another broad UI redesign was rejected.",
-        capability="VISUAL_DESIGN",
-    )
-    pattern_id = r2["pattern_id"]
-    assert pattern_id is not None
-
-    core.confirm_memory(pattern_id, "REJECTED")
-    items = learning.retrieve_learned_experience(
-        request_text="ui redesign", workspace_id=core.workspace_id, memory=core.memory
-    )
-    assert all(i.id != pattern_id for i in items)
-
-
-def test_confirm_and_reject_seam_semantics(tmp_path: Path):
-    core, _ = _build_core(tmp_path)
-    _outcome_run(
-        core,
-        "redo the whole ui layout",
-        "REJECTED",
-        "The UI redesign changed too much at once.",
-        capability="VISUAL_DESIGN",
-    )
-    _, r2 = _outcome_run(
-        core,
-        "redesign the whole ui palette",
-        "REJECTED",
-        "Another broad UI redesign was rejected.",
-        capability="VISUAL_DESIGN",
-    )
-    pattern_id = r2["pattern_id"]
-
-    confirmed = core.confirm_memory(pattern_id, "confirmed")
-    assert confirmed["status"] == "CONFIRMED"
-
-    with pytest.raises(ValueError):
-        core.confirm_memory(r2["case_id"], "CONFIRMED")
-    with pytest.raises(ValueError):
-        core.confirm_memory(pattern_id, "MAYBE")
-    with pytest.raises(KeyError):
-        core.confirm_memory("mem_doesnotexist", "CONFIRMED")
 
 
 def test_restart_restores_outcome_case_and_pattern(tmp_path: Path):

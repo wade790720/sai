@@ -147,9 +147,8 @@ def test_domain_placements_cleared(service, stores):
 
 def test_debug_formation_state_reflects_reset(service, stores):
     """No separate persisted 'formation state' exists beyond the four
-    stores above. GET /v1/world/debug is computed live from them. Proving
-    preview() reports zero/legacy-only after reset is the correct
-    equivalent check here."""
+    stores above, so preview() reporting zero/legacy-only after reset is the
+    check."""
     _seed_world_data(stores)
     service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     preview = service.preview()

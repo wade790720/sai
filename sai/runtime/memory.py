@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -162,14 +162,6 @@ class MemoryStore:
         if workspace_id:
             matches = [r for r in matches if r.workspace_id == workspace_id]
         return matches[:limit]
-
-    def update_status(self, record_id: str, new_status: str) -> MemoryRecord:
-        """Append a new row for the same id with the new status. Replay keeps
-        the last row; no earlier line is changed."""
-        old = self.get(record_id)
-        if old is None:
-            raise KeyError(record_id)
-        return self.append(replace(old, status=new_status))
 
     def count(self) -> int:
         with self._lock:

@@ -24,8 +24,6 @@ class RuntimeInputLimits:
     emoji 4)."""
 
     json_body_bytes: int = 256 * KIB
-    #: Body limit for /v1/knowledge/import.
-    import_body_bytes: int = 16 * KIB
     #: One chat message, in characters. A longer message is refused, never truncated.
     chat_input_chars: int = 20_000
     #: Total time to deliver the whole body, not a per-recv socket timeout.

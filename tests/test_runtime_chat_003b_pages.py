@@ -23,6 +23,7 @@ from sai.attachments import AttachmentService
 from sai.cognition.grounding import SourceMaterial, check_support
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.schema import SaiRequest
+from tests.growth_rows import candidate_rows
 from tests.isolation import isolated_core
 from tests.test_living_003 import concept, proposal, service
 from tests.test_runtime_chat_003b import make_pdf, up
@@ -69,7 +70,7 @@ def grow(tmp_path: Path, core, basis, *concepts, name="g"):
     g.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
     outcome = g.from_conversation(thread_id="t", run_id=f"run_{name}", user_text="q", assistant_text="a",
                                   knowledge_basis=basis)
-    return g, outcome, {c["title"]: c["provenance"] for c in g.list_candidates()}
+    return g, outcome, {c["title"]: c["provenance"] for c in candidate_rows(g)}
 
 
 def grounded(name: str, material: str, quote: str) -> dict:
@@ -193,7 +194,7 @@ def test_9_persisted_candidate_locator_survives_reload(tmp_path, pdf, monkeypatc
     core, rec = pdf
     g, _, _ = grow(tmp_path, core, basis_of(turn(core, [rec], monkeypatch)), grounded("Dome", "M2", Q2))
     reloaded = service(tmp_path / "g", proposal())
-    prov = {c["title"]: c["provenance"] for c in reloaded.list_candidates()}
+    prov = {c["title"]: c["provenance"] for c in candidate_rows(reloaded)}
     assert prov["Dome"]["locator"] == "page:2" and prov["Dome"]["source_refs"] == [ref_of(rec)]
 
 

@@ -17,6 +17,7 @@ from PIL import Image
 from sai.attachments import vision as vision_mod
 from sai.models.schema import ImageInput, ModelRequest
 from sai.runtime.schema import SaiRequest
+from tests.growth_rows import candidate_rows
 from tests.isolation import FakeVision, isolated_core, use_vision
 from tests.test_living_003 import concept, proposal, service
 from tests.test_runtime_chat_003b import PAGES, make_pdf, up
@@ -234,7 +235,7 @@ def _growth_for(core, basis, concepts, tmp):
     g = service(tmp / "g", proposal(concepts=concepts))
     g.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
     outcome = g.from_conversation(thread_id="t", run_id="r", user_text="q", assistant_text="a", knowledge_basis=basis)
-    return {c["title"]: c["provenance"] for c in g.list_candidates()}, outcome
+    return {c["title"]: c["provenance"] for c in candidate_rows(g)}, outcome
 
 
 def test_13_14_15_21_growth_authority(tmp_path: Path, monkeypatch) -> None:
@@ -267,7 +268,7 @@ def test_13_14_15_21_growth_authority(tmp_path: Path, monkeypatch) -> None:
 
 
 def service_candidates(core, tmp_path):
-    return core.growth.list_candidates()
+    return candidate_rows(core.growth)
 
 
 def test_17_mixed_pdf_and_failed_image(tmp_path: Path, monkeypatch) -> None:

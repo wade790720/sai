@@ -2,9 +2,7 @@
 
 The document is a projection of Personal Context items, built on each read
 and never stored. The only new data is a SelfNarrative: one short text per
-(Workspace, category) that Sai writes when the Owner presses a button, or
-that the Owner rewrites. Every model sentence must cite a Self item id; a
-sentence without a cite is dropped before anything is stored.
+(Workspace, category). The document shows the latest one of each section.
 
 A narrative is not a Self item: it lives in its own file
 (data/context/narratives.jsonl), never in the Personal Context store, never
@@ -22,15 +20,12 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
-from sai.models.call_log import call_scope
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.personal_context import PersonalContextProvenance
-from sai.runtime.sync_call import call_within
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID
-from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 #: The seven sections of the document, in display order (spec §2).
 CATEGORIES = ("PROFILE", "PREFERENCE", "VALUE", "GOAL", "INTEREST", "CONSTRAINT", "LANGUAGE")
@@ -130,7 +125,6 @@ class SelfNarrativeStore:
         with self._lock:
             return self._latest.get((workspace_id, str(category).upper()))
 
-_CITE = re.compile(r"\[(ctx_[0-9a-f]+)\]")
 _CITE_TAIL = re.compile(r"\s*\[[^\]\n]{1,80}\]")
 _ENDS = "。！？!?"
 
@@ -166,38 +160,6 @@ def split_sentences(text: str) -> list[str]:
     flush()
     return out
 
-
-@dataclass
-class CiteCheck:
-    text: str
-    cites: list[str]
-    kept: int
-    dropped: int
-
-
-def check_cites(text: str, allowed_ids: set[str], *, max_chars: int = MAX_NARRATIVE_CHARS) -> CiteCheck:
-    """Keep only sentences that cite at least one allowed item id; unknown ids are removed
-    from kept sentences. Sentences past max_chars are dropped too."""
-    kept: list[str] = []
-    cites: list[str] = []
-    dropped = 0
-    used = 0
-    for sentence in split_sentences(text):
-        ids = [c for c in _CITE.findall(sentence) if c in allowed_ids]
-        if not ids:
-            dropped += 1
-            continue
-        clean = _CITE.sub(lambda m: m.group(0) if m.group(1) in allowed_ids else "", sentence).strip()
-        if used + len(clean) > max_chars:
-            dropped += 1
-            continue
-        kept.append(clean)
-        used += len(clean)
-        cites.extend(c for c in ids if c not in cites)
-    joined = ""
-    for s in kept:
-        joined += (" " if joined and joined[-1].isascii() and s[0].isascii() else "") + s
-    return CiteCheck(text=joined, cites=cites, kept=len(kept), dropped=dropped)
 
 CHANGES_DAYS = 30
 
@@ -311,81 +273,11 @@ class NarrativeError(Exception):
         return {"ok": False, "error": self.code, **self.extra}
 
 
-NARRATIVE_SYSTEM = (
-    "You write a short paragraph in Traditional Chinese (zh-TW) about how Sai understands one "
-    "person, from the person's own Self items listed below and nothing else. Speak to the person "
-    "as 你. Every sentence must end with the id of each item it is based on, in brackets, for "
-    "example 「你在決策前需要時間沉澱。[ctx_0123456789ab]」. Never add a fact that is not in the "
-    "items. A source quote describes a type, not the person: use it only to explain an item. "
-    "At most 600 characters. No headings, no lists."
-) + "\n" + ZH_TW_PROSE_STYLE
-
-
 def _check_category(category: str) -> str:
     cat = str(category or "").upper()
     if cat not in CATEGORIES:
         raise NarrativeError(404, "unknown_category")
     return cat
-
-
-#: The first characters of every narrative prompt.
-NARRATIVE_PROMPT_HEAD = "Section: "
-
-
-def narrative_prompt(category: str, items: list[Any]) -> str:
-    """§3 input: this section's settled items and their quotes only, no guesses,
-    no other section, no conversation history."""
-    lines = [f"{NARRATIVE_PROMPT_HEAD}{category}", "Items:"]
-    for i in items:
-        lines.append(f"[{i.id}] {i.title}: {i.content}")
-        quote = i.metadata.get("quote_span")
-        if isinstance(quote, str) and quote:
-            lines.append(f"  source quote (a quotation, not Sai's claim): 「{quote}」")
-    return "\n".join(lines)
-
-
-def generate_narrative(core: Any, category: str, *, overwrite: bool = False) -> tuple[SelfNarrative, int]:
-    """D1: runs only when the Owner presses 更新. Same router and route rules as chat."""
-    from sai.models.schema import Capability, ModelRequest
-
-    cat = _check_category(category)
-    ws = core.workspace_id
-    latest = core.narratives.latest(ws, cat)
-    if latest is not None and latest.author == AUTHOR_OWNER and not overwrite:
-        raise NarrativeError(409, "owner_narrative_exists", needs_overwrite_confirmation=True)
-    items = [i for i in core.personal_context.list_by_category(cat, workspace_id=ws, limit=10**9) if is_settled(i)]
-    if not items:
-        raise NarrativeError(409, "no_confirmed_items")
-    run_id = f"selfdoc_{uuid4().hex[:12]}"
-    with call_scope(run_id=run_id, stage="self_narrative"):
-        resp = call_within(
-            lambda deadline_s: core.router.generate_request(
-                ModelRequest(
-                    prompt=narrative_prompt(cat, items),
-                    system=NARRATIVE_SYSTEM,
-                    capability=Capability.GENERAL.value,
-                    temperature=0.2,
-                    max_tokens=900,
-                    metadata={"sai_run_id": run_id, "task": "self_narrative"},
-                ),
-                provider="mock" if core.prefer_mock else None,
-                allow_fallback=core.allow_fallback,
-                deadline_s=deadline_s,
-            )
-        )
-    if resp.status != "ok":
-        raise NarrativeError(502, "model_failed")
-    if resp.mock:
-        raise NarrativeError(503, "no_model_available")
-    check = check_cites(resp.text or "", {i.id for i in items})
-    if not check.kept:
-        raise NarrativeError(422, "no_usable_narrative", dropped_sentences=check.dropped)
-    narrative = core.narratives.append(SelfNarrative(
-        workspace_id=ws, category=cat, text=check.text, cites=check.cites, author=AUTHOR_SAI,
-        provenance=PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value, lifecycle=CANDIDATE_STATUS,
-        route=f"{resp.provider}/{resp.model}", supersedes=latest.id if latest else None,
-        metadata={"model_run_id": run_id, "dropped_sentences": check.dropped}))
-    return narrative, check.dropped
 
 
 def owner_update_narrative(core: Any, category: str, data: dict[str, Any]) -> SelfNarrative:

@@ -29,6 +29,7 @@ from sai.runtime.read_now import (
     format_read_block,
 )
 from sai.runtime.schema import SaiRequest
+from tests.growth_rows import candidate_rows
 from tests.test_living_003 import concept, proposal, service
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
@@ -369,7 +370,7 @@ def test_i_source_grounded_growth_points_back_at_the_read_link(tmp_path: Path) -
               "read_now": True, "read_status": "READ", "type": "READ_NOW", "authority": "UNKNOWN"}]
     svc.from_conversation(thread_id="thr", run_id="run_x", user_text="幫我看這篇",
                           assistant_text="這篇文章說顧客是主角 [1]", knowledge_basis=basis)
-    refs = sorted(tuple(c.get("source_refs") or ()) for c in svc.list_candidates())
+    refs = sorted(tuple(c.get("source_refs") or ()) for c in candidate_rows(svc))
     assert refs == [(), ("web:abc123",)]
     prompt = svc.router.requests[0].prompt
     assert "SOURCE MATERIAL" in prompt and "Nobody cares about your product" in prompt
@@ -380,7 +381,7 @@ def test_i_metadata_only_read_grounds_nothing(tmp_path: Path) -> None:
     basis = [{"source_id": "youtube:x", "read_now": True, "read_status": "METADATA_ONLY"}]
     svc.from_conversation(thread_id="thr", run_id="run_y", user_text="u", assistant_text="a",
                           knowledge_basis=basis)
-    assert all(not c.get("source_refs") for c in svc.list_candidates())
+    assert all(not c.get("source_refs") for c in candidate_rows(svc))
 
 
 def test_v_priority_rule_is_about_acquisition_not_truth() -> None:

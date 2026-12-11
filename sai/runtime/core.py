@@ -28,7 +28,7 @@ from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.hybrid_retriever import HybridRetriever, retrieval_notice
 from sai.runtime.knowledge_retriever import KnowledgeRetriever, char_budget_for
 from sai.runtime.query_rewrite import QueryRewriter
-from sai.runtime import learning, librarian, self_review
+from sai.runtime import learning, librarian
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.domain_candidate import DomainCandidateStore
@@ -515,23 +515,10 @@ class SaiCore:
             source="sai.runtime.SaiCore",
         )
 
-    def read_source(self, url: str) -> dict[str, Any]:
-        """VIDEO-URL-ENTRY: read one link into Sources with no conversation. The same
-        read events a chat read emits, so Home sees it; never the page text."""
-        if self.read_now is None:
-            raise ValueError("read_now is off")
-        source = self.read_now.read(url, workspace_id=self.workspace_id)
-        failed = source.status == "FAILED"
-        self.note_event(source.ref or source.host, RuntimeEventType.SOURCE_READ_FAILED if failed else RuntimeEventType.SOURCE_READ_COMPLETED,
-                        kind=source.kind, host=source.host, read_status=source.status, failure_code=source.failure_code,
-                        chars=len(source.text), truncated=source.truncated, transcript=bool(source.transcript))
-        return source.summary()
-
     def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
         """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
         review, a growth pass) on the same feed Home reads. The id it is about
-        is its run id; the workspace stamp keeps it visible to its owner only.
-        shortcut: these ids show up in list_runs() as runs of their own, filter them there when History grows a feed of its own."""
+        is its run id; the workspace stamp keeps it visible to its owner only."""
         self.events.emit(run_id=about_id, event_type=event_type, status="ok", source="sai.runtime.SaiCore",
                          safe_metadata={**safe_metadata, "workspace_id": self.workspace_id})
 
@@ -560,10 +547,6 @@ class SaiCore:
 
         self.events.subscribe(on)
         return lambda: self.events.unsubscribe(on)
-
-    def clear_session(self) -> None:
-        self.session.clear()
-        self._emit_state(RuntimeState.IDLE, event="session_cleared")
 
     def handle(self, request: SaiRequest) -> SaiResponse:
         """Execute one Sai Core turn and emit ordered RuntimeEvents."""
@@ -1421,11 +1404,6 @@ class SaiCore:
             summary["model_calls"] = summarize_calls(calls.for_run(rid))
         return summary
 
-    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Compact, safe summaries of recent runs. History drill-down stays at run_summary()."""
-        run_ids = [r for r in self.events.store.list_run_ids(None) if self._run_visible(r)]
-        return [self.events.run_summary(r) for r in run_ids[:limit]]
-
     def record_outcome(
         self,
         run_id: str,
@@ -1483,20 +1461,6 @@ class SaiCore:
         record = self.outcomes.get_latest_for_run(run_id, workspace_id=self.workspace_id)
         return record.to_safe_dict() if record else None
 
-    def list_outcomes(self, limit: int = 20) -> list[dict[str, Any]]:
-        return [o.to_safe_dict() for o in self.outcomes.list_recent(limit, workspace_id=self.workspace_id)]
-
-    def confirm_memory(self, record_id: str, status: str) -> dict[str, Any]:
-        """MVP-004 §16, the only allowed status transition seam. Raises
-        KeyError (not found) / ValueError (bad status or kind); caller maps
-        those to 404/400."""
-        existing = self.memory.get(record_id)
-        if existing is None:
-            raise KeyError(record_id)
-        self._assert_record_owned(existing, kind=f"memory record {record_id}")
-        record = learning.confirm_or_reject_memory(self.memory, record_id, status)
-        return record.to_safe_dict()
-
     def run_workspace_id(self, run_id: str) -> Optional[str]:
         """Which workspace a run belongs to, or None for a run that predates
         ownership stamping (legacy data must keep loading)."""
@@ -1518,10 +1482,6 @@ class SaiCore:
         foreign run raise the same error, so a write never reveals that a run exists."""
         if not self._run_visible(run_id):
             raise PermissionError("run not found")
-
-    def _assert_record_owned(self, record: Any, *, kind: str) -> None:
-        if not self._owns(getattr(record, "workspace_id", None)):
-            raise PermissionError(f"{kind.split()[0]} not found")
 
     def _owns(self, owner: Optional[str]) -> bool:
         """Read and write (OQ-030). Unstamped legacy data belongs to the default
@@ -1977,20 +1937,6 @@ class SaiCore:
 
         return result
 
-    def new_thread(self, *, title: str = "") -> dict[str, Any]:
-        """Start a fresh conversation, with its own empty bounded session.
-
-        Personal Context, Knowledge and long-term Memory are untouched.
-        """
-        thread = self.conversations.create_thread(
-            workspace_id=self.workspace_id, title=title or "New conversation"
-        )
-        # AUDIT-CORR-001-C F01: clearing self.session here would empty the previous thread's
-        # session and leave it bound for the new thread's first prompt.
-        self._sync_session_to_thread(thread.id)
-        self._emit_state(RuntimeState.IDLE, event="thread_created")
-        return thread.to_safe_dict()
-
     def list_threads(
         self, *, status: Optional[str] = None, limit: int = 50, include_empty: bool = False
     ) -> list[dict[str, Any]]:
@@ -2296,26 +2242,6 @@ class SaiCore:
         return {"since": min(days).isoformat() if days else None, "today": today.isoformat(),
                 "conversations": len(threads)}
 
-    def memory_list(self, *, kind: Optional[str], status: Optional[str], limit: int) -> list[dict[str, Any]]:
-        """N1: read-only, this Workspace, newest first, bounded content."""
-        kinds = [kind] if kind else [k.value for k in learning.MemoryRecordKind]
-        rows = [r for k in kinds for r in self.memory.list_by_kind(k, workspace_id=self.workspace_id, limit=100_000)]
-        if status:
-            rows = [r for r in rows if r.status.upper() == status.upper()]
-        rows.sort(key=lambda r: r.created_at, reverse=True)
-        out = []
-        for r in rows[:limit]:
-            md = r.metadata or {}
-            evidence = md.get("evidence_case_ids")
-            out.append({"id": r.id, "kind": r.kind, "status": r.status, "title": r.title[:200],
-                        "content": learning._truncate(r.content, 1000), "source_run_ids": list(r.source_run_ids),
-                        "independence_keys": learning.independence_keys(r),
-                        "evidence_count": len(evidence) if isinstance(evidence, list) else 1,
-                        "created_at": r.created_at,
-                        # A12: the allow-listed summary data only; every other metadata key stays inside.
-                        "metadata": {k: md[k] for k in learning.SUMMARY_KEYS if k in md}})
-        return out
-
     def daily_review_case(self, day: str) -> dict[str, Any]:
         """N4: the person turns that day's review into one CASE. Idempotent per review revision."""
         daily_mod.parse_date(day)
@@ -2331,18 +2257,8 @@ class SaiCore:
             made = learning.generate_case_from_review(review=review, memory=self.memory)
         return {"case": made["case"].to_safe_dict(), "created": True, "pattern_id": made["pattern_id"]}
 
-    def north_star(self) -> dict[str, Any]:
-        """Counts only, over this Workspace's ACTIVE highlights."""
-        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-
-        active = {e.id: e for e in self.excerpts.list(workspace_id=self.workspace_id, limit=1_000_000)}
-        recalled, decided = self._highlight_recalls(active.keys())
-        cutoff = (_dt.now(_tz.utc) - _td(days=60)).isoformat(timespec="seconds")
-        stale = [e for i, e in active.items() if i not in recalled and e.created_at < cutoff]
-        return {"recalled": len(recalled), "used_in_decision": len(decided), "not_recalled_60d": len(stale)}
-
     def _highlight_recalls(self, active: Any, offset_minutes: int = 0) -> tuple[dict[str, str], set[str]]:
-        """The north-star fields: {highlight id -> last LOCAL date (YYYY-MM-DD, `offset_minutes` =
+        """Recall history: {highlight id -> last LOCAL date (YYYY-MM-DD, `offset_minutes` =
         local minus UTC) it was recalled}
         and the ids used in a decision. Recalled = in an answer's excerpts_used (M6b) or
         answered USED / NOT_USED in an evening review (DAILY-RECALL-001); used in a decision =
@@ -2483,133 +2399,7 @@ class SaiCore:
         return skills_mod.trial_cases(sk, self.memory.list_by_kind("CASE", workspace_id=self.workspace_id,
                                                                     limit=100_000))
 
-    def attention_summary(self) -> dict[str, Any]:
-        """Counts only, enough for a badge, not an attention centre."""
-        proposals = self.proposals.list_by_status(
-            "PROPOSED", workspace_id=self.workspace_id, limit=200
-        )
-        patterns = self.memory.list_by_kind("PATTERN", workspace_id=self.workspace_id, limit=200)
-        recent_learning = [p for p in patterns if p.status != "REJECTED"]
-        return {
-            "pending_proposals": len(proposals),
-            "recent_learning": len(recent_learning),
-            "attention_count": len(proposals),
-        }
-
-    def cognitive_home_state(self) -> dict[str, Any]:
-        """One seam for the Home and Core UI. Counts and safe refs only."""
-        last_run_id = self.last_run.run_id if self.last_run else None
-        summary = self.events.run_summary(last_run_id) if last_run_id else {}
-        derived = self._derive_core_status(last_run_id)
-        return scrub_secrets(
-            {
-                "workspace_id": self.workspace_id,
-                "runtime_state": derived.get("state") or self.state.value,
-                "current_run": {
-                    "run_id": last_run_id,
-                    "provider": summary.get("final_provider"),
-                    "model": summary.get("final_model"),
-                    "final_status": summary.get("final_status"),
-                    "history_integrity": (summary.get("history_integrity") or {}).get("status"),
-                }
-                if last_run_id
-                else None,
-                "active_inputs": {
-                    "personal_context": len(summary.get("personal_context_used") or []),
-                    "knowledge": len(summary.get("knowledge_used") or []),
-                    "memory": len(summary.get("memory_used") or []),
-                },
-                "active_thread_id": self.active_thread_id,
-                **self.attention_summary(),
-            }
-        )
-
-    def create_procedure_candidate(
-        self,
-        *,
-        title: str,
-        content: str,
-        evidence_case_ids: list[str],
-        metadata: Optional[dict[str, Any]] = None,
-    ) -> dict[str, Any]:
-        """MVP-004 §10, explicit, minimal seam. Never invoked automatically."""
-        record = learning.create_procedure_candidate(
-            memory=self.memory,
-            workspace_id=self.workspace_id,
-            title=title,
-            content=content,
-            evidence_case_ids=evidence_case_ids,
-            metadata=metadata,
-        )
-        return record.to_safe_dict()
-
-    def run_self_review(
-        self,
-        *,
-        source_run_ids: Optional[list[str]] = None,
-        outcome_ids: Optional[list[str]] = None,
-    ) -> dict[str, Any]:
-        """Deterministic, trust-gated Self Review. Never mutates source code,
-        config, ModelRouter, Personal Context, or Knowledge, see
-        sai.runtime.self_review module docstring. Proposal, not execution."""
-        run_ids: list[str] = list(source_run_ids or [])
-        for rid in run_ids:
-            self._assert_run_owned(rid)
-        for oid in outcome_ids or []:
-            outcome = self.outcomes.get(oid)
-            if outcome is None:
-                raise PermissionError("outcome not found")  # same answer as a foreign one (OQ-030)
-            self._assert_record_owned(outcome, kind=f"outcome {oid}")
-            if outcome.origin != "RUN":
-                raise ValueError("outcome has no run")  # ADR-065: a DAILY_REVIEW outcome is not run evidence
-            if outcome.run_id not in run_ids:
-                self._assert_run_owned(outcome.run_id)
-                run_ids.append(outcome.run_id)
-        if not run_ids:
-            raise ValueError("source_run_ids or outcome_ids is required")
-
-        review, proposal = self_review.generate_self_review(
-            run_ids=run_ids,
-            workspace_id=self.workspace_id,
-            events=self.events,
-            outcomes=self.outcomes,
-            reviews=self.reviews,
-            proposals=self.proposals,
-        )
-        return {
-            "review": review.to_safe_dict(),
-            "proposal": _proposal_view(proposal) if proposal else None,
-        }
-
     def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
         record = self.reviews.get(review_id)
         return record.to_safe_dict() if record and record.workspace_id == self.workspace_id else None
 
-    def list_proposals(self, *, status: Optional[str] = None, limit: int = 20) -> list[dict[str, Any]]:
-        if status:
-            records = self.proposals.list_by_status(str(status).upper(), workspace_id=self.workspace_id, limit=limit)
-        else:
-            records = self.proposals.list_recent(limit, workspace_id=self.workspace_id)
-        return [_proposal_view(p) for p in records]
-
-    def get_proposal(self, proposal_id: str) -> Optional[dict[str, Any]]:
-        record = self.proposals.get(proposal_id)
-        return _proposal_view(record) if record and record.workspace_id == self.workspace_id else None
-
-    def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
-        """MVP-005 §14/§15, the only allowed transition (APPROVED/REJECTED).
-        Raises KeyError (not found) / ValueError (bad status, including
-        APPLIED, that requires a future executor system, not this seam)."""
-        existing = self.proposals.get(proposal_id)
-        if existing is None:
-            raise KeyError(proposal_id)
-        self._assert_record_owned(existing, kind=f"proposal {proposal_id}")
-        record = self_review.approve_or_reject_proposal(self.proposals, proposal_id, status)
-        return _proposal_view(record)
-
-
-def _proposal_view(record: Any) -> dict[str, Any]:
-    """PROPOSAL-ZH-TW-001: the allow-listed sentence data only; every other metadata key stays inside."""
-    out = record.to_safe_dict()
-    out["metadata"] = self_review.public_metadata(out.get("metadata") or {})
-    return out

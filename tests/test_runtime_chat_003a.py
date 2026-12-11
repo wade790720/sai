@@ -18,6 +18,7 @@ from PIL import Image
 
 from sai.attachments import LIMITS, AttachmentError, AttachmentService
 from sai.attachments.models import EXPIRED, REFERENCED, REMOVED, UPLOADED
+from tests.growth_rows import candidate_rows
 from tests.test_audit_corr_001 import _serve
 
 ORIGIN = "http://localhost:5173"
@@ -301,14 +302,6 @@ def test_23_24_origin_and_simple_types_refused_before_reading(server) -> None:
         assert b" 403 " in data.split(b"\r\n")[0] and want.encode() in data and time.monotonic() - started < 2
 
 
-def test_25_browser_cannot_name_a_local_path(server) -> None:
-    _, base, _ = server
-    for path in ["C:\\Windows\\win.ini", "/etc/passwd", "../../secrets.txt"]:
-        status, body = http("POST", f"{base}/v1/knowledge/import", json.dumps({"source_path": path}).encode(),
-                            {"Content-Type": "application/json"})
-        assert (status, body["error"]) == (403, "local_path_import_not_allowed") and path not in json.dumps(body)
-
-
 def test_27_nothing_logged(server, capsys) -> None:
     _, base, _ = server
     upload(base, b"SECRET-CONTENT-XYZ", "s.txt")
@@ -338,7 +331,7 @@ def test_37_42_chat_with_attachments(server, monkeypatch) -> None:
     assert len(prompts) == calls
     # Since RUNTIME-CHAT-003B an attached file's text is read and fenced as
     # untrusted ATTACHED FILES material, never as an instruction.
-    before = len(core.growth.list_candidates())
+    before = len(candidate_rows(core.growth))
     att = upload(base, b"SECRET-CONTENT-XYZ quarterly numbers", "q3.txt")[1]["attachment"]
     status, body = http("POST", f"{base}/v1/chat", json.dumps({"input": "幫我看這份檔案",
                                                                "attachment_ids": [att["attachment_id"]]}).encode(),
@@ -357,7 +350,7 @@ def test_37_42_chat_with_attachments(server, monkeypatch) -> None:
     assert http("POST", f"{base}/v1/chat", json.dumps({"input": "plain again", "thread_id": body["thread"]["id"]}).encode(),
                 {"Content-Type": "application/json"})[0] == 200
     assert core.get_thread(body["thread"]["id"])["messages"]
-    n = len(core.growth.list_candidates())
+    n = len(candidate_rows(core.growth))
     assert n >= before
     upload(base, b"another file, never sent", "idle.txt")
-    assert len(core.growth.list_candidates()) == n
+    assert len(candidate_rows(core.growth)) == n

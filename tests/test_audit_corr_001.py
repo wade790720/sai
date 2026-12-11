@@ -197,39 +197,6 @@ def test_f03_workspace_b_cannot_record_an_outcome_for_workspace_a_run(tmp_path: 
     assert core_a.record_outcome(response.run_id, outcome_type="SUCCESS")["outcome"]
 
 
-def test_f03_workspace_b_cannot_self_review_a_foreign_outcome(tmp_path: Path) -> None:
-    dirs = _dirs(tmp_path)
-    core_a, shared = _build_core(dirs, workspace_id="workspace.a")
-    core_b, _ = _build_core(dirs, workspace_id="workspace.b", shared=shared)
-
-    response = core_a.handle(SaiRequest(input="workspace A private task"))
-    outcome = core_a.record_outcome(response.run_id, outcome_type="FAILURE", feedback="bad")
-    outcome_id = outcome["outcome"]["id"]
-
-    with pytest.raises((KeyError, PermissionError, ValueError)):
-        core_b.run_self_review(outcome_ids=[outcome_id])
-
-
-def test_f03_workspace_b_cannot_mutate_a_foreign_memory_record(tmp_path: Path) -> None:
-    dirs = _dirs(tmp_path)
-    core_a, shared = _build_core(dirs, workspace_id="workspace.a")
-    core_b, _ = _build_core(dirs, workspace_id="workspace.b", shared=shared)
-
-    record = core_a.memory.append(
-        MemoryRecord(
-            kind=MemoryRecordKind.PATTERN.value,
-            workspace_id="workspace.a",
-            title="A pattern",
-            content="belongs to A",
-            status="CANDIDATE",
-        )
-    )
-    with pytest.raises((KeyError, PermissionError, ValueError)):
-        core_b.confirm_memory(record.id, "CONFIRMED")
-
-    assert core_a.memory.get(record.id).status == "CANDIDATE"
-
-
 def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) -> None:
     """Contract: never expose a write as current when persistence failed.
 

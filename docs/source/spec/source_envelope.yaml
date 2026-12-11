@@ -6,7 +6,7 @@ source_envelope:
     One canonical ingestion contract so a connector never widens
     IngestionRequest with a provider-shaped field. Adapters produce a
     SourceEnvelope; the envelope bridges into the existing K-003A pipeline.
-  flow: "NotionAdapter | DriveAdapter | NotebookLMAdapter | YouTubeAdapter -> SourceEnvelope -> IngestionRequest -> existing pipeline"
+  flow: "DriveAdapter | YouTubeAdapter -> SourceEnvelope -> IngestionRequest -> existing pipeline"
   providers_declared: [LOCAL_FILE, NOTION, GOOGLE_DRIVE, NOTEBOOKLM, YOUTUBE, WEB, CONVERSATION, OTHER]
   connectors_implemented: none
   invariants:

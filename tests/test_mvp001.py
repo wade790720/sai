@@ -132,20 +132,6 @@ def test_secret_like_metadata_scrubbed_after_reload(tmp_path: Path):
     assert "sk-ant-abcdefghijklmnop" not in blob
 
 
-def test_list_runs_returns_compact_summaries(tmp_path: Path):
-    core = _core_with_persist(tmp_path)
-    r1 = core.handle(SaiRequest(input="first"))
-    r2 = core.handle(SaiRequest(input="second"))
-
-    runs = core.list_runs(limit=10)
-    run_ids = {r["run_id"] for r in runs}
-    assert {r1.run_id, r2.run_id}.issubset(run_ids)
-    for r in runs:
-        assert "event_sequence" in r
-        assert "event_count" in r
-        assert "safe_metadata" not in json.dumps(r)
-
-
 def test_memory_records_persist_and_reload_all_kinds(tmp_path: Path):
     store = MemoryStore(persist=True, persist_dir=tmp_path)
     case = store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="A case", content="c"))
@@ -196,44 +182,3 @@ def test_conversation_session_not_auto_persisted_as_memory(tmp_path: Path):
     assert memory_store.count() == 0
 
 
-def test_http_runs_endpoint_compact(tmp_path: Path):
-    from http.server import ThreadingHTTPServer
-    from threading import Thread
-    import time
-    import urllib.request
-
-    import sai.runtime.server as srv
-
-    store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
-    pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
-    srv._CORE = SaiCore(
-        prefer_mock=True,
-        development_mode=True,
-        events=pub,
-        persist_events=True,
-        memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
-    )
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
-    base = f"http://127.0.0.1:{httpd.server_address[1]}"
-    Thread(target=httpd.serve_forever, daemon=True).start()
-    time.sleep(0.15)
-    try:
-        req = urllib.request.Request(
-            f"{base}/v1/chat",
-            data=json.dumps({"input": "hello"}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req) as r:
-            json.loads(r.read().decode())
-
-        with urllib.request.urlopen(f"{base}/v1/runs?limit=5") as r:
-            data = json.loads(r.read().decode())
-    finally:
-        httpd.shutdown()
-
-    assert data["ok"] is True
-    assert data["count"] >= 1
-    assert "runs" in data
-    assert "event_sequence" in data["runs"][0]
-    assert "safe_metadata" not in json.dumps(data)

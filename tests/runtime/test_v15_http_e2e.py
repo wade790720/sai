@@ -23,6 +23,7 @@ from sai.models.providers.mock import MockProvider
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
 from sai.runtime.core import SaiCore
+from tests.growth_rows import candidate_rows
 
 WS = "workspace.local-default"
 ORIGIN = "http://localhost:5173"
@@ -150,10 +151,8 @@ def world(monkeypatch) -> Iterator[dict[str, Any]]:
         core.auto_growth.release()
 
 
-def _concepts(base: str) -> list[dict]:
-    status, out = _call(f"{base}/v1/growth/candidates?kind=CONCEPT&limit=50")
-    assert status == 200, out
-    return out["candidates"]
+def _concepts(core: SaiCore) -> list[dict]:
+    return candidate_rows(core.growth, kind="CONCEPT", limit=50)
 
 
 def test_activation_keeps_segment_ids_drops_fake_quotes_and_dedupes(world):
@@ -161,7 +160,7 @@ def test_activation_keeps_segment_ids_drops_fake_quotes_and_dedupes(world):
         assert report["ok"] and report["ran"], report
         assert report["quotes_discarded"] == 1
         assert {"kind": "concept", "reason": "quote is not in the segment"} in report["rejected"]
-    concepts = _concepts(world["base"])
+    concepts = _concepts(world["core"])
     titles = sorted(c["title"] for c in concepts)
     # 定價 / pricing are one synonym group; 定價 again in the third source reinforces it (gap 2, option A).
     assert titles == ["pricing", "通路"], titles
@@ -186,15 +185,14 @@ def _region_with(world, label: str, *titles: str) -> str:
 
 def test_merge_alias_and_essence_over_http(world):
     base, ids = world["base"], world["ids"]
-    keep = next(c["id"] for c in _concepts(base) if c["title"] == "pricing")
+    keep = next(c["id"] for c in _concepts(world["core"]) if c["title"] == "pricing")
 
     status, made = _call(f"{base}/v1/growth/candidates", {"canonical_name": "價格策略"})
     assert status == 201, made
     drop = made["candidate"]["id"]
     status, merged = _call(f"{base}/v1/knowledge/merge", {"keep": keep, "drop": [drop]})
     assert status == 200 and merged["keep"] == keep and "價格策略" in merged["aliases"], merged
-    status, resolved = _call(f"{base}/v1/growth/candidates/{drop}")
-    assert status == 200 and resolved["candidate"]["id"] == keep
+    assert world["core"].growth.get_candidate(drop)["id"] == keep
     status, bad = _call(f"{base}/v1/knowledge/merge", {"keep": keep})
     assert status == 400 and bad["error"] == "keep_and_drop_required"
 
@@ -227,7 +225,7 @@ def test_merge_alias_and_essence_over_http(world):
 
 
 def test_a_verified_quote_is_kept_on_the_candidate(world):
-    price = next(c for c in _concepts(world["base"]) if c["title"] == "pricing")
+    price = next(c for c in _concepts(world["core"]) if c["title"] == "pricing")
     assert price["provenance"]["support"]
 
 
@@ -242,9 +240,8 @@ def test_a_personal_question_hints_at_the_other_domain(world):
     for title, region in (("定價筆記", "定價"), ("Pricing memo", "定價"), ("行銷筆記", "行銷")):
         status, _moved = _call(f"{base}/v1/library/sources/{ids[title]}/region", {"region_id": regions[region]})
         assert status == 200
-    for concept in _concepts(base):
-        status, _ok = _call(f"{base}/v1/growth/candidates/{concept['id']}/confirm", {})
-        assert status == 200
+    for concept in _concepts(core):
+        core.growth.confirm(concept["id"])
     status, chat = _call(f"{base}/v1/chat", {"input": "我的定價該怎麼看"})
     assert status == 200, chat
     metadata = chat["response"]["metadata"]

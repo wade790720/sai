@@ -328,14 +328,27 @@ def test_restart_sees_exactly_the_persisted_records(tmp_path: Path) -> None:
 
 
 MIGRATED = [
-    "sai/attachments/store.py", "sai/cognition/candidates.py", "sai/cognition/collection.py",
-    "sai/cognition/growth.py", "sai/knowledge/source_alias.py", "sai/models/usage.py",
-    "sai/runtime/cognition_job.py", "sai/runtime/conversation.py", "sai/runtime/domain_candidate.py",
-    "sai/runtime/domain_placement.py", "sai/runtime/domain_signal.py", "sai/runtime/integrity.py",
-    "sai/runtime/memory.py", "sai/runtime/personal_context.py", "sai/runtime/proposal.py",
-    "sai/runtime/read_now.py", "sai/runtime/research.py", "sai/runtime/review.py",
-    "sai/runtime/search.py", "sai/runtime/world_reset.py",
-    "sai/runtime/outcome.py", "sai/runtime/stream.py",
+    "sai/attachments/store.py",
+    "sai/cognition/candidates.py",
+    "sai/cognition/growth.py",
+    "sai/knowledge/source_alias.py",
+    "sai/models/usage.py",
+    "sai/runtime/cognition_job.py",
+    "sai/runtime/conversation.py",
+    "sai/runtime/domain_candidate.py",
+    "sai/runtime/domain_placement.py",
+    "sai/runtime/domain_signal.py",
+    "sai/runtime/integrity.py",
+    "sai/runtime/memory.py",
+    "sai/runtime/personal_context.py",
+    "sai/runtime/proposal.py",
+    "sai/runtime/read_now.py",
+    "sai/runtime/research.py",
+    "sai/runtime/review.py",
+    "sai/runtime/search.py",
+    "sai/runtime/world_reset.py",
+    "sai/runtime/outcome.py",
+    "sai/runtime/stream.py",
 ]
 
 

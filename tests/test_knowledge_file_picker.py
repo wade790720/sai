@@ -43,10 +43,6 @@ def test_new_concept_is_one_candidate_placed_in_the_chosen_domain(served):
     status, again = _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "value LADDER"})
     assert (status, again["existing"], again["candidate"]["id"]) == (200, True, cid)
 
-    status, revised = _call("POST", f"{base}/v1/growth/candidates/{cid}/revise",
-                            {"by": "user", "fields": {"canonical_name": "Value ladder (renamed)"}, "expected_revision": 0})
-    assert (status, revised["candidate"]["title"]) == (200, "Value ladder (renamed)"), revised
-
     assert _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "  "})[0] == 400
     assert _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "x", "domain_ref": "dom_missing"})[0] == 404
     assert _call("POST", f"{base}/v1/growth/candidates", {"kind": "CLAIM", "canonical_name": "x"})[0] == 400

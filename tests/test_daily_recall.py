@@ -120,13 +120,10 @@ def test_bad_answers_and_changed_candidate(served):
     assert _call("POST", f"{base}/v1/daily/{_d()}/recall", {"answer": "USED"})[0] == 404
 
 
-@pytest.mark.parametrize("answer,recalled,decided,archived", [
-    ("USED", 1, 1, False), ("NOT_USED", 1, 0, False), ("NOT_NEEDED", 0, 0, True)])
-def test_each_answer_lands_in_its_fields(served, answer, recalled, decided, archived):
+@pytest.mark.parametrize("answer,archived", [("USED", False), ("NOT_USED", False), ("NOT_NEEDED", True)])
+def test_each_answer_lands_in_its_fields(served, answer, archived):
     core, base = served
     eid = _hl(core, "an old line", 90)
-    before = _call("GET", f"{base}/v1/metrics/north-star")[1]
-    assert (before["recalled"], before["used_in_decision"], before["not_recalled_60d"]) == (0, 0, 1)
     status, body = _call("POST", f"{base}/v1/daily/{_d()}/review", REVIEW)
     assert status == 200, body
     status, body = _call("POST", f"{base}/v1/daily/{_d()}/recall", {"answer": answer, "recall_id": eid})
@@ -136,8 +133,6 @@ def test_each_answer_lands_in_its_fields(served, answer, recalled, decided, arch
     assert body["review"]["revision"] == 2
     status, body = _call("POST", f"{base}/v1/daily/{_d()}/review", {**REVIEW, "energy": 4, "expected_revision": 2})
     assert body["review"]["metadata"]["recall"]["answer"] == answer
-    after = _call("GET", f"{base}/v1/metrics/north-star")[1]
-    assert (after["recalled"], after["used_in_decision"], after["not_recalled_60d"]) == (recalled, decided, 0)
     assert (core.excerpts.get_active(eid, WS) is None) is archived
 
 
@@ -161,13 +156,11 @@ def test_not_visible_across_workspaces(monkeypatch, tmp_path):
     try:
         assert _recall(base, _d()) is None
         assert _call("POST", f"{base}/v1/daily/{_d()}/recall", {"answer": "NOT_NEEDED", "recall_id": eid})[0] == 404
-        assert _call("GET", f"{base}/v1/metrics/north-star")[1]["recalled"] == 0
     finally:
         httpd.shutdown()
     assert mine.daily_recall(_d())["recall"]["recall_id"] == eid
     mine.answer_daily_recall(_d(), {"answer": "USED"})
-    assert other.daily_recall(_d())["recall"] is None and other.north_star()["used_in_decision"] == 0
-    assert mine.north_star()["used_in_decision"] == 1
+    assert other.daily_recall(_d())["recall"] is None
 
 
 def test_word_link_reaches_only_todays_plan_items_and_projects_active_in_30_days(served):

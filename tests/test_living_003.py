@@ -42,6 +42,7 @@ from sai.models.schema import ModelResponse
 from sai.runtime.candidate_recall import format_candidates, retrieve_candidates
 from sai.runtime.growth_service import GrowthService
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
+from tests.growth_rows import candidate_rows
 
 
 # ADR-064 (B2) made conversation growth opt-in.
@@ -325,7 +326,7 @@ def test_n_the_model_cannot_confirm_its_own_proposal(tmp_path: Path) -> None:
     """Confirm and reject are human decisions and are not capabilities."""
     svc = service(tmp_path, proposal(concepts=[concept("Pricing Power")]))
     svc.run(conversation())
-    candidate_id = svc.list_candidates()[0]["id"]
+    candidate_id = candidate_rows(svc)[0]["id"]
 
     _, plane = engine_for(tmp_path, proposal())
     for name in ("candidates.approve", "knowledge.confirm", "approve_candidate", "confirm"):
@@ -424,11 +425,7 @@ def test_s_two_variants_of_one_video_are_one_source(tmp_path: Path) -> None:
         run_id="ingest-gemini", text="the same interview", source_ref="youtube:VID"
     )
 
-    refs = {
-        ref
-        for c in svc.list_candidates()
-        for ref in (c.get("source_refs") or [])
-    }
+    refs = {ref for c in candidate_rows(svc) for ref in (c.get("source_refs") or [])}
     assert refs == {"youtube:VID"}, "two runs, one independent source"
     assert len({independence_key(r) for r in refs}) == 1
 
@@ -436,9 +433,7 @@ def test_s_two_variants_of_one_video_are_one_source(tmp_path: Path) -> None:
         grant=TEST_GRANT,
         run_id="ingest-notion", text="a different document", source_ref="notion:PAGE"
     )
-    all_refs = {
-        ref for c in svc.list_candidates() for ref in (c.get("source_refs") or [])
-    }
+    all_refs = {ref for c in candidate_rows(svc) for ref in (c.get("source_refs") or [])}
     assert all_refs == {"youtube:VID", "notion:PAGE"}
 
 
@@ -466,7 +461,7 @@ def test_u_staging_never_grows(tmp_path: Path) -> None:
 def test_v_a_rejected_candidate_never_supports_anything(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Discount Rate")]))
     svc.run(conversation("discount rate matters"))
-    candidate_id = svc.list_candidates()[0]["id"]
+    candidate_id = candidate_rows(svc)[0]["id"]
 
     assert [c.title for c in svc.recall("discount rate")] == ["Discount Rate"]
 
@@ -477,7 +472,7 @@ def test_v_a_rejected_candidate_never_supports_anything(tmp_path: Path) -> None:
 def test_w_a_confirmed_candidate_still_recalls(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Discount Rate")]))
     svc.run(conversation("discount rate matters"))
-    candidate_id = svc.list_candidates()[0]["id"]
+    candidate_id = candidate_rows(svc)[0]["id"]
     svc.confirm(candidate_id, by="wade")
 
     recalled = svc.recall("discount rate")
@@ -487,7 +482,7 @@ def test_w_a_confirmed_candidate_still_recalls(tmp_path: Path) -> None:
 def test_x_confirm_and_reject_need_a_person(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Thing")]))
     svc.run(conversation())
-    candidate_id = svc.list_candidates()[0]["id"]
+    candidate_id = candidate_rows(svc)[0]["id"]
 
     with pytest.raises(ValueError, match="approved_by"):
         svc.confirm(candidate_id, by="  ")
@@ -514,8 +509,8 @@ def test_y_a_foreign_universe_candidate_is_invisible(tmp_path: Path) -> None:
     mine.run(conversation())
     theirs.run(conversation())
 
-    my_ids = [c["id"] for c in mine.list_candidates()]
-    their_ids = [c["id"] for c in theirs.list_candidates()]
+    my_ids = [c["id"] for c in candidate_rows(mine)]
+    their_ids = [c["id"] for c in candidate_rows(theirs)]
     assert len(my_ids) == 1 and len(their_ids) == 1
     assert set(my_ids).isdisjoint(their_ids)
     with pytest.raises(KeyError):
@@ -613,7 +608,7 @@ def test_af_the_kill_switch_stops_growth_without_stopping_chat(tmp_path: Path) -
     assert not outcome.ran
     assert not outcome.changed
     assert outcome.no_change_reason == "growth is switched off"
-    assert svc.list_candidates() == []
+    assert candidate_rows(svc) == []
 
 
 def test_ag_no_router_means_no_growth_not_a_crash(tmp_path: Path) -> None:
@@ -870,6 +865,6 @@ def test_av_the_seed_galaxies_are_not_the_whole_universe(tmp_path: Path) -> None
 
     universe = svc.universe()
     assert universe.title == "Personal Universe"
-    candidates = svc.list_candidates()
+    candidates = candidate_rows(svc)
     assert len(candidates) == 1
     assert candidates[0].get("galaxy_id") is None

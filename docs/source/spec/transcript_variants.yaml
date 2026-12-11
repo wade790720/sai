@@ -4,7 +4,7 @@ transcript_variants:
   source_task: LIVING-002C-LIVE-004
   module: sai/connectors/cache.py + sai/connectors/youtube/adapter.py
   problem: >
-    The connector cache was keyed on the external id alone. A Notion page has
+    The connector cache was keyed on the external id alone. A Drive file has
     one text, so that was right for it; a YouTube video does not. The same
     interview can have a transcript the person typed, one from YouTube's
     panel, and one a model wrote down. Importing the second silently destroyed
@@ -27,7 +27,7 @@ transcript_variants:
           GEMINI_YOUTUBE.gemini-3.8-flash.import.json
     without_variants: >
       Unchanged flat layout, <external_id>.md beside <external_id>.import.json.
-      Notion and NotebookLM pass no variant and behave exactly as before.
+      Google Drive passes no variant and behaves exactly as before.
     legacy: >
       An item cached before variants existed is still recognised: the flat
       ledger is read as a fallback, but only when its recorded

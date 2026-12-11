@@ -350,7 +350,7 @@ def test_attachments_are_referenced_once_the_user_message_is_saved(tmp_path, mon
 def test_21_keys_are_scoped_to_thread_and_workspace(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
     _, a = send(core)
-    b = core.new_thread(title="other")
+    b = core.conversations.create_thread(workspace_id=core.workspace_id, title="other").to_safe_dict()
     other, _ = send(core, thread_id=b["id"])
     assert not other.metadata["turn"]["replayed"] and counts(core, b["id"]) == (1, 1)
     assert core.turn_status(KEY, a["id"])["thread_id"] == a["id"]

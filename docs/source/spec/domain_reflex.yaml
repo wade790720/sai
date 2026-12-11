@@ -11,16 +11,11 @@ domain_reflex: >
   Domains: no call, a record with error too_many_domains. Metrics:
   sai.runtime.reflex.placement_agreement / scripts/reflex_agreement.py (pair agreement,
   Jev-only, baseline-only, coverage, latency by Domain count); agreement is not accuracy,
-  an Owner-labelled sample decides any promotion. (2) domain_names: POST
-  /v1/world/domains/{id}/name-suggestions (403 while off) sends the Domain's label,
-  description and up to 5 placed Knowledge titles to the model router (task_type
-  domain_naming); names that are not 2-6 CJK characters are dropped; Jev answers one noul
-  per name (pick = highest p_yes >= 0.90, unclear = p_yes < 0.5; verdict null without a
-  key, under prefer_mock, or on failure). It saves nothing. PATCH
-  /v1/world/domains/{id} {display_name: str|null} is the only write: DomainCandidate.
-  display_name (max 40 characters); id, label, normalized_label, lifecycle and placements
-  are unchanged (WORLD-001D: never auto-confirmed). No screen asks for suggestions or
-  sets display_name: SAI-470 (Owner 2026-11-17) deleted them with the knowledge map, and
-  the Settings switch for domain_names with them. The route and the setting stay in the
-  runtime; a display_name already set is still the name the map shows.
+  an Owner-labelled sample decides any promotion. (2) Domain name suggestions are
+  deleted (SAI-459): no route asks the model or Jev for names. The domain_names setting
+  went with them; a settings file that still holds it loads and the key is ignored. PATCH /v1/world/domains/{id}
+  {display_name: str|null} writes DomainCandidate.display_name (max 40 characters); id,
+  label, normalized_label, lifecycle and placements are unchanged (WORLD-001D: never
+  auto-confirmed). No screen sets display_name: SAI-470 (Owner 2026-11-17) deleted it
+  with the knowledge map. A display_name already set is still the name the map shows.
 

@@ -51,7 +51,7 @@ def test_body_reject_before_read_closes(server) -> None:
     """
     _, _, port, _ = server
     head = (
-        "POST /v1/session/clear HTTP/1.1\r\n"
+        "POST /v1/research/cancel HTTP/1.1\r\n"
         "Host: 127.0.0.1\r\n"
         "Content-Type: application/json\r\n"
         f"Origin: http://localhost:5173\r\n"

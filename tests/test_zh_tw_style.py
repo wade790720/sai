@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import pytest
 
-from sai.runtime import essence, letter, self_document, weekly
+from sai.runtime import essence, letter, weekly
 from sai.runtime.context import LANGUAGE_LINE, ContextAssembler
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.schema import SaiRequest
@@ -29,7 +29,6 @@ def test_rule_holds_the_owner_punctuation_rules() -> None:
         ("chat", lambda: ContextAssembler().assemble(SaiRequest(input="你好"), ConversationSession()).system),
         ("letter", lambda: letter.SYSTEM),
         ("weekly", lambda: weekly.SYSTEM),
-        ("self document narrative", lambda: self_document.NARRATIVE_SYSTEM),
         ("self portrait zh-TW", lambda: portrait_system("zh-TW")),
         ("essence zh-TW", lambda: essence.ESSENCE_SYSTEM + essence.language_rule("zh-TW")),
         ("essence, language of the question", lambda: essence.ESSENCE_SYSTEM + essence.language_rule(None)),

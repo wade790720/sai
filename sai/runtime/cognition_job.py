@@ -309,9 +309,8 @@ class CognitionJobStore:
         resumed job skips what already succeeded.
 
         Crash recovery keeps attempt_count, so the retry bound holds across
-        restarts. A person's retry (POST /v1/cognition/jobs/{id}/retry) passes
-        reset_attempts=True for a fresh attempt budget; without it,
-        process_job() would fail an exhausted job again at once.
+        restarts. reset_attempts=True gives a fresh attempt budget; without
+        it, process_job() would fail an exhausted job again at once.
         """
         job = self.get(job_id)
         if job is None:

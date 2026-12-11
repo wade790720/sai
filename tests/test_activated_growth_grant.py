@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from sai.models.schema import ModelResponse, ProviderErrorCode
+from tests.growth_rows import candidate_rows
 from tests.test_growth_provider_bind_001 import ChainSpy, assert_only_alpha
 from tests.test_living_003 import concept, proposal, service
 
@@ -41,7 +42,7 @@ def test_activated_growth_without_grant_skips_and_calls_nothing(tmp_path: Path, 
     assert outcome.ran is False and outcome.no_change_reason == "grant_missing"
     assert outcome.ok is True
     assert spy.calls == []
-    assert svc.list_candidates() == []
+    assert candidate_rows(svc) == []
 
 
 def test_activated_growth_without_grant_never_reaches_a_router_with_a_normal_route(tmp_path: Path) -> None:

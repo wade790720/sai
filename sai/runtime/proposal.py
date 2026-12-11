@@ -180,15 +180,6 @@ class ProposalStore:
             records = [r for r in records if r.workspace_id == workspace_id]
         return records[:limit]
 
-    def update_status(self, proposal_id: str, new_status: str) -> AdjustmentProposal:
-        """Write the status without checking the transition.
-        sai.runtime.self_review.approve_or_reject_proposal checks it and is
-        the only caller reachable from SaiCore or HTTP."""
-        old = self.get(proposal_id)
-        if old is None:
-            raise KeyError(proposal_id)
-        return self.append(replace(old, status=new_status))
-
     def update_evidence(
         self,
         proposal_id: str,

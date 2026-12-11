@@ -37,15 +37,9 @@ _REVIEW_TARGET_SCOPE = {
     REVIEW_WORKFLOW_PATTERN: "WORKFLOW",
 }
 
-_ALLOWED_PROPOSAL_TRANSITIONS = frozenset({"APPROVED", "REJECTED"})
 
 # PROPOSAL-ZH-TW-001: the data behind each English sentence, stored so the UI
 # can say it in the person's language. Old proposals are not backfilled.
-PROPOSAL_TEXT_KEYS = (
-    "review_class", "outcome_count", "outcome_type", "capability", "direction", "failed_provider", "suggested_target",
-)
-
-
 def _text_fields(review_type: str, evidence: dict[str, Any]) -> dict[str, Any]:
     return {
         "review_class": review_type,
@@ -56,10 +50,6 @@ def _text_fields(review_type: str, evidence: dict[str, Any]) -> dict[str, Any]:
         "failed_provider": evidence.get("failed_provider"),
         "suggested_target": evidence.get("successful_provider"),
     }
-
-
-def public_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
-    return {k: metadata[k] for k in PROPOSAL_TEXT_KEYS if k in metadata}
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -431,16 +421,3 @@ def generate_self_review(
     return review, proposal
 
 
-def approve_or_reject_proposal(proposals: ProposalStore, proposal_id: str, status: str) -> AdjustmentProposal:
-    """Move a proposal to APPROVED or REJECTED. Approval records human intent
-    and executes nothing, so APPLIED is never a valid target (MVP-005 §14/§15/§21)."""
-    status = str(status).upper()
-    if status not in _ALLOWED_PROPOSAL_TRANSITIONS:
-        raise ValueError(
-            f"status must be one of {sorted(_ALLOWED_PROPOSAL_TRANSITIONS)} "
-            "(APPLIED requires a future executor system, not this endpoint)"
-        )
-    proposal = proposals.get(proposal_id)
-    if proposal is None:
-        raise KeyError(proposal_id)
-    return proposals.update_status(proposal_id, status)

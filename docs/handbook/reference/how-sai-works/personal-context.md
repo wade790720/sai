@@ -130,16 +130,14 @@ flowchart LR
 - `GET /v1/self/document` 在讀取時從條目組出文件。文件本身不存檔。
 - 文件有七節：PROFILE、PREFERENCE、VALUE、GOAL、INTEREST、CONSTRAINT、LANGUAGE。
 - 已確認的條目算定案。其他條目標成「推測」。
-- 你按按鈕，Sai 才產生一節敘述。每一句都要引用該節的定案條目。
-- 沒有引用的句子會被丟掉。
-- 你自己寫的敘述，Sai 不會未經同意覆蓋。
-- 敘述預設不進提示。`self.narrative_in_context` 預設是 false。
+- 敘述只從 `data/context/narratives.jsonl` 讀出。沒有路由會再產生或改寫敘述，舊的敘述照樣顯示。
+- 敘述不進聊天的提示。
 
 ## 更正 = supersede
 
 你在自我文件裡更正一條：
 
-1. `POST /v1/context/{id}/correct` 寫一條新條目：DECLARED、manual、CONFIRMED，`supersedes` 指向舊條目。
+1. `POST /v1/claims/{id}/correct` 寫一條新條目：DECLARED、manual、CONFIRMED，`supersedes` 指向舊條目。
 2. 舊條目退休。定案的舊條目變 archived。推測的舊條目變 REJECTED。原因都是 `owner_corrected`。
 
 如果第 2 步失敗，新舊兩條都是 active，直到你處理。

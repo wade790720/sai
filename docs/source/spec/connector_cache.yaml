@@ -3,7 +3,7 @@ connector_cache:
   source_task: LIVING-002C
   module: sai/connectors/cache.py
   purpose: >
-    Shared by the Notion and YouTube adapters: a stable on-disk copy of what
+    Shared by the YouTube and Google Drive adapters: a stable on-disk copy of what
     was fetched, plus a small per-item ledger for re-import detection.
   contract: UTF-8, no BOM, LF newlines written explicitly
   ledger_note: >

@@ -8,7 +8,7 @@ source_location_redaction:
   fix_points:
     root: "citations.build_citation_catalog: url = safe_url(uri); title = safe_title(title) (a path-like title keeps its last segment only)"
     boundary: "server._json applies outward() to every HTTP response: values under url/uri/final_url/source_url/href/link keys that are not web links become null. Covers records stored before the fix; text (messages, snippets, quotes, user documents) is never rewritten"
-    knowledge_api: "/v1/knowledge sources[].uri is null for local files and each source gains location: WEB | LOCAL_FILE"
+    knowledge_api: "GET /v1/library/sources rows carry no uri; GET /v1/library/sources/{id} original.uri is null for local files, with location WEB | LOCAL_FILE | CONVERSATION. GET /v1/knowledge, which carried sources[].uri, was deleted in SAI-459"
     ui: "CitationMark already linked only http(s); ClaimStatement now links source.uri only when it is http(s)"
   internal: "Source.uri, knowledge bundles and stored messages keep the exact path (provenance); nothing stored is modified"
   generated_artifacts: "knowledge.bundle.json carries no local paths (its pending diff is only generated_at); docs.bundle.json has two path-like strings that are legitimate docs (Notion API 'GET /users/me', a test fixture 'C:/absolute/escape' in a LOG failure note), left as is"

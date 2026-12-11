@@ -84,10 +84,6 @@ def load_models_config() -> dict[str, Any]:
     return load_yaml("config/models.yaml")
 
 
-def load_permissions_config() -> dict[str, Any]:
-    return load_yaml("config/permissions.yaml")
-
-
 def ensure_data_dirs() -> None:
     root = get_sai_root()
     for sub in ("memory", "logs", "events", "outcomes", "reviews", "proposals", "conversations", "cache"):

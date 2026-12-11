@@ -105,10 +105,14 @@ def _ingest(core, tmp_path: Path) -> Path:
                                              kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)),
                         staging_root=tmp_path / "staging")
     assert run.status.value == "STAGED"
-    promote_bundle("sec-path-run", destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE,
-                                                                    id=DEFAULT_WORKSPACE_ID),
-                   staging_root=tmp_path / "staging", workspace_root=core.knowledge.root)
+    bundle = promote_bundle(
+        "sec-path-run",
+        destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID),
+        staging_root=tmp_path / "staging",
+        workspace_root=core.knowledge.root,
+    )
     core.knowledge.reload()
+    core.library.on_promoted(bundle)
     return doc
 
 
@@ -157,15 +161,24 @@ def test_http_old_knowledge_new_pdf_and_history_carry_no_paths(tmp_path: Path, m
                                           workspace_id=core.workspace_id,
                                           metadata={"citations": [{"url": str(doc), "title": "動畫體悟紀錄"}]})
         outward_json = ""
-        for path in ("/v1/status", "/v1/knowledge", f"/v1/conversations/{thread['id']}/messages",
-                     f"/v1/runs/{resp.run_id}", "/v1/events?limit=200", "/v1/conversations"):
+        for path in (
+            "/v1/status",
+            "/v1/library/sources",
+            f"/v1/conversations/{thread['id']}/messages",
+            f"/v1/runs/{resp.run_id}",
+            "/v1/events?limit=200",
+            "/v1/conversations",
+        ):
             status, body = _get(base, path)
             outward_json += json.dumps(body, ensure_ascii=False)
         for leak in (str(doc), str(doc).replace("\\", "\\\\"), str(tmp_path), "Private Notes"):
             assert leak not in outward_json, leak
-        status, body = _get(base, "/v1/knowledge")
+        status, body = _get(base, "/v1/library/sources")
         [src] = body["sources"]
-        assert src["uri"] is None and src["title"] and src["id"]
+        assert "uri" not in src and src["title"] and src["id"]
+        status, body = _get(base, f"/v1/library/sources/{src['id']}")
+        original = body["source"]["original"]
+        assert status == 200 and original["uri"] is None and original["location"] == "LOCAL_FILE"
         assert kinds
     finally:
         httpd.shutdown()

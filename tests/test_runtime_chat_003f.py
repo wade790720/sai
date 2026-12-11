@@ -21,6 +21,7 @@ from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.schema import SaiRequest
 from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
+from tests.growth_rows import candidate_rows
 from tests.isolation import FakeVision, use_vision
 from tests.test_living_003 import concept, proposal
 from tests.test_runtime_chat_003b import make_pdf, up
@@ -86,7 +87,7 @@ class Pipeline:
         return resp, th
 
     def candidates(self) -> dict[str, dict]:
-        return {c["title"]: c for c in self.core.growth.list_candidates()}
+        return {c["title"]: c for c in candidate_rows(self.core.growth)}
 
     def placements(self) -> int:
         return len(self.core.domain_placements.list_all(workspace_id=self.core.workspace_id))

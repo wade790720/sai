@@ -1,9 +1,7 @@
-"""LIVING-002C: YouTube source + NotebookLM bridge.
+"""LIVING-002C: YouTube source.
 
-The questions: does a real long-form interview reach Sai with its words
-intact and its provenance honest, does a curated notebook keep its curation,
-and can a NotebookLM summary ever be mistaken for the interview it
-summarizes.
+The question: does a real long-form interview reach Sai with its words
+intact and its provenance honest.
 
 No network. Fake transports, temp roots, no real user data.
 """
@@ -17,15 +15,7 @@ from typing import Any, Optional
 import httpx
 import pytest
 
-from sai.cognition.collection import (
-    MemberOrigin,
-    MemberState,
-    SourceCollection,
-    SourceCollectionStore,
-)
-from sai.cognition.source import SourceEnvelope, SourceProvider
-from sai.cognition.universe import UniverseRef
-from sai.connectors.notebooklm import NotebookLMBridge, NotebookLMError
+from sai.cognition.source import SourceEnvelope
 from sai.connectors.youtube import (
     FileTranscriptProvider,
     TranscriptAuthority,
@@ -479,226 +469,19 @@ def test_ac_two_videos_do_not_share_a_lineage(
     assert not b.unchanged
 
 
-def test_ad_a_collection_is_organization_not_agreement() -> None:
-    """Ten interviews saying the same wrong thing are still one wrong thing."""
-    coll = SourceCollection(title="Marketing experts", owner=UniverseRef.default())
-    fields = set(SourceCollection.model_fields)
-    for implying_truth in ("confidence", "consensus", "verified", "truth", "score"):
-        assert implying_truth not in fields
-
-
-def test_ae_collections_are_owned_and_do_not_leak(tmp_path: Path) -> None:
-    store = SourceCollectionStore(persist=True, persist_dir=tmp_path / "c")
-    mine = UniverseRef.default()
-    theirs = UniverseRef.for_workspace("workspace.other")
-    store.append(SourceCollection(title="Mine", owner=mine))
-    store.append(SourceCollection(title="Theirs", owner=theirs))
-
-    assert [c.title for c in store.list(owner=mine)] == ["Mine"]
-    assert [c.title for c in store.list(owner=theirs)] == ["Theirs"]
-
-    reloaded = SourceCollectionStore(persist=True, persist_dir=tmp_path / "c")
-    assert reloaded.stats()["collections"] == 2
-
-
-def bridge(tmp_path: Path) -> NotebookLMBridge:
-    return NotebookLMBridge(
-        collections=SourceCollectionStore(persist=True, persist_dir=tmp_path / "coll"),
-        cache_dir=tmp_path / "cache",
-        staging_root=tmp_path / "staging",
-    )
-
-
-def test_af_a_folder_export_becomes_a_collection(tmp_path: Path) -> None:
-    export = tmp_path / "Hormozi Business"
-    write(export, "interview-a.md", "# Interview A\n\n" + EN)
-    write(export, "interview-b.md", "# Interview B\n\n" + ZH)
-    write(export, "article-c.txt", "An article about pricing.")
-
-    report = bridge(tmp_path).import_notebook(export)
-
-    assert report.ok
-    assert report.collection.title == "Hormozi Business"
-    assert report.collection.provider == SourceProvider.NOTEBOOKLM
-    assert len(report.collection.originals()) == 3
-    assert report.collection.counts()["imported"] == 3
-    for run in report.staged_runs:
-        assert run.staging_scope.kind.value == "staging"
-
-
-def test_ag_a_generated_note_stays_distinguishable(tmp_path: Path) -> None:
-    """The whole point of §12. A summary of an interview is not the
-    interview, and Sai's grounding contract lets it quote a Source exactly."""
-    export = tmp_path / "notebook"
-    interview = write(export, "interview.md", "# Interview\n\n" + EN)
-    note = write(export, "notebooklm-summary.md", "# Summary\n\nThe speaker argues for cash flow.")
-
-    report = bridge(tmp_path).import_notebook(export, notes=[note])
-
-    originals = report.collection.originals()
-    synthesis = report.collection.synthesis()
-    assert len(originals) == 1 and len(synthesis) == 1
-    assert originals[0].title == "Interview"
-    assert synthesis[0].title == "Summary"
-    assert synthesis[0].origin == MemberOrigin.SYNTHESIS
-    assert interview.exists()
-
-
-def test_ah_synthesis_is_marked_on_the_envelope_metadata_too(tmp_path: Path) -> None:
-    """A reader downstream sees the staged Source, not the collection."""
-    import yaml
-
-    export = tmp_path / "nb"
-    write(export, "source.md", "# Real source\n\n" + EN)
-    note = write(export, "note.md", "# Generated\n\nA summary.")
-
-    report = bridge(tmp_path).import_notebook(export, notes=[note])
-
-    flags = {}
-    for run in report.staged_runs:
-        bundle = yaml.safe_load(Path(run.staged_bundle_path).read_text(encoding="utf-8"))
-        envelope_meta = bundle["sources"][0]["metadata"]
-        flags[bundle["sources"][0]["title"]] = envelope_meta
-
-    staged_titles = {t for t in flags}
-    assert staged_titles
-    for run in report.staged_runs:
-        bundle = yaml.safe_load(Path(run.staged_bundle_path).read_text(encoding="utf-8"))
-        text = json.dumps(bundle, ensure_ascii=False)
-        assert "is_generated_synthesis" in text
-
-
-def test_ai_a_note_is_never_guessed_from_the_filename(tmp_path: Path) -> None:
-    """A heuristic that is right most of the time is how the one that matters
-    gets mislabelled."""
-    export = tmp_path / "nb"
-    write(export, "notebooklm_summary_generated_notes.md", "# Looks like a note\n\n" + EN)
-
-    report = bridge(tmp_path).import_notebook(export)
-
-    assert report.collection.synthesis() == []
-    assert len(report.collection.originals()) == 1
-
-
-def test_aj_youtube_links_become_pending_members_with_real_ids(tmp_path: Path) -> None:
-    """A notebook listing ten interviews must not become a collection of the
-    two PDFs that happened to be exportable."""
-    manifest = write(
-        tmp_path,
-        "sources.md",
-        "# Marketing experts\n\n"
-        f"- https://www.youtube.com/watch?v={VIDEO_ID}\n"
-        f"- https://youtu.be/{OTHER_ID}\n"
-        "- https://example.com/an-article\n",
-    )
-
-    report = bridge(tmp_path).import_notebook(manifest, title="Marketing experts")
-    members = {m.ref: m for m in report.collection.members}
-
-    assert f"youtube:{VIDEO_ID}" in members
-    assert f"youtube:{OTHER_ID}" in members
-    assert members[f"youtube:{VIDEO_ID}"].state == MemberState.PENDING
-    assert members[f"youtube:{VIDEO_ID}"].provider == SourceProvider.YOUTUBE
-    assert "sai youtube import" in members[f"youtube:{VIDEO_ID}"].note
-
-    web = [m for m in report.collection.members if m.provider == SourceProvider.WEB]
-    assert len(web) == 1
-    assert web[0].state == MemberState.UNRESOLVED
-
-
-def test_ak_the_collection_reports_its_own_holes(tmp_path: Path) -> None:
-    manifest = write(
-        tmp_path,
-        "nb.md",
-        f"# NB\n\ntext body\n\nhttps://youtu.be/{VIDEO_ID}\nhttps://example.com/x\n",
-    )
-    report = bridge(tmp_path).import_notebook(manifest)
-    counts = report.collection.counts()
-
-    assert counts["pending"] == 1
-    assert counts["unresolved"] == 1
-    assert counts["imported"] == 1
-    assert counts["members"] == 3
-
-
-def test_al_a_video_can_join_a_collection(tmp_path: Path) -> None:
-    adapter = YouTubeAdapter(
-        fake_youtube_client(), cache_dir=tmp_path / "yt", staging_root=tmp_path / "staging"
-    )
-    result = adapter.import_video(
-        VIDEO_ID, transcript=write(tmp_path, "t.txt", EN), collection_id="coll_abc"
-    )
-    assert result.envelope.metadata["collection_id"] == "coll_abc"
-
-
-def test_am_no_consumer_notebooklm_api_is_used(tmp_path: Path) -> None:
-    """Structural: the bridge reads files. No client, no token, no endpoint,
-    no browser.
-
-    Asserted against the module's IMPORTS via the AST, not against its text:
-    the docstring explains at length why none of this is used, and a naive
-    scan matches the explanation instead of the code.
-    """
-    import ast
-
-    import sai.connectors.notebooklm.bridge as mod
-
-    tree = ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))
-    imported: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imported.update(a.name.split(".")[0] for a in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            imported.add(node.module.split(".")[0])
-
-    for banned in ("httpx", "requests", "urllib", "selenium", "playwright", "webbrowser"):
-        assert banned not in imported, f"the bridge must not import {banned}"
-
-    export = tmp_path / "nb"
-    write(export, "a.md", "content")
-    report = bridge(tmp_path).import_notebook(export)
-    assert report.collection.provenance["api_used"] is None
-    assert "no public API" in report.collection.provenance["api_note"]
-
-
-def test_an_a_notebook_with_nothing_ingestible_says_so(tmp_path: Path) -> None:
-    export = tmp_path / "pdfs"
-    write(export, "paper.pdf", "%PDF-1.4")
-    with pytest.raises(NotebookLMError, match="no .md or .txt"):
-        bridge(tmp_path).import_notebook(export)
-
-
-def test_ao_re_importing_a_notebook_does_not_duplicate_lineage(tmp_path: Path) -> None:
-    export = tmp_path / "nb"
-    write(export, "a.md", "# A\n\n" + EN)
-    br = bridge(tmp_path)
-
-    first = br.import_notebook(export)
-    second = br.import_notebook(export)
-
-    assert first.collection.members[0].external_id == second.collection.members[0].external_id
-    assert second.collection.members[0].state == MemberState.UNCHANGED
-    assert second.staged_runs == []
-    assert second.collection.id == first.collection.id
-    store = SourceCollectionStore(persist=True, persist_dir=tmp_path / "coll")
-    assert len(store.list()) == 1
-
-
 def test_ap_nothing_here_touches_the_cognitive_plane(tmp_path: Path) -> None:
-    import sai.connectors.notebooklm.bridge as nb
     import sai.connectors.youtube.adapter as yt
 
-    for mod in (yt, nb):
-        source = Path(mod.__file__).read_text(encoding="utf-8")
-        for banned in (
-            "propose_concept",
-            "propose_relation",
-            "add_evidence",
-            "record_growth",
-            "CognitivePlane",
-            "GrowthDelta",
-        ):
-            assert banned not in source, f"{mod.__name__} must not reach {banned}"
+    source = Path(yt.__file__).read_text(encoding="utf-8")
+    for banned in (
+        "propose_concept",
+        "propose_relation",
+        "add_evidence",
+        "record_growth",
+        "CognitivePlane",
+        "GrowthDelta",
+    ):
+        assert banned not in source, f"{yt.__name__} must not reach {banned}"
 
     adapter = YouTubeAdapter(
         fake_youtube_client(), cache_dir=tmp_path / "c", staging_root=tmp_path / "s"
@@ -735,7 +518,7 @@ def test_ar_no_credential_reaches_an_envelope(tmp_path: Path) -> None:
 
 def test_google_drive_lives_in_its_own_connector() -> None:
     """Was deferred here; LIVING-002B (ADR-072) built it as sai/connectors/gdrive,
-    not as part of the YouTube/NotebookLM work."""
+    not as part of the YouTube work."""
     from sai.cognition.source import SourceProvider as P
 
     assert P.GOOGLE_DRIVE.value == "GOOGLE_DRIVE", "the provider slot stays declared"
@@ -1557,16 +1340,15 @@ def test_cx_no_ranking_or_automatic_selection_was_added(tmp_path: Path) -> None:
 
 
 def test_cy_variantless_callers_keep_the_flat_layout(tmp_path: Path) -> None:
-    """Notion and NotebookLM have one text per item; nothing about them
-    changed."""
-    cache = ConnectorCache("notion", cache_dir=tmp_path / "c")
+    """A connector with one text per item keeps the flat layout."""
+    cache = ConnectorCache("gdrive", cache_dir=tmp_path / "c")
     path = cache.write("page-1", "body")
 
     assert path == tmp_path / "c" / "page-1.md"
     assert path.parent == tmp_path / "c"
     cache.record("page-1", {"run_id": "r1", "content_hash": "abc"})
     assert cache.previous("page-1") == {
-        "provider": "NOTION",
+        "provider": "GDRIVE",
         "external_id": "page-1",
         "run_id": "r1",
         "content_hash": "abc",

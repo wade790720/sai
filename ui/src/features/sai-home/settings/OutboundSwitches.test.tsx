@@ -32,7 +32,7 @@ describe('OutboundSwitches: 「Sai 認識的你」', () => {
         return json(aboutYou(false))
       }
       if (url.includes('/v1/about-you')) return json(aboutYou(true))
-      if (url.includes('/reflex')) return json({ jev_shadow: false, jev_domain_shadow: false, domain_names: false, key_configured: false, active: false })
+      if (url.includes('/reflex')) return json({ jev_shadow: false, jev_domain_shadow: false, key_configured: false, active: false })
       if (url.includes('read-now')) return json({ youtube_model_transcript: false, source: 'default', active: false })
       return json({ enabled: false, key_configured: false, reading_enabled: false, workspace_allowed: false, available: false, standing_consent: null })
     }))
@@ -50,7 +50,7 @@ describe('OutboundSwitches: 「Sai 認識的你」', () => {
 })
 
 describe('OutboundSwitches: Jev formal evidence (ADR-121)', () => {
-  const reflex = (over: Record<string, boolean>) => ({ jev_shadow: false, jev_domain_shadow: false, domain_names: false, jev_evidence_formal: false, key_configured: true, active: false, ...over })
+  const reflex = (over: Record<string, boolean>) => ({ jev_shadow: false, jev_domain_shadow: false, jev_evidence_formal: false, key_configured: true, active: false, ...over })
   const mount = async (state: Record<string, boolean>, posts: unknown[]) => {
     await i18n.changeLanguage('zh-TW')
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -106,7 +106,7 @@ describe('OutboundSwitches: Tavily key', () => {
         return json({ ok: true, written: body.remove ? [] : ['tavily'], skipped: [], removed: body.remove ?? [], providers: [] })
       }
       if (url.includes('/v1/about-you')) return json(aboutYou(true))
-      if (url.includes('/reflex')) return json({ jev_shadow: false, jev_domain_shadow: false, domain_names: false, key_configured: false, active: false })
+      if (url.includes('/reflex')) return json({ jev_shadow: false, jev_domain_shadow: false, key_configured: false, active: false })
       if (url.includes('read-now')) return json({ youtube_model_transcript: false, source: 'default', active: false })
       return json({ enabled: true, key_configured: configured, reading_enabled: true, workspace_allowed: false, available: false, standing_consent: null })
     }))

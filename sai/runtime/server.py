@@ -14,14 +14,13 @@ import sys
 import threading
 import time
 from pathlib import Path
-from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from urllib.parse import quote, unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import about_you, data_compat, domain_names, http_input, retrieval_service, self_document, self_portrait, turns
+from sai.runtime import about_you, data_compat, http_input, retrieval_service, self_document, self_portrait, turns
 from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import IO, Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -49,10 +48,9 @@ from sai.runtime.excerpts import ExcerptError
 from sai.runtime.daily import DailyError
 from sai.runtime.skills import SkillError
 from sai.runtime.read_now import youtube_transcript_setting
-from sai.runtime.world_reset import WorldResetError
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import _CONFIRMATION_KEYS, DEFAULT_WORKSPACE_ID, PersonalContextProvenance
-from sai.runtime.safe_source import outward, safe_url
+from sai.runtime.safe_source import outward
 from sai.runtime.schema import SaiRequest, SelectedContext
 from sai.runtime.stream import get_default_publisher
 
@@ -258,70 +256,10 @@ def get_core() -> SaiCore:
         return _CORE
 
 
-def _store_state(stats: dict[str, Any], *, count_key: str) -> dict[str, Any]:
-    persistent = bool(stats.get("persistent", True))
-    state = "OFF" if not persistent else ("DEGRADED" if stats.get("degraded") else "OK")
-    return {"state": state, "count": int(stats.get(count_key) or 0)}
-
-
 def _own_id(core: SaiCore, store: Any, record_id: str) -> str:
     """CORE-WORKSPACE-READ-ISOLATION-001: a foreign-workspace id reads as a missing one ("")."""
     record = store.get(record_id)
     return record_id if record is not None and record.workspace_id == core.workspace_id else ""
-
-
-def _system_view(core: SaiCore) -> dict[str, Any]:
-    from datetime import datetime, timezone
-
-    st = core.safe_status()
-    ident = dict(st.get("runtime_identity") or {})
-    started = ident.get("started_at")
-    uptime = None
-    try:
-        uptime = round((datetime.now(timezone.utc) - datetime.fromisoformat(str(started))).total_seconds())
-    except (TypeError, ValueError):
-        pass
-
-    hist = dict(st.get("runtime_history") or {})
-    events_state = "DEGRADED" if hist.get("degraded") or hist.get("history_persistence_degraded") else "OK"
-    stores = [
-        {"id": "conversations", **_store_state(st.get("conversations") or {}, count_key="messages")},
-        {"id": "memory", **_store_state(st.get("memory_store") or {}, count_key="records")},
-        {"id": "personal", **_store_state(st.get("personal_context") or {}, count_key="active_items")},
-        {"id": "knowledge", **_store_state(st.get("workspace_knowledge") or {}, count_key="bundles")},
-        {"id": "events", "state": events_state, "count": int(hist.get("runs_indexed") or 0)},
-    ]
-
-    growth = core.growth
-    candidates = 0
-    last_growth = None
-    try:
-        candidates = len(growth.list_candidates(limit=100_000))
-        recent = growth.recent_events(1)
-        last_growth = (recent[0].get("recorded_at") if recent else None)
-    except Exception as exc:
-        logging.getLogger(__name__).warning("system view: candidates not counted (%s)", type(exc).__name__)
-    stores.append(
-        {
-            "id": "candidates",
-            "state": "OK" if growth.enabled else "OFF",
-            "count": candidates,
-        }
-    )
-
-    return {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "runtime": {
-            "state": "UP",
-            "pid": ident.get("pid"),
-            "started_at": started,
-            "uptime_s": uptime,
-            "port": _BOUND_PORT,
-            "git_commit": ident.get("git_commit"),
-        },
-        "stores": stores,
-        "growth": {"enabled": bool(growth.enabled), "last_event_at": last_growth},
-    }
 
 
 def reset_core() -> None:
@@ -747,16 +685,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     # SEC-RUNTIME-INPUT-001: every request body goes through the bounded reader.
     _BODY_REQUIRED = frozenset(
-        {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
-         "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/settings/reflex", "/v1/research/cancel",
-         "/v1/providers/chain",
-         "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest", "/v1/sources/read",
-         "/v1/capture/pair/complete", "/v1/capture/highlight",
-         "/v1/skills", "/v1/skills/import", "/v1/skills/draft", "/v1/about-you/note", "/v1/about-you/settings"}
+        {
+            "/v1/chat",
+            "/v1/context",
+            "/v1/providers/keys",
+            "/v1/settings/read-now",
+            "/v1/settings/reflex",
+            "/v1/research/cancel",
+            "/v1/providers/chain",
+            "/v1/settings/research-search",
+            "/v1/highlights",
+            "/v1/highlights/suggest",
+            "/v1/capture/pair/complete",
+            "/v1/capture/highlight",
+            "/v1/skills",
+            "/v1/skills/import",
+            "/v1/skills/draft",
+            "/v1/about-you/note",
+            "/v1/about-you/settings",
+        }
     )
     #: ADR-068: a 2 MB skill package arrives base64-encoded inside JSON.
     _SKILL_IMPORT_BODY_BYTES = 3 * 1024 * 1024
-    _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
     def _read_json(self, path: str) -> Optional[dict[str, Any]]:
         limits = http_input.LIMITS
@@ -765,9 +715,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self.rfile,
                 self.headers,
                 self.connection,
-                max_bytes=(limits.import_body_bytes if path in self._SMALL_BODY
-                           else self._SKILL_IMPORT_BODY_BYTES if path == "/v1/skills/import"
-                           else limits.json_body_bytes),
+                max_bytes=self._SKILL_IMPORT_BODY_BYTES if path == "/v1/skills/import" else limits.json_body_bytes,
                 deadline_s=limits.body_read_timeout_s,
                 required=path in self._BODY_REQUIRED,
             )
@@ -1270,25 +1218,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             self._json(200, {"ok": True, "alias": {"id": row.alias_id, "alias": row.alias, "source_id": row.source_id}})
-            return
-        if rest.endswith("/understand"):
-            # LIB-IDEAL-003: POST runs under a consent (ADR-081).
-            from sai.runtime import understand
-
-            source_id = rest[: -len("/understand")].strip("/")
-            reorg = getattr(core, "library_reorg", None)
-            if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None or reorg is None:
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            reorg.router = getattr(core, "router", None)
-            route = reorg.route()
-            if method == "GET":
-                self._json(200, {"ok": True, "preview": understand.preview(library, route, source_id),
-                                 "result": understand.saved(library, source_id)})
-                return
-            result = understand.respond(library, reorg.router, route, source_id, data or {})
-            status = {"consent_required": 400, "consent_mismatch": 409, "already_running": 409}.get(str(result.get("error")), 200)
-            self._json(status, result)
             return
         if rest.endswith("/refine"):
             from sai.runtime import refine as refine_mod
@@ -1919,13 +1848,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "attachment": core.attachments.receipt(rec)})
             return
 
-        if path in ("/v1/status", "/status", "/health"):
+        if path == "/v1/status":
             status = core.safe_status()
             status["runtime_identity"] = {**status.get("runtime_identity", {}), "port": _BOUND_PORT}
             self._json(200, {"ok": True, **status})
             return
 
-        if path in ("/v1/providers/keys", "/providers/keys"):
+        if path == "/v1/providers/keys":
             self._json(200, {"ok": True, "providers": list_key_status()})
             return
 
@@ -1979,15 +1908,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **view})
             return
 
-        if path == "/v1/system":
-            self._json(200, {"ok": True, **_system_view(core)})
-            return
-
-        if path in ("/v1/events", "/events") and qs.get("stream") == ["jobs"]:
+        if path == "/v1/events" and qs.get("stream") == ["jobs"]:
             self._job_stream(core)
             return
 
-        if path in ("/v1/events", "/events"):
+        if path == "/v1/events":
             limit = self._bounded_int(qs, "limit", 100, 1, 500)
             if limit is None:
                 self._json(400, {"ok": False, "error": "invalid_limit"})
@@ -2054,16 +1979,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **result})
             return
 
-        if path in ("/v1/outcomes", "/outcomes"):
-            limit = self._bounded_int(qs, "limit", 20, 1, 500)
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            items = core.list_outcomes(limit)
-            self._json(200, {"ok": True, "count": len(items), "outcomes": items})
-            return
-
-        if path in ("/v1/conversations", "/conversations"):
+        if path == "/v1/conversations":
             limit = self._bounded_int(qs, "limit", 50, 1, 500)
             if limit is None:
                 self._json(400, {"ok": False, "error": "invalid_limit"})
@@ -2098,10 +2014,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "thread": detail})
             return
 
-        if path in ("/v1/home", "/home"):
-            self._json(200, {"ok": True, "home": core.cognitive_home_state()})
-            return
-
         if path == "/v1/reviews/weekly":
             from sai.runtime import weekly
 
@@ -2115,55 +2027,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._daily(200, lambda: weekly.weekly_view(core, (qs.get("week") or [""])[0] or None, offset))
             return
 
-        if path.startswith("/v1/reviews/") or path.startswith("/reviews/"):
-            prefix = "/v1/reviews/" if path.startswith("/v1/reviews/") else "/reviews/"
+        if path.startswith("/v1/reviews/"):
+            prefix = "/v1/reviews/"
             review_id = path[len(prefix):]
             review = core.get_review(review_id)
             if review is None:
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
                 self._json(200, {"ok": True, "review": review})
-            return
-
-        if path in ("/v1/proposals", "/proposals"):
-            limit = self._bounded_int(qs, "limit", 20, 1, 500)
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            status = (qs.get("status") or [None])[0]
-            items = core.list_proposals(status=status, limit=limit)
-            self._json(200, {"ok": True, "count": len(items), "proposals": items})
-            return
-
-        if path.startswith("/v1/proposals/") or path.startswith("/proposals/"):
-            prefix = "/v1/proposals/" if path.startswith("/v1/proposals/") else "/proposals/"
-            proposal_id = path[len(prefix):]
-            proposal = core.get_proposal(proposal_id)
-            if proposal is None:
-                self._json(404, {"ok": False, "error": "not_found"})
-            else:
-                self._json(200, {"ok": True, "proposal": proposal})
-            return
-
-        if path in ("/v1/runs", "/runs"):
-            limit = self._bounded_int(qs, "limit", 20, 1, 500)
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            runs = core.list_runs(limit)
-            self._json(200, {"ok": True, "count": len(runs), "runs": runs})
-            return
-
-        if path in ("/v1/context", "/context"):
-            category = (qs.get("category") or [None])[0]
-            if category:
-                items = core.personal_context.list_by_category(category, workspace_id=core.workspace_id)
-            else:
-                items = core.personal_context.list_active(workspace_id=core.workspace_id)
-            self._json(
-                200,
-                {"ok": True, "count": len(items), "items": [i.to_safe_dict() for i in items]},
-            )
             return
 
         if path == "/v1/about-you":
@@ -2178,32 +2049,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "document": self_document.build_document(core)})
             return
 
-        if path in ("/v1/world", "/world"):
-            self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
-            signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
-            domains = core.domain_candidates.list_active(workspace_id=core.workspace_id)
-            resolver = core.key_resolver()  # one per request
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "enabled": core.world.enabled,
-                    "self_items": [i.to_safe_dict() for i in self_items],
-                    "domain_signals": [s.to_safe_dict() for s in signals],
-                    "domain_candidates": [d.to_safe_dict(resolver) for d in domains],
-                },
-            )
-            return
-
-        if path in ("/v1/world/domain-signals", "/world/domain-signals"):
-            signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
-            self._json(
-                200,
-                {"ok": True, "count": len(signals), "signals": [s.to_safe_dict() for s in signals]},
-            )
-            return
-
-        if path in ("/v1/world/domains", "/world/domains"):
+        if path == "/v1/world/domains":
             include_all = (qs.get("all") or ["0"])[0] == "1"
             domains = (
                 core.domain_candidates.list_all(workspace_id=core.workspace_id)
@@ -2217,17 +2063,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
-            prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
-            domain_id = path[len(prefix):]
-            domain = core.domain_candidates.get(domain_id, workspace_id=core.workspace_id)
-            if domain is None:
-                self._json(404, {"ok": False, "error": "not_found"})
-            else:
-                self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
-            return
-
-        if path in ("/v1/world/graph", "/world/graph"):
+        if path == "/v1/world/graph":
             from sai.runtime.versions import ensure_today_snapshot
 
             ensure_today_snapshot(core)
@@ -2278,59 +2114,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                              "versions": list_versions(core, subject_id, language)})
             return
 
-        if path in ("/v1/world/debug", "/world/debug"):
-            self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
-            signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
-            domains_active = core.domain_candidates.list_active(workspace_id=core.workspace_id)
-            domains_all = core.domain_candidates.list_all(workspace_id=core.workspace_id)
-            placements = core.domain_placements.list_all(workspace_id=core.workspace_id)
-            last_run = core.last_run.to_safe_dict() if core.last_run else None
-            recent_jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=10)
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "enabled": core.world.enabled,
-                    "counts": {
-                        "self_items_active": len(self_items),
-                        "self_items_by_category": dict(Counter(i.category for i in self_items)),
-                        "self_items_by_origin": dict(Counter(i.origin for i in self_items)),
-                        "domain_signals": len(signals),
-                        "domain_candidates_active": len(domains_active),
-                        "domain_candidates_by_lifecycle": dict(Counter(d.lifecycle for d in domains_all)),
-                        "domain_placements": len(placements),
-                        "cognition_jobs": dict(Counter(j.status for j in core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=200))),
-                    },
-                    "recent_domain_signals": [s.to_safe_dict() for s in signals[:10]],
-                    "recent_cognition_jobs": [j.to_summary_dict() for j in recent_jobs],
-                    "last_run": (
-                        {
-                            "run_id": last_run.get("run_id"),
-                            "status": last_run.get("status"),
-                            "selected_provider": last_run.get("selected_provider"),
-                            "selected_model": last_run.get("selected_model"),
-                            "degraded": last_run.get("degraded"),
-                            "warnings": last_run.get("warnings"),
-                            "errors": last_run.get("errors"),
-                        }
-                        if last_run
-                        else None
-                    ),
-                },
-            )
-            return
-
-        if path in ("/v1/world/reset/snapshots", "/world/reset/snapshots"):
-            limit = self._bounded_int(qs, "limit", 20, 1, 500)
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            snapshots = core.world_reset.list_snapshots(limit=limit)
-            self._json(200, {"ok": True, "count": len(snapshots), "snapshots": snapshots})
-            return
-
-        if path.startswith("/v1/cognition/jobs/") or path.startswith("/cognition/jobs/"):
-            prefix = "/v1/cognition/jobs/" if path.startswith("/v1/cognition/jobs/") else "/cognition/jobs/"
+        if path.startswith("/v1/cognition/jobs/"):
+            prefix = "/v1/cognition/jobs/"
             job_id = path[len(prefix):]
             job = core.cognition_jobs.get(job_id)
             if job is None or job.workspace_id != core.workspace_id:
@@ -2339,7 +2124,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "job": job.to_summary_dict()})
             return
 
-        if path in ("/v1/cognition/jobs", "/cognition/jobs"):
+        if path == "/v1/cognition/jobs":
             # WORLD-UI-003: Home replays an older turn from its run_id, so ?run_id= finds that job outside
             # the recent window.
             run_id = (qs.get("run_id") or [None])[0]
@@ -2356,7 +2141,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})
             return
 
-        if path in ("/v1/universe", "/universe"):
+        if path == "/v1/universe":
             universe = core.growth.universe()
             self._json(
                 200,
@@ -2375,23 +2160,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "candidates": core.growth.list_knowledge_nodes(),
                 },
             )
-            return
-
-        if path == "/v1/memory":
-            kind = (qs.get("kind") or [None])[0]
-            limit = self._bounded_int(qs, "limit", 50, 1, 200)
-            if kind is not None and kind not in ("CASE", "PATTERN", "PROCEDURE"):
-                self._json(400, {"ok": False, "error": "invalid_kind"})
-                return
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            items = core.memory_list(kind=kind, status=(qs.get("status") or [None])[0], limit=limit)
-            self._json(200, {"ok": True, "count": len(items), "items": items})
-            return
-
-        if path == "/v1/metrics/north-star":
-            self._json(200, {"ok": True, **core.north_star()})
             return
 
         if path == "/v1/skills":
@@ -2456,51 +2224,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "count": len(rows), "items": [core.excerpt_view(e, labels) for e in rows]})
             return
 
-        if path in ("/v1/growth", "/growth"):
-            limit = self._bounded_int(qs, "limit", 20, 1, 500)
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "enabled": core.growth.enabled,
-                    "conversation_enabled": core.growth.conversation_enabled,
-                    "totals": core.growth.totals(),
-                    "events": core.growth.recent_events(limit=limit),
-                },
-            )
-            return
-
-        if path in ("/v1/growth/candidates", "/growth/candidates"):
-            limit = self._bounded_int(qs, "limit", 200, 1, 500)
-            if limit is None:
-                self._json(400, {"ok": False, "error": "invalid_limit"})
-                return
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "candidates": core.growth.list_candidates(
-                        status=(qs.get("status") or [None])[0],
-                        kind=(qs.get("kind") or [None])[0],
-                        limit=limit,
-                    ),
-                },
-            )
-            return
-
-        if path.startswith("/v1/growth/candidates/"):
-            candidate_id = path[len("/v1/growth/candidates/") :]
-            candidate = core.growth.get_candidate(candidate_id)
-            if candidate is None:
-                self._json(404, {"ok": False, "error": "candidate_not_found"})
-                return
-            self._json(200, {"ok": True, "candidate": candidate})
-            return
-
-        if path in ("/v1/knowledge/search", "/knowledge/search"):
+        if path == "/v1/knowledge/search":
             q = (qs.get("q") or [""])[0]
             retriever = KnowledgeRetriever(core.knowledge, aliases=core.source_aliases)
             retriever.withdrawn = core.library.withdrawn_refs
@@ -2531,31 +2255,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if path in ("/v1/knowledge", "/knowledge"):
-            gone = core.library.withdrawn_ids(core.workspace_id)  # a deleted source is not listed
-            sources = [s for s in core.knowledge.list_sources(scope_id=core.workspace_id) if s.id not in gone]
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "count": len(sources),
-                    "sources": [
-                        {
-                            "id": s.id,
-                            "title": s.title,
-                            "source_kind": s.source_kind.value,
-                            # REALUSE-CORR-003: the uri lets "show me the original" open the source in one click.
-                            "uri": s.uri,
-                            # SEC-SOURCE-PATH-001: outward() nulls a non-web uri, so location names a local file.
-                            "location": ("WEB" if safe_url(s.uri) else "LOCAL_FILE") if s.uri else None,
-                            "segment_count": len(core.knowledge.get_segments(s.id, scope_id=core.workspace_id)),
-                        }
-                        for s in sources
-                    ],
-                },
-            )
-            return
-
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:
@@ -2565,7 +2264,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         if self._reject_untrusted_mutation():
             return
-        if path in ("/v1/attachments", "/attachments"):
+        if path == "/v1/attachments":
             self._upload_attachment()
             return
         data = self._read_json(path)
@@ -2586,17 +2285,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/library/"):
             self._library_route(core, "POST", path, data)
-            return
-
-        if path == "/v1/sources/read":
-            url = str(data.get("url") or "").strip()
-            if not url.lower().startswith(("http://", "https://")):
-                self._json(400, {"ok": False, "error": "url must be an http(s) link"})
-                return
-            try:
-                self._json(200, {"ok": True, "source": core.read_source(url)})
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
             return
 
         if path == "/v1/highlights/suggest":
@@ -2777,15 +2465,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if path in ("/v1/conversations", "/conversations"):
-            try:
-                thread = core.new_thread(title=str(data.get("title") or ""))
-            except PersistenceError as exc:
-                self._json(500, {"ok": False, "error": str(exc), "durable": False})
-                return
-            self._json(200, {"ok": True, "thread": thread})
-            return
-
         if path.startswith("/v1/conversations/") and path.endswith("/open"):
             thread_id = path[len("/v1/conversations/") : -len("/open")]
             detail = core.open_thread(thread_id)
@@ -2795,7 +2474,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "thread": detail})
             return
 
-        if path in ("/v1/chat", "/chat"):
+        if path == "/v1/chat":
             selected = None
             sc = data.get("selected_context")
             if isinstance(sc, dict) and sc.get("type") and sc.get("id") and sc.get("label"):
@@ -2921,7 +2600,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
-        if path in ("/v1/context", "/context"):
+        if path == "/v1/context":
             # SAI-RESET-001: the Workspace is this runtime's own, never a client choice. A body naming
             # another Workspace is refused, not redirected.
             if str(data.get("workspace_id") or core.workspace_id) != core.workspace_id:
@@ -2955,44 +2634,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/v1/self/portrait/"):
             self._portrait_post(core, path, data)
-            return
-
-        if path.startswith("/v1/self/narrative/"):
-            rest = path[len("/v1/self/narrative/"):].split("/")
-            try:
-                if len(rest) == 2 and rest[1] == "generate":
-                    narrative, dropped = self_document.generate_narrative(core, rest[0],
-                                                                          overwrite=data.get("overwrite") is True)
-                    self._json(200, {"ok": True, "narrative": narrative.to_safe_dict(), "dropped_sentences": dropped})
-                elif len(rest) == 1:
-                    self._json(200, {"ok": True,
-                                     "narrative": self_document.owner_update_narrative(core, rest[0], data).to_safe_dict()})
-                else:
-                    self._json(404, {"ok": False, "error": "not_found"})
-            except self_document.NarrativeError as exc:
-                self._json(exc.status, exc.payload())
-            except PersistenceError as exc:
-                self._json(500, {"ok": False, "error": str(exc), "durable": False})
-            return
-
-        parts = path.split("/")
-        if path.startswith("/v1/context/") and len(parts) == 5 and parts[4] == "correct":
-            # SELF-DOCUMENT-001 §5: a correction is a new DECLARED item that supersedes the old one.
-            content = data.get("content")
-            title = data.get("title")
-            if not isinstance(content, str) or not content.strip() or (title is not None and not isinstance(title, str)):
-                self._json(400, {"ok": False, "error": "content must be a non-empty string"})
-                return
-            try:
-                item = core.personal_context.correct(_own_id(core, core.personal_context, parts[3]),
-                                                     content=content.strip(), title=title.strip() if title else None)
-            except KeyError:
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            except PersistenceError as exc:
-                self._json(500, {"ok": False, "error": str(exc), "durable": False})
-                return
-            self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
         if path == "/v1/settings/research-search":
@@ -3060,7 +2701,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "run": scrub_secrets(research_summary(rec))})
             return
 
-        if path in ("/v1/growth/candidates", "/growth/candidates"):
+        if path == "/v1/growth/candidates":
             if str(data.get("kind") or "CONCEPT").upper() != "CONCEPT":
                 self._json(400, {"ok": False, "error": "only kind CONCEPT can be created here"})
                 return
@@ -3078,52 +2719,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 core.domain_placements.attach(workspace_id=core.workspace_id, knowledge_ref=out["candidate"]["id"],
                                               domain_ref=domain_ref, reason="named in the file-under picker")
             self._json(200 if out["existing"] else 201, {"ok": True, **out})
-            return
-
-        if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):
-            candidate_id = path[len("/v1/growth/candidates/") : -len("/confirm")]
-            try:
-                expected = data.get("expected_revision")
-                if expected is not None and (isinstance(expected, bool) or not isinstance(expected, int)):
-                    raise ValueError("expected_revision must be an integer")
-                record = core.growth.confirm(candidate_id, by=str(data.get("by") or "user"),
-                                             expected_revision=expected)
-            except KeyError:
-                self._json(404, {"ok": False, "error": "candidate_not_found"})
-                return
-            except RevisionConflict as exc:
-                self._json(409, {"ok": False, "error": "revision_conflict",
-                                 "current_revision": exc.current_revision})
-                return
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            self._json(200, {"ok": True, "candidate": record})
-            return
-
-        if path.startswith("/v1/growth/candidates/") and path.endswith("/revise"):
-            # KNOWLEDGE-GOV-001: Edit Before Confirm, the person's rewording of
-            # an undecided candidate, checked against the version they saw.
-            candidate_id = path[len("/v1/growth/candidates/") : -len("/revise")]
-            try:
-                record = core.growth.revise(
-                    candidate_id,
-                    fields=data.get("fields"),
-                    expected_revision=data.get("expected_revision"),
-                    by=str(data.get("by") or "user"),
-                )
-            except KeyError:
-                self._json(404, {"ok": False, "error": "candidate_not_found"})
-                return
-            except RevisionConflict as exc:
-                self._json(409, {"ok": False, "error": "revision_conflict",
-                                 "current_revision": exc.current_revision})
-                return
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            changed = bool(record.pop("changed", False))
-            self._json(200, {"ok": True, "candidate": record, "changed": changed})
             return
 
         if path.startswith("/v1/growth/candidates/") and path.endswith("/reject"):
@@ -3185,14 +2780,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             self._json(200, {"ok": True, **result})
-            return
-
-        if path in ("/v1/knowledge/import", "/knowledge/import"):
-            # RUNTIME-CHAT-003A: an HTTP client cannot name a local file for Sai to read. Local-path
-            # ingestion stays with the trusted CLI and the connectors.
-            self._json(403, {"ok": False, "error": "local_path_import_not_allowed",
-                             "message": "Sai does not read local file paths sent over HTTP; upload the file "
-                                        "or use the local CLI"})
             return
 
         if path.startswith("/v1/knowledge/") and path.endswith("/activate"):
@@ -3265,69 +2852,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 core, data.get("week") or None, core._tz_offset(data.get("tz_offset_minutes"))))
             return
 
-        if path in ("/v1/reviews", "/reviews"):
-            try:
-                result = core.run_self_review(
-                    source_run_ids=list(data.get("source_run_ids") or []),
-                    outcome_ids=list(data.get("outcome_ids") or []),
-                )
-            except PermissionError:
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            except PersistenceError as exc:
-                self._json(500, {"ok": False, "error": str(exc), "durable": False})
-                return
-            self._json(200, {"ok": True, **result})
-            return
-
-        if path in ("/v1/memory/procedure", "/memory/procedure"):
-            try:
-                item = core.create_procedure_candidate(
-                    title=str(data.get("title") or ""),
-                    content=str(data.get("content") or ""),
-                    evidence_case_ids=list(data.get("evidence_case_ids") or []),
-                    metadata=dict(data.get("metadata") or {}),
-                )
-            except (ValueError, KeyError) as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            except PersistenceError as exc:
-                self._json(500, {"ok": False, "error": str(exc), "durable": False})
-                return
-            self._json(200, {"ok": True, "item": item})
-            return
-
-        if path in ("/v1/session/clear", "/session/clear"):
-            core.clear_session()
-            self._json(200, {"ok": True, "conversation_turns": 0})
-            return
-
-        # ADR-074: three plain names from the model. It saves nothing; the person confirms one with
-        # PATCH {display_name}.
-        if path.startswith("/v1/world/domains/") and path.endswith("/name-suggestions"):
-            domain_id = path[len("/v1/world/domains/") : -len("/name-suggestions")]
-            domain = core.domain_candidates.get(domain_id, workspace_id=core.workspace_id)
-            if domain is None or domain.lifecycle == "REJECTED":
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            if not core.reflex.switched_on("domain_names"):
-                self._json(403, {"ok": False, "error": "domain_names is off in Settings"})
-                return
-            refs = [pl.knowledge_ref for pl in core.domain_placements.list_all(workspace_id=core.workspace_id)
-                    if pl.domain_ref == domain.id and pl.lifecycle != "REJECTED"]
-            titles = [c.title for c in (core.growth.candidates.get(r) for r in refs) if c is not None]
-            try:
-                out = domain_names.suggest(router=core.router, reflex=core.reflex, domain=domain, titles=titles)
-            except Exception as exc:
-                self._json(502, {"ok": False, "error": f"{type(exc).__name__}"})
-                return
-            self._json(200, {"ok": True, "domain_id": domain.id, **out})
-            return
-
-        if path in ("/v1/world/placements", "/world/placements"):
+        if path == "/v1/world/placements":
             knowledge_ref = str(data.get("knowledge_ref") or "").strip()
             domain_ref = str(data.get("domain_ref") or "").strip()
             if not knowledge_ref or not domain_ref:
@@ -3357,73 +2882,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "placement": placement.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001E.1: a workspace_id other than this runtime's is refused, never redirected. Only a
-        # human calls these routes, never a model.
-        if path in ("/v1/world/reset/preview", "/world/reset/preview"):
-            requested_workspace = str(data.get("workspace_id") or core.workspace_id)
-            if requested_workspace != core.workspace_id:
-                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
-                return
-            try:
-                reset_preview = core.world_reset.preview()
-            except WorldResetError as exc:
-                self._json(409, {"ok": False, "error": str(exc)})
-                return
-            self._json(200, {"ok": True, "preview": reset_preview.to_dict()})
-            return
-
-        if path in ("/v1/world/reset", "/world/reset"):
-            requested_workspace = str(data.get("workspace_id") or core.workspace_id)
-            if requested_workspace != core.workspace_id:
-                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
-                return
-            confirm = str(data.get("confirm") or "")
-            actor = str(data.get("actor") or "user")
-            try:
-                result = core.world_reset.reset(actor=actor, confirm=confirm)
-            except WorldResetError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            self._json(200, {"ok": True, **result.to_dict()})
-            return
-
-        if path in ("/v1/world/reset/restore", "/world/reset/restore"):
-            requested_workspace = str(data.get("workspace_id") or core.workspace_id)
-            if requested_workspace != core.workspace_id:
-                self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
-                return
-            snapshot_id = str(data.get("snapshot_id") or "").strip()
-            if not snapshot_id:
-                self._json(400, {"ok": False, "error": "snapshot_id is required"})
-                return
-            actor = str(data.get("actor") or "user")
-            try:
-                result = core.world_reset.restore(snapshot_id=snapshot_id, actor=actor)
-            except WorldResetError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            self._json(200, {"ok": True, **result.to_dict()})
-            return
-
-        # WORLD-001E.2: only a FAILED job can be retried; the worker resumes it from its first unfinished phase.
-        if path.startswith("/v1/cognition/jobs/") and path.endswith("/retry"):
-            prefix = "/v1/cognition/jobs/"
-            job_id = path[len(prefix):-len("/retry")]
-            job = core.cognition_jobs.get(job_id)
-            if job is None or job.workspace_id != core.workspace_id:
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            if job.status != "FAILED":
-                self._json(400, {"ok": False, "error": f"only a FAILED job can be retried (current status: {job.status})"})
-                return
-            requeued = core.cognition_jobs.requeue_pending(job_id, reset_attempts=True)
-            if requeued is None:  # a world reset reloaded the store after the get above
-                self._json(404, {"ok": False, "error": "not_found"})
-                return
-            self._json(200, {"ok": True, "job": requeued.to_summary_dict()})
-            return
-
-        if path in ("/v1/providers/keys", "/providers/keys"):
+        if path == "/v1/providers/keys":
             remove = data.get("remove") or []
             if not isinstance(remove, list):
                 self._json(400, {"ok": False, "error": "remove_must_be_list"})
@@ -3470,8 +2929,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._daily(200, lambda: core.set_daily_item_done(parts[3], parts[5], data))
             return
 
-        if path.startswith("/v1/context/") or path.startswith("/context/"):
-            prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
+        if path.startswith("/v1/context/"):
+            prefix = "/v1/context/"
             item_id = _own_id(core, core.personal_context, path[len(prefix):])
             try:
                 # WORLD-001A/D: reject and confirm are a human's governance decisions, never routed through
@@ -3510,21 +2969,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
-        if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
-            prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
+        if path.startswith("/v1/world/domains/"):
+            prefix = "/v1/world/domains/"
             domain_id, domains, ws = path[len(prefix) :], core.domain_candidates, core.workspace_id
-            # WORLD-001D: exactly one action per call.
-            if data.get("reject") is True:
-                domain = domains.reject(domain_id, workspace_id=ws, reason=str(data.get("reason") or ""))
-            elif data.get("confirm") is True:
-                domain = domains.confirm(domain_id, workspace_id=ws)
-            elif data.get("rename"):
-                try:
-                    domain = domains.rename(domain_id, workspace_id=ws, new_label=str(data.get("rename")))
-                except ValueError as exc:
-                    self._json(409, {"ok": False, "error": str(exc)})
-                    return
-            elif "display_name" in data:
+            if "display_name" in data:
                 # ADR-074: the person confirms a plain name; label and placements stay.
                 try:
                     domain = domains.set_display_name(domain_id, workspace_id=ws, name=data.get("display_name"))
@@ -3538,8 +2986,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     self._json(400, {"ok": False, "error": str(exc)})
                     return
             else:
-                self._json(400, {"ok": False, "error": "expected one of {reject: true}, {confirm: true}, {rename: '...'}, "
-                                                       "{display_name: '...' | null}, {automation: 'suggest' | 'tell' | 'do'}"})
+                self._json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": "expected one of {display_name: '...' | null}, "
+                        "{automation: 'suggest' | 'tell' | 'do'}",
+                    },
+                )
                 return
             if domain is None:
                 self._json(404, {"ok": False, "error": "not_found"})
@@ -3549,8 +3003,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         # WORLD-001D: detach hides a placement from the active graph. It never deletes the Knowledge,
         # the Domain or the row's history.
-        if path.startswith("/v1/world/placements/") or path.startswith("/world/placements/"):
-            prefix = "/v1/world/placements/" if path.startswith("/v1/world/placements/") else "/world/placements/"
+        if path.startswith("/v1/world/placements/"):
+            prefix = "/v1/world/placements/"
             placement_id = _own_id(core, core.domain_placements, path[len(prefix):])
             if data.get("detach") is not True:
                 self._json(400, {"ok": False, "error": "only {detach: true} is supported"})
@@ -3562,20 +3016,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "placement": placement.to_safe_dict(core.key_resolver())})
             return
 
-        if path.startswith("/v1/memory/") or path.startswith("/memory/"):
-            prefix = "/v1/memory/" if path.startswith("/v1/memory/") else "/memory/"
-            item_id = path[len(prefix):]
-            try:
-                item = core.confirm_memory(item_id, str(data.get("status") or ""))
-                self._json(200, {"ok": True, "item": item})
-            except (KeyError, PermissionError):
-                self._json(404, {"ok": False, "error": "not_found"})
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-            return
-
-        if path.startswith("/v1/conversations/") or path.startswith("/conversations/"):
-            prefix = "/v1/conversations/" if path.startswith("/v1/conversations/") else "/conversations/"
+        if path.startswith("/v1/conversations/"):
+            prefix = "/v1/conversations/"
             thread_id = path[len(prefix):]
             try:
                 thread = core.update_thread(
@@ -3590,18 +3032,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
             except PersistenceError as exc:
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
-            return
-
-        if path.startswith("/v1/proposals/") or path.startswith("/proposals/"):
-            prefix = "/v1/proposals/" if path.startswith("/v1/proposals/") else "/proposals/"
-            proposal_id = path[len(prefix):]
-            try:
-                item = core.update_proposal_status(proposal_id, str(data.get("status") or ""))
-                self._json(200, {"ok": True, "item": item})
-            except (KeyError, PermissionError):
-                self._json(404, {"ok": False, "error": "not_found"})
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
             return
 
         self._json(404, {"ok": False, "error": "not_found"})
@@ -3672,8 +3102,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "attachment": rec.summary()})
             return
 
-        if path.startswith("/v1/context/") or path.startswith("/context/"):
-            prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
+        if path.startswith("/v1/context/"):
+            prefix = "/v1/context/"
             item_id = _own_id(core, core.personal_context, path[len(prefix):])
             try:
                 item = core.personal_context.deactivate(item_id)
@@ -3686,8 +3116,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
-        if path.startswith("/v1/conversations/") or path.startswith("/conversations/"):
-            prefix = "/v1/conversations/" if path.startswith("/v1/conversations/") else "/conversations/"
+        if path.startswith("/v1/conversations/"):
+            prefix = "/v1/conversations/"
             thread_id = path[len(prefix):]
             try:
                 self._json(200, {"ok": True, "thread": core.delete_thread(thread_id)})
@@ -3856,28 +3286,23 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
         "Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  "
-        "GET /v1/runs  GET /v1/runs/{id}/summary  POST /v1/chat  "
-        "GET|POST /v1/context  PATCH|DELETE /v1/context/{id}  "
-        "GET /v1/knowledge  GET /v1/knowledge/search  POST /v1/knowledge/import  "
-        "GET|POST /v1/growth/candidates  POST /v1/sources/read  "
+        "GET /v1/runs/{id}/summary  POST /v1/chat  "
+        "POST /v1/context  PATCH|DELETE /v1/context/{id}  "
+        "GET /v1/knowledge/search  "
+        "POST /v1/growth/candidates  "
         "POST /v1/knowledge/{run_id}/activate  "
-        "GET|POST /v1/runs/{run_id}/outcome  GET /v1/outcomes  GET /v1/changes  "
-        "PATCH /v1/memory/{id}  POST /v1/memory/procedure  "
-        "POST /v1/reviews  GET /v1/reviews/{id}  GET|POST /v1/reviews/weekly  "
-        "GET /v1/proposals  GET /v1/proposals/{id}  PATCH /v1/proposals/{id}  "
-        "GET|POST /v1/conversations  GET|PATCH /v1/conversations/{id}  "
+        "GET|POST /v1/runs/{run_id}/outcome  GET /v1/changes  "
+        "GET /v1/reviews/{id}  GET|POST /v1/reviews/weekly  "
+        "GET /v1/conversations  GET|PATCH /v1/conversations/{id}  "
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
-        "DELETE /v1/conversations/{id}  GET /v1/home  "
-        "GET /v1/world  GET /v1/world/domain-signals  "
-        "GET /v1/world/domains  GET /v1/world/domains/{id}  PATCH /v1/world/domains/{id}  "
-        "POST /v1/world/domains/{id}/name-suggestions  "
+        "DELETE /v1/conversations/{id}  "
+        "GET /v1/world/domains  PATCH /v1/world/domains/{id}  "
         "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
-        "POST /v1/world/reset/preview  POST /v1/world/reset  POST /v1/world/reset/restore  "
-        "GET /v1/world/reset/snapshots  GET|POST|DELETE /v1/data/erase  "
-        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  POST /v1/cognition/jobs/{id}/retry  "
+        "GET|POST|DELETE /v1/data/erase  "
+        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  "
         "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
         "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "
-        "POST /v1/daily/{date}/review/case  GET|POST /v1/daily/{date}/recall  GET /v1/memory  GET /v1/metrics/north-star  "
+        "POST /v1/daily/{date}/review/case  GET|POST /v1/daily/{date}/recall  "
         "GET /v1/skills[/{id}[/export|/trial]]  POST /v1/skills[/import|/draft|/{id}/install]  "
         "PATCH|DELETE /v1/skills/{id}"
     )

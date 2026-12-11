@@ -8,16 +8,12 @@ keeps its own relation. Two decisions are shadowed:
   domain_placement  which Domains a new Concept belongs to (baseline: formation's
                     placements in the same pass; ADR-074, own switch)
 
-`name_verdict` (ADR-074) is not a shadow: the person asked for Domain names and
-waits for Jev to pick one; the person still confirms it.
-
 Data boundary (Owner, 2026-10-24): off unless the person turns it on in
 Settings. When on, a research claim + quote (evidence) goes to the provider;
 the person's messages never do. Models follow the person's provider order only
 (ADR-122): Jev does not route chat turns or rank models.
 `jev_domain_shadow` sends a Concept's title and summary (PLACEMENT_TEXT_MAX)
-and the active Domains' names; `domain_names` sends
-the proposed names. Locally only a hash of the input, the decisions and
+and the active Domains' names. Locally only a hash of the input, the decisions and
 timings are kept, never the text.
 
 Provider-neutral: anything with `name` and `ask(state, questions) -> answers`
@@ -36,7 +32,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import math
 import os
 import queue
@@ -296,7 +291,6 @@ class ReflexShadow:
 
     def status(self) -> dict[str, Any]:
         return {"jev_shadow": self.switched_on(), "jev_domain_shadow": self.switched_on("jev_domain_shadow"),
-                "domain_names": self.switched_on("domain_names"),
                 FORMAL_SWITCH: self.switched_on(FORMAL_SWITCH), "key_configured": self._configured(),
                 "active": self.active(), "provider": self.provider.name,
                 "recent": len(self.records), "dropped": self.dropped}
@@ -380,23 +374,6 @@ class ReflexShadow:
                     + _domain_text(d) + "? " + _SAFE} for d in domains}
         return self._submit("domain_placement", {"knowledge": text}, q, sorted(baseline), run_id, input_hash,
                             switch="jev_domain_shadow", parse=_placed)
-
-    def name_verdict(self, names: list[str], about: str) -> Optional[dict[str, Any]]:
-        """Synchronous (the person waits). None when off, without a key, or on failure."""
-        if not names or not self.active("domain_names"):
-            return None
-        q = {f"n{i}": {"type": "noul", "instructions": f"Would a general reader understand at a glance that "
-                       f"\"{n}\" names a group of notes about the topic? No jargon. " + _SAFE}
-             for i, n in enumerate(names)}
-        try:
-            answers = self.provider.ask({"topic": about}, q)
-            p_yes = {n: float(answers[f"n{i}"]["noul"]) for i, n in enumerate(names)}
-        except Exception as exc:
-            logging.getLogger(__name__).warning("name verdict from %s failed (%s)", self.provider.name, type(exc).__name__)
-            return None
-        best = max(p_yes, key=p_yes.get)
-        return {"pick": best if p_yes[best] >= YES_MIN else None, "p_yes": p_yes,
-                "unclear": [n for n, p in p_yes.items() if p < 0.5]}
 
     def _submit(self, kind: str, state: Any, questions: dict, baseline: Any, run_id: str, input_hash: str, *,
                 switch: str = "jev_shadow", parse: Callable[[dict], tuple] = None) -> bool:

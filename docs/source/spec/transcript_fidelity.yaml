@@ -39,7 +39,7 @@ transcript_fidelity:
     measured_after: 10 citable segments; four sample questions each retrieve a different one
   title_header:
     problem: >
-      The Notion path has always led with an H1; the YouTube path did not, so
+      The Google Drive path has always led with an H1; the YouTube path did not, so
       the cached file opened as an anonymous wall of text and the segmenter
       lost its first cut.
     fix: the envelope's content carries "# <title>"

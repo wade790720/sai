@@ -184,22 +184,6 @@ def test_a_local_provider_check_that_raises_is_logged_and_skipped(caplog):
     assert _logged(caplog, LOCAL, "OSError"), caplog.text
 
 
-def test_a_failed_name_verdict_is_logged(caplog):
-    from sai.runtime.reflex import ReflexShadow
-
-    class Down:
-        name = "down"
-
-        def ask(self, *_a):
-            raise TimeoutError("slow")
-
-    shadow = ReflexShadow(settings=SimpleNamespace(get_reflex=lambda: {"domain_names": True}),
-                          provider=Down(), configured=lambda: True)
-    with caplog.at_level(logging.WARNING, logger="sai.runtime.reflex"):
-        assert shadow.name_verdict(["Nutrition"], "food") is None
-    assert _logged(caplog, "TimeoutError"), caplog.text
-
-
 def test_a_failing_stream_listener_is_logged_and_the_rest_still_hear(caplog):
     from sai.runtime.stream import RuntimeEventPublisher
 
@@ -263,20 +247,6 @@ def test_missing_private_store_files_are_no_data_not_a_refusal(tmp_path):
         research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
     )
     assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) == ["kept memo"]
-
-
-def test_the_system_view_logs_candidates_it_could_not_count(caplog):
-    from sai.runtime import server
-
-    def broken(*_a, **_k):
-        raise OSError("disk")
-
-    core = SimpleNamespace(safe_status=lambda: {},
-                           growth=SimpleNamespace(list_candidates=broken, recent_events=broken, enabled=True))
-    with caplog.at_level(logging.WARNING, logger="sai.runtime.server"):
-        view = server._system_view(core)
-    assert view["stores"][-1] == {"id": "candidates", "state": "OK", "count": 0}
-    assert _logged(caplog, "candidates", "OSError"), caplog.text
 
 
 def test_a_handler_with_no_headers_fails_closed():

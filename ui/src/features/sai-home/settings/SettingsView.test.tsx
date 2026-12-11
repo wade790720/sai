@@ -104,7 +104,6 @@ describe('SettingsView model providers', () => {
         return json({
           jev_shadow: false,
           jev_domain_shadow: false,
-          domain_names: false,
           key_configured: false,
           active: false,
         })

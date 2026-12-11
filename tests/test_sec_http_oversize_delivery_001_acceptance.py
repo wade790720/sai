@@ -172,37 +172,51 @@ def _smuggling_shapes() -> dict[str, bytes]:
     inner = _inner_post()
     chunked_inner = b"0\r\n\r\n" + inner
     return {
-        "cl_te": _json_post(b"/v1/context", b"Content-Length: %d\r\nTransfer-Encoding: chunked\r\n\r\n"
-                            % len(chunked_inner)) + chunked_inner,
+        "cl_te": _json_post(
+            b"/v1/context", b"Content-Length: %d\r\nTransfer-Encoding: chunked\r\n\r\n" % len(chunked_inner)
+        )
+        + chunked_inner,
         "te_cl": _json_post(b"/v1/context", b"Transfer-Encoding: chunked\r\nContent-Length: 4\r\n\r\n")
-        + b"%x\r\n" % len(inner) + inner + b"\r\n0\r\n\r\n",
+        + b"%x\r\n" % len(inner)
+        + inner
+        + b"\r\n0\r\n\r\n",
         "te_obfuscated": _json_post(b"/v1/context", b"Transfer-Encoding: xchunked\r\nContent-Length: 2\r\n\r\n")
-        + b"{}" + inner,
-        "duplicate_cl": _json_post(b"/v1/context", b"Content-Length: 2\r\nContent-Length: %d\r\n\r\n"
-                                   % (len(inner) + 2)) + b"{}" + inner,
+        + b"{}"
+        + inner,
+        "duplicate_cl": _json_post(
+            b"/v1/context", b"Content-Length: 2\r\nContent-Length: %d\r\n\r\n" % (len(inner) + 2)
+        )
+        + b"{}"
+        + inner,
         "conflicting_cl_list": _json_post(b"/v1/context", b"Content-Length: 2, %d\r\n\r\n" % (len(inner) + 2))
-        + b"{}" + inner,
+        + b"{}"
+        + inner,
         "cl_signed": _json_post(b"/v1/context", b"Content-Length: +2\r\n\r\n") + b"{}" + inner,
         "malformed_chunked": _json_post(b"/v1/context", b"Transfer-Encoding: chunked\r\n\r\n") + b"zz\r\n" + inner,
         "oversize_then_pipelined": _oversize_head(LIMIT * 4) + inner,
         "stdlib_501_body_is_request": b"PUT /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: %d\r\n\r\n"
-        % len(inner) + inner + inner,
+        % len(inner)
+        + inner
+        + inner,
         "get_with_unread_body": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: %d\r\n\r\n"
-        % len(inner) + inner + inner,
-        "header_line_too_long_then_request": b"GET /v1/events HTTP/1.1\r\nX-Pad: " + b"a" * 70000
-        + b"\r\n\r\n" + inner,
+        % len(inner)
+        + inner
+        + inner,
+        "header_line_too_long_then_request": b"GET /v1/events HTTP/1.1\r\nX-Pad: " + b"a" * 70000 + b"\r\n\r\n" + inner,
         # verifier D4: non-ASCII digits pass str.isdigit()
-        "cl_superscript": _json_post(b"/v1/context", "Content-Length: ²\r\n\r\n".encode("latin-1")) + b"{}"
-        + inner,
-        "cl_arabic_indic": _json_post(b"/v1/context", "Content-Length: ٣\r\n\r\n".encode("utf-8")) + b"{}"
-        + inner,
+        "cl_superscript": _json_post(b"/v1/context", "Content-Length: ²\r\n\r\n".encode("latin-1")) + b"{}" + inner,
+        "cl_arabic_indic": _json_post(b"/v1/context", "Content-Length: ٣\r\n\r\n".encode("utf-8")) + b"{}" + inner,
         "get_cl_superscript": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: \xb2\r\n\r\n"
-        + b"{}" + inner,
+        + b"{}"
+        + inner,
         # verifier P1: a malformed header line hides every later header
-        "header_space_before_colon": b"POST /v1/session/clear HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: " + ORIGIN
-        + b"\r\nContent-Type: application/json\r\nX-Bad : y\r\nContent-Length: %d\r\n\r\n" % len(inner) + inner,
+        "header_space_before_colon": b"POST /v1/research/cancel HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: "
+        + ORIGIN
+        + b"\r\nContent-Type: application/json\r\nX-Bad : y\r\nContent-Length: %d\r\n\r\n" % len(inner)
+        + inner,
         "te_space_before_colon": _json_post(b"/v1/context", b"Transfer-Encoding : chunked\r\n\r\n")
-        + b"2\r\n{}\r\n0\r\n\r\n" + inner,
+        + b"2\r\n{}\r\n0\r\n\r\n"
+        + inner,
         "header_name_invalid_char": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nX(Bad): y\r\n"
         b"Content-Length: %d\r\n\r\n" % len(inner) + inner,
         "header_first_line_continuation": b"GET /v1/events?limit=1 HTTP/1.1\r\n Content-Length: 0\r\n"

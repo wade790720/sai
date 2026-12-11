@@ -19,6 +19,7 @@ from sai.runtime.growth_service import GrowthService, conversation_growth_enable
 from sai.runtime.schema import SaiRequest
 from tests.test_reset_context_workspace import _serve
 from tests.test_runtime_settings_002 import _post
+from tests.growth_rows import candidate_rows
 
 ORIGIN = "http://localhost:5173"
 USER_TEXT = "I think **cash flow discipline** matters more than growth for a small studio."
@@ -301,7 +302,7 @@ def test_b2_conversation_growth_is_off_by_default_and_runs_when_on(tmp_path):
     off = GrowthService(workspace_id="ws", router=FakeRouter(proposal(concepts=[concept("Runway")])), enabled=True)
     out = off.from_conversation(thread_id="thr_1", run_id="run_1", user_text="u", assistant_text="a")
     assert out.ok and not out.ran and out.no_change_reason == "conversation growth is switched off"
-    assert off.list_candidates() == []
+    assert candidate_rows(off) == []
 
     on = GrowthService(workspace_id="ws", router=FakeRouter(proposal(concepts=[concept("Runway")])), enabled=True, conversation_enabled=True)
     assert on.from_conversation(thread_id="thr_1", run_id="run_1", user_text="u", assistant_text="a").created
@@ -324,7 +325,6 @@ def test_b2_flag_is_reported(monkeypatch, tmp_path):
     core = _core(tmp_path)
     httpd, base = _serve(monkeypatch, core)
     try:
-        assert _call("GET", f"{base}/v1/growth")[1]["conversation_enabled"] is False
         assert _call("GET", f"{base}/v1/universe")[1]["growth"]["conversation_enabled"] is False
     finally:
         httpd.shutdown()

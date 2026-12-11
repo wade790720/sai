@@ -1,5 +1,5 @@
 {
-  "status": "verified",
-  "maturity": "IMPLEMENTED",
-  "note": "LIVING-002C. sai/connectors/notebooklm/. Consumer NotebookLM has no public API and none is reverse-engineered. The bridge reads a folder or manifest the person exports. Produces a SourceCollection plus a staged Source per text file; YouTube URLs in the export become PENDING members with real video ids, other URLs become UNRESOLVED, so a collection reports its own holes. NotebookLM-generated material must be marked with --note and is never guessed from a filename; the flag reaches the staged Source metadata so a summary can never be quoted as the interview it summarizes."
+  "status": "not-implemented",
+  "maturity": "REMOVED (SAI-459)",
+  "note": "SAI-459 (2026-12-11, Owner decision) deleted sai/connectors/notebooklm and the sai notebooklm commands. Imported sources keep provider NOTEBOOKLM. Before: LIVING-002C. sai/connectors/notebooklm/. Consumer NotebookLM has no public API and none is reverse-engineered. The bridge reads a folder or manifest the person exports. Produces a SourceCollection plus a staged Source per text file; YouTube URLs in the export become PENDING members with real video ids, other URLs become UNRESOLVED, so a collection reports its own holes. NotebookLM-generated material must be marked with --note and is never guessed from a filename; the flag reaches the staged Source metadata so a summary can never be quoted as the interview it summarizes."
 }

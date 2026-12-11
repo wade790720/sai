@@ -27,6 +27,7 @@ from sai.cognition.projection import (
     project_knowledge_nodes,
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
+from tests.growth_rows import candidate_rows
 from tests.test_living_003 import concept, conversation, proposal, service
 
 
@@ -58,7 +59,7 @@ def test_two_concepts_one_reinforcement_is_exactly_two_nodes(tmp_path: Path) -> 
 
 def test_reinforcement_never_a_node(tmp_path: Path) -> None:
     svc = _grown_pair(tmp_path)
-    raw = svc.list_candidates()
+    raw = candidate_rows(svc)
     reinforce = next(c for c in raw if c["kind"] == "REINFORCEMENT")
     nodes = svc.list_knowledge_nodes()
     assert reinforce["id"] not in {n["id"] for n in nodes}
@@ -80,7 +81,7 @@ def test_challenge_never_a_node(tmp_path: Path) -> None:
         ),
     )
     svc.run(conversation("scarcity"))
-    raw = svc.list_candidates()
+    raw = candidate_rows(svc)
     challenge = next(c for c in raw if c["kind"] == "EVIDENCE")
     nodes = svc.list_knowledge_nodes()
     assert challenge["id"] not in {n["id"] for n in nodes}

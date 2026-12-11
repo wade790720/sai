@@ -191,11 +191,7 @@ def test_review_records_reflection_outcome_without_run_learning(served, monkeypa
     _call("POST", f"{base}/v1/daily/2026-10-22/review", {**body, "learned": ""})
     assert core.outcomes.count() == 1
 
-    status, listed = _call("GET", f"{base}/v1/outcomes")
-    assert status == 200 and listed["outcomes"][0]["origin"] == "DAILY_REVIEW"
     assert core.outcomes.get_latest_for_run("") is None
-    with pytest.raises(ValueError):
-        core.run_self_review(outcome_ids=[out.id])
 
     reloaded = OutcomeStore(persist=True, persist_dir=tmp_path / "outcomes").get(out.id)
     assert reloaded.origin == "DAILY_REVIEW" and reloaded.review_id == review["id"]
