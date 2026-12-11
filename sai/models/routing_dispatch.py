@@ -1,0 +1,536 @@
+"""ModelRouter calls: one request down the fallback chain, call logging and health records, vision."""
+
+from __future__ import annotations
+
+import inspect
+import logging
+import time
+from typing import Any, cast
+
+from sai.models.route_health import PASSING_FAILURES
+from sai.models.routing_state import RouterState
+from sai.models.schema import (
+    CONFIGURATION_ERRORS,
+    NO_FALLBACK_ERRORS,
+    Capability,
+    ModelRequest,
+    ModelResponse,
+    ProviderErrorCode,
+)
+
+# MODEL-CHAIN-001: a failure that belongs to the key, not the model, skips
+# the rest of that provider's chain.
+_SKIP_PROVIDER = {ProviderErrorCode.AUTH_FAILED.value, ProviderErrorCode.NOT_CONFIGURED.value}
+
+
+def _accepts_kwarg(fn: Any, name: str) -> bool:
+    if fn is None:
+        return False
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
+
+
+class RouterDispatch(RouterState):
+    def _no_eligible_provider(self, privacy_requirement: str, allow: set[str] | None) -> ModelResponse:
+        return ModelResponse(
+            text="",
+            provider=cast(str, None),
+            model=cast(str, None),
+            status="error",
+            error=(
+                f"no provider is both permitted by privacy_requirement={privacy_requirement!r} and currently available"
+            ),
+            error_code=ProviderErrorCode.NOT_CONFIGURED.value,
+            metadata={
+                "degraded": True,
+                "privacy_requirement": privacy_requirement,
+                "privacy_allowed": sorted(allow) if allow is not None else None,
+                "attempted_providers": [],
+            },
+        )
+
+    def generate(
+        self,
+        prompt: str,
+        task_type: str = "default",
+        latency_requirement: str = "medium",
+        privacy_requirement: str = "balanced",
+        complexity: str = "low",
+        *,
+        provider: str | None = None,
+        capability: str | None = None,
+        allow_fallback: bool = True,
+        system: str | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        **kwargs: Any,
+    ) -> ModelResponse:
+        request = ModelRequest(
+            prompt=prompt,
+            system=system,
+            capability=capability or Capability.GENERAL.value,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            metadata=dict(kwargs.get("metadata") or {}),
+        )
+        return self.generate_request(
+            request,
+            task_type=task_type,
+            latency_requirement=latency_requirement,
+            privacy_requirement=privacy_requirement,
+            complexity=complexity,
+            provider=provider,
+            allow_fallback=allow_fallback,
+        )
+
+    def generate_request(
+        self,
+        request: ModelRequest,
+        *,
+        task_type: str = "default",
+        latency_requirement: str = "medium",
+        privacy_requirement: str = "balanced",
+        complexity: str = "low",
+        provider: str | None = None,
+        allow_fallback: bool = True,
+        model: str | None = None,
+        on_attempt: Any | None = None,
+        only_providers: frozenset[str] | None = None,
+        deadline_s: float | None = None,
+    ) -> ModelResponse:
+        started_at = self.clock()
+        chain = self._fallback_chain(
+            provider=provider,
+            task_type=task_type,
+            capability=request.capability,
+            latency_requirement=latency_requirement,
+            privacy_requirement=privacy_requirement,
+            complexity=complexity,
+        )
+        # #25: a pin with fallback off narrows the chain it intersects, so privacy
+        # exclusions and unknown providers stay out.
+        if provider is not None and not allow_fallback:
+            chain = [name for name in chain if name == provider]
+        # LIBRARY-REORG-001 / ADR-081: a consent names its provider. No other
+        # provider is ever tried, whatever is skipped (disabled, no key, quota).
+        if only_providers is not None:
+            chain = [name for name in chain if name in only_providers]
+        # MODEL-CHAIN-002: mock answers only when the caller names it. An exhausted
+        # real chain returns an error.
+        explicit_mock = provider == "mock" or (only_providers is not None and "mock" in only_providers)
+        if not explicit_mock:
+            chain = [name for name in chain if name != "mock"]
+        # AUDIT-CORR-001 F09: no eligible provider is an explicit failure, never mock.
+        allow = self.privacy_allowed(privacy_requirement)
+        if not chain:
+            return self._no_eligible_provider(privacy_requirement, allow)
+
+        # RUNTIME-SETTINGS-002.5: the preferred route is the first one this turn can
+        # try. Answering past a route that cooled down on an earlier turn is not a
+        # fallback, unless the caller named that provider.
+        def models_of(n: str) -> list[str]:
+            if model:
+                return [model]
+            return self.model_chain(n, request.capability)[: None if allow_fallback else 1]
+
+        # A pinned call without fallback skips only a cooldown: its owner decides when a used up quota is worth a try.
+        def refusal(n: str, m: str) -> str | None:
+            return self.route_refusal(n, m) if allow_fallback else self.health.refusal(n, m, lasting=False)
+
+        preferred = chain[0]
+        if not provider:
+            preferred = next(
+                (
+                    n
+                    for n in chain
+                    if n in self.providers
+                    and n != "mock"
+                    and not self.route_disabled(n)
+                    and self.provider_eligible(n, privacy_requirement=privacy_requirement)
+                    and any(refusal(n, m) is None for m in models_of(n))
+                ),
+                chain[0],
+            )
+        last: ModelResponse | None = None
+        attempted: list[str] = []
+        config_failure: tuple[str, str] | None = None
+        # RUNTIME-SETTINGS-002: every hop keeps its own reason. One (provider, code)
+        # pair reported "NOT_CONFIGURED / kimi" when Anthropic had run out of credit.
+        attempts: list[dict[str, Any]] = []
+        root: dict[str, Any] | None = None
+        config_codes = {e.value for e in CONFIGURATION_ERRORS}
+        switches: list[dict[str, Any]] = []
+        arrived: dict[str, Any] | None
+
+        def switch(name: str, frm: str, to: str | None, reason: str | None) -> None:
+            nonlocal arrived
+            arrived = None
+            if to is not None:
+                arrived = {"provider": name, "from": frm, "to": to, "reason": reason}
+                switches.append(arrived)
+
+        def finish(result: ModelResponse, *, ok: bool) -> ModelResponse:
+            meta = dict(result.metadata or {})
+            meta["preferred_provider"] = preferred
+            meta["attempted_providers"] = list(attempted)
+            meta["final_provider"] = result.provider
+            meta["attempts"] = [dict(a) for a in attempts]
+            if switches:
+                meta["model_switches"] = [dict(s) for s in switches]
+            degraded = config_failure is not None and (not ok or result.provider != config_failure[0])
+            if ok and result.provider == preferred:
+                degraded = False
+            meta["degraded"] = degraded
+            if degraded:
+                cause = root or {
+                    "provider": cast(tuple[str, str], config_failure)[0],
+                    "error_code": cast(tuple[str, str], config_failure)[1],
+                }
+                meta["failure_code"] = cause.get("error_code")
+                meta["failed_provider"] = cause.get("provider")
+            result.metadata = meta
+            return result
+
+        for name in chain:
+            p = self.providers.get(name)
+            if p is None:
+                continue
+            models = models_of(name)
+            model_name = models[0]
+            hop: dict[str, Any] = {"provider": name, "model": model_name}
+            if self.route_disabled(name):
+                attempts.append({**hop, "outcome": "SKIPPED_DISABLED"})
+                continue
+            # AUDIT-CORR-001-D F09: an unavailable provider gets no call.
+            # RUNTIME-002: the skip still marks the answer degraded.
+            if not self.provider_eligible(name, privacy_requirement=privacy_requirement):
+                attempts.append(
+                    {
+                        **hop,
+                        "outcome": "SKIPPED_UNAVAILABLE",
+                        "error_code": ProviderErrorCode.NOT_CONFIGURED.value,
+                    }
+                )
+                if config_failure is None:
+                    config_failure = (name, ProviderErrorCode.NOT_CONFIGURED.value)
+                if root is None and name == preferred:
+                    root = attempts[-1]
+                continue
+
+            arrived = None
+            for i, model_name in enumerate(models):
+                hop = {"provider": name, "model": model_name}
+                nxt = models[i + 1] if i + 1 < len(models) else None
+                code = refusal(name, model_name)
+                if code is not None:
+                    cooling = self.health.cooling(name, model_name)
+                    seen = cooling or self.health.key_mark(name) or self.health.get(name, model_name)
+                    attempts.append(
+                        {
+                            **hop,
+                            "outcome": "SKIPPED_COOLDOWN" if cooling else "SKIPPED_REFUSED",
+                            "error_code": code,
+                            "native_code": getattr(seen, "last_provider_error_code", None),
+                            "message": getattr(seen, "last_safe_error_message", None),
+                            "cooldown_until": cooling.to_dict(time.time())["cooldown_until"] if cooling else None,
+                        }
+                    )
+                    if root is None:
+                        root = attempts[-1]
+                    if code in config_codes and config_failure is None:
+                        config_failure = (name, code)
+                    said = None if cooling else getattr(seen, "last_safe_error_message", None)
+                    why = "is cooling down after" if cooling else "refused earlier with"
+                    last = ModelResponse(
+                        text="",
+                        provider=name,
+                        model=model_name,
+                        status="error",
+                        error=said or f"{name}:{model_name} {why} {code}",
+                        error_code=code,
+                        metadata={"cooldown": True} if cooling else {"refused": True},
+                    )
+                    if not allow_fallback:
+                        return finish(last, ok=False)
+                    switch(name, model_name, nxt, code)
+                    continue
+
+                remaining: float | None = None
+                if deadline_s is not None:
+                    remaining = deadline_s - (self.clock() - started_at)
+                    if remaining <= 0:
+                        attempts.append(
+                            {**hop, "outcome": "SKIPPED_DEADLINE", "error_code": ProviderErrorCode.TIMEOUT.value}
+                        )
+                        last = ModelResponse(
+                            text="",
+                            provider=name,
+                            model=model_name,
+                            status="error",
+                            error=f"no answer within the {deadline_s:.0f}s deadline",
+                            error_code=ProviderErrorCode.TIMEOUT.value,
+                            metadata={"deadline_exceeded": True, "deadline_s": deadline_s},
+                        )
+                        return finish(last, ok=False)
+
+                if name not in attempted:
+                    attempted.append(name)
+                if on_attempt is not None:
+                    try:
+                        on_attempt(
+                            {
+                                "phase": "start",
+                                "provider": name,
+                                "model": model_name,
+                                "preferred_provider": preferred,
+                                "attempted_providers": list(attempted),
+                                **({"model_switch": dict(arrived)} if arrived else {}),
+                            }
+                        )
+                    except Exception as exc:
+                        logging.getLogger("sai.models.routing").warning(
+                            "attempt listener failed (%s)", type(exc).__name__
+                        )
+                call_started = time.perf_counter()
+                cut_short = False
+                try:
+                    gen_kwargs: dict[str, Any] = {}
+                    if model:
+                        gen_kwargs["model"] = model
+                    elif len(models) > 1:
+                        gen_kwargs["model"] = model_name
+                    # LIB-LIBRARY-TIMEOUT-001: long library JSON jobs outlast the 60 s chat
+                    # timeout, so a free-tier model that passed「測試連線」does not die mid-extract.
+                    call_timeout = self.library_call_timeout_seconds(task_type)
+                    if remaining is not None:
+                        full = call_timeout if call_timeout is not None else getattr(p, "timeout", None)
+                        if full is None or remaining < float(full):
+                            call_timeout, cut_short = remaining, True
+                    if call_timeout is not None and _accepts_kwarg(getattr(p, "generate_request", None), "timeout"):
+                        gen_kwargs["timeout"] = call_timeout
+                    if hasattr(p, "generate_request"):
+                        result = p.generate_request(request, **gen_kwargs)
+                    else:
+                        result = p.generate(request.prompt, **gen_kwargs)
+                except Exception as exc:
+                    from sai.models.secrets import redact
+
+                    result = ModelResponse(
+                        text="",
+                        provider=name,
+                        model=model_name,
+                        status="error",
+                        error=redact(str(exc)),
+                        error_code=ProviderErrorCode.UNKNOWN.value,
+                    )
+
+                code = result.error_code
+                ok = result.status == "ok" and not result.error
+                rmeta = result.metadata or {}
+                self._log_call(
+                    name,
+                    model_name,
+                    result,
+                    ok,
+                    task_type,
+                    request,
+                    wall_ms=(time.perf_counter() - call_started) * 1000,
+                )
+                lost_calls = (request.metadata or {}).get("lost_calls")
+                if ok:
+                    self._record_success(name, model_name, result)
+                    if lost_calls is not None:
+                        lost_calls.answered(model_name)
+                    self.last_success = {
+                        "provider": name,
+                        "model": model_name,
+                        "latency_ms": result.latency_ms,
+                        "at": time.time(),
+                    }
+                    attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
+                else:
+                    # The naming call is far heavier than the batches after it: its passing failure must not cool
+                    # down the model they need.
+                    spared = code in PASSING_FAILURES and (
+                        task_type == "library_reorg_names"
+                        or lost_calls is not None
+                        and not lost_calls.cools(
+                            model_name,
+                            retry_after=code == ProviderErrorCode.RATE_LIMITED.value
+                            and rmeta.get("retry_after_s") is not None,
+                        )
+                    )
+                    if not spared and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
+                        self._record_failure(name, model_name, result)
+                    attempts.append(
+                        {
+                            **hop,
+                            "outcome": "FAILED",
+                            "error_code": code,
+                            "native_code": rmeta.get("native_code"),
+                            "http_status": rmeta.get("http_status"),
+                            "message": result.error,
+                            "latency_ms": result.latency_ms,
+                        }
+                    )
+                    if root is None:
+                        root = attempts[-1]
+                    if code in config_codes and config_failure is None:
+                        config_failure = (name, code)
+
+                if on_attempt is not None:
+                    try:
+                        on_attempt(
+                            {
+                                "phase": "end",
+                                "provider": name,
+                                "model": result.model,
+                                "ok": ok,
+                                "error_code": None if ok else code,
+                                "error": None if ok else result.error,
+                                "latency_ms": result.latency_ms,
+                                "preferred_provider": preferred,
+                                "attempted_providers": list(attempted),
+                            }
+                        )
+                    except Exception as exc:
+                        logging.getLogger("sai.models.routing").warning(
+                            "attempt listener failed (%s)", type(exc).__name__
+                        )
+
+                if ok:
+                    return finish(result, ok=True)
+                last = result
+                if not allow_fallback:
+                    return finish(result, ok=False)
+                if code and code in {e.value for e in NO_FALLBACK_ERRORS}:
+                    return finish(result, ok=False)
+                if len(models) > 1 and code == ProviderErrorCode.INVALID_REQUEST.value:
+                    return finish(result, ok=False)
+                if code in _SKIP_PROVIDER:
+                    break
+                switch(name, model_name, nxt, code)
+
+        if last is not None:
+            return finish(last, ok=False)
+        return self._no_eligible_provider(privacy_requirement, allow)
+
+    def _log_call(
+        self,
+        name: str,
+        model_name: str,
+        result: ModelResponse,
+        ok: bool,
+        task_type: str,
+        request: ModelRequest,
+        *,
+        wall_ms: float | None = None,
+    ) -> None:
+        try:
+            cap = getattr(request, "capability", None)
+            self.calls.record(
+                provider=name,
+                model=result.model or model_name,
+                ok=ok,
+                error_code=result.error_code,
+                latency_ms=result.latency_ms if result.latency_ms is not None else wall_ms,
+                usage=result.usage,
+                mock=bool(getattr(result, "mock", False)),
+                task_type=task_type,
+                capability=getattr(cap, "value", cap),
+            )
+        except Exception:
+            logging.getLogger("sai.models.routing").warning("model call log: could not record a call", exc_info=True)
+
+    def _record_success(self, name: str, model_name: str, result: ModelResponse) -> None:
+        self.health.record_success(name, model_name, result.latency_ms)
+        if not result.mock:
+            self.usage.record(name, model_name, result.usage)
+
+    def _record_failure(self, name: str, model_name: str, result: ModelResponse) -> None:
+        meta = result.metadata or {}
+        self.health.record_failure(
+            name,
+            model_name,
+            code=result.error_code,
+            native_code=meta.get("native_code"),
+            message=result.error,
+            latency_ms=result.latency_ms,
+            retry_after_s=meta.get("retry_after_s"),
+            http_status=meta.get("http_status"),
+        )
+
+    def vision_models(self, provider: str) -> list[str]:
+        """Models of `provider` verified to read images (config vision_models,
+        RUNTIME-CHAT-003C). Declared per model, never inferred from the brand."""
+        return list(((self.config.get("providers") or {}).get(provider) or {}).get("vision_models") or [])
+
+    def can_see(self, provider: str, model: str | None) -> bool:
+        p = self.providers.get(provider)
+        return bool(p is not None and getattr(p, "supports_images", False) and model in self.vision_models(provider))
+
+    def vision_routes(self) -> list[dict[str, Any]]:
+        """One route per provider with an image model (its first vision_models
+        entry), in Settings order, with whether it may be used now and the host
+        the image goes to. Fallbacks only when the config allows them: a
+        fallback sends the person's image to a second company."""
+        from urllib.parse import urlsplit
+
+        cfg = self.config.get("vision") or {}
+        if not cfg.get("enabled", False):
+            return []
+        names = self._owner_sorted([n for n in self.providers if self.vision_models(n)])
+        if not cfg.get("allow_fallback", False):
+            names = names[:1]
+        out: list[dict[str, Any]] = []
+        for name in names:
+            model = str(self.vision_models(name)[0] or "")
+            p = self.providers[name]
+            reason: str | None = None
+            if hasattr(p, "configured") and not p.configured():
+                reason = ProviderErrorCode.NOT_CONFIGURED.value
+            elif not self.can_see(name, model):
+                reason = ProviderErrorCode.VISION_UNSUPPORTED.value
+            elif self.route_disabled(name):
+                reason = "DISABLED"
+            elif self.health.cooling(name, model):
+                reason = "COOLING_DOWN"
+            host = urlsplit(str(getattr(p, "base_url", "") or "")).hostname
+            out.append(
+                {"provider": name, "model": model, "egress_host": host, "eligible": reason is None, "reason": reason}
+            )
+        return out
+
+    def generate_vision(self, request: ModelRequest, *, provider: str, model: str) -> ModelResponse:
+        """One call to one declared vision route, no fallback here; the caller
+        walks the routes and records every attempt it makes."""
+        if not request.images or not self.can_see(provider, model):
+            return ModelResponse(
+                text="",
+                provider=provider,
+                model=model,
+                status="error",
+                error="route is not declared vision-capable",
+                error_code=ProviderErrorCode.VISION_UNSUPPORTED.value,
+            )
+        try:
+            result: ModelResponse = self.providers[provider].generate_request(request, model=model)
+        except Exception as exc:
+            from sai.models.secrets import redact
+
+            result = ModelResponse(
+                text="",
+                provider=provider,
+                model=model,
+                status="error",
+                error=redact(str(exc)),
+                error_code=ProviderErrorCode.UNKNOWN.value,
+            )
+        if result.status == "ok" and not result.error:
+            self._record_success(provider, model, result)
+        else:
+            self._record_failure(provider, model, result)
+        return result
