@@ -28,12 +28,12 @@ function files(dir: string): string[] {
 const actual = Object.fromEntries(
   files(SRC)
     .map((p) => relative(SRC, p).replace(/\\/g, '/'))
-    .filter((f) => f !== 'lib/runtimeApi.ts' && !/\.(test|spec)\.[jt]sx?$/.test(f) && !f.startsWith('test/'))
+    .filter((f) => f !== 'lib/runtimeApi.ts' && !f.startsWith('lib/runtimeApi/') && !/\.(test|spec)\.[jt]sx?$/.test(f) && !f.startsWith('test/'))
     .map((f) => [f, networkCalls(readFileSync(join(SRC, f), 'utf8'))] as const)
     .filter(([, n]) => n > 0),
 )
 
-describe('screens reach the runtime only through lib/runtimeApi.ts', () => {
+describe('screens reach the runtime only through lib/runtimeApi', () => {
   it('counts direct network calls and skips comments', () => {
     expect(networkCalls("fetch('/v1/chat')\nwindow.fetch(u)\nnew EventSource(u)\nnew WebSocket(u)")).toBe(4)
     expect(networkCalls('const x = new XMLHttpRequest()\nnavigator.sendBeacon(u, b)')).toBe(2)
@@ -56,7 +56,7 @@ describe('screens reach the runtime only through lib/runtimeApi.ts', () => {
       .filter((r) => r.now !== r.allowed)
     expect(
       wrong,
-      'now > allowed: call the runtime through a function in ui/src/lib/runtimeApi.ts. '
+      'now > allowed: call the runtime through a function in ui/src/lib/runtimeApi/<feature>.ts. '
         + 'now < allowed: lower the entry in ui/src/lib/runtime-api.allowlist.json (remove it at 0).',
     ).toEqual([])
   })

@@ -403,7 +403,7 @@ def test_ui_has_a_one_shot_research_switch_cancel_and_history() -> None:
     root = Path(__file__).resolve().parents[1] / "ui" / "src"
     home = "".join(p.read_text(encoding="utf-8") for p in (root / "features" / "home").rglob("*.tsx"))
     home += "".join((root / "locales" / loc / "home.json").read_text(encoding="utf-8") for loc in ("zh-TW", "en"))
-    api = (root / "lib" / "runtimeApi.ts").read_text(encoding="utf-8")
+    api = "".join((root / "lib" / "runtimeApi" / f).read_text(encoding="utf-8") for f in ("chat.ts", "research.ts"))
     assert "research_mode" in api and "/v1/research/cancel" in api and "/v1/research?" in api
     for needle in ("研究模式", "Research mode", "取消研究", "Cancel research", "研究紀錄", "Research history",
                    "aria-pressed", "來源尚未核驗"):

@@ -160,7 +160,7 @@ def test_propose_http_is_explicit_scoped_and_guarded(monkeypatch, tmp_path: Path
 def test_ui_saves_only_on_an_explicit_click() -> None:
     ui = Path(__file__).resolve().parents[1] / "ui" / "src"
     src = (ui / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
-    api = (ui / "lib" / "runtimeApi.ts").read_text("utf-8")
+    api = (ui / "lib" / "runtimeApi" / "research.ts").read_text("utf-8")
     assert "runtimeResearchClaimPropose" in src and "onClick={save}" in src
     assert src.count("runtimeResearchClaimPropose(") == 1
     fn = api[api.index("export async function runtimeResearchClaimPropose"):]

@@ -1,0 +1,376 @@
+import { noteRuntimeReachable } from '../runtimeConnection'
+import { type LibraryGrown, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, parseLibraryTree, withPlace } from '../../features/sai-home/knowledge/library/model'
+import { fetchJson, getRuntimeApiBase, httpError } from './http'
+
+export interface RetrievalGrant {
+  id: string
+  expires_at: string
+  max_tokens: number
+  used_calls: number
+  used_tokens_est: number
+}
+
+/** How far Sai's own retrieval server on this computer is from answering. `log` is the file that says why it failed. */
+export interface RetrievalSetup {
+  state: 'absent' | 'installing' | 'downloading' | 'starting' | 'failed' | 'ready'
+  step?: 'check' | 'environment' | 'torch' | 'packages'
+  reason?: string
+  log?: string
+}
+
+/** What a semantic-retrieval grant would allow, and the state of the one the person gave (GET /v1/library/retrieval). */
+export interface LibraryRetrieval {
+  purpose: string
+  provider: string
+  models: string[]
+  egress_host: string
+  scope: { passages: number; chars: number }
+  index: { rows: number; pending: number }
+  grant: RetrievalGrant | null
+  /** quota_exhausted, missing_key, timeout, unreachable or host_unreachable while hybrid retrieval is down. Null on a working hybrid grant. */
+  fallback?: string | null
+  /** Names what an install on this computer downloads; the consent sends it back. Null for a server on another host. */
+  download?: string | null
+  /** Null with no grant and for a server on another host. */
+  setup?: RetrievalSetup | null
+  /** Why turns stay lexical although a grant was given (expired, spent, the service changed, or it needs a download that the consent did not name); null otherwise. */
+  problem: string | null
+}
+
+export async function runtimeLibraryRetrieval(): Promise<LibraryRetrieval> {
+  return parseLibraryRetrieval(await fetchJson<unknown>('/v1/library/retrieval'))
+}
+
+/** Throws on a shape the consent card cannot show, so the card says it could not read instead of crashing. */
+export function parseLibraryRetrieval(body: unknown): LibraryRetrieval {
+  const rec = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {})
+  const str = (v: unknown) => typeof v === 'string'
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+  const b = rec(body), scope = rec(b.scope), index = rec(b.index), g = rec(b.grant)
+  const ok = str(b.purpose) && str(b.provider) && str(b.egress_host)
+    && Array.isArray(b.models) && b.models.length >= 2 && b.models.every(str)
+    && num(scope.passages) && num(scope.chars) && num(index.rows) && num(index.pending)
+    && (b.problem === null || str(b.problem))
+    && (!('fallback' in b) || b.fallback === null || str(b.fallback))
+    && (b.grant === null || (str(g.id) && str(g.expires_at) && num(g.max_tokens) && num(g.used_tokens_est)))
+  if (!ok) throw new Error('library retrieval: unexpected shape')
+  return b as unknown as LibraryRetrieval
+}
+
+/** The consent is exactly what the preview showed; a 409 consent_mismatch means the service changed since. */
+export async function runtimeLibraryRetrievalGrant(preview: LibraryRetrieval): Promise<RetrievalGrant> {
+  const { purpose, provider, models, egress_host, download } = preview
+  const body = await fetchJson<{ grant: RetrievalGrant }>('/v1/library/grants', {
+    method: 'POST', body: JSON.stringify({ consent: { purpose, provider, models, egress_host, download } }),
+  })
+  return body.grant
+}
+
+export async function runtimeLibraryRetrievalRetry(): Promise<void> {
+  await fetchJson('/v1/library/retrieval/retry', { method: 'POST', body: '{}' })
+}
+
+export async function runtimeLibraryGrantRevoke(id: string): Promise<void> {
+  await fetchJson(`/v1/library/grants/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' })
+}
+
+/** This Workspace's Library: region groups, then 未歸屬. */
+export async function runtimeLibrary(): Promise<LibraryTree> {
+  return parseLibraryTree(await fetchJson<unknown>('/v1/library'))
+}
+
+/** LIB-IDEAL-005: how Library search resolved the query (direct / token / rewrite). */
+export interface LibrarySearchMeta {
+  q: string
+  terms: string[]
+  fallback: string
+  rewritten: boolean
+}
+
+export async function runtimeLibrarySources(
+  query: { q?: string; active?: boolean | 'shelf' } = {},
+): Promise<{ sources: LibrarySource[]; search: LibrarySearchMeta | null }> {
+  const params = new URLSearchParams()
+  if (query.q) params.set('q', query.q)
+  if (query.active === true) params.set('active', '1')
+  if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
+  const qs = params.toString()
+  const body = await fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(
+    `/v1/library/sources${qs ? `?${qs}` : ''}`,
+  )
+  return { sources: body.sources.map(withPlace), search: body.search ?? null }
+}
+
+export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
+  const body = await fetchJson<{ source: LibraryPage }>(`/v1/library/sources/${encodeURIComponent(id)}`)
+  return withPlace(body.source)
+}
+
+export interface RefinePreview {
+  ok: boolean
+  error?: string | null
+  purpose: string
+  provider: string | null
+  model: string | null
+  chain: string[]
+  source_id: string
+  title?: string
+  content_hash?: string
+  windows: number
+  chars: number
+  calls: number
+  scope: string
+  sources: { id: string; content_hash: string | null }[]
+  /** skipped: the source already has clear structure, so no draft and no call unless the person overrides. */
+  mode?: 'rebuild' | 'skipped'
+  override?: boolean
+  override_calls?: number
+  rule?: { headings: number; tables: number; chars: number; sections_per_1k: number }
+  outline?: RefineOutlineItem[]
+}
+
+export interface RefineOutlineItem {
+  text: string
+  segment_id: string
+  page?: number | null
+}
+
+export interface RefinedParagraph {
+  text: string
+  citations: number[]
+  label: 'ok' | 'INSUFFICIENT'
+  reason?: string | null
+}
+
+export type RefinedBlock =
+  | ({ kind: 'paragraph' } & RefinedParagraph)
+  | { kind: 'list'; ordered: boolean; items: RefinedParagraph[] }
+  | { kind: 'table'; header_rows: number; rows: (Omit<RefinedParagraph, 'text'> & { cells: string[] })[] }
+
+export interface RefinedSection {
+  heading: string | null
+  heading_from?: 'source' | 'editor' | null
+  under?: string
+  label?: 'INSUFFICIENT'
+  reason?: string | null
+  blocks: RefinedBlock[]
+}
+
+export interface RefinedDocument {
+  /** The concepts grown from its source. */
+  concepts?: LibraryGrown[]
+  v: number
+  id: string
+  sources: { id: string; content_hash: string | null }[]
+  source_id?: string
+  content_hash?: string
+  pipeline: string
+  provider: string | null
+  model: string | null
+  chain?: string[]
+  at?: string
+  status: string
+  ok?: boolean
+  error?: string | null
+  partial?: boolean
+  /** skipped: no model call (clear structure); the reply carries rule, outline and the id of the 不需提煉 draft kept for it. */
+  /** as_is: 「不需提煉」, the source as it is, no model call. */
+  mode?: 'rebuild' | 'skipped' | 'as_is'
+  refined_id?: string | null
+  rule?: RefinePreview['rule']
+  outline?: RefineOutlineItem[]
+  /** place: the source heading and label a key point stands under (refine/6). */
+  key_points?: (RefinedParagraph & { place?: string[] })[]
+  /** refine/2 and later: sections. refine/1 rows (stale) keep paragraphs. */
+  body?: { sections?: RefinedSection[]; paragraphs?: RefinedParagraph[] }
+  editor_notes?: { status: string }
+  references: { n: number; source_id: string; segment_id: string; text: string; page?: number | null; heading?: string | null }[]
+  omitted: { segment_id: string; text: string; page?: number | null; heading?: string | null }[]
+  stale?: boolean
+  stale_reason?: string | null
+  counts?: Record<string, number>
+}
+
+export async function runtimeLibraryRefineGet(id: string): Promise<{ preview: RefinePreview; result: RefinedDocument | null }> {
+  const body = await fetchJson<{ preview: RefinePreview; result: RefinedDocument | null }>(
+    `/v1/library/sources/${encodeURIComponent(id)}/refine`,
+  )
+  return { preview: body.preview, result: body.result ?? null }
+}
+
+/** `override`: 「仍要提煉」 on a source the gate skipped; the consent then names the full call count. */
+export async function runtimeLibraryRefine(id: string, preview: RefinePreview, override = false): Promise<RefinedDocument> {
+  const consent = {
+    purpose: preview.purpose,
+    provider: preview.provider,
+    model: preview.model,
+    chain: preview.chain,
+    scope: preview.scope,
+    windows: preview.windows,
+    calls: override ? preview.override_calls ?? preview.calls : preview.calls,
+    sources: preview.sources,
+    ...(override ? { override: true } : {}),
+  }
+  return fetchJson<RefinedDocument>(`/v1/library/sources/${encodeURIComponent(id)}/refine`, {
+    method: 'POST',
+    body: JSON.stringify({ consent }),
+  })
+}
+
+export async function runtimeLibraryRefined(id: string): Promise<RefinedDocument> {
+  const body = await fetchJson<{ refined: RefinedDocument }>(`/v1/library/refined/${encodeURIComponent(id)}`)
+  return body.refined
+}
+
+export interface KeepAsIsResult {
+  marked: number
+  /** Per source: the as-is 提煉稿 id, or why it was not marked (has_refined, no_text, not_found). */
+  sources: Record<string, { ok: boolean; id: string | null; error: string | null }>
+}
+
+/** 「不需提煉」: each source becomes its own 提煉稿 as is. No model call, so no consent. */
+export async function runtimeLibraryKeepAsIs(sourceIds: string[]): Promise<KeepAsIsResult> {
+  return fetchJson<KeepAsIsResult>('/v1/library/refined/as-is', {
+    method: 'POST',
+    body: JSON.stringify({ source_ids: sourceIds }),
+  })
+}
+
+/** Hides one 提煉稿 (also the undo of 「不需提煉」). Returns the draft the source shows now, if any. */
+export async function runtimeLibraryRefinedDelete(id: string): Promise<{ refined: RefinedDocument | null }> {
+  const body = await fetchJson<{ refined: RefinedDocument | null }>(`/v1/library/refined/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  return { refined: body.refined ?? null }
+}
+
+/** The stored upload of one library source. `inline` is false for types that must download (HTML and others). */
+export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBase()): Promise<{ blob: Blob; name: string; inline: boolean }> {
+  const res = await fetch(`${base}/v1/library/sources/${encodeURIComponent(id)}/original`)
+  noteRuntimeReachable()
+  if (!res.ok) throw await httpError(res)
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  let name = 'original'
+  try { if (encoded) name = decodeURIComponent(encoded) } catch { /* keep the fallback name */ }
+  return { blob: await res.blob(), name, inline: disposition.toLowerCase().startsWith('inline') }
+}
+
+/** Owner 2026-10-28: the Owner's own display name for a source. The original title stays. */
+export async function runtimeLibraryRename(id: string, title: string): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/title`, { method: 'POST', body: JSON.stringify({ title }) })
+}
+
+/** What deleting a source affects (GET), or the delete itself once the Owner confirms (POST). */
+export interface LibraryDeleteImpact {
+  source_id: string
+  already_deleted: boolean
+  title?: string
+  ids?: string[]
+  refined?: number
+  claims?: number
+  concepts?: number
+  deleted?: string[]
+}
+
+export async function runtimeLibraryDelete(id: string, confirm = false): Promise<LibraryDeleteImpact> {
+  return fetchJson<LibraryDeleteImpact>(`/v1/library/sources/${encodeURIComponent(id)}/delete`,
+    confirm ? { method: 'POST', body: JSON.stringify({ confirm: true }) } : undefined)
+}
+
+export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {
+  const body = await fetchJson<{ alias: { id: string; alias: string; source_id: string } }>(
+    `/v1/library/sources/${encodeURIComponent(id)}/aliases`,
+    { method: 'POST', body: JSON.stringify({ alias }) },
+  )
+  return body.alias
+}
+
+/** LIBRARY-REORG-001. `consent` is the Owner's press of the button that says what is sent. */
+/** What one organize call would send, and to which provider (ADR-081). Sends nothing. */
+export interface ReorgPreview {
+  ok: boolean
+  error?: string | null
+  purpose: string
+  /** The engine in use now: the one the next chat turn would use. */
+  provider: string | null
+  model?: string | null
+  /** ADR-087: the consent covers this provider, any model in this chain. */
+  chain?: string[]
+  source_ids: string[]
+  count: number
+  head_chars: number
+  scope: string
+  /** One run is cut into batches of batch_size sources; each batch is one model call plus up to retries_per_batch. */
+  batch_size: number
+  batches: number
+  retries_per_batch: number
+  /** 1 when the run starts with one call that names its new regions, else 0. */
+  naming_calls?: number
+  /** The most model calls this run may make: naming_calls + batches x (1 + retries_per_batch). The grant is made for exactly this. */
+  max_calls: number
+  /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
+  excluded_ids?: string[]
+}
+
+export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
+  return fetchJson<ReorgPreview>('/v1/library/reorganize/preview')
+}
+
+/** The next organise run includes this rejected source again. */
+export async function runtimeLibraryAskAgain(sourceId: string): Promise<void> {
+  await fetchJson('/v1/library/reorganize/ask-again', { method: 'POST', body: JSON.stringify({ source_id: sourceId }) })
+}
+
+/** ADR-087: the consent names the purpose, the provider, its model chain and the exact source set. */
+function libraryConsent(preview: ReorgPreview) {
+  const engine = preview.chain ? { chain: preview.chain } : { model: preview.model ?? null }
+  return { purpose: preview.purpose, provider: preview.provider, ...engine, scope: preview.scope }
+}
+
+/** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw: exactly the calls it named. */
+export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
+  const consent = libraryConsent(preview)
+  const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
+    method: 'POST', body: JSON.stringify({ consent, max_calls: preview.max_calls, ttl_hours: 24 }),
+  })
+  return body.grant
+}
+
+export async function runtimeLibraryJobStart(grantId: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>('/v1/library/jobs', { method: 'POST', body: JSON.stringify({ grant_id: grantId }) })
+  return body.job
+}
+
+export async function runtimeLibraryJob(id: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}`)
+  return body.job
+}
+
+export async function runtimeLibraryJobs(): Promise<LibraryJob[]> {
+  const body = await fetchJson<{ jobs: LibraryJob[] }>('/v1/library/jobs')
+  return body.jobs
+}
+
+export async function runtimeLibraryJobCancel(id: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' })
+  return body.job
+}
+
+export async function runtimeLibraryProposals(): Promise<LibraryProposal[]> {
+  const body = await fetchJson<{ proposals: LibraryProposal[] }>('/v1/library/proposals')
+  return body.proposals
+}
+
+/** Accept or skip one proposal. A 409 means it went stale (the shelf changed) and nothing was applied. */
+export async function runtimeLibraryDecide(id: string, decision: 'accept' | 'reject'): Promise<void> {
+  await fetchJson(`/v1/library/proposals/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: '{}' })
+}
+
+/** over_cap: proposal id -> region_full; those stay pending. */
+export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProposal[]; stale: string[]; over_cap?: Record<string, string> }> {
+  return fetchJson('/v1/library/proposals/accept-all', { method: 'POST', body: '{}' })
+}
+
+/** Moves a source to an existing region: one Owner placement. 404 region_not_found when the region is gone. */
+export async function runtimeLibraryMoveRegion(id: string, regionId: string): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/region`, { method: 'POST', body: JSON.stringify({ region_id: regionId }) })
+}

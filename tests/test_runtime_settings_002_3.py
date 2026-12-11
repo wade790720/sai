@@ -32,7 +32,7 @@ def test_chat_copy_aligned():
 
 
 def test_fetch_json_updates_connection_on_network_failure():
-    api = _read(LIB / "runtimeApi.ts")
+    api = _read(LIB / "runtimeApi" / "http.ts")
     assert "noteRuntimeReachable" in api
     assert "noteRuntimeUnreachable" in api
     assert "noteRuntimeReachable()" in api

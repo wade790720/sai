@@ -8,6 +8,5 @@
   "big_file tests/test_living_002c.py": 1423,
   "big_file tests/test_sai_435_retrieval_service.py": 1071,
   "big_file ui/src/features/v84/library/LibraryScreens.test.tsx": 1346,
-  "big_file ui/src/features/v84/replica/engine.js": 1115,
-  "big_file ui/src/lib/runtimeApi.ts": 2324
+  "big_file ui/src/features/v84/replica/engine.js": 1115
 }

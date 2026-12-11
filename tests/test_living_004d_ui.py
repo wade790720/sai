@@ -53,7 +53,7 @@ def test_evidence_view_is_keyboard_and_screen_reader_friendly() -> None:
 
 def test_preview_never_writes_through_governance_routes_and_keeps_wording_out_of_urls() -> None:
     src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
-    api = (UI / "lib" / "runtimeApi.ts").read_text("utf-8")
+    api = (UI / "lib" / "runtimeApi" / "research.ts").read_text("utf-8")
     assert "runtimeResearchClaimPreview" in src
     assert "p.edited && " in src and "research.proposal.originalEvidence" in src
     for forbidden in ("/confirm", "/revise", "growth/candidates", "runtimeConfirm", "method: 'PUT'"):
