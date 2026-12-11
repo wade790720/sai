@@ -319,7 +319,11 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
   return out
 }
 
-export type ImportOutcome = 'added' | 'duplicate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'read_failed' | 'too_large' | 'unsupported'
+/** A page render that failed or ran out of time; reading the scan again renders it again. */
+const RETRY_RENDER: ReadonlySet<string> = new Set(['pdf_render_timeout', 'pdf_render_failed'])
+
+export type ImportOutcome = 'added' | 'duplicate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
+  | 'scanned' | 'scan_no_text' | 'scan_over_cap' | 'read_failed' | 'renderer_missing' | 'too_large' | 'unsupported'
   | 'unreadable' | 'offline' | 'failed'
 
 /**
@@ -327,7 +331,10 @@ export type ImportOutcome = 'added' | 'duplicate' | 'figure' | 'personal' | 'ima
  * file. Same bytes as an earlier import is a hidden copy, so it is shown as already in the library.
  * An image a page uses is saved with that page. One confirmed as a personal reference is 'personal'. Any other
  * image is an original once a vision route read its text; until then it is 'image', and one with no text is
- * 'image_no_text'. A failed reading is 'read_failed' with its code, and can be read again.
+ * 'image_no_text'. A PDF with no text layer is 'scanned' until its pages are read the same way, and 'scan_no_text'
+ * when no page had text. More text than one reading returns is 'image_over_cap' or 'scan_over_cap'. A failed reading,
+ * or a page render that failed or timed out, is 'read_failed' with its code and can be read again. No text, too much
+ * text and a missing page renderer are final.
  */
 export function importOutcomes(
   items: readonly Pick<
@@ -344,8 +351,12 @@ export function importOutcomes(
     if (i.status === 'FIGURE') return 'figure'
     if (i.personal_context_id) return 'personal'
     if (i.status === 'IMAGE' || i.reason === 'image_not_knowledge') return 'image'
-    if (i.reason === 'image_no_text') return 'image_no_text'
-    if (i.reason?.startsWith('vision_')) return 'read_failed'
+    const pdf = i.path.toLowerCase().endsWith('.pdf')
+    if (i.reason === 'image_no_text') return pdf ? 'scan_no_text' : 'image_no_text'
+    if (i.reason === 'vision_output_truncated') return pdf ? 'scan_over_cap' : 'image_over_cap'
+    if (i.reason === 'pdf_no_text_layer') return 'scanned'
+    if (i.reason === 'pdf_renderer_unavailable') return 'renderer_missing'
+    if (i.reason?.startsWith('vision_') || RETRY_RENDER.has(i.reason ?? '')) return 'read_failed'
     if (i.reason === 'file_too_large') return 'too_large'
     return i.status === 'UNREADABLE' ? 'unreadable' : 'unsupported'
   }

@@ -440,7 +440,7 @@ nodes:
       - INTAKE-ONEFLOW-001
     horizon: v1.1
     items:
-      - {text: "掃描版 PDF 的 OCR", state: todo, ticket: SAI-589}
+      - {text: "掃描版 PDF 的 OCR", state: done, ticket: SAI-589}
       - {text: "檔案庫讀圖片：文字辨識成可引用的來源", state: done, ticket: SAI-588}
   - id: semantic-extraction
     title: 語意抽取（K-003B）

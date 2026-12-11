@@ -10,6 +10,27 @@ import { expect, launchBrowser, openPage } from './_page.mjs'
 const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。' // ui/e2e/fakeModel.mjs
 const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280' // ui/e2e/fakeModel.mjs
 const PNG_8PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFUlEQVR4nGP8//8/AzbAhFV00EoAAFbUAw037MyjAAAAAElFTkSuQmCC', 'base64')
+
+/** A PDF of `pages` pages that are each one grey 8×8 image and no text, the shape of a scan. `tag` makes the bytes new. */
+function scannedPdf(tag, pages) {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null]
+  const kids = []
+  for (let i = 0; i < pages; i++) {
+    const n = objs.length + 1
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>`)
+    objs.push(`<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 64 >>\nstream\n${String.fromCharCode(200 - i * 30).repeat(64)}\nendstream`)
+    const draw = 'q 200 0 0 200 0 0 cm /Im0 Do Q'
+    objs.push(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`)
+    kids.push(`${n} 0 R`)
+  }
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`
+  let out = `%PDF-1.4\n% ${tag}\n`
+  const at = objs.map((body, i) => { const o = Buffer.byteLength(out, 'latin1'); out += `${i + 1} 0 obj\n${body}\nendobj\n`; return o })
+  const xref = Buffer.byteLength(out, 'latin1')
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(out, 'latin1')
+}
 // Only for framing the screenshot: a row that re-renders mid-scroll is not a failure.
 const scrollTo = (locator) => locator.scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => {})
 const libraryCount = async (api) => ((await api('/v1/library')).body?.groups ?? []).reduce((n, g) => n + (g.count ?? 0), 0)
@@ -200,6 +221,33 @@ const JOURNEYS = {
     const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
     meta({ file: `${name}.png`, thread_id: mine?.id ?? null })
     if (!text.includes(MOCK_IMAGE_TEXT)) throw new Error('the stored answer does not quote the image text')
+  },
+
+  async 'library-scan'({ page, side, goto, proof, meta }) {
+    const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
+    await goto()
+    await side.getByRole('button', { name: '檔案庫' }).click()
+    const name = `verify-scan-${Date.now()}`
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
+    await (await chooser).setFiles({ name: `${name}.pdf`, mimeType: 'application/pdf', buffer: scannedPdf(name, 3) })
+    const report = page.getByTestId('v85-lib-import-report')
+    const ask = report.getByRole('group', { name: '讀取圖片文字' })
+    await expect(report.getByText('掃描檔還沒讀。在下面勾選服務，逐頁讀出文字，就會放進檔案庫。')).toBeVisible({ timeout: 30_000 })
+    await proof('consent')
+    await ask.getByRole('checkbox', { name: LOCAL }).check()
+    await ask.getByRole('button', { name: '讀取圖片文字' }).click()
+    await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 120_000 })
+    await proof('read', { themes: true })
+    await report.getByRole('button', { name: '打開', exact: true }).click()
+    const pages = page.getByTestId('v85-source-ocr-page')
+    await expect(pages).toHaveCount(3, { timeout: 30_000 })
+    for (const n of [1, 2, 3]) {
+      await expect(pages.nth(n - 1).getByRole('heading', { name: `第 ${n} 頁` })).toBeVisible()
+      await expect(pages.nth(n - 1).getByText(MOCK_IMAGE_TEXT)).toBeVisible()
+    }
+    await proof('source', { themes: true })
+    meta({ file: `${name}.pdf`, pages: 3 })
   },
 
   async 'library-refine'({ page, side, goto, proof }) {

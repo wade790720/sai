@@ -10,7 +10,7 @@ import { importOutcomes, routeKey, type ImportOutcome } from './model'
 
 const OK: ReadonlySet<ImportOutcome> = new Set(['added', 'duplicate', 'figure', 'personal'])
 /** Files the 讀取圖片文字 panel can still read: not read yet, or a reading that failed. */
-const UNREAD: ReadonlySet<ImportOutcome> = new Set(['image', 'read_failed'])
+const UNREAD: ReadonlySet<ImportOutcome> = new Set(['image', 'scanned', 'read_failed'])
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files')
 
@@ -147,7 +147,7 @@ export function ImportReport() {
         {rows.length > 0 && (
           <ul data-testid="v85-lib-import-rows">
             {rows.map((r) => (
-              <li key={r.path + r.outcome} data-outcome={r.outcome} className={OK.has(r.outcome) || (r.outcome === 'image' && routes.length) ? '' : 'lerr'}>
+              <li key={r.path + r.outcome} data-outcome={r.outcome} className={OK.has(r.outcome) || waiting(r.outcome) ? '' : 'lerr'}>
                 <b>{r.path}</b> {t(`library.import.outcome.${waiting(r.outcome) ? `${r.outcome}Unread` : r.outcome}`, { code: r.code })}
                 {r.sourceId && <> <Link data-go={`src:${routeKey(r.sourceId)}`}>{t('library.import.open')}</Link></>}
               </li>

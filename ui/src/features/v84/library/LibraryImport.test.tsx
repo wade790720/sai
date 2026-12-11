@@ -24,6 +24,7 @@ afterEach(() => {
 
 type Item = Collection['items'][number]
 const LABEL: Item = { path: 'label.png', folder: '', kind: 'png', status: 'UNSUPPORTED', reason: 'image_not_knowledge' }
+const SCAN: Item = { path: 'scan.pdf', folder: '', kind: 'pdf', status: 'UNREADABLE', reason: 'pdf_no_text_layer' }
 
 function draw(routes: Collection['vision_routes'], items: Item[] = [LABEL]) {
   const readImages = vi.fn()
@@ -76,10 +77,43 @@ describe('reading the text of imported images', () => {
     redraw('inventory', [LABEL])
     redraw('ready', [{ ...LABEL, status: 'UNREADABLE', reason: 'vision_timeout' }])
     expect(el.querySelector('li[data-outcome="read_failed"]')?.textContent)
-      .toBe('label.png 圖片沒有讀完（vision_timeout）。在下面按「讀取圖片文字」再讀一次。')
+      .toBe('label.png 沒有讀完（vision_timeout）。在下面按「讀取圖片文字」再讀一次。')
     expect(box().checked).toBe(true)
     act(() => read().click())
     expect(readImages).toHaveBeenCalledTimes(2)
     expect(readImages).toHaveBeenLastCalledWith([qwen])
+  })
+
+  it('offers the same reading for a scanned PDF, counted with the images', () => {
+    const { el } = draw([qwen], [LABEL, SCAN])
+    expect(el.querySelector('li[data-outcome="scanned"]')?.textContent)
+      .toBe('scan.pdf 掃描檔還沒讀。在下面勾選服務，逐頁讀出文字，就會放進檔案庫。')
+    expect(el.querySelector('[data-testid="v85-lib-import-images"] p')?.textContent).toMatch(/^這批有 2 個圖片或掃描檔還沒讀。/)
+    act(() => root!.unmount())
+    root = null
+    expect(draw([], [SCAN]).el.querySelector('li[data-outcome="scanned"]')?.textContent)
+      .toBe('scan.pdf 掃描檔沒有文字層，目前沒有能讀圖片文字的模型服務，所以沒有放進檔案庫。')
+  })
+
+  it('a scan that failed can be read again; a text PDF that timed out, or a scan with no text, too much text or no renderer, says why it stays out', () => {
+    const { el } = draw([qwen], [
+      { ...SCAN, path: 'slow.pdf', reason: 'vision_timeout' },
+      { ...SCAN, path: 'render.pdf', reason: 'pdf_render_timeout' },
+      { ...SCAN, path: 'text.pdf', reason: 'pdf_timeout' },
+      { ...SCAN, path: 'blank.pdf', reason: 'image_no_text' },
+      { ...SCAN, path: 'dense.pdf', reason: 'vision_output_truncated' },
+      { ...SCAN, path: 'dense.png', reason: 'vision_output_truncated' },
+      { ...SCAN, path: 'norender.pdf', reason: 'pdf_renderer_unavailable' },
+    ])
+    expect([...el.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'slow.pdf 沒有讀完（vision_timeout）。在下面按「讀取圖片文字」再讀一次。',
+      'render.pdf 沒有讀完（pdf_render_timeout）。在下面按「讀取圖片文字」再讀一次。',
+      'text.pdf 讀不出文字。請確認檔案沒有損壞，或另存成 PDF 或純文字檔再匯入。',
+      'blank.pdf 掃描檔的每一頁都讀不到文字，所以沒有放進檔案庫。',
+      'dense.pdf 這一頁字太多，超過讀取上限。這份掃描檔沒有放進檔案庫，再讀一次也一樣。',
+      'dense.png 這張圖片字太多，超過讀取上限。它沒有放進檔案庫，再讀一次也一樣。',
+      'norender.pdf 掃描檔沒有放進檔案庫：這台電腦沒有安裝 PDF 轉頁元件 pypdfium2，所以讀不了。安裝後再匯入一次。',
+    ])
+    expect(el.querySelector('[data-testid="v85-lib-import-images"] p')?.textContent).toMatch(/^這批有 2 個圖片或掃描檔還沒讀。/)
   })
 })

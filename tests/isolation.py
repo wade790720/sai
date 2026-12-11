@@ -85,7 +85,14 @@ class FakeVision(ModelProvider):
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         model = kwargs.get("model") or self.model
-        self.calls.append({"prompt": prompt, "images": kwargs.get("images") or [], "model": model})
+        self.calls.append(
+            {
+                "prompt": prompt,
+                "images": kwargs.get("images") or [],
+                "model": model,
+                "max_tokens": kwargs.get("max_tokens"),
+            }
+        )
         if self.fail:
             return ModelResponse(text="", provider=self.name, model=model, status="error", error="refused",
                                  error_code=self.fail, latency_ms=5)

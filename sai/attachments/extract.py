@@ -49,6 +49,7 @@ REASONS = {
     "WORKER_FAILED": "the PDF reader stopped unexpectedly",
     "EXTRACTOR_BUSY": "too many files were being read at once",
     "PARSER_UNAVAILABLE": "the PDF reader is not installed",
+    "RENDERER_UNAVAILABLE": "the PDF page renderer (pypdfium2) is not installed",
     "ENCODING_UNSUPPORTED": "the text file is not UTF-8",
     "EMPTY_TEXT": "the file contains no text",
     "IMAGE_UNREADABLE": "the image could not be decoded",
@@ -57,6 +58,7 @@ REASONS = {
     "VISION_PROVIDER_ERROR": "the vision model failed",
     "VISION_TIMEOUT": "the vision model did not answer in time",
     "VISION_MALFORMED": "the vision model's answer could not be understood",
+    "VISION_OUTPUT_TRUNCATED": "the vision model's answer stopped at its length limit, so the text is incomplete",
     "IMAGE_NOT_READ_YET": "images are not read in this setup",
     "VISION_CONSENT_REQUIRED": "the user did not approve sending this image to the vision provider, so it was not read",
     "VISION_ROUTE_CHANGED": "the vision provider changed since the user approved it, so the image was not sent",
@@ -264,12 +266,18 @@ def _posix_limits(memory: int):
     return apply
 
 
-def run_pdf_worker(blob: Path, limits: AttachmentLimits = LIMITS) -> tuple[dict[str, Any], dict[str, Any]]:
+def run_pdf_worker(
+    blob: Path, limits: AttachmentLimits = LIMITS, render: tuple[Path, int] | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """(worker result, what isolation was enforced). One child per document,
-    killed on timeout; never raises."""
+    killed on timeout; never raises. `render` (folder, long side px) renders the pages to PNG instead."""
     cmd = [sys.executable, "-I", str(WORKER), str(blob), str(limits.pdf_max_pages), str(limits.extract_max_chars)]
+    timeout = limits.pdf_timeout_s
+    if render is not None:
+        cmd += [str(render[0]), str(render[1])]
+        timeout = limits.pdf_render_timeout_s
     posix = os.name != "nt"
-    isolation = {"process": True, "timeout_s": limits.pdf_timeout_s, "memory_limit": False}
+    isolation = {"process": True, "timeout_s": timeout, "memory_limit": False}
     try:
         proc = subprocess.Popen(
             cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -281,7 +289,7 @@ def run_pdf_worker(blob: Path, limits: AttachmentLimits = LIMITS) -> tuple[dict[
     job = None if posix else _windows_job(proc.pid, limits.pdf_worker_memory_bytes)
     isolation["memory_limit"] = posix or job is not None
     try:
-        out, _ = proc.communicate(timeout=limits.pdf_timeout_s)
+        out, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.communicate()

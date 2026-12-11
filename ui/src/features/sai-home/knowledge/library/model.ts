@@ -146,7 +146,9 @@ export interface LibraryPage extends SourcePlace {
   /** Characters of text that stay in the page's scripts; 0 when that is a small part. */
   unread_chars?: number
   /** An image source: the text a vision model transcribed, the route that read it, and its description (never cited). */
-  ocr?: { provider: string | null; model: string | null; egress_host: string | null; description: string; uncertain: string; text: string } | null
+  ocr?: { provider: string | null; model: string | null; egress_host: string | null; description: string; uncertain: string; text: string
+    /** A scanned PDF, one entry per page in order; a page with no text has an empty one. */
+    pages?: readonly { page: number; text: string }[] } | null
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). `markdown`: the stored upload is .md or .markdown, so the page can render it. */
   original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; inline?: boolean; markdown?: boolean }

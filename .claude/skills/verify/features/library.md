@@ -6,6 +6,7 @@
 
 - `library-import`: `匯入檔案` adds an original; importing the same file again stores nothing new.
 - `library-image`: an imported image waits until a route is ticked under `讀取圖片文字`; its text then becomes a source whose page shows it, and chat cites it.
+- `library-scan`: a 3-page scanned PDF (image pages, no text) waits the same way; once read, its source page shows each page's text under 第 N 頁.
 - `library-refine`: `提煉` on a source, consent, then `打開提煉稿` shows the refined body.
 - `library-claims`: `確認` on a proposed claim; it stays confirmed after reload.
 - `library-proposals`: `送出並取得提議` then `接受` on a proposal; it leaves the pending list after reload.
@@ -30,5 +31,5 @@ Preconditions: baseline, scenario `1m`. Steps mirror `ui/e2e/smoke.spec.ts`.
 
 - Consent checkboxes guard every model call; without the check the send button does nothing.
 - Refine and proposals depend on the fake model's parsers in `ui/e2e/fakeModel.mjs`. If a prompt format changes, the fake model returns an empty answer and the journey fails there: a real finding, not a driver bug.
-- In scenario `empty` there is no `行銷retention 0007` and no claims; only `library-import` and `library-image` apply.
+- In scenario `empty` there is no `行銷retention 0007` and no claims; only `library-import`, `library-image` and `library-scan` apply.
 - `library-image` reruns in one runtime may cite an earlier run's image: the fake model reads every image as the same text.

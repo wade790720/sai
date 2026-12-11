@@ -77,6 +77,8 @@ pygments==2.21.0
     #   rich
 pypdf==6.21.4
     # via sai (pyproject.toml)
+pypdfium2==5.15.2
+    # via sai (pyproject.toml)
 pytest==9.2.0
     # via
     #   sai (pyproject.toml)

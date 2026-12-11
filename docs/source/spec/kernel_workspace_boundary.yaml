@@ -239,9 +239,9 @@ kernel_workspace_boundary:
       - "TEXT: .txt"
       - "MARKDOWN: .md / .markdown"
       - "HTML: .html / .htm, read by the web extractor in document mode: h1-h6 kept as # headings, tables as pipe rows, lists as - items; script, style, nav, header, footer and aside dropped; an image becomes [圖：alt](src) and its src is listed in source.images (figures of the source, not Knowledge)"
-      - "PDF: .pdf, read by the attachment PDF worker (pypdf text layer, no OCR)"
+      - "PDF: .pdf, read by the attachment PDF worker (pypdf text layer; a scanned PDF's pages are read by OCR only through read-images, knowledge_intake_collections.images)"
     unreadable:
-      pdf_no_text_layer: "a PDF without a usable text layer (a scan) is not staged; message 掃描檔，需要 OCR"
+      pdf_no_text_layer: "a PDF without a usable text layer (a scan) is not staged until read-images reads its pages; message 掃描檔，需要 OCR"
     staging_first_rule: >
       All ingestion MUST begin in STAGING. Runtime creates staging.<run_id>.
       requested_destination_scope is the intended final home (workspace |

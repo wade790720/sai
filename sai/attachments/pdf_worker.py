@@ -4,8 +4,12 @@ Run by sai.attachments.extract as `python -I pdf_worker.py <blob> <max_pages>
 <max_chars>`: isolated mode, stdlib + pypdf only, no Sai imports. The parent
 owns the wall-clock timeout and (on Windows) a Job Object memory limit; this
 side owns the page and character caps. One JSON object on stdout, always
-ASCII. Nothing here renders, runs scripts, follows links or fetches anything:
-pypdf only decodes content streams into text.
+ASCII. Nothing here runs scripts, follows links or fetches anything: pypdf
+only decodes content streams into text.
+
+With `<render_dir> <long_side_px>` after them it renders each page of a scanned
+PDF instead, with pypdfium2, to <render_dir>/0001.png and on, the long side
+<long_side_px> pixels, so a vision route can read its text (SAI-589).
 """
 
 import json
@@ -59,9 +63,34 @@ def main(path, max_pages, max_chars):
     return {"ok": True, "page_count": count, "pages": pages, "failed_pages": failed, "truncated": truncated}
 
 
+def render(path, max_pages, out_dir, long_side):
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        return {"ok": False, "code": "RENDERER_UNAVAILABLE"}
+    try:
+        pdf = pdfium.PdfDocument(path)
+    except pdfium.PdfiumError:
+        return {"ok": False, "code": "PDF_INVALID"}
+    count = len(pdf)
+    if count > max_pages:
+        return {"ok": False, "code": "PDF_TOO_MANY_PAGES", "page_count": count}
+    pages = []
+    for i in range(count):
+        page = pdf[i]
+        width, height = page.get_size()
+        name = f"{i + 1:04d}.png"
+        page.render(scale=long_side / max(width, height, 1)).to_pil().save(f"{out_dir}/{name}")
+        pages.append(name)
+    return {"ok": True, "page_count": count, "pages": pages}
+
+
 if __name__ == "__main__":
     try:
-        result = main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+        if len(sys.argv) > 4:
+            result = render(sys.argv[1], int(sys.argv[2]), sys.argv[4], int(sys.argv[5]))
+        else:
+            result = main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
     except MemoryError:
         result = {"ok": False, "code": "PDF_TOO_COMPLEX"}
     except Exception:

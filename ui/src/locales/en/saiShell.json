@@ -138,7 +138,9 @@
     "ocr": {
       "by": "{{route}} read this text from the image (model transcription). It can misread or miss characters. Chat cites this text.",
       "description": "The model's description of the image (model interpretation), for reference only, never cited: {{text}}",
-      "uncertain": "What the model could not read reliably: {{text}}"
+      "uncertain": "What the model could not read reliably: {{text}}",
+      "page": "Page {{n}}",
+      "pageEmpty": "No text was read on this page."
     },
     "noCode": {
       "region_full": "Not applied. Regions are full: at most 8. Skip this one, or move the source to an existing region."
@@ -726,8 +728,8 @@
       "open": "Open",
       "images": {
         "title": "Read text in images",
-        "lead_one": "{{count}} image in this batch is not read yet. Sai removes EXIF and GPS data and sends it only to the services you tick. The text read from it becomes a source that chat can cite; it may have misread characters.",
-        "lead_other": "{{count}} images in this batch are not read yet. Sai removes EXIF and GPS data and sends them only to the services you tick. The text read from them becomes a source that chat can cite; it may have misread characters.",
+        "lead_one": "{{count}} image or scanned PDF in this batch is not read yet. A scanned PDF is turned into one image per page; Sai removes EXIF and GPS data and sends the images only to the services you tick. The text read from them becomes a source, with its page numbers, that chat can cite; it may have misread characters.",
+        "lead_other": "{{count}} images or scanned PDFs in this batch are not read yet. A scanned PDF is turned into one image per page; Sai removes EXIF and GPS data and sends the images only to the services you tick. The text read from them becomes a source, with its page numbers, that chat can cite; it may have misread characters.",
         "route": "Send to {{route}}",
         "read": "Read text in images"
       },
@@ -741,8 +743,14 @@
         "imageUnread": "The image is not read yet. Tick a service below to read its text, and it goes into the archive.",
         "personal": "Confirmed as a personal reference, so it is not added to the archive.",
         "image_no_text": "No text was found in the image, so it was not added.",
-        "read_failed": "The image was not read ({{code}}), so it was not added. No service that reads images is set up.",
-        "read_failedUnread": "The image was not read ({{code}}). Press \"Read text in images\" below to read it again.",
+        "scan_no_text": "No text was found on any page of the scanned PDF, so it was not added.",
+        "image_over_cap": "The image holds more text than one reading can return. It was not added, and reading it again gives the same result.",
+        "scan_over_cap": "A page holds more text than one reading can return. The scanned PDF was not added, and reading it again gives the same result.",
+        "read_failed": "It was not read ({{code}}), so it was not added. No service that reads images is set up.",
+        "read_failedUnread": "It was not read ({{code}}). Press \"Read text in images\" below to read it again.",
+        "renderer_missing": "The scanned PDF was not added: the PDF page renderer pypdfium2 is not installed on this computer, so it cannot be read. Install it, then import again.",
+        "scanned": "The scanned PDF has no text layer and no service that reads text in images is set up, so it was not added.",
+        "scannedUnread": "The scanned PDF is not read yet. Tick a service below to read its text page by page and add it to the archive.",
         "unreadable": "Sai could not read text from it. Check that the file is not damaged, or save it as PDF or plain text and import again.",
         "offline": "The runtime did not respond. Check that Sai is running, then import again.",
         "failed": "Not imported ({{code}}). Import again."

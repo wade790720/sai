@@ -107,6 +107,7 @@ def test_1_png_jpeg_webp_read_through_the_declared_route(tmp_path: Path, monkeyp
     resp, _ = turn(core, "看圖", [rec], monkeypatch)
     [sent] = fake.calls[0]["images"]
     assert sent.mime == mime and resp.metadata["attachment_reads"][0]["status"] == "READ"
+    assert fake.calls[0]["max_tokens"] == 1500
 
 
 def test_5_payload_has_no_exif_no_gps_and_keeps_orientation(tmp_path: Path, monkeypatch) -> None:

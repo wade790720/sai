@@ -29,7 +29,7 @@ def _ingest(tmp_path: Path, data: bytes, run_id: str):
     return run, rows, text
 
 
-def _old_load_pdf(path):
+def _old_load_pdf(path, ocr=None):
     """cce4d63's _load_pdf: the reader's text as is, no page map."""
     from sai.attachments.extract import extract_pdf
     import hashlib

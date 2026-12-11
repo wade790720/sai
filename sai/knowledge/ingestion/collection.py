@@ -11,9 +11,9 @@ drop becomes one collection.
     -> Personal files stay on the confirmation card until the Owner confirms
        (Personal Context CANDIDATEs are written then).
 
-Inventory calls no model and reads no image. read_images reads the images
-the person approved sending to a vision route (their text becomes the source,
-image_ocr, MODEL_DERIVED); nothing else here calls a model. Release does not activate by
+Inventory calls no model and reads no image. read_images sends the images and
+the pages of scanned PDFs to the vision routes the person approved (their text
+becomes the source, image_ocr, MODEL_DERIVED); nothing else here calls a model. Release does not activate by
 itself: the runtime route does, through the same promote path as a manual
 activate. One document is one independence group (LIB-IDEAL-004): its versions and same-bytes copies share
 the document root's key; two documents in one folder are two groups.
@@ -41,7 +41,14 @@ from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore, replace_when_free
 from sai.knowledge.ingestion import instagram
-from sai.knowledge.ingestion.intake import IMAGE_NO_TEXT, IngestionIntakeError, OcrReader, load_source
+from sai.knowledge.ingestion.intake import (
+    IMAGE_NO_TEXT,
+    PDF_NO_TEXT_LAYER,
+    RENDER_FAILURES,
+    IngestionIntakeError,
+    OcrReader,
+    load_source,
+)
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
@@ -581,10 +588,10 @@ class CollectionService:
         return prior
 
     def read_images(self, collection_id: str, workspace_id: str, ocr: OcrReader) -> dict[str, Any]:
-        """Stage each image of an inventoried collection that is not a page's figure, its text read by `ocr`.
+        """Stage each image no page uses, and each scanned PDF page by page, their text read by `ocr`.
 
-        An image without text stays out for good. One the route could not read stays out with the reason until a
-        later run reads it.
+        An image without text, or a scan none of whose pages had text, stays out for good. A file the route could
+        not read stays out with the reason until a later run reads it.
         """
         with self._lock:
             state = self._load(collection_id, workspace_id)
@@ -595,15 +602,15 @@ class CollectionService:
             todo = [
                 (n, i["path"], i["folder"])
                 for n, i in enumerate(state["items"])
-                if _unread_image(i, files.get(i["path"]) or {})
+                if _needs_vision(i, files.get(i["path"]) or {})
             ]
         scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=workspace_id)
         # Same bytes share one blob path, so two copies of an image in the batch cost one vision call.
         ocr = functools.cache(ocr)
         # The vision calls run outside the service lock. The routes hold release_lock for read-images, confirm,
         # release and activate, and an item another writer changed meanwhile is not overwritten.
-        # shortcut: the request waits for the whole batch and reports no progress; move it to a job if a batch
-        # takes minutes.
+        # shortcut: the request waits for the whole batch, every page of every scan read in turn, and reports no
+        # progress; move it to a job when a batch takes minutes (a 200-page scan takes about 12 minutes).
         for n, path, folder in todo:
             new = self._stage(
                 collection_id, n, path, folder, files[path]["sha"], scope, None, files, root=root, prior=prior, ocr=ocr
@@ -611,7 +618,7 @@ class CollectionService:
             with self._lock:
                 state = self._load(collection_id, workspace_id)
                 item = state["items"][n]
-                if not _unread_image(item, files.get(path) or {}):
+                if not _needs_vision(item, files.get(path) or {}):
                     continue
                 for key in ("reason", "message", "route", "route_proposed", "category", "signals"):
                     item.pop(key, None)
@@ -866,13 +873,21 @@ class CollectionService:
             return self.view(state)
 
 
-def _unread_image(item: dict[str, Any], entry: dict[str, Any]) -> bool:
-    """An uploaded image no page uses, not yet staged, not a style reference, and not already found to hold no text."""
+def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """An uploaded image no page uses, not yet staged and not confirmed as a style reference, or a scanned PDF.
+
+    No text, or more text than the output cap returns, is final: a second reading costs the same and ends the same.
+    """
+    reason = str(item.get("reason") or "")
+    if reason in (IMAGE_NO_TEXT, "vision_output_truncated") or not entry.get("sha"):
+        return False
+    if _ext(item["path"]) == ".pdf":
+        # A page render that timed out or crashed is tried again; a missing renderer (pdf_renderer_unavailable) is not.
+        retry = reason in (PDF_NO_TEXT_LAYER, *RENDER_FAILURES.values()) or reason.startswith("vision_")
+        return item["status"] == UNREADABLE and retry
     return (
         _ext(item["path"]) in IMAGE_EXT
-        and bool(entry.get("sha"))
         and not entry.get("reason")
-        and item.get("reason") != IMAGE_NO_TEXT
         and item["status"] in (IMAGE, UNSUPPORTED, UNREADABLE)
         and not item.get("personal_context_id")
     )

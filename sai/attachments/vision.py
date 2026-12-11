@@ -45,6 +45,9 @@ PROMPT = (
     "do not compute, estimate or infer values that are not printed."
 )
 
+# A chat image needs a short answer; a Library image or scanned page is a whole document's text.
+CHAT_MAX_TOKENS = 1500
+LIBRARY_MAX_TOKENS = 4096
 _REJECTED = {"QUOTA_EXHAUSTED", "BILLING_REQUIRED", "AUTH_FAILED", "INVALID_MODEL", "INVALID_REQUEST"}
 
 
@@ -160,9 +163,19 @@ class VisionExtractor:
     def reader(self, approved: list[dict[str, Any]]) -> Callable[[Path], Snapshot]:
         """Library intake: one image file to its snapshot, over the routes the person approved for that import.
         Re-encoded as PNG, which keeps small print sharper than JPEG; sanitize falls back to JPEG past the byte cap."""
-        return lambda path: self.extract(path, hashlib.sha256(path.read_bytes()).hexdigest(), "png", approved)
+        return lambda path: self.extract(
+            path, hashlib.sha256(path.read_bytes()).hexdigest(), "png", approved, max_tokens=LIBRARY_MAX_TOKENS
+        )
 
-    def extract(self, blob: Path, sha: str, kind: str, approved: Optional[list[dict[str, Any]]] = None) -> Snapshot:
+    def extract(
+        self,
+        blob: Path,
+        sha: str,
+        kind: str,
+        approved: Optional[list[dict[str, Any]]] = None,
+        *,
+        max_tokens: int = CHAT_MAX_TOKENS,
+    ) -> Snapshot:
         started = time.monotonic()
         routes = self.routes()
         first = routes[0] if routes else {"provider": "none", "model": "none"}
@@ -192,34 +205,56 @@ class VisionExtractor:
             return _finish(snap, started)
         for r in eligible:
             res = self.router.generate_vision(
-                ModelRequest(prompt=PROMPT, images=[image], max_tokens=1500, temperature=0.0),
-                provider=r["provider"], model=r["model"])
+                ModelRequest(prompt=PROMPT, images=[image], max_tokens=max_tokens, temperature=0.0),
+                provider=r["provider"],
+                model=r["model"],
+            )
             ok = res.status == "ok" and not res.error
-            attempts.append({"provider": r["provider"], "model": r["model"], "egress_host": r["egress_host"],
-                             "sent": True, "outcome": "OK" if ok else "FAILED",
-                             "error_code": None if ok else res.error_code,
-                             "latency_ms": int(res.latency_ms or 0)})
+            cut = ok and res.truncated
+            attempts.append(
+                {
+                    "provider": r["provider"],
+                    "model": r["model"],
+                    "egress_host": r["egress_host"],
+                    "sent": True,
+                    "outcome": "OK" if ok and not cut else "FAILED",
+                    "error_code": "TRUNCATED" if cut else None if ok else res.error_code,
+                    "latency_ms": int(res.latency_ms or 0),
+                }
+            )
             if not ok:
                 code = res.error_code or ""
-                snap.failure_code = ("VISION_TIMEOUT" if code == "TIMEOUT" else
-                                     "VISION_PROVIDER_REJECTED" if code in _REJECTED else "VISION_PROVIDER_ERROR")
+                snap.failure_code = (
+                    "VISION_TIMEOUT"
+                    if code == "TIMEOUT"
+                    else "VISION_PROVIDER_REJECTED"
+                    if code in _REJECTED
+                    else "VISION_PROVIDER_ERROR"
+                )
                 continue
-            fields = parse(res.text)
             snap.version = version_for_route(r)
             snap.method = f"vision:{r['provider']}/{r['model']}"
-            snap.vision.update({"provider": r["provider"], "model": r["model"], "egress_host": r["egress_host"],
-                                "usage": res.usage})
+            snap.vision.update(
+                {"provider": r["provider"], "model": r["model"], "egress_host": r["egress_host"], "usage": res.usage}
+            )
+            if cut:
+                # A cut answer is unfinished JSON, or a closed one missing text; either way the text is incomplete.
+                snap.failure_code = "VISION_OUTPUT_TRUNCATED"
+                continue
+            fields = parse(res.text)
             if fields is None or not (fields["visible_text"] or fields["description"]):
                 snap.failure_code = "VISION_MALFORMED"
                 continue
             snap.text = normalize(fields["visible_text"])
             snap.description = normalize(fields["description"])
-            snap.vision.update({
-                "image_kind": fields["image_kind"] or "other",
-                "ocr_state": "TEXT" if snap.text else "NO_VISIBLE_TEXT",
-                "description_state": "OK" if snap.description else "EMPTY",
-                "uncertain": fields["uncertain"][:500],
-            })
+            snap.vision.update(
+                {
+                    "image_kind": fields["image_kind"] or "other",
+                    "ocr_state": "TEXT" if snap.text else "NO_VISIBLE_TEXT",
+                    "description_state": "OK" if snap.description else "EMPTY",
+                    "uncertain": fields["uncertain"][:500],
+                }
+            )
             snap.status, snap.failure_code = READY, None
             break
         return _finish(snap, started)

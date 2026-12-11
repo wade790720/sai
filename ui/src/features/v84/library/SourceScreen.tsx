@@ -28,7 +28,14 @@ function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
   return (
     <div data-testid="v85-source-ocr">
       <p className="why">{t('library.ocr.by', { route: [ocr.provider, ocr.model].filter(Boolean).join(' · ') })}</p>
-      <p className="locr">{ocr.text}</p>
+      {ocr.pages?.length
+        ? ocr.pages.map((p) => (
+          <div key={p.page} data-testid="v85-source-ocr-page">
+            <h4>{t('library.ocr.page', { n: p.page })}</h4>
+            <p className={p.text ? 'locr' : 'lnone'}>{p.text || t('library.ocr.pageEmpty')}</p>
+          </div>
+        ))
+        : <p className="locr">{ocr.text}</p>}
       {ocr.uncertain && <p className="why">{t('library.ocr.uncertain', { text: ocr.uncertain })}</p>}
       {ocr.description && <p className="why">{t('library.ocr.description', { text: ocr.description })}</p>}
     </div>

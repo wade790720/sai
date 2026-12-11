@@ -1,11 +1,26 @@
 system:
   name: Sai
-  version: "0.69"
+  version: "0.70"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-12 (SAI-589, Owner decision 2026-12-12): version 0.70. A
+    scanned PDF is read page by page through the same approved vision
+    route: the PDF worker renders each page with pypdfium2 and each page
+    image goes through the image OCR, keeping its page number
+    (knowledge_intake_collections.source_types and .images,
+    source_revisions.limited_sources, multimodal_admission.not_in_scope,
+    vision_acquisition.library and .not_in_scope,
+    kernel_workspace_boundary K-003A pdf and pdf_no_text_layer,
+    knowledge_library.not_in_scope). A page the route did not read, or
+    whose reading the output cap cut, keeps the whole scan out with that
+    code. Library images and pages get a 4096-token output cap (chat
+    images keep 1500); a cut answer fails as VISION_OUTPUT_TRUNCATED, and
+    in the Library no text and a cut answer are final (vision_acquisition
+    .receipts and .library, source_revisions.limited_sources,
+    knowledge_intake_collections.images).
     2026-12-12 (SAI-588, Owner decision 2026-12-12): version 0.69. A
     Library image no page uses is read by a vision route the person ticked
     for that import, and its transcribed text becomes a citable source
