@@ -55,6 +55,6 @@ npm test
 - `sai/knowledge/`、`sai/cognition/`：知識物件與成長。
 - `ui/`：React 介面；V4 在 `/`。
 - `docs/`：手冊與機器真相。
-- `sai/core/`、`sai/universes/`：v0.1 的舊模組，runtime 不再使用，見 [Legacy 路徑](docs/handbook/reference/architecture/legacy.md)。
+- `sai/core/`：v0.1 留下的模組。runtime 只用 `identity` 和 `event_bus`，`permissions` 目前沒有呼叫者，見 [Legacy 路徑](docs/handbook/reference/architecture/legacy.md)。
 
 更多：[上手](docs/handbook/reference/developer/getting-started.md)、[倉庫地圖](docs/handbook/reference/developer/repository-map.md)、[架構圖](docs/handbook/reference/architecture/architecture.md)。

@@ -75,17 +75,17 @@ def test_rules_catch_relative_and_aliased_imports():
         "exceptions": [{"file": "sai/runtime/a.py", "module": "sai.core.identity"}],
     }
     sources = {
-        "sai/runtime/a.py": "from sai.core.identity import SaiIdentity\nimport sai.core.orchestrator as o\n",
+        "sai/runtime/a.py": "from sai.core.identity import SaiIdentity\nimport sai.core.loop as o\n",
         "sai/runtime/b.py": "def f():\n    from ..core import event_bus\n",
-        "sai/runtime/sub/__init__.py": "from ...core.learning_engine import LearningEngine\n",
+        "sai/runtime/sub/__init__.py": "from ...core.legacy import Engine\n",
         "sai/runtime/c.py": "from sai import paths\nfrom sai.corex import y\nfrom . import core\n",
         "sai/models/d.py": "import sai.core.event_bus\n",
     }
     assert violations(rule, sources) == (
         [
-            "sai/runtime/a.py:2 imports sai.core.orchestrator",
+            "sai/runtime/a.py:2 imports sai.core.loop",
             "sai/runtime/b.py:2 imports sai.core.event_bus",
-            "sai/runtime/sub/__init__.py:1 imports sai.core.learning_engine.LearningEngine",
+            "sai/runtime/sub/__init__.py:1 imports sai.core.legacy.Engine",
         ],
         [],
     )

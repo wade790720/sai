@@ -65,52 +65,6 @@ def run_doctor() -> dict[str, Any]:
         checks.append(_check("SQLite", "fail", str(exc)))
 
     try:
-        from sai.perception.windows import get_active_window
-
-        win = get_active_window()
-        if win.error:
-            checks.append(_check("Active window", "warn", win.error))
-        else:
-            checks.append(
-                _check(
-                    "Active window",
-                    "ok",
-                    f"{win.process_name} | {win.title[:60]}",
-                )
-            )
-    except Exception as exc:
-        checks.append(_check("Active window", "fail", str(exc)))
-
-    try:
-        from sai.perception.screen import capture_screen
-
-        cap = capture_screen("doctor_check.png")
-        checks.append(
-            _check("Screen capture", "ok" if cap.ok else "warn", cap.path or cap.error or "")
-        )
-    except Exception as exc:
-        checks.append(_check("Screen capture", "warn", str(exc)))
-
-    try:
-        from sai.perception.api import fetch_lol_live_client_data, summarize_lol_data
-
-        data = fetch_lol_live_client_data(use_mock_fallback=True)
-        summary = summarize_lol_data(data)
-        src = summary.get("source") or data.get("_source")
-        if src == "live":
-            checks.append(_check("LOL API", "ok", "live client data available"))
-        else:
-            checks.append(
-                _check(
-                    "LOL API",
-                    "warn",
-                    f"unavailable (fallback={src}): {data.get('_error', '')}",
-                )
-            )
-    except Exception as exc:
-        checks.append(_check("LOL API", "warn", str(exc)))
-
-    try:
         from sai.models import ModelRouter
 
         router = ModelRouter()

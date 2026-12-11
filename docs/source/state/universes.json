@@ -1,18 +1,18 @@
 {
   "general": {
-    "status": "partial",
-    "note": "Thin fallback universe"
+    "status": "not-implemented",
+    "note": "Deleted 2026-12-11 (SAI-269) with sai/universes/; no code is left."
   },
   "coding": {
-    "status": "partial",
-    "note": "Thin; router validation"
+    "status": "not-implemented",
+    "note": "Deleted 2026-12-11 (SAI-269) with sai/universes/; no code is left."
   },
   "lol": {
-    "status": "partial",
-    "note": "API + MOCK fallback; read-only coaching"
+    "status": "not-implemented",
+    "note": "Deleted 2026-12-11 (SAI-269) with sai/universes/; no code is left."
   },
   "marketing": {
-    "status": "partial",
-    "note": "Thin placeholder"
+    "status": "not-implemented",
+    "note": "Deleted 2026-12-11 (SAI-269) with sai/universes/; no code is left."
   }
 }

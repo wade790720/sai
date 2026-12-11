@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -104,46 +103,6 @@ def test_write_failure_is_swallowed(hb_dir, monkeypatch):
     heartbeat.write_loop_heartbeat(
         state="running", ticks=1, interval_s=2.0, started_at="x"
     )
-
-
-
-
-def _orchestrator(monkeypatch):
-    from sai.core import orchestrator as orch_mod
-
-    o = object.__new__(orch_mod.DecisionOrchestrator)
-    o.config = {"runtime": {"poll_interval_seconds": 0.0}}
-    o._running = False
-    o.bus = SimpleNamespace(publish=lambda *a, **k: None)
-    o.logger = SimpleNamespace(info=lambda *a, **k: None)
-    o.identity = SimpleNamespace(version="t", active_mode="test")
-    o.tick = lambda: {"world_state": {"active_universe": "coding"}}
-    return o
-
-
-def test_continuous_loop_beats_and_marks_stopped_on_exit(hb_dir, monkeypatch):
-    seen: list[str] = []
-    o = _orchestrator(monkeypatch)
-    real_tick = o.tick
-
-    def tick():
-        seen.append(heartbeat.read_loop_status().get("state"))
-        return real_tick()
-
-    o.tick = tick
-    o.run(once=False, max_ticks=3)
-    assert seen[0] == "RUNNING"
-    final = heartbeat.read_loop_status()
-    assert final["state"] == "STOPPED" and final["ticks"] == 3
-    assert final["active_universe"] == "coding"
-
-
-def test_one_shot_run_does_not_touch_the_loops_heartbeat(hb_dir, monkeypatch):
-    """`sai run` (once) is not the loop. It must not overwrite the real loop's
-    file with a stopped marker the moment it finishes."""
-    _write()
-    _orchestrator(monkeypatch).run(once=True)
-    assert heartbeat.read_loop_status()["state"] == "RUNNING"
 
 
 

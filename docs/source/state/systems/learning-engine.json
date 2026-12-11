@@ -1,4 +1,4 @@
 {
-  "status": "partial",
-  "note": "LEGACY, not the SaiCore pipeline: sai.core.learning_engine.LearningEngine + sai.core.memory_manager.MemoryManager (DecisionRecord/episodic SQLite+JSONL under data/memory/sai_memory.db + data/events/episodes.jsonl) predate RUNTIME-002/003 and are not wired into SaiCore. MVP-004's actual Outcome->Case->Pattern/Procedure learning path is sai.runtime.outcome + sai.runtime.learning (see outcome-capture/case-learning/pattern-candidate/learned-memory-runtime). Deliberately did not reuse or extend this legacy module."
+  "status": "not-implemented",
+  "note": "Deleted 2026-12-11 (SAI-269) with the other v0.1 legacy modules; no code is left. ROADMAP lists this key under exempt_keys, so it stays until the architect retires both."
 }

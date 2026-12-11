@@ -2,6 +2,5 @@
   "UI src/lib/api.ts",
   "UI Cognitive Map dataset",
   "UI timeline scrub history",
-  "LOL API unavailable fallback",
   "Model mock provider"
 ]

@@ -1,4 +1,4 @@
-"""Cognitive-loop heartbeat file, written by `sai run --loop` and read by the runtime server.
+"""Cognitive-loop heartbeat file, read by the runtime server. Nothing writes it since `sai run` was deleted (SAI-269).
 
 Liveness is the age of the last tick, never a pid probe. On Windows
 `os.kill(pid, 0)` terminates the process.

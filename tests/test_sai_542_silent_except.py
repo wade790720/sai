@@ -328,11 +328,8 @@ def test_routing_response_garbage_and_deep_nesting_read_as_empty():
     assert parse_routing_response('{"x": 1}') == {"x": 1}
 
 
-def test_git_lookups_outside_a_repo_or_without_git_give_nothing(tmp_path, monkeypatch):
+def test_git_commit_lookup_without_git_gives_nothing(monkeypatch):
     from sai.runtime import core
-    from sai.universes.coding import _git_info
-
-    assert _git_info(str(tmp_path)) == {"repo": None, "branch": None}
 
     def no_git(*_a, **_k):
         raise FileNotFoundError("git")

@@ -167,3 +167,38 @@ def test_cli_writing_command_runs_when_nothing_listens(free_port):
     result = _cli("record-outcome", "no-such-episode", "positive", "--port", str(free_port))
     assert "Stop Sai first" not in result.output
     assert "Episode not found" in result.output
+
+
+def test_record_outcome_updates_a_stored_episode(free_port):
+    import sqlite3
+
+    db = Path(os.environ["SAI_ROOT"]) / "data" / "memory" / "sai_memory.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db)
+    with conn:
+        conn.execute("CREATE TABLE episodes (id TEXT PRIMARY KEY, outcome TEXT, evaluation TEXT)")
+        conn.execute("INSERT INTO episodes (id) VALUES ('ep-1')")
+    conn.close()
+
+    result = _cli("record-outcome", "ep-1", "negative", "--note", "too late", "--port", str(free_port))
+
+    assert result.exit_code == 0, result.output
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT outcome, evaluation FROM episodes").fetchall() == [("negative", "too late")]
+    conn.close()
+
+
+def test_record_outcome_reports_a_broken_episode_table(free_port):
+    import sqlite3
+
+    db = Path(os.environ["SAI_ROOT"]) / "data" / "memory" / "sai_memory.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db)
+    with conn:
+        conn.execute("CREATE TABLE episodes (id TEXT PRIMARY KEY, outcome TEXT)")
+    conn.close()
+
+    result = _cli("record-outcome", "ep-1", "negative", "--port", str(free_port))
+
+    assert isinstance(result.exception, sqlite3.OperationalError), result.output
+    assert "Episode not found" not in result.output

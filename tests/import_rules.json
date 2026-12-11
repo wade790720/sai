@@ -4,8 +4,8 @@
     {
       "id": "runtime-no-legacy",
       "files": "sai/runtime/",
-      "forbidden": ["sai.core", "sai.universes"],
-      "source": "docs/handbook/reference/architecture/legacy.md (舊的 Python 模組: sai/core/ and sai/universes/, which SaiCore does not call); glossary.md LEGACY",
+      "forbidden": ["sai.core"],
+      "source": "docs/handbook/reference/architecture/legacy.md (舊的 Python 模組: sai/core/, which SaiCore does not call); glossary.md LEGACY",
       "exceptions": [
         {
           "file": "sai/runtime/context.py",
@@ -28,13 +28,63 @@
         "sai.cognition",
         "sai.attachments",
         "sai.connectors",
-        "sai.perception",
-        "sai.memory",
-        "sai.changes",
-        "sai.core.memory_manager",
-        "sai.core.learning_engine"
+        "sai.changes"
       ],
-      "source": "Kernel: SPEC kernel_workspace_boundary scopes.KERNEL lists 'Model Router contracts and provider adapter interfaces' (sai/models/); architecture.md 圖二 and its rule that personal data is never written into an adapter. Personal data: the stores in data-boundaries.md (Personal Context, Self 敘述, Workspace Knowledge, Candidate, Excerpt, Runtime History, Outcome, MemoryRecord, Self Review, Proposal), owned by sai.runtime, sai.knowledge and sai.cognition, plus the packages that read the person's files, sources, screen and legacy memory, and sai.changes (ChangeLogStore, the person's change log)",
+      "source": "Kernel: SPEC kernel_workspace_boundary scopes.KERNEL lists 'Model Router contracts and provider adapter interfaces' (sai/models/); architecture.md 圖二 and its rule that personal data is never written into an adapter. Personal data: the stores in data-boundaries.md (Personal Context, Self 敘述, Workspace Knowledge, Candidate, Excerpt, Runtime History, Outcome, MemoryRecord, Self Review, Proposal), owned by sai.runtime, sai.knowledge and sai.cognition, plus the packages that read the person's files and sources, and sai.changes (ChangeLogStore, the person's change log)",
+      "exceptions": []
+    },
+    {
+      "id": "deleted-legacy-modules-sai",
+      "files": "sai/",
+      "forbidden": [
+        "sai.perception",
+        "sai.universes",
+        "sai.world",
+        "sai.memory",
+        "sai.core.orchestrator",
+        "sai.core.interrupt_manager",
+        "sai.core.learning_engine",
+        "sai.core.memory_manager",
+        "sai.core.universe_router",
+        "sai.core.context_manager"
+      ],
+      "source": "SAI-269 deleted these v0.1 modules (the old sense-decide-interrupt loop) and nothing replaces them. To fix: delete the import. Chat, import and memory live in sai/runtime/, sai/knowledge/ and sai/cognition/; do not recreate the deleted package",
+      "exceptions": []
+    },
+    {
+      "id": "deleted-legacy-modules-scripts",
+      "files": "scripts/",
+      "forbidden": [
+        "sai.perception",
+        "sai.universes",
+        "sai.world",
+        "sai.memory",
+        "sai.core.orchestrator",
+        "sai.core.interrupt_manager",
+        "sai.core.learning_engine",
+        "sai.core.memory_manager",
+        "sai.core.universe_router",
+        "sai.core.context_manager"
+      ],
+      "source": "SAI-269 deleted these v0.1 modules (the old sense-decide-interrupt loop) and nothing replaces them. To fix: delete the import. Chat, import and memory live in sai/runtime/, sai/knowledge/ and sai/cognition/; do not recreate the deleted package",
+      "exceptions": []
+    },
+    {
+      "id": "deleted-legacy-modules-tests",
+      "files": "tests/",
+      "forbidden": [
+        "sai.perception",
+        "sai.universes",
+        "sai.world",
+        "sai.memory",
+        "sai.core.orchestrator",
+        "sai.core.interrupt_manager",
+        "sai.core.learning_engine",
+        "sai.core.memory_manager",
+        "sai.core.universe_router",
+        "sai.core.context_manager"
+      ],
+      "source": "SAI-269 deleted these v0.1 modules (the old sense-decide-interrupt loop) and nothing replaces them. To fix: delete the import. Chat, import and memory live in sai/runtime/, sai/knowledge/ and sai/cognition/; do not recreate the deleted package",
       "exceptions": []
     }
   ]

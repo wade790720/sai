@@ -95,8 +95,8 @@ def test_runtime_server_refuses_a_missing_root(tmp_path: Path) -> None:
     assert r.returncode != 0 and "ISOLATION GUARD" in r.stderr
 
 
-def test_cli_loop_refuses_the_real_root(tmp_path: Path) -> None:
-    r = _guarded(["-m", "sai", "run", "--once"], str(REPO), tmp_path)
+def test_cli_refuses_the_real_root(tmp_path: Path) -> None:
+    r = _guarded(["-m", "sai", "doctor"], str(REPO), tmp_path)
     assert r.returncode != 0 and "ISOLATION GUARD" in r.stderr
 
 
