@@ -13,6 +13,24 @@
     "skipAll": "Skip all",
     "back": "Back",
     "next": "Next",
+    "modelTitle": "Connect a model",
+    "modelLead": "Sai needs at least one model to talk.",
+    "modelHow": "How to connect",
+    "method": {
+      "chatgpt": "Use my ChatGPT subscription",
+      "key": "Paste an API key"
+    },
+    "chatgpt": {
+      "lead": "Sign in to Codex with your ChatGPT account. Your browser opens the sign-in page, and Sai carries on once you're signed in.",
+      "notFound": "Codex isn't installed on this computer. Install it, then come back to this step. You can also paste an API key instead, or skip for now.",
+      "install": "Install Codex",
+      "waiting": "Signing in. Finish the ChatGPT sign-in in your browser.",
+      "notChatgpt": "Codex is signed in with an API key, which Sai doesn't use. Sign in with your ChatGPT account.",
+      "failed": "The sign-in didn't start. Try again.",
+      "note": "Uses your ChatGPT plan, not pay-per-use, and only for personal use on this computer. Sai never reads your sign-in details.",
+      "signIn": "Sign in with ChatGPT",
+      "signingIn": "Signing in…"
+    },
     "tour": {
       "title": "What Sai is",
       "lead": "Sai helps you organise what you read and remembers what you tell it. Today it has:",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
@@ -8,10 +8,12 @@ import { useToast } from '../../../components/useToast'
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Select } from '../../../components/Select'
+import { Radio } from '../../../components/Radio'
 import { layerRoot } from '../../../components/cx'
 import { FirstRunContext, type SavedContext } from './FirstRunContext'
 import { emptyContextDraft, type ContextDraft } from './contextDraft'
 import { FirstRunSocial } from './FirstRunSocial'
+import { FirstRunChatGPT } from './FirstRunChatGPT'
 import { useCollectionImport } from '../collection/useCollectionImport'
 import '../settings/sai-setup.css'
 
@@ -19,7 +21,7 @@ const STEPS = ['tour', 'social', 'context', 'key'] as const
 type Step = (typeof STEPS)[number]
 const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
 
-/** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model key. Every step can be skipped. */
+/** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model (ChatGPT sign-in or a key). Every step can be skipped. */
 export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()
@@ -28,6 +30,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [provider, setProvider] = useState<KeyId>('anthropic')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
+  const [method, setMethod] = useState<'chatgpt' | 'key'>('chatgpt')
   const social = useCollectionImport()
   const imported = social.collection?.status === 'CONFIRMED' ? social.collection.summary?.personal.length ?? 0 : null
   const socialBusy = social.phase === 'uploading' || social.phase === 'inventory' || social.phase === 'confirming'
@@ -35,7 +38,10 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
   const [contextBusy, setContextBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
-  const hasKey = cards.some((c) => c.credential && c.configured)
+  const hasKey = cards.some((c) => (c.credential && c.configured) || c.login?.state === 'SIGNED_IN')
+  // Only a subscription card carries `login`; without one (cloud, or switched off) the step is the key form alone.
+  const subscription = cards.find((c) => c.login)
+  const viaChatgpt = !!subscription && method === 'chatgpt'
   const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
   const name = steps[Math.min(step, steps.length - 1)]
   const stepBusy = name === 'social' ? socialBusy : name === 'context' && contextBusy
@@ -65,10 +71,10 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     }
   }
 
-  const finish = () => {
+  const finish = useCallback(() => {
     void runtimeFirstRunDone().catch(() => { /* unreachable runtime: the flow asks again next visit */ })
     onDone((imported ?? 0) > 0)
-  }
+  }, [imported, onDone])
 
   useEffect(() => {
     const modal = modalRef.current
@@ -119,17 +125,36 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
         {name === 'social' && <FirstRunSocial onNext={next} imp={social} imported={imported} busy={socialBusy} />}
         {name === 'context' && <FirstRunContext onNext={next} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} busy={contextBusy} setBusy={setContextBusy} />}
         {name === 'key' && (
-          <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
-            <h2 id="sn-set-first-title">{t('first.keyTitle')}</h2>
-            <p>{t('keys.lead')}</p>
-            <div className="sn-set-first__key">
-              <Select value={provider} onChange={(v) => setProvider(v as KeyId)} label={t('keys.provider')} options={KEY_IDS.map((id) => ({ value: id, label: label(id) }))} />
-              <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
-            </div>
-            <div className="sn-set-actions">
-              <Button onClick={() => { setValue(''); finish() }}>{t('first.skip')}</Button>
-              <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
-            </div>
+          <form onSubmit={(e) => { e.preventDefault(); if (!viaChatgpt && value.trim()) void save() }}>
+            <h2 id="sn-set-first-title">{t(subscription ? 'first.modelTitle' : 'first.keyTitle')}</h2>
+            <p>{t(subscription ? 'first.modelLead' : 'keys.lead')}</p>
+            {subscription && (
+              <fieldset className="sn-set-first__group">
+                <legend>{t('first.modelHow')}</legend>
+                <div className="sn-set-first__choices">
+                  {(['chatgpt', 'key'] as const).map((id) => (
+                    <label key={id} className="sn-set-first__choice">
+                      <Radio name="sn-set-first-model" checked={method === id} onChange={() => setMethod(id)} />
+                      <span>{t(`first.method.${id}`)}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {subscription && viaChatgpt ? (
+              <FirstRunChatGPT card={subscription} onSignedIn={finish} onSkip={finish} />
+            ) : (
+              <>
+                <div className="sn-set-first__key">
+                  <Select value={provider} onChange={(v) => setProvider(v as KeyId)} label={t('keys.provider')} options={KEY_IDS.map((id) => ({ value: id, label: label(id) }))} />
+                  <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+                </div>
+                <div className="sn-set-actions">
+                  <Button onClick={() => { setValue(''); finish() }}>{t('first.skip')}</Button>
+                  <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
+                </div>
+              </>
+            )}
           </form>
         )}
       </div>

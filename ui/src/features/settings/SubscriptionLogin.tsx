@@ -1,17 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   runtimeProviderLogin,
   runtimeProviderLogout,
-  runtimeProviders,
   type ControlCenter,
   type ProviderCard,
 } from '../../lib/runtimeApi'
 import { Button } from '../../components/Button'
 import { useSettingsCopy } from './settingsCopy'
 import { LOGIN_TEXT } from './statusLanguage'
-
-const POLL_MS = 2000
-const POLL_LIMIT_MS = 5 * 60 * 1000
+import { useLoginPoll } from './useLoginPoll'
 
 /** Sign-in controls for a subscription card. The CLI opens the browser and keeps the token. */
 export function SubscriptionLogin({
@@ -26,23 +23,7 @@ export function SubscriptionLogin({
   const [error, setError] = useState<string | null>(null)
   const login = card.login
   const waiting = !!login?.in_progress
-
-  useEffect(() => {
-    if (!waiting) return
-    const stopAt = Date.now() + POLL_LIMIT_MS
-    const timer = window.setInterval(async () => {
-      if (Date.now() > stopAt) {
-        window.clearInterval(timer)
-        return
-      }
-      try {
-        onView(await runtimeProviders())
-      } catch {
-        // The next tick tries again; the 5 minute limit ends the loop.
-      }
-    }, POLL_MS)
-    return () => window.clearInterval(timer)
-  }, [waiting, onView])
+  useLoginPoll(waiting, onView)
 
   if (!login) return null
 

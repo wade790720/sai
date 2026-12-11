@@ -65,6 +65,9 @@ const click = async (text: string) => {
   await act(async () => { b!.click(); await new Promise((r) => setTimeout(r, 0)) })
 }
 const heading = () => document.getElementById('sn-set-first-title')?.textContent
+const unnamed = () => [...document.querySelectorAll<HTMLElement>('.sn-set-first button, .sn-set-first input:not([hidden])')]
+  .filter((el) => el.tabIndex < 0 || !(el.textContent?.trim() || el.getAttribute('aria-label') || (el as HTMLInputElement).labels?.length))
+  .map((el) => el.outerHTML.slice(0, 80))
 
 async function type(input: HTMLInputElement, value: string) {
   await act(async () => {
@@ -310,10 +313,6 @@ describe('first run', () => {
 })
 
 describe('keyboard and names', () => {
-  const unnamed = () => [...document.querySelectorAll<HTMLElement>('.sn-set-first button, .sn-set-first input:not([hidden])')]
-    .filter((el) => el.tabIndex < 0 || !(el.textContent?.trim() || el.getAttribute('aria-label') || (el as HTMLInputElement).labels?.length))
-    .map((el) => el.outerHTML.slice(0, 80))
-
   it('every control on every step is tabbable and named', async () => {
     stub()
     await draw()
@@ -591,5 +590,106 @@ describe('going back', () => {
     await click('上一步')
     await click('略過')
     expect(document.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe('')
+  })
+})
+
+describe('model step: ChatGPT subscription', () => {
+  type State = 'SIGNED_IN' | 'SIGNED_OUT' | 'NOT_CHATGPT' | 'NOT_FOUND'
+  const codex = (state: State, inProgress = false) => ({
+    id: 'codex_subscription', label: 'GPT 訂閱', kind: 'subscription', credential: null,
+    configured: state === 'SIGNED_IN', login: { state, in_progress: inProgress },
+  })
+  const serve = (state: () => State, inProgress: () => boolean = () => false) => stub((url, method) => {
+    if (url.endsWith('/v1/providers')) return json({ ok: true, providers: [codex(state(), inProgress())] })
+    if (url.endsWith('/v1/providers/codex_subscription/login') && method === 'POST') return json({ ok: true, login: 'started', providers: [codex(state(), true)] })
+    return undefined
+  })
+  const toModelStep = async () => {
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+  }
+  const loginCalls = () => calls.filter((c) => c.url.endsWith('/login'))
+
+  it('offers the subscription first, and without Codex explains the install and still lets a key or skip through', async () => {
+    serve(() => 'NOT_FOUND')
+    const done = vi.fn()
+    await draw(done)
+    await toModelStep()
+    expect(heading()).toBe('連接一個模型')
+    const labels = [...document.querySelectorAll('.sn-set-first__choice')].map((l) => l.textContent)
+    expect(labels).toEqual(['用我的 ChatGPT 訂閱', '貼上 API 金鑰'])
+    expect(choiceInput('用我的 ChatGPT 訂閱').checked).toBe(true)
+    expect(document.body.textContent).toContain('這台電腦找不到 Codex')
+    expect(document.querySelector<HTMLAnchorElement>('a[href="https://github.com/openai/codex"]')?.textContent).toBe('安裝 Codex')
+    expect(button('用 ChatGPT 登入')).toBeUndefined()
+    await choose('貼上 API 金鑰')
+    expect(document.querySelector('input[type="password"]')).toBeTruthy()
+    await choose('用我的 ChatGPT 訂閱')
+    await click('略過')
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(loginCalls()).toEqual([])
+  })
+
+  it('starts the Settings sign-in, shows 登入中, and moves on by itself once signed in with ChatGPT', async () => {
+    let state: State = 'SIGNED_OUT'
+    let running = false
+    serve(() => state, () => running)
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const done = vi.fn()
+      await draw(done)
+      await toModelStep()
+      expect(document.body.textContent).toContain('用你的 ChatGPT 帳號登入 Codex')
+      running = true
+      await click('用 ChatGPT 登入')
+      expect(loginCalls().map((c) => c.method)).toEqual(['POST'])
+      expect(document.querySelector('.sn-set-first [role="status"]')?.textContent).toBe('登入中。請在瀏覽器完成 ChatGPT 登入。')
+      expect(button('登入中…')?.disabled).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(done).not.toHaveBeenCalled()
+      state = 'SIGNED_IN'
+      running = false
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      await settle()
+      expect(done).toHaveBeenCalledTimes(1)
+      expect(calls.filter((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rejects a Codex signed in with an API key and asks for the ChatGPT account', async () => {
+    serve(() => 'NOT_CHATGPT')
+    const done = vi.fn()
+    await draw(done)
+    await toModelStep()
+    expect(document.querySelector('.sn-set-first [role="alert"]')?.textContent).toBe('Codex 目前用 API 金鑰登入，Sai 不會使用。請用 ChatGPT 帳號登入。')
+    expect(button('用 ChatGPT 登入')?.disabled).toBe(false)
+    expect(done).not.toHaveBeenCalled()
+  })
+
+  it('is skipped like a configured key when this computer is already signed in with ChatGPT', async () => {
+    serve(() => 'SIGNED_IN')
+    const done = vi.fn()
+    await draw(done)
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+    expect(heading()).not.toBe('連接一個模型')
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(loginCalls()).toEqual([])
+  })
+
+  it('names every control and reaches them with the keyboard, in both languages', async () => {
+    serve(() => 'SIGNED_OUT')
+    await draw()
+    await toModelStep()
+    expect(unnamed()).toEqual([])
+    expect([choiceInput('用我的 ChatGPT 訂閱'), choiceInput('貼上 API 金鑰')].map((r) => r.tabIndex)).toEqual([0, 0])
+    await act(async () => { await i18n.changeLanguage('en') })
+    expect(heading()).toBe('Connect a model')
+    expect(button('Sign in with ChatGPT')).toBeTruthy()
+    expect(unnamed()).toEqual([])
   })
 })

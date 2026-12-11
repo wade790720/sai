@@ -13,6 +13,24 @@
     "skipAll": "全部略過",
     "back": "上一步",
     "next": "下一步",
+    "modelTitle": "連接一個模型",
+    "modelLead": "Sai 至少要連上一個模型才能對話。",
+    "modelHow": "連接方式",
+    "method": {
+      "chatgpt": "用我的 ChatGPT 訂閱",
+      "key": "貼上 API 金鑰"
+    },
+    "chatgpt": {
+      "lead": "用你的 ChatGPT 帳號登入 Codex。瀏覽器會開啟登入頁，登入完成後 Sai 會自動繼續。",
+      "notFound": "這台電腦找不到 Codex。先安裝 Codex，再回到這一步。也可以改貼 API 金鑰，或先略過。",
+      "install": "安裝 Codex",
+      "waiting": "登入中。請在瀏覽器完成 ChatGPT 登入。",
+      "notChatgpt": "Codex 目前用 API 金鑰登入，Sai 不會使用。請用 ChatGPT 帳號登入。",
+      "failed": "登入沒有啟動。請再試一次。",
+      "note": "用你的 ChatGPT 方案額度，不按量計費，只限這台電腦上的個人使用。Sai 不會讀取你的登入資料。",
+      "signIn": "用 ChatGPT 登入",
+      "signingIn": "登入中…"
+    },
     "tour": {
       "title": "Sai 是什麼",
       "lead": "Sai 幫你整理讀過的東西，也記得你說過的話。現在有這幾樣：",

@@ -403,6 +403,11 @@
   box-sizing: border-box;
 }
 
+.sn-set-first__note {
+  font-size: var(--sai-fs-12-5);
+  color: var(--sai-text-secondary);
+}
+
 .sn-set-first__key {
   display: flex;
   gap: var(--sai-space-8);
