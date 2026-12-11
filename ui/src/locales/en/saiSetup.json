@@ -29,7 +29,11 @@
       "failed": "The sign-in didn't start. Try again.",
       "note": "Uses your ChatGPT plan, not pay-per-use, and only for personal use on this computer. Sai never reads your sign-in details.",
       "signIn": "Sign in with ChatGPT",
-      "signingIn": "Signing in…"
+      "signingIn": "Signing in…",
+      "recheck": "I've installed it, check again",
+      "signedIn": "Codex on this computer is signed in with ChatGPT. Press Use this subscription and Sai switches it on for chat.",
+      "use": "Use this subscription",
+      "enableFailed": "You're signed in, but the ChatGPT subscription didn't switch on. Try again, or switch it on in Settings."
     },
     "tour": {
       "title": "What Sai is",

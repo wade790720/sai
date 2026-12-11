@@ -29,7 +29,11 @@
       "failed": "登入沒有啟動。請再試一次。",
       "note": "用你的 ChatGPT 方案額度，不按量計費，只限這台電腦上的個人使用。Sai 不會讀取你的登入資料。",
       "signIn": "用 ChatGPT 登入",
-      "signingIn": "登入中…"
+      "signingIn": "登入中…",
+      "recheck": "我裝好了，重新檢查",
+      "signedIn": "這台電腦的 Codex 已用 ChatGPT 登入。按下「使用這個訂閱」，Sai 就會開啟它並用它對話。",
+      "use": "使用這個訂閱",
+      "enableFailed": "已登入，但沒能開啟 ChatGPT 訂閱。請再試一次，或到設定開啟。"
     },
     "tour": {
       "title": "Sai 是什麼",

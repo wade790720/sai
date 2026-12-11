@@ -153,6 +153,24 @@ describe('subscription sign in, in the editor', () => {
     }
   })
 
+  it('stops waiting after five minutes, reads once more, and offers sign in again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const waiting = codexCard({ state: 'SIGNED_OUT', in_progress: true })
+      let reads = 0
+      await mount(waiting, (url) => { if (url.endsWith('/v1/providers')) reads += 1; return view(waiting) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60 * 1000) })
+      const before = reads
+      await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
+      const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
+      expect(reads).toBe(before + 1)
+      expect(drawer.textContent).not.toContain('請在瀏覽器完成')
+      expect(button(drawer, '登入').disabled).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('disables the switch when the environment fixes it', async () => {
     const drawer = await mount(codexCard({ state: 'SIGNED_IN', in_progress: false }, 'SAI_CODEX_SUBSCRIPTION'))
     expect(drawer.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true)

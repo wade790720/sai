@@ -16,6 +16,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from sai.models.provider_keys import control_view
+from sai.models.providers import codex_cli
 from sai.models.providers.codex_cli import CodexCliProvider, LoginState
 from sai.models.routing import ModelRouter
 
@@ -110,6 +111,21 @@ def test_start_login_without_cli_says_not_found(monkeypatch):
     p = CodexCliProvider()
     assert p.start_login() == "not_found"
     assert p.login_state() is LoginState.NOT_FOUND and not p.configured()
+
+
+def test_codex_installed_after_a_not_found_check_shows_within_seconds(fake_cli, monkeypatch):
+    """First run's 重新檢查 must see a Codex installed seconds after the last check, not 60 s later."""
+    installed = os.environ["SAI_CODEX_BIN"]
+    clock = [1000.0]
+    monkeypatch.setattr(codex_cli.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(CodexCliProvider, "resolve_command", lambda self: None)
+    p = CodexCliProvider()
+    assert p.login_state() is LoginState.NOT_FOUND
+    monkeypatch.setattr(CodexCliProvider, "resolve_command", lambda self: installed)
+    clock[0] += 4
+    assert p.login_state() is LoginState.NOT_FOUND
+    clock[0] += 2
+    assert p.login_state() is LoginState.SIGNED_OUT
 
 
 def test_logout_calls_the_cli_and_drops_the_cache(fake_cli):

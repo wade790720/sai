@@ -22,8 +22,7 @@ export function SubscriptionLogin({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const login = card.login
-  const waiting = !!login?.in_progress
-  useLoginPoll(waiting, onView)
+  const { waiting, restart } = useLoginPoll(!!login?.in_progress, onView)
 
   if (!login) return null
 
@@ -48,7 +47,7 @@ export function SubscriptionLogin({
         <Button disabled={busy} onClick={() => void run(runtimeProviderLogout)}>{copy('登出')}</Button>
       ) : (
         login.state !== 'NOT_FOUND' && (
-          <Button disabled={busy || waiting} onClick={() => void run(runtimeProviderLogin)}>{copy('登入')}</Button>
+          <Button disabled={busy || waiting} onClick={() => { restart(); void run(runtimeProviderLogin) }}>{copy('登入')}</Button>
         )
       )}
       {error && <p role="alert" className="sai-engine-card__err">{copy(error)}</p>}

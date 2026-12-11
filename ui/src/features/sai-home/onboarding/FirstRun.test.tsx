@@ -360,7 +360,7 @@ describe('keyboard and names', () => {
 
 describe('model key step', () => {
   it('is skipped when a key is already configured: the last step finishes the flow', async () => {
-    stub((url) => (url.endsWith('/v1/providers') ? json({ ok: true, providers: [{ id: 'anthropic', label: 'Claude', credential: true, configured: true }] }) : undefined))
+    stub((url) => (url.endsWith('/v1/providers') ? json({ ok: true, providers: [{ id: 'anthropic', label: 'Claude', credential: true, configured: true, enabled: true }] }) : undefined))
     const done = vi.fn()
     await draw(done)
     await click('下一步')
@@ -595,15 +595,23 @@ describe('going back', () => {
 
 describe('model step: ChatGPT subscription', () => {
   type State = 'SIGNED_IN' | 'SIGNED_OUT' | 'NOT_CHATGPT' | 'NOT_FOUND'
-  const codex = (state: State, inProgress = false) => ({
+  const codex = (state: State, inProgress = false, enabled = true) => ({
     id: 'codex_subscription', label: 'GPT 訂閱', kind: 'subscription', credential: null,
-    configured: state === 'SIGNED_IN', login: { state, in_progress: inProgress },
+    configured: state === 'SIGNED_IN', enabled, login: { state, in_progress: inProgress },
   })
-  const serve = (state: () => State, inProgress: () => boolean = () => false) => stub((url, method) => {
-    if (url.endsWith('/v1/providers')) return json({ ok: true, providers: [codex(state(), inProgress())] })
-    if (url.endsWith('/v1/providers/codex_subscription/login') && method === 'POST') return json({ ok: true, login: 'started', providers: [codex(state(), true)] })
-    return undefined
-  })
+  const serve = (state: () => State, inProgress: () => boolean = () => false, enabled = true) => {
+    let on = enabled
+    stub((url, method) => {
+      if (url.endsWith('/v1/providers')) return json({ ok: true, providers: [codex(state(), inProgress(), on)] })
+      if (url.endsWith('/v1/providers/codex_subscription/login') && method === 'POST') return json({ ok: true, login: 'started', providers: [codex(state(), true, on)] })
+      if (url.endsWith('/v1/providers/codex_subscription/settings') && method === 'POST') {
+        on = true
+        return json({ ok: true, check: null, providers: [codex(state(), inProgress(), on)] })
+      }
+      return undefined
+    })
+  }
+  const enableCalls = () => calls.filter((c) => c.url.endsWith('/v1/providers/codex_subscription/settings'))
   const toModelStep = async () => {
     await click('下一步')
     await click('略過')
@@ -658,6 +666,95 @@ describe('model step: ChatGPT subscription', () => {
       vi.useRealTimers()
     }
   })
+
+  it('after five minutes of waiting reads the state once more and offers the sign-in again', async () => {
+    let running = false
+    serve(() => 'SIGNED_OUT', () => running)
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      const done = vi.fn()
+      await draw(done)
+      await toModelStep()
+      running = true
+      await click('用 ChatGPT 登入')
+      expect(button('登入中…')?.disabled).toBe(true)
+      const reads = () => calls.filter((c) => c.url.endsWith('/v1/providers')).length
+      await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60 * 1000) })
+      const before = reads()
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      await settle()
+      expect(reads()).toBe(before + 1)
+      expect(document.querySelector('.sn-set-first [role="status"]')).toBeNull()
+      expect(button('用 ChatGPT 登入')?.disabled).toBe(false)
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      expect(reads()).toBe(before + 1)
+      await click('用 ChatGPT 登入')
+      expect(loginCalls().map((c) => c.method)).toEqual(['POST', 'POST'])
+      expect(button('登入中…')?.disabled).toBe(true)
+      expect(done).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('checks again after Codex is installed and then offers the sign-in, with no reload', async () => {
+    let state: State = 'NOT_FOUND'
+    serve(() => state)
+    await draw()
+    await toModelStep()
+    expect(button('用 ChatGPT 登入')).toBeUndefined()
+    state = 'SIGNED_OUT'
+    await click('我裝好了，重新檢查')
+    await settle()
+    expect(document.body.textContent).not.toContain('這台電腦找不到 Codex')
+    expect(button('用 ChatGPT 登入')?.disabled).toBe(false)
+    expect(button('我裝好了，重新檢查')).toBeUndefined()
+    expect(loginCalls()).toEqual([])
+  })
+
+  it('on a fresh install, where the subscription ships switched off, offers it and switches it on after the sign-in', async () => {
+    let state: State = 'SIGNED_OUT'
+    let running = false
+    serve(() => state, () => running, false)
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const done = vi.fn()
+      await draw(done)
+      await toModelStep()
+      expect(heading()).toBe('連接一個模型')
+      expect(choiceInput('用我的 ChatGPT 訂閱').checked).toBe(true)
+      running = true
+      await click('用 ChatGPT 登入')
+      expect(enableCalls()).toEqual([])
+      state = 'SIGNED_IN'
+      running = false
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      await settle()
+      expect(enableCalls().map((c) => [c.method, c.body])).toEqual([['POST', { enabled: true }]])
+      expect(done).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the step when Codex is signed in but the subscription is off, and picking it switches it on', async () => {
+    serve(() => 'SIGNED_IN', () => false, false)
+    const done = vi.fn()
+    await draw(done)
+    await toModelStep()
+    expect(heading()).toBe('連接一個模型')
+    expect(document.body.textContent).toContain('這台電腦的 Codex 已用 ChatGPT 登入')
+    expect(button('用 ChatGPT 登入')).toBeUndefined()
+    await settle()
+    expect(enableCalls()).toEqual([])
+    expect(done).not.toHaveBeenCalled()
+    await click('使用這個訂閱')
+    await settle()
+    expect(enableCalls().map((c) => c.body)).toEqual([{ enabled: true }])
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(loginCalls()).toEqual([])
+  })
+
 
   it('rejects a Codex signed in with an API key and asks for the ChatGPT account', async () => {
     serve(() => 'NOT_CHATGPT')

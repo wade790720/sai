@@ -122,6 +122,8 @@ class CodexCliProvider(ModelProvider):
     base_url = "https://chatgpt.com/backend-api/codex"
 
     LOGIN_CHECK_TTL_S = 60.0
+    # Short, so a recheck seconds after installing Codex sees it, while batch calls skip the PATH scan.
+    NOT_FOUND_TTL_S = 5.0
     ROWS_CACHE_S = 600.0
     ROWS_RETRY_S = 60.0
     WINDOW_TIMEOUT_S = 3.0
@@ -155,8 +157,15 @@ class CodexCliProvider(ModelProvider):
         """Usable only when Codex is signed in with ChatGPT."""
         now = time.monotonic()
         login_proc = self._login_proc
-        if not refresh and login_proc is None and self._login and now - self._login[0] < self.LOGIN_CHECK_TTL_S:
-            return self._login[1]
+        cached = self._login
+        if (
+            not refresh
+            and login_proc is None
+            and cached
+            and now - cached[0]
+            < (self.NOT_FOUND_TTL_S if cached[1] is LoginState.NOT_FOUND else self.LOGIN_CHECK_TTL_S)
+        ):
+            return cached[1]
         if login_proc is not None and login_proc.poll() is not None:
             self._login_proc = None
         cmd = self.resolve_command()

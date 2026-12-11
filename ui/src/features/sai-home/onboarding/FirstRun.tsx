@@ -38,8 +38,9 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
   const [contextBusy, setContextBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
-  const hasKey = cards.some((c) => (c.credential && c.configured) || c.login?.state === 'SIGNED_IN')
-  // Only a subscription card carries `login`; without one (cloud, or switched off) the step is the key form alone.
+  // A provider switched off is never used by chat, so it does not skip the step.
+  const hasKey = cards.some((c) => c.enabled && ((c.credential && c.configured) || c.login?.state === 'SIGNED_IN'))
+  // Offered even while off: it ships switched off, and choosing it here switches it on. SAI_CODEX_SUBSCRIPTION=0 drops the card.
   const subscription = cards.find((c) => c.login)
   const viaChatgpt = !!subscription && method === 'chatgpt'
   const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
