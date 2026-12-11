@@ -1663,7 +1663,6 @@ export function watchJobEvents(on: (job: JobEnded) => void): () => void {
   }
 }
 
-export type LoopState = 'NOT_SEEN' | 'RUNNING' | 'STALE' | 'STOPPED'
 export type StoreState = 'OK' | 'DEGRADED' | 'OFF'
 
 export type SystemView = {
@@ -1675,15 +1674,6 @@ export type SystemView = {
     uptime_s: number | null
     port: number | null
     git_commit: string | null
-  }
-  loop: {
-    state: LoopState
-    pid?: number | null
-    ticks?: number | null
-    interval_s?: number
-    last_tick_at?: string
-    age_s?: number
-    active_universe?: string | null
   }
   stores: { id: string; state: StoreState; count: number }[]
   growth: { enabled: boolean; last_event_at: string | null }

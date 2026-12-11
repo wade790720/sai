@@ -14,13 +14,7 @@
     "order": [
       "pr5-chief-review",
       "identity",
-      "world-state",
-      "context-manager",
-      "universe-router",
       "event-bus",
-      "interrupt-manager",
-      "memory-manager",
-      "learning-engine",
       "model-router",
       "provider-anthropic",
       "provider-openai",
@@ -96,7 +90,6 @@
       "candidate-recall",
       "provider-control-center",
       "router-health",
-      "loop-heartbeat",
       "read-now",
       "source-grounded-admission",
       "http-input-bounds",
@@ -124,9 +117,6 @@
       "workspace-read-isolation",
       "claim-store"
     ]
-  },
-  "universes": {
-    "$file": "state/universes.json"
   },
   "ui": {
     "$dir": "state/ui",
@@ -265,6 +255,14 @@
     {"key": "systems.epistemic-engine", "title": "Epistemic engine (planned, never started)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
     {"key": "systems.prediction-ledger", "title": "Prediction ledger (planned, never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
     {"key": "systems.disagreement-ledger", "title": "Disagreement ledger (planned, never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"},
-    {"key": "systems.gamified-growth", "title": "Gamified growth (a research idea)", "retired_on": "2026-11-01", "replaced_by": "open question OQ-036"}
+    {"key": "systems.gamified-growth", "title": "Gamified growth (a research idea)", "retired_on": "2026-11-01", "replaced_by": "open question OQ-036"},
+    {"key": "systems.learning-engine", "title": "v0.1 core module learning-engine, deleted with the legacy code (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "systems.memory-manager", "title": "v0.1 core module memory-manager, deleted with the legacy code (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "systems.context-manager", "title": "v0.1 core module context-manager, deleted with the legacy code (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "systems.interrupt-manager", "title": "v0.1 core module interrupt-manager, deleted with the legacy code (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "systems.universe-router", "title": "v0.1 core module universe-router, deleted with the legacy code (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "systems.world-state", "title": "v0.1 core module world-state, deleted with the legacy code (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "universes", "title": "v0.1 Universes (general, coding, lol, marketing), deleted with sai/universes (SAI-269)", "retired_on": "2026-12-11", "replaced_by": "nothing"},
+    {"key": "systems.loop-heartbeat", "title": "loop heartbeat (v0.1 sai run --loop), deleted in SAI-599", "retired_on": "2026-12-11", "replaced_by": "nothing"}
   ]
 }

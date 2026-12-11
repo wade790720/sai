@@ -91,7 +91,6 @@
       "packageHint": "Inventory derived from package.json / pyproject or requirements at bundle build time. Not a lockfile audit.",
       "noPackages": "No package inventory in bundle yet. Rebuild docs bundle.",
       "systemStatus": "System status",
-      "universes": "Legacy CLI modules",
       "loop": "Cognitive loop",
       "recent": "Recent development",
       "direct": "Direct",

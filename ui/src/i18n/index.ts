@@ -3,7 +3,6 @@ import { initReactI18next } from 'react-i18next'
 
 import zhCommon from '../locales/zh-TW/common.json'
 import zhHome from '../locales/zh-TW/home.json'
-import zhBoard from '../locales/zh-TW/board.json'
 import zhSaiShell from '../locales/zh-TW/saiShell.json'
 import zhSaiChat from '../locales/zh-TW/saiChat.json'
 import zhSaiSetup from '../locales/zh-TW/saiSetup.json'
@@ -26,7 +25,6 @@ import {
 export const i18nNamespaces = [
   'common',
   'home',
-  'board',
   'saiShell',
   'saiChat',
   'saiSetup',
@@ -41,7 +39,6 @@ const bundled = {
   'zh-TW': {
     common: zhCommon,
     home: zhHome,
-    board: zhBoard,
     saiShell: zhSaiShell,
     saiChat: zhSaiChat,
     saiSetup: zhSaiSetup,

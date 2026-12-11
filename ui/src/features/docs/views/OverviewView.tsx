@@ -49,16 +49,7 @@ function SystemOverview() {
           </ul>
         </div>
         <div>
-          <h3>{t('reading.views.universes')}</h3>
-          <ul className="docs-kv">
-            {Object.entries(bundle.state.universes).map(([id, meta]) => (
-              <li key={id}>
-                <span>{id}</span>
-                <StatusBadge status={typeof meta === 'string' ? meta : meta.status} />
-              </li>
-            ))}
-          </ul>
-          <h3 className="docs-mt">{t('reading.views.learning')}</h3>
+          <h3>{t('reading.views.learning')}</h3>
           <p className="docs-stat">
             {bundle.lessons.length} lessons · {bundle.log_counts.FAILED || 0} failed ·{' '}
             {bundle.log_counts.SUCCESS || 0} success

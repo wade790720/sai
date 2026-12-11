@@ -41,9 +41,6 @@ def test_every_new_code_has_zh_and_en_copy() -> None:
               "COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED")
     for s in stages:
         assert s in zc["researchStage"] and s in ec["researchStage"], s
-    for loc in ("zh-TW", "en"):
-        chips = _loc(loc, "board")["chip"]
-        assert chips["research"] and chips["search"] and chips["provider_tavily"]
 
 
 def test_evidence_view_is_keyboard_and_screen_reader_friendly() -> None:

@@ -97,22 +97,12 @@ layers:
     title: 介面與體驗
     summary: V4 殼、地圖、知識視圖、設定、文件入口
 exempt_keys:
-  universes.general: v0.1 的 Universe（舊），runtime 已不使用
-  universes.coding: v0.1 的 Universe（舊），runtime 已不使用
-  universes.lol: v0.1 的 Universe（舊），runtime 已不使用
-  universes.marketing: v0.1 的 Universe（舊），runtime 已不使用
   systems.docs-handbook: docs-*：手冊內容，不是能力
   systems.docs-handbook-mermaid: docs-*：手冊內容，不是能力
   systems.pr5-chief-review: '審查紀錄（PR #5）'
   systems.pr5-p1-followup: '審查後續修正紀錄（PR #5）'
   systems.multimodal-acceptance: 驗收紀錄（RUNTIME-CHAT-003F）
   systems.living-004-epic: epic 閘門紀錄；能力在 research 節點
-  systems.universe-router: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.interrupt-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.world-state: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.context-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.learning-engine: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
-  systems.memory-manager: v0.1 核心模組，建立在 v0.1 Universes 上，runtime 不用
   systems.knowledge-universe: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 知識宇宙 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
 nodes:
   - id: conversation
@@ -893,7 +883,6 @@ nodes:
       - systems.runtime-event-history
       - systems.runtime-history-integrity
       - systems.runtime-history-api
-      - systems.loop-heartbeat
       - systems.change-log
     scenarios:
       - base

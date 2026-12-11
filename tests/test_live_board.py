@@ -1,110 +1,11 @@
-"""Live board backend: the loop heartbeat and /v1/system.
+"""/v1/system: runtime identity and store health from stats the stores already keep.
 
-The 3D board answers "which background processes are alive" from two things the
-runtime can actually know - a heartbeat file the loop writes, and stats the
-stores already keep. No network, no paid calls, temp roots only.
+No network, no paid calls.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-
-import pytest
-
-from sai.runtime import heartbeat
-
-
-@pytest.fixture
-def hb_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(heartbeat, "get_data_dir", lambda: tmp_path)
-    return tmp_path
-
-
-def _write(state: str = "running", *, age_s: float = 0.0, interval: float = 2.0) -> None:
-    heartbeat.write_loop_heartbeat(
-        state=state, ticks=5, interval_s=interval, started_at="2026-09-22T00:00:00+00:00",
-        active_universe="general",
-    )
-    if age_s:
-        path = heartbeat.heartbeat_path()
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        raw["last_tick_at"] = (
-            datetime.now(timezone.utc) - timedelta(seconds=age_s)
-        ).isoformat(timespec="seconds")
-        path.write_text(json.dumps(raw), encoding="utf-8")
-
-
-def test_no_file_is_not_seen_not_stopped(hb_dir):
-    assert heartbeat.read_loop_status() == {"state": "NOT_SEEN"}
-
-
-def test_fresh_heartbeat_is_running(hb_dir):
-    _write()
-    s = heartbeat.read_loop_status()
-    assert s["state"] == "RUNNING"
-    assert s["ticks"] == 5 and s["active_universe"] == "general"
-
-
-def test_silent_loop_goes_stale(hb_dir):
-    _write(age_s=30)
-    assert heartbeat.read_loop_status()["state"] == "STALE"
-
-
-def test_stale_threshold_follows_the_tick_interval(hb_dir):
-    _write(age_s=40, interval=60.0)
-    assert heartbeat.read_loop_status()["state"] == "RUNNING"
-    _write(age_s=200, interval=60.0)
-    assert heartbeat.read_loop_status()["state"] == "STALE"
-
-
-def test_clean_exit_is_stopped_even_when_fresh(hb_dir):
-    _write("stopped")
-    assert heartbeat.read_loop_status()["state"] == "STOPPED"
-
-
-@pytest.mark.parametrize("content", ["", "{not json", '{"state": "running"}', "[]"])
-def test_corrupt_heartbeat_never_raises(hb_dir, content):
-    heartbeat.heartbeat_path().parent.mkdir(parents=True, exist_ok=True)
-    heartbeat.heartbeat_path().write_text(content, encoding="utf-8")
-    assert heartbeat.read_loop_status()["state"] == "NOT_SEEN"
-
-
-def test_heartbeat_never_probes_a_pid():
-    """On Windows os.kill(pid, 0) TERMINATES the process. Liveness is judged by
-    the age of the last tick and by nothing else - checked on the code, not the
-    docstring that explains it."""
-    import ast
-
-    tree = ast.parse(Path(heartbeat.__file__).read_text(encoding="utf-8"))
-    banned_calls = {"kill", "Popen", "terminate", "system", "run"}
-    banned_modules = {"psutil", "subprocess", "signal"}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and node.attr in banned_calls:
-            raise AssertionError(f"heartbeat touches .{node.attr}")
-        if isinstance(node, ast.Import):
-            assert not banned_modules & {a.name.split(".")[0] for a in node.names}
-        if isinstance(node, ast.ImportFrom):
-            assert (node.module or "").split(".")[0] not in banned_modules
-
-
-def test_heartbeat_carries_no_window_or_app_title(hb_dir):
-    _write()
-    text = heartbeat.heartbeat_path().read_text(encoding="utf-8")
-    assert "window" not in text and "app" not in json.loads(text)
-
-
-def test_write_failure_is_swallowed(hb_dir, monkeypatch):
-    def boom(*a, **k):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(Path, "write_text", boom)
-    heartbeat.write_loop_heartbeat(
-        state="running", ticks=1, interval_s=2.0, started_at="x"
-    )
-
-
 
 
 def _core():
@@ -113,13 +14,12 @@ def _core():
     return SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False)
 
 
-def test_system_view_shape_and_no_secrets(hb_dir):
+def test_system_view_shape_and_no_secrets():
     from sai.runtime.server import _system_view
 
-    _write()
     v = _system_view(_core())
     assert v["runtime"]["state"] == "UP" and v["runtime"]["pid"]
-    assert v["loop"]["state"] == "RUNNING"
+    assert "loop" not in v
     ids = [s["id"] for s in v["stores"]]
     assert ids == ["conversations", "memory", "personal", "knowledge", "events", "candidates"]
     assert all(s["state"] in {"OK", "DEGRADED", "OFF"} and isinstance(s["count"], int) for s in v["stores"])
@@ -128,20 +28,14 @@ def test_system_view_shape_and_no_secrets(hb_dir):
     assert "api_key" not in blob and "sk-" not in blob
 
 
-def test_system_view_labels_belong_to_the_ui(hb_dir):
+def test_system_view_labels_belong_to_the_ui():
     from sai.runtime.server import _system_view
 
     for s in _system_view(_core())["stores"]:
         assert set(s) == {"id", "state", "count"}
 
 
-def test_system_view_reports_a_missing_loop_honestly(hb_dir):
-    from sai.runtime.server import _system_view
-
-    assert _system_view(_core())["loop"] == {"state": "NOT_SEEN"}
-
-
-def test_growth_off_shows_candidates_store_off(hb_dir):
+def test_growth_off_shows_candidates_store_off():
     from sai.runtime.server import _system_view
 
     v = _system_view(_core())

@@ -273,8 +273,6 @@ def _own_id(core: SaiCore, store: Any, record_id: str) -> str:
 def _system_view(core: SaiCore) -> dict[str, Any]:
     from datetime import datetime, timezone
 
-    from sai.runtime.heartbeat import read_loop_status
-
     st = core.safe_status()
     ident = dict(st.get("runtime_identity") or {})
     started = ident.get("started_at")
@@ -321,7 +319,6 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
             "port": _BOUND_PORT,
             "git_commit": ident.get("git_commit"),
         },
-        "loop": read_loop_status(),
         "stores": stores,
         "growth": {"enabled": bool(growth.enabled), "last_event_at": last_growth},
     }

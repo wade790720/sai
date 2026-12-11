@@ -91,7 +91,6 @@
       "packageHint": "套件資訊來自建置當時的 package.json/requirements；並非 lockfile 稽核。",
       "noPackages": "快照尚無套件清單，請重新生成 docs bundle。",
       "systemStatus": "系統實作狀態",
-      "universes": "舊 CLI 模組",
       "loop": "認知迴圈（說明展示）",
       "recent": "近期開發紀錄",
       "direct": "直接依賴",

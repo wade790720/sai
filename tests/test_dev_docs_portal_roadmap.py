@@ -110,16 +110,14 @@ def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
 def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
     assert 40 <= len(roadmap["nodes"]) <= 80
     exempt = roadmap["exempt_keys"]
-    for key in ("systems.pr5-chief-review", "systems.multimodal-acceptance", "systems.living-004-epic", "systems.docs-handbook", "universes.general"):
+    for key in (
+        "systems.pr5-chief-review",
+        "systems.multimodal-acceptance",
+        "systems.living-004-epic",
+        "systems.docs-handbook",
+    ):
         assert exempt[key].strip(), key
     assert any("r001" in e for e in node(roadmap, "reflex")["evidence"])
-
-
-def test_legacy_v01_core_is_exempt_not_a_node(roadmap):
-    """Round 3: the v0.1 core modules sit on the v0.1 Universes, which the runtime does not use."""
-    assert "legacy-core" not in {n["id"] for n in roadmap["nodes"]}
-    for key in ("universe-router", "interrupt-manager", "world-state", "context-manager", "learning-engine", "memory-manager"):
-        assert "建立在 v0.1 Universes 上，runtime 不用" in roadmap["exempt_keys"][f"systems.{key}"], key
 
 
 TICKET_ID = re.compile(r"\b(?!ADR-)[A-Z][A-Z0-9]*(?:-[A-Z0-9.]+[a-z]?)+\b")

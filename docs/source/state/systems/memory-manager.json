@@ -1,4 +1,0 @@
-{
-  "status": "not-implemented",
-  "note": "Deleted 2026-12-11 (SAI-269) with the other v0.1 legacy modules; no code is left. ROADMAP lists this key under exempt_keys, so it stays until the architect retires both."
-}

@@ -1172,7 +1172,6 @@
   "ruff:UP045 sai/runtime/excerpts.py": 8,
   "ruff:UP045 sai/runtime/fence.py": 1,
   "ruff:UP045 sai/runtime/growth_service.py": 28,
-  "ruff:UP045 sai/runtime/heartbeat.py": 2,
   "ruff:UP045 sai/runtime/http_input.py": 2,
   "ruff:UP045 sai/runtime/hybrid_retriever.py": 8,
   "ruff:UP045 sai/runtime/integrity.py": 6,

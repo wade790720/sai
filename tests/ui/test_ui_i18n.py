@@ -20,8 +20,16 @@ BUNDLE_YAML = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 
 SUPPORTED = ("zh-TW", "en")
 NAMESPACES = (
-    "common", "home", "board", "saiShell", "saiChat", "saiSetup",
-    "saiHighlight", "saiKnowledge", "saiSelf", "saiWorkspace", "docs",
+    "common",
+    "home",
+    "saiShell",
+    "saiChat",
+    "saiSetup",
+    "saiHighlight",
+    "saiKnowledge",
+    "saiSelf",
+    "saiWorkspace",
+    "docs",
 )
 
 

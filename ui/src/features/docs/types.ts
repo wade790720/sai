@@ -29,7 +29,6 @@ export interface DocsBundle {
     phase: string
     label?: string
     systems: Record<string, { status: DocStatus; note?: string; maturity?: string }>
-    universes: Record<string, { status: DocStatus; note?: string } | string>
     ui?: { status?: string; data_mode?: string; routes?: string[] }
     models?: { status?: string; architecture?: string; providers?: string[] }
     working: string[]
