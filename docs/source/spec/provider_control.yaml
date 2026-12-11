@@ -55,7 +55,7 @@ provider_control:
   subscription:
     source_task: CODEX-SUB-SETTINGS-001 (ADR-097)
     provider: codex_subscription (sai/models/providers/codex_cli.py), the official `codex exec` CLI with the Owner's ChatGPT sign-in
-    card: "kind subscription, first in the list; login {state, in_progress}; credential null"
+    card: "kind subscription, first in the list by default (chain_order.order); login {state, in_progress}; credential null"
     login_states: [SIGNED_IN, SIGNED_OUT, NOT_CHATGPT, NOT_FOUND, CHECK_FAILED]
     usable_only_when: "SIGNED_IN; a Codex signed in with an API key (NOT_CHATGPT) is refused, so the plan never bills the API in secret"
     sign_in: "POST /v1/providers/{id}/login starts `codex login`, which opens the browser; the editor polls every 2 s up to 5 min"

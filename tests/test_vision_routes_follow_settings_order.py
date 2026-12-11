@@ -41,6 +41,12 @@ def test_the_subscription_follows_the_saved_order_when_it_is_on(subscription_on)
     assert _routes(router) == [("groq", "qwen/qwen3.8-27b"), ("codex_subscription", ""), ("qwen", "qwen3-vl-plus")]
 
 
+def test_a_saved_order_from_before_without_the_subscription_keeps_it_first(subscription_on):
+    router = ModelRouter(config=load_models_config())
+    router.settings.update_chain(order=["qwen", "groq"], fallback={})
+    assert _routes(router) == [("codex_subscription", ""), ("qwen", "qwen3-vl-plus"), ("groq", "qwen/qwen3.8-27b")]
+
+
 def test_only_providers_with_an_image_model_become_routes(monkeypatch):
     monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", "0")
     cfg = load_models_config()
