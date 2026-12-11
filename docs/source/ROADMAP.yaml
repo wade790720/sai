@@ -912,7 +912,7 @@ nodes:
       - {text: "只啟動 runtime 就有介面（#80）", state: done, ticket: SAI-293}
       - {text: "runtime 直接提供介面（#80）", state: done, ticket: SAI-293}
       - {text: "狀態查詢不再等待（#81）", state: done, ticket: SAI-287}
-      - {text: "server.py 依功能拆開：一個檔 3,717 行，約 120 個路徑判斷", state: todo}
+      - {text: "server.py、core.py、runtimeApi.ts、routing.py 依功能拆開，契約快照測試守住行為不變", state: done, ticket: SAI-274}
       - {text: "路由裡沒接到的例外回 JSON 500 並記 log，不再直接斷線（#316）", state: done, ticket: SAI-487, version: "v2"}
       - {text: "備份與還原工具", state: done, ticket: SAI-277}
       - {text: "個人資料加版本、寫升級程式", state: todo, ticket: SAI-278, version: "v3.5"}
