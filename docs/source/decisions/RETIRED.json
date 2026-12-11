@@ -48,5 +48,6 @@
   {"id": "ADR-098", "title": "The Owner sets the provider order and the fallback rule in Settings", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
   {"id": "ADR-099", "title": "A pay-per-use provider is not a fallback until the Owner allows it", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
   {"id": "ADR-106", "title": "How a turn gets its context today: answer first, then relate; the PERSONAL / WORLD split is to be removed by the retrieval ticket", "retired_on": "2026-11-07", "replaced_by": "ADR-110"},
-  {"id": "ADR-117", "title": "A library shelf is its domain and topic; shelf numbers are gone", "retired_on": "2026-11-12", "replaced_by": "ADR-126"}
+  {"id": "ADR-117", "title": "A library shelf is its domain and topic; shelf numbers are gone", "retired_on": "2026-11-12", "replaced_by": "ADR-126"},
+  {"id": "ADR-032", "title": "Proposal != Execution: Self Review reasons only from trustworthy observable evidence and can only ever produce a PROPOSED, human-approvable AdjustmentProposal", "retired_on": "2026-12-11", "replaced_by": "nothing (SAI-601: SAI-459 deleted Self Review and Adjustment Proposals on 2026-12-11)"}
 ]

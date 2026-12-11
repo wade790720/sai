@@ -12,7 +12,7 @@
     "A real timestamp-precision bug was found via a flaky test and fixed: cognition_job.py/cognition_worker.py's _utcnow() used timespec='seconds' (this codebase's usual convention), which made a fast crash-restart cycle landing within the same wall-clock second indistinguishable from 'still genuinely running', leaving a truly stale RUNNING job stuck forever. Switched to timespec='microseconds' for these two modules specifically, self-contained, since these timestamps are never compared against another store's",
     "Restart recovery was proven live, not just in unit tests: a real turn's job was caught genuinely RUNNING (all three phases PENDING) via a combined submit-and-kill script, the live server process was hard-killed, restarted, and the SAME job resumed automatically (attempt_count=2) and completed correctly, reinforcing the SAME two real domain candidates rather than creating duplicates, confirmed both via the job record and a direct GET /v1/world query",
     "SaiCore gained two new constructor DI parameters (domain_candidates, domain_placements) that did not exist before this ticket, a real, separate gap found while building an isolated dev-smoke test: every other Personal-World store (personal_context, growth, world) already supported dependency injection for test isolation, but domain_candidates/domain_placements did not, so a test wanting isolation for those had no choice but persist=False. Discovered the hard way: an early dev-smoke script omitted these overrides and wrote 3 fake 'Testing' domain rows into the REAL project's data/world/domain_candidates.jsonl before the gap was caught and fixed; the contamination was identified precisely (a fake id that had never existed before) and surgically removed, and mtime-verified against the real files both before and after the corrected script ran clean",
-    "Retry semantics are asymmetric on purpose: automatic crash-recovery (CognitionWorker's own startup pass) requeues a stale RUNNING job to PENDING WITHOUT resetting attempt_count, preserving the bounded-retry guarantee across restarts; the new POST /v1/cognition/jobs/{id}/retry endpoint (FAILED jobs only) DOES reset attempt_count, since a human explicitly asking for a retry is a deliberate decision to spend a fresh attempt budget, without this distinction, a manually-retried attempts-exhausted job would fail again immediately without ever actually retrying",
+    "Automatic crash-recovery (CognitionWorker's own startup pass) requeues a stale RUNNING job to PENDING WITHOUT resetting attempt_count, preserving the bounded-retry guarantee across restarts. The manual retry route, POST /v1/cognition/jobs/{id}/retry, which reset attempt_count for a FAILED job, was deleted by SAI-459 on 2026-12-11, so a FAILED job stays failed",
     "The Personal World page itself is not live-updated cross-page; it picks up new data on its own next normal load, matching the ticket's own 'smallest mechanism, no websocket required for v0.1' instruction",
     "LIVING-003, KNOWLEDGE-TRUST-001 and WORLD-001A/B/C/D/E/E.1 all remain green under the full regression suite (1007 passed, up from 988 before this ticket's 19 new tests); chat()'s synchronous default path is verified byte-identical in behavior to before this ticket for every existing caller"
   ],
@@ -27,6 +27,11 @@
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "added the last sentence of the decision from ADR-038, which is retired: a release check for a persistence setting restarts the real server. It is a process rule that still applies."
+    },
+    {
+      "on": "2026-12-11",
+      "by": "SAI-601",
+      "change": "SAI-459 deleted POST /v1/cognition/jobs/{id}/retry on 2026-12-11. The retry consequence now keeps only the automatic crash-recovery rule and says a FAILED job stays failed."
     }
   ]
 }

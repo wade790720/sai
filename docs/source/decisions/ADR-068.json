@@ -6,13 +6,18 @@
   "spec_version": "0.9",
   "area": "learning",
   "context": "M6a found the Outcome -> Case -> Pattern -> Skill path broken in the UI. The Owner approved N1, N2, N3-prime, N4 and N5 on 2026-10-24 and wants Skills like Claude skills: installable, Claude-compatible, with grown skills made the way skill-creator works, and no script execution in phase 1. Charter sections 8 and 13 (learning semantics) apply.",
-  "decision": "(N1) Read-only GET /v1/memory list. (N2) Reply feedback via the existing run Outcome route. (N3-prime) Skill = SKILL.md package (frontmatter name/description + body + reference files), sources INSTALLED and GROWN; import/export in the Claude layout; PENDING_REVIEW until the person installs; enable/disable/delete; progressive loading (descriptions always, at most 2 bodies on a deterministic match); skills_used shown under answers; scripts stored inert and never run. (N4) Amends ADR-065 (2): a review becomes a CASE only by the person's explicit action, independence by date; a REFLECTION Outcome alone still never enters learning. (N5) Manual Self Review button. North-star counts are derived locally. Decided by the Owner on 2026-11-06: skills are dropped from the product (「技能 → 捨棄」). This covers point N3-prime: the SKILL.md packages and installing, growing and loading them. Removing the code, the SPEC section skills and this point has its own ticket; until then the code is unchanged. Points N1, N2, N4 and N5 (the memory list, reply feedback, a review made into a case, the manual Self Review) are not part of that answer.",
+  "decision": "(N1) Read-only GET /v1/memory list; deleted by SAI-459 on 2026-12-11. (N2) Reply feedback via the existing run Outcome route. (N3-prime) Skill = SKILL.md package (frontmatter name/description + body + reference files), sources INSTALLED and GROWN; import/export in the Claude layout; PENDING_REVIEW until the person installs; enable/disable/delete; progressive loading (descriptions always, at most 2 bodies on a deterministic match); skills_used shown under answers; scripts stored inert and never run. (N4) Amends ADR-065 (2): a review becomes a CASE only by the person's explicit action, independence by date; a REFLECTION Outcome alone still never enters learning. (N5) Manual Self Review button and north-star counts; both deleted by SAI-459 on 2026-12-11. Decided by the Owner on 2026-11-06: skills are dropped from the product (「技能 → 捨棄」). This covers point N3-prime: the SKILL.md packages and installing, growing and loading them. Removing the code, the SPEC section skills and this point has its own ticket; until then the code is unchanged. Points N2 and N4 (reply feedback through POST /v1/runs/{id}/outcome, a daily review made into a case through /v1/daily/{id}/review/case) are not part of that answer and stay.",
   "consequences": "SPEC 0.9 adds growth_loop and skills. Skill text is untrusted guidance that cannot change permissions, consent, keys, settings or Knowledge. Running scripts, loading reference files, a marketplace and automatic skill generation are out of scope.",
   "amended": [
     {
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "recorded the Owner decision of 2026-11-06 to drop skills. That the answer covers only point N3-prime, and not the rest of the growth loop, is the reading of ADR-TIDY-001; the Owner should confirm it."
+    },
+    {
+      "on": "2026-12-11",
+      "by": "SAI-601",
+      "change": "SAI-459 deleted GET /v1/memory (N1), the manual Self Review (POST /v1/reviews) and GET /v1/metrics/north-star (N5) on 2026-12-11. N2 and N4 stay. N3-prime is unchanged here: the skills routes are still in the code and wait for the Owner."
     }
   ]
 }

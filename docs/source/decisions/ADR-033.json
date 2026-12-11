@@ -12,8 +12,14 @@
     "'Why this response' is powered entirely by the existing run_summary provenance (personal_context_used / knowledge_used / memory_used + history_integrity), so it adds no new storage and cannot leak prompts or chain-of-thought",
     "When history_integrity is not COMPLETE the UI says the provenance may be incomplete rather than showing an empty list as authoritative absence, the same non-authoritative-absence rule ADR-030 established, now surfaced to the user",
     "One frontend adapter (cognitiveViewModel) owns the backend->product vocabulary mapping (Personal Context->You, Knowledge->Knowledge, CASE/PATTERN->experience/learning); components never read raw schemas, and canonical backend names are unchanged",
-    "GET /v1/home exposes a single neutral CognitiveHomeState seam (counts and safe refs only) so future Home/Core UI does not have to fish across unrelated APIs",
     "MVP learning semantics, Personal Context semantics, Knowledge semantics, ModelRouter behaviour and the Sai Core visual were explicitly not touched"
   ],
-  "area": "runtime"
+  "area": "runtime",
+  "amended": [
+    {
+      "on": "2026-12-11",
+      "by": "SAI-601",
+      "change": "Removed the consequence on GET /v1/home (CognitiveHomeState): SAI-459 deleted the route on 2026-12-11. The four layers are unchanged."
+    }
+  ]
 }
