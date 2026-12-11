@@ -1,4 +1,4 @@
-最後對照程式碼：2026-10-25，基線 8807db6
+最後對照程式碼：2026-12-11，基線 a958b9d3
 
 # 認知迴圈
 
@@ -19,7 +19,7 @@ v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 ru
 5. **結果。**你給的回饋記成 Outcome（ADR-031）。
 6. **學習。**可信的 Outcome 產生 CASE。重複的 CASE 產生 PATTERN 候選。
 
-圖：實際的六步，和 SPEC 九步的對應。decide 與 intervene 不在路徑上，因為 Sai 不自己執行提案（ADR-032）。
+圖：實際的六步，和 SPEC 九步的對應。decide 與 intervene 不在路徑上：Sai 不會自己改變系統，也沒有提案的路。
 
 ```mermaid
 flowchart LR
@@ -48,5 +48,5 @@ flowchart LR
 ## 不在迴圈裡的事
 
 - v0.1 的 Universes（general、coding、lol、marketing）不參與回答。
-- Sai 不會自己執行提案（ADR-032）。
+- Sai 不會自己改原始碼或設定（核心原則 P11）。
 - 對話預設不長出 Knowledge（ADR-064）。

@@ -125,7 +125,7 @@ flowchart LR
 
 你改了已確認推測的內容，它會回到 CANDIDATE。WORLD 問題只帶 LANGUAGE 分類（ADR-076）。
 
-## 自我文件「Sai 怎麼看我」（ADR-075）
+## 自我文件「Sai 怎麼看我」（ADR-120）
 
 - `GET /v1/self/document` 在讀取時從條目組出文件。文件本身不存檔。
 - 文件有七節：PROFILE、PREFERENCE、VALUE、GOAL、INTEREST、CONSTRAINT、LANGUAGE。

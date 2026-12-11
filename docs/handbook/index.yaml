@@ -59,9 +59,6 @@ sections:
       - id: model-router
         title: 模型路由
         path: reference/how-sai-works/model-router.md
-      - id: self-review
-        title: 自我檢視
-        path: reference/how-sai-works/self-review.md
 
   - id: architecture
     title: 參考：架構

@@ -34,7 +34,6 @@ flowchart TD
 ```
 
 - `run_history_is_trustworthy(run_id)` 是唯一的閘門（ADR-031）。
-- Self Review 對每一個 run 個別使用這個閘門（ADR-032）。
 - 不可信的 run 不會被當成負面證據。
 
 ## 寫入失敗要看得見（ADR-029）

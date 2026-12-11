@@ -63,6 +63,14 @@ PERSONAL 問題的提示有一個 Learned Experience 區塊。它最多帶 3 筆
 
 使用者應能知道 Sai 推測了什麼，並更正、拒絕或刪除可管理的內容。個人理解用來改善協作與建議，不用於未經同意的敏感特徵推斷或操控。
 
+## 已刪的 Self Review 與提案
+
+Sai 曾經會檢視自己最近的結果，再提出調整提案。SAI-459（2026-12-11）刪掉了這條路，現在沒有畫面或路由會產生新的檢視或提案。舊資料還在：
+
+- `data/reviews/` 和 `data/proposals/` 照樣讀進來，數量出現在 `/v1/status`。
+- `GET /v1/reviews/{id}` 還能讀一筆舊的檢視紀錄。
+- `generate_self_review()`（`sai/runtime/self_review.py`）只剩 `scripts/data_compat_fixtures.py` 用它產生測試資料。
+
 ## Legacy
 
 舊的 `LearningEngine` 與 `MemoryManager`（`sai/core/`）不在 runtime 路徑上。見 [Legacy 路徑](../architecture/legacy.md)。

@@ -172,9 +172,7 @@
 | **MemoryRecord** | Sai 留下的經驗：CASE / PATTERN / PROCEDURE |
 | **CASE** | 一個可信 run 的一次經驗 |
 | **PATTERN** | 至少兩個獨立 run 重複出現的模式；先是 CANDIDATE |
-| **PROCEDURE** | 可重複的做法；只能明確建立 |
-| **Self Review** | 用可信證據做的自我檢視 |
-| **Adjustment Proposal** | 調整提案；不是執行 |
+| **PROCEDURE** | 可重複的做法；只有舊資料，現在沒有路徑建立 |
 | **ModelRouter** | 依能力與隱私選供應商（Provider）與模型。不能越過授權限制 |
 | **模型鏈 model_chain** | 同一供應商內依序嘗試的模型 |
 | **SaiIdentity** | Sai 自己是誰；不是你的檔案 |

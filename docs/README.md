@@ -33,7 +33,6 @@
 - [檔案庫](./handbook/reference/how-sai-works/sources-library.md)
 - [記憶與學習](./handbook/reference/how-sai-works/memory-learning.md)
 - [模型路由](./handbook/reference/how-sai-works/model-router.md)
-- [自我檢視](./handbook/reference/how-sai-works/self-review.md)
 
 ## 參考：架構與邊界
 

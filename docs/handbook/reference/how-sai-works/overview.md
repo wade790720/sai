@@ -12,7 +12,7 @@ Sai 的能力分成七層。前六層是能力，第七層是介面。分層來�
 | 對話與推理 reasoning | 分類問題、組裝情境、選模型 | [認知迴圈](cognitive-loop.md)、[Model Router](model-router.md) |
 | 知識與治理 knowledge | 匯入、檢索、成長、引用 | [Knowledge](knowledge.md) |
 | 自我與記憶 self | Personal Context、自我文件、每日 | [Personal Context](personal-context.md) |
-| 成長與行動 growth | Outcome、CASE/PATTERN、提案 | [Memory / Learning](memory-learning.md)、[Self Review](self-review.md) |
+| 成長與行動 growth | Outcome、CASE/PATTERN | [Memory / Learning](memory-learning.md) |
 | 平台 platform | 事件、完整性、Workspace 邊界 | [資料邊界](../architecture/data-boundaries.md) |
 | 介面 surface | V4 殼 `/next`、地圖、設定、文件入口 | [Legacy 路徑](../architecture/legacy.md) |
 
