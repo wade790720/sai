@@ -41,13 +41,19 @@ JS_SUPPRESS = re.compile(
 BROAD = {"Exception", "BaseException"}
 
 
-def _bindings(tree: ast.AST) -> dict[str, list[ast.expr]]:
-    """Each value a plain name is bound to anywhere in the file: `E = Exception`, `E, F = X, Y`, `import x as E`."""
+def _bindings(tree: ast.AST) -> tuple[dict[str, list[ast.expr]], set[str]]:
+    """Each value a plain name is bound to anywhere in the file, and the names whose value is known.
+
+    `E = Exception`, `E, F = X, Y`, `E += (X,)`, `for E in (X, Y)`, `import x as E`.
+    A name bound only by `+=` or a loop target is not known: its value is only part of what it holds.
+    """
     bound: dict[str, list[ast.expr]] = defaultdict(list)
+    known: set[str] = set()
 
     def bind(target: ast.expr, value: ast.expr) -> None:
         if isinstance(target, ast.Name):
             bound[target.id].append(value)
+            known.add(target.id)
         elif (
             isinstance(target, (ast.Tuple, ast.List))
             and isinstance(value, (ast.Tuple, ast.List))
@@ -60,26 +66,46 @@ def _bindings(tree: ast.AST) -> dict[str, list[ast.expr]]:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 bind(target, node.value)
-        elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and isinstance(node.target, ast.Name):
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and isinstance(node.target, ast.Name):
             if node.value is not None:
                 bound[node.target.id].append(node.value)
+                if not isinstance(node, ast.AugAssign):
+                    known.add(node.target.id)
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            # A loop variable takes each item in turn, so the whole iterable counts as the value of every name in it.
+            # A call's arguments count too, for `enumerate(...)`, `zip(...)` and `sorted(...)`.
+            items = [node.iter, *node.iter.args] if isinstance(node.iter, ast.Call) else [node.iter]
+            for name in ast.walk(node.target):
+                if isinstance(name, ast.Name):
+                    bound[name.id].extend(items)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for alias in node.names:
                 if alias.asname:
                     bound[alias.asname].append(ast.Name(alias.name.rsplit(".", 1)[-1]))
-    return bound
+                    known.add(alias.asname)
+    return bound, known
 
 
 Matcher = Callable[[ast.expr], bool]
 
 
-def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher]:
-    """(is_broad, is_suppress) for this file, following aliases to a fixed point.
+def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher, Matcher]:
+    """(is_broad, is_suppress, is_quiet) for this file, following aliases to a fixed point.
 
+    is_quiet matches a suppress that already holds a broad type: `partial(suppress, Exception)`.
     Scope is ignored, so a rebound name counts if any binding matches: a false hit is loud, a miss is not.
     """
-    bound = _bindings(tree)
-    broad, suppress = set(BROAD), {"suppress"}
+    bound, known_names = _bindings(tree)
+    broad, suppress, quiet, partial = set(BROAD), {"suppress"}, set[str](), {"partial"}
+
+    def is_partial(expr: ast.expr) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in partial
+        return isinstance(expr, ast.Attribute) and expr.attr in partial
+
+    def partial_args(expr: ast.expr) -> list[ast.expr]:
+        """The arguments of `partial(f, ...)` under any name, else []."""
+        return expr.args if isinstance(expr, ast.Call) and is_partial(expr.func) else []
 
     def is_broad(expr: ast.expr) -> bool:
         if isinstance(expr, ast.Name):
@@ -92,10 +118,16 @@ def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher]:
             return is_broad(expr.value)
         if isinstance(expr, ast.BinOp):
             return is_broad(expr.left) or is_broad(expr.right)
+        if isinstance(expr, ast.Subscript):
+            return is_broad(expr.value)
+        if isinstance(expr, ast.IfExp):
+            return is_broad(expr.body) or is_broad(expr.orelse)
+        if isinstance(expr, ast.BoolOp):
+            return any(map(is_broad, expr.values))
         if isinstance(expr, ast.Starred):
             value = expr.value
             known = isinstance(value, (ast.Tuple, ast.List, ast.NamedExpr)) or (
-                isinstance(value, ast.Name) and value.id in bound
+                isinstance(value, ast.Name) and value.id in known_names
             )
             # Anything else unpacked (`*errs.ALL`, `*errs()`, an unbound name) may hold anything, so it counts.
             return is_broad(value) if known else True
@@ -104,15 +136,26 @@ def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher]:
     def is_suppress(expr: ast.expr) -> bool:
         if isinstance(expr, ast.Name):
             return expr.id in suppress
-        return isinstance(expr, ast.Attribute) and expr.attr in suppress
+        if isinstance(expr, ast.Attribute):
+            return expr.attr in suppress
+        args = partial_args(expr)
+        return bool(args) and is_suppress(args[0])
 
-    for names, match in ((broad, is_broad), (suppress, is_suppress)):
+    def is_quiet(expr: ast.expr) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in quiet
+        if isinstance(expr, ast.Attribute):
+            return expr.attr in quiet
+        args = partial_args(expr)
+        return bool(args) and (is_quiet(args[0]) or (is_suppress(args[0]) and any(map(is_broad, args[1:]))))
+
+    for names, match in ((partial, is_partial), (broad, is_broad), (suppress, is_suppress), (quiet, is_quiet)):
         grew = True
         while grew:
             new = {name for name, values in bound.items() if name not in names and any(map(match, values))}
             names |= new
             grew = bool(new)
-    return is_broad, is_suppress
+    return is_broad, is_suppress, is_quiet
 
 
 def _literal(expr: ast.expr) -> bool:
@@ -174,12 +217,16 @@ def hits(rel: str, src: str) -> list[tuple[str, int]]:
             out.append(("suppression", src.count("\n", 0, match.start()) + 1))
         return out
     tree = ast.parse(src)
-    is_broad, is_suppress = _matchers(tree)
+    is_broad, is_suppress, is_quiet = _matchers(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.ExceptHandler) and (node.type is None or is_broad(node.type)):
             if _silent_body(node.body):
                 out.append(("silent_except", node.lineno))
-        elif isinstance(node, ast.Call) and is_suppress(node.func) and any(map(is_broad, node.args)):
+        elif (
+            isinstance(node, ast.Call)
+            and is_suppress(node.func)
+            and (is_quiet(node.func) or any(map(is_broad, node.args)))
+        ):
             out.append(("silent_except", node.lineno))
         elif isinstance(node, ast.Assert) and _always_true(node.test):
             out.append(("dead_assert", node.lineno))
@@ -193,8 +240,28 @@ def scanned(rel: str) -> bool:
     return Path(rel).suffix.lower() in SUFFIXES and rel not in NOT_SCANNED
 
 
-def _found(files: Iterable[tuple[str, str]]) -> list[tuple[str, str, int]]:
-    return [(rule, rel, line) for rel, src in files for rule, line in hits(rel, src)]
+class Unscannable(AssertionError):
+    """Files the rules cannot read; `found` holds the hits in every other file."""
+
+    def __init__(self, bad: list[str], found: list[tuple[str, str, int]]):
+        super().__init__("These files cannot be scanned, fix them:\n" + "\n".join(bad))
+        self.found = found
+
+
+def _found(files: Iterable[tuple[str, bytes]]) -> list[tuple[str, str, int]]:
+    """Hits in every file; raises Unscannable naming each file that is not UTF-8 or not valid Python."""
+    found: list[tuple[str, str, int]] = []
+    bad: list[str] = []
+    for rel, raw in files:
+        try:
+            # Universal newlines, as read_text gives.
+            src = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+            found += [(rule, rel, line) for rule, line in hits(rel, src)]
+        except (UnicodeDecodeError, SyntaxError, ValueError) as error:  # ValueError: a NUL byte before Python 3.12
+            bad.append(f"{rel}: {error}")
+    if bad:
+        raise Unscannable(bad, found)
+    return found
 
 
 def scan() -> list[tuple[str, str, int]]:
@@ -206,7 +273,7 @@ def scan() -> list[tuple[str, str, int]]:
         check=True,
     ).stdout.decode("utf-8")
     rels = [rel for rel in sorted(set(filter(None, listed.split("\0")))) if scanned(rel) and (ROOT / rel).is_file()]
-    return _found((rel, (ROOT / rel).read_text(encoding="utf-8-sig")) for rel in rels)
+    return _found((rel, (ROOT / rel).read_bytes()) for rel in rels)
 
 
 def scan_ref(ref: str) -> list[tuple[str, str, int]]:
@@ -230,7 +297,7 @@ def scan_ref(ref: str) -> list[tuple[str, str, int]]:
         header_end = batch.index(b"\n", pos)
         size = int(batch[pos:header_end].split()[2])
         body = batch[header_end + 1 : header_end + 1 + size]
-        files.append((rel, body.decode("utf-8-sig").replace("\r\n", "\n")))
+        files.append((rel, body))
         pos = header_end + 1 + size + 1
     return _found(files)
 
@@ -463,6 +530,132 @@ def test_silent_except_forms():
     assert hits("a.py", "with suppress(OSError):\n    f()\n") == []
     assert hits("a.py", "try:\n    f()\nexcept builtins.Exception:\n    pass\n") == [("silent_except", 3)]
     assert hits("a.py", "def g():\n    try:\n        f()\n    except Exception:\n        return {[]: 1}\n") == []
+
+
+def test_suppress_with_a_name_grown_in_place():
+    src = "ERRS = (OSError,)\nERRS += (Exception,)\nwith suppress(*ERRS):\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 3)]
+    assert hits("a.py", "ERRS = (OSError,)\nERRS += (ValueError,)\nwith suppress(*ERRS):\n    f()\n") == []
+
+
+def test_silent_except_through_a_loop_variable():
+    src = "for E in (Exception,):\n    try:\n        f()\n    except E:\n        pass\n"
+    assert hits("a.py", src) == [("silent_except", 4)]
+    src = "for E in (OSError, ValueError):\n    try:\n        f()\n    except E:\n        pass\n"
+    assert hits("a.py", src) == []
+    src = "for i, E in enumerate((Exception,)):\n    try:\n        f()\n    except E:\n        pass\n"
+    assert hits("a.py", src) == [("silent_except", 4)]
+
+
+def test_silent_except_through_a_subscript_or_conditional():
+    assert hits("a.py", "try:\n    f()\nexcept (Exception, OSError)[0]:\n    pass\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept (Exception if c else OSError):\n    pass\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept (OSError if c else ValueError):\n    pass\n") == []
+    assert hits("a.py", "try:\n    f()\nexcept (c and Exception):\n    pass\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept (c or Exception):\n    pass\n") == [("silent_except", 3)]
+    assert hits("a.py", "try:\n    f()\nexcept (c or OSError):\n    pass\n") == []
+
+
+def test_suppress_through_partial():
+    src = "q = functools.partial(contextlib.suppress, Exception)\nwith q():\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 2)]
+    src = "from functools import partial\nq = partial(suppress)\nwith q(Exception):\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 3)]
+    assert hits("a.py", "q = functools.partial(contextlib.suppress, OSError)\nwith q():\n    f()\n") == []
+    src = "from functools import partial as P\nq = P(suppress, Exception)\nwith q():\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 3)]
+    src = "P = functools.partial\nq = P(suppress, Exception)\nwith q():\n    f()\n"
+    assert hits("a.py", src) == [("silent_except", 3)]
+
+
+def test_suppress_unpacking_a_loop_variable():
+    src = "for name, errs in TABLE.items():\n    with suppress(*errs):\n        f()\n"
+    assert hits("a.py", src) == [("silent_except", 2)]
+    assert hits("a.py", "for errs in TABLE.values():\n    with suppress(*errs):\n        f()\n") == [
+        ("silent_except", 2)
+    ]
+    src = "for i, errs in enumerate(get()):\n    with suppress(*errs):\n        f()\n"
+    assert hits("a.py", src) == [("silent_except", 2)]
+
+
+# Each of these is slop the ratchet must keep catching: the hits in origin/main's tests (809889a7), the ways
+# main's ratchet hits an unpacked loop or += name, and every form named in SAI-562 and its reviews. A change to the matchers that lets one through fails here.
+CAUGHT = [
+    "try:\n    f()\nexcept Exception:\n    pass\n",
+    "try:\n    f()\nexcept Exception:\n    None\n",
+    "try:\n    f()\nexcept Exception:\n    'ignored'\n",
+    "try:\n    f()\nexcept Exception:\n    x: list = []\n",
+    "for x in y:\n    try:\n        f()\n    except Exception:\n        break\n",
+    "def g():\n    try:\n        f()\n    except Exception:\n        x = None\n        return x\n",
+    "ERRS = (OSError,)\nERRS = ERRS + (Exception,)\nwith suppress(*ERRS):\n    f()\n",
+    "class C:\n    E = Exception\ntry:\n    f()\nexcept C.E:\n    pass\n",
+    "try:\n    f()\nexcept (OSError, Exception):\n    pass\n",
+    "def g():\n    try:\n        f()\n    except:\n        return {}\n",
+    "try:\n    f()\nexcept Exception:\n    x = None\n",
+    "try:\n    f()\nexcept Exception:\n    ...\n",
+    "try:\n    f()\nexcept builtins.Exception:\n    pass\n",
+    "E = Exception\ntry:\n    f()\nexcept E:\n    pass\n",
+    "E = Exception\nF = (OSError, E)\ntry:\n    f()\nexcept F:\n    pass\n",
+    "from builtins import Exception as E\ntry:\n    f()\nexcept E:\n    pass\n",
+    "try:\n    f()\nexcept (E := Exception):\n    pass\n",
+    "E, F = Exception, OSError\ntry:\n    f()\nexcept E:\n    pass\n",
+    "try:\n    f()\nexcept (OSError,) + (Exception,):\n    pass\n",
+    "with suppress(*ERRS):\n    f()\n",
+    "ERRS = (OSError, Exception)\nwith suppress(*ERRS):\n    f()\n",
+    "import errs\nwith suppress(*errs.ALL):\n    f()\n",
+    "with suppress(*errs()):\n    f()\n",
+    "with contextlib.suppress(Exception):\n    f()\n",
+    "with suppress(OSError, BaseException):\n    f()\n",
+    "q = contextlib.suppress\nwith q(Exception):\n    f()\n",
+    "from contextlib import suppress as quiet\nwith quiet(Exception):\n    f()\n",
+    "ERRS += (OSError,)\nwith suppress(*ERRS):\n    f()\n",
+    "for errs in TABLE.values():\n    with suppress(*errs):\n        f()\n",
+    "for name, errs in TABLE.items():\n    with suppress(*errs):\n        f()\n",
+    "for i, errs in enumerate(get()):\n    with suppress(*errs):\n        f()\n",
+    "x = [suppress(*errs) for errs in TABLE]\n",
+    "ERRS = (OSError,)\nERRS += (Exception,)\nwith suppress(*ERRS):\n    f()\n",
+    "for E in (Exception,):\n    try:\n        f()\n    except E:\n        pass\n",
+    "ERRS = (Exception,)\nfor E in ERRS:\n    try:\n        f()\n    except E:\n        pass\n",
+    "for i, E in enumerate((Exception,)):\n    try:\n        f()\n    except E:\n        pass\n",
+    "for E, _ in [(Exception, 1)]:\n    try:\n        f()\n    except E:\n        pass\n",
+    "for E, x in zip((Exception,), y):\n    try:\n        f()\n    except E:\n        pass\n",
+    "for i, (E, x) in enumerate([(Exception, 1)]):\n    try:\n        f()\n    except E:\n        pass\n",
+    "x = [g for i, E in enumerate((Exception,))]\ntry:\n    f()\nexcept E:\n    pass\n",
+    "try:\n    f()\nexcept (Exception, OSError)[0]:\n    pass\n",
+    "try:\n    f()\nexcept (Exception if c else OSError):\n    pass\n",
+    "try:\n    f()\nexcept (c and Exception):\n    pass\n",
+    "try:\n    f()\nexcept (c or Exception):\n    pass\n",
+    "E = c or Exception\ntry:\n    f()\nexcept E:\n    pass\n",
+    "with suppress(c or Exception):\n    f()\n",
+    "q = functools.partial(contextlib.suppress, Exception)\nwith q():\n    f()\n",
+    "from functools import partial\nq = partial(suppress)\nwith q(Exception):\n    f()\n",
+    "from functools import partial as P\nq = P(suppress, Exception)\nwith q():\n    f()\n",
+    "P = functools.partial\nq = P(suppress, Exception)\nwith q():\n    f()\n",
+    "P = functools.partial\nP2 = P\nq = P2(suppress, Exception)\nwith q():\n    f()\n",
+    "from functools import partial as P\nwith P(suppress, Exception)():\n    f()\n",
+    "import functools as ft\nq = ft.partial(suppress, Exception)\nwith q():\n    f()\n",
+]
+
+
+def test_every_known_slop_form_is_still_caught():
+    missed = [src for src in CAUGHT if "silent_except" not in {rule for rule, _ in hits("a.py", src)}]
+    assert missed == []
+
+
+def test_a_file_that_cannot_be_read_fails_by_name_and_the_rest_are_scanned():
+    files = [
+        ("bad.py", b"def (:\n"),
+        ("latin.py", b"x = '\xe9'\n"),
+        ("nul.py", b"x = 1\0\n"),
+        ("slop.py", b"try:\n    f()\nexcept Exception:\n    pass\n"),
+    ]
+    with pytest.raises(Unscannable) as caught:
+        _found(files)
+    message = str(caught.value)
+    assert "bad.py: invalid syntax" in message
+    assert "latin.py: 'utf-8' codec can't decode" in message
+    assert "nul.py: " in message
+    assert caught.value.found == [("silent_except", "slop.py", 3)]
 
 
 def test_python_suppression_forms():
