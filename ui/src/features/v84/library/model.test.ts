@@ -302,6 +302,18 @@ describe('importOutcomes', () => {
     ])
   })
 
+  it('tells a new original, a new version of an earlier original and the same bytes again apart', () => {
+    expect(importOutcomes([
+      { path: 'proj/new.md', status: 'STAGED', run_id: 'col_3-0000' },
+      { path: 'proj/page.md', status: 'STAGED', run_id: 'col_3-0001', revision_of: 'source.ingest.col_2-0000' },
+      { path: 'proj/other.md', status: 'STAGED', run_id: 'col_3-0002', same_bytes_as: 'source.ingest.col_2-0001' },
+    ], [])).toEqual([
+      { path: 'proj/new.md', outcome: 'added', sourceId: 'source.ingest.col_3-0000' },
+      { path: 'proj/page.md', outcome: 'revised', sourceId: 'source.ingest.col_3-0001' },
+      { path: 'proj/other.md', outcome: 'duplicate' },
+    ])
+  })
+
   it('an image with no text, or one a vision route failed to read, says so', () => {
     expect(importOutcomes([
       { path: 'blank.png', status: 'UNREADABLE', reason: 'image_no_text' },

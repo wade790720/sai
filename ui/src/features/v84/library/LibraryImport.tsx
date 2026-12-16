@@ -8,7 +8,7 @@ import { routeKey as egressKey, routeName, type EgressRoute } from '../../home/a
 import { pickedFromDrop, type CollectionImport } from '../../sai-home/collection/useCollectionImport'
 import { importOutcomes, routeKey, type ImportOutcome } from './model'
 
-const OK: ReadonlySet<ImportOutcome> = new Set(['added', 'duplicate', 'figure', 'personal'])
+const OK: ReadonlySet<ImportOutcome> = new Set(['added', 'revised', 'duplicate', 'figure', 'personal'])
 /** Files the 讀取圖片文字 panel can still read: not read yet, or a reading that failed. */
 const UNREAD: ReadonlySet<ImportOutcome> = new Set(['image', 'scanned', 'read_failed'])
 
@@ -123,8 +123,9 @@ export function ImportReport() {
   const batchError = imp.error && !(imp.error === 'collection_empty' && imp.failedUploads.length) ? imp.error : null
   const count = (o: string) => rows.filter((r) => r.outcome === o).length
   const added = count('added')
+  const revised = count('revised')
   const already = count('duplicate')
-  const failed = rows.length - added - already - count('figure')
+  const failed = rows.length - added - revised - already - count('figure')
   const routes = imp.collection?.vision_routes ?? []
   const unread = rows.filter((r) => UNREAD.has(r.outcome)).length
   const waiting = (o: ImportOutcome) => UNREAD.has(o) && routes.length > 0
@@ -140,7 +141,7 @@ export function ImportReport() {
             {imp.phase === 'inventory' && t('library.import.reading')}
             {finished && (batchError
               ? t(batchError === 'network' ? 'library.import.outcome.offline' : 'library.import.batchFailed', { code: batchError })
-              : t('library.import.summary', { added, already, failed }))}
+              : t(revised ? 'library.import.summaryRevised' : 'library.import.summary', { added, revised, already, failed }))}
           </p>
         )}
         {dropNote && (dropNote !== 'busy' || busy) && <p className="lerr" data-testid="v85-lib-import-drop-note">{t(`library.import.${dropNote}`)}</p>}

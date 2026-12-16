@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `library-import`: `匯入檔案` adds an original; importing the same file again stores nothing new.
+- `library-reimport`: a zip of two files imported again with one file changed reports one updated original and one already in the archive, none new.
 - `library-image`: an imported image waits until a route is ticked under `讀取圖片文字`; its text then becomes a source whose page shows it, and chat cites it.
 - `library-scan`: a 3-page scanned PDF (image pages, no text) waits the same way; once read, its source page shows each page's text under 第 N 頁.
 - `library-refine`: `提煉` on a source, consent, then `打開提煉稿` shows the refined body.
@@ -21,6 +22,7 @@
 Preconditions: baseline, scenario `1m`. Steps mirror `ui/e2e/smoke.spec.ts`.
 
 - **Import.** Click `side.getByRole('button', { name: '檔案庫' })`. Start `page.waitForEvent('filechooser')`, click `getByRole('button', { name: '匯入檔案', exact: true })`, `setFiles({ name, mimeType: 'text/plain', buffer })`. `getByTestId('v85-lib-import-summary')` reads `匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。`; `getByTestId('v85-lib-unplaced')` has one button starting with the file name. A second import reads `新增 0 份原件，1 份已在檔案庫`.
+- **Re-import.** Pick a zip `<tag>.zip` holding `<tag>/a.txt` and `<tag>/b.txt`; the summary reads `匯入完成：新增 2 份原件，0 份已在檔案庫，0 份沒有匯入。`. Pick it again with `a.txt` changed: `匯入完成：新增 0 份原件，更新 1 份原件，1 份已在檔案庫，0 份沒有匯入。`; the `revised` row reads `內容改過，存成這份原件的新版本。舊版本還在。`.
 - **Image.** Import a PNG the same way (bytes after IEND make each run's file new). The row reads `圖片還沒讀。…`; the group `讀取圖片文字` has the checkbox `同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）` and a disabled `讀取圖片文字` button until it is ticked. After the click the summary reads `新增 1 份原件`. `打開` leads to the source page, where `getByTestId('v85-source-ocr')` shows `MOCK 圖上文字：總額 NT$ 1,280`, the route line `由 local_openai_compatible · qwen2.5:7b 從圖片辨識出來` and `MOCK 圖片描述` apart. `啟用這份`, then `問這份` and a question: the answer quotes the image text and a `來源 N：verify-image-…` button cites it.
 - **Refine.** Open `getByRole('button', { name: /^行銷retention 0007 文章/ })`; heading level 1 `行銷retention 0007`. Click `提煉`, check `我同意把上面寫的內容送給模型`, click `送出並提煉`, then `打開提煉稿` (up to 30 s). `getByTestId('v85-refined-body')` has heading level 5 `這是第 7 份來源的第 3 段`.
 - **Claim.** On 檔案庫, heading level 3 `檔案庫的主張`. The row with text `這是第 0 份來源的第 0 段（甲）` reads `Sai 提出，你還沒表態`; click its `確認`; it reads `你已確認`, and still does after `page.reload()`.
@@ -31,5 +33,5 @@ Preconditions: baseline, scenario `1m`. Steps mirror `ui/e2e/smoke.spec.ts`.
 
 - Consent checkboxes guard every model call; without the check the send button does nothing.
 - Refine and proposals depend on the fake model's parsers in `ui/e2e/fakeModel.mjs`. If a prompt format changes, the fake model returns an empty answer and the journey fails there: a real finding, not a driver bug.
-- In scenario `empty` there is no `行銷retention 0007` and no claims; only `library-import`, `library-image` and `library-scan` apply.
+- In scenario `empty` there is no `行銷retention 0007` and no claims; only `library-import`, `library-reimport`, `library-image` and `library-scan` apply.
 - `library-image` reruns in one runtime may cite an earlier run's image: the fake model reads every image as the same text.

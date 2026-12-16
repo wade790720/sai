@@ -17,6 +17,8 @@ export type CollectionItem = {
   original_path?: string
   /** Set when these bytes were already staged by an earlier import: the item is a hidden copy. */
   same_bytes_as?: string
+  /** Set when this path was imported before with other bytes: the item is that original's new version. */
+  revision_of?: string
   run_id?: string
   folder: string
   kind: string

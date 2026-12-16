@@ -341,24 +341,24 @@ describe('importing files on the library home', () => {
   const rows = (report: Element) => [...report.querySelectorAll('li')].map((li) => [li.getAttribute('data-outcome'), li.textContent])
 
   it('imports picked files into one collection, says how each went, without refining or organising', async () => {
-    const calls: Call[] = []
-    const uploads: Upload[] = []
+    const [calls, uploads]: [Call[], Upload[]] = [[], []]
     stub(calls)
     intake(calls, uploads, (path) => (
       path === 'big.pdf' ? { status: 413, code: 'file_too_large' }
         : path === 'tool.exe' ? { status: 201, item: { status: 'UNSUPPORTED', reason: 'type_unsupported' } }
           : path === 'again.md' ? { status: 201, item: { status: 'STAGED', run_id: 'col_1-0001', same_bytes_as: 'source.ingest.old' } }
-            : { status: 201, item: { status: 'STAGED', run_id: 'col_1-0000' } }))
+            : { status: 201, item: { status: 'STAGED', run_id: 'col_1-0000', ...(path === 'page.md' ? { revision_of: 'source.ingest.v1' } : {}) } }))
     const el = await draw({}, store())
     expect(el.querySelector('.limport-bar [data-testid="v85-lib-import"]')?.textContent).toBe('匯入檔案')
-    await pick(el, [file('note.txt'), file('again.md'), file('tool.exe'), file('big.pdf')])
+    await pick(el, [file('note.txt'), file('page.md'), file('again.md'), file('tool.exe'), file('big.pdf')])
     const report = await settled(el)
     expect(new Set(uploads.map((u) => u.collection))).toEqual(new Set(['col_1']))
-    expect(uploads.map((u) => u.path).sort()).toEqual(['again.md', 'big.pdf', 'note.txt', 'tool.exe'])
-    expect(summary(report)).toBe('匯入完成：新增 1 份原件，1 份已在檔案庫，2 份沒有匯入。')
+    expect(uploads.map((u) => u.path).sort()).toEqual(['again.md', 'big.pdf', 'note.txt', 'page.md', 'tool.exe'])
+    expect(summary(report)).toBe('匯入完成：新增 1 份原件，更新 1 份原件，1 份已在檔案庫，2 份沒有匯入。')
     expect(new Set(rows(report).map((r) => r.join('|')))).toEqual(new Set([
       'too_large|big.pdf 檔案太大。一份最多 20 MB。請分成較小的檔案再匯入。',
       'added|note.txt 已放進檔案庫，在「未歸屬」。 打開',
+      'revised|page.md 內容改過，存成這份原件的新版本。舊版本還在。 打開',
       'duplicate|again.md 已經在檔案庫。沒有再存一份。',
       'unsupported|tool.exe 格式不支援。可以匯入 PDF、Markdown、HTML、純文字檔和 zip。',
     ]))

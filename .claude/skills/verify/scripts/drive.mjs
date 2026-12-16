@@ -4,6 +4,7 @@
 // Journeys share one runtime and run in this order: later ones may see earlier ones' writes.
 import fs from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { loadRun } from './_run.mjs'
 import { expect, launchBrowser, openPage } from './_page.mjs'
 
@@ -30,6 +31,31 @@ function scannedPdf(tag, pages) {
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return Buffer.from(out, 'latin1')
+}
+/** A zip of stored (uncompressed) entries, `{ 'dir/name': text }`; the runtime reads it like a dropped folder. */
+function storedZip(entries) {
+  const local = []
+  const central = []
+  let at = 0
+  for (const [name, text] of Object.entries(entries)) {
+    const n = Buffer.from(name, 'utf8')
+    const body = Buffer.from(text, 'utf8')
+    const head = Buffer.alloc(30)
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0x0800, 6)
+    head.writeUInt32LE(zlib.crc32(body), 14); head.writeUInt32LE(body.length, 18); head.writeUInt32LE(body.length, 22)
+    head.writeUInt16LE(n.length, 26)
+    const dir = Buffer.alloc(46)
+    dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(20, 4); dir.writeUInt16LE(20, 6); dir.writeUInt16LE(0x0800, 8)
+    head.copy(dir, 16, 14, 26); dir.writeUInt16LE(n.length, 28); dir.writeUInt32LE(at, 42)
+    local.push(head, n, body)
+    central.push(dir, n)
+    at += head.length + n.length + body.length
+  }
+  const cd = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10)
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(at, 16)
+  return Buffer.concat([...local, cd, end])
 }
 // Only for framing the screenshot: a row that re-renders mid-scroll is not a failure.
 const scrollTo = (locator) => locator.scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => {})
@@ -178,6 +204,35 @@ const JOURNEYS = {
     const after = await libraryCount(api)
     meta({ file: `${name}.txt`, sources_before: before, sources_after: after })
     if (after !== before + 1) throw new Error(`library count ${before} -> ${after}, expected +1`)
+  },
+
+  async 'library-reimport'({ page, side, goto, proof, api, meta }) {
+    await goto()
+    await side.getByRole('button', { name: '檔案庫' }).click()
+    const tag = `verify-reimport-${Date.now()}`
+    const before = await libraryCount(api)
+    const pickZip = async (changed) => {
+      const chooser = page.waitForEvent('filechooser')
+      await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
+      await (await chooser).setFiles({ name: `${tag}.zip`, mimeType: 'application/zip', buffer: storedZip({
+        [`${tag}/a.txt`]: `${tag} a：${changed ? '改過的內容。' : '第一版內容。'}\n第二行。`,
+        [`${tag}/b.txt`]: `${tag} b：沒有改的內容。\n第二行。`,
+      }) })
+    }
+    const report = page.getByTestId('v85-lib-import-report')
+    const summary = report.getByTestId('v85-lib-import-summary')
+    await pickZip(false)
+    await expect(summary).toHaveText('匯入完成：新增 2 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+    await proof('first-import')
+    await pickZip(true)
+    await expect(summary).toHaveText('匯入完成：新增 0 份原件，更新 1 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+    await expect(report.locator('li[data-outcome="revised"]')).toHaveText(`${tag}/a.txt 內容改過，存成這份原件的新版本。舊版本還在。 打開`)
+    await expect(report.locator('li[data-outcome="duplicate"]')).toHaveText(`${tag}/b.txt 已經在檔案庫。沒有再存一份。`)
+    await expect(report.locator('li[data-outcome="added"]')).toHaveCount(0)
+    await proof('reimported', { themes: true })
+    const after = await libraryCount(api)
+    meta({ zip: `${tag}.zip`, sources_before: before, sources_after: after })
+    if (after !== before + 2) throw new Error(`library count ${before} -> ${after}, expected +2: a new version is not another original`)
   },
 
   async 'library-image'({ page, side, goto, proof, api, meta }) {
