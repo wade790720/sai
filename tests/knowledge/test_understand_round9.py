@@ -54,7 +54,7 @@ def test_different_tails_are_different_spans(a, b):
 
 
 def test_tail_lengths():
-    assert numbers.tokens("共有3個人參與研究") == ["3個人", "參與研究"]  # round 10: 參 is a numeral (financial 3)
+    assert numbers.tokens("共有3個人參與研究") == ["3個人"]  # SAI-605: 參 is a numeral only beside another one
     assert numbers.tokens("共有3個人做研究工作") == ["3個人做研"]
     assert numbers.tokens("3個月一次") == ["3個月", "一次"]
     assert numbers.tokens("5 million dollars spent") == ["5milliondollars"]

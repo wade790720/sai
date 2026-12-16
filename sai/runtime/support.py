@@ -31,7 +31,7 @@ from sai.runtime.fence import FENCE_RULE, fence
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/5"
+SUPPORT_VERSION = "support/6"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
@@ -49,9 +49,21 @@ _NOT_NEGATION = re.compile(
     r"\bnone other than\b|\bcannot be anything but\b|\bnot un\w+|\bnot\s+(?!only\b)[^,.;]*?\bbut\b|"
     r"\b(?:rather than|instead of)\b[^,.;]*",
     re.I)
+#: 別 is read as "don't" at a clause start or after a pronoun or 千萬, 可, 也, 就, 還, 都, 請 (你別再說了), or before a
+#: verb cue (老師別急著給建議). It also builds words (別有, 國家別, 之別, 更別說), so it never decides a firm
+#: CONTRADICTED on its own (_unsure_of_bie).
+_BIE = (
+    r"(?:(?:^|(?<=[\s，,。.；;：:！!？?、「」『』（）()])|(?<=[你您我他她它們請也就還都])|(?<=大家)|(?<=千萬)|(?<=可))"
+    r"別(?![人的處名稱墅針具號致離館字有])|"
+    r"(?<![特分區個類告識派級差辨鑑鑒性離道送揮惜訣臨久萬有判甄組科國之更餞])"
+    r"別(?=再|急|讓|忘|怕|說|把|被|太|去|來|想|管|擔心|動|跟|在|給|用|只))"
+)
+_BIE_CUE = re.compile(_BIE)
 _NEGATION = re.compile(
     r"\b(?:not|no|never|none|nothing|nobody|neither|nor|cannot)\b|n't\b|\bfails? to\b|\bfailed to\b|"
-    r"不|沒有|沒|未|無法|勿|毋須|免", re.I)
+    r"不|沒有|沒|未|無法|勿|毋須|免|" + _BIE,
+    re.I,
+)
 #: Cues that mostly build a word rather than negate the claim: without notice, 無人看守 (unmanned), 無糖, 非洲.
 _WEAK_NEGATION = re.compile(r"\bwithout\b|無(?!法)|非", re.I)
 #: A clause that only says what X is not ("X, not Y", 「X，不是 Y」, 「並非 Y，而是 X」): it never flips X.
@@ -275,7 +287,11 @@ def _numbers(claim: str, quote: str) -> Optional[tuple[str, str]]:
     for ch in numbers.stray(claim):
         return NEUTRAL, f"unread numeral {ch}"
     worst: Optional[tuple[str, str]] = None
-    for value, unit in _quantities(claim):
+    skip = numbers.forgiven(claim, quote)
+    for span, (value, unit) in zip(numbers.tokens(claim), _quantities(claim)):
+        if skip[span]:
+            skip[span] -= 1
+            continue
         same = [u for v, u in theirs if v == value]
         if any(u is None or unit is None or u == unit for u in same):
             continue
@@ -327,6 +343,16 @@ def _negation(clause: str, pair: dict[str, Any], kept: list[str], multi: bool,
     return CONTRADICTED, ("only the claim is negated" if mine else "only the quote is negated"), False
 
 
+def _unsure_of_bie(
+    found: tuple[str, str, bool] | None, clause: str, pair: dict[str, Any]
+) -> tuple[str, str, bool] | None:
+    """A CONTRADICTED where 別 is read as "don't" on either side is only NEUTRAL until a model answers: a firm one
+    becomes counter evidence with no model (contradictions.py), and 別 in a word (別有, 國家別) looks the same."""
+    if found and found[0] == CONTRADICTED and any(_BIE_CUE.search(_strip_bound(t)) for t in (clause, *pair["close"])):
+        return NEUTRAL, f"{found[1]} (別 may build a word)", True
+    return found
+
+
 def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[dict[str, Any]]:
     """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}.
 
@@ -362,7 +388,7 @@ def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[
             o is not c and op["kind"] == "K" and op["best"] == p["best"] and _negated(o) == _negated(p["best"])
             for o, op, _oq in pairs)
 
-    put("negation", [_negation(c, p, kept, multi, agrees(c, p)) for c, p, _q in pairs])
+    put("negation", [_unsure_of_bie(_negation(c, p, kept, multi, agrees(c, p)), c, p) for c, p, _q in pairs])
 
     def flip(c: str, best: str) -> Optional[tuple[str, str]]:
         a, b = _directions(c), _directions(best)

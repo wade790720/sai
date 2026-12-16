@@ -28,7 +28,6 @@ import hashlib
 import json
 import re
 import threading
-from collections import Counter
 import time
 from functools import lru_cache
 from datetime import datetime, timezone
@@ -241,10 +240,7 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
         else:
             start, end = covered
             source_quote = _safe_text(text[start:end])
-            held = Counter(numbers.spans_in(text, start, end))
-            need = Counter(numbers.tokens(item_text))
-            absent = [span for span, count in sorted(need.items()) for _ in range(count - held.get(span, 0))]
-            absent += [f"unread numeral {ch}" for ch in numbers.stray(item_text)]
+            absent = numbers.absent(item_text, numbers.spans_in(text, start, end), source_quote)
             reason = f"figures not in the source text: {', '.join(absent[:5])}" if absent else None
     sid = found or (wanted if wanted in by_id else None)
     seg = by_id.get(sid) if sid else None

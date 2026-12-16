@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -259,7 +260,21 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
     before = store.file.read_text(encoding="utf-8")
     monkeypatch.setattr(support, "SUPPORT_VERSION", "support/999")
     again = store.get(c.id)[0]
-    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/5"
+    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/6"
+    assert store.file.read_text(encoding="utf-8") == before
+
+
+def test_a_mismatch_saved_under_support_5_is_rechecked_with_the_sai_605_number_rules(tmp_path, monkeypatch):
+    """support/5 read the 一 of 一件事 as a count the quote lacks; support/6 forgives it, on read, without a rewrite."""
+    store = _store(tmp_path)
+    with monkeypatch.context() as old:
+        old.setattr(support, "SUPPORT_VERSION", "support/5")
+        old.setattr(support.numbers, "forgiven", lambda claim, other: Counter())
+        c = store.propose("先做好一件事。", [_ref("s1", "先把這件事做好。", context="先把這件事做好。")], [OK])
+        assert c.mismatch_count == 1 and c.support[0].support_label == "NEUTRAL"
+    before = store.file.read_text(encoding="utf-8")
+    again = store.get(c.id)[0]
+    assert again.mismatch_count == 0 and again.support[0].support_label != "NEUTRAL"
     assert store.file.read_text(encoding="utf-8") == before
 
 

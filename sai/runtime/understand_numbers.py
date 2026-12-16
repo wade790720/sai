@@ -15,6 +15,16 @@ A span is, after NFKC and lowercasing, these parts joined, with the spaces betwe
 4. an optional symbol right after it: %, ‰, °, or a currency sign;
 5. the tail: the Unicode letters right after it, at most 4 non-ASCII letters (3個月, µg, ドル, 달러) or 2 ASCII words.
 
+A numeral that is no number where it stands makes no span (see _NOT_A_NUMBER): 參 with no numeral beside it
+(參與) and the 一 of 一併. Digits right after an ASCII word and a dash are one code span with that word
+(living-002a, gpt-5); after pre, post, mid, top, over or under they are a plain number (post-2008).
+
+A soft span is a code span whose digits are no year, 兩者, or 一 before 件 段 種 遍 with no 第, 只, 僅, 只有, 僅有 or 唯有
+before it (一件事 means "a thing", 只有一種 means "only one"). A claim's soft span is forgiven when the text it is
+checked against gives no reason to compare it (see forgiven): LIVING-002A against a text with no living code and no
+number value the claim lacks, 一件事 against 這件事. GPT-5 against GPT 4, type-2 against 第一型, early-2020 against
+2021 and 一遍 against 好幾遍 are still compared.
+
 Up to three spaces may separate the parts. A span longer than 32 characters is cut to 32 characters plus a
 digest of the whole span, so it matches only itself. Every step is one left-to-right pass.
 
@@ -69,6 +79,21 @@ conceptual scorecard latency""".split())
 
 #: Unicode gives 什 the value 10. Modern text writes it in 什麼, almost never as a number.
 _NOT_NUMERALS = frozenset("什")
+_NUM = "".join(sorted(_EXTRA_NUMERALS))
+#: Numerals that are no number where they stand (see the module docstring), matched in the normalized text. They
+#: are masked before the scan, so they make no span and are not stray.
+_NOT_A_NUMBER = re.compile(rf"(?<![{_NUM}])參(?![{_NUM}])|(?<![{_NUM}])一(?=併)")
+#: English prefixes before a dash and digits that make a number, not a code: post-2008, top-10.
+_HYPHEN_PREFIXES = frozenset({"pre", "post", "mid", "top", "over", "under"})
+_CODE = re.compile(r"([a-z]+)-([0-9]+)")
+_YEAR = re.compile(r"(?:19|20)[0-9]{2}")
+#: A word right before a number, joined by a dash, a space or nothing: gpt-4, gpt 4 and gpt4 all name a gpt code.
+_CODE_WORD = re.compile(r"(?<![a-z])([a-z]+)[-\s]?(?=[0-9])")
+#: A count with no numeral (好幾遍, 多種): the claim's 一遍 or 一種 is compared against it.
+_VAGUE_COUNT = re.compile(r"[幾多數]([件段種遍])")
+#: Before 一, words that make it a real count: 只有一種 means "only one kind".
+_COUNTED = re.compile(r"(?:第|只|僅|只有|僅有|唯有)$")
+_MASK = "\x00"
 
 
 @lru_cache(maxsize=4096)
@@ -249,7 +274,7 @@ def _number_stem(word: str) -> bool:
 
 
 @lru_cache(maxsize=16384)
-def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...]]:
+def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...], tuple[str, ...]]:
     chars: list[str] = []
     origin: list[int] = []
     source = text or ""
@@ -258,7 +283,7 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
         for c in roman.get(index) or _char(ch, source[index - 1] if index else ""):
             chars.append(c)
             origin.append(index)
-    raw = "".join(chars)
+    raw = _NOT_A_NUMBER.sub(lambda m: _MASK * len(m.group()), "".join(chars))
     found = _scan(raw)
     covered = bytearray(len(raw) + 1)
     for start, end, _span in found:
@@ -267,7 +292,7 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
     covered_origin = {origin[k] for k in range(len(raw)) if covered[k]}
     seen_origin: set[int] = set()
     for k, c in enumerate(raw):
-        if origin[k] in covered_origin or origin[k] in seen_origin or c in _NOT_NUMERALS:
+        if origin[k] in covered_origin or origin[k] in seen_origin or c in _NOT_NUMERALS or c == _MASK:
             continue
         ch = (text or "")[origin[k]]
         if ch.isdigit() or c.isdigit() or unicodedata.numeric(ch, None) is not None:
@@ -283,7 +308,80 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
         else:
             k += 1
     spans = tuple((origin[s0], origin[e0 - 1], span) for s0, e0, span in found)
-    return spans, tuple(stray_items)
+    return spans, tuple(stray_items), tuple(span for s0, _e0, span in found if _is_soft(raw, s0, span))
+
+
+def _is_soft(raw: str, s0: int, span: str) -> bool:
+    code = _CODE.match(span)
+    if code:
+        return code.group(1) not in _HYPHEN_PREFIXES and not _YEAR.fullmatch(code.group(2))
+    return span.startswith("兩者") or (
+        span[:1] == "一" and span[1:2] in "件段種遍" and len(span) > 1 and not _COUNTED.search(raw[max(0, s0 - 2) : s0])
+    )
+
+
+def _key(span: str) -> str:
+    """What a soft span is compared by: the code's word (gpt), else the first letter after the numerals (件)."""
+    code = _CODE.match(span)
+    return code.group(1) if code else next((c for c in span if _is_letter(c)), "")
+
+
+def absent(claim: str, held: list[str], other: str) -> list[str]:
+    """Claim spans that `held` (the spans of `other`, the source) does not hold as often as the claim does, then
+    its stray numerals. The claim's forgiven spans (see forgiven) are not needed."""
+    need = Counter(tokens(claim)) - forgiven(claim, other, held)
+    have = Counter(held)
+    out = [span for span, count in sorted(need.items()) for _ in range(count - have.get(span, 0))]
+    return out + [f"unread numeral {ch}" for ch in stray(claim)]
+
+
+def forgiven(claim: str, other: str, held: list[str] | None = None) -> Counter:
+    """The claim's soft spans that `other` gives no reason to compare. A code is compared when `other` writes its
+    word before a number (gpt-4, gpt 4, gpt4) or holds a number value the claim does not (type-2 against 第一型).
+    A 19xx or 20xx year and a number before 年, 月 or 日 hold no such value, and 第二型 holds type-2's 2. A measure
+    word is compared when `other` has it in a span or after 幾, 多 or 數 (好幾遍)."""
+    held = tokens(other) if held is None else held
+    plain = unicodedata.normalize("NFKC", other or "").lower()
+    keys = {_key(s) for s in held} | set(_CODE_WORD.findall(plain)) | set(_VAGUE_COUNT.findall(plain))
+    mine = {v for s in tokens(claim) for v, _after in _values(s)}
+    extra = any(
+        v not in mine and not _YEAR.fullmatch(v) and not (after and after in "年月日")
+        for s in held
+        for v, after in _values(s)
+    )
+    return Counter(s for s in _analyse(claim or "")[2] if _key(s) not in keys and not (extra and _CODE.match(s)))
+
+
+_DIGIT = {**{c: i for i, c in enumerate("〇一二三四五六七八九")}, "零": 0, "兩": 2, "两": 2}
+_SMALL_UNIT = {"十": 10, "百": 100, "千": 1000}
+_BIG_UNIT = {"萬": 10**4, "万": 10**4, "億": 10**8, "亿": 10**8, "兆": 10**12}
+_RUN = re.compile(f"[{re.escape(_NUM)}]+")
+
+
+def _value(run: str) -> str:
+    """A run of numerals as a plain number: 第二型 and type-2 both hold 2, 2026 and 二〇二六 both 2026. A run with a
+    numeral outside 0-9, 〇 to 九 and the units (半, 壹, 廿) stays as written."""
+    if run.isdigit():
+        return str(int(run))
+    total = section = digit = 0
+    for ch in run:
+        if ch.isdigit() or ch in _DIGIT:
+            digit = digit * 10 + (int(ch) if ch.isdigit() else _DIGIT[ch])
+        elif ch in _SMALL_UNIT:
+            section += (digit or 1) * _SMALL_UNIT[ch]
+            digit = 0
+        elif ch in _BIG_UNIT:
+            total += (section + digit) * _BIG_UNIT[ch]
+            section = digit = 0
+        else:
+            return run
+    return str(total + section + digit)
+
+
+def _values(span: str) -> list[tuple[str, str]]:
+    """(value, the character after it) of each numeral run in a span; a span of number words is its own value."""
+    runs = [(_value(m.group()), span[m.end() : m.end() + 1]) for m in _RUN.finditer(span)]
+    return runs or [(span, "")]
 
 
 def tokens(text: str) -> list[str]:
@@ -301,7 +399,7 @@ def spans_in(text: str, start: int, end: int) -> list[str]:
     """The whole spans of `text` that overlap text[start:end] (indices in the original text).
 
     A span that the range only touches is taken whole, so a quote that starts inside 1,205 or stops inside
-    3個人參與 is checked against 1,205 and 3個人參與, never against a piece of them.
+    3個人做研 is checked against 1,205 and 3個人做研, never against a piece of them.
     """
     return [span for first, last, span in _analyse(text or "")[0] if first < end and last >= start]
 
@@ -350,7 +448,9 @@ def _scan(raw: str) -> list[tuple[int, int, str]]:
             if _is_dash(raw[i]) and not _number_before(raw, i):
                 j = _skip_spaces(raw, i + 1)
                 if _starts_number(raw, j):
-                    parts.append(raw[i])
+                    code = re.search(r"[a-z]*$", raw[out[-1][1] if out else 0 : i]) if raw[j] in "0123456789" else None
+                    start = i - len(code.group()) if code and j == i + 1 else i
+                    parts.append(raw[start : i + 1])
                     i = j
         if i < n and raw[i] in "^_":
             k = i + 2 if i + 1 < n and raw[i + 1] in "+-" else i + 1
@@ -408,12 +508,7 @@ def missing(claim: str, *sources: str) -> list[str]:
 
     A claim with a numeric character no span covers is never supported (fail closed).
     """
-    held: Counter = Counter()
-    for source in sources:
-        held.update(tokens(source))
-    need = Counter(tokens(claim))
-    out = [span for span, count in sorted(need.items()) for _ in range(count - held.get(span, 0))]
-    return out + [f"unread numeral {ch}" for ch in stray(claim)]
+    return absent(claim, [span for source in sources for span in tokens(source)], "\n".join(sources))
 
 
 def values_equal(a: str, b: str) -> bool:
