@@ -29,6 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT = Path(__file__).with_name("http_contract_snapshot.json")
 WRITE = os.environ.get("SAI_CONTRACT_SNAPSHOT_WRITE") == "1"
 ORIGIN = "http://localhost:5173"
+# Keep DAY in a finished week: inside the current week, weekly's latest_ended_week turns from null to str.
 DAY = "2026-12-11"
 
 # Served but not called here, with the reason; they stay in the route list.

@@ -3699,7 +3699,7 @@
       "text": "str"
      }
     ],
-    "latest_ended_week": "null",
+    "latest_ended_week": "str",
     "numbers": {
      "changes": "number",
      "changes_by_kind": {
