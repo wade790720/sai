@@ -405,6 +405,35 @@ const JOURNEYS = {
     if (routeBefore !== 'codex_subscription' || routeAfter !== 'local_openai_compatible') throw new Error(`next_route ${routeBefore} -> ${routeAfter}`)
   },
 
+  async 'route-fallback'({ page, goto, proof, api, meta, run }) {
+    if (!run.codexFails) throw new Error('launch this run with VERIFY_CODEX=1 VERIFY_CODEX_FAIL=1: the journey needs a Codex CLI that fails')
+    await goto()
+    const post = (p, body) => page.evaluate(async ([url, b]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status, [`http://127.0.0.1:${run.ports.api}${p}`, body])
+    if (await post('/v1/providers/chain', { order: ['codex_subscription', 'local_openai_compatible'], fallback: {} }) !== 200) throw new Error('setting the order failed')
+    const thread = page.getByRole('region', { name: '對話內容' })
+    const ask = async (question) => {
+      await goto()
+      await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(question)
+      await page.getByRole('button', { name: '↑' }).click()
+      await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
+      await expect(thread.getByText(MOCK_REPLY).last()).toBeVisible({ timeout: 60_000 })
+    }
+    const notes = thread.getByRole('note').filter({ hasText: '改用' })
+    await ask(`行銷 retention 是什麼 ${Date.now()}`)
+    await expect(notes.first()).toContainText('ChatGPT 訂閱 額度用完，改用')
+    await proof('fallback-while-the-subscription-fails')
+    const second = `再說一次 retention ${Date.now()}`
+    await ask(second)
+    await expect(notes.first()).toContainText('ChatGPT 訂閱 額度用完，改用')
+    await expect(notes.first()).toContainText('這次讀的檔案庫內容比平常少')
+    await proof('fallback-while-the-subscription-cools-down', { themes: true })
+    const mine = (await api('/v1/conversations?limit=500')).body.threads.find((t) => t.title?.includes(second.slice(0, 12)))
+    const messages = mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : null
+    const stored = JSON.stringify(messages ?? {})
+    meta({ notes: await notes.allTextContents(), thread_id: mine?.id ?? null, stored_switches: (messages?.messages ?? []).map((m) => m.metadata?.model_switches).filter(Boolean) })
+    if (!stored.includes('"fewer_sources":true') || !stored.includes('codex_subscription')) throw new Error('the switch is not on the stored answer')
+  },
+
   async theme({ page, crumbs, goto, proof }) {
     await goto()
     const root = page.locator('[data-theme]').first()
@@ -572,12 +601,13 @@ const JOURNEYS = {
 }
 
 // Journeys that need data the empty scenario does not have; with no names they are skipped there.
-const NEEDS_CODEX = ['subscription-order']
+const NEEDS_CODEX = ['subscription-order', 'route-fallback']
 const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'quick-search']
 
-const { scenario, codex } = loadRun()
+const { scenario, codex, codexFails } = loadRun()
 // With empty data, screens goes first so it sees the empty states before other journeys write anything.
-const known = Object.keys(JOURNEYS).filter((n) => codex || !NEEDS_CODEX.includes(n))
+// A failing Codex CLI is for route-fallback only; the subscription journey needs one that answers.
+const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (codexFails ? n !== 'subscription-order' : n !== 'route-fallback'))
 const all = scenario === 'empty' ? ['screens', ...known.filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : known
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all
 const unknown = names.filter((n) => !JOURNEYS[n])

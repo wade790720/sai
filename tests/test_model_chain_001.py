@@ -187,7 +187,7 @@ def test_2_a_spent_chain_moves_to_the_next_provider_then_fails_as_before():
     res = ask(r)
     assert (res.provider, res.model) == ("local_openai_compatible", "l1")
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b", "qwen-c"]
-    assert [s["to"] for s in res.metadata["model_switches"]] == ["qwen-b", "qwen-c"]
+    assert [s["to"] for s in res.metadata["model_switches"]] == ["qwen-b", "qwen-c", "l1"]
 
     r = router({"qwen": every, "local_openai_compatible": {"l1": "QUOTA_EXHAUSTED"}})
     r.providers.pop("mock")
@@ -208,7 +208,9 @@ def test_3_auth_failure_skips_the_rest_of_the_chain():
     res = ask(r)
     assert r.providers["qwen"].calls == ["qwen-a"]
     assert (res.provider, res.model) == ("local_openai_compatible", "l1")
-    assert "model_switches" not in res.metadata
+    assert res.metadata["model_switches"] == [
+        {"provider": "qwen", "from": "qwen-a", "to": "l1", "reason": "AUTH_FAILED"}
+    ]
 
 
 def test_4_invalid_request_does_not_switch_and_returns_the_error():

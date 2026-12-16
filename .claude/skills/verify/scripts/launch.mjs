@@ -58,7 +58,7 @@ const child = spawn(process.execPath, ['e2e/serve.mjs'], {
 })
 child.unref()
 
-const run = { id, scenario, codex, ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
+const run = { id, scenario, codex, codexFails: codex && process.env.VERIFY_CODEX_FAIL === '1', ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
 fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2))
 fs.writeFileSync(path.join(ARTIFACTS, '.current'), id)
 console.log(`launching run ${id} (scenario ${scenario}, ui :${ports.ui}, api :${ports.api}, model :${ports.model})`)

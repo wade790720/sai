@@ -163,14 +163,11 @@ class RouterDispatch(RouterState):
         root: dict[str, Any] | None = None
         config_codes = {e.value for e in CONFIGURATION_ERRORS}
         switches: list[dict[str, Any]] = []
-        arrived: dict[str, Any] | None
+        # Routes that did not answer since the last call; the next call records one switch from them.
+        missed: list[dict[str, Any]] = []
 
-        def switch(name: str, frm: str, to: str | None, reason: str | None) -> None:
-            nonlocal arrived
-            arrived = None
-            if to is not None:
-                arrived = {"provider": name, "from": frm, "to": to, "reason": reason}
-                switches.append(arrived)
+        def miss(name: str, frm: str, reason: str | None) -> None:
+            missed.append({"provider": name, "from": frm, "reason": reason})
 
         def finish(result: ModelResponse, *, ok: bool) -> ModelResponse:
             meta = dict(result.metadata or {})
@@ -220,10 +217,8 @@ class RouterDispatch(RouterState):
                     root = attempts[-1]
                 continue
 
-            arrived = None
-            for i, model_name in enumerate(models):
+            for model_name in models:
                 hop = {"provider": name, "model": model_name}
-                nxt = models[i + 1] if i + 1 < len(models) else None
                 code = refusal(name, model_name)
                 if code is not None:
                     cooling = self.health.cooling(name, model_name)
@@ -255,7 +250,10 @@ class RouterDispatch(RouterState):
                     )
                     if not allow_fallback:
                         return finish(last, ok=False)
-                    switch(name, model_name, nxt, code)
+                    miss(name, model_name, code)
+                    # A refused key covers every model of the provider: one record, not one per model.
+                    if self.health.key_mark(name) is not None:
+                        break
                     continue
 
                 remaining: float | None = None
@@ -278,6 +276,11 @@ class RouterDispatch(RouterState):
 
                 if name not in attempted:
                     attempted.append(name)
+                arrived = None
+                if missed:
+                    arrived = {**missed[0], "to": model_name, **({"skipped": list(missed)} if len(missed) > 1 else {})}
+                    switches.append(arrived)
+                missed.clear()
                 if on_attempt is not None:
                     try:
                         on_attempt(
@@ -410,9 +413,9 @@ class RouterDispatch(RouterState):
                     return finish(result, ok=False)
                 if len(models) > 1 and code == ProviderErrorCode.INVALID_REQUEST.value:
                     return finish(result, ok=False)
-                if code in _SKIP_PROVIDER:
+                miss(name, model_name, code)
+                if code in _SKIP_PROVIDER or self.health.key_mark(name) is not None:
                     break
-                switch(name, model_name, nxt, code)
 
         if last is not None:
             return finish(last, ok=False)
@@ -498,6 +501,8 @@ class RouterDispatch(RouterState):
                 reason = "DISABLED"
             elif self.health.cooling(name, model):
                 reason = "COOLING_DOWN"
+            elif self.route_refusal(name, model) is not None:
+                reason = "REFUSED"
             host = urlsplit(str(getattr(p, "base_url", "") or "")).hostname
             out.append(
                 {"provider": name, "model": model, "egress_host": host, "eligible": reason is None, "reason": reason}

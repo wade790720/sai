@@ -2,7 +2,8 @@
 
 The Settings model picker shows which models work instead of 「尚未檢查」. One
 round sends the same small request as 測試連線 to every model the picker lists
-for every enabled, configured provider.
+for every enabled, configured provider, except a model the router refuses
+(cooling, a refused key, a lasting refusal).
 
 A round runs at runtime start and each time the UI opens, never on a timer.
 Results go to route health, which the picker reads.
@@ -46,7 +47,12 @@ class ModelSweep:
 
     def _due(self, name: str, model: str) -> bool:
         s = self.router.health.get(name, model)
-        if s is None or s.unverified_since is not None:
+        if s is not None and s.unverified_since is not None:
+            return True
+        # A refused key or a lasting refusal waits for a new key or the person's own 測試連線.
+        if self.router.route_refusal(name, model) is not None:
+            return False
+        if s is None:
             return True
         now = self.clock()
         ok_at, bad_at = s.last_success_at or 0, s.last_failure_at or 0

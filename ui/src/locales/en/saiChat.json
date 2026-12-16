@@ -87,7 +87,10 @@
     "BILLING_REQUIRED": "payment required",
     "INVALID_MODEL": "model not available",
     "RATE_LIMITED": "too many requests",
-    "other": "not answering now"
+    "AUTH_FAILED": "key refused",
+    "other": "not answering now",
+    "fewerSources": ". This answer read less of the Archive than usual",
+    "subscription": "ChatGPT subscription"
   },
   "failure": {
     "QUOTA_EXHAUSTED": "No model answered this question. The model service has used up its quota. Switch to another model in Settings, or ask again after the quota returns.",

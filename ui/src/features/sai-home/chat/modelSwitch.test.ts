@@ -4,13 +4,20 @@ import zh from '../../../locales/zh-TW/saiChat.json'
 import { SWITCH_REASONS, switchReasonKey, switchesOf } from './modelSwitch'
 
 it('reads the switches on a message and drops malformed rows', () => {
-  const raw = [{ provider: 'qwen', from: 'a', to: 'b', reason: 'QUOTA_EXHAUSTED' }, { from: 1 }, null, 'x']
-  expect(switchesOf(raw)).toEqual([{ provider: 'qwen', from: 'a', to: 'b', reason: 'QUOTA_EXHAUSTED' }])
+  const raw = [
+    { provider: 'qwen', from: 'a', to: 'b', reason: 'QUOTA_EXHAUSTED' },
+    { provider: 'codex_subscription', from: 'gpt', to: 'llama', reason: 'PROVIDER_ERROR', fewer_sources: true },
+    { from: 1 }, null, 'x',
+  ]
+  expect(switchesOf(raw)).toEqual([
+    { provider: 'qwen', from: 'a', to: 'b', reason: 'QUOTA_EXHAUSTED', fewerSources: false },
+    { provider: 'codex_subscription', from: 'gpt', to: 'llama', reason: 'PROVIDER_ERROR', fewerSources: true },
+  ])
   expect(switchesOf(undefined)).toEqual([])
 })
 
 it('has words for every reason in both languages', () => {
-  for (const key of [...SWITCH_REASONS, 'other', 'line']) {
+  for (const key of [...SWITCH_REASONS, 'other', 'line', 'fewerSources', 'subscription']) {
     expect((zh.switch as Record<string, string>)[key]).toBeTruthy()
     expect((en.switch as Record<string, string>)[key]).toBeTruthy()
   }

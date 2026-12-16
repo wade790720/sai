@@ -18,11 +18,14 @@ function ModelSwitchLines({ raw }: { raw: unknown }) {
   const { t } = useTranslation('saiChat')
   const switches = switchesOf(raw)
   if (!switches.length) return null
+  // "" is the ChatGPT subscription's own default model.
+  const named = (provider: string, model: string) => model || (provider === 'codex_subscription' ? t('switch.subscription') : provider)
   return (
     <>
       {switches.map((s, i) => (
         <p key={i} className="sai-msg__switch" role="note">
-          {t('switch.line', { from: s.from, to: s.to, reason: t(`switch.${switchReasonKey(s.reason)}`) })}
+          {t('switch.line', { from: named(s.provider, s.from), to: s.to || t('switch.subscription'), reason: t(`switch.${switchReasonKey(s.reason)}`) })}
+          {s.fewerSources && t('switch.fewerSources')}
         </p>
       ))}
     </>

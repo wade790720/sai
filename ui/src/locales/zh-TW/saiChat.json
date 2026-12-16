@@ -87,7 +87,10 @@
     "BILLING_REQUIRED": "需要付費",
     "INVALID_MODEL": "無法使用",
     "RATE_LIMITED": "請求太多",
-    "other": "暫時無法回應"
+    "AUTH_FAILED": "金鑰被拒",
+    "other": "暫時無法回應",
+    "fewerSources": "。這次讀的檔案庫內容比平常少",
+    "subscription": "ChatGPT 訂閱"
   },
   "failure": {
     "QUOTA_EXHAUSTED": "這一題沒有得到回答。模型服務的額度用完了。可以到「設定」換用其他模型，或等額度恢復後再問一次。",

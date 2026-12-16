@@ -17,6 +17,7 @@ from sai.runtime.answer_shape import source_mix, split_follow_ups
 from sai.runtime.citations import finalize_citations
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.hybrid_retriever import retrieval_notice
+from sai.runtime.knowledge_retriever import char_budget_for
 from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
 from sai.runtime.session import ConversationSession
 
@@ -35,6 +36,28 @@ def _about_you_used(value: dict[str, Any] | None) -> dict[str, Any]:
 
 def _portrait_used(value: dict[str, Any] | None) -> dict[str, Any]:
     return {"portrait_used": value} if value else {}
+
+
+def note_fewer_sources(
+    switches: list[dict[str, Any]], retrieval: Any, providers: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Marks a switch whose skipped models would have read more sources than this turn's budget allowed.
+
+    The budget follows the route expected to answer, so a cooling main route also shrinks what Sai reads.
+    The row then names the skipped route with the largest window, the one whose skip cut the sources."""
+    used = (retrieval or {}).get("char_budget")
+
+    def budget(miss: dict[str, Any]) -> int:
+        lookup = getattr(providers.get(str(miss.get("provider"))), "context_window", None)
+        window = lookup(miss.get("from") or "") if callable(lookup) else None
+        return char_budget_for(window) if isinstance(window, int) else 0
+
+    out = []
+    for row in switches:
+        widest = max(row.get("skipped") or [row], key=budget)
+        fewer = isinstance(used, int) and budget(widest) > used
+        out.append({**row, **widest, "fewer_sources": True} if fewer else dict(row))
+    return out
 
 
 def _shown_retrieval(trace: Any) -> dict[str, Any]:
@@ -156,7 +179,15 @@ class TurnFinalize:
                 "failure_code": meta.get("failure_code"),
                 "failed_provider": meta.get("failed_provider"),
                 "mock": bool(model_resp.mock),
-                **({"model_switches": meta["model_switches"]} if meta.get("model_switches") else {}),
+                **(
+                    {
+                        "model_switches": note_fewer_sources(
+                            meta["model_switches"], retrieval_trace, getattr(self.core.router, "providers", None) or {}
+                        )
+                    }
+                    if meta.get("model_switches")
+                    else {}
+                ),
                 **({"retrieval": retrieval_trace} if retrieval_trace else {}),
             }
         )
