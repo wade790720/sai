@@ -12,7 +12,7 @@ architecture-atlas
 
 - **全貌 L0／L1。**信任、Workspace／Runtime 邊界與九個系統。四模型是認知責任，九系統是導航；它們不強制對應四份資料庫或九個服務。
 - **局部架構 L2。**點進系統，查看 WHAT／HOW／WHY、不變量、守護依據與能力映射。
-- **運作旅程 L3。**檔案庫匯入、個人理解、對話、Research、Self Review 的端到端流程與治理條件。
+- **運作旅程 L3。**檔案庫匯入、個人理解、對話、Research 的端到端流程與治理條件。
 - **證據 L4。**以穩定 Atlas node id 對應 Roadmap capability id，再連到 Docs、程式、測試與 ADR。關聯可以多對多。
 
 ## V3 閱讀與證據

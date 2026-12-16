@@ -22,7 +22,7 @@ describe('Atlas canonical projection', () => {
       for(const page of s.pages) expect(bundle.handbook?.pages[page],page).toBeTruthy()
       for(const path of [...s.code,...s.guards.flatMap(g=>g.evidence)]) expect(existsSync(new URL('../../../../'+path,import.meta.url)),path).toBe(true)
     }
-    expect(journeys).toHaveLength(5)
+    expect(journeys).toHaveLength(4)
     for(const j of journeys) for(const id of j.capabilities) expect(ids.has(id),id).toBe(true)
     for(const item of [...atlasProcess,...atlasModelViews]) for(const id of item.capabilities) expect(ids.has(id),id).toBe(true)
   })

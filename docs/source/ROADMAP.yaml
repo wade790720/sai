@@ -9,7 +9,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.18'
-last_updated: '2026-12-11'
+last_updated: '2026-12-17'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 scenarios:
   - id: S01
@@ -104,6 +104,8 @@ exempt_keys:
   systems.multimodal-acceptance: 驗收紀錄（RUNTIME-CHAT-003F）
   systems.living-004-epic: epic 閘門紀錄；能力在 research 節點
   systems.knowledge-universe: 退役：LEGACY-ROUTES-001（2026-10-30）移除 /knowledge 3D 知識宇宙 的程式；Owner 2026-10-26 決定舊 3D 鏡頭與架構地圖不再做
+  systems.adjustment-proposal: 退役：SAI-603（2026-12-17）；SAI-459（2026-12-11）刪掉調整提案，只讀舊資料
+  systems.self-review: 退役：SAI-603（2026-12-17）；SAI-459（2026-12-11）刪掉 Self Review，只讀舊資料
 nodes:
   - id: conversation
     title: 對話與逐字稿
@@ -771,34 +773,6 @@ nodes:
       - S06
     why: 結果不是回答的一部分；只有可信的結果對才會變成案例與模式。
     horizon: v1
-  - id: proposals
-    title: 調整提案
-    layer: growth
-    status: shipped
-    depends_on:
-      - outcome-learning
-    state_key: systems.adjustment-proposal
-    scenarios:
-      - S06
-    why: Sai 可以說「我覺得該改」，永遠不能說「我改了」。
-    horizon: v1
-    items:
-      - {text: "即時生長的地圖畫面", state: todo}
-  - id: self-review-loop
-    title: 自我檢視與調整執行
-    layer: growth
-    status: planned
-    tickets:
-      - SELF-001
-    depends_on:
-      - proposals
-    state_key:
-      - systems.self-review
-    scenarios:
-      - S06
-    why: 自我檢視依據的是結果證據，不是模型評模型。
-    problem: 核准後的執行器刻意沒做；要先有 MVP-B 的行動邊界。
-    horizon: v2.5
   - id: skills
     title: 技能
     layer: growth

@@ -8,7 +8,7 @@ SPEC 0.70 · CURRENT_STATE updated 2026-12-12 · IMPLEMENTATION STATE (not live 
 
 Sai v0.1, LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-001 established the Personal Universe and a six-verb cognitive plane; LIVING-002A/002C connected Notion, YouTube and NotebookLM as sources, each ending at STAGING with honest provenance; LIVING-003 connects both ends. Sai now proposes Knowledge Candidates from completed conversations and from sources a human activated, writes them only through the plane, counts only what was actually written, recalls them in their own clearly-unconfirmed prompt block, and shows them in a live Personal Universe with human confirm/reject. KNOWLEDGE-TRUST-001 separated retrieval relevance from epistemic authority so stored/retrieve…
 
-## Next priorities (first 5 of 22; all: `python scripts/ctx.py state next_priorities`)
+## Next priorities (first 5 of 21; all: `python scripts/ctx.py state next_priorities`)
 
 - SAI-368 (2026-11-14, ADR-108 amended, SPEC 0.53): hybrid retrieval runs on Sai's own embed+rerank server by default (Qwen3-Embedding-0.6B + Qwen3-Reranker-0.6B, scripts/run_local_retrieval.py), no DashScope key needed; the cloud Qwen engine was retired in SAI…
 - SAI-426 (2026-11-14): selected Qwen3-Embedding-0.6B + Qwen3-Reranker-0.6B for self-host hybrid; RELEVANCE_MIN 0.5 after sigmoid; go for SAI-368. Report: docs/reports/sai-426/2026-11-14-selfhost-model-spike.md.

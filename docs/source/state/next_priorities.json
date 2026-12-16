@@ -19,6 +19,5 @@
   "RUNTIME-CHAT-002 follow-ups: OQ-024 (YouTube model transcription default), OQ-025 (follow-up turns about a read page), 'save as Source' from a read.",
   "v1.5 installer prerequisites: details not recorded; the Owner defines them.",
   "Confirm with the Owner: are Anthropic / OpenAI API credits for live cloud conversation still missing? Owner live acceptance on 2026-11-01 used real keys.",
-  "Optional: SSE for /v1/events/stream.",
-  "Not started on purpose: an Adjustment Proposal executor (APPROVED -> APPLIED with a real source, config or routing change) needs explicit Owner direction."
+  "Optional: SSE for /v1/events/stream."
 ]

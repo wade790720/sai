@@ -1,5 +1,5 @@
 {
   "status": "not-implemented",
   "maturity": "NOT_IMPLEMENTED",
-  "note": "run_summary seam ready for SELF-001"
+  "note": "SAI-459 (2026-12-11) deleted Self Review; the store only reads old data. Retired from ROADMAP by SAI-603."
 }

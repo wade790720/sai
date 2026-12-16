@@ -12,7 +12,7 @@ architecture-atlas
 
 - **L0 / L1 overview.** Trust, Workspace/Runtime boundaries and nine systems. Four models describe cognitive responsibilities; nine systems provide navigation. They do not require four databases or nine services.
 - **L2 local architecture.** Enter a system for WHAT/HOW/WHY, invariants, guarding evidence and capability mappings.
-- **L3 journeys.** Follow library import, personal understanding, conversation, Research and Self Review, including their governance conditions.
+- **L3 journeys.** Follow library import, personal understanding, conversation and Research, including their governance conditions.
 - **L4 evidence.** Stable Atlas node ids map to Roadmap capability ids and then to Docs, code, tests and ADRs. Relationships may be many-to-many.
 
 ## V3 reading and evidence
