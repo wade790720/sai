@@ -69,6 +69,19 @@ jobs:
           TMPDIR: ${{ runner.temp }}
           CODE_RULES_BASE: ${{ github.event.before }}
         run: python -m pytest -q -rs -o addopts="" tests/test_code_rules.py tests/test_import_direction.py
+      - name: Formal checks (send-once, erase and restore)
+        # The --broken runs prove each checker still catches the break it was built for.
+        run: |
+          S=.claude/skills/verify-library-jobs-send-once/model/check.py
+          python $S
+          for b in auto-resend naming-resend send-before-charge; do python $S --broken $b; done
+          E=.claude/skills/data-erase-restore/model/check.py
+          python $E
+          python $E --one-runtime
+          python $E --scope erase
+          for b in marker-first no-hold no-start-lock; do python $E --scope erase --broken $b; done
+          python $E --one-runtime --broken restore-no-lock
+          python $E --broken restore-one-port
       - name: Full pytest suite
         # A fresh temp tree per job, since /tmp persists on this runner.
         env:
