@@ -40,6 +40,7 @@ class Req:
     http: int = 0  # HTTP calls made for this request
     unknown: bool = False  # the last call's outcome is unknown (it may have been charged)
     retries: int = NOT_JSON_RETRIES
+    counted: bool = False  # the batch's calls field is above 0, so resend_batches counts it
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,9 @@ def invariant(s: State) -> str | None:
         return f"GRANT_OVERDRAWN used={s.used} max={MAX_CALLS}"
     if http_total(s) > s.charged:
         return f"SEND_NOT_CHARGED http={http_total(s)} charged={s.charged}"
+    b = s.batch
+    if s.job in (FAILED, PARTIAL, WAITING) and b.status != DONE and b.http and not b.counted:
+        return f"RESEND_NOT_ANNOUNCED batch {b.status} http={b.http}: a resume sends it again unannounced"
     return None
 
 
@@ -83,6 +87,7 @@ def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -
             http=r.http if http is None else http,
             unknown=r.unknown if unknown is None else unknown,
             retries=r.retries if retries is None else retries,
+            counted=r.counted,
         )
         return replace(s, naming=new) if name == "naming" else replace(s, batch=new)
 
@@ -96,8 +101,9 @@ def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -
         yield (f"{name}:Answer", replace(put(status=DONE, unknown=False), job=then if then else s.job))
         yield (f"{name}:ProviderError [status != ok]", put(status=REQ_FAILED, unknown=False))
         yield (f"{name}:Timeout [TIMED_OUT]", put(status=REQ_FAILED, unknown=True))  # may have been charged
-        if r.retries > 0 and s.used < MAX_CALLS:
-            # walk_json: a reply that is not JSON is a known outcome; charge() pays, then it calls again.
+        if name == "batch" and r.retries > 0 and s.used < MAX_CALLS:
+            # walk_json (batches only; naming uses walk): a reply that is not JSON is a known outcome;
+            # charge() pays, then it calls again.
             yield (
                 f"{name}:NotJsonRetry [walk_json charge]",
                 replace(put(http=r.http + 1, retries=r.retries - 1), used=s.used + 1, charged=s.charged + 1),
@@ -128,8 +134,16 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
             if b.status == REQ_PENDING:
                 if s.used >= MAX_CALLS:
                     yield ("batch:Wait calls_used_up [_wait]", replace(s, job=WAITING))
+                    if broken == "overdraw":
+                        yield (
+                            "BROKEN batch:MarkSent with no call left",
+                            replace(s, batch=replace(b, status=MARKED, counted=True)),
+                        )
                 else:
-                    yield ("batch:MarkSent [_batch SENT]", replace(s, batch=replace(b, status=MARKED)))
+                    yield (
+                        "batch:MarkSent [_batch SENT calls=1]",
+                        replace(s, batch=replace(b, status=MARKED, counted=True)),
+                    )
             yield from _send_steps(s, "batch", b, then=SUCCEEDED, broken=broken)
             if b.status == FLIGHT:
                 yield (
@@ -180,6 +194,8 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
     # Owner retry, or a press of 送出並取得提議 that resumes this job (create -> _resume).
     if s.job in (FAILED, PARTIAL, WAITING) and s.owner_left > 0:
         reset = b if b.status == DONE else replace(b, status=REQ_PENDING, unknown=False, retries=NOT_JSON_RETRIES)
+        if broken == "resume-forgets-charge":
+            reset = replace(reset, counted=False)  # _resume setting calls to 0, as before SAI-609 fix round 2
         base = replace(s, job=PENDING, batch=reset, owner_left=s.owner_left - 1)
         yield ("OwnerRetry same grant [retry]", base)
         yield ("OwnerRetry/Press new grant [retry grant_id / create]", replace(base, used=0))
@@ -206,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--broken",
-        choices=["auto-resend", "naming-resend", "send-before-charge"],
+        choices=["auto-resend", "naming-resend", "send-before-charge", "overdraw", "resume-forgets-charge"],
         help="Add an illegal resend; the check must catch it",
     )
     p.add_argument(

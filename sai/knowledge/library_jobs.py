@@ -404,36 +404,28 @@ class LibraryJobs:
         if not plan:
             raise ReorgError("outdated_grant", 409)
         with self._lock:
-            held, holders = {}, []
             wanted = {s["id"] for s in grant["sources"]}
-            for job in self.list(limit=10_000):
-                if (job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION
-                        or job["state"] in (SUCCEEDED, CANCELLED)):
-                    continue
-                if job["state"] in (PENDING, RUNNING):
-                    mine = {s["id"] for s in job["inputs"]["sources"]}
-                else:
-                    mine = {sid for b in job["batches"] if b["status"] != BATCH_DONE
-                            for sid in b["source_ids"]}
-                if mine & wanted:
-                    holders.append(job)
-                held.update({sid: job["id"] for sid in mine & wanted if sid not in held})
+            held, holders = self._held(wanted)
             sources = [s for s in grant["sources"] if s["id"] not in held]
             if not sources:
-                moving = [j for j in holders if j["state"] in (PENDING, RUNNING)]
-                if moving:
-                    return moving[0]
-                for job in holders:
-                    rest = {sid for b in job["batches"] if b["status"] != BATCH_DONE
-                            for sid in b["source_ids"]}
-                    if rest & wanted:
-                        fresh = {s["id"]: s for s in grant["sources"]}
-                        kept = [fresh.get(s["id"], s) for s in job["inputs"]["sources"]
-                                if s["id"] in fresh or s["id"] not in rest]
-                        have = {s["id"] for s in kept}
-                        kept += [fresh[sid] for sid in sorted(rest & wanted) if sid not in have]
-                        return self._resume({**job, "grant_id": grant_id, "provider": grant["provider"],
-                                             "inputs": {**job["inputs"], "sources": kept}})
+                job = self._press_joins(holders)
+                if job["state"] in (PENDING, RUNNING):
+                    return job
+                rest = self._holds(job)
+                fresh = {s["id"]: s for s in grant["sources"]}
+                kept = [
+                    fresh.get(s["id"], s) for s in job["inputs"]["sources"] if s["id"] in fresh or s["id"] not in rest
+                ]
+                have = {s["id"] for s in kept}
+                kept += [fresh[sid] for sid in sorted(rest & wanted) if sid not in have]
+                return self._resume(
+                    {
+                        **job,
+                        "grant_id": grant_id,
+                        "provider": grant["provider"],
+                        "inputs": {**job["inputs"], "sources": kept},
+                    }
+                )
             ids = [s["id"] for s in sources]
             size = plan["batch_size"]
             return self._append(self.jobs_file, {
@@ -457,6 +449,66 @@ class LibraryJobs:
                 "created_at": _iso(),
                 "at": _iso(),
             })
+
+    @staticmethod
+    def _sources(job: dict[str, Any], *, sent_only: bool = False) -> set[str]:
+        """Every source of an organise job of this version, else none: its inputs and its batches, since a
+        resume drops sources from the inputs that a batch may have paid for. With sent_only, only the
+        sources of its batches that were sent: charged a call, done or answered."""
+        if job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION:
+            return set()
+        if sent_only:
+            return {
+                sid
+                for b in job["batches"]
+                if b.get("calls") or b["status"] in (BATCH_DONE, ANSWERED)
+                for sid in b["source_ids"]
+            }
+        return {s["id"] for s in job["inputs"]["sources"]} | {sid for b in job["batches"] for sid in b["source_ids"]}
+
+    @staticmethod
+    def _holds(job: dict[str, Any]) -> set[str]:
+        """The sources no other organise job may send while this one is unfinished."""
+        if job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION or job["state"] in (SUCCEEDED, CANCELLED):
+            return set()
+        if job["state"] in (PENDING, RUNNING):
+            return {s["id"] for s in job["inputs"]["sources"]}
+        return {sid for b in job["batches"] if b["status"] != BATCH_DONE for sid in b["source_ids"]}
+
+    def _held(self, wanted: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+        """Which job holds each wanted source, and the jobs that hold any, newest first."""
+        held: dict[str, str] = {}
+        holders = []
+        for job in self.list(limit=10_000):
+            mine = self._holds(job) & wanted
+            if mine:
+                holders.append(job)
+            held.update({sid: job["id"] for sid in mine if sid not in held})
+        return held, holders
+
+    @staticmethod
+    def _press_joins(holders: list[dict[str, Any]]) -> dict[str, Any]:
+        """The job a press returns when every wanted source is held: the newest moving one, else the
+        newest stopped one, which the press resumes."""
+        return next((j for j in holders if j["state"] in (PENDING, RUNNING)), holders[0])
+
+    def resend_batches(self, source_ids: list[str]) -> int:
+        """How many batches a press over these sources sends again although their request may already be
+        paid for: the batches of the stopped job that press resumes that were charged a call in any earlier
+        run and have had no result since (ambiguous, timed out, or failed after the call)."""
+        wanted = set(source_ids)
+        with self._lock:
+            held, holders = self._held(wanted)
+        if not wanted or wanted - set(held):
+            return 0
+        job = self._press_joins(holders)
+        if job["state"] in (PENDING, RUNNING):
+            return 0
+        return sum(
+            1
+            for b in job["batches"]
+            if b["status"] not in (BATCH_DONE, ANSWERED) and b.get("calls") and wanted & set(b["source_ids"])
+        )
 
     def get(self, job_id: str) -> Optional[dict[str, Any]]:
         return self._mine(self._latest(self.jobs_file).get(job_id))
@@ -512,11 +564,24 @@ class LibraryJobs:
                 if grant["scope"] != job["inputs"]["scope"]:
                     raise ReorgError("consent_mismatch", 409)
                 job = {**job, "grant_id": grant_id}
+            # Rows from before one source had one unfinished job can overlap. A moving job keeps its
+            # sources. Of two jobs the newer one runs, as a press would resume it, and the older one may
+            # not pay again for what it sent; a cancelled newer job keeps only the sources it sent.
+            mine, newer = self._holds(job), True
+            for other in self.list(limit=10_000):
+                if other["id"] == job["id"]:
+                    newer = False
+                elif (newer or other["state"] in (PENDING, RUNNING)) and self._sources(
+                    other, sent_only=other["state"] == CANCELLED
+                ) & mine:
+                    raise ReorgError("sources_held", 409)
             return self._resume(job)
 
     def _resume(self, job: dict[str, Any]) -> dict[str, Any]:
-        batches = [b if b["status"] in (BATCH_DONE, ANSWERED)
-                   else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0} for b in job["batches"]]
+        batches = [
+            b if b["status"] in (BATCH_DONE, ANSWERED) else {**b, "status": BATCH_PENDING, "reason": None}
+            for b in job["batches"]
+        ]
         return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
 
     def recover(self) -> list[str]:
@@ -682,7 +747,7 @@ class LibraryJobs:
             if refused := self._all_refused(provider, models):
                 reason = TIMED_OUT if "TIMEOUT" in refused else \
                     NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
-                job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0], calls=0)
+                job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0])
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
             naming = job.get("naming") or {}
             if naming.get("names") and self.reorg.names_changed(naming["known"], naming["names"]):

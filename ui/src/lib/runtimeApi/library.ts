@@ -305,6 +305,8 @@ export interface ReorgPreview {
   naming_calls?: number
   /** The most model calls this run may make: naming_calls + batches x (1 + retries_per_batch). The grant is made for exactly this. */
   max_calls: number
+  /** Batches of a stopped run that this press sends again although their request may already be charged. */
+  resend_batches?: number
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
   excluded_ids?: string[]
 }

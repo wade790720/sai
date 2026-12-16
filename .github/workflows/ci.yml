@@ -74,7 +74,7 @@ jobs:
         run: |
           S=.claude/skills/verify-library-jobs-send-once/model/check.py
           python $S
-          for b in auto-resend naming-resend send-before-charge; do python $S --broken $b; done
+          for b in auto-resend naming-resend send-before-charge overdraw resume-forgets-charge; do python $S --broken $b; done
           E=.claude/skills/data-erase-restore/model/check.py
           python $E
           python $E --one-runtime

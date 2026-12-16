@@ -2643,6 +2643,7 @@
     "ok": "bool",
     "provider": "str",
     "purpose": "str",
+    "resend_batches": "number",
     "retries_per_batch": "number",
     "scope": "str",
     "source_ids": []

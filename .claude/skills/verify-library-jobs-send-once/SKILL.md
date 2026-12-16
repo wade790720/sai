@@ -9,7 +9,7 @@ description: "Formally checks that a Sai Library organise job never sends a mode
 
 **Promise.** Once a request of an organise job (the region-naming request or a batch request) may have reached the provider and its outcome is unknown (a crash while it was out, an exception from the call, a timeout), Sai never sends that request again by itself. Another `process`, a restart and `recover` leave it ambiguous or failed. Only the Owner sends it again: `retry`, or a press of 送出並取得提議 that resumes the stopped job (`create`).
 
-**Also checked.** Every HTTP call is charged to a grant before it goes out, and a grant's `used_calls` never passes `max_calls`.
+**Also checked.** Every HTTP call is charged to a grant before it goes out, and a grant's `used_calls` never passes `max_calls`. A stopped job whose batch was sent and has no result keeps that batch's `calls` above 0, so the preview's `resend_batches` names it before the Owner consents to a resume that sends it again.
 
 **Harm if broken.** The Owner pays twice for one logical call, or a call runs that no grant paid for.
 
@@ -21,10 +21,10 @@ The machine has no Java/TLC. The check is a finite-state breadth-first model che
 
 | Item | Value |
 |------|--------|
-| Code | `sai/knowledge/library_jobs.py`: `process`, `recover`, `retry`, `_resume`, `create` (resume of a stopped job), `_name_regions`, `_run_batch`, `_charge`; `walk_json` in `sai/models/provider_chain.py` (charge before each billable call, timeout ends the walk) |
-| Last sync commit | `e21629ef` (library_jobs.py last changed in `3f06f5f7`) |
-| Model | One job: a naming request, then one batch request, one grant with `max_calls=2`. Mark sent, charge and call are three steps, so a crash can fall between any two. One in-walk not_json retry per request. At most 2 Owner actions, each with the same grant or a new one. |
-| Out of scope | More than one batch or job, cancel, quota model switches (unpaid by design, ADR-087), token and cost budgets, catalogue and content-hash checks, provider HTTP itself |
+| Code | `sai/knowledge/library_jobs.py`: `process`, `recover`, `retry`, `_resume`, `create` (resume of a stopped job), `_name_regions`, `_run_batch`, `_usable_grant`, `_charge`; `walk_json` in `sai/models/provider_chain.py` (charge before each billable call, timeout ends the walk) |
+| Last sync commit | The commit that added the `sources_held` refusal to `retry` (`git log -1 --format=%h -S"sources_held" -- sai/knowledge/library_jobs.py`), checked on top of `809889a7`. In it `create` and `retry` share `_holds`, `retry` also refuses when a newer job covers its sources (the newer job's inputs and batches; a newer CANCELLED job only with the sources it sent), and the preview counts the charged batches without a result that a press resends (`resend_batches`). `_resume` keeps a batch's `calls`, so an earlier charge stays counted until the batch is sent again. The refusal is not a modeled step (the model has one job); the count is, as the batch's `counted` flag. |
+| Model | One job: a naming request, then one batch request, one grant with `max_calls=2`. Mark sent, charge and call are three steps, so a crash can fall between any two. One in-walk not_json retry for the batch request (the naming request uses `walk`, which has none). At most 2 Owner actions, each with the same grant or a new one. The batch's `counted` flag stands for its `calls` field above 0: mark sent sets it, nothing clears it. |
+| Out of scope | More than one batch or job, cancel, quota model switches (unpaid by design, ADR-087), a batch failed because every model was refused before the call (no call, `calls` kept; tests only), token and cost budgets, catalogue and content-hash checks, provider HTTP itself |
 
 Move the sync commit only after confirming the model still describes the code at the new commit (`/maintain-formal-verification-skill`).
 
@@ -40,7 +40,7 @@ From the repo root:
 python .claude/skills/verify-library-jobs-send-once/model/check.py
 ```
 
-Exit `0` and `PASS(faithful)` when every reachable state holds. Exit `1` and a counterexample path when not. About 2400 states, under a second.
+Exit `0` and `PASS(faithful)` when every reachable state holds. Exit `1` and a counterexample path when not. 1899 states, under a second.
 
 Prove the checker can still fail (required after any edit to the model). Each must print `PASS(broken-...)` and exit `0`, meaning the checker caught the break:
 
@@ -48,6 +48,8 @@ Prove the checker can still fail (required after any edit to the model). Each mu
 python .claude/skills/verify-library-jobs-send-once/model/check.py --broken auto-resend
 python .claude/skills/verify-library-jobs-send-once/model/check.py --broken naming-resend
 python .claude/skills/verify-library-jobs-send-once/model/check.py --broken send-before-charge
+python .claude/skills/verify-library-jobs-send-once/model/check.py --broken overdraw
+python .claude/skills/verify-library-jobs-send-once/model/check.py --broken resume-forgets-charge
 ```
 
 | Break | Expected catch |
@@ -55,12 +57,15 @@ python .claude/skills/verify-library-jobs-send-once/model/check.py --broken send
 | `auto-resend`: a PARTIAL job's ambiguous batch goes back to pending without the Owner | `SEND_ONCE_BROKEN batch` |
 | `naming-resend`: process sends a naming request it finds already out | `SEND_ONCE_BROKEN naming` |
 | `send-before-charge`: the call goes out before the grant row is written | `SEND_NOT_CHARGED` |
+| `overdraw`: a batch is sent although the attached grant has no call left, as a resumed job with more batches than its new grant has calls would | `GRANT_OVERDRAWN` |
+| `resume-forgets-charge`: the Owner's resume sets the batch's `calls` to 0, as `_resume` did before SAI-609 fix round 2, and the resumed job stops before it sends the batch | `RESEND_NOT_ANNOUNCED` |
 
 ## Invariants (model)
 
 - `SEND_ONCE_BROKEN`: a request's HTTP count rises while its last outcome is unknown. Only Owner actions clear unknown.
 - `SEND_NOT_CHARGED`: HTTP calls across all requests exceed charges across all grants.
 - `GRANT_OVERDRAWN`: the attached grant's used calls exceed `max_calls`.
+- `RESEND_NOT_ANNOUNCED`: the job is stopped (FAILED, PARTIAL, WAITING), its batch was called and is not done, and the batch is not counted, so the next resume would send it again with no warning on the consent screen.
 
 ## Reading a failure
 
@@ -68,4 +73,4 @@ Each step names the code in brackets. Replay it against `library_jobs.py`. If a 
 
 ## Honest limits
 
-A PASS covers this model under the bounds above. It does not cover two batches whose crash and retry interleave, two jobs over the same sources, or concurrent `process` calls (the code runs one background loop; that is assumed, not checked).
+A PASS covers this model under the bounds above. It does not cover two batches whose crash and retry interleave, two jobs over the same sources (the `sources_held` refusal in `retry` and the hold in `create` are covered by `tests/knowledge/test_library_jobs.py` only), or concurrent `process` calls (the code runs one background loop; that is assumed, not checked).

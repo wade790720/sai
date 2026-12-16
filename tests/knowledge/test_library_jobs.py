@@ -28,8 +28,10 @@ class Crash(BaseException):
 class FakeRouter:
     """One network-looking provider. Records every call and its routing arguments."""
 
-    def __init__(self, reply=None, *, raises=None, status="ok", on_call=None) -> None:
+    def __init__(self, reply=None, *, raises=None, status="ok", on_call=None, error_code="RATE_LIMITED") -> None:
         self.reply, self.raises, self.status, self.on_call = reply, raises, status, on_call
+        self.error_code = error_code
+        self.refusal = None
         self.calls = []
         self.providers = {"fakeprov": SimpleNamespace(base_url="https://api.fake.example/v1", model="fake-model")}
 
@@ -39,14 +41,22 @@ class FakeRouter:
     def model_chain(self, name, capability=None):
         return ["fake-model"]
 
+    def route_refusal(self, provider, model):
+        return self.refusal
+
     def generate_request(self, request, **kw):
         self.calls.append(kw)
         if self.on_call:
             self.on_call()
         if self.raises:
             raise self.raises
-        return SimpleNamespace(status=self.status, text=self.reply, model="fake-model", provider="fakeprov",
-                               error_code="RATE_LIMITED" if self.status != "ok" else None)
+        return SimpleNamespace(
+            status=self.status,
+            text=self.reply,
+            model="fake-model",
+            provider="fakeprov",
+            error_code=self.error_code if self.status != "ok" else None,
+        )
 
 
 def _html(title, body):
@@ -489,6 +499,7 @@ def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):
 
     try:
         view = get("/v1/library/reorganize/preview")
+        assert view["resend_batches"] == 0
         consent = {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
         assert _post(f"{base}/v1/library/grants", {"consent": {**consent, "scope": "x"}})[0] == 409
         status, body = _post(f"{base}/v1/library/grants", {"consent": consent})
@@ -604,3 +615,219 @@ def test_old_domain_report_rows_load_and_never_run(tmp_path):
         restarted.grant(consent={"purpose": "domain_report"})
     assert asked.value.code == "consent_required"
     assert router.calls == []
+
+
+def _two_batches_first_ambiguous(tmp_path, monkeypatch):
+    """A PARTIAL job of two one-source batches: the first request went out and has no answer, the second waits."""
+    import sai.knowledge.library_reorg as lr
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter(raises=TimeoutError("read timed out"))
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _grant, job = _job(jobs, reorg)
+    stopped = jobs.process(job["id"])
+    assert stopped["state"] == PARTIAL and [b["status"] for b in stopped["batches"]] == [AMBIGUOUS, "pending"]
+    router.raises = None
+    return router, jobs, reorg, ids, stopped
+
+
+def test_the_preview_counts_the_batches_a_press_sends_again(tmp_path, monkeypatch):
+    """Before the consent the Owner sees how many batches may already be paid for and go out again."""
+    fresh, fresh_reorg, _s, _ids = _setup(tmp_path / "fresh", FakeRouter())
+    assert fresh.resend_batches(fresh_reorg.preview()["source_ids"]) == 0
+    router, jobs, reorg, ids, stopped = _two_batches_first_ambiguous(tmp_path, monkeypatch)
+    wanted = reorg.preview()["source_ids"]
+    assert sorted(wanted) == sorted(ids) and jobs.resend_batches(wanted) == 1
+    assert jobs.resend_batches(stopped["batches"][1]["source_ids"]) == 0
+    router.reply = _reply(ids)
+    _grant, again = _job(jobs, reorg)
+    assert again["id"] == stopped["id"] and jobs.resend_batches(wanted) == 0
+    assert jobs.process(again["id"])["state"] == SUCCEEDED and jobs.resend_batches(wanted) == 0
+
+
+def test_the_preview_counts_timed_out_batches_too(tmp_path, monkeypatch):
+    """A batch that timed out was charged, and a press sends it again. One that failed with no call was not,
+    and a later run that refuses every model before the call does not forget the earlier charge."""
+    import sai.knowledge.library_reorg as lr
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter(status="error", error_code="TIMEOUT")
+    router.on_call = lambda: len(router.calls) == 2 and setattr(router, "refusal", "TIMEOUT")
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    _grant, job = _job(jobs, reorg)
+    stopped = jobs.process(job["id"])
+    assert stopped["state"] == FAILED and len(router.calls) == 2
+    assert [(b["reason"], b["calls"]) for b in stopped["batches"]] == [("timed_out", 1), ("timed_out", 0)]
+    wanted = reorg.preview()["source_ids"]
+    assert jobs.resend_batches(wanted) == 1
+    _grant, again = _job(jobs, reorg)
+    assert again["id"] == stopped["id"] and jobs.process(again["id"])["state"] == FAILED and len(router.calls) == 2
+    assert jobs.resend_batches(wanted) == 1
+
+
+def test_the_preview_still_counts_a_charged_batch_a_smaller_consent_did_not_reach(tmp_path, monkeypatch):
+    """Testing guide step 3: both batches time out, a consent for 1 call runs the first, and the second,
+    paid for in the first run, is still counted before the next consent."""
+    import sai.knowledge.library_reorg as lr
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter(status="error", error_code="TIMEOUT")
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _grant, job = _job(jobs, reorg)
+    assert jobs.process(job["id"])["state"] == FAILED and jobs.resend_batches(reorg.preview()["source_ids"]) == 2
+    router.status, router.reply = "ok", _reply(ids)
+    _grant, again = _job(jobs, reorg, max_calls=1)
+    after = jobs.process(again["id"])
+    assert (after["state"], after["reason"]) == (WAITING_APPROVAL, "calls_used_up")
+    assert [b["status"] for b in after["batches"]] == ["done", "pending"]
+    wanted = reorg.preview()["source_ids"]
+    assert wanted == after["batches"][1]["source_ids"] and jobs.resend_batches(wanted) == 1
+    _grant, third = _job(jobs, reorg)
+    assert jobs.process(third["id"])["state"] == SUCCEEDED and jobs.resend_batches(wanted) == 0
+
+
+def test_the_preview_still_counts_an_ambiguous_batch_a_stopped_resume_did_not_reach(tmp_path, monkeypatch):
+    """The resume stops for its token budget before it sends the ambiguous batch: the batch is still counted."""
+    router, jobs, reorg, _ids, _stopped = _two_batches_first_ambiguous(tmp_path, monkeypatch)
+    wanted = reorg.preview()["source_ids"]
+    assert jobs.resend_batches(wanted) == 1
+    before = len(router.calls)
+    _grant, again = _job(jobs, reorg, max_tokens=1)
+    after = jobs.process(again["id"])
+    assert after["state"] == WAITING_APPROVAL and after["reason"].startswith("token_budget")
+    assert len(router.calls) == before
+    assert [b["status"] for b in after["batches"]] == ["pending", "pending"]
+    assert jobs.resend_batches(wanted) == 1
+
+
+def test_a_resumed_job_stops_at_the_calls_of_the_new_consent(tmp_path, monkeypatch):
+    """The resumed job has more batches left than the new grant has calls: it stops there and says why."""
+    router, jobs, reorg, ids, stopped = _two_batches_first_ambiguous(tmp_path, monkeypatch)
+    before = len(router.calls)
+    router.reply = _reply(ids)
+    grant, again = _job(jobs, reorg, max_calls=1)
+    assert again["id"] == stopped["id"] and grant["max_calls"] == 1
+    after = jobs.process(again["id"])
+    assert (after["state"], after["reason"]) == (WAITING_APPROVAL, "calls_used_up")
+    assert [b["status"] for b in after["batches"]] == ["done", "pending"]
+    assert len(router.calls) - before == 1 and jobs.get_grant(grant["id"])["used_calls"] == 1
+    assert jobs.process(again["id"])["state"] == WAITING_APPROVAL and len(router.calls) - before == 1
+
+
+def test_retry_refuses_a_job_whose_sources_another_unfinished_job_holds(tmp_path):
+    """Rows from before one source had one unfinished job: two stopped jobs over the same sources. Only one runs."""
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    _grant, old = _job(jobs, reorg, max_tokens=100)
+    old = jobs.process(old["id"])
+    assert old["state"] == WAITING_APPROVAL
+    later = (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+    twin = jobs._append(jobs.jobs_file, {**old, "id": "ljob_twin", "created_at": later})
+    with pytest.raises(ReorgError) as held:
+        jobs.retry(old["id"])
+    assert (held.value.code, held.value.status) == ("sources_held", 409)
+    assert jobs.get(old["id"])["state"] == WAITING_APPROVAL
+    assert jobs.retry(twin["id"])["state"] == PENDING
+    with pytest.raises(ReorgError) as moving:
+        jobs.retry(old["id"])
+    assert moving.value.code == "sources_held"
+    jobs._append(jobs.grants_file, {**jobs.get_grant(twin["grant_id"]), "max_tokens": 10**9})
+    assert jobs.process(twin["id"])["state"] == SUCCEEDED and len(router.calls) == 1
+    with pytest.raises(ReorgError) as done:
+        jobs.retry(old["id"])
+    assert done.value.code == "sources_held" and jobs.get(old["id"])["state"] == WAITING_APPROVAL
+
+
+def test_retry_runs_a_job_whose_newer_twin_was_cancelled(tmp_path):
+    router = FakeRouter()
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    _grant, old = _job(jobs, reorg, max_tokens=100)
+    old = jobs.process(old["id"])
+    later = (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+    jobs._append(jobs.jobs_file, {**old, "id": "ljob_twin", "created_at": later, "state": CANCELLED})
+    assert jobs.retry(old["id"])["state"] == PENDING
+
+
+def test_retry_refuses_the_sources_a_cancelled_newer_twin_sent(tmp_path, monkeypatch):
+    """The newer twin writes batch 1 and is cancelled while batch 2 is out, so both batches were paid for.
+    The older job may not send them again."""
+    import sai.knowledge.library_reorg as lr
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    _grant, old = _job(jobs, reorg, max_tokens=100)
+    old = jobs.process(old["id"])
+    assert old["state"] == WAITING_APPROVAL and router.calls == []
+    later = (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+    twin = jobs._append(jobs.jobs_file, {**old, "id": "ljob_twin", "created_at": later})
+    jobs._append(jobs.grants_file, {**jobs.get_grant(twin["grant_id"]), "max_tokens": 10**9})
+    jobs.retry(twin["id"])
+    router.on_call = lambda: len(router.calls) == 2 and jobs.cancel(twin["id"])
+    cancelled = jobs.process(twin["id"])
+    assert cancelled["state"] == CANCELLED and [b["status"] for b in cancelled["batches"]] == ["done", "answered"]
+    with pytest.raises(ReorgError) as held:
+        jobs.retry(old["id"])
+    assert held.value.code == "sources_held" and jobs.get(old["id"])["state"] == WAITING_APPROVAL
+    assert len(router.calls) == 2
+
+
+def test_retry_refuses_a_source_a_newer_job_paid_for_and_a_later_press_dropped(tmp_path, monkeypatch):
+    """The newer job is charged for X, a press resumes it over Y only, and it finishes. The older job,
+    over X only, may not pay for X again."""
+    import sai.knowledge.library_reorg as lr
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    first, old = _job(jobs, reorg, max_tokens=100)
+    old = jobs.process(old["id"])
+    assert old["state"] == WAITING_APPROVAL and router.calls == []
+    later = (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+    newer = jobs._append(
+        jobs.jobs_file,
+        {
+            **old,
+            "id": "ljob_b",
+            "created_at": later,
+            "grant_id": jobs.grant(consent=_consent(reorg), max_calls=1)["id"],
+        },
+    )
+    x = old["batches"][0]["source_ids"][0]
+    jobs._append(
+        jobs.jobs_file,
+        {
+            **old,
+            "batches": old["batches"][:1],
+            "inputs": {**old["inputs"], "sources": [s for s in old["inputs"]["sources"] if s["id"] == x]},
+        },
+    )
+    jobs._append(jobs.grants_file, {**jobs.get_grant(first["id"]), "max_tokens": 10**9})
+    jobs.retry(newer["id"])
+    router.status, router.error_code = "error", "TIMEOUT"
+    assert jobs.process(newer["id"])["reason"] == "calls_used_up"
+    monkeypatch.setattr(lr, "MAX_CATALOGUE", 1)
+    router.status = "ok"
+    _g, resumed = _job(jobs, reorg)
+    assert resumed["id"] == newer["id"] and x not in {s["id"] for s in resumed["inputs"]["sources"]}
+    assert jobs.process(newer["id"])["state"] == SUCCEEDED
+    sent = len(router.calls)
+    with pytest.raises(ReorgError) as held:
+        jobs.retry(old["id"])
+    assert held.value.code == "sources_held" and len(router.calls) == sent
+
+
+def test_retry_refuses_the_newer_job_while_an_older_one_runs(tmp_path):
+    router = FakeRouter()
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    _grant, old = _job(jobs, reorg, max_tokens=100)
+    old = jobs.process(old["id"])
+    later = (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+    twin = jobs._append(jobs.jobs_file, {**old, "id": "ljob_twin", "created_at": later})
+    jobs._save(old, state=PENDING)
+    with pytest.raises(ReorgError) as held:
+        jobs.retry(twin["id"])
+    assert held.value.code == "sources_held" and router.calls == []
