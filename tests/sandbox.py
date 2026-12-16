@@ -40,6 +40,7 @@ from typing import Any, Iterable
 
 REPO = Path(__file__).resolve().parent.parent
 _REMOVALS = frozenset({"remove", "unlink", "rmdir", "Path.unlink", "Path.rmdir"})
+_SRC_DST_FD = frozenset({"replace", "rename", "link"})
 
 
 class SandboxViolation(BaseException):
@@ -177,18 +178,30 @@ class Sandbox:
             key = f"{getattr(module, '__name__', module)}.{name}"
             orig = getattr(module, name)
             o[key] = (module, name, orig)
+            # the dir_fd keyword each written argument's name is read against
+            fd_kws = ("src_dir_fd", "dst_dir_fd") if name in _SRC_DST_FD else ("dir_fd", "dir_fd")
 
             def guarded(*a, **kw):
                 for i in written:
                     if i < len(a):
-                        sb.check_write(_at(a[i], kw.get("dir_fd")) if i == 0 else a[i], name)
+                        sb.check_write(_at(a[i], kw.get(fd_kws[i])), name)
                 return orig(*a, **kw)
 
             setattr(module, name, guarded)
 
-        for name, written in (("replace", (0, 1)), ("rename", (0, 1)), ("remove", (0,)), ("unlink", (0,)),
-                              ("mkdir", (0,)), ("makedirs", (0,)), ("rmdir", (0,)), ("symlink", (1,)),
-                              ("link", (1,)), ("utime", (0,))):
+        # link writes only dst, but a hard link to a protected file is a second way to write into it
+        for name, written in (
+            ("replace", (0, 1)),
+            ("rename", (0, 1)),
+            ("remove", (0,)),
+            ("unlink", (0,)),
+            ("mkdir", (0,)),
+            ("makedirs", (0,)),
+            ("rmdir", (0,)),
+            ("symlink", (1,)),
+            ("link", (0, 1)),
+            ("utime", (0,)),
+        ):
             wrap(os, name, written)
         for name, written in (("rmtree", (0,)), ("move", (0, 1)), ("copy", (1,)), ("copy2", (1,)),
                               ("copyfile", (1,)), ("copytree", (1,))):
