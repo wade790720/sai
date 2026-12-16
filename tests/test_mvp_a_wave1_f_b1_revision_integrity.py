@@ -18,6 +18,7 @@ from sai.runtime.personal_context import PersonalContextStore, select_relevant_c
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
+from tests.test_mvp_a_wave1_confirmed_inferred_self import _fence_header
 from tests.test_mvp_a_wave1_read_now_intent import _serve
 
 WS = "workspace.local-default"
@@ -51,8 +52,8 @@ def test_substantive_edit_needs_reconfirmation() -> None:
     again = pc.confirm(edited.id)
     assert again.lifecycle == CONFIRMED_STATUS and again.metadata["confirmed_by"] == "user"
     assert _selected(pc, LIGHT) == [edited.id]
-    line = next(x for x in _prompt(pc, LIGHT).splitlines() if "light themes" in x)
-    assert "Sai inferred this; the person confirmed it" in line
+    header = _fence_header(_prompt(pc, LIGHT), "light themes")
+    assert header == "[PREFERENCE] (Sai inferred this; the person confirmed it)"
 
 
 def test_title_or_category_change_is_substantive() -> None:

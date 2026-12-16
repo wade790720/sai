@@ -40,6 +40,7 @@ from sai.models.schema import Capability, ModelRequest
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.domain_signal import INFERRED as SIGNAL_INFERRED
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
+from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.personal_context import (
     PersonalContextCategory,
     PersonalContextOrigin,
@@ -184,12 +185,14 @@ DOMAIN_SIGNALS — a topic area the USER's own interests/work touch on, NOT a re
 WHAT IS NOT WORTH REPORTING (applies to BOTH lists — self_items AND domain_signals):
 Greetings. Debugging noise. Runtime status. One-off syntax questions (e.g. "why does this throw KeyError"). A fact about the external world (that is Knowledge's job, not this). Returning both lists empty is the NORMAL result for most turns, including most debugging turns.
 
-Maximums: __BOUNDS__. Do not include any reasoning outside the JSON."""
+Maximums: __BOUNDS__. Do not include any reasoning outside the JSON.
+
+__FENCE_RULE__"""
 
 
 def routing_system_prompt() -> str:
     bounds = f"{MAX_SELF_ITEMS} self_items, {MAX_DOMAIN_SIGNALS} domain_signals"
-    return ROUTING_SYSTEM_PROMPT.replace("__BOUNDS__", bounds)
+    return ROUTING_SYSTEM_PROMPT.replace("__BOUNDS__", bounds).replace("__FENCE_RULE__", FENCE_RULE)
 
 
 #: WORLD-001E: how many active Self titles and Domain labels the extractor
@@ -207,9 +210,16 @@ def build_routing_prompt(
     existing_self_titles: Optional[list[str]] = None,
     existing_domain_labels: Optional[list[str]] = None,
 ) -> str:
-    # The turn takes the budget first. Hints get only whole lines: the model is told to
-    # reuse a label verbatim, so a label cut mid-word would come back as a new domain.
-    prompt = f"USER: {user_text}\n\nSAI: {assistant_text}"[:MAX_INPUT_CHARS]
+    # The turn takes the budget first, cut before fencing so both fences close. Hints get only whole lines:
+    # the model is told to reuse a label verbatim, so a label cut mid-word would come back as a new domain.
+    nonces = new_nonce(), new_nonce()
+
+    def turn(said: str, answer: str) -> str:
+        return f"USER:\n{fence('USER', said, nonces[0])}\n\nSAI:\n{fence('SAI', answer, nonces[1])}"
+
+    room = MAX_INPUT_CHARS - len(turn("", ""))
+    said = user_text[:room]
+    prompt = turn(said, assistant_text[: room - len(said)])
     hints = (
         ("EXISTING SELF ITEMS (do not duplicate):", (existing_self_titles or [])[:MAX_EXISTING_SELF_SHOWN]),
         ("EXISTING DOMAINS (reuse an exact label below if it already fits):", (existing_domain_labels or [])[:MAX_EXISTING_DOMAINS_SHOWN]),

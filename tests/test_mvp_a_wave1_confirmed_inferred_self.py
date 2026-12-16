@@ -82,10 +82,18 @@ def test_prompt_marks_the_item_as_a_confirmed_inference() -> None:
     pc.create(category="LANGUAGE", title="Language", content="Prefer Traditional Chinese.", workspace_id=WS)
     assembled = ContextAssembler(personal_context=pc, workspace_id=WS).assemble(SaiRequest(input=ASK),
                                                                                  ConversationSession())
-    line = next(x for x in assembled.prompt.splitlines() if "likes dark themes" in x)
-    assert "Sai inferred" in line and "confirmed" in line
-    lang = next(x for x in assembled.prompt.splitlines() if "Prefer Traditional Chinese" in x)
-    assert "Sai inferred" not in lang
+    header = _fence_header(assembled.prompt, "likes dark themes")
+    assert header.startswith("[PREFERENCE]") and "Sai inferred" in header and "confirmed" in header
+    lang = _fence_header(assembled.prompt, "Prefer Traditional Chinese")
+    assert lang.startswith("[LANGUAGE]") and "Sai inferred" not in lang
+
+
+def _fence_header(prompt: str, text: str) -> str:
+    """The `[CATEGORY]` line above the CONTEXT fence that holds `text`."""
+    lines = prompt.splitlines()
+    i = next(n for n, x in enumerate(lines) if text in x)
+    assert lines[i - 1].startswith("<<<CONTEXT ") and lines[i - 1].endswith(" BEGIN>>>")
+    return lines[i - 2]
 
 
 def test_foreign_workspace_confirmed_inference_stays_out() -> None:

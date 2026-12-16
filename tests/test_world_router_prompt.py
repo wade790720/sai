@@ -25,4 +25,5 @@ def test_tight_budget_drops_whole_hint_lines_never_half_a_label():
 
 def test_long_turn_is_cut_to_the_bound_user_text_first():
     prompt = build_routing_prompt("我" * 5000, "答" * 100, existing_domain_labels=LABELS)
-    assert prompt == ("USER: " + "我" * 5000)[:MAX_INPUT_CHARS]
+    assert len(prompt) == MAX_INPUT_CHARS and prompt.endswith(" END>>>")
+    assert "答" not in prompt and _label_lines(prompt) == []

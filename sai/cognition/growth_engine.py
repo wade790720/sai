@@ -50,6 +50,7 @@ EXTRACTION_MAX_OUTPUT_TOKENS = 8192
 MAX_EXISTING_SHOWN = 24
 
 MAX_INPUT_CHARS = 12000
+ANSWER_SEPARATOR = "\n\nSAI: "
 
 
 class GrowthOrigin(str, Enum):
@@ -81,6 +82,9 @@ class GrowthInput:
     source_origin: Optional[str] = None
     title: Optional[str] = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    #: A conversation turn: how many leading characters of `text` are the person's own words. Their words may
+    #: hold the separator themselves, so the split is not searched for.
+    said_chars: int | None = None
 
     def bounded_text(self) -> str:
         text = (self.text or "").strip()
@@ -653,8 +657,11 @@ def build_extraction_prompt(
         parts.append(fence("SEGMENTS", "\n".join(lines)))
     else:
         # Sai's answer can repeat what a page said. The person's own words (「請記住…」) stay outside the fence.
-        said, sep, answer = growth_input.bounded_text().partition("\n\nSAI: ")
-        parts.append(f"{said}\n\nSAI:\n{fence('SAI', answer)}" if sep else said)
+        text = growth_input.bounded_text()
+        cut = text.find(ANSWER_SEPARATOR) if growth_input.said_chars is None else growth_input.said_chars
+        if 0 <= cut < len(text):
+            text = f"{text[:cut]}\n\nSAI:\n{fence('SAI', text[cut + len(ANSWER_SEPARATOR) :])}"
+        parts.append(text)
     return "\n".join(parts)
 
 

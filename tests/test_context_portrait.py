@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sai.runtime.about_you import PORTRAIT_ENABLED
@@ -55,11 +56,19 @@ def _prompt(core: SaiCore, text: str = QUESTION):
     return core.assembler.assemble(SaiRequest(input=text), core.session)
 
 
+def _digest(prompt: str) -> str:
+    """The lines inside the PORTRAIT fence, which comes right after the header."""
+    fenced = r".*\n<<<PORTRAIT (\w+) BEGIN>>>\n(.*?)\n<<<PORTRAIT \1 END>>>"
+    found = re.search(re.escape(CONTEXT_HEADER) + fenced, prompt, re.DOTALL)
+    assert found, prompt
+    return found[2]
+
+
 def test_the_digest_goes_in_without_a_word_match_in_order_and_without_cites(stores):
     _article(stores)
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     assembled = _prompt(core)
-    block = assembled.prompt.split(CONTEXT_HEADER + "\n", 1)[1].split("\n\n", 1)[0]
+    block = _digest(assembled.prompt)
     assert block.splitlines() == ["使用者寫的段落。", "確認句一。", "確認句二。", "對話句一。"]
     assert assembled.portrait_used["chars"] == len("\n".join(block.splitlines()))
     assert assembled.portrait_used["version_id"].startswith("por_")
@@ -75,7 +84,7 @@ def test_the_digest_stays_within_1000_characters_dropping_whole_pieces_from_the_
                                                                    for n in range(8))),))
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     assembled = _prompt(core)
-    block = assembled.prompt.split(CONTEXT_HEADER + "\n", 1)[1].split("\n\n", 1)[0]
+    block = _digest(assembled.prompt)
     lines = block.splitlines()
     assert len("\n".join(lines)) <= CONTEXT_CHARS and [line[:2] for line in lines] == ["00", "01", "02", "03", "04", "05"]
     assert all(line.endswith("。") for line in lines)
@@ -121,7 +130,7 @@ def test_cite_markers_never_reach_the_digest(stores):
     _version(stores, (Section("sec_a", "h", AUTHOR_SAI, 1, (_s("確認句（c1、p3）。", pc), _s("另一句[c1, m2]。", pc),
                                                             _s("第三句【m2】。", pc))),))
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
-    block = _prompt(core).prompt.split(CONTEXT_HEADER + "\n", 1)[1].split("\n\n", 1)[0]
+    block = _digest(_prompt(core).prompt)
     assert block.splitlines() == ["確認句。", "另一句。", "第三句。"]
 
 

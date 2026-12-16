@@ -29,6 +29,7 @@ from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
 from sai.runtime import daily as daily_mod
 from sai.runtime.daily import DailyError
+from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.self_document import split_sentences
 from sai.runtime.sync_call import call_within
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
@@ -45,10 +46,14 @@ _DIGITS = re.compile(r"\d+")
 _RECALL_WORDS = {"USED": "用上了", "NOT_USED": "沒用上", "NOT_NEEDED": "不需要"}
 
 SYSTEM = (
-    "You write a short weekly review for one person, in Traditional Chinese (Taiwan), plain and short. "
-    "Use only the numbered evidence. Write counts as digits, never as Chinese numerals. Write 2 to 5 sentences. End every sentence with its evidence ids "
-    "in square brackets, like [E1][E4]. Never state a fact that is not in the evidence. No advice, no praise."
-) + "\n" + ZH_TW_PROSE_STYLE
+    (
+        "You write a short weekly review for one person, in Traditional Chinese (Taiwan), plain and short. "
+        "Use only the numbered evidence. Write counts as digits, never as Chinese numerals. Write 2 to 5 sentences. End every sentence with its evidence ids "
+        "in square brackets, like [E1][E4]. Never state a fact that is not in the evidence. No advice, no praise."
+    )
+    + f" {FENCE_RULE}\n"
+    + ZH_TW_PROSE_STYLE
+)
 
 
 def _now() -> datetime:
@@ -190,7 +195,7 @@ def _flat(value: Any):
 
 
 def _prompt(keyed: list[tuple[str, dict[str, str]]]) -> str:
-    return "Evidence of the week:\n" + "\n".join(f"[{k}] {e['text']}" for k, e in keyed)
+    return "Evidence of the week:\n" + "\n".join(f"[{k}]\n{fence(k, e['text'])}" for k, e in keyed)
 
 
 def write_summary(core: Any, week: Optional[str], offset_minutes: int = 0, *, store: Optional[WeeklyStore] = None) -> dict[str, Any]:

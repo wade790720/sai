@@ -80,8 +80,8 @@ def test_the_second_layer_flag_changes_only_the_catalogue(tmp_path: Path) -> Non
     q = "how do I scale Kubernetes"
     on = _assemble(tmp_path / "on", q, items=(GOAL,), answer_then_relate=True)
     off = _assemble(tmp_path / "off", q, items=(GOAL,))
-    same = re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", on.prompt)
-    other = re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", off.prompt)
+    same = re.sub(r"(<<<\S+ )[0-9a-f]{12}( )", r"\1NONCE\2", on.prompt)
+    other = re.sub(r"(<<<\S+ )[0-9a-f]{12}( )", r"\1NONCE\2", off.prompt)
     assert same == other and on.system == off.system and on.knowledge_basis == off.knowledge_basis
     assert [e["cite_id"] for e in on.relate_catalog] == ["S1"] and off.relate_catalog == []
 

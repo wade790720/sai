@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
+from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.self_portrait.inputs import (
     Checker,
     Inputs,
@@ -124,7 +125,8 @@ def context_block(core: Any, tenant_id: str, version: Optional[PortraitVersion])
         kept.append(piece)
     if not kept:
         return "", None
-    return "\n".join([CONTEXT_HEADER, *kept]), {"version_id": version.id, "chars": used}
+    block = fence("PORTRAIT", "\n".join(kept))
+    return f"{CONTEXT_HEADER} {FENCE_RULE}\n{block}", {"version_id": version.id, "chars": used}
 
 
 def _section_or_404(version: Optional[PortraitVersion], section_id: str) -> Section:

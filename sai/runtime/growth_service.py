@@ -23,6 +23,7 @@ from sai.cognition.capabilities import CognitivePlane, _slug
 from sai.cognition.growth import GrowthDelta, GrowthEventStore
 from sai.cognition.grounding import SourceMaterial, bounded_materials
 from sai.cognition.growth_engine import (
+    ANSWER_SEPARATOR,
     GrowthInput,
     GrowthOrigin,
     GrowthOutcome,
@@ -198,7 +199,8 @@ class GrowthService:
                     origin=GrowthOrigin.CONVERSATION,
                     reference=thread_id,
                     run_id=run_id,
-                    text=f"USER: {user_text}\n\nSAI: {assistant_text}",
+                    text=f"USER: {user_text}{ANSWER_SEPARATOR}{assistant_text}",
+                    said_chars=len(f"USER: {user_text}"),
                     source_ref=None,
                     metadata={
                         "knowledge_basis": basis,
