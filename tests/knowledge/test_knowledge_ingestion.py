@@ -181,7 +181,7 @@ def test_manifest_written_correctly(tmp_path: Path):
     assert manifest["staging_scope"]["kind"] == "staging"
     assert manifest["requested_destination_scope"]["id"] == "workspace.local-default"
     assert manifest["normalization_version"] == "normalize.v2"
-    assert manifest["segmentation_version"] == "segment.v1"
+    assert manifest["segmentation_version"] == "segment.v2"
     assert manifest["extractor"]["status"] == "not_run"
     assert manifest["semantic_extraction"] == "not_run"
     assert manifest["source"]["title"] == "Fixture Title"

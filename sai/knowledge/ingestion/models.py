@@ -15,7 +15,7 @@ from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
 
 NORMALIZATION_VERSION = "normalize.v2"  # v2: boilerplate step (INGEST-CLEAN-001)
-SEGMENTATION_VERSION = "segment.v1"
+SEGMENTATION_VERSION = "segment.v2"
 
 
 class IngestionSourceType(str, Enum):

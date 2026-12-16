@@ -48,7 +48,7 @@ def test_document_mode_keeps_structure_and_drops_chrome():
     assert "# Flash sale playbook" in text.splitlines()
     assert "## Stock levels" in text.splitlines()
     assert "### Checklist" in text.splitlines()
-    assert "| Item | Units |\n\n| --- | --- |\n\n| Kettle | 120 |\n\n| Toaster | 45 |" in text
+    assert "| Item | Units |\n| --- | --- |\n| Kettle | 120 |\n| Toaster | 45 |" in text
     assert "- Confirm prices" in text and "- Brief the support team" in text
     assert "[圖：活動橫幅](img/banner.jpg)" in text
     assert "[圖：Sales chart](../shared/chart.png)" in text

@@ -4,7 +4,7 @@ A whole DOM wastes a model's context and invites it to summarize the menu,
 so this keeps the article and drops layout, scripts and hidden nodes.
 
 document=True (local HTML files for Knowledge intake) reads <template>, keeps
-heading levels ('#'..'######'), table rows as pipe rows, a short label above a heading
+heading levels ('#'..'######'), a table as one block of pipe rows, a short label above a heading
 in the heading's own container after that heading, and images as
 '[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}. Text kept in
 JavaScript data follows the page text (script_data.py); no code runs.
@@ -175,10 +175,13 @@ class _Parser(HTMLParser):
         self.buf = []
         if not text:
             return
-        inside = self.main_depth > 0
-        self.blocks.append((f"| {text} |", inside))
+        row = f"| {text} |"
         if self.table_rows == 0 and cells and all(cells):
-            self.blocks.append(("|" + " --- |" * len(cells), inside))
+            row += "\n|" + " --- |" * len(cells)
+        if self.table_rows and self.blocks and self.blocks[-1][0].startswith("|"):
+            self.blocks[-1] = (self.blocks[-1][0] + "\n" + row, self.blocks[-1][1])
+        else:
+            self.blocks.append((row, self.main_depth > 0))
         self.table_rows += 1
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
@@ -206,7 +209,9 @@ class _Parser(HTMLParser):
             return
         hidden = "hidden" in a or a.get("aria-hidden", "").lower() == "true"
         role = a.get("role", "").lower()
-        if tag not in _VOID and (tag in self.skip or hidden or role in ("navigation", "banner", "contentinfo")):
+        # A header inside the article or main element is the article's own title block, not the site's banner.
+        layout = tag in self.skip and not (tag == "header" and self.main_depth)
+        if tag not in _VOID and (layout or hidden or role in ("navigation", "banner", "contentinfo")):
             self._flush()
             self.skip_stack.append(tag)
             return

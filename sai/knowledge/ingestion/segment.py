@@ -16,7 +16,7 @@ def segment_text(
     source_ref: str,
     pages: list[list[int]] | None = None,
 ) -> list[SourceSegment]:
-    """Split by markdown headings and paragraphs; preserve order.
+    """Split by markdown headings and paragraphs; preserve order. A code block stays whole.
 
     Not token or embedding chunking: the segments are stable ids
     (segment.NNNN) that future extractors can cite.
@@ -29,39 +29,34 @@ def segment_text(
         return []
 
     lines = normalized.split("\n")
-    sections: list[tuple[str | None, list[str]]] = []
+    sections: list[tuple[str | None, list[tuple[str, bool]]]] = []
     current_heading: str | None = None
-    current_body: list[str] = []
+    current_body: list[tuple[str, bool]] = []
 
     def flush() -> None:
         nonlocal current_body
-        if any(line.strip() for line in current_body) or current_heading is not None:
+        if any(line.strip() for line, _ in current_body) or current_heading is not None:
             sections.append((current_heading, current_body))
         current_body = []
 
-    for line in lines:
-        m = _HEADING.match(line)
+    # PDF text has no Markdown fences, and a stray ``` must not join pages into one segment.
+    code_lines = _in_code_block(normalized) if pages is None else [False] * len(lines)
+    for line, code in zip(lines, code_lines):
+        m = None if code else _HEADING.match(line)
         if m:
             flush()
             current_heading = m.group(2).strip()
             current_body = []
         else:
-            current_body.append(line)
+            current_body.append((line, code))
     flush()
 
     raw_segments: list[tuple[str | None, str]] = []
     for heading, body_lines in sections:
-        body = "\n".join(body_lines).strip()
-        if not body and heading:
+        paragraphs = _paragraphs(body_lines)
+        if not paragraphs and heading:
             raw_segments.append((heading, heading))
-            continue
-        if not body:
-            continue
-        paragraphs = re.split(r"\n\s*\n", body)
-        for para in paragraphs:
-            para = para.strip()
-            if para:
-                raw_segments.append((heading, para))
+        raw_segments += [(heading, para) for para in paragraphs]
 
     segments: list[SourceSegment] = []
     search_from = 0
@@ -90,6 +85,28 @@ def segment_text(
             )
         )
     return segments
+
+
+def _in_code_block(text: str) -> list[bool]:
+    """True for each line of a code block, its fences included, read by the same rule refine uses."""
+    from sai.runtime.refine_structure import run_spans  # sai.runtime imports this package at load time
+
+    inside = [False] * (text.count("\n") + 1)
+    for kind, first, end in run_spans(text):
+        if kind == "code":
+            inside[first:end] = [True] * (end - first)
+    return inside
+
+
+def _paragraphs(body: list[tuple[str, bool]]) -> list[str]:
+    """A blank line ends a paragraph, except inside a code block."""
+    paragraphs: list[list[str]] = [[]]
+    for line, code in body:
+        if line.strip() or code:
+            paragraphs[-1].append(line)
+        elif paragraphs[-1]:
+            paragraphs.append([])
+    return [text for text in ("\n".join(p).strip() for p in paragraphs) if text]
 
 
 def _page_of(offset: int, pages: list[list[int]] | None) -> int | None:
