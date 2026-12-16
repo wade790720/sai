@@ -467,11 +467,11 @@ ${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class
 <p class="expl">${VIEWMODE==='terrain'?T('map.terrainExpl'):T('map.starExpl')}</p>
 ${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cross),12)}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
 <p class="expl" style="margin-top:26px">${T('map.helpHint')}</p>`;return}
- const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
+ const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=ADAPT.districts?ADAPT.districts[d.rid]:null,
   realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="d-btn d-btn-primary" data-zin>${T('map.enter')}</button><button class="d-btn d-btn-ghost" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${P?esc(districtMeta(d,P)):[T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',esc(__stockText(d))].filter(Boolean).join(' · ')}</p>
-${d.real?(P?districtBlocks(d,P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
+${P?districtBlocks(d,P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)}
 ${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li><li data-go="shelf:${esc(d.lkey)}" data-to-refine>${T('map.toRefine',{count:d.toRefine||0})}<span>→</span></li>${d.unp&&!ADAPT.library.proposals()?`<li data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}

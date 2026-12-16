@@ -123,14 +123,6 @@
   justify-content: center;
 }
 
-.sai-composer--center {
-  position: absolute;
-  left: 50%;
-  bottom: 54px;
-  transform: translateX(-50%);
-  width: min(620px, calc(100% - 48px));
-}
-
 .sai-composer--panel {
   padding: var(--sai-space-10) var(--sai-space-12) var(--sai-space-12);
   border-top: 1px solid var(--sai-hairline);

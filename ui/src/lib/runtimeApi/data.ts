@@ -1,4 +1,3 @@
-import { noteRuntimeReachable } from '../runtimeConnection'
 import { fetchJson, getRuntimeApiBase, httpError } from './http'
 
 /** One-way folder copy of originals, plus the zip of the same shape. */
@@ -41,7 +40,6 @@ export async function runtimeSetArchive(change: { enabled?: boolean; path?: stri
 
 export async function runtimeArchiveZip(): Promise<Blob> {
   const res = await fetch(`${getRuntimeApiBase()}/v1/library/archive.zip`)
-  noteRuntimeReachable()
   if (!res.ok) throw await httpError(res)
   return res.blob()
 }

@@ -29,7 +29,7 @@ function Harness() {
   return (
     <ResearchProvider value={research}>
       <AttachmentsProvider value={att}>
-        <ChatComposer value="" onChange={() => undefined} onSubmit={() => undefined} disabled={false} variant="panel" />
+        <ChatComposer value="" onChange={() => undefined} onSubmit={() => undefined} disabled={false} />
       </AttachmentsProvider>
     </ResearchProvider>
   )

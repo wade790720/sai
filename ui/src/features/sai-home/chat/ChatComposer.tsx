@@ -32,14 +32,12 @@ export function ChatComposer({
   onSubmit,
   disabled,
   onFocusChange,
-  variant,
 }: {
   value: string
   onChange: (next: string) => void
   onSubmit: () => void
   disabled: boolean
   onFocusChange?: (focused: boolean) => void
-  variant: 'center' | 'panel'
 }) {
   const { t } = useTranslation('home')
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -125,7 +123,7 @@ export function ChatComposer({
   ]
 
   return (
-    <div ref={box} className={`sai-composer sai-composer--${variant}${dragging ? ' is-dragging' : ''}`} {...dropHandlers}>
+    <div ref={box} className={`sai-composer sai-composer--panel${dragging ? ' is-dragging' : ''}`} {...dropHandlers}>
       <ResearchLive />
       {att && <AttachmentTray api={att} />}
       <div className="sai-composer__inner">

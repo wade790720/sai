@@ -1,8 +1,7 @@
 """RUNTIME-SETTINGS-002.3: browser-to-runtime connection copy.
 
-No paid calls. Pins the chat's unreachable copy, the connection updates in
-fetchJson, and that provider health stays separate from browser→runtime
-connection semantics.
+No paid calls. Pins the chat's unreachable copy and that provider health
+stays separate from browser→runtime connection semantics.
 """
 
 from __future__ import annotations
@@ -12,7 +11,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "ui" / "src"
 SETTINGS = UI / "features" / "settings"
-LIB = UI / "lib"
 LOCALES = UI / "locales"
 
 
@@ -31,21 +29,9 @@ def test_chat_copy_aligned():
     assert "t('error.unreachable')" in home
 
 
-def test_fetch_json_updates_connection_on_network_failure():
-    api = _read(LIB / "runtimeApi" / "http.ts")
-    assert "noteRuntimeReachable" in api
-    assert "noteRuntimeUnreachable" in api
-    assert "noteRuntimeReachable()" in api
-
-
 def test_provider_health_vocabulary_untouched():
     lang = _read(SETTINGS / "statusLanguage.ts")
     assert "AVAILABLE" in lang
     assert "可用" in lang
     assert "已連線" not in lang
     assert "程序執行中" not in lang
-
-
-def test_connection_error_message_exists():
-    mod = _read(LIB / "runtimeConnection.ts")
-    assert "connectionErrorMessage" in mod

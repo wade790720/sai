@@ -5,8 +5,6 @@
  * `/api` that the dev proxy (vite.config.ts) or the hosting server forwards.
  */
 
-import { noteRuntimeReachable, noteRuntimeUnreachable } from '../runtimeConnection'
-
 const DEFAULT_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin
 
 const BASE = (
@@ -57,25 +55,15 @@ export async function httpError(res: Response): Promise<RuntimeHttpError> {
 }
 
 export async function fetchJson<T>(path: string, init?: RequestInit, base = getRuntimeApiBase()): Promise<T> {
-  try {
-    const res = await fetch(`${base}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init?.headers || {}),
-      },
-    })
-    // fetch resolves on any HTTP status, so getting here means the runtime process answered.
-    noteRuntimeReachable()
-    if (!res.ok) {
-      throw await httpError(res)
-    }
-    return res.json() as Promise<T>
-  } catch (err) {
-    if (err instanceof Error && err.message.startsWith('runtime HTTP ')) {
-      throw err
-    }
-    noteRuntimeUnreachable()
-    throw err
+  const res = await fetch(`${base}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers || {}),
+    },
+  })
+  if (!res.ok) {
+    throw await httpError(res)
   }
+  return res.json() as Promise<T>
 }

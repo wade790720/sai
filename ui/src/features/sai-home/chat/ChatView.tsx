@@ -155,7 +155,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 onSubmit={() => void conv.submit()}
                 disabled={reasoning}
                 onFocusChange={onComposerFocusChange}
-                variant="panel"
               />
             </div>
           </AttachmentsProvider>

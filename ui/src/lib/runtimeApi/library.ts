@@ -1,4 +1,3 @@
-import { noteRuntimeReachable } from '../runtimeConnection'
 import { type LibraryGrown, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, parseLibraryTree, withPlace } from '../../features/sai-home/knowledge/library/model'
 import { fetchJson, getRuntimeApiBase, httpError } from './http'
 
@@ -245,7 +244,6 @@ export async function runtimeLibraryRefinedDelete(id: string): Promise<{ refined
 /** The stored upload of one library source. `inline` is false for types that must download (HTML and others). */
 export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBase()): Promise<{ blob: Blob; name: string; inline: boolean }> {
   const res = await fetch(`${base}/v1/library/sources/${encodeURIComponent(id)}/original`)
-  noteRuntimeReachable()
   if (!res.ok) throw await httpError(res)
   const disposition = res.headers.get('Content-Disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]

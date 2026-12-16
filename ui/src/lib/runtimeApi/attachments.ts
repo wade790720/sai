@@ -1,22 +1,14 @@
-import { noteRuntimeReachable, noteRuntimeUnreachable } from '../runtimeConnection'
 import { type AttachmentReceipt, filenameHeader } from '../../features/home/attachments/model'
 import { fetchJson, getRuntimeApiBase, httpError } from './http'
 
 /** Raw bytes to the local runtime: stored, not read (reading is the chat turn). */
 export async function runtimeUploadAttachment(file: Blob, name: string, signal?: AbortSignal): Promise<AttachmentReceipt> {
-  let res: Response
-  try {
-    res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-Sai-Filename': filenameHeader(name) },
-      body: file,
-      signal,
-    })
-  } catch (err) {
-    noteRuntimeUnreachable()
-    throw err
-  }
-  noteRuntimeReachable()
+  const res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Sai-Filename': filenameHeader(name) },
+    body: file,
+    signal,
+  })
   if (!res.ok) throw await httpError(res)
   return ((await res.json()) as { attachment: AttachmentReceipt }).attachment
 }

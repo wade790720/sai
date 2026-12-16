@@ -15,7 +15,6 @@ import { isNotSavedText, notSavedReason, useSettingsCopy } from './settingsCopy'
 import { ModelPicker } from './ModelPicker'
 import { describeModel } from './modelStatus'
 import { TONE_BADGE, checkReport, humanStatus, providerStatus, reasonWord, routeSentence } from './statusLanguage'
-import { connectionErrorMessage } from '../../lib/runtimeConnection'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
@@ -38,7 +37,7 @@ function softError(err: unknown): string {
   if (notSaved) return notSaved
   const msg = err instanceof Error ? err.message : String(err)
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
-    return connectionErrorMessage()
+    return '連不上 Sai。請確認 Sai 已啟動，再試一次。'
   }
   return msg || '操作失敗'
 }

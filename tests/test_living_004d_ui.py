@@ -36,11 +36,6 @@ def test_every_new_code_has_zh_and_en_copy() -> None:
         assert code in zh["claim"] and code in en["claim"], code
     for code in ("RUN_NOT_ELIGIBLE", "NO_ELIGIBLE_EVIDENCE"):
         assert code in zh["proposal"]["reason"], code
-    zc, ec = _loc("zh-TW")["circuit"], _loc("en")["circuit"]
-    stages = ("PLANNING", "PLANNED", "SEARCHING", "ACQUIRING", "ASSESSING", "ASSESSED", "SYNTHESIZING",
-              "COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED")
-    for s in stages:
-        assert s in zc["researchStage"] and s in ec["researchStage"], s
 
 
 def test_evidence_view_is_keyboard_and_screen_reader_friendly() -> None:

@@ -1,4 +1,3 @@
-import { noteRuntimeReachable, noteRuntimeUnreachable } from '../runtimeConnection'
 import type { Collection, Route } from '../../features/sai-home/collection/model'
 import type { EgressRoute } from '../../features/home/attachments/model'
 import { fetchJson, getRuntimeApiBase, httpError } from './http'
@@ -12,22 +11,15 @@ export async function runtimeCreateCollection(name: string, looseIsNew = false):
 
 /** One file of a collection, through the attachment upload path. `path` is its place inside the collection, never a disk path. */
 export async function runtimeUploadCollectionFile(collectionId: string, path: string, file: Blob, signal?: AbortSignal, source?: 'instagram'): Promise<void> {
-  let res: Response
-  try {
-    res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/octet-stream', 'X-Sai-Collection': collectionId, 'X-Sai-Path': encodeURIComponent(path),
-        ...(source ? { 'X-Sai-Source': source } : {}),
-      },
-      body: file,
-      signal,
-    })
-  } catch (err) {
-    noteRuntimeUnreachable()
-    throw err
-  }
-  noteRuntimeReachable()
+  const res = await fetch(`${getRuntimeApiBase()}/v1/attachments`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream', 'X-Sai-Collection': collectionId, 'X-Sai-Path': encodeURIComponent(path),
+      ...(source ? { 'X-Sai-Source': source } : {}),
+    },
+    body: file,
+    signal,
+  })
   if (!res.ok) throw await httpError(res)
 }
 

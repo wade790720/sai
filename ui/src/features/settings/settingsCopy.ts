@@ -2,8 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { RuntimeHttpError } from '../../lib/runtimeApi'
 
 const EN: Record<string, string> = {
-  "連線不穩定": "Connection unstable",
-  "無法連線": "Disconnected",
   "連不上 Sai。請確認 Sai 已啟動，再試一次。": "Can't reach Sai. Check that Sai is running, then try again.",
   "操作失敗": "Operation failed",
   "暫時無法取得引擎狀態": "Engine status is unavailable",
