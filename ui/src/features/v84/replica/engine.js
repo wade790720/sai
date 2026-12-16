@@ -35,7 +35,7 @@ function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
- /* Search, the timeline and old links open the plain rc_<id> key, so it goes to a drawn copy first: the home one, else the first. */for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts,r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id;
+ /* Search, the timeline and old links open the plain rc_<id> key, so it goes to a drawn copy first: the home one, else the first. */for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts.filter(c=>c.kind!=='refined'),r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id;
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id)),more=(r.more||[]).map(c=>__topicTuple(c,r.id));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics,more}))})}
@@ -873,7 +873,7 @@ $('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');$('#bSe
 async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.value='';i.blur();ADAPT.send(q)}
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAsk()}});$('#csend').onclick=submitAsk;
 
-function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:T(t[3]?'pal.refined':'pal.concept',{name:d.l})})}
+function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics.concat(d.more||[]))out.push({k:'t',id:t[0],l:t[1],m:T(t[3]?'pal.refined':'pal.concept',{name:d.l})})}
  out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:T('docName.lib'),m:T('pal.originals')},...(wkShown()?[{k:'g',id:'doc:review',l:T('docName.review'),m:T('pal.doc')}]:[]),{k:'g',id:'doc:self',l:T('docName.self'),m:T('pal.doc')});return out}
 function renderPal(q){const it=palItems().filter(x=>!q||x.l.includes(q)||x.m.includes(q)).slice(0,9);
  $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):`<li class="empty">${T('pal.none')}</li>`}

@@ -576,4 +576,32 @@ describe('concepts, refined documents and links on the star map', () => {
     expect(root.querySelector('#map .dist[data-id="r_1"] .top')?.getAttribute('data-t')).toBe('rc_c1')
     expect(root.querySelector('#map .dist[data-id="r_0"] .top')?.getAttribute('data-t')).toBe('rc_c1~dom_a')
   })
+
+  it('gives the plain concept key to the concept when a refined node in an earlier region has the same id', async () => {
+    const h = start({ domains: [
+      { id: 'dom_a', label: '甲區', count: 1, concepts: [{ kind: 'refined', id: 'c1', label: '筆記', stale: false }] },
+      { id: 'dom_b', label: '乙區', count: 1, concepts: [{ kind: 'concept', id: 'c1', label: '損失趨避', n: 3 }] },
+    ] })
+    await h.go('city')
+    await settle()
+    expect(root.querySelector('#map .dist[data-id="r_1"] .top')?.getAttribute('data-t')).toBe('rc_c1')
+  })
+
+  it('the map palette finds a concept past the drawn ones and opens its page', async () => {
+    const drawn = Array.from({ length: 6 }, (_, i) => ({ kind: 'concept' as const, id: `c${i}`, label: `概念${i}`, n: 1 }))
+    const h = start({
+      domains: [{ id: 'dom_a', label: '甲區', count: 7, concepts: drawn, more: [{ kind: 'concept', id: 'c7', label: '第七個概念', n: 1 }] }],
+      concept: () => ({ label: '第七個概念', description: '', confirmed: false, sources: [], shelves: [] }),
+    })
+    await h.go('city')
+    await settle()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
+    expect(root.querySelector('#pal')?.classList.contains('on')).toBe(true)
+    const input = root.querySelector<HTMLInputElement>('#palIn')!
+    input.value = '第七'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    root.querySelector<HTMLElement>('#palList li[data-id]')?.click()
+    await until(() => !!root.querySelector('#tdoc .ttl'))
+    expect(root.querySelector('#tdoc .ttl')?.textContent).toBe('第七個概念')
+  })
 })
