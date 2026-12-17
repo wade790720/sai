@@ -47,9 +47,9 @@ Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B. Do not invent 
 
 Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the owner's opt-in (`SAI_AUTOSTART=real`: this checkout on :8787). Any other vite starts nothing, and its `/__sai/ensure` and `/__sai/restart` refuse. A UI smoke that needs a runtime sets `SAI_AUTOSTART=isolated` + a scratch `SAI_ROOT` + `SAI_RUNTIME_PORT` (not 8787) + matching `VITE_SAI_API`; the spawned runtime gets `SAI_REQUIRE_ISOLATED_ROOT=1` and exits before opening anything if its root is the real data (`sai.paths.assert_isolated_root`). Set that variable on any hand-launched smoke runtime too. The guardian loop is never auto-started.
 
-## A real-model run uses the GPT subscription first (Owner, 2026-12-10)
+## A real-model run follows the Settings provider order (Owner, 2026-12-17)
 
-When a ticket, an acceptance run or a benchmark needs a real provider, use the GPT subscription first (`codex_subscription` in `config/models.yaml`, signed in through the Codex CLI, no key). Groq is the backup (`groq`, key `GROQ_API_KEY`). The eval scripts default to the subscription and take a flag for another provider. Qwen's free quota ends on 2026-12-14: after that, use Qwen only when the Owner asks for it, for example an A/B experiment. Say in the report which provider answered and why. Unit tests do not change: they use the mock provider.
+When a ticket, an acceptance run or a benchmark needs a real provider, it runs on the provider order set in Settings, the same order every model call uses (ADR-132). No provider is fixed or preferred. Qwen was first only while its free test quota lasted, which ended on 2026-12-14. The eval scripts still default to the GPT subscription (`codex_subscription`) and take a flag for another provider. Say in the report which provider answered and why. Unit tests do not change: they use the mock provider.
 
 ## Semantic navigation
 
