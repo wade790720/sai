@@ -1,11 +1,12 @@
 system:
   name: Sai
-  version: "0.70"
+  version: "0.71"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-17 (SAI-604, SAI-605, SAI-609): version 0.71, per their LOG rows.
     2026-12-12 (SAI-589, Owner decision 2026-12-12): version 0.70. A
     scanned PDF is read page by page through the same approved vision
     route: the PDF worker renders each page with pypdfium2 and each page
