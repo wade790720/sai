@@ -174,7 +174,8 @@ class Sandbox:
 
         os.open = guarded_os_open
 
-        def wrap(module: Any, name: str, written: tuple[int, ...]) -> None:
+        def wrap(module: Any, name: str, params: tuple[str | None, ...]) -> None:
+            """params: the CPython name of each leading positional parameter, None for one the call does not write."""
             key = f"{getattr(module, '__name__', module)}.{name}"
             orig = getattr(module, name)
             o[key] = (module, name, orig)
@@ -182,30 +183,43 @@ class Sandbox:
             fd_kws = ("src_dir_fd", "dst_dir_fd") if name in _SRC_DST_FD else ("dir_fd", "dir_fd")
 
             def guarded(*a, **kw):
-                for i in written:
+                for i, param in enumerate(params):
+                    if param is None:
+                        continue
                     if i < len(a):
-                        sb.check_write(_at(a[i], kw.get(fd_kws[i])), name)
+                        target = a[i]
+                    elif param in kw:
+                        target = kw[param]
+                    else:
+                        continue
+                    sb.check_write(_at(target, kw.get(fd_kws[i])), name)
                 return orig(*a, **kw)
 
             setattr(module, name, guarded)
 
         # link writes only dst, but a hard link to a protected file is a second way to write into it
-        for name, written in (
-            ("replace", (0, 1)),
-            ("rename", (0, 1)),
-            ("remove", (0,)),
-            ("unlink", (0,)),
-            ("mkdir", (0,)),
-            ("makedirs", (0,)),
-            ("rmdir", (0,)),
-            ("symlink", (1,)),
-            ("link", (0, 1)),
-            ("utime", (0,)),
+        for name, params in (
+            ("replace", ("src", "dst")),
+            ("rename", ("src", "dst")),
+            ("remove", ("path",)),
+            ("unlink", ("path",)),
+            ("mkdir", ("path",)),
+            ("makedirs", ("name",)),
+            ("rmdir", ("path",)),
+            ("symlink", (None, "dst")),
+            ("link", ("src", "dst")),
+            ("utime", ("path",)),
         ):
-            wrap(os, name, written)
-        for name, written in (("rmtree", (0,)), ("move", (0, 1)), ("copy", (1,)), ("copy2", (1,)),
-                              ("copyfile", (1,)), ("copytree", (1,))):
-            wrap(shutil, name, written)
+            wrap(os, name, params)
+        for name, params in (
+            ("rmtree", ("path",)),
+            ("move", ("src", "dst")),
+            ("copy", (None, "dst")),
+            ("copy2", (None, "dst")),
+            ("copyfile", (None, "dst")),
+            ("copytree", (None, "dst")),
+        ):
+            wrap(shutil, name, params)
         acc = getattr(pathlib, "_NormalAccessor", None)  # Python <= 3.10 binds os.* at import
         if acc is not None:
             o["accessor.open"] = acc.open
