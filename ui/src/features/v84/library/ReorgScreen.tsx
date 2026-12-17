@@ -136,6 +136,8 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const progress = job ? batchProgress(job) : null
   const without = job && !active ? sourcesWithoutSuggestion(job) : []
   const excluded = preview?.excluded_ids ?? []
+  const held = preview?.held ?? []
+  const waits = job !== null && held.some((h) => h.job_id === job.id)
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
       <small>{t('library.consentLeaves')}</small>
@@ -144,13 +146,24 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {preview && preview.count === 0 && <p>{t('library.reorgNone')}</p>}
       {disclosure && <p data-testid="v85-reorg-disclosure" data-provider={preview?.provider ?? ''} data-count={preview?.count ?? 0}>{disclosure}</p>}
       {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}{preview?.naming_calls ? ` ${t('library.reorgNaming')}` : ''}</p>}
+      {plan && held.length > 0 && (
+        <div data-testid="v85-reorg-held" data-count={held.length}>
+          <p>{t('library.reorgHeld', { count: held.length })}</p>
+          <ul>
+            {held.map(({ source_id, job_id, job_state }) => (
+              <li key={source_id} data-source-id={source_id} data-job-id={job_id}>{lib.source(source_id)?.title ?? source_id}：{t('library.reorgHeldBy', { job: job_id, state: t(`library.job.state.${job_state}`) })}</li>
+            ))}
+          </ul>
+          {held.some((h) => !jobActive({ state: h.job_state })) && <p>{t('library.reorgHeldLater')}</p>}
+        </div>
+      )}
       {plan && (preview?.resend_batches ?? 0) > 0 && <p data-testid="v85-reorg-resend" data-count={preview?.resend_batches}>{t('library.reorgResend', { count: preview?.resend_batches })}</p>}
       <label className="tg"><Checkbox data-testid="v85-reorg-agree" checked={consent} disabled={!preview?.provider || !preview.count}
         onChange={(on) => { setConsent(on); setNote(null) }} /> {t('library.reorgConsent')}</label>
       {preview && preview.count > 0 && !active && <p className="why">{t('library.job.grantNote', { calls: preview.max_calls })}</p>}
       <div className="opts">
         <Button variant="primary" data-testid="v85-reorg-go" disabled={busy || active || !consent || !preview?.provider || !preview.count}
-          onClick={() => void reorganize()}>{busy ? t('library.reorgRunning') : without.length ? t('library.job.rest') : t('library.reorgStart')}</Button>
+          onClick={() => void reorganize()}>{busy ? t('library.reorgRunning') : without.length && !waits ? t('library.job.rest') : t('library.reorgStart')}</Button>
       </div>
     </div>
   )
@@ -173,7 +186,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       )}
       {without.length > 0 && (
         <div className="lerr" data-testid="v85-reorg-without">
-          <p>{t('library.job.without', { count: without.length })}</p>
+          <p>{t(waits ? 'library.job.withoutHeld' : 'library.job.without', { count: without.length })}</p>
           <ul>
             {without.map(({ id, reason, code }) => (
               <li key={id} data-source-id={id} data-reason={reason} data-code={code ?? ''}>{lib.source(id)?.title ?? id}：{reason === 'provider_error'

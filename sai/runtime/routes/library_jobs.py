@@ -118,7 +118,7 @@ def _library_reorg_route(h: Handler, core: Any, method: str, path: str, data: di
     try:
         reorg.router = getattr(core, "router", None)
         if method == "GET" and path == "/v1/library/reorganize/preview":
-            preview = reorg.preview()
+            preview = core.library_jobs.preview()
             h._json(200, {**preview, "resend_batches": core.library_jobs.resend_batches(preview["source_ids"])})
         elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
             _library_jobs_route(h, core, method, path, data)

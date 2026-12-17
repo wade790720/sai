@@ -307,6 +307,8 @@ export interface ReorgPreview {
   max_calls: number
   /** Batches of a stopped run that this press sends again although their request may already be charged. */
   resend_batches?: number
+  /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */
+  held?: { source_id: string; job_id: string; job_state: LibraryJob['state'] }[]
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
   excluded_ids?: string[]
 }

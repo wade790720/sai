@@ -90,6 +90,10 @@ def _consent(reorg):
     return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
 
 
+def _consent_of(view):
+    return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
+
+
 def _job(jobs, reorg, **grant_kw):
     grant = jobs.grant(consent=_consent(reorg), **grant_kw)
     return grant, jobs.create(grant["id"])
@@ -269,8 +273,68 @@ def test_a_press_on_sources_of_a_stopped_job_resumes_it_and_pays_once(tmp_path, 
         jobs.retry(job["id"])
 
 
-def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp_path):
-    """Sources an unfinished job holds are refused; the new job covers only the rest and names who holds the others."""
+def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp_path, monkeypatch):
+    """On a partial overlap the consent covers only the run a press starts: the free sources, their batches and
+    their calls. The held sources are named with their job, and the run never sends more than that consent."""
+    import sai.knowledge.library_reorg as lr
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter()
+    jobs, reorg, service, ids = _setup(tmp_path, router)
+    _grant, held = _job(jobs, reorg, max_tokens=100)
+    assert jobs.process(held["id"])["state"] == WAITING_APPROVAL
+    cid = service.create(WS, "later")["id"]
+    for name in ("new", "newer"):
+        service.add_file(cid, WS, f"x/{name}.html", _feed(_html(name, name)))
+    new = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
+    assert reorg.preview()["batches"] == 4 and reorg.preview()["max_calls"] == 1 + 4 * 3
+    view = jobs.preview()
+    assert view["source_ids"] == reorg.preview(skip=ids)["source_ids"] and sorted(view["source_ids"]) == sorted(new)
+    assert view["count"] == 2 and view["batches"] == 2 and view["max_calls"] == 1 + 2 * 3
+    assert view["held"] == [{"source_id": sid, "job_id": held["id"], "job_state": WAITING_APPROVAL} for sid in ids]
+    with pytest.raises(ReorgError) as stale:
+        jobs.grant(consent=_consent(reorg))
+    assert stale.value.code == "consent_mismatch"
+    router.reply = _reply(new)
+    grant2 = jobs.grant(consent=_consent_of(view))
+    job = jobs.create(grant2["id"])
+    assert sorted(s["id"] for s in grant2["sources"]) == sorted(new) and grant2["max_calls"] == view["max_calls"]
+    assert job["id"] != held["id"] and [s["id"] for s in job["inputs"]["sources"]] == view["source_ids"]
+    assert len(job["batches"]) == view["batches"] and job["inputs"]["held_by_jobs"] == {}
+    router.reply = "not json"
+    assert jobs.process(job["id"])["state"] == FAILED
+    assert len(router.calls) == jobs.get_grant(grant2["id"])["used_calls"] <= view["max_calls"]
+
+
+def test_a_source_held_after_the_grant_is_refused_and_never_sent(tmp_path):
+    """A press between this preview and this press can take some of its sources: create() leaves them out,
+    so the run sends less than its consent, never more."""
+    router = FakeRouter()
+    jobs, _reorg, service, ids = _setup(tmp_path, router)
+    early = jobs.grant(consent=_consent_of(jobs.preview()))
+    cid = service.create(WS, "later")["id"]
+    service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
+    new = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
+    view = jobs.preview()
+    assert view["held"] == [] and sorted(view["source_ids"]) == sorted(ids + new)
+    late = jobs.grant(consent=_consent_of(view))
+    holder = jobs.create(early["id"])
+    job = jobs.create(late["id"])
+    assert job["id"] != holder["id"] and job["inputs"]["held_by_jobs"] == {sid: holder["id"] for sid in ids}
+    assert [s["id"] for s in job["inputs"]["sources"]] == new and [b["source_ids"] for b in job["batches"]] == [new]
+    assert router.calls == []
+    sent = []
+    send = router.generate_request
+    router.generate_request = lambda request, **kw: (sent.append(repr(request)), send(request, **kw))[1]
+    router.reply = _reply(new)
+    assert jobs.process(job["id"])["state"] == SUCCEEDED
+    assert sent and all(new[0] in text and not any(sid in text for sid in ids) for text in sent)
+    assert len(router.calls) == jobs.get_grant(late["id"])["used_calls"] <= late["max_calls"]
+
+
+def test_a_stopped_holder_resumes_on_the_first_press_after_every_free_source_has_a_suggestion(tmp_path):
+    """While a free source still waits for a suggestion a press runs a new job for it; once none waits, the
+    preview covers only the held sources and a press resumes their stopped job under the new grant."""
     router = FakeRouter()
     jobs, reorg, service, ids = _setup(tmp_path, router)
     _grant, held = _job(jobs, reorg, max_tokens=100)
@@ -278,15 +342,15 @@ def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp
     cid = service.create(WS, "later")["id"]
     service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
     new = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
-    router.reply = _reply(ids + new)
-    grant2, job = _job(jobs, reorg)
-    assert sorted(s["id"] for s in grant2["sources"]) == sorted(ids + new)
-    assert job["id"] != held["id"] and [s["id"] for s in job["inputs"]["sources"]] == new
-    assert [b["source_ids"] for b in job["batches"]] == [new] and job["inputs"]["batches"] == 1
-    assert job["inputs"]["held_by_jobs"] == {sid: held["id"] for sid in ids}
-    assert jobs.process(job["id"])["state"] == SUCCEEDED
-    assert jobs.retry(held["id"], grant_id=None)["state"] == PENDING
-    jobs._append(jobs.grants_file, {**jobs.get_grant(held["grant_id"]), "max_tokens": 10**9})
+    router.reply = _reply(new)
+    first = jobs.create(jobs.grant(consent=_consent_of(jobs.preview()))["id"])
+    assert first["id"] != held["id"] and jobs.process(first["id"])["state"] == SUCCEEDED
+    view = jobs.preview()
+    assert sorted(view["source_ids"]) == sorted(ids) and view["held"] == []
+    router.reply = _reply(ids)
+    grant3 = jobs.grant(consent=_consent_of(view))
+    again = jobs.create(grant3["id"])
+    assert again["id"] == held["id"] and again["grant_id"] == grant3["id"]
     assert jobs.process(held["id"])["state"] == SUCCEEDED
     assert len(router.calls) == 2 and sorted(p["source_id"] for p in reorg.pending()) == sorted(ids + new)
 

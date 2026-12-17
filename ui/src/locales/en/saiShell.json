@@ -217,6 +217,7 @@
       "progress": "{{done}} of {{total}} batches done",
       "rest": "Organize the remaining sources",
       "without": "{{count}} sources got no suggestion. Organize again to cover only these sources.",
+      "withoutHeld": "{{count}} sources got no suggestion. They stay with this job, and the next organise press leaves them out and sends only the other sources in the consent below. Once those sources all have a suggestion, the press after that continues this job.",
       "why": {
         "timed_out": "the model timed out",
         "calls_used_up": "no calls left",
@@ -716,6 +717,9 @@
     "reorgNaming": "This count includes 1 call at the start that reads the title and opening text of every source and names the new regions.",
     "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more.",
     "reorgResend": "Batches that may already be paid for and will be sent again: {{count}}. They were sent before and counted against the call limit, but left no result.",
+    "reorgHeld": "{{count}} more sources belong to another organise job. This run leaves them out, and the batches and calls above do not include them:",
+    "reorgHeldBy": "handled by organise job {{job}} ({{state}})",
+    "reorgHeldLater": "A stopped job continues on the next organise press after every source of this run has a suggestion.",
     "import": {
       "pick": "Import files",
       "dropHint": "You can also drop files on this page.",

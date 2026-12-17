@@ -23,6 +23,7 @@ import hashlib
 import json
 import re
 import threading
+from collections.abc import Collection
 from datetime import datetime, timezone
 from typing import Any, Optional
 from uuid import uuid4
@@ -327,9 +328,10 @@ class LibraryReorg:
         """Names the exact set of sources a consent covers."""
         return hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:16]
 
-    def preview(self) -> dict[str, Any]:
-        """What one organize call would send, and to which provider. Sends nothing (ADR-081)."""
-        rows = self.catalogue()
+    def preview(self, skip: Collection[str] = ()) -> dict[str, Any]:
+        """What one organize call would send, and to which provider. Sends nothing (ADR-081).
+        `skip`: sources another organise job holds, left out of this run."""
+        rows = [row for row in self.catalogue() if row["id"] not in skip]
         ids = [row["id"] for row in rows]
         provider, model = self.route()
         batches = len(self.batches(ids))

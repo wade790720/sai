@@ -170,7 +170,7 @@ class LibraryJobs:
         if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
             raise ReorgError("consent_required")
         self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
-        preview = self.reorg.preview()
+        preview = self.preview()
         if not preview.get("provider"):
             raise ReorgError("no_model")
         if not preview["source_ids"]:
@@ -225,6 +225,28 @@ class LibraryJobs:
         }
         with self._lock:
             return self._append(self.grants_file, row)
+
+    def preview(self) -> dict[str, Any]:
+        """The organise preview the consent is made from, sized to the run a press starts. On a partial overlap
+        that run covers only the sources no unfinished organise job holds, so the preview, its batches and its
+        max_calls cover those alone and `held` names each other source with its job. When every source is held
+        the press resumes the holder instead, so the preview stays whole and `held` is empty. A stopped holder
+        therefore resumes on the first press after every other source has left the preview (it has a suggestion,
+        or was placed, withdrawn or excluded), or on its retry."""
+        with self._lock:
+            view = self.reorg.preview()
+            held, holders = self._held(set(view["source_ids"]))
+            if not held or not set(view["source_ids"]) - set(held):
+                return {**view, "held": []}
+            state = {job["id"]: job["state"] for job in holders}
+            return {
+                **self.reorg.preview(skip=held),
+                "held": [
+                    {"source_id": sid, "job_id": held[sid], "job_state": state[held[sid]]}
+                    for sid in view["source_ids"]
+                    if sid in held
+                ],
+            }
 
     def retrieval_preview(self) -> dict[str, Any]:
         """What a retrieval grant would allow: which service gets the library's passages
