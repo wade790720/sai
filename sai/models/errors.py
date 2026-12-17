@@ -36,6 +36,25 @@ _EXHAUSTED_SUBJECT = (
     r"|free tier(?: of the [a-z0-9 ._-]+?)?|allocation|allowance)"
 )
 
+# A retired model, said either way round. The word model is required: "service no longer
+# available" alone is an outage, not a model to skip. model_provider and multi-model are not the
+# word model, and the retirement must sit in the model's own sentence. The \A lookahead reads the whole
+# message: a deprecated parameter of a live model is a bad request. "Deprecated" alone is left out:
+# a deprecated model is still served, and only a retired one fails the next call too.
+RETIRED = r"(?:retired|decommissioned|end[ -]of[ -]life|no longer (?:available|supported))"
+_MODEL_WORD = r"(?<![a-z0-9_-])models?(?![a-z0-9_-])"
+_RETIRED_MODEL = (
+    r"\A(?![\s\S]*parameter)[\s\S]*?(?<![a-z0-9])(?:"
+    + _MODEL_WORD
+    + r"""(?:(?![.!?;]["' ])[^\n]){0,120}?"""
+    + RETIRED
+    + "|"
+    + RETIRED
+    + " "
+    + _MODEL_WORD
+    + ")"
+)
+
 # First match wins. Billing before quota: "credit balance is too low" is money, not allocation.
 # "exhausted" alone says nothing about a quota (context exhausted, retries exhausted), so it needs its
 # subject. Each phrase matches as whole words, so "generate limit" is not "rate limit".
@@ -55,6 +74,7 @@ _MESSAGE_PHRASES: tuple[tuple[str, E], ...] = (
     ("invalid api key", E.AUTH_FAILED),
     ("incorrect api key", E.AUTH_FAILED),
     ("invalid x-api-key", E.AUTH_FAILED),
+    (_RETIRED_MODEL, E.INVALID_MODEL),
 )
 
 # No letter or digit on either side; an underscore counts as a break (insufficient_quota).
@@ -92,7 +112,7 @@ def classify(status: int, native_code: str = "", message: str = "") -> ProviderE
         return E.AUTH_FAILED
     if status == 402:
         return E.BILLING_REQUIRED
-    if status == 404:
+    if status in (404, 410):
         return E.INVALID_MODEL
     if status == 429:
         return E.RATE_LIMITED

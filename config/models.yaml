@@ -145,14 +145,15 @@ providers:
   # PROVIDERS-FREE-TIER-001 (Owner 2026-11-01): free-tier OpenAI-compatible providers.
   # Extra keys of any provider: <api_key_env>_2 … _9 in .env.local; a key that gets
   # QUOTA_EXHAUSTED / RATE_LIMITED hands the same call to the next key.
-  # Model ids below are defaults, not live-verified; set another on the Settings page.
+  # Model ids below are defaults; set another on the Settings page. The nvidia model answered
+  # a live call on 2026-12-17; NVIDIA retires catalog models (HTTP 410), so check it again when it fails.
   nvidia:
     type: openai_compatible
     enabled: true
     # NVIDIA API catalog (build.nvidia.com): trial credits, evaluation use per NVIDIA's terms.
     base_url: "https://integrate.api.nvidia.com/v1"
-    model: "meta/llama-3.3-70b-instruct"
-    known_models: ["meta/llama-3.3-70b-instruct"]
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b"
+    known_models: ["nvidia/nemotron-3.5-lightning-30b-a3b"]
     api_key_env: "NVIDIA_API_KEY"
     timeout_seconds: 90
 

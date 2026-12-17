@@ -207,7 +207,7 @@ class RouterConfig(RouterState):
                     "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
                     "qwen-plus",
                 ),
-                "nvidia": ("https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct"),
+                "nvidia": ("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
                 "cerebras": ("https://api.cerebras.ai/v1", "gpt-oss-120b"),
             }
             base_default, model_default = defaults[name]

@@ -32,7 +32,7 @@ from collections.abc import Sequence
 from typing import Any, Optional
 
 from sai.models.base import ModelProvider
-from sai.models.errors import classify
+from sai.models.errors import RETIRED, classify
 from sai.models.schema import Capability, ModelResponse, ProviderErrorCode
 from sai.models.secrets import redact
 
@@ -108,12 +108,24 @@ _CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
 )
 
 
-def _classify(message: str) -> E:
+# A warning that a model will retire rides along with the real error: it must not make the model look
+# retired. Other warnings (quota, sign-in, billing) still count.
+_RETIREMENT_WARNING = re.compile(
+    r"^(?=.*\bwarn(?:ing)?\b)(?=.*\b(?:deprecat\w*|" + RETIRED + r")).*$\n?", re.IGNORECASE | re.MULTILINE
+)
+
+
+def _without_retirement_warnings(text: str) -> str:
+    return _RETIREMENT_WARNING.sub("", text).strip()
+
+
+def _classify(message: str, calm: str = "") -> E:
+    """calm: the longer stderr message was cut from, retirement warnings removed ("" = use message)."""
     text = message.lower()
     for pattern, code in _CODEX_RULES:
         if pattern.search(text):
             return code
-    return classify(0, "", message)
+    return classify(0, "", _without_retirement_warnings(calm or message) or message)
 
 
 def _child_env() -> dict[str, str]:
@@ -440,7 +452,9 @@ class CodexCliProvider(ModelProvider):
             meta["tool_items"] = tools
         if failure or (returncode not in (0, None) and not answer):
             message = failure or stderr.strip()[-400:] or f"codex exited {returncode}"
-            return self._error(_classify(message), message, model, started, **meta)
+            # Warning lines go before the cut: a cut inside one would leave its words unmarked.
+            calm = "" if failure else _without_retirement_warnings(stderr)[-400:]
+            return self._error(_classify(message, calm), message, model, started, **meta)
         if not answer:
             return self._error(E.MALFORMED, "codex returned no answer", model, started, **meta)
         return ModelResponse(
