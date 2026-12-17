@@ -116,7 +116,7 @@ def engine_for(tmp_path: Path, payload: Any) -> tuple[KnowledgeGrowthEngine, Cog
 
 def conversation(text: str = "a reusable idea") -> GrowthInput:
     return GrowthInput(
-        origin=GrowthOrigin.CONVERSATION, text=text, reference="thr_1", run_id="run_1"
+        origin=GrowthOrigin.CONVERSATION, text=text, reference="thr_1", run_id="run_1", said_chars=len(text)
     )
 
 
@@ -830,7 +830,7 @@ def test_as_growth_never_reads_a_whole_conversation_history(tmp_path: Path) -> N
     from sai.cognition.growth_engine import MAX_INPUT_CHARS
 
     huge = GrowthInput(
-        origin=GrowthOrigin.CONVERSATION, text="x" * 200_000, reference="thr", run_id="r"
+        origin=GrowthOrigin.CONVERSATION, text="x" * 200_000, reference="thr", run_id="r", said_chars=200_000
     )
     assert len(huge.bounded_text()) == MAX_INPUT_CHARS
 

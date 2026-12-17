@@ -237,7 +237,10 @@ def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
                            candidates=KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c"),
                            growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "g"), run_id="run_test")
     outcome = KnowledgeGrowthEngine(plane, router=r).grow(
-        GrowthInput(origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="thr_1", run_id="run_1"))
+        GrowthInput(
+            origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="thr_1", run_id="run_1", said_chars=15
+        )
+    )
     assert r.providers["groq"].calls == ["groq-a"]
     assert outcome.ok and outcome.provider not in ("groq", "mock")
     from sai.models.schema import Capability

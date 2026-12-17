@@ -137,9 +137,16 @@ def _grow(tmp_path: Path, basis: list[dict], support: str, material: str) -> dic
     mats = service(tmp_path / "svc", proposal()).source_material(basis)
     engine, _ = engine_for(tmp_path / "eng", proposal(concepts=[concept(
         "Dual Process", origin="SOURCE_GROUNDED", material=material, description=support, support=support)]))
-    out = engine.grow(GrowthInput(origin=GrowthOrigin.CONVERSATION, reference="thr", run_id="run_1",
-                                  text="USER: q\n\nSAI: a [1]",
-                                  metadata={"source_material": [m.to_dict() for m in mats]}))
+    out = engine.grow(
+        GrowthInput(
+            origin=GrowthOrigin.CONVERSATION,
+            reference="thr",
+            run_id="run_1",
+            text="USER: q\n\nSAI: a [1]",
+            said_chars=len("USER: q"),
+            metadata={"source_material": [m.to_dict() for m in mats]},
+        )
+    )
     return out.created[0].provenance
 
 

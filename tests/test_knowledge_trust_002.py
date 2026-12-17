@@ -30,9 +30,14 @@ def material(text: str = ARTICLE, *, ref: str = "web:abc", kind: str = "web", au
 
 
 def exchange(assistant: str, *materials: dict) -> GrowthInput:
-    return GrowthInput(origin=GrowthOrigin.CONVERSATION, reference="thr", run_id="run_1",
-                       text=f"USER: 幫我看這篇\n\nSAI: {assistant}",
-                       metadata={"source_material": list(materials)})
+    return GrowthInput(
+        origin=GrowthOrigin.CONVERSATION,
+        reference="thr",
+        run_id="run_1",
+        text=f"USER: 幫我看這篇\n\nSAI: {assistant}",
+        said_chars=len("USER: 幫我看這篇"),
+        metadata={"source_material": list(materials)},
+    )
 
 
 def evidence(summary: str, *, origin: str = "SOURCE_GROUNDED", **extra) -> dict:

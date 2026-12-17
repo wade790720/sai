@@ -127,7 +127,11 @@ def test_knowledge_path_is_a_separate_pipeline_world_router_never_touches(tmp_pa
     svc = service(tmp_path, proposal(concepts=[concept("Cash Flow Priority")]))
     from sai.cognition.growth_engine import GrowthInput, GrowthOrigin
 
-    outcome = svc.run(GrowthInput(origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="r", run_id="run_x"))
+    outcome = svc.run(
+        GrowthInput(
+            origin=GrowthOrigin.CONVERSATION, text="a reusable idea", reference="r", run_id="run_x", said_chars=15
+        )
+    )
     assert outcome.changed
     assert len(outcome.created) == 1
 

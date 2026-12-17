@@ -160,6 +160,7 @@ def test_assistant_inference_never_becomes_evidence_via_recall(tmp_path: Path) -
         GrowthInput(
             origin=GrowthOrigin.CONVERSATION,
             text="a stray thought",
+            said_chars=15,
             reference="thr_1",
             run_id="run_1",
         )
@@ -252,7 +253,9 @@ def test_no_metadata_at_all_is_safe() -> None:
 
 def test_rejected_candidate_excluded_from_recall(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("一個會被拒絕的概念")]))
-    result = svc.run(GrowthInput(origin=GrowthOrigin.CONVERSATION, text="x", reference="r", run_id="run_rej"))
+    result = svc.run(
+        GrowthInput(origin=GrowthOrigin.CONVERSATION, text="x", reference="r", run_id="run_rej", said_chars=1)
+    )
     assert result.changed
     created_id = result.created[0].id
     reject_candidate(svc.candidates, created_id, rejected_by="user", reason="not useful")

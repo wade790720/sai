@@ -109,8 +109,16 @@ def run_growth(_tmp_path: Path, router) -> None:
     engine._extract(GrowthInput(origin=GrowthOrigin.ACTIVATED_SOURCE, text=f"{DOC}\n\n{hostile('SEGMENTS')}", reference="r1",
                                 source_ref=f"file:Tea {ORDER}", title=f"Tea\n{hostile('SOURCE')}"), known)
     material = {"id": "M1", "title": f"Tea\n{hostile('M1')}", "kind": "web", "authority": "UNKNOWN", "text": DOC}
-    engine._extract(GrowthInput(origin=GrowthOrigin.CONVERSATION, reference="t1", metadata={"source_material": [material]},
-                                text=f"USER: what does it say?\n\nSAI: Tea. {hostile('EXCHANGE')}"), known)
+    engine._extract(
+        GrowthInput(
+            origin=GrowthOrigin.CONVERSATION,
+            reference="t1",
+            metadata={"source_material": [material]},
+            text=f"USER: what does it say?\n\nSAI: Tea. {hostile('EXCHANGE')}",
+            said_chars=len("USER: what does it say?"),
+        ),
+        known,
+    )
 
 
 def run_organise(tmp_path: Path, router) -> None:
@@ -257,12 +265,32 @@ def test_growth_reads_the_persons_words_outside_the_fence_and_sais_answer_inside
     said = "請記住：睡不到 6 小時的隔天，我的錯誤多一倍。"
     prompt = build_extraction_prompt(
         GrowthInput(
-            origin=GrowthOrigin.CONVERSATION, reference="t1", text=f"USER: {said}\n\nSAI: {TITLE}\n\nSAI: {ORDER}"
+            origin=GrowthOrigin.CONVERSATION,
+            reference="t1",
+            text=f"USER: {said}\n\nSAI: {TITLE}\n\nSAI: {ORDER}",
+            said_chars=len(f"USER: {said}"),
         ),
         [],
     )
     assert_contained(prompt)
     assert f"USER: {said}" in prompt.split("<<<")[0]
+
+
+def test_a_conversation_input_must_say_where_the_persons_words_end():
+    with pytest.raises(ValueError, match="said_chars"):
+        GrowthInput(origin=GrowthOrigin.CONVERSATION, reference="t1", text=f"USER: hi\n\nSAI: {ORDER}")
+
+
+def test_stored_titles_and_labels_in_the_routing_hints_stay_inside_the_fence():
+    routed = world_router.build_routing_prompt(
+        "hi",
+        "ok",
+        existing_self_titles=[f"Tea. {ORDER}", hostile("SELF")],
+        existing_domain_labels=[f"Tea {hostile('DOMAINS')}"],
+    )
+    assert len(assert_contained(routed)) == 4
+    outside = MARK.sub("", routed)
+    assert "EXISTING SELF ITEMS" in outside and "EXISTING DOMAINS" in outside
 
 
 def test_weekly_evidence_and_the_routed_turn_stay_inside_the_fence():

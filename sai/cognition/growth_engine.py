@@ -86,6 +86,11 @@ class GrowthInput:
     #: hold the separator themselves, so the split is not searched for.
     said_chars: int | None = None
 
+    def __post_init__(self) -> None:
+        # Guessing the split would put Sai's answer, which can repeat a page, outside the fence.
+        if self.origin is GrowthOrigin.CONVERSATION and self.said_chars is None:
+            raise ValueError("a conversation GrowthInput needs said_chars")
+
     def bounded_text(self) -> str:
         text = (self.text or "").strip()
         return text[:MAX_INPUT_CHARS]
@@ -658,8 +663,8 @@ def build_extraction_prompt(
     else:
         # Sai's answer can repeat what a page said. The person's own words (「請記住…」) stay outside the fence.
         text = growth_input.bounded_text()
-        cut = text.find(ANSWER_SEPARATOR) if growth_input.said_chars is None else growth_input.said_chars
-        if 0 <= cut < len(text):
+        cut = growth_input.said_chars
+        if cut is not None and 0 <= cut < len(text):
             text = f"{text[:cut]}\n\nSAI:\n{fence('SAI', text[cut + len(ANSWER_SEPARATOR) :])}"
         parts.append(text)
     return "\n".join(parts)

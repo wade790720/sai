@@ -221,17 +221,24 @@ def build_routing_prompt(
     said = user_text[:room]
     prompt = turn(said, assistant_text[: room - len(said)])
     hints = (
-        ("EXISTING SELF ITEMS (do not duplicate):", (existing_self_titles or [])[:MAX_EXISTING_SELF_SHOWN]),
-        ("EXISTING DOMAINS (reuse an exact label below if it already fits):", (existing_domain_labels or [])[:MAX_EXISTING_DOMAINS_SHOWN]),
+        ("SELF", "EXISTING SELF ITEMS (do not duplicate):", (existing_self_titles or [])[:MAX_EXISTING_SELF_SHOWN]),
+        (
+            "DOMAINS",
+            "EXISTING DOMAINS (reuse an exact label below if it already fits):",
+            (existing_domain_labels or [])[:MAX_EXISTING_DOMAINS_SHOWN],
+        ),
     )
-    for header, items in hints:
-        block = "\n\n" + header
+    for label, header, items in hints:
+        nonce = new_nonce()
+        left = MAX_INPUT_CHARS - len(prompt) - len(f"\n\n{header}\n{fence(label, '', nonce)}")
+        body = ""
         for item in items:
-            if len(prompt) + len(block) + len(item) + 3 > MAX_INPUT_CHARS:
+            line = f"{body}\n- {item}" if body else f"- {item}"
+            if len(line) > left:
                 break
-            block += f"\n- {item}"
-        if block != "\n\n" + header:
-            prompt += block
+            body = line
+        if body:
+            prompt += f"\n\n{header}\n{fence(label, body, nonce)}"
     return prompt
 
 

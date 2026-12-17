@@ -129,7 +129,9 @@ def test_growth_extraction_waits_for_a_thinking_model(origin: str, bound: bool) 
     r, slow = _growth_router()
     engine = KnowledgeGrowthEngine(None, router=r, provider="qwen" if bound else None,
                                    models=["qwen-a"] if bound else None)
-    response = engine._extract(GrowthInput(origin=GrowthOrigin(origin), text="一段文字", reference="t1"), [])
+    response = engine._extract(
+        GrowthInput(origin=GrowthOrigin(origin), text="一段文字", reference="t1", said_chars=4), []
+    )
     assert slow.timeouts == [180.0]
     assert response.status == "ok"
 
