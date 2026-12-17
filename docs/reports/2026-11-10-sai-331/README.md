@@ -30,7 +30,7 @@ repo 只留三張：
 - [02-few.jpg](02-few.jpg)：少量資料。文章、Sai 推測標示、展開的來源、每段的「依據」。
 - [03-many.jpg](03-many.jpg)：多量資料。
 
-全部六張和真模型輸出在證據封存資料夾 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-11-10-sai-331\`（含 `SHA256SUMS.txt`）。
+全部六張和真模型輸出在證據封存資料夾 `.audit/reports-evidence-archive/2026-11-10-sai-331/`（含 `SHA256SUMS.txt`）。
 
 ## 真模型執行
 

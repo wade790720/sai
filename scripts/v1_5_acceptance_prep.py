@@ -48,7 +48,7 @@ from scripts.library_benchmark import (
 )
 
 FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
-EVIDENCE = Path(r"C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive")
+EVIDENCE = ROOT / ".audit" / "reports-evidence-archive"
 
 CORPUS_ESSENCE = [
     {"id": "C-E01", "question": "這幾篇對老麵種餵養間隔有什麼共同的邏輯與分歧？",

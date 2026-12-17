@@ -30,7 +30,7 @@ repo 只留三張（空、少、多）：
 - [03-note-few.jpg](03-note-few.jpg)：少量內容
 - [06-note-many.jpg](06-note-many.jpg)：多量內容
 
-全部七張在證據封存資料夾 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-11-10-sai-330\`（含 `SHA256SUMS.txt`）：預設分頁、空、少、對話「用到什麼」、兩個視窗衝突、多、多（下半部各種區塊）。
+全部七張在證據封存資料夾 `.audit/reports-evidence-archive/2026-11-10-sai-330/`（含 `SHA256SUMS.txt`）：預設分頁、空、少、對話「用到什麼」、兩個視窗衝突、多、多（下半部各種區塊）。
 
 錄影：內建瀏覽器面板沒有錄影工具。編輯器操作改用上面第 3 步的逐步 DOM 紀錄與截圖代替。這一項沒有做到。
 

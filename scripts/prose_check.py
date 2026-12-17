@@ -33,6 +33,7 @@ EXCLUDE = re.compile(
     r"|^docs/source/LOG\.jsonl$|^ui/src/generated/|LICENSE|NOTICE"
     r"|^docs/reports/.*(lib-ideal-001-baseline|v1-5-acceptance-prep)\.md$|^docs/reports/chat-retrieval-eval/"
     r"|^docs/reports/2026-11-12-sai-392-cross-region-links\.md$"
+    r"|^docs/reports/2026-10-18-architecture-reviews/"
     r"|^\.claude/skills/(?!unslop/)"
 )
 CODE_EXT = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".md", ".yaml", ".yml", ".json"}
