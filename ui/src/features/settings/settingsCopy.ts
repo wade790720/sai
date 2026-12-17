@@ -80,8 +80,6 @@ const EN: Record<string, string> = {
   "未啟動": "Process stopped",
   "程序未知": "Process unknown",
   "已連線": "Connected",
-  "連線不穩": "Connection unstable",
-  "未連線": "Disconnected",
   "重新連線中…": "Reconnecting…",
   "連線未知": "Connection unknown",
   "重新啟動": "Restart",
