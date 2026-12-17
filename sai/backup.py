@@ -280,7 +280,8 @@ def _unpack(archive: Path, target: Path, *, replace_live: bool, now: datetime | 
                 if not name.startswith("data/"):
                     continue
                 rel = Path(name[len("data/") :])
-                if rel.is_absolute() or ".." in rel.parts:
+                # A drive-relative name (D:x) is not absolute, yet joining it switches drives on Windows.
+                if rel.is_absolute() or rel.drive or ".." in rel.parts:
                     raise BackupError(f"unsafe path in archive: {name}")
                 out = staging / rel
                 out.parent.mkdir(parents=True, exist_ok=True)

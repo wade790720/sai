@@ -116,11 +116,12 @@ def clean_path(raw: str) -> str:
     text = unicodedata.normalize("NFC", (raw or "").replace("\\", "/")).strip()
     if any(unicodedata.category(ch)[0] == "C" for ch in text):
         raise CollectionError(400, "invalid_path", "the path contains control characters")
-    parts = [p for p in text.split("/") if p not in ("", ".")]
+    # Strip before the checks: " .." would pass them and then come out as "..".
+    parts = [p for p in (s.strip() for s in text.split("/")) if p not in ("", ".")]
     if (not parts or text.startswith("/") or ":" in parts[0] or ".." in parts
             or len(parts) > MAX_DEPTH or len(text) > MAX_PATH_CHARS):
         raise CollectionError(400, "invalid_path", "not a relative path inside the collection")
-    return "/".join(p.strip() for p in parts)
+    return "/".join(parts)
 
 
 def _ext(path: str) -> str:

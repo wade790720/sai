@@ -126,6 +126,19 @@ def test_restore_refuses_a_non_empty_target_and_unsafe_paths(data, tmp_path):
     with pytest.raises(bk.BackupError, match="unsafe path"):
         bk.restore_backup(evil, to=tmp_path / "evil-out")
     assert not (tmp_path / "outside.txt").exists()
+    # A drive-relative name is not absolute, yet on Windows it leaves the staging folder.
+    drive = tmp_path / "drive.zip"
+    with zipfile.ZipFile(drive, "w") as zf:
+        zf.writestr("data/Z:outside.txt", "x")
+        zf.writestr(
+            bk.MANIFEST,
+            json.dumps(
+                {"format": bk.FORMAT, "files": [{"path": "Z:outside.txt", "bytes": 1, "sha256": bk._sha256(b"x")}]}
+            ),
+        )
+    if Path("Z:outside.txt").drive:
+        with pytest.raises(bk.BackupError, match="unsafe path"):
+            bk.restore_backup(drive, to=tmp_path / "drive-out")
 
 
 def test_the_backup_folder_cannot_be_inside_the_data_folder(data):

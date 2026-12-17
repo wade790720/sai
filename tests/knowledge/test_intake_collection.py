@@ -163,7 +163,9 @@ def test_zip_is_expanded_and_unsafe_members_dropped(tmp_path: Path):
     assert view["summary"]["readable"] == 2
 
 
-@pytest.mark.parametrize("raw", ["../x.html", "/etc/passwd", "C:/Users/x.html", "a/../../b.md", "a\x00b.md", ""])
+@pytest.mark.parametrize(
+    "raw", ["../x.html", "/etc/passwd", "C:/Users/x.html", "a/../../b.md", "a\x00b.md", "", "a/ ../b.md", "a/.. /b.md"]
+)
 def test_paths_that_could_escape_are_refused(raw: str):
     with pytest.raises(CollectionError):
         clean_path(raw)
