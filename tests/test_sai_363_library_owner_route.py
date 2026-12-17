@@ -91,10 +91,15 @@ def test_subscription_on_first_leads_refine_reorg_and_essence(tmp_path: Path, mo
 
 
 @pytest.mark.parametrize("model", ["", "gpt-5.5"])
-@pytest.mark.parametrize("code, after", [
-    (ProviderErrorCode.PROVIDER_ERROR, SUB), (ProviderErrorCode.TIMEOUT, SUB),
-    (ProviderErrorCode.QUOTA_EXHAUSTED, "qwen"), (ProviderErrorCode.MALFORMED, "qwen"),
-])
+@pytest.mark.parametrize(
+    "code, after",
+    [
+        (ProviderErrorCode.PROVIDER_ERROR, SUB),
+        (ProviderErrorCode.TIMEOUT, SUB),
+        (ProviderErrorCode.QUOTA_EXHAUSTED, SUB),
+        (ProviderErrorCode.MALFORMED, "qwen"),
+    ],
+)
 def test_subscription_leads_again_after_the_cooldown_of_a_passing_failure(monkeypatch, code, after, model) -> None:
     router = _router_with(monkeypatch, ("qwen",), with_sub=True)
     router.settings.update(SUB, enabled=True)

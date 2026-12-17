@@ -1,0 +1,37 @@
+{
+  "id": "ADR-132",
+  "title": "Every model call follows the Settings provider order; an unbound Library call moves to the next provider when one refuses",
+  "status": "accepted",
+  "date": "2026-12-17",
+  "spec_version": "0.72",
+  "area": "models",
+  "context": "SAI-583. Qwen's free quota ended on 2026-12-14. Essence is a Library call with no grant, and under ADR-087 it walked the chain of one provider only. In a probe with Qwen ahead of Groq in the saved order, the first essence call tried all 14 Qwen models, failed, and only the next call reached Groq. The Owner, 2026-12-17: 「回歸正常的服務商流程，一致性規則，都是依照設定的服務商排序運作，沒有固定某個服務商。當初用 Qwen 只是有大量免費的 token 能來做測試，現在沒有了，就要回歸正常流程跑」.",
+  "decision": "(1) Every model call follows the provider order saved in Settings (ADR-102 points 1 to 7). No code, config or default puts a provider first or prefers one; a provider leads only because the order puts it there. The pick is the first provider in the order that has a usable model and is not out of service now (cooling down, a lasting refusal, switched off, privacy). A past success never outranks the order: once a cooldown ends, the earlier provider leads again. (2) A Library call with no consent or grant (essence) starts at the first provider the order allows and walks that provider's chain (ADR-102 point 10). When that provider refused before answering, the call moves, in the same call, to the next provider the order and the fallback switches allow. Refused before answering means every model of the chain refused with QUOTA_EXHAUSTED, RATE_LIMITED or INVALID_MODEL or was skipped for such a refusal, or the provider answered BILLING_REQUIRED or AUTH_FAILED. (3) An outcome-unknown error (TIMEOUT, NETWORK, PROVIDER_ERROR) ends the call, as ADR-102 point 13 says: the text may have been served. The call never falls to mock. (4) Once a provider has answered, the rest of that extraction (later packs, truncate retries, later batches) stays with it, so one extraction's sources reach one provider after the first answer. (5) A Library call bound to a consent or grant (organizing, Library jobs, refining, understanding, the support check, automatic growth) keeps ADR-085: one provider for the whole job, never moved by itself. That provider is the one the preview names, and the preview names the first usable provider in the Settings order (ADR-102 point 3), never a fixed one. (6) Every provider and model the call tried is recorded in the response metadata chain_attempts as {provider, model, ok, error_code}.",
+  "consequences": [
+    "An essence call answers on the first try after a provider's quota, billing or key runs out, when a later provider in the order can answer",
+    "The essence consent text no longer says Sai will not switch to another service; it says the call follows the Settings order and stays with the first service that answers",
+    "Before the first answer, essence text can reach a second company in the order; a provider with its fallback switch off is never reached this way (ADR-102 point 6)",
+    "Growth after a chat turn and world routing still bind to the provider that answered the turn (ADR-087 point 6); that provider was itself chosen by the Settings order",
+    "Real-provider tests no longer pin Qwen; tests/test_self_portrait_real.py runs on the Settings order",
+    "A provider that answered before no longer leads ahead of an earlier provider in the order; one passing refusal moves a single call, not the order",
+    "MALFORMED is the only failure that keeps a provider behind the next one once nothing refuses the route: it stays behind until the route answers, as SAI-524 decided. Any other failure (a cooldown that ran out, one lifted by a new key or a Settings save, or INVALID_REQUEST, which has none) lets the provider lead again"
+  ],
+  "checked_against": [
+    "ADR-085",
+    "ADR-087",
+    "ADR-097",
+    "ADR-101",
+    "ADR-102",
+    "ADR-104",
+    "ADR-122",
+    "ADR-129",
+    "ADR-130",
+    "ADR-131"
+  ],
+  "replaces": [
+    "ADR-087 point 3 for calls with no consent or grant (essence): such a call now moves to the next provider in the Settings order when the provider refused before answering",
+    "ADR-087 point 6, its first sentence: essence no longer walks only the provider answering now",
+    "LIB-GRANT-CHAIN-001's pick rule in active_answer_route(chain=True), stated in no ADR, that a provider whose last call succeeded wins over an earlier one in the order"
+  ],
+  "acceptance_note": "Owner decision of 2026-12-17 recorded in the SAI-562 to SAI-609 run's owner decisions; the executor of SAI-583 wrote this ADR. Read against ADR-085 (consent and grants stay on one provider; essence has no grant), ADR-102 (points 12 and 14 already allow the next provider after a refusal before answering; point 16 is about bound work and is unchanged), ADR-130 (a lasting refusal keeps the refused provider out of the next pick), ADR-122 and ADR-104 (the order is the person's), ADR-097 and ADR-101 (unchanged), ADR-129 and ADR-131 (their own grants and routes are unchanged): no contradiction."
+}

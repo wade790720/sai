@@ -243,13 +243,15 @@ def test_a_failed_batch_keeps_what_was_read_and_names_the_rest():
 
 
 def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
-    """An unbound second batch would pick a provider again. It must not."""
+    """An unbound second batch would pick a provider again. It must not.
+
+    The first batch picks twice: once to size its packs, once in its first call."""
     picks = {"n": 0}
     real = __import__("sai.models.provider_chain", fromlist=["answer_route"]).answer_route
 
     def _once(router, **kwargs):
         picks["n"] += 1
-        if picks["n"] > 1:
+        if picks["n"] > 2:
             raise AssertionError("a later batch re-picked a provider")
         return real(router, **kwargs)
 
@@ -257,7 +259,7 @@ def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
     router = _two_houses()
     sources = [{"id": f"s{i}", "title": f"t{i}", "text": f"來源{i}談血壓控制的日常記錄，內容足夠核對引文。"} for i in range(9)]
     result = essence.read_in_batches(router, sources, "血壓")
-    assert picks["n"] == 1
+    assert picks["n"] == 2
     assert result["ok"] is True
     assert result["calls"] == 2
     assert router.providers["local_openai_compatible"].calls == []

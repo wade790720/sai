@@ -133,8 +133,9 @@ class RouterStatus(RouterState):
         GENERAL capability order, then the Owner's Settings order (ADR-102).
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
-        of its GENERAL chain is, and the result names that model and the chain. A provider
-        whose last call succeeded wins, then one not depleted, then a depleted one.
+        of its GENERAL chain is, and the result names that model and the chain. The first
+        provider in the order that is not depleted wins; a past success never outranks the
+        order (SAI-583, ADR-132). A depleted one answers only when no other can.
         """
         from urllib.parse import urlsplit
 
@@ -160,8 +161,6 @@ class RouterStatus(RouterState):
                 **({"chain": list(models)} if chain else {}),
             }
 
-        proven: dict[str, Any] | None = None
-        healthy_fallback: dict[str, Any] | None = None
         depleted_fallback: dict[str, Any] | None = None
         for name in order:
             p = self.providers.get(name)
@@ -179,16 +178,11 @@ class RouterStatus(RouterState):
                 return make_entry(name, models, found, [])
             avail = [m for m in found if self.route_available(name, m)]
             entry = make_entry(name, models, found, avail)
-            if avail and proven is None:
-                proven = entry
-            if self.provider_chain_depleted(name, list(models)):
-                if depleted_fallback is None:
-                    depleted_fallback = entry
-            elif healthy_fallback is None:
-                healthy_fallback = entry
-        if not chain:
-            return None
-        return proven or healthy_fallback or depleted_fallback
+            if not self.provider_chain_depleted(name, list(models)):
+                return entry
+            if depleted_fallback is None:
+                depleted_fallback = entry
+        return depleted_fallback
 
     def provider_statuses(self, *, live: bool = False) -> dict[str, Any]:
         """Status map for the CLI and Settings. Never includes keys."""

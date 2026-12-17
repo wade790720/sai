@@ -1,10 +1,8 @@
-"""ADR-120: one real-model run of 「Sai 認識的你」 (Qwen first). Runs only with SAI_TEST_REAL_PROVIDERS=1."""
+"""ADR-120: one real-model run of 「Sai 認識的你」 on the Settings provider order. Runs only with SAI_TEST_REAL_PROVIDERS=1."""
 
 from __future__ import annotations
 
-import functools
 import json
-import os
 
 import pytest
 
@@ -13,9 +11,7 @@ from tests.test_self_portrait import WS, item, say, stores  # pytest finds the s
 
 
 @pytest.mark.real_provider
-def test_qwen_writes_a_cited_article(stores, capsys):
-    if not os.environ.get("DASHSCOPE_API_KEY"):
-        pytest.skip("DASHSCOPE_API_KEY is not set")
+def test_the_configured_order_writes_a_cited_article(stores, capsys):
     item(stores, "決策節奏", "做重要決定前，我需要一兩天沉澱，不喜歡被催")
     item(stores, "工作", "我在一家新創公司帶五個人的產品團隊")
     item(stores, "目標", "今年想把半馬跑進兩小時")
@@ -27,8 +23,8 @@ def test_qwen_writes_a_cited_article(stores, capsys):
     stores["about_you"].save(WS, "# 信念\n\n慢一點沒關係，方向對比較重要。\n\n# 最喜歡的電影\n\n花樣年華、千與千尋", None)
 
     core = SaiCore(prefer_mock=False, development_mode=True, workspace_id=WS, **stores)
-    core.router.generate_request = functools.partial(core.router.generate_request, provider="qwen")
-    core.portrait.route = lambda: {"provider": "qwen", "model": core.router.providers["qwen"].model, "external": True}
+    if core.portrait.route() is None:
+        pytest.skip("no provider in the Settings order can answer")
     assert core.portrait.refresh("button", "zh-TW") == {"started": True}
     core.portrait.wait(240)
     run = core.portrait.store.runs(WS)[-1]

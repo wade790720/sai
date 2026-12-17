@@ -11,6 +11,7 @@ from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
 from sai.models.schema import (
     Capability,
+    ProviderErrorCode,
 )
 
 CAPABILITY_ROUTES: dict[str, list[str]] = {
@@ -353,14 +354,18 @@ class RouterSelect(RouterState):
         return succeeded is not None and succeeded >= (failed or 0)
 
     def provider_chain_depleted(self, name: str, models: list[Any]) -> bool:
-        """True when every *observed* model of this chain last failed.
+        """True when every *observed* model of this chain last failed and either is refused now or answered MALFORMED.
 
         Never-tried models do not count, so they cannot keep a failing provider
-        preferred over one with an open route.
+        preferred over one with an open route. Any other failure that route_refusal no
+        longer refuses counts as open, whether its cooldown ran out, a new key or a
+        Settings save lifted it, or it never had one (INVALID_REQUEST), so the provider
+        takes its place in the order again (SAI-583). MALFORMED alone keeps the provider
+        behind until the route answers (SAI-524).
         """
         observed = 0
         for model in models:
-            if not model:
+            if model is None:
                 continue
             state = self.health.get(name, str(model))
             if state is None:
@@ -369,5 +374,10 @@ class RouterSelect(RouterState):
                 continue
             observed += 1
             if (state.last_success_at or 0) >= (state.last_failure_at or 0):
+                return False
+            if (
+                state.last_error_code != ProviderErrorCode.MALFORMED.value
+                and self.route_refusal(name, str(model)) is None
+            ):
                 return False
         return observed > 0

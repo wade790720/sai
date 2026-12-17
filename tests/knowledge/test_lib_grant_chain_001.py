@@ -256,8 +256,11 @@ def test_essence_walks_the_chain_and_never_reaches_mock():
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
     _others_untouched(r)
     r = _router({m: "QUOTA_EXHAUSTED" for m in CHAIN})
-    assert essence.synthesize(r, sources, "血壓")["error"] == "model_chain_used_up"
-    _others_untouched(r)
+    r.providers["local_openai_compatible"].script = {"other-1": "QUOTA_EXHAUSTED"}
+    assert essence.synthesize(r, sources, "血壓")["error"] == "no_model"
+    assert r.providers["qwen"].calls == CHAIN
+    assert r.providers["local_openai_compatible"].calls == ["other-1"]
+    assert r.providers["mock"].calls == []
 
 
 def test_a_budget_that_is_not_a_finite_positive_number_is_refused(tmp_path):

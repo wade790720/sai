@@ -1,7 +1,8 @@
 """LIB-GRANT-CHAIN-001 (ADR-087): one library request walks one provider's model chain.
 
-A library call (reorganize, Library jobs, essence) names a provider, never another one.
-It tries the models of that provider in order and moves to the next model only when
+A library call bound to a grant (reorganize, Library jobs) names a provider, never another one.
+An unbound call (essence) walks the providers in the Settings order instead (library_call, ADR-132).
+Inside one provider it tries the models of that provider in order and moves to the next model only when
 the provider refused this model before answering: quota used up, rate limited, the
 model unavailable, or the route cooling down after one of those refusals (no call was
 made). Any other error ends the walk, because the request may have been served. It
@@ -27,6 +28,11 @@ CHAIN_SWITCH = frozenset({
     ProviderErrorCode.RATE_LIMITED.value,
     ProviderErrorCode.INVALID_MODEL.value,
 })
+#: The whole provider refused before answering: an unbound call may try the next provider (ADR-132).
+PROVIDER_REFUSED = CHAIN_SWITCH | {
+    ProviderErrorCode.BILLING_REQUIRED.value,
+    ProviderErrorCode.AUTH_FAILED.value,
+}
 CHAIN_USED_UP = "model_chain_used_up"
 #: LIB-REORG-NOTJSON-RETRY-001: answer arrived but was not usable JSON.
 NOT_JSON = "not_json"
@@ -405,36 +411,77 @@ def order_models_for_library_walk(router: Any, provider: str, models: list[str])
 
 
 def library_call(router: Any, request: Any, *, task_type: str) -> Any:
-    """Essence: the answering provider's chain, never another provider, never a fallback to mock.
+    """Essence, unbound to a grant: the Settings order, provider by provider, never mock (ADR-132).
 
-    The response's metadata carries "chain_attempts" (each model tried) and, when every
-    model refused, "chain_used_up". A router without active_answer_route (a test double)
-    is called as before ADR-087.
+    Each provider walks its own chain. When that provider refused before answering (every model
+    used up, rate limited or unavailable, or billing or the key refused), the call moves to the
+    next provider the order allows, in the same call. An outcome-unknown error ends the call.
+    The response's metadata carries "chain_attempts" (each provider and model tried) and, when the
+    last provider's whole chain refused, "chain_used_up". A router without active_answer_route
+    (a test double) is called directly.
     """
     if not hasattr(router, "active_answer_route"):
         return router.generate_request(request, task_type=task_type)
     from sai.models.schema import ModelResponse
 
-    provider, _model = answer_route(router, task_type=task_type, capability=request.capability)
-    if provider is None:
-        return ModelResponse(text="", provider=None, model=None, status="error", error="no engine can answer now",
-                             error_code=ProviderErrorCode.NOT_CONFIGURED.value, metadata={"chain_attempts": []})
-    models = order_models_for_library_walk(
-        router, provider, provider_chain(router, provider, request.capability),
-    )
-    response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=task_type)
+    attempts: list[dict[str, Any]] = []
+    tried: set[str] = set()
+    response: Any = None
+    walked: list[dict[str, Any]] = []
+    while True:
+        provider, _model = answer_route(router, task_type=task_type, capability=request.capability)
+        if provider is None or provider in tried:
+            break
+        tried.add(provider)
+        models = order_models_for_library_walk(
+            router,
+            provider,
+            provider_chain(router, provider, request.capability),
+        )
+        response, walked, _stop = walk(router, request, provider=provider, models=models, task_type=task_type)
+        attempts.extend({"provider": provider, **a} for a in walked)
+        if getattr(response, "error_code", None) not in PROVIDER_REFUSED:
+            break
+    if response is None:
+        return ModelResponse(
+            text="",
+            provider=None,
+            model=None,
+            status="error",
+            error="no engine can answer now",
+            error_code=ProviderErrorCode.NOT_CONFIGURED.value,
+            metadata={"chain_attempts": []},
+        )
     meta = dict(getattr(response, "metadata", None) or {})
     meta["chain_attempts"] = attempts
-    if used_up(response, attempts):
+    if used_up(response, walked):
         meta["chain_used_up"] = True
     response.metadata = meta
     return response
 
 
 __all__ = [
-    "CHAIN_SWITCH", "CHAIN_USED_UP", "JSON_ONLY_HINT", "LIBRARY_ROUTE", "LIBRARY_USES",
-    "MAY_HAVE_BEEN_SERVED", "NOT_JSON", "answer_route", "library_call", "may_have_been_served",
-    "next_round_not_before", "next_round_wait_s", "order_models_for_library_walk",
-    "provider_chain", "routing_task_type", "served_error_code", "stricter_json_request",
-    "supports_json_mode", "switches", "used_up", "walk", "walk_json",
+    "CHAIN_SWITCH",
+    "CHAIN_USED_UP",
+    "JSON_ONLY_HINT",
+    "LIBRARY_ROUTE",
+    "LIBRARY_USES",
+    "MAY_HAVE_BEEN_SERVED",
+    "NOT_JSON",
+    "PROVIDER_REFUSED",
+    "answer_route",
+    "library_call",
+    "may_have_been_served",
+    "next_round_not_before",
+    "next_round_wait_s",
+    "order_models_for_library_walk",
+    "provider_chain",
+    "routing_task_type",
+    "served_error_code",
+    "stricter_json_request",
+    "supports_json_mode",
+    "switches",
+    "used_up",
+    "walk",
+    "walk_json",
 ]

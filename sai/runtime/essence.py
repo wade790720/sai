@@ -381,7 +381,7 @@ def _call_essence(
     provider: Optional[str] = None,
     models: Optional[list[str]] = None,
 ) -> Any:
-    """One provider's model chain only (ADR-087). Bind `provider` after the first pick."""
+    """A bound `provider` walks its own chain only (ADR-087); unbound, library_call follows the Settings order (ADR-132)."""
     from sai.models.provider_chain import library_call, provider_chain, used_up, walk
 
     if not hasattr(router, "active_answer_route"):
@@ -429,10 +429,9 @@ def synthesize(
 ) -> dict[str, Any]:
     """One batch. Bound model calls; shrink the catalogue on the same provider when TPM is tight.
 
-    LIBRARY-ESSENCE-PROVIDER-BIND-001: the first library_call's provider is fixed for every
-    later pack and truncate retry. That provider's chain failing returns rate_limited /
-    no_model; another provider never sees the catalogue text. `provider` continues a
-    previous batch on that same provider. `call_cap` is the calls this batch may still spend.
+    LIBRARY-ESSENCE-PROVIDER-BIND-001: the provider that answers the unbound first library_call
+    (ADR-132; packs are sized for the likely lead) is fixed for every later pack and truncate retry; its chain failing returns rate_limited /
+    no_model. `provider` continues a previous batch on that same provider. `call_cap` is the calls this batch may still spend.
     `region_name` stands in for an empty question; it may come from a document, so it is fenced.
     """
     from sai.models.provider_chain import CHAIN_USED_UP, answer_route, provider_chain
@@ -457,10 +456,11 @@ def synthesize(
         return _stamp(result, calls=calls, chars_read=chars_read, provider=bound_provider, models=bound_models)
 
     try:
-        if bound_provider is None and hasattr(router, "active_answer_route"):
-            bound_provider, _model = answer_route(router, task_type="essence", capability=Capability.FAST.value)
-            bound_models = provider_chain(router, bound_provider, Capability.FAST.value)
-        packs = pack_attempts(sources, context_window(router, bound_provider, bound_models))
+        lead, lead_models = bound_provider, bound_models
+        if lead is None and hasattr(router, "active_answer_route"):
+            lead = answer_route(router, task_type="essence", capability=Capability.FAST.value)[0]
+            lead_models = provider_chain(router, lead, Capability.FAST.value)
+        packs = pack_attempts(sources, context_window(router, lead, lead_models))
     except Exception:
         return finish(_empty("no_model", used))
     for subset, limit, budgets in packs:
