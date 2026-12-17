@@ -31,7 +31,8 @@ def _restore_env(monkeypatch):
 
 
 def _get(base: str, path: str) -> dict:
-    with urllib.request.urlopen(f"{base}{path}", timeout=30) as resp:
+    req = urllib.request.Request(f"{base}{path}", headers={"Origin": "http://127.0.0.1:5173"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read())
 
 

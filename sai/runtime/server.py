@@ -141,18 +141,6 @@ def get_core() -> SaiCore:
         return _CORE
 
 
-def reset_core() -> None:
-    """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets.
-
-    WORLD-001E.2: the old CognitionWorker holds this core, so it stops first. Stopping only pauses
-    polling; the next core's worker recovers any job left RUNNING.
-    """
-    global _CORE
-    if _CORE is not None:
-        _CORE.workers.stop()
-    _CORE = None
-
-
 class SaiRuntimeHandler(RuntimeTransport):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -477,7 +465,6 @@ __all__ = [
     "_shelve_activated",
     "get_core",
     "main",
-    "reset_core",
     "serve",
 ]
 

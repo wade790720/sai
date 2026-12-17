@@ -32,6 +32,8 @@ from typing import Any, Callable, Optional
 
 from sai.cognition.grounding import normalize
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.jsonl_store import json_safe as _clean
+from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import essence
@@ -105,27 +107,6 @@ def _now() -> str:
 
 def _field(seg: Any, name: str) -> Any:
     return seg.get(name) if isinstance(seg, dict) else getattr(seg, name, None)
-
-
-def _safe_text(value: Any) -> str:
-    text = str(value or "")
-    try:
-        text.encode("utf-8")
-        return text
-    except UnicodeError:
-        return text.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
-
-
-def _clean(value: Any) -> Any:
-    if isinstance(value, str):
-        return _safe_text(value)
-    if isinstance(value, dict):
-        return {_safe_text(k): _clean(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_clean(v) for v in value]
-    if value is None or isinstance(value, (bool, int, float)):
-        return value
-    return _safe_text(repr(value))
 
 
 def _digest(text: str) -> str:

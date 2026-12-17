@@ -16,6 +16,7 @@ from sai.models import provider_keys, secrets
 from sai.models.provider_keys import remove_keys, save_keys
 from sai.models.secrets import scrub_secrets
 from sai.runtime import search as S
+from tests.isolation import drop_server_core
 from tests.test_living_004c_search import _core, _go, _run
 
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -109,4 +110,4 @@ def test_http_save_then_remove_never_returns_the_key(env: Path) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
-        srv.reset_core()
+        drop_server_core()

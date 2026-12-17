@@ -189,6 +189,10 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
 
         region_id = (qs.get("region_id") or [""])[0]
         q = (qs.get("q") or [""])[0]
+        # A query can call a paid model through QueryRewriter, so another site may not ask one.
+        if q.strip() and not h._ui_request_allowed():
+            h._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
         rewriter = getattr(getattr(core, "assembler", None), "query_rewriter", None)
         search = search_sources(library, region_id=region_id, q=q, rewriter=rewriter)
         items = search.sources

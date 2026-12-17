@@ -28,6 +28,9 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         return
 
     if path == "/v1/world/graph":
+        if not h._ui_request_allowed():
+            h._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
         from sai.runtime.versions import ensure_today_snapshot
 
         ensure_today_snapshot(core)

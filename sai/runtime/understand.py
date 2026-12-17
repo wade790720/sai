@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.jsonl_store import json_safe as _clean
+from sai.jsonl_store import safe_text as _safe_text
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import support
 from sai.runtime import understand_numbers as numbers
@@ -670,30 +672,6 @@ def _rows(library: Any) -> list[dict[str, Any]]:
     with _LOCK:
         rows, _stats = read_jsonl_safe(store_file(library))
     return [r for r in rows if isinstance(r, dict)]
-
-
-def _safe_text(value: Any) -> str:
-    """The text as is when it encodes as UTF-8; otherwise every lone surrogate replaced by U+FFFD."""
-    text = str(value or "")
-    try:
-        text.encode("utf-8")
-        return text
-    except UnicodeError:
-        return text.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
-
-
-def _clean(value: Any) -> Any:
-    """A copy that encodes as UTF-8 JSON: strings fixed with _safe_text, containers walked, anything else that
-    JSON cannot hold written as its text."""
-    if isinstance(value, str):
-        return _safe_text(value)
-    if isinstance(value, dict):
-        return {_safe_text(k): _clean(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_clean(v) for v in value]
-    if value is None or isinstance(value, (bool, int, float)):
-        return value
-    return _safe_text(repr(value))
 
 
 def _digest(text: str) -> str:

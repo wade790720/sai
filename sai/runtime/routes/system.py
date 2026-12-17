@@ -26,8 +26,8 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 
     if method == "POST":
         if path == "/v1/runtime/shutdown":
-            # RUNTIME-SHUTDOWN-DEV-ONLY-001: only the Vite plugin that spawned this process may stop it. A
-            # missing or wrong token reads as an unknown route, and the token is never logged or returned.
+            # Only the desktop launcher that spawned this process holds the token (desktop/src-tauri/src/runtime.rs).
+            # A missing or wrong token reads as an unknown route, and the token is never logged or returned.
             expected = (os.environ.get("SAI_SHUTDOWN_TOKEN") or "").strip()
             got = (h.headers.get("X-Sai-Shutdown-Token") or "").strip()
             if not expected or not got or len(expected) != len(got) or not secrets.compare_digest(expected, got):

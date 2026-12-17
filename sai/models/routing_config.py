@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import os
+from typing import Any
 
 from sai.models.providers import (
     AnthropicProvider,
     CodexCliProvider,
     HermesProvider,
+    MockProvider,
     OpenAICompatibleProvider,
     OpenAIProvider,
 )
@@ -25,16 +27,24 @@ class RouterConfig(RouterState):
         }
         return env_model or config_model
 
-    def apply_settings(self) -> None:
+    def apply_settings(self, providers: dict[str, Any] | None = None) -> None:
         """Settings > environment > config. Call after every Settings change: the
         next request uses the new model with no restart. Only `provider.model`
         changes, never a key."""
-        for name, provider in self.providers.items():
+        for name, provider in (self.providers if providers is None else providers).items():
             src = self.model_sources.get(name)
             if src is None or not hasattr(provider, "model"):
                 continue
             chosen = self.settings.get(name).get("model")
             provider.model = chosen or src["env_model"] or src["config_model"]
+
+    def reload_keys(self) -> None:
+        """Build the providers again from the keys saved now and swap them in as one dict. A call already
+        running keeps the provider it holds; the next call gets the new one."""
+        with self._reload_lock:
+            providers = self._build_providers()
+            self.apply_settings(providers)
+            self.providers = providers
 
     def model_source(self, name: str) -> str:
         if self.settings.get(name).get("model"):
@@ -86,13 +96,14 @@ class RouterConfig(RouterState):
         """Most the Librarian may add after an answer (config `librarian_deadline_seconds`)."""
         return self._seconds("librarian_deadline_seconds", 20.0)
 
-    def _init_providers(self) -> None:
+    def _build_providers(self) -> dict[str, Any]:
+        providers: dict[str, Any] = {"mock": MockProvider()}
         providers_cfg = self.config.get("providers", {})
 
         local = providers_cfg.get("local_openai_compatible", {})
         if local.get("enabled", True):
             key_env = local.get("api_key_env", "SAI_LOCAL_API_KEY")
-            self.providers["local_openai_compatible"] = OpenAICompatibleProvider(
+            providers["local_openai_compatible"] = OpenAICompatibleProvider(
                 name="local_openai_compatible",
                 base_url=os.environ.get("SAI_LOCAL_BASE_URL", local.get("base_url", "http://127.0.0.1:11434/v1")),
                 model=self._pick_model("local_openai_compatible", "SAI_LOCAL_MODEL", local.get("model", "qwen2.5:7b")),
@@ -106,7 +117,7 @@ class RouterConfig(RouterState):
             key_env = cloud.get("api_key_env", "OPENAI_API_KEY")
             api_key = get_api_key(key_env) or ""
             if api_key:
-                self.providers["cloud_openai_compatible"] = OpenAICompatibleProvider(
+                providers["cloud_openai_compatible"] = OpenAICompatibleProvider(
                     name="cloud_openai_compatible",
                     base_url=cloud.get("base_url", "https://api.openai.com/v1"),
                     model=cloud.get("model", "gpt-4o-mini"),
@@ -118,7 +129,7 @@ class RouterConfig(RouterState):
         codex_cfg = providers_cfg.get("codex_subscription") or {}
         codex_flag = (os.environ.get("SAI_CODEX_SUBSCRIPTION") or "").strip().lower()
         if codex_flag not in ("0", "false", "off"):
-            self.providers["codex_subscription"] = CodexCliProvider(
+            providers["codex_subscription"] = CodexCliProvider(
                 model=self._pick_model("codex_subscription", "SAI_CODEX_MODEL", str(codex_cfg.get("model") or "")),
                 command=codex_cfg.get("command") or None,
                 timeout=float(codex_cfg.get("timeout_seconds", 180)),
@@ -131,11 +142,11 @@ class RouterConfig(RouterState):
 
         hermes_cfg = providers_cfg.get("hermes", {})
         if hermes_cfg.get("enabled", False):
-            self.providers["hermes"] = HermesProvider(enabled=True)
+            providers["hermes"] = HermesProvider(enabled=True)
 
         anthropic_cfg = providers_cfg.get("anthropic", {})
         if anthropic_cfg.get("enabled", True):
-            self.providers["anthropic"] = AnthropicProvider(
+            providers["anthropic"] = AnthropicProvider(
                 model=self._pick_model("anthropic", "ANTHROPIC_MODEL", anthropic_cfg.get("model", "claude-sonnet-5")),
                 health_model=os.environ.get(
                     "ANTHROPIC_HEALTH_MODEL",
@@ -148,7 +159,7 @@ class RouterConfig(RouterState):
 
         openai_cfg = providers_cfg.get("openai", {})
         if openai_cfg.get("enabled", True):
-            self.providers["openai"] = OpenAIProvider(
+            providers["openai"] = OpenAIProvider(
                 model=self._pick_model("openai", "OPENAI_MODEL", openai_cfg.get("model", "gpt-5.6-terra")),
                 health_model=os.environ.get(
                     "OPENAI_HEALTH_MODEL",
@@ -189,7 +200,7 @@ class RouterConfig(RouterState):
                 "cerebras": ("https://api.cerebras.ai/v1", "gpt-oss-120b"),
             }
             base_default, model_default = defaults[name]
-            self.providers[name] = OpenAICompatibleProvider(
+            providers[name] = OpenAICompatibleProvider(
                 name=name,
                 base_url=os.environ.get(
                     f"{name.upper()}_BASE_URL",
@@ -200,3 +211,4 @@ class RouterConfig(RouterState):
                 timeout=float(cfg.get("timeout_seconds", 60)),
                 enabled=True,
             )
+        return providers

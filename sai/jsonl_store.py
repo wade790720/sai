@@ -78,6 +78,30 @@ def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
     return repaired
 
 
+def safe_text(value: Any) -> str:
+    """The text as is when it encodes as UTF-8; otherwise every lone surrogate replaced by U+FFFD."""
+    text = str(value or "")
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeError:
+        return text.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+
+
+def json_safe(value: Any) -> Any:
+    """A copy that encodes as UTF-8 JSON: strings fixed with safe_text, containers walked, anything else that
+    JSON cannot hold written as its text."""
+    if isinstance(value, str):
+        return safe_text(value)
+    if isinstance(value, dict):
+        return {safe_text(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return safe_text(repr(value))
+
+
 def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Parse a JSONL file line by line. A malformed line is skipped, never raised.
 

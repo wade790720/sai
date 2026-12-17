@@ -232,3 +232,79 @@ def test_the_first_provider_leads_again_once_nothing_refuses_it(monkeypatch, cod
     recover(r, clock)
     assert r.route_refusal("qwen", "qwen-a") is None
     assert answer_route(r, task_type="essence", capability="fast")[0] == "qwen"
+
+
+def test_the_next_provider_answers_after_the_first_ones_cooldowns_end_mid_walk(monkeypatch):
+    chain = [f"q{i}" for i in range(14)]
+    r = _router(qwen_script={m: "RATE_LIMITED" for m in chain}, qwen_chain=chain)
+    clock = [1000.0]
+    monkeypatch.setattr(r.health, "_clock", lambda: clock[0])
+    refuse = r.providers["qwen"].generate_request
+
+    def slow(req: ModelRequest, model: str | None = None, **kw: Any) -> ModelResponse:
+        clock[0] += 2.0
+        return refuse(req, model=model, **kw)
+
+    r.providers["qwen"].generate_request = slow
+    response = library_call(r, ModelRequest(prompt="hi", capability="fast", max_tokens=8), task_type="essence")
+    assert response.provider == "local_openai_compatible"
+    assert r.providers["local_openai_compatible"].calls == ["other-1"]
+
+
+def test_a_retry_after_of_zero_still_moves_to_the_next_provider():
+    r = _router(qwen_script={"qwen-a": "RATE_LIMITED"})
+    refuse = r.providers["qwen"].generate_request
+
+    def retry_now(req: ModelRequest, model: str | None = None, **kw: Any) -> ModelResponse:
+        out = refuse(req, model=model, **kw)
+        out.metadata = {"retry_after_s": 0.0, "http_status": 429}
+        return out
+
+    r.providers["qwen"].generate_request = retry_now
+    response = library_call(r, ModelRequest(prompt="hi", capability="fast", max_tokens=8), task_type="essence")
+    assert response.provider == "local_openai_compatible"
+    assert r.providers["qwen"].calls == ["qwen-a"]
+
+
+def test_a_first_provider_that_fails_its_probe_moves_to_the_next():
+    r = _router()
+    r.providers["qwen"].available = lambda: False
+    response = library_call(r, ModelRequest(prompt="hi", capability="fast", max_tokens=8), task_type="essence")
+    assert response.status == "ok"
+    assert response.provider == "local_openai_compatible"
+    assert r.providers["qwen"].calls == []
+
+
+def test_every_network_provider_failing_its_probe_never_reaches_mock():
+    r = _router()
+    r.providers["qwen"].available = lambda: False
+    r.providers["local_openai_compatible"].available = lambda: False
+    response = library_call(r, ModelRequest(prompt="hi", capability="fast", max_tokens=8), task_type="essence")
+    assert response.status == "error"
+    assert response.error_code == "NOT_CONFIGURED"
+    assert r.providers["mock"].calls == []
+    assert essence.synthesize(r, SOURCES, "血壓")["error"] == "no_model"
+    assert r.providers["mock"].calls == []
+
+
+def test_a_refusing_mock_only_order_returns_after_one_attempt():
+    cfg = {
+        "providers": {"mock": {"enabled": True}},
+        "routing_rules": {"default": ["mock"]},
+        "privacy_preference": {"balanced": {"allow": ["mock"]}},
+    }
+    r = ModelRouter(config=cfg)
+    mock = Fake("mock", "mock-v0", {"mock-v0": "RATE_LIMITED"})
+    refuse = mock.generate_request
+
+    def bounded(req: ModelRequest, model: str | None = None, **kw: Any) -> ModelResponse:
+        assert len(mock.calls) < 3, "the walk keeps picking mock"
+        return refuse(req, model=model, **kw)
+
+    mock.generate_request = bounded
+    r.providers = {"mock": mock}
+    r.model_sources = {}
+    r.apply_settings()
+    response = library_call(r, ModelRequest(prompt="hi", capability="fast", max_tokens=8), task_type="essence")
+    assert response.error_code == "RATE_LIMITED"
+    assert mock.calls == ["mock-v0"]

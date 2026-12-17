@@ -269,3 +269,35 @@ def test_shipped_vision_routes_lead_with_the_subscription_and_name_its_host(monk
         ("groq", "qwen/qwen3.8-27b"),
     ]
     assert routes[0]["eligible"] and routes[0]["egress_host"] == "chatgpt.com"
+
+
+@pytest.mark.parametrize(
+    "message, code",
+    [
+        ("You've hit your usage limit. Try again later.", "QUOTA_EXHAUSTED"),
+        ("UsageLimitExceeded", "QUOTA_EXHAUSTED"),
+        ("stream error: 429 Too Many Requests", "RATE_LIMITED"),
+        ("unexpected status 429", "RATE_LIMITED"),
+        ("rate limit reached", "RATE_LIMITED"),
+        ("401 Unauthorized: please sign in again (refresh token expired)", "AUTH_FAILED"),
+        ("unexpected status 401", "AUTH_FAILED"),
+        ("HTTP 401 from chatgpt.com", "AUTH_FAILED"),
+        ("Not logged in. Run codex login", "AUTH_FAILED"),
+        ("please log in", "AUTH_FAILED"),
+        ("sign in again", "AUTH_FAILED"),
+        ("Please login again", "AUTH_FAILED"),
+        ("login required", "AUTH_FAILED"),
+        ("session expired, re-login", "AUTH_FAILED"),
+        ("Login expired", "AUTH_FAILED"),
+        ("stream disconnected, request id req_7f401c2e", "PROVIDER_ERROR"),
+        ("stream disconnected, request id 9-401-ab", "PROVIDER_ERROR"),
+        ("context window exceeded: 140123 tokens", "PROVIDER_ERROR"),
+        ("could not read the file login.py", "PROVIDER_ERROR"),
+        ("stream disconnected after 14290 bytes", "PROVIDER_ERROR"),
+        ("the catalog in the design index broke", "PROVIDER_ERROR"),
+    ],
+)
+def test_codex_messages_are_classified_by_whole_words(message, code):
+    from sai.models.providers.codex_cli import _classify
+
+    assert _classify(message).value == code

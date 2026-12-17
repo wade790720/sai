@@ -18,6 +18,7 @@ from sai.models import secrets
 from sai.models.provider_chain import walk
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest
+from tests.isolation import drop_server_core
 from tests.test_model_chain_001 import Fake, _card, ask, router
 
 EVERY = ("qwen-a", "qwen-b", "qwen-c")
@@ -167,7 +168,7 @@ def test_saving_a_key_lifts_the_providers_refusals(tmp_path: Path, monkeypatch: 
     monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
     monkeypatch.setattr(ModelRouter, "_probe", lambda *_: False)  # the reloaded status would ask DashScope
     secrets.reset_dotenv_cache_for_tests()
-    srv.reset_core()  # a core an earlier test built in this worker reads another SAI_ROOT
+    drop_server_core()  # a core an earlier test built in this worker reads another SAI_ROOT
     health = srv.get_core().router.health
     health.record_failure("qwen", "qwen-x", code="AUTH_FAILED", native_code="InvalidApiKey", http_status=401)
     health.record_failure("qwen", "qwen-y", code="QUOTA_EXHAUSTED")
@@ -183,13 +184,12 @@ def test_saving_a_key_lifts_the_providers_refusals(tmp_path: Path, monkeypatch: 
         r = conn.getresponse()
         assert (r.status, json.loads(r.read())["written"]) == (200, ["qwen"])
         conn.close()
-        reloaded = srv.get_core().router.health
-        assert reloaded is not health
-        assert reloaded.refusal("qwen", "qwen-x") is None and reloaded.refusal("qwen", "qwen-y") is None
-        state = reloaded.get("qwen", "qwen-x")
+        assert srv.get_core().router.health is health
+        assert health.refusal("qwen", "qwen-x") is None and health.refusal("qwen", "qwen-y") is None
+        state = health.get("qwen", "qwen-x")
         assert state is not None and state.health(time.time()) == "UNVERIFIED"
     finally:
         httpd.shutdown()
         httpd.server_close()
-        srv.reset_core()
+        drop_server_core()
         secrets.reset_dotenv_cache_for_tests()

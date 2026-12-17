@@ -1,0 +1,40 @@
+"""SAI-619 M10: only a ledger that does not parse is damage. A read that fails for now propagates and saves nothing."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from sai.knowledge.archive_export import ArchiveExport
+
+
+class _EmptyExport(ArchiveExport):
+    def _planned(self, root_units: int = 0) -> list:
+        return []
+
+
+def test_a_ledger_that_cannot_be_read_for_now_is_not_damage(tmp_path: Path, monkeypatch):
+    export = _EmptyExport(SimpleNamespace(file=tmp_path / "lib" / "shelves.jsonl"), lambda _source: None)
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    before = export.ledger_path.read_bytes()
+    real_read = Path.read_bytes
+
+    def locked(path: Path) -> bytes:
+        if path == export.ledger_path:
+            raise PermissionError(13, "locked by another program")
+        return real_read(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", locked)
+        with pytest.raises(PermissionError):
+            export.status()
+        with pytest.raises(PermissionError):
+            export.update(enabled=False)
+        export.sync()
+    assert export.ledger_path.read_bytes() == before
+    assert not list(export.ledger_path.parent.glob("archive.damaged-*.json"))
+    status = export.status()
+    assert status["enabled"] is True and status["last_error"] == "" and status["path"] == str(root)

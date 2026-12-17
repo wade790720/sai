@@ -8,7 +8,6 @@ from typing import Any, Optional
 
 from sai.models.call_log import CallLog
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.models.providers import MockProvider
 from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, RouteHealth
 from sai.models.routing_config import RouterConfig
 from sai.models.routing_dispatch import RouterDispatch
@@ -36,10 +35,10 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
     ) -> None:
         load_dotenv_once()
         self.config = config or load_models_config()
-        self.providers: dict[str, Any] = {"mock": MockProvider()}
         self._availability_cache: dict[str, tuple[float, int, bool]] = {}
         self._probing: set[str] = set()
         self._probing_lock = threading.Lock()
+        self._reload_lock = threading.Lock()
         self._forced: dict[str, bool] = {}
         self._default_off: set[str] = set()
         # RUNTIME-SETTINGS-002: all three default to memory-only, so a router built
@@ -52,7 +51,7 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
         self.calls = calls or CallLog()
         self.model_sources: dict[str, dict[str, Optional[str]]] = {}
         self.last_success: Optional[dict[str, Any]] = None
-        self._init_providers()
+        self.providers = self._build_providers()
         self.apply_settings()
 
     def _probe(self, name: str, provider: Any) -> bool:

@@ -8,4 +8,6 @@ const child = spawn(process.execPath, [vite, ...process.argv.slice(2)], {
   stdio: 'inherit',
   env: { ...process.env, SAI_AUTOSTART: process.env.SAI_AUTOSTART || 'real' },
 })
+// Ctrl+C reaches vite as well (same console or process group); exit only once vite has stopped its runtime and port (SAI-619 M11).
+process.on('SIGINT', () => {})
 child.on('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 0)))

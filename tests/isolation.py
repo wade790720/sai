@@ -128,3 +128,13 @@ def isolated_core(tmp_path: Path, *, vision: Optional[FakeVision] = None, **kwar
     use_vision(core, vision or FakeVision())
     assert_isolated(core, tmp_path)
     return core
+
+
+def drop_server_core() -> None:
+    """Stop the server's shared SaiCore and forget it, so the next request builds one under this test's SAI_ROOT."""
+    from sai.runtime import server as srv
+
+    with srv._CORE_LOCK:
+        if srv._CORE is not None:
+            srv._CORE.workers.stop()
+        srv._CORE = None

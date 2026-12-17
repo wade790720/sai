@@ -11,6 +11,7 @@ import pytest
 
 from sai.models import secrets
 from sai.runtime.cognition_worker import CognitionWorker
+from tests.isolation import drop_server_core
 
 
 @pytest.fixture()
@@ -25,7 +26,7 @@ def httpd():
     finally:
         server.shutdown()
         server.server_close()
-        srv.reset_core()
+        drop_server_core()
 
 
 def _exchange(conn: HTTPConnection, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:

@@ -5,7 +5,7 @@ type Graph = { domains: { id: string; label: string; display_name?: string | nul
 type Universe = { candidates: { id: string; kind: string; status: string; title: string; display_title?: string }[] }
 
 async function read<T>(page: Page, path: string): Promise<T> {
-  const res = await page.request.get(`${process.env.E2E_API}${path}`)
+  const res = await page.request.get(`${process.env.E2E_API}${path}`, { headers: { Origin: `http://127.0.0.1:${process.env.E2E_UI_PORT}` } })
   expect(res.ok()).toBe(true)
   return (await res.json()) as T
 }

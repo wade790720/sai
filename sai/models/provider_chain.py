@@ -28,10 +28,12 @@ CHAIN_SWITCH = frozenset({
     ProviderErrorCode.RATE_LIMITED.value,
     ProviderErrorCode.INVALID_MODEL.value,
 })
-#: The whole provider refused before answering: an unbound call may try the next provider (ADR-132).
+#: The whole provider refused or was unreachable before anything was sent: an unbound call
+#: may try the next provider (ADR-132).
 PROVIDER_REFUSED = CHAIN_SWITCH | {
     ProviderErrorCode.BILLING_REQUIRED.value,
     ProviderErrorCode.AUTH_FAILED.value,
+    ProviderErrorCode.NOT_CONFIGURED.value,
 }
 CHAIN_USED_UP = "model_chain_used_up"
 #: LIB-REORG-NOTJSON-RETRY-001: answer arrived but was not usable JSON.
@@ -67,7 +69,13 @@ MAY_HAVE_BEEN_SERVED = frozenset({
 _NEXT_ROUND_WAIT = (15, 120)
 
 
-def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optional[str], Optional[str]]:
+def answer_route(
+    router: Any,
+    *,
+    task_type: str,
+    capability: str,
+    exclude: frozenset[str] = frozenset(),
+) -> tuple[Optional[str], Optional[str]]:
     """(provider, model) of the engine that is actually answering now.
 
     Library uses resolve via routing_rules.library, then the Owner's Settings order
@@ -76,7 +84,9 @@ def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optio
     not cooling down, and not stuck on a lasting failure (payment, key, quota, model).
     When network engines exist but none can answer, there is no engine: nothing is sent.
     Only when no network engine is set up at all (development) is the local
-    mock used. A router without these methods (tests) uses the first eligible one.
+    mock used, and only by a call that has tried nothing yet. A router without these
+    methods (tests) uses the first eligible one.
+    `exclude` names providers this call already tried; they are never returned.
     """
     if router is None:
         return None, None
@@ -89,12 +99,12 @@ def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optio
         # ADR-087: a provider whose first model is used up still answers from its chain.
         # LIB-ROUTING-RULE-001: pass task_type so library order is used, not chat GENERAL.
         if method == "active_answer_route":
-            found = router.active_answer_route(chain=True, task_type=route_key)
+            found = router.active_answer_route(chain=True, task_type=route_key, exclude=exclude)
         else:
             found = getattr(router, method)()
         if found and found.get("provider"):
             return str(found["provider"]), (str(found["model"]) if found.get("model") else None)
-        if any(n != "mock" for n in names):
+        if exclude or any(n != "mock" for n in names):
             return None, None
         break
     if not names:
@@ -429,7 +439,12 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     response: Any = None
     walked: list[dict[str, Any]] = []
     while True:
-        provider, _model = answer_route(router, task_type=task_type, capability=request.capability)
+        provider, _model = answer_route(
+            router,
+            task_type=task_type,
+            capability=request.capability,
+            exclude=frozenset(tried),
+        )
         if provider is None or provider in tried:
             break
         tried.add(provider)

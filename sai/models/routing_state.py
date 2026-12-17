@@ -28,6 +28,7 @@ class RouterState:
     _availability_cache: dict[str, tuple[float, int, bool]]
     _probing: set[str]
     _probing_lock: threading.Lock
+    _reload_lock: threading.Lock
     _forced: dict[str, bool]
     _default_off: set[str]
     settings: ProviderSettingsStore

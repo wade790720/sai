@@ -123,6 +123,7 @@ class RouterStatus(RouterState):
         *,
         chain: bool = False,
         task_type: str | None = None,
+        exclude: frozenset[str] = frozenset(),
     ) -> dict[str, Any] | None:
         """The engine that is actually answering now (Owner 2026-10-28: 哪個模型有啟動送哪個).
 
@@ -136,6 +137,8 @@ class RouterStatus(RouterState):
         of its GENERAL chain is, and the result names that model and the chain. The first
         provider in the order that is not depleted wins; a past success never outranks the
         order (SAI-583, ADR-132). A depleted one answers only when no other can.
+        Providers in `exclude` are skipped: a walk across providers never returns to one it
+        already tried, whatever that provider's health says by then.
         """
         from urllib.parse import urlsplit
 
@@ -164,7 +167,7 @@ class RouterStatus(RouterState):
         depleted_fallback: dict[str, Any] | None = None
         for name in order:
             p = self.providers.get(name)
-            if name == "mock" or p is None:
+            if name == "mock" or p is None or name in exclude:
                 continue
             if hasattr(p, "configured") and not p.configured():
                 continue

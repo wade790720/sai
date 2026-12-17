@@ -551,3 +551,70 @@ def test_y_model_transcript_is_made_once_per_video(tmp_path: Path, monkeypatch) 
     assert again.status == READ and calls == ["mU_pKPr6SPI"]
     entry = catalog_entries([again])[0]
     assert entry["source_label"] == "模型轉錄"
+
+
+def _overfull_log(log: Path, rows: int) -> None:
+    log.parent.mkdir(parents=True, exist_ok=True)
+    good = [json.dumps({"url": f"https://example.com/{n}", "status": "READ"}) for n in range(rows)]
+    torn = b'{"url": "https://example.com/torn", "title": "\xe5\xa5'
+    log.write_bytes("\n".join(good[:3]).encode() + b"\n" + torn + b"\n" + "\n".join(good[3:]).encode() + b"\n")
+
+
+def test_an_overfull_log_with_a_torn_line_is_trimmed_and_reading_goes_on(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("sai.runtime.read_now.LOG_MAX_BYTES", 200)
+    monkeypatch.setattr("sai.runtime.read_now.LOG_KEEP_ROWS", 4)
+    root = tmp_path / "readnow"
+    _overfull_log(root / "sources.jsonl", 10)
+    fetcher: Any = FakeFetcher()
+    svc = ReadNowService(fetcher=fetcher, store=ReadNowStore(persist=True, root=root))
+    for n in range(2):
+        source = svc.read(f"https://example.com/new{n}")
+        assert source.status == READ and source.warnings == []
+    rows = [json.loads(line) for line in (root / "sources.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [row["url"] for row in rows][-2:] == ["https://example.com/new0", "https://example.com/new1"]
+    assert len(rows) <= 4 and list(root.glob("*.tmp")) == []
+
+
+def test_a_trim_that_fails_keeps_the_whole_log_and_the_read(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("sai.runtime.read_now.LOG_MAX_BYTES", 200)
+    root = tmp_path / "readnow"
+    log = root / "sources.jsonl"
+    _overfull_log(log, 10)
+    fetcher: Any = FakeFetcher()
+    svc = ReadNowService(fetcher=fetcher, store=ReadNowStore(persist=True, root=root))
+
+    def refused(*_args: Any) -> None:
+        raise PermissionError(13, "in use")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("sai.runtime.read_now.os.replace", refused)
+        source = svc.read("https://example.com/new")
+    assert source.status == READ and source.warnings == ["provenance could not be written to disk"]
+    assert log.read_bytes().count(b"\n") == 12 and b"example.com/new" in log.read_bytes()
+    assert list(root.glob("*.tmp")) == []
+
+
+def test_a_title_with_a_lone_surrogate_is_recorded_and_reading_goes_on(tmp_path: Path) -> None:
+    fetcher: Any = FakeFetcher(PAGE.replace('Big Mario Marketing">', 'Big \ud800 Mario">'))
+    svc = ReadNowService(fetcher=fetcher, store=ReadNowStore(persist=True, root=tmp_path))
+    source = svc.read("https://example.com/odd")
+    assert source.status == READ and source.warnings == []
+    row = json.loads((tmp_path / "sources.jsonl").read_text(encoding="utf-8"))
+    assert row["title"].startswith("Big \ufffd") and row["title"].endswith(" Mario")
+
+
+def test_an_overfull_log_holding_a_lone_surrogate_is_trimmed_and_reading_goes_on(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("sai.runtime.read_now.LOG_MAX_BYTES", 200)
+    monkeypatch.setattr("sai.runtime.read_now.LOG_KEEP_ROWS", 4)
+    log = tmp_path / "sources.jsonl"
+    log.write_text(
+        "".join(f'{{"url": "https://example.com/{n}", "title": "x\\ud800y"}}\n' for n in range(6)), encoding="utf-8"
+    )
+    fetcher: Any = FakeFetcher()
+    svc = ReadNowService(fetcher=fetcher, store=ReadNowStore(persist=True, root=tmp_path))
+    for n in range(2):
+        source = svc.read(f"https://example.com/new{n}")
+        assert source.status == READ and source.warnings == []
+    rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) <= 4 and rows[-1]["url"] == "https://example.com/new1"
+    assert rows[0]["title"].startswith("x\ufffd") and list(tmp_path.glob("*.tmp")) == []

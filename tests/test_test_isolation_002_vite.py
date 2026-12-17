@@ -2,15 +2,17 @@
 
 Not in the quick subset: each case starts a real vite (up to 60 s), and local
 runs failed a different set each time (WinError 10054 resets from a local
-filtering proxy on loopback). In a git worktree vite's dependency cache also
-goes through the ui/node_modules junction into the main checkout and is shared
-with other sessions running at the same time. The full suite (CI) runs it. The python layer stays in test_test_isolation_002.py.
+filtering proxy on loopback). Each vite gets its own cacheDir through
+vite.fixtures.config.mts, so a worktree run never writes into the main checkout
+through the ui/node_modules junction. The full suite (CI) runs it. The python layer stays in test_test_isolation_002.py.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
+import signal
 import subprocess
 import time
 import urllib.error
@@ -19,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_test_isolation_002 import REPO, UI, _env, _free_port, _get, _listening
+from tests.test_test_isolation_002 import REPO, UI, _env, _free_port, _listening
 
 VITE = UI / "node_modules" / "vite" / "bin" / "vite.js"
 
@@ -39,18 +41,44 @@ def _children(pid: int) -> list[str]:
 needs_vite = pytest.mark.skipif(shutil.which("node") is None or not VITE.is_file(), reason="node/vite not installed")
 
 
+def _ask(url: str, method: str = "GET", headers: dict[str, str] | None = None) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, method=method, headers=headers or {}, data=b"" if method == "POST" else None)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
 class Vite:
-    def __init__(self, **env: str) -> None:
+    def __init__(self, log: Path, **env: str) -> None:
         self.port = _free_port()
-        self.proc = subprocess.Popen(
-            ["node", str(VITE), "--host", "127.0.0.1", "--port", str(self.port), "--strictPort"], cwd=UI, env=_env(**env),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
-        )
+        self.log = log
+        with log.open("wb") as out:
+            self.proc = subprocess.Popen(
+                [
+                    "node",
+                    str(VITE),
+                    "--config",
+                    "vite.fixtures.config.mts",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(self.port),
+                    "--strictPort",
+                ],
+                cwd=UI,
+                env=_env(SAI_VITE_CACHE_DIR=str(log.parent / "vite-cache"), **env),
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.PIPE,
+                creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+                start_new_session=os.name != "nt",
+            )
         deadline = time.time() + 60
         while time.time() < deadline:
             try:
-                self.status = _get(self.url("/__sai/status"))[1]
+                urllib.request.urlopen(self.url("/"), timeout=2).read()
                 return
             except OSError:
                 if self.proc.poll() is not None:
@@ -61,6 +89,9 @@ class Vite:
 
     def url(self, path: str) -> str:
         return f"http://127.0.0.1:{self.port}{path}"
+
+    def output(self) -> str:
+        return self.log.read_text(encoding="utf-8", errors="replace")
 
     def close(self) -> None:
         # The whole tree this test started: `node` on PATH can be a launcher
@@ -95,14 +126,10 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
     env = {k: subs.get(v, v) for k, v in env.items()}
     if "SAI_ROOT" not in env:
         env["SAI_ROOT"] = ""
-    vite = Vite(**env)
+    vite = Vite(tmp_path / "vite.log", **env)
     try:
-        assert vite.status["autostart"] == "off"
-        assert reason in vite.status["reason"]
-        for ep in ("/__sai/ensure", "/__sai/restart"):
-            code, body = _get(vite.url(ep), timeout=10)
-            assert code == 409 and body["ok"] is False and reason in body["runtime"]["detail"]
         time.sleep(1.0)
+        assert "[sai-auto-start] off:" in vite.output() and reason in vite.output(), vite.output()
         assert _children(vite.proc.pid) == []
         assert not _listening(port)
     finally:
@@ -111,13 +138,42 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
 
 @needs_vite
 @pytest.mark.serial
-def test_data_volume_route_is_off_without_the_fixtures_launch(tmp_path: Path) -> None:
+def test_sai_routes_answer_only_this_dev_server(tmp_path: Path) -> None:
+    """SAI-619 M9: any web page can send a GET or a form POST to localhost."""
     root, port = tmp_path / "iso", _free_port()
-    vite = Vite(SAI_AUTOSTART="isolated", SAI_ROOT=str(root), SAI_RUNTIME_PORT=str(port),
-                VITE_SAI_API=f"http://127.0.0.1:{port}")
+    vite = Vite(
+        tmp_path / "vite.log",
+        SAI_AUTOSTART="isolated",
+        SAI_ROOT=str(root),
+        SAI_RUNTIME_PORT=str(port),
+        VITE_SAI_API=f"http://127.0.0.1:{port}",
+    )
     try:
-        code, body = _get(vite.url("/__sai/volume"), timeout=10)
-        assert code == 409 and body["disabled"] is True, body
+        own = f"http://127.0.0.1:{vite.port}"
+        for path in ("/__sai/restart", "/__sai/ensure", "/__sai/status"):
+            assert _ask(vite.url(path), headers={"Sec-Fetch-Site": "same-origin"})[0] == 404, path
+        refused = [
+            ("GET", {}),
+            ("GET", {"Origin": "https://evil.example"}),
+            ("GET", {"Sec-Fetch-Site": "cross-site"}),
+            ("GET", {"Origin": f"http://127.0.0.1:{vite.port + 1}"}),
+            ("POST", {}),
+            ("POST", {"Sec-Fetch-Site": "same-origin"}),
+            ("POST", {"Origin": "null"}),
+            ("POST", {"Origin": "https://evil.example"}),
+            ("PUT", {"Origin": own}),
+        ]
+        for method, headers in refused:
+            assert _ask(vite.url("/__sai/volume/3y"), method, headers)[0] == 403, (method, headers)
+        # Allowed through to the route, which is off without the fixtures launch.
+        for method, headers in [
+            ("GET", {"Sec-Fetch-Site": "same-origin"}),
+            ("GET", {"Origin": own}),
+            ("POST", {"Origin": own}),
+            ("POST", {"Origin": f"http://localhost:{vite.port}"}),
+        ]:
+            code, body = _ask(vite.url("/__sai/volume"), method, headers)
+            assert code == 409 and json.loads(body)["disabled"] is True, (method, headers, body)
     finally:
         vite.close()
 
@@ -126,10 +182,14 @@ def test_data_volume_route_is_off_without_the_fixtures_launch(tmp_path: Path) ->
 @pytest.mark.serial
 def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None:
     root, port = tmp_path / "iso", _free_port()
-    vite = Vite(SAI_AUTOSTART="isolated", SAI_ROOT=str(root), SAI_RUNTIME_PORT=str(port),
-                VITE_SAI_API=f"http://127.0.0.1:{port}")
+    vite = Vite(
+        tmp_path / "vite.log",
+        SAI_AUTOSTART="isolated",
+        SAI_ROOT=str(root),
+        SAI_RUNTIME_PORT=str(port),
+        VITE_SAI_API=f"http://127.0.0.1:{port}",
+    )
     try:
-        assert vite.status["autostart"] == "isolated"
         deadline = time.time() + 60
         while not _listening(port) and time.time() < deadline:
             time.sleep(0.3)
@@ -139,29 +199,16 @@ def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None
             assert len(kids) == 1 and "sai.runtime.server" in kids[0] and f"--port {port}" in kids[0]
             assert not any("--loop" in k for k in kids)
         assert (root / "data").is_dir()
-        assert _get(f"http://127.0.0.1:{port}/v1/status", timeout=10)[0] == 200
-        # RUNTIME-SHUTDOWN-DEV-ONLY-001: Vite's /__sai/restart holds the token and can restart.
-        before = _children(vite.proc.pid)
-        code, body = _get(vite.url("/__sai/restart"), timeout=90)
-        assert code == 200, body
-        deadline = time.time() + 60
-        while time.time() < deadline:
-            try:
-                if _get(f"http://127.0.0.1:{port}/v1/status", timeout=5)[0] == 200:
-                    break
-            except OSError:
+        assert _ask(f"http://127.0.0.1:{port}/v1/status")[0] == 200
+        if os.name != "nt":
+            # SAI-619 M11: Ctrl+C in a terminal sends SIGINT to the whole foreground group.
+            os.killpg(vite.proc.pid, signal.SIGINT)
+            vite.proc.wait(timeout=30)
+            deadline = time.time() + 20
+            while (_listening(port) or _listening(vite.port)) and time.time() < deadline:
                 time.sleep(0.3)
-        else:
-            raise AssertionError(f"runtime did not come back after /__sai/restart: {body!r} kids_before={before!r}")
-        assert body.get("ok") is True, body
+            assert not _listening(vite.port), "vite kept its port after Ctrl+C"
     finally:
-        # Direct shutdown without the Vite-held token is 404 (RUNTIME-SHUTDOWN-DEV-ONLY-001).
-        req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/runtime/shutdown", data=b"{}", method="POST",
-                                     headers={"Content-Type": "application/json", "Origin": "http://localhost:5173"})
-        try:
-            urllib.request.urlopen(req, timeout=10).read()
-        except (OSError, urllib.error.HTTPError):
-            pass
         vite.close()
     deadline = time.time() + 20
     while _listening(port) and time.time() < deadline:

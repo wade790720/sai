@@ -89,9 +89,11 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             if provider is None or name == "mock":
                 h._json(404, {"ok": False, "error": "unknown_provider"})
                 return
-            view = _MODEL_CATALOG.view(
-                name, provider, _config_models(name), refresh=(qs.get("refresh") or ["0"])[0] == "1"
-            )
+            refresh = (qs.get("refresh") or ["0"])[0] == "1"
+            if refresh and not h._ui_request_allowed():
+                h._json(403, {"ok": False, "error": "forbidden_origin"})
+                return
+            view = _MODEL_CATALOG.view(name, provider, _config_models(name), refresh=refresh)
             h._json(200, {"ok": True, **view})
             return
 
@@ -247,9 +249,8 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             except ValueError as exc:
                 h._json(400, {"ok": False, "error": str(exc)})
                 return
-            h.srv.reset_core()
-            refreshed = h.srv.get_core().safe_status()
-            h._json(200, {**result, "runtime_reloaded": True, "prefer_mock": refreshed.get("prefer_mock")})
+            core.router.reload_keys()
+            h._json(200, {**result, "runtime_reloaded": True, "prefer_mock": core.prefer_mock})
             return
 
     h._json(404, {"ok": False, "error": "not_found"})

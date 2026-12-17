@@ -424,11 +424,11 @@ class ArchiveExport:
         path = self.ledger_path
         if not path.is_file():
             return _fresh()
-        text = ""
+        # A failed read propagates: a ledger locked for a moment is not damage and must not be saved back empty.
+        text = path.read_bytes().decode("utf-8", errors="replace")
         try:
-            text = path.read_bytes().decode("utf-8", errors="replace")
             raw = json.loads(text)
-        except (OSError, ValueError):
+        except ValueError:
             log.warning("archive ledger unreadable: %s", path)
             return _damaged(path, text)
         if not isinstance(raw, dict) or raw.get("v") != VERSION:

@@ -3,10 +3,9 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
-import type { ServerResponse } from 'node:http'
-import net from 'node:net'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import net, { type AddressInfo } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { docsWatchPlugin } from './src/features/dev-docs/docsWatch.ts'
@@ -14,6 +13,7 @@ import { docsWatchPlugin } from './src/features/dev-docs/docsWatch.ts'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..')
 const REAL_PORT = 8787
+const LOOPBACK = ['localhost', '127.0.0.1', '[::1]']
 
 function portInUse(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -73,6 +73,22 @@ function apiProxy(env: NodeJS.ProcessEnv, api: string | undefined, policy: Autos
   return { [prefix]: { target: `http://127.0.0.1:${port}`, changeOrigin: true, rewrite: (p: string) => p.slice(prefix.length) } }
 }
 
+/** SAI-619 M9: any web page can send a GET or a form POST to localhost, so only this dev server's own pages get through. */
+function fromThisServer(req: IncomingMessage, port: number): boolean {
+  if (req.method !== 'GET' && req.method !== 'POST') return false
+  const origin = req.headers.origin
+  if (origin) {
+    try {
+      const u = new URL(origin)
+      return u.protocol === 'http:' && LOOPBACK.includes(u.hostname) && Number(u.port) === port
+    } catch {
+      return false
+    }
+  }
+  // A same-origin GET carries no Origin header; Sec-Fetch-Site is set by the browser and a page cannot forge it.
+  return req.method === 'GET' && req.headers['sec-fetch-site'] === 'same-origin'
+}
+
 const DATA_VOLUMES = [['empty', '空'], ['1m', '1 個月'], ['3m', '3 個月'], ['3y', '3 年'], ['10y', '10 年']]
 
 type Autostart =
@@ -94,7 +110,7 @@ function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autos
   } else if (api?.trim()) {
     try {
       const u = new URL(api.trim())
-      apiLocal = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+      apiLocal = LOOPBACK.includes(u.hostname)
       apiPort = Number(u.port || (u.protocol === 'https:' ? 443 : 80))
     } catch {
       apiPort = -1
@@ -139,7 +155,6 @@ function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autos
 function saiAutoStartPlugin(policy: Autostart): Plugin {
   let runtime: ChildProcess | null = null
   let runtimeStarting = false
-  let shutdownToken: string | null = null
   const port = policy.port
   const volumesOn = policy.mode === 'isolated' && process.env.SAI_DATA_VOLUMES === '1'
   let activeRoot = policy.mode === 'off' ? '' : policy.root
@@ -155,14 +170,9 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
     if (runtimeStarting) return { ok: true, detail: 'starting' }
     runtimeStarting = true
     try {
-      // One retry: after /__sai/restart the port can still be half-closed on Windows.
+      // One retry: after a volume switch the port can still be half-closed on Windows.
       for (let attempt = 0; attempt < 2; attempt++) {
-        const token = randomBytes(32).toString('hex')
-        const env: NodeJS.ProcessEnv = {
-          ...process.env,
-          SAI_ROOT: activeRoot,
-          SAI_SHUTDOWN_TOKEN: token,
-        }
+        const env: NodeJS.ProcessEnv = { ...process.env, SAI_ROOT: activeRoot }
         if (policy.mode === 'isolated') {
           env.SAI_REQUIRE_ISOLATED_ROOT = '1'
           env.SAI_REAL_ROOT = REPO_ROOT
@@ -174,12 +184,8 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
           windowsHide: true,
         })
         runtime = child
-        shutdownToken = token
         const forget = () => {
-          if (runtime === child) {
-            runtime = null
-            shutdownToken = null
-          }
+          if (runtime === child) runtime = null
         }
         child.on('exit', forget)
         child.on('error', forget)
@@ -192,17 +198,13 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
           return { ok: true, detail: 'spawned' }
         }
         if (!child.killed) child.kill()
-        if (runtime === child) {
-          runtime = null
-          shutdownToken = null
-        }
+        if (runtime === child) runtime = null
         await new Promise((r) => setTimeout(r, 400))
       }
       runtimeStarting = false
       return { ok: false, detail: 'spawned' }
     } catch (err) {
       runtimeStarting = false
-      shutdownToken = null
       return { ok: false, detail: err instanceof Error ? err.message : 'spawn failed' }
     }
   }
@@ -249,83 +251,38 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/__sai/')) return next()
 
-        if (req.url.startsWith('/__sai/volume')) {
-          if (!volumesOn) return refuse(res, 'data volumes are off')
-          const id = req.url.split('/')[3]
-          res.setHeader('Content-Type', 'application/json')
-          if (req.method !== 'POST') {
-            res.end(JSON.stringify({ volumes: DATA_VOLUMES, current: path.basename(activeRoot) }))
-            return
-          }
-          if (switching || !DATA_VOLUMES.some(([v]) => v === id)) return refuse(res, switching ? 'already switching' : 'unknown volume')
-          switching = true
-          void switchVolume(id).then((runtimeResult) => {
-            switching = false
-            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
-          })
+        if (!req.url.startsWith('/__sai/volume')) {
+          res.statusCode = 404
+          return res.end()
+        }
+        if (!fromThisServer(req, (server.httpServer?.address() as AddressInfo | null)?.port ?? 0)) {
+          res.statusCode = 403
+          return res.end()
+        }
+        if (!volumesOn) return refuse(res, 'data volumes are off')
+        const id = req.url.split('/')[3]
+        res.setHeader('Content-Type', 'application/json')
+        if (req.method === 'GET') {
+          res.end(JSON.stringify({ volumes: DATA_VOLUMES, current: path.basename(activeRoot) }))
           return
         }
-
-        if (req.url.startsWith('/__sai/ensure')) {
-          if (policy.mode === 'off') return refuse(res, policy.reason)
-          void (async () => {
-            const runtimeResult = await ensureRuntime()
-            res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
-          })()
-          return
-        }
-
-        if (req.url.startsWith('/__sai/restart')) {
-          if (policy.mode === 'off') return refuse(res, policy.reason)
-          void (async () => {
-            try {
-              const headers: Record<string, string> = {
-                'Content-Type': 'application/json',
-                Origin: 'http://localhost:5173',
-              }
-              if (shutdownToken) headers['X-Sai-Shutdown-Token'] = shutdownToken
-              await fetch(`http://127.0.0.1:${port}/v1/runtime/shutdown`, {
-                method: 'POST',
-                headers,
-                body: '{}',
-              })
-            } catch {
-              // already down
-            }
-            for (let i = 0; i < 25 && (await portInUse(port)); i++) {
-              await new Promise((r) => setTimeout(r, 200))
-            }
-            const runtimeResult = await ensureRuntime()
-            res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
-          })()
-          return
-        }
-
-        if (req.url.startsWith('/__sai/status')) {
-          void (async () => {
-            res.setHeader('Content-Type', 'application/json')
-            res.end(
-              JSON.stringify({
-                runtimeUp: await portInUse(port),
-                port,
-                autostart: policy.mode,
-                reason: policy.mode === 'off' ? policy.reason : null,
-              }),
-            )
-          })()
-          return
-        }
-
-        next()
+        if (switching || !DATA_VOLUMES.some(([v]) => v === id)) return refuse(res, switching ? 'already switching' : 'unknown volume')
+        switching = true
+        void switchVolume(id).then((runtimeResult) => {
+          switching = false
+          res.end(JSON.stringify({ ok: runtimeResult.ok, runtime: runtimeResult, port }))
+        })
       })
 
-      const exit = () => stopSai()
-      process.once('exit', exit)
-      process.once('SIGINT', exit)
-      process.once('SIGTERM', exit)
-      server.httpServer?.once('close', exit)
+      process.once('exit', stopSai)
+      server.httpServer?.once('close', stopSai)
+      // A signal listener replaces Node's default exit, so it must exit itself or vite keeps :5173 (SAI-619 M11).
+      const quit = () => {
+        stopSai()
+        process.exit(130)
+      }
+      process.once('SIGINT', quit)
+      process.once('SIGTERM', quit)
     },
   }
 }

@@ -13,6 +13,7 @@ from pathlib import Path
 from sai.models.schema import ModelResponse
 from sai.runtime.read_now import ReadSource
 from sai.runtime.schema import SaiRequest
+from tests.isolation import drop_server_core
 from tests.test_audit_corr_001 import _build_core, _dirs
 
 
@@ -118,7 +119,7 @@ def test_concurrent_get_core_starts_one_worker() -> None:
     """Finding 11: two requests rebuilding the core must not leave a second worker running."""
     import sai.runtime.server as srv
 
-    srv.reset_core()
+    drop_server_core()
     entered, release, second_started, second_built = (threading.Event() for _ in range(4))
     builds = {"n": 0}
     tally = threading.Lock()
@@ -176,7 +177,7 @@ def test_concurrent_get_core_starts_one_worker() -> None:
             if core not in seen:
                 seen.append(core)
                 core.cognition_worker.stop()
-        srv.reset_core()
+        drop_server_core()
         for thread in workers:
             if thread.is_alive():
                 thread.join(2)

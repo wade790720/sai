@@ -368,7 +368,7 @@ def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path):
 
 
 def _get(url: str) -> tuple[int, dict]:
-    req = urllib.request.Request(url, method="GET")
+    req = urllib.request.Request(url, method="GET", headers={"Origin": "http://127.0.0.1:5173"})
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.status, json.loads(resp.read())

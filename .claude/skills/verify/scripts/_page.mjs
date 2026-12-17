@@ -64,6 +64,6 @@ export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = 
   const meta = (extra) => fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({
     feature, run: run.id, scenario: run.scenario, ui_port: run.ports.ui, api_port: run.ports.api, sai_root: run.root, at: new Date().toISOString(), ...extra,
   }, null, 2))
-  const api = (p) => getJson(`http://127.0.0.1:${run.ports.api}${p}`)
+  const api = (p) => getJson(`http://127.0.0.1:${run.ports.api}${p}`, { Origin: `http://127.0.0.1:${run.ports.ui}` })
   return { run, page, context, side, crumbs, goto, proof, meta, api, out }
 }

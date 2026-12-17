@@ -35,9 +35,9 @@ export function pidAlive(pid) {
   }
 }
 
-export async function getJson(url) {
+export async function getJson(url, headers = {}) {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) })
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(5000) })
     return { status: res.status, body: await res.json().catch(() => null) }
   } catch (err) {
     return { status: 0, body: null, error: String(err) }

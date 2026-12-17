@@ -43,6 +43,11 @@ PathLike = Union[str, Path]
 # bundle file only cites its own sources; in memory they rejoin source_refs.
 _MERGED_SOURCE_REFS = "merged_source_refs"
 
+# An activation, an archive, a reload and a merge each read bundle files and then replace
+# them or the maps in memory. One running between another's read and its write puts a stale
+# bundle back. Reentrant, because a merge reloads while it holds the lock.
+_BUNDLE_LOCK = threading.RLock()
+
 
 class WorkspaceKnowledgeError(ValueError):
     """Raised when a promotion or workspace knowledge operation cannot complete."""
@@ -80,6 +85,25 @@ def safe_scope_dir(root: Path, scope_id: str) -> Path:
 
 def _same_file(new: Path, live: Path) -> bool:
     return live.is_file() and live.read_bytes() == new.read_bytes()
+
+
+def _keep_live_merges(promoted: KnowledgeBundle, live_path: Path) -> KnowledgeBundle:
+    """A repeat activation carries over the live copy of every concept the merge log names,
+    so the staged text cannot undo a merge. The live copy holds more than the log row does
+    (the dropped concept's domains), which is why the log is not replayed here."""
+    rows, _stats = read_jsonl_safe(live_path.parent / "merges.jsonl")
+    named = {str(i) for row in rows if isinstance(row, dict) for i in [row.get("keep"), *(row.get("drop") or [])]}
+    if not live_path.is_file() or not named & {concept.id for concept in promoted.concepts}:
+        return promoted
+    try:
+        live = {concept.id: concept for concept in load_knowledge_bundle(live_path, validate=False).concepts}
+    except (OSError, KnowledgeLoadError) as exc:
+        raise WorkspaceKnowledgeError(
+            f"{live_path.name} holds merged concepts and could not be read, so activating it again "
+            f"would lose the merge: {exc}"
+        ) from exc
+    concepts = [live.get(c.id, c) if c.id in named else c for c in promoted.concepts]
+    return promoted.model_copy(update={"concepts": concepts})
 
 
 def promote_bundle(
@@ -139,88 +163,93 @@ def promote_bundle(
     scope_dir = safe_scope_dir(ws_root, destination_scope.id)
     scope_dir.mkdir(parents=True, exist_ok=True)
 
-    bundle_out = scope_dir / f"{promoted.id}.yaml"
-    segments_out = _segments_path_for(bundle_out)
-    segments_in = stage_dir / "segments.jsonl"
+    with _BUNDLE_LOCK:
+        bundle_out = scope_dir / f"{promoted.id}.yaml"
+        promoted = _keep_live_merges(promoted, bundle_out)
+        segments_out = _segments_path_for(bundle_out)
+        segments_in = stage_dir / "segments.jsonl"
 
-    # AUDIT-CORR-001 F15: writing the YAML before the segments let a failed
-    # segment write leave an active Source with zero segments. Both files are
-    # staged beside the destination and published by rename.
-    tmp_bundle = bundle_out.with_suffix(bundle_out.suffix + ".tmp")
-    tmp_segments = segments_out.with_suffix(segments_out.suffix + ".tmp")
-    backup_bundle = bundle_out.with_suffix(bundle_out.suffix + ".bak")
-    backup_segments = segments_out.with_suffix(segments_out.suffix + ".bak")
-    has_segments = segments_in.is_file()
+        # AUDIT-CORR-001 F15: writing the YAML before the segments let a failed
+        # segment write leave an active Source with zero segments. Both files are
+        # staged beside the destination and published by rename.
+        tmp_bundle = bundle_out.with_suffix(bundle_out.suffix + ".tmp")
+        tmp_segments = segments_out.with_suffix(segments_out.suffix + ".tmp")
+        backup_bundle = bundle_out.with_suffix(bundle_out.suffix + ".bak")
+        backup_segments = segments_out.with_suffix(segments_out.suffix + ".bak")
+        has_segments = segments_in.is_file()
 
-    def _discard(*paths: Path) -> None:
-        for path in paths:
-            try:
-                path.unlink(missing_ok=True)
-            except OSError:
-                pass
+        def _discard(*paths: Path) -> None:
+            for path in paths:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
-    try:
-        tmp_bundle.write_text(
-            yaml.safe_dump(dump_knowledge_bundle(promoted), sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        if has_segments:
-            tmp_segments.write_text(segments_in.read_text(encoding="utf-8"), encoding="utf-8")
-    except Exception:
-        _discard(tmp_bundle, tmp_segments)
-        raise
-
-    # Windows refuses to rename a file another thread reads, so a repeat that changes nothing must not swap the live pair.
-    if _same_file(tmp_bundle, bundle_out) and (not has_segments or _same_file(tmp_segments, segments_out)):
-        _discard(tmp_bundle, tmp_segments)
-        return promoted
-
-    # AUDIT-CORR-001-D F15: two files cannot be renamed in one syscall. On a
-    # repeat activation, a failure between two replace() calls left the old
-    # bundle with the new segments live. The previous generation moves aside
-    # first and comes back on any failure, so the live pair is all new or all
-    # old. A hard crash between the restore renames leaves the .bak files to
-    # recover by hand.
-    had_bundle = bundle_out.exists()
-    had_segments = segments_out.exists()
-    try:
-        if had_bundle:
-            bundle_out.replace(backup_bundle)
-        if had_segments:
-            segments_out.replace(backup_segments)
-        if has_segments:
-            tmp_segments.replace(segments_out)
-        tmp_bundle.replace(bundle_out)
-    except Exception:
-        unrestored: list[str] = []
-
-        def _restore(live: Path, backup: Path, existed: bool) -> None:
-            try:
-                if existed:
-                    backup.replace(live)
-                else:
-                    live.unlink(missing_ok=True)
-            except OSError:
-                unrestored.append(live.name)
-
-        _restore(bundle_out, backup_bundle, had_bundle)
-        _restore(segments_out, backup_segments, had_segments)
-        _discard(tmp_bundle, tmp_segments)
-        if unrestored:
-            raise WorkspaceKnowledgeError(
-                "activation failed AND the previous version could not be restored: "
-                + ", ".join(sorted(unrestored))
-                + " — the .bak files beside them hold the previous generation"
+        try:
+            tmp_bundle.write_text(
+                yaml.safe_dump(dump_knowledge_bundle(promoted), sort_keys=False, allow_unicode=True),
+                encoding="utf-8",
             )
-        raise
+            if has_segments:
+                tmp_segments.write_text(segments_in.read_text(encoding="utf-8"), encoding="utf-8")
+        except Exception:
+            _discard(tmp_bundle, tmp_segments)
+            raise
 
-    _discard(backup_bundle, backup_segments)
-    record_change(
-        SOURCE_ACTIVATED, subject_kind="bundle", subject_id=promoted.id,
-        summary=f"Activated {len(promoted.sources)} source(s)",
-        refs=[f"run:{stage_dir.name}", *(s.id for s in promoted.sources)], tenant_id=destination_scope.id,
-    )
-    return promoted
+        # Windows refuses to rename a file another thread reads, so a repeat that changes nothing must not swap the live pair.
+        if _same_file(tmp_bundle, bundle_out) and (not has_segments or _same_file(tmp_segments, segments_out)):
+            _discard(tmp_bundle, tmp_segments)
+            return promoted
+
+        # AUDIT-CORR-001-D F15: two files cannot be renamed in one syscall. On a
+        # repeat activation, a failure between two replace() calls left the old
+        # bundle with the new segments live. The previous generation moves aside
+        # first and comes back on any failure, so the live pair is all new or all
+        # old. A hard crash between the restore renames leaves the .bak files to
+        # recover by hand.
+        had_bundle = bundle_out.exists()
+        had_segments = segments_out.exists()
+        try:
+            if had_bundle:
+                bundle_out.replace(backup_bundle)
+            if had_segments:
+                segments_out.replace(backup_segments)
+            if has_segments:
+                tmp_segments.replace(segments_out)
+            tmp_bundle.replace(bundle_out)
+        except Exception:
+            unrestored: list[str] = []
+
+            def _restore(live: Path, backup: Path, existed: bool) -> None:
+                try:
+                    if existed:
+                        backup.replace(live)
+                    else:
+                        live.unlink(missing_ok=True)
+                except OSError:
+                    unrestored.append(live.name)
+
+            _restore(bundle_out, backup_bundle, had_bundle)
+            _restore(segments_out, backup_segments, had_segments)
+            _discard(tmp_bundle, tmp_segments)
+            if unrestored:
+                raise WorkspaceKnowledgeError(
+                    "activation failed AND the previous version could not be restored: "
+                    + ", ".join(sorted(unrestored))
+                    + " — the .bak files beside them hold the previous generation"
+                )
+            raise
+
+        _discard(backup_bundle, backup_segments)
+        record_change(
+            SOURCE_ACTIVATED,
+            subject_kind="bundle",
+            subject_id=promoted.id,
+            summary=f"Activated {len(promoted.sources)} source(s)",
+            refs=[f"run:{stage_dir.name}", *(s.id for s in promoted.sources)],
+            tenant_id=destination_scope.id,
+        )
+        return promoted
 
 
 def archive_promoted_bundle(
@@ -248,14 +277,15 @@ def archive_promoted_bundle(
             parked.unlink()
         live.replace(parked)
 
-    if not bundle_out.is_file():
-        return bundle_out.with_name(bundle_out.name + ".archived").is_file()
-    try:
-        _park(bundle_out)
-        _park(segments_out)
-    except OSError as exc:
-        raise WorkspaceKnowledgeError(f"could not archive promoted bundle {run_id}: {exc}") from exc
-    return True
+    with _BUNDLE_LOCK:
+        if not bundle_out.is_file():
+            return bundle_out.with_name(bundle_out.name + ".archived").is_file()
+        try:
+            _park(bundle_out)
+            _park(segments_out)
+        except OSError as exc:
+            raise WorkspaceKnowledgeError(f"could not archive promoted bundle {run_id}: {exc}") from exc
+        return True
 
 
 class WorkspaceKnowledgeStore:
@@ -285,7 +315,8 @@ class WorkspaceKnowledgeStore:
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
         self._unreadable_files = 0
         if self._persist:
-            self._load_existing()
+            with _BUNDLE_LOCK:
+                self._load_existing()
 
     def _load_existing(self) -> None:
         bundles: dict[tuple[str, str], KnowledgeBundle] = {}
@@ -326,8 +357,6 @@ class WorkspaceKnowledgeStore:
                         )
                         skipped += 1
 
-        # Read after the bundles. A merge writes its bundles before its log row,
-        # so a merge that lands mid-load is still vouched for.
         merge_rows, redirect, merged_refs = self._read_merges()
         for scope_id, bundle_path, raw in read:
             try:
@@ -443,7 +472,8 @@ class WorkspaceKnowledgeStore:
         assigned."""
         if not self._persist:
             return
-        self._load_existing()
+        with _BUNDLE_LOCK:
+            self._load_existing()
 
     def stats(self) -> dict[str, int]:
         return {
@@ -499,7 +529,10 @@ class WorkspaceKnowledgeStore:
             raise WorkspaceKnowledgeError("keep and drop are required")
         if keep in drop:
             raise WorkspaceKnowledgeError("a concept cannot merge into itself")
-        with self._lock:
+        with _BUNDLE_LOCK:
+            # An activation or an archive is followed by its reload in a separate step, so memory
+            # can be older than disk here. Merging from memory would write the old bundle back.
+            self.reload()
             keep_id = self.resolve_id(scope_id, keep)
             located = self._locate(scope_id, keep_id)
             if located is None:
@@ -507,13 +540,6 @@ class WorkspaceKnowledgeStore:
             keep_bundle, keep_index, keep_concept = located
             if (keep_concept.metadata or {}).get("merged_into"):
                 raise WorkspaceKnowledgeError(f"concept not found: {keep}")
-
-            aliases = list(keep_concept.aliases)
-            refs = list(keep_concept.source_refs)
-            domains = list(keep_concept.domains)
-            citations = _concept_citations(keep_concept)
-            copied: list[str] = []
-            touched: dict[str, KnowledgeBundle] = {keep_bundle.id: keep_bundle}
 
             if len(set(drop)) != len(drop):
                 raise WorkspaceKnowledgeError("drop lists the same concept twice")
@@ -526,9 +552,22 @@ class WorkspaceKnowledgeStore:
                     raise WorkspaceKnowledgeError(f"concept not found: {drop_id}")
                 if found[2].id == keep_id:
                     raise WorkspaceKnowledgeError("a concept cannot merge into itself")
-                located_drops.append((drop_id, found))
+                located_drops.append(found)
 
-            for drop_id, (bundle, index, concept) in located_drops:
+            aliases = list(keep_concept.aliases)
+            refs = list(keep_concept.source_refs)
+            domains = list(keep_concept.domains)
+            citations = _concept_citations(keep_concept)
+            # The merge is built on copies. Memory changes only after the files and the log row are written.
+            before: dict[str, KnowledgeBundle] = {}
+            after: dict[str, KnowledgeBundle] = {}
+
+            def put(bundle: KnowledgeBundle, index: int, concept: Concept) -> None:
+                before[bundle.id] = bundle
+                copy = after.setdefault(bundle.id, bundle.model_copy(update={"concepts": list(bundle.concepts)}))
+                copy.concepts[index] = concept
+
+            for bundle, index, concept in located_drops:
                 citations += _concept_citations(concept)
                 refs = list(dict.fromkeys([*refs, *concept.source_refs]))
                 domains = list(dict.fromkeys([*domains, *concept.domains]))
@@ -537,41 +576,63 @@ class WorkspaceKnowledgeStore:
                         aliases.append(name)
                 meta = dict(concept.metadata or {})
                 meta["merged_into"] = keep_id
-                bundle.concepts[index] = concept.model_copy(update={"metadata": meta, "status": "MERGED"})
-                touched[bundle.id] = bundle
-                self._redirect[(scope_id, drop_id)] = keep_id
-                if placements is not None:
-                    copied.extend(_copy_concept_placements(placements, scope_id, keep_id, drop_id))
+                put(bundle, index, concept.model_copy(update={"metadata": meta, "status": "MERGED"}))
 
             keep_meta = dict(keep_concept.metadata or {})
             keep_meta["citation_count"] = citations
-            keep_bundle.concepts[keep_index] = keep_concept.model_copy(update={
-                "aliases": aliases,
-                "source_refs": refs,
-                "domains": domains,
-                "metadata": keep_meta,
-            })
-            for bundle in touched.values():
-                self._write_bundle(scope_id, bundle)
+            merged = {"aliases": aliases, "source_refs": refs, "domains": domains, "metadata": keep_meta}
+            put(keep_bundle, keep_index, keep_concept.model_copy(update=merged))
 
-            row = {
-                "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "scope_id": scope_id,
-                "keep": keep_id,
-                "drop": list(drop),
-                "aliases": aliases,
-                "source_refs": refs,
-                "citation_count": citations,
-                "placement_ids": copied,
-            }
-            self._merge_rows.append(row)
+            copied: list[str] = []
+            written: list[KnowledgeBundle] = []
+            try:
+                for bundle in after.values():
+                    written.append(before[bundle.id])
+                    self._write_bundle(scope_id, bundle)
+                # attach() finds a placement by concept and domain, so a retry after a failure
+                # below lands on the same placements and the row then names them.
+                if placements is not None:
+                    for drop_id in drop:
+                        copied.extend(_copy_concept_placements(placements, scope_id, keep_id, drop_id))
+                row = {
+                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "scope_id": scope_id,
+                    "keep": keep_id,
+                    "drop": list(drop),
+                    "aliases": aliases,
+                    "source_refs": refs,
+                    "citation_count": citations,
+                    "placement_ids": copied,
+                }
+                if self._persist:
+                    path = self._root / scope_id / "merges.jsonl"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+            except Exception:
+                for bundle in written:
+                    try:
+                        self._write_bundle(scope_id, bundle)
+                    except Exception:
+                        logging.getLogger(__name__).exception(
+                            "merge failed and bundle %s could not be put back; it may show a merge the log lacks",
+                            bundle.id,
+                        )
+                raise
+
+            with self._lock:
+                for bundle in after.values():
+                    self._bundles[(scope_id, bundle.id)] = bundle
+                for drop_id in drop:
+                    self._redirect[(scope_id, drop_id)] = keep_id
+                self._merge_rows.append(row)
             if self._persist:
-                path = self._root / scope_id / "merges.jsonl"
-                path.parent.mkdir(parents=True, exist_ok=True)
-                append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
                 record_change(
-                    CONCEPTS_MERGED, subject_kind="concept", subject_id=keep_id,
-                    summary=f"Merged {len(drop)} concept(s) into {keep_id}", refs=list(drop), tenant_id=scope_id,
+                    CONCEPTS_MERGED,
+                    subject_kind="concept",
+                    subject_id=keep_id,
+                    summary=f"Merged {len(drop)} concept(s) into {keep_id}",
+                    refs=list(drop),
+                    tenant_id=scope_id,
                 )
             return {
                 "keep": keep_id,

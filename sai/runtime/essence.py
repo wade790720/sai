@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.connectors.web.script_data import page_heading
-from sai.jsonl_store import append_jsonl_line
+from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
@@ -969,7 +969,7 @@ def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], 
     try:
         with _SAVE_LOCK:
             path.parent.mkdir(parents=True, exist_ok=True)
-            append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+            append_jsonl_line(path, json.dumps(json_safe(row), ensure_ascii=False))
     except OSError:
         return None
     return at
@@ -988,13 +988,9 @@ def saved(core: Any, query: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     latest = None
     with _SAVE_LOCK:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    for line in lines:
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(row, dict) and row.get("key") == key and isinstance(row.get("result"), dict):
+        rows, _stats = read_jsonl_safe(path)
+    for row in rows:
+        if row.get("key") == key and isinstance(row.get("result"), dict):
             if language and str(row.get("language") or "") != language:
                 continue
             latest = row

@@ -292,3 +292,31 @@ def test_the_summary_is_one_narrative_paragraph():
     assert result["summary"].startswith("這份來源談價格。 它說明為什麼會漲。")
     assert len(result["summary"]) == MAX_SUMMARY
     assert synthesize(_Router(json.dumps({"logic": logic, "stances": []})), sources)["summary"] == ""
+
+
+def _shelf(tmp_path: Path):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(library=SimpleNamespace(file=tmp_path / "shelves.jsonl"))
+
+
+def test_a_torn_last_line_does_not_hide_the_saved_essence(tmp_path: Path):
+    from sai.runtime.essence import _save, saved
+
+    core = _shelf(tmp_path)
+    assert _save(core, "topic:t", "zh-TW", {"summary": "完整的"})
+    with (tmp_path / "essence.jsonl").open("ab") as f:
+        f.write('{"key": "topic:t", "language": "zh-TW", "result": {"summary": "斷'.encode()[:-1])
+    got = saved(core, {"topic": "t", "language": "zh-TW"})
+    assert got is not None and got["summary"] == "完整的"
+
+
+def test_a_lone_surrogate_in_the_answer_is_still_saved(tmp_path: Path):
+    from sai.runtime.essence import _save, saved
+
+    core = _shelf(tmp_path)
+    assert _save(core, "topic:t", "zh-TW", {"summary": "前\ud800後", "logic": [{"text": "\udfff"}]})
+    got = saved(core, {"topic": "t", "language": "zh-TW"})
+    assert got is not None
+    summary, logic = got["summary"], got["logic"][0]["text"]
+    assert summary[0] == "前" and summary[-1] == "後" and set(summary[1:-1]) == set(logic) == {"\ufffd"}

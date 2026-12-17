@@ -27,6 +27,7 @@ be traced back to exactly what Sai saw.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -43,7 +44,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sai.connectors.web.extract import extract_page
 from sai.connectors.web.fetch import FetchError, SafeFetcher, check_url
-from sai.jsonl_store import append_jsonl_line
+from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.research import _QUOTED
 
@@ -344,10 +345,20 @@ class ReadNowStore:
             if source.status == READ and source.text and source.content_hash:
                 self._write_text(source)
             log = self.root / "sources.jsonl"
-            append_jsonl_line(log, json.dumps(row, ensure_ascii=False))
+            append_jsonl_line(log, json.dumps(json_safe(row), ensure_ascii=False))
             if log.stat().st_size > LOG_MAX_BYTES:
-                lines = log.read_text(encoding="utf-8").splitlines()[-LOG_KEEP_ROWS:]
-                log.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+                rows, _stats = read_jsonl_safe(log)
+                tmp = log.with_name(log.name + ".tmp")
+                try:
+                    tmp.write_text(
+                        "".join(json.dumps(json_safe(r), ensure_ascii=False) + "\n" for r in rows[-LOG_KEEP_ROWS:]),
+                        encoding="utf-8",
+                        newline="\n",
+                    )
+                    os.replace(tmp, log)
+                finally:
+                    with contextlib.suppress(OSError):
+                        tmp.unlink()
 
     def text_for(self, content_hash: Optional[str]) -> Optional[str]:
         """The text that was read, by content hash, or None if it has aged

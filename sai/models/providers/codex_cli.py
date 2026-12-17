@@ -22,6 +22,7 @@ from __future__ import annotations
 import enum
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -84,18 +85,30 @@ _DISABLED_FEATURES = (
 # appear; if one does, the answer is still returned but the call says so.
 _TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
 
-# Checked before the generic classifier: Codex words its own failures.
-_CODEX_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
-    (("usage limit", "usage_limit", "usagelimitexceeded", "subscription_sharing_usage_limit"), E.QUOTA_EXHAUSTED),
-    (("not logged in", "log in", "login", "sign in", "refresh token", "401", "unauthorized"), E.AUTH_FAILED),
-    (("rate limit", "429", "too many requests"), E.RATE_LIMITED),
+# Checked before the generic classifier: Codex words its own failures. Whole words only, and a
+# status code only after "status", "http", "code" or "error": a request id, a token count or a
+# file name such as login.py must not read as a refusal.
+_CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
+    (re.compile(r"usage[ _]?limit"), E.QUOTA_EXHAUSTED),
+    (
+        re.compile(
+            r"\bnot logged in\b|\blog in\b|\bsign in\b|\bcodex login\b|\brefresh token\b"
+            r"|\b(?:please |re-?)login\b|\blogin (?:required|expired|again)\b"
+            r"|\bunauthorized\b|\b(?:status|http|code|error)\W{0,3}401\b"
+        ),
+        E.AUTH_FAILED,
+    ),
+    (
+        re.compile(r"\brate[ _]limit|\btoo many requests\b|\b(?:status|http|code|error)\W{0,3}429\b"),
+        E.RATE_LIMITED,
+    ),
 )
 
 
 def _classify(message: str) -> E:
     text = message.lower()
-    for needles, code in _CODEX_RULES:
-        if any(n in text for n in needles):
+    for pattern, code in _CODEX_RULES:
+        if pattern.search(text):
             return code
     return classify(0, "", message)
 
