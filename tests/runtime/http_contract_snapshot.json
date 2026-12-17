@@ -1115,6 +1115,15 @@
   },
   {
    "body": {
+    "allowed": "bool",
+    "ok": "bool",
+    "v": "number"
+   },
+   "request": "GET /v1/settings/mcp-read",
+   "status": 200
+  },
+  {
+   "body": {
     "done": "bool",
     "empty": "bool",
     "needed": "bool",
@@ -1170,6 +1179,15 @@
     "workspace_allowed": "bool"
    },
    "request": "POST /v1/settings/research-search",
+   "status": 200
+  },
+  {
+   "body": {
+    "allowed": "bool",
+    "ok": "bool",
+    "v": "number"
+   },
+   "request": "POST /v1/settings/mcp-read",
    "status": 200
   },
   {

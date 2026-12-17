@@ -218,6 +218,8 @@
     "reflexNoKey": "這台電腦沒有 TypeSafe 金鑰。請在 .env.local 加入 TYPESAFE_API_KEY，再重新啟動 Sai。",
     "reflex_jev_domain_shadow": "讓 Jev 對照區域歸類",
     "reflex_jev_domain_shadowLead": "開啟後，Sai 會把每一筆新知識（標題和摘要，最多 1,200 字）和你的區域名稱送到 TypeSafe 的 Jev，讓它在旁邊判斷該放進哪些區域，只記錄比對結果。它不會移動你的知識。本機只存雜湊值，不存原文。",
+    "mcp": "讓外部工具讀取",
+    "mcpLead": "關閉時，Claude Code 和 Cursor 裡的 Sai 工具一律拒絕。預設關閉。只讀知識、來源和主張，不寫入。",
     "portrait": "「Sai 認識的你」",
     "portraitLead": "Sai 用你選的模型，讀你的個人脈絡、你說過的話和「你認識的你」，寫成一篇文章，每次對話都帶入精簡版。關閉後不再呼叫模型，對話也不帶入。",
     "searchKey": "Tavily 金鑰",

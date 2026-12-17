@@ -252,3 +252,14 @@ export async function runtimeRemoveProviderKeys(ids: 'tavily'[]): Promise<{ ok: 
 export const runtimeFirstRun = () => fetchJson<{ tenant_id: string; done: boolean; empty: boolean; needed: boolean }>('/v1/first-run')
 
 export const runtimeFirstRunDone = () => fetchJson<{ done: boolean }>('/v1/first-run', { method: 'POST', body: '{}' })
+
+export type McpReadConsent = { ok?: boolean; v: number; allowed: boolean }
+
+/** The one switch for a local MCP client. Off unless the person turned it on. */
+export const runtimeMcpRead = () => fetchJson<McpReadConsent>('/v1/settings/mcp-read')
+
+export const runtimeSetMcpRead = (allowed: boolean) =>
+  fetchJson<McpReadConsent>('/v1/settings/mcp-read', {
+    method: 'POST',
+    body: JSON.stringify({ allowed }),
+  })

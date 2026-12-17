@@ -218,6 +218,8 @@
     "reflexNoKey": "No TypeSafe key on this computer. Add TYPESAFE_API_KEY to .env.local, then restart Sai.",
     "reflex_jev_domain_shadow": "Let Jev check region placement",
     "reflex_jev_domain_shadowLead": "When on, Sai sends each new piece of knowledge (title and summary, up to 1,200 characters) and the names of your regions to TypeSafe's Jev. Jev says which regions it fits, on the side. Only the comparison is logged. It never moves your knowledge. Only a hash is kept on this computer, never the text.",
+    "mcp": "Let outside tools read",
+    "mcpLead": "When this is off, Sai's tools in Claude Code and Cursor refuse every call. Off by default. They read knowledge, sources and claims, and they write nothing.",
     "portrait": "\"As Sai knows you\"",
     "portraitLead": "Sai uses the model you chose to read your personal context, what you said and \"As you know yourself\", and writes an article. Every chat carries a short version. Off: no model call, and chats do not carry it.",
     "searchKey": "Tavily key",

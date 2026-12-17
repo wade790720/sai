@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtimeRemoveProviderKeys, runtimeSaveProviderKeys, runtimeSetPortraitEnabled, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
+import { runtimeAboutYou, runtimeMcpRead, runtimeReadNowSettings, runtimeReflexSettings, runtimeRemoveProviderKeys, runtimeSaveProviderKeys, runtimeSetMcpRead, runtimeSetPortraitEnabled, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
@@ -21,8 +21,9 @@ export function OutboundSwitches() {
   const [youtube, setYoutube] = useState<boolean | null>(null)
   const [reflex, setReflex] = useState<ReflexSettings | null>(null)
   const [portrait, setPortrait] = useState<boolean | null>(null)
-  const [unread, setUnread] = useState({ search: false, youtube: false, reflex: false, portrait: false })
-  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | 'reflex' | 'portrait' | null>(null)
+  const [mcp, setMcp] = useState<boolean | null>(null)
+  const [unread, setUnread] = useState({ search: false, youtube: false, reflex: false, portrait: false, mcp: false })
+  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | 'reflex' | 'portrait' | 'mcp' | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -38,10 +39,13 @@ export function OutboundSwitches() {
     runtimeAboutYou()
       .then((s) => { if (alive) setPortrait(s.portrait_enabled) })
       .catch(() => { if (alive) setUnread((u) => ({ ...u, portrait: true })) })
+    runtimeMcpRead()
+      .then((s) => { if (alive) setMcp(s.allowed === true) })
+      .catch(() => { if (alive) setUnread((u) => ({ ...u, mcp: true })) })
     return () => { alive = false }
   }, [])
 
-  const run = async (which: 'search' | 'auto' | 'youtube' | 'reflex' | 'portrait', change: () => Promise<void>) => {
+  const run = async (which: 'search' | 'auto' | 'youtube' | 'reflex' | 'portrait' | 'mcp', change: () => Promise<void>) => {
     setBusy(which)
     try {
       await change()
@@ -98,6 +102,14 @@ export function OutboundSwitches() {
         on={portrait ?? false}
         disabled={portrait === null || busy !== null}
         onToggle={() => void run('portrait', async () => { setPortrait((await runtimeSetPortraitEnabled(!portrait)).portrait_enabled) })}
+      />
+      <SwitchRow
+        label={t('outbound.mcp')}
+        lead={t('outbound.mcpLead')}
+        reason={unread.mcp ? t('outbound.unknown') : null}
+        on={mcp ?? false}
+        disabled={mcp === null || busy !== null}
+        onToggle={() => void run('mcp', async () => { setMcp((await runtimeSetMcpRead(!(mcp ?? false))).allowed === true) })}
       />
       {/* ADR-073 / ADR-121: each off by default; turning one off always works, even without a key. */}
       {(['jev_shadow', 'jev_evidence_formal', 'jev_domain_shadow'] as (keyof ReflexSwitches)[]).map((name) => (

@@ -1,0 +1,5 @@
+{
+  "status": "partial",
+  "maturity": "IMPLEMENTED for the read-only stdio server and the one Settings switch. The consent types and the three return levels are a draft (docs/source/adr-drafts/ADR-133.json) and are not built.",
+  "note": "SAI-625. python -m sai.interfaces.mcp is a stdio client of the runtime. Tools search_knowledge, get_source, list_claims. Switch 「讓外部工具讀取」 defaults off. Responses go through scrub_secrets and source_location_redaction. One audit row per call at data/mcp/calls.jsonl. The process never starts the runtime."
+}

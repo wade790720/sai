@@ -1,0 +1,25 @@
+# SAI-625: a local stdio MCP server that only reads, behind one switch
+mcp_read:
+  status: implemented
+  source_task: SAI-625
+  module: sai/interfaces/mcp/server.py
+  switch: >
+    One boolean, default off. A missing mcp_read key in data/settings/providers.json is off,
+    and so is any row whose v is not 1 or whose allowed is not exactly true.
+    GET and POST /v1/settings/mcp-read take and return {v: 1, allowed: bool}.
+    POST rejects a value that is not a boolean. The Settings row is 「讓外部工具讀取」,
+    on the same panel as the other consent switches. While it is off, every MCP tool
+    refuses and does not call a knowledge route.
+  server: >
+    stdio, using the mcp package's FastMCP. The tools search_knowledge, get_source and
+    list_claims are GET clients of /v1/knowledge/search, /v1/library/sources/{id} and
+    /v1/claims. SAI_RUNTIME_URL defaults to http://127.0.0.1:8787 and must be loopback http.
+    The process never starts the runtime. A connection failure is runtime_down.
+  response: >
+    Each tool result passes through scrub_secrets, safe_title on title fields, and outward
+    (source_location_redaction). Fields the route sent stay, including source_id, type,
+    and any evidence grade or confirmation flag.
+  audit: >
+    One append-only row per call at data/mcp/calls.jsonl, v 1, with at, tool, args
+    (scrubbed, cut to 80 characters) and status. The row is written with append_jsonl_line.
+    It stores no response body.

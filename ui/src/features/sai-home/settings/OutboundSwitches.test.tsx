@@ -134,3 +134,35 @@ describe('OutboundSwitches: Tavily key', () => {
     expect(posts).toEqual([{ tavily: 'tvly-test-ui-0000' }, { remove: ['tavily'] }])
   })
 })
+
+describe('OutboundSwitches: external read', () => {
+  it('stays off until the person turns on 讓外部工具讀取', async () => {
+    await i18n.changeLanguage('zh-TW')
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/settings/mcp-read')) {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body))
+          posts.push(body)
+          return json({ ok: true, v: 1, allowed: body.allowed })
+        }
+        return json({ ok: true, v: 1, allowed: false })
+      }
+      if (url.includes('/v1/about-you')) return json(aboutYou(true))
+      if (url.includes('/reflex')) return json({ jev_shadow: false, jev_domain_shadow: false, jev_evidence_formal: false, key_configured: false, active: false })
+      if (url.includes('read-now')) return json({ youtube_model_transcript: false, source: 'default', active: false })
+      return json({ enabled: false, key_configured: false, reading_enabled: false, workspace_allowed: false, available: false, standing_consent: null })
+    }))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => { root!.render(<ToastProvider><OutboundSwitches /></ToastProvider>) })
+    const sw = () => document.querySelector<HTMLButtonElement>('[role="switch"][aria-label="讓外部工具讀取"]')!
+    await vi.waitFor(() => expect(sw().disabled).toBe(false))
+    expect(sw().getAttribute('aria-checked')).toBe('false')
+    await act(async () => { sw().click() })
+    await vi.waitFor(() => expect(sw().getAttribute('aria-checked')).toBe('true'))
+    expect(posts).toEqual([{ allowed: true }])
+  })
+})

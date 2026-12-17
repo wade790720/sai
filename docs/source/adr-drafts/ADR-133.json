@@ -1,0 +1,28 @@
+{
+  "id": "ADR-133",
+  "title": "A pull from an outside tool needs its own consent, and a return has three levels",
+  "status": "draft",
+  "date": "2026-12-18",
+  "spec_version": "0.73",
+  "area": "runtime",
+  "context": "SAI-625. An outside tool on this computer can ask Sai for knowledge over stdio MCP. The Owner decided this round builds only one master switch, off by default, and leaves the consent types and the three return levels as a draft. This file is not under docs/source/decisions/, so it is not in DECISIONS.json and not in effect. A draft placed there would be indexed and treated as in effect.",
+  "decision": "(1) Master switch, built in SAI-625. The Settings row 「讓外部工具讀取」 is off by default. Off refuses every MCP tool and does not call a knowledge route. A missing or unreadable switch is off. A key, a skill, tool text, a document, or a model reply does not turn it on. (2) Per-tool allow, not built. The master switch still wins when it is off. (3) Per-call wait, not built. One allowed call is not stored as a standing permission. Return levels, not built: L1 catalog is titles and opaque ids, with no excerpt or quote. L2 excerpt is the search excerpt and a claim quote, and source_id stays distinct from type so a source is not an inference. L3 full text is the get_source body. This round, while the switch is on, a tool returns the existing endpoint payload after scrub_secrets, safe_title and outward. That is closer to L2 and L3, and it does not enforce a level. The Owner still has to decide whether ON should later be narrowed to one level, and whether a level is an ADR-085 purpose profile or stays a local read switch. The switch is not an ADR-085 model grant and is not written into the library grant file. Bytes go to a local MCP client, not a model host. It is not the library retrieval grant, and it is not a vision route, so it does not choose a fallback.",
+  "consequences": [
+    "SPEC 0.73 mcp_read records only the master switch and the three read-only tools",
+    "The three consent types and the three return levels are not implemented",
+    "Turning the switch on does not grant a model call, a web search, a vision route, or hybrid retrieval",
+    "This draft waits for the Owner. It does not replace any ADR in effect"
+  ],
+  "checked_against": [
+    "ADR-049",
+    "ADR-064",
+    "ADR-068",
+    "ADR-085",
+    "ADR-108",
+    "ADR-123",
+    "ADR-129",
+    "ADR-131"
+  ],
+  "replaces": "nothing",
+  "acceptance_note": "Draft awaiting the Owner. Not in effect. Read against ADR-049 (a configured route is not standing consent), ADR-064 and ADR-085 point 8 (text and a key never create consent; CONFIRMED never raises authority), ADR-068 (skill text cannot change consent), ADR-085 point 2 (one request is not a stored permission) and point 10 (a model grant has required fields this switch does not use), ADR-108 (loopback retrieval consent is a different exit), ADR-123 (standing consent is given only in Settings, off by default, and never comes from text, a model, a background task, or a schedule), ADR-129 (a Settings switch is off by default and document text never widens it), ADR-131 (each route needs its own tick, so this switch does not pick a level): no contradiction with those ADRs, because this round does not implement points 2, 3, or the levels."
+}

@@ -71,6 +71,10 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             h._json(200, _read_now_view(core))
             return
 
+        if path == "/v1/settings/mcp-read":
+            h._json(200, {"ok": True, **core.router.settings.mcp_read()})
+            return
+
         if path == "/v1/first-run":
             h._json(200, _first_run_view(core))
             return
@@ -127,6 +131,18 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                 h._settings_not_saved(exc)
                 return
             h._json(200, _first_run_view(core))
+            return
+
+        if path == "/v1/settings/mcp-read":
+            try:
+                view = core.router.settings.update_mcp_read(allowed=(data or {}).get("allowed"))
+            except (TypeError, ValueError) as exc:
+                h._json(400, {"ok": False, "error": str(exc)})
+                return
+            except OSError as exc:
+                h._settings_not_saved(exc)
+                return
+            h._json(200, {"ok": True, **view})
             return
 
         if path == "/v1/settings/read-now":

@@ -1616,6 +1616,7 @@ nodes:
     title: 本機 MCP 供應
     layer: platform
     status: planned
+    state_key: systems.mcp-server
     scenarios:
       - S01
     why: 你在別的工具裡也能問 Sai、把東西存回 Sai；對外的每一次讀寫都要經過你的同意。

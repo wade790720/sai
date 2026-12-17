@@ -20,6 +20,8 @@ dependencies = [
   "rich>=13.0",
   "python-dotenv>=1.0",
   "pywin32>=306; sys_platform == 'win32'",
+  # Official MCP Python SDK. FastMCP is its stdio tool decorator, not a second framework.
+  "mcp>=1.23,<2",
 ]
 
 [project.optional-dependencies]

@@ -77,6 +77,8 @@ class ProviderSettingsStore:
         self._reflex: dict[str, Any] = {}
         self._chain: dict[str, Any] = {}
         self._first_run: dict[str, Any] = {}
+        # SAI read consent for a local MCP client. Missing means off.
+        self._mcp_read: dict[str, Any] = {}
         self.skipped_files = 0
         # SAI-485: the copy of that unreadable file, made before any save replaces it.
         self.kept_aside: Optional[Path] = None
@@ -89,6 +91,7 @@ class ProviderSettingsStore:
                 self._reflex = dict(raw.get("reflex") or {})
                 self._chain = dict(raw.get("chain") or {})
                 self._first_run = dict(raw.get("first_run") or {})
+                self._mcp_read = dict(raw.get("mcp_read") or {})
                 self.file_workspace_id = str(raw.get("workspace_id") or DEFAULT_WORKSPACE_ID)
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
                 # on/off choice carries over. Its model was the retired one.
@@ -106,7 +109,7 @@ class ProviderSettingsStore:
         # SAI-497: what the file says now; a save that fails puts memory back to it.
         self._saved = self._state()
 
-    _STATE = ("_data", "_read_now", "_research_search", "_reflex", "_chain", "_first_run")
+    _STATE = ("_data", "_read_now", "_research_search", "_reflex", "_chain", "_first_run", "_mcp_read")
 
     def _state(self) -> dict[str, Any]:
         return {name: copy.deepcopy(getattr(self, name)) for name in self._STATE}
@@ -183,6 +186,8 @@ class ProviderSettingsStore:
                 body["chain"] = self._chain
             if self._first_run:
                 body["first_run"] = self._first_run
+            if self._mcp_read:
+                body["mcp_read"] = self._mcp_read
             text = json.dumps(body, indent=2)
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
             try:
@@ -316,3 +321,16 @@ class ProviderSettingsStore:
             else:
                 self._revoke(workspace_id, disallow=False)
             self._persist()
+
+    def mcp_read(self) -> dict[str, Any]:
+        """The local MCP read switch. Only v 1 with allowed true is on. Anything else is off."""
+        row = self._mcp_read
+        return {"v": 1, "allowed": row.get("v") == 1 and row.get("allowed") is True}
+
+    def update_mcp_read(self, *, allowed: Any) -> dict[str, Any]:
+        if not isinstance(allowed, bool):
+            raise TypeError("allowed must be true or false")
+        with self._persist_lock:
+            self._mcp_read = {"v": 1, "allowed": allowed}
+            self._persist()
+            return self.mcp_read()
