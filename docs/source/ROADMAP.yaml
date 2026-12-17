@@ -129,7 +129,7 @@ nodes:
       - {text: "劃重點只用共用元件，允許清單少 4 列（#311）", state: done, ticket: SAI-480, version: "v2"}
       - {text: "視窗再窄，劃重點的預覽卡也留在視窗內（#328）", state: done, ticket: SAI-502, version: "v2"}
       - {text: "對話裡的圖片先給 ChatGPT 訂閱讀，Groq 備援；每條路線各有一個勾選框，沒勾的不會用", state: done, ticket: SAI-586, version: "v2"}
-      - {text: "回答逐段串流，畫面顯示檢索中、整理來源中，可中途停止", state: todo, ticket: SAI-628, version: "v2.5"}
+      - {text: "回答逐段串流，畫面顯示檢索中、整理來源中，可中途停止", state: done, ticket: SAI-628, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -899,7 +899,7 @@ nodes:
       - {text: "「你的資料」的樣本與跳過列數補上你認識的你、自我畫像；設定檔的 Workspace 改名測得到（#333）", state: done, ticket: SAI-498, version: "v2"}
       - {text: "刪除全部資料等到每個開著這份資料的 Sai 都關掉；每次啟動先拿 start.lock", state: done, ticket: SAI-578, version: "v2"}
       - {text: "覆蓋還原看每個 Sai 的鎖，不只 8787，還原途中 Sai 不會啟動", state: done, ticket: SAI-579, version: "v2"}
-      - {text: "網頁、字幕、PDF、附件裡埋的指令：替現有圍欄補回歸測試，漏洞一併修", state: todo, ticket: SAI-629, version: "v2.5"}
+      - {text: "網頁、字幕、PDF、附件裡埋的指令：替現有圍欄補回歸測試，漏洞一併修", state: done, ticket: SAI-629, version: "v2.5"}
   - id: permissions
     title: 權限與 Guardian
     layer: platform
@@ -942,7 +942,7 @@ nodes:
       - {text: "Python 加上 ruff、mypy 和 import 方向檢查，既有錯誤記成按規則和檔案計數的基準，只能下降；設定和套件版本固定", state: done, ticket: SAI-276, version: "v2"}
       - {text: "改到 os.name 的測試只在一個斷言內生效，main 的 CI 不再因測試順序失敗", state: done, ticket: SAI-552, version: "v2"}
       - {text: "審查過的工單一批 cherry-pick 到 main 上，整批跑一次 CI 再快轉 main（2026-12-10 起）", state: done}
-      - {text: "統一的評測入口與版本化成績單；換模型或供應商順序要附前後成績，確定性指標低於門檻時排程評測失敗", state: todo, ticket: SAI-624, version: "v2.5"}
+      - {text: "統一的評測入口與版本化成績單；換模型或供應商順序要附前後成績，確定性指標低於門檻時排程評測失敗", state: done, ticket: SAI-624, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -974,7 +974,7 @@ nodes:
     acceptance_note: 分支全套 2915、合併後 27 項；六個 commit 皆為非行為變更，validate 與 build 綠。
     horizon: v1
     items:
-      - {text: "用量與搜尋預算讀取時依 workspace 過濾，跨 workspace 有正負測試", state: todo, ticket: SAI-630, version: "v2.5"}
+      - {text: "用量與搜尋預算讀取時依 workspace 過濾，跨 workspace 有正負測試", state: done, ticket: SAI-630, version: "v2.5"}
   - id: sandbox
     title: 沙盒
     layer: platform
@@ -1624,13 +1624,13 @@ nodes:
     horizon: v2.5
     items:
       - {text: "知識搜尋、圖書館來源、個人脈絡的 API", state: done}
-      - {text: "本機 MCP server", state: todo, ticket: SAI-625, version: "v2.5"}
+      - {text: "本機 MCP server", state: done, ticket: SAI-625, version: "v2.5"}
       - {text: "架構決策：對外連線", state: todo}
       - {text: "遠端通道", state: todo}
       - {text: "Sai 主動送出的同意", state: done}
       - {text: "對方來拉的同意類型與三級分級", state: todo, ticket: SAI-625, version: "v2.5"}
       - {text: "搜尋與讀取的程式", state: done}
-      - {text: "包成 MCP 工具", state: todo, ticket: SAI-625, version: "v2.5"}
+      - {text: "包成 MCP 工具", state: done, ticket: SAI-625, version: "v2.5"}
       - {text: "候選與確認的機制", state: done}
       - {text: "從 MCP 寫入候選的入口", state: todo, ticket: SAI-631}
       - {text: "混合檢索的同意畫面", state: half, ticket: SAI-292, version: "v1.5"}
