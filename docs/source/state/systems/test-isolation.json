@@ -57,6 +57,7 @@
     "SAI-600": "The format check compares with strict_base(), so CI on a push to main checks the pushed lines. devlog.py no longer copies changes into files_changed. A missing Codex desktop app is cached 5 s, not for the process."
   },
   "followups_2026_12_17": {
-    "SAI-562": "A file that is not UTF-8 or not valid Python is named with its reason, the rest are scanned, and the ratchet fails with that list. Broad types are also followed through +=, and/or, a subscript, a conditional and every name in a for or comprehension target, and partial(suppress, Exception) counts under any alias of partial. A name bound only by += or a loop target still counts as unknown when unpacked into suppress. CAUGHT in the test file lists every form the ratchet must keep catching."
+    "SAI-562": "A file that is not UTF-8 or not valid Python is named with its reason and fails the ratchet; others are scanned. Broad types are also followed through +=, and/or, subscripts, conditionals and loop targets, and partial(suppress, Exception) under any alias. A name bound only by += or a loop target is unknown when unpacked into suppress. CAUGHT lists every form it must keep catching.",
+    "SAI-614": "Loop targets follow the iterable's receiver and arguments at any depth, keywords too. .append, .extend, .insert and .add count like +=; a dict or tuple(...) is broad when its contents are."
   }
 }

@@ -39,13 +39,25 @@ PY_SUPPRESS = re.compile(
 JS_SUPPRESS = re.compile(
     r"(?://[ \t]*|/\*[\s*]*)(?:eslint-disable|oxlint-disable)|@ts-(?:ignore|expect-error|nocheck)\b")
 BROAD = {"Exception", "BaseException"}
+GROW = {"append", "extend", "insert", "add"}
+COPY = {"tuple", "list", "set", "frozenset"}
+
+
+def _parts(expr: ast.expr) -> list[ast.expr]:
+    """The expression and, for a call, its receiver and every argument, keywords included, all the way down."""
+    if not isinstance(expr, ast.Call):
+        return [expr]
+    inner = [*expr.args, *(keyword.value for keyword in expr.keywords)]
+    if isinstance(expr.func, ast.Attribute):
+        inner.append(expr.func.value)
+    return [expr, *(part for arg in inner for part in _parts(arg))]
 
 
 def _bindings(tree: ast.AST) -> tuple[dict[str, list[ast.expr]], set[str]]:
     """Each value a plain name is bound to anywhere in the file, and the names whose value is known.
 
-    `E = Exception`, `E, F = X, Y`, `E += (X,)`, `for E in (X, Y)`, `import x as E`.
-    A name bound only by `+=` or a loop target is not known: its value is only part of what it holds.
+    `E = Exception`, `E, F = X, Y`, `E += (X,)`, `E.append(X)`, `for E in (X, Y)`, `import x as E`.
+    A name bound only by `+=`, `.append` or a loop target is not known: its value is only part of what it holds.
     """
     bound: dict[str, list[ast.expr]] = defaultdict(list)
     known: set[str] = set()
@@ -73,11 +85,17 @@ def _bindings(tree: ast.AST) -> tuple[dict[str, list[ast.expr]], set[str]]:
                     known.add(node.target.id)
         elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
             # A loop variable takes each item in turn, so the whole iterable counts as the value of every name in it.
-            # A call's arguments count too, for `enumerate(...)`, `zip(...)` and `sorted(...)`.
-            items = [node.iter, *node.iter.args] if isinstance(node.iter, ast.Call) else [node.iter]
+            # So do a call's receiver and arguments at any depth: `enumerate(zip(...))`, `{...}.items()`, `f(x=...)`.
             for name in ast.walk(node.target):
                 if isinstance(name, ast.Name):
-                    bound[name.id].extend(items)
+                    bound[name.id].extend(_parts(node.iter))
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in GROW
+            and isinstance(node.func.value, ast.Name)
+        ):
+            bound[node.func.value.id].extend(node.args)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for alias in node.names:
                 if alias.asname:
@@ -124,6 +142,10 @@ def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher, Matcher]:
             return is_broad(expr.body) or is_broad(expr.orelse)
         if isinstance(expr, ast.BoolOp):
             return any(map(is_broad, expr.values))
+        if isinstance(expr, ast.Dict):
+            return any(is_broad(part) for part in (*expr.keys, *expr.values) if part is not None)
+        if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id in COPY:
+            return any(map(is_broad, expr.args))
         if isinstance(expr, ast.Starred):
             value = expr.value
             known = isinstance(value, (ast.Tuple, ast.List, ast.NamedExpr)) or (
@@ -579,7 +601,7 @@ def test_suppress_unpacking_a_loop_variable():
 
 
 # Each of these is slop the ratchet must keep catching: the hits in origin/main's tests (809889a7), the ways
-# main's ratchet hits an unpacked loop or += name, and every form named in SAI-562 and its reviews. A change to the matchers that lets one through fails here.
+# main's ratchet hits an unpacked loop or += name, and every form named in SAI-562, SAI-614 and their reviews. A change to the matchers that lets one through fails here.
 CAUGHT = [
     "try:\n    f()\nexcept Exception:\n    pass\n",
     "try:\n    f()\nexcept Exception:\n    None\n",
@@ -634,7 +656,24 @@ CAUGHT = [
     "P = functools.partial\nP2 = P\nq = P2(suppress, Exception)\nwith q():\n    f()\n",
     "from functools import partial as P\nwith P(suppress, Exception)():\n    f()\n",
     "import functools as ft\nq = ft.partial(suppress, Exception)\nwith q():\n    f()\n",
+    "for i, (E, x) in enumerate(zip((Exception,), y)):\n    try:\n        f()\n    except E:\n        pass\n",
+    "for k, E in {'a': Exception}.items():\n    try:\n        f()\n    except E:\n        pass\n",
+    "TABLE = {'a': Exception}\nfor k, E in TABLE.items():\n    try:\n        f()\n    except E:\n        pass\n",
+    "for i, E in enumerate(iterable=(Exception,)):\n    try:\n        f()\n    except E:\n        pass\n",
+    "ERRS = [OSError]\nERRS.append(Exception)\nwith suppress(*ERRS):\n    f()\n",
+    "ERRS = [OSError]\nERRS.extend([Exception])\nwith suppress(*ERRS):\n    f()\n",
+    "ERRS = [OSError]\nERRS.append(Exception)\ntry:\n    f()\nexcept tuple(ERRS):\n    pass\n",
 ]
+
+
+def test_narrow_twins_of_nested_loop_and_grown_list_forms_pass():
+    loop = "    try:\n        f()\n    except E:\n        pass\n"
+    assert hits("a.py", "for i, (E, x) in enumerate(zip((OSError,), y)):\n" + loop) == []
+    assert hits("a.py", "for k, E in {'a': OSError}.items():\n" + loop) == []
+    assert hits("a.py", "for i, E in enumerate(iterable=(OSError,)):\n" + loop) == []
+    assert hits("a.py", "ERRS = [OSError]\nERRS.append(ValueError)\nwith suppress(*ERRS):\n    f()\n") == []
+    src = "ERRS = [OSError]\nERRS.append(ValueError)\ntry:\n    f()\nexcept tuple(ERRS):\n    pass\n"
+    assert hits("a.py", src) == []
 
 
 def test_every_known_slop_form_is_still_caught():
