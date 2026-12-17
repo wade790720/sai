@@ -5,11 +5,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterator, Optional
 
 from sai.cognition.candidates import (
     CandidateKind,
@@ -123,14 +123,25 @@ class GrowthService:
         self.conversation_enabled = (
             conversation_growth_enabled_from_config() if conversation_enabled is None else bool(conversation_enabled)
         )
-        # LIVING-003-LIVE-003B, AUDIT-010: one lock per run_id covers check, extract and record.
-        # A fixed stripe table cannot grow with run ids. One process only.
-        self._run_locks = [threading.Lock() for _ in range(64)]
+        # LIVING-003-LIVE-003B, AUDIT-010: one pass per run_id covers check, extract and record.
+        # The lock is held only to mark a run in flight, never across the model call. One process only.
+        self._runs_in_flight: set[str] = set()
+        self._run_done = threading.Condition()
         self._claims_lock = threading.Lock()  # OQ-028: one row per explicit proposal
 
-    def _lock_for_run(self, run_id: str) -> threading.Lock:
-        digest = hashlib.sha256(run_id.encode()).digest()
-        return self._run_locks[digest[0] % len(self._run_locks)]
+    @contextmanager
+    def _one_pass_for_run(self, run_id: str) -> Iterator[None]:
+        """A second call for the same run_id waits here; a call for any other run does not."""
+        with self._run_done:
+            while run_id in self._runs_in_flight:
+                self._run_done.wait()
+            self._runs_in_flight.add(run_id)
+        try:
+            yield
+        finally:
+            with self._run_done:
+                self._runs_in_flight.discard(run_id)
+                self._run_done.notify_all()
 
     def run(self, growth_input: GrowthInput, *, provider: Optional[str] = None,
             models: Optional[list[str]] = None, router: Any = None) -> GrowthOutcome:
@@ -174,12 +185,12 @@ class GrowthService:
         GROWTH-PROVIDER-BIND-001 (Owner 2026-10-30): `provider` is the provider that
         answered the turn. Growth walks only its chain and never moves to another one.
 
-        WORLD-001E.2: idempotent per run_id under the run lock. The background job
+        WORLD-001E.2: idempotent per run_id, one pass at a time. The background job
         can retry a run_id after a crash, and a second extraction would duplicate concepts.
         """
         if not self.conversation_enabled:
             return GrowthOutcome(ran=False, no_change_reason="conversation growth is switched off")
-        with self._lock_for_run(run_id):
+        with self._one_pass_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
             # TRACK-A A3: a partial event (the pass raised mid-apply) is not
             # "already grown". Extraction runs again; A1 makes re-apply idempotent.
@@ -279,12 +290,12 @@ class GrowthService:
         `source_ref` is provider:external_id, the independence boundary: two
         transcript variants of one video share it and count as one witness.
 
-        LIVING-003-LIVE-003B: idempotent per run_id under the run lock. A run_id
+        LIVING-003-LIVE-003B: idempotent per run_id, one pass at a time. A run_id
         with a recorded GrowthEvent returns that event with no second model call.
         """
         provider = (grant or {}).get("provider")
         models = grant_models(grant) if grant else []
-        with self._lock_for_run(run_id):
+        with self._one_pass_for_run(run_id):
             existing = self.growth.for_run(self.ref, run_id)
             # TRACK-A A3: a partial event (the pass raised mid-apply) is not
             # "already grown". Extraction runs again; A1 makes re-apply idempotent.

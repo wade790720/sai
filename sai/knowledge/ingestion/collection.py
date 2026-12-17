@@ -34,7 +34,7 @@ import tempfile
 import threading
 import unicodedata
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import unquote, urlsplit
@@ -98,6 +98,15 @@ class CollectionError(Exception):
 
 def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _instant(stamp: Any) -> datetime:
+    """A stored stamp as a point in time: stamps carry the local UTC offset of the machine that
+    wrote them, so their text does not sort by time. No stamp, or one that does not parse, sorts first."""
+    try:
+        return datetime.fromisoformat(str(stamp or "")).astimezone(timezone.utc)
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
 
 
 def clean_path(raw: str) -> str:
@@ -539,8 +548,8 @@ class CollectionService:
         path ({run_id, independence_key, revision, lineage, path}). The uploaded path is
         a source's identity across re-imports.
         """
-        found: list[tuple[str, str, dict[str, str]]] = []
-        revisions: list[tuple[int, str, str, dict[str, Any]]] = []
+        found: list[tuple[datetime, str, dict[str, str]]] = []
+        revisions: list[tuple[int, datetime, str, dict[str, Any]]] = []
         gone: set[str] = set()
         if self.library is not None:
             try:
@@ -566,7 +575,7 @@ class CollectionService:
                     continue
                 uploaded = str(item.get("original_path") or item.get("path") or "")
                 sha = (files.get(uploaded) or {}).get("sha")
-                at = str(state.get("inventoried_at") or "")
+                at = _instant(state.get("inventoried_at"))
                 if sha and not item.get("restored_from"):
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),

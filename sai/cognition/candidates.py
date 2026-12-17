@@ -374,10 +374,10 @@ class KnowledgeCandidateStore:
         row on the dropped id points later lookups at keep. Placements are
         copied onto keep when a placement store is passed.
 
-        All or nothing: every id is checked before the first write. Keep is
-        written before the drops, so a write that fails part way leaves the
-        drops live (still listed, still mergeable) and never a drop that
-        points at a keep without its provenance.
+        All or nothing: every id is checked before the first write, and when a
+        write or a placement copy fails, the rows already written are appended
+        again as they were. attach() finds a placement by concept and domain,
+        so a retry lands on the placements a failed merge already copied.
         """
         if not keep_id or not drop_ids:
             raise ValueError("keep and drop are required")
@@ -415,14 +415,32 @@ class KnowledgeCandidateStore:
             keep_meta = dict(keep.metadata or {})
             keep_meta["citation_count"] = citations
             updated = keep.model_copy(update={"source_refs": refs, "payload": payload, "metadata": keep_meta})
-            self._write_row(updated)
             copied: list[str] = []
-            for drop in drops:
-                meta = dict(drop.metadata or {})
-                meta["merged_into"] = keep_id
-                self._write_row(drop.model_copy(update={"metadata": meta}))
+            started: list[KnowledgeCandidate] = []
+            try:
+                # A failed append may still have reached the file, so a row counts as written before its write.
+                started.append(keep)
+                self._write_row(updated)
+                for drop in drops:
+                    started.append(drop)
+                    self._write_row(
+                        drop.model_copy(update={"metadata": {**(drop.metadata or {}), "merged_into": keep_id}})
+                    )
                 if placements is not None:
-                    copied.extend(_copy_placements(placements, workspace_id or keep.owner.workspace_id, keep_id, drop.id))
+                    for drop in drops:
+                        copied.extend(
+                            _copy_placements(placements, workspace_id or keep.owner.workspace_id, keep_id, drop.id)
+                        )
+            except Exception:
+                for original in started:
+                    try:
+                        self._write_row(original)
+                    except Exception:
+                        logging.getLogger(__name__).exception(
+                            "merge failed and %s could not be put back; it may show a merge the others lack",
+                            original.id,
+                        )
+                raise
         if self._persist:
             record_change(
                 CONCEPTS_MERGED, subject_kind="concept", subject_id=keep_id,

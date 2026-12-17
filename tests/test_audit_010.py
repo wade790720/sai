@@ -9,7 +9,6 @@ of its own uses GENERAL) is MODEL-CHAIN-002 in tests/test_model_chain_001.py.
 from __future__ import annotations
 
 from sai.models import ModelResponse, ModelRouter
-from sai.runtime.growth_service import GrowthService
 
 
 class _Ready:
@@ -41,11 +40,3 @@ def test_unknown_provider_name_is_not_answered_by_mock() -> None:
     assert result.provider == "qwen"
     assert not (result.text or "").startswith("[mock]")
 
-
-def test_growth_run_locks_stay_within_64_stripes() -> None:
-    service = GrowthService(workspace_id="ws", persist=False, enabled=False)
-    for i in range(1000):
-        service._lock_for_run(f"run-{i}")
-    assert len(service._run_locks) <= 64
-    again = service._lock_for_run("run-0")
-    assert again is service._lock_for_run("run-0")

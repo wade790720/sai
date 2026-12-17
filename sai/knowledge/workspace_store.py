@@ -305,7 +305,8 @@ class WorkspaceKnowledgeStore:
         self._bundles: dict[tuple[str, str], KnowledgeBundle] = {}
         self._paths: dict[tuple[str, str], Path] = {}
         self._redirect: dict[tuple[str, str], str] = {}
-        self._merge_rows: list[dict[str, Any]] = []
+        # Merges the last load set aside because no bundle holds their keep: (scope, bundle, dropped id) -> keep.
+        self._undone: dict[tuple[str, str, str], str] = {}
         # FOUNDATION-CORR-001 §5/§6, AUDIT-CORR-001 F08: a source_id repeats
         # across scopes and across bundles in one scope (K-003A restarts
         # segment numbering per ingestion run). Keying without the bundle let
@@ -357,7 +358,7 @@ class WorkspaceKnowledgeStore:
                         )
                         skipped += 1
 
-        merge_rows, redirect, merged_refs = self._read_merges()
+        redirect, merged_refs = self._read_merges()
         for scope_id, bundle_path, raw in read:
             try:
                 bundle = check_workspace_bundle(raw, scope_id, merged_refs)
@@ -385,31 +386,30 @@ class WorkspaceKnowledgeStore:
 
         for segs in segments.values():
             segs.sort(key=lambda s: s.ordinal)
+        undone = _undo_merges_without_a_keep(bundles, redirect)
 
         with self._lock:
             self._paths = paths
             self._segments_by_key = segments
             self._redirect = redirect
-            self._merge_rows = merge_rows
+            self._undone = undone
             self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
             self._unreadable_files = unreadable
             self._bundles = bundles
 
     def _read_merges(
         self,
-    ) -> tuple[list[dict[str, Any]], dict[tuple[str, str], str], dict[tuple[str, str], set[str]]]:
-        """The merge log rows, the drop-to-keep redirects, and the source refs each keep was given."""
-        rows: list[dict[str, Any]] = []
+    ) -> tuple[dict[tuple[str, str], str], dict[tuple[str, str], set[str]]]:
+        """The drop-to-keep redirects of the merge log, and the source refs each keep was given."""
         redirect: dict[tuple[str, str], str] = {}
         merged_refs: dict[tuple[str, str], set[str]] = {}
         if not self._root.exists():
-            return rows, redirect, merged_refs
+            return redirect, merged_refs
         for scope_dir in sorted(p for p in self._root.iterdir() if p.is_dir()):
             file_rows, _stats = read_jsonl_safe(scope_dir / "merges.jsonl")
             for row in file_rows:
                 if not isinstance(row, dict):
                     continue
-                rows.append(row)
                 keep = str(row.get("keep") or "")
                 for drop_id in row.get("drop") or []:
                     if keep and drop_id:
@@ -417,7 +417,7 @@ class WorkspaceKnowledgeStore:
                 refs = row.get("source_refs")
                 if keep and isinstance(refs, list):
                     merged_refs.setdefault((scope_dir.name, keep), set()).update(str(ref) for ref in refs)
-        return rows, redirect, merged_refs
+        return redirect, merged_refs
 
     @property
     def root(self) -> Path:
@@ -624,7 +624,6 @@ class WorkspaceKnowledgeStore:
                     self._bundles[(scope_id, bundle.id)] = bundle
                 for drop_id in drop:
                     self._redirect[(scope_id, drop_id)] = keep_id
-                self._merge_rows.append(row)
             if self._persist:
                 record_change(
                     CONCEPTS_MERGED,
@@ -669,6 +668,15 @@ class WorkspaceKnowledgeStore:
         path = self._paths.get((scope_id, bundle.id))
         if not self._persist or path is None:
             return
+        # Memory shows a concept whose keep is gone as unmerged. The file keeps that merge, or it
+        # could never hold again, unless a later merge already moved the concept somewhere else.
+        concepts = [
+            concept.model_copy(update={"metadata": {**concept.metadata, "merged_into": keep}, "status": "MERGED"})
+            if (keep := self._undone.get((scope_id, bundle.id, concept.id))) and not concept.metadata.get("merged_into")
+            else concept
+            for concept in bundle.concepts
+        ]
+        bundle = bundle.model_copy(update={"concepts": concepts})
         tmp = path.with_suffix(path.suffix + ".tmp")
         try:
             tmp.write_text(
@@ -754,6 +762,48 @@ def check_workspace_bundle(
     except KnowledgeValidationError as exc:
         raise KnowledgeLoadError(str(exc)) from exc
     return _refs_from_metadata(bundle, allowed)
+
+
+def _undo_merges_without_a_keep(
+    bundles: dict[tuple[str, str], KnowledgeBundle], redirect: dict[tuple[str, str], str]
+) -> dict[tuple[str, str, str], str]:
+    """A dropped concept answers as itself again while no loaded bundle holds its keep.
+
+    A source read again, or archived, can take the keep away while the dropped concept's own source
+    stays active; following the merge would then hide knowledge that is still there. Nothing is
+    written here: the files and the log still record the merge, so it holds again once the keep is back.
+    Concept ids are name slugs, so another bundle can hold its own copy of a dropped id; only a copy
+    whose own file marks it merged is revived. Returns the copies revived, so a later bundle write can
+    keep their merge in the file.
+    """
+    held = {(scope_id, concept.id) for (scope_id, _bid), bundle in bundles.items() for concept in bundle.concepts}
+    orphaned = {key: keep_id for key, keep_id in redirect.items() if (key[0], keep_id) not in held}
+    for key in orphaned:
+        del redirect[key]
+    revived: dict[tuple[str, str, str], str] = {}
+    for (scope_id, bundle_id), bundle in list(bundles.items()):
+        marked = {
+            concept.id: keep_id
+            for concept in bundle.concepts
+            if (keep_id := orphaned.get((scope_id, concept.id)))
+            and (concept.metadata.get("merged_into") or concept.status == "MERGED")
+        }
+        if not marked:
+            continue
+        revived.update({(scope_id, bundle_id, concept_id): keep_id for concept_id, keep_id in marked.items()})
+        logging.getLogger(__name__).warning(
+            "bundle %s: a merged concept answers as itself, no bundle holds the concept it was merged into", bundle_id
+        )
+        concepts = [
+            concept.model_copy(
+                update={"metadata": {k: v for k, v in concept.metadata.items() if k != "merged_into"}, "status": None}
+            )
+            if concept.id in marked
+            else concept
+            for concept in bundle.concepts
+        ]
+        bundles[(scope_id, bundle_id)] = bundle.model_copy(update={"concepts": concepts})
+    return revived
 
 
 def _concept_citations(concept: Concept) -> int:
