@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 EXCLUDE = re.compile(
-    r"(^|/)(node_modules|fixtures|drafts|__screenshots__)/|^data/|^docs/legacy/|^docs/source/archive/"
+    r"(^|/)(node_modules|fixtures|drafts|__screenshots__)/|^data/|^docs/source/archive/"
     r"|^docs/source/LOG\.jsonl$|^ui/src/generated/|LICENSE|NOTICE"
     r"|^docs/reports/.*(lib-ideal-001-baseline|v1-5-acceptance-prep)\.md$|^docs/reports/chat-retrieval-eval/"
     r"|^docs/reports/2026-11-12-sai-392-cross-region-links\.md$"

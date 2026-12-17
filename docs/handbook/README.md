@@ -80,4 +80,3 @@ Handbook 有需要時，Owner 裁決後可以用新的 ADR 取代舊的 ADR。�
 - **核心層。**這個目錄第一層的八頁。產品方向以這八頁為準，只由 Owner 修改。
 - **參考頁。**[`reference/`](reference/developer/getting-started.md)。運作說明、架構、開發者指引、測試指引。參考頁說明現況，不凌駕核心層與 SPEC。
 - **名詞。**[glossary.md](glossary.md) 是名詞的唯一依據；`tests/test_terminology.py` 讀它的停用名詞清單。
-- **被取代的舊頁。**[`docs/legacy/`](../legacy/README.md)。只供 Owner 對照，不是依據。

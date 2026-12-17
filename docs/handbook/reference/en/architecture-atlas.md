@@ -31,4 +31,4 @@ Old canonical Scenes and Legacy routes are not relabeled current. Tickets reuse 
 
 ## Continue reading
 
-[Overview](../../how-sai-works.md) · [Personal Context](../how-sai-works/personal-context.md) · [Library](../how-sai-works/sources-library.md) · [Memory](../how-sai-works/memory-learning.md) · [Version roadmap](../../../legacy/handbook/01-vision/roadmap.md) · [Legacy](../architecture/legacy.md)
+[Overview](../../how-sai-works.md) · [Personal Context](../how-sai-works/personal-context.md) · [Library](../how-sai-works/sources-library.md) · [Memory](../how-sai-works/memory-learning.md) · [Legacy](../architecture/legacy.md)

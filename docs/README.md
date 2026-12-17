@@ -5,7 +5,6 @@
 > 核心層（產品方向的權威，只由 Owner 修改）：[`docs/handbook/`](./handbook/README.md) 第一層的八頁  
 > Canonical（實作細節的權威與紀錄）：`docs/source/*`  
 > 參考頁（只說明現況）：`docs/handbook/reference/`  
-> 被取代的舊頁（不是依據）：[`docs/legacy/`](./legacy/README.md)  
 > 在介面裡看：開發版文件入口（`/next?view=docs`），只在開發版
 
 > 🧭 **提出重大產品能力之前，先讀 [核心憲章](./handbook/core-charter.md) 與 [使用情境](./handbook/usage-scenarios.md)。**

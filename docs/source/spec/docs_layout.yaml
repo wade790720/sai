@@ -19,8 +19,7 @@ docs_layout:
     reference: >
       docs/handbook/reference/ (how-sai-works, architecture, developer,
       tester, en): pages that explain the current system. They never
-      override the core layer or SPEC. docs/legacy/ holds replaced pages for
-      the Owner to compare; nothing reads it as authority.
+      override the core layer or SPEC.
     contract: >
       SPEC (docs/source/spec/): the implementation contract per capability.
       Changes with features; must serve the core layer.
