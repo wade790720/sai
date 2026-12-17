@@ -172,7 +172,8 @@ class CognitionWorker:
 
     def _note_growth(self, job: CognitionJob, phase: str, summary: dict[str, Any]) -> None:
         """ACTIVITY-REAL-EVENTS: what a pass grew, as a count on the events feed. The
-        job id is the run id: the chat run already ended with its terminal event."""
+        job id is the run id: the chat run already ended with its terminal event. A growth that created
+        something also ends a `grow` job for the page, as the inline path does (SAI-567)."""
         if phase == PHASE_GROWTH:
             kind, n = RuntimeEventType.GROWTH_CANDIDATES_CREATED, len(summary.get("created_ids") or [])
         elif phase == PHASE_DOMAIN_FORMATION:
@@ -181,6 +182,8 @@ class CognitionWorker:
             return
         if n:
             self._core.note_event(job.id, kind, count=n)
+            if phase == PHASE_GROWTH:
+                self._core.note_job("grow", True, job.run_id, {"view": "city"})
 
     def _run_phase(self, job: CognitionJob, phase: str) -> dict[str, Any]:
         core = self._core

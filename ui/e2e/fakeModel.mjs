@@ -25,6 +25,9 @@ function answer(body) {
   const prompt = body.messages?.filter((m) => m.role === 'user').map((m) => m.content).join('\n') ?? ''
   if (prompt.includes('\nRUN TITLES: ')) return JSON.stringify(reorg(prompt))
   if (system.includes('You choose its key points')) return JSON.stringify(refine(prompt))
+  // A turn that says `MOCK 長出 <name>` grows that concept when conversation growth is on (verify VERIFY_GROW=1).
+  const grown = system.includes('worth remembering as durable knowledge') && /MOCK 長出 (\S+)/.exec(prompt)
+  if (grown) return JSON.stringify({ no_change_reason: null, concepts: [{ canonical_name: grown[1], aliases: [], description: 'MOCK 概念', use_existing: null, origin: 'ASSISTANT_INFERENCE', rationale: 'MOCK 測試用', material: '', support: '' }] })
   const at = prompt.indexOf(MOCK_IMAGE_TEXT)
   if (at >= 0) {
     // Cite the [S#] block that holds the image text, as a real model is asked to.

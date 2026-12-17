@@ -60,11 +60,17 @@ def test_plan_review_and_highlight_land_on_the_feed_once(tmp_path: Path) -> None
 def test_growth_pass_reports_counts_only(tmp_path: Path) -> None:
     core = _core(tmp_path)
     worker = CognitionWorker(core=core)
-    job = SimpleNamespace(id="cj_test")
+    job = SimpleNamespace(id="cj_test", run_id="run_test")
     worker._note_growth(job, PHASE_GROWTH, {"created_ids": ["a", "b"]})
     worker._note_growth(job, PHASE_GROWTH, {"created_ids": []})
     worker._note_growth(job, PHASE_WORLD, {"self_items_written": [{"id": "x"}]})
     worker._note_growth(job, PHASE_DOMAIN_FORMATION, {"formed": [{"id": "d1", "label": "Money"}]})
     feed = [(e["event_type"], e["safe_metadata"]) for e in _feed(core)]
-    assert feed == [("growth.candidates.created", {"count": 2, "workspace_id": core.workspace_id}),
-                    ("growth.domain.formed", {"count": 1, "workspace_id": core.workspace_id})]
+    # SAI-567: only the growth that created something also ends a grow job, named by the chat run.
+    grow_done = {"job": "grow", "result": "done", "open": {"view": "city"}, "workspace_id": core.workspace_id}
+    assert feed == [
+        ("growth.candidates.created", {"count": 2, "workspace_id": core.workspace_id}),
+        ("job.finished", grow_done),
+        ("growth.domain.formed", {"count": 1, "workspace_id": core.workspace_id}),
+    ]
+    assert [e["run_id"] for e in core.job_events()] == ["job:grow:run_test"]

@@ -23,8 +23,8 @@ class FakeSource {
   constructor() { FakeSource.last = this }
   addEventListener(type: string, fn: (e: MessageEvent) => void) { this.listeners.set(type, fn) }
   close() { /* nothing to free */ }
-  push(id: string, job: string, timestamp: string) {
-    const event = { event_id: id, event_type: 'job.finished', timestamp, safe_metadata: { job, result: 'done', open: { view: 'city' }, workspace_id: 'w' } }
+  push(id: string, job: string, timestamp: string, open: Record<string, string> = { view: 'city' }) {
+    const event = { event_id: id, event_type: 'job.finished', timestamp, safe_metadata: { job, result: 'done', open, workspace_id: 'w' } }
     this.listeners.get('job')?.({ data: JSON.stringify(event) } as MessageEvent)
   }
 }
@@ -110,4 +110,61 @@ it('a Library change re-reads knowledge', async () => {
   await act(async () => { window.dispatchEvent(new Event('sai:library')) })
   await until(() => reads.universe > before)
   await unmount()
+}, 30_000)
+
+async function mountHome() {
+  vi.stubEnv('DEV', false)
+  vi.stubGlobal('EventSource', FakeSource)
+  FakeSource.last = null
+  const { SaiWorkspace } = await import('./SaiWorkspace')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => { root.render(<MemoryRouter initialEntries={['/']}><SaiWorkspace /></MemoryRouter>) })
+  await until(() => FakeSource.last !== null && host.querySelector('#pstat') !== null)
+  const pstat = () => host.querySelector('#pstat')?.textContent ?? ''
+  const click = (id: string) => act(async () => { host.querySelector<HTMLElement>(id)!.click() })
+  return { pstat, click, unmount: async () => { await act(async () => { root.unmount() }); host.remove() } }
+}
+
+const now = () => new Date(Date.now() + 1000).toISOString()
+
+it('two growing turns name the star map once per page load; other endings still name themselves (SAI-567)', async () => {
+  growingRoot()
+  const { pstat, click, unmount } = await mountHome()
+  await click('#bChats')
+  await act(async () => { FakeSource.last!.push('g1', 'grow', now()) })
+  expect(pstat()).toBe('新長出的概念到星圖上了')
+  await click('#bMap')
+  await until(() => !pstat().includes('星圖'))
+  await click('#bChats')
+  await act(async () => { FakeSource.last!.push('g2', 'grow', now()) })
+  expect(pstat(), 'the second growing turn adds no note').not.toContain('星圖')
+  await act(async () => { FakeSource.last!.push('e1', 'import', now(), { view: 'lib' }) })
+  expect(pstat()).toBe('匯入的檔案處理好了')
+  await unmount()
+}, 30_000)
+
+it('after a reload the replayed growth endings of the last page load bring no note back (SAI-567)', async () => {
+  growingRoot()
+  const first = await mountHome()
+  await first.click('#bChats')
+  const t1 = now()
+  await act(async () => { FakeSource.last!.push('g1', 'grow', t1) })
+  await first.click('#bMap')
+  await until(() => !first.pstat().includes('星圖'))
+  await first.click('#bChats')
+  const t2 = now()
+  await act(async () => { FakeSource.last!.push('g2', 'grow', t2) })
+  await first.unmount()
+  vi.resetModules()
+
+  const second = await mountHome()
+  await second.click('#bChats')
+  await act(async () => { FakeSource.last!.push('g1', 'grow', t1); FakeSource.last!.push('g2', 'grow', t2) })
+  await wait(200)
+  expect(second.pstat(), 'g1 was looked at on the map, g2 arrived quiet').not.toContain('星圖')
+  await act(async () => { FakeSource.last!.push('g3', 'grow', now()) })
+  expect(second.pstat(), 'a new growth after the reload still names the star map').toBe('新長出的概念到星圖上了')
+  await second.unmount()
 }, 30_000)

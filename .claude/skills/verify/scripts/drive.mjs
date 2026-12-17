@@ -109,6 +109,40 @@ const JOURNEYS = {
     if (!mine || !text.includes(question) || !text.includes(MOCK_REPLY)) throw new Error(`thread not stored (before ${before}, after ${after.count})`)
   },
 
+  async 'grow-note'({ page, side, goto, proof, api, meta, run }) {
+    // Needs VERIFY_GROW=1: two turns that each grow a concept; the star map note shows after the first only (SAI-567).
+    const NOTE = '新長出的概念到星圖上了'
+    const status = page.locator('#pstat')
+    await goto()
+    await page.evaluate((url) => {
+      window.grown = new Set()
+      new EventSource(url).addEventListener('job', (e) => {
+        const job = JSON.parse(e.data)
+        if (job.safe_metadata?.job === 'grow' && job.safe_metadata?.result === 'done') window.grown.add(job.event_id)
+      })
+    }, `http://127.0.0.1:${run.ports.api}/v1/events?stream=jobs`)
+    const ask = async (name, endings) => {
+      await side.getByRole('button', { name: /^今天/ }).click()
+      await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(`MOCK 長出 ${name}`)
+      await page.getByRole('button', { name: '↑' }).click()
+      await expect(page.getByRole('region', { name: '對話內容' }).getByText(MOCK_REPLY)).toBeVisible({ timeout: 60_000 })
+      await page.waitForFunction((n) => window.grown.size >= n, endings, { timeout: 90_000 })
+    }
+    const stamp = Date.now()
+    await ask(`驗證概念甲${stamp}`, 1)
+    await expect(status).toHaveText(NOTE, { timeout: 30_000 })
+    await proof('first-turn-note', { themes: true })
+    await side.getByRole('button', { name: /^星圖/ }).click()
+    await expect(status).not.toHaveText(NOTE, { timeout: 30_000 })
+    await proof('map-seen')
+    await ask(`驗證概念乙${stamp}`, 2)
+    await page.waitForTimeout(2000)
+    await expect(status).not.toHaveText(NOTE)
+    await proof('second-turn-no-note', { themes: true })
+    const names = ((await api('/v1/universe')).body?.candidates ?? []).map((c) => c.title ?? c.payload?.canonical_name)
+    meta({ grow_endings: await page.evaluate(() => [...window.grown]), concepts: names.filter((n) => String(n).includes(String(stamp))) })
+  },
+
   async 'chat-image'({ page, side, goto, proof, api, meta, run }) {
     const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
     const GROQ = '同意送到 groq · qwen/qwen3.8-27b（127.0.0.1）'
@@ -657,12 +691,13 @@ const JOURNEYS = {
 
 // Journeys that need data the empty scenario does not have; with no names they are skipped there.
 const NEEDS_CODEX = ['subscription-order', 'route-fallback']
+const NEEDS_GROW = ['grow-note']
 const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'quick-search']
 
-const { scenario, codex, codexFails } = loadRun()
+const { scenario, codex, codexFails, grow } = loadRun()
 // With empty data, screens goes first so it sees the empty states before other journeys write anything.
 // A failing Codex CLI is for route-fallback only; the subscription journey needs one that answers.
-const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (codexFails ? n !== 'subscription-order' : n !== 'route-fallback'))
+const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : n !== 'route-fallback'))
 const all = scenario === 'empty' ? ['screens', ...known.filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : known
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all
 const unknown = names.filter((n) => !JOURNEYS[n])

@@ -188,9 +188,15 @@ function Frame() {
     // runtime runs on another machine.
     const since = Math.floor(Date.now() / 1000) * 1000
     const heard = new Set<string>()
+    // A growing turn names the star map once per page load (SAI-567): the first growth ending that would show a
+    // note keeps it, later ones refresh the map without one and count as seen, so a reload's replay stays quiet.
+    let growNote = ''
     return watchJobEvents((job) => {
-      setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
-      if (onJobScreen(job.open, placeRef.current)) {
+      const growth = job.job === 'grow' && job.result === 'done'
+      const quiet = growth && growNote !== '' && growNote !== job.id
+      if (growth && !growNote && !onJobScreen(job.open, placeRef.current) && !readSeen().jobs.includes(job.id)) growNote = job.id
+      if (!quiet) setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
+      if (quiet || onJobScreen(job.open, placeRef.current)) {
         setSeen(writeSeen({ jobs: [job] }))
       }
       if (job.result === 'done' && KNOWLEDGE_JOBS.has(job.job) && !heard.has(job.id) && Date.parse(job.at) >= since) {

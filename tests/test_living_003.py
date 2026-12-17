@@ -676,6 +676,39 @@ def test_ah2_the_page_hears_a_turn_that_grew_knowledge_and_not_one_that_did_not(
     assert ended["safe_metadata"]["open"] == {"view": "city"}
 
 
+def test_ah3_a_turn_grown_in_the_background_is_heard_too(tmp_path: Path) -> None:
+    """SAI-567: the chat route grows in the cognition worker, and its endings reach the page as the inline ones do."""
+    from sai.runtime.cognition_worker import CognitionWorker
+    from sai.runtime.conversation import ConversationStore
+    from sai.runtime.core import SaiCore
+    from sai.runtime.schema import SaiRequest
+
+    core = SaiCore(
+        prefer_mock=True,
+        development_mode=True,
+        conversations=ConversationStore(persist=True, persist_dir=tmp_path / "conv"),
+        persist_conversations=True,
+    )
+    core.growth.enabled = True
+    worker = CognitionWorker(core=core)
+
+    def turn(text: str) -> None:
+        response, _ = core.chat(SaiRequest(input=text), async_cognition=True)
+        job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+        assert job is not None
+        worker.process_job(job)
+
+    core.growth.router = FakeRouter(proposal(no_change_reason="a greeting"))
+    turn("hi")
+    assert core.job_events() == []
+
+    core.growth.router = FakeRouter(proposal(concepts=[concept("Cash Flow Priority")]))
+    turn("only invest where cash flow arrives fast")
+    [ended] = core.job_events()
+    assert ended["safe_metadata"]["job"] == "grow" and ended["safe_metadata"]["result"] == "done"
+    assert ended["safe_metadata"]["open"] == {"view": "city"}
+
+
 def test_ai_an_ordinary_turn_produces_no_receipt(tmp_path: Path) -> None:
     from sai.runtime.conversation import ConversationStore
     from sai.runtime.core import SaiCore

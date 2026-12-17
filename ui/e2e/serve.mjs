@@ -30,6 +30,10 @@ if (env.E2E_MODELS_CONFIG) {
   fs.mkdirSync(path.join(env.SAI_ROOT, 'config'), { recursive: true })
   fs.copyFileSync(env.E2E_MODELS_CONFIG, path.join(env.SAI_ROOT, 'config', 'models.yaml'))
 }
+if (env.E2E_SAI_CONFIG) {
+  fs.mkdirSync(path.join(env.SAI_ROOT, 'config'), { recursive: true })
+  fs.copyFileSync(env.E2E_SAI_CONFIG, path.join(env.SAI_ROOT, 'config', 'sai.yaml'))
+}
 
 const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort', ...(env.E2E_VITE_MODE ? ['--mode', env.E2E_VITE_MODE] : [])], {
   cwd: ui,

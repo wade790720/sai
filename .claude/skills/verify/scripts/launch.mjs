@@ -45,6 +45,7 @@ const env = {
   E2E_MODELS_CONFIG: path.join(REPO, '.claude/skills/verify/scripts/vision-models.yaml'),
   GROQ_BASE_URL: `http://127.0.0.1:${ports.model}/v1`,
 }
+if (process.env.VERIFY_GROW === '1') env.E2E_SAI_CONFIG = path.join(REPO, '.claude/skills/verify/scripts/grow-sai.yaml')
 const codex = process.env.VERIFY_CODEX === '1'
 if (codex) env.E2E_FAKE_CODEX = path.join(REPO, '.claude/skills/verify/scripts', process.platform === 'win32' ? 'fake-codex.cmd' : 'fake-codex.mjs')
 // Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
@@ -58,7 +59,7 @@ const child = spawn(process.execPath, ['e2e/serve.mjs'], {
 })
 child.unref()
 
-const run = { id, scenario, codex, codexFails: codex && process.env.VERIFY_CODEX_FAIL === '1', ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
+const run = { id, scenario, codex, grow: process.env.VERIFY_GROW === '1', codexFails: codex && process.env.VERIFY_CODEX_FAIL === '1', ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
 fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2))
 fs.writeFileSync(path.join(ARTIFACTS, '.current'), id)
 console.log(`launching run ${id} (scenario ${scenario}, ui :${ports.ui}, api :${ports.api}, model :${ports.model})`)

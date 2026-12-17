@@ -1,0 +1,3 @@
+# VERIFY_GROW=1: conversation growth on, so a turn can grow knowledge (journey grow-note).
+growth:
+  conversation: true
