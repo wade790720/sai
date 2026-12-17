@@ -10,7 +10,7 @@ attachment_reading:
     txt: "UTF-8 only (a BOM is allowed). Anything else is refused at upload (003A) and fails again at extraction as ENCODING_UNSUPPORTED, no guessing of Big5/GBK/UTF-16"
     md: "same as txt; kept as written (headings, lists, code); a heading starts a new excerpt section"
     pdf: "text layer via pypdf (declared: pypdf>=6.0,<7) in an isolated child process; no OCR, no rendering, no scripts, no link fetching"
-    images: "not read (003C): named to the model as an image Sai cannot see"
+    images: "read by a vision route the person approved for the message (003C/003D, see vision_acquisition.yaml): OCR text and a description, both MODEL_DERIVED. With no route, no approval or a changed route no new read runs and nothing is sent (VISION_PROVIDER_UNAVAILABLE | VISION_CONSENT_REQUIRED | VISION_ROUTE_CHANGED); a cached read of the same bytes from a declared route is still reused (reused=true, see attachment_composer.yaml cache); with vision off (vision.enabled false, or prefer_mock) nothing is read, sent or reused and the image is marked [IMAGE] (status IMAGE, IMAGE_NOT_READ_YET)"
   normalization: "NFC, LF line ends, trailing spaces removed, at most one blank line; PDF text also folds CJK radical code points (Kangxi via NFKC, a fixed table for the Radicals Supplement) back to ideographs, found live: Chrome's zh-TW PDFs emit ⻑/⽇/⼀ for 長/日/一"
   pdf_limits:
     max_pages: 200  # more pages -> PDF_TOO_MANY_PAGES, nothing extracted
