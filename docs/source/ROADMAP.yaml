@@ -9,7 +9,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.18'
-last_updated: '2026-12-17'
+last_updated: '2026-12-18'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 scenarios:
   - id: S01
@@ -129,6 +129,7 @@ nodes:
       - {text: "劃重點只用共用元件，允許清單少 4 列（#311）", state: done, ticket: SAI-480, version: "v2"}
       - {text: "視窗再窄，劃重點的預覽卡也留在視窗內（#328）", state: done, ticket: SAI-502, version: "v2"}
       - {text: "對話裡的圖片先給 ChatGPT 訂閱讀，Groq 備援；每條路線各有一個勾選框，沒勾的不會用", state: done, ticket: SAI-586, version: "v2"}
+      - {text: "回答逐段串流，畫面顯示檢索中、整理來源中，可中途停止", state: todo, ticket: SAI-628, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -239,6 +240,7 @@ nodes:
       - {text: "ChatGPT 訂閱排第一（#79）", state: done}
       - {text: "沒存順序時 ChatGPT 訂閱、免費額度、按量計費，Qwen 排最後；對話照設定頁的順序試", state: done, ticket: SAI-584, version: "v2"}
       - {text: "對話略過持續拒絕的路線；被拒的金鑰標記整個服務商，存新金鑰就解除", state: done, ticket: SAI-582, version: "v2"}
+      - {text: "每次呼叫記下所屬回合與階段，一個回合的改寫、檢索、生成串得起來", state: todo, ticket: SAI-627}
   - id: providers
     title: 模型供應商
     layer: reasoning
@@ -897,6 +899,7 @@ nodes:
       - {text: "「你的資料」的樣本與跳過列數補上你認識的你、自我畫像；設定檔的 Workspace 改名測得到（#333）", state: done, ticket: SAI-498, version: "v2"}
       - {text: "刪除全部資料等到每個開著這份資料的 Sai 都關掉；每次啟動先拿 start.lock", state: done, ticket: SAI-578, version: "v2"}
       - {text: "覆蓋還原看每個 Sai 的鎖，不只 8787，還原途中 Sai 不會啟動", state: done, ticket: SAI-579, version: "v2"}
+      - {text: "網頁、字幕、PDF、附件裡埋的指令：替現有圍欄補回歸測試，漏洞一併修", state: todo, ticket: SAI-629, version: "v2.5"}
   - id: permissions
     title: 權限與 Guardian
     layer: platform
@@ -939,6 +942,7 @@ nodes:
       - {text: "Python 加上 ruff、mypy 和 import 方向檢查，既有錯誤記成按規則和檔案計數的基準，只能下降；設定和套件版本固定", state: done, ticket: SAI-276, version: "v2"}
       - {text: "改到 os.name 的測試只在一個斷言內生效，main 的 CI 不再因測試順序失敗", state: done, ticket: SAI-552, version: "v2"}
       - {text: "審查過的工單一批 cherry-pick 到 main 上，整批跑一次 CI 再快轉 main（2026-12-10 起）", state: done}
+      - {text: "統一的評測入口與版本化成績單；換模型或供應商順序要附前後成績，確定性指標低於門檻時排程評測失敗", state: todo, ticket: SAI-624, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -969,6 +973,8 @@ nodes:
     accepted_on: '2026-10-25'
     acceptance_note: 分支全套 2915、合併後 27 項；六個 commit 皆為非行為變更，validate 與 build 綠。
     horizon: v1
+    items:
+      - {text: "用量與搜尋預算讀取時依 workspace 過濾，跨 workspace 有正負測試", state: todo, ticket: SAI-630, version: "v2.5"}
   - id: sandbox
     title: 沙盒
     layer: platform
@@ -1609,22 +1615,23 @@ nodes:
   - id: mcp-server
     title: 本機 MCP 供應
     layer: platform
-    status: future
+    status: planned
     scenarios:
       - S01
     why: 你在別的工具裡也能問 Sai、把東西存回 Sai；對外的每一次讀寫都要經過你的同意。
-    horizon: later
+    problem: 外部 AI 工具查不到 Sai 的知識；先做本機唯讀（SAI-625），外部來讀要經你同意，寫入候選等唯讀版之後（SAI-631）。
+    horizon: v2.5
     items:
       - {text: "知識搜尋、圖書館來源、個人脈絡的 API", state: done}
-      - {text: "本機 MCP server", state: todo}
+      - {text: "本機 MCP server", state: todo, ticket: SAI-625, version: "v2.5"}
       - {text: "架構決策：對外連線", state: todo}
       - {text: "遠端通道", state: todo}
       - {text: "Sai 主動送出的同意", state: done}
-      - {text: "對方來拉的同意類型與三級分級", state: todo}
+      - {text: "對方來拉的同意類型與三級分級", state: todo, ticket: SAI-625, version: "v2.5"}
       - {text: "搜尋與讀取的程式", state: done}
-      - {text: "包成 MCP 工具", state: todo}
+      - {text: "包成 MCP 工具", state: todo, ticket: SAI-625, version: "v2.5"}
       - {text: "候選與確認的機制", state: done}
-      - {text: "從 MCP 寫入候選的入口", state: todo}
+      - {text: "從 MCP 寫入候選的入口", state: todo, ticket: SAI-631}
       - {text: "混合檢索的同意畫面", state: half, ticket: SAI-292, version: "v1.5"}
   - id: cloud-launch
     title: 雲端上線前
@@ -1635,7 +1642,7 @@ nodes:
     why: 正式 release 前要有部署、監看、備份演練、隱私法規、計費、額度、租戶隔離與金鑰管理；MVP 用不到，版本之後再排。
     horizon: later
     items:
-      - {text: "部署環境與 CI/CD（Deploy Pipeline）", state: todo}
+      - {text: "部署環境與 CI/CD（Deploy Pipeline）", state: todo, ticket: SAI-626}
       - {text: "監看與告警（Observability）", state: todo}
       - {text: "備份還原演練（Disaster Recovery）", state: todo}
       - {text: "隱私與法規（Privacy · Compliance）", state: todo}
