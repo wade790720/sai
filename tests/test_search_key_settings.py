@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -82,6 +83,8 @@ def test_remove_rejects_a_slot_outside_the_allowlist(env: Path) -> None:
 
 
 def test_http_save_then_remove_never_returns_the_key(env: Path) -> None:
+    # The server core is process-wide. A test earlier in this worker can leave its router there.
+    drop_server_core()
     import threading
     from http.client import HTTPConnection
     from http.server import ThreadingHTTPServer
@@ -110,4 +113,23 @@ def test_http_save_then_remove_never_returns_the_key(env: Path) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
+        drop_server_core()
+
+
+def test_a_core_left_in_the_process_does_not_serve_the_key_request(env: Path) -> None:
+    from sai.runtime import server as srv
+    from tests.test_living_003 import FakeRouter
+
+    class _Left:
+        router = FakeRouter({})
+
+        class workers:
+            @staticmethod
+            def stop() -> None:
+                return None
+
+    srv._CORE = cast(Any, _Left())
+    try:
+        test_http_save_then_remove_never_returns_the_key(env)
+    finally:
         drop_server_core()

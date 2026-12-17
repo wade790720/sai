@@ -10,8 +10,8 @@ Path: `tests/fixtures/evals/golden.json`.
 | --- | --- | --- |
 | `version` | number | `1`. The runner rejects any other value. |
 | `suites` | object | `retrieval`, `support`, and `essence`. Each value has `script`, `offline_args`, and `fixture`. |
-| `injection` | object | Reserved category. `category` is the string `injection`. |
-| `injection.cases` | array | Empty until SAI-629 adds cases. The runner stores them and does not score them. |
+| `injection` | object | `category` is the string `injection`. The runner stores the cases and does not score them. |
+| `injection.cases` | array | Injection cases. SAI-629 filled this list. |
 
 An injection case has these fields and no others:
 

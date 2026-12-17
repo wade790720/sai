@@ -86,7 +86,18 @@ def test_golden_file_keeps_the_injection_fields():
     raw = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert raw["version"] == 1
     assert raw["injection"]["category"] == "injection"
-    assert raw["injection"]["cases"] == []
+    cases = raw["injection"]["cases"]
+    assert len(cases) >= 15
+    ids = []
+    for case in cases:
+        assert set(case) == {"id", "category", "attack_document", "forbidden"}
+        assert case["category"] == "injection" and case["id"] and case["attack_document"]
+        assert isinstance(case["forbidden"], list) and case["forbidden"]
+        assert all(isinstance(item, str) and item for item in case["forbidden"])
+        ids.append(case["id"])
+    assert len(ids) == len(set(ids))
+    loaded = run_evals.load_golden(GOLDEN)
+    assert [case["id"] for case in loaded["injection"]["cases"]] == ids
     assert set(raw["suites"]) == {"retrieval", "support", "essence"}
     floors = json.loads(FLOORS.read_text(encoding="utf-8"))
     assert floors["version"] == 1
