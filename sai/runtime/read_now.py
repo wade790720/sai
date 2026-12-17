@@ -604,15 +604,6 @@ class ReadNowService:
                 "generated_at": result.generated_at}
 
 
-def _verification(authority: str) -> str:
-    from sai.runtime.epistemics import Authority, verification_state_for
-
-    try:
-        return verification_state_for(Authority(authority)).value
-    except ValueError:
-        return "UNKNOWN"
-
-
 def catalog_entries(sources: list[ReadSource]) -> list[dict[str, Any]]:
     """[S1]… for what was actually read (READ or METADATA_ONLY). Same shape
     as a Workspace Knowledge catalog entry, so finalize_citations and the

@@ -228,6 +228,15 @@ export function ResearchHistory({ onClose }: { onClose: () => void }) {
   const [detail, setDetail] = useState<ResearchSummary | null>(null)
   const [failed, setFailed] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  // Only the last pick may fill the detail: an earlier, slower answer must not replace it.
+  const picked = useRef<string | null>(null)
+  const open = (id: string) => {
+    picked.current = id
+    void runtimeResearchRun(id).then(
+      (run) => { if (picked.current === id) setDetail(run) },
+      () => { if (picked.current === id) setFailed(true) },
+    )
+  }
 
   useEffect(() => {
     runtimeResearchList(20).then(setRuns).catch(() => setFailed(true))
@@ -247,7 +256,7 @@ export function ResearchHistory({ onClose }: { onClose: () => void }) {
       {runs && runs.length === 0 && <p className="sai-research__muted">{t('research.empty')}</p>}
       {detail ? (
         <div>
-          <Link onClick={() => setDetail(null)}>← {t('research.back')}</Link>
+          <Link onClick={() => { picked.current = null; setDetail(null) }}>← {t('research.back')}</Link>
           <p className="sai-research__request">{detail.request}</p>
           <p className="sai-research__muted">
             {t(`research.state.${detail.state}`)} · {(detail.created_at || '').replace('T', ' ').slice(0, 16)}
@@ -264,7 +273,7 @@ export function ResearchHistory({ onClose }: { onClose: () => void }) {
         <ul className="sai-research__runs">
           {(runs ?? []).map((r) => (
             <li key={r.research_run_id}>
-              <RowButton className="sai-research__run" onClick={() => void runtimeResearchRun(r.research_run_id).then(setDetail).catch(() => setFailed(true))}>
+              <RowButton className="sai-research__run" onClick={() => open(r.research_run_id)}>
                 <span>{r.request}</span>
                 <span className="sai-research__muted">{t(`research.state.${r.state}`)}</span>
               </RowButton>

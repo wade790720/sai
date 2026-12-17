@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from typing import Any
 
 from sai.models.providers import (
@@ -27,24 +28,34 @@ class RouterConfig(RouterState):
         }
         return env_model or config_model
 
-    def apply_settings(self, providers: dict[str, Any] | None = None) -> None:
+    def apply_settings(self) -> None:
         """Settings > environment > config. Call after every Settings change: the
         next request uses the new model with no restart. Only `provider.model`
-        changes, never a key."""
-        for name, provider in (self.providers if providers is None else providers).items():
+        changes, never a key. Waits for a key reload, so the model lands on the providers in use."""
+        with self._reload_lock:
+            self._apply_models(self.providers)
+
+    def _apply_models(self, providers: dict[str, Any]) -> None:
+        for name, provider in providers.items():
             src = self.model_sources.get(name)
             if src is None or not hasattr(provider, "model"):
                 continue
             chosen = self.settings.get(name).get("model")
             provider.model = chosen or src["env_model"] or src["config_model"]
 
-    def reload_keys(self) -> None:
+    def reload_keys(self, forgive: Iterable[str] = ()) -> None:
         """Build the providers again from the keys saved now and swap them in as one dict. A call already
-        running keeps the provider it holds; the next call gets the new one."""
+        running keeps the provider it holds; the next call gets the new one.
+
+        `forgive` names the providers that got a new key: their refusals are lifted in the same step
+        as the swap (RouteHealth.forgive), so a failure of the old key cannot land between the two."""
         with self._reload_lock:
             providers = self._build_providers()
-            self.apply_settings(providers)
+            self._apply_models(providers)
             self.providers = providers
+            self._availability_cache.clear()
+            for name in forgive:
+                self.health.forgive(name)
 
     def model_source(self, name: str) -> str:
         if self.settings.get(name).get("model"):
@@ -181,7 +192,7 @@ class RouterConfig(RouterState):
             if cfg.get("type", "openai_compatible") != "openai_compatible":
                 continue
             key_env = str(cfg.get("api_key_env") or "")
-            # PROVIDERS-FREE-TIER-001: the adapter rotates these keys on quota or rate limit.
+            # PROVIDERS-FREE-TIER-001: the adapter moves to the next key when one is refused.
             api_keys = get_api_keys(key_env) if key_env else []
             if name == "kimi" and not api_keys:
                 api_keys = get_api_keys("KIMI_API_KEY")

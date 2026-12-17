@@ -323,9 +323,8 @@ def control_view(router: Any) -> dict[str, Any]:
     }
 
 
-def save_keys(updates: dict[str, str], health: Any = None) -> dict[str, Any]:
-    """Write allowlisted keys to `.env.local`. Empty values are skipped (not cleared). A new key lifts
-    its provider's refusals in `health` (RouteHealth.forgive).
+def save_keys(updates: dict[str, str]) -> dict[str, Any]:
+    """Write allowlisted keys to `.env.local`. Empty values are skipped (not cleared).
 
     `updates` keys may be slot id (`openai`) or env name (`OPENAI_API_KEY`).
     """
@@ -347,8 +346,6 @@ def save_keys(updates: dict[str, str], health: Any = None) -> dict[str, Any]:
             continue
         upsert_env_local(slot.env, value)
         written.append(slot.id)
-        if health is not None:
-            health.forgive(slot.provider)
 
     return {
         "ok": True,

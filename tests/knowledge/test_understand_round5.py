@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from sai.model_json import first_object
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
 from tests.knowledge.test_long_document_understanding import LINE, Router, _long_source
@@ -76,7 +77,7 @@ def test_bare_numbers_in_definitions_keep_concepts_apart():
                                     '{"claims": [' + '{"a":' * 100000 + "1" + "}" * 100000 + "]}"],
                          ids=["lists", "objects"])
 def test_a_deeply_nested_answer_is_bad_and_never_raises(tmp_path, answer):
-    assert understand._json(answer) is None and not understand.answer_ok("map:0", answer)
+    assert first_object(answer) is None and not understand.answer_ok("map:0", answer)
     library, _s, sid = _long_source(tmp_path)
     result = understand.extract(library, _mapper(lambda p, lines: answer), sid)
     assert result["partial"] and not understand._RUNNING

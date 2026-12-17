@@ -72,14 +72,19 @@ class ModelCatalog:
         self._cache: dict[str, tuple[float, list[str]]] = {}
         self._lock = threading.Lock()
 
-    def view(self, name: str, provider: Any, config_models: list[str], *, refresh: bool = False) -> dict[str, Any]:
-        """{models, source: live|config, current_model, current_listed, error}."""
+    def view(
+        self, name: str, provider: Any, config_models: list[str], *, refresh: bool = False, may_fetch: bool = True
+    ) -> dict[str, Any]:
+        """{models, source: live|config, current_model, current_listed, error}. Raises CatalogError("REFUSED")
+        when only a fetch would answer and `may_fetch` is false."""
         current = str(getattr(provider, "model", "") or "")
         with self._lock:
             hit = self._cache.get(name)
         error = None
         if hit and not refresh and time.monotonic() - hit[0] < CACHE_S:
             models, source = hit[1], "live"
+        elif not may_fetch:
+            raise CatalogError("REFUSED")
         else:
             try:
                 models, source = fetch_models(provider), "live"

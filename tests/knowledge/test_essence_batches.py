@@ -111,7 +111,7 @@ class _Shelf:
     def locate(self, source_id: str, quote: str):
         return {"segment_id": "segment.0001", "page": None} if normalize(quote) in normalize(self.texts[source_id]) else None
 
-    def region_index(self):
+    def region_index(self, shelves=None):
         from sai.knowledge.primary_region import RegionIndex
 
         return RegionIndex(names={"dom_bp": "血壓"})

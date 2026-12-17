@@ -35,7 +35,7 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
     ) -> None:
         load_dotenv_once()
         self.config = config or load_models_config()
-        self._availability_cache: dict[str, tuple[float, int, bool]] = {}
+        self._availability_cache: dict[str, tuple[float, Any, bool]] = {}
         self._probing: set[str] = set()
         self._probing_lock = threading.Lock()
         self._reload_lock = threading.Lock()
@@ -63,5 +63,6 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
         # fails the next call, and that failure ends this exception.
         if not result and self.health.answered_within(name, self.RECENT_ANSWER_S):
             result = all(getattr(provider, check, bool)() for check in ("enabled", "configured"))
-        self._availability_cache[name] = (time.monotonic(), id(provider), result)
+        # The provider itself, not its id: a freed provider's id can be given to the next one.
+        self._availability_cache[name] = (time.monotonic(), provider, result)
         return result

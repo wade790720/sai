@@ -29,15 +29,15 @@ def _excerpt_write(h: Handler, code: int, fn: Any) -> None:
 
 def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body) -> None:
     if method == "GET" and path == "/v1/highlights":
-        raw = (qs.get("limit") or ["100"])[0]
-        if not (raw.isascii() and raw.isdecimal()) or not 1 <= int(raw) <= 500:
+        limit = h._bounded_int(qs, "limit", 100, 1, 500)
+        if limit is None:
             h._json(400, {"ok": False, "error": "invalid_limit"})
             return
         rows = core.excerpts.list(
             workspace_id=core.workspace_id,
             thread_id=(cast("list[str | None] | None", qs.get("thread_id")) or [None])[0],
             concept_ref=(cast("list[str | None] | None", qs.get("concept_ref")) or [None])[0],
-            limit=int(raw),
+            limit=limit,
         )
         labels = core.growth.known_concepts()
         h._json(200, {"ok": True, "count": len(rows), "items": [core.excerpt_view(e, labels) for e in rows]})
@@ -67,7 +67,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             lambda: core.excerpts.delete(
                 path[len("/v1/highlights/") :],
                 workspace_id=core.workspace_id,
-                expected_revision=int(raw) if raw.isascii() and raw.isdecimal() else None,
+                expected_revision=int(raw) if raw.isascii() and raw.isdecimal() and len(raw) <= 9 else None,
             ),
         )
         return

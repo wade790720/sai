@@ -5,6 +5,10 @@ Two append-only files sit next to shelves.jsonl; the latest row per id wins:
 - grants.jsonl: what one job may send, to whom, and for how long.
 - jobs.jsonl: each job's state, checkpoints and provider call.
 
+A save or a charge appends a patch row (`patch`: ROW_PATCH_VERSION): only the fields that changed, laid
+over the row before it, and only the new answers, added to `checkpoint.answers`. A row without `patch` is
+whole, as every row written before SAI-620 is.
+
 Rules that make a job safe to leave running:
 
 - A grant names purpose, Workspace, the exact source versions, the scope hash,
@@ -35,7 +39,9 @@ then name regions themselves, and `naming.reason` says why.
 
 from __future__ import annotations
 
+import copy
 import json
+import logging
 import math
 import os
 import threading
@@ -52,6 +58,8 @@ from sai.knowledge.library_reorg import (
 )
 from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, order_models_for_library_walk, used_up, walk, walk_json
 
+_log = logging.getLogger(__name__)
+
 PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
 SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
 TERMINAL = frozenset({SUCCEEDED, FAILED, CANCELLED})
@@ -66,6 +74,7 @@ RETRIEVAL = "library_retrieval"
 RETRIEVAL_MAX_TTL_HOURS = 24 * 30
 RETRIEVAL_DEFAULT_TOKENS = 20_000_000
 RETRIEVAL_GRANT_VERSION = 2
+ROW_PATCH_VERSION = 1
 
 MAX_TTL_HOURS = 24
 LOCAL_RETRIES = 3
@@ -78,6 +87,43 @@ def _now() -> datetime:
 
 def _iso(when: Optional[datetime] = None) -> str:
     return (when or _now()).isoformat()
+
+
+def _stat(path: Any) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
+def _lay(latest: dict[str, dict[str, Any]], row: Any) -> None:
+    """Add one stored row to the latest rows by id: a whole row replaces, a patch row is laid over."""
+    if not isinstance(row, dict) or not row.get("id"):
+        return
+    key = str(row["id"])
+    if "patch" not in row:
+        latest[key] = row
+        return
+    if row["patch"] != ROW_PATCH_VERSION:
+        _log.warning("skipped a %s row of unknown patch version %r", key, row["patch"])
+        return
+    base = latest.get(key)
+    if base is None:
+        return
+    merged = {**base, **{k: v for k, v in row.items() if k not in ("patch", "answers")}}
+    if row.get("answers"):
+        checkpoint = base.get("checkpoint") or {}
+        merged["checkpoint"] = {**checkpoint, "answers": {**(checkpoint.get("answers") or {}), **row["answers"]}}
+    latest[key] = merged
+
+
+def _patch(stored: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+    """The patch row that turns `stored` into `row`: changed fields, and only the answers `stored` lacks."""
+    old = (stored.get("checkpoint") or {}).get("answers") or {}
+    answers = {k: v for k, v in ((row.get("checkpoint") or {}).get("answers") or {}).items() if old.get(k) != v}
+    changed = {k: v for k, v in row.items() if k != "checkpoint" and stored.get(k) != v}
+    return {"patch": ROW_PATCH_VERSION, "id": row["id"], **changed, **({"answers": answers} if answers else {})}
 
 
 def egress_host(router: Any, provider: str) -> str:
@@ -127,19 +173,40 @@ class LibraryJobs:
         self._retrieval_seen: Any = ()
         self._retrieval_row: Optional[dict[str, Any]] = None
         self._retrieval_used: Optional[dict[str, Any]] = None
+        self._parsed: dict[Any, tuple[tuple[int, int] | None, dict[str, dict[str, Any]]]] = {}
 
-    @staticmethod
-    def _latest(path: Any) -> dict[str, dict[str, Any]]:
+    def _latest(self, path: Any) -> dict[str, dict[str, Any]]:
+        """The latest row per id. Parsed again only when the file's (mtime_ns, size) changed. Callers must not
+        change the rows or the dict: both are shared with later calls."""
+        seen = _stat(path)
+        parsed = self._parsed.get(path)
+        if parsed is not None and parsed[0] == seen:
+            return parsed[1]
         rows, _stats = read_jsonl_safe(path)
         latest: dict[str, dict[str, Any]] = {}
         for row in rows:
-            if isinstance(row, dict) and row.get("id"):
-                latest[str(row["id"])] = row
+            _lay(latest, row)
+        self._parsed[path] = (seen, latest)
         return latest
 
     def _append(self, path: Any, row: dict[str, Any]) -> dict[str, Any]:
         path.parent.mkdir(parents=True, exist_ok=True)
-        append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
+        line = json.dumps(row, ensure_ascii=False)
+        before = _stat(path)
+        repaired = append_jsonl_line(path, line)
+        after, parsed = _stat(path), self._parsed.get(path)
+        # The parse stays current only when this line is the one change since it was made: a write by anyone
+        # else changes the size by another amount, and the next read parses the file again.
+        if (
+            parsed is not None
+            and parsed[0] == before
+            and not repaired
+            and after is not None
+            and after[1] == (before[1] if before else 0) + len(line.encode("utf-8")) + 1
+        ):
+            latest = dict(parsed[1])
+            _lay(latest, json.loads(line))
+            self._parsed[path] = (after, latest)
         return row
 
     def _mine(self, row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
@@ -303,30 +370,35 @@ class LibraryJobs:
         return None
 
     def _retrieval_grant(self) -> Optional[dict[str, Any]]:
-        try:
-            stat = self.grants_file.stat()
-            seen: Any = (stat.st_mtime_ns, stat.st_size)
-        except OSError:
-            seen = None
-        if seen != self._retrieval_seen:
-            mine = [g for g in self._latest(self.grants_file).values()
-                    if self._mine(g) and g.get("purpose") == RETRIEVAL and not g.get("revoked_at")]
-            self._retrieval_row = max(mine, key=lambda g: g["authorization"]["at"], default=None)
-            self._retrieval_seen = seen
-        grant = self._retrieval_row
-        if grant is None or self.grant_problem(grant, paid=True):
-            return None
-        used = self._retrieval_used
-        if used is None or used.get("grant_id") != grant["id"]:
-            try:
-                used = json.loads(self.retrieval_use_file.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                used = None
-            if not (isinstance(used, dict) and used.get("v") == 1 and used.get("grant_id") == grant["id"]):
-                used = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant.get("used_calls") or 0),
-                        "used_tokens_est": int(grant.get("used_tokens_est") or 0)}
-            self._retrieval_used = used
-        return {**grant, "used_calls": used["used_calls"], "used_tokens_est": used["used_tokens_est"]}
+        # Under the lock: a preview that read the use file before a permit wrote it must not put the older use back.
+        with self._lock:
+            seen = _stat(self.grants_file)
+            if seen != self._retrieval_seen:
+                mine = [
+                    g
+                    for g in self._latest(self.grants_file).values()
+                    if self._mine(g) and g.get("purpose") == RETRIEVAL and not g.get("revoked_at")
+                ]
+                self._retrieval_row = max(mine, key=lambda g: g["authorization"]["at"], default=None)
+                self._retrieval_seen = seen
+            grant = self._retrieval_row
+            if grant is None or self.grant_problem(grant, paid=True):
+                return None
+            used = self._retrieval_used
+            if used is None or used.get("grant_id") != grant["id"]:
+                try:
+                    used = json.loads(self.retrieval_use_file.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    used = None
+                if not (isinstance(used, dict) and used.get("v") == 1 and used.get("grant_id") == grant["id"]):
+                    used = {
+                        "v": 1,
+                        "grant_id": grant["id"],
+                        "used_calls": int(grant.get("used_calls") or 0),
+                        "used_tokens_est": int(grant.get("used_tokens_est") or 0),
+                    }
+                self._retrieval_used = used
+            return {**grant, "used_calls": used["used_calls"], "used_tokens_est": used["used_tokens_est"]}
 
     def _grant_retrieval(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
                          max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
@@ -384,7 +456,7 @@ class LibraryJobs:
             return None
 
     def get_grant(self, grant_id: str) -> Optional[dict[str, Any]]:
-        return self._mine(self._latest(self.grants_file).get(grant_id))
+        return copy.deepcopy(self._mine(self._latest(self.grants_file).get(grant_id)))
 
     def revoke(self, grant_id: str) -> dict[str, Any]:
         with self._lock:
@@ -432,7 +504,7 @@ class LibraryJobs:
             if not sources:
                 job = self._press_joins(holders)
                 if job["state"] in (PENDING, RUNNING):
-                    return job
+                    return copy.deepcopy(job)
                 rest = self._holds(job)
                 fresh = {s["id"]: s for s in grant["sources"]}
                 kept = [
@@ -501,7 +573,7 @@ class LibraryJobs:
         """Which job holds each wanted source, and the jobs that hold any, newest first."""
         held: dict[str, str] = {}
         holders = []
-        for job in self.list(limit=10_000):
+        for job in self._jobs():
             mine = self._holds(job) & wanted
             if mine:
                 holders.append(job)
@@ -533,12 +605,16 @@ class LibraryJobs:
         )
 
     def get(self, job_id: str) -> Optional[dict[str, Any]]:
-        return self._mine(self._latest(self.jobs_file).get(job_id))
+        return copy.deepcopy(self._mine(self._latest(self.jobs_file).get(job_id)))
 
-    def list(self, limit: int = 20) -> list[dict[str, Any]]:
+    def _jobs(self) -> list[dict[str, Any]]:
+        """This Workspace's jobs, newest first: the shared rows of `_latest`, for reads inside this class."""
         rows = [r for r in self._latest(self.jobs_file).values() if self._mine(r)]
         rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
-        return rows[:limit]
+        return rows
+
+    def list(self, limit: int = 20) -> list[dict[str, Any]]:
+        return copy.deepcopy(self._jobs()[:limit])
 
     def _save(self, job: dict[str, Any], **changes: Any) -> dict[str, Any]:
         with self._lock:
@@ -546,11 +622,12 @@ class LibraryJobs:
             stored = self._latest(self.jobs_file).get(job["id"])
             if stored and stored.get("cancel_requested_at") and "cancel_requested_at" not in changes:
                 row["cancel_requested_at"] = stored["cancel_requested_at"]
-            saved = self._append(self.jobs_file, row)
+            self._append(self.jobs_file, _patch(stored, row) if stored else row)
         ended = changes.get("state") in (SUCCEEDED, PARTIAL, FAILED) and (stored or {}).get("state") != changes["state"]
         if ended and self.on_finish is not None and row.get("kind") == PURPOSE:
-            self.on_finish(saved)
-        return saved
+            self.on_finish(row)
+        # A row built from a `_jobs()` row shares its unchanged parts with the cache.
+        return copy.deepcopy(row)
 
     def cancel(self, job_id: str) -> dict[str, Any]:
         with self._lock:
@@ -590,7 +667,7 @@ class LibraryJobs:
             # sources. Of two jobs the newer one runs, as a press would resume it, and the older one may
             # not pay again for what it sent; a cancelled newer job keeps only the sources it sent.
             mine, newer = self._holds(job), True
-            for other in self.list(limit=10_000):
+            for other in self._jobs():
                 if other["id"] == job["id"]:
                     newer = False
                 elif (newer or other["state"] in (PENDING, RUNNING)) and self._sources(
@@ -610,7 +687,7 @@ class LibraryJobs:
         """After a restart: a RUNNING job resumes, unless its request was sent and has no answer."""
         changed = []
         with self._lock:
-            for job in self.list(limit=10_000):
+            for job in self._jobs():
                 if job["state"] != RUNNING:
                     continue
                 sent = [i for i, b in enumerate(job.get("batches") or []) if b["status"] == SENT]
@@ -874,8 +951,16 @@ class LibraryJobs:
         return None
 
     def _charge(self, grant: dict[str, Any], tokens: int) -> None:
-        self._append(self.grants_file, {**grant, "used_calls": int(grant["used_calls"]) + 1,
-                                        "used_tokens_est": int(grant["used_tokens_est"]) + tokens, "at": _iso()})
+        self._append(
+            self.grants_file,
+            {
+                "patch": ROW_PATCH_VERSION,
+                "id": grant["id"],
+                "used_calls": int(grant["used_calls"]) + 1,
+                "used_tokens_est": int(grant["used_tokens_est"]) + tokens,
+                "at": _iso(),
+            },
+        )
 
     def start(self) -> None:
         """Run PENDING jobs on one background thread. It ends after a few idle seconds."""
@@ -887,10 +972,8 @@ class LibraryJobs:
             self._thread.start()
 
     def _loop(self) -> None:
-        import logging
-
         while True:
-            pending = [j for j in self.list(limit=10_000) if j["state"] == PENDING]
+            pending = [j for j in self._jobs() if j["state"] == PENDING]
             if not pending:
                 self._wake.clear()
                 if not self._wake.wait(5):
@@ -900,7 +983,7 @@ class LibraryJobs:
                 try:
                     self.process(job["id"])
                 except Exception:
-                    logging.getLogger(__name__).exception("library job %s failed", job["id"])
+                    _log.exception("library job %s failed", job["id"])
                     current = self.get(job["id"])
                     if current and current["state"] == RUNNING:
                         self._save(current, state=FAILED, reason="internal_error")

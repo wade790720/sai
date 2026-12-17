@@ -81,7 +81,7 @@ class FixtureLibrary:
         h = self.hashes.get(source_id)
         return None if h is None else SimpleNamespace(metadata={"content_hash": h})
 
-    def _visible(self, source_id: str) -> bool:
+    def _visible(self, source_id: str, shelves: Any = None) -> bool:
         return source_id in self.hashes and source_id not in self.withdrawn
 
     def _lineage_index(self) -> dict[str, Any]:

@@ -25,7 +25,7 @@ class RouterState:
 
     config: dict[str, Any]
     providers: dict[str, Any]
-    _availability_cache: dict[str, tuple[float, int, bool]]
+    _availability_cache: dict[str, tuple[float, Any, bool]]
     _probing: set[str]
     _probing_lock: threading.Lock
     _reload_lock: threading.Lock
@@ -81,4 +81,4 @@ class RouterState:
 
         # routing_dispatch.py
         def _record_success(self, name: str, model_name: str, result: ModelResponse) -> None: ...
-        def _record_failure(self, name: str, model_name: str, result: ModelResponse) -> None: ...
+        def _record_failure(self, name: str, model_name: str, result: ModelResponse, *, source: Any = None) -> None: ...

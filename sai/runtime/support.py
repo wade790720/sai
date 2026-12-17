@@ -521,9 +521,9 @@ def model_prompt(claims: list[dict[str, Any]]) -> str:
 
 def parse_labels(text: Any, ids: set[str]) -> dict[str, str]:
     """{claim id: label}. Only given ids and the three labels count; every other part of the answer is dropped."""
-    from sai.runtime.understand import _json
+    from sai.model_json import first_object
 
-    data = _json(str(text or "")) or {}
+    data = first_object(str(text or "")) or {}
     rows = got if isinstance(got := data.get("labels"), list) else []
     out: dict[str, str] = {}
     for row in rows:

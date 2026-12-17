@@ -99,7 +99,7 @@ def answer_route(
         # ADR-087: a provider whose first model is used up still answers from its chain.
         # LIB-ROUTING-RULE-001: pass task_type so library order is used, not chat GENERAL.
         if method == "active_answer_route":
-            found = router.active_answer_route(chain=True, task_type=route_key, exclude=exclude)
+            found = router.active_answer_route(chain=True, task_type=route_key, capability=capability, exclude=exclude)
         else:
             found = getattr(router, method)()
         if found and found.get("provider"):

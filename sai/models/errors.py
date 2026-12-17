@@ -8,6 +8,7 @@ second, the status only when neither says anything.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 import httpx
@@ -29,12 +30,36 @@ _NATIVE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
     (("overloaded", "server_error", "api_error", "internalerror"), E.PROVIDER_ERROR),
 )
 
-# Billing before quota: "credit balance is too low" is money, not allocation.
-_MESSAGE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
-    (("credit balance", "no credits", "billing", "purchase credits"), E.BILLING_REQUIRED),
-    (("quota", "exhausted"), E.QUOTA_EXHAUSTED),
-    (("rate limit", "too many requests"), E.RATE_LIMITED),
-    (("invalid api key", "incorrect api key", "invalid x-api-key"), E.AUTH_FAILED),
+
+_EXHAUSTED_SUBJECT = (
+    r"(?:credits?|resources?|token limit|(?:daily|monthly) (?:limit|allowance)"
+    r"|free tier(?: of the [a-z0-9 ._-]+?)?|allocation|allowance)"
+)
+
+# First match wins. Billing before quota: "credit balance is too low" is money, not allocation.
+# "exhausted" alone says nothing about a quota (context exhausted, retries exhausted), so it needs its
+# subject. Each phrase matches as whole words, so "generate limit" is not "rate limit".
+_MESSAGE_PHRASES: tuple[tuple[str, E], ...] = (
+    ("credit balance", E.BILLING_REQUIRED),
+    ("no credits", E.BILLING_REQUIRED),
+    ("out of credits", E.BILLING_REQUIRED),
+    ("purchase credits", E.BILLING_REQUIRED),
+    ("insufficient (?:balance|credits?|funds)", E.BILLING_REQUIRED),
+    ("balance is insufficient", E.BILLING_REQUIRED),
+    ("billing", E.BILLING_REQUIRED),
+    ("quota(?:s|exceeded)?", E.QUOTA_EXHAUSTED),
+    (_EXHAUSTED_SUBJECT + "(?: has been| have been| is| are| was)? exhausted", E.QUOTA_EXHAUSTED),
+    ("exhausted (?:its|your|the) (?:daily |monthly )?(?:allowance|credits?)", E.QUOTA_EXHAUSTED),
+    ("rate[ _-]?limit(?:s|ed|ing)?", E.RATE_LIMITED),
+    ("too many requests", E.RATE_LIMITED),
+    ("invalid api key", E.AUTH_FAILED),
+    ("incorrect api key", E.AUTH_FAILED),
+    ("invalid x-api-key", E.AUTH_FAILED),
+)
+
+# No letter or digit on either side; an underscore counts as a break (insufficient_quota).
+_MESSAGE_RULES = tuple(
+    (re.compile(r"(?<![a-z0-9])(?:" + phrase + r")(?![a-z0-9])"), code) for phrase, code in _MESSAGE_PHRASES
 )
 
 
@@ -55,8 +80,8 @@ def classify(status: int, native_code: str = "", message: str = "") -> ProviderE
         if native and any(n in native for n in needles):
             return code
     text = message.lower()
-    for needles, code in _MESSAGE_RULES:
-        if any(n in text for n in needles):
+    for pattern, code in _MESSAGE_RULES:
+        if pattern.search(text):
             return code
     if "model" in text and any(
         n in text for n in ("not found", "does not exist", "not exist", "invalid model", "not supported")
@@ -65,6 +90,8 @@ def classify(status: int, native_code: str = "", message: str = "") -> ProviderE
             return E.INVALID_MODEL
     if status in (401, 403):
         return E.AUTH_FAILED
+    if status == 402:
+        return E.BILLING_REQUIRED
     if status == 404:
         return E.INVALID_MODEL
     if status == 429:

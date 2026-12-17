@@ -245,6 +245,9 @@ class ArchiveExport:
         self.library = library
         self.read_upload = read_upload
         self._lock = threading.Lock()
+        #: Held for each read or replace of the ledger file. On Windows a read beside os.replace raises
+        #: PermissionError, and status() must not wait for a whole sync under `_lock`.
+        self._ledger_io = threading.Lock()
         #: Seconds a requested sync waits, so a burst of region and placement writes runs one sync.
         self.debounce = 0.5
         self._requests = threading.Lock()
@@ -422,10 +425,11 @@ class ArchiveExport:
 
     def _load(self) -> dict[str, Any]:
         path = self.ledger_path
-        if not path.is_file():
-            return _fresh()
-        # A failed read propagates: a ledger locked for a moment is not damage and must not be saved back empty.
-        text = path.read_bytes().decode("utf-8", errors="replace")
+        with self._ledger_io:
+            if not path.is_file():
+                return _fresh()
+            # A failed read propagates: a ledger locked for a moment is not damage and must not be saved back empty.
+            text = path.read_bytes().decode("utf-8", errors="replace")
         try:
             raw = json.loads(text)
         except ValueError:
@@ -453,12 +457,13 @@ class ArchiveExport:
              "held": state.get("held") or []},
             ensure_ascii=False, sort_keys=True,
         ).encode("utf-8")
-        try:
-            if path.read_bytes() == text:
-                return
-        except OSError:
-            pass
-        _replace_durably(path.with_suffix(f".{os.getpid()}.tmp"), text, path)
+        with self._ledger_io:
+            try:
+                if path.read_bytes() == text:
+                    return
+            except OSError:
+                pass
+            _replace_durably(path.with_suffix(f".{os.getpid()}.tmp"), text, path)
 
     def _note_error(self, message: str) -> None:
         try:

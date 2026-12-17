@@ -10,6 +10,7 @@ import logging
 from typing import Any, Callable, Optional
 
 from sai.cognition.universe import UniverseRef
+from sai.model_json import only_object
 from sai.models.schema import ModelResponse
 from sai.runtime import research as research_mod
 from sai.runtime import search as search_mod
@@ -103,7 +104,7 @@ class ResearchService:
         if resp.status != "ok" or resp.error:
             _log.warning("web decision gave no answer: %s", resp.error)
             return False
-        return research_mod.wants_web(research_mod.parse_json(resp.text or ""))
+        return research_mod.wants_web(only_object(resp.text))
 
     def _research_record(self, coord: Any, **fields: Any) -> dict:
         entry = {"index": len(coord.run["sources"]), "state": "FAILED", "failure_code": None, "cite_id": None,
@@ -475,10 +476,9 @@ class ResearchService:
         except research_mod.Stop as stop:
             coord.stop_reason = stop.reason
             return None
-        n = len(queries)
-        if data is None:
-            return research_mod.parse_verdicts(getattr(coord, "last_model_text", None), n)
-        return research_mod.parse_verdicts(data, n)
+        # The raw text shows every object, so a draft that disagrees with the answer fails closed.
+        text = getattr(coord, "last_model_text", None)
+        return research_mod.parse_verdicts(text if isinstance(text, str) else data, len(queries))
 
     def _research_leads(self, coord: Any, run: SaiRun, leads: list, room: int, seen: set, out: list) -> None:
         """Search leads fill the link slots the person's own links left. A lead is

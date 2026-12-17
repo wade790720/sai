@@ -8,40 +8,43 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from sai.model_json import first_object
 from sai.models.schema import ModelRequest, ModelResponse
-from sai.runtime.research import ResearchCoordinator, ResearchStore, new_run, parse_json, parse_verdicts
+from sai.runtime.research import ResearchCoordinator, ResearchStore, new_run, parse_verdicts
 
 N = 2
 
 
 def test_fenced_and_lowercase_verdicts_parse() -> None:
     raw = '```json\n{"verdicts": ["allow", "REJECT"]}\n```'
-    data = parse_json(raw)
+    data = first_object(raw)
     assert data is not None
     assert parse_verdicts(data, N) == [True, False]
 
 
 def test_prose_around_json_parses() -> None:
     raw = 'Checked each query.\n{"verdicts": ["ALLOW", "reject"]}\nNothing else.'
-    data = parse_json(raw)
+    data = first_object(raw)
     assert parse_verdicts(data, N) == [True, False]
 
 
 def test_verdicts_string_parses() -> None:
     raw = '{"verdicts": "ALLOW, REJECT"}'
-    assert parse_verdicts(parse_json(raw), N) == [True, False]
+    assert parse_verdicts(first_object(raw), N) == [True, False]
 
 
 def test_text_whose_first_brace_is_not_the_verdict_object_parses() -> None:
     raw = '<think>{"note": 1}</think>\n{"verdicts": ["ALLOW", "REJECT"]}'
-    assert parse_json(raw) is None
+    assert first_object(raw) == {"verdicts": ["ALLOW", "REJECT"]}
     assert parse_verdicts(raw, N) == [True, False]
 
 
 def test_wrong_count_and_garbage_stay_closed() -> None:
-    assert parse_verdicts(parse_json('{"verdicts": ["ALLOW", "REJECT", "ALLOW"]}'), N) is None
-    assert parse_verdicts(parse_json('{"verdicts": ["ALLOW"]}'), N) is None
-    assert parse_verdicts(parse_json('{"verdicts": ["MAYBE", "ALLOW"]}'), N) is None
+    assert parse_verdicts(first_object('{"verdicts": ["ALLOW", "REJECT", "ALLOW"]}'), N) is None
+    assert parse_verdicts(first_object('{"verdicts": ["ALLOW"]}'), N) is None
+    assert parse_verdicts(first_object('{"verdicts": ["MAYBE", "ALLOW"]}'), N) is None
     assert parse_verdicts("not json", N) is None
     raw = 'ALLOW REJECT\n{"verdicts": ["ALLOW"]}'
     assert parse_verdicts(raw, N) is None
@@ -104,7 +107,8 @@ def test_a_failed_query_check_does_not_read_the_plan(tmp_path: Path) -> None:
     assert service._search_grounding(coord, "allow", ["q1"]) is None
 
 
-def test_grounding_reads_raw_text_when_the_object_does_not_parse(tmp_path: Path) -> None:
+@pytest.mark.parametrize("parsed", [None, {"note": 1}], ids=["no-object", "first-object-is-a-note"])
+def test_grounding_reads_raw_text_when_the_object_has_no_verdicts(tmp_path: Path, parsed: object) -> None:
     from sai.runtime.research_service import ResearchService
 
     raw = '<think>{"note": 1}</think>\n{"verdicts": ["ALLOW", "REJECT"]}'
@@ -113,11 +117,27 @@ def test_grounding_reads_raw_text_when_the_object_does_not_parse(tmp_path: Path)
         stop_reason = None
         last_model_text = raw
 
-        def call(self, *_a: object, **_k: object) -> None:
-            return None
+        def call(self, *_a: object, **_k: object) -> object:
+            return parsed
 
     service = ResearchService(ResearchStore(persist=True, persist_dir=tmp_path))
     assert service._search_grounding(Coord(), "question", ["q1", "q2"]) == [True, False]
+
+
+def test_grounding_fails_closed_when_a_rejected_draft_precedes_the_answer(tmp_path: Path) -> None:
+    from sai.runtime.research_service import ResearchService
+
+    raw = '{"verdicts": ["ALLOW", "ALLOW"]}\nNo, Q2 adds a name.\n{"verdicts": ["ALLOW", "REJECT"]}'
+
+    class Coord:
+        stop_reason = None
+        last_model_text = raw
+
+        def call(self, *_a: object, **_k: object) -> object:
+            return first_object(raw)
+
+    service = ResearchService(ResearchStore(persist=True, persist_dir=tmp_path))
+    assert service._search_grounding(Coord(), "question", ["q1", "q2"]) is None
 
 
 def test_openai_compatible_sends_json_object_only() -> None:

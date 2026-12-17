@@ -167,6 +167,14 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     h._json(404, {"ok": False, "error": "not_found"})
 
 
+def _not_an_object(h: Handler, value: Any, field: str) -> bool:
+    """True after answering 400 when `value` is present but not a JSON object."""
+    if value is None or isinstance(value, dict):
+        return False
+    h._json(400, {"ok": False, "error": "invalid_metadata", "field": field})
+    return True
+
+
 def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     if path.startswith("/v1/conversations/") and path.endswith("/open"):
         thread_id = path[len("/v1/conversations/") : -len("/open")]
@@ -180,6 +188,10 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     if path == "/v1/chat":
         selected = None
         sc = data.get("selected_context")
+        if _not_an_object(h, data.get("metadata"), "metadata") or (
+            isinstance(sc, dict) and _not_an_object(h, sc.get("metadata"), "selected_context.metadata")
+        ):
+            return
         if isinstance(sc, dict) and sc.get("type") and sc.get("id") and sc.get("label"):
             selected = SelectedContext(
                 type=str(sc["type"]),
@@ -305,6 +317,8 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
 
     if path.startswith("/v1/runs/") and path.endswith("/outcome"):
         run_id = path[len("/v1/runs/") : -len("/outcome")]
+        if _not_an_object(h, data.get("metadata"), "metadata"):
+            return
         try:
             result = core.record_outcome(
                 run_id,

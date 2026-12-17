@@ -34,7 +34,7 @@ class _Library:
     def list_sources(self, *, region_id: str = "", q: str = ""):
         return [p for p in self.pages.values() if not region_id or p.get("region_id") == region_id]
 
-    def region_index(self):
+    def region_index(self, shelves=None):
         from sai.knowledge.primary_region import RegionIndex
 
         return RegionIndex(names={"dom_price": "定價", "dom_cost": "成本"})

@@ -67,6 +67,8 @@ class AttachmentService:
         self.store = AttachmentStore(persist=persist, root=root)
         self.lifecycle = Lifecycle(self.store, limits)
         self._slots = threading.BoundedSemaphore(limits.concurrent_uploads)
+        #: Declared bytes of uploads that passed the budget check and are not finalized yet. Under store._lock.
+        self._reserved = 0
         self.snapshots = extract.SnapshotStore(lambda: self.store.root)
         self._pdf_slots = threading.BoundedSemaphore(limits.pdf_workers)
         # RUNTIME-CHAT-003C: SaiCore sets this because it owns the ModelRouter.
@@ -82,13 +84,17 @@ class AttachmentService:
         if not self._slots.acquire(blocking=False):
             raise AttachmentError(429, "attachment_limit_exceeded", "too many uploads in progress; try again")
         temp: Optional[Path] = None
+        reserved = 0
         try:
             self._maybe_lifecycle()
-            if self.lifecycle.live_blob_bytes() + declared_length > self.limits.blob_budget_bytes:
-                self._last_lifecycle = time.monotonic()
-                self.lifecycle.run(reserve=declared_length)
-                if self.lifecycle.live_blob_bytes() + declared_length > self.limits.blob_budget_bytes:
-                    raise AttachmentError(507, "attachment_storage_full", "attachment storage is full")
+            with self.store._lock:
+                need = self._reserved + declared_length
+                if self.lifecycle.live_blob_bytes() + need > self.limits.blob_budget_bytes:
+                    self._last_lifecycle = time.monotonic()
+                    self.lifecycle.run(reserve=need)
+                    if self.lifecycle.live_blob_bytes() + need > self.limits.blob_budget_bytes:
+                        raise AttachmentError(507, "attachment_storage_full", "attachment storage is full")
+                self._reserved, reserved = need, declared_length
             name = display_name(filename)
             temp, fh = self.store.open_temp()
             hasher = hashlib.sha256()
@@ -149,8 +155,11 @@ class AttachmentService:
                 self.store.finalize(temp, sha)
                 temp = None
                 self.store.save(rec)
+                self._reserved, reserved = self._reserved - reserved, 0
             return rec
         finally:
+            with self.store._lock:
+                self._reserved -= reserved
             self.store.discard_temp(temp)
             self._slots.release()
 

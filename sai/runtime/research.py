@@ -38,6 +38,7 @@ from uuid import uuid4
 
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.model_json import first_object
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.publisher import publisher_domain
 
@@ -427,13 +428,13 @@ def _json_objects(text: str) -> list[dict[str, Any]]:
         if brace < 0:
             return found
         try:
-            obj, _end = decoder.raw_decode(text, brace)
-        except json.JSONDecodeError:
+            obj, end = decoder.raw_decode(text, brace)
+        except (ValueError, RecursionError):
             start = brace + 1
             continue
         if isinstance(obj, dict):
             found.append(obj)
-        start = brace + 1
+        start = end
 
 
 def parse_verdicts(data: Any, n: int) -> Optional[list[bool]]:
@@ -517,20 +518,6 @@ SYNTHESIS_RULES_SEARCH = SYNTHESIS_RULES.replace(
     ", and never claim you searched the web.",
     ". A web search WAS run for this request with the person's consent: its results were only leads; "
     "cite only the [S#] pages Sai fetched in this run, never a search result itself.")
-
-_JSON_OBJ = re.compile(r"\{.*\}", re.S)
-
-
-def parse_json(text: str) -> Optional[dict[str, Any]]:
-    m = _JSON_OBJ.search(text or "")
-    if not m:
-        return None
-    try:
-        data = json.loads(m.group(0))
-    except ValueError:
-        return None
-    return data if isinstance(data, dict) else None
-
 
 def clean_plan(data: Optional[dict[str, Any]], request_text: str) -> dict[str, Any]:
     data = data or {}
@@ -984,7 +971,7 @@ class ResearchCoordinator:
             self.last_model_text = resp.text
             if not structured:
                 return resp
-            data = parse_json(resp.text)
+            data = first_object(resp.text)
             if data is not None:
                 return data
         return None

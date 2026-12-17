@@ -87,19 +87,22 @@ _TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_search"
 
 # Checked before the generic classifier: Codex words its own failures. Whole words only, and a
 # status code only after "status", "http", "code" or "error": a request id, a token count or a
-# file name such as login.py must not read as a refusal.
+# file name such as login.py must not read as a refusal. "log in" after an article or before a
+# path is a log file ("the log in /tmp").
+_STATUS = r"(?<![a-z0-9])(?:status|http|code|error)\W{0,3}"
 _CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
     (re.compile(r"usage[ _]?limit"), E.QUOTA_EXHAUSTED),
     (
         re.compile(
-            r"\bnot logged in\b|\blog in\b|\bsign in\b|\bcodex login\b|\brefresh token\b"
+            r"\bnot logged in\b|(?<!\bthe )(?<!\ba )\blog in\b(?! (?:[/~.\\]|[a-z]:))"
+            r"|\bsign in\b|\bcodex login\b|\brefresh token\b"
             r"|\b(?:please |re-?)login\b|\blogin (?:required|expired|again)\b"
-            r"|\bunauthorized\b|\b(?:status|http|code|error)\W{0,3}401\b"
+            r"|\bunauthorized\b|" + _STATUS + r"401\b"
         ),
         E.AUTH_FAILED,
     ),
     (
-        re.compile(r"\brate[ _]limit|\btoo many requests\b|\b(?:status|http|code|error)\W{0,3}429\b"),
+        re.compile(r"\brate[ _-]?limit|\btoo many requests\b|" + _STATUS + r"429\b"),
         E.RATE_LIMITED,
     ),
 )

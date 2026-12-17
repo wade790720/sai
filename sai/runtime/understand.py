@@ -37,6 +37,7 @@ from typing import Any, Optional
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.jsonl_store import json_safe as _clean
 from sai.jsonl_store import safe_text as _safe_text
+from sai.model_json import first_object
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import support
 from sai.runtime import understand_numbers as numbers
@@ -133,47 +134,6 @@ def windows(segments: list[Any], limit: int = WINDOW_CHARS) -> list[dict[str, An
         size += len(line) + 1
     flush()
     return out
-
-
-MAX_JSON_DEPTH = 32
-
-
-def _too_deep(text: str, start: int) -> bool:
-    depth, in_string, escaped = 0, False, False
-    for ch in text[start:]:
-        if in_string:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_string = False
-        elif ch == '"':
-            in_string = True
-        elif ch in "[{":
-            depth += 1
-            if depth > MAX_JSON_DEPTH:
-                return True
-        elif ch in "]}":
-            depth -= 1
-            if depth <= 0:
-                return False
-    return False
-
-
-def _json(text: str) -> Optional[dict[str, Any]]:
-    """The JSON object that starts at the first {, read once (text after it is ignored).
-
-    An answer nested deeper than MAX_JSON_DEPTH is refused before parsing; a RecursionError is a bad answer too.
-    """
-    start = (text or "").find("{")
-    if start < 0 or _too_deep(text, start):
-        return None
-    try:
-        data, _end = json.JSONDecoder().raw_decode(text, start)
-    except (ValueError, RecursionError):
-        return None
-    return data if isinstance(data, dict) else None
 
 
 @lru_cache(maxsize=16384)
@@ -274,7 +234,7 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     None when it is not JSON or any field has the wrong type (a cut-off or malformed answer): the part
     then counts as failed and a rerun asks it again.
     """
-    data = _json(text)
+    data = first_object(text)
     if data is None or not _map_shape_ok(data):
         return None
     prefix = f"w{window['index']}"
@@ -366,7 +326,7 @@ def answer_ok(phase: str, text: Any) -> bool:
     with no lone surrogate anywhere inside it."""
     if not _encodable(str(text or "")):
         return False
-    data = _json(str(text or ""))
+    data = first_object(str(text or ""))
     if data is None or not _encodable(data):
         return False
     if phase.startswith("map:"):
@@ -428,7 +388,7 @@ def apply_consolidation(text: str, concepts: list[dict[str, Any]], claims: list[
     A reference of the wrong kind (a because on a concept, a concept named as a reason) is ignored;
     nothing here raises on an answer of the right shape.
     """
-    data = _json(text)
+    data = first_object(text)
     if data is not None and not _consolidate_shape_ok(data):
         data = None
     items = {c["id"]: c for c in concepts + claims}
@@ -632,7 +592,7 @@ def pair_rows(pairs: list[dict[str, Any]], claims: list[dict[str, Any]]) -> str:
 def apply_pairs(text: str, pairs: list[dict[str, Any]], claims: list[dict[str, Any]],
                 contradictions: list[dict[str, Any]]) -> int:
     """Apply the labels. Only known pair ids count; no text from the answer is kept. Returns how many applied."""
-    data = _json(text) or {}
+    data = first_object(text) or {}
     if not _pairs_shape_ok(data):
         return 0
     by_pair = {p["id"]: p for p in pairs}

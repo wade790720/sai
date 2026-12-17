@@ -74,7 +74,7 @@ class RouterStatus(RouterState):
         if ok:
             self._record_success(name, model_name, result)
         else:
-            self._record_failure(name, model_name, result)
+            self._record_failure(name, model_name, result, source=p)
         snap = self.health.get(name, model_name)
         cooldown_until = None
         if snap is not None:
@@ -123,6 +123,7 @@ class RouterStatus(RouterState):
         *,
         chain: bool = False,
         task_type: str | None = None,
+        capability: str | None = None,
         exclude: frozenset[str] = frozenset(),
     ) -> dict[str, Any] | None:
         """The engine that is actually answering now (Owner 2026-10-28: 哪個模型有啟動送哪個).
@@ -134,7 +135,8 @@ class RouterStatus(RouterState):
         GENERAL capability order, then the Owner's Settings order (ADR-102).
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
-        of its GENERAL chain is, and the result names that model and the chain. The first
+        of its chain for `capability` is (model_chain, the list the call then walks), and the
+        result names that model and the chain. The first
         provider in the order that is not depleted wins; a past success never outranks the
         order (SAI-583, ADR-132). A depleted one answers only when no other can.
         Providers in `exclude` are skipped: a walk across providers never returns to one it
@@ -173,7 +175,7 @@ class RouterStatus(RouterState):
                 continue
             if self.route_disabled(name):
                 continue
-            models = self.model_chain(name) if chain else [getattr(p, "model", None)]
+            models = self.model_chain(name, capability) if chain else [getattr(p, "model", None)]
             found = [m for m in models if usable(name, m)]
             if not found:
                 continue

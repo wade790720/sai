@@ -295,6 +295,14 @@ def test_shipped_vision_routes_lead_with_the_subscription_and_name_its_host(monk
         ("could not read the file login.py", "PROVIDER_ERROR"),
         ("stream disconnected after 14290 bytes", "PROVIDER_ERROR"),
         ("the catalog in the design index broke", "PROVIDER_ERROR"),
+        ("see the log in /tmp/codex.log", "PROVIDER_ERROR"),
+        ("wrote a log in C:\\Temp\\codex", "PROVIDER_ERROR"),
+        ("could not generate limit report", "PROVIDER_ERROR"),
+        ("request failed: status_code=401", "AUTH_FAILED"),
+        ("request failed: status_code=429", "RATE_LIMITED"),
+        ("error_code: 401", "AUTH_FAILED"),
+        ("you are being rate-limited", "RATE_LIMITED"),
+        ("Log in to continue", "AUTH_FAILED"),
     ],
 )
 def test_codex_messages_are_classified_by_whole_words(message, code):

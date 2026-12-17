@@ -16,13 +16,18 @@ from sai.models.secrets import redact
 #: response_format is only the JSON-object mode. Any other value is dropped.
 EXTRA_BODY_ALLOWED = frozenset({"enable_thinking", "response_format"})
 _JSON_OBJECT = {"type": "json_object"}
-#: PROVIDERS-FREE-TIER-001: the provider refused this KEY before answering, so the
-#: next key of the same provider may answer. TIMEOUT / NETWORK / PROVIDER_ERROR never
-#: rotate: the request may already have been served (JOB-RETRY-TIMEOUT-001).
-KEY_ROTATE = frozenset({
-    ProviderErrorCode.QUOTA_EXHAUSTED.value,
-    ProviderErrorCode.RATE_LIMITED.value,
-})
+#: PROVIDERS-FREE-TIER-001: the provider refused this KEY before answering (used up, rate
+#: limited, revoked or unpaid), so the next key of the same provider may answer.
+#: TIMEOUT / NETWORK / PROVIDER_ERROR never rotate: the request may already have been
+#: served (JOB-RETRY-TIMEOUT-001).
+KEY_ROTATE = frozenset(
+    {
+        ProviderErrorCode.QUOTA_EXHAUSTED.value,
+        ProviderErrorCode.RATE_LIMITED.value,
+        ProviderErrorCode.AUTH_FAILED.value,
+        ProviderErrorCode.BILLING_REQUIRED.value,
+    }
+)
 
 
 class OpenAICompatibleProvider(ModelProvider):

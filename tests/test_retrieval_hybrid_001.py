@@ -508,6 +508,38 @@ def test_using_a_grant_adds_no_row_and_does_not_read_the_grant_file_again(tmp_pa
     assert (used["used_calls"], used["used_tokens_est"]) == (50, 500)
 
 
+def test_a_preview_that_read_the_use_file_before_a_permit_wrote_it_keeps_the_newer_use(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """SAI-620 S17: the preview reads the old use, a permit writes 10 tokens, then the preview stores what it read."""
+    core = _core(tmp_path, MockEmbedding())
+    jobs = core.library_jobs
+    _grant(core)
+    jobs._retrieval_used = None
+    read, go = threading.Event(), threading.Event()
+    real = Path.read_text
+
+    def slow_read(path: Path, *args, **kwargs) -> str:
+        try:
+            return real(path, *args, **kwargs)
+        finally:
+            if path == jobs.retrieval_use_file and not read.is_set():
+                read.set()
+                go.wait(5)
+
+    monkeypatch.setattr(Path, "read_text", slow_read)
+    preview = threading.Thread(target=jobs.retrieval_preview)
+    preview.start()
+    assert read.wait(5)
+    permit = threading.Thread(target=jobs.retrieval_permit, args=(10,))
+    permit.start()
+    permit.join(0.5)
+    go.set()
+    preview.join(5)
+    permit.join(5)
+    assert jobs.retrieval_preview()["grant"]["used_tokens_est"] == 10
+
+
 def test_the_use_of_a_grant_survives_a_restart(tmp_path: Path) -> None:
     core = _core(tmp_path, MockEmbedding())
     _grant(core, max_tokens=100)

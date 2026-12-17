@@ -12,12 +12,14 @@ import pytest
 
 from sai.knowledge import library_search
 from sai.models import secrets
+from sai.models.model_catalog import ModelCatalog
 from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
 from sai.runtime import server as srv
 from sai.runtime.cognition_job import JOB_RUNNING
 from sai.runtime.core import SaiCore
+from sai.runtime.routes import settings as settings_routes
 from tests.isolation import drop_server_core
 
 UI = "http://127.0.0.1:5173"
@@ -92,6 +94,7 @@ GUARDED = (
     "/v1/library/sources?q=note",
     "/v1/library/jobs",
     "/v1/providers/qwen/models?refresh=1",
+    "/v1/providers/qwen/models",
     "/v1/world/graph",
 )
 
@@ -100,6 +103,7 @@ GUARDED = (
 def runtime(monkeypatch: pytest.MonkeyPatch):
     core = SaiCore(prefer_mock=True, development_mode=True, persist_knowledge=True)
     monkeypatch.setattr(srv, "_CORE", core)
+    monkeypatch.setattr(settings_routes, "_MODEL_CATALOG", ModelCatalog())
     searches: list[str] = []
     real = library_search.search_sources
 
@@ -138,7 +142,7 @@ def test_the_ui_still_gets_them(runtime, path, headers):
     assert _ask(conn, "GET", path, headers) == 200
 
 
-@pytest.mark.parametrize("path", ["/v1/library/sources", "/v1/library/sources?q=", "/v1/providers/qwen/models"])
+@pytest.mark.parametrize("path", ["/v1/library/sources", "/v1/library/sources?q="])
 def test_reads_without_side_effects_stay_open(runtime, path):
     conn, _ = runtime
     assert _ask(conn, "GET", path, {"Sec-Fetch-Site": "cross-site"}) == 200

@@ -72,14 +72,14 @@ def load_set(set_dir: Path = SET_DIR) -> dict[str, list[dict[str, Any]]]:
 def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str]) -> Optional[str]:
     """What the research ledger would record for one claim and quote (EVIDENCE_BASELINE says what differs)."""
     from sai.cognition.grounding import SourceMaterial
-    from sai.runtime.research import (BUDGET, LEDGER_SYSTEM, REPAIR_NOTE, _RELATIONS, _detail_in_quote,
-                                      ledger_prompt, parse_json)
+    from sai.model_json import first_object
+    from sai.runtime.research import BUDGET, LEDGER_SYSTEM, REPAIR_NOTE, _RELATIONS, _detail_in_quote, ledger_prompt
 
     prompt = ledger_prompt({"research_question": "Is this claim true?", "claims_to_examine": [claim]},
                            [SourceMaterial(id="S1", ref="S1", title="", authority="UNKNOWN", kind="web", text=quote)])
     data = None
     for _ in range(1 + BUDGET["max_repairs"]):
-        data = parse_json(generate(LEDGER_SYSTEM, prompt))
+        data = first_object(generate(LEDGER_SYSTEM, prompt))
         if data is not None:
             break
         prompt += REPAIR_NOTE

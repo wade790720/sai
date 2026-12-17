@@ -210,8 +210,8 @@ class RouterSelect(RouterState):
         now = time.monotonic()
         cached = self._availability_cache.get(name)
         if cached is not None:
-            stamped, obj_id, result = cached
-            if obj_id == id(provider) and now - stamped < self.AVAILABILITY_TTL_S:
+            stamped, probed, result = cached
+            if probed is provider and now - stamped < self.AVAILABILITY_TTL_S:
                 return result
         return self._probe(name, provider)
 
@@ -225,9 +225,9 @@ class RouterSelect(RouterState):
         if provider is None:
             return None
         cached = self._availability_cache.get(name)
-        result = cached[2] if cached is not None and cached[1] == id(provider) else None
+        result = cached[2] if cached is not None and cached[1] is provider else None
         fresh = (
-            result is not None and time.monotonic() - cast(tuple[float, int, bool], cached)[0] < self.AVAILABILITY_TTL_S
+            result is not None and time.monotonic() - cast(tuple[float, Any, bool], cached)[0] < self.AVAILABILITY_TTL_S
         )
         if not fresh:
             with self._probing_lock:

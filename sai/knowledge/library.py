@@ -784,8 +784,8 @@ class Library:
         found = self.candidates.get(text) if self.candidates is not None and text else None
         return found.title if found is not None else text
 
-    def _visible(self, source_id: str) -> bool:
-        current = self._current(source_id)
+    def _visible(self, source_id: str, shelves: dict[str, dict[str, Any]] | None = None) -> bool:
+        current = self._current(source_id) if shelves is None else shelves.get(source_id)
         if current is not None and current.get("withdrawn"):
             return False
         if current is not None:

@@ -163,12 +163,6 @@ def test_a_run_with_no_model_records_the_model_used(tmp_path):
 
 
 
-def test_json_is_read_from_the_first_brace_only():
-    assert understand._json('Sure: {"pairs": []} and also {"pairs": [1]}') == {"pairs": []}
-    assert understand._json('{"pairs": [] trailing') is None
-    assert understand._json("no json here") is None
-
-
 
 def test_the_guard_is_released_after_an_error(tmp_path, monkeypatch):
     library, _s, sid = _long_source(tmp_path)

@@ -150,6 +150,93 @@ def test_writing_proposals_again_adds_no_duplicates(tmp_path):
     assert len(reorg.pending()) == 2
 
 
+def _rows(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_save_writes_only_what_changed_and_each_answer_once(tmp_path):
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    grant, job = _job(jobs, reorg)
+    done = jobs.process(job["id"])
+    assert done["state"] == SUCCEEDED
+    rows = _rows(jobs.jobs_file)
+    assert "patch" not in rows[0] and all(r["patch"] == 1 and "checkpoint" not in r for r in rows[1:])
+    assert [r["answers"] for r in rows if "answers" in r] == [{"0": router.reply}]
+    assert all(set(r) == {"patch", "id", "used_calls", "used_tokens_est", "at"} for r in _rows(jobs.grants_file)[1:])
+    restarted = LibraryJobs(reorg)
+    assert restarted.get(job["id"]) == jobs.get(job["id"]) == done
+    assert restarted.get(job["id"])["checkpoint"] == {"answers": {"0": router.reply}}
+    assert restarted.get_grant(grant["id"])["used_calls"] == 1
+
+
+def test_whole_job_rows_from_before_patches_still_load_and_run(tmp_path):
+    """Rows shaped as every row was before SAI-620: each one whole, its answers in checkpoint."""
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _grant, job = _job(jobs, reorg)
+    answered = {
+        **job,
+        "state": RUNNING,
+        "batches": [{**job["batches"][0], "status": "answered", "calls": 1, "model": "fake-model"}],
+        "checkpoint": {"answers": {"0": _reply(ids)}},
+    }
+    jobs._append(jobs.jobs_file, answered)
+    restarted = LibraryJobs(LibraryReorg(reorg.library, router=router))
+    assert restarted.get(job["id"])["checkpoint"]["answers"] == {"0": _reply(ids)}
+    assert restarted.recover() == [job["id"]]
+    done = restarted.process(job["id"])
+    assert done["state"] == SUCCEEDED and router.calls == [] and len(reorg.pending()) == 2
+    assert LibraryJobs(reorg).get(job["id"]) == done
+
+
+def test_reading_jobs_parses_the_file_once_until_it_changes(tmp_path, monkeypatch):
+    from sai.knowledge import library_jobs
+
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    _grant, job = _job(jobs, reorg)
+    jobs.process(job["id"])
+    reads = []
+    real = library_jobs.read_jsonl_safe
+    monkeypatch.setattr(library_jobs, "read_jsonl_safe", lambda path: reads.append(path) or real(path))
+    for _ in range(20):
+        assert jobs.get(job["id"])["state"] == SUCCEEDED and len(jobs.list()) == 1
+    jobs._save(jobs.get(job["id"]), reason="saved here")
+    assert jobs.get(job["id"])["reason"] == "saved here" and reads == []
+    other = LibraryJobs(reorg)
+    other._save(other.get(job["id"]), reason="saved elsewhere")
+    assert jobs.get(job["id"])["reason"] == "saved elsewhere" and jobs.jobs_file in reads
+
+
+def test_a_patch_row_of_an_unknown_version_is_skipped(tmp_path):
+    router = FakeRouter()
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    grant, job = _job(jobs, reorg)
+    jobs._append(jobs.jobs_file, {"patch": 2, "id": job["id"], "state": SUCCEEDED})
+    jobs._append(jobs.grants_file, {"patch": 2, "id": grant["id"], "used_calls": 99})
+    restarted = LibraryJobs(reorg)
+    assert restarted.get(job["id"])["state"] == PENDING
+    assert restarted.get_grant(grant["id"])["used_calls"] == 0
+
+
+def test_changing_a_returned_job_or_grant_changes_neither_the_cache_nor_the_next_save(tmp_path):
+    router = FakeRouter()
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    grant, job = _job(jobs, reorg)
+    jobs.get_grant(grant["id"])["used_calls"] = 7
+    jobs.list()[0]["state"] = SUCCEEDED
+    mine = jobs.get(job["id"])
+    mine["batches"][0]["status"] = "done"
+    assert jobs.get_grant(grant["id"])["used_calls"] == 0
+    assert jobs.get(job["id"])["state"] == PENDING
+    assert jobs.get(job["id"])["batches"][0]["status"] == "pending"
+    jobs._save(jobs.get(job["id"]), batches=mine["batches"])
+    assert LibraryJobs(reorg).get(job["id"])["batches"][0]["status"] == "done"
+
+
 def test_a_crash_while_the_request_is_out_is_never_resent(tmp_path):
     router = FakeRouter(raises=Crash())
     jobs, reorg, _s, ids = _setup(tmp_path, router)
@@ -522,7 +609,11 @@ def test_only_the_grant_route_writes_grants(tmp_path):
     jobs.process(job["id"])
     rows = [json.loads(line) for line in jobs.grants_file.read_text(encoding="utf-8").splitlines()]
     assert {r["id"] for r in rows} == {grant["id"]}
-    assert all(r["max_calls"] == grant["max_calls"] and r["max_tokens"] == grant["max_tokens"] for r in rows)
+    assert all(
+        r.get("max_calls", grant["max_calls"]) == grant["max_calls"]
+        and r.get("max_tokens", grant["max_tokens"]) == grant["max_tokens"]
+        for r in rows
+    )
 
 
 def test_the_worker_runs_pending_jobs_and_stops_when_idle(tmp_path):

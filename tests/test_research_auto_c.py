@@ -82,7 +82,10 @@ def test_model_says_no_web_is_normal_chat(tmp_path: Path) -> None:
     assert core.router.decisions() == 1 and _runs(core) == [] and brave.queries == []
 
 
-@pytest.mark.parametrize("web", ["not json", '{"web": "yes"}', '{"web": 1}', "", RuntimeError("provider down")])
+@pytest.mark.parametrize(
+    "web",
+    ["not json", '{"web": "yes"}', '{"web": 1}', "", '{"web": true}\n{"web": false}', RuntimeError("provider down")],
+)
 def test_a_failed_or_unclear_decision_means_no_search(tmp_path: Path, web) -> None:
     brave = FakeBrave({Q1["query"]: [LEAD_A]})
     core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1), web=web, answer="Plain answer."))

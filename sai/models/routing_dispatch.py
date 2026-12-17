@@ -367,7 +367,7 @@ class RouterDispatch(RouterState):
                         )
                     )
                     if not spared and not (cut_short and code == ProviderErrorCode.TIMEOUT.value):
-                        self._record_failure(name, model_name, result)
+                        self._record_failure(name, model_name, result, source=p)
                     attempts.append(
                         {
                             **hop,
@@ -453,18 +453,23 @@ class RouterDispatch(RouterState):
         if not result.mock:
             self.usage.record(name, model_name, result.usage)
 
-    def _record_failure(self, name: str, model_name: str, result: ModelResponse) -> None:
+    def _record_failure(self, name: str, model_name: str, result: ModelResponse, *, source: Any = None) -> None:
+        """`source` is the provider object that failed. When a key reload has replaced it, the failure
+        belongs to the old key and is not recorded: it would refuse the route the new key just reopened."""
         meta = result.metadata or {}
-        self.health.record_failure(
-            name,
-            model_name,
-            code=result.error_code,
-            native_code=meta.get("native_code"),
-            message=result.error,
-            latency_ms=result.latency_ms,
-            retry_after_s=meta.get("retry_after_s"),
-            http_status=meta.get("http_status"),
-        )
+        with self._reload_lock:
+            if source is not None and self.providers.get(name) is not source:
+                return
+            self.health.record_failure(
+                name,
+                model_name,
+                code=result.error_code,
+                native_code=meta.get("native_code"),
+                message=result.error,
+                latency_ms=result.latency_ms,
+                retry_after_s=meta.get("retry_after_s"),
+                http_status=meta.get("http_status"),
+            )
 
     def vision_models(self, provider: str) -> list[str]:
         """Models of `provider` verified to read images (config vision_models,
@@ -521,8 +526,10 @@ class RouterDispatch(RouterState):
                 error="route is not declared vision-capable",
                 error_code=ProviderErrorCode.VISION_UNSUPPORTED.value,
             )
+        p = self.providers[provider]
+        started = time.perf_counter()
         try:
-            result: ModelResponse = self.providers[provider].generate_request(request, model=model)
+            result: ModelResponse = p.generate_request(request, model=model)
         except Exception as exc:
             from sai.models.secrets import redact
 
@@ -534,8 +541,10 @@ class RouterDispatch(RouterState):
                 error=redact(str(exc)),
                 error_code=ProviderErrorCode.UNKNOWN.value,
             )
-        if result.status == "ok" and not result.error:
+        ok = result.status == "ok" and not result.error
+        self._log_call(provider, model, result, ok, "vision", request, wall_ms=(time.perf_counter() - started) * 1000)
+        if ok:
             self._record_success(provider, model, result)
         else:
-            self._record_failure(provider, model, result)
+            self._record_failure(provider, model, result, source=p)
         return result

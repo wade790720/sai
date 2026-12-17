@@ -203,11 +203,20 @@ class LibraryReorg:
 
     def asked(self) -> set[str]:
         """Sources a model was already asked about: any suggestion row, or a finished batch of an organise job
-        (jobs.jsonl, written by LibraryJobs next to proposals.jsonl)."""
+        (jobs.jsonl, written by LibraryJobs next to proposals.jsonl). A patch row names only its job's id."""
         out = {str(row.get("source_id")) for row in self._current().values() if row.get("source_id")}
         rows, _stats = read_jsonl_safe(self.file.parent / "jobs.jsonl")
+        mine: set[Any] = set()
         for job in rows:
-            if isinstance(job, dict) and job.get("kind") == PURPOSE and job.get("workspace_id") == self.library.workspace_id:
+            if not isinstance(job, dict):
+                continue
+            if (
+                not job.get("patch")
+                and job.get("kind") == PURPOSE
+                and job.get("workspace_id") == self.library.workspace_id
+            ):
+                mine.add(job.get("id"))
+            if job.get("id") in mine:
                 for batch in job.get("batches") or []:
                     if batch.get("status") in ("done", "failed"):
                         out.update(batch.get("source_ids") or [])

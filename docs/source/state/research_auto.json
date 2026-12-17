@@ -2,5 +2,6 @@
   "task": "SAI-V4-PRODUCTION-C (ADR-066), SAI-374 (ADR-123)",
   "status": "ACCEPTED 2026-10-31 by Owner for the consent; model decision built 2026-11-10 (SAI-374), tests only (MOCK router), not yet checked with a real model",
   "what": "revocable standing web-search consent (Settings/first run switch, default OFF); with it on, the answering model decides whether a chat turn needs the web (one small question-only call); a yes starts the governed research run with at most 3 searches, [S#] citations and an evidence ledger; the fixed cue rule is deleted; every other ADR-123 control unchanged; permission off or route change revokes the receipt",
-  "tests": "test_research_auto_c (model decision yes/no/failure, question-only prompt, cap 3, empty month skips the call) + living_004c suites"
+  "tests": "test_research_auto_c (model decision yes/no/failure, question-only prompt, cap 3, empty month skips the call) + living_004c suites",
+  "sai_620": "SAI-620 (2026-12-17): the web decision and the search query gate read the answer after leading reasoning; two disagreeing objects mean no search."
 }

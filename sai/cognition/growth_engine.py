@@ -14,7 +14,6 @@ Growth reads only what a person activated, never what a connector staged
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -26,6 +25,7 @@ from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCan
 from sai.cognition.grounding import SourceMaterial, check_support, quote_in_segment, segment_id_for_quote
 from sai.knowledge.ingestion.segment import segment_text
 from sai.knowledge.models import RelationType
+from sai.model_json import only_object, without_reasoning
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.cognition.capabilities import (
     CapabilityDenied,
@@ -686,20 +686,13 @@ def parse_proposal(raw: str) -> dict[str, Any]:
     A malformed proposal raises, so it reports a failure instead of passing
     for an ordinary no-change turn.
     """
-    text = (raw or "").strip()
+    text = without_reasoning(raw).strip()
     fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
     if fenced:
         text = fenced.group(1).strip()
-    if not text.startswith("{"):
-        start, end = text.find("{"), text.rfind("}")
-        if start >= 0 and end > start:
-            text = text[start : end + 1]
-    try:
-        data = json.loads(text)
-    except Exception as exc:
-        raise GrowthError(f"extractor did not return usable JSON: {exc}") from exc
-    if not isinstance(data, dict):
-        raise GrowthError("extractor returned something that is not an object")
+    data = only_object(text)
+    if data is None:
+        raise GrowthError("extractor did not return one usable JSON object")
     return data
 
 

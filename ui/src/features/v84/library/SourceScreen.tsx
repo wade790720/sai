@@ -75,7 +75,10 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   const loadKey = `${id}|${revision}|${i18n.language}`
   const [failedKey, setFailedKey] = useState<string | null>(null)
   const failed = failedKey === loadKey
-  const [summary, setSummary] = useState<string | null>(null)
+  // A summary shows only for the source and language it was read for, so an older one never stays while a new read runs or fails.
+  const summaryKey = `${id}|${i18n.language}`
+  const [saved, setSaved] = useState<{ key: string; summary: string | null } | null>(null)
+  const summary = saved?.key === summaryKey ? saved.summary : null
   const [originalFailed, setOriginalFailed] = useState(false)
   const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
   const { notePage, refresh } = lib
@@ -90,10 +93,10 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       notePage(next)
     }, () => { if (live) { setPage(null); setFailedKey(loadKey) } })
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
-      .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
+      .then((found) => { if (live) setSaved({ key: summaryKey, summary: found?.summary || null }) }, () => undefined)
     // Coming back to a load key that failed before starts a new load, so the old failure must not show while it runs.
     return () => { live = false; setFailedKey(null) }
-  }, [id, loadKey, i18n.language, notePage])
+  }, [id, loadKey, summaryKey, i18n.language, notePage])
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
   const refine = useRefine(id, revision, reload, refresh)

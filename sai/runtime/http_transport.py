@@ -535,7 +535,8 @@ class RuntimeTransport(BaseHTTPRequestHandler):
     def _bounded_int(qs: dict[str, list[str]], name: str, default: int, low: int, high: int) -> int | None:
         raw = (qs.get(name) or [str(default)])[0]
         sign, digits = (-1, raw[1:]) if raw.startswith("-") else (1, raw)
-        if not (digits.isascii() and digits.isdecimal()) or not low <= sign * int(digits) <= high:
+        # int() refuses more than 4300 digits with ValueError, and no bound here needs ten.
+        if len(digits) > 9 or not (digits.isascii() and digits.isdecimal()) or not low <= sign * int(digits) <= high:
             return None
         return sign * int(digits)
 

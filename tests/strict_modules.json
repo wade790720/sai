@@ -45,6 +45,7 @@
   "sai/knowledge/source_alias.py",
   "sai/knowledge/validator.py",
   "sai/knowledge/workspace_store.py",
+  "sai/model_json.py",
   "sai/models/__init__.py",
   "sai/models/base.py",
   "sai/models/call_log.py",

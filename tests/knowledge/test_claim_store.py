@@ -34,7 +34,7 @@ class FakeLibrary:
         self.placed = placed
         self.builds = 0
 
-    def region_index(self):
+    def region_index(self, shelves=None):
         self.builds += 1
         return RegionIndex(source_ids=tuple(self.placed), names={"dom_a": "企業管理", "dom_b": "人工智慧"},
                            primary={sid: dom for sid, dom in self.placed.items() if dom})

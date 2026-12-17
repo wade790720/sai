@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
+from sai.model_json import first_object
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
@@ -88,8 +89,6 @@ ESSENCE_SYSTEM = (
     "A sentence or a stance without a catalogue id is useless. "
     + FENCE_RULE
 )
-
-_JSON_OBJECT = re.compile(r"\{.*\}", re.S)
 
 LANGUAGES = {"zh-TW": "Traditional Chinese as used in Taiwan", "en": "English"}
 
@@ -307,14 +306,8 @@ def parse(
     not a result. A stance with no catalogue id, a repeat, or an empty
     position is dropped.
     """
-    match = _JSON_OBJECT.search(text or "")
-    if not match:
-        return None
-    try:
-        data = json.loads(match.group(0))
-    except ValueError:
-        return None
-    if not isinstance(data, dict):
+    data = first_object(text)
+    if data is None:
         return None
     logic_in = data.get("logic")
     stances_in = data.get("stances")
@@ -356,12 +349,7 @@ MAX_SUMMARY = 800
 
 def summary_of(text: str) -> str:
     """The narrative summary as one paragraph. Empty when the model gave none."""
-    match = _JSON_OBJECT.search(text or "")
-    try:
-        data = json.loads(match.group(0)) if match else {}
-    except ValueError:
-        return ""
-    raw = data.get("summary") if isinstance(data, dict) else None
+    raw = (first_object(text) or {}).get("summary")
     if isinstance(raw, dict):  # GLM nests the last key: {"summary": {"summary": "..."}}
         raw = raw.get("summary")
     return " ".join(str(raw).split())[:MAX_SUMMARY] if isinstance(raw, str) else ""
@@ -687,12 +675,7 @@ def check_conflicts(text: str, materials: list[Any]) -> tuple[list[dict[str, Any
     CONFLICTED only when both sides pass; a declared conflict that does not is
     UNCONFIRMED (待確認). Both claims, both quotes and both results are kept.
     """
-    match = _JSON_OBJECT.search(text or "")
-    try:
-        data = json.loads(match.group(0)) if match else {}
-    except ValueError:
-        data = {}
-    raw = data.get("conflicts") if isinstance(data, dict) else None
+    raw = (first_object(text) or {}).get("conflicts")
     ids = {m.id for m in materials}
     kept: list[dict[str, Any]] = []
     dropped = 0

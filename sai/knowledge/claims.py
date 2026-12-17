@@ -17,7 +17,7 @@ import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal, NamedTuple, Optional
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, model_validator
@@ -198,18 +198,21 @@ class EvidenceView(_Model):
     source_check: SourceCheck
 
 
-def derive_source_check(library: Any, source_id: str, source_rev: Optional[str]) -> SourceCheck:
+def derive_source_check(
+    library: Any, source_id: str, source_rev: Optional[str], shelves: dict[str, dict[str, Any]] | None = None
+) -> SourceCheck:
     """Compare the recorded revision with the library. Reads only.
 
     A newer revision is the reason to look again even when this version's own
     content hash still matches. The hash is the same sha256 of normalized UTF-8
     that ingestion stored on the source, so the comparison is string equality.
     A withdrawn source is missing. Its staged file can still be on disk.
+    `shelves` is the library's current shelf map, read once by a caller that checks many evidence rows.
     """
     if not str(source_rev or "").strip():
         return SourceCheck(state="unknown")
     source = None if library is None else library._find_source(source_id)
-    if source is None or not library._visible(source_id):
+    if source is None or not library._visible(source_id, shelves):
         return SourceCheck(state="needs_review", reason="source_missing")
     meta = getattr(source, "metadata", None) or {}
     if source_id in library._lineage_index().get("superseded", ()):
@@ -309,6 +312,11 @@ def awaits_model(checks: list[dict[str, Any]], model_label: Optional[str]) -> bo
     return model_label is None and not support.firm(checks)
 
 
+class _Shelves(NamedTuple):
+    regions: RegionIndex
+    shelves: dict[str, dict[str, Any]] | None
+
+
 class ClaimStore:
     def __init__(self, path: Path, tenant_id: str, *, library: Any = None) -> None:
         self.file = Path(path)
@@ -320,10 +328,12 @@ class ClaimStore:
     def for_library(cls, library: Any) -> "ClaimStore":
         return cls(Path(library.file).parent / FILE_NAME, str(library.workspace_id), library=library)
 
-    def _regions(self) -> RegionIndex:
-        """The library's region index. Built once per call and passed to every claim view of that call."""
+    def _read_shelves(self) -> _Shelves:
+        """The library's shelf map and region index, read once per call and passed to every claim view of it."""
+        current = getattr(self.library, "_current_map", None)
+        shelves = current() if current is not None else None
         build = getattr(self.library, "region_index", None)
-        return build() if build is not None else RegionIndex()
+        return _Shelves(build(shelves) if build is not None else RegionIndex(), shelves)
 
     def _load(self) -> _State:
         state = _State()
@@ -450,7 +460,7 @@ class ClaimStore:
         found = {regions.primary.get(ev.ref.source_id) for ev in state.evidence_of.get(claim_id, [])}
         return [dom_id for dom_id in regions.names if dom_id in found]
 
-    def _view(self, claim_id: str, state: _State, regions: RegionIndex) -> Claim:
+    def _view(self, claim_id: str, state: _State, read: _Shelves) -> Claim:
         cur = state.current(claim_id)
         if cur is None:
             raise ClaimError("not_found", 404)
@@ -458,26 +468,50 @@ class ClaimStore:
         views: list[EvidenceView] = []
         buckets: dict[str, set[str]] = {"support": set(), "quote_only": set(), "mismatch": set(), "counter": set()}
         for ev in state.evidence_of.get(claim_id, []):
+            check = derive_source_check(self.library, ev.ref.source_id, ev.ref.source_rev, read.shelves)
             sup = state.latest_support(ev.id)
             label, by, open_ = self._label(ev, sup, state)
             current = (ev.text_key, ev.guard_key) == keys
             bucket = self._bucket(ev, label, open_) if current else None
             if bucket:
                 buckets[bucket].add(ev.ref.independence_key)
-            views.append(EvidenceView(
-                id=ev.id, side=ev.side, ref=ev.ref, quote_check=ev.quote_check, support_label=label, set_by=by,
-                model_label=sup.model_label if sup else None, model=sup.model if sup else None,
-                support_version=sup.support_version if sup else support.SUPPORT_VERSION,
-                source_rev=ev.ref.source_rev, current=current, counted=bucket, at=ev.at,
-                labeled_at=sup.at if sup else None,
-                source_check=derive_source_check(self.library, ev.ref.source_id, ev.ref.source_rev)))
+            views.append(
+                EvidenceView(
+                    id=ev.id,
+                    side=ev.side,
+                    ref=ev.ref,
+                    quote_check=ev.quote_check,
+                    support_label=label,
+                    set_by=by,
+                    model_label=sup.model_label if sup else None,
+                    model=sup.model if sup else None,
+                    support_version=sup.support_version if sup else support.SUPPORT_VERSION,
+                    source_rev=ev.ref.source_rev,
+                    current=current,
+                    counted=bucket,
+                    at=ev.at,
+                    labeled_at=sup.at if sup else None,
+                    source_check=check,
+                )
+            )
         return Claim(
-            id=claim_id, tenant_id=self.tenant_id, version=cur.version, text=cur.text, status=cur.status,
-            review=self._review(claim_id, state), region_ids=self._region_ids(claim_id, state, regions),
-            conditions=list(cur.guard.conditions), support=[v for v in views if v.side == "support"],
-            counter=[v for v in views if v.side == "counter"], support_count=len(buckets["support"]),
-            quote_only_count=len(buckets["quote_only"]), mismatch_count=len(buckets["mismatch"]),
-            counter_count=len(buckets["counter"]), at=cur.at, evidence_at=max((v.at for v in views), default=None))
+            id=claim_id,
+            tenant_id=self.tenant_id,
+            version=cur.version,
+            text=cur.text,
+            status=cur.status,
+            review=self._review(claim_id, state),
+            region_ids=self._region_ids(claim_id, state, read.regions),
+            conditions=list(cur.guard.conditions),
+            support=[v for v in views if v.side == "support"],
+            counter=[v for v in views if v.side == "counter"],
+            support_count=len(buckets["support"]),
+            quote_only_count=len(buckets["quote_only"]),
+            mismatch_count=len(buckets["mismatch"]),
+            counter_count=len(buckets["counter"]),
+            at=cur.at,
+            evidence_at=max((v.at for v in views), default=None),
+        )
 
     def list(self, *, region_id: Optional[str] = None, scope: Optional[str] = None,
              status: Optional[set[str]] = None, review: Optional[str] = None) -> list[Claim]:
@@ -488,10 +522,10 @@ class ClaimStore:
         """The listed claims and the integrity counters of the same read. `region_id` keeps the claims with
         evidence in that region, so a claim with evidence in two regions is listed under both."""
         wanted = status if status is not None else {CANDIDATE, CONFIRMED}
-        regions = self._regions()
+        read = self._read_shelves()
         with self._lock:
             state = self._load()
-            out = [self._view(cid, state, regions) for cid in state.versions]
+            out = [self._view(cid, state, read) for cid in state.versions]
         out = [c for c in out if c.status in wanted and (region_id is None or region_id in c.region_ids)]
         if review:
             out = [c for c in out if c.review == review]
@@ -499,10 +533,10 @@ class ClaimStore:
 
     def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion], dict[str, int]]:
         """The claim, its versions and the integrity counters, all from one read."""
-        regions = self._regions()
+        read = self._read_shelves()
         with self._lock:
             state = self._load()
-            return self._view(claim_id, state, regions), list(state.versions.get(claim_id, [])), dict(state.integrity)
+            return self._view(claim_id, state, read), list(state.versions.get(claim_id, [])), dict(state.integrity)
 
     def all_wordings(self) -> list[str]:
         with self._lock:
@@ -511,11 +545,14 @@ class ClaimStore:
     def to_check(self, region_id: str) -> list[dict[str, Any]]:
         """The evidence the support check asks about: on a claim of this region, current wording, counted
         quote_only. That bucket is awaits_model, so the card's 「還沒檢查意思」 count and this list never differ."""
-        regions = self._regions()
+        read = self._read_shelves()
         with self._lock:
             state = self._load()
-            claims = [c for c in (self._view(cid, state, regions) for cid in state.versions)
-                      if c.status in (CANDIDATE, CONFIRMED) and region_id in c.region_ids]
+            claims = [
+                c
+                for c in (self._view(cid, state, read) for cid in state.versions)
+                if c.status in (CANDIDATE, CONFIRMED) and region_id in c.region_ids
+            ]
             rows = []
             for c in claims:
                 for ev in c.support:
@@ -619,7 +656,7 @@ class ClaimStore:
             ev_ids = sorted(self._evidence_id(claim_id, side, keys, r) for side, r in zip(side_list, refs))
             op_id = _sha(self.tenant_id, "propose", ref_key, *ev_ids)[:24]
             if op_id in state.op_ids:
-                return self._view(claim_id, state, self._regions())
+                return self._view(claim_id, state, self._read_shelves())
             evidence, supports = [], []
             by_side: dict[str, tuple[list[EvidenceRef], list[dict[str, Any]]]] = {}
             for side, ref, check in zip(side_list, refs, quote_checks):
@@ -631,9 +668,9 @@ class ClaimStore:
                 evidence += ev
                 supports += sup
             if not versions and not evidence:
-                return self._view(claim_id, state, self._regions())
+                return self._view(claim_id, state, self._read_shelves())
             self._commit("propose", op_id, claims=versions, evidence=evidence, supports=supports)
-            return self._view(claim_id, self._load(), self._regions())
+            return self._view(claim_id, self._load(), self._read_shelves())
 
     def live_match_id(self, statement: str) -> Optional[str]:
         """Id of a live (not rejected) claim whose wording matches, else None."""
@@ -658,7 +695,7 @@ class ClaimStore:
                     if block is None:
                         continue
                     if block.research_run_id == research_run_id and block.claim_index == claim_index:
-                        return self._view(cid, state, self._regions())
+                        return self._view(cid, state, self._read_shelves())
             return None
 
     def add_evidence(self, claim_id: str, side: str, ref: EvidenceRef, quote_check: dict[str, Any]) -> Claim:
@@ -667,7 +704,7 @@ class ClaimStore:
         `counter_quote_check` in this module (in the source, not framed, no figure match against the claim)."""
         with self._lock:
             self.add_evidence_many([(claim_id, side, ref, quote_check)])
-            return self._view(claim_id, self._load(), self._regions())
+            return self._view(claim_id, self._load(), self._read_shelves())
 
     def add_evidence_many(self, items: list[tuple[str, str, EvidenceRef, dict[str, Any]]]) -> list[str]:
         """add_evidence for several (claim_id, side, ref, quote_check) in one read and one op line. Returns the
@@ -706,18 +743,18 @@ class ClaimStore:
                 raise ClaimError("not_found", 404)
             cur = state.latest_support(evidence_id)
             if cur is not None and (cur.model_label, cur.model, cur.support_version) == (model_label, model, support_version):
-                return self._view(ev.claim_id, state, self._regions())
+                return self._view(ev.claim_id, state, self._read_shelves())
             current_hash = _sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
             op_id = _sha(self.tenant_id, "set_support", evidence_id, model_label, model, support_version, current_hash)[:24]
             if op_id in state.op_ids:
-                return self._view(ev.claim_id, state, self._regions())
+                return self._view(ev.claim_id, state, self._read_shelves())
             checks = list(cur.checks) if cur else []
             if cur is None or cur.support_version != support.SUPPORT_VERSION:
                 checks = self._local_checks(ev, state) or checks
             row = ClaimSupport(evidence_id=evidence_id, tenant_id=self.tenant_id, checks=checks,
                                model_label=model_label, model=model, support_version=support_version, at=_now())
             self._commit("set_support", op_id, supports=[row])
-            return self._view(ev.claim_id, self._load(), self._regions())
+            return self._view(ev.claim_id, self._load(), self._read_shelves())
 
     def act(self, claim_id: str, action: str, version: int, text: Optional[str] = None, *,
             by: Literal["sai", "owner"] = "owner") -> Claim:
@@ -732,7 +769,7 @@ class ClaimStore:
                 raise ClaimError("not_found", 404)
             op_id = _sha(self.tenant_id, "owner_event", claim_id, version, action, new_text or "")[:24]
             if op_id in state.op_ids:
-                return self._view(claim_id, state, self._regions())
+                return self._view(claim_id, state, self._read_shelves())
             if version != cur.version:
                 raise ClaimError("stale_version", 409, version=cur.version)
             status, prior, event = cur.status, None, None
@@ -742,7 +779,7 @@ class ClaimStore:
                     status, event = CONFIRMED, "confirmed"
                 elif cur.status == CONFIRMED:
                     if self._review(claim_id, state) != "disputed":
-                        return self._view(claim_id, state, self._regions())
+                        return self._view(claim_id, state, self._read_shelves())
                     event = "reviewed"
             elif action == "correct" and cur.status in (CANDIDATE, CONFIRMED, REJECTED, RETIRED):
                 text_key, guard, guard_key = claim_keys(new_text)
@@ -774,7 +811,7 @@ class ClaimStore:
                                text=new_text if new_text is not None else cur.text, text_key=text_key, guard=guard,
                                guard_key=guard_key, status=status, prior_status=prior, event=event, by=by, at=_now())
             self._commit("owner_event", op_id, claims=[row])
-            return self._view(claim_id, self._load(), self._regions())
+            return self._view(claim_id, self._load(), self._read_shelves())
 
 
 COUNTER_BASIS = "quote_in_source"

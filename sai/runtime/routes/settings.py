@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, cast
 
 from sai.models import provider_settings
-from sai.models.model_catalog import ModelCatalog
+from sai.models.model_catalog import CatalogError, ModelCatalog
 from sai.models.provider_keys import control_view, enabled_forced_by, list_key_status, remove_keys, save_keys
 from sai.models.secrets import scrub_secrets
 from sai.runtime import data_compat
@@ -89,11 +89,18 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             if provider is None or name == "mock":
                 h._json(404, {"ok": False, "error": "unknown_provider"})
                 return
-            refresh = (qs.get("refresh") or ["0"])[0] == "1"
-            if refresh and not h._ui_request_allowed():
+            # A fetch calls the provider with the person's key, so only the UI may cause one; a cached list is free.
+            try:
+                view = _MODEL_CATALOG.view(
+                    name,
+                    provider,
+                    _config_models(name),
+                    refresh=(qs.get("refresh") or ["0"])[0] == "1",
+                    may_fetch=h._ui_request_allowed(),
+                )
+            except CatalogError:
                 h._json(403, {"ok": False, "error": "forbidden_origin"})
                 return
-            view = _MODEL_CATALOG.view(name, provider, _config_models(name), refresh=refresh)
             h._json(200, {"ok": True, **view})
             return
 
@@ -244,12 +251,15 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             try:
                 removed = remove_keys(remove)
                 updates = {str(k): str(v) for k, v in data.items() if v is not None and k != "remove"}
-                result = save_keys(updates, core.router.health)
+                result = save_keys(updates)
                 result["removed"] = removed
             except ValueError as exc:
                 h._json(400, {"ok": False, "error": str(exc)})
                 return
-            core.router.reload_keys()
+            from sai.models.provider_keys import slot_for
+
+            # A new key lifts its provider's refusals, in the same step as the swap to that key.
+            core.router.reload_keys(forgive=[slot.provider for i in result["written"] if (slot := slot_for(i))])
             h._json(200, {**result, "runtime_reloaded": True, "prefer_mock": core.prefer_mock})
             return
 

@@ -19,13 +19,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import math
 import re
 import threading
-from datetime import datetime, timezone
 from itertools import groupby, takewhile
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -35,10 +33,12 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.jsonl_store import json_safe as _clean
 from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
+from sai.model_json import first_object
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import essence
 from sai.runtime import refine_structure as structure
 from sai.runtime import understand
+from sai.runtime.understand import _digest, _field, _now, scope
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.essence import INSUFFICIENT, SUPPORTED
 from sai.runtime.fence import FENCE_RULE, fence
@@ -101,18 +101,6 @@ _MARK_LOCK = threading.RLock()
 _GATE_CHECKED: set[tuple[str, str, str]] = set()
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _field(seg: Any, name: str) -> Any:
-    return seg.get(name) if isinstance(seg, dict) else getattr(seg, name, None)
-
-
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
-
-
 def _encodable(text: str) -> bool:
     try:
         text.encode("utf-8")
@@ -139,27 +127,12 @@ def _append(library: Any, row: dict[str, Any]) -> None:
         append_jsonl_line(path, line)
 
 
-def scope(source_id: str, content_hash: Any) -> str:
-    return _digest(f"{source_id}\n{content_hash}")
-
-
-def _json(text: str) -> Optional[dict[str, Any]]:
-    start = text.find("{")
-    if start < 0:
-        return None
-    try:
-        data, _ = json.JSONDecoder().raw_decode(text[start:])
-    except (json.JSONDecodeError, RecursionError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 def _dicts(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(v, dict) for v in value)
 
 
 def answer_ok(text: str) -> bool:
-    data = _json(text)
+    data = first_object(text)
     return data is not None and _dicts(data.get("sections")) and _dicts(data.get("key_points") or [])
 
 
@@ -239,7 +212,7 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     """{"sections", "key_points"} of one answer, or None when it is not the asked shape."""
     if not answer_ok(text):
         return None
-    data = _json(text) or {}
+    data = first_object(text) or {}
     segments = list(by_id.values())
     headed = _has_headings(segments)
     sections = [{"heading": _flat(raw.get("heading"), 120), "start": raw.get("segment" if headed else "line")} for raw in data["sections"]]
