@@ -1,0 +1,63 @@
+name: Evals
+
+# Offline scorecard and FLOORS. Push CI stays in ci.yml and does not call a provider.
+# A real provider runs only when workflow_dispatch sets mode to real.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: offline or one real-provider turn
+        type: choice
+        options:
+          - offline
+          - real
+        default: offline
+      runner:
+        description: self-hosted runner
+        type: choice
+        options:
+          - sai-wsl
+          - sai-wsl-2
+        default: sai-wsl
+  schedule:
+    # Weekly and offline. Monday 18:00 UTC. Schedule uses sai-wsl.
+    - cron: "0 18 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scorecard:
+    name: Scorecard and floors
+    runs-on: ${{ github.event.inputs.runner == 'sai-wsl-2' && fromJSON('["self-hosted","Linux","sai-wsl-2"]') || fromJSON('["self-hosted","Linux","sai-wsl"]') }}
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2
+      - name: Install Python 3.13
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e . -c constraints.txt
+      - name: Offline suites
+        if: github.event.inputs.mode != 'real'
+        run: python scripts/run_evals.py --out "$RUNNER_TEMP/evals" --baseline tests/fixtures/evals/baseline.scorecard.json
+      - name: Real-provider turn
+        if: github.event.inputs.mode == 'real'
+        run: python scripts/run_evals.py --real-provider --out "$RUNNER_TEMP/evals" --baseline tests/fixtures/evals/baseline.scorecard.json
+      - name: Upload scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scorecard
+          path: ${{ runner.temp }}/evals

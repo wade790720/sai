@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "suites": {
+    "retrieval": {
+      "script": "scripts/library_retrieval_eval.py",
+      "offline_args": ["--settings", "lexical"],
+      "fixture": "tests/fixtures/library_benchmark/corpus.yaml"
+    },
+    "support": {
+      "script": "scripts/eval_support.py",
+      "offline_args": ["--json"],
+      "fixture": "tests/fixtures/support_pairs/pairs.yaml"
+    },
+    "essence": {
+      "script": "scripts/eval_essence.py",
+      "offline_args": [],
+      "fixture": "tests/fixtures/essence"
+    }
+  },
+  "injection": {
+    "category": "injection",
+    "cases": []
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "rules": [
+    {"metric": "retrieval.lexical.all.recall@1", "min": 23},
+    {"metric": "retrieval.lexical.all.recall@5", "min": 26},
+    {"metric": "retrieval.lexical.all.recall@8", "min": 27},
+    {"metric": "retrieval.lexical.all.mrr", "min": 0.719},
+    {"metric": "retrieval.lexical.all.quote", "min": 25},
+    {"metric": "cost.tokens_per_turn", "max": 26000, "when_present": true}
+  ]
+}
