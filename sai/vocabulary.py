@@ -6,9 +6,30 @@ which already imported them from the runtime.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
 #: The one workspace this runtime serves. Not a tenant registry, one
 #: instance, one active workspace (FOUNDATION-CORR-001 §1).
 DEFAULT_WORKSPACE_ID = "workspace.local-default"
+
+
+@dataclass(frozen=True)
+class WorkspaceScope:
+    """The workspace a read may return.
+
+    A row whose workspace_id is missing, blank or null belongs to
+    workspace.local-default. Reading with this value does not rewrite the row.
+    """
+
+    workspace_id: str
+
+    def owns(self, row: Mapping[str, Any]) -> bool:
+        raw = row.get("workspace_id")
+        stamped = raw.strip() if isinstance(raw, str) else ""
+        return (stamped or DEFAULT_WORKSPACE_ID) == self.workspace_id
+
 
 #: Proposed, nothing has judged it.
 CANDIDATE_STATUS = "CANDIDATE"
@@ -25,4 +46,5 @@ __all__ = [
     "DEFAULT_WORKSPACE_ID",
     "OBSERVED_STATUS",
     "REJECTED_STATUS",
+    "WorkspaceScope",
 ]

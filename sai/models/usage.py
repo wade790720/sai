@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.vocabulary import DEFAULT_WORKSPACE_ID
+from sai.vocabulary import DEFAULT_WORKSPACE_ID, WorkspaceScope
 
 
 def default_path() -> Path:
@@ -64,7 +64,8 @@ class UsageLedger:
 
     def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
-        self.workspace_id = workspace_id
+        self.scope = WorkspaceScope(workspace_id)
+        self.workspace_id = self.scope.workspace_id
         self._rows: list[dict[str, Any]] = []
         if path is not None:
             self._rows, _ = read_jsonl_safe(path)
@@ -97,6 +98,8 @@ class UsageLedger:
     def summary(self) -> list[dict[str, Any]]:
         by: dict[tuple[str, str], dict[str, Any]] = {}
         for r in self._rows:
+            if not self.scope.owns(r):
+                continue
             key = (r["provider"], r["model"])
             s = by.setdefault(
                 key,

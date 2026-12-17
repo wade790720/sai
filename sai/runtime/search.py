@@ -43,7 +43,7 @@ from typing import Any, Callable, Iterable, Optional, Protocol
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.vocabulary import DEFAULT_WORKSPACE_ID
+from sai.vocabulary import DEFAULT_WORKSPACE_ID, WorkspaceScope
 
 MAX_QUERY_CHARS = 200
 ORIGINS = frozenset({"USER_ORIGIN", "NORMALIZED", "RESEARCH_DERIVED"})
@@ -201,7 +201,8 @@ class SearchBudget:
                  unit: str = "credits", provider: str = "tavily",
                  workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path, self.limit, self.price = path, float(monthly_limit), float(cost_per_search)
-        self.unit, self.provider, self.workspace_id = unit, provider, workspace_id
+        self.scope = WorkspaceScope(workspace_id)
+        self.unit, self.provider, self.workspace_id = unit, provider, self.scope.workspace_id
         self._lock = threading.Lock()
         self._rows: dict[str, dict[str, Any]] = {}
         self.load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
@@ -220,9 +221,17 @@ class SearchBudget:
 
     def spent(self, month: Optional[str] = None) -> float:
         month = month or _now().strftime("%Y-%m")
-        return round(sum(r["cost"] for r in self._rows.values()
-                         if r["month"] == month and r["state"] != "NOT_BILLED"
-                         and r.get("provider", self.provider) == self.provider), 6)
+        return round(
+            sum(
+                r["cost"]
+                for r in self._rows.values()
+                if self.scope.owns(r)
+                and r["month"] == month
+                and r["state"] != "NOT_BILLED"
+                and r.get("provider", self.provider) == self.provider
+            ),
+            6,
+        )
 
     def has_room(self, month: Optional[str] = None) -> bool:
         return self.spent(month) + self.price <= self.limit + 1e-9
@@ -245,7 +254,10 @@ class SearchBudget:
         if outcome not in ("BILLED", "NOT_BILLED", "UNKNOWN"):
             raise ValueError(outcome)
         with self._lock:
-            row = dict(self._rows[reservation_id])
+            found = self._rows.get(reservation_id)
+            if found is None or not self.scope.owns(found):
+                raise KeyError(reservation_id)
+            row = dict(found)
             if row["state"] != "RESERVED":
                 return float(row["cost"]) if row["state"] != "NOT_BILLED" else 0.0
             if outcome == "BILLED" and actual is not None and actual >= 0:
