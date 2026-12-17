@@ -86,18 +86,26 @@ export interface LibrarySearchMeta {
   rewritten: boolean
 }
 
-export async function runtimeLibrarySources(
+type SourcesBody = { sources: LibrarySource[]; search: LibrarySearchMeta | null }
+// The workspace and its Library store both read the list on open; callers that overlap share one request.
+const sourcesInFlight = new Map<string, Promise<SourcesBody>>()
+
+export function runtimeLibrarySources(
   query: { q?: string; active?: boolean | 'shelf' } = {},
-): Promise<{ sources: LibrarySource[]; search: LibrarySearchMeta | null }> {
+): Promise<SourcesBody> {
   const params = new URLSearchParams()
   if (query.q) params.set('q', query.q)
   if (query.active === true) params.set('active', '1')
   if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
   const qs = params.toString()
-  const body = await fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(
-    `/v1/library/sources${qs ? `?${qs}` : ''}`,
-  )
-  return { sources: body.sources.map(withPlace), search: body.search ?? null }
+  const url = `${getRuntimeApiBase()}/v1/library/sources${qs ? `?${qs}` : ''}`
+  const shared = sourcesInFlight.get(url)
+  if (shared) return shared
+  const request = fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(`/v1/library/sources${qs ? `?${qs}` : ''}`)
+    .then((body) => ({ sources: body.sources.map(withPlace), search: body.search ?? null }))
+    .finally(() => sourcesInFlight.delete(url))
+  sourcesInFlight.set(url, request)
+  return request
 }
 
 export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
