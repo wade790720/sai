@@ -182,6 +182,68 @@ describe('Select', () => {
     expect([...q('[role=listbox]').children].every((li) => li.getAttribute('role') === 'none' && li.firstElementChild?.getAttribute('role') === 'option')).toBe(true)
   })
 
+  // The list is width: max-content, so its rows can make it wider than the trigger (SAI-623).
+  describe('a list sized by its rows, under a 200px trigger in a 1024px window', () => {
+    let triggerLeft = 0
+    let rows = 0
+    const placed = () => {
+      const pop = q('.sai-listbox__pop')
+      return { left: pop.style.left, minWidth: pop.style.minWidth }
+    }
+    beforeEach(() => {
+      expect(window.innerWidth).toBe(1024)
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const r = { top: 100, bottom: 136, left: triggerLeft, right: triggerLeft + 200, width: 200, height: 36, x: triggerLeft, y: 100 }
+        return { ...r, toJSON: () => r } as DOMRect
+      })
+      // As in CSS: the list is as wide as its rows, and never narrower than its inline min-width.
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('sai-listbox__pop') ? Math.max(rows, parseFloat(this.style.minWidth) || 0) : 200
+      })
+    })
+    afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+    it.each([
+      ['grows rightward from the trigger when it fits there', 600, 300, { left: '600px', minWidth: '300px' }],
+      ['ends at the trigger\'s right edge when it would leave the window on the right', 700, 500, { left: '400px', minWidth: '500px' }],
+      ['is kept inside the window when neither edge has room', 100, 1100, { left: '8px', minWidth: '1008px' }],
+    ])('%s', (_, left, width, expected) => {
+      triggerLeft = left
+      rows = width
+      draw(<Harness />)
+      click(q('[role=combobox]'))
+      expect(placed()).toEqual(expected)
+    })
+
+    it('measures its current rows each time it opens', () => {
+      triggerLeft = 100
+      rows = 500
+      draw(<Harness />)
+      click(q('[role=combobox]'))
+      expect(placed().minWidth).toBe('500px')
+      click(q('[role=combobox]'))
+      rows = 220
+      click(q('[role=combobox]'))
+      expect(placed().minWidth).toBe('220px')
+    })
+
+    it('moves when its rows grow while it is open', async () => {
+      const resized: (() => void)[] = []
+      vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resized.push(cb) } observe() {} disconnect() {} })
+      triggerLeft = 700
+      rows = 200
+      draw(<Harness />)
+      click(q('[role=combobox]'))
+      expect(placed().left).toBe('700px')
+      rows = 500
+      await act(async () => {
+        resized.forEach((cb) => cb())
+        await new Promise((done) => setTimeout(done, 50))
+      })
+      expect(placed()).toEqual({ left: '400px', minWidth: '500px' })
+    })
+  })
+
   describe('a long list with groups, marks and a search field', () => {
     const MANY = Array.from({ length: 10 }, (_, i) => ({
       value: `m-${i}`, label: `Model ${i}`, group: i < 4 ? 'Ready' : 'Unchecked',

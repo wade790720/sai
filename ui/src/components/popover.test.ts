@@ -50,4 +50,10 @@ describe('placePop', () => {
     expect(placePop(rect(850, 880, 230), 1440, 900, 'up', 340)).toMatchObject({ left: 1110 - 340, width: 340 })
     expect(placePop(rect(100, 10, 100), 300, 900, 'down', 500)).toMatchObject({ left: 8, width: 284 })
   })
+
+  it('with startFirst, grows rightward while it fits and ends at the trigger\'s right edge only when it does not', () => {
+    expect(placePop(rect(100, 600), 1024, 900, 'down', 300, true)).toMatchObject({ left: 600, width: 300 })
+    expect(placePop(rect(100, 700), 1024, 900, 'down', 500, true)).toMatchObject({ left: 400, width: 500 })
+    expect(placePop(rect(100, 100), 1024, 900, 'down', 1100, true)).toMatchObject({ left: 8, width: 1008 })
+  })
 })

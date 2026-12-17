@@ -4,13 +4,18 @@ const GAP = 6
 const MARGIN = 8
 const ROOM = 200
 
-/** Fixed position for a list under (or over) its trigger, kept inside the viewport. */
-export function placePop(r: { top: number; bottom: number; left: number; right: number; width: number }, vw: number, vh: number, prefer: 'down' | 'up', minWidth = 0): CSSProperties {
+/**
+ * Fixed position for a list under (or over) its trigger, kept inside the viewport.
+ * `startFirst`: keep the list at the trigger's left edge while it fits, and end it at the trigger's right edge only
+ * when it would leave the window on the right. Otherwise a list in the window's right half ends at the trigger's right edge.
+ */
+export function placePop(r: { top: number; bottom: number; left: number; right: number; width: number }, vw: number, vh: number, prefer: 'down' | 'up', minWidth = 0, startFirst = false): CSSProperties {
   const below = vh - r.bottom - GAP - MARGIN
   const above = r.top - GAP - MARGIN
   const up = prefer === 'up' ? !(above < ROOM && below > above) : below < ROOM && above > below
   const width = Math.min(vw - 2 * MARGIN, Math.max(r.width, minWidth))
-  const left = r.left + r.width / 2 > vw / 2 ? r.right - width : r.left
+  const atStart = startFirst ? r.left + width <= vw - MARGIN : r.left + r.width / 2 <= vw / 2
+  const left = atStart ? r.left : r.right - width
   return {
     position: 'fixed',
     left: Math.max(MARGIN, Math.min(left, vw - MARGIN - width)),
@@ -22,8 +27,12 @@ export function placePop(r: { top: number; bottom: number; left: number; right: 
   }
 }
 
-/** While open: the list's fixed position next to `anchor`, updated on scroll and resize. */
-export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>, prefer: 'down' | 'up', minWidth = 0) {
+/**
+ * While open: the list's fixed position next to `anchor`, updated on scroll and resize.
+ * Pass `list` when the list sizes itself to its rows (width: max-content): its own width then counts, so a list
+ * wider than its trigger is placed by the width it really has, and it grows rightward while it fits (`startFirst`).
+ */
+export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>, prefer: 'down' | 'up', minWidth = 0, list?: RefObject<HTMLElement | null>) {
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
   useLayoutEffect(() => {
     if (!open) return
@@ -31,19 +40,26 @@ export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>
     const place = () => {
       frame = 0
       const el = anchor.current
-      if (el) setStyle(placePop(el.getBoundingClientRect(), window.innerWidth, window.innerHeight, prefer, minWidth))
+      if (el) setStyle(placePop(el.getBoundingClientRect(), window.innerWidth, window.innerHeight, prefer, Math.max(minWidth, list?.current?.offsetWidth ?? 0), !!list))
     }
     // One placement per frame: scroll fires many times a frame and each setStyle re-renders the list.
     const update = () => { if (!frame) frame = requestAnimationFrame(place) }
     place()
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
+    // Rows that arrive or change while open (a live model list) change the list's width.
+    const node = list?.current
+    const sized = node && typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
+    if (node) sized?.observe(node)
     return () => {
+      // The next open measures its rows afresh, not under this open's min-width.
+      setStyle({ visibility: 'hidden' })
+      sized?.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
-  }, [open, anchor, prefer, minWidth])
+  }, [open, anchor, prefer, minWidth, list])
   return style
 }
 

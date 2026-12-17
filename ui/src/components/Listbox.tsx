@@ -58,7 +58,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
   const button = useRef<HTMLButtonElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const id = useId()
-  const style = usePopStyle(open, root, prefer)
+  const style = usePopStyle(open, root, prefer, 0, pop)
   const close = () => {
     if (pop.current?.contains(document.activeElement)) button.current?.focus()
     setOpen(false)
