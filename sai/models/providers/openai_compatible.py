@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any, Optional
 
 import httpx
@@ -35,6 +36,7 @@ class OpenAICompatibleProvider(ModelProvider):
     # MODEL can see them is declared per model (config vision_models), never
     # assumed from this flag.
     supports_images = True
+    supports_stream = True
     capabilities = {
         Capability.GENERAL.value,
         Capability.FAST.value,
@@ -111,6 +113,11 @@ class OpenAICompatibleProvider(ModelProvider):
         for step in range(n):
             index = (start + step) % n
             response = self._generate_once(prompt, self._keys[index] if self._keys else "", **kwargs)
+            # Tokens already left for this key. Another key would append a second answer.
+            if (response.metadata or {}).get("streamed"):
+                if response.status == "ok":
+                    self._key_index = index
+                break
             if response.error_code not in KEY_ROTATE:
                 if response.status == "ok":
                     self._key_index = index
@@ -168,8 +175,23 @@ class OpenAICompatibleProvider(ModelProvider):
             timeout = float(self.timeout)
 
         started = time.perf_counter()
+        on_chunk = kwargs.get("on_chunk")
+        if on_chunk is not None:
+            # stream is set on the payload here. extra_body still drops it, so a caller
+            # cannot turn streaming on for a library job or any other non-chat call.
+            return self._generate_stream(
+                dict(payload),
+                api_key,
+                model,
+                timeout,
+                client_factory,
+                started,
+                on_chunk,
+                kwargs.get("should_stop"),
+            )
         try:
             with client_factory(timeout=timeout) as client:
+
                 def send() -> Any:
                     return client.post(
                         f"{self.base_url}/chat/completions",
@@ -187,9 +209,7 @@ class OpenAICompatibleProvider(ModelProvider):
                     r = send()
                 latency = (time.perf_counter() - started) * 1000
                 if r.status_code >= 400:
-                    return http_error_response(
-                        r, provider=self.name, model=model, latency_ms=latency
-                    )
+                    return http_error_response(r, provider=self.name, model=model, latency_ms=latency)
                 data = r.json()
                 choice = (data.get("choices") or [{}])[0]
                 text = choice.get("message", {}).get("content") or ""
@@ -237,3 +257,181 @@ class OpenAICompatibleProvider(ModelProvider):
                 error_code=ProviderErrorCode.UNKNOWN.value,
                 latency_ms=(time.perf_counter() - started) * 1000,
             )
+
+    def _generate_stream(
+        self,
+        payload: dict[str, Any],
+        api_key: str,
+        model: str,
+        timeout: float,
+        client_factory: Any,
+        started: float,
+        on_chunk: Any,
+        should_stop: Any,
+    ) -> ModelResponse:
+        import time
+
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        url = f"{self.base_url}/chat/completions"
+
+        def fail(status: str, error: str, code: str, text: str = "") -> ModelResponse:
+            return ModelResponse(
+                text=text,
+                provider=self.name,
+                model=model,
+                status=status,
+                error=error or None,
+                error_code=code,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )
+
+        try:
+            with client_factory(timeout=timeout) as client:
+                retry_plain = False
+                retry_thinking = False
+                with client.stream("POST", url, headers=headers, json=payload) as response:
+                    if response.status_code >= 400:
+                        response.read()
+                        if (
+                            response.status_code == 400
+                            and payload.get("enable_thinking") is False
+                            and "enable_thinking" in response.text
+                        ):
+                            payload.pop("enable_thinking", None)
+                            retry_thinking = True
+                        elif response.status_code == 400:
+                            # The server refused the streaming call. One ordinary completion still answers.
+                            retry_plain = True
+                        else:
+                            return http_error_response(
+                                response,
+                                provider=self.name,
+                                model=model,
+                                latency_ms=(time.perf_counter() - started) * 1000,
+                            )
+                    elif "text/event-stream" not in (response.headers.get("content-type") or ""):
+                        response.read()
+                        return self._from_completion(response.json(), model, (time.perf_counter() - started) * 1000)
+                    else:
+                        return self._read_deltas(response, model, started, on_chunk, should_stop)
+                if retry_thinking:
+                    return self._generate_stream(
+                        payload, api_key, model, timeout, client_factory, started, on_chunk, should_stop
+                    )
+                if retry_plain:
+                    plain = {k: v for k, v in payload.items() if k not in ("stream", "stream_options")}
+                    fallen = client.post(url, headers=headers, json=plain)
+                    latency = (time.perf_counter() - started) * 1000
+                    if fallen.status_code >= 400:
+                        return http_error_response(fallen, provider=self.name, model=model, latency_ms=latency)
+                    return self._from_completion(fallen.json(), model, latency)
+                return fail("error", "empty stream", ProviderErrorCode.UNKNOWN.value)
+        except httpx.TimeoutException:
+            return fail("error", "request timed out", ProviderErrorCode.TIMEOUT.value)
+        except httpx.HTTPError as exc:
+            return fail("error", redact(str(exc)), ProviderErrorCode.NETWORK.value)
+        except Exception as exc:
+            return fail("error", redact(str(exc)), ProviderErrorCode.UNKNOWN.value)
+
+    def _from_completion(self, data: dict[str, Any], model: str, latency: float) -> ModelResponse:
+        choice = (data.get("choices") or [{}])[0]
+        finish_reason = choice.get("finish_reason")
+        return ModelResponse(
+            text=choice.get("message", {}).get("content") or "",
+            provider=self.name,
+            model=model,
+            mock=False,
+            status="ok",
+            latency_ms=latency,
+            usage=data.get("usage"),
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish(finish_reason),
+            metadata={"api": "chat.completions"},
+        )
+
+    def _read_deltas(self, response: Any, model: str, started: float, on_chunk: Any, should_stop: Any) -> ModelResponse:
+        import threading
+        import time
+
+        parts: list[str] = []
+        usage = None
+        finish = None
+        stopped = False
+        done = threading.Event()
+
+        def watch() -> None:
+            while not done.wait(0.05):
+                if should_stop is not None and should_stop():
+                    try:
+                        response.close()
+                    except (OSError, httpx.HTTPError):
+                        return
+                    return
+
+        if should_stop is not None:
+            threading.Thread(target=watch, name="sai-stream-stop", daemon=True).start()
+        try:
+            for raw in response.iter_lines():
+                if should_stop is not None and should_stop():
+                    stopped = True
+                    break
+                line = raw.decode() if isinstance(raw, bytes) else raw
+                if not line or not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(obj.get("usage"), dict):
+                    usage = obj["usage"]
+                choices = obj.get("choices") or []
+                choice = choices[0] if choices else {}
+                piece = (choice.get("delta") or {}).get("content") or ""
+                if piece:
+                    parts.append(piece)
+                    on_chunk(piece)
+                    if should_stop is not None and should_stop():
+                        stopped = True
+                        break
+                if choice.get("finish_reason"):
+                    finish = choice["finish_reason"]
+        except httpx.HTTPError:
+            # Closing the response is how a stop cuts the provider call.
+            if should_stop is not None and should_stop():
+                stopped = True
+            elif parts:
+                return ModelResponse(
+                    text="".join(parts),
+                    provider=self.name,
+                    model=model,
+                    status="error",
+                    error="stream ended early",
+                    error_code=ProviderErrorCode.NETWORK.value,
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    usage=usage,
+                    metadata={"api": "chat.completions", "streamed": True},
+                )
+            else:
+                raise
+        finally:
+            done.set()
+        meta: dict[str, Any] = {"api": "chat.completions", "streamed": bool(parts) or stopped}
+        if stopped:
+            meta["stopped"] = True
+        return ModelResponse(
+            text="".join(parts),
+            provider=self.name,
+            model=model,
+            mock=False,
+            status="ok",
+            latency_ms=(time.perf_counter() - started) * 1000,
+            usage=usage,
+            finish_reason=None if stopped else finish,
+            truncated=False if stopped else is_truncated_finish(finish),
+            metadata=meta,
+        )

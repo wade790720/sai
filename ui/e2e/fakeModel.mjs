@@ -47,7 +47,36 @@ export function startFakeModel(port) {
     req.on('end', () => {
       let body = {}
       try { body = JSON.parse(raw) } catch { return send(400, { error: 'bad json' }) }
-      send(200, { id: 'mock', object: 'chat.completion', model: body.model, choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: answer(body) } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })
+      const text = answer(body)
+      const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }
+      if (!body.stream) {
+        return send(200, { id: 'mock', object: 'chat.completion', model: body.model, choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage })
+      }
+      // The first piece waits so the stage line stays on screen. Later pieces wait so a stop click can land between them.
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+      const pieces = []
+      const size = Math.max(1, Math.ceil([...text].length / 4))
+      const chars = [...text]
+      for (let i = 0; i < chars.length; i += size) pieces.push(chars.slice(i, i + size).join(''))
+      let i = 0
+      let closed = false
+      // The request's own close fires when its body is read, before any chunk is written.
+      res.on('close', () => { closed = true })
+      const writePiece = () => {
+        if (closed) { res.end(); return }
+        if (i < pieces.length) {
+          const delta = { id: 'mock', object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: pieces[i] }, finish_reason: null }] }
+          res.write(`data: ${JSON.stringify(delta)}\n\n`)
+          i += 1
+          setTimeout(writePiece, 800)
+          return
+        }
+        res.write(`data: ${JSON.stringify({ id: 'mock', object: 'chat.completion.chunk', choices: [], usage })}\n\n`)
+        res.write('data: [DONE]\n\n')
+        res.end()
+      }
+      // The runtime has already sent the stage events. This pause keeps them on screen.
+      setTimeout(writePiece, 800)
     })
   })
   server.listen(Number(port), '127.0.0.1')

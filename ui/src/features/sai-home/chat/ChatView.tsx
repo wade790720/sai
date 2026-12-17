@@ -144,7 +144,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 <RevealingTurn key={m.id} m={m} sid={sid} live={m === last} reveal={reveal} scrollRef={scrollRef}>{row}</RevealingTurn>
               )
             })}
-            {reasoning && <PhaseLine phase={phase} />}
+            {reasoning && !conv.liveDraft && <PhaseLine phase={phase} stage={conv.streamStage} />}
             <UnsentMessage conv={conv} />
           </div>
           <AttachmentsProvider value={composerAttachments}>
@@ -154,6 +154,8 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 onChange={conv.setInput}
                 onSubmit={() => void conv.submit()}
                 disabled={reasoning}
+                streaming={reasoning}
+                onStop={conv.stop}
                 onFocusChange={onComposerFocusChange}
               />
             </div>
@@ -170,9 +172,15 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   )
 }
 
-export function PhaseLine({ phase }: { phase: number }) {
+export function PhaseLine({ phase, stage }: { phase: number; stage?: 'retrieving' | 'preparing' | null }) {
   const { t } = useTranslation('saiChat')
-  const label = phase === -2 ? t('phase.failed') : phase < 0 ? t('phase.sending') : t(`phase.${PHASES[phase].key}`)
+  const label = stage
+    ? t(`phase.${stage}`)
+    : phase === -2
+      ? t('phase.failed')
+      : phase < 0
+        ? t('phase.sending')
+        : t(`phase.${PHASES[phase].key}`)
   return (
     <div className="sai-msg sai-msg--sai sn-chat-phase" role="status">
       <span className="sn-chat-phase-dot" aria-hidden />

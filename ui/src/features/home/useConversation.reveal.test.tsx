@@ -11,9 +11,12 @@ vi.mock('../../lib/runtimeApi', async (importOriginal) => {
   let n = 0
   return {
     ...real,
-    runtimeChat: vi.fn(async () => {
+    runtimeChat: vi.fn(async () => ({ response: { run_id: 'unused', text: '', metadata: {} }, events: [] })),
+    runtimeChatStream: vi.fn(async (_input: string, _opts: unknown, on: { chunk?: (text: string) => void; answer: (body: unknown) => void }) => {
       n += 1
-      return { response: { run_id: `run-${n}`, text: 'x'.repeat(120), metadata: {}, ...mock.reply }, events: [], thread: { id: 't1', title: 'MOCK' } }
+      const response = { run_id: `run-${n}`, text: 'x'.repeat(120), metadata: {}, status: 'ok', ...mock.reply }
+      if (response.status !== 'error' && response.text) on.chunk?.(String(response.text))
+      on.answer({ response, events: [], thread: { id: 't1', title: 'MOCK' } })
     }),
     runtimeListThreads: vi.fn(async () => []),
     runtimeOpenThread: vi.fn(async (id: string) => ({ id, title: 'MOCK', messages: [] })),
@@ -47,20 +50,21 @@ async function answered() {
 }
 
 describe('the reveal follows the conversation', () => {
-  it('a new answer reveals, and only the new answer', async () => {
+  it('a streamed answer is on the message at once', async () => {
     const { result, unmount } = await answered()
-    expect(result.current.revealing).toBe(true)
+    expect(result.current.revealing).toBe(false)
     const last = result.current.messages.at(-1)!
-    expect(result.current.reveal.shown(last.id)).not.toBeNull()
+    expect(last.content).toBe('x'.repeat(120))
+    expect(result.current.reveal.shown(last.id)).toBeNull()
     unmount()
   })
 
-  it('sending a new message during a reveal ends it', async () => {
+  it('a second send keeps the first answer whole', async () => {
     const { result, unmount } = await answered()
     const first = result.current.messages.at(-1)!
     await act(async () => { await result.current.submit('MOCK second') })
-    expect(result.current.reveal.shown(first.id)).toBeNull()
-    expect(result.current.reveal.shown(result.current.messages.at(-1)!.id)).not.toBeNull()
+    expect(result.current.messages.find((m) => m.id === first.id)?.content).toBe('x'.repeat(120))
+    expect(result.current.revealing).toBe(false)
     unmount()
   })
 

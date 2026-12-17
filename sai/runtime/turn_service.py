@@ -17,6 +17,7 @@ from sai.runtime.classify import classify_capability
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import char_budget_for
 from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
+from sai.runtime.turn_stream import StageName, current_turn_stream
 
 if TYPE_CHECKING:
     from sai.runtime.core import SaiCore
@@ -35,6 +36,7 @@ class TurnService:
         self.core.last_run = run
 
         try:
+            turn_stream = current_turn_stream.get()
             self.core._emit_state(RuntimeState.RECEIVING, request_id=request.request_id)
             run.state_trace.append(RuntimeState.RECEIVING.value)
             self.core._emit_event(
@@ -65,6 +67,8 @@ class TurnService:
                     run=run,
                 )
 
+            if turn_stream is not None:
+                turn_stream.stage(StageName.RETRIEVING)
             self.core._emit_state(RuntimeState.UNDERSTANDING, request_id=request.request_id)
             run.state_trace.append(RuntimeState.UNDERSTANDING.value)
 
@@ -142,6 +146,8 @@ class TurnService:
                 ],
             )
 
+            if turn_stream is not None:
+                turn_stream.stage(StageName.PREPARING)
             self.core._emit_state(
                 RuntimeState.ROUTING,
                 capability=capability,
@@ -229,7 +235,20 @@ class TurnService:
                             capability=capability,
                         )
 
-            if research is not None:
+            before_chunks = turn_stream.chunk_count if turn_stream is not None else 0
+            call_kwargs: dict[str, Any] = {}
+            if turn_stream is not None and not turn_stream.aborted:
+                call_kwargs = {"on_chunk": turn_stream.chunk, "should_stop": turn_stream.stopping}
+            if turn_stream is not None and turn_stream.aborted:
+                # The client left during retrieval. Do not start a provider call.
+                model_resp = ModelResponse(
+                    text="",
+                    provider=provider_hint or "",
+                    model="",
+                    status="ok",
+                    metadata={"stopped": True},
+                )
+            elif research is not None:
                 # LIVING-004B.1: synthesis is inside the research deadline too.
                 def live_attempt(info: dict[str, Any]) -> None:
                     if not research.abandoned:
@@ -243,6 +262,7 @@ class TurnService:
                         provider=provider_hint,
                         allow_fallback=self.core.allow_fallback,
                         on_attempt=live_attempt,
+                        **call_kwargs,
                     ),
                 )
                 self.core.research_service._research_finish(research, request, model_resp)
@@ -253,10 +273,31 @@ class TurnService:
                     provider=provider_hint,
                     allow_fallback=self.core.allow_fallback,
                     on_attempt=on_attempt,
+                    **call_kwargs,
                     **({"deadline_s": deadline()} if deadline else {}),
                 )
-            # RUNTIME-ANSWER-THEN-RELATE-001 §5: after the answer, before finalize.
-            relate = None if research is not None else self._relate(run, request, assembled, model_resp, provider_hint)
+            # A provider that does not stream returns the whole answer. Send it as one chunk,
+            # unless the client already left or the provider itself stopped mid-answer.
+            if (
+                turn_stream is not None
+                and not turn_stream.aborted
+                and not (model_resp.metadata or {}).get("stopped")
+                and model_resp.status == "ok"
+                and model_resp.text
+                and turn_stream.chunk_count == before_chunks
+            ):
+                turn_stream.chunk(model_resp.text)
+            cut = bool((model_resp.metadata or {}).get("stopped"))
+            if turn_stream is not None:
+                turn_stream.seal()
+            if cut:
+                model_resp.metadata = {**(model_resp.metadata or {}), "stopped": True}
+                relate = None
+            else:
+                # RUNTIME-ANSWER-THEN-RELATE-001 §5: after the answer, before finalize.
+                relate = (
+                    None if research is not None else self._relate(run, request, assembled, model_resp, provider_hint)
+                )
             response = self.core._finalize(request, run, model_resp, started, owning_session, relate=relate)
             if research is not None:
                 response.metadata["research"] = self.core.research_service._research_summary(research, response)

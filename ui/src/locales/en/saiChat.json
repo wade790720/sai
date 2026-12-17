@@ -30,6 +30,8 @@
   },
   "phase": {
     "sending": "Sending…",
+    "retrieving": "Retrieving…",
+    "preparing": "Preparing sources…",
     "understanding": "Reading your question…",
     "routing": "Getting ready to answer…",
     "model": "Thinking…",

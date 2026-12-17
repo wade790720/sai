@@ -109,6 +109,56 @@ const JOURNEYS = {
     if (!mine || !text.includes(question) || !text.includes(MOCK_REPLY)) throw new Error(`thread not stored (before ${before}, after ${after.count})`)
   },
 
+  async 'chat-stream'({ page, side, goto, proof, api, meta }) {
+    const logs = []
+    page.on('response', (response) => {
+      if (!response.url().includes('/v1/chat') || response.request().method() !== 'POST') return
+      response.text().then((body) => logs.push(body)).catch((err) => logs.push(`unread:${err}`))
+    })
+    await goto()
+    await side.getByRole('button', { name: /^對話/ }).click()
+    await page.getByRole('button', { name: '新對話' }).first().click()
+    const box = page.getByRole('textbox', { name: '問 Sai…' })
+    const thread = page.getByRole('region', { name: '對話內容' })
+    const send = () => page.getByRole('button', { name: '送出' }).click()
+    await box.fill('資料庫裡有什麼')
+    await proof('typed')
+    await send()
+    await expect(thread.getByRole('status').filter({ hasText: /檢索中|整理來源中/ })).toBeVisible({ timeout: 20_000 })
+    await proof('stage')
+    await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
+    await proof('answered', { themes: true })
+
+    await box.fill('再問一次，中途停下')
+    await send()
+    await expect(thread.getByText('再問一次，中途停下')).toBeVisible({ timeout: 15_000 })
+    await page.waitForFunction(() => {
+      const text = document.querySelector('[aria-label="對話內容"]')?.innerText || ''
+      const full = (text.match(/MOCK 回答：這是測試用的模擬模型。/g) || []).length
+      const marks = (text.match(/MOCK/g) || []).length
+      return marks > full
+    }, null, { timeout: 20_000 })
+    await page.getByRole('button', { name: '停止' }).click()
+    await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
+    await expect(thread.getByText('這則回覆沒有完成')).toHaveCount(0)
+    await proof('stopped')
+
+    await box.fill('停下之後還能問')
+    await send()
+    await expect(thread.getByText(MOCK_REPLY)).toHaveCount(2, { timeout: 30_000 })
+    await proof('asked-again', { themes: true })
+
+    const listed = (await api('/v1/conversations?limit=20')).body
+    const mine = listed.threads.find((t) => t.title?.includes('資料庫裡有什麼') || t.title?.includes('再問一次'))
+    const stored = mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {}
+    const assistants = (stored.messages || []).filter((m) => m.role === 'ASSISTANT')
+    const cut = assistants.find((m) => m.metadata?.stopped)
+    if (!cut) throw new Error('the stopped turn was not stored')
+    if (cut.content === MOCK_REPLY) throw new Error('the stopped turn stored the whole answer')
+    meta({ sse: logs, stopped: cut.content, stages: logs.some((s) => s.includes('"retrieving"')) })
+  },
+
   async 'grow-note'({ page, side, goto, proof, api, meta, run }) {
     // Needs VERIFY_GROW=1: two turns that each grow a concept; the star map note shows after the first only (SAI-567).
     const NOTE = '新長出的概念到星圖上了'

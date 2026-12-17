@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useTranslation } from 'react-i18next'
 import {
   runtimeChat,
+  runtimeChatStream,
   runtimeDeleteThread,
   runtimeGetThread,
   runtimeListThreads,
@@ -12,6 +13,7 @@ import {
   RuntimeHttpError,
   failureKey,
   type CognitionJobStatus,
+  type TurnStage,
   type ConversationThread,
   type RuntimeSelectedContext,
   type SearchStatus,
@@ -21,7 +23,7 @@ import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
 import { useAttachmentsState } from './attachments/useAttachments'
 import { ConversationLifecycle } from './conversationOwnership'
-import { phaseIndexFor } from './phases'
+import { PHASES, phaseIndexFor } from './phases'
 import { createReveal } from './reveal'
 import type { StreamMessage } from './types'
 
@@ -115,6 +117,9 @@ export function useConversation() {
   const [contextStaged, setContextStaged] = useState(false)
   const [reasoning, setReasoning] = useState(false)
   const [phase, setPhase] = useState(-1)
+  const [streamStage, setStreamStage] = useState<TurnStage | null>(null)
+  const [liveDraft, setLiveDraft] = useState(false)
+  const stopRef = useRef<AbortController | null>(null)
   const [error, setError] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   // AUDIT-CORR-001 F01: a response that arrives after the user moved on must
@@ -275,53 +280,107 @@ export function useConversation() {
       if (el) el.scrollTop = el.scrollHeight
     })
 
+    const draftId = `draft-${sent.key}`
+    const controller = new AbortController()
+    stopRef.current = controller
+    let sawChunk = false
     try {
-      const result = await runtimeChat(text, chatOpts(sent))
-      attachments.markSent()
-      lastSend.current = null
-      carried.current = null
-      setContextStaged(false)
-      if (result.turn?.reconciliation_needed && result.turn.assistant_message_id) finishPostTurn(sent)
-
-      if (!lifecycle.owns(owned)) return true
-
-      const response = result.response
-      const thread = (result as { thread?: ConversationThread }).thread
-      if (thread?.id) {
-        owned = lifecycle.adopt(owned, thread.id)
-        setThreadId(thread.id)
-        setThreadTitle(thread.title ?? '')
-        rememberThreadId(thread.id)
-      }
-      completeCircuit(
-        response.run_id,
-        result.events,
-        response.metadata?.cognition as { job_id?: string; status?: CognitionJobStatus } | undefined,
-      )
-      // SAI-581: a failed turn has no reply; AssistantMessage explains it from error_code.
-      const failed = response.status === 'error'
-      const replyText = failed ? '' : response.text || response.warnings?.join('; ') || ''
-      setMessages((prev) => [
-        ...prev.map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
-        {
-          id: `assistant-${response.run_id}`,
-          thread_id: thread?.id ?? threadId ?? '',
-          workspace_id: '',
-          role: 'ASSISTANT',
-          content: replyText,
-          created_at: new Date().toISOString(),
-          run_id: response.run_id,
-          metadata: { ...replyMetadata(response.metadata), ...(failed ? { status: 'error', errors: response.errors ?? [] } : {}) },
+      await runtimeChatStream(text, { ...chatOpts(sent), signal: controller.signal }, {
+        stage: (stage) => {
+          if (lifecycle.owns(owned)) setStreamStage(stage)
         },
-      ])
-      if (response.text) reveal.start(`assistant-${response.run_id}`, [...replyText].length)
-      void refreshThreads()
+        chunk: (piece) => {
+          if (!lifecycle.owns(owned)) return
+          if (!sawChunk) {
+            sawChunk = true
+            setLiveDraft(true)
+            setStreamStage(null)
+            setPhase(PHASES.findIndex((p) => p.key === 'responding'))
+            setMessages((prev) => [
+              ...prev.map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
+              {
+                id: draftId,
+                thread_id: threadId ?? '',
+                workspace_id: '',
+                role: 'ASSISTANT',
+                content: piece,
+                created_at: new Date().toISOString(),
+              },
+            ])
+            return
+          }
+          setMessages((prev) => prev.map((m) => (m.id === draftId ? { ...m, content: m.content + piece } : m)))
+        },
+        answer: (result) => {
+          attachments.markSent()
+          lastSend.current = null
+          carried.current = null
+          setContextStaged(false)
+          if (result.turn?.reconciliation_needed && result.turn.assistant_message_id) finishPostTurn(sent)
+          if (!lifecycle.owns(owned)) return
+          const response = result.response
+          const thread = result.thread
+          if (thread?.id) {
+            owned = lifecycle.adopt(owned, thread.id)
+            setThreadId(thread.id)
+            setThreadTitle(thread.title ?? '')
+            rememberThreadId(thread.id)
+          }
+          completeCircuit(
+            response.run_id,
+            result.events,
+            response.metadata?.cognition as { job_id?: string; status?: CognitionJobStatus } | undefined,
+          )
+          // SAI-581: a failed turn has no reply; AssistantMessage explains it from error_code.
+          const failed = response.status === 'error'
+          const replyText = failed ? '' : response.text || response.warnings?.join('; ') || ''
+          const assistant = {
+            id: `assistant-${response.run_id}`,
+            thread_id: thread?.id ?? threadId ?? '',
+            workspace_id: '',
+            role: 'ASSISTANT' as const,
+            content: replyText,
+            created_at: new Date().toISOString(),
+            run_id: response.run_id,
+            metadata: { ...replyMetadata(response.metadata), ...(failed ? { status: 'error', errors: response.errors ?? [] } : {}) },
+          }
+          setMessages((prev) => [
+            ...prev.filter((m) => m.id !== draftId).map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
+            assistant,
+          ])
+          void refreshThreads()
+        },
+      })
     } catch (err) {
+      const stopped = controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')
+      if (stopped) {
+        // The runtime keeps the partial answer. Reload it; do not put the draft back in the box.
+        attachments.markSent()
+        lastSend.current = null
+        for (let i = 0; i < 20; i += 1) {
+          try {
+            const turn = await runtimeTurn(sent.key, sent.threadId)
+            if (turn.assistant_message_id) {
+              const detail = await runtimeGetThread(turn.thread_id)
+              if (lifecycle.owns(owned)) {
+                setThreadId(detail.id)
+                setThreadTitle(detail.title ?? '')
+                rememberThreadId(detail.id)
+                setMessages((detail.messages ?? []) as StreamMessage[])
+              }
+              break
+            }
+          } catch {
+            // The row may still be committing.
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        }
+      } else {
       // RUNTIME-CHAT-003D: a 4xx is a definite refusal and nothing was recorded.
       // Anything else may already be saved, so RUNTIME-DURABILITY-001 asks the
       // runtime by client_turn_id and never resends on its own.
       setInput((prev) => prev || text)
-      setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== draftId))
       if (classifySendFailure(err) === 'definite') {
         attachments.setDelivery({ kind: 'failed', code: err instanceof RuntimeHttpError ? err.code : null })
         lastSend.current = null
@@ -331,7 +390,11 @@ export function useConversation() {
         void reconcileRef.current()
       }
       if (lifecycle.owns(owned)) clearCircuit()
+      }
     } finally {
+      stopRef.current = null
+      setStreamStage(null)
+      setLiveDraft(false)
       inFlight.current = false
       // LIVING-004B (I3): one-shot, so the switch goes OFF however this send
       // settles; a retry reuses the send's own flag.
@@ -479,6 +542,9 @@ export function useConversation() {
     setInput,
     reasoning,
     phase,
+    streamStage,
+    liveDraft,
+    stop: () => stopRef.current?.abort(),
     reveal,
     revealing,
     error,

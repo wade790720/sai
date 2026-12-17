@@ -140,6 +140,22 @@ describe('研究紀錄 from the + menu', () => {
     expect(document.activeElement).toBe(plus())
   })
 
+  it('shows stop in place of send while a reply is streaming', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    const research: ResearchUi = { armed: false, setArmed: () => undefined, activeKey: null, searchChoice: 'existing', setSearchChoice: () => undefined, searchStatus: null }
+    act(() => root!.render(
+      <ResearchProvider value={research}>
+        <AttachmentsProvider value={att}>
+          <ChatComposer value="問" onChange={() => undefined} onSubmit={() => undefined} disabled streaming onStop={() => undefined} />
+        </AttachmentsProvider>
+      </ResearchProvider>,
+    ))
+    const buttons = [...host.querySelectorAll('.sai-composer__controls button')].map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual(['input.tools', 'input.stop'])
+  })
+
   it('picking 研究紀錄 again while it is open closes it', () => {
     draw()
     pickHistory()

@@ -100,6 +100,8 @@ class RouterDispatch(RouterState):
         on_attempt: Any | None = None,
         only_providers: frozenset[str] | None = None,
         deadline_s: float | None = None,
+        on_chunk: Any | None = None,
+        should_stop: Any | None = None,
     ) -> ModelResponse:
         started_at = self.clock()
         chain = self._fallback_chain(
@@ -314,6 +316,12 @@ class RouterDispatch(RouterState):
                             call_timeout, cut_short = remaining, True
                     if call_timeout is not None and _accepts_kwarg(getattr(p, "generate_request", None), "timeout"):
                         gen_kwargs["timeout"] = call_timeout
+                    # Chunks only from an adapter that streams. A later hop must not
+                    # continue after the client has already seen tokens.
+                    if on_chunk is not None and getattr(p, "supports_stream", False):
+                        gen_kwargs["on_chunk"] = on_chunk
+                        if should_stop is not None:
+                            gen_kwargs["should_stop"] = should_stop
                     if hasattr(p, "generate_request"):
                         result = p.generate_request(request, **gen_kwargs)
                     else:
@@ -404,6 +412,8 @@ class RouterDispatch(RouterState):
                             "attempt listener failed (%s)", type(exc).__name__
                         )
 
+                if rmeta.get("streamed"):
+                    return finish(result, ok=ok)
                 if ok:
                     return finish(result, ok=True)
                 last = result

@@ -23,6 +23,7 @@
   "input": {
     "placeholder": "問 Sai…",
     "send": "送出",
+    "stop": "停止",
     "tools": "加入檔案和工具",
     "rejected": "Sai 拒絕了這次請求。請確認訊息後再試一次",
     "sending": "傳送中，等待執行紀錄…",

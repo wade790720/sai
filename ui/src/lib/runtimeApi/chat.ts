@@ -1,5 +1,5 @@
 import type { EgressRoute } from '../../features/home/attachments/model'
-import { fetchJson, getRuntimeApiBase } from './http'
+import { fetchJson, getRuntimeApiBase, httpError, RuntimeHttpError } from './http'
 import type { SearchConsentGrant } from './research'
 import type { ExcerptQuoteOrigin } from './excerpts'
 
@@ -61,48 +61,160 @@ export type TurnState = {
   replayed: boolean
 }
 
-export async function runtimeChat(
-  input: string,
-  opts?: {
-    capability?: string
-    selected_context?: RuntimeSelectedContext
-    locale?: string
-    /** Force ModelRouter provider, e.g. "openai" | "anthropic" | "mock" */
-    provider?: string
-    metadata?: Record<string, unknown>
-    /** Append to an existing conversation thread; omit to start a new one. */
-    thread_id?: string
-    /** RUNTIME-CHAT-003A: scoped handles of uploads to read with this turn. */
-    attachment_ids?: string[]
-    /** RUNTIME-CHAT-003D: the image routes the person approved for this turn. */
-    vision_consent?: EgressRoute[]
-    /** RUNTIME-DURABILITY-001: one id per intentional send, reused only to retry that send. */
-    client_turn_id?: string
-    /** LIVING-004B (I3): the one-shot Research switch, for this send only. */
-    research_mode?: boolean
-    /** LIVING-004C: the per-run web-search grant (the person chose it for this send). */
-    search_consent?: SearchConsentGrant
-  },
-): Promise<RuntimeChatResponse> {
+export type ChatSendOpts = {
+  capability?: string
+  selected_context?: RuntimeSelectedContext
+  locale?: string
+  /** Force ModelRouter provider, e.g. "openai" | "anthropic" | "mock" */
+  provider?: string
+  metadata?: Record<string, unknown>
+  /** Append to an existing conversation thread; omit to start a new one. */
+  thread_id?: string
+  /** RUNTIME-CHAT-003A: scoped handles of uploads to read with this turn. */
+  attachment_ids?: string[]
+  /** RUNTIME-CHAT-003D: the image routes the person approved for this turn. */
+  vision_consent?: EgressRoute[]
+  /** RUNTIME-DURABILITY-001: one id per intentional send, reused only to retry that send. */
+  client_turn_id?: string
+  /** LIVING-004B (I3): the one-shot Research switch, for this send only. */
+  research_mode?: boolean
+  /** LIVING-004C: the per-run web-search grant (the person chose it for this send). */
+  search_consent?: SearchConsentGrant
+  signal?: AbortSignal
+}
+
+function chatPayload(input: string, opts?: ChatSendOpts, stream?: boolean) {
   const metadata = { ...(opts?.metadata || {}) }
   if (opts?.provider) metadata.provider = opts.provider
+  return {
+    input,
+    capability: opts?.capability,
+    selected_context: opts?.selected_context,
+    locale: opts?.locale,
+    provider: opts?.provider,
+    thread_id: opts?.thread_id,
+    attachment_ids: opts?.attachment_ids?.length ? opts.attachment_ids : undefined,
+    vision_consent: opts?.vision_consent,
+    client_turn_id: opts?.client_turn_id,
+    research_mode: opts?.research_mode ? true : undefined,
+    search_consent: opts?.search_consent,
+    metadata,
+    ...(stream ? { stream: true } : {}),
+  }
+}
+
+export async function runtimeChat(input: string, opts?: ChatSendOpts): Promise<RuntimeChatResponse> {
   return fetchJson('/v1/chat', {
     method: 'POST',
-    body: JSON.stringify({
-      input,
-      capability: opts?.capability,
-      selected_context: opts?.selected_context,
-      locale: opts?.locale,
-      provider: opts?.provider,
-      thread_id: opts?.thread_id,
-      attachment_ids: opts?.attachment_ids?.length ? opts.attachment_ids : undefined,
-      vision_consent: opts?.vision_consent,
-      client_turn_id: opts?.client_turn_id,
-      research_mode: opts?.research_mode ? true : undefined,
-      search_consent: opts?.search_consent,
-      metadata,
-    }),
+    body: JSON.stringify(chatPayload(input, opts)),
   })
+}
+
+export type TurnStage = 'retrieving' | 'preparing'
+
+export type TurnSseEvent =
+  | { kind: 'stage'; stage: TurnStage }
+  | { kind: 'chunk'; text: string }
+  | { kind: 'answer'; body: RuntimeChatResponse & { thread?: ConversationThread } }
+  | { kind: 'error'; body: { ok: false; error: string; message?: string; durable?: boolean } }
+  | { kind: 'end' }
+
+/** One SSE frame. A comment line (the jobs-stream ping) yields null. */
+export function turnEventFromBlock(block: string): TurnSseEvent | null {
+  let name = ''
+  const data: string[] = []
+  for (const raw of block.split('\n')) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
+    if (!line || line.startsWith(':')) continue
+    const cut = line.indexOf(':')
+    const field = cut === -1 ? line : line.slice(0, cut)
+    const value = cut === -1 ? '' : line.slice(cut + 1).replace(/^ /, '')
+    if (field === 'event') name = value
+    else if (field === 'data') data.push(value)
+  }
+  if (!name) return null
+  let parsed: unknown = {}
+  if (data.length) {
+    try {
+      parsed = JSON.parse(data.join('\n'))
+    } catch {
+      return null
+    }
+  }
+  const body = parsed !== null && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+  if (name === 'stage' && (body.stage === 'retrieving' || body.stage === 'preparing')) {
+    return { kind: 'stage', stage: body.stage }
+  }
+  if (name === 'chunk' && typeof body.text === 'string') return { kind: 'chunk', text: body.text }
+  if (name === 'answer') return { kind: 'answer', body: parsed as RuntimeChatResponse & { thread?: ConversationThread } }
+  if (name === 'error' && typeof body.error === 'string') {
+    return { kind: 'error', body: { ok: false, error: body.error, message: typeof body.message === 'string' ? body.message : undefined, durable: body.durable === false ? false : undefined } }
+  }
+  if (name === 'end') return { kind: 'end' }
+  return null
+}
+
+export function takeSseBlocks(buffer: string, incoming: string): { blocks: string[]; rest: string } {
+  const parts = (buffer + incoming).split(/\n\n/)
+  const rest = parts.pop() ?? ''
+  return { blocks: parts, rest }
+}
+
+function streamErrorStatus(body: { error: string; durable?: boolean }): number {
+  if (body.error === 'thread_not_found' || body.error === 'turn_not_found') return 404
+  if (body.error === 'turn_idempotency_conflict') return 409
+  if (body.durable === false) return 500
+  return 400
+}
+
+/** POST /v1/chat with stream:true. Stages and chunks arrive before the answer object. */
+export async function runtimeChatStream(
+  input: string,
+  opts: ChatSendOpts | undefined,
+  on: {
+    stage?: (stage: TurnStage) => void
+    chunk?: (text: string) => void
+    answer: (body: RuntimeChatResponse & { thread?: ConversationThread }) => void
+  },
+): Promise<void> {
+  const res = await fetch(`${getRuntimeApiBase()}/v1/chat`, {
+    method: 'POST',
+    signal: opts?.signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(chatPayload(input, opts, true)),
+  })
+  const ctype = res.headers.get('content-type') || ''
+  if (!res.ok || !ctype.includes('text/event-stream')) throw await httpError(res)
+  const reader = res.body?.getReader()
+  if (!reader) throw new RuntimeHttpError(0, null)
+  const decode = new TextDecoder()
+  let rest = ''
+  let answered = false
+  const feed = (block: string) => {
+    const ev = turnEventFromBlock(block)
+    if (!ev || ev.kind === 'end') return
+    if (ev.kind === 'stage') on.stage?.(ev.stage)
+    else if (ev.kind === 'chunk') on.chunk?.(ev.text)
+    else if (ev.kind === 'answer') {
+      answered = true
+      on.answer(ev.body)
+    } else {
+      throw new RuntimeHttpError(streamErrorStatus(ev.body), ev.body.error, ev.body.message ?? null)
+    }
+  }
+  try {
+    for (;;) {
+      const read = await reader.read()
+      if (read.done) break
+      const taken = takeSseBlocks(rest, decode.decode(read.value, { stream: true }))
+      rest = taken.rest
+      for (const block of taken.blocks) feed(block)
+    }
+    if (rest.trim()) feed(rest)
+  } finally {
+    reader.releaseLock()
+  }
+  if (!answered && !opts?.signal?.aborted) throw new RuntimeHttpError(0, null)
 }
 
 /** RUNTIME-DURABILITY-001: the runtime's own answer to "did my send arrive?".

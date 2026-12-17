@@ -30,6 +30,8 @@
   },
   "phase": {
     "sending": "送出中…",
+    "retrieving": "檢索中",
+    "preparing": "整理來源中",
     "understanding": "正在讀你的問題…",
     "routing": "準備回答…",
     "model": "思考中…",

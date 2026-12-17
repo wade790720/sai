@@ -67,7 +67,16 @@ def _shown_retrieval(trace: Any) -> dict[str, Any]:
 
 #: Turn metadata a saved message keeps only when set. LIVING-004B: research is the summary, no page text.
 #: SAI-581: error_code lets a reload explain a failed turn.
-_KEPT_WHEN_SET = ("source_mix", "follow_ups", "relate", "discovery", "model_switches", "research", "error_code")
+_KEPT_WHEN_SET = (
+    "source_mix",
+    "follow_ups",
+    "relate",
+    "discovery",
+    "model_switches",
+    "research",
+    "error_code",
+    "stopped",
+)
 
 
 class TurnFinalize:
@@ -243,24 +252,30 @@ class TurnFinalize:
         )
 
         text = model_resp.text or ""
-        # RUNTIME-CHAT-001: provenance stays on knowledge_basis, so the transcript and the UI never show RAG syntax.
-        # RUNTIME-CHAT-003B: a PDF page citation must name the page the claim's figures are on.
-        text, repointed = file_reading.repoint_page_citations(
-            text,
-            list(run.citation_catalog or []),
-            lambda e: self.core.attachments.material_for(e, self.core.workspace_id),
-        )
-        if repointed:
-            warnings.append(
-                "re-pointed page citation(s): "
-                + ", ".join(f"{m['from']}(p.{m['page_from']})->{m['to']}(p.{m['page_to']})" for m in repointed[:8])
+        # A stopped turn keeps the text the provider had already sent. Citations and the
+        # other complete-answer steps run only when the model finished.
+        stopped = bool(meta.get("stopped"))
+        follow_ups: list[Any] = []
+        citations: list[Any] = []
+        if not stopped:
+            # RUNTIME-CHAT-001: provenance stays on knowledge_basis, so the transcript and the UI never show RAG syntax.
+            # RUNTIME-CHAT-003B: a PDF page citation must name the page the claim's figures are on.
+            text, repointed = file_reading.repoint_page_citations(
+                text,
+                list(run.citation_catalog or []),
+                lambda e: self.core.attachments.material_for(e, self.core.workspace_id),
             )
-        text, follow_ups = split_follow_ups(text)
-        if model_resp.truncated:
-            follow_ups = []
-        text, citations, rejected_cites = finalize_citations(text, list(run.citation_catalog or []))
-        if rejected_cites:
-            warnings.append("dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8]))
+            if repointed:
+                warnings.append(
+                    "re-pointed page citation(s): "
+                    + ", ".join(f"{m['from']}(p.{m['page_from']})->{m['to']}(p.{m['page_to']})" for m in repointed[:8])
+                )
+            text, follow_ups = split_follow_ups(text)
+            if model_resp.truncated:
+                follow_ups = []
+            text, citations, rejected_cites = finalize_citations(text, list(run.citation_catalog or []))
+            if rejected_cites:
+                warnings.append("dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8]))
 
         # F01: self.session may now be another thread's, which would leak this turn into it.
         session = owning_session if owning_session is not None else self.core.session
@@ -321,10 +336,14 @@ class TurnFinalize:
 
         # Discovery counts matched segments per domain, and a joined passage hides how many matched.
         matched = (run.metadata.get("retrieval") or {}).get("matched_sources")
-        _discovery = safe_collect(
-            self.core,
-            request.input or "",
-            [{"source_id": s} for s in matched] if matched else list(getattr(run, "knowledge_basis", None) or []),
+        _discovery = (
+            []
+            if stopped
+            else safe_collect(
+                self.core,
+                request.input or "",
+                [{"source_id": s} for s in matched] if matched else list(getattr(run, "knowledge_basis", None) or []),
+            )
         )
         return SaiResponse(
             run_id=run.run_id,
@@ -345,6 +364,7 @@ class TurnFinalize:
                     "usage": model_resp.usage,
                     "finish_reason": model_resp.finish_reason,
                     "truncated": bool(model_resp.truncated),
+                    **({"stopped": True} if stopped else {}),
                     "max_tokens": request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
                     "development_fallback": development_fallback,
                     "personal_context_used": run.personal_context_used,

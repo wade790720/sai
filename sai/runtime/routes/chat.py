@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import select
+import socket
+import threading
 from typing import Any, cast
 
 from sai.attachments import AttachmentError
@@ -12,7 +15,8 @@ from sai.runtime import http_input, turns
 from sai.runtime.core import SaiCore
 from sai.runtime.routes._handler import Body, Handler, Qs
 from sai.runtime.safe_source import outward
-from sai.runtime.schema import SaiRequest, SelectedContext
+from sai.runtime.schema import SaiRequest, SaiResponse, SelectedContext
+from sai.runtime.turn_stream import PING, TurnEvent, TurnPhase, TurnStream, current_turn_stream, encode_event
 
 JOB_STREAM_PING_S = 15.0
 
@@ -37,7 +41,7 @@ def _job_stream(h: Handler, core: Any) -> None:
                 data = json.dumps(outward(scrub_secrets(event)), ensure_ascii=False, default=str)
                 h.wfile.write(f"id: {event['event_id']}\nevent: job\ndata: {data}\n\n".encode())
             if not batch:
-                h.wfile.write(b": ping\n\n")
+                h.wfile.write(PING)
             h.wfile.flush()
             try:
                 batch = [box.get(timeout=JOB_STREAM_PING_S)]
@@ -167,6 +171,119 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     h._json(404, {"ok": False, "error": "not_found"})
 
 
+def _chat_body(core: SaiCore, resp: SaiResponse, thread_payload: dict[str, Any]) -> dict[str, Any]:
+    turn = resp.metadata.get("turn")
+    replayed = bool(turn and turn.get("replayed"))
+    return {
+        "thread": thread_payload,
+        "ok": resp.status != "error",
+        "response": resp.to_safe_dict(),
+        "run_summary": core.run_summary(resp.run_id),
+        "events": [] if replayed else core.get_events_for_run(resp.run_id),
+        "turn": turn,
+    }
+
+
+def _watch_client(conn: Any, stream: TurnStream, stop: threading.Event) -> None:
+    """A closed socket is how a stop arrives. The 15s ping is only a keepalive."""
+    while not stop.is_set():
+        try:
+            ready, _, _ = select.select([conn], [], [], 0.05)
+        except (OSError, ValueError):
+            stream.abort()
+            return
+        if not ready:
+            continue
+        try:
+            peeked = conn.recv(1, socket.MSG_PEEK)
+        except OSError:
+            stream.abort()
+            return
+        if peeked == b"":
+            stream.abort()
+            return
+
+
+def _chat_stream(
+    h: Handler,
+    core: SaiCore,
+    req: SaiRequest,
+    *,
+    thread_id: Any,
+    client_turn_id: Any,
+    attachments: list[Any],
+) -> None:
+    dead = False
+    io = threading.Lock()
+    holder: dict[str, TurnStream] = {}
+
+    def write(raw: bytes) -> bool:
+        nonlocal dead
+        with io:
+            if dead:
+                return False
+            try:
+                h.wfile.write(raw)
+                h.wfile.flush()
+                return True
+            except (OSError, ValueError):
+                dead = True
+        found = holder.get("stream")
+        if found is not None:
+            found.abort()
+        return False
+
+    def emit(event: TurnEvent) -> None:
+        write(encode_event(event))
+
+    stream = TurnStream(emit)
+    holder["stream"] = stream
+    token = current_turn_stream.set(stream)
+    stop_ping = threading.Event()
+
+    def pinger() -> None:
+        while not stop_ping.wait(JOB_STREAM_PING_S):
+            if not write(PING):
+                return
+
+    try:
+        h.send_response(200)
+        h.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        h.send_header("Cache-Control", "no-store")
+        h._cors()
+        h.send_header("Connection", "close")
+        h.end_headers()
+        threading.Thread(target=pinger, name="sai-turn-ping", daemon=True).start()
+        threading.Thread(
+            target=_watch_client, args=(h.connection, stream, stop_ping), name="sai-turn-stop", daemon=True
+        ).start()
+        try:
+            resp, thread_payload = core.chat(
+                req,
+                thread_id=str(thread_id) if thread_id else None,
+                async_cognition=True,
+                client_turn_id=client_turn_id,
+                attachment_records=attachments or None,
+            )
+        except KeyError:
+            stream.fail({"ok": False, "error": "thread_not_found"})
+        except turns.TurnConflict as exc:
+            stream.fail(exc.payload())
+        except PersistenceError as exc:
+            stream.fail({"ok": False, "error": str(exc), "durable": False})
+        else:
+            stream.answer(_chat_body(core, resp, thread_payload))
+        if stream.phase != TurnPhase.ENDED:
+            stream.end()
+    except OSError:
+        stream.abort()
+    finally:
+        stop_ping.set()
+        current_turn_stream.reset(token)
+        h._force_close = True
+        h.close_connection = True
+
+
 def _not_an_object(h: Handler, value: Any, field: str) -> bool:
     """True after answering 400 when `value` is present but not a JSON object."""
     if value is None or isinstance(value, dict):
@@ -282,6 +399,16 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                 },
             )
             return
+        if data.get("stream") is True:
+            _chat_stream(
+                h,
+                core,
+                req,
+                thread_id=thread_id,
+                client_turn_id=client_turn_id,
+                attachments=attachments,
+            )
+            return
         try:
             # WORLD-001E.2: cognition runs as a durable background job, so the answer returns at once.
             resp, thread_payload = core.chat(
@@ -300,19 +427,7 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         except PersistenceError as exc:
             h._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
-        turn = resp.metadata.get("turn")
-        replayed = bool(turn and turn.get("replayed"))
-        h._json(
-            200,
-            {
-                "thread": thread_payload,
-                "ok": resp.status != "error",
-                "response": resp.to_safe_dict(),
-                "run_summary": core.run_summary(resp.run_id),
-                "events": [] if replayed else core.get_events_for_run(resp.run_id),
-                "turn": turn,
-            },
-        )
+        h._json(200, _chat_body(core, resp, thread_payload))
         return
 
     if path.startswith("/v1/runs/") and path.endswith("/outcome"):

@@ -32,6 +32,8 @@ class ModelProvider(ABC):
 
     #: RUNTIME-CHAT-003C: True only for adapters that put images on the wire.
     supports_images: bool = False
+    #: Chat turns pass on_chunk only when this is true. Others return one block.
+    supports_stream: bool = False
 
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
         """Preferred entry. Adapters may override for system/max_tokens mapping."""

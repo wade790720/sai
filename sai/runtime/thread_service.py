@@ -168,7 +168,8 @@ class ThreadService:
         # LIVING-004D: research findings never flow into Knowledge on their own.
         # A research turn runs no post-turn growth; proposing is an explicit act.
         research_turn = bool(response.metadata.get("research"))
-        async_post = async_cognition and response.status != "error" and not research_turn
+        stopped = bool(response.metadata.get("stopped"))
+        async_post = async_cognition and response.status != "error" and not research_turn and not stopped
         try:
             assistant = self.core.conversations.append_message(
                 thread_id=thread.id,
@@ -194,7 +195,11 @@ class ThreadService:
                     # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
                     # needs to enqueue a missing job with the same inputs (never served).
                     **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
-                    "post_turn": "async" if async_post else ("skipped_research" if research_turn else "inline"),
+                    "post_turn": (
+                        "skipped_stopped"
+                        if stopped
+                        else ("async" if async_post else ("skipped_research" if research_turn else "inline"))
+                    ),
                     **(
                         {
                             "post_turn_basis": list(response.metadata.get("knowledge_basis") or []),
@@ -218,7 +223,7 @@ class ThreadService:
 
         job = None
         enqueue_failed = False
-        if response.status != "error" and not research_turn:
+        if response.status != "error" and not research_turn and not stopped:
             if async_cognition:
                 try:
                     job = self.core.cognition_jobs.enqueue(

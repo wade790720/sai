@@ -1,4 +1,4 @@
-import { ArrowUp, FlaskConical, History, Paperclip, Plus } from 'lucide-react'
+import { ArrowUp, FlaskConical, History, Paperclip, Plus, Square } from 'lucide-react'
 import { ResearchChip, ResearchHistory, ResearchLive } from '../../home/ResearchPanel'
 import { useResearch } from '../../home/useResearch'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -32,12 +32,16 @@ export function ChatComposer({
   onSubmit,
   disabled,
   onFocusChange,
+  streaming,
+  onStop,
 }: {
   value: string
   onChange: (next: string) => void
   onSubmit: () => void
   disabled: boolean
   onFocusChange?: (focused: boolean) => void
+  streaming?: boolean
+  onStop?: () => void
 }) {
   const { t } = useTranslation('home')
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -173,9 +177,15 @@ export function ChatComposer({
             <ResearchChip disabled={disabled} onOff={() => ref.current?.focus()} />
           </div>
           <span className="sai-composer__hint">{t(softKeyboard ? 'input.touchHint' : 'input.keyboardHint')}</span>
-          <IconButton variant="primary" onClick={send} disabled={!canSend} label={att?.busy ? t('attachments.waitUpload') : t('input.send')}>
-            <ArrowUp size={18} strokeWidth={1.8} aria-hidden />
-          </IconButton>
+          {streaming && onStop ? (
+            <IconButton variant="primary" onClick={onStop} label={t('input.stop')}>
+              <Square size={18} strokeWidth={1.8} aria-hidden />
+            </IconButton>
+          ) : (
+            <IconButton variant="primary" onClick={send} disabled={!canSend} label={att?.busy ? t('attachments.waitUpload') : t('input.send')}>
+              <ArrowUp size={18} strokeWidth={1.8} aria-hidden />
+            </IconButton>
+          )}
         </div>
         {historyOpen && <ResearchHistory onClose={closeHistory} />}
       </div>

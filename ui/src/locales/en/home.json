@@ -23,6 +23,7 @@
   "input": {
     "placeholder": "Ask Sai…",
     "send": "Send",
+    "stop": "Stop",
     "tools": "Add files and tools",
     "rejected": "Sai refused this request. Check the message and try again",
     "sending": "Sending. Waiting for execution records…",
