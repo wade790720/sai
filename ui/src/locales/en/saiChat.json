@@ -3,6 +3,8 @@
   "list": {
     "label": "Conversations",
     "new": "New chat",
+    "toggle": "Chat list",
+    "close": "Close chat list",
     "search": "Search chats",
     "empty": "No conversations yet. Your chats will appear here.",
     "noMatch": "No chat title matches this search.",

@@ -34,7 +34,10 @@ export function DialogShell({
     <div
       className={`sai-dialog-shell__backdrop${drawer ? ' sai-dialog-shell__backdrop--drawer' : ''}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onBackdrop?.()
+        if (event.target !== event.currentTarget) return
+        // The press's default action would move the focus to <body> after the dialog gave it back to its opener.
+        event.preventDefault()
+        onBackdrop?.()
       }}
     >
       <div

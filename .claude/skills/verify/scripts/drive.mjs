@@ -7,6 +7,7 @@ import { loadRun } from './_run.mjs'
 import { expect, launchBrowser, openPage } from './_page.mjs'
 import { STARMAP_LABELS } from './journey-starmap-labels.mjs'
 import { TYPE_SCALE } from './journey-type-scale.mjs'
+import { NARROW_SCREENS } from './journey-narrow-screens.mjs'
 
 const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
 const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280'
@@ -884,6 +885,7 @@ const JOURNEYS = {
 
   ...STARMAP_LABELS,
   ...TYPE_SCALE,
+  ...NARROW_SCREENS,
 
   async 'style-image'({ page, side, goto, proof, run, meta }) {
     // A real import through the collection API, then the card. The stored sentence stays the import sentence.
@@ -955,7 +957,7 @@ const JOURNEYS = {
 
 const NEEDS_CODEX = ['subscription-order', 'route-fallback']
 const NEEDS_GROW = ['grow-note']
-const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'starmap-labels', 'quick-search', 'type-scale']
+const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'starmap-labels', 'quick-search', 'type-scale', 'narrow-screens']
 
 const { scenario, codex, codexFails, grow } = loadRun()
 const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : n !== 'route-fallback'))

@@ -548,7 +548,7 @@
 .v84r.rm *,.v84r.rm *::before,.v84r.rm *::after{animation:none!important;transition:none!important}
 .v84r #help{position:fixed;inset:0;z-index:58;display:none;background:transparent}
 .v84r #help.on{display:block}
-.v84r .hbox{position:absolute;top:58px;right:24px;width:380px;max-height:calc(100vh - 90px);overflow:auto;padding:var(--sai-space-20) var(--sai-space-22);border-radius:var(--sai-radius-16);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.v84r .hbox{position:absolute;top:58px;right:24px;width:min(380px,calc(100vw - 48px));max-height:calc(100vh - 90px);overflow:auto;padding:var(--sai-space-20) var(--sai-space-22);border-radius:var(--sai-radius-16);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
 .v84r .hbox h3{font-size:var(--sai-fs-section);font-weight:var(--sai-fw-section);color:var(--t1);margin:var(--sai-space-18) 0 var(--sai-space-8)}
 .v84r .hbox h3:first-child{margin-top:0}
 .v84r .ckey,.v84r .unl{list-style:none;margin:0;padding:0}
@@ -621,7 +621,8 @@
 .v84r .v84drawerFoot{margin-top:auto;display:flex;justify-content:space-between;padding:var(--sai-space-14) var(--sai-space-25);border-top:1px solid var(--line);font-size:var(--sai-fs-meta);color:var(--t4);gap:var(--sai-space-18)}
 .v84r #v84indexOpen.on{background:var(--active);color:var(--t1)}
 @media(max-width:1120px){.v84r #ladder .v84label{display:none}.v84r #ladder .v84crumb{max-width:135px}.v84r #top{gap:var(--sai-space-5)}}
-@media(max-width:760px){.v84r #app{grid-template-columns:65px minmax(0,1fr)}.v84r #side{padding-left:var(--sai-space-6);padding-right:var(--sai-space-6)}.v84r #side .nav{justify-content:center}.v84r #side .nav span,.v84r #side .nav kbd,.v84r #side .since,.v84r #side #v84context,.v84r #side .presence>div{display:none}.v84r #side .presence{justify-content:center;padding:var(--sai-space-8) 0 var(--sai-space-16)}.v84r #side .navs{gap:var(--sai-space-7)}.v84r #ladder .v84crumb{max-width:112px}.v84r #ladder .v84crumb span{max-width:85px}.v84r .tools #bHelp{display:none}}
+@media(max-width:760px){.v84r #app{grid-template-columns:65px minmax(0,1fr)}.v84r #side{padding-left:var(--sai-space-6);padding-right:var(--sai-space-6)}.v84r #side .nav{justify-content:center}.v84r #side .nav kbd,.v84r #side .since,.v84r #side #v84context,.v84r #side .presence>div{display:none}.v84r #side .presence{justify-content:center;padding:var(--sai-space-8) 0 var(--sai-space-16)}.v84r #side .navs{gap:var(--sai-space-7)}.v84r #ladder .v84crumb{max-width:112px}.v84r #ladder .v84crumb span{max-width:85px}.v84r #side .nav span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.v84r #ladder .v84crumb:not(:first-child,.current),.v84r #ladder .v84slash:not(:has(+.current)){display:none}.v84r #ladder .v84crumb.current{flex-shrink:1}.v84r #side .nav{position:relative}.v84r #side .v84r-newchip{position:absolute;top:var(--sai-space-6);right:var(--sai-space-6);width:8px;height:8px;padding:0;font-size:0}}
+@media(hover:none){.v84r kbd,.v84r #help h3:has(+.keys),.v84r #help .keys{display:none}}
 .v84r .dist:not(.you) .dl{transform:translateY(calc(4px - 8px*var(--ik)))}
 .v84r .dist:not(.you) .dsub{transform:translateY(calc(11px*var(--ik) - 13px))}
 .v84r em{font-style:normal}

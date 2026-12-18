@@ -1,9 +1,10 @@
-import { MoreHorizontal, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { MoreHorizontal, Plus, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Conversation } from '../../home/useConversation'
 import { Button } from '../../../components/Button'
 import { Dialog } from '../../../components/Dialog'
+import { IconButton } from '../../../components/IconButton'
 import { Input } from '../../../components/Input'
 import { Menu } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
@@ -11,7 +12,11 @@ import { useHighlights } from '../highlight/useHighlights'
 import { useToast } from '../../../components/useToast'
 import { filterThreads, groupThreads, threadDate } from './threadGroups'
 
-export function ThreadList({ conv }: { conv: Conversation }) {
+/**
+ * `onClose`: the list opens over the conversation on a narrow window; Escape and its close button call this.
+ * `onPick` says whether the pick came from the keyboard.
+ */
+export function ThreadList({ conv, id, onPick, onClose, ref }: { conv: Conversation; id?: string; onPick?: (byKeyboard: boolean) => void; onClose?: () => void; ref?: Ref<HTMLElement> }) {
   const { t, i18n } = useTranslation('saiChat')
   const toast = useToast()
   const highlights = useHighlights()
@@ -22,6 +27,8 @@ export function ThreadList({ conv }: { conv: Conversation }) {
   const settled = useRef(false)
   const cancel = useRef<HTMLButtonElement>(null)
   const newButton = useRef<HTMLButtonElement>(null)
+  // A rename ended by Enter or Escape unmounts the focused input; the focus goes back to that row's menu button.
+  const refocus = useRef<string | null>(null)
   const groups = useMemo(() => groupThreads(filterThreads(conv.threads, query)), [conv.threads, query])
 
   const finishRename = (save: boolean) => {
@@ -31,6 +38,14 @@ export function ThreadList({ conv }: { conv: Conversation }) {
     settled.current = true
     if (save && r.title.trim() !== conv.threads.find((th) => th.id === r.id)?.title) void conv.renameThread(r.id, r.title)
   }
+
+  const rowOf = (threadId: string) => [...(newButton.current?.closest('aside')?.querySelectorAll<HTMLElement>('.sn-chat-item') ?? [])].find((r) => r.dataset.thread === threadId)
+
+  useEffect(() => {
+    if (renaming || !refocus.current) return
+    rowOf(refocus.current)?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus()
+    refocus.current = null
+  }, [renaming])
 
   // Runs after the Dialog's own focus effect (child effects run first), so the safe answer gets the focus.
   useEffect(() => {
@@ -42,17 +57,23 @@ export function ThreadList({ conv }: { conv: Conversation }) {
     setConfirming(null)
     const kept = highlights.items.filter((e) => e.anchor?.kind === 'chat' && e.anchor.thread_id === id).length
     if (!(await conv.removeThread(id))) return
+    // 新對話 is never remounted by the list reload that follows, unlike the next row.
     newButton.current?.focus()
     toast(kept ? t('list.deletedKeepsHighlights', { count: kept }) : t('list.deleted'))
     if (kept) void highlights.refresh()
   }
 
   return (
-    <aside className="sn-chat-list" aria-label={t('list.label')}>
-      <Button ref={newButton} onClick={conv.startNewThread}>
-        <Plus size={15} strokeWidth={1.8} aria-hidden />
-        {t('list.new')}
-      </Button>
+    <aside ref={ref} className="sn-chat-list" id={id} aria-label={t('list.label')}
+      // The delete dialog is a child here but sits in a portal; its Escape is its own.
+      onKeyDown={(e) => { if (onClose && e.key === 'Escape' && !e.nativeEvent.isComposing && e.currentTarget.contains(e.target as Node)) { e.stopPropagation(); onClose() } }}>
+      <div className="sn-chat-list-top">
+        <Button ref={newButton} onClick={(e) => { conv.startNewThread(); onPick?.(e.detail === 0) }}>
+          <Plus size={15} strokeWidth={1.8} aria-hidden />
+          {t('list.new')}
+        </Button>
+        {onClose && <IconButton label={t('list.close')} className="sn-chat-listclose" onClick={onClose}><X size={16} aria-hidden /></IconButton>}
+      </div>
       <Input
         variant="search"
         value={query}
@@ -83,19 +104,21 @@ export function ThreadList({ conv }: { conv: Conversation }) {
                     onChange={(e) => setRenaming({ id: th.id, title: e.target.value })}
                     onKeyDown={(e) => {
                       if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
-                      if (e.key === 'Enter') finishRename(true)
-                      if (e.key === 'Escape') finishRename(false)
+                      if (e.key === 'Enter' || e.key === 'Escape') refocus.current = th.id
+                      // Without preventDefault, this Enter's activation lands on the refocused "…" and opens its menu.
+                      if (e.key === 'Enter') { e.preventDefault(); finishRename(true) }
+                      if (e.key === 'Escape') { e.stopPropagation(); finishRename(false) }
                     }}
                     onBlur={() => finishRename(true)}
                   />
                 )
               }
               return (
-                <div key={th.id} className="sn-chat-item">
+                <div key={th.id} className="sn-chat-item" data-thread={th.id}>
                   <RowButton
                     className="sn-chat-item-title"
                     title={title}
-                    onClick={() => void conv.openThread(th.id)}
+                    onClick={(e) => { void conv.openThread(th.id); onPick?.(e.detail === 0) }}
                     aria-current={th.id === conv.threadId ? 'true' : undefined}
                   >
                     <span className="sn-chat-item-name">{title}</span>

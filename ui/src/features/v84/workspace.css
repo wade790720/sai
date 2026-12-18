@@ -28,6 +28,7 @@
 .v84r .sn-chat-scroll { padding: 0 var(--sai-space-56); }
 .v84r .sn-chat-head, .v84r .sn-chat-stream, .v84r .sn-chat-composer { width: min(620px, 100%); }
 .v84r .sn-chat-head { padding: var(--sai-space-40) 0 var(--sai-space-16); border-bottom-color: var(--line); }
+.v84r .sn-chat-listtoggle, .v84r .sn-chat-listclose { display: none; }
 .v84r .sn-chat-stream { gap: var(--sai-space-28); padding: var(--sai-space-28) 0 var(--sai-space-40); }
 .v84r .sai-msg__body { font-size: var(--sai-fs-16); line-height: 1.95; letter-spacing: .02em; color: var(--t1); }
 .v84r .sai-msg--user .sai-msg__body { font-size: var(--sai-fs-15); line-height: 1.7; color: var(--t2); border-radius: var(--sai-radius-14); }
@@ -41,16 +42,27 @@
 .v84r .v84r-panelwrap { display: flex; flex-direction: column; height: 100%; }
 
 .v84r #bTour { white-space: nowrap; }
+/* Beside a 280px chat list the conversation gets under 560px at 1024, so the list opens over it from a button instead. */
+@media (max-width: 1120px) {
+  .v84r .sn-chat { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .v84r .sn-chat-list { display: none; }
+  .v84r .sn-chat.is-list-open .sn-chat-list { display: flex; position: absolute; inset: 0 auto 0 0; z-index: 3; width: min(280px, 100%); background: var(--bg); box-shadow: var(--shadow); }
+  .v84r .sn-chat-main { container-type: size; }
+  /* Sticky, so the list toggle stays in reach in a long conversation; two title lines keep it short on a phone.
+     Its ground is the panel's glow sized to the panel (100cq) and centred like it, so it shows no box of its own. */
+  .v84r .sn-chat-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--sai-space-12); padding-top: var(--sai-space-16); background: var(--glow) 50% 0 / 100cqw 100cqh no-repeat, var(--bg); }
+  .v84r .sn-chat-head h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .v84r .sn-chat-listtoggle, .v84r .sn-chat-listclose { display: inline-flex; flex: none; }
+}
 @media (max-width: 760px) {
   .v84r .grid, .v84r .mgrid { grid-template-columns: minmax(0, 1fr); }
   .v84r .margin { display: none; }
   .v84r .wrap { padding: var(--sai-space-40) var(--sai-space-20) var(--sai-space-200); }
   .v84r #stage::after { right: 0; }
   .v84r #composer { right: 48px; }
+  .v84r #composer .cbox { width: calc(100% - var(--sai-space-24)); }
   .v84r #zoom { right: 12px; }
   .v84r #bTour { display: none; }
-  .v84r .sn-chat { grid-template-columns: minmax(0, 1fr); }
-  .v84r .sn-chat-list { display: none; }
   .v84r .sn-chat-scroll { padding: 0 var(--sai-space-18); }
   .v84r .v84r-panelbody .sn-set-page { padding: var(--sai-space-20); }
 }

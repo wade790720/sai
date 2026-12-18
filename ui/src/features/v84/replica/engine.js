@@ -229,7 +229,7 @@ function layout(){
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
  declutter(true)}
-let cam={x:0,y:0,k:1},raf=0;
+let cam={x:0,y:0,k:1},raf=0,moving=false,__size='';
 /* The 你 label keeps its 13px on screen at every zoom; a word wider than the orb (You) moves under it instead of shrinking. */
 function fitYou(){const y=$('.youl');if(y)y.classList.toggle('out',y.getComputedTextLength()>48-4/cam.k)}
 function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);fitYou();declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
@@ -281,8 +281,8 @@ function declutter(force){if(!force&&cam.k===DCK)return;
    placeFrontier(f,...(p||[c*o,s*o]))}
   taken.push([f.x,f.y]);f.g.classList.toggle('quiet',!sel&&names.some(b=>near(b,f,FRONTIER_GLOW*1.12)))}
  DCK=k}
-function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
- const step=now=>{if(__dead)return;const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
+function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);moving=true;return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
+ const step=now=>{if(__dead)return;const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else{moving=false;res();refit()}};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=ALL;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
  for(const d of list){const lw=d.side==='you'?40:24+Math.min(9,nameW(d.l))*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
@@ -386,7 +386,7 @@ async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district
   if(a>=2&&b===0){leave($('#mapView'),'scale(1.04)');enter($('#docView'),'scale(.92)');LV='doc';updateUI();await sleep(620)}
   else if(b-a>=2){leave(a===0?$('#docView'):$('#topicView'),'scale(.94)');LV=lv;updateUI();Object.assign(cam,lv==='city'?camCity():camDist(D(FD)));applyCam();enter($('#mapView'),'scale(1.04)');await sleep(650)}
   else{const st=b>a?1:-1;for(let i=a;i!==b;i+=st)await trans(ORDER[i],ORDER[i+st],Math.abs(b-a)>1)}}
- finally{busy=false}}
+ finally{busy=false;refit()}}
 const part=r=>{const i=r.indexOf(':');return i<0?[r,'']:[r.slice(0,i),r.slice(i+1)]};
 function here(){return LV==='city'?'city':LV==='district'?'district:'+FD:LV==='topic'?'topic:'+FT:DOC==='shelf'?'shelf:'+LIB.T:DOC==='src'?'src:'+LIB.S:DOC==='refined'?'refined:'+LIB.R:'doc:'+DOC}
 const libRoute=(k,id)=>({view:k,shelf:k==='shelf'?id:null,source:k==='src'?id:null,domain:null,refined:k==='refined'?id:null});
@@ -970,7 +970,12 @@ wkSide();
 const WKBOOT=ADAPT.weekly.load().then(d=>{if(!__dead)wkKnow(d)},()=>{});
 v84Init();
 
-const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;
+/* The camera was fitted to the map's old size, so a narrower or wider window fits the map again.
+   A resize during a transition or a tween waits for it to end, because cancelling the tween would leave its awaited promise pending. */
+function refit(){if(__dead||!SV.clientWidth)return;const size=`${SV.clientWidth}x${SV.clientHeight}`;if(!__size)__size=size;
+ if(size===__size||busy||moving||FSEL||(LV!=='city'&&LV!=='district'))return;
+ __size=size;Object.assign(cam,LV==='city'?camCity():camDist(D(FD)));applyCam()}
+const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(__dead||!SV.clientWidth)return;refit();declutter(true)}):null;
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS,SECS))d.lb=null;declutter(true)});
 

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge, type BadgeTone } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
@@ -81,6 +81,11 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const { t } = useTranslation('saiChat')
   const toast = useToast()
   const [dragging, setDragging] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
+  const listId = useId()
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLElement>(null)
+  const composerRef = useRef<HTMLDivElement>(null)
   const { scrollRef, messages, reasoning, phase, error, attachments } = conv
   const idOf = useMessageIds(conv.threadId, messages, reasoning)
   const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
@@ -96,6 +101,25 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
     window.addEventListener('keydown', skip)
     return () => window.removeEventListener('keydown', skip)
   }, [revealOn, reveal])
+
+  // The list only opens under 1120px; open there, it would come back over the conversation on the next narrowing.
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1121px)')
+    const reset = () => setListOpen(false)
+    wide.addEventListener('change', reset)
+    return () => wide.removeEventListener('change', reset)
+  }, [])
+
+  useEffect(() => {
+    if (listOpen) (listRef.current?.querySelector<HTMLElement>('[aria-current="true"]') ?? listRef.current?.querySelector<HTMLElement>('button'))?.focus()
+  }, [listOpen])
+
+  const closeList = (focus: 'composer' | 'toggle' | null) => {
+    if (!listOpen) return
+    setListOpen(false)
+    if (focus === 'composer') composerRef.current?.querySelector('textarea')?.focus()
+    else if (focus === 'toggle') toggleRef.current?.focus()
+  }
 
   useEffect(() => {
     if (error) toast(error, 'error')
@@ -125,12 +149,17 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   }
 
   return (
-    <div className="sn-chat">
-      <ThreadList conv={conv} />
-      <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')} {...drop}>
+    <div className={`sn-chat${listOpen ? ' is-list-open' : ''}`}>
+      <ThreadList ref={listRef} conv={conv} id={listId} onPick={(byKeyboard) => closeList(byKeyboard ? 'composer' : 'toggle')} onClose={listOpen ? () => closeList('toggle') : undefined} />
+      <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')} {...drop}
+        // On click, not mousedown: the press's own focus move comes first. A press on a control keeps the focus there.
+        onClick={(e) => { if (!toggleRef.current?.contains(e.target as Node)) closeList(document.activeElement === document.body ? 'toggle' : null) }}>
         <div className="sn-chat-scroll" ref={scrollRef} {...hl.handlers}>
           <header className="sn-chat-head">
             <h2>{conv.threadTitle || t(messages.length ? 'untitled' : 'main.newTitle')}</h2>
+            <Button ref={toggleRef} variant="text" className="sn-chat-listtoggle" aria-expanded={listOpen} aria-controls={listId} onClick={() => setListOpen(!listOpen)}>
+              {t('list.toggle')}
+            </Button>
           </header>
           <div className="sn-chat-stream">
             {messages.length === 0 && !reasoning && !attachments.delivery && <EmptyState title={t('main.empty')} />}
@@ -148,7 +177,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
             <UnsentMessage conv={conv} />
           </div>
           <AttachmentsProvider value={composerAttachments}>
-            <div className="sn-chat-composer">
+            <div ref={composerRef} className="sn-chat-composer">
               <ChatComposer
                 value={conv.input}
                 onChange={conv.setInput}

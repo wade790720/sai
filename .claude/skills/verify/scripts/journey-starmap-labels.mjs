@@ -78,6 +78,14 @@ export const STARMAP_LABELS = {
         found[`${at}-graph-again`] = await measure()
         if (label === '-long') await rename(null)
       }
+      // A window narrowed under an open map refits the camera, and the captions must stay apart and inside after it.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await openMap()
+      await page.waitForTimeout(1_500)
+      await page.setViewportSize({ width: 1024, height: 768 })
+      await page.waitForTimeout(1_500)
+      found[`${lang}1440-to-1024-graph`] = await measure()
+      await proof(`${lang}1440-to-1024-graph`)
     }
     meta({ found, renamed: target.id })
     console.log(JSON.stringify(found, null, 1))

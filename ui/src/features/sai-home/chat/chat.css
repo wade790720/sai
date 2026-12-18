@@ -18,6 +18,8 @@
   border-right: 1px solid var(--sai-hairline);
 }
 
+.sn-chat-list-top { display: flex; gap: var(--sai-space-8); }
+.sn-chat-list-top > :first-child { flex: 1; }
 .sn-chat-list-empty { padding: var(--sai-space-14) var(--sai-space-10); font-size: var(--sai-fs-body); line-height: 1.5; color: var(--sai-text-2); }
 
 .sn-chat-group-label {
@@ -182,8 +184,6 @@
 }
 
 @media (max-width: 760px) {
-  .sn-chat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .sn-chat-list { max-height: 32vh; border-right: 0; border-bottom: 1px solid var(--sai-hairline); }
   .sn-chat-scroll { padding: 0 var(--sai-space-16); }
 }
 

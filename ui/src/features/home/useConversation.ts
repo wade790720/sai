@@ -163,12 +163,6 @@ export function useConversation() {
     [],
   )
 
-  const refreshThreads = useCallback(async () => {
-    setThreadsState({ kind: 'loading' })
-    await loadThreads()
-  }, [loadThreads])
-
-  // threadsState starts as loading, so the first load needs no reset.
   useEffect(() => {
     void loadThreads()
   }, [loadThreads])
@@ -347,7 +341,7 @@ export function useConversation() {
             ...prev.filter((m) => m.id !== draftId).map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
             assistant,
           ])
-          void refreshThreads()
+          void loadThreads()
         },
       })
     } catch (err) {
@@ -402,7 +396,7 @@ export function useConversation() {
       if (lifecycle.settle(owned)) setReasoning(false)
     }
     return true
-  }, [reasoning, threadId, refreshThreads, lifecycle, reveal, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
+  }, [reasoning, threadId, loadThreads, lifecycle, reveal, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
   useEffect(() => {
     submitRef.current = () => void submit()
   }, [submit])
@@ -428,12 +422,12 @@ export function useConversation() {
       attachments.setDelivery(null)
       lastSend.current = null
       if (turn.reconciliation_needed) finishPostTurn(sent)
-      void refreshThreads()
+      void loadThreads()
     } catch (err) {
       const notFound = err instanceof RuntimeHttpError && err.status === 404
       attachments.setDelivery({ kind: notFound ? 'not_delivered' : 'unknown' })
     }
-  }, [attachments, refreshThreads])
+  }, [attachments, loadThreads])
   useEffect(() => {
     reconcileRef.current = () => void reconcile()
   }, [reconcile])
@@ -482,8 +476,8 @@ export function useConversation() {
     rememberThreadId(null)
     setMessages([])
     clearCircuit()
-    void refreshThreads()
-  }, [lifecycle, reveal, refreshThreads, clearCircuit])
+    void loadThreads()
+  }, [lifecycle, reveal, loadThreads, clearCircuit])
 
   const renameThread = useCallback(async (id: string, rawTitle: string): Promise<boolean> => {
     const title = rawTitle.trim()
@@ -491,13 +485,13 @@ export function useConversation() {
     try {
       const updated = await runtimeRenameThread(id, title)
       if (id === threadId) setThreadTitle(updated.title)
-      await refreshThreads()
+      await loadThreads()
       return true
     } catch (err) {
       setError(failureCopy(err, t))
       return false
     }
-  }, [threadId, refreshThreads, t])
+  }, [threadId, loadThreads, t])
 
   const removeThread = useCallback(
     async (id: string): Promise<boolean> => {
@@ -519,10 +513,10 @@ export function useConversation() {
         clearCircuit()
         rememberThreadId(null)
       }
-      await refreshThreads()
+      await loadThreads()
       return true
     },
-    [threadId, refreshThreads, lifecycle, reveal, t, clearCircuit],
+    [threadId, loadThreads, lifecycle, reveal, t, clearCircuit],
   )
 
   const research = useMemo(
@@ -536,7 +530,6 @@ export function useConversation() {
     threadTitle,
     threads,
     threadsState,
-    refreshThreads,
     input,
     setInput,
     reasoning,
