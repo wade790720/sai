@@ -34,8 +34,8 @@ export interface ReplicaLibrary {
   crumbs(route: LibraryRoute): { label: string; route: string }[]
   /** True when the Library has loaded and no longer has the region, source or refined document of this page. */
   gone?(route: LibraryRoute): boolean
-  /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id. Null while unknown. */
-  around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null; /** False until the Library has loaded. */ ready: boolean }
+  /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id, a refined document's source key. Null while unknown. */
+  around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null; source?: string | null; /** False until the Library has loaded. */ ready: boolean }
   /** ⌘ K rows: `go` is a route such as `src:<key>`. */
   palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */
@@ -112,8 +112,8 @@ export interface ReplicaHandle {
   go(route: string): Promise<void>
   /** Resolves once a page change in progress has finished (at most about 2 s), so a restart then reads the new page from the URL. */
   idle(): Promise<void>
-  /** Draws one orb state on all three orbs and the line under the sidebar orb. A repeat of the current state changes nothing, so a screen reader hears each change once. */
-  setOrb(state: OrbState, text: string): void
+  /** Draws one orb state on all three orbs and the line under the sidebar orb; with `go`, a route such as `doc:reorg`, the line is a link to that screen. A repeat of the current state changes nothing, so a screen reader hears each change once. */
+  setOrb(state: OrbState, text: string, go?: string | null): void
   relabelDomain(domainId: string, label: string): void
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void

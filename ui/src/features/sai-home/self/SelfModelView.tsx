@@ -13,7 +13,7 @@ import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../../../components/useToast'
 import { claimErrorKey, LAYERS, loadSelfModel, PERIODS, type SelfModel, type Statement } from './claims'
 import { Evidence } from './Evidence'
-import { ITEM_BADGE, itemBadge, localDate, sourceLine, styleHeading, styleReference, styleSourceLine } from './model'
+import { ITEM_BADGE, importFolder, itemBadge, localDate, sourceLine, styleHeading, styleReference, styleSourceLine } from './model'
 import { focusAfter, importOrigin, moveFocus, reviewKey } from './review'
 import { ItemOrigin } from './ItemOrigin'
 import { PortraitArticle } from './PortraitArticle'
@@ -214,6 +214,7 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
   const run = (action: ClaimAction, done: string, text?: string) =>
     act(() => runtimeClaimAct(claim.id, action, claim.version, text), done)
   const style = item ? styleReference(item) : null
+  const folder = item && (style || !importOrigin(item)) ? importFolder(item) : null
   const heading = style?.generated ? styleHeading(t, style.folder) : claim.text
   const badge = item ? itemBadge(item) : claim.status === 'candidate' ? 'inferred' : 'confirmed'
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
@@ -251,7 +252,7 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
         <Badge {...ITEM_BADGE[badge]}>{t(`item.badge.${badge}`)}</Badge>
       </div>
       {item && style && <StyleThumb id={item.id} title={heading} />}
-      {item && (style ? <p className="sn-g-meta">{styleSourceLine(t, style.folder)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>
+      {item && (folder !== null ? <p className="sn-g-meta">{styleSourceLine(t, folder)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>
         : importOrigin(item) ? <ItemOrigin item={item} />
         : <p className="sn-g-meta">{sourceLine(t, item.source)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>)}
       {item && <Evidence source={item.source} />}

@@ -4,7 +4,7 @@
 .v84r,.v84r{margin:0;height:100%;background:var(--outer);color:var(--t1);font:400 var(--sai-fs-13)/1.55 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
 .v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link,.sai-row,[role=menuitem],[role=menuitemcheckbox])){font:inherit;color:inherit}
 .v84r svg.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.v84r #app{position:fixed;inset:8px;display:grid;grid-template-columns:244px 1fr;grid-template-rows:44px 1fr;border-radius:var(--sai-radius-12);overflow:hidden;background:var(--bg)}
+.v84r #app{position:fixed;inset:8px;display:grid;grid-template-columns:244px minmax(0,1fr);grid-template-rows:44px 1fr;border-radius:var(--sai-radius-12);overflow:hidden;background:var(--bg)}
 .v84r #side{grid-row:1/3;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:var(--sai-space-10) var(--sai-space-8) 0}
 .v84r .ws{display:flex;align-items:center;gap:var(--sai-space-8);padding:var(--sai-space-5) var(--sai-space-8) var(--sai-space-8);font-size:var(--sai-fs-13)}
 .v84r .wsl{width:20px;height:20px;border-radius:var(--sai-radius-5);background:linear-gradient(135deg,var(--accent),var(--v84r-c1));color:var(--v84r-c2);font-size:var(--sai-fs-11);font-weight:600;display:grid;place-items:center}
@@ -169,10 +169,10 @@
 .v84r #composer{position:absolute;left:0;right:320px;bottom:14px;display:flex;flex-direction:column;align-items:center;z-index:5;pointer-events:none}
 .v84r .cbox{pointer-events:auto;width:min(660px,calc(100% - 64px));display:flex;align-items:center;gap:var(--sai-space-10);background:var(--surface);border:1px solid var(--line2);border-radius:var(--sai-radius-10);padding:var(--sai-space-7) var(--sai-space-7) var(--sai-space-7) var(--sai-space-10);box-shadow:var(--shadow)}
 .v84r .cbox:focus-within{border-color:var(--accent)}
-.v84r .ctx{font-size:var(--sai-fs-12);color:var(--t2);background:var(--surface2);border:1px solid var(--line);border-radius:var(--sai-radius-6);padding:var(--sai-space-2) var(--sai-space-8);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
-.v84r #cin{all:unset;flex:1;font-size:var(--sai-fs-14);color:var(--t1)}
+.v84r .ctx{font-size:var(--sai-fs-12);color:var(--t2);background:var(--surface2);border:1px solid var(--line);border-radius:var(--sai-radius-6);padding:var(--sai-space-2) var(--sai-space-8);white-space:nowrap;flex:none;max-width:min(200px,40%);overflow:hidden;text-overflow:ellipsis}
+.v84r #cin{all:unset;flex:1;min-width:0;font-size:var(--sai-fs-14);color:var(--t1)}
 .v84r #cin::placeholder{color:var(--t4)}
-.v84r #csend{all:unset;cursor:pointer;width:28px;height:28px;border-radius:var(--sai-radius-6);display:grid;place-items:center;background:var(--accent);color:var(--v-on-accent);font-size:var(--sai-fs-13)}
+.v84r #csend{all:unset;cursor:pointer;flex:none;width:28px;height:28px;border-radius:var(--sai-radius-6);display:grid;place-items:center;background:var(--accent);color:var(--v-on-accent);font-size:var(--sai-fs-13)}
 .v84r #zoom{position:absolute;right:336px;bottom:20px;z-index:6;display:grid;gap:var(--sai-space-4)}
 .v84r #zoom button{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:var(--sai-radius-6);color:var(--t2);background:var(--surface);font-size:var(--sai-fs-15)}
 .v84r #zoom button:hover{color:var(--t1);border-color:var(--accent)}
@@ -195,7 +195,7 @@
 .v84r .tk{display:flex;justify-content:space-between;font-size:var(--sai-fs-12);font-weight:500;color:var(--accent-2)}
 .v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link,.sai-row,[role=menuitem],[role=menuitemcheckbox])):focus-visible,.v84r .nav:focus-visible,.v84r #ladder button:focus-visible,.v84r .seg button:focus-visible,.v84r #zoom button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .v84r,.v84r{font-size:var(--sai-fs-14);line-height:1.65}
-.v84r #app{inset:8px;grid-template-columns:268px 1fr;grid-template-rows:52px 1fr;border-radius:var(--sai-radius-14);background:var(--glow),var(--bg)}
+.v84r #app{inset:8px;grid-template-columns:268px minmax(0,1fr);grid-template-rows:52px 1fr;border-radius:var(--sai-radius-14);background:var(--glow),var(--bg)}
 .v84r #side{padding:var(--sai-space-14) var(--sai-space-10) 0;background:transparent}
 .v84r .presence{display:flex;gap:var(--sai-space-12);align-items:center;padding:var(--sai-space-6) var(--sai-space-8) var(--sai-space-4)}
 .v84r .porb{width:30px;height:30px;flex:none;border-radius:var(--sai-radius-round);background:radial-gradient(circle at 36% 30%,var(--v84r-c5),var(--v84r-c6) 32%,var(--v84r-c7) 76%,var(--v84r-c8));box-shadow:0 0 18px var(--v84r-c9);animation:v84r-breathe 5s ease-in-out infinite}
@@ -578,6 +578,8 @@
 .v84r .v84h:hover:not(:disabled){background:var(--surface2);border-color:var(--line2);color:var(--t1)}
 .v84r .v84h:disabled{opacity:.28;cursor:default}
 .v84r #ladder .v84crumb{max-width:215px;min-width:0;gap:var(--sai-space-5)}
+/* children are crumb, slash, crumb: this pins Sai and the root crumb only */
+.v84r #ladder .v84crumb:nth-child(-n+3){flex:none}
 .v84r #ladder .v84crumb.current{background:var(--active);color:var(--t1);font-weight:600}
 .v84r #ladder .v84crumb:not(.current){color:var(--t3)}
 .v84r #ladder .v84crumb svg{width:14px;height:14px}

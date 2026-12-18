@@ -52,7 +52,7 @@
     "badge": {
       "said": "你說的",
       "confirmed": "你已確認",
-      "inferred": "來源推得"
+      "inferred": "Sai 推測"
     },
     "sourceThread": "來源：對話「{{title}}」",
     "sourceRuns_one": "來源：{{count}} 次對話",
@@ -62,7 +62,7 @@
     "styleTitle": "風格參考圖",
     "styleTitleFolder": "風格參考圖 · {{folder}}",
     "styleSource": "匯入自「{{folder}}」資料夾",
-    "styleSourceBare": "匯入自資料夾",
+    "styleSourceBare": "匯入的檔案",
     "styleMissing": "這張圖找不到",
     "styleOpen": "看大圖：{{title}}",
     "styleClose": "關閉",

@@ -56,8 +56,8 @@ const library: ReplicaAdapter['library'] = {
       return { shelf: s.shelf, first: null, refined: s.refined, ready: loaded }
     }
     if (route.view === 'refined' && route.refined) {
-      const s = Object.values(SOURCES).find((x) => x.refined === route.refined)
-      return { shelf: s?.shelf ?? null, first: null, refined: route.refined, ready: loaded }
+      const key = Object.keys(SOURCES).find((k) => SOURCES[k].refined === route.refined)
+      return { shelf: key ? SOURCES[key].shelf : null, first: null, refined: route.refined, source: key ?? null, ready: loaded }
     }
     return { shelf: null, first: null, refined: null, ready: loaded }
   },
@@ -199,22 +199,43 @@ describe('星圖上的區域', () => {
   })
 })
 
+const sideOn = () => mapRoot.querySelector('#side .navs .nav[aria-current="page"] span')?.textContent
+const composerContext = () => mapRoot.querySelector('#ctx')?.textContent
+
 describe('區域的來源頁', () => {
-  it('− opens this region on the star map; + opens the first source; the breadcrumb is Sai / 星圖 / 乙區 / 來源', async () => {
+  it('− opens the Library; + opens the first source; the breadcrumb is Sai / 檔案庫 / 乙區, as the sidebar says', async () => {
     await open('shelf:dom_b')
-    expect(labels()).toEqual(['Sai', '星圖', '乙區', '來源'])
+    expect(labels()).toEqual(['Sai', '檔案庫', '乙區'])
+    expect(sideOn()).toBe('檔案庫')
+    expect(composerContext()).toBe('關於：乙區')
     await plus()
     await until(() => here() === 'src:s2')
     expect(mounted).toMatchObject({ view: 'src', source: 's2' })
     await open('shelf:dom_b')
-    await minusTo('district:r_1')
+    await minusTo('doc:lib')
+  }, 30_000)
+
+  it('entered from the star map, it still sits under the Library', async () => {
+    await open('district:r_1')
+    await plus()
+    await until(() => here() === 'shelf:dom_b' && sideOn() === '檔案庫')
+    expect(labels()).toEqual(['Sai', '檔案庫', '乙區'])
+    expect(sideOn()).toBe('檔案庫')
+  }, 30_000)
+
+  it('最近造訪 names the region and the source, not 區域 or 來源', async () => {
+    await open('shelf:dom_b')
+    await open('src:s3')
+    await open('doc:lib')
+    expect([...mapRoot.querySelectorAll('#v84recent .v84recent')].map((b) => b.textContent)).toEqual(['第三份', '乙區', '今天'])
   }, 30_000)
 })
 
 describe('一份來源', () => {
-  it('− opens its region page; the breadcrumb is Sai / 星圖 / 甲區 / 來源 / 第一份', async () => {
+  it('− opens its region page; the breadcrumb is Sai / 檔案庫 / 甲區 / 第一份', async () => {
     await open('src:s1')
-    expect(labels()).toEqual(['Sai', '星圖', '甲區', '來源', '第一份'])
+    expect(labels()).toEqual(['Sai', '檔案庫', '甲區', '第一份'])
+    expect(composerContext()).toBe('關於：第一份')
     await minusTo('shelf:dom_a')
   }, 30_000)
 
@@ -230,18 +251,27 @@ describe('一份來源', () => {
 })
 
 describe('提煉稿', () => {
-  it('− opens its region on the star map; + does nothing; the breadcrumb is Sai / 星圖 / 甲區 / 第一份', async () => {
+  it('drawn on the map: − opens its source; + does nothing; the breadcrumb ends in 提煉稿', async () => {
     await open('refined:rf1')
-    expect(labels()).toEqual(['Sai', '星圖', '甲區', '第一份'])
+    expect(labels()).toEqual(['Sai', '檔案庫', '甲區', '第一份', '提煉稿'])
+    expect(sideOn()).toBe('檔案庫')
+    expect(composerContext()).toBe('關於：第一份')
     await plus()
     expect(here()).toBe('refined:rf1')
-    await minusTo('district:r_0')
+    await minusTo('src:s1')
   }, 30_000)
 
-  it('a refined document not drawn on the map goes up to its source region', async () => {
+  it('drawn on the map: 最近造訪 names it as the map does', async () => {
+    await open('refined:rf1')
+    await open('doc:lib')
+    expect(mapRoot.querySelector('#v84recent .v84recent')?.textContent).toBe('第一份')
+  }, 30_000)
+
+  it('a refined document not drawn on the map: the composer names its source, not 今天', async () => {
     await open('refined:rf9')
-    expect(labels()).toEqual(['Sai', '星圖', '乙區', '提煉稿'])
-    await minusTo('district:r_1')
+    expect(labels()).toEqual(['Sai', '檔案庫', '乙區', '第三份', '提煉稿'])
+    expect(composerContext()).toBe('關於：第三份')
+    await minusTo('src:s3')
   }, 30_000)
 })
 
@@ -641,24 +671,24 @@ describe('a level button that would do nothing', () => {
     await minusTo('shelf:dom_b')
   }, 30_000)
 
-  it('− falls back to the star map when the Library load failed', async () => {
+  it('− falls back to the Library home when the Library load failed', async () => {
     failed = true
     await open('src:s3')
     expect(zout().getAttribute('aria-disabled')).toBe('false')
-    await minusTo('city')
+    await minusTo('doc:lib')
   }, 30_000)
 })
 
 describe('the chain as a whole', () => {
-  it('repeated − from a source walks up one level at a time to the star map', async () => {
-    await open('src:s3')
+  it('repeated − from a refined document walks up one level at a time to the Library home', async () => {
+    await open('refined:rf9')
     const seen = [here()]
     for (let i = 0; i < 4; i++) {
       await minus()
       await until(() => here() !== seen[seen.length - 1])
       seen.push(here())
     }
-    expect(seen).toEqual(['src:s3', 'shelf:dom_b', 'district:r_1', 'city', 'city'])
+    expect(seen).toEqual(['refined:rf9', 'src:s3', 'shelf:dom_b', 'doc:lib', 'doc:lib'])
   }, 40_000)
 
   it('← and → are history: back returns to the page viewed before, not the parent', async () => {

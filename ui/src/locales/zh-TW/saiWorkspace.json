@@ -172,10 +172,6 @@
     "review": "週回顧",
     "self": "關於你",
     "lib": "檔案庫",
-    "shelf": "區域",
-    "src": "來源",
-    "intake": "新進來源",
-    "reorg": "整理提議",
     "settings": "設定"
   },
   "kind": {
@@ -301,7 +297,6 @@
     "zoomLevels": "− / + 縮放層級",
     "select": "選取",
     "topic": "概念",
-    "sources": "來源",
     "startHere": "從這裡開始探索"
   },
   "css": {

@@ -52,7 +52,7 @@
     "badge": {
       "said": "You said",
       "confirmed": "You confirmed",
-      "inferred": "Inferred from a source"
+      "inferred": "Sai's guess"
     },
     "sourceThread": "Source: conversation \"{{title}}\"",
     "sourceRuns_one": "Source: {{count}} conversation",
@@ -62,7 +62,7 @@
     "styleTitle": "Style reference",
     "styleTitleFolder": "Style reference · {{folder}}",
     "styleSource": "Imported from the \"{{folder}}\" folder",
-    "styleSourceBare": "Imported from a folder",
+    "styleSourceBare": "An imported file",
     "styleMissing": "This image is missing",
     "styleOpen": "View larger: {{title}}",
     "styleClose": "Close",

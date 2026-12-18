@@ -45,7 +45,7 @@ it('reads an imported style image from its collection path and leaves a rewritte
     if (key === 'item.styleTitleFolder') return `風格參考圖 · ${opts?.folder}`
     if (key === 'item.styleTitle') return '風格參考圖'
     if (key === 'item.styleSource') return `匯入自「${opts?.folder}」資料夾`
-    if (key === 'item.styleSourceBare') return '匯入自資料夾'
+    if (key === 'item.styleSourceBare') return '匯入的檔案'
     return key
   }
   expect(styleReference({ content, metadata })).toEqual({ folder: '喜歡的貼文風格', generated: true })

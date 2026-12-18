@@ -326,7 +326,7 @@ function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
 function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}}
-function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
+function ctxText(){const h=here(),p=parentOf(h);return T('ctx.about',{name:crumbOf(part(h)[0]==='refined'&&p?.startsWith('src:')?p:h)[0]})}
 function updateUI(){
 
  drawLadder();
@@ -358,16 +358,15 @@ const part=r=>{const i=r.indexOf(':');return i<0?[r,'']:[r.slice(0,i),r.slice(i+
 function here(){return LV==='city'?'city':LV==='district'?'district:'+FD:LV==='topic'?'topic:'+FT:DOC==='shelf'?'shelf:'+LIB.T:DOC==='src'?'src:'+LIB.S:DOC==='refined'?'refined:'+LIB.R:'doc:'+DOC}
 const libRoute=(k,id)=>({view:k,shelf:k==='shelf'?id:null,source:k==='src'?id:null,domain:null,refined:k==='refined'?id:null});
 const around=(k,id)=>ADAPT.library.around(libRoute(k,id));
-const onMap=key=>{const d=DIST.find(x=>x.lkey&&x.lkey===key);return d?'district:'+d.id:'city'};
 const drawnRefined=id=>Object.values(TOP).find(t=>t.rf&&t.rf===id);
 const UP={
  city:()=>null,
  doc:id=>id==='intake'||id==='reorg'?'doc:lib':null,
  district:()=>'city',
  topic:id=>TOP[id]?'district:'+TOP[id].d:'city',
- shelf:onMap,
- src:id=>{const a=around('src',id);return !a.ready?null:a.shelf?'shelf:'+a.shelf:'city'},
- refined:id=>{const t=drawnRefined(id);if(t)return 'district:'+t.d;const a=around('refined',id);return !a.ready?null:a.shelf?onMap(a.shelf):'city'}};
+ shelf:()=>'doc:lib',
+ src:id=>{const a=around('src',id);return !a.ready?null:a.shelf?'shelf:'+a.shelf:'doc:lib'},
+ refined:id=>{const a=around('refined',id);return !a.ready?null:a.source?'src:'+a.source:a.shelf?'shelf:'+a.shelf:'doc:lib'}};
 function districtDown(id){const d=D(id);if(!d)return null;const ts=d.topics,t=TOP[FT]&&TOP[FT].d===id?FT:ts.length===1?ts[0][0]:null;return t?'topic:'+t:!ts.length&&d.lkey?'shelf:'+d.lkey:null}
 const DOWN={
  city:()=>CSEL?'district:'+CSEL:null,
@@ -456,11 +455,11 @@ $('#mapside').addEventListener('click',e=>{
  const fx=e.target.closest('[data-fx]');if(fx)frAct(fx.dataset.fx)});
 
 const rad=a=>a*Math.PI/180;
-let ORB='idle',ORBTXT='',MORB=null;
+let ORB='idle',ORBTXT='',ORBGO='',MORB=null;
 
 function orbHTML(c){return `<span class="orbx ${c}"><i class="core"></i><i class="ring"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="adot"></i></span>`}
-function setOrb(s,text){ORB=s;ORBTXT=text||'';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='answer');
- const t=text||T('orb.'+s),p=$('#pstat');if(p.textContent!==t)p.textContent=t;const h=$('#hstat');if(h){if(h.textContent!==t)h.textContent=t;h.dataset.s=s}updateMapOrb()}
+function setOrb(s,text,go){ORB=s;ORBTXT=text||'';ORBGO=go||'';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='answer');
+ const t=text||T('orb.'+s),p=$('#pstat');if(p.textContent!==t||(p.querySelector('[data-go]')?.dataset.go||'')!==ORBGO)p.innerHTML=ORBGO?`<button type="button" class="d-link d-link-hover sai-link-plain" data-go="${esc(ORBGO)}">${esc(t)}</button>`:esc(t);const h=$('#hstat');if(h){if(h.textContent!==t)h.textContent=t;h.dataset.s=s}updateMapOrb()}
 function ambient(){setOrb('idle')}
 function initMapOrb(){const og=$('.orb');if(!og)return;
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="ogc" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e2edff"/><stop offset=".3" stop-color="#86b4ff"/><stop offset=".75" stop-color="#3a66d4"/><stop offset="1" stop-color="#1c2e78"/></radialGradient><radialGradient id="oga" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#fff1d6"/><stop offset=".3" stop-color="#f6c06a"/><stop offset=".75" stop-color="#c27a1e"/><stop offset="1" stop-color="#6b3c0c"/></radialGradient>`);
@@ -766,8 +765,6 @@ function crumbOf(r){const[k,id]=part(r),ic=iconOf(r);
  if(k==='city')return[T('map.starMap'),ic];
  if(k==='district')return[D(id)?.l||T('map.area'),ic];
  if(k==='topic')return[TOP[id]?.l||T('crumb.topic'),ic];
- if(k==='shelf'&&parentOf(r)!=='city')return[T('crumb.sources'),ic];
- if(k==='refined'&&drawnRefined(id))return[drawnRefined(id).l,ic];
  if(k==='doc'&&id==='lib')return[T('docName.lib'),ic];
  if(k==='doc'&&!LIBDOCS.has(id))return[docName(id),ic];
  const c=ADAPT.library.crumbs(libRoute(k==='doc'?id:k,id));return[c.length?c[c.length-1].label:T('docName.lib'),ic]}
@@ -775,7 +772,8 @@ function v84RouteLabel(s){
  if(s.kind==='city')return s.selected?T('map.starMap')+' · '+(D(s.selected)?.l||T('crumb.select')):T('map.starMap');
  if(s.kind==='district')return D(s.d)?.l||T('map.area');
  if(s.kind==='topic')return TOP[s.t]?.l||T('crumb.topic');
- return docName(s.doc);
+ if(s.doc==='refined'&&drawnRefined(s.lr))return drawnRefined(s.lr).l;
+ return crumbOf(s.doc==='shelf'?'shelf:'+s.lt:s.doc==='src'?'src:'+s.ls:s.doc==='refined'?'refined:'+s.lr:'doc:'+s.doc)[0];
 }
 function v84RenderNav(){
  drawLadder();
@@ -893,7 +891,7 @@ function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.i
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
  ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
-function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT);drawSince();
+function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT,ORBGO);drawSince();
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
@@ -925,5 +923,5 @@ const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
 
-return { go: v84Go, idle: v84WaitIdle, setOrb(s,text) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT)) setOrb(s,text) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
+return { go: v84Go, idle: v84WaitIdle, setOrb(s,text,go) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT||(go||'')!==ORBGO)) setOrb(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
 }

@@ -172,10 +172,6 @@
     "review": "Weekly review",
     "self": "About you",
     "lib": "Archive",
-    "shelf": "Region",
-    "src": "Source",
-    "intake": "New sources",
-    "reorg": "Reorganize proposals",
     "settings": "Settings"
   },
   "kind": {
@@ -301,7 +297,6 @@
     "zoomLevels": "− / + zoom level",
     "select": "Selected",
     "topic": "Concept",
-    "sources": "Sources",
     "startHere": "Start exploring from here"
   },
   "css": {

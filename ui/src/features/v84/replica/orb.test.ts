@@ -74,4 +74,17 @@ describe('one orb state', () => {
     expect(root.querySelector('#pstat')?.textContent).toBe('Thinking…')
     writes.disconnect()
   })
+
+  it('a line with a route is a link to that screen, and goes back to plain text without one', () => {
+    start()
+    handle!.setOrb('new', '整理提議好了', 'doc:reorg')
+    const link = root.querySelector<HTMLButtonElement>('#pstat button[data-go]')
+    expect(link?.dataset.go).toBe('doc:reorg')
+    expect(link?.textContent).toBe('整理提議好了')
+    handle!.setOrb('new', '整理提議好了', 'doc:reorg')
+    expect(root.querySelector('#pstat button')).toBe(link)
+    handle!.setOrb('new', '今天的信寫好了')
+    expect(root.querySelector('#pstat button')).toBeNull()
+    expect(root.querySelector('#pstat')?.textContent).toBe('今天的信寫好了')
+  })
 })

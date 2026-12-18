@@ -161,7 +161,7 @@ describe('search line, breadcrumb and dates', () => {
     expect(at('reorg')).toEqual([{ label: '整理提議', route: 'doc:reorg' }])
   })
 
-  it('gives − and + their Library targets: the region of a page, the first source of a region, the refined document of a source', () => {
+  it('gives − and + their Library targets: the region of a page, the first source of a region, the refined document of a source, the source of a refined document', () => {
     const list = [
       src({ id: 'a', refined: { id: 'rf_a', stale: false } }),
       src({ id: 'b' }),
@@ -170,17 +170,17 @@ describe('search line, breadcrumb and dates', () => {
     ]
     const at = (route: Parameters<typeof around>[0]) => around(route, { tree, sources: list })
     const r = (view: 'shelf' | 'src' | 'refined', key: string) => ({ view, shelf: view === 'shelf' ? key : null, source: view === 'src' ? key : null, domain: null, refined: view === 'refined' ? key : null })
-    expect(at(r('shelf', 'dom_sys'))).toEqual({ shelf: 'dom_sys', first: 'a', refined: null, ready: true })
-    expect(at(r('shelf', 'dom_run'))).toEqual({ shelf: 'dom_run', first: null, refined: null, ready: true })
-    expect(at(r('shelf', UNPLACED_KEY))).toEqual({ shelf: UNPLACED_KEY, first: routeKey('web:x/y'), refined: null, ready: true })
-    expect(at(r('src', 'a'))).toEqual({ shelf: 'dom_sys', first: null, refined: 'rf_a', ready: true })
-    expect(at(r('src', 'b'))).toEqual({ shelf: 'dom_sys', first: null, refined: null, ready: true })
-    expect(at(r('src', routeKey('web:x/y')))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w', ready: true })
-    expect(at(r('src', 'gone'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: null, ready: true })
-    expect(at(r('refined', 'rf_w'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w', ready: true })
-    expect(at(r('shelf', 'dom_none'))).toEqual({ shelf: null, first: null, refined: null, ready: true })
-    expect(around(r('src', 'a'), { tree: null, sources: list })).toEqual({ shelf: null, first: null, refined: null, ready: false })
-    expect(around(r('src', 'a'), { tree: null, sources: null, failed: true })).toEqual({ shelf: null, first: null, refined: null, ready: true })
+    expect(at(r('shelf', 'dom_sys'))).toEqual({ shelf: 'dom_sys', first: 'a', refined: null, source: null, ready: true })
+    expect(at(r('shelf', 'dom_run'))).toEqual({ shelf: 'dom_run', first: null, refined: null, source: null, ready: true })
+    expect(at(r('shelf', UNPLACED_KEY))).toEqual({ shelf: UNPLACED_KEY, first: routeKey('web:x/y'), refined: null, source: null, ready: true })
+    expect(at(r('src', 'a'))).toEqual({ shelf: 'dom_sys', first: null, refined: 'rf_a', source: null, ready: true })
+    expect(at(r('src', 'b'))).toEqual({ shelf: 'dom_sys', first: null, refined: null, source: null, ready: true })
+    expect(at(r('src', routeKey('web:x/y')))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w', source: null, ready: true })
+    expect(at(r('src', 'gone'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: null, source: null, ready: true })
+    expect(at(r('refined', 'rf_w'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w', source: routeKey('web:x/y'), ready: true })
+    expect(at(r('shelf', 'dom_none'))).toEqual({ shelf: null, first: null, refined: null, source: null, ready: true })
+    expect(around(r('src', 'a'), { tree: null, sources: list })).toEqual({ shelf: null, first: null, refined: null, source: null, ready: false })
+    expect(around(r('src', 'a'), { tree: null, sources: null, failed: true })).toEqual({ shelf: null, first: null, refined: null, source: null, ready: true })
   })
 
   it('writes a month and day from an ISO date', () => {

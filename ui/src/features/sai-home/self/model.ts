@@ -75,9 +75,16 @@ export function relativeImagePath(path: string): boolean {
  */
 export function styleReference(item: Pick<SelfDocItem, 'content' | 'metadata'>): { folder: string; generated: boolean } | null {
   const path = item.metadata?.collection_path
-  if (item.metadata?.source !== 'collection_intake' || typeof path !== 'string' || !relativeImagePath(path)) return null
-  const folder = path.includes('/') ? path.slice(0, path.indexOf('/')) : ''
+  const folder = importFolder(item)
+  if (folder === null || typeof path !== 'string' || !relativeImagePath(path)) return null
   return { folder, generated: item.content === `${STYLE_PREFIX}${path}` }
+}
+
+/** The top folder of a file imported from a folder (「喜歡的貼文風格」), '' for a file at the top, null when the item was not imported from one. */
+export function importFolder(item: Pick<SelfDocItem, 'metadata'>): string | null {
+  const path = item.metadata?.collection_path
+  if (item.metadata?.source !== 'collection_intake' || typeof path !== 'string' || !path) return null
+  return path.includes('/') ? path.slice(0, path.indexOf('/')) : ''
 }
 
 type Copy = (key: string, opts?: Record<string, unknown>) => string

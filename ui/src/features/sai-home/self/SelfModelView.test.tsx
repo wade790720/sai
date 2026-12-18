@@ -399,6 +399,38 @@ describe('the article Sai writes', () => {
   })
 })
 
+describe('a text preference imported from a folder', () => {
+  it('names the folder in the 依據 above and on its card, under one Sai 推測 label', async () => {
+    runtime([
+      row('ctx_v', 'PREFERENCE', '先講結論', {
+        origin: 'INFERRED', lifecycle: 'CANDIDATE',
+        metadata: { source: 'collection_intake', collection_id: 'col_ab', collection_path: '喜歡的貼文風格/開頭.md' },
+        source: { provenance: 'imported', origin: 'INFERRED', thread_title: null, run_count: 0, quote: null, daily_review: false, turn: null },
+      }, 'candidate'),
+      row('ctx_o', 'PREFERENCE', '短句', {
+        origin: 'INFERRED', lifecycle: 'CANDIDATE',
+        metadata: { source: 'collection_intake', collection_id: 'col_ab', collection_path: '喜歡的貼文風格/短句.md' },
+        source: { provenance: 'imported', origin: 'INFERRED', thread_title: null, run_count: 0, quote: null, daily_review: false, turn: null },
+      }, 'candidate'),
+      row('ctx_f', 'PREFERENCE', '少用驚嘆號', {
+        origin: 'INFERRED', lifecycle: 'CANDIDATE',
+        metadata: { source: 'collection_intake', collection_id: 'col_cd', collection_path: '語氣.md' },
+        source: { provenance: 'imported', origin: 'INFERRED', thread_title: null, run_count: 0, quote: null, daily_review: false, turn: null },
+      }, 'candidate'),
+    ], undefined, portraitState({ portrait: article(), route: ROUTE, has_material: true }))
+    await draw()
+    const basis = document.querySelector('#portrait-section-sec_a .sn-portrait-basis [data-claim-id="ctx_v"]')!
+    expect(basis.textContent).toContain('匯入自「喜歡的貼文風格」資料夾')
+    expect(document.querySelector('.sn-self-layer [data-claim-id="ctx_o"]')?.textContent).toContain('匯入自「喜歡的貼文風格」資料夾')
+    expect(text()).not.toContain('沒有記錄來自哪段對話')
+    expect(text()).not.toContain('來源推得')
+    expect(basis.textContent).toContain('Sai 推測')
+    const single = document.querySelector('[data-claim-id="ctx_f"]')?.textContent
+    expect(single).toContain('匯入的檔案')
+    expect(single).not.toContain('資料夾')
+  })
+})
+
 describe('imported style image', () => {
   const path = '喜歡的貼文風格/s1.jpg'
   const stored = `風格參考圖（style reference image）：${path}`

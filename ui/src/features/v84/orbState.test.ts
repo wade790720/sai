@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyLetter } from '../../lib/runtimeApi'
 import type { JobEnded } from '../../lib/runtimeApi'
-import { canOpen, markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Seen } from './orbState'
+import { canOpen, markSeen, onJobScreen, orbGo, orbLine, orbState, readSeen, unseenOf, writeSeen, type Seen } from './orbState'
 
 const none = { letter: false, pending: 0, jobs: [] }
 const letter = (status: DailyLetter['status'], date = '2026-11-16') => ({ status, date }) as DailyLetter
@@ -167,6 +167,25 @@ describe('orb state from real events', () => {
     expect(canOpen({ view: 'chats', id: 't1' }, [], [{ id: 't1' }])).toBe(true)
     expect(canOpen({ view: 'chats', id: 't1' }, [], [{ id: 't2' }])).toBe(false)
     expect(canOpen({ view: 'chats' }, [], [])).toBe(true)
+  })
+
+  it('a finished organise run counts only while it left proposals to decide', () => {
+    expect(canOpen({ view: 'reorg' }, [], null, null)).toBe(true)
+    expect(canOpen({ view: 'reorg' }, [], null, [{ id: 'p1' }])).toBe(true)
+    expect(canOpen({ view: 'reorg' }, [], null, [])).toBe(false)
+  })
+
+  it('the orb line links to the screen of the latest ending, and is plain text otherwise', () => {
+    const ended = (open: JobEnded['open']): JobEnded => ({ id: 'e', job: 'reorganise', result: 'done', open, at: '2026-12-09T00:00:00+00:00' })
+    const unseenWith = (open: JobEnded['open']) => ({ letter: false, pending: 0, jobs: [ended(open)] })
+    expect(orbGo('new', unseenWith({ view: 'reorg' }))).toBe('doc:reorg')
+    expect(orbGo('new', unseenWith({ view: 'lib' }))).toBe('doc:lib')
+    expect(orbGo('new', unseenWith({ view: 'src', id: 'a b' }))).toBe('src:a%20b')
+    expect(orbGo('new', unseenWith({ view: 'chats', id: 't1' }))).toBe('chat:t1')
+    expect(orbGo('new', unseenWith({ view: 'chats' }))).toBe('doc:chats')
+    expect(orbGo('new', unseenWith({ view: 'city' }))).toBeNull()
+    expect(orbGo('think', unseenWith({ view: 'reorg' }))).toBeNull()
+    expect(orbGo('new', { letter: true, pending: 0, jobs: [] })).toBeNull()
   })
 
   it('knows when the screen that shows a job is the one on screen', () => {

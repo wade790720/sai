@@ -275,13 +275,14 @@ type AroundSource = Pick<LibrarySource, 'id' | 'refined'> & Pick<SourcePlace, 'p
 
 /**
  * What − and + need from the Library for one page, all as route keys: the region page a source or refined document
- * sits in, a region page's first source as the page lists it, and a source's refined document. Null while unknown.
+ * sits in, a region page's first source as the page lists it, a source's refined document and a refined document's
+ * source. Null while unknown.
  * `ready` is false until the Library has loaded, so − can wait instead of skipping a level. A failed load counts as
  * ready with nothing known, so − falls back to the star map instead of waiting forever.
  */
-export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sources: readonly AroundSource[] | null; failed?: boolean }): { shelf: string | null; first: string | null; refined: string | null; ready: boolean } {
+export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sources: readonly AroundSource[] | null; failed?: boolean }): { shelf: string | null; first: string | null; refined: string | null; source: string | null; ready: boolean } {
   const { tree, sources } = ctx
-  const out = { shelf: null as string | null, first: null as string | null, refined: null as string | null, ready: !!ctx.failed || (!!tree && !!sources) }
+  const out = { shelf: null as string | null, first: null as string | null, refined: null as string | null, source: null as string | null, ready: !!ctx.failed || (!!tree && !!sources) }
   if (!tree || !sources) return out
   const home = (s: AroundSource) => (placeOf(tree, s) ?? findPlace(tree, UNPLACED_KEY))?.key ?? null
   if (route.view === 'shelf') {
@@ -297,7 +298,7 @@ export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sou
   }
   if (route.view === 'refined' && route.refined) {
     const s = sources.find((x) => x.refined?.id === route.refined)
-    return s ? { ...out, shelf: home(s), refined: route.refined } : out
+    return s ? { ...out, shelf: home(s), refined: route.refined, source: routeKey(s.id) } : out
   }
   return out
 }

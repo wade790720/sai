@@ -35,6 +35,15 @@ export function orbLine(state: OrbState, unseen: Unseen): [string, Record<string
   return unseen.letter ? ['newLetter'] : ['newPending', { count: unseen.pending }]
 }
 
+/** The route the orb line opens when it names a job ending, or null when the line is plain text. */
+export function orbGo(state: OrbState, unseen: Unseen): string | null {
+  const open = state === 'new' ? unseen.jobs.at(-1)?.open : undefined
+  if (open?.view === 'reorg' || open?.view === 'lib') return `doc:${open.view}`
+  if (open?.view === 'src' && open.id) return `src:${encodeURIComponent(open.id)}`
+  if (open?.view === 'chats') return open.id ? `chat:${open.id}` : 'doc:chats'
+  return null
+}
+
 /** What has been seen: the date of the last letter read, the pending ids already listed and the job endings looked at. */
 export interface Seen { v: 1; letter: string; pending: string[]; jobs: string[] }
 
@@ -81,14 +90,19 @@ export function onJobScreen(open: JobEnded['open'], at: Place): boolean {
   return true
 }
 
-/** False when the screen that shows this ending is gone (its source or its conversation was deleted): such an ending
- * can never be seen, so it does not keep the orb on 有新東西. A list is null until it has loaded; then every ending counts.
+/** False when the screen that shows this ending has nothing of it left: its source or its conversation was deleted, or
+ * an organise run's proposals were all decided. Such an ending can never be seen, so it does not keep the orb on
+ * 有新東西. A list is null until it has loaded; then every ending counts. `proposals` is passed only for a run that
+ * ended done, so a failed run still shows.
  * shortcut: `threads` is the conversation list, the latest 50; an ending on an older one counts as gone. Ask the
  * runtime for the one thread if that happens. */
-export function canOpen(open: JobEnded['open'], sources: { id: string }[] | null, threads: { id: string }[] | null = null): boolean {
+export function canOpen(
+  open: JobEnded['open'], sources: { id: string }[] | null, threads: { id: string }[] | null = null, proposals: unknown[] | null = null,
+): boolean {
   const among = (list: { id: string }[] | null) => !list || list.some((x) => x.id === open.id)
   if (open.view === 'src') return among(sources)
   if (open.view === 'chats' && open.id) return among(threads)
+  if (open.view === 'reorg') return !proposals || proposals.length > 0
   return true
 }
 

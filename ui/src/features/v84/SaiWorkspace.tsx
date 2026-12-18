@@ -35,7 +35,7 @@ import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
 import { weekBlock } from './todayMoves'
-import { canOpen, markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
+import { canOpen, markSeen, onJobScreen, orbGo, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -222,18 +222,20 @@ function Frame() {
       }
       if (job.result === 'done' && KNOWLEDGE_JOBS.has(job.job) && !heard.has(job.id) && Date.parse(job.at) >= since) {
         heard.add(job.id)
-        setReloadData((n) => n + 1)
+        // The Library too: an organise run's proposals decide whether its ending can still be opened.
+        window.dispatchEvent(new Event('sai:library'))
       }
     })
   }, [])
   const threads = conv.threadsState.kind === 'ready' ? conv.threads : null
-  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources, threads)))
+  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources, threads, j.result === 'done' && lib.sources ? lib.proposals : null)))
   const orb = orbState(conv, unseen)
   const [orbKey, orbVars] = orbLine(orb, unseen)
   const orbText = T(`orb.${orbKey}`, orbVars)
-  const orbRef = useRef({ orb, orbText })
-  useLayoutEffect(() => { orbRef.current = { orb, orbText } })
-  useEffect(() => { engine.current?.setOrb(orb, orbText) }, [orb, orbText])
+  const orbTo = orbGo(orb, unseen)
+  const orbRef = useRef({ orb, orbText, orbTo })
+  useLayoutEffect(() => { orbRef.current = { orb, orbText, orbTo } })
+  useEffect(() => { engine.current?.setOrb(orb, orbText, orbTo) }, [orb, orbText, orbTo])
   useEffect(() => {
     if (!data || !onToday) return
     const timer = setTimeout(() => {
@@ -509,7 +511,7 @@ function Frame() {
     root.addEventListener('keydown', onLetterKey)
     root.addEventListener('input', onLetterDraft)
     engine.current = handle
-    handle.setOrb(orbRef.current.orb, orbRef.current.orbText)
+    handle.setOrb(orbRef.current.orb, orbRef.current.orbText, orbRef.current.orbTo)
     conceptRouteRef.current = (cid) => conceptRoute(ix, topics, cid)
     if (after) {
       openAfterStart.current = null
