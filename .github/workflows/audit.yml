@@ -1,0 +1,38 @@
+name: Weekly dependency audit
+
+# pip-audit and npm audit (SAI-647). Any known vulnerability fails the run. Kept off push: a new advisory
+# against an unchanged pin is news for the week, not a fault of the commit being pushed.
+
+on:
+  schedule:
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pip-audit and npm audit
+    runs-on: [self-hosted, Linux, sai-wsl]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2
+      - name: Install Python 3.13 and the pinned dependencies, as the CI python job does
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/venv"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e ".[dev]" -c constraints.txt
+      - name: pip-audit
+        # --path audits the packages in that venv, not the ones uvx installs pip-audit with.
+        run: |
+          SITE=$("$RUNNER_TEMP/venv/bin/python" -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
+          uvx --from pip-audit==2.10.1 pip-audit --path "$SITE" --skip-editable --progress-spinner off
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: npm audit
+        working-directory: ui
+        run: npm audit --package-lock-only

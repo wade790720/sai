@@ -1,7 +1,7 @@
 """Ruff and mypy findings may only shrink, file by file, the way the slop ratchet works.
 
     python -m tests.test_code_rules          # list every finding
-    python -m tests.test_code_rules --write  # record lower counts
+    python -m tests.test_code_rules --write  # record lower counts, or what a rule newly in extend-select finds
     python -m tests.test_code_rules --init   # create the first baseline
     python -m tests.test_code_rules --repin  # record new counts after a version bump
 
@@ -58,7 +58,18 @@ REPIN_FILES = {"constraints.txt", "tests/code_rules_baseline.json"}
 # Every [tool.ruff*] and [tool.mypy*] table of pyproject.toml. An ignore, exclude or override there
 # hides findings the way an inline suppression comment does, so changing either side needs the Owner's yes.
 REVIEWED_CONFIG = {
-    "ruff": {"line-length": 120, "target-version": "py310", "lint": {"ignore": ["BLE001"]}},
+    "ruff": {
+        "line-length": 120,
+        "target-version": "py310",
+        "lint": {
+            "ignore": ["BLE001", "S101", "S311"],
+            "extend-select": ["S"],
+            "per-file-ignores": {
+                "scripts/**": ["S310", "S603", "S607"],
+                "tests/**": ["S105", "S106", "S108", "S310", "S603", "S607"],
+            },
+        },
+    },
     "mypy": {
         "files": ["sai", "scripts", "tests"],
         "python_version": "3.10",
@@ -235,7 +246,41 @@ def test_baseline_not_above_main():
             "a version bump in constraints.txt with no other change, so --repin may raise counts: "
             "check that each changed key fits the versions that changed"
         )
-    assert_not_above_main(BASELINE)
+    assert_not_above_main(BASELINE, newly_selected())
+
+
+def newly_selected() -> re.Pattern[str] | None:
+    """Keys of the ruff rules this branch adds to extend-select. Main's baseline cannot hold them yet, so the
+    branch that selects a rule records what main's code already has; test_findings_only_shrink still pins them.
+    """
+    shown = _git("show", "origin/main:pyproject.toml", check=False).stdout
+    was = tool_config(shown).get("ruff", {}).get("lint", {}).get("extend-select", []) if shown else []
+    now = tool_config(CONFIG.read_text(encoding="utf-8")).get("ruff", {}).get("lint", {}).get("extend-select", [])
+    main_baseline = _git("show", f"origin/main:{BASELINE.relative_to(ROOT).as_posix()}", check=False).stdout
+    return rule_keys(new_prefixes(set(now) - set(was), json.loads(main_baseline) if main_baseline else {}))
+
+
+def new_prefixes(added: set[str], main_keys: dict[str, int]) -> set[str]:
+    # A rule ruff already checks by default has keys on main: adding it to extend-select must not unlock its counts.
+    return {p for p in added if not any((keys := rule_keys({p})) and keys.match(k) for k in main_keys)}
+
+
+def test_a_rule_main_already_counts_is_not_exempt():
+    main_keys = {"ruff:UP045 sai/attachments/vision.py": 3, "ruff:SIM102 sai/runtime/core.py": 1}
+    assert new_prefixes({"S", "UP"}, main_keys) == {"S"}
+
+
+def rule_keys(prefixes: set[str]) -> re.Pattern[str] | None:
+    # A digit after the prefix, so S does not also match SIM.
+    return re.compile(rf"ruff:({'|'.join(sorted(prefixes))})\d") if prefixes else None
+
+
+def test_rule_keys_match_only_their_own_codes():
+    keys = rule_keys({"S"})
+    assert keys and keys.match("ruff:S603 sai/runtime/core.py")
+    assert not keys.match("ruff:SIM102 sai/runtime/core.py")
+    assert not keys.match("mypy:S603 sai/runtime/core.py")
+    assert rule_keys(set()) is None
 
 
 def test_checks_see_a_new_lint_and_type_error(tmp_path, monkeypatch):
@@ -488,7 +533,7 @@ def test_ruff_and_mypy_pin_the_same_python():
 @pytest.mark.parametrize(
     "added",
     [
-        '[tool.ruff.lint.per-file-ignores]\n"sai/runtime/events.py" = ["F401"]\n',
+        '[tool.ruff.lint.extend-per-file-ignores]\n"sai/runtime/events.py" = ["F401"]\n',
         '[[tool.mypy.overrides]]\nmodule = "sai.runtime.weekly"\nignore_errors = true\n',
         "[tool.ruff-extra]\nx = 1\n",
     ],
@@ -536,7 +581,7 @@ def main() -> int:
         return 0
     init = "--init" in sys.argv
     if init or "--write" in sys.argv:
-        error = write_baseline(BASELINE, counts(found), init)
+        error = write_baseline(BASELINE, counts(found), init, newly_selected())
         if error:
             print(error)
             return 1

@@ -359,14 +359,15 @@ def refused(was: dict[str, int], now: dict[str, int]) -> list[str]:
     return out
 
 
-def write_baseline(path: Path, now: dict[str, int], init: bool) -> str | None:
+def write_baseline(path: Path, now: dict[str, int], init: bool, exempt: re.Pattern[str] | None = None) -> str | None:
     if init:
         if path.is_file():
             return f"{path.name} exists. Use --write."
     else:
         if not path.is_file():
             return f"{path.name} is missing. Creating the first baseline needs --init."
-        bad = refused(json.loads(path.read_text(encoding="utf-8")), now)
+        checked = {k: n for k, n in now.items() if not (exempt and exempt.match(k))}
+        bad = refused(json.loads(path.read_text(encoding="utf-8")), checked)
         if bad:
             return "Not written, slop went up:\n" + "\n".join(bad)
     path.write_text(json.dumps(now, indent=2) + "\n", encoding="utf-8")
@@ -399,7 +400,7 @@ def require_origin_main() -> None:
         pytest.skip("origin/main is not available here")
 
 
-def assert_not_above_main(baseline: Path) -> None:
+def assert_not_above_main(baseline: Path, exempt: re.Pattern[str] | None = None) -> None:
     require_origin_main()
     rel = baseline.relative_to(ROOT).as_posix()
     listed = _git("ls-tree", "--name-only", "origin/main", "--", rel)
@@ -408,7 +409,8 @@ def assert_not_above_main(baseline: Path) -> None:
         return
     shown = _git("show", f"origin/main:{rel}")
     assert shown.returncode == 0, shown.stderr.decode("utf-8", "replace")
-    bad = refused(json.loads(shown.stdout), json.loads(baseline.read_text(encoding="utf-8")))
+    ours = json.loads(baseline.read_text(encoding="utf-8"))
+    bad = refused(json.loads(shown.stdout), {k: n for k, n in ours.items() if not (exempt and exempt.match(k))})
     assert not bad, (
         f"{baseline.name} is above main's. Fix the code, or, when main lowered a key after this branch"
         " was cut, rebase on origin/main:\n" + "\n".join(bad)

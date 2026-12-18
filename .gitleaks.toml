@@ -1,0 +1,8 @@
+# Read by the gitleaks step in .github/workflows/ci.yml (SAI-647). gitleaks' own rules and allowlists stay on.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Tests hold fake provider keys on purpose (test_provider_keys.py, test_secret_word_boundary.py and others)"
+paths = ['''^tests/''']

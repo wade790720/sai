@@ -1,7 +1,7 @@
 name: Sai full checks
 
 # Every pushed branch gets the four closing checks from AGENTS.md
-# (validate_docs, the full pytest suite, vitest, build) plus lint, on Linux.
+# (validate_docs, the full pytest suite, vitest, build) plus lint and the security scans, on Linux.
 # candidate-trace.yml keeps its Windows subset alongside.
 
 on:
@@ -87,6 +87,34 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: python -m pytest -q -n 12 --dist loadgroup
+      - name: Pick the commit the security scans compare with
+        # The commit before the push. A new branch has all zeros there and a force push may name a commit the
+        # clone lacks; both scan from the merge base with main instead.
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "${BEFORE//0/}" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BASE=$BEFORE; else BASE=$(git merge-base HEAD origin/main); fi
+          echo "SCAN_BASE=$BASE" >> "$GITHUB_ENV"
+      - name: Semgrep (fails only on ERROR findings the pushed commits add)
+        # uvx keeps semgrep and its pins out of the test venv. --metrics=off and no token: rules are downloaded,
+        # nothing is uploaded to semgrep.dev.
+        run: >
+          uvx --from semgrep==1.161.0 semgrep scan --metrics=off --error --severity ERROR
+          --baseline-commit "$SCAN_BASE"
+          --config p/python --config p/typescript --config p/react --config p/owasp-top-ten --config p/secrets
+          --exclude node_modules --exclude '.venv*' --exclude data --exclude dist
+          --exclude .claude/skills/verify/artifacts
+      - name: gitleaks (secrets in the pushed commits)
+        # A pinned release checked against its published sha256. .gitleaks.toml allows the fake keys under tests/.
+        run: |
+          V=8.30.1
+          SHA=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          D="$RUNNER_TEMP/gitleaks"
+          mkdir -p "$D"
+          curl -sSfL -o "$D/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v$V/gitleaks_${V}_linux_x64.tar.gz"
+          echo "$SHA  $D/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$D/gitleaks.tar.gz" -C "$D" gitleaks
+          "$D/gitleaks" git --log-opts="$SCAN_BASE..$GITHUB_SHA" --config .gitleaks.toml --redact --no-banner --exit-code 1 .
 
   ui:
     name: UI - vitest, lint and build

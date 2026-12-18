@@ -43,7 +43,15 @@ target-version = "py310"
 [tool.ruff.lint]
 # BLE001 flags every broad except, logged ones too. Silent broad excepts are the slop
 # ratchet's silent_except rule; a logged broad except at a boundary is allowed.
-ignore = ["BLE001"]
+ignore = ["BLE001", "S101", "S311"]
+# S is Bandit (SAI-647). S101 flags every assert; S311 flags random, which only makes test data here.
+extend-select = ["S"]
+
+[tool.ruff.lint.per-file-ignores]
+# Developer scripts and tests start git, python and node by list, and fetch URLs they wrote themselves.
+# Tests also hold fake keys and /tmp paths on purpose.
+"scripts/**" = ["S310", "S603", "S607"]
+"tests/**" = ["S105", "S106", "S108", "S310", "S603", "S607"]
 
 [tool.mypy]
 files = ["sai", "scripts", "tests"]
