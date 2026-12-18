@@ -739,6 +739,7 @@ nodes:
       - {text: "Sai 認識的你", state: done, ticket: SAI-331}
       - {text: "你認識的你（about_you_notes）：建立這張表", state: done}
       - {text: "Sai 認識的你（self_portraits）：建立這張表", state: done}
+      - {text: "匯入風格參考圖在偏好卡顯示；星圖「你」側標籤對齊卡片用詞", state: done, ticket: SAI-639, version: "v2.5"}
   - id: weekly-review
     title: 每週回顧
     layer: self
@@ -805,8 +806,8 @@ nodes:
       - IDEA-GROWTH-003
     scenarios:
       - S05
-    why: 成長要看得見，但沒有證據的淺層 XP 不做。星圖的時間軸只重播已存的每日快照，不另存歷史（SAI-52）。
-    problem: 指標已有（被想起、用在決定裡），缺的是呈現。區域頁的成長、幫你什麼、還沒解決已讀存下來的資料（SAI-309），跨區域連結與「還沒走到的地方」也是（SAI-310）；星圖時間軸（SAI-52）。
+    why: 成長要看得見，但沒有證據的淺層 XP 不做。每日快照仍寫入；星圖下方的播放列已拿掉留白（SAI-641）。
+    problem: 指標已有（被想起、用在決定裡），缺的是呈現。區域頁的成長、幫你什麼、還沒解決已讀存下來的資料（SAI-309），跨區域連結與「還沒走到的地方」也是（SAI-310）。
     horizon: v2
     items:
       - {text: "區域與概念接上真資料（#86）", state: done}
@@ -828,6 +829,7 @@ nodes:
       - {text: "區域成長與連結", state: done, ticket: SAI-309}
       - {text: "自動化程度的行為", state: todo}
       - {text: "星圖的時間軸（Graph Snapshots）", state: done, ticket: SAI-52}
+      - {text: "星圖下方播放列拿掉並留白", state: done, ticket: SAI-641, version: "v2.5"}
       - {text: "大量資料下的載入速度", state: done, ticket: SAI-345}
   - id: tool-loop
     title: 工具執行迴圈（MVP-B，含 PermissionLayer 重寫）
@@ -1113,6 +1115,8 @@ nodes:
       - {text: "「減少動態」下星圖名稱用錯字級量、互相重疊：改成不轉場（#334）", state: done, ticket: SAI-503, version: "v2"}
       - {text: "星圖重啟時留著「最近造訪」和 ←／→ 紀錄，只拿掉已不存在的頁", state: done, ticket: SAI-504, version: "v2"}
       - {text: "從概念頁可以直接到另一個區域；沒有結束的週時，今天取代紀錄裡的週回顧（#369）", state: done, ticket: SAI-535, version: "v2"}
+      - {text: "側欄時間線拿掉並留白", state: done, ticket: SAI-640, version: "v2.5"}
+      - {text: "星圖下方播放列拿掉並留白", state: done, ticket: SAI-641, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
