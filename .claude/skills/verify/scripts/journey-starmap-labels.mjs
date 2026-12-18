@@ -1,0 +1,82 @@
+// The starmap-labels journey: overlap, glow, unknown and side-panel checks on the star map and 地形.
+import { expect } from './_page.mjs'
+
+export const STARMAP_LABELS = {
+  async 'starmap-labels'({ page, side, crumbs, goto, proof, meta, api, run }) {
+    const measure = () => page.evaluate(() => {
+      const terrain = document.querySelector('#terrain.on svg')
+      const svg = terrain || document.querySelector('#map')
+      const frame = svg.getBoundingClientRect()
+      const name = (t) => t.matches(terrain ? '.tpk' : '.dist:not(.you) > .dl')
+      const box = (r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom })
+      const labels = [...svg.querySelectorAll('text')]
+        .filter((t) => t.textContent.trim() && t.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        .map((t) => ({ t, text: `${t.textContent.trim()} (${t.getAttribute('class')})`, name: name(t), ...box(t.getBoundingClientRect()) }))
+        .filter((x) => x.r > x.l && x.b > x.t && x.r > frame.left && x.l < frame.right && x.b > frame.top && x.t < frame.bottom)
+      const pairs = labels.flatMap((a, i) => labels.slice(i + 1).filter((c) => a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1).map((c) => `${a.text} × ${c.text}`))
+      const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      const m = document.querySelector('#world').getScreenCTM()
+      const glows = [...svg.querySelectorAll(terrain ? '.tfogglow, .tsai' : '.nglow')].filter(seen).map((c) => { const r = c.getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, r: r.width / 2, sai: c.matches('.tsai') } })
+        .concat(terrain ? [] : [{ x: m.e, y: m.f, r: 80 * m.a, sai: true }])
+      const covered = labels.filter((a) => a.name).flatMap((a) => glows.filter((g) => Math.hypot(g.x - Math.max(a.l, Math.min(g.x, a.r)), g.y - Math.max(a.t, Math.min(g.y, a.b))) < g.r)
+        .map((g) => `${a.text} under ${g.sai ? 'Sai' : '?'}`))
+      const unknowns = [...svg.querySelectorAll(terrain ? '.tfogg' : '.neb:not(.hidden)')]
+      const inside = (x) => x.l >= frame.left && x.r <= frame.right && x.t >= frame.top && x.b <= frame.bottom
+      const unknownsVisible = unknowns.map((g) => g.querySelector(terrain ? '.tfog' : '.nring')).filter((c) => seen(c) && inside(box(c.getBoundingClientRect()))).length
+      const panel = document.querySelector('#mapside')
+      const edge = panel.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).paddingRight)
+      const wide = [...panel.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > edge + 1)
+        .map((e) => `${e.tagName}.${e.className}`)
+      return {
+        hiddenNames: terrain ? [] : [...svg.querySelectorAll('.dist.lhide:not(.you) > .dl')].map((t) => t.textContent),
+        clippedNames: labels.filter((x) => x.name && !inside(x)).map((x) => x.text),
+        mode: terrain ? 'terrain' : 'graph', labels: labels.length, names: labels.filter((x) => x.name).map((x) => x.text),
+        overlaps: pairs, namesUnderGlow: covered, unknowns: unknowns.length, unknownsVisible,
+        panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, scrollLeft: panel.scrollLeft, wide: [...new Set(wide)] },
+      }
+    })
+    const found = {}
+    const graph = (await api('/v1/world/graph')).body.graph
+    const linked = (await api('/v1/world/links')).body
+    const long = '名字很長的區域SomeVeryLongRegionNameNoSpace'
+    const target = graph.domains.find((d) => d.lifecycle !== 'REJECTED' && JSON.stringify(linked).includes(d.id)) || graph.domains[0]
+    const rename = async (name) => {
+      const res = await page.request.patch(`http://127.0.0.1:${run.ports.api}/v1/world/domains/${target.id}`, {
+        data: { display_name: name }, headers: { Origin: `http://127.0.0.1:${run.ports.ui}`, 'Content-Type': 'application/json' },
+      })
+      expect(res.ok(), await res.text()).toBeTruthy()
+    }
+    for (const [w, label] of [[1440, ''], [1024, ''], [1024, '-long']]) {
+      if (label) await rename(long)
+      await page.setViewportSize({ width: w, height: 900 })
+      await goto()
+      await side.getByRole('button', { name: /^星圖/ }).click()
+      await expect(crumbs.getByRole('button')).toHaveText(['Sai', '星圖'], { timeout: 20_000 })
+      await page.waitForTimeout(1_500)
+      found[`${w}${label}-graph`] = await measure()
+      await proof(`${w}${label}-graph`)
+      await page.locator('#mapside').evaluate((p) => { p.scrollLeft = 200 })
+      await page.locator('#mapside [data-vm="terrain"]').click()
+      await page.waitForTimeout(1_500)
+      found[`${w}${label}-terrain`] = await measure()
+      await proof(`${w}${label}-terrain`)
+      await page.locator('#mapside [data-vm="star"]').click()
+      await page.waitForTimeout(1_000)
+      found[`${w}${label}-graph-again`] = await measure()
+      if (label) await rename(null)
+    }
+    meta({ found, renamed: target.id })
+    console.log(JSON.stringify(found, null, 1))
+    const bad = Object.entries(found).flatMap(([where, f]) => [
+      ...f.overlaps.map((x) => `${where} overlap ${x}`),
+      ...f.namesUnderGlow.map((x) => `${where} ${x}`),
+      ...(f.unknownsVisible < f.unknowns ? [`${where} ${f.unknowns - f.unknownsVisible} of ${f.unknowns} unknowns hidden or outside the map`] : []),
+      ...(f.panel.scrollWidth > f.panel.clientWidth ? [`${where} panel scrollWidth ${f.panel.scrollWidth} > ${f.panel.clientWidth}`] : []),
+      ...(f.panel.scrollLeft ? [`${where} panel scrollLeft ${f.panel.scrollLeft}`] : []),
+      ...f.hiddenNames.map((x) => `${where} region name hidden ${x}`),
+      ...f.clippedNames.map((x) => `${where} region name cut by the map edge ${x}`),
+      ...(f.names.length ? [] : [`${where} no region name shown`]),
+    ])
+    if (bad.length) throw new Error(bad.join('\n'))
+  },
+}

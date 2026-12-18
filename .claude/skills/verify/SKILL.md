@@ -111,6 +111,7 @@ Kills the PID tree recorded in `run.json` (`serve.mjs` → fake model + vite →
 | `scripts/launch.mjs` | Start an isolated run; prints `READY` and the ports |
 | `scripts/doctor.mjs` | Read-only health check of a run |
 | `scripts/drive.mjs` | Every journey, or the ones named; PASS/FAIL per journey |
+| `scripts/journey-starmap-labels.mjs` | The `starmap-labels` journey, kept apart so `drive.mjs` stays under the line limit |
 | `scripts/_page.mjs` | `openPage()` and `proof()` used by the journeys |
 | `scripts/cleanup.mjs` | Stop the run's process tree, delete its scratch folder |
 | `scripts/_run.mjs` | Paths and `run.json` reading shared by the others |
