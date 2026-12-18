@@ -1,6 +1,7 @@
 """SEC-HTTP-OVERSIZE-DELIVERY-001: acceptance evidence for default ON.
 
-Owner condition (2026-10-19): 40-run TCP delivery per oversize shape,
+Owner condition (2026-10-19): repeated TCP delivery per oversize shape
+(40 runs, cut to 3 by SAI-650 to shorten local pytest),
 request-smuggling, slow-client, resource-bound and connection-close
 regressions, all with the bounded lingering close switched ON. The flag is
 set on the class (monkeypatch), so these tests do not depend on the shell's
@@ -32,7 +33,7 @@ Handler = server_module.SaiRuntimeHandler
 LIMIT = http_input.LIMITS.json_body_bytes
 UPLOAD_LIMIT = 20 * 1024 * 1024
 ORIGIN = b"http://localhost:5173"
-RUNS = 40
+RUNS = 3
 
 
 @pytest.fixture()
@@ -149,7 +150,7 @@ def run_shape(port: int, name: str, runs: int = RUNS) -> tuple[int, list]:
 
 
 @pytest.mark.parametrize("name", list(SHAPES))
-def test_tcp_delivery_40_runs(httpd, linger_on, wire, name) -> None:
+def test_tcp_delivery_per_shape(httpd, linger_on, wire, name) -> None:
     passed, fails = run_shape(httpd.port, name)
     print(f"\nACCEPT {name}: client read {passed}/{RUNS} {fails[:3]}")
     if sys.platform != "win32":

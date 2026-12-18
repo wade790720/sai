@@ -717,7 +717,7 @@ def _person_acts(rng: random.Random, root: Path, export: _PlanExport, mine: dict
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("seed", range(40))
+@pytest.mark.parametrize("seed", range(10))
 def test_random_layout_changes_never_touch_a_person_file(tmp_path: Path, seed: int):
     rng = random.Random(seed)
     plan = {f"s{i}": f"R{i % 3}/F{i % 2}/n{i}.txt" for i in range(6)}

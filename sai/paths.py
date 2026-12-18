@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -42,19 +43,49 @@ def real_data_dirs(*, include_vouched: bool = True) -> list[str]:
     cleanup refusals, and that tree must still accept writes under --allow-real-root.
     """
     package_root = DEFAULT_SAI_ROOT
-    roots = {package_root}
+    roots = {package_root, *_env_file_roots(package_root)}
     if include_vouched and os.environ.get("SAI_REAL_ROOT"):
         roots.add(Path(os.environ["SAI_REAL_ROOT"]))
-    try:
-        from dotenv import dotenv_values
-
-        for name in (".env", ".env.local"):
-            value = dotenv_values(package_root / name).get("SAI_ROOT") if (package_root / name).is_file() else None
-            if value:
-                roots.add(Path(value))
-    except ImportError:
-        pass
     return sorted({_canonical(r / "data") for r in roots})
+
+
+def _file_bytes(path: Path) -> bytes | None:
+    # Only a missing file counts as absent: an unreadable one raises, so the guard fails closed.
+    try:
+        return path.read_bytes() if path.is_file() else None
+    except FileNotFoundError:
+        return None
+
+
+_EnvKey = tuple[tuple[Path, bytes | None], ...]
+_env_roots_cache: tuple[_EnvKey, tuple[Path, ...]] | None = None
+
+
+def _env_file_roots(package_root: Path) -> tuple[Path, ...]:
+    """SAI_ROOT values from the .env files, parsed again only when a file's
+    bytes change, or it appears or disappears. The test write guard calls this
+    on every write, and parsing .env.local each time was the largest cost of a
+    local pytest run (SAI-650). The key is the bytes, not mtime and size: a
+    same-size rewrite within one mtime tick must still be seen."""
+    global _env_roots_cache
+    files = [package_root / name for name in (".env", ".env.local")]
+    key: _EnvKey = tuple((f, _file_bytes(f)) for f in files)
+    if _env_roots_cache is None or _env_roots_cache[0] != key:
+        roots: list[Path] = []
+        try:
+            from dotenv import dotenv_values
+
+            for _, data in key:
+                if data is None:
+                    continue
+                # Parse the bytes the key holds, so a write between read and parse cannot slip in.
+                value = dotenv_values(stream=io.StringIO(data.decode("utf-8"), newline=None)).get("SAI_ROOT")
+                if value:
+                    roots.append(Path(value))
+        except ImportError:
+            pass
+        _env_roots_cache = (key, tuple(roots))
+    return _env_roots_cache[1]
 
 
 def assert_isolated_root() -> None:
