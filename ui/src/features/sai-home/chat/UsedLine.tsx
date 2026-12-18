@@ -7,7 +7,6 @@ import type { Citation, ReadSourceSummary } from '../../../lib/runtimeApi'
 import { WhyPanel } from '../../home/WhyPanel'
 import type { StreamMessage } from '../../home/types'
 import { useHighlights } from '../highlight/useHighlights'
-import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { Feedback } from './Feedback'
 import { useCitationTitle } from '../../home/citationTitle'
 import { RelatedBlock } from './RelatedBlock'
@@ -30,7 +29,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
   const { items, inspect, openSource } = useHighlights()
   const byId = useMemo(() => new Map(items.map((e) => [e.id, e])), [items])
-  const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | 'skills' | null>(null)
+  const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | null>(null)
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   const notes = knowledgeNotes(citations)
@@ -39,9 +38,6 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const highlights = highlightsFor(message)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
-  const skills = Array.isArray(message.metadata?.skills_used)
-    ? (message.metadata.skills_used as { skill_id?: string; name?: string }[]).filter((s) => s?.skill_id && s.name)
-    : []
   const aboutYou = message.metadata?.about_you_used as { headings?: string[] } | undefined
   const portrait = Boolean(message.metadata?.portrait_used)
   const aboutYouHeadings = Array.isArray(aboutYou?.headings) ? aboutYou.headings.filter((h) => typeof h === 'string' && h) : []
@@ -49,8 +45,8 @@ export function UsedLine({ message }: { message: StreamMessage }) {
     ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
     : []
   const fallback = retrievalFallback(message.metadata?.retrieval)
-  if (!highlights.length && !notes.length && !reads.length && !skills.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate && !fallback) return null
-  const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
+  if (!highlights.length && !notes.length && !reads.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate && !fallback) return null
+  const toggle = (which: 'highlights' | 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
 
   return (
     // The detail panel closes on Escape from its own row, so one key press does not close every open panel.
@@ -152,29 +148,14 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           <span className="sn-chat-used-note"><i aria-hidden />{t('used.portrait')}</span>
         </div>
       )}
-      {skills.length > 0 && (
-        <div className="sn-chat-used-row" style={{ ['--cs' as string]: PALETTES[readTheme()].skills }}>
-          <Button variant="text" className="is-skill" aria-expanded={open === 'skills'} onClick={() => toggle('skills')}>
-            <i className="sn-chat-used-mark is-skill" aria-hidden />
-            {t('used.skill', { count: skills.length, names: skills.map((s) => s.name).join(', ') })}
-          </Button>
-          {open === 'skills' && (
-            <ul className="sn-chat-used-list is-skill">
-              {skills.map((s) => (
-                <li key={s.skill_id}>
-                  {s.name}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {/* SAI-581: a failed turn has no answer to rate. */}
-      {message.run_id && message.metadata?.status !== 'error' && <Feedback runId={message.run_id} />}
       {message.run_id && (
-        <Link variant="quiet" data-why-toggle aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
-          {whyOpen ? t('used.hideDetail') : t('used.detail')}
-        </Link>
+        <div className="sn-chat-used-foot">
+          {/* SAI-581: a failed turn has no answer to rate. */}
+          {message.metadata?.status !== 'error' && <Feedback runId={message.run_id} />}
+          <Link variant="quiet" data-why-toggle aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
+            {whyOpen ? t('used.hideDetail') : t('used.detail')}
+          </Link>
+        </div>
       )}
       <AnimatePresence initial={false}>
         {whyOpen && message.run_id && (

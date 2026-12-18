@@ -49,11 +49,13 @@
     "check": "再確認一次"
   },
   "mix": {
-    "cited": "引用來源",
+    "cited_one": "回答引用了 {{count}} 個來源",
+    "cited_other": "回答引用了 {{count}} 個來源",
     "library": "檔案庫",
     "personal": "個人脈絡",
     "web": "網路",
     "model": "模型自己的知識，沒有引用來源",
+    "stopped": "已停止",
     "next": "接著問"
   },
   "used": {
@@ -69,8 +71,6 @@
     "hideDetail": "收起詳細",
     "highlights_one": "用了你 {{count}} 個重點",
     "highlights_other": "用了你 {{count}} 個重點",
-    "skill_one": "用了技能：{{names}}",
-    "skill_other": "用了技能：{{names}}",
     "aboutYou": "參考了你寫的「你認識的你」",
     "aboutYouHeadings": "參考了你寫的「你認識的你」：{{headings}}",
     "maybe": "也許有關",

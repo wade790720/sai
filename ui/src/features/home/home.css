@@ -333,6 +333,11 @@
   padding-left: 1.35em;
 }
 
+/* Tailwind's base reset takes the markers off every list. */
+.sai-prose ul { list-style: disc; }
+.sai-prose ol { list-style: decimal; }
+.sai-prose .contains-task-list { list-style: none; }
+
 .sai-prose li {
   margin: 0 0 var(--sai-space-6);
 }
@@ -473,7 +478,9 @@
   color: var(--sai-muted);
 }
 
+/* The [n] mark is the row's label; a list number next to it would point at the wrong source. */
 .sai-cite-summary ol {
+  list-style: none;
   margin: 0;
   padding: 0 0 0 1.1em;
   font-size: var(--sai-fs-12);

@@ -2,6 +2,8 @@ import http from 'node:http'
 
 export const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
 export const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280'
+export const MOCK_STEPS = 'MOCK 回答：照這三步做。\n\n1. 第一步\n2. 第二步\n3. 第三步\n\n- 甲項\n- 乙項'
+export const MOCK_CITED = 'MOCK 引用回答：'
 
 function refine(prompt) {
   const last = [...prompt.matchAll(/^\[(segment\.[^\s\]·]+)[^\]]*\]\s*([^，。\n]+)/gm)].at(-1)
@@ -23,6 +25,12 @@ function answer(body) {
   const system = body.messages?.find((m) => m.role === 'system')?.content ?? ''
   const prompt = body.messages?.filter((m) => m.role === 'user').map((m) => m.content).join('\n') ?? ''
   if (prompt.includes('\nRUN TITLES: ')) return JSON.stringify(reorg(prompt))
+  if (prompt.includes('MOCK 引用')) {
+    // Cites the later source first, so the source list's ids come out of order.
+    const [a, b] = [...new Set([...prompt.matchAll(/^\[(S\d+)\]/gm)].map((m) => m[1]))]
+    return `${MOCK_CITED}先看 [${b}]，再看 [${a}]。`
+  }
+  if (prompt.includes('MOCK 步驟')) return MOCK_STEPS
   if (system.includes('You choose its key points')) return JSON.stringify(refine(prompt))
   const grown = system.includes('worth remembering as durable knowledge') && /MOCK 長出 (\S+)/.exec(prompt)
   if (grown) return JSON.stringify({ no_change_reason: null, concepts: [{ canonical_name: grown[1], aliases: [], description: 'MOCK 概念', use_existing: null, origin: 'ASSISTANT_INFERENCE', rationale: 'MOCK 測試用', material: '', support: '' }] })

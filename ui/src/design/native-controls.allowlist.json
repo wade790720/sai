@@ -125,7 +125,7 @@
     },
     {
       "file": "features/sai-home/chat/chat.css",
-      "count": 5,
+      "count": 4,
       "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant); the first text button under an answer starts on the answer edge"
     },
     {

@@ -9,10 +9,10 @@ import { Menu } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
 import { useHighlights } from '../highlight/useHighlights'
 import { useToast } from '../../../components/useToast'
-import { filterThreads, groupThreads } from './threadGroups'
+import { filterThreads, groupThreads, threadDate } from './threadGroups'
 
 export function ThreadList({ conv }: { conv: Conversation }) {
-  const { t } = useTranslation('saiChat')
+  const { t, i18n } = useTranslation('saiChat')
   const toast = useToast()
   const highlights = useHighlights()
   const [query, setQuery] = useState('')
@@ -98,7 +98,8 @@ export function ThreadList({ conv }: { conv: Conversation }) {
                     onClick={() => void conv.openThread(th.id)}
                     aria-current={th.id === conv.threadId ? 'true' : undefined}
                   >
-                    {title}
+                    <span className="sn-chat-item-name">{title}</span>
+                    <time className="sn-chat-item-date" dateTime={th.updated_at}>{threadDate(th.updated_at, i18n.language)}</time>
                   </RowButton>
                   <Menu
                     icon

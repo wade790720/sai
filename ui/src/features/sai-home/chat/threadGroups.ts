@@ -37,6 +37,18 @@ export function groupThreads(
   return ORDER.filter((k) => buckets.has(k)).map((key) => ({ key, threads: buckets.get(key)! }))
 }
 
+/** A row's last-update date: the time for today, month and day this year, the full date before. Blank when unparseable. */
+export function threadDate(updatedAt: string, lang: string, now: Date = new Date()): string {
+  const d = new Date(updatedAt)
+  if (Number.isNaN(d.getTime())) return ''
+  const opts: Intl.DateTimeFormatOptions = d.getTime() >= midnight(now, 0)
+    ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+    : d.getFullYear() === now.getFullYear()
+      ? { month: 'numeric', day: 'numeric' }
+      : { year: 'numeric', month: 'numeric', day: 'numeric' }
+  return new Intl.DateTimeFormat(lang, opts).format(d)
+}
+
 const fold = (s: string) => s.normalize('NFKC').toLocaleLowerCase()
 
 /** Client-side title search; a blank query keeps every thread. */

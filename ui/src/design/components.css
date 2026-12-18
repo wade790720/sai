@@ -95,12 +95,16 @@
   opacity: 1;
 }
 
-.d-btn-ghost[aria-pressed='true'] {
+.d-btn:is(.d-btn-ghost, .d-btn-secondary)[aria-pressed='true'] {
   --d-btn-bg: var(--v-accent-soft);
   color: var(--color-primary);
 }
 
-.v84-workspace[data-theme='light'] .d-btn-ghost[aria-pressed='true'] {
+.d-btn-secondary[aria-pressed='true'] {
+  --d-btn-border: currentColor;
+}
+
+.v84-workspace[data-theme='light'] .d-btn:is(.d-btn-ghost, .d-btn-secondary)[aria-pressed='true'] {
   color: var(--v-accent-2);
 }
 

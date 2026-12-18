@@ -124,6 +124,8 @@ const JOURNEYS = {
     await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
     await proof('answered', { themes: true })
+    const headGap = await thread.evaluate((el) => el.querySelector('.sai-msg--user').getBoundingClientRect().top - el.querySelector('.sn-chat-head').getBoundingClientRect().bottom)
+    if (headGap < 16) throw new Error(`the first question sits ${headGap}px under the thread header, expected at least 16px`)
 
     await box.fill('再問一次，中途停下')
     await send()
@@ -137,12 +139,36 @@ const JOURNEYS = {
     await page.getByRole('button', { name: '停止' }).click()
     await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
     await expect(thread.getByText('這則回覆沒有完成')).toHaveCount(0)
+    await expect(thread.getByTestId('stopped')).toHaveText('已停止')
+    await expect(thread.getByText('模型自己的知識，沒有引用來源')).toHaveCount(1)
     await proof('stopped')
 
     await box.fill('停下之後還能問')
     await send()
     await expect(thread.getByText(MOCK_REPLY)).toHaveCount(2, { timeout: 30_000 })
+    const rate = thread.getByRole('group', { name: '這個回答有用嗎？' }).last()
+    await expect(rate.getByRole('button', { name: '有用', exact: true })).toBeVisible()
+    await expect(page.getByRole('complementary', { name: '對話' }).locator('time').first()).toHaveText(/^\d{2}:\d{2}$/)
     await proof('asked-again', { themes: true })
+
+    await box.fill('MOCK 步驟')
+    await send()
+    const steps = thread.locator('.sai-prose ol').last()
+    await expect(steps.getByText('第三步')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
+    const markers = await steps.evaluate((ol) => [getComputedStyle(ol).listStyleType, getComputedStyle(ol.parentElement.querySelector('ul')).listStyleType])
+    if (markers[0] !== 'decimal' || markers[1] !== 'disc') throw new Error(`list markers are ${markers.join(', ')}, expected decimal, disc`)
+    await proof('numbered-list', { themes: true })
+
+    await box.fill('MOCK 引用 行銷 設計 資料')
+    await send()
+    const sources = thread.locator('.sai-cite-summary ol').last()
+    await expect(sources.locator('li')).toHaveCount(2, { timeout: 30_000 })
+    await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
+    const citeRows = await sources.locator('li').allInnerTexts()
+    const citeMarker = await sources.evaluate((ol) => getComputedStyle(ol).listStyleType)
+    if (citeMarker !== 'none') throw new Error(`the source list shows ${citeMarker} markers next to its [n] ids`)
+    await proof('cited', { themes: true })
 
     const listed = (await api('/v1/conversations?limit=20')).body
     const mine = listed.threads.find((t) => t.title?.includes('資料庫裡有什麼') || t.title?.includes('再問一次'))
@@ -151,7 +177,7 @@ const JOURNEYS = {
     const cut = assistants.find((m) => m.metadata?.stopped)
     if (!cut) throw new Error('the stopped turn was not stored')
     if (cut.content === MOCK_REPLY) throw new Error('the stopped turn stored the whole answer')
-    meta({ sse: logs, stopped: cut.content, stages: logs.some((s) => s.includes('"retrieving"')) })
+    meta({ sse: logs, stopped: cut.content, stages: logs.some((s) => s.includes('"retrieving"')), head_gap_px: headGap, list_markers: markers, cite_rows: citeRows, cite_marker: citeMarker })
   },
 
   async 'grow-note'({ page, side, goto, proof, api, meta, run }) {

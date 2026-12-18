@@ -16,7 +16,7 @@ import { HighlightPins, type PinHandlers } from './HighlightPins'
 import { useMessageIds } from '../highlight/useMessageIds'
 import { useToast } from '../../../components/useToast'
 import { ThreadList } from './ThreadList'
-import { AnswerShape } from './AnswerShape'
+import { FollowUps, SourceMix } from './AnswerShape'
 import { canAskFollowUp } from './answerMix'
 import { UsedLine } from './UsedLine'
 import './chat.css'
@@ -42,8 +42,9 @@ const MessageRow = memo(function MessageRow({ m, sid, pins, pinHandlers, onAsk }
     <div className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
       <AssistantMessage message={m} />
       {pinsEl}
-      <AnswerShape message={m} onAsk={onAsk} />
+      <SourceMix message={m} />
       <UsedLine message={m} />
+      <FollowUps message={m} onAsk={onAsk} />
     </div>
   )
 })

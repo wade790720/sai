@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationThread } from '../../../lib/runtimeApi'
-import { filterThreads, groupThreads } from './threadGroups'
+import { filterThreads, groupThreads, threadDate } from './threadGroups'
 
 const th = (id: string, updated: Date | string, title = id): ConversationThread => ({
   id,
@@ -60,5 +60,18 @@ describe('filterThreads', () => {
   it('keeps everything for a blank query and nothing for a miss', () => {
     expect(filterThreads(list, '   ')).toHaveLength(4)
     expect(filterThreads(list, '不存在')).toEqual([])
+  })
+})
+
+describe('threadDate', () => {
+  it('shows the time today, the month and day this year, the full date before', () => {
+    expect(threadDate(at(0, 9, 5).toISOString(), 'zh-TW', NOW)).toBe('09:05')
+    expect(threadDate(at(1, 23, 59).toISOString(), 'zh-TW', NOW)).toBe('10/22')
+    expect(threadDate(new Date(2025, 11, 31, 12).toISOString(), 'zh-TW', NOW)).toBe('2025/12/31')
+    expect(threadDate(at(3).toISOString(), 'en', NOW)).toBe('10/20')
+  })
+
+  it('leaves the date blank when updated_at does not parse', () => {
+    expect(threadDate('not a date', 'zh-TW', NOW)).toBe('')
   })
 })
