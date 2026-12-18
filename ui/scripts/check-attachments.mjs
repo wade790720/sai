@@ -7,9 +7,12 @@ import ts from 'typescript'
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sai-attachments-'))
 const src = path.resolve(import.meta.dirname, '../src/features/home/attachments/model.ts')
-fs.writeFileSync(path.join(out, 'model.js'), ts.transpileModule(fs.readFileSync(src, 'utf8'), {
+const js = ts.transpileModule(fs.readFileSync(src, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText)
+}).outputText
+// model.js runs alone from a temp folder, so engineName (which loads i18n) becomes a plain join; display names are model.test.ts's job.
+const engineStub = "({ engineName: (p, m) => [p, m].filter(Boolean).join(' · ') })"
+fs.writeFileSync(path.join(out, 'model.js'), js.replace('require("../../../lib/engineName")', engineStub))
 const m = createRequire(import.meta.url)(path.join(out, 'model.js'))
 const MB = m.MB
 const f = (name, size, type = '') => ({ name, size, type })

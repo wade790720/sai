@@ -15,7 +15,7 @@ import { UsedLine } from './UsedLine'
 // happy-dom rejects a cancelled exit animation as an unhandled error.
 MotionGlobalConfig.skipAnimations = true
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string) => k }) }))
 vi.mock('../../../lib/runtimeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/runtimeApi')>()),
   runtimeHighlights: vi.fn(async () => []),

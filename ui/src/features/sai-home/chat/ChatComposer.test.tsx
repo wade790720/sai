@@ -9,7 +9,7 @@ import { AttachmentsProvider } from '../../home/attachments/attachmentsContext'
 import type { AttachmentsApi } from '../../home/attachments/useAttachments'
 import { ChatComposer } from './ChatComposer'
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string) => k }) }))
 vi.mock('../../../lib/runtimeApi', async (real) => ({ ...(await real<object>()), runtimeResearchList: async () => [] }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

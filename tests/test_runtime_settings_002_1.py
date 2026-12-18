@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -82,8 +83,10 @@ def test_add_engine_drawer_exists():
 
 
 def test_local_model_named_in_chain_and_editor():
-    assert "本機模型" in _read("ChainOrder.tsx")
-    assert "本機模型" in _read("ProviderControl.tsx")
+    locale = ROOT / "ui" / "src" / "locales" / "zh-TW" / "common.json"
+    assert json.loads(locale.read_text(encoding="utf-8"))["engine"]["local_openai_compatible"] == "本機模型"
+    assert "providerName(c.id" in _read("ChainOrder.tsx")
+    assert "providerName(card.id" in _read("ProviderControl.tsx")
 
 
 def test_key_masked_not_raw_on_surface():

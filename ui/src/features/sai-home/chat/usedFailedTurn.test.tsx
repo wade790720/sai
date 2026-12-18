@@ -5,7 +5,7 @@ import type { StreamMessage } from '../../home/types'
 import { HighlightProvider } from '../highlight/HighlightStore'
 import { UsedLine } from './UsedLine'
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string) => k }) }))
 
 const html = (metadata: Record<string, unknown>) => renderToStaticMarkup(
   <MemoryRouter><HighlightProvider openThread={async () => true}>
