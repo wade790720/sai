@@ -45,8 +45,8 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
   you: [],
+  timeline: { resolve: () => [] },
   together: null,
-  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
   ...over,
 })
 
@@ -442,7 +442,7 @@ describe('real data on every screen', () => {
     expect(root.querySelector('#map g[data-mock="軌道距離"]')).toBeNull()
   })
 
-  it('draws the map, timeline and terrain with no box, and 對話 has no answer diagram', async () => {
+  it('draws the map and terrain with no box, the sidebar has no timeline, and 對話 has no answer diagram', async () => {
     const h = start(real)
     await settle()
     await h.go('city')
@@ -452,8 +452,10 @@ describe('real data on every screen', () => {
     expect(root.querySelector('#map')?.textContent).not.toContain('這週常來')
     expect(root.querySelector('#mapside')?.textContent).toContain('畫法')
     expect(root.querySelector('#mapside .v84r-mockblock[data-mock="星圖的軌道距離、畫法"]')).toBeNull()
-    expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)
-    expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
+    expect(root.querySelector('#tl')).toBeNull()
+    expect(root.querySelector('#side')?.textContent ?? '').not.toContain('我們的時間線')
+    expect(root.querySelector('#side')?.textContent ?? '').not.toContain('載入更早')
+    expect(root.querySelector('#side')?.textContent ?? '').not.toContain('還開著的')
     expect(root.querySelector('#terrain')?.hasAttribute('data-mock')).toBe(false)
     ;(root.querySelector('#vmode [data-vm="terrain"]') as HTMLElement).click()
     await settle()

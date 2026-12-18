@@ -13,8 +13,7 @@ const adapter: ReplicaAdapter = {
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
-  self: { mount: () => undefined }, you: [], together: null,
-  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
+  self: { mount: () => undefined }, you: [], timeline: { resolve: () => [] }, together: null,
 }
 
 let root: HTMLElement

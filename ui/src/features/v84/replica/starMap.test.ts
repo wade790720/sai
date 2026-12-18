@@ -60,8 +60,8 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   },
   self: { mount: () => undefined },
   you: [],
+  timeline: { resolve: () => [] },
   together: null,
-  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
   ...over,
 })
 

@@ -92,8 +92,8 @@ const adapter = (): ReplicaAdapter => ({
   library,
   self: { mount: () => undefined },
   you: [],
+  timeline: { resolve: () => [] },
   together: null,
-  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
 })
 
 const crumbs = () => [...mapRoot.querySelectorAll<HTMLElement>('#ladder .v84crumb')].map((c) => ({ label: c.textContent ?? '', route: c.dataset.v84route ?? '' }))

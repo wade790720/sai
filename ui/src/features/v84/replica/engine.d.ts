@@ -99,13 +99,9 @@ export interface ReplicaAdapter {
   library: ReplicaLibrary
   /** The sidebar line 「我們一起走了…」 and its tooltip. null while the Workspace has no record or the read failed: the line stays hidden. */
   together: { label: string; title: string } | null
-  /** The sidebar timeline. `recent` is the last 30 local days and `older` everything before them, both oldest first; a rejected promise shows the failure state. */
+  /** Names and routes for change rows (weekly review). The sidebar timeline UI is gone. */
   timeline: {
-    load(part: 'recent' | 'older'): Promise<ChangeRow[]>
-    /** Names and routes for the rows, read at draw time so a late library still names its sources. */
     resolve(rows: readonly ChangeRow[]): TimelineItem[]
-    text(key: string, vars?: Record<string, unknown>): string
-    lang(): string
   }
   /** 「關於你」: the engine routes to it; React draws it into the element it is given. */
   self: { mount(el: HTMLElement): void }
@@ -126,7 +122,7 @@ export interface ReplicaHandle {
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
   relabel(): void
-  /** The library's sources or suggestions changed: draw the timeline again so its rows pick up their names, the star map's 新進來源 with the new count, and the side panel. */
+  /** The library's sources or suggestions changed: redraw the star map's 新進來源 and the side panel. */
   redrawTimeline(): void
   destroy(): ReplicaTrail
 }

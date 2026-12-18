@@ -18,7 +18,6 @@ import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { ToastProvider } from '../../components/Toast'
-import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
@@ -45,9 +44,7 @@ const AboutYouView = lazy(() => import('../sai-home/self/AboutYouView').then((m)
 
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
-const currentLanguage = () => i18n.language
 const TOPICS_PER_DOMAIN = 6
-const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
 const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise'])
@@ -482,14 +479,9 @@ function Frame() {
       },
       self: { mount: setSelfHost },
       you: data.you,
+      // Weekly review lists openable change rows through the same resolve path.
       timeline: {
-        load: (part) => {
-          const day = (ago: number) => { const d = new Date(); d.setDate(d.getDate() - ago); return localDate(d) }
-          return part === 'recent' ? runtimeChanges({ since: day(TIMELINE_DAYS - 1) }) : runtimeChanges({ until: day(TIMELINE_DAYS) })
-        },
         resolve: (rows) => resolveChanges(rows, moveLookup(data, topics, libRef.current)),
-        text: (key, vars) => tRef.current(`timeline.${key}`, vars) as string,
-        lang: () => currentLanguage(),
       },
     }
     const handle = startReplica(root, adapter, trail.current)

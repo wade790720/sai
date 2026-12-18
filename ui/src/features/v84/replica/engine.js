@@ -36,8 +36,7 @@ function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
- for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts.filter(c=>c.kind!=='refined'),r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id;
- rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id)),more=(r.more||[]).map(c=>__topicTuple(c,r.id));
+ /* Search and old links open the plain rc_<id> key, so it goes to a drawn copy first: the home one, else the first. */for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts.filter(c=>c.kind!=='refined'),r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id; rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id)),more=(r.more||[]).map(c=>__topicTuple(c,r.id));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics,more}))})}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
@@ -120,82 +119,7 @@ const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-
 let NUDGED=false;
 
 
-const TLCHUNK=100;
-
-const TLS={rows:[],state:'loading',older:'idle',shown:TLCHUNK};
-
-const tlT=(k,v)=>ADAPT.timeline.text(k,v);
-
-const tlDay=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-
-function tlHead(d,now){const k=tlDay(d);if(k===tlDay(now))return tlT('today');const y=new Date(now);y.setDate(y.getDate()-1);if(k===tlDay(y))return tlT('yesterday');
-
- return d.toLocaleDateString(ADAPT.timeline.lang(),{year:d.getFullYear()===now.getFullYear()?undefined:'numeric',month:'numeric',day:'numeric',weekday:'short'})}
-
-const tlGo=g=>{if(!g)return '';if(g.startsWith('district:')){const r=RID[g.slice(9)];return r?`district:${r}`:''}return g};
-
-const teHTML=it=>{const go=tlGo(it.go),dec=/_(accepted|rejected)$/.test(it.kind),
-
- text=esc(wkind(it.kind))+(it.name?T('timeline.named',{name:esc(it.name)}):''),
-
- time=new Date(it.at).toLocaleTimeString(ADAPT.timeline.lang(),{hour:'2-digit',minute:'2-digit',hour12:false});
-
- return `<div class="te ${dec?'key c-acc':'minor'} ${go?'go':''}" ${go?`data-go="${esc(go)}"`:''}><p>${text}</p><time>${time}</time></div>`};
-
-function tlBody(){
-
- if(TLS.state==='loading')return `<p class="empty">${tlT('loading')}</p>`;
-
- if(TLS.state==='failed')return `<p class="empty">${tlT('failed')}</p><p class="empty"><button class="d-btn d-btn-secondary" data-tl-retry>${tlT('retry')}</button></p>`;
-
- if(!TLS.rows.length&&TLS.older==='done')return `<p class="empty">${tlT('empty')}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${tlT('emptyNext')}</a></p>`;
-
- const items=ADAPT.timeline.resolve(TLS.rows).slice(0,TLS.shown),now=new Date();let h='',day='';
-
- for(const it of items){const d=new Date(it.at);if(isNaN(d))continue;const k=tlDay(d);
-
-  if(k!==day){if(day)h+='</div>';day=k;h+=`<h4>${esc(tlHead(d,now))}</h4><div class="tday">`}
-
-  h+=teHTML(it)}
-
- if(day)h+='</div>';
-
- if(TLS.shown<TLS.rows.length||TLS.older==='idle')h+=`<p class="tlend"><button class="d-btn d-btn-ghost" data-tl-more>${tlT('more')}</button></p>`;
-
- else if(TLS.older==='loading')h+=`<p class="tlend">${tlT('loading')}</p>`;
-
- else if(TLS.older==='failed')h+=`<p class="tlend">${tlT('olderFailed')} <button class="d-btn d-btn-ghost" data-tl-more>${tlT('retry')}</button></p>`;
-
- else h+=`<p class="tlend">${tlT('end')}</p>`;
-
- return h}
-
-function renderTL(){
-
- const staged=ADAPT.library.staged(),pin=staged?`<div class="tlpin"><h5>${tlT('open')}<span>1</span></h5><div class="pin c-attn" data-go="doc:intake"><p>${tlT('staged',{count:staged})}</p></div></div>`:'';
-
- $('#tl').innerHTML=`<div class="tlh"><b>${T('timeline.heading')}</b></div>${pin}${tlBody()}`;markTL()}
-
-function tlLoad(){TLS.state='loading';renderTL();
-
- ADAPT.timeline.load('recent').then(r=>{if(__dead)return;TLS.rows=r.reverse();TLS.state='ready';if(!r.length)tlMore()}).catch(()=>{if(!__dead)TLS.state='failed'}).then(()=>{if(!__dead)renderTL()})}
-
-function tlMore(){if(TLS.state!=='ready'||TLS.older==='loading')return;
-
- if(TLS.shown<TLS.rows.length){TLS.shown+=TLCHUNK;renderTL();return}
-
- if(TLS.older==='done')return;
-
- TLS.older='loading';renderTL();
-
- ADAPT.timeline.load('older').then(r=>{if(__dead)return;const have=new Set(TLS.rows.map(x=>x.id));TLS.rows=TLS.rows.concat(r.reverse().filter(x=>!have.has(x.id)));TLS.older='done';TLS.shown+=TLCHUNK}).catch(()=>{if(!__dead)TLS.older='failed'}).then(()=>{if(!__dead)renderTL()})}
-
-$('#tl').addEventListener('click',e=>{if(e.target.closest('[data-tl-retry]')){tlLoad();return}if(e.target.closest('[data-tl-more]'))tlMore()});
-
-$('#tl').addEventListener('scroll',e=>{const t=e.currentTarget;if(TLS.older!=='failed'&&t.scrollTop+t.clientHeight>=t.scrollHeight-80)tlMore()});
-
-function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district'||LV==='topic');nv('#bSettings',LV==='doc'&&DOC==='settings');
- $$('.te').forEach(t=>t.classList.toggle('cur',(LV==='doc'&&t.dataset.go==='doc:'+DOC)||(LV==='topic'&&t.dataset.go==='topic:'+FT)))}
+function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district'||LV==='topic');nv('#bSettings',LV==='doc'&&DOC==='settings')}
 
 const DOCS={
  lib:()=>'<div id="v85lib" class="v85lib"></div>',shelf:()=>'<div id="v85lib" class="v85lib"></div>',src:()=>'<div id="v85lib" class="v85lib"></div>',intake:()=>'<div id="v85lib" class="v85lib"></div>',reorg:()=>'<div id="v85lib" class="v85lib"></div>',refined:()=>'<div id="v85lib" class="v85lib"></div>',
@@ -207,6 +131,7 @@ ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  review:()=>{if(WK.state==='idle'){WK.state='loading';queueMicrotask(wkOpen)}return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
 const wkind=k=>T('kind.'+k,{defaultValue:k});
+const tlGo=g=>{if(!g)return '';if(g.startsWith('district:')){const r=RID[g.slice(9)];return r?`district:${r}`:''}return g};
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 function wkOpen(){WKBOOT.then(()=>{if(__dead||DOC!=='review')return;if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}wkLoad(WK.week)})}
 function wkKnow(d){LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start;wkSide();if(wkHidden())v84NoReview()}
@@ -412,7 +337,7 @@ const OPEN_CLS={red:'red',ask:'attn'};
 const dayNo=t=>Math.floor(new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime()/864e5+.5);
 function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(new Date())-dayNo(t);return n<1?T('docName.today'):n<31?T('district.daysAgo',{count:n}):T('district.monthsAgo',{count:Math.floor(n/30)})}
 function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?T('district.startedThisMonth'):T('district.forMonths',{count:n})}
-const monthName=m=>T('district.month',{month:+m.slice(5,7),name:new Date(2000,+m.slice(5,7)-1,1).toLocaleDateString(ADAPT.timeline.lang(),{month:'short'})});
+const monthName=m=>T('district.month',{month:+m.slice(5,7),name:new Date(2000,+m.slice(5,7)-1,1).toLocaleDateString(document.documentElement.lang||'zh-TW',{month:'short'})});
 function __maturityText(mat){if(!mat)return T('map.maturityShort');const pct=mat.maturity==null?null:Math.round(mat.maturity*100);if(mat.insufficient)return pct==null?T('map.maturityShort'):`${T('map.maturityPct',{pct})} · ${T('map.maturityShort')}`;return T('map.maturityPct',{pct:Math.round((mat.peak||0)*100)})}
 function __claimNotes(d){const head=[];if(d.disputed>0)head.push(T('map.disputed',{count:d.disputed}));const tail=[];if(d.unplaced>0)tail.push(T('map.unplacedClaims',{count:d.unplaced}));if(d.claimsMissing)tail.push(T('map.claimsUncounted'));if(tail.length)head.push(tail.join('／'));return head.join(' · ')}
 function __stockText(d){const mat=__maturityText(d.mat);const base=typeof d.stock==='number'?T('map.terrainPeak',{stock:d.stock,maturity:mat}):mat;const notes=__claimNotes(d);return notes?base+' · '+notes:base}
@@ -626,7 +551,7 @@ let ORB='idle',ORBTXT='',MORB=null;
 function orbHTML(c){return `<span class="orbx ${c}"><i class="core"></i><i class="ring"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="adot"></i></span>`}
 function setOrb(s,text){ORB=s;ORBTXT=text||'';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='answer');
  const t=text||T('orb.'+s),p=$('#pstat');if(p.textContent!==t)p.textContent=t;const h=$('#hstat');if(h){if(h.textContent!==t)h.textContent=t;h.dataset.s=s}updateMapOrb()}
-function ambient(){setOrb('idle');renderTL()}
+function ambient(){setOrb('idle')}
 function initMapOrb(){const og=$('.orb');if(!og)return;
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="ogc" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e2edff"/><stop offset=".3" stop-color="#86b4ff"/><stop offset=".75" stop-color="#3a66d4"/><stop offset="1" stop-color="#1c2e78"/></radialGradient><radialGradient id="oga" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#fff1d6"/><stop offset=".3" stop-color="#f6c06a"/><stop offset=".75" stop-color="#c27a1e"/><stop offset="1" stop-color="#6b3c0c"/></radialGradient>`);
  const cg=el('g',{class:'octxg'});WORLD.insertBefore(cg,$('#gdist'));
@@ -1074,7 +999,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics){const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
  for(const d of ALL)d.lb=null;
- layout();drawIntake();if(GTLTEXT)GTLTEXT();renderTL();
+ layout();drawIntake();if(GTLTEXT)GTLTEXT();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
  if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc();
  $('#ctx').textContent=ctxText();v84RenderNav();
@@ -1083,7 +1008,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
 setTheme(storedTheme());
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
-applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();
+applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();
 const __first=v84FromUrl();
 if(__first?.kind==='doc'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
 else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}
@@ -1101,5 +1026,5 @@ const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
 
-return { go: v84Go, idle: v84WaitIdle, setOrb(s,text) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT)) setOrb(s,text) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
+return { go: v84Go, idle: v84WaitIdle, setOrb(s,text) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT)) setOrb(s,text) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
 }

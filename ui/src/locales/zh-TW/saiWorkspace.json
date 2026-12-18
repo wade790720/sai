@@ -187,10 +187,6 @@
     "tell": "做了告訴我",
     "do": "直接做"
   },
-  "timeline": {
-    "heading": "我們的時間線",
-    "named": " 「{{name}}」"
-  },
   "kind": {
     "source_imported": "匯入來源",
     "source_activated": "啟用來源",
@@ -341,11 +337,25 @@
     "newPending_one": "有 {{count}} 項知識等你確認",
     "newPending_other": "有 {{count}} 項知識等你確認",
     "job": {
-      "refine": { "done": "提煉完成了", "failed": "提煉沒有完成" },
-      "reorganise": { "done": "整理提議好了", "failed": "整理沒有完成" },
-      "research": { "done": "研究完成了", "failed": "研究沒有完成" },
-      "import": { "done": "匯入的檔案處理好了", "failed": "匯入的檔案有些沒處理好" },
-      "grow": { "done": "新長出的概念到星圖上了" }
+      "refine": {
+        "done": "提煉完成了",
+        "failed": "提煉沒有完成"
+      },
+      "reorganise": {
+        "done": "整理提議好了",
+        "failed": "整理沒有完成"
+      },
+      "research": {
+        "done": "研究完成了",
+        "failed": "研究沒有完成"
+      },
+      "import": {
+        "done": "匯入的檔案處理好了",
+        "failed": "匯入的檔案有些沒處理好"
+      },
+      "grow": {
+        "done": "新長出的概念到星圖上了"
+      }
     }
   },
   "pal": {
@@ -564,5 +574,8 @@
     "noHighlights": "這個概念還沒有重點。",
     "noMatch": "沒有符合的項目。",
     "updating": "正在更新星圖…"
+  },
+  "timeline": {
+    "named": " 「{{name}}」"
   }
 }

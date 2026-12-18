@@ -57,8 +57,8 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   },
   self: { mount: () => undefined },
   you: [],
+  timeline: { resolve: () => [] },
   together: null,
-  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
 })
 
 const region = (concepts: { id: string; label: string; n: number }[]): ReplicaAdapter['domains'] =>
