@@ -28,8 +28,6 @@ from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-from sai.runtime.proposal import ProposalStore
-from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
 
@@ -42,8 +40,6 @@ def _dirs(tmp_path: Path) -> dict:
         "integrity": tmp_path / "integrity",
         "memory": tmp_path / "memory",
         "outcomes": tmp_path / "outcomes",
-        "reviews": tmp_path / "reviews",
-        "proposals": tmp_path / "proposals",
         "conversations": tmp_path / "conversations",
         # TEST-ISOLATION-001: the Knowledge default is the real workspace directory.
         "knowledge": tmp_path / "knowledge-workspace",
@@ -69,8 +65,6 @@ def _build_core(
             "events": pub,
             "memory": MemoryStore(persist=True, persist_dir=dirs["memory"]),
             "outcomes": OutcomeStore(persist=True, persist_dir=dirs["outcomes"]),
-            "reviews": SelfReviewStore(persist=True, persist_dir=dirs["reviews"]),
-            "proposals": ProposalStore(persist=True, persist_dir=dirs["proposals"]),
             "conversations": ConversationStore(persist=True, persist_dir=dirs["conversations"]),
         }
     if "knowledge" not in shared:
@@ -88,10 +82,6 @@ def _build_core(
         persist_memory=True,
         outcomes=shared["outcomes"],
         persist_outcomes=True,
-        reviews=shared["reviews"],
-        persist_reviews=True,
-        proposals=shared["proposals"],
-        persist_proposals=True,
         conversations=shared["conversations"],
         persist_conversations=True,
         knowledge=shared["knowledge"],

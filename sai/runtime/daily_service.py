@@ -175,24 +175,6 @@ class DailyService:
                 out.append(item.to_safe_dict())
         return out
 
-    def activity_year(self, days: int, offset_minutes: int) -> list[dict[str, Any]]:
-        """offset_minutes is local time minus UTC (Taipei = 480)."""
-        from datetime import datetime as _dt
-        from datetime import timedelta as _td
-        from datetime import timezone as _tz
-
-        today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
-        return daily_mod.activity(
-            today=today,
-            days=days,
-            offset_minutes=offset_minutes,
-            plans=self.core.daily.list_plans(self.core.workspace_id),
-            reviews=self.core.daily.list_reviews(self.core.workspace_id),
-            capture_times=[
-                e.created_at for e in self.core.excerpts.list(workspace_id=self.core.workspace_id, limit=100_000)
-            ],
-        )
-
     def together(self, offset_minutes: int) -> dict[str, Any]:
         """`since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
         from datetime import datetime as _dt

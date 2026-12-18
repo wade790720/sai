@@ -36,17 +36,13 @@ from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.post_turn import PostTurn
-from sai.runtime.proposal import ProposalStore
 from sai.runtime.read_now import ReadNowService
 from sai.runtime.research_service import ResearchService, research_summary
-from sai.runtime.review import SelfReviewStore
 from sai.runtime.run_ledger import RunLedger
 from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
 from sai.runtime.self_document import SelfNarrativeStore
 from sai.runtime.self_portrait import PortraitService, PortraitStore
 from sai.runtime.session import ConversationSession
-from sai.runtime.skill_service import SkillService
-from sai.runtime.skills import SkillStore
 from sai.runtime.stream import RuntimeEventPublisher
 from sai.runtime.thread_service import ThreadService
 from sai.runtime.turn_finalize import CLOUD_PROVIDERS, TurnFinalize
@@ -121,7 +117,6 @@ class SaiCore:
     excerpts: ExcerptStore
     capture: CaptureStore
     daily: DailyStore
-    skills: SkillStore
     narratives: SelfNarrativeStore
     source_aliases: SourceAliasStore
     assembler: ContextAssembler
@@ -139,8 +134,6 @@ class SaiCore:
     _on_state_change: Optional[StateCallback]
     events: RuntimeEventPublisher
     outcomes: OutcomeStore
-    reviews: SelfReviewStore
-    proposals: ProposalStore
     conversations: ConversationStore
     library: Library
     library_reorg: LibraryReorg
@@ -164,7 +157,6 @@ class SaiCore:
     _run_ledger: RunLedger
     _daily_service: DailyService
     _excerpt_service: ExcerptService
-    _skill_service: SkillService
 
     def __init__(
         self,
@@ -182,10 +174,6 @@ class SaiCore:
         persist_memory: bool = False,
         outcomes: Optional[OutcomeStore] = None,
         persist_outcomes: bool = False,
-        reviews: Optional[SelfReviewStore] = None,
-        persist_reviews: bool = False,
-        proposals: Optional[ProposalStore] = None,
-        persist_proposals: bool = False,
         conversations: Optional[ConversationStore] = None,
         persist_conversations: bool = False,
         personal_context: Optional[PersonalContextStore] = None,
@@ -219,8 +207,6 @@ class SaiCore:
         persist_capture: bool = False,
         daily: Optional[DailyStore] = None,
         persist_daily: bool = False,
-        skills: Optional[SkillStore] = None,
-        persist_skills: bool = False,
         narratives: Optional[SelfNarrativeStore] = None,
         persist_narratives: bool = False,
         about_you: Optional[AboutYouRepository] = None,
@@ -240,7 +226,6 @@ class SaiCore:
         self._run_ledger = RunLedger(self)
         self._daily_service = DailyService(self)
         self._excerpt_service = ExcerptService(self)
-        self._skill_service = SkillService(self)
         wire(self, **options)
         # FOUNDATION-CORR-001 §19: tells a reviewer which process answered when several run.
         self._pid = os.getpid()
@@ -538,9 +523,6 @@ class SaiCore:
     def save_daily_review(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
         return self._daily_service.save_daily_review(day, data)
 
-    def activity_year(self, days: int, offset_minutes: int) -> list[dict[str, Any]]:
-        return self._daily_service.activity_year(days, offset_minutes)
-
     def together(self, offset_minutes: int) -> dict[str, Any]:
         return self._daily_service.together(offset_minutes)
 
@@ -556,18 +538,3 @@ class SaiCore:
 
     def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
         return self._daily_service.answer_daily_recall(day, data)
-
-    def skill_draft(self, pattern_id: Any) -> dict[str, Any]:
-        return self._skill_service.skill_draft(pattern_id)
-
-    def skill_import(self, data: dict[str, Any]) -> Any:
-        return self._skill_service.skill_import(data)
-
-    def skill_create(self, data: dict[str, Any]) -> Any:
-        return self._skill_service.skill_create(data)
-
-    def skill_trial(self, skill_id: str) -> list[dict[str, Any]]:
-        return self._skill_service.skill_trial(skill_id)
-
-    def get_review(self, review_id: str) -> Optional[dict[str, Any]]:
-        return self._run_ledger.get_review(review_id)

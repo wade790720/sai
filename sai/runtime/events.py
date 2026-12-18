@@ -72,7 +72,6 @@ class RuntimeEventType(str, Enum):
     HIGHLIGHT_SAVED = "highlight.saved"
     DAILY_PLAN_CONFIRMED = "daily.plan.confirmed"
     DAILY_REVIEW_SAVED = "daily.review.saved"
-    SKILL_USED = "skill.used"
     # SAI-474: a background job the person started ended (done or failed). Kind, result and where to look only.
     JOB_FINISHED = "job.finished"
 

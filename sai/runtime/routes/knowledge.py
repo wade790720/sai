@@ -59,17 +59,6 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         h._json(200, {"ok": True, "districts": district.districts(core, offset)})
         return
 
-    if path == "/v1/world/history":
-        if not h._ui_request_allowed():
-            h._json(403, {"ok": False, "error": "forbidden_origin"})
-            return
-        from sai.runtime.versions import ensure_today_snapshot, history
-
-        ensure_today_snapshot(core)
-        since = (parse_qs(urlparse(h.path).query).get("since") or [""])[0]
-        h._json(200, {"ok": True, "snapshots": history(core, since)}, gzip_ok=True)
-        return
-
     if path.startswith("/v1/versions/"):
         from urllib.parse import unquote
 

@@ -1,9 +1,5 @@
 {
   "task": "SAI-V4-PRODUCTION-M6b (ADR-068, decisions N1, N2, N3', N4, N5)",
-  "status": "IMPLEMENTED + ENGINEERING VERIFIED; ACCEPTANCE; merged to main (PR #12, 40600f4); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_skills_m6b；技能頁在沙盒可匯入與開啟；Owner 已在真資料看過技能頁。",
-  "skills": "Claude-compatible SKILL.md packages (sai/runtime/skills.py, data/skills gitignored): import zip (strict zip/frontmatter safety), grown drafts from a confirmed Pattern, PENDING_REVIEW -> install -> enable/disable/delete, export in the Claude layout, deterministic trial on past Cases; progressive loading (descriptions always, ≤2 bodies on a deterministic match) with a guidance header; skills_used under answers; scripts stored inert, never run",
-  "growth_loop": "Useful/Not useful via run Outcomes; review -> Case only by the person's action (independence by date). The memory list, Self Review and north-star counts were deleted with SAI-459",
-  "ui": "Skills page (import, preview, install, toggle, export, delete; grown-skill editor), Growth wiring (confirm/reject patterns, self review, north-star tiles), Profile 'Make this a case', orbit Skills part with real counts",
-  "tests": "test_skills_m6b 37 + test_growth_loop_m6b; vitest 78; Playwright 15/15 against the live isolated runtime",
-  "review": "security review: 1 P1 (YAML alias bomb) + 3 P2 (crafted frontmatter 500s, unwritable paths/orphan folders, read-before-validate) fixed with regression tests"
+  "status": "REMOVED 2026-12-18 (SAI-651): the Skills page went with SAI-291, and SAI-651 deleted the backend: sai/runtime/skills.py, skill_service.py, routes/skills.py, every /v1/skills route, the skill block in the chat prompt and skills_used under answers. Stored data/skills rows stay on disk and nothing reads them.",
+  "growth_loop": "Useful/Not useful via run Outcomes; review -> Case only by the person's action (independence by date). The memory list, Self Review and north-star counts were deleted with SAI-459"
 }

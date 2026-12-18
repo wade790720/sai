@@ -14,7 +14,6 @@ from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime import excerpts as excerpts_mod
-from sai.runtime import skills as skills_mod
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.query_rewrite import precondition_holds
@@ -277,8 +276,6 @@ class AssembledContext:
     candidates_used: list[dict] = field(default_factory=list)
     #: ADR-064: the highlights recall put into this prompt, cited or not.
     excerpts_used: list[dict] = field(default_factory=list)
-    #: ADR-068: skills whose body was loaded into this prompt, as [{skill_id, name}].
-    skills_used: list[dict] = field(default_factory=list)
     #: ADR-119: {version_id, headings} of the person's own note when this prompt read it, else None.
     about_you_used: Optional[dict] = None
     #: ADR-120: {version_id, chars} of the 「Sai 認識的你」 digest this prompt carried, else None.
@@ -326,7 +323,6 @@ class ContextAssembler:
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         growth: Optional[Any] = None,
         excerpts: Optional[Any] = None,
-        skills: Optional[Any] = None,
         query_rewriter: Optional[Any] = None,
         answer_then_relate: bool = False,
         about_you: Optional[Any] = None,
@@ -344,7 +340,6 @@ class ContextAssembler:
         self.workspace_id = workspace_id
         self.growth = growth
         self.excerpts = excerpts
-        self.skills = skills
         self.query_rewriter = query_rewriter
         self.portrait = portrait
         self.about_you = about_you
@@ -646,15 +641,6 @@ class ContextAssembler:
                 blocks.append(hl_block)
                 citation_catalog += hl_entries
 
-        # ADR-068: ENABLED skills' names always, at most 2 bodies on a match.
-        # Prompt only: never knowledge_basis, never growth material, never run.
-        loaded_skills: list = []
-        if self.skills is not None:
-            listed, loaded_skills = skills_mod.select_for_prompt(self.skills.enabled(self.workspace_id), request.input)
-            skill_block = skills_mod.format_prompt_block(listed, loaded_skills)
-            if skill_block:
-                blocks.append(skill_block)
-
         recalled = bool(note_block or kn_block or learned_block or candidate_block or hl_items
                         or any(i.category != "LANGUAGE" for i in pc_items))
         # ADR-120: the digest counts as recalled data for the relevance line, but it is in every
@@ -730,7 +716,6 @@ class ContextAssembler:
             candidates_used=[i.to_ref() for i in candidate_items],
             excerpts_used=[{"excerpt_id": e.id, **excerpts_mod.source_fields(e), "quote_origin": e.quote_origin}
                            for e in hl_items],
-            skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
             about_you_used=about_you_used,
             portrait_used=portrait_used,
             read_sources=[s.summary() for s in read_sources],

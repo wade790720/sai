@@ -65,11 +65,7 @@ PERSONAL 問題的提示有一個 Learned Experience 區塊，最多帶 3 筆 CA
 
 ## 已刪的 Self Review 與提案
 
-Sai 曾經會檢視自己最近的結果，再提出調整提案。SAI-459（2026-12-11）刪掉了這條路，現在沒有畫面或路由會產生新的檢視或提案。舊資料還在：
-
-- `data/reviews/` 和 `data/proposals/` 照樣讀進來，數量出現在 `/v1/status`。
-- `GET /v1/reviews/{id}` 還能讀一筆舊的檢視紀錄。
-- `generate_self_review()`（`sai/runtime/self_review.py`）只剩 `scripts/data_compat_fixtures.py` 用它產生測試資料。
+Sai 曾經會檢視自己最近的結果，再提出調整提案。SAI-459（2026-12-11）刪掉了這條路，現在沒有畫面或路由會產生新的檢視或提案。SAI-651（2026-12-18）再刪掉讀舊資料的 store、`GET /v1/reviews/{id}` 和 `/v1/status` 裡的數量。`data/reviews/` 和 `data/proposals/` 的舊檔案還在磁碟上，但沒有程式讀它們。
 
 ## Legacy
 

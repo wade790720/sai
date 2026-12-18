@@ -18,9 +18,9 @@ Sai v0.1, LIVING UNIVERSE v0.1. Mode: REAL-USAGE / CONTROLLED EXPANSION. LIVING-
 
 ## Systems
 
-105 systems: 88 verified, 10 not-implemented, 6 partial, 1 planned.
+105 systems: 87 verified, 11 not-implemented, 6 partial, 1 planned.
 
-Not verified: daily-letter (partial), procedure-candidate (not-implemented), self-review (not-implemented), sai-core-persistent-conversation-memory (not-implemented), guardian-engine (partial), sai-kernel (planned), sai-workspace (not-implemented), knowledge-pack (not-implemented), sai-template (not-implemented), knowledge-universe (partial), knowledge-ingestion (partial), cognitive-home-seam (not-implemented), notion-connector (not-implemented), notebooklm-bridge (not-implemented), source-collection (not-implemented), living-004-epic (partial), mcp-server (partial).
+Not verified: daily-letter (partial), procedure-candidate (not-implemented), self-review (not-implemented), adjustment-proposal (not-implemented), sai-core-persistent-conversation-memory (not-implemented), guardian-engine (partial), sai-kernel (planned), sai-workspace (not-implemented), knowledge-pack (not-implemented), sai-template (not-implemented), knowledge-universe (partial), knowledge-ingestion (partial), cognitive-home-seam (not-implemented), notion-connector (not-implemented), notebooklm-bridge (not-implemented), source-collection (not-implemented), living-004-epic (partial), mcp-server (partial).
 
 ## Where the rest is
 

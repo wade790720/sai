@@ -36,7 +36,6 @@ from sai.runtime.routes import (
     personal_context,
     research,
     settings,
-    skills,
     system,
 )
 from sai.runtime.routes._handler import Body, Handler, Qs, RouteFn
@@ -101,8 +100,6 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_events=True,
         persist_memory=True,
         persist_outcomes=True,
-        persist_reviews=True,
-        persist_proposals=True,
         persist_conversations=True,
         persist_personal_context=True,
         persist_knowledge=True,
@@ -117,7 +114,6 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_excerpts=True,
         persist_capture=True,
         persist_daily=True,
-        persist_skills=True,
         persist_narratives=True,
         persist_about_you=True,
         persist_portrait=True,
@@ -245,7 +241,6 @@ class SaiRuntimeHandler(RuntimeTransport):
 
 
 _ROUTES: dict[str, RouteFn] = {
-    "activity": daily.handle,
     "changes": daily.handle,
     "daily": daily.handle,
     "letter": daily.handle,
@@ -278,7 +273,6 @@ _ROUTES: dict[str, RouteFn] = {
     "highlights": excerpts.handle,
     "library": library.handle,
     "research": research.handle,
-    "skills": skills.handle,
 }
 
 
@@ -406,7 +400,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "POST /v1/growth/candidates  "
         "POST /v1/knowledge/{run_id}/activate  "
         "GET|POST /v1/runs/{run_id}/outcome  GET /v1/changes  "
-        "GET /v1/reviews/{id}  GET|POST /v1/reviews/weekly  "
+        "GET|POST /v1/reviews/weekly  "
         "GET /v1/conversations  GET|PATCH /v1/conversations/{id}  "
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
         "DELETE /v1/conversations/{id}  "
@@ -415,10 +409,8 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET|POST|DELETE /v1/data/erase  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  "
         "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
-        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  GET /v1/activity/year  "
-        "POST /v1/daily/{date}/review/case  GET|POST /v1/daily/{date}/recall  "
-        "GET /v1/skills[/{id}[/export|/trial]]  POST /v1/skills[/import|/draft|/{id}/install]  "
-        "PATCH|DELETE /v1/skills/{id}"
+        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  "
+        "POST /v1/daily/{date}/review/case  GET|POST /v1/daily/{date}/recall"
     )
     try:
         httpd.serve_forever()

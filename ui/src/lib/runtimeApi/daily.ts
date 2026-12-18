@@ -1,7 +1,6 @@
 import { fetchJson } from './http'
 import type { SelfItemView } from './knowledge'
 
-export type ActivityDay = { date: string; captures: number; plan_confirmed: boolean; reviewed: boolean; rest: boolean }
 /** A Personal Context item as /v1/context returns it, with the metadata an inference carries. */
 export type ContextItem = SelfItemView & { metadata?: Record<string, unknown> }
 
@@ -43,13 +42,6 @@ export async function runtimeLetter(retry = false): Promise<DailyLetter> {
   const offset = -new Date().getTimezoneOffset()
   const data = await fetchJson<{ ok: boolean; letter: DailyLetter }>(`/v1/letter/today?tz_offset_minutes=${offset}${retry ? '&retry=1' : ''}`)
   return data.letter
-}
-
-/** Oldest first, ending today in the person's local time. */
-export async function runtimeActivityYear(days = 371): Promise<ActivityDay[]> {
-  const offset = -new Date().getTimezoneOffset()
-  const data = await fetchJson<{ ok: boolean; days: ActivityDay[] }>(`/v1/activity/year?days=${days}&tz_offset_minutes=${offset}`)
-  return data.days || []
 }
 
 export interface WeeklyEvidence {

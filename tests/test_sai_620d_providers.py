@@ -60,10 +60,15 @@ REFUSAL_WORDINGS = [
 ]
 
 
-@pytest.mark.parametrize("status", [0, 402, 500])
 @pytest.mark.parametrize("message, code", REFUSAL_WORDINGS)
-def test_quota_and_billing_wordings_hold_at_any_status(message: str, code: E, status: int) -> None:
-    assert classify(status, "", message) == code
+def test_quota_and_billing_wordings_are_recognised(message: str, code: E) -> None:
+    assert classify(0, "", message) == code
+
+
+# The wording is read before the status, so one wording is enough to show the status never wins.
+@pytest.mark.parametrize("status", [402, 500])
+def test_a_quota_wording_holds_at_any_status(status: int) -> None:
+    assert classify(status, "", "quota exceeded") == E.QUOTA_EXHAUSTED
 
 
 @pytest.mark.parametrize("status", [0, 500])

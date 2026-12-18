@@ -50,10 +50,6 @@ daily_sync:
     Only RUN outcomes enter run-based learning (CASE / PATTERN from a trusted
     run history); DAILY_REVIEW outcomes never do, so source_run_ids
     independence is unchanged. Turning reviews into Cases is M6 work.
-  activity: >
-    GET /v1/activity/year?days=&tz_offset_minutes= -> per local date
-    {captures (highlights created), plan_confirmed, reviewed, rest}. Derived
-    from stored timestamps; no separate check-in store.
   streak: "computed by the client: weekdays only; weekends and REST days never break it; today not yet done does not break it; a break is never punished"
   inferences: >
     After a review, Sai may write at most two deterministic observations with
@@ -68,7 +64,7 @@ daily_sync:
     GET /v1/daily/{date}; POST /v1/daily/{date}/draft; PUT /v1/daily/{date}
     {items, status, expected_revision}; PATCH /v1/daily/{date}/items/{item_id}
     {done, expected_revision}; POST /v1/daily/{date}/review; GET
-    /v1/daily/reviews?limit=; GET /v1/activity/year. Writes use the
+    /v1/daily/reviews?limit=. Writes use the
     allowed-origin guard; dates must be valid YYYY-MM-DD; a stale revision answers 409.
   evening_prompt: "the client offers the review once after a configurable local time (default 22:30) when today has no review; no push notification"
   recall: "DAILY-RECALL-001 (2026-10-25): GET /v1/daily/{date}/recall?tz_offset_minutes= -> {ok, recall: {recall_id, quote, note, created_at, source {kind, label}} | null}; POST /v1/daily/{date}/recall {answer USED | NOT_USED | NOT_NEEDED, recall_id?, tz_offset_minutes?}. tz_offset_minutes is -840..840 (400 invalid_tz_offset; absent = 0); dates compare as local dates. Pick rule: same Workspace, ACTIVE, last recalled (or created) at least 14 days ago; today's plan source or a word link (at least 2 shared scoring tokens with today's plan items or a project updated in 30 days) first, then unfiled, then the oldest. At most one question per (workspace, date) in data/daily/recalls.jsonl, append-only, first answer wins. The answer goes into that day's Review.metadata.recall. NOT_NEEDED deletes the highlight (tombstone). No model call. Errors: invalid_answer 400, no_recall 404, recall_already_answered 409, recall_changed 409, invalid_date 400."

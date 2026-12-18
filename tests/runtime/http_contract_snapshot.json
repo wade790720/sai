@@ -359,7 +359,6 @@
        "related": [],
        "related_ids": []
       },
-      "skills_used": [],
       "truncated": "bool",
       "usage": "null"
      },
@@ -431,7 +430,6 @@
       "selected_capability": "str",
       "selected_model": "str",
       "selected_provider": "str",
-      "skills_used": [],
       "started_at": "str",
       "state_trace": [
        "str"
@@ -585,7 +583,6 @@
         "related": [],
         "related_ids": []
        },
-       "skills_used": [],
        "status": "str",
        "truncated": "bool"
       },
@@ -651,15 +648,6 @@
   },
   {
    "body": {
-    "adjustment_proposals": {
-     "applied": "number",
-     "approved": "number",
-     "degraded": "bool",
-     "persistent": "bool",
-     "proposed": "number",
-     "rejected": "number",
-     "total": "number"
-    },
     "capture": {
      "degraded": "bool",
      "paired": "bool",
@@ -752,7 +740,6 @@
      "selected_capability": "str",
      "selected_model": "str",
      "selected_provider": "str",
-     "skills_used": [],
      "started_at": "str",
      "state_trace": [
       "str"
@@ -854,16 +841,6 @@
      "workspace_id": "str"
     },
     "sai_core": "str",
-    "self_reviews": {
-     "degraded": "bool",
-     "persistent": "bool",
-     "total": "number"
-    },
-    "skills": {
-     "degraded": "bool",
-     "persistent": "bool",
-     "skills": "number"
-    },
     "state": "str",
     "workspace_knowledge": {
      "bundles": "number",
@@ -1321,7 +1298,6 @@
          "related": [],
          "related_ids": []
         },
-        "skills_used": [],
         "status": "str",
         "truncated": "bool"
        },
@@ -1379,7 +1355,6 @@
          "related": [],
          "related_ids": []
         },
-        "skills_used": [],
         "status": "str",
         "truncated": "bool"
        },
@@ -1923,29 +1898,6 @@
   },
   {
    "body": {
-    "ok": "bool",
-    "review": {
-     "confidence": "number",
-     "created_at": "str",
-     "evidence": {
-      "untrustworthy_run_ids": []
-     },
-     "id": "str",
-     "impact": "str",
-     "metadata": {},
-     "observation": "str",
-     "outcome_ids": [],
-     "review_status": "str",
-     "review_type": "null",
-     "source_run_ids": [],
-     "workspace_id": "str"
-    }
-   },
-   "request": "GET /v1/reviews/{review}",
-   "status": 200
-  },
-  {
-   "body": {
     "events": [
      {
       "entity_ref": "null",
@@ -2021,7 +1973,6 @@
       "selected_capability": "null",
       "selected_model": "null",
       "selected_provider": "null",
-      "skills_used": [],
       "started_at": "str",
       "state_trace": [
        "str"
@@ -3413,30 +3364,6 @@
   {
    "body": {
     "ok": "bool",
-    "snapshots": [
-     {
-      "at": "str",
-      "date": "str",
-      "domains": [
-       {
-        "concept_count": "number",
-        "id": "str",
-        "source_count": "number"
-       }
-      ],
-      "id": "str",
-      "links": [],
-      "tenant_id": "str",
-      "version": "number"
-     }
-    ]
-   },
-   "request": "GET /v1/world/history",
-   "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
     "subject_id": "str",
     "versions": []
    },
@@ -3828,22 +3755,6 @@
   },
   {
    "body": {
-    "days": [
-     {
-      "captures": "number",
-      "date": "str",
-      "plan_confirmed": "bool",
-      "rest": "bool",
-      "reviewed": "bool"
-     }
-    ],
-    "ok": "bool"
-   },
-   "request": "GET /v1/activity/year",
-   "status": 200
-  },
-  {
-   "body": {
     "count": "number",
     "items": [
      {
@@ -3938,170 +3849,6 @@
    },
    "request": "PATCH /v1/highlights/{highlight}",
    "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "skill": {
-     "created_at": "str",
-     "description": "str",
-     "file_count": "number",
-     "files": [
-      {
-       "path": "str",
-       "script": "bool",
-       "size": "number"
-      }
-     ],
-     "frontmatter": {
-      "description": "str",
-      "name": "str"
-     },
-     "has_scripts": "bool",
-     "id": "str",
-     "name": "str",
-     "revision": "number",
-     "scripts_note": "null",
-     "skill_md": "str",
-     "source": {
-      "kind": "str"
-     },
-     "status": "str",
-     "updated_at": "str"
-    }
-   },
-   "request": "POST /v1/skills/import",
-   "status": 201
-  },
-  {
-   "body": {
-    "count": "number",
-    "ok": "bool",
-    "skills": [
-     {
-      "created_at": "str",
-      "description": "str",
-      "file_count": "number",
-      "has_scripts": "bool",
-      "id": "str",
-      "name": "str",
-      "revision": "number",
-      "source": {
-       "kind": "str"
-      },
-      "status": "str",
-      "updated_at": "str"
-     }
-    ]
-   },
-   "request": "GET /v1/skills",
-   "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "skill": {
-     "created_at": "str",
-     "description": "str",
-     "file_count": "number",
-     "files": [
-      {
-       "path": "str",
-       "script": "bool",
-       "size": "number"
-      }
-     ],
-     "frontmatter": {
-      "description": "str",
-      "name": "str"
-     },
-     "has_scripts": "bool",
-     "id": "str",
-     "name": "str",
-     "revision": "number",
-     "scripts_note": "null",
-     "skill_md": "str",
-     "source": {
-      "kind": "str"
-     },
-     "status": "str",
-     "updated_at": "str"
-    }
-   },
-   "request": "GET /v1/skills/{skill}",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=skill_not_found",
-    "ok": "bool"
-   },
-   "request": "GET /v1/skills/s-missing",
-   "status": 404
-  },
-  {
-   "body": {
-    "error": "=skill_not_found",
-    "ok": "bool"
-   },
-   "request": "GET /v1/skills/s-missing/export",
-   "status": 404
-  },
-  {
-   "body": {
-    "error": "=skill_not_found",
-    "ok": "bool"
-   },
-   "request": "GET /v1/skills/s-missing/trial",
-   "status": 404
-  },
-  {
-   "body": {
-    "error": "=zip_base64_required",
-    "ok": "bool"
-   },
-   "request": "POST /v1/skills/import",
-   "status": 400
-  },
-  {
-   "body": {
-    "error": "=pattern_not_found",
-    "ok": "bool"
-   },
-   "request": "POST /v1/skills/draft",
-   "status": 404
-  },
-  {
-   "body": {
-    "error": "=invalid_source",
-    "ok": "bool"
-   },
-   "request": "POST /v1/skills",
-   "status": 400
-  },
-  {
-   "body": {
-    "error": "=skill_not_found",
-    "ok": "bool"
-   },
-   "request": "POST /v1/skills/s-missing/install",
-   "status": 404
-  },
-  {
-   "body": {
-    "error": "=enabled_must_be_boolean",
-    "ok": "bool"
-   },
-   "request": "PATCH /v1/skills/s-missing",
-   "status": 400
-  },
-  {
-   "body": {
-    "error": "=skill_not_found",
-    "ok": "bool"
-   },
-   "request": "DELETE /v1/skills/s-missing",
-   "status": 404
   },
   {
    "body": {

@@ -1,9 +1,8 @@
-"""SAI-V4-PRODUCTION-M4 (ADR-065): Daily Sync, evening review, year of activity."""
+"""SAI-V4-PRODUCTION-M4 (ADR-065): Daily Sync and evening review."""
 
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -277,35 +276,6 @@ def test_inferences_after_four_reviews_respect_the_person(served):
                 if i.metadata.get("inference_key") == "daily.energy_by_weekday"]
     resp = _call("POST", f"{base}/v1/daily/2026-10-29/review", {"energy": 3, "blocked": "meetings"})[1]
     assert "daily.energy_by_weekday" not in {i["metadata"]["inference_key"] for i in resp["inferences"]}
-
-
-def test_activity_counts_and_tz_shift(served, tmp_path):
-    core, base = served
-    plans = [daily_mod.Plan(id="pln_a", workspace_id=WS, date="2026-10-20", items=[], status="REST"),
-             daily_mod.Plan(id="pln_b", workspace_id=WS, date="2026-10-21", items=[], status="CONFIRMED")]
-    reviews = [daily_mod.Review(id="drv_a", workspace_id=WS, date="2026-10-21", done=[], deferred=[], blocked="",
-                                learned="", energy=3)]
-    times = ["2026-10-21T20:00:00+00:00", "2026-10-21T10:00:00+00:00"]
-    rows = daily_mod.activity(today=date(2026, 10, 22), days=3, offset_minutes=480, plans=plans, reviews=reviews,
-                              capture_times=times)
-    assert rows == [
-        {"date": "2026-10-20", "captures": 0, "plan_confirmed": False, "reviewed": False, "rest": True},
-        {"date": "2026-10-21", "captures": 1, "plan_confirmed": True, "reviewed": True, "rest": False},
-        {"date": "2026-10-22", "captures": 1, "plan_confirmed": False, "reviewed": False, "rest": False},
-    ]
-    utc = daily_mod.activity(today=date(2026, 10, 22), days=3, offset_minutes=0, plans=[], reviews=[],
-                             capture_times=times)
-    assert [r["captures"] for r in utc] == [0, 2, 0]
-
-    _apply_highlight(core)
-    status, body = _call("GET", f"{base}/v1/activity/year")
-    assert status == 200 and len(body["days"]) == 371 and sum(d["captures"] for d in body["days"]) == 1
-    today = (datetime.now(timezone.utc) + timedelta(minutes=-300)).date().isoformat()
-    status, body = _call("GET", f"{base}/v1/activity/year?days=7&tz_offset_minutes=-300")
-    assert status == 200 and body["days"][-1]["date"] == today and len(body["days"]) == 7
-    for q in ("days=0", "days=401", "days=x", "tz_offset_minutes=841", "tz_offset_minutes=-841",
-              "tz_offset_minutes=1.5"):
-        assert _call("GET", f"{base}/v1/activity/year?{q}")[0] == 400, q
 
 
 def test_malformed_jsonl_is_skipped(tmp_path):

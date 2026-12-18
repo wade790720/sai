@@ -189,18 +189,15 @@ CONVERTERS = [
     ("sai.runtime.memory", "_row_to_record", "MemoryRecord", _AnyRow()),
     ("sai.runtime.history", "_row_to_event", "RuntimeEvent", _AnyRow()),
     ("sai.runtime.outcome", "_row_to_record", "OutcomeRecord", _AnyRow()),
-    ("sai.runtime.proposal", "_row_to_record", "AdjustmentProposal", _AnyRow()),
     ("sai.runtime.personal_context", "_row_to_item", "PersonalContextItem", _AnyRow()),
     ("sai.runtime.domain_candidate", "_row_to_candidate", "DomainCandidate", _AnyRow()),
     ("sai.runtime.domain_signal", "_row_to_signal", "DomainSignal", _AnyRow()),
     ("sai.runtime.excerpts", "_row_to_excerpt", "Excerpt", _AnyRow()),
-    ("sai.runtime.review", "_row_to_record", "SelfReviewRecord", _AnyRow()),
     ("sai.runtime.self_document", "_row_to_narrative", "SelfNarrative", _AnyRow(CATEGORIES[0])),
     ("sai.runtime.integrity", "_row_to_record", "RunIntegrityRecord", _AnyRow()),
     ("sai.knowledge.source_alias", "_row_to_alias", "SourceAlias", _ALIAS_ROW),
     ("sai.runtime.cognition_job", "_row_to_job", "CognitionJob", _AnyRow()),
     ("sai.runtime.domain_placement", "_row_to_placement", "DomainPlacement", _AnyRow()),
-    ("sai.runtime.skills", "_row_to_skill", "Skill", _AnyRow()),
 ]
 
 

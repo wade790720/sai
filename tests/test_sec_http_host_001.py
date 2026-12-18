@@ -48,12 +48,27 @@ def test_loopback_hosts_are_served(server, wire, host) -> None:
     assert _dispatches(conns) == ["do_GET /v1/events?limit=1"]
 
 
-@pytest.mark.parametrize("path", ["/v1/world/domains", "/v1/self/document", "/v1/events?limit=1", "/v1/conversations"])
+# The Host check runs before routing, so the path does not change the branch: every host is tried on one path,
+# and one host on every other path.
+_HOSTS = [
+    "attacker.example",
+    "attacker.example:{port}",
+    "ATTACKER.example:{port}",
+    "127.0.0.1.attacker.example:{port}",
+    "127.0.0.1:{other}",
+    "localhost:{other}",
+    "[::1]:{other}",
+    "[::2]:{port}",
+    "0.0.0.0:{port}",
+    "127.0.0.1:0{port}",
+    "",
+]
+_PATHS = ["/v1/self/document", "/v1/events?limit=1", "/v1/conversations"]
+
+
 @pytest.mark.parametrize(
-    "host",
-    ["attacker.example", "attacker.example:{port}", "ATTACKER.example:{port}",
-     "127.0.0.1.attacker.example:{port}", "127.0.0.1:{other}", "localhost:{other}",
-     "[::1]:{other}", "[::2]:{port}", "0.0.0.0:{port}", "127.0.0.1:0{port}", ""],
+    "path, host",
+    [("/v1/world/domains", h) for h in _HOSTS] + [(p, "attacker.example:{port}") for p in _PATHS],
 )
 def test_rebinding_host_is_refused_before_dispatch(server, wire, path, host) -> None:
     _, port = server

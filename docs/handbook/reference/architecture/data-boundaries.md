@@ -16,7 +16,7 @@
 | Runtime History | 執行時的事件 | `events/runtime/` | 不是學到的經驗 |
 | Outcome | 結果如何 | `outcomes/` | 不是提示全文 |
 | MemoryRecord | 留下的經驗 | `memory/records/` | 不是歷史的複本 |
-| Self Review／提案（舊資料） | 舊的檢視結論與調整提案 | `reviews/`、`proposals/` | SAI-459 已刪，只讀舊資料 |
+| Self Review／提案（舊資料） | 舊的檢視結論與調整提案 | `reviews/`、`proposals/` | SAI-459 已刪，SAI-651 刪掉讀取的程式，舊檔案留在磁碟上 |
 
 `data/` 下的檔案只追加，狀態改變寫成新的一行。
 

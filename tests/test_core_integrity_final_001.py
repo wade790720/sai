@@ -34,8 +34,6 @@ from sai.runtime.integrity import RunIntegrityRecord, RunIntegrityStore
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-from sai.runtime.proposal import ProposalStore
-from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
 
@@ -52,8 +50,6 @@ def _cores(root: Path) -> dict[str, SaiCore]:
         events=events, persist_events=True,
         outcomes=OutcomeStore(persist=True, persist_dir=root / "outcomes"), persist_outcomes=True,
         memory=MemoryStore(persist=True, persist_dir=root / "memory"), persist_memory=True,
-        reviews=SelfReviewStore(persist=True, persist_dir=root / "reviews"), persist_reviews=True,
-        proposals=ProposalStore(persist=True, persist_dir=root / "proposals"), persist_proposals=True,
         attachments=AttachmentService(root=root / "attachments"),
     )
     return {ws: SaiCore(prefer_mock=True, development_mode=True, workspace_id=ws, **shared) for ws in (A, B, D)}
@@ -100,8 +96,8 @@ def http(monkeypatch):
     httpd.server_close()
 
 
-def _counts(core: SaiCore) -> tuple[int, int, int]:
-    return core.outcomes.count(), core.memory.count(), len(core.reviews.list_recent(10**6))
+def _counts(core: SaiCore) -> tuple[int, int]:
+    return core.outcomes.count(), core.memory.count()
 
 
 def _raises(fn) -> str:
@@ -214,8 +210,14 @@ def test_status_counts_are_this_workspace_only(world, http):
     assert status["outcomes"]["outcomes"] == 1
     assert status["runtime_history"]["runs_indexed"] == 1
     assert status["memory_store"]["records"] == len(a.memory.list_recent(10**6, workspace_id=A))
-    for key in ("runtime_history", "memory_store", "outcomes", "self_reviews", "adjustment_proposals",
-                "conversations", "personal_context", "workspace_knowledge"):
+    for key in (
+        "runtime_history",
+        "memory_store",
+        "outcomes",
+        "conversations",
+        "personal_context",
+        "workspace_knowledge",
+    ):
         assert not GLOBAL_COUNTERS & set(status[key]), key
     _, body = http(a, "GET", "/v1/status")
     assert body["outcomes"]["outcomes"] == 1

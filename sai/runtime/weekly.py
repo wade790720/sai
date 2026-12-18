@@ -7,7 +7,6 @@ dropped before anything is stored. A week is Monday to Sunday of the person's lo
 (`offset_minutes` = local minus UTC, as in daily.py).
 
 Summaries live in data/reviews/weekly.jsonl, append-only, newest row per (tenant, week) wins.
-It is not the self-review record (sai/runtime/review.py, /v1/reviews/{id}).
 """
 
 from __future__ import annotations

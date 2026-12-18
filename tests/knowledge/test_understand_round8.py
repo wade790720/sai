@@ -14,8 +14,7 @@ import pytest
 
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
-from tests.knowledge.test_long_document_understanding import _long_source
-from tests.knowledge.test_understand_round5 import PARAPHRASES, _fresh, _mapper
+from tests.knowledge.test_understand_round5 import PARAPHRASES, _fresh
 from tests.timing import LINEAR_8X, growth
 
 
@@ -101,14 +100,6 @@ def test_a_different_number_text_is_never_supported(claim, quote):
 def test_the_same_number_text_is_supported_and_counted():
     assert numbers.missing("Feed 12 hours, then 12 hours.", "Feed 12 hours, rest, then 12 hours.") == []
     assert numbers.missing("Feed 12 hours, then 12 hours.", "Feed 12 hours.") == ["12hours"]
-
-
-def test_only_the_quote_counts():
-    segment = "步驟：\n1. 磨豆\n2. 浸泡 18 小時\n12. 裝瓶"
-    by_id = {"s1": {"id": "s1", "text": segment, "page": None, "heading": None}}
-    assert not understand._cite("浸泡 12 小時", "s1", "2. 浸泡 18 小時", by_id)["ok"]
-    assert understand._cite("浸泡 18 小時", "s1", "2. 浸泡 18 小時", by_id)["ok"]
-
 
 
 NO_MERGE = [("The brew ratio is 1:8.", "The brew ratio is 8:1."), ("Started 2024-10-09.", "Started 2024-09-10."),
@@ -212,18 +203,6 @@ def test_odd_text_never_raises(text):
 def test_long_text_stays_linear(text):
     ratio, small, large = growth(_fresh(numbers.tokens), text[:len(text) // 8], text)
     assert ratio < LINEAR_8X, f"{small:.3f}s -> {large:.3f}s (x{ratio:.1f})"
-
-
-def test_a_long_numeral_definition_never_raises(tmp_path):
-    library, _s, sid = _long_source(tmp_path)
-
-    def fn(p, lines):
-        s, t = lines[0]
-        return {"concepts": [{"name": "x", "definition": "一" * 5000 + "小時", "segment_id": s, "quote": t}],
-                "claims": []}
-
-    assert isinstance(understand.extract(library, _mapper(fn), sid), dict)
-
 
 
 QUOTE_PROBES = [

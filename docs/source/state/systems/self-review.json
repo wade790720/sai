@@ -1,5 +1,5 @@
 {
   "status": "not-implemented",
   "maturity": "NOT_IMPLEMENTED",
-  "note": "SAI-459 (2026-12-11) deleted Self Review; the store only reads old data. Retired from ROADMAP by SAI-603."
+  "note": "SAI-459 (2026-12-11) deleted Self Review; the store only reads old data. Retired from ROADMAP by SAI-603. SAI-651 (2026-12-18) deleted the store, its wiring, GET /v1/reviews/{id} and its row in /v1/status; old rows stay on disk and nothing reads them."
 }

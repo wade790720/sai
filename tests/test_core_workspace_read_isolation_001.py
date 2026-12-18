@@ -34,9 +34,7 @@ from sai.runtime.events import RuntimeEventType
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
-from sai.runtime.proposal import AdjustmentProposal, ProposalStore
 from sai.runtime.research import ResearchStore
-from sai.runtime.review import SelfReviewRecord, SelfReviewStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher
 
@@ -59,8 +57,6 @@ def world() -> dict[str, Any]:
     shared = dict(
         events=RuntimeEventPublisher(bus=EventBus(), persist=False),
         outcomes=OutcomeStore(persist=False),
-        reviews=SelfReviewStore(persist=False),
-        proposals=ProposalStore(persist=False),
         conversations=ConversationStore(persist=False),
         personal_context=PersonalContextStore(persist=False),
         memory=MemoryStore(persist=False),
@@ -80,10 +76,6 @@ def world() -> dict[str, Any]:
     out_b = [cores[B].record_outcome(r, outcome_type="SUCCESS", feedback="B-secret")["outcome"] for r in b_runs]
     legacy_out = shared["outcomes"].append(OutcomeRecord(run_id=LEGACY_RUN, feedback="legacy-feedback"))
 
-    review = {ws: shared["reviews"].append(SelfReviewRecord(workspace_id=ws, observation=f"{ws}-review"))
-              for ws in (A, B, D)}
-    proposal = {ws: shared["proposals"].append(AdjustmentProposal(workspace_id=ws, observation=f"{ws}-proposal"))
-                for ws in (A, B, D)}
     memory = {ws: shared["memory"].append(MemoryRecord(kind=MemoryRecordKind.PATTERN.value, workspace_id=ws,
                                                        title=f"{ws}-mem", content="x", status="CANDIDATE"))
               for ws in (A, B)}
@@ -100,9 +92,22 @@ def world() -> dict[str, Any]:
                                                    "state": "COMPLETED", "request": f"{ws}-question"})
                 for ws in (A, B)}
     thread_b = cores[B].conversations.create_thread(workspace_id=B, title="B thread").to_safe_dict()
-    return dict(cores=cores, shared=shared, a_run=a_run, b_runs=b_runs, out_a=out_a, out_b=out_b,
-                legacy_out=legacy_out, review=review, proposal=proposal, memory=memory, context=context,
-                domain=domain, placement=placement, job=job, research=research, thread_b=thread_b)
+    return dict(
+        cores=cores,
+        shared=shared,
+        a_run=a_run,
+        b_runs=b_runs,
+        out_a=out_a,
+        out_b=out_b,
+        legacy_out=legacy_out,
+        memory=memory,
+        context=context,
+        domain=domain,
+        placement=placement,
+        job=job,
+        research=research,
+        thread_b=thread_b,
+    )
 
 
 @pytest.fixture()
@@ -181,14 +186,6 @@ def test_foreign_run_writes_answer_404_without_owner_names(world, http):
 
 
 
-def test_reviews_and_proposals_by_id(world, http):
-    a = world["cores"][A]
-    for ws in (B, D):
-        assert a.get_review(world["review"][ws].id) is None
-        assert http(a, "GET", f"/v1/reviews/{world['review'][ws].id}") == http(a, "GET", "/v1/reviews/rev_nope")
-    assert a.get_review(world["review"][A].id)["observation"] == f"{A}-review"
-
-
 def test_personal_context_and_world_lists_are_scoped(world, http):
     a = world["cores"][A]
     _, body = http(a, "GET", "/v1/world/domains?all=1")
@@ -244,7 +241,6 @@ def test_legacy_unstamped_rows_belong_to_local_default_only(world, http):
     assert body["summary"]["event_count"] == 0
     _, body = http(d, "GET", f"/v1/runs/{LEGACY_RUN}/summary")
     assert body["summary"]["event_count"] == 2
-    assert d.get_review(world["review"][D].id) is not None
 
 
 def test_single_workspace_default_behaviour_unchanged(http):
@@ -259,27 +255,3 @@ def test_single_workspace_default_behaviour_unchanged(http):
     status = core.safe_status()
     assert status["derived_from_events"] is True and status["last_event_type"]
 
-
-def test_self_review_never_pulls_another_workspace_outcome():
-    """Escalation 1 (Lead): an unstamped run passes the write-path owner
-    check, so Self Review must still read only its own Workspace's outcome."""
-    from sai.runtime import self_review
-
-    class _TrustedEvents:
-        def run_history_is_trustworthy(self, run_id: str) -> bool:
-            return True
-
-        def run_summary(self, run_id: str) -> dict:
-            return {}
-
-    outcomes = OutcomeStore(persist=False)
-    legacy = outcomes.append(OutcomeRecord(run_id=LEGACY_RUN, outcome_type="FAILURE", feedback="legacy-secret"))
-    review, _ = self_review.generate_self_review(
-        run_ids=[LEGACY_RUN], workspace_id=A, events=_TrustedEvents(), outcomes=outcomes,
-        reviews=SelfReviewStore(persist=False), proposals=ProposalStore(persist=False))
-    assert legacy.id not in review.outcome_ids
-    assert "legacy-secret" not in json.dumps(review.to_safe_dict(), ensure_ascii=False)
-    own, _ = self_review.generate_self_review(
-        run_ids=[LEGACY_RUN], workspace_id=D, events=_TrustedEvents(), outcomes=outcomes,
-        reviews=SelfReviewStore(persist=False), proposals=ProposalStore(persist=False))
-    assert legacy.id in own.outcome_ids

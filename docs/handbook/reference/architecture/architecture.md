@@ -14,7 +14,7 @@ flowchart TB
   S --> C[SaiCore.chat<br/>runtime/core.py]
   C --> Q{question_type<br/>WORLD 或 PERSONAL}
   Q -->|WORLD| CA0[ContextAssembler<br/>不帶任何個人資料]
-  Q -->|PERSONAL| CA[ContextAssembler · runtime/context.py<br/>Personal Context · 知識檢索 · 候選回想 · 記憶 · 技能]
+  Q -->|PERSONAL| CA[ContextAssembler · runtime/context.py<br/>Personal Context · 知識檢索 · 候選回想 · 記憶]
   CA0 --> R
   CA --> R[ModelRouter · models/routing.py<br/>隱私白名單 → 供應商 → 模型鏈]
   R --> P[(供應商<br/>Anthropic · Qwen · 本機 …)]

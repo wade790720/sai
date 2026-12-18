@@ -8,7 +8,6 @@ from sai.runtime.core import SaiCore
 from sai.runtime.research_service import ResearchService
 
 PUBLIC = {
-    "activity_year",
     "answer_daily_recall",
     "chat",
     "create_excerpt",
@@ -21,7 +20,6 @@ PUBLIC = {
     "excerpt_view",
     "get_events_for_run",
     "get_outcome",
-    "get_review",
     "get_thread",
     "handle",
     "job_events",
@@ -46,10 +44,6 @@ PUBLIC = {
     "search_status",
     "set_daily_item_done",
     "set_standing_consent",
-    "skill_create",
-    "skill_draft",
-    "skill_import",
-    "skill_trial",
     "staging_run_visible",
     "standing_receipt",
     "suggest_excerpt",

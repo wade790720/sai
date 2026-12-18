@@ -39,14 +39,16 @@ def test_the_sample_is_wide():
     assert len(NUMERIC) > 1000 and len(SAMPLE) > 150
 
 
-@pytest.mark.parametrize("ch", SAMPLE, ids=lambda c: f"U+{ord(c):04X}")
-def test_a_numeric_character_never_gives_false_support_or_a_merge(ch):
-    claim, source = f"The value is {ch} units.", "The value is 7 units."
-    label, _cite = _label(source, claim, "The value is 7 units")
-    if _nfkc(ch) != "7":
-        assert label == understand.INSUFFICIENT
-        assert not numbers.values_equal(claim, source)
-    assert not numbers.values_equal(claim, "The value is units.")
+def test_a_numeric_character_never_gives_false_support_or_a_merge():
+    failures = []
+    for ch in SAMPLE:
+        claim, source = f"The value is {ch} units.", "The value is 7 units."
+        label, _cite = _label(source, claim, "The value is 7 units")
+        if _nfkc(ch) != "7" and (label != understand.INSUFFICIENT or numbers.values_equal(claim, source)):
+            failures.append(f"U+{ord(ch):04X} supported or merged")
+        if numbers.values_equal(claim, "The value is units."):
+            failures.append(f"U+{ord(ch):04X} equals a claim without it")
+    assert not failures, failures
 
 
 def test_an_unread_numeric_character_fails_closed():

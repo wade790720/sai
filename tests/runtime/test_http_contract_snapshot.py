@@ -66,22 +66,6 @@ EMPTY_LISTS = {
 
 SOURCE_ID = "source.contract"
 REFINED_ID = "refined.contract"
-SKILL_MD = "---\nname: contract\ndescription: Use when checking the HTTP contract.\n---\n\n# Contract\n"
-
-
-def _skill_zip() -> str:
-    import base64
-    import io
-    import zipfile
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr(zipfile.ZipInfo("contract/SKILL.md", (2026, 1, 1, 0, 0, 0)), SKILL_MD)
-    return base64.b64encode(buf.getvalue()).decode()
-
-
-SKILL_ZIP = _skill_zip()
-
 # Not a request: _contract writes the seeds of _seed here.
 SEED: tuple[str, str, Any] = ("SEED", "", None)
 
@@ -139,7 +123,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/runs/{run}/outcome", None),
     ("GET", "/v1/cognition/jobs", None),
     ("GET", "/v1/cognition/jobs/{cognition_job}", None),
-    ("GET", "/v1/reviews/{review}", None),
     ("POST", "/v1/chat", {}),
     ("POST", "/v1/attachments", {}),
     ("GET", "/v1/attachments/a-missing", None),
@@ -219,7 +202,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/world/links", None),
     ("GET", "/v1/world/unknowns", None),
     ("GET", "/v1/world/districts", None),
-    ("GET", "/v1/world/history", None),
     ("GET", "/v1/versions/v-missing", None),
     ("GET", "/v1/universe", None),
     ("POST", "/v1/world/placements", {}),
@@ -245,23 +227,10 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/letter/answer", {}),
     ("GET", "/v1/changes", None),
     ("GET", "/v1/workspace/together", None),
-    ("GET", "/v1/activity/year", None),
     ("GET", "/v1/highlights", None),
     ("POST", "/v1/highlights/suggest", {}),
     ("POST", "/v1/highlights", {}),
     ("PATCH", "/v1/highlights/{highlight}", {"note": "contract", "expected_revision": 1}),
-    ("POST", "/v1/skills/import", {"zip_base64": SKILL_ZIP}),
-    ("GET", "/v1/skills", None),
-    ("GET", "/v1/skills/{skill}", None),
-    ("GET", "/v1/skills/s-missing", None),
-    ("GET", "/v1/skills/s-missing/export", None),
-    ("GET", "/v1/skills/s-missing/trial", None),
-    ("POST", "/v1/skills/import", {}),
-    ("POST", "/v1/skills/draft", {}),
-    ("POST", "/v1/skills", {}),
-    ("POST", "/v1/skills/s-missing/install", {}),
-    ("PATCH", "/v1/skills/s-missing", {}),
-    ("DELETE", "/v1/skills/s-missing", None),
     # The sandbox refuses egress, so none of these can reach Google.
     ("GET", "/v1/capture/status", None),
     ("GET", "/v1/capture/hello?challenge=abc", None),
@@ -300,7 +269,6 @@ CAPTURE: dict[str, dict[str, tuple[Any, ...]]] = {
     "POST /v1/collections": {"collection": ("collection", "id")},
     "GET /v1/conversations/{thread}/messages": {"message": ("messages", 0, "id")},
     "POST /v1/highlights": {"highlight": ("excerpt", "id")},
-    "POST /v1/skills/import": {"skill": ("skill", "id")},
     "GET /v1/claims?scope=library": {"claim": ("claims", 0, "id")},
 }
 
@@ -365,13 +333,12 @@ def _call(base: str, method: str, path: str, body: Any) -> tuple[dict[str, Any],
 
 
 def _seed(core: Any, folder: Path) -> dict[str, str]:
-    """A region, a Library source with its Knowledge bundle, its refined document, a claim on it and a
-    self-review: no route makes them without a model or an upload. Returns the ids REQUESTS refers to."""
+    """A region, a Library source with its Knowledge bundle, its refined document, a claim on it: no
+    route makes them without a model or an upload. Returns the ids REQUESTS refers to."""
     from sai.knowledge.claims import ClaimStore, EvidenceRef
     from sai.knowledge.models import Source, SourceKind
     from sai.runtime import refine as refine_mod
     from sai.runtime.domain_candidate import DomainObservation, SupportKind
-    from sai.runtime.self_review import generate_self_review
     from tests.test_living_004r1 import build_workspace
 
     original = folder / "contract.txt"
@@ -409,15 +376,7 @@ def _seed(core: Any, folder: Path) -> dict[str, str]:
             support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="form:contract", explicit_user_named=True
         ),
     )
-    review, _ = generate_self_review(
-        run_ids=[],
-        workspace_id=core.workspace_id,
-        events=core.events,
-        outcomes=core.outcomes,
-        reviews=core.reviews,
-        proposals=core.proposals,
-    )
-    return {"region": region.id, "review": review.id}
+    return {"region": region.id}
 
 
 @pytest.fixture()

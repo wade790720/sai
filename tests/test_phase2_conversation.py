@@ -18,8 +18,6 @@ from sai.runtime.integrity import RunIntegrityStore
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-from sai.runtime.proposal import ProposalStore
-from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
 
@@ -30,8 +28,6 @@ def _dirs(tmp_path: Path) -> dict:
         "integrity": tmp_path / "integrity",
         "memory": tmp_path / "memory",
         "outcomes": tmp_path / "outcomes",
-        "reviews": tmp_path / "reviews",
-        "proposals": tmp_path / "proposals",
         "conversations": tmp_path / "conversations",
     }
 
@@ -49,10 +45,6 @@ def _build_core(dirs: dict, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> SaiC
         persist_memory=True,
         outcomes=OutcomeStore(persist=True, persist_dir=dirs["outcomes"]),
         persist_outcomes=True,
-        reviews=SelfReviewStore(persist=True, persist_dir=dirs["reviews"]),
-        persist_reviews=True,
-        proposals=ProposalStore(persist=True, persist_dir=dirs["proposals"]),
-        persist_proposals=True,
         conversations=ConversationStore(persist=True, persist_dir=dirs["conversations"]),
         persist_conversations=True,
         workspace_id=workspace_id,

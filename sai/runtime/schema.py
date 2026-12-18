@@ -102,8 +102,6 @@ class SaiRun:
     memory_used: list[dict[str, Any]] = field(default_factory=list)
     candidates_used: list[dict[str, Any]] = field(default_factory=list)
     excerpts_used: list[dict[str, Any]] = field(default_factory=list)
-    #: ADR-068: skills whose body this turn's prompt loaded, as [{skill_id, name}].
-    skills_used: list[dict[str, Any]] = field(default_factory=list)
     #: ADR-119: {version_id, headings} when this turn's prompt read the person's own note.
     about_you_used: Optional[dict[str, Any]] = None
     portrait_used: Optional[dict[str, Any]] = None

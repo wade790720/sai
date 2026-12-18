@@ -4,7 +4,6 @@ JSON in and out. SaiRuntimeHandler in server.py adds the routes."""
 from __future__ import annotations
 
 import email.errors
-import gzip
 import json
 import logging
 import os
@@ -446,39 +445,21 @@ class RuntimeTransport(BaseHTTPRequestHandler):
     def _mark_body_consumed(self) -> None:
         self._body_fully_consumed = True
 
-    def _accepts_gzip(self) -> bool:
-        for part in self.headers.get("Accept-Encoding", "").lower().split(","):
-            name, _, params = part.partition(";")
-            if name.strip() == "gzip":
-                q = params.strip().removeprefix("q=")
-                try:
-                    return not q or float(q) > 0
-                except ValueError:
-                    return False
-        return False
-
     def _settings_not_saved(self, exc: OSError) -> None:
         # SAI-485: a refused or failed providers.json write answers with a reason, never a dropped connection.
         reason = "unreadable_file_not_kept" if isinstance(exc, provider_settings.UnreadableNotKept) else "write_failed"
         self._json(500, {"ok": False, "error": "settings_not_saved", "reason": reason})
 
-    def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True, gzip_ok: bool = False) -> None:
+    def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary. A url or uri that is not an http(s) link leaves
         # as null, in records stored before the catalog stopped carrying paths too. scrub=False is only
         # for the response that hands out a capture token (M5).
         body = json.dumps(
             outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False, default=str
         ).encode("utf-8")
-        compressed = gzip_ok and self._accepts_gzip()
-        if compressed:
-            body = gzip.compress(body, compresslevel=6, mtime=0)
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            if gzip_ok:
-                self.send_header("Vary", "Accept-Encoding")
-            if compressed:
-                self.send_header("Content-Encoding", "gzip")
             self._cors()
             self.send_header("Content-Length", str(len(body)))
             self._send_connection_header()
@@ -504,15 +485,10 @@ class RuntimeTransport(BaseHTTPRequestHandler):
             "/v1/highlights/suggest",
             "/v1/capture/pair/complete",
             "/v1/capture/highlight",
-            "/v1/skills",
-            "/v1/skills/import",
-            "/v1/skills/draft",
             "/v1/about-you/note",
             "/v1/about-you/settings",
         }
     )
-    #: ADR-068: a 2 MB skill package arrives base64-encoded inside JSON.
-    _SKILL_IMPORT_BODY_BYTES = 3 * 1024 * 1024
 
     def _read_json(self, path: str) -> dict[str, Any] | None:
         limits = http_input.LIMITS
@@ -521,7 +497,7 @@ class RuntimeTransport(BaseHTTPRequestHandler):
                 self.rfile,
                 cast("Mapping[str, str]", self.headers),
                 self.connection,
-                max_bytes=self._SKILL_IMPORT_BODY_BYTES if path == "/v1/skills/import" else limits.json_body_bytes,
+                max_bytes=limits.json_body_bytes,
                 deadline_s=limits.body_read_timeout_s,
                 required=path in self._BODY_REQUIRED,
             )

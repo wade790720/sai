@@ -112,7 +112,6 @@ class RunLedger:
 
         runs = [r for r in self.core.events.store.list_run_ids(None) if self._run_visible(r)]
         integrity = [self.core.events.history_integrity(r)["status"] for r in runs]
-        proposals = self.core.proposals.list_recent(every, workspace_id=ws)
         threads = self.core.conversations.list_threads(workspace_id=ws, limit=every)
         bundles = self.core.knowledge.list_bundles(scope_id=ws)
         history = self.core.events.store.stats()
@@ -129,17 +128,6 @@ class RunLedger:
             ),
             "outcomes": health(
                 self.core.outcomes.stats(), outcomes=len(self.core.outcomes.list_recent(every, workspace_id=ws))
-            ),
-            "self_reviews": health(
-                self.core.reviews.stats(), total=len(self.core.reviews.list_recent(every, workspace_id=ws))
-            ),
-            "adjustment_proposals": health(
-                self.core.proposals.stats(),
-                total=len(proposals),
-                **{
-                    s: sum(1 for p in proposals if p.status.lower() == s)
-                    for s in ("proposed", "approved", "rejected", "applied")
-                },
             ),
             "conversations": health(
                 self.core.conversations.stats(),
@@ -161,7 +149,6 @@ class RunLedger:
                 plans=len(self.core.daily.list_plans(ws)),
                 reviews=len(self.core.daily.list_reviews(ws)),
             ),
-            "skills": health(self.core.skills.stats(), skills=len(self.core.skills.list(ws))),
             "capture": health(self.core.capture.stats(), paired=self.core.capture.pairing(ws) is not None),
         }
 
@@ -325,7 +312,3 @@ class RunLedger:
                 return {"sai_core": "IDLE", "state": "IDLE", "from_events": False}
             run_id = own[-1].run_id
         return self.core.events.derive_core_status(run_id=run_id)
-
-    def get_review(self, review_id: str) -> dict[str, Any] | None:
-        record = self.core.reviews.get(review_id)
-        return record.to_safe_dict() if record and record.workspace_id == self.core.workspace_id else None

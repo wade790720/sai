@@ -183,7 +183,6 @@ class ThreadService:
                     "citations": list(response.metadata.get("citations") or []),
                     "candidates_used": list(response.metadata.get("candidates_used") or []),
                     "excerpts_used": list(response.metadata.get("excerpts_used") or []),
-                    "skills_used": list(response.metadata.get("skills_used") or []),
                     **_about_you_used(response.metadata.get("about_you_used")),
                     **_portrait_used(response.metadata.get("portrait_used")),
                     # RUNTIME-CHAT-002: the message keeps its read receipt after a reload.
@@ -290,7 +289,6 @@ class ThreadService:
             "citations": list(md.get("citations") or []),
             "candidates_used": list(md.get("candidates_used") or []),
             "excerpts_used": list(md.get("excerpts_used") or []),
-            "skills_used": list(md.get("skills_used") or []),
             **_about_you_used(md.get("about_you_used")),
             **_portrait_used(md.get("portrait_used")),
             "read_sources": list(md.get("read_sources") or []),

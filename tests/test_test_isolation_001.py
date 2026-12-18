@@ -37,10 +37,19 @@ def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
 
     data = get_data_dir()
     assert in_sandbox(data) and not any(inside(canonical(data), p) for p in SANDBOX.protected)
-    core = SaiCore(prefer_mock=True, persist_events=True, persist_memory=True, persist_outcomes=True,
-                   persist_reviews=True, persist_proposals=True, persist_conversations=True,
-                   persist_personal_context=True, persist_knowledge=True, persist_world=True,
-                   persist_cognition_jobs=True, persist_read_now=True, persist_attachments=True)
+    core = SaiCore(
+        prefer_mock=True,
+        persist_events=True,
+        persist_memory=True,
+        persist_outcomes=True,
+        persist_conversations=True,
+        persist_personal_context=True,
+        persist_knowledge=True,
+        persist_world=True,
+        persist_cognition_jobs=True,
+        persist_read_now=True,
+        persist_attachments=True,
+    )
     core.chat(SaiRequest(input="hello"))
     doc = get_sai_root() / "note.md"
     doc.write_text("# Note\n\nA sandboxed sentence about calm review.\n", encoding="utf-8")

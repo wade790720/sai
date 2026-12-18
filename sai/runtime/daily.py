@@ -502,22 +502,3 @@ def local_date(timestamp: str, offset_minutes: int) -> Optional[date]:
         ts = ts.replace(tzinfo=timezone.utc)
     return (ts.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).date()
 
-
-def activity(*, today: date, days: int, offset_minutes: int, plans: Iterable[Plan], reviews: Iterable[Review],
-             capture_times: Iterable[str]) -> list[dict[str, Any]]:
-    start = today - timedelta(days=days - 1)
-    rows = {(start + timedelta(n)).isoformat(): {"date": (start + timedelta(n)).isoformat(), "captures": 0,
-                                                 "plan_confirmed": False, "reviewed": False, "rest": False}
-            for n in range(days)}
-    for ts in capture_times:
-        d = local_date(ts, offset_minutes)
-        if d is not None and d.isoformat() in rows:
-            rows[d.isoformat()]["captures"] += 1
-    for p in plans:
-        if p.date in rows:
-            rows[p.date]["plan_confirmed"] = p.status == "CONFIRMED"
-            rows[p.date]["rest"] = p.status == "REST"
-    for r in reviews:
-        if r.date in rows:
-            rows[r.date]["reviewed"] = True
-    return list(rows.values())

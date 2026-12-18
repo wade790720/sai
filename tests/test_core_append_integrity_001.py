@@ -26,9 +26,7 @@ from sai.runtime.conversation import ConversationStore, MessageRole
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
-from sai.runtime.proposal import AdjustmentProposal, ProposalStore
 from sai.runtime.research import ResearchStore
-from sai.runtime.review import SelfReviewRecord, SelfReviewStore
 from sai.runtime.search import SearchBudget
 from sai.runtime.stream import RuntimeEventStore
 
@@ -216,18 +214,6 @@ def _personal_context(d: Path):
     )
 
 
-def _review(d: Path):
-    return (lambda: SelfReviewStore(persist=True, persist_dir=d),
-            lambda s, tag: s.append(SelfReviewRecord(workspace_id=DEFAULT_WORKSPACE_ID, observation=tag)),
-            lambda s: {r.observation for r in s.list_recent(1000)})
-
-
-def _proposal(d: Path):
-    return (lambda: ProposalStore(persist=True, persist_dir=d),
-            lambda s, tag: s.append(AdjustmentProposal(workspace_id=DEFAULT_WORKSPACE_ID, observation=tag)),
-            lambda s: {p.observation for p in s.list_recent(1000)})
-
-
 def _conversation(d: Path):
     return (lambda: ConversationStore(persist=True, persist_dir=d),
             lambda s, tag: s.create_thread(workspace_id=DEFAULT_WORKSPACE_ID, title=tag),
@@ -288,8 +274,6 @@ STORE_CASES: dict[str, Callable[[Path], tuple]] = {
     "runtime_events": _runtime_events,
     "memory": _memory,
     "personal_context": _personal_context,
-    "review": _review,
-    "proposal": _proposal,
     "conversation": _conversation,
     "cognition_job": _cognition_job,
     "research": _research,
@@ -339,10 +323,8 @@ MIGRATED = [
     "sai/runtime/integrity.py",
     "sai/runtime/memory.py",
     "sai/runtime/personal_context.py",
-    "sai/runtime/proposal.py",
     "sai/runtime/read_now.py",
     "sai/runtime/research.py",
-    "sai/runtime/review.py",
     "sai/runtime/search.py",
     "sai/runtime/world_reset.py",
     "sai/runtime/outcome.py",

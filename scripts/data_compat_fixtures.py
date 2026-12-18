@@ -11,15 +11,12 @@ tests/test_data_compat.py pass: those rows are what a person already has on disk
 
 from __future__ import annotations
 
-import base64
-import io
 import json
 import os
 import re
 import shutil
 import sys
 import tempfile
-import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -29,8 +26,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 OUT = ROOT / "tests" / "fixtures" / "data_compat"
 MAX_ROWS = 40
 SECOND_WORKSPACE = "workspace.fixture-second"
-SKILL_MD = ("---\nname: weekly-review\ndescription: Use when planning the weekly review of projects.\n---\n\n"
-            "# Weekly review\n\nList open projects, then pick three goals.\n")
 
 
 def _use(core) -> None:
@@ -39,7 +34,6 @@ def _use(core) -> None:
     from sai.knowledge.source_alias import HUMAN_SUPPLIED
     from sai.runtime import self_document
     from sai.runtime.schema import SaiRequest
-    from sai.runtime.self_review import generate_self_review
 
     runs = []
     thread_id = None
@@ -50,17 +44,11 @@ def _use(core) -> None:
     core.record_outcome(runs[0], outcome_type="SUCCESS", feedback="有幫助", user_confirmed=True)
     for run_id in runs[1:]:
         core.record_outcome(run_id, outcome_type="FAILURE", feedback="不是我要的")
-    generate_self_review(run_ids=runs, workspace_id=core.workspace_id, events=core.events,
-                         outcomes=core.outcomes, reviews=core.reviews, proposals=core.proposals)
     message = core.list_thread_messages(thread_id)[0]
     core.create_excerpt({"quote": message["content"][:6], "note": "回顧要固定時間", "intent": "INSIGHT",
                          "anchor": {"kind": "chat", "thread_id": thread_id, "message_id": message["id"],
                                     "start": 0, "end": 6}})
     self_document.owner_update_narrative(core, "GOAL", {"text": "今年想把每週回顧變成習慣。"})
-    package = io.BytesIO()
-    with zipfile.ZipFile(package, "w") as zf:
-        zf.writestr("SKILL.md", SKILL_MD)
-    core.skill_import({"zip_base64": base64.b64encode(package.getvalue()).decode()})
     core.world.domain_signals.record(workspace_id=core.workspace_id, label="個人效率", reason="每週回顧")
     core.growth.candidates.append(KnowledgeCandidate(
         kind=CandidateKind.CONCEPT, owner=core.growth.ref, title="每週回顧", payload={"canonical_name": "每週回顧"},

@@ -139,7 +139,7 @@ def test_subscribe_unsubscribe_live():
     assert RuntimeEventType.CORE_REQUEST_RECEIVED.value in bus_seen
 
 
-def test_run_summary_self_review_seam():
+def test_run_summary_seam():
     core = _core()
     resp = core.handle(SaiRequest(input="Hello"))
     summary = core.run_summary(resp.run_id)

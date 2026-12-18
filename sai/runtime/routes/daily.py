@@ -88,16 +88,6 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             _daily(h, 200, lambda: weekly.weekly_view(core, (qs.get("week") or [""])[0] or None, offset))
             return
 
-        if path.startswith("/v1/reviews/"):
-            prefix = "/v1/reviews/"
-            review_id = path[len(prefix) :]
-            review = core.get_review(review_id)
-            if review is None:
-                h._json(404, {"ok": False, "error": "not_found"})
-            else:
-                h._json(200, {"ok": True, "review": review})
-            return
-
         if path == "/v1/daily/reviews":
             limit = h._bounded_int(qs, "limit", 30, 1, 400)
             if limit is None:
@@ -129,15 +119,6 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                 h._json(400, {"ok": False, "error": "invalid_tz_offset"})
                 return
             h._json(200, {"ok": True, **core.together(offset)})
-            return
-
-        if path == "/v1/activity/year":
-            days = h._bounded_int(qs, "days", 371, 1, 400)
-            offset = h._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
-            if days is None or offset is None:
-                h._json(400, {"ok": False, "error": "invalid_days" if days is None else "invalid_tz_offset"})
-                return
-            h._json(200, {"ok": True, "days": core.activity_year(days, offset)})
             return
 
     if method == "POST":

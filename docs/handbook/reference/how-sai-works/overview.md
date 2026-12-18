@@ -28,7 +28,7 @@ flowchart LR
   subgraph reasoning[對話與推理]
     H[SaiCore.handle] --> Q{PERSONAL 或 WORLD}
     Q -->|PERSONAL：帶你的資料| CA[ContextAssembler]
-    Q -->|WORLD：只帶語言偏好與技能| CA
+    Q -->|WORLD：只帶語言偏好| CA
     CA --> MR[ModelRouter]
   end
   subgraph data[知識與治理 · 自我與記憶]
@@ -48,7 +48,7 @@ flowchart LR
 1. 你在 V4 首頁（`/next`）送出一句話。
 2. 本機 runtime 收到 `POST /v1/chat`，進 `SaiCore.chat`（HTTP 入口），再交給 `SaiCore.handle`（一輪的核心）。
 3. `ContextAssembler` 先把問題分成 PERSONAL 或 WORLD（ADR-076）。
-4. PERSONAL 問題帶入你的資料，WORLD 問題只帶語言偏好與啟用的技能。
+4. PERSONAL 問題帶入你的資料，WORLD 問題只帶語言偏好。
 5. `ModelRouter` 選供應商與模型（ADR-077）。
 6. 每一步都發出 Runtime History 事件（ADR-024）。回答回到你。
 7. 你可以標記回答有用或沒用，這會記成 Outcome。

@@ -21,8 +21,6 @@ from sai.runtime.conversation import ConversationStore, MessageRole
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
-from sai.runtime.proposal import AdjustmentProposal, ProposalStore
-from sai.runtime.review import SelfReviewRecord, SelfReviewStore
 
 
 def _fail_jsonl_writes(monkeypatch) -> None:
@@ -91,36 +89,6 @@ def _outcome(d: Path):
     return build, write, visible
 
 
-def _review(d: Path):
-    def build():
-        return SelfReviewStore(persist=True, persist_dir=d)
-
-    def write(store):
-        store.append(
-            SelfReviewRecord(workspace_id=DEFAULT_WORKSPACE_ID, observation="ghost")
-        )
-
-    def visible(store):
-        return any(r.observation == "ghost" for r in store.list_recent(100))
-
-    return build, write, visible
-
-
-def _proposal(d: Path):
-    def build():
-        return ProposalStore(persist=True, persist_dir=d)
-
-    def write(store):
-        store.append(
-            AdjustmentProposal(workspace_id=DEFAULT_WORKSPACE_ID, observation="ghost")
-        )
-
-    def visible(store):
-        return any(p.observation == "ghost" for p in store.list_recent(100))
-
-    return build, write, visible
-
-
 def _conversation_thread(d: Path):
     def build():
         return ConversationStore(persist=True, persist_dir=d)
@@ -166,8 +134,6 @@ STORE_CASES: dict[str, Callable[[Path], tuple]] = {
     "personal_context": _personal_context,
     "memory": _memory,
     "outcome": _outcome,
-    "review": _review,
-    "proposal": _proposal,
     "conversation_thread": _conversation_thread,
     "conversation_message": _conversation_message,
 }

@@ -106,13 +106,10 @@ class TurnService:
             run.memory_used = list(assembled.memory_used)
             run.candidates_used = list(assembled.candidates_used)
             run.excerpts_used = list(assembled.excerpts_used)
-            run.skills_used = list(getattr(assembled, "skills_used", None) or [])
             run.about_you_used = assembled.about_you_used
             run.portrait_used = assembled.portrait_used
             if assembled.retrieval:
                 run.metadata["retrieval"] = assembled.retrieval
-            if run.skills_used:
-                self.core._emit_event(run, RuntimeEventType.SKILL_USED, status="ok", count=len(run.skills_used))
             if research is not None:
                 self.core.research_service._research_ledger(research, run, assembled, read_sources)
             self.core._emit_event(

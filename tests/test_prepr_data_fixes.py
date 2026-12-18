@@ -15,26 +15,28 @@ from sai.runtime.capture import CaptureStore
 from sai.runtime.core import SaiCore
 from sai.runtime.daily import DailyStore
 from sai.runtime.excerpts import ExcerptStore
-from sai.runtime.skills import SkillStore
 from tests.test_capture_m5 import _web
 from tests.timing import LINEAR_8X, growth
 from tests.test_daily_m4 import ANCHOR, DAY, WS
 
 
 def test_new_stores_report_degraded_on_a_corrupt_line(tmp_path: Path):
-    for sub, name in (("highlights", "excerpts"), ("daily", "plans"), ("skills", "skills")):
+    for sub, name in (("highlights", "excerpts"), ("daily", "plans")):
         (tmp_path / sub).mkdir()
         (tmp_path / sub / f"{name}.jsonl").write_text("{not json\n", encoding="utf-8")
-    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS,
-                   excerpts=ExcerptStore(persist=True, persist_dir=tmp_path / "highlights"),
-                   daily=DailyStore(persist=True, persist_dir=tmp_path / "daily"),
-                   skills=SkillStore(persist=True, persist_dir=tmp_path / "skills"))
+    core = SaiCore(
+        prefer_mock=True,
+        development_mode=True,
+        workspace_id=WS,
+        excerpts=ExcerptStore(persist=True, persist_dir=tmp_path / "highlights"),
+        daily=DailyStore(persist=True, persist_dir=tmp_path / "daily"),
+    )
     status = core.safe_status()
-    for key in ("highlights", "daily", "skills"):
+    for key in ("highlights", "daily"):
         assert status[key]["degraded"] is True and status[key]["persistent"] is True, key
         assert "skipped_lines" not in status[key], key  # OQ-031: shared-file counters stay out
     clean = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS)
-    assert not any(clean.safe_status()[k]["degraded"] for k in ("highlights", "daily", "skills"))
+    assert not any(clean.safe_status()[k]["degraded"] for k in ("highlights", "daily"))
 
 
 def test_capture_route_ignores_filing_and_links_and_records_its_basis():

@@ -33,16 +33,13 @@ from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import PersonalContextStore
-from sai.runtime.proposal import ProposalStore
 from sai.runtime.query_rewrite import QueryRewriter
 from sai.runtime.read_now import ReadNowService, read_now_config, youtube_transcript_setting
 from sai.runtime.research_service import ResearchService
-from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import RuntimeState
 from sai.runtime.self_document import SelfNarrativeStore
 from sai.runtime.self_portrait import PortraitService, PortraitStore
 from sai.runtime.session import ConversationSession
-from sai.runtime.skills import SkillStore
 from sai.runtime.stream import RuntimeEventPublisher
 from sai.runtime.world_graph import PersonalWorldGraphService
 from sai.runtime.world_reset import PersonalWorldResetService
@@ -69,10 +66,6 @@ def wire(
     persist_memory: bool = False,
     outcomes: OutcomeStore | None = None,
     persist_outcomes: bool = False,
-    reviews: SelfReviewStore | None = None,
-    persist_reviews: bool = False,
-    proposals: ProposalStore | None = None,
-    persist_proposals: bool = False,
     conversations: ConversationStore | None = None,
     persist_conversations: bool = False,
     personal_context: PersonalContextStore | None = None,
@@ -106,8 +99,6 @@ def wire(
     persist_capture: bool = False,
     daily: DailyStore | None = None,
     persist_daily: bool = False,
-    skills: SkillStore | None = None,
-    persist_skills: bool = False,
     narratives: SelfNarrativeStore | None = None,
     persist_narratives: bool = False,
     about_you: AboutYouRepository | None = None,
@@ -210,7 +201,6 @@ def wire(
     core.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
     core.capture = capture if capture is not None else CaptureStore(persist=persist_capture)
     core.daily = daily if daily is not None else DailyStore(persist=persist_daily)
-    core.skills = skills if skills is not None else SkillStore(persist=persist_skills)
     core.narratives = narratives if narratives is not None else SelfNarrativeStore(persist=persist_narratives)
     # ADR-061: search and chat share one alias store. The write route sets the supplier, never the client.
     core.source_aliases = SourceAliasStore(persist=persist_knowledge)
@@ -221,7 +211,6 @@ def wire(
         workspace_id=core.workspace_id,
         growth=core.growth,
         excerpts=core.excerpts,
-        skills=core.skills,
         query_rewriter=None if prefer_mock else QueryRewriter(core.router),
         about_you=core.about_you,
         portrait=core.portrait,
@@ -295,8 +284,6 @@ def wire(
     core._on_state_change = on_state_change
     core.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
     core.outcomes = outcomes if outcomes is not None else OutcomeStore(persist=persist_outcomes)
-    core.reviews = reviews if reviews is not None else SelfReviewStore(persist=persist_reviews)
-    core.proposals = proposals if proposals is not None else ProposalStore(persist=persist_proposals)
     core.conversations = (
         conversations if conversations is not None else ConversationStore(persist=persist_conversations)
     )
