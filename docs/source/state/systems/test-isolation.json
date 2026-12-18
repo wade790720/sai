@@ -58,6 +58,7 @@
   },
   "followups_2026_12_17": {
     "SAI-562": "A file that is not UTF-8 or not valid Python is named with its reason and fails the ratchet; others are scanned. Broad types are also followed through +=, and/or, subscripts, conditionals and loop targets, and partial(suppress, Exception) under any alias. A name bound only by += or a loop target is unknown when unpacked into suppress. CAUGHT lists every form it must keep catching.",
-    "SAI-614": "Loop targets follow the iterable's receiver and arguments at any depth, keywords too. .append, .extend, .insert and .add count like +=; a dict or tuple(...) is broad when its contents are."
+    "SAI-614": "Loop targets follow the iterable's receiver and arguments at any depth, keywords too. .append, .extend, .insert and .add count like +=; a dict or tuple(...) is broad when its contents are.",
+    "SAI-637": "pytest outside tests/ does not load conftest. .audit/sai-619-620/reviews/probe_620b_r1.py wrote nine rows into data/changes/changes.jsonl at 2026-12-17T09:18:19Z. sai.paths refuses a write inside real data when SAI_TEST_SANDBOX=1, SAI_REQUIRE_ISOLATED_ROOT=1, or PYTEST_CURRENT_TEST is set. Those nine ids stay."
   }
 }

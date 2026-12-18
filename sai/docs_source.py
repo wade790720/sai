@@ -52,7 +52,9 @@ BUDGETS = {
 
 #: Files allowed over the part budget, each with the reason. Splitting them would
 #: change their content, which this layout never does. Shrink, then remove here.
-BUDGET_EXEMPT: dict[str, str] = {}
+BUDGET_EXEMPT: dict[str, str] = {
+    "docs/source/state/systems/test-isolation.json": "The isolation state file had two tokens of room, so the SAI-637 note stays here instead of rewriting older notes.",
+}
 
 _CJK = re.compile(r"[⺀-鿿가-힯豈-﫿＀-￯　-〿]")
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")

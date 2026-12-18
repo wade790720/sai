@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -33,12 +34,16 @@ def _inside(target: str, root: str) -> bool:
         return False
 
 
-def real_data_dirs() -> list[str]:
-    """The person's real Sai data: this checkout, the default root, a root the
-    parent process vouches for (SAI_REAL_ROOT), and a SAI_ROOT from .env files."""
+def real_data_dirs(*, include_vouched: bool = True) -> list[str]:
+    """The person's real Sai data: this checkout, the default root, and a
+    SAI_ROOT from .env files. When include_vouched is true, also a root the
+    parent process names with SAI_REAL_ROOT (for start-up isolation). The write
+    guard omits that: tests may set SAI_REAL_ROOT to a scratch tree to exercise
+    cleanup refusals, and that tree must still accept writes under --allow-real-root.
+    """
     package_root = DEFAULT_SAI_ROOT
     roots = {package_root}
-    if os.environ.get("SAI_REAL_ROOT"):
+    if include_vouched and os.environ.get("SAI_REAL_ROOT"):
         roots.add(Path(os.environ["SAI_REAL_ROOT"]))
     try:
         from dotenv import dotenv_values
@@ -90,3 +95,118 @@ def ensure_data_dirs() -> None:
         (root / "data" / sub).mkdir(parents=True, exist_ok=True)
     (root / "data" / "events" / "runtime").mkdir(parents=True, exist_ok=True)
     (root / "data" / "knowledge" / "staging").mkdir(parents=True, exist_ok=True)
+
+
+class RealDataWriteBlocked(BaseException):
+    """A test or sandbox process tried to write the person's real Sai data.
+
+    BaseException so a store's `except Exception` cannot hide the refusal.
+    """
+
+
+def _test_or_sandbox() -> bool:
+    if os.environ.get("SAI_TEST_SANDBOX") == "1":
+        return True
+    if os.environ.get("SAI_REQUIRE_ISOLATED_ROOT") == "1":
+        return True
+    return bool((os.environ.get("PYTEST_CURRENT_TEST") or "").strip())
+
+
+def refuse_real_data_write(path: object) -> None:
+    """Fail before a write whose resolved path sits inside real Sai data.
+
+    Quiet when this process is an ordinary Sai run. The suite monkeypatch does
+    not cover a pytest file outside tests/, and that file's change log follows
+    get_data_dir() into the checkout data/.
+    """
+    if isinstance(path, int) or not _test_or_sandbox():
+        return
+    try:
+        if isinstance(path, bytearray):
+            raw = os.fsdecode(bytes(path))
+        elif isinstance(path, bytes):
+            raw = os.fsdecode(path)
+        elif isinstance(path, str):
+            raw = path
+        elif isinstance(path, os.PathLike):
+            fspath = os.fspath(path)
+            raw = os.fsdecode(fspath) if isinstance(fspath, bytes) else fspath
+        else:
+            return
+        target = _canonical(Path(raw))
+    except (TypeError, ValueError, OSError):
+        return
+    for real in real_data_dirs(include_vouched=False):
+        if _inside(target, real) or _inside(real, target):
+            raise RealDataWriteBlocked(f"refusing a write inside real Sai data: {target}")
+
+
+def _install_real_data_write_guard() -> None:
+    import builtins
+    import io
+    import pathlib
+
+    global _REAL_DATA_GUARD_INSTALLED
+    if _REAL_DATA_GUARD_INSTALLED:
+        return
+    _REAL_DATA_GUARD_INSTALLED = True
+    orig_open: Callable[..., Any] = builtins.open
+
+    def guarded_open(file: object, mode: str = "r", *args: object, **kwargs: object) -> Any:
+        if any(ch in mode for ch in "wax+"):
+            refuse_real_data_write(file)
+        return orig_open(file, mode, *args, **kwargs)
+
+    builtins.open = guarded_open
+    io.open = guarded_open
+    # Python 3.10 binds io.open and os.mkdir onto pathlib's accessor at import,
+    # which is before this hook, so Path.write_text would skip both wrappers.
+    accessor = getattr(pathlib, "_NormalAccessor", None)
+    if accessor is not None:
+        accessor.open = staticmethod(guarded_open)
+    orig_os_open: Callable[..., int] = os.open
+    write_flags = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+
+    def guarded_os_open(
+        path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
+        flags: int,
+        mode: int = 0o777,
+        *,
+        dir_fd: int | None = None,
+    ) -> int:
+        if flags & write_flags:
+            refuse_real_data_write(path)
+        if dir_fd is None:
+            return orig_os_open(path, flags, mode)
+        return orig_os_open(path, flags, mode, dir_fd=dir_fd)
+
+    os.open = guarded_os_open
+
+    def wrap(name: str, index: int, key: str) -> None:
+        orig: Callable[..., Any] = getattr(os, name)
+
+        def guarded(*args: object, **kwargs: object) -> Any:
+            target = args[index] if len(args) > index else kwargs.get(key)
+            if target is not None:
+                refuse_real_data_write(target)
+            return orig(*args, **kwargs)
+
+        setattr(os, name, guarded)
+
+    for name, index, key in (
+        ("mkdir", 0, "path"),
+        ("makedirs", 0, "name"),
+        ("replace", 1, "dst"),
+        ("rename", 1, "dst"),
+    ):
+        wrap(name, index, key)
+    if accessor is not None:
+        # Point the accessor at the wrappers, not the originals it captured at
+        # import. The suite sandbox wraps these same slots afterwards and stays
+        # the outer refusal when it is installed.
+        for name in ("mkdir", "replace", "rename"):
+            setattr(accessor, name, staticmethod(getattr(os, name)))
+
+
+_REAL_DATA_GUARD_INSTALLED = False
+_install_real_data_write_guard()

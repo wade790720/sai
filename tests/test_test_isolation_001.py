@@ -8,6 +8,7 @@ asserts the refusal and does not count it against the test.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -239,6 +240,140 @@ def test_violation_is_not_swallowable_by_except_exception() -> None:
                 workspace_id="w", title="x")
         except Exception:
             pytest.fail("the refusal must not be an ordinary Exception")
+
+
+_CHILD_WRITE = """
+import os, sys
+from pathlib import Path
+import sai
+expect = Path(os.environ["SAI_EXPECT_PACKAGE"]).resolve()
+got = Path(sai.__file__).resolve().parents[1]
+if got != expect:
+    print(f"package {got} != {expect}", file=sys.stderr)
+    sys.exit(2)
+from sai.changes import SOURCE_IMPORTED, record_change
+from sai.paths import get_data_dir
+root = get_data_dir()
+marker = root / "changes" / "zz-guard-probe.jsonl"
+marker.parent.mkdir(parents=True, exist_ok=True)
+marker.write_text("probe\\n", encoding="utf-8")
+record_change(
+    SOURCE_IMPORTED, subject_kind="source", subject_id="source.must-not", summary="Imported: must-not-land",
+)
+print(root)
+"""
+
+_CHILD_RESTORE = """
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+backup = Path(sys.argv[2])
+keep = set()
+manifest = backup / "_manifest.txt"
+if manifest.is_file():
+    keep = {line for line in manifest.read_text(encoding="utf-8").splitlines() if line}
+if root.is_dir():
+    for path in root.rglob("*"):
+        if path.is_file() and path.relative_to(root).as_posix() not in keep:
+            path.unlink()
+for rel in keep:
+    src = backup / rel
+    dest = root / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(src.read_bytes())
+"""
+
+
+def _data_snapshot(root: Path) -> dict[str, bytes]:
+    if not root.is_dir():
+        return {}
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def _child_env(**extra: str) -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("SAI_TEST_SANDBOX", "PYTEST_CURRENT_TEST", "SAI_REQUIRE_ISOLATED_ROOT", "SAI_ROOT")
+    }
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(REPO), env.get("PYTHONPATH")) if p)
+    env["SAI_EXPECT_PACKAGE"] = str(REPO)
+    env.update(extra)
+    return env
+
+
+def _run_child(tmp_path: Path, code: str, **extra: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env=_child_env(**extra),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def _restore_data(root: Path, before: dict[str, bytes], tmp_path: Path) -> None:
+    """The suite sandbox refuses this process the unlink. A child with the flags off puts the tree back."""
+    backup = tmp_path / "data-backup"
+    backup.mkdir(exist_ok=True)
+    for rel, blob in before.items():
+        dest = backup / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(blob)
+    (backup / "_manifest.txt").write_text("\n".join(sorted(before)), encoding="utf-8")
+    subprocess.run(
+        [sys.executable, "-c", _CHILD_RESTORE, str(root), str(backup)],
+        cwd=tmp_path,
+        env=_child_env(),
+        check=True,
+        timeout=60,
+    )
+
+
+def test_21_a_test_process_cannot_write_the_checkout_data(tmp_path: Path) -> None:
+    """pytest does not load tests/conftest.py for a file outside tests/, so the
+    monkeypatch never installs and record_change follows get_data_dir() into
+    the checkout data/. A sandbox or pytest process has to fail before that write."""
+    before = _data_snapshot(REAL_DATA)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    sibling = REPO / "data-old"
+    try:
+        allowed = _run_child(tmp_path, _CHILD_WRITE, SAI_TEST_SANDBOX="1", SAI_ROOT=str(scratch))
+        assert allowed.returncode == 0, allowed.stderr
+        assert (scratch / "data" / "changes" / "zz-guard-probe.jsonl").is_file()
+        assert _data_snapshot(REAL_DATA) == before
+
+        blocked = _run_child(tmp_path, _CHILD_WRITE, SAI_TEST_SANDBOX="1", SAI_ROOT=str(REPO))
+        assert blocked.returncode != 0, blocked.stdout
+        assert "real Sai data" in blocked.stderr
+
+        bare = _run_child(
+            tmp_path,
+            _CHILD_WRITE,
+            PYTEST_CURRENT_TEST="reviews/probe_620b_r1.py::test_other_entry_points_warm (call)",
+        )
+        assert bare.returncode != 0, bare.stdout
+        assert "real Sai data" in bare.stderr
+        assert _data_snapshot(REAL_DATA) == before
+
+        sibling.mkdir(exist_ok=True)
+        sibling_write = _run_child(
+            tmp_path,
+            "import os\nimport sai.paths\nfrom pathlib import Path\np = Path(os.environ['SAI_WRITE_TARGET'])\np.write_text('ok', encoding='utf-8')\n",
+            SAI_TEST_SANDBOX="1",
+            SAI_WRITE_TARGET=str(sibling / "ok.txt"),
+        )
+        assert sibling_write.returncode == 0, sibling_write.stderr
+        assert (sibling / "ok.txt").read_text(encoding="utf-8") == "ok"
+    finally:
+        _restore_data(REAL_DATA, before, tmp_path)
+        if (sibling / "ok.txt").is_file():
+            (sibling / "ok.txt").unlink()
+        if sibling.is_dir():
+            sibling.rmdir()
 
 
 def test_a_tests_own_monkeypatch_undo_cannot_unsandbox_it(monkeypatch) -> None:
