@@ -359,7 +359,15 @@ function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
 function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}}
-function ctxText(){const h=here(),p=parentOf(h);return T('ctx.about',{name:crumbOf(part(h)[0]==='refined'&&p?.startsWith('src:')?p:h)[0]})}
+function ctxName(){const h=here(),p=parentOf(h);return crumbOf(part(h)[0]==='refined'&&p?.startsWith('src:')?p:h)[0]}
+function ctxText(){return T('ctx.about',{name:ctxName()})}
+/* The object a question typed here is about: a source, a Library region or a concept. 今天, 檔案庫, 星圖 and the other page-level pages have none. */
+function askSubject(){const h=here(),[k,id]=part(h),label=ctxName(),of=r=>r?{route:r,label}:null;
+ if(k==='src'||k==='shelf')return of(h);
+ if(k==='refined'){const p=parentOf(h);return of(p?.startsWith('src:')?p:null)}
+ if(k==='district'){const d=D(id);return of(d?.lkey?'shelf:'+d.lkey:null)}
+ if(k==='topic'){const t=TOP[id];if(t?.cid)return of('concept:'+t.cid);const s=t?.rf?around('refined',t.rf).source:null;return of(s?'src:'+s:null)}
+ return null}
 function updateUI(){
 
  drawLadder();
@@ -742,7 +750,7 @@ function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.data
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
 $('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');$('#bSettings').onclick=()=>openDoc('settings');
 
-async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.value='';i.blur();ADAPT.send(q)}
+async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.value='';i.blur();ADAPT.send(q,askSubject())}
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAsk()}});$('#csend').onclick=submitAsk;
 
 function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics.concat(d.more||[]))out.push({k:'t',id:t[0],l:t[1],m:T(t[3]?'pal.refined':'pal.concept',{name:d.l})})}

@@ -307,6 +307,16 @@ def rank_catalog(knowledge: list[tuple[float, dict]], highlights: list[tuple[flo
     return [entry for _score, entry in chosen]
 
 
+SUBJECT_SOURCES_MAX = 200
+
+
+def subject_sources(selected: SelectedContext | None) -> frozenset[str]:
+    """The Library sources a question asked from a source, region or concept page is about, as the
+    page's composer sends them in `source_ids`. Retrieval leads with their relevant passages."""
+    ids = selected.metadata.get("source_ids") if selected is not None else None
+    return frozenset([i for i in ids if isinstance(i, str)][:SUBJECT_SOURCES_MAX] if isinstance(ids, list) else ())
+
+
 class ContextAssembler:
     """SaiIdentity and PersonalContext stay separate prompt blocks, never one
     persona blob (SPEC.yaml kernel_workspace_boundary).
@@ -554,6 +564,7 @@ class ContextAssembler:
         if self.knowledge_retriever is not None:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
             explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
+            lead = subject_sources(request.selected_context)
             retriever = self.hybrid_retriever or self.knowledge_retriever
             budget = self.retrieval_budget(request) if self.retrieval_budget else {"char_budget": DEFAULT_CHAR_BUDGET}
             kn_items = retriever.retrieve(
@@ -561,6 +572,7 @@ class ContextAssembler:
                 workspace_id=self.workspace_id,
                 explicit_ids=explicit_ids,
                 explicit_refs=explicit_refs,
+                lead_sources=lead,
                 char_budget=budget["char_budget"],
             )
             # ADR-071 C1: the rewrite lives here, never in the retriever, and runs
@@ -575,9 +587,24 @@ class ContextAssembler:
                 if terms:
                     # C4: the terms reach the retriever only, never request.input or the prompt.
                     kn_items = retriever.retrieve(
-                        request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id,
-                        char_budget=budget["char_budget"])
+                        request_text=f"{request.input} {' '.join(terms)}",
+                        workspace_id=self.workspace_id,
+                        lead_sources=lead,
+                        char_budget=budget["char_budget"],
+                    )
                     found_by_rewrite = bool(kn_items)
+            # A question asked on a source page is about that page even when it names nothing in it.
+            # Its passages join after the rewrite decision, so they never stop a rewrite.
+            if (
+                request.selected_context is not None
+                and request.selected_context.type == "source"
+                and len(lead) == 1
+                and not explicit_ids
+                and not explicit_refs
+            ):
+                kn_items[:] = self.knowledge_retriever.with_subject(
+                    kn_items, self.workspace_id, next(iter(lead)), char_budget=budget["char_budget"]
+                )
             matched = getattr(kn_items, "matched_sources", None)
             retrieval = {**(getattr(kn_items, "trace", None) or {}), **budget,
                          **({"matched_sources": matched} if matched else {}),

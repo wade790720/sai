@@ -1,4 +1,5 @@
 {
+  "about": "關於：{{name}}",
   "greeting": {
     "morning": "早安。",
     "afternoon": "午安。",

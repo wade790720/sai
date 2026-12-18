@@ -265,7 +265,9 @@ export function useConversation() {
         content: text,
         created_at: new Date().toISOString(),
         pending: true,
-        metadata: sentAttachments.length ? { attachments: sentAttachments } : undefined,
+        metadata: sentAttachments.length || sent.selectedContext
+          ? { ...(sentAttachments.length ? { attachments: sentAttachments } : {}), ...(sent.selectedContext ? { about: sent.selectedContext } : {}) }
+          : undefined,
       },
     ])
     requestAnimationFrame(() => {

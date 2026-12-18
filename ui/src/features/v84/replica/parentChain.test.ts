@@ -35,6 +35,7 @@ let handle: ReplicaHandle | null = null
 let mounted: LibraryRoute | null = null
 let loaded = true
 let failed = false
+let sent: unknown[][] = []
 
 const library: ReplicaAdapter['library'] = {
   mount: (_el, route) => { mounted = { ...route } },
@@ -81,7 +82,7 @@ const adapter = (): ReplicaAdapter => ({
     concept: () => undefined,
   newChat: () => undefined,
   openChat: () => undefined,
-  send: () => undefined,
+  send: (...a) => { sent.push(a) },
   search: () => undefined,
   startTour: () => undefined,
   onView: () => undefined,
@@ -132,6 +133,7 @@ beforeEach(() => {
   mounted = null
   loaded = true
   failed = false
+  sent = []
   void setAppLocale('zh-TW')
   mapRoot = document.createElement('div')
   document.body.append(mapRoot)
@@ -272,6 +274,35 @@ describe('提煉稿', () => {
     expect(labels()).toEqual(['Sai', '檔案庫', '乙區', '第三份', '提煉稿'])
     expect(composerContext()).toBe('關於：第三份')
     await minusTo('src:s3')
+  }, 30_000)
+})
+
+describe('a question typed in the composer', () => {
+  const ask = (q: string) => {
+    const cin = mapRoot.querySelector<HTMLInputElement>('#cin')!
+    cin.value = q
+    cin.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    return sent.at(-1)
+  }
+
+  it('carries the object its 關於 chip names: a source, its refined document\'s source, a region', async () => {
+    const cases: [string, unknown][] = [
+      ['src:s1', { route: 'src:s1', label: '第一份' }],
+      ['refined:rf9', { route: 'src:s3', label: '第三份' }],
+      ['shelf:dom_b', { route: 'shelf:dom_b', label: '乙區' }],
+      ['district:r_1', { route: 'shelf:dom_b', label: '乙區' }],
+    ]
+    for (const [route, subject] of cases) {
+      await open(route)
+      expect(ask('最重要的三個結論是什麼？')).toEqual(['最重要的三個結論是什麼？', subject])
+    }
+  }, 30_000)
+
+  it('carries no object from a page-level page', async () => {
+    for (const route of ['doc:letter', 'doc:lib', 'city']) {
+      await open(route)
+      expect(ask('今天要做什麼？')).toEqual(['今天要做什麼？', null])
+    }
   }, 30_000)
 })
 

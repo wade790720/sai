@@ -47,6 +47,8 @@ export interface ReplicaLibrary {
 }
 
 /** What the prototype engine reads from the runtime. */
+export type AskSubject = { route: string; label: string }
+
 export interface ReplicaAdapter {
   /** Development build: 週回顧 always shows, and `?weekly=locked` or `?weekly=new` simulates the two states. A production build passes false. */
   dev: boolean
@@ -76,7 +78,9 @@ export interface ReplicaAdapter {
   openChat(id: string): void
   /** Empties the conversation page for a new conversation. Saves nothing. */
   newChat(): void
-  send(text: string): void
+  /** Starts a new conversation with `text`. `subject` is the object of the page it was typed on, as the 關於 chip names it:
+   *  `src:<key>`, `shelf:<key>` or `concept:<id>`. Null on a page-level page. */
+  send(text: string, subject?: AskSubject | null): void
   search(): void
   /** Opens the first-run flow again (the real tour). */
   startTour(): void

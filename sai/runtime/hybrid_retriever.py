@@ -28,6 +28,7 @@ from sai.runtime.knowledge_retriever import (
     KnowledgeRetriever,
     Ranked,
     RetrievedKnowledgeItem,
+    lead,
     to_passages,
 )
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
@@ -178,6 +179,7 @@ class HybridRetriever:
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         explicit_ids: Optional[list[str]] = None,
         explicit_refs: Optional[list[dict[str, Any]]] = None,
+        lead_sources: frozenset[str] = frozenset(),
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
         char_budget: int = DEFAULT_CHAR_BUDGET,
@@ -186,12 +188,18 @@ class HybridRetriever:
                                    explicit_ids=explicit_ids, explicit_refs=explicit_refs)
         limits = {"max_objects": max_objects, "max_sources": max_sources, "char_budget": char_budget}
 
+        def passages(found: list[Ranked]) -> list[Ranked]:
+            return lead(to_passages(found, request_text), lead_sources, **limits)
+
         def lexical(reason: str) -> Retrieved:
             trace: dict[str, Any] = {"mode": "lexical", "reason": reason}
             if reason == "provider_resting" and self._fallback_reason:
                 trace["cause"] = self._fallback_reason
-            return Retrieved(self.lexical.select(to_passages(ranked, request_text), **limits), trace,
-                             [i.source_id for i in self.lexical.select(ranked, **limits) if i.source_id])
+            return Retrieved(
+                self.lexical.select(passages(ranked), **limits),
+                trace,
+                [i.source_id for i in self.lexical.select(ranked, **limits) if i.source_id],
+            )
 
         if explicit_ids or explicit_refs:
             return lexical("explicit_selection")
@@ -215,11 +223,17 @@ class HybridRetriever:
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
         self._fallback_reason = None
         matched = [i.source_id for i in self.lexical.select(kept, **limits) if i.source_id]
-        return Retrieved(self.lexical.select(to_passages(kept, request_text), **limits), {
-            "mode": "hybrid", "pool": len(scored), "kept": len(kept),
-            "top_score": round(scored[0].score, 3) if scored else None,
-            "pending": pending,
-        }, matched)
+        return Retrieved(
+            self.lexical.select(passages(kept), **limits),
+            {
+                "mode": "hybrid",
+                "pool": len(scored),
+                "kept": len(kept),
+                "top_score": round(scored[0].score, 3) if scored else None,
+                "pending": pending,
+            },
+            matched,
+        )
 
     def reranked(self, request_text: str, workspace_id: str, ranked: list[Ranked]) -> tuple[list[Ranked], int] | str:
         """Every pooled candidate with its reranker score, best first, before the

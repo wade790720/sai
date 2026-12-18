@@ -29,6 +29,7 @@ import { ConceptPanel } from './ConceptPanel'
 import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaTrail } from './replica/engine'
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
+import { subjectContext } from './askSubject'
 import { around, crumbs, gone, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
 import { LibrarySourceContext } from '../home/citationTitle'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
@@ -155,7 +156,7 @@ function Frame() {
 
   const conv = useConversation()
   const toast = useToast()
-  const { openThread, startNewThread, submit, threadId } = conv
+  const { openThread, startNewThread, submit, threadId, askAbout } = conv
   const rootRef = useRef<HTMLDivElement>(null)
   const drawn = useRef<ChildNode[]>([])
   const engine = useRef<ReplicaHandle | null>(null)
@@ -383,8 +384,8 @@ function Frame() {
     void submit(pendingSend.text)
   }, [pendingSend, threadId, submit])
 
-  const actions = useRef({ openThread, startNewThread })
-  useLayoutEffect(() => { actions.current = { openThread, startNewThread } })
+  const actions = useRef({ openThread, startNewThread, askAbout })
+  useLayoutEffect(() => { actions.current = { openThread, startNewThread, askAbout } })
 
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -481,9 +482,11 @@ function Frame() {
       },
       openChat: (id) => { void actions.current.openThread(id); void engine.current?.go('doc:chats') },
       newChat: () => actions.current.startNewThread(),
-      send: (text) => {
+      send: (text, subject) => {
+        const about = subjectContext(subject, libRef.current, (id) => ix?.concept.get(id)?.sources.flatMap((s) => data.refs.get(s.id) ?? []))
         void engine.current?.go('doc:chats').then(() => {
           actions.current.startNewThread()
+          if (about) actions.current.askAbout(about, '')
           setPendingSend({ text })
         })
       },
@@ -585,7 +588,6 @@ function Frame() {
     openChatPage()
     return openThread(id)
   }, [openThread, openChatPage])
-  const { askAbout } = conv
   const askSource = useCallback((source: { id: string; title: string; summary: string }) => {
     askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     openChatPage()

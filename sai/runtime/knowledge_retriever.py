@@ -74,8 +74,9 @@ class RetrievedKnowledgeItem:
     #: OQ-034.3: retrieved only because its Source's alias matched. It may
     #: inform the answer; it is not growth material.
     alias_only: bool = False
-    #: Found by meaning only, with no word shared with the question. Like
-    #: alias_only, it is not growth material.
+    #: Shares no word with the question: found by meaning only, or added
+    #: because the question was asked on its source's page. Like alias_only,
+    #: it is not growth material.
     semantic_only: bool = False
     #: Each segment of a joined excerpt as {id, start in the excerpt}. Empty when nothing was joined.
     segments: tuple[dict[str, Any], ...] = ()
@@ -273,6 +274,72 @@ def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
     return head + _TRUNCATION_MARKER
 
 
+def lead(
+    passages: list[Ranked],
+    subject: frozenset[str],
+    *,
+    char_budget: int = DEFAULT_CHAR_BUDGET,
+    max_objects: int = DEFAULT_MAX_OBJECTS,
+    max_sources: int = DEFAULT_MAX_SOURCES,
+) -> list[Ranked]:
+    """`passages` with the scored passages of the page's `subject` sources first, each group in its
+    own order. While another source scored too, the others keep what they need of at least half of
+    `char_budget`, one object and one source, so an off-page answer still fits, and the subject's
+    lead takes the rest; a passage that would overflow that share is cut to it, and the subject's
+    passages after it follow the others."""
+    mine = [p for p in passages if p.candidate.source_id in subject and p.score > 0]
+    if not mine:
+        return passages
+    rest = [p for p in passages if not (p.candidate.source_id in subject and p.score > 0)]
+    if not any(p.score > 0 for p in rest):
+        return mine + rest
+    need = sum(len(p.candidate.title) + len(p.candidate.text) for p in mine)
+    others = KnowledgeRetriever.select(
+        rest,
+        max_objects=max_objects - 1,
+        max_sources=max_sources - 1,
+        char_budget=char_budget - min(char_budget // 2, need),
+    )
+    share = char_budget - sum(len(i.title) + len(i.excerpt) for i in others)
+    first: list[Ranked] = []
+    later: list[Ranked] = []
+    seen: set[str | None] = set()
+    for p in mine:
+        c = p.candidate
+        room = share - sum(len(f.candidate.title) + len(f.candidate.text) for f in first)
+        if (
+            later
+            or len(first) >= max_objects - 1
+            or (c.source_id not in seen and len(seen) >= max_sources - 1)
+            or room <= len(c.title) + len(_TRUNCATION_MARKER)
+        ):
+            later.append(p)
+            continue
+        if len(c.title) + len(c.text) > room:
+            cut = _truncate_to_budget(c.title, c.text, room)
+            kept = len(cut) - len(_TRUNCATION_MARKER)
+            c = replace(c, text=cut, segments=tuple(s for s in c.segments if s["start"] < kept))
+            p = replace(p, candidate=c)
+        first.append(p)
+        seen.add(c.source_id)
+    return first + rest + later
+
+
+def _as_ranked(item: RetrievedKnowledgeItem) -> Ranked:
+    """A selected item back as a candidate, so select() can place it again under a smaller budget."""
+    c = _Candidate(
+        scope_id=item.scope_id,
+        bundle_id=item.bundle_id,
+        object_id=item.object_id,
+        source_id=item.source_id,
+        type=item.type,
+        title=item.title,
+        text=item.excerpt,
+        segments=item.segments,
+    )
+    return Ranked(c, item.score, alias_only=item.alias_only, semantic_only=item.semantic_only)
+
+
 class KnowledgeRetriever:
     """Deterministic, bounded lexical retrieval over one Workspace scope."""
 
@@ -352,14 +419,69 @@ class KnowledgeRetriever:
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         explicit_ids: Optional[list[str]] = None,
         explicit_refs: Optional[list[dict[str, Any]]] = None,
+        lead_sources: frozenset[str] = frozenset(),
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
         char_budget: int = DEFAULT_CHAR_BUDGET,
     ) -> list[RetrievedKnowledgeItem]:
         ranked = self.rank(request_text=request_text, workspace_id=workspace_id,
                            explicit_ids=explicit_ids, explicit_refs=explicit_refs)
-        return self.select(to_passages(ranked, request_text), max_objects=max_objects, max_sources=max_sources,
-                           char_budget=char_budget)
+        passages = lead(
+            to_passages(ranked, request_text),
+            lead_sources,
+            char_budget=char_budget,
+            max_objects=max_objects,
+            max_sources=max_sources,
+        )
+        return self.select(passages, max_objects=max_objects, max_sources=max_sources, char_budget=char_budget)
+
+    def with_subject(
+        self,
+        items: list[RetrievedKnowledgeItem],
+        workspace_id: str,
+        source_id: str,
+        *,
+        char_budget: int,
+        max_objects: int = DEFAULT_MAX_OBJECTS,
+        max_sources: int = DEFAULT_MAX_SOURCES,
+    ) -> list[RetrievedKnowledgeItem]:
+        """`items` led by the page's `source_id`, scored or not: its scored passages, then its passages
+        with text beyond the heading from the start, unscored ones as `semantic_only` (ADR-071 C3: they
+        did not match the question, so they are discovery, not support). While another source scored,
+        the others are placed first within what is left after the page's share (at most half of
+        `char_budget`, one object and one source), and the page then takes everything they left."""
+        mine = [i for i in items if i.source_id == source_id and i.score > 0]
+        others = [_as_ranked(i) for i in items if i.source_id != source_id]
+        shown = {(i.bundle_id, s["id"]) for i in mine for s in i.segments} | {(i.bundle_id, i.object_id) for i in mine}
+        pool = [_as_ranked(i) for i in mine] + [
+            Ranked(c, 0.0, semantic_only=True)
+            for c in self.candidates(workspace_id)
+            if c.source_id == source_id
+            and (c.bundle_id, c.object_id) not in shown
+            and c.text.strip() not in ("", c.title.strip())
+        ]
+
+        def page(objects: int, chars: int) -> list[RetrievedKnowledgeItem]:
+            return [i for i in self.select(pool, max_objects=objects, max_sources=1, char_budget=chars) if i.excerpt]
+
+        def used(selected: list[RetrievedKnowledgeItem]) -> int:
+            return sum(len(i.title) + len(i.excerpt) for i in selected)
+
+        if any(r.score > 0 for r in others):
+            share = min(char_budget // 2, sum(len(r.candidate.title) + len(r.candidate.text) for r in pool))
+            rest = self.select(
+                others, max_objects=max_objects - 1, max_sources=max_sources - 1, char_budget=char_budget - share
+            )
+            subject = page(max_objects - len(rest), char_budget - used(rest))
+        else:
+            subject = page(max_objects, char_budget)
+            rest = self.select(
+                others,
+                max_objects=max_objects - len(subject),
+                max_sources=max_sources - 1,
+                char_budget=char_budget - used(subject),
+            )
+        return subject + rest if subject else items
 
     def rank(
         self,

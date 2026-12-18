@@ -148,13 +148,18 @@ class ThreadService:
         else:
             self._sync_session_to_thread(thread.id)
             attachments = (request.metadata or {}).get("attachments") or []
+            sc = request.selected_context
             user = self.core.conversations.append_message(
                 thread_id=thread.id,
                 role=MessageRole.USER.value,
                 content=request.input,
                 workspace_id=self.core.workspace_id,
                 # RUNTIME-CHAT-003A: safe summaries only, no bytes, no paths.
-                metadata={**({"attachments": attachments} if attachments else {}), **(key or {})},
+                metadata={
+                    **({"attachments": attachments} if attachments else {}),
+                    **({"about": {"type": sc.type, "id": sc.id, "label": sc.label}} if sc else {}),
+                    **(key or {}),
+                },
             )
         if attachment_records:
             self.core.attachments.mark_referenced(attachment_records, thread.id)
