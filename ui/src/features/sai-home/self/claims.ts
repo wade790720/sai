@@ -1,7 +1,9 @@
+import i18n from '../../../i18n'
 import {
   RuntimeHttpError, runtimePersonalContextClaims, runtimeSelfDocument,
   type PersonalContextClaim, type SelfDocItem, type SelfDocument,
 } from '../../../lib/runtimeApi'
+import { styleYouDisplay } from './model'
 
 export const LAYERS = [
   { layer: 'self', categories: ['VALUE', 'PREFERENCE', 'INTEREST'] },
@@ -45,15 +47,30 @@ export async function loadSelfModel(status?: string, now = new Date()): Promise<
   return { doc, statements }
 }
 
-export type YouClaim = { id: string; text: string; status: 'candidate' | 'confirmed'; layer: Layer; at: string }
+export type YouClaim = { id: string; text: string; tip?: string; status: 'candidate' | 'confirmed'; layer: Layer; at: string }
 
 export async function loadYouClaims(): Promise<YouClaim[]> {
-  const settled = await Promise.allSettled(SELF_CATEGORIES.map((c) => runtimePersonalContextClaims(c)))
-  const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-  if (failed && settled.every((r) => r.status === 'rejected')) throw failed.reason
+  const settled = await Promise.allSettled([
+    ...SELF_CATEGORIES.map((c) => runtimePersonalContextClaims(c)),
+    runtimeSelfDocument(),
+  ])
+  const claimSettled = settled.slice(0, SELF_CATEGORIES.length) as PromiseSettledResult<PersonalContextClaim[]>[]
+  const failed = claimSettled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+  if (failed && claimSettled.every((r) => r.status === 'rejected')) throw failed.reason
+  const doc = settled[SELF_CATEGORIES.length]
+  const items = new Map(
+    doc.status === 'fulfilled'
+      ? (doc.value as SelfDocument).sections.flatMap((s) => [...s.confirmed, ...s.candidates]).filter((i) => i.claim).map((i) => [i.claim!.id, i])
+      : [],
+  )
+  const t = i18n.getFixedT(null, 'saiSelf')
   const layerOf = (category: string) => LAYERS.find((l) => (l.categories as readonly string[]).includes(category))!.layer
-  return settled.flatMap((r, n) => r.status === 'rejected' ? [] : r.value.flatMap(({ id, text, status, at }) =>
-    status === 'candidate' || status === 'confirmed' ? [{ id, text, status, layer: layerOf(SELF_CATEGORIES[n]), at }] : []))
+  return claimSettled.flatMap((r, n) => r.status === 'rejected' ? [] : r.value.flatMap(({ id, text, status, at }) => {
+    if (status !== 'candidate' && status !== 'confirmed') return []
+    const item = items.get(id)
+    const display = item ? styleYouDisplay(item, t) : null
+    return [{ id, text: display?.text ?? text, ...(display ? { tip: display.tip } : {}), status, layer: layerOf(SELF_CATEGORIES[n]), at }]
+  }))
 }
 
 export function claimErrorKey(e: unknown): string {

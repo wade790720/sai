@@ -98,6 +98,19 @@ describe('星圖的「你」這一側', () => {
     expect(root.querySelector('#map .yempty')).toBeNull()
   })
 
+  it('shows the preference-card title on an imported style image, not the stored import sentence', async () => {
+    const heading = '風格參考圖 · 喜歡的貼文風格'
+    const tip = `${heading} · 匯入自「喜歡的貼文風格」資料夾`
+    await start({
+      you: [{ id: 'ctx_s', layer: 'self', text: heading, tip, status: 'confirmed', at: '2026-11-01T00:00:00Z' }],
+    })
+    const shown = nodeText()[0]
+    expect(shown.label).toMatch(/^風格參考圖/)
+    expect(shown.label).not.toContain('style reference image')
+    expect(shown.title).toBe(tip)
+    expect(shown.title).toContain('匯入自「喜歡的貼文風格」資料夾')
+  })
+
   it('shows no number on a node, so no confidence leaks onto the map', async () => {
     await start({ you: [claim('ctx_a', 'self', '喜歡安靜')] })
     expect(youNodes()[0].textContent).not.toMatch(/\d/)

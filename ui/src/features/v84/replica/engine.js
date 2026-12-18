@@ -72,8 +72,8 @@ function youNodes(claims){const groups=YOU_LAYERS.map(l=>claims.filter(c=>c.laye
  for(let band=0;band<3;band++){YOU_RINGS.push(R0);let used=0,a0=YOU_SPAN[0];
   groups.forEach((g,gi)=>{const span=(YOU_SPAN[1]-YOU_SPAN[0])*w[gi]/W,list=g.filter(c=>youBand(c.at)===band).sort((x,y)=>(x.status==='confirmed'?0:1)-(y.status==='confirmed'?0:1)||String(y.at).localeCompare(String(x.at)));
    let i=0,ring=0;while(i<list.length){const R=R0+ring*YOU_GAP,slots=Math.max(1,Math.floor(span*Math.PI/180*R/YOU_GAP)),m=Math.min(slots,list.length-i);
-    for(let j=0;j<m;j++,i++){const c=list[i],t=[...c.text];mine[gi].push(mk({id:'y_'+c.id,claim:c.id,side:'you',layer:g[0].layer,st:c.status,ang:a0+span*(j+.5)/m,orb:R,r:c.status==='confirmed'?10:9,src:c.status==='confirmed'?1:0,q:0,
-     l:t.length>12?t.slice(0,11).join('')+'…':c.text,tip:c.text}))}outer=Math.max(outer,R);ring++}
+    for(let j=0;j<m;j++,i++){const c=list[i],t=[...c.text],tip=c.tip||c.text;mine[gi].push(mk({id:'y_'+c.id,claim:c.id,side:'you',layer:g[0].layer,st:c.status,ang:a0+span*(j+.5)/m,orb:R,r:c.status==='confirmed'?10:9,src:c.status==='confirmed'?1:0,q:0,
+     l:t.length>12?t.slice(0,11).join('')+'…':c.text,tip}))}outer=Math.max(outer,R);ring++}
    for(const d of mine[gi]){d.capA=a0+span/2}used=Math.max(used,ring);a0+=span});
   R0+=Math.max(YOU_BAND_GAP,used*YOU_GAP+18)}
  const capR=Math.max(outer,YOU_RINGS[2])+YOU_GAP+20,out=mine.flat();for(const d of out)d.capR=capR;
