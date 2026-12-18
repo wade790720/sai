@@ -65,8 +65,6 @@ export interface ReplicaAdapter {
   rejectLink?(id: string): Promise<void>
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
-  /** One stored snapshot per day, oldest first. null when the history could not be read. */
-  history: { date: string; domains: { id: string; source_count: number; concept_count: number }[]; links: { a: string; b: string; count: number }[] }[] | null
   /** Questions answered with no citation, grouped; `near` is a domain id or empty. */
   unknowns: { id: string; question: string; asked: number; near: string }[]
   /** The district panel's stored facts per domain id. Null when they could not be read. */

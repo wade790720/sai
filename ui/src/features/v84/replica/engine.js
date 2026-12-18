@@ -201,7 +201,7 @@ function renderMini(){const t=TOP[FT],d=D(t.d),list=DIST;let x0=1e9,y0=1e9,x1=-1
 function renderTopic(){$('#tdoc').innerHTML=topicHTML();const m=$('#v84concept');ADAPT.mountConcept?.(m,m?TOP[FT].cid:null);renderMini();renderNotes('topic');markTL()}
 
 const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
-let TLRESET=null,INTAKE=null,GTLTEXT=null;
+let INTAKE=null;
 function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(par)par.appendChild(e);return e}
 const ORBITS=[[300,'近 · 關係深'],[430,'中 · 有往來'],[565,'遠 · 關係淺']];
 let ORBL=[];
@@ -246,52 +246,11 @@ function buildMap(){
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
  el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl','data-i18n':'map.you'},gH);
  layout();drawIntake()}
-function buildGrowthTL(){
- const H=ADAPT.history;
- const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- const U=H?[...new Map(H.map(x=>[x.date,x])).values()]:[];
- const S=U.slice();if(S.length&&S[S.length-1].date===today)S[S.length-1]=null;else S.push(null);
- const last=S.length-1,box=document.createElement('div');box.className='v84r-tl';box.id='gtl';box.setAttribute('role','group');
- const md=s=>{const [y,m,d]=String(s).split('-');return (y===today.slice(0,4)?'':y+'/')+(+m)+'/'+(+d)};
- let paint;if(!H)paint=()=>{box.innerHTML=`<p class="empty">${T('growth.unread')}</p>`};
- else if(last<1){if(!DIST.length)return;paint=()=>{box.innerHTML=!U.length?`<p class="empty">${T('growth.none')}</p>`:`<p class="empty">${T('growth.since',{date:md(U[0].date)})}</p>`}}
- else{
-  box.innerHTML=`<button class="d-btn d-btn-secondary" id="gtlPlay" aria-pressed="false"></button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}"><span id="gtlLab" aria-live="polite"></span>`;
-  const RREV={};for(const k in RID)RREV[RID[k]]=k;
-  const KNOWN=new Set(U.flatMap(x=>x.domains.map(y=>y.id)));
-  const range=box.querySelector('#gtlRange'),play=box.querySelector('#gtlPlay'),lab=box.querySelector('#gtlLab');
-  for(const d of DIST){d.n0=d.src;d.r0=d.r;d.circ=[['halo',16],['body',0]].map(([c,o])=>[d.g.querySelector('.'+c),o]);d.lx0=[d.lab,d.sub]}
-  for(const b of BRIDGES)b.bw0=b.p.style.getPropertyValue('--bw');
-  const pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
-  let timer=0;
-  const show=i=>{
-   const snap=S[i],dom=snap&&new Map(snap.domains.map(x=>[x.id,x])),links=snap&&new Map(snap.links.map(l=>[pair(l.a,l.b),l.count]));
-   SV.classList.toggle('tl',!!snap);let nd=0,nb=0,off=0;
-   for(const d of DIST){const s=snap&&dom.get(RREV[d.id]),unrec=!!snap&&!KNOWN.has(RREV[d.id]),gone=!!snap&&!s;
-    if(unrec)off++;
-    d.g.style.display=gone?'none':'';if(d.sp)d.sp.style.display=gone?'none':'';if(gone)continue;nd++;
-    d.src=snap?s.concept_count:d.n0;d.r=snap?16+Math.sqrt(Math.max(1,d.src))*1.9:d.r0;
-    for(const [c,o] of d.circ)c.setAttribute('r',(d.r+o).toFixed(1));
-    for(const t of d.lx0)t.setAttribute('x',(d.r+12).toFixed(1));d.la[0]=d.r+12}
-   for(const b of BRIDGES){const c=snap?links.get(pair(RREV[b.a],RREV[b.b])):b.w,on=!!c;b.p.style.display=b.t.style.display=on?'':'none';if(on){nb++;if(snap)b.p.style.setProperty('--bw',Math.min(1.2+c*.5,4).toFixed(1)+'px');else b.p.style.setProperty('--bw',b.bw0)}}
-   layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):T('docName.today'));
-   lab.textContent=`${snap?md(snap.date):T('docName.today')} · ${T('growth.domains',{count:nd})} · ${T('growth.links',{count:nb})}`+(snap?T('growth.sized'):'')+(off?T('growth.off',{count:off}):'')};
-  const stop=()=>{if(!timer)return;clearInterval(timer);timer=0;play.textContent=T('growth.play');play.setAttribute('aria-pressed','false');lab.setAttribute('aria-live','polite');lab.replaceChildren(lab.textContent)/* a new text node, so the now polite region reads the label */};
-  __on(range,'input',()=>{stop();show(+range.value)});
-  __on(play,'click',()=>{if(timer){stop();return}
-   let i=0;show(0);play.textContent=T('growth.stop');play.setAttribute('aria-pressed','true');lab.setAttribute('aria-live','off');
-   timer=setInterval(()=>{show(++i);if(i>=last)stop()},Math.max(40,Math.min(600,6000/last)))});
-  __ac.signal.addEventListener('abort',stop);
-  TLRESET=()=>{if(!timer&&!SV.classList.contains('tl'))return;stop();show(last)};
-  paint=()=>{play.textContent=T(timer?'growth.stop':'growth.play');range.setAttribute('aria-label',T('growth.rangeAria'));show(+range.value)};
-  show(last)}
- GTLTEXT=()=>{box.setAttribute('aria-label',T('growth.aria'));paint()};GTLTEXT();
- $('#mapView').appendChild(box)}
 function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics.concat(d.more||[])){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
-  if(d.sub){const sub=d.nsrc!=null&&!SV.classList.contains('tl')?[T('district.sources',{count:d.nsrc}),d.nsrc?T('map.toRefine',{count:d.toRefine||0}):''].filter(Boolean).join(' · '):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub)d.sub.textContent=sub}}
+  if(d.sub){const sub=d.nsrc!=null?[T('district.sources',{count:d.nsrc}),d.nsrc?T('map.toRefine',{count:d.toRefine||0}):''].filter(Boolean).join(' · '):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub)d.sub.textContent=sub}}
  for(const k of KLINKS){if(!k.g)continue;const a=TOP[k.a],b=TOP[k.b],p=`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;k.g.firstChild.setAttribute('d',p);k.p.setAttribute('d',p)}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
@@ -410,7 +369,7 @@ $('#mapside').addEventListener('click',e=>{
  const t=e.target.closest('[data-t]');if(t)openMapped(t.dataset.t)});
 
 function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
-function setFocusClasses(){if(LV!=='city'){CSEL=null;if(TLRESET)TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
+function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}}
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
@@ -590,11 +549,11 @@ async function openClaim(id){const seq=++CLAIMSEQ;await openDoc('self');const t0
 
 let VIEWMODE='star';
 function starMode(){if(VIEWMODE!=='star'){VIEWMODE='star';syncTerrain()}}
-function setMode(m){if(m===VIEWMODE)return;if(TLRESET)TLRESET();if(m==='terrain'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}
+function setMode(m){if(m===VIEWMODE)return;if(m==='terrain'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}
  VIEWMODE=m;if(m==='star'){Object.assign(cam,camCity());applyCam()}$('#terrain').dataset.ok='';updateUI()}
 function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMODE==='terrain'&&LV==='city';t.classList.toggle('on',on);SV.classList.toggle('dimmed',on);
  if(on){Object.assign(cam,camCity());applyCam();if(redraw||!t.dataset.ok)drawTerrainV8()}}
-function drawTerrainV8(){if(TLRESET)TLRESET();const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
+function drawTerrainV8(){const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
  const light=ROOT.dataset.theme==='light',list=DIST.filter(d=>d.side==='k');
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50}))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
  const kk=Math.min(.8,(W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
@@ -999,7 +958,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics){const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
  for(const d of ALL)d.lb=null;
- layout();drawIntake();if(GTLTEXT)GTLTEXT();
+ layout();drawIntake();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
  if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc();
  $('#ctx').textContent=ctxText();v84RenderNav();
@@ -1008,7 +967,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
 setTheme(storedTheme());
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
-applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();
+applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildFrontier();drawYou();applyText();
 const __first=v84FromUrl();
 if(__first?.kind==='doc'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
 else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}

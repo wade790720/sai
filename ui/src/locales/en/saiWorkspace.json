@@ -239,22 +239,6 @@
     "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
     "topicSources": "The description and sources come from your Knowledge. Claims are on the archive's region page."
   },
-  "growth": {
-    "unread": "Could not read the daily records, so you cannot look back for now.",
-    "none": "No daily records yet. Sai keeps one for each day the star map is open.",
-    "since": "Recording since {{date}}. After one more day you can look back at how the star map grew.",
-    "domains_one": "{{count}} region",
-    "domains_other": "{{count}} regions",
-    "links_one": "{{count}} region pair shares concepts",
-    "links_other": "{{count}} region pairs share concepts",
-    "sized": " · Size is the concept count recorded that day",
-    "off_one": " · Unplaced items are not in the daily record, so they are not drawn ({{count}})",
-    "off_other": " · Unplaced items are not in the daily record, so they are not drawn ({{count}})",
-    "play": "Play",
-    "stop": "Stop",
-    "aria": "Star map timeline",
-    "rangeAria": "Choose a daily snapshot"
-  },
   "district": {
     "thisMonth": "This month",
     "openRed_one": "\"{{title}}\" was challenged {{count}} time",

@@ -239,22 +239,6 @@
     "ljob": "整理是一個有授權的工作：只送到上面寫的服務，呼叫模型的次數不超過同意時寫的上限。每完成一批就列出那一批的建議；你接受的才會動。",
     "topicSources": "描述與來源來自你的知識庫。主張在檔案庫的區域頁。"
   },
-  "growth": {
-    "unread": "讀不到每日紀錄，暫時不能回看。",
-    "none": "還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。",
-    "since": "從 {{date}} 開始記錄。再過一天，就能回看星圖怎麼長。",
-    "domains_one": "{{count}} 個區域",
-    "domains_other": "{{count}} 個區域",
-    "links_one": "{{count}} 對區域共用概念",
-    "links_other": "{{count}} 對區域共用概念",
-    "sized": " · 大小是當天記錄的概念數",
-    "off_one": " · 未歸屬不在每日紀錄，先不畫（{{count}} 個）",
-    "off_other": " · 未歸屬不在每日紀錄，先不畫（{{count}} 個）",
-    "play": "播放",
-    "stop": "停止",
-    "aria": "星圖的時間軸",
-    "rangeAria": "選一份每日快照"
-  },
   "district": {
     "thisMonth": "這個月",
     "openRed_one": "「{{title}}」被挑戰過 {{count}} 次",

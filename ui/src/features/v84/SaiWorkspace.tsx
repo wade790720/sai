@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -58,7 +58,6 @@ type Loaded = {
   links: WorldLink[]
   unknowns: WorldUnknown[]
   districts: Record<string, WorldDistrict> | null
-  history: WorldSnapshot[] | null
   together: Together | null
   you: YouClaim[] | null
   claims: TopicClaim[] | null
@@ -269,7 +268,7 @@ function Frame() {
 
   useEffect(() => {
     let alive = true
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, k, q, z, h, o, y, cl]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, k, q, z, o, y, cl]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const graph = g.status === 'fulfilled' ? g.value : null
@@ -285,7 +284,6 @@ function Frame() {
         links: k.status === 'fulfilled' ? k.value : [],
         unknowns: q.status === 'fulfilled' ? q.value : [],
         districts: z.status === 'fulfilled' ? z.value : null,
-        history: h.status === 'fulfilled' ? h.value : null,
         together: o.status === 'fulfilled' ? o.value : null,
         you: y.status === 'fulfilled' ? y.value : null,
         claims: cl.status === 'fulfilled' && Array.isArray(cl.value.claims) ? cl.value.claims : null,
@@ -433,7 +431,6 @@ function Frame() {
       districts: data.districts,
       get together() { return togetherLabel(data.together, tRef.current) },
       setAutomation: runtimeSetDomainAutomation,
-      history: data.history,
       concept: (id) => {
         const c = ix?.concept.get(id)
         return c && {

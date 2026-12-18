@@ -1,58 +1,219 @@
 {
   "about": "Files outside ui/src/components that still write a native <button>, <input>, <select> or <textarea>. Checked by nativeControls.lint.test.ts: count must equal the file's real count. `css`: rules in ui/src/features/**/*.css that style a control (native element or *-switch/*-toggle selector, appearance, or a non-layout property on a shared class). Lower an entry when you convert; never raise one. Rules: docs/handbook/reference/developer/design-rules.md",
   "entries": [
-    { "file": "features/sai-home/chat/ChatComposer.tsx", "count": 1, "reason": "exception: the hidden <input type=file> the paperclip opens (tabIndex -1, aria-hidden); no shared control picks files" },
-    { "file": "features/v84/library/LibraryImport.tsx", "count": 1, "reason": "exception: the hidden <input type=file> behind 匯入檔案 (hidden, opened by the shared Button); no shared control picks files" },
-    { "file": "features/home/copyText.ts", "count": 1, "reason": "exception: the off-screen document.createElement('textarea') of the clipboard fallback (no clipboard API); never shown" },
-
-    { "file": "features/v84/replica/engine.js", "count": 7, "reason": "kept as the 星圖 engine's own: navigation and map controls (sidebar rows, back/forward, zoom, the home composer); the library controls use the shared classes" },
-    { "file": "features/v84/replica/markup.ts", "count": 16, "reason": "kept as the 星圖 engine's own: navigation and map controls (.seg switches, timeline range, ⌘ K field, index rows); the library controls use the shared classes" },
-    { "file": "features/v84/letter.ts", "count": 1, "reason": "kept as the 星圖 engine's own: the letter's answer <textarea> (an HTML string; no shared textarea class yet)" },
-    { "file": "features/sai-home/shell/Dock.tsx", "count": 1, "reason": "not converted yet: the dock beside the 星圖 engine" },
-
-
-
-    { "file": "features/sai-home/onboarding/FirstRunSocial.tsx", "count": 1, "reason": "exception: the hidden <input type=file> behind 選擇 Instagram 匯出檔 (hidden, opened by the shared Button); no shared control picks files" },
-
-    { "file": "features/v84/DataVolumeSwitch.tsx", "count": 1, "reason": "not converted yet: the developer-mode test data switch (空/少/多)" },
-
-    { "file": "features/dev-docs/RoadmapMapView.tsx", "count": 6, "reason": "not converted yet: dev-docs (protected path)" },
-    { "file": "features/dev-docs/SourceActions.tsx", "count": 1, "reason": "not converted yet: dev-docs (protected path)" },
-    { "file": "features/dev-docs/StandaloneDevDocs.tsx", "count": 1, "reason": "not converted yet: dev-docs (protected path)" },
-
-    { "file": "features/docs/ArchitectureAtlas.tsx", "count": 6, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/components/AnimatedLoop.tsx", "count": 1, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/views/DecisionsView.tsx", "count": 1, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/views/DevelopmentView.tsx", "count": 2, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/views/LearningView.tsx", "count": 1, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/views/PackagesView.tsx", "count": 2, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/views/SpecView.tsx", "count": 2, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/views/StateView.tsx", "count": 1, "reason": "not converted yet: docs page" }
+    {
+      "file": "features/sai-home/chat/ChatComposer.tsx",
+      "count": 1,
+      "reason": "exception: the hidden <input type=file> the paperclip opens (tabIndex -1, aria-hidden); no shared control picks files"
+    },
+    {
+      "file": "features/v84/library/LibraryImport.tsx",
+      "count": 1,
+      "reason": "exception: the hidden <input type=file> behind 匯入檔案 (hidden, opened by the shared Button); no shared control picks files"
+    },
+    {
+      "file": "features/home/copyText.ts",
+      "count": 1,
+      "reason": "exception: the off-screen document.createElement('textarea') of the clipboard fallback (no clipboard API); never shown"
+    },
+    {
+      "file": "features/v84/replica/engine.js",
+      "count": 6,
+      "reason": "kept as the 星圖 engine's own: navigation and map controls (sidebar rows, back/forward, zoom, the home composer); the library controls use the shared classes"
+    },
+    {
+      "file": "features/v84/replica/markup.ts",
+      "count": 16,
+      "reason": "kept as the 星圖 engine's own: navigation and map controls (.seg switches, ⌘ K field, index rows); the library controls use the shared classes"
+    },
+    {
+      "file": "features/v84/letter.ts",
+      "count": 1,
+      "reason": "kept as the 星圖 engine's own: the letter's answer <textarea> (an HTML string; no shared textarea class yet)"
+    },
+    {
+      "file": "features/sai-home/shell/Dock.tsx",
+      "count": 1,
+      "reason": "not converted yet: the dock beside the 星圖 engine"
+    },
+    {
+      "file": "features/sai-home/onboarding/FirstRunSocial.tsx",
+      "count": 1,
+      "reason": "exception: the hidden <input type=file> behind 選擇 Instagram 匯出檔 (hidden, opened by the shared Button); no shared control picks files"
+    },
+    {
+      "file": "features/v84/DataVolumeSwitch.tsx",
+      "count": 1,
+      "reason": "not converted yet: the developer-mode test data switch (空/少/多)"
+    },
+    {
+      "file": "features/dev-docs/RoadmapMapView.tsx",
+      "count": 6,
+      "reason": "not converted yet: dev-docs (protected path)"
+    },
+    {
+      "file": "features/dev-docs/SourceActions.tsx",
+      "count": 1,
+      "reason": "not converted yet: dev-docs (protected path)"
+    },
+    {
+      "file": "features/dev-docs/StandaloneDevDocs.tsx",
+      "count": 1,
+      "reason": "not converted yet: dev-docs (protected path)"
+    },
+    {
+      "file": "features/docs/ArchitectureAtlas.tsx",
+      "count": 6,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/components/AnimatedLoop.tsx",
+      "count": 1,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/views/DecisionsView.tsx",
+      "count": 1,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/views/DevelopmentView.tsx",
+      "count": 2,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/views/LearningView.tsx",
+      "count": 1,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/views/PackagesView.tsx",
+      "count": 2,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/views/SpecView.tsx",
+      "count": 2,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/views/StateView.tsx",
+      "count": 1,
+      "reason": "not converted yet: docs page"
+    }
   ],
   "css": [
-    { "file": "features/sai-home/settings/sai-setup.css", "count": 4, "reason": "not converted yet: the startup page styles its own button (.sn-set-startup); .sn-set-key__form input sets layout on the shared Input inner <input> (select .d-input instead)" },
-    { "file": "features/settings/settings.css", "count": 2, "reason": "to clean up: .sai-drawer__adv-toggle (a class named -toggle) and layout on the shared Input inner <input>" },
-    { "file": "features/sai-home/self/aboutYou.css", "count": 2, "reason": "to clean up: .sn-note-switch is the label row around the shared Switch (rename it); .sn-note-prose checkbox is the Tiptap to-do box" },
-    { "file": "features/sai-home/self/selfDocument.css", "count": 1, "reason": "to clean up: font size on .d-link in the portrait section head" },
-    { "file": "features/sai-home/chat/chat.css", "count": 5, "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant); the first text button under an answer starts on the answer edge" },
-    { "file": "features/v84/library/library.css", "count": 2, "reason": "to clean up: font size on .d-link / .d-link-primary in the library header" },
-    { "file": "features/home/home.css", "count": 1, "reason": "exception: the read-only checkbox a Markdown task list draws in an answer" },
-    { "file": "features/v84/workspace.css", "count": 2, "reason": "not converted yet: the dev-mode data-volume switch" },
-    { "file": "features/sai-home/shell/sai-home-next.css", "count": 31, "reason": "not converted yet: the shell and the dock beside the 星圖 engine" },
-    { "file": "features/v84/replica/replica.css", "count": 18, "reason": "kept as the 星圖 engine's own: rules for its navigation and map controls" },
-    { "file": "features/docs/docs.css", "count": 9, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/reading.css", "count": 6, "reason": "not converted yet: docs page" },
-    { "file": "features/docs/architecture-atlas.css", "count": 7, "reason": "not converted yet: docs page" },
-    { "file": "features/dev-docs/dev-docs.css", "count": 3, "reason": "protected path: dev-docs" },
-    { "file": "features/dev-docs/roadmap-map.css", "count": 1, "reason": "protected path: dev-docs" }
+    {
+      "file": "features/sai-home/settings/sai-setup.css",
+      "count": 4,
+      "reason": "not converted yet: the startup page styles its own button (.sn-set-startup); .sn-set-key__form input sets layout on the shared Input inner <input> (select .d-input instead)"
+    },
+    {
+      "file": "features/settings/settings.css",
+      "count": 2,
+      "reason": "to clean up: .sai-drawer__adv-toggle (a class named -toggle) and layout on the shared Input inner <input>"
+    },
+    {
+      "file": "features/sai-home/self/aboutYou.css",
+      "count": 2,
+      "reason": "to clean up: .sn-note-switch is the label row around the shared Switch (rename it); .sn-note-prose checkbox is the Tiptap to-do box"
+    },
+    {
+      "file": "features/sai-home/self/selfDocument.css",
+      "count": 1,
+      "reason": "to clean up: font size on .d-link in the portrait section head"
+    },
+    {
+      "file": "features/sai-home/chat/chat.css",
+      "count": 5,
+      "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant); the first text button under an answer starts on the answer edge"
+    },
+    {
+      "file": "features/v84/library/library.css",
+      "count": 2,
+      "reason": "to clean up: font size on .d-link / .d-link-primary in the library header"
+    },
+    {
+      "file": "features/home/home.css",
+      "count": 1,
+      "reason": "exception: the read-only checkbox a Markdown task list draws in an answer"
+    },
+    {
+      "file": "features/v84/workspace.css",
+      "count": 2,
+      "reason": "not converted yet: the dev-mode data-volume switch"
+    },
+    {
+      "file": "features/sai-home/shell/sai-home-next.css",
+      "count": 31,
+      "reason": "not converted yet: the shell and the dock beside the 星圖 engine"
+    },
+    {
+      "file": "features/v84/replica/replica.css",
+      "count": 17,
+      "reason": "kept as the 星圖 engine's own: rules for its navigation and map controls"
+    },
+    {
+      "file": "features/docs/docs.css",
+      "count": 9,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/reading.css",
+      "count": 6,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/docs/architecture-atlas.css",
+      "count": 7,
+      "reason": "not converted yet: docs page"
+    },
+    {
+      "file": "features/dev-docs/dev-docs.css",
+      "count": 3,
+      "reason": "protected path: dev-docs"
+    },
+    {
+      "file": "features/dev-docs/roadmap-map.css",
+      "count": 1,
+      "reason": "protected path: dev-docs"
+    }
   ],
   "notCounted": [
-    { "file": "features/v84/library/RegionScreen.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
-    { "file": "features/v84/library/ReorgScreen.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
-    { "file": "features/v84/library/TopicReview.tsx", "marker": "<progress", "reason": "exception: <progress> of the support check; no shared control" },
-    { "file": "features/home/ResearchPanel.tsx", "marker": "<details", "reason": "exception: <details>/<summary> of the research card; the browser's own disclosure" },
-    { "file": "features/sai-home/self/noteMarkdown.ts", "marker": "TaskItem.configure", "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX" },
-    { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "role=\"option\"", "reason": "exception: the slash-menu rows are div role=option; focus stays in the editor, which handles the keys" },
-    { "file": "features/home/CitationMark.tsx", "marker": "role=\"button\"", "reason": "exception: the [S1] mark is a span role=button; it stays inside a line of the answer text" }
+    {
+      "file": "features/v84/library/RegionScreen.tsx",
+      "marker": "className={`lsent",
+      "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold"
+    },
+    {
+      "file": "features/v84/library/ReorgScreen.tsx",
+      "marker": "<details",
+      "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control"
+    },
+    {
+      "file": "features/v84/library/TopicReview.tsx",
+      "marker": "<progress",
+      "reason": "exception: <progress> of the support check; no shared control"
+    },
+    {
+      "file": "features/home/ResearchPanel.tsx",
+      "marker": "<details",
+      "reason": "exception: <details>/<summary> of the research card; the browser's own disclosure"
+    },
+    {
+      "file": "features/sai-home/self/noteMarkdown.ts",
+      "marker": "TaskItem.configure",
+      "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX"
+    },
+    {
+      "file": "features/sai-home/self/MarkdownEditor.tsx",
+      "marker": "role=\"option\"",
+      "reason": "exception: the slash-menu rows are div role=option; focus stays in the editor, which handles the keys"
+    },
+    {
+      "file": "features/home/CitationMark.tsx",
+      "marker": "role=\"button\"",
+      "reason": "exception: the [S1] mark is a span role=button; it stays inside a line of the answer text"
+    }
   ]
 }

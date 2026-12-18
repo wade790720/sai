@@ -34,8 +34,7 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   unknowns: [],
   districts: null,
   setAutomation: async () => undefined,
-  history: null,
-  concept: (id) => {
+    concept: (id) => {
     conceptAsked.push(id)
     return id === CONCEPT ? { label: '檢索', description: '概念正文', confirmed: true, sources: [], shelves: [] } : undefined
   },
