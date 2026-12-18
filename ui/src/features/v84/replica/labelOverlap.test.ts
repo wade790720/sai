@@ -6,9 +6,9 @@ import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
-const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = []): ReplicaAdapter => ({
+const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = []): ReplicaAdapter => ({
   dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
-  domains, links: [], unknowns: [], districts: null,
+  domains, links: [], unknowns, districts: null,
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
@@ -25,6 +25,7 @@ const domains = (n: number): ReplicaAdapter['domains'] =>
 // happy-dom has no layout. The map is 1440px wide while `visible`; a hidden map is 0px wide and its text measures
 // 0x0, as in Chrome. happy-dom's ResizeObserver never fires, so the test fires it when the map becomes visible.
 let visible = true
+let width = 1440
 let resized: (() => void)[] = []
 
 // happy-dom has no text layout.
@@ -48,6 +49,7 @@ let realBBox: unknown
 
 beforeEach(() => {
   visible = true
+  width = 1440
   resized = []
   vi.stubGlobal('ResizeObserver', class {
     constructor(cb: () => void) { resized.push(cb) }
@@ -69,12 +71,12 @@ afterEach(() => {
   root?.remove()
 })
 
-async function start(n: number, you: YouClaim[] = []) {
+async function start(n: number, you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = []) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
-  Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? 1440 : 0) })
+  Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? width : 0) })
   document.body.append(root)
-  handle = startReplica(root, adapter(domains(n), you))
+  handle = startReplica(root, adapter(domains(n), you, unknowns))
   await new Promise((r) => setTimeout(r, 30))
 }
 
@@ -93,14 +95,41 @@ function regions() {
 
 function overlaps() {
   const all = regions()
+  const { k } = camera()
+  const sai = { name: 'Sai', body: { x: 0, y: 0, r: 80 * k } }
   const shown = all.filter((x) => x.shown)
   const names = shown.flatMap((a, i) =>
     shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
   const covered = shown.filter((a) => !a.g.matches('.foc')).flatMap((a) =>
-    all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
+    [...all, sai].filter((c) => !('g' in c) || c.g !== a.g).filter((c) => Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
       .map((c) => `${a.name} under ${c.name}`))
   return [...names, ...covered]
 }
+
+const ask = (n: number): ReplicaAdapter['unknowns'] =>
+  Array.from({ length: n }, (_, i) => ({ id: `u${i}`, question: `我該怎麼把第${i}件事做好？`, near: `d${i * 7}`, asked: 1 }))
+
+function camera() {
+  const t = root.querySelector('#world')!.getAttribute('transform')!
+  const [, x, y, k] = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\) scale\(([-\d.e]+)\)/.exec(t)!
+  const [, cx, cy] = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)$/.exec(t)!
+  return { half: +x, halfY: +y, k: +k, camX: -cx, camY: -cy }
+}
+
+function unknowns() {
+  const { half, halfY, k, camX, camY } = camera()
+  const names = regions().filter((x) => x.shown && !x.g.matches('.you'))
+  return Array.from(root.querySelectorAll<SVGGElement>('#map .neb')).map((g) => {
+    const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform')!)!.map(Number)
+    const reach = (r: number) => names.some((a) => Math.hypot(x * k - Math.max(a.l, Math.min(x * k, a.r)), y * k - Math.max(a.t, Math.min(y * k, a.b))) < r * k)
+    const ring = Math.max(28, 14 / k) * k
+    const sx = half + (x - camX) * k
+    const sy = halfY + (y - camY) * k
+    return { hidden: g.classList.contains('lhide'), quiet: g.classList.contains('quiet'), glow: reach(80 * 1.12), ring: reach(ring / k), inFrame: sx - ring >= 0 && sx + ring <= width && sy - ring >= 0 && sy + ring <= 2 * halfY }
+  })
+}
+
+const hits = (a: DOMRect, b: { l: number; t: number; r: number; b: number }) => a.left < b.r && b.l < a.right && a.top < b.b && b.t < a.bottom
 
 describe('星圖區域名稱', () => {
   it.each([25, 60])('shows no name on top of another name or region with %i regions', async (n) => {
@@ -160,5 +189,116 @@ describe('星圖區域名稱', () => {
     handle!.relabelDomain(`d${/\d+$/.exec(top!.name!)![0]}`, long)
     expect(top!.g.querySelector('title')?.textContent).toBe(long)
     expect(overlaps()).toEqual([])
+  })
+
+  it.each([3, 25])('keeps unknowns on the map with %i regions, dropping only a glow that reaches a name, and hides orbit labels that would cover one', async (n) => {
+    await start(n, [], ask(3).map((u) => ({ ...u, near: `d${+u.near.slice(1) % n}` })))
+    const { k } = camera()
+    const names = regions().filter((x) => x.shown && !x.g.matches('.you'))
+    const nebs = unknowns()
+    expect(nebs).toHaveLength(3)
+    // Hiding an unknown would clear the names too, so every one must stay on the map.
+    expect(nebs.filter((x) => x.hidden || x.ring || !x.inFrame)).toEqual([])
+    expect(nebs.map((x) => x.quiet)).toEqual(nebs.map((x) => x.glow))
+    const labels = Array.from(root.querySelectorAll<SVGGraphicsElement>('#map > #world > g > .orbl, #map > #world > g > .cap')).filter((t) => !t.classList.contains('lhide'))
+    const covering = labels.filter((t) => {
+      const b = t.getBBox()
+      return names.some((a) => hits(new DOMRect(b.x * k, b.y * k, b.width * k, b.height * k), a))
+    })
+    expect(covering.map((t) => t.textContent)).toEqual([])
+  })
+
+  it.each([[25, 1], [25, 3], [60, 3]])('keeps every unknown whole inside a 420px map with %i regions and %i unknowns', async (n, u) => {
+    width = 420
+    await start(n, [], ask(u).map((x) => ({ ...x, near: `d${+x.near.slice(1) % n}` })))
+    const nebs = unknowns()
+    expect(nebs).toHaveLength(u)
+    expect(nebs.filter((x) => x.hidden || x.ring || !x.inFrame)).toEqual([])
+    expect(nebs.map((x) => x.quiet)).toEqual(nebs.map((x) => x.glow))
+  })
+
+  it.each([[3, 1440], [3, 420], [8, 420]])('never puts a long name on the Sai orb with %i regions in a %ipx map', async (n, w) => {
+    width = w
+    await start(n)
+    for (let i = 0; i < n; i++) {
+      handle!.relabelDomain(`d${i}`, '名字很長的區域SomeVeryLongRegionName')
+      expect(overlaps()).toEqual([])
+      handle!.relabelDomain(`d${i}`, `知識區域${i}`)
+    }
+  })
+
+  it('shows an empty name as empty', async () => {
+    await start(3)
+    handle!.relabelDomain('d0', '')
+    expect(regions().find((x) => x.g.querySelector('title')?.textContent === '')!.name).toBe('')
+  })
+
+  it.each([1440, 420])('cuts a name wider than the room for it inside a %ipx map, and keeps it whole in the title', async (w) => {
+    width = w
+    await start(8)
+    const right = regions().reduce((a, c) => (c.body.x > a.body.x ? c : a))
+    const long = '名字很長的區域SomeVeryLongRegionName'
+    handle!.relabelDomain(`d${/\d+$/.exec(right.name!)![0]}`, long)
+    const label = right.g.querySelector('.dl')!
+    // At 420px the room left of the region ends at the Sai orb.
+    expect(label.textContent).toMatch(w === 1440 ? /^名字很長的區域.*…$/ : /^名字.*…$/)
+    expect(right.g.querySelector('title')?.textContent).toBe(long)
+    const { half, k, camX } = camera()
+    const after = regions().find((x) => x.g === right.g)!
+    expect(after.shown).toBe(true)
+    expect(half + after.r - camX * k).toBeLessThanOrEqual(w)
+    expect(overlaps()).toEqual([])
+  })
+
+  it('shows a whole Latin name when the map has room for it', async () => {
+    await start(3)
+    const right = regions().reduce((a, c) => (c.body.x > a.body.x ? c : a))
+    handle!.relabelDomain(`d${/\d+$/.exec(right.name!)![0]}`, 'Psychology')
+    expect(right.g.querySelector('.dl')!.textContent).toBe('Psychology')
+    expect(overlaps()).toEqual([])
+  })
+
+  it('shows no terrain label on top of another, and no fog glow on a region name', async () => {
+    await start(25, [], ask(3))
+    await handle!.go('city')
+    const terrain = root.querySelector<HTMLElement>('#terrain')!
+    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 1100 })
+    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: 800 })
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData() {},
+      drawImage() {},
+    } as unknown as CanvasRenderingContext2D)
+    try {
+      root.querySelector<HTMLElement>('[data-vm="terrain"]')!.click()
+      await new Promise((r) => setTimeout(r, 30))
+      const shown = (t: Element) => !t.closest('.lhide') && !t.closest('svg.dense .tpeak .tps')
+      const boxes = Array.from(terrain.querySelectorAll<SVGGraphicsElement>('svg text')).filter(shown).map((t) => {
+        const b = t.getBBox()
+        return { text: t.textContent, name: t.matches('.tpk'), l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height }
+      })
+      expect(boxes.filter((x) => x.name).length).toBeGreaterThan(0)
+      expect(Array.from(terrain.querySelectorAll('.tpeak')).map((g) => g.querySelector('title')?.textContent)).toEqual(domains(25).map((d) => d.label))
+      const pairs = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((c) => hits(new DOMRect(a.l, a.t, a.r - a.l, a.b - a.t), c)).map((c) => `${a.text} × ${c.text}`))
+      expect(pairs).toEqual([])
+      const names = boxes.filter((a) => a.name)
+      const reach = (c: Element) => {
+        const [x, y, r] = ['cx', 'cy', 'r'].map((n) => +c.getAttribute(n)!)
+        return names.some((a) => Math.hypot(x - Math.max(a.l, Math.min(x, a.r)), y - Math.max(a.t, Math.min(y, a.b))) < r)
+      }
+      const fogs = Array.from(terrain.querySelectorAll('.tfogg')).map((g) => ({
+        hidden: g.classList.contains('lhide'), quiet: g.classList.contains('quiet'), glow: reach(g.querySelector('.tfogglow')!),
+        inFrame: (([x, y, r]) => x - r >= 0 && x + r <= 1100 && y - r >= 0 && y + r <= 800)(['cx', 'cy', 'r'].map((n) => +g.querySelector('.tfog')!.getAttribute(n)!)),
+      }))
+      expect(fogs).toHaveLength(3)
+      expect(fogs.filter((x) => x.hidden || !x.inFrame)).toEqual([])
+      expect(fogs.map((x) => x.quiet)).toEqual(fogs.map((x) => x.glow))
+      const peak = Array.from(terrain.querySelectorAll('.tpeak')).find((g) => g.querySelector('title')?.textContent === '知識區域0')!
+      handle!.relabelDomain('d0', '改過名字的區域')
+      expect(peak.querySelector('title')?.textContent).toBe('改過名字的區域')
+      expect(peak.querySelector('.tpk')?.textContent).toBe('▲ 改過名字的區域')
+    } finally {
+      canvas.mockRestore()
+    }
   })
 })

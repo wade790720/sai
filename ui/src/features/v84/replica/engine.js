@@ -193,8 +193,8 @@ function buildMap(){
  defs.innerHTML=`<radialGradient id="og" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e4ddff"/><stop offset=".3" stop-color="#a596ff"/><stop offset=".75" stop-color="#5141c4"/><stop offset="1" stop-color="#2b2273"/></radialGradient>
 <radialGradient id="og2"><stop offset=".45" stop-color="#8f7dff" stop-opacity=".28"/><stop offset="1" stop-color="#8f7dff" stop-opacity="0"/></radialGradient>`;
  const gO=el('g',{},WORLD),gS=el('g',{},WORLD),gB=el('g',{},WORLD),gK=el('g',{id:'gk'},WORLD),gD=el('g',{id:'gdist'},WORLD),gH=el('g',{},WORLD);el('g',{id:'fx'},WORLD);
- ORBL=[];ORBITS.forEach(([r],i)=>{el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;const t=el('text',{x:(Math.cos(a)*r-8).toFixed(1),y:(Math.sin(a)*r*.92-10).toFixed(1),class:'orbl','text-anchor':'end'},gO);t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i]);ORBL.push(t)})
- el('text',{x:330,y:-360,class:'cap','data-i18n':'map.knowledge'},gO);
+ ORBL=[];ORBITS.forEach(([r],i)=>{el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;const x=Math.cos(a)*r-8,y=Math.sin(a)*r*.92-10,t=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl','text-anchor':'end'},gO);t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i]);ORBL.push(t);SECS.push({lab:t,la:[+x.toFixed(1),+y.toFixed(1)],lb:null})})
+ SECS.push({lab:el('text',{x:330,y:-360,class:'cap','data-i18n':'map.knowledge'},gO),la:[330,-360],lb:null});
  el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
  for(const d of ALL)d.sp=el('line',{class:'spoke'+(d.side==='you'?' you':'')},gS);
  for(const b of BRIDGES){const bw=edgeStrength(b.w||0);b.p=el('path',{class:'bridge','data-b':b.id,style:`--bw:${bw.toFixed(1)}px`},gB);b.t=el('text',{class:'blab','data-b':b.id},gB);b.t.textContent=b.l}
@@ -233,25 +233,48 @@ let cam={x:0,y:0,k:1},raf=0;
 function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
 /* getBBox measures 0x0 or throws on a hidden map, so nothing is measured until the ResizeObserver runs the pass again. */
 let DCK=0;
+/* The orbit labels and 知識 rank below the region names: each one hides while it would cover a shown name or a region. */
+const SECS=[];
 function measureLabel(d){if(!d.lab.textContent){d.lb=[0,0,0,0];return true}
  let b;try{b=d.lab.getBBox()}catch{return false}
  if(!b.width||!b.height)return false;
  const k=1/(+SV.style.getPropertyValue('--ik')||1),[ax,ay]=d.la;d.lb=[(b.x-ax)*k,(b.y-ay)*k,(b.x+b.width-ax)*k,(b.y+b.height-ay)*k];return true}
+/* A name goes right of its region, else left of it, else on the roomier side cut to fit. It gets at most NAME_MAX widths, the room camCity leaves for it. */
+function fitName(d,l,r){if(!d.l)return;const k=cam.k,w=d.fw,cap=w*NAME_MAX/nameW(d.l),right=Math.min(cap,(r-d.x-d.r-12)*k),left=Math.min(cap,(d.x-d.r-12-l)*k),flip=w>right&&(w<=left||left>right),s=w<=(flip?left:right)?d.l:cutName(d.l,nameW(d.l)*(flip?left:right)/w);
+ if(s!==d.lab.textContent){d.lab.textContent=s;d.cut=s!==d.l;measureLabel(d)}
+ flipLabel(d,flip)}
+function flipLabel(d,left){if(!!d.flip===left)return;d.flip=left;const x=(left?-1:1)*(d.r+12),w=d.lb[2]-d.lb[0],an=left?'end':'start';
+ d.la[0]=x;d.lb=left?[-w,d.lb[1],0,d.lb[3]]:[0,d.lb[1],w,d.lb[3]];
+ for(const t of [d.lab,d.sub]){t.setAttribute('x',x.toFixed(1));t.setAttribute('text-anchor',an)}}
 function declutter(force){if(!force&&cam.k===DCK)return;
  const on=ALL.filter(d=>d.g.style.display!=='none');
- for(const d of on.concat(YCAPS))if(!d.lb&&!(SV.clientWidth&&measureLabel(d))){DCK=0;return}
- const k=cam.k,shown=YCAPS.map(c=>{const ax=c.la[0]*k,ay=c.la[1]*k;return [ax+c.lb[0],ay+c.lb[1],ax+c.lb[2],ay+c.lb[3]]}),hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
-  circ=on.concat([{x:YOU.x,y:YOU.y,r:24}]);
+ for(const d of on.concat(YCAPS,SECS))if(!d.lb){if(d.cut){d.lab.textContent=d.l;d.cut=false}if(!(SV.clientWidth&&measureLabel(d))){DCK=0;return}d.fw=d.lb[2]-d.lb[0]}
+ const k=cam.k,at=(c,x,y)=>[x*k+c.lb[0],y*k+c.lb[1],x*k+c.lb[2],y*k+c.lb[3]],shown=YCAPS.map(c=>at(c,c.la[0],c.la[1])),hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
+  circ=on.concat([{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}]),edge=(SV.clientWidth/2-6)/k,names=[],
+  near=(b,c,r)=>Math.hypot(c.x*k-Math.max(b[0],Math.min(c.x*k,b[2])),c.y*k-Math.max(b[1],Math.min(c.y*k,b[3])))<r*k,
+  over=b=>shown.some(s=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3]);
  for(const d of on.sort((a,b)=>sel(b)-sel(a)||(b.src||0)-(a.src||0))){
-  const ax=(d.x+d.la[0])*k,ay=(d.y+d.la[1])*k,x0=ax+d.lb[0],y0=ay+d.lb[1],x1=ax+d.lb[2],y1=ay+d.lb[3],
-   hit=!sel(d)&&(shown.some(s=>x0<s[2]&&s[0]<x1&&y0<s[3]&&s[1]<y1)||circ.some(c=>c!==d&&Math.hypot(c.x*k-Math.max(x0,Math.min(c.x*k,x1)),c.y*k-Math.max(y0,Math.min(c.y*k,y1)))<c.r*k));
-  if(hit)hide.add(d);else shown.push([x0,y0,x1,y1])}
+  /* A name flipped left of a region right of Sai stops short of the orb when it shares a row with it. */
+  if(d.side!=='you'){const y=d.y+d.la[1];fitName(d,d.x>SAI.x&&y+d.lb[1]/k<SAI.y+SAI_R&&y+d.lb[3]/k>SAI.y-SAI_R?Math.max(cam.x-edge,SAI.x+SAI_R+12):cam.x-edge,cam.x+edge)}
+  const b=at(d,d.x+d.la[0],d.y+d.la[1]);
+  if(!sel(d)&&(over(b)||circ.some(c=>c!==d&&near(b,c,c.r))))hide.add(d);else{shown.push(b);if(d.side!=='you')names.push(b)}}
  for(const d of ALL)d.g.classList.toggle('lhide',hide.has(d));
+ for(const c of SECS){const b=at(c,c.la[0],c.la[1]),off=over(b)||circ.some(d=>near(b,d,d.r));c.lab.classList.toggle('lhide',off);if(!off)shown.push(b)}
+ /* Names keep their screen size, so at a small zoom they reach far: an unknown moves out along its angle until its ring and ? clear every shown name and region.
+    It stays inside the frame: where its ring would leave it, the unknown tries steps up and down instead. With no clear spot it stays at the edge.
+    Its glow (pulsing to 1.12x) and label go while they still reach a name. The selected one stays where the camera went. */
+ const ring=Math.max(FRONTIER_RING,14/k),fx=edge-ring,fy=((SV.clientHeight||700)/2-6)/k-ring,inside=(x,y)=>Math.abs(x-cam.x)<=fx&&Math.abs(y-cam.y)<=fy,taken=[],
+  clear=(x,y)=>inside(x,y)&&!names.some(b=>near(b,{x,y},ring))&&!on.some(d=>d.side!=='you'&&Math.hypot(d.x-x,d.y-y)<d.r+ring)&&!taken.some(t=>Math.hypot(t[0]-x,t[1]-y)<2*ring);
+ for(const f of FRONTIER)if(f.g){const sel=f.id===FSEL,a=f.ang*Math.PI/180,c=Math.cos(a),s=Math.sin(a)*.92;
+  if(!sel){let o=f.orb,p=null;while(!p&&o<f.orb+3000&&inside(c*o,s*o))if(clear(c*o,s*o))p=[c*o,s*o];else o+=20;
+   o=Math.max(f.orb,o-20);for(let j=1;!p&&j<=12;j++)p=[1,-1].map(u=>[c*o,s*o+u*j*ring]).find(q=>clear(...q));
+   placeFrontier(f,...(p||[c*o,s*o]))}
+  taken.push([f.x,f.y]);f.g.classList.toggle('quiet',!sel&&names.some(b=>near(b,f,FRONTIER_GLOW*1.12)))}
  DCK=k}
 function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
  const step=now=>{if(__dead)return;const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=ALL;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
- for(const d of list){const lw=d.side==='you'?40:24+[...d.l].length*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
+ for(const d of list){const lw=d.side==='you'?40:24+Math.min(9,nameW(d.l))*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
  const k=Math.min((W-90)/(x1-x0),(H-210)/(y1-y0));return{x:(x0+x1)/2,y:(y0+y1)/2+40/k,k}}
 function camDist(d){const W=SV.clientWidth||1000,H=SV.clientHeight||700,R=d.r+82+90,k=Math.min(2.6,Math.min(W-100,H-210)/(R*2.1)),a=d.ang*Math.PI/180;
@@ -391,7 +414,7 @@ SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-w
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
-__on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
+__on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
 SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const kl=e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
  if(LSEL){LSEL=null;if(!t&&!d){updateUI();return}}
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
@@ -412,6 +435,10 @@ const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>{
  const done=frDoneLoad()[frKey(u)];
  return{id:'u'+i,key:frKey(u),l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:650,near:RID[u.near]||null,asked:u.asked,q:u.question,state:done?'hidden':undefined};
 });
+const FRONTIER_GLOW=80,FRONTIER_RING=28,NAME_MAX=9,SAI_R=80;
+/* Name widths count a CJK character as 1 and an ASCII one as about half. A cut name keeps its <title> and the side panel whole. */
+const charW=c=>c<'\u0080'?.5:1,nameW=s=>[...s].reduce((n,c)=>n+charW(c),0);
+function cutName(s,room){if(nameW(s)<=room)return s;let out='',n=1;for(const c of s){if(n+charW(c)>room)break;out+=c;n+=charW(c)}return (out||[...s][0])+'…'}
 function fpos(f){const a=f.ang*Math.PI/180;return{x:Math.cos(a)*f.orb,y:Math.sin(a)*f.orb*.92}}
 const frontierSub=f=>T('frontier.sub',{count:f.asked});
 function hideFrontier(f){f.state='hidden';if(f.g){f.g.classList.add('hidden');f.path.classList.add('hidden')}}
@@ -419,16 +446,17 @@ function markFrontierDone(f,how){const map=frDoneLoad();map[f.key]=how||'explore
 function buildFrontier(){
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="nebG"><stop offset="0" stop-color="#9d8cff" stop-opacity=".32"/><stop offset=".5" stop-color="#6fd3c4" stop-opacity=".11"/><stop offset="1" stop-color="#6fd3c4" stop-opacity="0"/></radialGradient>`);
  const g=el('g',{id:'frL'});WORLD.insertBefore(g,WORLD.firstChild);const R=rng(5);
- for(const f of FRONTIER){const p=fpos(f),n=NEAR(f);f.x=p.x;f.y=p.y;
-  f.path=el('path',{class:'fpath',d:`M${n.x.toFixed(1)} ${n.y.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`},g);
-  const ng=el('g',{class:'neb','data-fr':f.id,transform:`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`},g);f.g=ng;
-  el('circle',{r:80,fill:'url(#nebG)',class:'nglow'},ng);
+ for(const f of FRONTIER){f.path=el('path',{class:'fpath'},g);
+  const ng=el('g',{class:'neb','data-fr':f.id},g);f.g=ng;const p=fpos(f);placeFrontier(f,p.x,p.y);
+  el('circle',{r:FRONTIER_GLOW,fill:'url(#nebG)',class:'nglow'},ng);
   for(let i=0;i<8;i++){const a=R()*6.283,r=12+R()*46;el('circle',{cx:(Math.cos(a)*r).toFixed(1),cy:(Math.sin(a)*r).toFixed(1),r:(.8+R()*1.5).toFixed(1),class:'nstar'},ng)}
-  el('circle',{r:28,class:'nring'},ng);el('text',{class:'nq'},ng).textContent='?';
+  el('circle',{r:FRONTIER_RING,class:'nring'},ng);el('text',{class:'nq'},ng).textContent='?';
   f.lab=el('text',{x:40,y:-7,class:'nl'},ng);f.lab.textContent=f.l;
   f.sub=el('text',{x:40,y:11,class:'ns'},ng);f.sub.textContent=frontierSub(f);
   if(f.state==='hidden')hideFrontier(f)}
-}
+ declutter(true)}
+function placeFrontier(f,x,y){if(x===f.x&&y===f.y)return;f.x=x;f.y=y;const n=NEAR(f);
+ f.g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);f.path.setAttribute('d',`M${n.x.toFixed(1)} ${n.y.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`)}
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length)return '';
  return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${T('frontier.asked',{count:f.asked})}</span></li>`).join('')}</ul>`}
 function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);if(!f||f.state==='hidden')return '';
@@ -503,6 +531,19 @@ function setMode(m){if(m===VIEWMODE)return;if(m==='terrain'){if(FSEL){FSEL=null;
  VIEWMODE=m;if(m==='star'){Object.assign(cam,camCity());applyCam()}$('#terrain').dataset.ok='';updateUI()}
 function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMODE==='terrain'&&LV==='city';t.classList.toggle('on',on);SV.classList.toggle('dimmed',on);
  if(on){Object.assign(cam,camCity());applyCam();if(redraw||!t.dataset.ok)drawTerrainV8()}}
+/* Region names first, then Sai and 你, then the fog of unknowns, then the stock lines. A fog moves away from Sai until its circle clears every peak's text or would leave the drawing; its glow and label go while the glow reaches one. */
+function declutterTerrain(svg){const W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),shown=[],names=[],box=t=>{try{const b=t.getBBox();return b.width?[b.x,b.y,b.x+b.width,b.y+b.height]:null}catch{return null}},
+  hit=(b,s)=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3],keep=(t,b,ok)=>{const on=ok&&!(b&&shown.some(s=>hit(b,s)));t.classList.toggle('lhide',!on);if(on&&b)shown.push(b);return on};
+ for(const t of svg.querySelectorAll('.tpk')){const b=box(t);if(keep(t,b,true)&&b)names.push(b)}
+ for(const t of svg.querySelectorAll(':scope>.tps'))keep(t,box(t),true);
+ const sai=svg.querySelector('.tsai'),sx=+sai.getAttribute('cx'),sy=+sai.getAttribute('cy'),peaks=names.concat([...svg.querySelectorAll('.tpeak .tps')].map(box).filter(Boolean));
+ for(const g of svg.querySelectorAll('.tfogg')){const [c,ring]=g.querySelectorAll('circle'),r=+c.getAttribute('r'),rr=+ring.getAttribute('r'),l=g.querySelector('.tfl');
+  let x=+c.getAttribute('cx'),y=+c.getAttribute('cy');const n=Math.hypot(x-sx,y-sy)||1,ux=(x-sx)/n,uy=(y-sy)/n,
+   reach=(f,of=names)=>of.some(b=>Math.hypot(x-Math.max(b[0],Math.min(x,b[2])),y-Math.max(b[1],Math.min(y,b[3])))<f);
+  for(let i=0;i<60&&reach(rr,peaks)&&x+ux*6>=rr&&x+ux*6<=W-rr&&y+uy*6>=rr&&y+uy*6<=H-rr;i++){x+=ux*6;y+=uy*6}
+  for(const e of [c,ring]){e.setAttribute('cx',x.toFixed(1));e.setAttribute('cy',y.toFixed(1))}l.setAttribute('x',x.toFixed(1));l.setAttribute('y',(y+4).toFixed(1));
+  g.classList.toggle('quiet',reach(r));keep(l,box(l),!reach(r))}
+ if(!svg.classList.contains('dense'))for(const t of svg.querySelectorAll('.tpeak .tps'))keep(t,box(t),true)}
 function drawTerrainV8(){const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
  const light=ROOT.dataset.theme==='light',list=DIST.filter(d=>d.side==='k');
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50}))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
@@ -522,12 +563,12 @@ function drawTerrainV8(){const box=$('#terrain'),W=box.clientWidth,H=box.clientH
  let s=`<svg width="${W}" height="${H}"${pts.length>12?' class="dense"':''}>`;LVLS.forEach((L,i)=>{s+=`<path class="tctr${i%2?' major':''}" style="--i:${i}" d="${contour(L)}"/>`});
  for(const b of BRIDGES){const a=D(b.a),bb=D(b.b);if(!a||!bb||a.side!=='k'||bb.side!=='k')continue;const x0=tx(a.x),y0=ty(a.y),x1=tx(bb.x),y1=ty(bb.y);s+=`<path class="tridge" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" style="stroke-width:${Math.max(1,edgeStrength(b.w||0)*.6).toFixed(1)}px"/>`}
  for(const p of pts){
-  s+=`<g data-dist="${p.d.id}" class="tpeak" style="--tg:${p.glow};--i:${pts.indexOf(p)}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(10,8+p.glow*10).toFixed(1)}" class="tglow"/><text x="${p.x.toFixed(1)}" y="${(p.y-7).toFixed(1)}" class="tpk" text-anchor="middle">▲ ${esc(p.d.l)}</text><text x="${p.x.toFixed(1)}" y="${(p.y+10).toFixed(1)}" class="tps" text-anchor="middle">${esc(__stockText(p.d))}</text></g>`}
+  s+=`<g data-dist="${p.d.id}" class="tpeak" style="--tg:${p.glow};--i:${pts.indexOf(p)}"><title>${esc(p.d.l)}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(10,8+p.glow*10).toFixed(1)}" class="tglow"/><text x="${p.x.toFixed(1)}" y="${(p.y-7).toFixed(1)}" class="tpk" text-anchor="middle">▲ ${esc(cutName(p.d.l,9))}</text><text x="${p.x.toFixed(1)}" y="${(p.y+10).toFixed(1)}" class="tps" text-anchor="middle">${esc(__stockText(p.d))}</text></g>`}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const q=fpos(f),x=tx(q.x),y=ty(q.y),r=Math.max(22,38*c.k);
   s+=`<g data-fr="${f.id}" class="tfogg"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r*2.1).toFixed(1)}" class="tfogglow"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" class="tfog"/><text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" class="tfl" text-anchor="middle">${T('map.terrainFog')} · ${esc(f.l)}</text></g>`}
  s+=`<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="10" class="tsai"/><text x="${tx(0).toFixed(1)}" y="${(ty(0)+26).toFixed(1)}" class="tps" text-anchor="middle">Sai</text>`;
  s+=tx(YOU.x)>20?`<circle cx="${tx(YOU.x).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="9" class="tyou"/><text x="${tx(YOU.x).toFixed(1)}" y="${(ty(0)+25).toFixed(1)}" class="tps" text-anchor="middle">${T('map.you')}</text></svg>`:`<text x="24" y="${(ty(0)+4).toFixed(1)}" class="tps" style="font-size:12px">${T('map.youLeft')}</text></svg>`;
- box.innerHTML='';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';const tin=document.createElement('div');tin.className='tin';box.appendChild(tin);tin.appendChild(cv);tin.insertAdjacentHTML('beforeend',s);TZ={x:0,y:0,k:1};applyTZ();box.insertAdjacentHTML('beforeend',`<div class="tcorner">${T('map.terrainHint')}</div>`)}
+ box.innerHTML='';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';const tin=document.createElement('div');tin.className='tin';box.appendChild(tin);tin.appendChild(cv);tin.insertAdjacentHTML('beforeend',s);declutterTerrain(tin.querySelector('svg'));TZ={x:0,y:0,k:1};applyTZ();box.insertAdjacentHTML('beforeend',`<div class="tcorner">${T('map.terrainHint')}</div>`)}
 $('#terrain').addEventListener('click',e=>{if(tMoved)return;const p=e.target.closest('[data-dist]');if(p){CSEL=p.dataset.dist;setFD(CSEL);updateUI();return}
  const f=e.target.closest('[data-fr]');if(f){starMode();selFrontier(f.dataset.fr)}});
 __on(window,'resize',()=>{const t=$('#terrain');if(t){t.dataset.ok='';syncTerrain()}});
@@ -891,7 +932,7 @@ function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.i
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
  ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
-function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT,ORBGO);drawSince();
+function relabel(){applyText();for(const c of YCAPS.concat(SECS))c.lb=null;setOrb(ORB,ORBTXT,ORBGO);drawSince();
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
@@ -921,7 +962,7 @@ v84Init();
 
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;
 if(__ro)__ro.observe(SV);
-document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
+document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS,SECS))d.lb=null;declutter(true)});
 
-return { go: v84Go, idle: v84WaitIdle, setOrb(s,text,go) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT||(go||'')!==ORBGO)) setOrb(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
+return { go: v84Go, idle: v84WaitIdle, setOrb(s,text,go) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT||(go||'')!==ORBGO)) setOrb(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.cut=false; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"]`); if (peak) { peak.querySelector('title').textContent=label; peak.querySelector('.tpk').textContent='▲ '+cutName(label,9); declutterTerrain(peak.closest('svg')) } if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
 }

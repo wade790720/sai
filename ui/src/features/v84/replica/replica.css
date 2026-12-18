@@ -306,6 +306,9 @@
 .v84r .clink.hyp .kl{stroke-opacity:.38;stroke-dasharray:5 4}
 .v84r .clink:hover .kl,.v84r .clink.hl .kl{stroke-opacity:1;stroke-width:2.4px}
 .v84r #mapside .bl.hyp i{background:repeating-linear-gradient(90deg,var(--t2) 0 4px,transparent 4px 7px)!important;opacity:.7}
+.v84r #mapside{overflow-x:hidden;overflow-wrap:anywhere}
+.v84r #mapside .rec li>:first-child{min-width:0;white-space:normal}
+.v84r #mapside .rec li>span:last-child:not(:first-child){flex-shrink:0}
 .v84r .tline{stroke:var(--accent);stroke-opacity:.25;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
 .v84r .top .hit{fill:transparent}
 .v84r .top .td{fill:var(--surface2);stroke:var(--accent);stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke}
@@ -623,6 +626,9 @@
 .v84r em{font-style:normal}
 .v84r .rec li .rf{margin-left:auto}
 .v84r .tpk,.v84r .tps,.v84r .tfl{stroke-linejoin:round}
+.v84r #map text.lhide,.v84r #terrain .lhide{opacity:0;pointer-events:none}
+.v84r #terrain .tpeak:hover .lhide{opacity:1}
+.v84r #map .neb.quiet:not(.sel) :is(.nglow,.nl,.ns),.v84r #terrain .tfogg.quiet .tfogglow{visibility:hidden}
 
 .v84r .dist .body{transform-box:fill-box;transform-origin:center;transition:stroke-opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
 .v84r .dist:hover:not(:has(.sats:hover)) .body{transform:scale(1.06)}
