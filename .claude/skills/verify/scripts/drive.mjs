@@ -6,6 +6,7 @@ import zlib from 'node:zlib'
 import { loadRun } from './_run.mjs'
 import { expect, launchBrowser, openPage } from './_page.mjs'
 import { STARMAP_LABELS } from './journey-starmap-labels.mjs'
+import { REGION_LABELS } from './journey-region-labels.mjs'
 import { TYPE_SCALE } from './journey-type-scale.mjs'
 import { NARROW_SCREENS } from './journey-narrow-screens.mjs'
 import { SEARCH_PROPOSALS } from './journey-search-proposals.mjs'
@@ -885,6 +886,7 @@ const JOURNEYS = {
   },
 
   ...STARMAP_LABELS,
+  ...REGION_LABELS,
   ...TYPE_SCALE,
   ...NARROW_SCREENS,
   ...SEARCH_PROPOSALS,

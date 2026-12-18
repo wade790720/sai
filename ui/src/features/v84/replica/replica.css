@@ -630,6 +630,7 @@
 .v84r .tpk,.v84r .tps,.v84r .tfl{stroke-linejoin:round}
 .v84r #map text.lhide,.v84r #terrain .lhide{opacity:0;pointer-events:none}
 .v84r #terrain .tpeak:hover .lhide{opacity:1}
+.v84r #map .top:hover .tlb.lhide{opacity:1}
 .v84r #map .neb.quiet:not(.sel) :is(.nglow,.nl,.ns),.v84r #terrain .tfogg.quiet .tfogglow{visibility:hidden}
 
 .v84r .dist .body{transform-box:fill-box;transform-origin:center;transition:stroke-opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
