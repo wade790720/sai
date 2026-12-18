@@ -1,4 +1,4 @@
-# SAI-V4-PRODUCTION-M6b - growth loop and Claude-compatible Skills (ADR-068, decisions N1-N5)
+# SAI-V4-PRODUCTION-M6b - growth loop: reply feedback and review Cases (ADR-068, decisions N2 and N4)
 growth_loop:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M6b

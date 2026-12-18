@@ -1,6 +1,6 @@
 import type { KnowledgeCandidate } from '../../../lib/runtimeApi'
 
-export type PartId = 'knowledge' | 'sources' | 'memory' | 'experience' | 'projects' | 'skills'
+export type PartId = 'knowledge' | 'sources' | 'memory' | 'experience' | 'projects'
 
 export function isKnowledge(c: KnowledgeCandidate): boolean {
   if (c.kind === 'CLAIM') return false

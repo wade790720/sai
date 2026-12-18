@@ -6,7 +6,7 @@ This page lists the user-facing Sai journeys and how to prove each one. Read thi
 
 - A run launched with `scripts/launch.mjs` (scenario `1m` unless the feature says otherwise) and `scripts/doctor.mjs` PASS.
 - Each journey gets a fresh page from `openPage()` in `scripts/_page.mjs`: Edge, 1440×900, `sai.ui.locale=zh-TW`, `GET /v1/first-run` answered `needed:false`, landing on `Sai / 今天`.
-- Fixture names come from `scripts/ui_fixtures.py` at seed 300 and are the same every run (for example the source `行銷retention 0007 文章` and the claim `這是第 0 份來源的第 0 段（甲）`).
+- Fixture names come from `scripts/ui_fixtures.py` at seed 300 and are the same every run (for example the source `行銷retention 0007` and the claim `這是第 0 份來源的第 0 段（甲）`).
 - Never drive the Owner's Sai on `:8787` / `:5173`.
 
 ## Driving conventions

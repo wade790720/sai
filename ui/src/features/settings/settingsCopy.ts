@@ -10,7 +10,6 @@ const EN: Record<string, string> = {
   "讀取中…": "Loading…",
   "模型供應商": "Model providers",
   "+ 新增供應商": "+ Add provider",
-  "本機模型": "Local model",
   "啟用": "Enabled",
   "停用": "Disabled",
   "已儲存": "Saved",

@@ -61,7 +61,7 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
 test('提煉一份原件', async ({ page }) => {
   await open(page)
   await side(page).getByRole('button', { name: '檔案庫' }).click()
-  await page.getByRole('button', { name: /^行銷retention 0007 文章/ }).click()
+  await page.getByRole('button', { name: /^行銷retention 0007 / }).click()
   await expect(page.getByRole('heading', { name: /^行銷retention 0007/, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: '提煉', exact: true }).click()
   await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
