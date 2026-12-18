@@ -136,6 +136,14 @@ def test_4_corrupt_or_truncated_image_fails_cleanly(tmp_path: Path) -> None:
         vision_mod.sanitize(blob, "png", {})
 
 
+@pytest.mark.parametrize("fmt", ["GIF", "TIFF", "BMP"])
+def test_decoders_outside_png_jpeg_webp_are_refused(tmp_path: Path, fmt: str) -> None:
+    blob = tmp_path / "valid.img"
+    blob.write_bytes(image(fmt))
+    with pytest.raises(ValueError, match="IMAGE_UNREADABLE"):
+        vision_mod.sanitize(blob, "png", {})
+
+
 def test_2_forged_giant_dimensions_blocked_by_003a(tmp_path: Path) -> None:
     from sai.attachments import AttachmentError
 

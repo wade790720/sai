@@ -54,7 +54,7 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
     max_pixels = int(cfg.get("max_pixels") or 2_400_000)
     max_bytes = int(cfg.get("max_payload_bytes") or 3_500_000)
     try:
-        with Image.open(blob) as im:
+        with Image.open(blob, formats=["PNG", "JPEG", "WEBP"]) as im:
             src_w, src_h = im.size
             scale = min(1.0, max_side / max(src_w, src_h), math.sqrt(max_pixels / (src_w * src_h)))
             if im.format == "JPEG":  # draft() is JPEG-only in Pillow: it decodes at a reduced DCT scale
