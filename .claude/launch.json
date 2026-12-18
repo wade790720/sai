@@ -18,7 +18,7 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
         "/c",
-        "set VITE_SAI_API=http://127.0.0.1:8795&& node ui/node_modules/vite/bin/vite.js ui --port 5173 --strictPort"
+        "set SAI_VITE_CACHE_DIR=%CD%\\.sai-fixtures\\vite-cache-next&& set VITE_SAI_API=http://127.0.0.1:8795&& node ui/node_modules/vite/bin/vite.js ui --config ui/vite.fixtures.config.mts --port 5173 --strictPort"
       ],
       "port": 5173,
       "autoPort": false
@@ -28,7 +28,7 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
         "/c",
-        "set VITE_SAI_API=http://127.0.0.1:8797&& node ui/node_modules/vite/bin/vite.js ui --port 5179 --strictPort"
+        "set SAI_VITE_CACHE_DIR=%CD%\\.sai-fixtures\\vite-cache-library&& set VITE_SAI_API=http://127.0.0.1:8797&& node ui/node_modules/vite/bin/vite.js ui --config ui/vite.fixtures.config.mts --port 5179 --strictPort"
       ],
       "port": 5179,
       "autoPort": false
