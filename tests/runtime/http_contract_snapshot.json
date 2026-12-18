@@ -3714,8 +3714,24 @@
     "evidence": [
      {
       "at": "str",
+      "change_kind": "str",
       "id": "str",
       "kind": "str",
+      "refs": [
+       "str"
+      ],
+      "subject_id": "str",
+      "subject_kind": "str",
+      "text": "str"
+     },
+     {
+      "at": "str",
+      "change_kind": "str",
+      "id": "str",
+      "kind": "str",
+      "refs": [],
+      "subject_id": "str",
+      "subject_kind": "str",
       "text": "str"
      }
     ],
