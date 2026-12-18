@@ -39,22 +39,15 @@
 .v84r #stage::after{content:'';position:absolute;left:0;right:320px;bottom:0;height:120px;background:linear-gradient(transparent,var(--bg) 70%);pointer-events:none;z-index:4;transition:opacity .3s}
 .v84r #stage.lv-district::after,.v84r #stage.lv-city::after{opacity:0}
 .v84r .view{position:absolute;inset:0;transition:opacity .35s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
-.v84r .grid{position:absolute;inset:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 320px;scrollbar-width:thin;transition:opacity .2s}
+.v84r .grid{position:absolute;inset:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);scrollbar-width:thin;transition:opacity .2s}
 .v84r .wrap{padding:var(--sai-space-52) var(--sai-space-56) var(--sai-space-200);display:flex;justify-content:center}
 .v84r article{position:relative;width:100%;max-width:660px}
 .v84r .margin{position:relative;border-left:1px solid var(--line);min-height:100%;background:var(--bg)}
-/* SAI-371: with no tips the rail drops its edge, so empty space does not read as a broken panel. */
-.v84r .margin:not(:has(.note)){border-left-color:transparent}
+.v84r #margin:not(:has(.note)){display:none}
 
 .v84r .note{position:absolute;left:20px;right:22px;font-size:var(--sai-fs-13);line-height:1.65;color:var(--t3);padding:var(--sai-space-8) var(--sai-space-10);border-radius:var(--sai-radius-8);transition:top .3s ease,background .3s,border-color .3s;border:1px solid transparent}
 .v84r .note b{font-weight:500;color:var(--t1)}
 .v84r .note::before{content:'';display:inline-block;width:8px;height:8px;border-radius:var(--sai-radius-round);background:var(--t4);margin-right:var(--sai-space-7);vertical-align:0}
-.v84r .note.pencil::before{background:none;border:1.5px dashed var(--t3);width:7px;height:7px}
-.v84r .note.red::before{background:var(--red);border-radius:var(--sai-radius-1-5);transform:rotate(45deg);width:7px;height:7px}
-.v84r .note.red b{color:var(--red)}
-.v84r .note.hot{background:var(--surface);border-color:var(--line2)}
-.v84r .note.flash{animation:v84r-nf 1.4s}
-@keyframes v84r-nf{from{background:var(--accent-soft)}}
 .v84r .dateline{font-size:var(--sai-fs-13);color:var(--t3);letter-spacing:.02em}
 .v84r .greet{font-size:var(--sai-fs-30);font-weight:500;line-height:1.35;letter-spacing:0;margin:var(--sai-space-10) 0 var(--sai-space-6)}
 .v84r .props{display:flex;flex-wrap:wrap;gap:var(--sai-space-6);margin:0 0 var(--sai-space-30)}
@@ -132,15 +125,6 @@
 .v84r .srcs li b{font-weight:500}
 .v84r .srcs li span{color:var(--t3);font-size:var(--sai-fs-12)}
 .v84r .srcs li.muted{color:var(--t4);font-size:var(--sai-fs-12);border:0}
-.v84r #mini{position:absolute;right:18px;top:18px;width:282px;padding:var(--sai-space-10) var(--sai-space-12) var(--sai-space-8);border:1px solid var(--line2);border-radius:var(--sai-radius-10);background:var(--surface);box-shadow:var(--shadow);cursor:pointer;z-index:3}
-.v84r #mini:hover{border-color:var(--accent)}
-.v84r .mcap{display:flex;justify-content:space-between;gap:var(--sai-space-8);font-size:var(--sai-fs-12);color:var(--t3);margin-bottom:var(--sai-space-6)}
-.v84r .mcap b{font-weight:500;color:var(--t1)}
-.v84r #mini svg{display:block;width:100%;height:auto}
-.v84r .mc{fill:var(--surface2);stroke:var(--line2)}
-.v84r .mc.foc{stroke:var(--accent);fill:var(--accent-soft)}
-.v84r .mt{fill:var(--accent)}
-.v84r .mh{fill:none;stroke:var(--t3)}
 .v84r .sh{font-size:var(--sai-fs-12);font-weight:500;color:var(--t3);margin:var(--sai-space-30) 0 var(--sai-space-4);padding-bottom:var(--sai-space-8);border-bottom:1px solid var(--line)}
 .v84r .donegrp{border:1px solid var(--line);background:var(--surface);border-radius:var(--sai-radius-8);padding:var(--sai-space-9) var(--sai-space-12);margin:var(--sai-space-6) 0 var(--sai-space-6)}
 .v84r .donegrp summary{cursor:pointer;font-size:var(--sai-fs-13);color:var(--t2)}
@@ -170,9 +154,6 @@
 .v84r .seg button[aria-pressed=true]{background:var(--surface);color:var(--t1);box-shadow:0 1px 2px var(--v84r-c3),0 0 0 1px var(--line2)}
 .v84r .seg em{font-style:normal;font-size:var(--sai-fs-10);color:var(--t4);margin-left:var(--sai-space-4)}
 .v84r .expl{font-size:var(--sai-fs-13);color:var(--t3);line-height:1.7;margin:var(--sai-space-10) 0 0}
-.v84r .nudge{margin-top:var(--sai-space-14);padding:var(--sai-space-12) var(--sai-space-14);border:1px solid var(--line2);border-radius:var(--sai-radius-10);background:var(--surface)}
-.v84r .nudge::before{content:var(--v84r-ask);display:block;font-size:var(--sai-fs-12);font-weight:500;color:var(--attn);margin-bottom:var(--sai-space-4)}
-.v84r .nudge p{margin:0 0 var(--sai-space-10);font-size:var(--sai-fs-13);line-height:1.65;color:var(--t2)}
 .v84r .rec{list-style:none;padding:0;margin:0}
 .v84r .rec li{display:flex;justify-content:space-between;gap:var(--sai-space-10);align-items:center;min-height:32px;padding:0 var(--sai-space-4);border-bottom:1px solid var(--line);font-size:var(--sai-fs-13)}
 .v84r .rec li span{color:var(--t4);font-size:var(--sai-fs-12);white-space:nowrap}
@@ -192,7 +173,6 @@
 .v84r #cin{all:unset;flex:1;font-size:var(--sai-fs-14);color:var(--t1)}
 .v84r #cin::placeholder{color:var(--t4)}
 .v84r #csend{all:unset;cursor:pointer;width:28px;height:28px;border-radius:var(--sai-radius-6);display:grid;place-items:center;background:var(--accent);color:var(--v-on-accent);font-size:var(--sai-fs-13)}
-.v84r .hint{margin-top:var(--sai-space-6);font-size:var(--sai-fs-11);color:var(--t4)}
 .v84r #zoom{position:absolute;right:336px;bottom:20px;z-index:6;display:grid;gap:var(--sai-space-4)}
 .v84r #zoom button{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:var(--sai-radius-6);color:var(--t2);background:var(--surface);font-size:var(--sai-fs-15)}
 .v84r #zoom button:hover{color:var(--t1);border-color:var(--accent)}
@@ -230,7 +210,11 @@
 .v84r .navs{gap:var(--sai-space-2)}
 .v84r #top{padding:0 var(--sai-space-14) 0 var(--sai-space-18);border-bottom:1px solid var(--line);background:transparent}
 .v84r #ladder button{height:30px;padding:0 var(--sai-space-10);font-size:var(--sai-fs-14);border-radius:var(--sai-radius-8)}
-.v84r .grid{grid-template-columns:minmax(0,1fr) 340px}
+@media (min-width:761px){
+.v84r .grid:has(.note){grid-template-columns:minmax(0,1fr) 340px}
+.v84r #stage:is(.lv-topic,.lv-doc:not(:has(.note)))::after{right:0}
+.v84r #stage:is(.lv-topic,.lv-doc:not(:has(.note))) #composer{right:0}
+.v84r #stage:is(.lv-topic,.lv-doc:not(:has(.note))) #zoom{right:16px}}
 .v84r .wrap{padding:var(--sai-space-76) var(--sai-space-64) var(--sai-space-230)}
 .v84r article{max-width:620px}
 .v84r .margin{background:transparent}
@@ -264,7 +248,6 @@
 .v84r .rv{padding:var(--sai-space-18) 0 var(--sai-space-20)}
 .v84r .rv p{font-size:var(--sai-fs-16);font-weight:400}
 .v84r .foot{font-size:var(--sai-fs-13);line-height:1.85;margin-top:var(--sai-space-40)}
-.v84r #mini{width:300px;border-radius:var(--sai-radius-14)}
 .v84r .cbox{border-radius:var(--sai-radius-14);padding:var(--sai-space-9) var(--sai-space-9) var(--sai-space-9) var(--sai-space-12);width:min(620px,calc(100% - 112px))}
 .v84r #cin{font-size:var(--sai-fs-15)}
 .v84r #csend{width:32px;height:32px;border-radius:var(--sai-radius-9)}
@@ -349,10 +332,6 @@
 .v84r .side h4{font-size:var(--sai-fs-13);margin:var(--sai-space-30) 0 var(--sai-space-10)}
 .v84r .lead{font-size:var(--sai-fs-14);line-height:1.85;color:var(--t2);margin:var(--sai-space-16) 0 0}
 .v84r .expl{font-size:var(--sai-fs-13);line-height:1.85;margin:var(--sai-space-12) 0 0}
-.v84r .spark{display:block;width:100%;height:auto}
-.v84r .spark rect{fill:var(--accent);opacity:.32}
-.v84r .spark rect.cur{opacity:.95}
-.v84r .sparkx{display:flex;justify-content:space-between;font-size:var(--sai-fs-11);color:var(--t4);margin-top:var(--sai-space-4)}
 .v84r .chips{display:flex;flex-wrap:wrap;gap:var(--sai-space-6)}
 .v84r .chips span{font-size:var(--sai-fs-13);padding:var(--sai-space-4) var(--sai-space-11);border-radius:var(--sai-radius-pill);background:var(--teal-soft);color:var(--teal)}
 .v84r .rec li{min-height:38px;font-size:var(--sai-fs-13);border-radius:0}
@@ -372,8 +351,6 @@
 .v84r .key .k-br{border:0;background:var(--teal);height:2px;width:18px}
 .v84r .key .k-pen{border-style:dashed;border-color:var(--attn);width:14px;height:14px;border-radius:var(--sai-radius-round)}
 .v84r .key .k-fog{opacity:.35;width:14px;height:14px;border-radius:var(--sai-radius-round)}
-.v84r .nudge{border-radius:var(--sai-radius-14);padding:var(--sai-space-14) var(--sai-space-16)}
-.v84r .nudge p{font-size:var(--sai-fs-13);line-height:1.75}
 .v84r .fpath{fill:none;stroke:var(--teal);stroke-opacity:.2;stroke-width:1.2;stroke-dasharray:1 6;stroke-linecap:round;vector-effect:non-scaling-stroke;transition:stroke-opacity .3s}
 .v84r .fpath.on{stroke-opacity:.8}
 .v84r .neb{cursor:pointer;transition:opacity .4s}
@@ -425,7 +402,6 @@
 .v84r .qline2{font-size:var(--sai-fs-15);line-height:1.85;color:var(--t1);margin:var(--sai-space-8) 0 0}
 .v84r .infbar{height:6px;width:30%;border-radius:var(--sai-radius-3);background:repeating-linear-gradient(135deg,var(--t4) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--line2)}
 .v84r .bl i.nb{background:none;height:9px;width:9px;border-radius:var(--sai-radius-round);border:1px dashed var(--teal);opacity:1;box-shadow:none}
-.v84r .nudge.ok::before{content:'好，我們一起去';color:var(--teal)}
 .v84r a.tl2{color:var(--teal);text-decoration:none;cursor:pointer;font-weight:500;margin:0 var(--sai-space-1)}
 .v84r a.tl2:hover{text-decoration:underline;text-underline-offset:3px}
 .v84r .ycap{fill:var(--t3);letter-spacing:.3em}
@@ -539,7 +515,6 @@
 .v84r .insight small{color:var(--green)}
 .v84r .insight small::before{background:var(--green);box-shadow:none}
 .v84r .dist .live{fill:var(--green)}
-.v84r .nudge.ok::before{color:var(--green)}
 .v84r .ripple{stroke:var(--accent-2)}
 .v84r .tpath.k-lib{stroke:var(--blue)}
 .v84r .tp.k-lib{fill:var(--blue)}
@@ -563,16 +538,10 @@
 .v84r .cap{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .ns,.v84r .tps{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .tps{font-size:var(--sai-fs-12)}
-.v84r .tgrp summary time,.v84r .sparkx,.v84r .hint,.v84r .mcap,.v84r .tk{font-size:var(--sai-fs-12)!important}
+.v84r .tgrp summary time,.v84r .tk{font-size:var(--sai-fs-12)!important}
 /* none, not a short duration: transition-property defaults to all, so any duration gives every element a transition on
    every property, and a name measured in the task that changed --ik still had its old font-size (SAI-503). */
 .v84r.rm *,.v84r.rm *::before,.v84r.rm *::after{animation:none!important;transition:none!important}
-.v84r #hint{position:absolute;top:16px;left:20px;width:290px;z-index:9;padding:var(--sai-space-14) var(--sai-space-16);border-radius:var(--sai-radius-14);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .35s,transform .35s}
-.v84r .lv-doc #hint{left:auto;right:20px}
-@media (max-width:760px){.v84r .lv-doc #hint{top:auto;bottom:150px;width:auto;left:20px}}
-.v84r #hint.on{opacity:1;transform:none;pointer-events:auto}
-.v84r #hint small{font-size:var(--sai-fs-12);color:var(--accent-2);font-weight:500}
-.v84r #hint p{margin:var(--sai-space-4) 0 var(--sai-space-10);font-size:var(--sai-fs-14);line-height:1.75;color:var(--t1)}
 .v84r #help{position:fixed;inset:0;z-index:58;display:none;background:transparent}
 .v84r #help.on{display:block}
 .v84r .hbox{position:absolute;top:58px;right:24px;width:380px;max-height:calc(100vh - 90px);overflow:auto;padding:var(--sai-space-20) var(--sai-space-22);border-radius:var(--sai-radius-16);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}

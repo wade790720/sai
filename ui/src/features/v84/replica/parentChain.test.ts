@@ -78,7 +78,6 @@ const adapter = (): ReplicaAdapter => ({
   links: [],
   unknowns: [],
   districts: null,
-  setAutomation: async () => undefined,
     concept: () => undefined,
   newChat: () => undefined,
   openChat: () => undefined,

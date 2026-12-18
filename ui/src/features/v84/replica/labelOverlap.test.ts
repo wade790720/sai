@@ -8,7 +8,7 @@ import { MARKUP } from './markup'
 
 const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = []): ReplicaAdapter => ({
   dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
-  domains, links: [], unknowns: [], districts: null, setAutomation: async () => undefined,
+  domains, links: [], unknowns: [], districts: null,
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },

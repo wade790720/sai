@@ -47,7 +47,7 @@ export function SourceRow({ s }: { s: LibrarySource }) {
             : ` · ${t('library.src.unrefined')}`}
         </small>
       </span>
-      <Badge dot tone={s.active ? 'accent' : 'neutral'} dashed={!s.active}>{s.active ? t('library.active') : t('library.staged')}</Badge>
+      {!s.active && <Badge dot tone="neutral" dashed>{t('library.staged')}</Badge>}
     </RowButton>
   )
 }

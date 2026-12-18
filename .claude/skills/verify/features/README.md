@@ -35,4 +35,4 @@ The journey names in brackets are the arguments to `scripts/drive.mjs`; with no 
 - [Settings keys](./settings-keys.md) (`settings-keys`, `subscription-order`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call; drag the ChatGPT subscription below 本機模型 and see the next answer come from 本機模型.
 - [Star map concept](./starmap.md) (`starmap-concept`): add a concept to a second 區域 from its page; it stays after a reload.
 - [Quick search](./quick-search.md) (`quick-search`): Ctrl+K, find a stored thread by its title, open it.
-- [Screens](./screens.md) (`screens`): every sidebar screen and the index screens in the scenario the run was launched with.
+- [Screens](./screens.md) (`screens`, `no-clutter`): every sidebar screen and the index screens in the scenario the run was launched with; the removed help column, hint card, keyboard hint row and other no-value parts stay gone.

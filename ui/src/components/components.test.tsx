@@ -752,7 +752,7 @@ describe('the engine class contract', () => {
     const files = ['../features/v84/replica/engine.js', '../features/v84/replica/markup.ts', '../features/v84/letter.ts', '../features/v84/SaiWorkspace.tsx']
     const found = files.flatMap((f) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/class=\\?"([^"\\]*\bd-[^"\\]*)\\?"/g)].map((m) => m[1]))
     const lists = found.filter((c) => !c.includes('${')).map((c) => c.split(/\s+/).sort().join(' '))
-    expect(lists.length).toBeGreaterThan(25)
+    expect(lists.length).toBeGreaterThan(20)
     expect(lists.filter((c) => !allowed.has(c))).toEqual([])
     expect(found.filter((c) => c.includes('${'))).toEqual([])
   })

@@ -71,12 +71,6 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
           await side(page).getByRole('button', { name: new RegExp(`^${name}`) }).click()
           await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
         }).toPass({ timeout: 20_000 })
-        if (id === 'library') {
-          const tip = page.locator('#hint')
-          await expect(tip).toHaveClass(/\bon\b/)
-          await tip.getByRole('button', { name: '知道了' }).click()
-          await expect(tip).not.toHaveClass(/\bon\b/)
-        }
         if (id === 'about') {
           await expect(page.locator('.sn-about').getByRole('button', { name: '變更紀錄' })).toBeVisible({ timeout: 20_000 })
           await expect(page.locator('.sn-portrait-lead')).toBeVisible({ timeout: 20_000 })

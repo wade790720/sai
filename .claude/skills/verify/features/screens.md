@@ -7,6 +7,7 @@ Every screen the user can reach, seen once with real data or a real empty state.
 - `screens-sidebar`: 今天, 對話, 檔案庫, 週回顧 (not in `empty`), 關於你, 星圖, 設定.
 - `screens-index`: 所有畫面, then 新進來源 and 整理提議 through the index.
 - `screens-map`: a 區域 and a concept from the index (not in `empty`).
+- `no-clutter` (its own journey): at 1440 and 1024 wide, 檔案庫, a 區域頁, a 來源, 新進來源, 星圖, a 星圖 區域 and a concept show no help notes, first-visit card, keyboard hint row, automation control, growth chart, concept mini map, 已啟用 badge on active rows or the dev-only map box, and the main column is at least 560px wide at 1024.
 
 ## How to get to it (user POV)
 
@@ -20,6 +21,7 @@ Preconditions: baseline. Run it on three launches: `VERIFY_SCENARIO=empty`, `1m`
 - **Index.** `#v84indexOpen`, then `[data-v84nav^="doc:intake"]` (breadcrumb `Sai / 檔案庫 / 新進來源`) and `[data-v84nav^="doc:reorg"]` (heading `Sai 的整理提議`, no `正在確認要送出什麼`).
 - **Map.** `[data-v84nav^="district:"]` (three breadcrumb buttons), then the first `#mapside [data-t^="rc_cand_"]` until `#topicView h1` shows.
 - **Proof.** `drive.mjs screens` prints `PASS screens`; `meta.json` lists the screens seen and the scenario.
+- **No clutter.** `drive.mjs no-clutter` walks the pages above at both widths, counts each removed element that is visible, and fails naming every one still on screen; `meta.json` keeps the counts and the main column width per page.
 
 ## Gotchas
 

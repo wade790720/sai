@@ -217,7 +217,7 @@ describe('library home', () => {
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('3 份來源2 個區域1 份未歸屬12 次被回答引用')
     const blocks = [...el.querySelectorAll('[data-testid="v85-lib-region"]')]
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
-    expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.getAttribute('data-go'))).toEqual(['src:a', 'src:source.ingest.run1'])
+    expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => [r.getAttribute('data-go'), r.querySelector('.d-badge')?.textContent ?? null])).toEqual([['src:a', null], ['src:source.ingest.run1', '尚未啟用']])
     expect(blocks[0].querySelector('[data-testid="v85-source-row"] small')?.textContent).toBe('檔案 · specs · 11/5 匯入 · 被引用 12 次 · 待提煉')
     expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
     expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')

@@ -1,4 +1,4 @@
-import type { ChangeRow, DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
+import type { ChangeRow, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
 import type { YouClaim } from '../../sai-home/self/claims'
 import type { MapLink } from './conceptLinks'
 import type { TimelineItem } from '../timeline'
@@ -69,8 +69,6 @@ export interface ReplicaAdapter {
   unknowns: { id: string; question: string; asked: number; near: string }[]
   /** The district panel's stored facts per domain id. Null when they could not be read. */
   districts: Record<string, WorldDistrict> | null
-  /** Saves the person's automation level for a domain. A rejected promise puts the old level back. */
-  setAutomation(domainId: string, level: DistrictAutomation): Promise<void>
   concept(id: string): ReplicaConcept | undefined
   /** The concept page drew its action area (`el`) for concept `id`; null for both when the page shows no concept. React draws the actions into it. */
   mountConcept?(el: HTMLElement | null, id: string | null): void

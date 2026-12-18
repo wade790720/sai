@@ -33,7 +33,6 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   links: [],
   unknowns: [],
   districts: null,
-  setAutomation: async () => undefined,
     concept: (id) => {
     conceptAsked.push(id)
     return id === CONCEPT ? { label: '檢索', description: '概念正文', confirmed: true, sources: [], shelves: [] } : undefined
@@ -122,6 +121,7 @@ describe('the + control enters the same node a click opens', () => {
     start(region([{ id: CONCEPT, label: '檢索', n: 1 }, { id: 'c-2', label: '其他', n: 2 }]))
     await backToDomain()
     expect(mapRoot.querySelectorAll('#map .top.ft')).toHaveLength(0)
+    expect(mapRoot.querySelector('#zin')?.getAttribute('aria-disabled')).toBe('true')
     plus()
     await settle()
     await settle()

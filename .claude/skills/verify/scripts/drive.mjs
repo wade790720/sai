@@ -751,6 +751,72 @@ const JOURNEYS = {
     meta({ scenario: run.scenario, screens: seen })
   },
 
+  async 'no-clutter'({ page, side, crumbs, goto, proof, meta }) {
+    const found = {}
+    const look = async (where) => {
+      found[where] = await page.evaluate(() => {
+        const shown = (el) => !!el && !el.closest('[inert]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        const all = (sel) => [...document.querySelectorAll(sel)].filter(shown)
+        const side = shown(document.querySelector('#mapside')) ? document.querySelector('#mapside').textContent : ''
+        const main = all('#doc, #tdoc')[0]
+        return {
+          helpNotes: all('#margin .note:not([data-for^="w"]), #tmargin .note').length,
+          hintCard: all('#hint.on').length,
+          keyHints: all('#composer .hint').length,
+          autoLevels: all('#auto, #mapside .nudge').length + (side.includes('Sai 在這裡可以') ? 1 : 0),
+          howGrew: side.includes('它怎麼長大的') ? 1 : 0,
+          miniMap: all('#mini').length,
+          activeBadges: all('[data-testid="v85-source-row"]').filter((r) => r.textContent.includes('已啟用')).length,
+          mapDrawnBox: all('.v84r-status').length,
+          mainWidth: main ? Math.round(main.getBoundingClientRect().width) : null,
+        }
+      })
+    }
+    const viaIndex = async (route) => {
+      await page.locator('#v84indexOpen').click()
+      await page.locator('#v84index').locator(`[data-v84nav^="${route}"]`).click()
+      await expect(page.locator('#v84index')).not.toHaveClass(/\bon\b/)
+    }
+    const walk = async (w) => {
+      await page.setViewportSize({ width: w, height: 900 })
+      await goto()
+      await side.getByRole('button', { name: /^檔案庫/ }).click()
+      await expect(page.getByTestId('v85-lib-home')).toBeVisible({ timeout: 30_000 })
+      await page.waitForTimeout(1_500)
+      await look(`${w}-檔案庫`); await proof(`${w}-檔案庫`)
+      await page.getByTestId('v85-region-name').first().click()
+      await expect(page.getByTestId('v85-lib-region-page')).toBeVisible({ timeout: 30_000 })
+      await look(`${w}-區域頁`); await proof(`${w}-區域頁`)
+      await page.getByTestId('v85-source-row').first().click()
+      await expect(page).toHaveURL(/#\/library\/source\//, { timeout: 30_000 })
+      await page.waitForTimeout(1_000)
+      await look(`${w}-來源`); await proof(`${w}-來源`)
+      await viaIndex('doc:intake')
+      await look(`${w}-新進來源`); await proof(`${w}-新進來源`)
+      await side.getByRole('button', { name: /^星圖/ }).click()
+      await expect(crumbs.getByRole('button')).toHaveText(['Sai', '星圖'], { timeout: 20_000 })
+      await page.waitForTimeout(1_000)
+      await look(`${w}-星圖`); await proof(`${w}-星圖`)
+      await viaIndex('district:')
+      await expect(crumbs.getByRole('button')).toHaveCount(3)
+      await page.waitForTimeout(1_000)
+      await look(`${w}-星圖區域`); await proof(`${w}-星圖區域`)
+      const concept = page.locator('#topicView h1')
+      await expect(async () => {
+        if (!(await concept.isVisible())) await page.locator('#mapside [data-t^="rc_cand_"]').first().click({ timeout: 2_000 })
+        await expect(concept).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 20_000 })
+      await page.waitForTimeout(1_000)
+      await look(`${w}-概念`); await proof(`${w}-概念`)
+    }
+    await walk(1440)
+    await walk(1024)
+    meta({ found })
+    const left = Object.entries(found).flatMap(([where, f]) => Object.entries(f).filter(([k, n]) => k !== 'mainWidth' && n).map(([k, n]) => `${where} ${k}=${n}`))
+    const narrow = Object.entries(found).filter(([where, f]) => where.startsWith('1024') && f.mainWidth !== null && f.mainWidth < 560).map(([where, f]) => `${where} mainWidth=${f.mainWidth}`)
+    if (left.length || narrow.length) throw new Error(`still on screen: ${[...left, ...narrow].join('; ')}`)
+  },
+
   async 'style-image'({ page, side, goto, proof, run, meta }) {
     // A real import through the collection API, then the card. The stored sentence stays the import sentence.
     const png = Buffer.from(

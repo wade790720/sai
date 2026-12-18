@@ -18,7 +18,7 @@
     },
     {
       "file": "features/v84/replica/engine.js",
-      "count": 6,
+      "count": 5,
       "reason": "kept as the 星圖 engine's own: navigation and map controls (sidebar rows, back/forward, zoom, the home composer); the library controls use the shared classes"
     },
     {

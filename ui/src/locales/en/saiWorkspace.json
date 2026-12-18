@@ -80,8 +80,7 @@
     "linksAll_one": "All {{count}}",
     "linksAll_other": "All {{count}}",
     "linksDrawn_one": "{{count}} link, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
-    "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
-    "status": "This map is drawn from your data: region names, source counts, waiting to refine, concepts and refined documents, links between concepts, connections between regions, unknown edges, new sources, your side, orbit distance (relationship depth), terrain."
+    "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses."
   },
   "topic": {
     "over": "{{domain}} region · Concept",
@@ -100,9 +99,7 @@
     "basisNote": "<b>Based on</b> ",
     "overEmpty": "Region · Concept",
     "areaEmpty": "This area has no concepts yet.",
-    "areaImport": "Import a source in the archive. Concepts grow once Sai has read it →",
-    "youAreHere": "You are here: ",
-    "zoomOut": "− Zoom out"
+    "areaImport": "Import a source in the archive. Concepts grow once Sai has read it →"
   },
   "index": {
     "section": {
@@ -150,8 +147,7 @@
       },
       "district": {
         "title": "Region page",
-        "desc": "Growth, goals, unsettled items, and links",
-        "status": "Partly connected: automation only saves your choice and does not act yet"
+        "desc": "Goals, unsettled items, and links"
       },
       "topic": {
         "title": "Concept page",
@@ -181,11 +177,6 @@
     "intake": "New sources",
     "reorg": "Reorganize proposals",
     "settings": "Settings"
-  },
-  "auto": {
-    "suggest": "Only suggest",
-    "tell": "Do it, then tell me",
-    "do": "Just do it"
   },
   "kind": {
     "source_imported": "Imported a source",
@@ -222,25 +213,7 @@
     "observations": "New observations",
     "summary": "Summary"
   },
-  "note": {
-    "libsearch": "Searches titles and full text. I also try synonyms and other languages.",
-    "libneed": "What the archive needs you to decide is only here. No red dots will rush you.",
-    "lshelves": "Each region lists its sources, with the same regions as the star map. Sources without a region are last, in Unplaced, grouped by source folder.<br><br>The archive holds the originals. The star map holds the understanding you grew from them.",
-    "less": "<b>Essence</b>  I wrote this after reading every source in this region. Each sentence shows its basis: quoted, inferred, or not enough evidence.<br>\"Quoted\" only means the sentence can be found in a source. It does not mean the content is right.<br>Click a sentence to see where the quote is.",
-    "lconf": "<b>Contradiction</b>  Two sources say opposite things. I do not pick a side for you.",
-    "lsrcs": "A source marked \"not activated\" is stored, but I will not use it in answers yet.",
-    "lacts": "\"Open original\" uses an app on this computer. I read a copy and never change the original.",
-    "lgrow": "Solid means a concept you confirmed. Dashed means a candidate, which does not count until you agree.",
-    "lrev": "When a source updates, the old version stays. An answer cites the version it used at the time.",
-    "lcite": "The more it is cited, the more often it helps answer your questions.",
-    "i_health": "This looks like your own record, so I suggest the \"you\" side, not a region in the archive. Anything in a region is used as general knowledge.",
-    "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
-    "lgrowc": "Activating stays on this computer. Only when automatic growth is on does Sai send sources to the model, as you agreed in Settings.",
-    "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
-    "topicSources": "The description and sources come from your Knowledge. Claims are on the archive's region page."
-  },
   "district": {
-    "thisMonth": "This month",
     "openRed_one": "\"{{title}}\" was challenged {{count}} time",
     "openRed_other": "\"{{title}}\" was challenged {{count}} times",
     "openAsk_one": "Asked {{count}} time with no source found: {{title}}",
@@ -252,44 +225,16 @@
     "startedThisMonth": "Started this month",
     "forMonths_one": "{{count}} month so far",
     "forMonths_other": "{{count}} months so far",
-    "month": "{{name}}",
     "sources_one": "{{count}} source",
     "sources_other": "{{count}} sources",
     "lastSeen": "Last new content: {{ago}}",
-    "addedSources_one": "{{count}} more source this month",
-    "addedSources_other": "{{count}} more sources this month",
-    "proposed_one": "proposed {{count}} concept",
-    "proposed_other": "proposed {{count}} concepts",
-    "joiner": ",",
-    "period": ".",
-    "noNewConcepts": "No new concepts this month.",
-    "noChange": "Nothing new this month.",
-    "noAdditions": "Nothing added this month.",
-    "howGrew": "How it grew",
-    "growthPending": "Sai records the source count each day. After a month you can see it grow.",
     "helping": "It helps you with",
     "unresolved": "Not settled yet",
     "moreOpen_one": "{{count}} more",
-    "moreOpen_other": "{{count}} more",
-    "saiCan": "Here Sai can",
-    "autoFailed": "Not saved. Press it again.",
-    "autoSaved": "Your choice is saved. No feature acts on it yet.",
-    "nudge_one": "This region was tidied {{count}} time in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
-    "nudge_other": "This region was tidied {{count}} times in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
-    "nudgeYes": "Yes, do it and tell me",
-    "nudgeNo": "Keep it to suggestions"
+    "moreOpen_other": "{{count}} more"
   },
   "ctx": {
     "about": "About: {{name}}"
-  },
-  "hint": {
-    "select": "One click only selects, and its story is on the right. Double-click, press +, or choose Enter this region to zoom in.",
-    "pick": "Click a node to open it. + enters the node you opened last, or the only node here.",
-    "bridge": "A white line shows where two regions share a concept. It appears only when you select one of them.",
-    "frontier": "The fog at the edge is what you asked and I cannot answer well yet. Open it to see how we can move forward.",
-    "first": "First time here",
-    "gotIt": "Got it",
-    "lib": "The archive holds the originals. The star map holds the understanding you grew from them. Both use the same regions."
   },
   "frontier": {
     "why_one": "You asked {{count}} time, and my answer cited no source.",
@@ -436,9 +381,6 @@
     "tourTitle": "Choose a tour topic",
     "tour": "▶ Tour"
   },
-  "mini": {
-    "title": "Zoom out to the region"
-  },
   "zoom": {
     "in": "Zoom in (+)",
     "out": "Zoom out (−)",
@@ -446,9 +388,7 @@
   },
   "composer": {
     "placeholder": "Say something to Sai…",
-    "send": "Send (Enter)",
-    "hint": "− zoom out   + zoom in   ⌘ K find",
-    "hintWeekly": "   R weekly review"
+    "send": "Send (Enter)"
   },
   "help": {
     "aria": "Help",

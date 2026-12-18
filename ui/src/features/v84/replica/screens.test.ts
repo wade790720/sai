@@ -31,7 +31,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   links: [],
   unknowns: [],
   districts: null,
-  setAutomation: async () => undefined,
     concept: () => undefined,
   newChat: () => undefined,
   openChat: () => undefined,
@@ -49,7 +48,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   ...over,
 })
 
-const OFF_SCREEN = '[hidden], #help, #pal, #hint, #v84index:not(.on), #terrain:not(.on), defs'
+const OFF_SCREEN = '[hidden], #help, #pal, #v84index:not(.on), #terrain:not(.on), defs'
 
 function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
   const out: string[] = []
@@ -114,6 +113,17 @@ describe('empty SAI_ROOT', () => {
     const margin = root.querySelector('#margin')!
     expect(margin.hasAttribute('data-mock')).toBe(false)
     expect(margin.textContent).not.toContain('這一塊還沒做')
+  })
+
+  it('has no help notes, first-visit card, keyboard hint row or concept mini map', async () => {
+    const h = start()
+    await settle()
+    for (const route of ['doc:lib', 'doc:intake', 'doc:reorg', 'topic:rc_c1']) {
+      await h.go(route)
+      await settle()
+      expect(root.querySelector('#margin .note'), route).toBeNull()
+    }
+    expect(root.querySelector('#hint, #mini, #tmargin, #composer .hint')).toBeNull()
   })
 
   it('導覽 button opens the real first-run flow, and the demo tour and 第一天 never start', async () => {
@@ -262,20 +272,14 @@ describe('empty SAI_ROOT', () => {
   })
 })
 
-const month = (offset: number) => {
-  const d = new Date()
-  d.setMonth(d.getMonth() - offset, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString()
 const district = (over: Partial<WorldDistrict> = {}): WorldDistrict => ({
-  sources: 5, since: iso(70), last_seen: iso(0), months: [{ month: month(2), sources: 1 }, { month: month(1), sources: 3 }, { month: month(0), sources: 5 }],
-  month: { sources_added: 2, concepts_new: 4 }, tidy: 0, goals: [], opens: [], opens_more: 0, automation: 'suggest', ...over,
+  sources: 5, since: iso(70), last_seen: iso(0), goals: [], opens: [], opens_more: 0, ...over,
 })
 const one = { domains: [{ id: 'd1', label: '我的區域', count: 3, sources: 5, concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
 
 describe('區域頁 with stored facts', () => {
-  it('draws growth from the months, the header from the dates, and no MOCK mark', async () => {
+  it('draws the header from the dates, with no growth chart, no automation control and no MOCK mark', async () => {
     const h = start({ ...one, districts: { d1: district() } })
     await h.go('district:r_0')
     await settle()
@@ -283,27 +287,23 @@ describe('區域頁 with stored facts', () => {
     expect(side).toContain('5 份來源')
     expect(side).toContain('已 2 個月')
     expect(side).toContain('上次有新內容：今天')
-    expect(side).toContain('這個月多了 2 份來源，提出 4 個概念。')
-    expect(side).toContain('目前還沒有任何功能照它動作')
-    expect(side).not.toContain('我直接整理')
-    expect(root.querySelectorAll('#mapside .spark rect')).toHaveLength(3)
+    expect(side).not.toContain('它怎麼長大的')
+    expect(side).not.toContain('Sai 在這裡可以')
+    expect(root.querySelector('#mapside svg')).toBeNull()
+    expect(root.querySelector('#mapside [aria-pressed]')).toBeNull()
     expect(side).not.toContain('MOCK')
     expect(root.querySelector('#mapside [data-mock]')).toBeNull()
     const text = visibleText(root).join('\n')
     for (const word of DEMO) expect(text, word).not.toContain(word)
   })
 
-  it('leaves out goals and open items when none are stored, and says growth needs time with one month', async () => {
-    const h = start({ ...one, districts: { d1: district({ months: [{ month: month(0), sources: 5 }], month: { sources_added: null, concepts_new: 0 } }) } })
+  it('leaves out goals and open items when none are stored', async () => {
+    const h = start({ ...one, districts: { d1: district() } })
     await h.go('district:r_0')
     await settle()
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).not.toContain('它在幫你')
     expect(side).not.toContain('還沒解決')
-    expect(root.querySelector('#mapside .spark')).toBeNull()
-    expect(side).toContain('過一個月就看得到它長大的樣子')
-    expect(side).toContain('這個月還沒有新增概念。')
-    expect(side).toContain('Sai 在這裡可以')
   })
 
   it('lists goals and open items, and links an item to its concept only when the concept has a page', async () => {
@@ -325,57 +325,6 @@ describe('區域頁 with stored facts', () => {
     expect(Array.from(root.querySelectorAll('#mapside .opens [data-go]')).map((e) => e.getAttribute('data-go'))).toEqual(['topic:rc_c1'])
   })
 
-  it('saves the automation level and keeps it; a failed save puts the old level back and says so', async () => {
-    const saved: string[] = []
-    const facts = district({ automation: 'tell' })
-    let fail = false
-    const h = start({ ...one, districts: { d1: facts }, setAutomation: async (id, level) => { if (fail) throw new Error('x'); saved.push(`${id}:${level}`) } })
-    await h.go('district:r_0')
-    await settle()
-    const pressed = () => Array.from(root.querySelectorAll('#auto button')).map((b) => b.getAttribute('aria-pressed'))
-    expect(pressed()).toEqual(['false', 'true', 'false'])
-    ;(root.querySelectorAll('#auto button')[2] as HTMLElement).click()
-    await settle()
-    expect(saved).toEqual(['d1:do'])
-    expect(pressed()).toEqual(['false', 'false', 'true'])
-    fail = true
-    ;(root.querySelectorAll('#auto button')[0] as HTMLElement).click()
-    await settle()
-    expect(pressed()).toEqual(['false', 'false', 'true'])
-    expect(root.querySelector('#mapside')?.textContent).toContain('沒有存成')
-  })
-
-  it('a late failure of an older save does not undo a newer choice', async () => {
-    const rejects: Array<() => void> = []
-    const h = start({ ...one, districts: { d1: district({ automation: 'suggest' }) }, setAutomation: () => new Promise<void>((_, rej) => { rejects.push(() => rej(new Error('x'))) }) })
-    await h.go('district:r_0')
-    await settle()
-    const pressed = () => Array.from(root.querySelectorAll('#auto button')).map((b) => b.getAttribute('aria-pressed'))
-    ;(root.querySelectorAll('#auto button')[2] as HTMLElement).click()
-    ;(root.querySelectorAll('#auto button')[1] as HTMLElement).click()
-    rejects[0]()
-    await settle()
-    expect(pressed()).toEqual(['false', 'true', 'false'])
-    expect(root.querySelector('#mapside')?.textContent).not.toContain('沒有存成')
-  })
-
-  it('asks about 做了再告訴我 only with a real number, and the answer saves the level', async () => {
-    const saved: string[] = []
-    const none = start({ ...one, districts: { d1: district({ tidy: 0 }) } })
-    await none.go('district:r_0')
-    await settle()
-    expect(root.querySelector('#mapside .nudge')).toBeNull()
-    none.destroy()
-    root.remove()
-    const h = start({ ...one, districts: { d1: district({ tidy: 3 }) }, setAutomation: async (id, level) => { saved.push(`${id}:${level}`) } })
-    await h.go('district:r_0')
-    await settle()
-    expect(root.querySelector('#mapside .nudge')?.textContent).toContain('3 次整理')
-    ;(root.querySelector('[data-nd="yes"]') as HTMLElement).click()
-    await settle()
-    expect(saved).toEqual(['d1:tell'])
-    expect(root.querySelector('#mapside .nudge')).toBeNull()
-  })
 })
 
 describe('real data on every screen', () => {
@@ -410,7 +359,7 @@ describe('real data on every screen', () => {
   })
 
   it.each([
-    ['#doc', 'doc:letter'], ['#doc', 'doc:review'], ['#doc', 'doc:self'], ['#tdoc', 'topic:rc_c-d1'], ['#margin', 'doc:letter'], ['#tmargin', 'topic:rc_c-d1'],
+    ['#doc', 'doc:letter'], ['#doc', 'doc:review'], ['#doc', 'doc:self'], ['#tdoc', 'topic:rc_c-d1'], ['#margin', 'doc:letter'],
   ])('%s on %s has no dashed box', async (selector, route) => {
     const h = start(real)
     await settle()
@@ -467,16 +416,6 @@ describe('real data on every screen', () => {
     expect(root.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('#doc')?.textContent).not.toContain('這個回答怎麼來的')
     expect(root.querySelector('#doc .agraph, #doc .steps, #doc svg.ag')).toBeNull()
-    expect(root.querySelector(MARKS)).toBeNull()
-  })
-
-  it('區域頁 keeps the automation choice and shows no demo of what it would do', async () => {
-    const h = start(real)
-    await settle()
-    await h.go('district:r_0')
-    await settle()
-    expect(root.querySelectorAll('#auto button')).toHaveLength(3)
-    expect(root.querySelector('#mapside')?.textContent).not.toContain('每件事都先問你')
     expect(root.querySelector(MARKS)).toBeNull()
   })
 
@@ -702,7 +641,6 @@ describe('週回顧 appears after a finished week', () => {
   const loads = (data: WeeklyReview) => ({ load: () => Promise.resolve(data), write: () => Promise.reject(new Error('x')) })
   const entries = () => ({
     side: root.querySelector<HTMLElement>('#bReview')!,
-    hint: root.querySelector<HTMLElement>('#composer .hint')!,
     keys: Array.from(root.querySelectorAll<HTMLElement>('#help .keys')).at(-1)!,
   })
   const press = (key: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
@@ -718,9 +656,8 @@ describe('週回顧 appears after a finished week', () => {
   it('hides every entry in a production build until the runtime reports a finished week', async () => {
     start({ dev: false, weekly: loads(emptyWeek) })
     await settle()
-    const { side, hint, keys } = entries()
+    const { side, keys } = entries()
     expect(side.hidden).toBe(true)
-    expect(hint.querySelector<HTMLElement>('[data-weekly]')!.hidden).toBe(true)
     expect(keys.querySelector<HTMLElement>('[data-weekly]')!.hidden).toBe(true)
     expect(Array.from(root.querySelectorAll<HTMLElement>('#help li[data-weekly]')).every((li) => li.hidden)).toBe(true)
     press('r')
@@ -901,7 +838,7 @@ describe('週回顧 is a sidebar page', () => {
 describe('developer information', () => {
   const userText = () => visibleText(root, OFF_SCREEN).join('\n')
 
-  it.each([['production', false], ['developer', true]])('%s mode: no 真資料 tag or version anywhere; status notes only in developer mode', async (_mode, dev) => {
+  it.each([['production', false], ['developer', true]])('%s mode: no 真資料 tag, version or status note anywhere', async (_mode, dev) => {
     const h = start({ dev })
     await settle()
     for (const route of ['doc:letter', 'doc:chats', 'city', 'district:none', 'topic:none', 'doc:lib']) {
@@ -910,15 +847,10 @@ describe('developer information', () => {
       expect(userText(), route).not.toContain('真資料')
       expect(root.querySelector('.v84r-realchip, .v84r-partchip'), route).toBeNull()
     }
-    await h.go('city')
-    await settle()
-    expect(root.querySelector('#mapside .v84r-status, #stage .v84r-status') !== null).toBe(dev)
-
     root.querySelector<HTMLElement>('#v84indexOpen')?.click()
     await settle()
     const drawer = root.querySelector('#v84index')?.textContent ?? ''
     expect(drawer).not.toMatch(/v8\.|V8\.4|SAI INTELLIGENCE|真資料/)
-    expect(root.querySelectorAll('#v84index .v84r-status')).toHaveLength(dev ? 1 : 0)
     expect(root.querySelector('#v84index [data-v84nav="doc:settings"]')?.textContent).toContain('設定')
   })
 })
