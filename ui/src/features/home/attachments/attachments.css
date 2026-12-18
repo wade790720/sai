@@ -92,7 +92,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sai-text-secondary);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-att__notice,
@@ -167,7 +167,7 @@
   border: 1px solid var(--sai-hairline);
   border-radius: var(--sai-radius-8);
   color: var(--sai-text-secondary);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-msg-att__item span {

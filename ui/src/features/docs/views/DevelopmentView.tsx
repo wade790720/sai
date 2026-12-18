@@ -85,8 +85,8 @@ export function DevelopmentView() {
                 <ResponsiveContainer width="100%" height={180}>
                   <BarChart data={chartData}>
                     <CartesianGrid stroke="rgba(227,232,235,0.06)" />
-                    <XAxis dataKey="name" tick={{ fill: '#8AA0A8', fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fill: '#8AA0A8', fontSize: 11 }} />
+                    <XAxis dataKey="name" tick={{ fill: '#8AA0A8', fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fill: '#8AA0A8', fontSize: 12 }} />
                     <Tooltip
                       contentStyle={{
                         background: '#0B1010',
@@ -103,8 +103,8 @@ export function DevelopmentView() {
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={byArea}>
                   <CartesianGrid stroke="rgba(227,232,235,0.06)" />
-                  <XAxis dataKey="name" tick={{ fill: '#8AA0A8', fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fill: '#8AA0A8', fontSize: 11 }} />
+                  <XAxis dataKey="name" tick={{ fill: '#8AA0A8', fontSize: 12 }} />
+                  <YAxis allowDecimals={false} tick={{ fill: '#8AA0A8', fontSize: 12 }} />
                   <Tooltip
                     contentStyle={{
                       background: '#0B1010',

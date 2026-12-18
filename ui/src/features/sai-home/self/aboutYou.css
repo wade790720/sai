@@ -3,22 +3,22 @@
 .sn-about-head h1 { margin: 0 0 var(--sai-space-12); }
 
 .sn-note { padding-top: var(--sai-space-16); }
-.sn-note-lead { margin: 0; font-size: var(--sai-fs-12-5); line-height: 1.6; color: var(--sai-text-2); }
+.sn-note-lead { margin: 0; font-size: var(--sai-fs-body); line-height: 1.6; color: var(--sai-text-2); }
 .sn-note-reading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-12); margin-top: var(--sai-space-12); }
-.sn-note-switch { display: inline-flex; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-12-5); color: var(--sai-text); cursor: pointer; }
-.sn-note-reading small { font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
+.sn-note-switch { display: inline-flex; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-body); color: var(--sai-text); cursor: pointer; }
+.sn-note-reading small { font-size: var(--sai-fs-meta); color: var(--sai-text-3); }
 .sn-note-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6); margin-top: var(--sai-space-14); font-size: var(--sai-fs-12); color: var(--sai-text-2); }
 .sn-note-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-10); margin-top: var(--sai-space-12); padding: var(--sai-space-8) var(--sai-space-12); border-radius: var(--sai-radius-8); border: 1px solid color-mix(in srgb, var(--sai-amber) 45%, transparent); font-size: var(--sai-fs-12); color: var(--sai-text); }
 .sn-note-suggest span { flex-basis: 100%; }
 .sn-note-draft span { flex: 1 1 16rem; }
 .sn-note-body { margin-top: var(--sai-space-12); }
 .sn-note-editor { position: relative; }
-.sn-note-prose { min-height: 280px; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-10); border: 1px solid var(--sai-border); background: rgb(var(--sai-white-rgb) / 0.02); font-size: var(--sai-fs-13-5); line-height: 1.7; color: var(--sai-text); overflow-wrap: anywhere; outline: none; }
+.sn-note-prose { min-height: 280px; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-10); border: 1px solid var(--sai-border); background: rgb(var(--sai-white-rgb) / 0.02); font-size: var(--sai-fs-body); line-height: 1.7; color: var(--sai-text); overflow-wrap: anywhere; outline: none; }
 .sn-note-prose:focus-visible { border-color: color-mix(in srgb, var(--ce) 60%, transparent); }
 .sn-note-prose > :first-child { margin-top: 0; }
-.sn-note-prose h1 { margin: var(--sai-space-16) 0 var(--sai-space-6); font-size: 1.5em; }
-.sn-note-prose h2 { margin: var(--sai-space-14) 0 var(--sai-space-4); font-size: 1.25em; }
-.sn-note-prose h3 { margin: var(--sai-space-12) 0 var(--sai-space-4); font-size: 1.08em; }
+.sn-note-prose h1 { margin: var(--sai-space-16) 0 var(--sai-space-6); font-size: var(--sai-fs-reading-section); }
+.sn-note-prose h2 { margin: var(--sai-space-14) 0 var(--sai-space-4); font-size: var(--sai-fs-section); }
+.sn-note-prose h3 { margin: var(--sai-space-12) 0 var(--sai-space-4); font-size: var(--sai-fs-subsection); }
 .sn-note-prose p { margin: var(--sai-space-4) 0; }
 .sn-note-prose ul, .sn-note-prose ol { margin: var(--sai-space-4) 0; padding-left: 1.4em; }
 .sn-note-prose ul { list-style: disc; }
@@ -33,7 +33,7 @@
 .sn-note-prose hr { margin: var(--sai-space-14) 0; border: 0; border-top: 1px solid var(--sai-border); }
 .sn-note-prose p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--sai-text-3); pointer-events: none; }
 .sn-note-menu { min-width: 180px; }
-.sn-note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-12); margin-top: var(--sai-space-8); font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
+.sn-note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-12); margin-top: var(--sai-space-8); font-size: var(--sai-fs-meta); color: var(--sai-text-3); }
 .sn-note-status.is-failed, .sn-note-status.is-conflict, .sn-note-status.is-tooLong { color: var(--sai-amber); }
 .sn-note-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .sn-note-count.is-over { color: var(--sai-amber); }

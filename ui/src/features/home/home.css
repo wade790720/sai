@@ -199,7 +199,7 @@
 
 .sai-msg__truncated {
   margin: var(--sai-space-10) 0 0;
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   line-height: 1.4;
   color: var(--sai-sem-attention);
   opacity: 0.85;
@@ -207,7 +207,7 @@
 
 .sai-msg__switch {
   margin: var(--sai-space-10) 0 0;
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   line-height: 1.4;
   color: var(--sai-muted, currentColor);
   opacity: 0.85;
@@ -225,7 +225,7 @@
 
 .sai-msg__failure-detail {
   margin-top: var(--sai-space-8);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
 }
 
@@ -242,7 +242,7 @@
    answer itself failing. */
 .sai-msg__cognition-status {
   margin: var(--sai-space-8) 0 0;
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   line-height: 1.4;
   color: var(--sai-muted);
   opacity: 0.75;
@@ -295,21 +295,21 @@
 }
 
 .sai-prose h1 {
-  font-size: calc(var(--sai-fs-body) * 1.28);
+  font-size: var(--sai-fs-reading-section);
 }
 
 .sai-prose h2 {
-  font-size: calc(var(--sai-fs-body) * 1.16);
+  font-size: var(--sai-fs-section);
 }
 
 .sai-prose h3 {
-  font-size: calc(var(--sai-fs-body) * 1.06);
+  font-size: var(--sai-fs-subsection);
 }
 
 .sai-prose h4,
 .sai-prose h5,
 .sai-prose h6 {
-  font-size: var(--sai-fs-body);
+  font-size: var(--sai-fs-subsection);
   color: var(--sai-text-secondary);
 }
 
@@ -393,7 +393,7 @@
   background: transparent;
   color: var(--sai-muted);
   font-family: var(--sai-mono);
-  font-size: 0.82em;
+  font-size: max(var(--sai-fs-meta), 0.82em);
   font-weight: 500;
   line-height: inherit;
   vertical-align: baseline;
@@ -453,13 +453,13 @@
 
 .sai-cite__meta {
   color: var(--sai-muted);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-cite__open {
   margin-top: var(--sai-space-2);
   color: var(--sai-text-secondary);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -472,7 +472,7 @@
 
 .sai-cite-summary__label {
   margin: 0 0 var(--sai-space-4);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--sai-muted);
@@ -493,7 +493,7 @@
 
 .sai-cite-summary__n {
   font-family: var(--sai-mono);
-  font-size: 0.92em;
+  font-size: max(var(--sai-fs-meta), 0.92em);
   color: var(--sai-muted);
 }
 
@@ -503,7 +503,7 @@
   background: rgb(var(--sai-white-rgb) / 0.06);
   border: 1px solid var(--sai-hairline);
   font-family: var(--sai-mono);
-  font-size: 0.92em;
+  font-size: max(var(--sai-fs-meta), 0.92em);
   color: var(--sai-text);
   overflow-wrap: anywhere;
 }
@@ -577,7 +577,7 @@
   padding: var(--sai-space-11) var(--sai-space-12);
   overflow-x: auto;
   font-family: var(--sai-mono);
-  font-size: calc(var(--sai-fs-body) * 0.92);
+  font-size: max(var(--sai-fs-meta), calc(var(--sai-fs-body) * 0.92));
   line-height: 1.62;
   color: var(--sai-text);
   white-space: pre;
@@ -673,7 +673,7 @@
 
 .sai-growth__caveat {
   margin: 0;
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
 }
 

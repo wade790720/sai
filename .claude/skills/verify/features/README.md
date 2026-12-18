@@ -34,6 +34,6 @@ The journey names in brackets are the arguments to `scripts/drive.mjs`; with no 
 - [About you](./about-you.md) (`about-you`, `style-image`): write a note in 關於你 that survives a reload; an imported style image shows its thumbnail, folder title and import line.
 - [Settings keys](./settings-keys.md) (`settings-keys`, `subscription-order`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call; drag the ChatGPT subscription below 本機模型 and see the next answer come from 本機模型.
 - [Star map concept](./starmap.md) (`starmap-concept`): add a concept to a second 區域 from its page; it stays after a reload.
-- [Star map labels](./starmap.md#star-map-labels) (`starmap-labels`): no map label on top of another and a side panel that never scrolls sideways, in both drawings at 1440 and 1024.
+- [Star map labels](./starmap.md#star-map-labels) (`starmap-labels`): no map label on top of another and a side panel that never scrolls sideways, in both drawings at 1440 and 1024, in zh-TW and English.
 - [Quick search](./quick-search.md) (`quick-search`): Ctrl+K, find a stored thread by its title, open it.
-- [Screens](./screens.md) (`screens`, `no-clutter`): every sidebar screen and the index screens in the scenario the run was launched with; the removed help column, hint card, keyboard hint row and other no-value parts stay gone.
+- [Screens](./screens.md) (`screens`, `no-clutter`, `type-scale`): every sidebar screen and the index screens in the scenario the run was launched with; the removed help column, hint card, keyboard hint row and other no-value parts stay gone; no text under 12px and section headings larger or bolder than the body text.

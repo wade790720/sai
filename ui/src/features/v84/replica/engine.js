@@ -230,7 +230,9 @@ function layout(){
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
  declutter(true)}
 let cam={x:0,y:0,k:1},raf=0;
-function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
+/* The 你 label keeps its 13px on screen at every zoom; a word wider than the orb (You) moves under it instead of shrinking. */
+function fitYou(){const y=$('.youl');if(y)y.classList.toggle('out',y.getComputedTextLength()>48-4/cam.k)}
+function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);fitYou();declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
 /* getBBox measures 0x0 or throws on a hidden map, so nothing is measured until the ResizeObserver runs the pass again. */
 let DCK=0;
 /* The orbit labels and 知識 rank below the region names: each one hides while it would cover a shown name or a region. */
@@ -931,7 +933,7 @@ __on(window,'popstate',e=>{const at=e.state?.saiV84&&e.state.eng===V84ENG?e.stat
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
- ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
+ ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));fitYou()}
 function relabel(){applyText();for(const c of YCAPS.concat(SECS))c.lb=null;setOrb(ORB,ORBTXT,ORBGO);drawSince();
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}

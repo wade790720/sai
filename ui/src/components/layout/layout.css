@@ -35,10 +35,10 @@
 
 .sai-panel__title {
   margin: 0;
-  font-size: var(--sai-fs-13);
-  font-weight: 500;
+  font-size: var(--sai-fs-subsection);
+  font-weight: var(--sai-fw-subsection);
   letter-spacing: 0.04em;
-  color: var(--sai-muted);
+  color: var(--sai-text);
 }
 
 .sai-dialog-shell__backdrop {
@@ -88,5 +88,5 @@
   padding: var(--sai-space-9) var(--sai-space-18);
   border-top: 1px solid var(--sai-hairline);
   color: var(--sai-muted);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
 }

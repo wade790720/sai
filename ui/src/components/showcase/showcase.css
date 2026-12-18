@@ -20,7 +20,7 @@
 
 .sai-showcase__head h1 {
   margin: 0 0 var(--sai-space-6);
-  font-size: var(--sai-fs-22);
+  font-size: var(--sai-fs-page-title);
   font-weight: 600;
 }
 
@@ -48,8 +48,8 @@
 .sai-showcase__section h2 {
   margin: 0 0 var(--sai-space-12);
   font-family: var(--v-mono);
-  font-size: var(--sai-fs-14);
-  font-weight: 500;
+  font-size: var(--sai-fs-section);
+  font-weight: var(--sai-fw-section);
 }
 
 .sai-showcase__row {

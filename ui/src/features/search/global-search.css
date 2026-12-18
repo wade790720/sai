@@ -3,7 +3,7 @@
   margin: 0;
   padding: var(--sai-space-9) var(--sai-space-18);
   color: var(--sai-muted);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-search__footer {
@@ -22,14 +22,14 @@
   flex-shrink: 0;
   color: var(--sai-muted);
   font-family: var(--sai-mono);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-search__group {
   display: block;
   padding: var(--sai-space-12) var(--sai-space-10) var(--sai-space-4);
   color: var(--sai-muted);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   letter-spacing: 0.04em;
 }
 

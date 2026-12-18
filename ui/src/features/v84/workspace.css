@@ -12,7 +12,7 @@
 
 .v84r #v84self .sn-g { position: static; overflow: visible; padding: 0; }
 .v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-13); }
-.v84r #v84self .sn-g-head h1 { margin: var(--sai-space-10) 0 var(--sai-space-6); font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
+.v84r #v84self .sn-g-head h1 { margin: var(--sai-space-10) 0 var(--sai-space-6); line-height: 1.35; letter-spacing: 0; }
 
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }
 .v84r #v84r-panel[hidden] { display: none; }
@@ -23,12 +23,11 @@
 .v84r .sn-chat { grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--t1); }
 .v84r .sn-chat-list { padding: var(--sai-space-14) var(--sai-space-10) var(--sai-space-20); border-right: 1px solid var(--line); }
 .v84r .sn-chat-list > * { flex: none; }
-.v84r .sn-chat-group-label { padding: var(--sai-space-18) var(--sai-space-8) var(--sai-space-4); font: 500 var(--sai-fs-12) var(--font); letter-spacing: 0; text-transform: none; color: var(--t3); }
+.v84r .sn-chat-group-label { padding: var(--sai-space-18) var(--sai-space-8) var(--sai-space-4); font: var(--sai-fw-subsection) var(--sai-fs-subsection) var(--font); letter-spacing: 0; text-transform: none; color: var(--t1); }
 .v84r .sn-chat-item { color: var(--t2); font-size: var(--sai-fs-13); }
 .v84r .sn-chat-scroll { padding: 0 var(--sai-space-56); }
 .v84r .sn-chat-head, .v84r .sn-chat-stream, .v84r .sn-chat-composer { width: min(620px, 100%); }
 .v84r .sn-chat-head { padding: var(--sai-space-40) 0 var(--sai-space-16); border-bottom-color: var(--line); }
-.v84r .sn-chat-head h2 { font-size: var(--sai-fs-26); font-weight: 500; }
 .v84r .sn-chat-stream { gap: var(--sai-space-28); padding: var(--sai-space-28) 0 var(--sai-space-40); }
 .v84r .sai-msg__body { font-size: var(--sai-fs-16); line-height: 1.95; letter-spacing: .02em; color: var(--t1); }
 .v84r .sai-msg--user .sai-msg__body { font-size: var(--sai-fs-15); line-height: 1.7; color: var(--t2); border-radius: var(--sai-radius-14); }

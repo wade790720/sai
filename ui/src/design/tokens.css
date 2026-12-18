@@ -105,10 +105,8 @@
   --sai-sem-attention: rgb(var(--sai-sem-attention-rgb));
   --sai-sem-critical: rgb(var(--sai-sem-critical-rgb));
 
-  --sai-fs-9: 9px;
-  --sai-fs-9-5: 9.5px;
+  /* Below 12px, for the developer roadmap pages in features/dev-docs only; tokens.lint.test.ts fails on any other use. */
   --sai-fs-10: 10px;
-  --sai-fs-10-5: 10.5px;
   --sai-fs-11: 11px;
   --sai-fs-11-5: 11.5px;
   --sai-fs-12: 12px;
@@ -118,7 +116,6 @@
   --sai-fs-14: 14px;
   --sai-fs-14-5: 14.5px;
   --sai-fs-15: 15px;
-  --sai-fs-15-5: 15.5px;
   --sai-fs-16: 16px;
   --sai-fs-17: 17px;
   --sai-fs-18: 18px;
@@ -129,20 +126,26 @@
   --sai-fs-24: 24px;
   --sai-fs-26: 26px;
   --sai-fs-28: 28px;
-  --sai-fs-30: 30px;
   --sai-fs-32: 32px;
-  --sai-fs-36: 36px;
 
-  --sai-fs-display: var(--sai-fs-30);
-  --sai-fw-display: 430;
-  --sai-fs-primary: var(--sai-fs-17);
-  --sai-fw-primary: 430;
+  /* Type scale. Headings take one of the heading roles (tokens.lint.test.ts); each is larger or bolder than the body
+     text under it. Headings are --sai-text; meta (dates, paths, states) is --sai-text-3; empty states are body size in
+     --sai-text-2, so neither reads as the other. */
+  --sai-fs-page-title: var(--sai-fs-28);
+  --sai-fw-page-title: 500;
+  --sai-fs-panel-title: var(--sai-fs-20);
+  --sai-fs-section: var(--sai-fs-16);
+  --sai-fw-section: 600;
+  --sai-fs-subsection: var(--sai-fs-14);
+  --sai-fw-subsection: 600;
   --sai-fs-body: var(--sai-fs-14);
   --sai-fw-body: 400;
-  --sai-fs-label: var(--sai-fs-11-5);
+  --sai-fs-reading: var(--sai-fs-17);
+  --sai-fs-reading-title: var(--sai-fs-22);
+  --sai-fs-reading-section: var(--sai-fs-19);
+  --sai-fs-label: var(--sai-fs-12);
   --sai-fw-label: 500;
-  --sai-fs-meta: var(--sai-fs-11-5);
-  --sai-fw-meta: 400;
+  --sai-fs-meta: var(--sai-fs-12);
 
   --sai-space-1: 1px;
   --sai-space-2: 2px;
@@ -443,12 +446,11 @@
 }
 
 :root {
-  --sai-fs-1-4: 1.4px;
-  --sai-fs-3: 3px;
-  --sai-fs-5-8: 5.8px;
-  --sai-fs-16-5: 16.5px;
+  /* The orb is drawn in em; these set its em, not a text size. */
+  --sai-orb-em-xs: 1.4px;
+  --sai-orb-em-sm: 3px;
+  --sai-orb-em-md: 5.8px;
   --sai-fs-23: 23px;
-  --sai-fs-27: 27px;
 }
 
 /* SAI-371: the .v84r short names alias the .v84-workspace --v-* tokens so a color has one source; orb, chart chrome and MOCK stay local. */

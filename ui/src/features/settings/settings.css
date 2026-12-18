@@ -13,7 +13,7 @@
 
 .sai-engines__label {
   margin: 0 0 var(--sai-space-6);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--sai-muted);
@@ -40,7 +40,7 @@
 
 .sai-engines__mono {
   font-family: var(--sai-mono);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-engines__inline-err {
@@ -71,7 +71,7 @@
 .sai-engine-card__err {
   margin: 0;
   max-width: 100%;
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-rose-1);
   text-align: right;
   line-height: 1.3;
@@ -97,7 +97,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sai-space-8);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
 }
 
@@ -173,7 +173,7 @@
 }
 
 .sai-engine-login__note {
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-muted);
 }
 
@@ -205,7 +205,7 @@
   flex: none;
   color: var(--sai-muted);
   font-family: var(--sai-mono);
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
 }
 
 @keyframes sai-model-pulse {

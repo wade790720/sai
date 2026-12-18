@@ -38,8 +38,8 @@
 
 .sn-set-page h1 {
   margin: 0 0 var(--sai-space-6);
-  font-size: var(--sai-fs-22);
-  font-weight: 500;
+  font-size: var(--sai-fs-page-title);
+  font-weight: var(--sai-fw-page-title);
 }
 
 .sn-set-page section {
@@ -52,13 +52,13 @@
 
 .sn-set-page h2 {
   margin: 0 0 var(--sai-space-6);
-  font-size: var(--sai-fs-13-5);
-  font-weight: 500;
+  font-size: var(--sai-fs-section);
+  font-weight: var(--sai-fw-section);
 }
 
 .sn-set-page section > p {
   margin: 0 0 var(--sai-space-10);
-  font-size: var(--sai-fs-12);
+  font-size: var(--sai-fs-body);
   color: var(--sai-text-secondary);
 }
 
@@ -96,14 +96,14 @@
   gap: var(--sai-space-10);
   padding: var(--sai-space-8) 0;
   border-top: 1px solid var(--sai-hairline);
-  font-size: var(--sai-fs-13);
+  font-size: var(--sai-fs-body);
 }
 
 .sn-set-key__state {
   display: flex;
   align-items: center;
   gap: var(--sai-space-6);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-text-secondary);
 }
 
@@ -186,7 +186,7 @@
 }
 
 .sn-set-pair__label {
-  font-size: var(--sai-fs-11);
+  font-size: var(--sai-fs-meta);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--sai-text-secondary);
@@ -198,7 +198,7 @@
 }
 
 .sn-set-pair__left {
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   color: var(--sai-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -230,19 +230,19 @@
 }
 
 .sn-set-row b {
-  font-size: var(--sai-fs-13);
+  font-size: var(--sai-fs-body);
   font-weight: 500;
 }
 
 .sn-set-row span {
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   line-height: 1.45;
   color: var(--sai-text-secondary);
 }
 
 .sn-set-reason {
   color: var(--sai-sem-attention);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
 }
 
 .sn-set-row span.sn-set-reason {
@@ -322,7 +322,7 @@
 
 .sn-set-first h2 {
   margin: var(--sai-space-12) 0 var(--sai-space-6);
-  font-size: var(--sai-fs-19);
+  font-size: var(--sai-fs-panel-title);
   font-weight: 500;
 }
 
@@ -357,7 +357,7 @@
 .sn-set-first__field {
   display: block;
   margin-bottom: var(--sai-space-10);
-  font-size: var(--sai-fs-12-5);
+  font-size: var(--sai-fs-body);
   color: var(--sai-text-secondary);
 }
 
@@ -373,7 +373,7 @@
   margin: 0 0 var(--sai-space-10);
   padding: 0;
   border: 0;
-  font-size: var(--sai-fs-12-5);
+  font-size: var(--sai-fs-body);
   color: var(--sai-text-secondary);
 }
 
@@ -404,7 +404,7 @@
 }
 
 .sn-set-first__note {
-  font-size: var(--sai-fs-12-5);
+  font-size: var(--sai-fs-body);
   color: var(--sai-text-secondary);
 }
 
@@ -456,7 +456,7 @@
 
 .sn-set-startup h1 {
   margin: 0;
-  font-size: var(--sai-fs-17);
+  font-size: var(--sai-fs-panel-title);
   font-weight: 500;
 }
 

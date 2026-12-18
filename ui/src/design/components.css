@@ -237,7 +237,7 @@
 
 .d-badge {
   --d-size: var(--sai-space-20);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
 }
 
 .sai-badge-dashed {
@@ -390,7 +390,7 @@
   justify-content: space-between;
   padding: var(--sai-space-8) var(--sai-space-12) var(--sai-space-4);
   color: var(--v-t3);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   font-weight: 400;
 }
 
@@ -422,7 +422,7 @@
   border-top: 1px solid var(--v-line);
   background-color: var(--color-base-100);
   color: var(--v-t3);
-  font-size: var(--sai-fs-11-5);
+  font-size: var(--sai-fs-meta);
   line-height: 1.5;
 }
 
@@ -479,8 +479,8 @@
 .sai-dialog-shell__title {
   flex: 1;
   margin: 0;
-  font-size: var(--sai-fs-15);
-  font-weight: 600;
+  font-size: var(--sai-fs-section);
+  font-weight: var(--sai-fw-section);
 }
 
 .sai-tooltip-anchor {

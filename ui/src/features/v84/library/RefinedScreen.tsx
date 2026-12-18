@@ -175,7 +175,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
         </div>
       ) : (
       <section className="sec" data-testid="v85-refined-body">
-        <h3>{t('library.src.refinedBody')}</h3>
         {!sections.length && !paras.length && <p className="lnone">{t('library.src.refinedEmpty')}</p>}
         {sections.map((s, i) => (
           <div key={i} className="rsec" data-testid="v85-refined-section">

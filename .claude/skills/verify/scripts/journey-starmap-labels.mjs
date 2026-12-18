@@ -1,4 +1,4 @@
-// The starmap-labels journey: overlap, glow, unknown and side-panel checks on the star map and 地形.
+// The starmap-labels journey: overlap, glow, unknown and side-panel checks on the star map and 地形, in zh-TW and en.
 import { expect } from './_page.mjs'
 
 export const STARMAP_LABELS = {
@@ -46,24 +46,37 @@ export const STARMAP_LABELS = {
       })
       expect(res.ok(), await res.text()).toBeTruthy()
     }
-    for (const [w, label] of [[1440, ''], [1024, ''], [1024, '-long']]) {
-      if (label) await rename(long)
-      await page.setViewportSize({ width: w, height: 900 })
+    const zh = async () => {
       await goto()
       await side.getByRole('button', { name: /^星圖/ }).click()
       await expect(crumbs.getByRole('button')).toHaveText(['Sai', '星圖'], { timeout: 20_000 })
-      await page.waitForTimeout(1_500)
-      found[`${w}${label}-graph`] = await measure()
-      await proof(`${w}${label}-graph`)
-      await page.locator('#mapside').evaluate((p) => { p.scrollLeft = 200 })
-      await page.locator('#mapside [data-vm="terrain"]').click()
-      await page.waitForTimeout(1_500)
-      found[`${w}${label}-terrain`] = await measure()
-      await proof(`${w}${label}-terrain`)
-      await page.locator('#mapside [data-vm="star"]').click()
-      await page.waitForTimeout(1_000)
-      found[`${w}${label}-graph-again`] = await measure()
-      if (label) await rename(null)
+    }
+    // The 你 label is one character in zh-TW and a word in en, so en draws it differently.
+    const en = async () => {
+      await page.goto(`http://127.0.0.1:${run.ports.ui}/`)
+      await side.getByRole('button', { name: /^Star map/ }).click({ timeout: 60_000 })
+      await expect(page.locator('#map .youl')).toBeVisible({ timeout: 20_000 })
+    }
+    for (const [lang, openMap] of [['', zh], ['en-', en]]) {
+      if (lang) await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'en'))
+      for (const [w, label] of [[1440, ''], [1024, ''], [1024, '-long']]) {
+        const at = `${lang}${w}${label}`
+        if (label) await rename(long)
+        await page.setViewportSize({ width: w, height: 900 })
+        await openMap()
+        await page.waitForTimeout(1_500)
+        found[`${at}-graph`] = await measure()
+        await proof(`${at}-graph`)
+        await page.locator('#mapside').evaluate((p) => { p.scrollLeft = 200 })
+        await page.locator('#mapside [data-vm="terrain"]').click()
+        await page.waitForTimeout(1_500)
+        found[`${at}-terrain`] = await measure()
+        await proof(`${at}-terrain`)
+        await page.locator('#mapside [data-vm="star"]').click()
+        await page.waitForTimeout(1_000)
+        found[`${at}-graph-again`] = await measure()
+        if (label) await rename(null)
+      }
     }
     meta({ found, renamed: target.id })
     console.log(JSON.stringify(found, null, 1))

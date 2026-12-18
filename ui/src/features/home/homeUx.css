@@ -3,7 +3,7 @@
 .sai-composer__inner:focus-within { border-color: var(--sai-composer-focus); }
 .sai-composer__input { display: block; width: 100%; min-height: 32px; flex: none; resize: none; font-size: var(--sai-fs-16); line-height: 1.65; caret-color: var(--sai-sem-cognition-soft); }
 .sai-composer__controls { display: flex; justify-content: space-between; align-items: center; gap: var(--sai-space-12); }
-.sai-composer__hint { font-size: var(--sai-fs-11); color: var(--sai-muted); }
+.sai-composer__hint { font-size: var(--sai-fs-meta); color: var(--sai-muted); }
 .sai-composer__tools { display: flex; align-items: center; gap: var(--sai-space-7); flex-shrink: 0; margin-right: auto; }
 .sai-composer--panel { padding: var(--sai-space-12) var(--sai-space-16) var(--sai-space-16); border-top: 0; }
 .sai-composer--panel .sai-composer__inner { gap: var(--sai-space-10); padding-top: var(--sai-space-12); }
