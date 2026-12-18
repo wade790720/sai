@@ -560,12 +560,26 @@ describe('週回顧 reads the runtime', () => {
     numbers: { ...emptyWeek.numbers, changes: 2, changes_by_kind: { source_imported: 2 }, reviews: 1, empty: false },
     latest_ended_week: null,
     evidence: [
-      { id: 'chg_1', kind: 'change', at: '2026-11-03T10:00:00+00:00', text: 'Imported: 睡眠筆記' },
+      { id: 'chg_1', kind: 'change', change_kind: 'source_imported', subject_id: 's1', subject_kind: 'source', refs: [], at: '2026-11-03T10:00:00+00:00', text: 'Imported: 睡眠筆記' },
       { id: 'review:2026-11-03', kind: 'review', at: '2026-11-03', text: '2026-11-03 的每日回顧：完成 2 件' },
     ],
     summary: { sentences: [{ text: '這週匯入了兩份來源。', cites: ['chg_1', 'review:2026-11-03'] }], at: null, route: 'fake/m1', stale: false },
   }
   const never = () => Promise.reject(new Error('unused'))
+  const opens = {
+    ...adapter().timeline,
+    resolve: (rows: readonly { id: string; kind: string }[]) => rows.map((r) => ({
+      id: r.id, at: '', kind: r.kind,
+      name: r.kind === 'source_imported' ? '睡眠筆記' : r.kind === 'concept_created' ? '概念 c' : r.kind === 'library_restructured' ? '檔案庫' : null,
+      go: r.kind === 'domain_rejected' ? null : `go:${r.id}`,
+    })),
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 18, 12, 0, 0))
+  })
+  afterEach(() => { vi.useRealTimers() })
 
   it('shows one sentence and one next step for a quiet week, and steps back a week', async () => {
     const loaded: (string | undefined)[] = []
@@ -573,7 +587,9 @@ describe('週回顧 reads the runtime', () => {
     await h.go('doc:review')
     await settle()
     const doc = root.querySelector('#doc')!
-    expect(doc.textContent).toContain('這一週沒有紀錄')
+    expect(doc.textContent).toContain('11/2–11/8')
+    expect(doc.textContent).toContain('沒有紀錄')
+    expect(doc.textContent).not.toContain('這一週')
     expect(doc.querySelector('[data-go="doc:lib"]')).not.toBeNull()
     expect(doc.textContent).not.toContain('其餘照 Sai 的建議')
     expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
@@ -582,59 +598,80 @@ describe('週回顧 reads the runtime', () => {
     expect(loaded).toEqual([undefined, undefined, '2026-10-26'])
   })
 
-  it('draws the numbers, the cited summary and its evidence beside the sentence', async () => {
-    const h = start({ weekly: { load: () => Promise.resolve(week), write: never } })
+  it('calls the current week 這一週 and the previous week 上一週 with its dates', async () => {
+    const shown = async (startDay: string, endDay: string) => {
+      handle?.destroy()
+      root?.remove()
+      const h = start({ weekly: { load: () => Promise.resolve({ ...emptyWeek, week: { start: startDay, end: endDay } }), write: never } })
+      await h.go('doc:review')
+      await settle()
+      return root.querySelector('#doc')!
+    }
+    const heading = async (startDay: string, endDay: string) => (await shown(startDay, endDay)).querySelector('h1')!.textContent
+    expect(await heading('2026-12-14', '2026-12-20')).toBe('這一週')
+    expect(await heading('2026-12-07', '2026-12-13')).toBe('上一週')
+    expect((await shown('2026-12-07', '2026-12-13')).textContent).toContain('12/7–12/13')
+    vi.setSystemTime(new Date(2026, 11, 14, 12, 0, 0))
+    expect(await heading('2026-12-14', '2026-12-20')).toBe('這一週')
+    expect(await heading('2026-12-07', '2026-12-13')).toBe('上一週')
+    vi.setSystemTime(new Date(2026, 11, 13, 12, 0, 0))
+    expect(await heading('2026-12-07', '2026-12-13')).toBe('這一週')
+    expect(await heading('2026-11-30', '2026-12-06')).toBe('上一週')
+    vi.setSystemTime(new Date(2026, 0, 4, 12, 0, 0))
+    const crossing = await shown('2025-12-29', '2026-01-04')
+    expect(crossing.querySelector('h1')!.textContent).toBe('這一週')
+    expect(crossing.textContent).toContain('2025/12/29–2026/1/4')
+    expect(await heading('2025-12-22', '2025-12-28')).toBe('上一週')
+  })
+
+  it('lists the source you can open, and not a tally of changes', async () => {
+    const h = start({ weekly: { load: () => Promise.resolve(week), write: never }, timeline: opens })
     await h.go('doc:review')
     await settle()
     const doc = root.querySelector('#doc')!
-    expect(doc.textContent).toContain('知識有 2 項變動')
-    expect(doc.textContent).toContain('匯入來源 2')
+    expect(doc.textContent).toContain('匯入來源')
+    expect(doc.textContent).toContain('睡眠筆記')
+    expect(doc.querySelector('[data-go="go:chg_1"]')).not.toBeNull()
+    expect(doc.textContent).not.toContain('知識有')
+    expect(doc.textContent).not.toContain('項變動')
     expect(doc.textContent).toContain('這週匯入了兩份來源。')
     const note = root.querySelector('#margin .note[data-for="w0"]')!
     expect(note.textContent).toContain('Imported: 睡眠筆記')
     expect(note.textContent).toContain('每日回顧：完成 2 件')
   })
 
-  it('filters the change counts by what Sai proposed and what the Owner decided', async () => {
+  it('opens proposed concepts and a finished library job, and drops a change that does not open', async () => {
     const mixed: WeeklyReview = {
       ...week,
-      numbers: { ...week.numbers, changes: 6, changes_by_kind: { source_imported: 1, concept_created: 3, concept_accepted: 1, domain_rejected: 1 } },
+      numbers: { ...week.numbers, changes: 6, changes_by_kind: { source_imported: 1, concept_created: 1, library_restructured: 1, domain_rejected: 1 }, reviews: 0 },
+      evidence: [
+        { id: 's', kind: 'change', change_kind: 'source_imported', subject_id: 's1', at: '2026-11-03T10:00:00+00:00', text: 'Imported' },
+        { id: 'c', kind: 'change', change_kind: 'concept_created', subject_id: 'c1', at: '2026-11-04T10:00:00+00:00', text: 'Concept' },
+        { id: 'j', kind: 'change', change_kind: 'library_restructured', subject_id: 's1', at: '2026-11-05T10:00:00+00:00', text: 'Reorg' },
+        { id: 'n', kind: 'change', change_kind: 'domain_rejected', subject_id: 'd1', at: '2026-11-06T10:00:00+00:00', text: 'Rejected' },
+      ],
     }
-    const h = start({ weekly: { load: () => Promise.resolve(mixed), write: never } })
+    const h = start({ weekly: { load: () => Promise.resolve(mixed), write: never }, timeline: opens })
     await h.go('doc:review')
     await settle()
-    const doc = () => root.querySelector('#doc')!.textContent
-    expect(doc()).toContain('知識有 6 項變動')
-    root.querySelector<HTMLElement>('[data-wkf="made"]')!.click()
-    expect(doc()).toContain('知識有 3 項變動')
-    expect(doc()).toContain('提出概念 3')
-    expect(doc()).not.toContain('匯入來源')
-    root.querySelector<HTMLElement>('[data-wkf="yes"]')!.click()
-    expect(doc()).toContain('採納概念 1')
-    expect(doc()).not.toContain('提出概念')
-    root.querySelector<HTMLElement>('[data-wkf="no"]')!.click()
-    expect(doc()).toContain('拒絕區域 1')
-    root.querySelector<HTMLElement>('[data-wkf="all"]')!.click()
-    expect(doc()).toContain('知識有 6 項變動')
+    const doc = root.querySelector('#doc')!
+    expect(doc.textContent).toContain('提出概念')
+    expect(doc.textContent).toContain('整理檔案庫')
+    expect(doc.querySelector('[data-go="go:n"]')).toBeNull()
+    expect(doc.textContent).not.toContain('知識有')
+    expect(doc.querySelector('[data-wkf]')).toBeNull()
   })
 
-  it('says so when the chosen event type has no change this week', async () => {
-    const h = start({ weekly: { load: () => Promise.resolve(week), write: never } })
-    await h.go('doc:review')
-    await settle()
-    root.querySelector<HTMLElement>('[data-wkf="yes"]')!.click()
-    expect(root.querySelector('#doc')!.textContent).toContain('這一類這週沒有變動')
-  })
-
-  it('keeps the numbers and says so when the summary cannot be written', async () => {
-    const h = start({ weekly: { load: () => Promise.resolve({ ...week, summary: null }), write: () => Promise.reject(new Error('runtime HTTP 502 model_failed')) } })
+  it('keeps the openable row and says so when the summary cannot be written', async () => {
+    const h = start({ weekly: { load: () => Promise.resolve({ ...week, summary: null }), write: () => Promise.reject(new Error('runtime HTTP 502 model_failed')) }, timeline: opens })
     await h.go('doc:review')
     await settle()
     root.querySelector<HTMLElement>('#wkwrite')!.click()
     await settle()
     const doc = root.querySelector('#doc')!
     expect(doc.textContent).toContain('這次沒有寫成')
-    expect(doc.textContent).toContain('知識有 2 項變動')
+    expect(doc.querySelector('[data-go="go:chg_1"]')).not.toBeNull()
+    expect(doc.textContent).not.toContain('知識有')
   })
 })
 

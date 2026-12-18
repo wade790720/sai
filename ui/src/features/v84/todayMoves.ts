@@ -1,0 +1,49 @@
+import i18n from '../../i18n'
+import type { TimelineItem } from './timeline'
+import { letterReportsActivity, type LetterState } from './letter'
+
+const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
+
+/**
+ * Kinds whose row count equals the letter's count, and every row opens a screen.
+ * A partial list would disagree with 「讀了 N 份」, so that kind is left out.
+ */
+export function rowsToShow(counts: Record<string, number>, items: readonly TimelineItem[]): TimelineItem[] {
+  const byKind = new Map<string, TimelineItem[]>()
+  for (const it of items) {
+    const list = byKind.get(it.kind) ?? []
+    list.push(it)
+    byKind.set(it.kind, list)
+  }
+  const keep = new Set<string>()
+  for (const [kind, count] of Object.entries(counts)) {
+    if (!count) continue
+    const list = byKind.get(kind) ?? []
+    if (list.length === count && list.every((it) => it.go)) keep.add(kind)
+  }
+  return items.filter((it) => keep.has(it.kind))
+}
+
+function moveLabel(it: TimelineItem): string {
+  const kind = T(`kind.${it.kind}`, { defaultValue: it.kind })
+  const name = it.name ? T('timeline.named', { name: it.name }) : ''
+  return esc(kind + name)
+}
+
+/**
+ * 「本週動態」 from the letter. `linked` is null until the same change window has been read.
+ * Quiet letters say the week is empty. A letter that already counts something never says that,
+ * and only lists a kind when every one of its rows opens.
+ */
+export function weekBlock(letter: LetterState, linked: readonly TimelineItem[] | null): string {
+  if (typeof letter !== 'object') return ''
+  if (!letterReportsActivity(letter)) {
+    return `<h3 class="sh">${T('today.thisWeek')}</h3><p class="empty">${T('today.noWeek')}</p>`
+  }
+  if (!linked) return ''
+  const shown = rowsToShow(letter.counts, linked)
+  if (!shown.length) return ''
+  const lis = shown.map((it) => `<li data-go="${esc(it.go!)}"><b>${moveLabel(it)}</b></li>`).join('')
+  return `<h3 class="sh">${T('today.thisWeek')}</h3><ul class="srcs">${lis}</ul>`
+}

@@ -1,4 +1,6 @@
 import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent, edgeStrength, terrainPeakHeight } from './starMetrics.ts'
+import { weekPlace, weekRange } from '../weekLabel.ts'
+import { weekChangeRows } from '../weekActions.ts'
 
 /* Character diff of a and b as escaped HTML with <del>/<ins>. */
 export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
@@ -116,7 +118,8 @@ const wkNew=()=>{const e=wkEnded(),seen=wkStore.get(WKSEEN);return wkShown()&&!!
 function wkSide(){const on=wkShown(),n=wkNew(),b=$('#bReview');$$('[data-weekly]').forEach(x=>{x.hidden=!on});
  b.querySelector('.v84r-newchip').hidden=!n;
  if(n&&wkStore.get(WKANIM)!==wkEnded()){wkStore.set(WKANIM,wkEnded());b.classList.add('v84r-reveal')}else if(!n)b.classList.remove('v84r-reveal')}
-const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:'',f:'all'};
+const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:''};
+const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let NUDGED=false;
 
 
@@ -207,9 +210,7 @@ ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  review:()=>{if(WK.state==='idle'){WK.state='loading';queueMicrotask(wkOpen)}return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
 const wkind=k=>T('kind.'+k,{defaultValue:k});
-const WKFILTER=[['all',null],['made',['concept_created','domain_created']],['yes',['concept_accepted','domain_accepted']],['no',['concept_rejected','domain_rejected']]];
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
-const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
 function wkOpen(){WKBOOT.then(()=>{if(__dead||DOC!=='review')return;if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}wkLoad(WK.week)})}
 function wkKnow(d){LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start;wkSide();if(wkHidden())v84NoReview()}
 function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
@@ -218,24 +219,23 @@ function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review
 function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';renderDoc();
  return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'wk.noModel':'wk.writeFailed'})
   .then(()=>{WK.writing=false;if(!__dead&&DOC==='review'&&LV==='doc')renderDoc()})}
+function wkMoves(d){const items=ADAPT.timeline.resolve(weekChangeRows(d.evidence)).filter(it=>tlGo(it.go));
+ if(!items.length)return '';
+ return `<ul class="srcs">${items.map(it=>{const go=tlGo(it.go),text=esc(wkind(it.kind))+(it.name?T('timeline.named',{name:esc(it.name)}):'');
+  return `<li data-go="${esc(go)}"><b>${text}</b></li>`}).join('')}</ul>`}
 function wkHTML(){const d=WK.data;
- if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('wk.thisWeek')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>`;
- const n=d.numbers,w=d.week;
+ if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('docName.review')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>`;
+ const n=d.numbers,w=d.week,place=weekPlace(localDay(new Date()),w.start),range=weekRange(w.start,w.end);
+ const title=place==='this'?T('wk.thisWeek'):place==='last'?T('wk.lastWeek'):range;
+ const empty=place==='this'?T('wk.empty'):place==='last'?T('wk.emptyLast'):T('wk.emptyOther');
  const nav=`<div class="rvbar"><button class="d-btn d-btn-secondary" data-wk="-1">${T('wk.prev')}</button><button class="d-btn d-btn-secondary" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
- const head=`<div class="dateline">${T('docName.review')} · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">${T('wk.thisWeek')}</h1>${nav}`;
- if(n.empty)return head+`<p class="empty">${T('wk.empty')}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
- const rows=[];let bar="";
- if(n.changes){const only=WKFILTER.find(x=>x[0]===WK.f)[1],ent=Object.entries(n.changes_by_kind).filter(([k])=>!only||only.includes(k)),sum=ent.reduce((a,[,c])=>a+c,0);
-  bar=`<div class="rvbar" role="group" aria-label="${T('wk.filterAria')}">${WKFILTER.map(([id])=>`<button class="d-btn ${id===WK.f?'d-btn-primary':'d-btn-secondary'}" data-wkf="${id}" aria-pressed="${id===WK.f}">${T('wk.filter.'+id)}</button>`).join('')}</div>`;
-  rows.push(sum?`<li><b>${T('wk.changes',{count:sum})}</b><span>${ent.map(([k,c])=>`${esc(wkind(k))} ${c}`).join(' · ')}</span></li>`:`<li><b>${T('wk.noneOfKind')}</b><span>${T('wk.pickAll')}</span></li>`)}
- if(n.plans_confirmed)rows.push(`<li><b>${T('wk.plans',{count:n.plans_confirmed})}</b><span>${T('wk.planItems',{done:n.plan_items_done,total:n.plan_items})}</span></li>`);
- if(n.reviews)rows.push(`<li><b>${T('wk.reviews',{count:n.reviews})}</b></li>`);
- if(n.recall_answers)rows.push(`<li><b>${T('wk.recall',{count:n.recall_answers})}</b></li>`);
+ const head=`<div class="dateline">${T('docName.review')} · ${range}</div><h1 class="greet">${title}</h1>${nav}`;
+ if(n.empty)return head+`<p class="empty">${empty}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
  const obs=d.evidence.filter(e=>e.kind==='observation');
  const s=d.summary;
  const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">'+T('wk.staleNote')+'</p>':''}`:'';
  const ask=(!s||s.stale)?`<p class="para small"><button class="d-btn d-btn-primary" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?T('wk.writing'):s?T('wk.rewrite'):T('wk.write')}</button></p>`:'';
- return head+`<h3 class="sh">${T('wk.numbers')}</h3>${bar}<ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}
+ return head+wkMoves(d)+`${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
  return s.sentences.map((x,i)=>({f:'w'+i,h:T('topic.basisNote')+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
 const NOTES={
@@ -847,7 +847,7 @@ __on(window,'mouseup',()=>{tDrag=null;setTimeout(()=>tMoved=false,0)});
 $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);go('district')}});
 $('#bChats').onclick=()=>{ADAPT.newChat();openDoc('chats')};
 function wireArticle(a){a.addEventListener('click',e=>{
- const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}const wf=e.target.closest('[data-wkf]');if(wf){WK.f=wf.dataset.wkf;renderDoc();return}if(e.target.id==='wkwrite')wkWrite()})}
+ const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite')wkWrite()})}
 wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
  const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)goTo(g.dataset.go)});

@@ -71,6 +71,9 @@ def test_numbers_come_from_the_records_and_other_tenants_are_ignored(api):
     texts = " ".join(e["text"] for e in view["evidence"])
     assert "學到：slow is fine" in texts and "用上了" in texts
     assert view["summary"] is None
+    change = next(e for e in view["evidence"] if e["kind"] == "change")
+    assert change["change_kind"] == "source_imported" and change["subject_id"] == "s"
+    assert view["numbers"]["changes"] == 1
 
 
 def test_a_quiet_week_is_empty_and_never_calls_the_model(api):

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -35,6 +35,7 @@ import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
+import { weekBlock } from './todayMoves'
 import { canOpen, markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
@@ -58,7 +59,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 type Loaded = {
   ix: KnowledgeIndex | null
-  week: Awaited<ReturnType<typeof runtimeActivityYear>> | null
   pending: { id: string; title: string }[] | null
   links: WorldLink[]
   unknowns: WorldUnknown[]
@@ -90,20 +90,36 @@ function when(iso: string) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(i18n.language, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-function todayHTML(data: Loaded, topics: Set<string>) {
+function moveLookup(data: Loaded, topics: Set<string>, lib: LibraryStore) {
+  return {
+    concept: (id: string) => {
+      const c = data.ix?.concept.get(id)
+      return c && { name: c.label, go: topics.has(id) ? `topic:rc_${id}` : null }
+    },
+    domain: (id: string) => {
+      const d = data.ix?.domain.get(id)
+      return d && !d.unplaced ? { name: d.label, go: `district:${id}` } : undefined
+    },
+    source: (ref: string) => {
+      const id = data.refs.get(ref)
+      const src = id ? lib.sources?.find((x) => x.id === id) : undefined
+      return id ? { name: src?.title ?? '', go: `src:${routeKey(id)}` } : undefined
+    },
+  }
+}
+
+function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore) {
   const section = (title: string, inner: string) => `<h3 class="sh">${title}</h3>${inner}`
   const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
   const failed = `<p class="empty">${T('letter.failed')}</p>`
-  const week = data.week === null ? failed : rows(
-    data.week.filter((d) => d.captures).map((d) => `<li><b>${esc(T('today.captures', { count: d.captures }))}</b><span>${esc(d.date)}</span></li>`),
-    T('today.noWeek'))
+  const linked = moves ? resolveChanges(moves, moveLookup(data, topics, lib)) : null
   const pending = data.pending === null ? failed : rows(
     data.pending.map((p) => topics.has(p.id)
       ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`
       : `<li><b>${esc(p.title)}</b><span>${T('today.candidate')}</span></li>`),
     T('today.noPending'))
   const importFirst = data.libraryEmpty ? `<p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
-  return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.pending'), pending)}${importFirst}</div>`
+  return `<div id="v84r-today" class="v84r-real">${weekBlock(letter, linked)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
 
 function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
@@ -143,6 +159,20 @@ function Frame() {
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
   useLayoutEffect(() => { letterRef.current = letter })
+  // Rows for this letter object only. A different letter, or a read that has not settled, shows nothing so the page does not invent an empty week.
+  const [fetchedMoves, setFetchedMoves] = useState<{ letter: LetterState; rows: ChangeRow[] } | null>(null)
+  const moves = fetchedMoves?.letter === letter ? fetchedMoves.rows : null
+  const movesRef = useRef<ChangeRow[] | null>(null)
+  useLayoutEffect(() => { movesRef.current = moves })
+  useEffect(() => {
+    if (typeof letter === 'string' || !letter.through) return
+    let cancel = false
+    void runtimeChanges({ since: letter.since || undefined, until: letter.through }).then(
+      (rows) => { if (!cancel) setFetchedMoves({ letter, rows }) },
+      () => { if (!cancel) setFetchedMoves(null) },
+    )
+    return () => { cancel = true }
+  }, [letter])
   const letterDrafts = useRef(new Map<number, string>())
   const lib = useLibraryData(i18n.language)
   const libRef = useRef<LibraryStore>(lib)
@@ -247,7 +277,7 @@ function Frame() {
 
   useEffect(() => {
     let alive = true
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, w, k, q, z, h, o, y, cl]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, k, q, z, h, o, y, cl]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const graph = g.status === 'fulfilled' ? g.value : null
@@ -260,7 +290,6 @@ function Frame() {
       }) : null
       setData({
         ix,
-        week: w.status === 'fulfilled' ? w.value : null,
         links: k.status === 'fulfilled' ? k.value : [],
         unknowns: q.status === 'fulfilled' ? q.value : [],
         districts: z.status === 'fulfilled' ? z.value : null,
@@ -318,13 +347,17 @@ function Frame() {
   }, [fetchLetter])
   // letter starts as 'loading', so the first load needs no reset.
   useEffect(() => { void fetchLetter(false) }, [fetchLetter])
+  const topicsRef = useRef(new Set<string>())
   useEffect(() => {
     const parts = renderLetter(letter, letterDrafts.current)
     const props = rootRef.current?.querySelector('#v84r-lprops')
     const body = rootRef.current?.querySelector('#v84r-letter')
     if (props) props.innerHTML = parts.props
     if (body) body.innerHTML = parts.html
-  }, [letter])
+    const today = rootRef.current?.querySelector('#v84r-today')
+    const shown = data
+    if (today && shown) today.outerHTML = todayHTML(letter, moves, shown, topicsRef.current, libRef.current)
+  }, [letter, moves, data, lib.sources])
 
   // A send from the map waits for the new thread; each send is its own object, so it goes out once.
   const [pendingSend, setPendingSend] = useState<{ text: string } | null>(null)
@@ -388,13 +421,14 @@ function Frame() {
     })
     const stocked = domains.map((d, i) => ({ ...d, ...stock[i] }))
     const topics = new Set(stocked.flatMap((d) => [...d.concepts, ...d.more].flatMap((c) => (c.kind === 'concept' ? [c.id] : []))))
+    topicsRef.current = topics
     const now = new Date()
     const adapter: ReplicaAdapter = {
       dev: DEV_MODE,
       text: T,
       get dateline() { return dateline(now) },
       get greeting() { return greetingFor(now.getHours()) },
-      get todayHTML() { return todayHTML(data, topics) },
+      get todayHTML() { return todayHTML(letterRef.current, movesRef.current, data, topics, libRef.current) },
       letter: () => {
         const parts = renderLetter(letterRef.current, letterDrafts.current)
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }
@@ -461,21 +495,7 @@ function Frame() {
           const day = (ago: number) => { const d = new Date(); d.setDate(d.getDate() - ago); return localDate(d) }
           return part === 'recent' ? runtimeChanges({ since: day(TIMELINE_DAYS - 1) }) : runtimeChanges({ until: day(TIMELINE_DAYS) })
         },
-        resolve: (rows) => resolveChanges(rows, {
-          concept: (id) => {
-            const c = ix?.concept.get(id)
-            return c && { name: c.label, go: topics.has(id) ? `topic:rc_${id}` : null }
-          },
-          domain: (id) => {
-            const d = ix?.domain.get(id)
-            return d && !d.unplaced ? { name: d.label, go: `district:${id}` } : undefined
-          },
-          source: (ref) => {
-            const id = data.refs.get(ref)
-            const src = id ? libRef.current.sources?.find((x) => x.id === id) : undefined
-            return id ? { name: src?.title ?? '', go: `src:${routeKey(id)}` } : undefined
-          },
-        }),
+        resolve: (rows) => resolveChanges(rows, moveLookup(data, topics, libRef.current)),
         text: (key, vars) => tRef.current(`timeline.${key}`, vars) as string,
         lang: () => currentLanguage(),
       },

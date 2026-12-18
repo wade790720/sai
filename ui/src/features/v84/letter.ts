@@ -30,6 +30,12 @@ function storeChips(letter: DailyLetter) {
 
 const open = (letter: DailyLetter) => letter.questions.filter((q) => !q.context_id).length
 
+/** True when the letter's chips already report something. 「本週動態」 uses this, not a second store. */
+export function letterReportsActivity(letter: DailyLetter): boolean {
+  const counted = CHIPS.some(([kinds]) => kinds.some((k) => (letter.counts[k] ?? 0) > 0))
+  return counted || open(letter) > 0 || Boolean(letter.contradictions) || Boolean(letter.background_jobs)
+}
+
 function chips(letter: DailyLetter) {
   const spans = CHIPS.flatMap(([kinds, label]) => {
     const n = kinds.reduce((sum, k) => sum + (letter.counts[k] ?? 0), 0)

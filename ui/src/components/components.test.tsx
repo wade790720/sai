@@ -755,7 +755,7 @@ describe('the engine class contract', () => {
     const lists = found.filter((c) => !c.includes('${')).map((c) => c.split(/\s+/).sort().join(' '))
     expect(lists.length).toBeGreaterThan(25)
     expect(lists.filter((c) => !allowed.has(c))).toEqual([])
-    expect(found.filter((c) => c.includes('${'))).toEqual(["d-btn ${id===WK.f?'d-btn-primary':'d-btn-secondary'}"])
+    expect(found.filter((c) => c.includes('${'))).toEqual([])
   })
 
   it('tabs', () => {

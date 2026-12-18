@@ -94,7 +94,7 @@ class WeeklyStore:
         return row
 
 
-def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, Any], list[dict[str, str]]]:
+def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     sunday = monday + timedelta(days=6)
     first, last = monday.isoformat(), sunday.isoformat()
     ws = core.workspace_id
@@ -111,7 +111,7 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
 
     later = ChangeLogStore().query(since=first, tenant_id=ws, offset_minutes=offset_minutes)["changes"]
     rejected = {c.get("subject_id") for c in later if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
-    evidence: list[dict[str, str]] = []
+    evidence: list[dict[str, Any]] = []
     for row in log["changes"]:
         if row["kind"] == PERSONAL_CONTEXT_CHANGED:
             text = "改過個人脈絡"
@@ -119,7 +119,19 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
             text = "退回了一項提案"
         else:
             text = str(row.get("summary") or row["kind"])
-        evidence.append({"id": str(row.get("id")), "kind": "change", "at": str(row["at"]), "text": text})
+        refs = row.get("refs") if isinstance(row.get("refs"), list) else []
+        evidence.append(
+            {
+                "id": str(row.get("id")),
+                "kind": "change",
+                "at": str(row["at"]),
+                "text": text,
+                "change_kind": str(row["kind"]),
+                "subject_kind": str(row.get("subject_kind") or ""),
+                "subject_id": str(row.get("subject_id") or ""),
+                "refs": [str(r) for r in refs],
+            }
+        )
     for r in sorted(reviews, key=lambda r: r.date):
         said = "；".join(x for x in (r.learned and f"學到：{r.learned}", r.blocked and f"卡住：{r.blocked}") if x)
         evidence.append({"id": f"review:{r.date}", "kind": "review", "at": r.date,
@@ -142,7 +154,7 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
     return numbers, evidence
 
 
-def _digest(evidence: list[dict[str, str]]) -> str:
+def _digest(evidence: list[dict[str, Any]]) -> str:
     return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
 

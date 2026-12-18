@@ -16,6 +16,8 @@ export type LetterEvidence = {
 export type DailyLetter = {
   date: string
   since: string
+  /** End of the change-log window the counts were taken from. Absent on a letter stored before it was kept. */
+  through?: string
   total: number
   /** Change-log rows since the last letter, by kind. Never from a model. */
   counts: Record<string, number>
@@ -50,7 +52,17 @@ export async function runtimeActivityYear(days = 371): Promise<ActivityDay[]> {
   return data.days || []
 }
 
-export interface WeeklyEvidence { id: string; kind: 'change' | 'review' | 'recall' | 'observation'; at: string; text: string }
+export interface WeeklyEvidence {
+  id: string
+  kind: 'change' | 'review' | 'recall' | 'observation'
+  at: string
+  text: string
+  /** Present on a change row so the screen can open the same place the timeline would. */
+  change_kind?: string
+  subject_kind?: string
+  subject_id?: string
+  refs?: string[]
+}
 
 /** One local week (Monday to Sunday). Numbers and evidence are records; the summary is a model's text, every sentence citing evidence ids. */
 export interface WeeklyReview {

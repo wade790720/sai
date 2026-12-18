@@ -147,6 +147,7 @@ describe('今天 letter on the page', () => {
     await act(async () => { sentence!.click() })
     expect(basis.hidden).toBe(true)
     expect(host.querySelector('#v84r-lprops')?.textContent).toContain('讀了 1 份新來源')
+    expect(host.querySelector('#doc')?.textContent).not.toContain('還沒有紀錄')
     expect(host.querySelectorAll('#doc .para')).toHaveLength(1)
     expect(host.querySelector('[data-letter-ask]')).toBeNull()
     await close()
