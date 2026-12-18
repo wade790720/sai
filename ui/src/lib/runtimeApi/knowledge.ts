@@ -47,7 +47,6 @@ export type KnowledgeCandidate = {
   run_id?: string | null
   confidence?: number | null
   metadata?: Record<string, unknown>
-  /** Strengthen / challenge records attached to this Knowledge object. */
   growth_history?: GrowthHistoryItem[]
   recent_changes?: string
   /** False for reinforcement / growth-event records. Confirm/Reject must not show. */
@@ -276,7 +275,6 @@ export type GrowthOutcome = {
   review_id: string | null
 }
 
-/** The latest Outcome of a run, or null when it has none. */
 export async function runtimeRunOutcome(runId: string): Promise<GrowthOutcome | null> {
   try {
     return (await fetchJson<{ ok: boolean; outcome: GrowthOutcome }>(`/v1/runs/${encodeURIComponent(runId)}/outcome`)).outcome

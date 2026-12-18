@@ -3,10 +3,6 @@
 Evidence (scripts/diag_runtime_net_001.py on this Windows host):
   - HTTP/1.0 / Connection: close servers (Python + Node): ~20–75% WinError 10054
   - HTTP/1.1 keep-alive + Content-Length: 0 resets (new-conn and session)
-
-EOF correction (found by RUNTIME-CHAT-003E): restoring keep-alive after an empty
-raw_requestline busy-looped the worker thread. Empty request line / idle timeout
-must terminate the connection.
 """
 
 from __future__ import annotations
@@ -45,10 +41,7 @@ def test_status_line_is_http11(server) -> None:
 
 
 def test_body_reject_before_read_closes(server) -> None:
-    """Declared oversize is refused before any body byte is read, must close.
-
-    Keep-alive with unread body bytes would smuggle the next request.
-    """
+    """Keep-alive with unread body bytes would smuggle the next request."""
     _, _, port, _ = server
     head = (
         "POST /v1/research/cancel HTTP/1.1\r\n"
@@ -71,7 +64,6 @@ def test_body_reject_before_read_closes(server) -> None:
 
 
 def test_new_connection_soak_zero_resets(server) -> None:
-    """Supported loopback path: one request per new TCP connection, HTTP/1.1."""
     _, _, port, _ = server
     n = 200
     ok = reset = other = 0
@@ -112,7 +104,6 @@ def test_keepalive_session_repeated_gets(server) -> None:
 
 
 def test_client_connection_close_honored(server) -> None:
-    """Explicit Connection: close → response arrives with Connection: close, then ends."""
     _, _, port, _ = server
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(
@@ -132,7 +123,6 @@ def test_client_connection_close_honored(server) -> None:
 
 
 def test_graceful_client_close_after_response(server) -> None:
-    """Client reads the response then closes. Server must not busy-loop."""
     httpd, _, port, _ = server
     before = threading.active_count()
     for _ in range(30):
@@ -150,13 +140,12 @@ def test_graceful_client_close_after_response(server) -> None:
 
 
 def test_abrupt_client_reset_does_not_busy_loop(server) -> None:
-    """RST / abrupt drop after connect must release the worker (no EOF keep-alive loop)."""
     _, _, port, _ = server
     before = threading.active_count()
     for _ in range(20):
         s = socket.create_connection(("127.0.0.1", port), timeout=5)
         s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-        # Read nothing (or a little), then RST-ish close via linger 0 when available.
+        # SO_LINGER with a zero timeout makes close() send RST instead of FIN.
         try:
             import struct
 
@@ -171,7 +160,6 @@ def test_abrupt_client_reset_does_not_busy_loop(server) -> None:
 
 
 def test_half_close_after_request_terminates(server) -> None:
-    """Client SHUT_WR after a full request. Server answers, then EOF ends the loop."""
     _, _, port, _ = server
     before = threading.active_count()
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
@@ -192,7 +180,6 @@ def test_half_close_after_request_terminates(server) -> None:
 
 
 def test_idle_timeout_closes_keep_alive(server, monkeypatch) -> None:
-    """Keep-alive idle past handler.timeout must close without spinning CPU."""
     monkeypatch.setattr(server_module.SaiRuntimeHandler, "timeout", 0.4)
     _, _, port, _ = server
     before = threading.active_count()
@@ -219,7 +206,6 @@ def test_idle_timeout_closes_keep_alive(server, monkeypatch) -> None:
 
 
 def test_eof_before_any_request_releases_worker(server) -> None:
-    """Connect then FIN with no bytes, must not pin a thread forever."""
     _, _, port, _ = server
     before = threading.active_count()
     for _ in range(25):
@@ -376,7 +362,6 @@ def _smuggle(port: int, outer: bytes) -> bytes:
     ],
 )
 def test_unread_body_refusal_does_not_smuggle(server, name, outer_factory) -> None:
-    """Outer refusal + pipelined inner POST must NEVER mutate personal context."""
     _, core, port, _ = server
     before = _marker_count(core)
     inner = _inner_context_post()
@@ -389,11 +374,6 @@ def test_unread_body_refusal_does_not_smuggle(server, name, outer_factory) -> No
 
 
 def test_post_unknown_route_reads_body_then_no_second_request(server) -> None:
-    """Unknown POST paths call _read_json first. Body is consumed, not smuggled.
-
-    The pipelined bytes become the JSON body (invalid → 400). Keep-alive is
-    allowed only because those bytes were fully read as this request's body.
-    """
     _, core, port, _ = server
     before = _marker_count(core)
     inner = _inner_context_post()
@@ -410,7 +390,6 @@ def test_post_unknown_route_reads_body_then_no_second_request(server) -> None:
 
 
 def test_501_with_body_does_not_smuggle(server) -> None:
-    """Unsupported method with a body must close, not run a pipelined POST."""
     _, core, port, _ = server
     before = _marker_count(core)
     inner = _inner_context_post()
@@ -427,7 +406,6 @@ def test_501_with_body_does_not_smuggle(server) -> None:
 
 
 def test_consumed_post_then_second_request_keepalive(server) -> None:
-    """Fully consumed valid POST, then a second request on the same socket."""
     import json
 
     _, core, port, _ = server

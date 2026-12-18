@@ -25,7 +25,6 @@ function stickToBottom(el: HTMLElement | null) {
   if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
 }
 
-// Memoized: typing in the composer or a highlight change elsewhere does not re-render and re-parse old messages.
 const MessageRow = memo(function MessageRow({ m, sid, pins, pinHandlers, onAsk }: {
   m: StreamMessage
   sid: string | null

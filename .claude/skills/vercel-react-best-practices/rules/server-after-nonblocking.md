@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 }
 ```
 
-The response is sent immediately while logging happens in the background.
+Next.js sends the response at once and runs the logging afterwards.
 
 **Common use cases:**
 

@@ -1,8 +1,4 @@
-"""SAI-304 (ADR-112): the claim store and the reads over Personal Context.
-
-Everything runs in tmp_path with no model call. The fake library below only answers region_index(): each
-source's primary region. SAI-383: a claim's regions are derived from it when read; nothing is stored.
-"""
+"""SAI-304 (ADR-112), SAI-383: a claim's regions are derived from it when read; nothing is stored."""
 
 from __future__ import annotations
 
@@ -26,8 +22,6 @@ BAD = {"label": "FAILED", "basis": "quote_in_shown_passage"}
 
 
 class FakeLibrary:
-    """source id -> its primary region id (None: 未歸屬). Counts how often the index is built."""
-
     def __init__(self, tmp: Path, placed: dict[str, str | None]) -> None:
         self.file = tmp / "library" / "shelves.jsonl"
         self.workspace_id = WS
@@ -265,7 +259,6 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
 
 
 def test_a_mismatch_saved_under_support_5_is_rechecked_with_the_sai_605_number_rules(tmp_path, monkeypatch):
-    """support/5 read the 一 of 一件事 as a count the quote lacks; support/6 forgives it, on read, without a rewrite."""
     store = _store(tmp_path)
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/5")
@@ -279,8 +272,6 @@ def test_a_mismatch_saved_under_support_5_is_rechecked_with_the_sai_605_number_r
 
 
 def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_path, monkeypatch):
-    """Rows saved while A-not-A questions (能不能) still read as negation: the stored checks say CONTRADICTED, the
-    read under the new SUPPORT_VERSION runs them again, and the file is not rewritten."""
     claim, quote = "Sai 的核心策略問題，是能否運用對使用者過去的理解，提升當下協助的價值。", \
         "Sai 能不能因為了解一個人的過去，在今天給出更有價值的協助"
     store = _store(tmp_path)
@@ -341,7 +332,6 @@ def test_a_research_claim_stored_under_an_older_negation_rule_is_still_found(tmp
 
 
 def test_a_tag_question_stored_while_its_comma_did_not_end_the_question_still_matches(tmp_path, monkeypatch):
-    """Under the earlier rule the ？ of 對吧？ reached back past the comma, so 不在家 read as 在不在 (no negation)."""
     text = "他現在不在家，對吧？"
     store = _store(tmp_path)
     with monkeypatch.context() as old:

@@ -34,7 +34,7 @@ Write the set down before building, one line each, named the way the product tal
 
 A scratch route inside the app holds the real component, imported from the project and untouched. The route inherits the app's layout, fonts, global styles and providers for free.
 
-Where the framework splits server from client components, the page is client code, `"use client"` in Next. Otherwise fixture data can silently vanish crossing that boundary, and the page renders empty.
+Where the framework splits server from client components, the page is client code, `"use client"` in Next. Otherwise the boundary can drop the fixture data with no error, and the page renders empty.
 
 Render one instance in a container as wide as the component is in production. The container, the fixtures and the switcher are everything the page adds, with no fonts, styles or themes of its own. Keep the page, its fixtures and its switcher in one folder, such as `/states/audit-log`, so removal is one delete.
 
@@ -47,7 +47,7 @@ Supply the data where the component receives it, from the page, without editing 
 
 A fixture threaded through props five levels down tests a path production never takes. Where the only way in is editing the component, say so and ask before adding a seam.
 
-Make the data look like the product. Real-shaped names, timestamps, amounts and the item counts users actually have. Three rows of "Test item" make every state look fine.
+Make the data look like the product. Real-shaped names, timestamps, amounts and the item counts users have. Three rows of "Test item" make every state look fine.
 
 Loading and pending states hold still. Keep them pending until the switcher moves, rather than resolving after a timeout.
 

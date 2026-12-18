@@ -57,7 +57,6 @@ def _prompt(core: SaiCore, text: str = QUESTION):
 
 
 def _digest(prompt: str) -> str:
-    """The lines inside the PORTRAIT fence, which comes right after the header."""
     fenced = r".*\n<<<PORTRAIT (\w+) BEGIN>>>\n(.*?)\n<<<PORTRAIT \1 END>>>"
     found = re.search(re.escape(CONTEXT_HEADER) + fenced, prompt, re.DOTALL)
     assert found, prompt

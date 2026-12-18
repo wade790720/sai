@@ -1,5 +1,3 @@
-"""Independent tester edge cases for LIB-IDEAL-002."""
-
 from __future__ import annotations
 
 import json

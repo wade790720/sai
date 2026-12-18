@@ -1,9 +1,7 @@
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 
-/** Where the orbit sends the person: one section, or every section's guesses ("推測"). */
 export type SelfTarget = { category?: string; guesses?: boolean; review?: boolean }
 
-/** The orbit's memory item ids: m-PROFILE … m-LANGUAGE, and memory-guesses. Anything else: null. */
 export function targetForOrbitItem(id: string): SelfTarget | null {
   if (id === 'memory-guesses') return { guesses: true }
   return id.startsWith('m-') ? { category: id.slice(2) } : null
@@ -11,14 +9,12 @@ export function targetForOrbitItem(id: string): SelfTarget | null {
 
 import type { BadgeTone } from '../../../components/Badge'
 
-/** How each badge reads: the person's words (warm), confirmed (green), Sai's inference (not settled: dashed). */
 export const ITEM_BADGE: Record<'said' | 'confirmed' | 'inferred', { tone: BadgeTone; dashed?: boolean }> = {
   said: { tone: 'warning' },
   confirmed: { tone: 'success' },
   inferred: { tone: 'accent', dashed: true },
 }
 
-/** The badge under an item: the person's own words, a confirmed inference, or Sai's inference. */
 export function itemBadge(item: Pick<SelfDocItem, 'origin' | 'lifecycle' | 'needs_reconfirmation'>): 'said' | 'confirmed' | 'inferred' {
   if (item.origin !== 'INFERRED') return 'said'
   return item.lifecycle === 'CONFIRMED' && !item.needs_reconfirmation ? 'confirmed' : 'inferred'
@@ -29,7 +25,6 @@ export type Evidence =
   | { kind: 'daily' }
   | { kind: 'missing' }
 
-/** PC-EVIDENCE-001: why Sai holds an item, the person's words, the daily review, or a turn that is gone. null: nothing to show. */
 export function evidenceOf(src: SelfDocItem['source']): Evidence | null {
   const turn = src.turn
   if (turn?.state === 'found') return { kind: 'turn', text: turn.text, date: localDate(turn.at), threadId: turn.thread_id, messageId: turn.message_id }
@@ -37,7 +32,6 @@ export function evidenceOf(src: SelfDocItem['source']): Evidence | null {
   return turn?.state === 'missing' ? { kind: 'missing' } : null
 }
 
-/** YYYY-MM-DD in the person's own time zone. */
 export const localDate = (iso: string) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -45,7 +39,6 @@ export const localDate = (iso: string) => {
 
 export type NarrativePart = { text: string } | { cite: number; id: string }
 
-/** A narrative with its [ctx_…] markers turned into numbers: the item's place in `items`, 1-based. An id not listed (archived since) becomes 0. */
 export function narrativeParts(text: string, items: { id: string }[]): NarrativePart[] {
   const out: NarrativePart[] = []
   let last = 0
@@ -58,7 +51,6 @@ export function narrativeParts(text: string, items: { id: string }[]): Narrative
   return out
 }
 
-/** Where an item came from, in one line: its thread, its runs, or how it was written. */
 export function sourceLine(t: (key: string, opts?: Record<string, unknown>) => string, src: SelfDocItem['source']): string {
   return src.thread_title ? t('item.sourceThread', { title: src.thread_title })
     : src.run_count ? t('item.sourceRuns', { count: src.run_count })

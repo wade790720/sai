@@ -1,4 +1,3 @@
-// Start one isolated Sai for verification: fixture data, fake model, runtime and vite, via ui/e2e/serve.mjs.
 // Usage: node .claude/skills/verify/scripts/launch.mjs   (env: VERIFY_RUN_ID, VERIFY_SCENARIO, VERIFY_PORT_BASE)
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -64,7 +63,6 @@ fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2))
 fs.writeFileSync(path.join(ARTIFACTS, '.current'), id)
 console.log(`launching run ${id} (scenario ${scenario}, ui :${ports.ui}, api :${ports.api}, model :${ports.model})`)
 
-// Ready = runtime status ok, the library holds the scenario's data, and vite serves the page.
 const deadline = Date.now() + 240_000
 let ready = false
 while (Date.now() < deadline) {

@@ -4,7 +4,7 @@ Recipes for grouping, control distinction, shared edges, logical properties and 
 
 ## Group with space, not lines
 
-Reach for each tool only where the one before it can't carry the structure:
+Use each tool only where the one before it cannot show the grouping:
 
 1. **Negative space**, the default.
 2. **Background shapes**, a card or filled container, where a group must read as one unit such as a selectable row or a draggable card.
@@ -27,7 +27,7 @@ Reach for each tool only where the one before it can't carry the structure:
 </div>
 ```
 
-Where a separator is genuinely needed, keep it a low-contrast hairline. Never pair it with a large gap that already did the job.
+Where a separator is needed, keep it a low-contrast hairline. Never pair it with a large gap that already did the job.
 
 ## Keep controls distinct from content
 
@@ -40,7 +40,7 @@ Where a separator is genuinely needed, keep it a low-contrast hairline. Never pa
 <button class="font-medium underline underline-offset-2">Upgrade now</button>
 ```
 
-The inverse holds too. A non-clickable badge shaped exactly like the buttons beside it collects dead clicks.
+Content must not look like a control either. A non-clickable badge shaped exactly like the buttons beside it draws clicks that do nothing.
 
 ## Align to shared edges
 

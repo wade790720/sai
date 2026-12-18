@@ -1,8 +1,3 @@
-"""The region page's semantic support check: the Owner starts it, a preview sends nothing, labels land via set_support.
-
-Fake router only; every file lives under tmp_path.
-"""
-
 from __future__ import annotations
 
 import json

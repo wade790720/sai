@@ -1,11 +1,3 @@
-"""SAI-368. Hybrid retrieval runs against Sai's own OpenAI-compatible embed + rerank
-server with no cloud key; cloud Qwen is a backup engine picked by configuration.
-
-The server here is a MOCK on loopback that speaks the same HTTP shape as the
-self-hosted Qwen3-Embedding-0.6B / Qwen3-Reranker-0.6B server; it records every
-request so a test can say exactly which text reached it.
-"""
-
 from __future__ import annotations
 
 import json

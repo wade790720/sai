@@ -85,13 +85,11 @@ SHAPES = {
         400,
         b"unsupported_transfer_encoding",
     ),
-    # one header line over the stdlib's 65536-byte line limit (stdlib 431)
     "header_line_too_long": (
         b"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Pad: " + b"a" * 80000 + b"\r\n\r\n",
         431,
         b"Line too long",
     ),
-    # more than the stdlib's 100 headers (stdlib 431)
     "too_many_headers": (
         b"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n"
         + b"".join(b"X-H%d: v\r\n" % i for i in range(150))
@@ -99,9 +97,7 @@ SHAPES = {
         431,
         b"Too many headers",
     ),
-    # request line over 65536 bytes (stdlib 414)
     "request_line_too_long": (b"GET /" + b"a" * 80000 + b" HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", 414, b"URI Too Long"),
-    # unsupported method with an unread body (stdlib 501)
     "stdlib_501_with_body": (
         b"PUT /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
         b"Content-Length: 120\r\n\r\n" + b"x" * 120,
@@ -253,8 +249,6 @@ def _no_inner_ran(conns, core, before: int) -> None:
 @pytest.mark.parametrize("flag", [False, True])
 @pytest.mark.parametrize("name", list(SMUGGLE))
 def test_smuggling_in_memory(monkeypatch, tmp_path, wire, flag, name) -> None:
-    """Deterministic: the tail (what the peer sends during the linger) is
-    reachable only through recv(), never through rfile."""
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", flag)
     core, sock = _in_memory(monkeypatch, tmp_path, SMUGGLE[name], tail=_inner_post() * 3)
     _no_inner_ran(wire, core, 0)
@@ -265,8 +259,6 @@ def test_smuggling_in_memory(monkeypatch, tmp_path, wire, flag, name) -> None:
 @pytest.mark.parametrize("flag", [False, True])
 @pytest.mark.parametrize("name", list(SMUGGLE))
 def test_smuggling_tcp(httpd, monkeypatch, wire, flag, name) -> None:
-    """Real socket: the outer request, then the inner POST again 50 ms later
-    (arrives during the linger when the flag is on)."""
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", flag)
     before = _marker_count(httpd.core)
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
@@ -301,13 +293,15 @@ def test_round2_refusal_is_framed_400_and_closes(monkeypatch, tmp_path, wire, fl
 
 
 @pytest.mark.parametrize("flag", [False, True])
-@pytest.mark.parametrize("raw, status", [
-    (b"GARBAGE\r\n\r\n", 400),                        # bad request line: was HTTP/0.9-style, unframed
-    (b"GET / HTTP/x.y\r\n\r\n", 400),
-    (b"GET / HTTP/2.0\r\nHost: x\r\n\r\n", 505),
-])
+@pytest.mark.parametrize(
+    "raw, status",
+    [
+        (b"GARBAGE\r\n\r\n", 400),
+        (b"GET / HTTP/x.y\r\n\r\n", 400),
+        (b"GET / HTTP/2.0\r\nHost: x\r\n\r\n", 505),
+    ],
+)
 def test_round2_stdlib_errors_are_framed_http11(monkeypatch, tmp_path, flag, raw, status) -> None:
-    """Verifier D3: every stdlib error reply has a status line and Content-Length."""
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", flag)
     _, sock = _in_memory(monkeypatch, tmp_path, raw)
     out = sock.out.getvalue()
@@ -318,8 +312,6 @@ def test_round2_stdlib_errors_are_framed_http11(monkeypatch, tmp_path, flag, raw
 
 
 def test_round2_no_linger_after_header_idle_timeout(httpd, linger_on, monkeypatch) -> None:
-    """Verifier D1: request line read, headers never finish, idle timeout:
-    no response was sent, so no lingering close."""
     monkeypatch.setattr(Handler, "timeout", 0.5)
     drained = _drained(monkeypatch, httpd)
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
@@ -343,7 +335,6 @@ def _wait(seen: list, n: int = 1, timeout: float = 8.0) -> None:
 
 
 def test_linger_silent_peer_released_at_idle_cap(httpd, linger_on, monkeypatch) -> None:
-    """Peer sends the oversize request, never reads, never closes."""
     drained = _drained(monkeypatch, httpd)
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
         s.sendall(_oversize_head(LIMIT * 4) + b"x" * 1000)
@@ -356,8 +347,6 @@ def test_linger_silent_peer_released_at_idle_cap(httpd, linger_on, monkeypatch) 
 
 
 def test_linger_trickle_stops_at_total_deadline(httpd, linger_on, monkeypatch) -> None:
-    """Slowloris: one byte every 100 ms, forever. The idle cap never fires;
-    the total deadline does."""
     drained = _drained(monkeypatch, httpd)
     stop = time.monotonic() + Handler._LINGER_DEADLINE_S + 3
     sent = 0
@@ -378,7 +367,6 @@ def test_linger_trickle_stops_at_total_deadline(httpd, linger_on, monkeypatch) -
 
 
 def test_linger_flood_stops_at_byte_cap(httpd, linger_on, monkeypatch) -> None:
-    """A peer that blasts 8 MiB and never reads: the drain stops at the cap."""
     drained = _drained(monkeypatch, httpd)
     sent = 0
     started = time.perf_counter()

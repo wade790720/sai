@@ -1,5 +1,3 @@
-"""The library: region groups derived from placements, an Owner row stays, nothing classifies by name."""
-
 from __future__ import annotations
 
 import json
@@ -492,7 +490,6 @@ def test_inventory_after_an_interruption_stages_each_file_once(monkeypatch, tmp_
 
 
 def _interrupted(monkeypatch, tmp_path: Path, names: list[tuple[str, str]], kill_after: int):
-    """AUDIT-004: drop the files, then kill the inventory after kill_after files are staged."""
     from sai.knowledge.ingestion import collection as collection_module
 
     staging = tmp_path / "staging"

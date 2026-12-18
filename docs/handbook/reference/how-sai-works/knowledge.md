@@ -17,15 +17,15 @@ flowchart LR
   WS --> Ret[請求時檢索]
 ```
 
-1. 匯入的資料先進 STAGING。STAGING 不會長出任何東西。
+1. 匯入的資料先進 STAGING，STAGING 不會長出任何東西。
 2. 你啟用後，資料才變成 Workspace Knowledge（ADR-028）。
 3. 每輪對話用詞彙比對檢索，不用 embeddings（SPEC `workspace_knowledge_retrieval`）。
 
 ## 成長治理（SPEC `knowledge_growth`）
 
-- 模型只提議，不寫入。只有 CognitivePlane 能寫。
-- 新物件都是 Candidate。只有你能確認或拒絕。
-- 一般對話預設不長出 Knowledge。`growth.conversation` 預設是 false（ADR-064）。
+- 模型只提議，不寫入，只有 CognitivePlane 能寫。
+- 新物件都是 Candidate，只有你能確認或拒絕。
+- 一般對話預設不長出 Knowledge，`growth.conversation` 預設是 false（ADR-064）。
 - `growth.conversation` 關閉時，成長只來自你啟用的資料。你的劃線（Excerpt）不是證據，也不是成長材料。
 - Candidate 在提示裡有自己的區塊，不混進 Workspace Knowledge。
 
@@ -56,10 +56,10 @@ flowchart LR
 
 ## 先答再關聯（ADR-076）
 
-- 每輪先分成 PERSONAL 或 WORLD。旗標 `runtime.answer_then_relate` 預設開。
+- 每輪先分成 PERSONAL 或 WORLD，旗標 `runtime.answer_then_relate` 預設開。
 - WORLD 問題不帶 Workspace Knowledge，也不做查詢改寫。
 - 回答後，Librarian 從最多 8 筆目錄裡挑出最多 4 筆，放在「跟你有關」。
-- WORLD 題只在檢索強命中時自動判斷；其他時候回答下方有「跟我有關嗎」按鈕，按了才判斷。
+- WORLD 題只在檢索強命中時自動判斷，其他時候回答下方有「跟我有關嗎」按鈕，按了才判斷。
 
 ## 技術細節
 

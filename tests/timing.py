@@ -1,9 +1,3 @@
-"""Load-tolerant timing for complexity guards.
-
-A fixed wall-clock cap fails when the machine is busy and passes a real quadratic when loosened. These guards
-compare growth instead: the same code on a small and a large input, the fastest of several runs each, interleaved
-so a load spike hits both sizes alike.
-"""
 from __future__ import annotations
 
 import math
@@ -29,8 +23,6 @@ if sys.platform == "win32":
 else:
     clock = time.process_time
 
-# Raising it, or the size ratio with the large input fixed, lets a quadratic with a real linear part through: at 8x
-# and 24 a scan is flagged once its quadratic work at the large size is 3.2 times its linear work.
 LINEAR_8X = 24.0
 
 

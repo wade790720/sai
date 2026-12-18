@@ -143,7 +143,6 @@ CODE_CASES = json.loads((Path(__file__).parent / "fixtures" / "code_spans.json")
 
 @pytest.mark.parametrize("case", CODE_CASES, ids=[c["name"] for c in CODE_CASES])
 def test_code_regions_match_the_shared_fixture(case):
-    """One code definition for runtime and UI (ui/scripts/check-citations.mjs reads the same file)."""
     text = case["text"]
     assert [text[s:e] for s, e in code_spans(text)] == case["code"]
     shown, _, _ = finalize_citations(text, CATALOG)

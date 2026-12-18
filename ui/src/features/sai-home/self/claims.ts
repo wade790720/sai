@@ -3,11 +3,6 @@ import {
   type PersonalContextClaim, type SelfDocItem, type SelfDocument,
 } from '../../../lib/runtimeApi'
 
-/**
- * The minimal layered self and goal model: each layer is a set of Personal Context categories, and every
- * statement in it is a claim read through the claim contract (scope personal_context:<category>).
- * Nothing here is stored; the layers are a reading of the categories.
- */
 export const LAYERS = [
   { layer: 'self', categories: ['VALUE', 'PREFERENCE', 'INTEREST'] },
   { layer: 'goal', categories: ['GOAL'] },
@@ -16,7 +11,6 @@ export const LAYERS = [
 export type Layer = (typeof LAYERS)[number]['layer']
 export const SELF_CATEGORIES: readonly string[] = LAYERS.flatMap((l) => l.categories)
 
-/** 這陣子的你 (30 days, the change list's window), 今年的你 (this calendar year), 以前的你. */
 export type Period = 'recent' | 'year' | 'earlier'
 export const PERIODS: Period[] = ['recent', 'year', 'earlier']
 const RECENT_DAYS = 30
@@ -24,7 +18,6 @@ const RECENT_DAYS = 30
 export type Statement = { claim: PersonalContextClaim; item: SelfDocItem | null; category: string; period: Period }
 export type SelfModel = { doc: SelfDocument; statements: Statement[] }
 
-/** When the statement last became what it is: the item's creation or its confirmation, whichever is later. */
 export function touchedAt(claim: PersonalContextClaim, item: SelfDocItem | null): string {
   const created = item?.created_at
   if (!created) return claim.at
@@ -32,7 +25,6 @@ export function touchedAt(claim: PersonalContextClaim, item: SelfDocItem | null)
   return typeof confirmed === 'string' && confirmed > created ? confirmed : created
 }
 
-/** The time layer of a moment, in the person's own time zone. */
 export function periodOf(iso: string, now: Date): Period {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return 'earlier'
@@ -40,7 +32,6 @@ export function periodOf(iso: string, now: Date): Period {
   return d.getFullYear() === now.getFullYear() ? 'year' : 'earlier'
 }
 
-/** The document (narratives, evidence, change list) and each category's claims, joined by claim id. */
 export async function loadSelfModel(status?: string, now = new Date()): Promise<SelfModel> {
   const [doc, ...lists] = await Promise.all([
     runtimeSelfDocument(),
@@ -54,10 +45,8 @@ export async function loadSelfModel(status?: string, now = new Date()): Promise<
   return { doc, statements }
 }
 
-/** One node on the star map's 你 side. Rejected and put-away claims are never one. */
 export type YouClaim = { id: string; text: string; status: 'candidate' | 'confirmed'; layer: Layer; at: string }
 
-/** The claims alone, without the document: the star map never shows narratives or evidence. */
 export async function loadYouClaims(): Promise<YouClaim[]> {
   const settled = await Promise.allSettled(SELF_CATEGORIES.map((c) => runtimePersonalContextClaims(c)))
   const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
@@ -67,7 +56,6 @@ export async function loadYouClaims(): Promise<YouClaim[]> {
     status === 'candidate' || status === 'confirmed' ? [{ id, text, status, layer: layerOf(SELF_CATEGORIES[n]), at }] : []))
 }
 
-/** The saiSelf line that explains a failed claim action. */
 export function claimErrorKey(e: unknown): string {
   const code = e instanceof RuntimeHttpError ? e.code : null
   switch (code) {

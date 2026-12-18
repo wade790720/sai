@@ -1,8 +1,3 @@
-"""LIB-GRANT-CHAIN-001 (ADR-087): a library request walks one provider's model chain.
-
-Synthetic providers on a real ModelRouter. No network, no keys, no paid calls.
-"""
-
 from __future__ import annotations
 
 import json
@@ -27,7 +22,6 @@ CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
 
 
 class Fake:
-    """One provider. `script` maps a model to the error code it answers with; others answer `reply`."""
 
     def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None) -> None:
         self.name, self.model, self.script = name, model, dict(script or {})
@@ -194,7 +188,6 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
 
 
 def test_a_one_model_grant_keeps_its_one_model(tmp_path):
-    """ADR-087: an existing grant that names one model is not widened."""
     r = _router({"qwen-a": "QUOTA_EXHAUSTED"})
     jobs, reorg = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, model=reorg.preview()["model"]))
@@ -208,14 +201,6 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
 
 
 def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
-    """An unbound KnowledgeGrowthEngine.grow (a direct engine call with no provider) keeps the
-    old route. Nothing in the product reaches it any more: a chat turn binds to its answering
-    provider (GROWTH-PROVIDER-BIND-001), and source activation either binds to the library grant's
-    provider or skips with grant_missing (LIB-ACTIVATE-GROWTH-GRANT-001), never this route.
-
-    It follows the Settings order (groq leads), and a failing provider still hands the pass to
-    the next one, exactly as before LIB-GRANT-CHAIN-001.
-    """
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}},
                       "groq": {"model": "groq-a"}, "openai": {"model": "oa-a"}},

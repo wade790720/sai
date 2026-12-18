@@ -308,7 +308,6 @@ def test_hello_proves_the_pairing_without_a_token(served):
 
 
 def test_hello_without_origin_proves_unique_pairing(served):
-    """Chrome extension background GET /v1/capture/hello often has no Origin header."""
     import hashlib
     import hmac
 

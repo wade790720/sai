@@ -82,7 +82,6 @@ def test_a5_en_query_finds_zh_source_through_a_human_alias(tmp_path: Path) -> No
 
 
 def test_a6_unmarked_source_gains_no_cross_language_match(tmp_path: Path) -> None:
-    """Without an alias, a zh question still misses the English k8s Source."""
     r = _retriever(tmp_path, aliases=_aliases(("source.heron", "蒼鷺調查")))
     assert _keys(r, "滾動更新怎麼做") == set()
 
@@ -131,8 +130,6 @@ def _sandbox_alias(alias: str = "蒼鷺調查") -> None:
 
 
 def test_a12_default_retriever_reads_aliases_of_the_default_knowledge_root() -> None:
-    """core.py / server.py build KnowledgeRetriever(store); a persistent store at the
-    default root reads the alias file of the same SAI_ROOT."""
     _sandbox_alias()
     build_workspace(default_workspace_root())
     assert "source.heron" in _keys(KnowledgeRetriever(WorkspaceKnowledgeStore()), "蒼鷺調查")

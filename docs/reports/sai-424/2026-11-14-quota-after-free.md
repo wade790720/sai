@@ -1,6 +1,6 @@
 # SAI-424：免費額度結束後的向量與重排
 
-查詢日：2026-11-14。控制台截圖由 Owner 提供。核准前不改 `config/models.yaml`，不做付費 DashScope 呼叫。
+查詢日：2026-11-14，控制台截圖由 Owner 提供。核准前不改 `config/models.yaml`，不做付費 DashScope 呼叫。
 
 ## 1. 真實到期日（控制台）
 
@@ -16,7 +16,7 @@
 - Embedding 列表：[`dashscope-embedding-quota-2026-11-14.png`](./dashscope-embedding-quota-2026-11-14.png)
 - Reranking 列表：[`dashscope-rerank-quota-2026-11-14.png`](./dashscope-rerank-quota-2026-11-14.png)
 
-與 repo 註解（`config/models.yaml` 聊天模型 2026-12-14）一致。向量與重排**各自**到期日已確認，不是沿用聊天模型推測。SAI-368 舊文「約 12/17」在 repo 無出處；以控制台 **2026-12-14** 為準。
+與 repo 註解（`config/models.yaml` 聊天模型 2026-12-14）一致。向量與重排**各自**到期日已確認，不是沿用聊天模型推測。SAI-368 舊文「約 12/17」在 repo 無出處，以控制台 **2026-12-14** 為準。
 
 **Free quota only = ON 的含義。**額度用完或到期後，供應商拒絕呼叫，不會悄悄計費。Sai 會在 `hybrid_retriever.retrieve()` 收到錯誤後回 `mode: lexical`（`provider_error`），目前畫面不出聲（見 SAI-425）。
 
@@ -51,7 +51,7 @@ Sai 預設 `qwen.base_url` 為國際站（Singapore）：`https://dashscope-intl
 - 假設 A 每月：`0.0021 + 300*0.00014 ≈ USD 0.044`
 - 假設 B 每月：`0.0021 + 60*0.00014 ≈ USD 0.010`
 
-結論：付費後**檢索本身極便宜**（每月遠低於 USD 1）。真正成本壓力不在 embedding／rerank 帳單，而在（1）到期後 Free quota only 會讓 hybrid 靜默失敗；（2）對雲端的依賴與資料出境。
+結論：付費後**檢索本身極便宜**（每月遠低於 USD 1）。真正成本壓力不在 embedding／rerank 帳單，而在（1）到期後 Free quota only 會讓 hybrid 靜默失敗，以及（2）對雲端的依賴與資料出境。
 
 剩餘免費額度粗估（2026-11-14）：
 
@@ -64,22 +64,22 @@ Sai 預設 `qwen.base_url` 為國際站（Singapore）：`https://dashscope-intl
 
 理由：
 
-1. Owner 方向是「一定要向量＋重排」，且已允許立刻做 SAI-368；自架後 hybrid 不依賴 DashScope 額度。
-2. 兩模型 Free quota only 皆 ON → 12-14 後會**拒絕**而非偷偷計費；風險是能力掉回字面比對，不是意外帳單。SAI-425 會讓人看見退回。
-3. 付費雲端月費雖極低，但同意書仍是「文字送雲端」；SaaS 自架路徑才對齊 368 的同意書改寫。
-4. 對話／測試可用 ChatGPT 訂閱（`codex_subscription`）或 OpenAI 付費鍵；那是聊天供應商，**不能**取代 `retrieval:` 的 embed／rerank。Owner 已允許本輪用 GPT 訂閱做付費測試。
+1. Owner 方向是「一定要向量＋重排」，且已允許立刻做 SAI-368，自架後 hybrid 不依賴 DashScope 額度。
+2. 兩模型 Free quota only 皆 ON → 12-14 後會**拒絕**而非偷偷計費，風險是能力掉回字面比對，不是意外帳單。SAI-425 會讓人看見退回。
+3. 付費雲端月費雖極低，但同意書仍是「文字送雲端」，SaaS 自架路徑才對齊 368 的同意書改寫。
+4. 對話／測試可用 ChatGPT 訂閱（`codex_subscription`）或 OpenAI 付費鍵，但那是聊天供應商，**不能**取代 `retrieval:` 的 embed／rerank。Owner 已允許本輪用 GPT 訂閱做付費測試。
 
 備援（僅當 368 趕不上 12-14）：
 
-- 暫時關掉這兩個模型的 Free quota only，付費續用雲端直到自架上線；或
+- 暫時關掉這兩個模型的 Free quota only，付費續用雲端直到自架上線，或
 - 接受過渡期字面比對（與 Owner「字面不是替代方案」衝突，不建議當正式方案）。
 
 **不做的選項。**換別家雲端 embedding／rerank 當長期主路徑。介面雖是 OpenAI 相容，但要重編索引、重量門檻，和做 368 的工作量同量級，卻仍綁雲端。
 
 ## 5. 核准狀態與任務邊界
 
-- Owner 2026-11-14：截圖已提供；允許本鏈直接做 368；測試可用 GPT 訂閱付費供應商。
-- 本票**到報告為止**。不改 `config/models.yaml`。不關閉 Free quota only。不證明付費後 `run_summary.retrieval.mode == hybrid`（那一步要另一次明確「核准付費 DashScope 檢索」才做）。
+- Owner 2026-11-14：截圖已提供，允許本鏈直接做 368，測試可用 GPT 訂閱付費供應商。
+- 本票**到報告為止**，不改 `config/models.yaml`，不關閉 Free quota only，也不證明付費後 `run_summary.retrieval.mode == hybrid`（那一步要另一次明確「核准付費 DashScope 檢索」才做）。
 - 後續：SAI-425（退回可見）→ SAI-426（選模型）→ SAI-368（自架接上）。
 
 ## 測試指引

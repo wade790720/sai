@@ -58,7 +58,6 @@ def without_reasoning(text: str | None) -> str:
         return text
     start = text.find("{", 0, closed.start())
     answer = _decode(text, start) if start >= 0 else None
-    # A first object that reads whole and runs past the tag holds the tag in one of its strings.
     return text if answer and answer[1] > closed.start() else text[closed.end() :]
 
 

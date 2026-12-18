@@ -29,12 +29,12 @@ MAX_RESTORES = 1
 
 @dataclass(frozen=True)
 class State:
-    rt: tuple[tuple[str, str, int], ...] = (("A", DOWN, 0), ("B", DOWN, 0))  # (name, status, erase step)
+    rt: tuple[tuple[str, str, int], ...] = (("A", DOWN, 0), ("B", DOWN, 0))
     marker: bool = False  # data.erase-pending exists
     live: bool = True  # data/ holds the person's data
     aside: bool = False  # data.before-restore-* holds data
     staging: bool = False  # data.restoring-* holds data
-    restore: int = -1  # index into RESTORE_STEPS of the next restore step; -1 = no restore running
+    restore: int = -1
     restores: int = 0
 
 
@@ -146,7 +146,6 @@ def restore_steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]
 
 
 def changed_under(prev: State, nxt: State, name: str) -> str | None:
-    """Data deleted or replaced while a runtime other than the actor is up."""
     others = {n for n, st, _ in prev.rt if st == UP and not name.startswith(f"{n}:")}
     if prev.live and not nxt.live and others:
         return f"DELETED_UNDER_RUNTIME: data/ changed while {sorted(others)} had it open"
@@ -154,14 +153,12 @@ def changed_under(prev: State, nxt: State, name: str) -> str | None:
 
 
 def erase_incomplete(prev: State, nxt: State, name: str) -> str | None:
-    """run_pending cleared the marker while the person's data is still on disk."""
     if "erase marker" in name and prev.marker and not nxt.marker and (nxt.live or nxt.aside or nxt.staging):
         return "ERASE_INCOMPLETE: the marker is gone, data remains, and no start will try again"
     return None
 
 
 ROOT = Path(__file__).resolve().parents[4]
-# Text in the code that each modeled step stands for, in the order the model runs them.
 SOURCE_ORDER = [
     (
         "sai/erase.py",
@@ -194,7 +191,6 @@ SOURCE_ORDER = [
         ],
     ),
 ]
-# Steps the model runs under a lock: (file, line that takes the lock, step that must sit in its block).
 SOURCE_INSIDE = [
     ("sai/backup.py", "with erase.starting(target)", "_unpack(archive, target, replace_live=True"),
 ]
@@ -215,7 +211,6 @@ def inside_block(text: str, head: str, step: str) -> bool:
 
 
 def stale_against_code() -> list[str]:
-    """Places where the code no longer reads the way the model assumes."""
     problems = []
     for rel, start, steps in SOURCE_ORDER:
         text = (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")

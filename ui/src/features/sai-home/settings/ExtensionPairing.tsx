@@ -9,10 +9,6 @@ import { fmtTime } from '../video/model'
 /** SPEC capture_surface.pairing: a one-time code is valid 5 minutes. */
 const CODE_TTL_S = 300
 
-/**
- * "Browser extension" in Settings (M5, ADR-067): the pairing status, a one-time
- * 6-digit code to connect, and Disconnect (revokes the capture token).
- */
 export function ExtensionPairing() {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()

@@ -56,7 +56,7 @@ def test_a_quadratic_scan_fails_even_when_load_slows_its_first_small_runs(monkey
 
 
 def test_a_quadratic_on_top_of_linear_work_fails_once_it_is_over_the_documented_share(monkeypatch):
-    """The LINEAR_8X comment: at 8x and 24, quadratic work 3.2 times the linear work at the large size is flagged."""
+    """At 8x and LINEAR_8X 24, quadratic work 3.2 times the linear work at the large size is flagged; raise either and a real quadratic passes."""
 
     def mixed(r: float) -> Callable[[int], float]:
         return lambda n: linear(n) + r * linear(LARGE) * (n / LARGE) ** 2

@@ -1,6 +1,6 @@
 # The switcher
 
-The control that switches states. It sits beside the thing being judged, so build the spec below and leave it alone.
+The switcher is the control that switches states. It sits beside the thing being judged, so build the spec below and leave it alone.
 
 ## Deliberately outside the design system
 
@@ -63,8 +63,8 @@ States sit in a vertical list under the group headings from **Find the states in
 
 A container query on the page picks the layout:
 
-- **Room for the list beside the component:** two columns, the list then the component at its production width. The list is sticky and scrolls inside itself once it outgrows the viewport, so it stays put while you flip states.
-- **No room:** the select sits above the component, in the page flow. A phone opens its native menu for it, which suits a long list.
+- **Room for the list beside the component.** The page shows two columns: the list, then the component at its production width. The list is sticky and scrolls inside itself once it outgrows the viewport, so it stays put while you flip states.
+- **No room.** The select sits above the component, in the page flow. A phone opens its native menu for it, which suits a long list.
 
 The page spans the full viewport width, because an app's layout often caps content near the component's own width. The query measures the page inside its padding, so the breakpoint is the list and the gap plus the component, which is 232px plus the production width. The CSS below uses a 644px component. Put the production width in `max-width` and the grid column, and set the query to 232px plus it.
 

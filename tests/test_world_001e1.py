@@ -1,9 +1,4 @@
-"""WORLD-001E.1: Safe Personal World Reset & Recovery.
-
-The stores here use persist=True under tmp_path. PersonalWorldResetService
-refuses persist=False stores, because file_path() resolves to a real on-disk
-path whatever the persist flag says.
-"""
+"""WORLD-001E.1: Safe Personal World Reset & Recovery."""
 
 from __future__ import annotations
 
@@ -41,8 +36,6 @@ def _concept(name: str) -> KnowledgeCandidate:
 
 
 def _write_legacy_row(pc: PersonalContextStore, *, item_id: str, workspace_id: str = WORKSPACE) -> None:
-    """Writes a pre-WORLD-001A row straight to the JSONL file, with no
-    lifecycle key, as code from before that schema change did."""
     row = {
         "id": item_id,
         "workspace_id": workspace_id,
@@ -146,9 +139,6 @@ def test_domain_placements_cleared(service, stores):
 
 
 def test_debug_formation_state_reflects_reset(service, stores):
-    """No separate persisted 'formation state' exists beyond the four
-    stores above, so preview() reporting zero/legacy-only after reset is the
-    check."""
     _seed_world_data(stores)
     service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     preview = service.preview()
@@ -176,9 +166,6 @@ def test_knowledge_candidates_preserved(service, stores):
 
 
 def test_confirmed_knowledge_preserved_structurally():
-    """reset()/restore() never hold a write-capable reference to
-    WorkspaceKnowledgeStore, only list_sources() (read-only) is ever
-    called, and only from preview()'s display-only _preserved_counts()."""
     import inspect
 
     from sai.runtime import world_reset
@@ -204,9 +191,6 @@ def test_growth_events_preserved(service, stores):
 
 
 def test_activated_sources_and_provenance_untouched(service, stores):
-    """No source was ever activated in this isolated fixture. The
-    strongest available proof here is that WorkspaceKnowledgeStore's file
-    is never created/written by a reset at all."""
     _seed_world_data(stores)
     knowledge_file = stores["knowledge"]._file() if hasattr(stores["knowledge"], "_file") else None
     service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
@@ -215,9 +199,6 @@ def test_activated_sources_and_provenance_untouched(service, stores):
 
 
 def test_service_never_references_chat_or_provider_stores():
-    """Structural guarantee: chat history (ConversationStore) and provider
-    settings/config are never imported into world_reset.py at all. There
-    is no code path in this module capable of touching them."""
     import inspect
 
     from sai.runtime import world_reset
@@ -251,9 +232,6 @@ def test_snapshot_failure_aborts_reset(service, stores, monkeypatch):
 
 
 def test_reset_failure_recoverable_via_snapshot(service, stores, monkeypatch):
-    """A failure mid-mutation (after a valid snapshot exists) is not a
-    data-loss event: restoring the snapshot the failed reset itself took
-    always returns to a consistent pre-reset state."""
     _seed_world_data(stores)
     real_atomic_replace = service.reset.__globals__["_atomic_replace"]
 
@@ -368,9 +346,6 @@ def test_refuses_non_persistent_stores():
 
 
 def test_construction_does_not_touch_filesystem(tmp_path):
-    """A SaiCore built with persist_world=False (every test's default in
-    this codebase) must not leave a stray snapshot directory behind just
-    because a PersonalWorldResetService object was constructed."""
     snapshot_root = tmp_path / "would_be_snapshots"
     PersonalWorldResetService(
         workspace_id=WORKSPACE,

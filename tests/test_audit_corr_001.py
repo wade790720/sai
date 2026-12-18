@@ -1,11 +1,4 @@
-"""AUDIT-CORR-001: permanent regression tests for the P1 contract violations.
-
-Each test names the contract it protects. They were written to FAIL against
-the pre-fix code: every one reproduces the audit's counterexample first.
-
-Everything here runs against temp directories and fake transports. No test
-in this file may touch real Sai user data or call a paid provider.
-"""
+"""AUDIT-CORR-001: permanent regression tests for the P1 contract violations."""
 
 from __future__ import annotations
 
@@ -108,12 +101,7 @@ def _build_core(
 
 
 def test_f01_late_completion_cannot_contaminate_another_thread(tmp_path: Path) -> None:
-    """Contract: model context is owned by a thread.
-
-    Counterexample: while thread A's request is in flight the user opens
-    thread B. A completes and appends its turns into whatever session is now
-    active, so B's next prompt carries A's content.
-    """
+    """Contract: model context is owned by a thread."""
     core, _ = _build_core(_dirs(tmp_path))
 
     _, thread_a = core.chat(SaiRequest(input="ALPHA-SECRET topic about alpha"))
@@ -144,11 +132,7 @@ def test_f01_late_completion_cannot_contaminate_another_thread(tmp_path: Path) -
 
 
 def test_f02_duplicate_outcome_for_one_run_cannot_create_a_pattern(tmp_path: Path) -> None:
-    """Contract: N CASEs from ONE run is one piece of evidence, not N.
-
-    Counterexample: submitting the same Outcome twice produced two CASEs,
-    crossing PATTERN_MIN_EVIDENCE from a single source run.
-    """
+    """Contract: N CASEs from ONE run is one piece of evidence, not N."""
     core, _ = _build_core(_dirs(tmp_path))
     response = core.handle(SaiRequest(input="do the same task"))
     run_id = response.run_id
@@ -169,8 +153,6 @@ def test_f02_duplicate_outcome_for_one_run_cannot_create_a_pattern(tmp_path: Pat
 
 
 def test_f02_two_distinct_runs_still_produce_a_pattern_candidate(tmp_path: Path) -> None:
-    """The fix must not break real learning: genuinely independent runs still
-    cross the threshold."""
     core, _ = _build_core(_dirs(tmp_path))
     for _ in range(2):
         response = core.handle(SaiRequest(input="summarise the quarterly report"))
@@ -198,11 +180,7 @@ def test_f03_workspace_b_cannot_record_an_outcome_for_workspace_a_run(tmp_path: 
 
 
 def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) -> None:
-    """Contract: never expose a write as current when persistence failed.
-
-    Counterexample: RAM was mutated first, the disk append raised, and the
-    record stayed readable until restart, then vanished. Two truths.
-    """
+    """Contract: never expose a write as current when persistence failed."""
     dirs = _dirs(tmp_path)
     store = MemoryStore(persist=True, persist_dir=dirs["memory"])
 
@@ -230,11 +208,7 @@ def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) 
 
 
 def test_f05_truncated_utf8_tail_preserves_earlier_rows(tmp_path: Path) -> None:
-    """Contract: corruption is partial and observable, never "there is no data".
-
-    Counterexample: read_text() decoded the whole file, so one truncated
-    multibyte tail returned zero rows with skipped_lines == 0.
-    """
+    """Contract: corruption is partial and observable, never "there is no data"."""
     path = tmp_path / "history.jsonl"
     with path.open("wb") as f:
         f.write(json.dumps({"id": "row1"}).encode("utf-8") + b"\n")
@@ -259,7 +233,6 @@ def test_f07_scope_id_cannot_escape_the_workspace_root(tmp_path: Path, hostile_i
     staging = tmp_path / "staging"
 
     run_id = "escape-run"
-    # Staging takes any id; containment is checked where the id becomes a path.
     run_ingestion(
         IngestionRequest(
             source_path=str(FIXTURE_TXT), requested_destination_scope=scope, run_id=run_id
@@ -299,11 +272,7 @@ def test_f07_legitimate_scope_id_still_promotes(tmp_path: Path) -> None:
 
 
 def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path) -> None:
-    """Contract: retrieval provenance must name the bundle the text came from.
-
-    Counterexample: segments were keyed (scope_id, source_id), so a second
-    bundle reusing a source_id overwrote the first and provenance lied.
-    """
+    """Contract: retrieval provenance must name the bundle the text came from."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id="workspace.collide")
     workspace_root = tmp_path / "workspace"
 
@@ -350,11 +319,7 @@ def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path)
 
 
 def test_f09_local_only_never_reaches_a_cloud_provider() -> None:
-    """Contract: a provider excluded by privacy filtering is never reintroduced.
-
-    Counterexample: route_model appended the unfiltered `order`, and
-    _fallback_chain hardcoded anthropic/openai/... with no filtering at all.
-    """
+    """Contract: a provider excluded by privacy filtering is never reintroduced."""
     router = ModelRouter()
     allow = set(router.config["privacy_preference"]["local_only"]["allow"])
 
@@ -374,7 +339,6 @@ def test_f09_local_only_never_reaches_a_cloud_provider() -> None:
 
 
 def test_f09_balanced_routing_still_allows_cloud() -> None:
-    """The constraint must not break normal routing."""
     router = ModelRouter()
     chain = router._fallback_chain(
         provider=None,
@@ -442,12 +406,7 @@ def test_f12_openai_compatible_adapter_forwards_system_and_max_tokens() -> None:
 
 
 def test_f13_non_persistent_run_is_not_durable_and_does_not_auto_learn(tmp_path: Path) -> None:
-    """Contract: logical completeness of an in-memory run is not durability.
-
-    Counterexample: with persist_events=False there were no write errors, so
-    history reported COMPLETE and durable learning proceeded on evidence that
-    would not survive a restart.
-    """
+    """Contract: logical completeness of an in-memory run is not durability."""
     core, _ = _build_core(_dirs(tmp_path), persist_events=False)
     response = core.handle(SaiRequest(input="ephemeral run"))
 
@@ -463,7 +422,6 @@ def test_f13_non_persistent_run_is_not_durable_and_does_not_auto_learn(tmp_path:
 
 
 def test_f13_persistent_run_remains_trusted(tmp_path: Path) -> None:
-    """The durability gate must not break the normal persisted configuration."""
     core, _ = _build_core(_dirs(tmp_path), persist_events=True)
     response = core.handle(SaiRequest(input="persisted run"))
     integrity = core.events.history_integrity(response.run_id)
@@ -475,12 +433,7 @@ def test_f13_persistent_run_remains_trusted(tmp_path: Path) -> None:
 def test_f15_failed_segment_write_does_not_leave_an_active_ghost_source(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Contract: a partially activated bundle is never treated as active.
-
-    Counterexample: the bundle YAML was written, the segments write then
-    failed, and on reload the Source appeared active with zero segments and
-    no visible error.
-    """
+    """Contract: a partially activated bundle is never treated as active."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id="workspace.partial")
     workspace_root = tmp_path / "workspace"
     staging = tmp_path / "staging"
@@ -566,11 +519,7 @@ def _post(url: str, body: str, *, origin: Optional[str], content_type: str) -> i
 
 
 def test_f11_untrusted_origin_cannot_mutate_personal_context(tmp_path: Path) -> None:
-    """Contract: a foreign page may not cause a local state change.
-
-    Counterexample: CORS headers only govern reading the response, so a
-    text/plain POST from any site mutated Personal Context successfully.
-    """
+    """Contract: a foreign page may not cause a local state change."""
     httpd, core, base = _serve(tmp_path)
     try:
         before = len(core.personal_context.list_active(workspace_id=core.workspace_id))
@@ -597,7 +546,6 @@ def test_f11_untrusted_origin_cannot_mutate_personal_context(tmp_path: Path) -> 
 
 
 def test_f11_legitimate_local_ui_mutation_still_succeeds(tmp_path: Path) -> None:
-    """The boundary must not break the real Sai UI."""
     httpd, core, base = _serve(tmp_path)
     try:
         before = len(core.personal_context.list_active(workspace_id=core.workspace_id))

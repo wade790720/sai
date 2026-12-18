@@ -66,7 +66,6 @@ export interface KnowledgeMapDomain {
   more?: { id: string; label: string; n: number; alsoIn: string[]; home?: boolean }[]
 }
 
-/** Refined documents drawn per region. The region's side panel and the Library list the rest. */
 export const REFINED_PER_REGION = 4
 
 /** The concepts drawn for one region: highest `rank` first (2 ends a cross-region link, 1 any link), then the busiest, then their order. */
@@ -196,7 +195,6 @@ export function essenceState(e: EssenceResult | null | undefined): EssenceState 
   return 'ok'
 }
 
-/** Same numbers as sai/runtime/essence.py call_ceiling: 8 per batch, 3 calls per batch, 30 per run. */
 export function essenceCallCeiling(count: number): number {
   const n = Math.max(0, Math.floor(count) || 0)
   if (n <= 0) return 0
@@ -319,7 +317,6 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
   return out
 }
 
-/** A page render that failed or ran out of time; reading the scan again renders it again. */
 const RETRY_RENDER: ReadonlySet<string> = new Set(['pdf_render_timeout', 'pdf_render_failed'])
 
 export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'

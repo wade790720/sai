@@ -62,7 +62,6 @@ _ERROR_REASON = {
 
 
 def fallback_reason(exc: BaseException) -> str:
-    """Map a provider exception onto a retrieval reason."""
     code = getattr(exc, "code", None)
     if isinstance(code, str):
         return _ERROR_REASON.get(code, "provider_error")

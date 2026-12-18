@@ -17,7 +17,7 @@ export function EraseData() {
     setFailed(false)
     try {
       await runtimeRequestErase()
-      location.reload() // EraseGate takes over the page
+      location.reload()
     } catch {
       setFailed(true)
       setBusy(false)

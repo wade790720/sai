@@ -17,7 +17,7 @@ OWN-WORLD: Inherit Home/006 rail, topbar, effective tokens, Inter, quiet hairlin
 
 STORY: Find language, transcription and search; understand disclosure before acting; see pending/saved/error truth; inspect provider/model and return from its existing drawer with focus and context intact.
 
-FIRST VIEWPORT: Shared Sai shell; clear Settings heading and three navigation choices; hairline rows with label, short explanation, truthful value and44px controls. Cost/privacy stays before the switch; verbose diagnostics move to details. Mobile retains all controls and dock space.
+FIRST VIEWPORT: Shared Sai shell; clear Settings heading and three navigation choices; hairline rows with label, short explanation, truthful value and 44px controls. Cost/privacy stays before the switch; verbose diagnostics move to details. Mobile retains all controls and dock space.
 
 FORM: A top-category/quiet-row layout, compared with B same-brand persistent category sidebar; A chosen for consistent navigation and mobile reach. Seed: N/A, precise inherited refinement under autonomous two-layout comparison.
 

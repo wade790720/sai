@@ -15,7 +15,6 @@ export function switchesOf(raw: unknown): ModelSwitch[] {
     }))
 }
 
-/** The i18n key under saiChat `switch.` for a reason. */
 export function switchReasonKey(reason: string): string {
   return SWITCH_REASONS.includes(reason) ? reason : 'other'
 }

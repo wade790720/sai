@@ -1,10 +1,4 @@
-"""LIVING-001: Personal Universe and safe cognitive growth.
-
-The question behind every test here is the same one: can Sai grow its own
-knowledge without being able to grow into the machine that runs it.
-
-Temp roots only. No provider calls, no writes to real user data.
-"""
+"""LIVING-001: Sai may grow its own knowledge but never the machine that runs it."""
 
 from __future__ import annotations
 
@@ -60,11 +54,6 @@ def plane(tmp_path: Path) -> CognitivePlane:
 
 
 def test_a_default_universe_resolves_without_being_created() -> None:
-    """Nothing has to exist on disk before knowledge can be written.
-
-    A universe that must be provisioned first is a universe that is missing
-    the first time anything tries to use it.
-    """
     universe = PersonalUniverse.resolve()
     assert universe.id == DEFAULT_UNIVERSE_ID
     assert universe.workspace_id == DEFAULT_WORKSPACE_ID
@@ -82,7 +71,6 @@ def test_b_universe_id_is_derived_from_workspace_not_stored() -> None:
 
 
 def test_c_universe_has_no_region_list() -> None:
-    """A region is a Domain candidate. The universe container does not keep one."""
     universe = PersonalUniverse.resolve()
     assert "galaxies" not in type(universe).model_fields
     assert universe.title == "Personal Universe"
@@ -91,8 +79,6 @@ def test_c_universe_has_no_region_list() -> None:
 
 
 def test_e_workspace_id_is_the_existing_one_not_a_second_vocabulary() -> None:
-    """A second meaning for 'workspace' is how two halves of one system end
-    up disagreeing about whose data they are holding."""
     assert UniverseRef.default().workspace_id == DEFAULT_WORKSPACE_ID
 
 
@@ -106,7 +92,6 @@ def test_f_inconsistent_ownership_is_rejected_at_construction() -> None:
 
 
 def test_g_cross_workspace_mutation_is_rejected(plane: CognitivePlane) -> None:
-    """The shape a tool-calling model's cross-tenant write would take."""
     other = UniverseRef.for_workspace("workspace.someone-else")
     with pytest.raises(CapabilityDenied, match="cross-universe"):
         plane.invoke(
@@ -145,8 +130,6 @@ def _envelope(**overrides) -> SourceEnvelope:
 
 
 def test_i_envelope_requires_exactly_one_content_form() -> None:
-    """Neither is a promise of material that does not exist; both is two
-    answers to the question provenance exists to settle."""
     with pytest.raises(ValueError, match="exactly one"):
         _envelope(content=None)
     with pytest.raises(ValueError, match="exactly one"):
@@ -164,10 +147,6 @@ def test_j_remote_providers_must_identify_the_item() -> None:
 
 
 def test_k_two_different_providers_normalize_into_one_contract() -> None:
-    """The whole point of the envelope. Two adapters, written here as the
-    three lines they really are, produce the same type, and nothing
-    provider-shaped reaches Knowledge.
-    """
     notion_page = {
         "id": "abc123",
         "parent": {"workspace_id": "ws-77"},
@@ -217,8 +196,6 @@ def test_k_two_different_providers_normalize_into_one_contract() -> None:
 
 
 def test_l_envelope_bridges_into_the_existing_pipeline(tmp_path: Path) -> None:
-    """A SourceEnvelope must reach the ingestion pipeline that already
-    exists, not a second one written beside it."""
     note = tmp_path / "note.md"
     note.write_text("# Note\nbody", encoding="utf-8")
     env = _envelope(content=None, content_ref=str(note), title="Note")
@@ -258,8 +235,6 @@ def test_o_anything_not_on_the_allow_list_is_denied(plane: CognitivePlane, inven
 
 
 def test_p_the_module_never_imports_a_control_plane_tool() -> None:
-    """Structural, not behavioural: if the imports are not there, no future
-    edit can reach a shell or the repo without this test noticing."""
     import sai.cognition.capabilities as mod
 
     source = Path(mod.__file__).read_text(encoding="utf-8")
@@ -268,7 +243,6 @@ def test_p_the_module_never_imports_a_control_plane_tool() -> None:
 
 
 def test_q_no_capability_writes_to_a_caller_supplied_path(plane: CognitivePlane) -> None:
-    """A path parameter is how a knowledge verb becomes a file-write verb."""
     import inspect
 
     for name, method_name in CAPABILITIES.items():
@@ -279,7 +253,6 @@ def test_q_no_capability_writes_to_a_caller_supplied_path(plane: CognitivePlane)
 
 
 def test_r_approval_is_not_reachable_from_the_plane(plane: CognitivePlane) -> None:
-    """Human approval lives outside the class the model drives."""
     assert not hasattr(plane, "approve_candidate")
     assert "approve_candidate" not in CAPABILITIES.values()
 
@@ -329,7 +302,6 @@ def test_u_relations_may_not_dangle(plane: CognitivePlane) -> None:
 
 
 def test_v_relations_may_point_at_already_activated_knowledge(tmp_path: Path) -> None:
-    """Reference integrity must not mean "only things this run created"."""
     scope_dir = tmp_path / "knowledge" / DEFAULT_WORKSPACE_ID
     scope_dir.mkdir(parents=True)
     (scope_dir / "bundle.workspace.seed.yaml").write_text(
@@ -379,8 +351,7 @@ def test_w_unsupported_knowledge_types_are_rejected(plane: CognitivePlane) -> No
 
 
 def test_x_principles_are_not_auto_creatable() -> None:
-    """Automatic growth is for low-risk objects. A Principle is not one, and
-    the way to guarantee that is for no capability to produce one."""
+    """Automatic growth is for low-risk objects, and a Principle is not one."""
     assert CandidateKind.GALAXY_PROMOTION not in AUTO_CREATABLE_KINDS
     assert not any("principle" in name for name in CAPABILITIES)
     assert not any("promote" in name for name in CAPABILITIES if "propose" not in name)
@@ -409,8 +380,6 @@ def test_y_status_transitions_are_governed(tmp_path: Path) -> None:
 
 
 def test_z_history_is_append_only(tmp_path: Path) -> None:
-    """A status change must add a line, never edit one. The audit trail is
-    the only reason to trust the status."""
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
     plane = CognitivePlane(
         UniverseRef.default(), candidates=store, growth=GrowthEventStore(persist=False)
@@ -430,7 +399,6 @@ def test_z_history_is_append_only(tmp_path: Path) -> None:
 
 
 def test_aa_galaxy_promotion_needs_a_human(tmp_path: Path) -> None:
-    """Sai may notice that Finance looks like a domain. It may not decide."""
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
     plane = CognitivePlane(
         UniverseRef.default(), candidates=store, growth=GrowthEventStore(persist=False)
@@ -452,8 +420,6 @@ def test_aa_galaxy_promotion_needs_a_human(tmp_path: Path) -> None:
 
 
 def test_ab_no_invented_maturity_numbers(plane: CognitivePlane) -> None:
-    """A percentage nobody can derive from the data is a lie with a decimal
-    point. GrowthDelta carries counts only."""
     proposal = plane.propose_galaxy_promotion(
         label="Finance", rationale="clustered", provenance=PROV
     )
@@ -489,7 +455,6 @@ def test_ad_growth_delta_counts_what_actually_happened(plane: CognitivePlane) ->
 
 
 def test_ae_a_failed_write_does_not_count_as_growth(plane: CognitivePlane) -> None:
-    """The reason the delta is accumulated from writes instead of authored."""
     plane.propose_concept(canonical_name="Real", provenance=PROV)
     with pytest.raises(CandidateError):
         plane.propose_relation(source_ref="nope", target_ref="also_nope", provenance=PROV)
@@ -526,8 +491,6 @@ def test_ag_recording_nothing_is_still_an_answer(plane: CognitivePlane) -> None:
 
 
 def test_ah_nothing_new_is_written_to_existing_stores(tmp_path: Path) -> None:
-    """The cognitive plane must not have touched Memory, Knowledge bundles or
-    Personal Context. The stores real user data already lives in."""
     plane = CognitivePlane(
         UniverseRef.default(),
         candidates=KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cognition"),
@@ -543,16 +506,12 @@ def test_ah_nothing_new_is_written_to_existing_stores(tmp_path: Path) -> None:
 
 
 def test_ai_existing_knowledge_scope_contract_is_untouched() -> None:
-    """LIVING-001 adds a container above bundles; it must not redefine the
-    bundle scope vocabulary underneath them."""
     assert {k.value for k in KnowledgeScopeKind} == {"workspace", "knowledge_pack", "staging"}
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     assert scope.id == DEFAULT_WORKSPACE_ID
 
 
 def test_aj_candidate_store_survives_a_corrupt_line(tmp_path: Path) -> None:
-    """Same contract as every other JSONL store here: partial and observable,
-    never 'there is no data'."""
     path = tmp_path / "c"
     path.mkdir()
     good = KnowledgeCandidate(

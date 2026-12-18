@@ -1,5 +1,3 @@
-"""「匯入檔案」 batches (`loose_is_new`): a loose file never versions an earlier one by its bare name."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -33,7 +31,6 @@ def test_same_bytes_in_a_later_batch_is_stored_once(tmp_path: Path):
 
 
 def test_a_folder_and_a_zip_keep_the_path_version_rule(tmp_path: Path):
-    """The line: a path with a folder part, or any file from a zip, still chains by path."""
     import io
     import zipfile
 

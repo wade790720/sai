@@ -14,7 +14,6 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-# Job states (library_jobs.py constants).
 PENDING, RUNNING, PARTIAL, FAILED, WAITING, SUCCEEDED = (
     "PENDING",
     "RUNNING",
@@ -29,7 +28,7 @@ REQ_PENDING, MARKED, CHARGED, FLIGHT = "pending", "marked", "charged", "flight"
 DONE, REQ_FAILED, AMBIGUOUS = "done", "failed", "ambiguous"
 SENT_LIKE = (MARKED, CHARGED, FLIGHT)
 
-MAX_CALLS = 2  # calls per grant
+MAX_CALLS = 2
 OWNER_ACTIONS = 2  # Owner retries or presses (each may bring a new grant)
 NOT_JSON_RETRIES = 1  # in-walk retry after a reply that is not JSON (walk_json)
 
@@ -37,7 +36,7 @@ NOT_JSON_RETRIES = 1  # in-walk retry after a reply that is not JSON (walk_json)
 @dataclass(frozen=True)
 class Req:
     status: str = REQ_PENDING
-    http: int = 0  # HTTP calls made for this request
+    http: int = 0
     unknown: bool = False  # the last call's outcome is unknown (it may have been charged)
     retries: int = NOT_JSON_RETRIES
     counted: bool = False  # the batch's calls field is above 0, so resend_batches counts it
@@ -100,7 +99,7 @@ def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -
     if r.status == FLIGHT:
         yield (f"{name}:Answer", replace(put(status=DONE, unknown=False), job=then if then else s.job))
         yield (f"{name}:ProviderError [status != ok]", put(status=REQ_FAILED, unknown=False))
-        yield (f"{name}:Timeout [TIMED_OUT]", put(status=REQ_FAILED, unknown=True))  # may have been charged
+        yield (f"{name}:Timeout [TIMED_OUT]", put(status=REQ_FAILED, unknown=True))
         if name == "batch" and r.retries > 0 and s.used < MAX_CALLS:
             # walk_json (batches only; naming uses walk): a reply that is not JSON is a known outcome;
             # charge() pays, then it calls again.
@@ -116,7 +115,6 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
         yield ("Process:start [process]", replace(s, job=RUNNING))
 
     if s.job == RUNNING:
-        # Naming first (_name_regions).
         if n.status == REQ_PENDING:
             if MAX_CALLS - s.used <= 1:
                 yield ("naming:Skip calls_used_up", replace(s, naming=replace(n, status=REQ_FAILED)))
@@ -129,7 +127,6 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
                 replace(s, naming=replace(n, status=REQ_FAILED, unknown=True)),
             )
 
-        # Then the batch (_run_batch), once naming is settled.
         if n.status in (DONE, REQ_FAILED):
             if b.status == REQ_PENDING:
                 if s.used >= MAX_CALLS:
@@ -153,7 +150,6 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
             if b.status == REQ_FAILED:
                 yield ("Finish batches_failed [_finish]", replace(s, job=FAILED))
 
-        # Crash at any point while RUNNING, then recover() on restart.
         if b.status in SENT_LIKE:
             yield (
                 "Crash+Recover: batch sent [recover -> PARTIAL]",
@@ -162,9 +158,7 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
         else:
             yield ("Crash+Recover [recover -> PENDING]", replace(s, job=PENDING))
 
-    # A new process() on a job whose request is already out never sends it.
     if s.job == PENDING and n.status in SENT_LIKE:
-        # process -> _name_regions sees naming SENT and ends it as ambiguous.
         yield (
             "naming:SeenSent -> failed ambiguous [_name_regions]",
             replace(s, naming=replace(n, status=REQ_FAILED, unknown=n.status == FLIGHT)),
@@ -191,7 +185,6 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
             replace(s, job=PENDING, batch=replace(b, status=REQ_PENDING)),
         )
 
-    # Owner retry, or a press of 送出並取得提議 that resumes this job (create -> _resume).
     if s.job in (FAILED, PARTIAL, WAITING) and s.owner_left > 0:
         reset = b if b.status == DONE else replace(b, status=REQ_PENDING, unknown=False, retries=NOT_JSON_RETRIES)
         if broken == "resume-forgets-charge":

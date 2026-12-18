@@ -1,8 +1,4 @@
-"""LIB-GROWTH-DOMAIN-CAP-001: lexical join and the region cap; growth candidates (CANDIDATES-001).
-
-Mock only: in-memory stores and a fake router. No provider is called.
-Existing pytest module (collected by pytest). No real data/ IO.
-"""
+"""LIB-GROWTH-DOMAIN-CAP-001: lexical join and the region cap; growth candidates (CANDIDATES-001)."""
 
 from __future__ import annotations
 
@@ -15,7 +11,6 @@ from tests.test_world_001b import WORKSPACE, _fake_concept, _service
 
 
 def _grow(formation, label: str, *sources: str) -> None:
-    """One concept with this title, grown from each independent source in turn."""
     for source in sources:
         outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept(label)])
         formation.evaluate_source_growth(outcome, source_ref=f"doc:{source}", run_id=f"run_{source}")

@@ -1,8 +1,8 @@
 # Scenario axes
 
-The menu **Infer the scenarios from the component** in [SKILL.md](SKILL.md) selects from. Each axis carries a cue: the property of the component that makes the axis worth running. Cue matches, axis stays; cue fails, axis is dropped and the drop is named in the plan.
+The menu **Infer the scenarios from the component** in [SKILL.md](SKILL.md) selects from. Each axis carries a cue: the property of the component that makes the axis worth running. When the cue matches, the axis stays. When it fails, drop the axis and name the drop in the plan.
 
-An axis that stays contributes its scenarios as written here. Add any value the component's own props make obviously worse, such as the longest option in a real dataset, copied into a fixture.
+An axis that stays contributes its scenarios as written here. Add any value the component's own props make worse, such as the longest option in a real dataset, copied into a fixture.
 
 ## Content length
 
@@ -20,7 +20,7 @@ Breaks land in `better-typography` for wrapping and truncation, `better-layout` 
 
 ## Content shape
 
-**Cue: the text can come from users or locales the team does not write in.** Same sources as content length, minus content the codebase fully controls.
+**Cue: the text can come from users or locales the team does not write in.** Same sources as content length, minus content the codebase controls.
 
 | Scenario | What it catches |
 | --- | --- |
@@ -59,7 +59,7 @@ Breaks land in `better-layout`.
 
 ## State
 
-**Cue: the component has the state.** Read the props and the interaction model; render only the states that arrive as props. A static component fails the cue entirely.
+**Cue: the component has the state.** Read the props and the interaction model; render only the states that arrive as props. A static component fails the cue.
 
 | Scenario | What it catches |
 | --- | --- |
@@ -69,7 +69,7 @@ Breaks land in `better-layout`.
 
 Focus and hover are the user's to try while they view the page. Invite them to tab through the instances in the report rather than simulating focus in the harness.
 
-Breaks land in `better-accessibility`; purely visual state polish lands in `better-ui`.
+Breaks land in `better-accessibility`; visual state polish lands in `better-ui`.
 
 ## Environment
 

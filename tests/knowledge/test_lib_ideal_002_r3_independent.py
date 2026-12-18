@@ -1,5 +1,3 @@
-"""Round-3 independent tester for LIB-IDEAL-002. Mock router only; tmp_path only."""
-
 from __future__ import annotations
 
 import hashlib
@@ -77,7 +75,6 @@ def test_copy_of_restored_version_shares_root_and_key(tmp_path: Path):
 
 
 def test_r3_edge_copy_of_restored_content_ranks_as_v1(tmp_path: Path):
-    """Edge: [v2, copy-of-A] keeps v2 (stale B) although A is the latest content (v3)."""
     library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
@@ -104,7 +101,6 @@ def test_moves_then_reimport(tmp_path: Path):
 
 
 def test_copy_counts_once_overall(tmp_path: Path):
-    """Same bytes are one entry overall: copies in other folders add no count to any region group."""
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"x/a.pdf": A})["x/a.pdf"]
     dom = _region(library, "First")
@@ -117,7 +113,6 @@ def test_copy_counts_once_overall(tmp_path: Path):
 
 
 def test_r3_edge_copy_of_superseded_first_vanishes(tmp_path: Path):
-    """Edge: a copy of a superseded first copy has no entry of its own once the latest moved; search finds it."""
     library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"d/r2.pdf": A})["d/r2.pdf"]
@@ -260,7 +255,6 @@ def test_concurrent_imports_one_service(tmp_path: Path):
 
 
 def test_r3_edge_two_services_race(tmp_path: Path):
-    """Two CollectionService objects on one root (two processes) inventorying at once."""
     library, service = _setup(tmp_path)
     other = CollectionService(root=tmp_path / "c", staging_root=tmp_path / "s")
     other.library = library
@@ -305,7 +299,6 @@ def test_witness_keys_in_essence_and_chat_catalog(tmp_path: Path):
 
 
 def test_r3_edge_new_bytes_at_a_copy_path(tmp_path: Path):
-    """Edge: a path whose first import was a same-bytes copy gets no identity; new bytes there start a new chain."""
     library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"e/x.pdf": A})["e/x.pdf"]
@@ -316,8 +309,6 @@ def test_r3_edge_new_bytes_at_a_copy_path(tmp_path: Path):
 
 
 def test_r3_defect_first_copy_after_restore_is_order_dependent(tmp_path: Path, monkeypatch):
-    """Repro of the flaky retest: v1 and its restore v3 tie on inventoried_at (seconds); the
-    first copy then depends on the random collection id order of state files."""
     from sai.knowledge.ingestion import collection as col
     monkeypatch.setattr(col, "_now", lambda: "2026-10-29T12:00:00+08:00")
     hits = set()

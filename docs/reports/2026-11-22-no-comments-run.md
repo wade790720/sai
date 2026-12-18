@@ -5,14 +5,14 @@
 
 ## 做了什麼
 
-用 pstack 的 comment-sicko 對全專案跑一輪。程式檔切成 63 批互不重疊的檔案，分 8 波平行處理。範圍是 `sai/`、`scripts/`、`tests/`、`ui/`、`extension/` 和 `.cursor/` 裡的 Python、TS／JS、CSS 檔。`tests/fixtures/`、`node_modules`、自動產生的檔案不在範圍內。
+用 pstack 的 comment-sicko 對全專案跑一輪，程式檔切成 63 批互不重疊的檔案，分 8 波平行處理。範圍是 `sai/`、`scripts/`、`tests/`、`ui/`、`extension/` 和 `.cursor/` 裡的 Python、TS／JS、CSS 檔。`tests/fixtures/`、`node_modules`、自動產生的檔案不在範圍內。
 
 Owner 這次另外定了兩條規則：
 
 - 帶工單或決策編號、又說明了程式碼看不出的原因的註解，保留，只刪掉周圍的旁白。只描述下一行在做什麼的註解，就算帶編號也刪。
 - repo 沒有設定 linter、型別檢查或 coverage 工具，所以 `# noqa`、`# type: ignore`、`# pragma: no cover` 什麼都沒抑制，一律刪除。被 `noqa: BLE001` 遮住的 blind `except` 改列為 MUST KILL。
 
-結果：739 個檔案，新增 4,480 行、刪除 14,240 行。只動了註解和 docstring。
+結果：739 個檔案，新增 4,480 行、刪除 14,240 行，只動了註解和 docstring。
 
 ## 驗證
 
@@ -47,13 +47,13 @@ Owner 這次另外定了兩條規則：
 - `tests/test_living_002c.py:959`：斷言一個輸入裡根本沒有的 token。
 - `tests/test_foundation_corr002.py:198`：`... != "unknown" or True`。
 - `tests/test_living_003.py:317`、`tests/test_living_004b.py:352`：結尾是 `or True`。
-- `tests/test_mvp002.py:96`：條件式 assert 永遠成立；`:298` 有一段 `if False` 死碼。
+- `tests/test_mvp002.py:96`：條件式 assert 永遠成立，`:298` 有一段 `if False` 死碼。
 - `tests/test_runtime_settings_002_1.py:67`：or 的右邊在上一行已經 assert 過。
 - `tests/test_audit_corr_001.py:302`：`except Exception: return`，任何錯誤都會讓測試通過。
 
 ### 安全或資料正確性
 
-- `sai/attachments/extract.py:274 run_pdf_worker`：在 `ThreadingHTTPServer` 行程裡用 `preexec_fn`。Python 文件說明這在多執行緒程式裡可能讓子行程在 exec 之前死結。原本被 `noqa: PLW1509` 遮住。
+- `sai/attachments/extract.py:274 run_pdf_worker`：在 `ThreadingHTTPServer` 行程裡用 `preexec_fn`，Python 文件說明這在多執行緒程式裡可能讓子行程在 exec 之前死結。原本被 `noqa: PLW1509` 遮住。
 - `sai/connectors/web/fetch.py:169 SafeFetcher(backend=...)`：注入 backend 會跳過 `_GuardedBackend` 的位址檢查。
 - `sai/jsonl_store.py:94 read_jsonl_safe`：`read_bytes` 失敗時回傳零列、零錯誤，正好是 F05 要避免的「沒有資料」假象。
 - `sai/models/route_health.py:130 _save`：`except Exception: pass`，寫入失敗沒有任何紀錄。

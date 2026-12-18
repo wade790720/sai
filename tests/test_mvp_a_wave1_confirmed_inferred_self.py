@@ -89,7 +89,6 @@ def test_prompt_marks_the_item_as_a_confirmed_inference() -> None:
 
 
 def _fence_header(prompt: str, text: str) -> str:
-    """The `[CATEGORY]` line above the CONTEXT fence that holds `text`."""
     lines = prompt.splitlines()
     i = next(n for n, x in enumerate(lines) if text in x)
     assert lines[i - 1].startswith("<<<CONTEXT ") and lines[i - 1].endswith(" BEGIN>>>")

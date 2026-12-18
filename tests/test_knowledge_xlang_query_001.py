@@ -1,12 +1,6 @@
-"""KNOWLEDGE-XLANG-QUERY-001 (ADR-071): search-time query rewrite.
-
-A zh question cannot match an English Source lexically. When the first
-retrieval is empty and the question's script differs from the corpus script,
-ContextAssembler asks the model router for expansion terms and retrieves once
-more. The rewrite is discovery, not support, and is never stored.
-
-Synthetic Workspace, a fake provider inside a real ModelRouter, no network.
-"""
+"""KNOWLEDGE-XLANG-QUERY-001 (ADR-071): a zh question cannot match an English Source lexically,
+so an empty retrieval in another script asks the model for terms once. The rewrite is
+discovery, not support, and is never stored."""
 
 from __future__ import annotations
 
@@ -44,7 +38,6 @@ REPLY = f"Thinking, Fast and Slow\nKahneman\n{SENTINEL}"
 
 
 class FakeProvider(ModelProvider):
-    """Answers rewrite calls with REPLY and anything else with a plain answer."""
 
     name = "groq"
 
@@ -178,7 +171,6 @@ def test_6_output_is_bounded_and_input_is_the_question_only(tmp_path: Path) -> N
 
 
 def test_2b_a_question_that_does_not_say_i_is_rewritten_too(tmp_path: Path) -> None:
-    """Every turn looks in the Library, so the zh question reaches the English Source."""
     fake = FakeProvider()
     resp = _core(tmp_path, fake).handle(SaiRequest(input=QUESTION))
     assert len(fake.rewrite_calls) == 1
@@ -186,8 +178,6 @@ def test_2b_a_question_that_does_not_say_i_is_rewritten_too(tmp_path: Path) -> N
 
 
 def test_7_living_004r1_evaluation_is_bit_identical(tmp_path: Path) -> None:
-    """C7 regression gate: the LIVING-004R.1 evaluation set gives the same items
-    and the same basis with the rewriter wired in, and never calls it."""
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", sources=SOURCES))
     fake = FakeProvider()
     plain = ContextAssembler(knowledge_retriever=KnowledgeRetriever(store), workspace_id=WS)

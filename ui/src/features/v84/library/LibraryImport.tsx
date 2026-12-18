@@ -9,7 +9,6 @@ import { pickedFromDrop, type CollectionImport } from '../../sai-home/collection
 import { importOutcomes, routeKey, type ImportOutcome } from './model'
 
 const OK: ReadonlySet<ImportOutcome> = new Set(['added', 'revised', 'duplicate', 'figure', 'personal'])
-/** Files the 讀取圖片文字 panel can still read: not read yet, or a reading that failed. */
 const UNREAD: ReadonlySet<ImportOutcome> = new Set(['image', 'scanned', 'read_failed'])
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files')
@@ -31,12 +30,6 @@ function useImport(): ImportState {
   return got
 }
 
-/**
- * 「匯入檔案」: originals go into the Library and nothing else. Each batch is one collection, uploaded and
- * inventoried; it is never released or confirmed, so no 提煉, no growth and no 整理 start from here.
- * `imp` lives in the Library store, which reloads the Library when a batch ends.
- * The zone is the element files can be dropped on; it owns the file input that <ImportButton> opens.
- */
 export function ImportZone({ imp, children, ...rest }: Omit<ComponentProps<'div'>, 'className'> & { imp: CollectionImport }) {
   const { t } = useTranslation('saiShell')
   const input = useRef<HTMLInputElement>(null)
@@ -70,7 +63,6 @@ export function ImportZone({ imp, children, ...rest }: Omit<ComponentProps<'div'
   )
 }
 
-/** The 「匯入檔案」 button. The home shows it in the toolbar, or in the empty state. */
 export function ImportButton() {
   const { t } = useTranslation('saiShell')
   const { busy, pick } = useImport()
@@ -84,8 +76,8 @@ export function ImportButton() {
 const routeText = (r: EgressRoute) => `${routeName(r)}${r.egress_host ? `（${r.egress_host}）` : ''}`
 
 /**
- * The batch's unread images go only to the routes ticked here, the first one first (ADR-049). Nothing is ticked at
- * first. The ticks belong to the batch and outlive the reading, so a failed reading is retried with one click.
+ * The batch's unread images go only to the routes ticked here, the first one first (ADR-049). The ticks belong to
+ * the batch and outlive the reading, so a failed reading is retried with one click.
  */
 function ImageConsent({ routes, images, ticked, setTicked, onRead }: {
   routes: EgressRoute[]; images: number; ticked: ReadonlySet<string>
@@ -114,7 +106,6 @@ function ImageConsent({ routes, images, ticked, setTicked, onRead }: {
   )
 }
 
-/** Progress while it runs, then one line per file. All of it is one polite live region, so a screen reader reads the rows once. */
 export function ImportReport() {
   const { t } = useTranslation('saiShell')
   const { imp, dropNote, busy } = useImport()

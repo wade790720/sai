@@ -18,7 +18,6 @@ const page = (id: string) => ({
   active: true, imported_at: '2026-11-05T00:00:00Z', aliases: [], unread_chars: 0, revisions: [],
 })
 
-/** `essence` answers the saved-summary read for a source in a language; every other read gets an empty answer. */
 function stub(essence: (id: string, language: string) => Promise<Response>) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://sai.test')

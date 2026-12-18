@@ -111,7 +111,6 @@ def log(msg: str) -> None:
 
 
 def current_shelves(rt: Runtime) -> dict[str, dict[str, Any]]:
-    """Latest shelf per source_id, with owner rows sticky (same rule as Library)."""
     path = rt.root / "data" / "knowledge" / "workspace" / "workspace.local-default" / "library" / "shelves.jsonl"
     latest: dict[str, dict[str, Any]] = {}
     if not path.is_file():
@@ -167,7 +166,6 @@ def measure_library_depth(rt: Runtime) -> dict[str, Any]:
 
 
 def measure_duplicate_concepts(rt: Runtime) -> dict[str, Any]:
-    """Duplicate rate among live CONCEPT candidates by concept_key(title|aliases)."""
     cand_path = rt.root / "data" / "cognition" / "candidates.jsonl"
     latest: dict[str, dict[str, Any]] = {}
     if cand_path.is_file():
@@ -327,8 +325,6 @@ def measure_citations(rt: Runtime, bench: Optional[Bench]) -> list[dict[str, Any
 
 def citations_only(rt: Runtime, corpus: dict[str, Any], questions: list[dict[str, Any]], *, hybrid: bool,
                    out: Path, meta: dict[str, Any]) -> int:
-    """Criterion 4 alone. The corpus is imported and activated with auto growth off, so
-    activation grows nothing and costs nothing; then Qwen answers the three questions."""
     bench = Bench(rt, corpus, questions, ["qwen"], log=log)
     bench.grow = False
     for name in ("import", "activate"):

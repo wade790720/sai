@@ -1,9 +1,4 @@
-"""AUDIT-006: Throttling.RateQuota is a rate limit, and Retry-After is capped.
-
-Both tests fail on the pre-fix code for the reason the ticket names. No network
-and no provider keys: the router talks to an httpx mock, and the cooldown test
-uses RouteHealth in memory.
-"""
+"""AUDIT-006: Throttling.RateQuota is a rate limit, and Retry-After is capped."""
 
 from __future__ import annotations
 
@@ -17,10 +12,7 @@ from tests.test_runtime_settings_002 import _router
 
 
 def test_throttling_ratequota_is_a_rate_limit_and_cools_down_for_seconds(monkeypatch) -> None:
-    """DashScope's Throttling.RateQuota contains 'quota' but it is a rate limit.
-
-    Before the fix it is classified QUOTA_EXHAUSTED, which blocks the route for 30 minutes.
-    """
+    """DashScope's Throttling.RateQuota contains 'quota' but it is a rate limit."""
     now = [1_000_000.0]
 
     def limited(request: httpx.Request) -> httpx.Response:
@@ -42,7 +34,6 @@ def test_throttling_ratequota_is_a_rate_limit_and_cools_down_for_seconds(monkeyp
 
 
 def test_retry_after_cannot_cool_a_route_for_a_day() -> None:
-    """A Retry-After of 86400 must not park the route until tomorrow."""
     now = 1_000_000.0
     health = RouteHealth(lambda: now)
     health.record_failure("qwen", "qwen3.8-max", code=E.RATE_LIMITED.value, retry_after_s=86400)

@@ -1,5 +1,3 @@
-"""First-run state: needed only for an empty Workspace that never finished the flow; done survives a restart."""
-
 from __future__ import annotations
 
 import json

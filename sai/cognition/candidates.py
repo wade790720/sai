@@ -51,8 +51,6 @@ def new_candidate_id() -> str:
 
 
 class CandidateKind(str, Enum):
-    """What kind of cognitive object is being proposed."""
-
     CONCEPT = "CONCEPT"
     RELATION = "RELATION"
     EVIDENCE = "EVIDENCE"
@@ -90,8 +88,7 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
 
 
 # Acquisition modes current-run research evidence may come from (research.py);
-# CANDIDATE_RECALL is never one. Left here when SAI-320 / ADR-124 removed the
-# CLAIM candidate payload, so research_service imports it from this module.
+# CANDIDATE_RECALL is never one.
 CLAIM_SOURCE_MODES = ("FRESH_FETCH", "SEARCH_DISCOVERY", "CACHE_REINCLUSION", "ATTACHMENT", "WORKSPACE_KNOWLEDGE")
 
 
@@ -197,7 +194,6 @@ def _with_sources(
     """`keep` itself when nothing is new, so a caller can skip the write."""
     refs = list(dict.fromkeys([*keep.source_refs, *source_refs]))
     meta = dict(keep.metadata or {})
-    # `provenance` stays the first grounding; cleanup must also keep the files that came later.
     later = list(meta.get("source_snapshots") or [])
     new_snapshot = bool(snapshot) and snapshot not in [(keep.provenance or {}).get("source_snapshot"), *later]
     if refs == list(keep.source_refs) and not new_snapshot:
@@ -309,7 +305,6 @@ class KnowledgeCandidateStore:
                 logging.getLogger(__name__).exception("concept store listener")
 
     def _synonym_hit(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
-        """An existing concept with the same key, in the same universe."""
         if candidate.kind is not CandidateKind.CONCEPT:
             return None
         key = concept_key(candidate.title)
@@ -418,7 +413,6 @@ class KnowledgeCandidateStore:
             copied: list[str] = []
             started: list[KnowledgeCandidate] = []
             try:
-                # A failed append may still have reached the file, so a row counts as written before its write.
                 started.append(keep)
                 self._write_row(updated)
                 for drop in drops:
@@ -602,9 +596,6 @@ class KnowledgeCandidateStore:
             grounding = "UNCHANGED"
             material = True
             if provenance.get("origin") == "SOURCE_GROUNDED":
-                # The person's wording is theirs, not the source's: keep where it
-                # came from (source_refs, source_snapshot, revised_from) but stop
-                # claiming the old quote supports the new text.
                 provenance["revised_from"] = {k: provenance[k] for k in _GROUNDING_KEYS if provenance.get(k) is not None}
                 provenance.update(origin="USER_STATEMENT", support=None, locator=None,
                                   source_authority=None, representation=None)

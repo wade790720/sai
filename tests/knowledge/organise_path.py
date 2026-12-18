@@ -1,9 +1,3 @@
-"""The 整理 button's path for tests: a grant from the consent, one job, run to its end (no thread, no network).
-
-Returns the shape tests read: ok, error (a refused grant's code, or the first failed batch's reason),
-the PENDING suggestions this job wrote, the counts of its batches, and the job itself.
-"""
-
 from __future__ import annotations
 
 from typing import Any

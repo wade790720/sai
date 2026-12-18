@@ -41,7 +41,6 @@ from sai.runtime.refine_structure import _field, has_clear_structure, sections_p
 FIXTURES = ROOT / "tests" / "fixtures" / "refine"
 WS = "workspace.local-default"
 KEY_NAME = "DASHSCOPE_API_KEY"
-#: "" is the plan's default model: the call sends no model name.
 DEFAULT_MODEL = {"codex_subscription": "", "qwen": "qwen3.8-flash"}
 KINDS = {
     "transcript_meeting.txt": "messy",
@@ -63,7 +62,6 @@ QUOTED = re.compile(r"「([^」]{2,40})」")
 
 
 def _table_md(block: dict[str, Any]) -> list[str]:
-    """refine/2 table: rows of {cells, citations}; the first `header_rows` rows are the header."""
     rows = [r for r in block.get("rows") or [] if isinstance(r, dict) and r.get("cells")]
     if not rows:
         return []
@@ -82,7 +80,6 @@ def _marks(nums: Any) -> str:
 
 
 def render_body(result: dict[str, Any]) -> str:
-    """The body (no key points) as markdown. refine/1: paragraphs. refine/2: sections of blocks."""
     body = result.get("body") or {}
     out: list[str] = []
     if body.get("sections") is not None:
@@ -107,7 +104,6 @@ def render_body(result: dict[str, Any]) -> str:
 
 
 def render_draft(result: dict[str, Any]) -> str:
-    """Key points (refine/2 only), then the body. No pipeline, provider or model name."""
     head = ""
     points = result.get("key_points") or []
     if points:
@@ -226,7 +222,6 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
 
 
 class MockRouter:
-    """MOCK. One section per window, one paragraph per segment, quoting its first 20 characters."""
 
     _LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.M)
 
@@ -243,8 +238,6 @@ class MockRouter:
 
 
 class ReplayRouter:
-    """No model. Answers each window with the model answer a run stored (answers/<fixture>.json), with its usage
-    and latency, so the product's checks can be run again on the same answers."""
 
     def __init__(self, answers: list[dict[str, Any]]) -> None:
         self.providers: dict[str, Any] = {}

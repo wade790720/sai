@@ -34,10 +34,7 @@ const PAGE_SOURCE: Record<string, string> = {
   roadmap: 'docs/source/ROADMAP.yaml',
 }
 
-/**
- * DEV-DOCS-PORTAL-001: the docs views inside the V4 shell, read-only. Mount it only from a dev build
- * (`import.meta.env.DEV`), never in the sandbox.
- */
+/** DEV-DOCS-PORTAL-001: mount it only from a dev build (`import.meta.env.DEV`), never in the sandbox. */
 export function DevDocsView() {
   const location = useLocation()
   const [params] = useSearchParams()

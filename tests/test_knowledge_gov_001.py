@@ -1,17 +1,8 @@
-"""KNOWLEDGE-GOV-001: Edit Before Confirm.
+"""KNOWLEDGE-GOV-001: a person may reword an undecided candidate and confirm it separately.
 
-A person may reword an undecided Knowledge Candidate and then, separately,
-confirm it. The edit is a governed human action on the existing candidate
-log (one new row for the same id, like Confirm/Reject), never a capability
-the CognitivePlane can reach, and never a confirmation by itself.
-
-Evidence contract after an edit:
-- SOURCE_GROUNDED -> the new wording is the person's, not the source's:
-  origin becomes USER_STATEMENT; the old support quote / page / authority
-  move to provenance.revised_from; source_refs and source_snapshot stay.
-- ASSISTANT_INFERENCE stays ASSISTANT_INFERENCE (editing never makes Sai's
-  inference the person's statement or Evidence).
-- CONFIRMED still means human acceptance, not verification.
+An edit is one new log row for the same id, never a CognitivePlane capability and never a
+confirmation. An edited SOURCE_GROUNDED item becomes USER_STATEMENT; CONFIRMED means human
+acceptance, not verification.
 """
 
 from __future__ import annotations

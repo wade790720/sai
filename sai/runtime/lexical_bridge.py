@@ -147,7 +147,6 @@ def core_overlap(left: set[str], right: set[str]) -> int:
 
 
 def expand_tokens(tokens: set[str], text: str) -> set[str]:
-    """Add canonical aliases for any generic vocabulary word present in text."""
     expanded = set(tokens)
     folded = fold_script(text)
     for en, zh_list in GENERIC_ALIASES.items():

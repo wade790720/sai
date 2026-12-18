@@ -20,7 +20,7 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             if include_all
             else core.domain_candidates.list_active(workspace_id=core.workspace_id)
         )
-        resolver = core.key_resolver()  # one per request
+        resolver = core.key_resolver()
         h._json(
             200,
             {"ok": True, "count": len(domains), "domains": [d.to_safe_dict(resolver) for d in domains]},

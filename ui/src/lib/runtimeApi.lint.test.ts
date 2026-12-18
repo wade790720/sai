@@ -5,12 +5,9 @@ import { describe, expect, it } from 'vitest'
 import allowlist from './runtime-api.allowlist.json'
 
 const SRC = join(__dirname, '..')
-// fetch is counted when called, optionally called (?.), or reached through .call/.bind/.apply or ['fetch'].
 const NETWORK =
   /(?:(?<![\w$.])|(?<=\b(?:window|globalThis|self)\.))fetch\s*(?:\?\.\s*)?(?:\(|\.\s*(?:call|bind|apply)\b)|\[\s*['"`](?:fetch|sendBeacon)['"`]\s*\]|\bnavigator\.sendBeacon\s*(?:\?\.\s*)?\(|\bnew\s+(?:EventSource|WebSocket)\b|\bXMLHttpRequest\b/g
 
-// Only whole-line // comments are dropped: a trailing one cannot be told from ' //' inside a string,
-// and counting a fetch( in a comment is safer than missing one in code.
 function networkCalls(text: string): number {
   const code = text
     .replace(/\/\*[\s\S]*?\*\//g, '')

@@ -1,8 +1,4 @@
-"""RESEARCH-GROUNDING-PARSE-001.
-
-The shapes below are the ones the ticket names. A count that does not match, or text
-with no verdicts, still returns None.
-"""
+"""RESEARCH-GROUNDING-PARSE-001."""
 
 from __future__ import annotations
 

@@ -39,7 +39,7 @@ Reply = Union[str, Callable[[str], str]]
 
 
 class _Stub(MockProvider):
-    """MOCK: a scripted model reply that poses as a real one (mock=False); records every prompt."""
+    """MOCK: a scripted model reply that poses as a real one (mock=False)."""
 
     def __init__(self, reply: Reply, *, status: str = "ok", truncated: bool = False) -> None:
         super().__init__()

@@ -13,18 +13,16 @@ const BILLING: Record<string, string> = {
   local: '本機',
 }
 
-/** The Owner's provider order: Sai tries the providers top to bottom.
- *  Drag a row to reorder; the change saves at once. 編輯 opens the provider. */
 export function ChainOrder({ view, onView, onEdit }: {
   view: ControlCenter
   onView: (v: ControlCenter) => void
   onEdit: (card: ProviderCard) => void
 }) {
   const copy = useSettingsCopy()
-  const [pending, setPending] = useState<ProviderCard[] | null>(null)  // the moved order while it saves
+  const [pending, setPending] = useState<ProviderCard[] | null>(null)
   const rows = pending ?? view.providers
   const [dragging, setDragging] = useState<number | null>(null)
-  const dragFrom = useRef<number | null>(null)  // a ref: drop must see the index even before a re-render
+  const dragFrom = useRef<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   async function move(from: number, to: number) {

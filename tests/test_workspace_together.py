@@ -1,5 +1,3 @@
-"""The sidebar's time together starts at the earliest real record, by the person's local date."""
-
 from __future__ import annotations
 
 from pathlib import Path

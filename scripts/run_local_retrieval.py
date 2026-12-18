@@ -44,7 +44,6 @@ def engine():
 
 
 def check() -> int:
-    """One embed and one rerank through Sai's own adapter, so the answer shape Sai reads is what is checked."""
     embedder = engine()
     vectors = embedder.embed(["熱堆肥多久翻一次？"]).vectors
     ranked = embedder.rerank("熱堆肥多久翻一次？", ["堆肥每三天翻一次。", "跑鞋每 600 公里換一雙。"]).scores

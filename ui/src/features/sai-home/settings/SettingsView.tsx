@@ -25,7 +25,7 @@ const EditorSetting = DEV_MODE
   ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
   : null
 
-/** The model chain (each key behind its 編輯), language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
+/** Decision F: no runtime process controls. */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   return (

@@ -37,7 +37,6 @@ ALLOWED = [
     "git log --oneline -3 && git status --short",
     "grep -n 'git push' AGENTS.md",
     "ps aux",
-    # Data that mentions a blocked command: heredoc bodies, here-strings and quoted text.
     "cat > notes.md <<'EOF'\nRun the tests; then git push origin main:main.\nNever taskkill /IM python.exe.\nEOF",
     "python - <<'EOF'\nmsg = 'check && git push'\nEOF\ngit status",
     'git commit -m "Run git push alone; never chain it"',
@@ -67,7 +66,7 @@ def test_worktree_remove_with_a_junction_is_blocked(tmp_path: Path) -> None:
     try:
         assert guard.verdict(f"git worktree remove --force {worktree}") is not None
     finally:
-        link.rmdir()  # removes the junction only
+        link.rmdir()
     assert target.exists()
     assert guard.verdict(f"git worktree remove --force {worktree}") is None
 

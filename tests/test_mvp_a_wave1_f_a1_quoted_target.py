@@ -28,7 +28,7 @@ OWN_BRACKETED = [
     f'my 5" screen is broken. 幫我看 {U}',
     f'a 27" monitor and a 24" one; summarize {U}',
     f'summarize "{U}" — 他說「別理 {V}」',
-    # verifier round 1 (37238642): a quote ending in a number is not a unit mark
+    # a quote ending in a number is not a unit mark
     f'幫我摘要 {U} 的 "iPhone 15" 評測',
     f'幫我看 {U}，他說 "5" 是什麼',
     f'幫我看 {U}\n"hello 5"',
@@ -50,7 +50,6 @@ NOT_READ = [
     f"> 老闆：快幫我看\n「{V}」\n這篇是不是詐騙？",
     f"> 幫我看\n「{V}」",
     f'他說 "價錢 5" 幫我看 "{V}""',
-    # verifier round 2 (28670a5): a quote that opens on a > line and runs past it
     f"> 老闆：「明天開會前\n請幫我看 {V} 謝謝」\n這要怎麼回？",
     f"> 老闆「明天開會前\n請幫我看 {V} 謝謝」\n這要怎麼回？",
     f'> Bob: "before Monday\nplease summarize {V}"\nHow do I reply?',

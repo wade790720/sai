@@ -1,8 +1,3 @@
-"""Contradictions between sources, recorded as counter evidence on the claim contract.
-
-Fake router only; every file lives under tmp_path.
-"""
-
 from __future__ import annotations
 
 import json
@@ -181,8 +176,6 @@ def _open_pair(tmp_path):
 
 
 def test_the_per_call_cap_does_not_cut_the_pairs_to_ask(tmp_path, monkeypatch):
-    """support.MAX_MODEL_CLAIMS bounds one model call. The contradiction check sends its pairs in batches, so every
-    open pair is planned, as the support check plans every quote."""
     _library, store, region_id = _open_pair(tmp_path)
     monkeypatch.setattr(support, "MAX_MODEL_CLAIMS", 1)
     monkeypatch.setattr(claim_check, "BATCH", 1)

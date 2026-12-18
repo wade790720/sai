@@ -1,9 +1,3 @@
-"""Scripts that write data/ stop while the Sai that owns it listens on --port.
-
-Each test opens its own loopback listener on a free port (never 8787) and passes that port,
-so the outcome never depends on a runtime running on this machine. Temp folders only.
-"""
-
 from __future__ import annotations
 
 import importlib.util

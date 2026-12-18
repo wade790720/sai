@@ -1,7 +1,4 @@
-"""SAI-355: a region is read in batches of eight, then joined. Mock provider only.
-
-Isolated runtime (scratch SAI_ROOT via tests/conftest.py). No network and no real model.
-"""
+"""SAI-355: a region is read in batches of eight, then joined."""
 
 from __future__ import annotations
 
@@ -243,9 +240,6 @@ def test_a_failed_batch_keeps_what_was_read_and_names_the_rest():
 
 
 def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
-    """An unbound second batch would pick a provider again. It must not.
-
-    The first batch picks twice: once to size its packs, once in its first call."""
     picks = {"n": 0}
     real = __import__("sai.models.provider_chain", fromlist=["answer_route"]).answer_route
 

@@ -149,8 +149,6 @@ def _row_to_candidate(row: dict[str, Any]) -> Optional[DomainCandidate]:
 
 @dataclass
 class DomainObservation:
-    """One thing supporting a label becoming a Domain Candidate."""
-
     support_kind: SupportKind
     #: The identity of this observation: a run_id, thread_id, PersonalContextItem
     #: id, KnowledgeCandidate id or independence key. Two observations with the

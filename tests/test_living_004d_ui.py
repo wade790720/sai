@@ -59,7 +59,6 @@ def test_preview_never_writes_through_governance_routes_and_keeps_wording_out_of
 
 
 def test_blocked_queries_are_not_reported_as_no_search(tmp_path) -> None:
-    """A consented run whose every query was blocked does not say 'Sai does not search the web'."""
     from tests.test_living_004c_search import FakeBrave, Scripted, _core, _go, _plan, _run
 
     # An address is still a hard refusal; a USER_ORIGIN with only extra words goes

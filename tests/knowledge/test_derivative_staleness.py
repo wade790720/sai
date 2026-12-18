@@ -1,8 +1,3 @@
-"""What a refined document, a region essence, and claim evidence report after the source changes.
-
-Reads do not append. A later revision does not rewrite the refined row bound to the older version.
-"""
-
 from __future__ import annotations
 
 import json

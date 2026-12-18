@@ -104,7 +104,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
             "anchor": {"kind": "chat", "thread_id": "{thread}", "message_id": "{message}", "start": 0, "end": 5},
         },
     ),
-    # system, settings, providers
     ("GET", "/v1/status", None),
     ("GET", "/v1/providers", None),
     ("GET", "/v1/providers/keys", None),
@@ -129,7 +128,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/providers/nope/login", {}),
     ("POST", "/v1/providers/nope/logout", {}),
     ("POST", "/v1/runtime/shutdown", {}),
-    # chat, conversations, runs, events
     ("GET", "/v1/turns/contract-turn-0001", None),
     ("GET", "/v1/conversations", None),
     ("GET", "/v1/conversations/{thread}", None),
@@ -143,12 +141,10 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/cognition/jobs/{cognition_job}", None),
     ("GET", "/v1/reviews/{review}", None),
     ("POST", "/v1/chat", {}),
-    # attachments
     ("POST", "/v1/attachments", {}),
     ("GET", "/v1/attachments/a-missing", None),
     ("GET", "/v1/attachments/a-missing/preview", None),
     ("DELETE", "/v1/attachments/a-missing", None),
-    # personal context, about you, portrait, self
     ("PATCH", "/v1/context/{context}", {"title": "contract"}),
     ("POST", "/v1/context", {"metadata": "x"}),
     ("GET", "/v1/about-you", None),
@@ -158,7 +154,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/self/document", None),
     ("POST", "/v1/self/portrait/sections/s-missing", {}),
     ("POST", "/v1/self/portrait/sections/s-missing/proposal", {}),
-    # library, jobs, reorg
     ("GET", "/v1/library", None),
     ("GET", "/v1/library/archive", None),
     ("POST", "/v1/library/archive", {"path": 1}),
@@ -194,7 +189,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/library/jobs/j-missing", None),
     ("POST", "/v1/library/jobs/j-missing/cancel", {}),
     ("POST", "/v1/library/jobs/j-missing/retry", {}),
-    # collections, knowledge activation
     ("GET", "/v1/collections/{collection}", None),
     ("POST", "/v1/collections/{collection}/inventory", {}),
     ("POST", "/v1/collections/{collection}/confirm", {"routes": "x"}),
@@ -204,7 +198,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/collections/c-missing/activate", {}),
     ("GET", "/v1/collections/c-missing", None),
     ("POST", "/v1/knowledge/r-missing/activate", {}),
-    # claims, essence
     ("GET", "/v1/claims", None),
     ("GET", "/v1/claims?scope=library", None),
     ("GET", "/v1/claims/{claim}", None),
@@ -216,13 +209,11 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/claims/contradiction-check/jobs/j-missing/cancel", {}),
     ("GET", "/v1/essence?topic=x", None),
     ("POST", "/v1/essence", {}),
-    # research
     ("GET", "/v1/research", None),
     ("GET", "/v1/research/r-missing", None),
     ("POST", "/v1/research/cancel", {}),
     ("POST", "/v1/research/r-missing/claims/0/preview", {}),
     ("POST", "/v1/research/r-missing/claims/0/propose", {}),
-    # world, growth, knowledge
     ("GET", "/v1/world/domains", None),
     ("GET", "/v1/world/graph", None),
     ("GET", "/v1/world/links", None),
@@ -238,7 +229,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/growth/candidates/c-missing/reject", {}),
     ("POST", "/v1/knowledge/merge", {}),
     ("GET", "/v1/knowledge/search?q=cash", None),
-    # daily, weekly, letter, changes, home
     ("POST", f"/v1/daily/{DAY}/review", {"energy": 3, "learned": "contract"}),
     ("GET", "/v1/daily/reviews", None),
     ("GET", "/v1/daily/sources", None),
@@ -256,7 +246,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/changes", None),
     ("GET", "/v1/workspace/together", None),
     ("GET", "/v1/activity/year", None),
-    # excerpts, skills
     ("GET", "/v1/highlights", None),
     ("POST", "/v1/highlights/suggest", {}),
     ("POST", "/v1/highlights", {}),
@@ -273,7 +262,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/skills/s-missing/install", {}),
     ("PATCH", "/v1/skills/s-missing", {}),
     ("DELETE", "/v1/skills/s-missing", None),
-    # capture, gdrive (the sandbox refuses egress, so none of these can reach Google)
+    # The sandbox refuses egress, so none of these can reach Google.
     ("GET", "/v1/capture/status", None),
     ("GET", "/v1/capture/hello?challenge=abc", None),
     ("POST", "/v1/capture/pair", {}),
@@ -286,13 +275,11 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/connectors/gdrive/picker", {}),
     ("POST", "/v1/connectors/gdrive/import", {"file_id": ""}),
     ("DELETE", "/v1/connectors/gdrive/connection", None),
-    # deletes, after every read of what they delete
     ("DELETE", "/v1/highlights/{highlight}?expected_revision=2", None),
     ("DELETE", f"/v1/library/refined/{REFINED_ID}", None),
     ("DELETE", "/v1/context/{context}", None),
     ("DELETE", "/v1/conversations/{thread}", None),
     ("DELETE", "/v1/data/erase", None),
-    # transport and fall-through
     ("OPTIONS", "/v1/status", None),
     ("HEAD", "/v1/status", None),
     ("GET", "/v1/no-such-route", None),
@@ -353,7 +340,6 @@ def _union(a: Any, b: Any) -> Any:
 
 
 def route_literals() -> set[str]:
-    """Every "/v1/..." literal in the runtime package, wherever a route module puts it."""
     found = set()
     for path in sorted((REPO / "sai" / "runtime").rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

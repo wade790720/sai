@@ -1,10 +1,3 @@
-"""The lexical part of the chat retrieval measuring stick (scripts/library_retrieval_eval.py) on a fixed batch.
-
-Lexical only: no model, no retrieval server. The counts are today's; a retrieval change that
-moves a support document out of the chat prompt, or further down it, fails here. A change that
-improves them passes; raise the floor in the same PR so the gain is kept.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

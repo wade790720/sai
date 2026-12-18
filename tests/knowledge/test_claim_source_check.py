@@ -1,5 +1,3 @@
-"""Reading a claim compares each evidence source_rev with the library. Nothing is written."""
-
 from __future__ import annotations
 
 import json

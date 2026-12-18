@@ -1,5 +1,3 @@
-"""Suite-wide safety nets (TEST-ISOLATION-001). See tests/sandbox.py."""
-
 from __future__ import annotations
 
 import os
@@ -115,10 +113,7 @@ def _local_probe_sink():
 
 @pytest.fixture(autouse=True)
 def _sai_sandbox(tmp_path, request, _local_probe_sink):
-    """Every test: its own SAI_ROOT (temp data root), writes into real data
-    refused, network egress refused unless explicitly opted in.
-
-    Its own MonkeyPatch, not the test's (TEST-ISOLATION-001): a test that calls
+    """Its own MonkeyPatch, not the test's (TEST-ISOLATION-001): a test that calls
     monkeypatch.undo() must not put SAI_ROOT back on the real root mid-test."""
     monkeypatch = pytest.MonkeyPatch()
     root = make_test_root(tmp_path, SANDBOX.protected)
@@ -157,9 +152,7 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items):
-    """Apply quick / xdist_group markers from path rules (TEST-SPEED-001).
-
-    tryfirst so xdist's worker-side loadgroup rewrite (which reads
+    """tryfirst so xdist's worker-side loadgroup rewrite (which reads
     xdist_group and suffixes nodeid with @group) sees the mark we add
     from @pytest.mark.serial.
     """

@@ -1,20 +1,4 @@
-"""RUNTIME-CHAT-003E: multimodal Knowledge admission, authority and retention.
-
-Attachment material travels the existing path only: turn -> knowledge_basis
--> Growth -> KNOWLEDGE-TRUST-002 support check -> Candidate (-> Confirmed) ->
-recall / Personal World placement. What this suite pins down:
-
-  * a grounded Candidate records WHAT it rests on (source_authority,
-    representation, source_snapshot), USER_SUPPLIED file text, MODEL_DERIVED
-    image transcription, and nothing upgrades that: not confirmation, not
-    recall, not World placement, not a restart;
-  * a model's visual description never grounds anything and never becomes
-    Evidence, however exactly it is quoted back;
-  * snapshots live by reference: a Candidate (any status) or an unfinished job
-    keeps one; raw bytes may expire; unreferenced snapshots still go.
-
-Isolated stores (TEST-ISOLATION-001); every model is a scripted fake.
-"""
+"""RUNTIME-CHAT-003E: multimodal Knowledge admission, authority and retention."""
 
 from __future__ import annotations
 
@@ -234,7 +218,6 @@ def test_d_confirmed_and_rejected_candidates_both_keep_provenance(tmp_path, monk
 
 
 def test_d_an_id_drawn_from_any_random_bytes_keeps_provenance(tmp_path, monkeypatch):
-    """In base64 these bytes spell sk-..., which scrub_secrets redacts as an API key."""
     drawn = base64.urlsafe_b64decode("AAAAsk-AAAAAAAAAAAAAAAAA")
     monkeypatch.setattr("secrets.token_bytes", lambda n=None: drawn[:n])
     core = isolated_core(tmp_path)
@@ -305,7 +288,6 @@ def test_d_a_refused_rename_never_leaves_a_reference_to_a_missing_snapshot(tmp_p
 
 
 def alongside(action) -> threading.Thread:
-    """Run `action` on a second thread, as far as the locks of the calling thread let it."""
     thread = threading.Thread(target=action)
     thread.start()
     thread.join(0.5)

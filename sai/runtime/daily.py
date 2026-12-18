@@ -44,8 +44,6 @@ _ITEM_ID_RE = re.compile(r"itm_[0-9a-f]{8}")
 
 
 class DailyError(ValueError):
-    """A refused Daily Sync operation; `status` is the HTTP answer."""
-
     def __init__(self, code: str, status: int = 400) -> None:
         super().__init__(code)
         self.code = code
@@ -61,7 +59,6 @@ def _int(value: Any) -> bool:
 
 
 def parse_date(value: Any) -> date:
-    """Strict YYYY-MM-DD that is a real calendar date."""
     if not (isinstance(value, str) and _DATE_RE.fullmatch(value)):
         raise DailyError("invalid_date")
     try:
@@ -97,12 +94,9 @@ def clean_list(value: Any, code: str) -> list[str]:
 
 def clean_plan_items(raw: Any, status: Any, resolve: Callable[[str, str], Any],
                      stored: Iterable[dict[str, Any]] = ()) -> list[dict[str, Any]]:
-    """Items as the person sent them (drafted, edited or added). Each source must
-    resolve to a real item of this workspace (`resolve` returns it or None; the
-    item's ref becomes the resolved item's id, so an edited project follows);
-    `why` is derived here from that source, never taken from the client.
-    An item equal to the `stored` item of the same id (kind, ref, text) is kept
-    as stored when its source is gone: a deleted source does not lock the plan."""
+    """`why` comes from the resolved source, never from the client. An item
+    equal to the `stored` item of the same id (kind, ref, text) is kept when its
+    source is gone, so a deleted source does not lock the plan."""
     if status not in PLAN_STATUSES:
         raise DailyError("invalid_status")
     if not isinstance(raw, list):
@@ -223,8 +217,6 @@ def _row_to(cls: Any, check: Callable[[Any], bool], row: dict[str, Any]) -> Any:
 
 
 class DailyStore:
-    """Append-only, workspace-scoped plans and reviews, one of each per local date."""
-
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.RLock()
         self._persist = persist
@@ -295,7 +287,6 @@ class DailyStore:
             return [p for (ws, _), p in self._plans.items() if ws == workspace_id]
 
     def list_reviews(self, workspace_id: str, limit: int = 10_000) -> list[Review]:
-        """Newest date first."""
         with self._lock:
             rows = [r for (ws, _), r in self._reviews.items() if ws == workspace_id]
         rows.sort(key=lambda r: r.date, reverse=True)
@@ -314,7 +305,7 @@ class DailyStore:
 
     def save_plan(self, workspace_id: str, day: str, *, items: list[dict[str, Any]], status: str,
                   expected_revision: Any) -> Plan:
-        """`items` already cleaned (clean_plan_items); an item that keeps its id keeps its done flag."""
+        """`items` already cleaned (clean_plan_items)."""
         with self._lock:
             current = self.get_plan(workspace_id, day)
             self._check_revision(current, expected_revision, day)
@@ -345,10 +336,8 @@ class DailyStore:
 
     def save_review(self, workspace_id: str, day: str, fields: dict[str, Any], *, expected_revision: Any,
                     record_learned: Callable[[str, str], str]) -> Review:
-        """`fields` already cleaned (clean_review). A new or changed learned
-        sentence is recorded through `record_learned(review_id, sentence)`,
-        which returns the Outcome id. expected_revision is optional here: the
-        SPEC review body does not list it; when sent, a stale one answers 409."""
+        """`fields` already cleaned (clean_review). expected_revision is optional
+        because the SPEC review body does not list it."""
         with self._lock:
             current = self.get_review(workspace_id, day)
             if expected_revision is not None:
@@ -410,15 +399,9 @@ def _recall_meta(row: dict[str, Any]) -> dict[str, Any]:
 
 def pick_recall(highlights: Iterable[Any], *, day: date, last_recalled: dict[str, str], plan_refs: set[str],
                 link_texts: list[str], offset_minutes: int = 0) -> Optional[Any]:
-    """DAILY-RECALL-001: the one highlight the evening review asks about, or None.
-
-    Eligible: ACTIVE (the caller passes only those) and neither recalled nor
-    created within RECALL_GAP_DAYS of `day`. All dates are the person's LOCAL
-    dates (`offset_minutes` = local minus UTC; `last_recalled`: id -> local
-    YYYY-MM-DD). Order: linked (a source of today's plan, or sharing two scoring
-    tokens with one of `link_texts`: today's plan items and the projects active
-    in the last 30 days), then unfiled, then the rest; within a tier the longest
-    since recalled."""
+    """DAILY-RECALL-001. The caller passes only ACTIVE highlights. Every date is
+    the person's local date (`offset_minutes` is local minus UTC). `link_texts`
+    holds today's plan items and the projects active in the last 30 days."""
     from sai.runtime.excerpts import MIN_SHARED_TOKENS, overlap
 
     cutoff = (day - timedelta(days=RECALL_GAP_DAYS)).isoformat()
@@ -447,7 +430,6 @@ def _clip(text: str, n: int) -> str:
 
 
 def why_for(kind: str, src: Any) -> str:
-    """The one-line why of an item, from its source alone."""
     if kind == "PROJECT":
         return _clip(f"來自你的專案「{src.title or src.content}」", DRAFT_TEXT)
     if getattr(src, "intent", None) == "APPLY":
@@ -456,7 +438,6 @@ def why_for(kind: str, src: Any) -> str:
 
 
 def active_projects(projects: Iterable[Any], *, now: str, days: int = PROJECT_ACTIVE_DAYS, limit: int = MAX_ITEMS) -> list[Any]:
-    """PROJECT-LIFECYCLE: the newest `limit` projects updated within `days` of `now` (ISO timestamps)."""
     cutoff = (datetime.fromisoformat(now.replace("Z", "+00:00")) - timedelta(days=days)).isoformat()
     fresh = [p for p in projects if str(p.updated_at or "") >= cutoff]
     fresh.sort(key=lambda p: (p.updated_at, p.id), reverse=True)
@@ -464,7 +445,7 @@ def active_projects(projects: Iterable[Any], *, now: str, days: int = PROJECT_AC
 
 
 def draft_items(projects: Iterable[Any], highlights: Iterable[Any]) -> list[dict[str, Any]]:
-    """Eligible PROJECT items and APPLY highlights (the caller filters), newest first, at most 3."""
+    """The caller filters out ineligible projects and highlights."""
     scored = [((p.updated_at, p.id), {"text": _clip(p.title or p.content, DRAFT_TEXT),
                                       "source": {"kind": "PROJECT", "ref": p.id}, "why": why_for("PROJECT", p)})
               for p in projects]
@@ -476,8 +457,6 @@ def draft_items(projects: Iterable[Any], highlights: Iterable[Any]) -> list[dict
 
 
 def pickable_sources(projects: Iterable[Any], highlights: Iterable[Any]) -> list[dict[str, Any]]:
-    """What the person may point an item at: every eligible project, then the
-    newest ACTIVE highlights (any intent), at most MAX_SOURCES in all."""
     rows = [{"kind": "PROJECT", "ref": p.id, "label": _clip(p.title or p.content, DRAFT_TEXT)}
             for p in sorted(projects, key=lambda p: (p.updated_at, p.id), reverse=True)]
     rows += [{"kind": "EXCERPT", "ref": e.id, "label": _clip(e.quote, DRAFT_TEXT),
@@ -486,7 +465,6 @@ def pickable_sources(projects: Iterable[Any], highlights: Iterable[Any]) -> list
 
 
 def observations(reviews: list[Review], plans: dict[str, Plan]) -> list[dict[str, Any]]:
-    """At most two counted observations once there are at least 4 reviews."""
     if len(reviews) < MIN_REVIEWS_FOR_INFERENCE:
         return []
     out: list[dict[str, Any]] = []
@@ -527,7 +505,6 @@ def local_date(timestamp: str, offset_minutes: int) -> Optional[date]:
 
 def activity(*, today: date, days: int, offset_minutes: int, plans: Iterable[Plan], reviews: Iterable[Review],
              capture_times: Iterable[str]) -> list[dict[str, Any]]:
-    """One row per local date, oldest first, ending today."""
     start = today - timedelta(days=days - 1)
     rows = {(start + timedelta(n)).isoformat(): {"date": (start + timedelta(n)).isoformat(), "captures": 0,
                                                  "plan_confirmed": False, "reviewed": False, "rest": False}

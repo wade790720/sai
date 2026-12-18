@@ -57,7 +57,6 @@ GROUPS = {
 
 
 def groups_for(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> dict[str, list[str]]:
-    """Question id -> the report groups it counts in. An abstain question is in none."""
     by_id = {d["id"]: d for d in corpus["docs"]}
     lang_of = {i: (by_id[d["copy_of"]] if d.get("copy_of") else d)["lang"] for i, d in by_id.items()}
     return {q["id"]: _groups(q, lang_of) for q in questions}
@@ -79,7 +78,6 @@ def _groups(q: dict[str, Any], lang_of: dict[str, str]) -> list[str]:
 
 
 def build_library(root: Path, corpus: dict[str, Any]) -> dict[str, str]:
-    """Doc id -> source id, for the documents ingestion can read. The library lands under root."""
     from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
     from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
     from sai.knowledge.workspace_store import promote_bundle
@@ -109,7 +107,6 @@ def _norm(text: str) -> str:
 
 
 def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) -> list[dict[str, Any]]:
-    """One row per question: what the chat path put in the prompt, and why a support document is missing."""
     from sai.runtime.hybrid_retriever import RELEVANCE_MIN
     from sai.runtime.knowledge_retriever import to_passages
     from sai.runtime.schema import SaiRequest
@@ -190,7 +187,6 @@ def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) 
 
 
 def cause(row, pool, select, is_gold) -> Optional[str]:
-    """Why the first support document is not first in the prompt, or None when it is and its quote is there."""
     if row["rank"] == 1 and row["quote_in_prompt"]:
         return None
     if row["pool_rank"] is None:

@@ -59,8 +59,6 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
             result = bool(provider.available())
         except Exception:
             result = False
-        # One slow probe must not stop a provider that has just answered: a real outage
-        # fails the next call, and that failure ends this exception.
         if not result and self.health.answered_within(name, self.RECENT_ANSWER_S):
             result = all(getattr(provider, check, bool)() for check in ("enabled", "configured"))
         # The provider itself, not its id: a freed provider's id can be given to the next one.

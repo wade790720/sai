@@ -4,8 +4,6 @@ The live case: Anthropic and OpenAI were cooling down after BILLING errors on
 an earlier turn, Settings showed Qwen as the next route, Qwen answered on its
 first try, and the run was still DEGRADED / BILLING_REQUIRED, because the
 router judged the turn against a route it had skipped without a call.
-
-No network, no paid calls: same MockTransport router as RUNTIME-SETTINGS-002.
 """
 
 from __future__ import annotations

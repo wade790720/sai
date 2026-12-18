@@ -1,10 +1,3 @@
-"""Provider refusals: key rotation on a refused key, whole-word error rules, availability after a
-key reload, late health marks from a replaced provider, the vision call log, and one model list
-for choosing and walking a provider.
-
-Synthetic providers and a fake HTTP transport: no network, no real keys.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -70,7 +63,6 @@ REFUSAL_WORDINGS = [
 @pytest.mark.parametrize("status", [0, 402, 500])
 @pytest.mark.parametrize("message, code", REFUSAL_WORDINGS)
 def test_quota_and_billing_wordings_hold_at_any_status(message: str, code: E, status: int) -> None:
-    """Codex reports every message at status 0, and a 402 or 5xx body says what the status cannot."""
     assert classify(status, "", message) == code
 
 
@@ -192,7 +184,6 @@ def test_a_late_refusal_on_the_old_key_does_not_refuse_the_new_key(monkeypatch: 
     assert r.route_refusal("nvidia", "m") is None
     assert r.health.key_mark("nvidia") is None
 
-    # The same refusal from the provider in use is still recorded.
     new.respond = lambda model: _refused("nvidia", model)
     r.generate_request(ModelRequest(prompt="q"), provider="nvidia", allow_fallback=False)
     assert r.route_refusal("nvidia", "m") == E.AUTH_FAILED.value

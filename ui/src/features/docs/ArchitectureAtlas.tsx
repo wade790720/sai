@@ -26,7 +26,7 @@ const horizonGuides: Record<string,string> = {
   later:'Deferred until there is a clear practical need.',
 }
 const selectionFor = (hash: string) => {
-  let id = ''; try { id = decodeURIComponent(hash.slice(1)) } catch { /* malformed external anchor */ }
+  let id = ''; try { id = decodeURIComponent(hash.slice(1)) } catch { }
   if (id.startsWith('capability-')) return atlasSystems.find(s=>s.capabilities.includes(id.slice(11)))?.id
   return atlasSystems.find(s=>s.id===id)?.id
 }

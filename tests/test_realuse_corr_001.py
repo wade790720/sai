@@ -13,9 +13,6 @@ B. Sai referred to itself in the third person ("這違反 Sai 的基本承諾"),
 C. Sai produced precise-looking citations, episode numbers, interview dates,
    for sources it had never retrieved, because nothing in the prompt tied
    precision to provenance.
-
-Temp dirs and fake transports only:
-nothing here touches real Sai data or calls a paid provider.
 """
 
 from __future__ import annotations
@@ -86,12 +83,6 @@ def _provider() -> OpenAICompatibleProvider:
 
 
 def test_a1_finish_reason_length_is_reported_as_truncated() -> None:
-    """Contract: an answer cut off by the output budget is not a normal end.
-
-    Counterexample: the adapter read only choices[0].message.content and threw
-    finish_reason away, so a truncated answer reached the user looking exactly
-    like a complete one.
-    """
     client, _ = _fake_chat_client(finish_reason="length")
     response = _provider().generate("write five sections", http_client_factory=client)
 
@@ -101,7 +92,6 @@ def test_a1_finish_reason_length_is_reported_as_truncated() -> None:
 
 
 def test_a2_finish_reason_stop_is_complete() -> None:
-    """Control: a normal completion must not be flagged."""
     client, _ = _fake_chat_client(finish_reason="stop", content="done")
     response = _provider().generate("hello", http_client_factory=client)
 
@@ -110,17 +100,13 @@ def test_a2_finish_reason_stop_is_complete() -> None:
 
 
 def test_a3_unknown_or_missing_finish_reason_is_not_treated_as_truncated() -> None:
-    """A provider that omits the field must not make everything look broken."""
     client, _ = _fake_chat_client(finish_reason=None, content="done")
     response = _provider().generate("hello", http_client_factory=client)
     assert response.truncated is False
 
 
 def test_a4_default_output_budget_is_large_enough_for_a_structured_answer() -> None:
-    """Contract: the default budget must fit the answers people actually ask for.
-
-    512 tokens cannot hold a five-section answer.
-    """
+    """512 tokens cannot hold a five-section answer."""
     assert DEFAULT_MAX_OUTPUT_TOKENS >= 2048, (
         f"default output budget {DEFAULT_MAX_OUTPUT_TOKENS} is too small for a "
         "multi-section answer")
@@ -131,7 +117,7 @@ def test_a5_core_sends_the_default_budget_when_the_caller_names_none() -> None:
     """The UI sends no max_tokens, so the runtime default IS the real budget."""
     import sai.runtime.core as core_mod
 
-    # SAI-274: the turn code moved out of core.py; these two modules build the model request.
+    # SAI-274: these two modules build the model request.
     runtime = Path(core_mod.__file__).parent
     source = "".join((runtime / f).read_text(encoding="utf-8") for f in ("turn_service.py", "turn_finalize.py"))
     assert "DEFAULT_MAX_OUTPUT_TOKENS" in source, (
@@ -147,7 +133,6 @@ def test_a6_max_tokens_still_reaches_the_provider_payload() -> None:
 
 
 def test_a7_a_long_assistant_message_persists_and_reloads_intact(tmp_path: Path) -> None:
-    """Storage must not be the thing clipping long answers."""
     big = "壹貳參肆伍" * 4000
     store = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
     thread = store.create_thread(workspace_id=DEFAULT_WORKSPACE_ID, title="long")
@@ -161,7 +146,6 @@ def test_a7_a_long_assistant_message_persists_and_reloads_intact(tmp_path: Path)
 
 
 def test_a8_truncation_survives_into_the_runtime_response() -> None:
-    """The fact has to reach the caller, not just the adapter."""
     from sai.models.routing import ModelRouter
     from sai.runtime.core import SaiCore
     from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
@@ -214,10 +198,6 @@ def test_b1_identity_is_sai_in_the_second_person() -> None:
 
 
 def test_b2_the_underlying_model_is_not_the_identity() -> None:
-    """Counterexample: asked "你是 Qwen 嗎?", the model answered as the provider.
-
-    The model is a replaceable engine; nothing told it so.
-    """
     system = _assembled_system().lower()
     assert "not" in system and "identity" in system, "no provider-identity rule present"
     for engine in ("gpt", "qwen", "claude"):
@@ -225,7 +205,6 @@ def test_b2_the_underlying_model_is_not_the_identity() -> None:
 
 
 def test_b3_direct_conversation_uses_the_first_person() -> None:
-    """Counterexample: "這違反 Sai 的基本承諾", Sai talking about Sai."""
     system = _assembled_system()
     assert "first person" in system.lower()
     assert "我" in system, "the first-person rule should be unambiguous in Chinese too"
@@ -233,17 +212,11 @@ def test_b3_direct_conversation_uses_the_first_person() -> None:
 
 
 def test_b4_architecture_discussion_may_still_say_sai() -> None:
-    """The rule must not ban "SaiCore holds a bounded session"."""
     system = _assembled_system().lower()
     assert "architecture" in system, "no exception for discussing Sai as a system object"
 
 
 def test_c1_without_retrieved_sources_precision_is_forbidden() -> None:
-    """Contract: precision requires provenance.
-
-    Counterexample: "The Cardone Zone #789", "CNBC 2024.02", produced with
-    no retrieval of any kind behind them.
-    """
     system = _assembled_system().lower()
     assert "provenance" in system, "the precision-requires-provenance rule is missing"
     assert "do not" in system
@@ -252,27 +225,23 @@ def test_c1_without_retrieved_sources_precision_is_forbidden() -> None:
 
 
 def test_c2_no_external_research_capability_is_stated() -> None:
-    """Sai has no browser or search. It must not imply otherwise."""
     system = _assembled_system().lower()
     assert "search" in system or "browse" in system
     assert "cannot" in system or "no ability" in system or "do not have" in system
 
 
 def test_c3_grounding_rule_does_not_ban_attribution_outright() -> None:
-    """Banning all dates and publication names would be the wrong fix."""
     system = _assembled_system().lower()
     assert "when" in system, "the rule must be conditional, not an outright ban"
     assert "retrieved" in system, "grounded attribution must remain permitted"
 
 
 def test_c4_exhaustive_requests_must_be_qualified() -> None:
-    """"整理所有文章" cannot be answered as if everything was scanned."""
     system = _assembled_system().lower()
     assert "exhaustive" in system or "complete coverage" in system or "all " in system
 
 
 def test_c5_the_prompt_knows_whether_sources_were_actually_retrieved(tmp_path: Path) -> None:
-    """The instruction must be able to reflect the run's real provenance."""
     assembler = ContextAssembler()
     assembled = assembler.assemble(SaiRequest(input="Grant Cardone 的精華"), ConversationSession())
     assert assembled.knowledge_used == [], "no knowledge store wired, so nothing was retrieved"
@@ -366,12 +335,7 @@ console.log('ok');
 
 
 def test_d1_literal_br_becomes_a_line_break_without_enabling_raw_html(tmp_path: Path) -> None:
-    """Contract: a model's `<br>` renders as a break, and nothing else renders.
-
-    Counterexample: an answer containing a comparison table showed the literal
-    text "<br>" mid-sentence, because raw HTML is disabled (correctly) and
-    remark had parsed the tag into an `html` node printed verbatim.
-    """
+    """A model's `<br>` showed as literal text: raw HTML is disabled and remark printed the `html` node verbatim."""
     import subprocess
     import textwrap
 
@@ -392,7 +356,6 @@ def test_d1_literal_br_becomes_a_line_break_without_enabling_raw_html(tmp_path: 
 
 
 def test_d2_raw_html_is_still_disabled_in_the_renderer() -> None:
-    """The fix must not have quietly enabled rehype-raw."""
     source = (REPO / "ui" / "src" / "features" / "home" / "MarkdownMessage.tsx").read_text(
         encoding="utf-8")
     assert "from 'rehype-raw'" not in source, "rehype-raw must not be imported"

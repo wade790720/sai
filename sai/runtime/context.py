@@ -1,5 +1,3 @@
-"""Intentional context assembly for Sai Core (RUNTIME-002)."""
-
 from __future__ import annotations
 
 import logging
@@ -233,7 +231,7 @@ def _written_in_latin(text: str) -> bool:
             continue
         tokens = line.split()
         prose = [t for t in tokens if not _CODE_TOKEN.search(t)]
-        if 2 * len(prose) > len(tokens):  # a line that is mostly code is code
+        if 2 * len(prose) > len(tokens):
             words += sum(len(_WORD.findall(t)) for t in prose)
     return words >= 2
 
@@ -304,9 +302,8 @@ HYBRID_CATALOG_LIFT = 1000.0
 
 def rank_catalog(knowledge: list[tuple[float, dict]], highlights: list[tuple[float, dict]],
                  k: int = RELATE_K) -> list[dict]:
-    """The Librarian's catalogue by relevance score (decision 7), at most k
-    entries. Each input is (score, catalog entry), best first. The best
-    RELATE_HIGHLIGHT_SLOTS highlights always get a place. The sort is stable."""
+    """Decision 7: the best RELATE_HIGHLIGHT_SLOTS highlights always get a
+    place among the k entries."""
     reserved = highlights[:RELATE_HIGHLIGHT_SLOTS]
     others = sorted(knowledge + highlights[len(reserved):], key=lambda t: -t[0])
     chosen = sorted(reserved + others[: max(0, k - len(reserved))], key=lambda t: -t[0])
@@ -314,10 +311,7 @@ def rank_catalog(knowledge: list[tuple[float, dict]], highlights: list[tuple[flo
 
 
 class ContextAssembler:
-    """Combine identity, bounded recent turns, optional SelectedContext and a
-    bounded slice of declared Personal Context (MVP-002).
-
-    SaiIdentity and PersonalContext stay separate prompt blocks, never one
+    """SaiIdentity and PersonalContext stay separate prompt blocks, never one
     persona blob (SPEC.yaml kernel_workspace_boundary).
     """
 

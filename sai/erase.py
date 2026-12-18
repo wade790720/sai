@@ -47,7 +47,7 @@ def hold(data_dir: Path, port: int) -> IO[bytes] | None:
 
     None: another runtime on this port has the same data open."""
     path = _held_by_runtimes(data_dir) / f"{port}.lock"
-    deadline = time.monotonic() + 2  # runtimes() locks each file for a moment to test it
+    deadline = time.monotonic() + 2
     while (handle := try_lock(path)) is None and time.monotonic() < deadline:
         time.sleep(0.02)
     return handle
@@ -71,8 +71,7 @@ def runtimes(data_dir: Path, but: int | None = None) -> list[int]:
 def starting(data_dir: Path) -> Iterator[None]:
     """Every start passes through here, so none opens its stores while a holder deletes or replaces data/."""
     lock = _held_by_runtimes(data_dir) / "start.lock"
-    say_at, said = time.monotonic() + 1, False  # another start holds it for milliseconds; a restore for a whole unpack
-    # The lock drops when the holding process ends, so this wait cannot outlast it.
+    say_at, said = time.monotonic() + 1, False
     while (handle := try_lock(lock)) is None:
         if not said and time.monotonic() > say_at:
             print(
@@ -124,13 +123,11 @@ def run_pending(data_dir: Path) -> bool:
 
     def keep(path: Path) -> bool:
         parts = path.relative_to(data_dir).parts
-        # The checkout's placeholders are at most three parts deep; an import writes its own deeper down.
         return parts in KEPT or (path.name == ".gitkeep" and len(parts) <= 3)
 
     if data_dir.is_dir():
         for child in list(data_dir.iterdir()):
             _remove(child, keep)
-    # A restore moves the old data aside, and one that was stopped leaves its unpacked copy.
     for pattern in (f"{data_dir.name}.before-restore-*", f"{data_dir.name}.restoring-*"):
         for old in data_dir.parent.glob(pattern):
             _remove(old, lambda _: False)

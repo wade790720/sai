@@ -1,6 +1,6 @@
 # Sai verification map
 
-The maintained list of user-facing Sai journeys and how to prove each one. Read this index, then the feature file.
+This page lists the user-facing Sai journeys and how to prove each one. Read this index, then the feature file.
 
 ## Baseline preconditions
 

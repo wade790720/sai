@@ -7,7 +7,7 @@ tags: rendering, transitions, useTransition, loading, state
 
 ## Use useTransition Over Manual Loading States
 
-Use `useTransition` instead of manual `useState` for loading states. This provides built-in `isPending` state and automatically manages transitions.
+Use `useTransition` instead of manual `useState` for loading states. It returns an `isPending` flag that React keeps in step with the transition.
 
 **Incorrect (manual loading state):**
 
@@ -67,9 +67,9 @@ function SearchResults() {
 
 **Benefits:**
 
-- **Automatic pending state**: No need to manually manage `setIsLoading(true/false)`
-- **Error resilience**: Pending state correctly resets even if the transition throws
-- **Better responsiveness**: Keeps the UI responsive during updates
-- **Interrupt handling**: New transitions automatically cancel pending ones
+- React sets and clears `isPending`, so there are no `setIsLoading(true/false)` calls.
+- The pending state resets even if the transition throws.
+- The UI stays responsive during updates.
+- A new transition cancels a pending one.
 
 Reference: [useTransition](https://react.dev/reference/react/useTransition)

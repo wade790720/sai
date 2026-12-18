@@ -1,4 +1,3 @@
-// Shared by the verify helpers: where a run lives and how to read its run.json.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -12,7 +11,6 @@ export const OWNER_PORTS = new Set([8787, 5173])
 export const runDir = (id) => path.join(os.tmpdir(), `sai-verify-${id}`)
 export const evidenceDir = (id) => path.join(ARTIFACTS, id)
 
-// VERIFY_RUN_ID wins; otherwise the run the last launch in this checkout started.
 export function currentRunId() {
   if (process.env.VERIFY_RUN_ID) return process.env.VERIFY_RUN_ID
   const marker = path.join(ARTIFACTS, '.current')

@@ -71,9 +71,6 @@ class Lifecycle:
         return {"expired": expired, "blobs_deleted": deleted, "snapshots_deleted": snapshots, "temp_swept": swept}
 
     def protected_snapshots(self) -> set[tuple[str, str]]:
-        """(sha256, version tag) of every snapshot a protector still needs.
-        A failing protector returns {("*", "*")}, which keeps every snapshot
-        this pass."""
         from sai.attachments.extract import version_tag
 
         keys: set[tuple[str, str]] = set()
@@ -108,7 +105,6 @@ class Lifecycle:
         return n
 
     def collect_blobs(self, candidates: Iterable[str] | None = None) -> int:
-        """Delete blobs no live attachment points at."""
         n = 0
         with self.store._lock:
             live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}

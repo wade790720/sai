@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The runtime calls are MOCK (vi.fn); no model and no network.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

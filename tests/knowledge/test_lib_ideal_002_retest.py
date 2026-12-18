@@ -1,5 +1,3 @@
-"""Independent re-test of LIB-IDEAL-002 (round 2). Mock router only."""
-
 from __future__ import annotations
 
 import json
@@ -114,7 +112,6 @@ def test_b_copy_of_old_version_with_latest_is_one_input(tmp_path: Path):
 
 
 def test_b_hidden_same_shelf_copy_is_reachable(tmp_path: Path):
-    """A same-bytes copy under another file name, hidden on the shelf: can the Owner find it by its name?"""
     library, service = _setup(tmp_path)
     same = make_pdf(["One and the same document text."])
     first = _drop(service, {"x/a.pdf": same})["x/a.pdf"]

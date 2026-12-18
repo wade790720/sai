@@ -5,11 +5,6 @@ import type { CollectionImport } from '../collection/useCollectionImport'
 
 const KNOWN = ['archive_invalid', 'not_instagram_export', 'instagram_json_invalid', 'archive_too_large', 'file_too_large']
 
-/**
- * 連結社群: one Instagram export zip becomes Personal Context candidates. Nothing is activated and no model is called.
- * `imp` lives in FirstRun, so the import stays done when the person goes back to this step.
- * `imported`: candidates from the confirmed import, null until then.
- */
 export function FirstRunSocial({ onNext, imp, imported, busy }: { onNext: () => void; imp: CollectionImport; imported: number | null; busy: boolean }) {
   const { t } = useTranslation('saiSetup')
   const input = useRef<HTMLInputElement>(null)

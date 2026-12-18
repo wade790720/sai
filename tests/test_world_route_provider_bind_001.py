@@ -27,8 +27,6 @@ TIMEOUT = ProviderErrorCode.TIMEOUT.value
 
 
 class WorldSpy:
-    """Two network providers. Records every call. Without a provider it routes to beta,
-    which is what the normal extraction order would do here."""
 
     def __init__(self, *, alpha_fails: Optional[dict[str, str]] = None, barrier: Any = None) -> None:
         self.providers = {n: SimpleNamespace(model=m) for n, m in (("alpha", "a1"), ("beta", "b1"), ("mock", "m"))}

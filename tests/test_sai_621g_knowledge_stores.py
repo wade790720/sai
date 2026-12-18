@@ -1,6 +1,3 @@
-"""A candidate merge that fails part way, a merge whose keep left the store, copies stamped under
-different UTC offsets, and two growth runs at once."""
-
 from __future__ import annotations
 
 import hashlib
@@ -160,7 +157,6 @@ def _stored_concepts(root: Path) -> dict[str, dict]:
 
 
 def _marked_live(store: WorkspaceKnowledgeStore) -> list[str]:
-    """What discovery, the retriever and growth read as live: they look only at the concept's own marks."""
     return [
         concept.id
         for bundle in store.list_bundles(scope_id=SCOPE)
@@ -204,7 +200,6 @@ def test_a_merge_made_while_a_keep_is_gone_leaves_the_earlier_merge_in_the_file(
 
 
 def test_a_copy_of_the_dropped_id_in_another_bundle_keeps_its_own_marks(tmp_path: Path):
-    """Concept ids are name slugs, so another source can hold its own concept.drop that nobody merged."""
     store = _merged_pair(tmp_path)
     _stage(
         tmp_path,
@@ -269,7 +264,6 @@ def _collection(root: Path, name: str, at: str, sha: str, run_id: str) -> None:
 
 def test_the_first_copy_is_the_earliest_in_time_across_utc_offsets(tmp_path: Path):
     service = CollectionService(root=tmp_path)
-    # 01:00 UTC, stamped in Taipei; as text it sorts after the 02:00 UTC stamp below.
     _collection(tmp_path, "col_taipei", "2026-12-17T09:00:00+08:00", "abc", "run_first")
     _collection(tmp_path, "col_utc", "2026-12-17T02:00:00+00:00", "abc", "run_second")
     _collection(tmp_path, "col_unstamped", "", "def", "run_unstamped")
@@ -293,7 +287,6 @@ def test_the_latest_revision_at_a_path_is_the_latest_in_time_across_utc_offsets(
 
 
 def _same_stripe_run_ids() -> tuple[str, str]:
-    """Two run ids the 64-lock table this replaced put on one lock."""
     first = "ing_run_0"
     stripe = hashlib.sha256(first.encode()).digest()[0] % 64
     for n in range(1, 10_000):

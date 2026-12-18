@@ -129,8 +129,6 @@ FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES = frozenset({"kernel", "template"})
 
 
 class KnowledgeBase(BaseModel):
-    """Shared fields for all knowledge objects."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -293,7 +291,6 @@ class KnowledgeBundle(BaseModel):
 
 
 def parse_iso_date(value: Optional[str]) -> Optional[datetime]:
-    """Parse YYYY-MM-DD or full ISO datetime for temporal checks."""
     if value is None or not str(value).strip():
         return None
     text = str(value).strip()

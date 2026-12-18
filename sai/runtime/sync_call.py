@@ -25,7 +25,7 @@ def call_within(call: Callable[[float], ModelResponse]) -> ModelResponse:
     def work() -> None:
         try:
             done.put(ctx.run(call, deadline_s))
-        except BaseException as exc:  # handed to the waiting thread
+        except BaseException as exc:
             done.put(exc)
 
     # A daemon thread: an abandoned stuck call must not hold up interpreter exit.

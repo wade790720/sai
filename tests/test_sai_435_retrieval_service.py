@@ -1,8 +1,4 @@
-"""SAI-435. The runtime starts Sai's own retrieval server on this computer only when a retrieval grant
-needs it, installs its Python first when there is none, shares it with another runtime and starts it again
-when it is gone.
-
-The server started here is a MOCK script with the real server's command line and /health answer;
+"""The server started here is a MOCK script with the real server's command line and /health answer;
 it loads no model. The install steps are stub commands: no pip and no network. The embedder in the core tests is the MOCK of test_retrieval_hybrid_001.
 """
 

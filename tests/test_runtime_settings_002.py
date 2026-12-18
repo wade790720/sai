@@ -1,6 +1,5 @@
 """RUNTIME-SETTINGS-002: Provider Control Center & Router Health.
 
-No network, no paid calls: every provider talks to an httpx.MockTransport.
 The mandatory regression is the real case from 2026-09-18, one DashScope key,
 `qwen-plus` answering 403 AllocationQuota.FreeTierOnly, `qwen-plus-latest`
 answering 200.
@@ -181,7 +180,6 @@ def _router(
 
 
 def test_free_tier_only_is_quota_not_auth(monkeypatch):
-    """The real bug: 403 + AllocationQuota.FreeTierOnly used to be AUTH_FAILED."""
     router = _router(monkeypatch)
     result = router.providers["qwen"].generate("hi")
     assert result.error_code == E.QUOTA_EXHAUSTED.value
@@ -287,7 +285,6 @@ def test_cooldown_is_bounded(monkeypatch):
 
 
 def test_model_level_cooldown_does_not_disable_the_provider(monkeypatch):
-    """Mandatory regression: qwen-plus exhausted, qwen-plus-latest healthy."""
     qwen = Qwen()
     router = _router(monkeypatch, qwen=qwen, qwen_model="qwen-plus")
     first = router.generate("hi")
@@ -389,7 +386,6 @@ def test_check_route_reports_expiry_reason_and_tokens(monkeypatch):
 
 
 def test_settings_change_clears_cooldown(monkeypatch):
-    # A passing failure. A lasting refusal such as no credit waits for a call that answers.
     overloaded = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
     ant, ant_calls = _counting(lambda _: httpx.Response(529, json=overloaded))
     router = _router(monkeypatch, anthropic=ant, qwen_model="qwen-plus-latest")

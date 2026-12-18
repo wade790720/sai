@@ -39,7 +39,6 @@ async function mount(start: ProviderCard[] = base()) {
     return { ok: true, status: 200, json: async () => view(ids.map((id) => ({ ...byId[id], fallback: body.fallback[id] }))) }
   }))
   const onEdit = vi.fn()
-  // Like the real parent: the saved view comes back as the new prop.
   const draw = (v: ControlCenter) => root!.render(<ChainOrder view={v} onView={onView} onEdit={onEdit} />)
   const onView = vi.fn(draw)
   const host = document.createElement('div')

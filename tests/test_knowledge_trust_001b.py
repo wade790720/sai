@@ -1,5 +1,3 @@
-"""Candidate recall traceability without granting a proposal source authority."""
-
 from sai.runtime.candidate_recall import RecalledCandidate
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.schema import SaiRequest

@@ -21,7 +21,7 @@ const chatAuthors = await Promise.all(
 )
 ```
 
-If one `getChat(id)` out of 100 is extremely slow, the authors of the other 99 chats can't start loading even though their data is ready.
+If one `getChat(id)` out of 100 is slow, the authors of the other 99 chats can't start loading even though their data is ready.
 
 **Correct (each item chains its own nested fetch):**
 
@@ -31,4 +31,4 @@ const chatAuthors = await Promise.all(
 )
 ```
 
-Each item independently chains `getChat` → `getUser`, so a slow chat doesn't block author fetches for the others.
+Each item chains its own `getUser` after its `getChat`, so a slow chat doesn't block author fetches for the others.

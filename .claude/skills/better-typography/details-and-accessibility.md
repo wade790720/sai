@@ -48,7 +48,7 @@ a:hover {
 
 ### iOS input zoom
 
-**Size up on mobile.** The input renders at `16px` on small screens and drops to the design size from the `sm` breakpoint up. Nothing to compensate, but the mobile input no longer matches the desktop one.
+**Size up on mobile.** The input renders at `16px` on small screens and drops to the design size from the `sm` breakpoint up. Nothing needs compensating, but the mobile input no longer matches the desktop one.
 
 ```tsx
 <input className="text-base sm:text-sm" type="email" />

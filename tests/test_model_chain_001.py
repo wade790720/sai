@@ -107,7 +107,6 @@ def test_002_own_one_model_chain_is_not_overridden_by_general():
 
 
 def test_002_visual_design_without_own_chain_walks_general_then_errors_not_mock():
-    """Acceptance: VISUAL_DESIGN uses GENERAL; full-chain QUOTA is an error, not mock."""
     r = router(
         {"qwen": {"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "QUOTA_EXHAUSTED", "qwen-c": "QUOTA_EXHAUSTED"}},
         chain={"GENERAL": ["qwen-a", "qwen-b", "qwen-c"]},

@@ -17,7 +17,6 @@ for (const width of [1440, 761, 760, 375]) test(`檔案庫的提示卡不蓋住�
   if (composer && await page.locator('#composer').isVisible()) expect(card.y + card.height <= composer.y || card.x >= composer.x + composer.width).toBe(true)
   expect(card.x >= title.x + title.width || card.y >= title.y + title.height || card.y + card.height <= title.y).toBe(true)
   await page.locator('#bSelf').click()
-  // The card closes by itself after 8 seconds, so a longer wait would pass without the fix.
   await expect(hint).not.toHaveClass(/\bon\b/, { timeout: 2_000 })
 })
 

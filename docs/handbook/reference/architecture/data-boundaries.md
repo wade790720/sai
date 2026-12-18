@@ -8,8 +8,8 @@
 |------|------------|--------|----------|
 | SaiIdentity | Sai 是誰 | 設定檔 | 不是你的檔案 |
 | ConversationSession | 這幾輪聊了什麼 | 記憶體 | 不是長期記憶（ADR-033） |
-| Personal Context | 關於你的條目 | `context/items.jsonl` | 不是文件庫 |
-| Self 敘述 | Sai 對一節的說法 | `context/narratives.jsonl` | 不是條目；只讀舊資料（ADR-120） |
+| Personal Context | 關於你的條目 | `context/items.jsonl` | 不是檔案庫 |
+| Self 敘述 | Sai 對一節的說法 | `context/narratives.jsonl` | 不是條目，只讀舊資料（ADR-120） |
 | Workspace Knowledge | 你啟用的資料 | `knowledge/workspace/` | 不是執行紀錄 |
 | Candidate | Sai 提議的新知識 | `cognition/` | 不是已確認的知識 |
 | Excerpt 劃線 | 你標記的段落 | `highlights/excerpts.jsonl` | 不是證據（ADR-064） |
@@ -18,7 +18,7 @@
 | MemoryRecord | 留下的經驗 | `memory/records/` | 不是歷史的複本 |
 | Self Review／提案（舊資料） | 舊的檢視結論與調整提案 | `reviews/`、`proposals/` | SAI-459 已刪，只讀舊資料 |
 
-`data/` 下的檔案只追加。狀態改變寫成新的一行。
+`data/` 下的檔案只追加，狀態改變寫成新的一行。
 
 ```mermaid
 flowchart TB
@@ -40,11 +40,11 @@ flowchart TB
 ## Workspace 邊界（ADR-021、ADR-062）
 
 - 個人資料永遠不能變成 Kernel 邏輯。
-- Workspace 由伺服器決定。沒有標記的資料屬於 `workspace.local-default`。
+- Workspace 由伺服器決定，沒有標記的資料屬於 `workspace.local-default`。
 - 讀別的 Workspace 的 id，回應和找不到一樣。
 - Workspace 註冊、Knowledge Pack 安裝、多租戶都還沒實作。
 
 ## 金鑰
 
 - 金鑰只在本機 runtime，存在 `.env.local`。
-- 瀏覽器只呼叫本機 runtime。只有 runtime 呼叫供應商（ADR-023）。
+- 瀏覽器只呼叫本機 runtime，只有 runtime 呼叫供應商（ADR-023）。

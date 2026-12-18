@@ -37,8 +37,8 @@ def _utcnow() -> str:
 
 
 class CognitionWorker:
-    """Owns one background thread. Construction starts nothing, so a SaiCore
-    built for a test never runs it (WORLD-001E.1)."""
+    """Construction starts nothing, so a SaiCore built for a test never runs
+    the thread (WORLD-001E.1)."""
 
     def __init__(self, *, core: Any, poll_interval_s: float = 1.0) -> None:
         self._core = core
@@ -52,8 +52,7 @@ class CognitionWorker:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self) -> None:
-        """Idempotent: a call on a running worker starts no second thread.
-        Recovery runs on the caller's thread before the worker thread starts,
+        """Recovery runs on the caller's thread before the worker thread starts,
         so when start() returns, every stale RUNNING job from an earlier
         process is PENDING again."""
         if self._thread is not None and self._thread.is_alive():
@@ -68,9 +67,8 @@ class CognitionWorker:
         self._thread.start()
 
     def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
-        """Returns True when the loop thread has exited. After a timed-out join
-        the thread stays referenced (is_running stays True), so start() cannot
-        start a second loop beside it (TRACK-A A10)."""
+        """After a timed-out join the thread stays referenced (is_running stays
+        True), so start() cannot start a second loop beside it (TRACK-A A10)."""
         self._stop_event.set()
         if self._thread is None:
             return True
@@ -103,8 +101,8 @@ class CognitionWorker:
             log.exception("portrait tick failed")
 
     def _process_next(self) -> bool:
-        """FIFO. One process serves one workspace (FOUNDATION-CORR-001 §1),
-        so the single queue is already in workspace order."""
+        """One process serves one workspace (FOUNDATION-CORR-001 §1), so the
+        single queue is already in workspace order."""
         pending = self._core.cognition_jobs.list_pending(workspace_id=self._core.workspace_id)
         if not pending:
             return False
@@ -114,9 +112,7 @@ class CognitionWorker:
         return True
 
     def process_job(self, job: CognitionJob) -> CognitionJob:
-        """Process one job synchronously, without the poll loop.
-
-        JOB-RETRY-TIMEOUT-001: a timeout, 5xx or disconnect leaves the job
+        """JOB-RETRY-TIMEOUT-001: a timeout, 5xx or disconnect leaves the job
         PENDING with not_before set to the shared next-round cooldown. A call
         before that instant returns the job unchanged, with no provider call
         and no attempt used, so the job never moves to the next model while
@@ -241,8 +237,6 @@ class CognitionWorker:
 
 
 class Workers:
-    """The background threads of the live server, started and stopped as one."""
-
     def __init__(self, *workers: Any) -> None:
         self._workers = workers
 

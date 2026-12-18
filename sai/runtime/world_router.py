@@ -1,29 +1,12 @@
 """Personal World Router: WORLD-001A.
 
 Lives in sai.runtime, not sai.cognition: it imports runtime stores, and
-sai.cognition must never import sai.runtime (LIVING-003; see
-sai/vocabulary.py).
+sai.cognition must never import sai.runtime (LIVING-003).
 
-After a completed turn, Growth (sai.cognition.growth_engine) asks whether it
-holds reusable Knowledge. This module asks whether the same turn says
-something about the user (SELF) or signals interest in a topic area
-(DOMAIN_SIGNAL).
-
-    completed turn
-        │
-        ├─► Knowledge Growth (existing, unchanged)
-        │
-        └─► Personal World Router (this module)
-                ├─► Self items      → PersonalContextStore (existing store)
-                └─► Domain signals  → DomainSignalStore (WORLD-001A, new)
-
-Most turns are transient (greetings, debugging, one-off syntax questions,
-runtime status) and produce neither (WORLD-001A Section D). `looks_transient`
-skips the model call for them, so an ordinary turn does not pay for a second
-model call. A turn that is both knowledge-worthy and self-relevant costs two
-calls in v0.1 (WORLD-001A report, Section H).
-
-A routing failure never reaches the chat: the person already has their answer.
+Most turns are transient and carry no Self item or domain signal (WORLD-001A
+Section D), so `looks_transient` skips the model call for them. A turn that is
+both knowledge-worthy and self-relevant costs two model calls in v0.1
+(WORLD-001A report, Section H).
 """
 
 from __future__ import annotations
@@ -54,9 +37,8 @@ _log = logging.getLogger(__name__)
 
 
 def normalize(text: str) -> str:
-    """Same rule as sai.cognition.grounding.normalize (width/case folded, no
-    whitespace, punctuation or symbols). Copied, not imported: world routing
-    must never import the Knowledge pipeline (test_world_001a boundary)."""
+    """Copy of sai.cognition.grounding.normalize: world routing must never import
+    the Knowledge pipeline (test_world_001a)."""
     folded = unicodedata.normalize("NFKC", text or "").casefold()
     return "".join(ch for ch in folded if unicodedata.category(ch)[0] not in ("Z", "P", "S", "C"))
 
@@ -99,7 +81,6 @@ def world_enabled_from_config() -> bool:
 
 
 def require_verbatim_user_statement_from_config() -> bool:
-    """TRACK-A B1 flag `world.require_verbatim_user_statement`, default OFF."""
     try:
         section = (load_sai_config() or {}).get("world")
     except CONFIG_READ_ERRORS as exc:
@@ -145,9 +126,8 @@ _SELF_REF_RE = re.compile(r"我|(?<![A-Za-z])(?:i|my|me)(?![A-Za-z])", re.IGNORE
 
 
 def looks_transient(user_text: str) -> bool:
-    """Cheap, deterministic, never a model call. Biased to NOT skip: a false
-    negative here just costs one extra (bounded, cheap) model call; a false
-    positive would silently drop real Self/domain content, which is worse."""
+    """Biased to not skip: a false negative costs one bounded model call, a
+    false positive drops real Self or domain content."""
     text = (user_text or "").strip()
     if len(text) < 6:
         return True
@@ -195,10 +175,8 @@ def routing_system_prompt() -> str:
     return ROUTING_SYSTEM_PROMPT.replace("__BOUNDS__", bounds).replace("__FENCE_RULE__", FENCE_RULE)
 
 
-#: WORLD-001E: how many active Self titles and Domain labels the extractor
-#: sees, so it reuses them instead of writing near-duplicates across turns
-#: (as GrowthService.existing_context does). The ticket's non-goals forbid
-#: the embeddings any other cross-turn dedup would need.
+#: WORLD-001E: the extractor sees existing Self titles and Domain labels so it
+#: reuses them instead of writing near-duplicates. The ticket rules out embeddings.
 MAX_EXISTING_SELF_SHOWN = 20
 MAX_EXISTING_DOMAINS_SHOWN = 20
 
@@ -304,8 +282,6 @@ class WorldRouterOutcome:
 
 
 class PersonalWorldRouter:
-    """Writes Self items through PersonalContextStore and owns DomainSignalStore."""
-
     def __init__(
         self,
         *,
@@ -326,15 +302,12 @@ class PersonalWorldRouter:
             else bool(require_verbatim_user_statement)
         )
         self.domain_signals = domain_signals if domain_signals is not None else DomainSignalStore(persist=False)
-        # WORLD-001E: read only, to show the extractor existing Domain labels.
         self.domain_candidates = domain_candidates
         self.router = router
         self.model = model
         self.enabled = enabled
 
     def route(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
-        """Never raises. A failure here must not touch the chat response
-        the person already received."""
         if not self.enabled:
             return WorldRouterOutcome(ran=False, no_change_reason="world routing is switched off")
         if looks_transient(routed_input.user_text):

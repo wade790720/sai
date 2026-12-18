@@ -27,7 +27,7 @@
     "message": "Highlight the selected text"
   },
   "popup_hint": {
-    "message": "Or right-click a selection and choose “Highlight with Sai”. On YouTube, use the transcript beside the video."
+    "message": "Or right-click a selection and choose \"Highlight with Sai\". On YouTube, use the transcript beside the video."
   },
   "popup_disconnect": {
     "message": "Disconnect"
@@ -66,7 +66,7 @@
     "message": "Connecting…"
   },
   "popup_codeWrong": {
-    "message": "That code is wrong or expired. Click “Get a new code” in Sai, then type it again."
+    "message": "That code is wrong or expired. Click \"Get a new code\" in Sai, then type it again."
   },
   "popup_noConnection": {
     "message": "Sai did not return a connection."

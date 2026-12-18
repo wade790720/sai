@@ -1,5 +1,3 @@
-"""The SAI-384 retrieval harness: status rules, the walk, scoring. A fake embedder; no model calls."""
-
 from __future__ import annotations
 
 import hashlib

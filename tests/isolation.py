@@ -1,13 +1,8 @@
-"""Test isolation guard (TEST-ISOLATION-001 is open; used by RUNTIME-CHAT-003C).
+"""Test isolation guard (TEST-ISOLATION-001, RUNTIME-CHAT-003C).
 
-`isolated_core()` builds a SaiCore whose writable stores all live under the
-test's tmp_path, swaps the vision routes for a fake provider (a real key would
-otherwise send test images to a real company), and `assert_isolated()` fails
-fast if any persisting store, or the Knowledge root (promote_bundle writes
-there even when the store itself does not persist), resolves inside the
-person's REAL data (tests/sandbox.py real_roots: canonical paths, not string
-prefixes). The suite-wide sandbox (tests/conftest.py) is the backstop; this
-is the explicit check a fixture runs before it serves anything.
+`isolated_core()` swaps the vision routes for a fake provider: a real key would send test images
+to a real company. `assert_isolated()` also checks the Knowledge root of a store that does not
+persist, because promote_bundle writes there anyway.
 """
 
 from __future__ import annotations
@@ -61,8 +56,6 @@ def assert_isolated(core: Any, tmp_path: Path) -> None:
 
 
 class FakeVision(ModelProvider):
-    """A vision-capable adapter that records exactly what it was sent."""
-
     supports_images = True
 
     def __init__(self, name: str = "fakevis", reply: Optional[dict] = None, fail: Optional[str] = None,
@@ -101,7 +94,6 @@ class FakeVision(ModelProvider):
 
 
 def use_vision(core: Any, *providers: FakeVision, allow_fallback: bool = False) -> None:
-    """Point the core's vision routes at fake providers only."""
     cfg = copy.deepcopy(core.router.config)
     cfg.setdefault("providers", {})
     for other in cfg["providers"].values():
@@ -131,7 +123,6 @@ def isolated_core(tmp_path: Path, *, vision: Optional[FakeVision] = None, **kwar
 
 
 def drop_server_core() -> None:
-    """Stop the server's shared SaiCore and forget it, so the next request builds one under this test's SAI_ROOT."""
     from sai.runtime import server as srv
 
     with srv._CORE_LOCK:

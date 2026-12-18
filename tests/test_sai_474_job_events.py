@@ -1,5 +1,3 @@
-"""SAI-474: a background job that ends reaches the page on /v1/events?stream=jobs, with no content and no polling."""
-
 from __future__ import annotations
 
 import http.client
@@ -36,7 +34,6 @@ def _organise(core: Any) -> dict:
 
 
 class Stream:
-    """One EventSource-like connection: reads `job` events off the socket as they arrive."""
 
     def __init__(self, base: str) -> None:
         host, port = base.removeprefix("http://").split(":")
@@ -180,7 +177,6 @@ def test_an_ending_is_replayed_after_more_than_the_recent_feed_of_other_events(t
 
 
 def test_a_connect_reads_only_job_runs_also_after_a_restart(tmp_path: Path) -> None:
-    """R2-S2: the replay walks the job runs, not every run ever stored."""
     from sai.runtime.events import RuntimeEventType
     from sai.runtime.integrity import RunIntegrityStore
     from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore

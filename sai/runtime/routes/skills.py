@@ -23,7 +23,6 @@ def _skill(h: Handler, code: int, fn: Any) -> None:
 
 
 def _skill_get(h: Handler, core: Any, path: str) -> None:
-    """GET /v1/skills/{id}[/export|/trial]."""
     rest = path[len("/v1/skills/") :]
     skill_id, _, action = rest.partition("/")
     if action == "export":

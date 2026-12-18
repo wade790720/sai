@@ -1,24 +1,8 @@
 """REALUSE-CORR-003: lexical selection has to work in Chinese.
 
-Importing a Chinese note succeeded, activating it succeeded, and then
-asking Sai about it retrieved nothing at all: knowledge_basis was empty and the note never
-reached the prompt.
-
-The cause is that every lexical selector split text on word boundaries.
-Chinese is written without spaces, so a whole sentence becomes ONE token:
-
-    query    我的投資原則是什麼？  ->  {'我的投資原則是什麼'}
-    document 現金流優先…          ->  {'現金流優先', '我只投資能在18個月內…'}
-    overlap  none                ->  score 0
-
-The only Chinese query that could ever match was a verbatim run of four or
-more characters from the document, which requires already knowing what is in
-there, and that is exactly the problem Knowledge exists to solve.
-
-Three selectors carried their own copy of the same tokenizer, so Knowledge,
-Learned Experience and Personal Context were all equally blind.
-
-Temp dirs only; no provider calls.
+Every lexical selector split text on word boundaries. Chinese is written
+without spaces, so a whole sentence became one token and a Chinese question
+scored 0 against a Chinese note.
 """
 
 from __future__ import annotations
@@ -80,11 +64,6 @@ def _store(tmp_path: Path, *, title: str, text: str, source: str) -> WorkspaceKn
     "持有成本怎麼算",
 ])
 def test_a_chinese_question_retrieves_a_chinese_note(tmp_path: Path, question: str) -> None:
-    """Contract: a natural question in the language the note is written in
-    must reach the note.
-
-    Counterexample: every one of these scored exactly 0.
-    """
     store = _store(tmp_path, title=NOTE_TITLE, text=NOTE_TEXT, source="cashflow")
     items = KnowledgeRetriever(store).retrieve(request_text=question, workspace_id=SCOPE)
     assert items, f"nothing retrieved for {question!r}"
@@ -93,7 +72,6 @@ def test_a_chinese_question_retrieves_a_chinese_note(tmp_path: Path, question: s
 
 
 def test_b_english_retrieval_is_unchanged(tmp_path: Path) -> None:
-    """Regression: the fix must not disturb the language that already worked."""
     store = _store(tmp_path, title=EN_TITLE, text=EN_TEXT, source="en")
     retriever = KnowledgeRetriever(store)
     for question in ("what is my investment principle?", "cash flow", "holding cost"):
@@ -102,7 +80,6 @@ def test_b_english_retrieval_is_unchanged(tmp_path: Path) -> None:
 
 
 def test_c_an_unrelated_chinese_question_does_not_match_everything(tmp_path: Path) -> None:
-    """Bigrams must not turn the selector into a machine that matches anything."""
     store = _store(tmp_path, title=NOTE_TITLE, text=NOTE_TEXT, source="cashflow")
     items = KnowledgeRetriever(store).retrieve(
         request_text="幫我寫一封辭職信給主管", workspace_id=SCOPE)

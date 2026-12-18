@@ -72,7 +72,7 @@ def bound_terms(text: str) -> list[str]:
 
 
 class QueryRewriter:
-    """Asks the model router for expansion terms. Privacy-bounded by the router."""
+    """Asks the model router for expansion terms."""
 
     def __init__(self, router: Any, *, privacy_requirement: str = "balanced") -> None:
         self.router = router

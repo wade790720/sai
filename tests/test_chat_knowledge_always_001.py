@@ -1,6 +1,6 @@
 """A how-to question with no first-person word looks in the Library like any other
 question and cites what it finds (CHAT-KNOWLEDGE-ALWAYS-001, then RETRIEVAL-HYBRID-001:
-one assembly path). Retrieval here is lexical: no grant. The answer provider is a fake.
+one assembly path).
 """
 
 from __future__ import annotations

@@ -154,8 +154,8 @@ class GrowthEventStore:
         """The newest event for this run, the durable "already grown" marker
         `GrowthService` checks (LIVING-003-LIVE-003B).
 
-        `record_growth()` writes an event only for a non-empty delta, so no
-        event means the run never wrote anything. A store from before this
+        `KnowledgeGrowthEngine.grow()` records an event only for a non-empty
+        delta, so no event means the run never wrote anything. A store from before this
         method can hold several events for one run_id; the newest wins.
         """
         if not run_id:

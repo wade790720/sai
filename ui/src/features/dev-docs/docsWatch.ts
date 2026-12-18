@@ -1,15 +1,8 @@
 import type { Plugin } from 'vite'
 
-/**
- * DEV-DOCS-PORTAL-001: while vite serves, a change under docs/ re-runs
- * build_docs_bundle.py (debounced), and vite's own HMR then reloads
- * ui/src/generated/docs.bundle.json. No node imports here: vite.config.ts
- * passes the rebuild, so this file type-checks with the app too.
- */
+/** DEV-DOCS-PORTAL-001: this file has no node imports, so it type-checks with the app; vite.config.ts passes in the rebuild. */
 export interface DocsWatchOptions {
-  /** Absolute path of the docs/ folder (the bundle's inputs). */
   docsDir: string
-  /** Off unless the dev autostart policy allows it (`npm run dev`, or an isolated smoke). */
   enabled: boolean
   rebuild: () => Promise<void>
   debounceMs?: number

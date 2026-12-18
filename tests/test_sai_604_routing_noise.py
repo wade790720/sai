@@ -1,8 +1,3 @@
-"""A provider whose key was refused costs no calls and one record per turn; a fallback past the main route shows.
-
-Synthetic providers and a fake clock: no network, no keys.
-"""
-
 from __future__ import annotations
 
 from sai.models.model_sweep import FAILURE_FRESH_S, ModelSweep

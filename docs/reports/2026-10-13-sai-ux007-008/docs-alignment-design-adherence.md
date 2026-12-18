@@ -6,7 +6,7 @@ Independent documenter recheck, 2026-10-13. **The two-file cleanup follows the e
 
 ## Exact source boundary
 
-Compared `DocsShell.tsx` and `reading.css` against the saved bytes in `ui/node_modules/.cache/docs-alignment-baseline/`. The complete diffs contain only:
+The documenter compared `DocsShell.tsx` and `reading.css` against the saved bytes in `ui/node_modules/.cache/docs-alignment-baseline/`. The complete diffs contain only:
 
 - Removal of the conditional context row containing Back to reading guide and current route/source text, plus its now-unused ArrowLeft import and two row CSS rules. The three existing top tabs and source disclosure remain. Browser Back and primary Understand Sai tab provide the retained return paths.
 - Addition of `padding:0` to scoped `.docs-reading .docs-view`. This overrides inherited `docs.css` padding of `30px 28px 72px` on desktop and `22px 16px 56px` on mobile. Existing outer reading padding supplies the consistent page gutter; Architecture/How it works and Progress no longer gain a second inset relative to the landing page.
@@ -17,19 +17,19 @@ The outer Home frame, tokens, type, tabs, source menu, mobile dock and recorded-
 
 ## Evidence and limits
 
-Read `evidence/docs-alignment/result.json`: **44/44 checks PASS**, 11 in each 1191px/390px × zh-TW/en context. The actual Edge gate is explicitly API MOCK, viewport mobile emulation and reduced motion. It checks equal landing/Architecture/Progress left edges, removed nested padding/context row, retained tabs, graph/source modes, SPEC and recorded implementation modes, keyboard top-tab navigation, Browser Back and no page horizontal overflow. These are supplied scripted checks, not this documenter's independent browser rerun or user research.
+The documenter read `evidence/docs-alignment/result.json`: **44/44 checks PASS**, 11 in each 1191px/390px × zh-TW/en context. The Edge gate runs with API MOCK, mobile viewport emulation and reduced motion. It checks equal landing/Architecture/Progress left edges, removed nested padding/context row, retained tabs, graph/source modes, SPEC and recorded implementation modes, keyboard top-tab navigation, Browser Back and no page horizontal overflow. These are supplied scripted checks, not this documenter's independent browser rerun or user research.
 
-Visually inspected `1191-en-architecture.png` and `390-zh-TW-architecture.png`: top navigation, heading and graph share the page gutter; duplicate back/context row is absent; SPEC/CURRENT_STATE controls and recorded-state disclosure remain visible. This is an explicit two-image sample, not a claim to inspect all user images or all four final captures. Mobile graph content is still pannable/cropped within its inherited graph viewport; this narrow alignment fix does not certify or redesign that graph behavior. The inherited English technical footer/export prose likewise remains outside this cleanup.
+The documenter looked at `1191-en-architecture.png` and `390-zh-TW-architecture.png`: top navigation, heading and graph share the page gutter; duplicate back/context row is absent; SPEC/CURRENT_STATE controls and recorded-state disclosure remain visible. This is an explicit two-image sample, not a claim to inspect all user images or all four final captures. Mobile graph content is still pannable/cropped within its inherited graph viewport; this narrow alignment fix does not certify or redesign that graph behavior. The inherited English technical footer/export prose likewise remains outside this cleanup.
 
-At the final documentation recheck, read completed `evidence/docs-alignment-regression/qa-results.json`: **178/178 PASS**, zero failed checks. Read `docs-alignment-finish-review.md`: **SHIP at the requested alignment and redundant navigation-row scope**, after independent inspection of all four final PNGs, two user images and exact two-file diff. Its broader-replay qualification describes the review's earlier timing; the completed replay result is recorded here separately. Recomputed all ten source fingerprints: **10/10 unchanged** since this documenter's inspection.
+At the final documentation recheck, the documenter read the completed `evidence/docs-alignment-regression/qa-results.json`: **178/178 PASS**, zero failed checks. It read `docs-alignment-finish-review.md`: **SHIP at the requested alignment and redundant navigation-row scope**, after independent inspection of all four final PNGs, two user images and exact two-file diff. Its broader-replay qualification describes the review's earlier timing; the completed replay result is recorded here separately. It recomputed all ten source fingerprints: **10/10 unchanged** since this documenter's inspection.
 
-Neither the targeted gate, broader replay nor scoped ship verdict establishes a new whole-page score. The earlier 007 score is historical full-review evidence, not a new score for this change. Executor supplies TypeScript/build PASS (1.95s), scoped lint clean and one detector result `[]`; those commands were not rerun by this documenter. The reviewer explicitly preserves inherited dim graph nodes, partial mobile graph framing and technical copy as visible limitations outside the fix; no Architecture redesign or status-data removal is claimed.
+Neither the targeted gate, broader replay nor scoped ship verdict establishes a new whole-page score. The earlier 007 score is historical full-review evidence, not a new score for this change. The executor supplied TypeScript/build PASS (1.95s), scoped lint clean and one detector result `[]`; those commands were not rerun by this documenter. The reviewer keeps the inherited dim graph nodes, partial mobile graph framing and technical copy as visible limitations outside the fix; no Architecture redesign or status-data removal is claimed.
 
-No Owner Runtime, real provider/credential request or actual personal-data behavior is established. Physical handset, comprehensive assistive-technology/contrast coverage and normal-motion timing remain unverified by these captures. This documentation pass performs no UI/canonical/Git/Notion mutation.
+No Owner Runtime, real provider/credential request or personal-data behavior is established. Physical handset, comprehensive assistive-technology/contrast coverage and normal-motion timing remain unverified by these captures. This documentation pass performs no UI/canonical/Git/Notion mutation.
 
 ## Current source fingerprints
 
-SHA-256 values freeze inspected source and representative retained behavior/authority bytes. Later changes require applicable reinspection.
+SHA-256 values freeze inspected source and representative retained behavior/authority bytes. A later change to any of these files needs a fresh inspection.
 
 | Source | SHA-256 |
 |---|---|

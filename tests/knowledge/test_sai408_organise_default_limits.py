@@ -38,8 +38,6 @@ CUT_OFF = (1.0, 16000 / 4 / 40 * 1.5)
 
 
 class SimQwen:
-    """A Qwen-like provider. rates: model -> (seconds per source, answer tokens per source).
-    `garbage` answers that many batch calls with plain text first. `quota` lists models with no free quota."""
 
     def __init__(self, rates: dict[str, tuple[float, float]], *, garbage: int = 0,
                  quota: tuple[str, ...] = ()) -> None:
@@ -119,7 +117,6 @@ def _library(tmp_path, count: int, router: ModelRouter) -> tuple[LibraryJobs, Li
 
 
 def _press_organise(jobs: LibraryJobs, reorg: LibraryReorg) -> dict[str, Any]:
-    """What the button does: preview, a grant for exactly the calls the preview names, one job, run it."""
     view = reorg.preview()
     consent = {"purpose": view["purpose"], "provider": view["provider"], "chain": view["chain"],
                "scope": view["scope"]}
@@ -226,7 +223,6 @@ def test_later_batches_see_new_names_suggested_earlier_and_the_cap_holds(tmp_pat
     seen: list[str] = []
 
     class Inventive(SimQwen):
-        """Each batch invents fresh names unless the prompt lists suggested ones; it never reuses them."""
 
         def generate_request(self, req, **kw):
             if "CATALOGUE:" not in req.prompt:
@@ -271,8 +267,6 @@ def test_a_job_row_from_before_batches_still_loads(tmp_path, old):
 
 
 def test_the_benchmark_presses_the_button_and_covers_every_source(monkeypatch, tmp_path):
-    """The direct route is gone (404); the benchmark's press goes through grant and job and covers all sources,
-    not the first batch only."""
     import sys
     import threading
     from http.server import ThreadingHTTPServer
@@ -350,8 +344,6 @@ def test_retry_keeps_an_answered_batch_and_does_not_pay_for_it_again(tmp_path):
 
 
 def test_two_presses_at_the_same_moment_make_one_run(tmp_path):
-    """The check for a running job and the write of a new one happen under one lock: a press that arrives while
-    the other is still writing its job waits for it, then gets it."""
     import threading
     import time
 

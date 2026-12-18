@@ -87,7 +87,6 @@
 .sn-edges.flowing .sn-edge.e-item:not(.dim) { stroke-dasharray: 3 9; stroke-opacity: 0.75; animation: sn-flow 0.9s linear infinite; }
 @keyframes sn-flow { to { stroke-dashoffset: -24; } }
 
-/* RELATION-GRID-FIX: lit = touched in the last 60 days. */
 .sn-dots { fill: var(--c); fill-opacity: 0.16; pointer-events: none; transition: opacity 260ms ease; }
 .sn-dots .lit { fill-opacity: 0.85; }
 .sn-dots.dim { opacity: 0.15; }

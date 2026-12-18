@@ -70,7 +70,6 @@ def load_set(set_dir: Path = SET_DIR) -> dict[str, list[dict[str, Any]]]:
 
 
 def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str]) -> Optional[str]:
-    """What the research ledger would record for one claim and quote (EVIDENCE_BASELINE says what differs)."""
     from sai.cognition.grounding import SourceMaterial
     from sai.model_json import first_object
     from sai.runtime.research import BUDGET, LEDGER_SYSTEM, REPAIR_NOTE, _RELATIONS, _detail_in_quote, ledger_prompt
@@ -111,16 +110,13 @@ def _qwen_generate() -> Optional[Callable[[str, str], str]]:
 
 
 class LedgerTimeout(RuntimeError):
-    """The current path gave no answer in time: a real outcome of that item, recorded, not a crash."""
+    pass
 
 
 TIMED_OUT = "TIMEOUT"
 
 
 def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[str, str], str]:
-    """Walk the GENERAL chain like production does when a model's free quota runs out.
-
-    Any other failure raises."""
     from sai.models.provider_chain import CHAIN_SWITCH
 
     state = {"i": 0, "provider": make(chain[0])}
@@ -163,9 +159,6 @@ class _AllSwitchesOn:
 
 def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[[str, str], str]],
            set_dir: Path = SET_DIR, limit: Optional[int] = None, resume: bool = False) -> list[dict[str, Any]]:
-    """Each item once through the current path and once through the production shadow request.
-
-    resume=True keeps the rows already in replay.jsonl and runs only the missing items (a full run takes ~90 min)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "replay.jsonl"
     if path.exists() and not resume:
@@ -228,10 +221,6 @@ def _plain(value: Any) -> str:
 
 
 def write_labels(out_dir: Path, rows: list[dict[str, Any]], set_dir: Path = SET_DIR) -> Path:
-    """One row per divergence for the Owner, without the expected label so the review stays blind.
-
-    Hashed order: a partly filled file is still a fair sample. Marks carry over only while the
-    divergence is unchanged, and any file holding marks is copied aside before it is rewritten."""
     path = out_dir / "labels.csv"
     old = _read_label_rows(path)
     if any(r.get("who_right", "").strip() for r in old):
@@ -257,7 +246,6 @@ def write_labels(out_dir: Path, rows: list[dict[str, Any]], set_dir: Path = SET_
 
 
 def owner_labels(path: Path) -> dict[str, Any]:
-    """Jev's correct share among divergences the Owner marked. `both` counts for Jev; `neither` against."""
     out: dict[str, Any] = {}
     rows = _read_label_rows(path)
     for kind in TYPES:
@@ -306,7 +294,6 @@ def _placement_accuracy(decided: list[dict[str, Any]], with_base: list[dict[str,
 
 
 def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Against the set's expected labels. Item accuracy for placement means the exact set of Domains."""
     out: dict[str, Any] = {}
     for kind in TYPES:
         recs = [r for r in rows if r.get("reflex_type") == kind]

@@ -1,5 +1,5 @@
-"""SAI-579, SAI-580: a live restore sees every Sai on this data and keeps new ones from starting
-until data/ is replaced. Temp folders only; never the real data/ or 127.0.0.1:8787."""
+"""SAI-579, SAI-580: a live restore sees every Sai on this data and keeps new ones from
+starting until data/ is replaced."""
 
 from __future__ import annotations
 
@@ -45,7 +45,6 @@ class _StoresOpen(Exception):
 
 @pytest.fixture
 def start(monkeypatch):
-    """srv.serve up to the point where it opens the stores; `opened` is set when it gets there."""
     opened = threading.Event()
 
     def open_stores(_prefer_mock):

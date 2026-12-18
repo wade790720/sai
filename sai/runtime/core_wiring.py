@@ -234,7 +234,6 @@ def wire(
         cfg = read_now_config()
         read_now = ReadNowService(
             enabled=bool(cfg.get("enabled", True)) and not prefer_mock,
-            # RUNTIME-SETTINGS-003: Settings > config > default ON
             model_transcript=youtube_transcript_setting(getattr(core.router, "settings", None), cfg)[0],
             persist=persist_read_now,
         )
@@ -250,7 +249,6 @@ def wire(
         )
     core.reflex = reflex
     core.domain_formation.reflex = reflex
-    # RUNTIME-CHAT-003A: attachment intake (handles to stored bytes only).
     core.attachments = attachments if attachments is not None else AttachmentService(persist=persist_attachments)
     from sai.knowledge.ingestion.collection import CollectionService
 

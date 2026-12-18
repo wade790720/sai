@@ -4,15 +4,15 @@ disposition: fix
 
 # Cross-route frame regression: fresh finish review
 
-Scope: the user's reported rail/sidebar compression when navigating Home → Knowledge → Docs → Settings → Home, and the shared frame cascade affected by its repair. This is a fresh evidence review, not a new whole-page score, Owner acceptance, or FINAL PASS. No UI edits, recaptures, or second detector were performed by this reviewer.
+Scope: the user's reported rail/sidebar compression when navigating Home → Knowledge → Docs → Settings → Home, and the shared frame cascade affected by its repair. This is a fresh evidence review, not a new whole-page score, Owner acceptance, or FINAL PASS. This reviewer made no UI edits or recaptures and ran no second detector.
 
 ## Authority and inspected evidence
 
 Read AGENTS.md, canonical SPEC/state and recent LOG entries, the Docs and Settings surface briefs, the incumbent Home/006 review, Impeccable context/polish guidance and craft floor, the route-frame capture script, and the relevant source rules. Root PRODUCT.md/DESIGN.md remain absent; existing Home and pinned surface briefs supply visual authority for this scoped correction.
 
-Opened both actual user screenshots: `codex-clipboard-d9343006-8acf-4d64-add5-967034529bb1.png` shows the roomy original Home rail; `codex-clipboard-7640b7f7-c8e4-449a-9d38-1b944c812911.png` shows the compressed Settings rail and topbar. Their evidence contradicts the completeness of the earlier route-local shipping verdicts for this frame path.
+Opened both user screenshots: `codex-clipboard-d9343006-8acf-4d64-add5-967034529bb1.png` shows the roomy original Home rail; `codex-clipboard-7640b7f7-c8e4-449a-9d38-1b944c812911.png` shows the compressed Settings rail and topbar. They show that the earlier route-local shipping verdicts missed this frame path.
 
-Opened all 30 `evidence/route-frame-fixed/*.png` captures: five actual SPA navigation steps in each of six contexts (1790/1440/390 widths × zh-TW/en). Also opened before Home/Settings desktop and mobile Settings samples, and production samples `1790-zh-TW-4.png`, `390-en-4.png`, and `1440-en-5.png`. Read all three result JSONs. The production evidence uses the same real link-click path; the supplied script does not replace it with repeated direct navigation. MOCK API fixtures are explicitly marked.
+Opened all 30 `evidence/route-frame-fixed/*.png` captures: five SPA navigation steps in each of six contexts (1790/1440/390 widths × zh-TW/en). Also opened before Home/Settings desktop and mobile Settings samples, and production samples `1790-zh-TW-4.png`, `390-en-4.png`, and `1440-en-5.png`. Read all three result JSONs. The production evidence uses the same real link-click path; the supplied script does not replace it with repeated direct navigation. MOCK API fixtures are labelled.
 
 ## Findings
 

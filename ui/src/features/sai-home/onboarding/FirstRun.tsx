@@ -21,7 +21,6 @@ const STEPS = ['tour', 'social', 'context', 'key'] as const
 type Step = (typeof STEPS)[number]
 const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
 
-/** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model (ChatGPT sign-in or a key). Every step can be skipped. */
 export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()
@@ -38,9 +37,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
   const [contextBusy, setContextBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
-  // A provider switched off is never used by chat, so it does not skip the step.
   const hasKey = cards.some((c) => c.enabled && ((c.credential && c.configured) || c.login?.state === 'SIGNED_IN'))
-  // Offered even while off: it ships switched off, and choosing it here switches it on. SAI_CODEX_SUBSCRIPTION=0 drops the card.
   const subscription = cards.find((c) => c.login)
   const viaChatgpt = !!subscription && method === 'chatgpt'
   const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
@@ -51,7 +48,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
 
   useEffect(() => {
     let alive = true
-    runtimeProviders().then((view) => { if (alive) setCards(view.providers) }).catch(() => { /* ids still work as labels */ })
+    runtimeProviders().then((view) => { if (alive) setCards(view.providers) }).catch(() => {})
     return () => { alive = false }
   }, [])
 
@@ -73,7 +70,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   }
 
   const finish = useCallback(() => {
-    void runtimeFirstRunDone().catch(() => { /* unreachable runtime: the flow asks again next visit */ })
+    void runtimeFirstRunDone().catch(() => {})
     onDone((imported ?? 0) > 0)
   }, [imported, onDone])
 

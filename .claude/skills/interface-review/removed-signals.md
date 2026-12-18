@@ -40,4 +40,4 @@ git diff -U0 "$BASE" <head-ref> -- . <exclusions> \
 
 Leave `<head-ref>` off for a target that includes uncommitted work, so the diff runs against the working tree. Removed strings and swapped color tokens have no pattern; read those hunks.
 
-Read the surrounding hunk before deciding. A removed attribute is meaningless without the element it came from, and `-U0` deliberately hides that context.
+Read the surrounding hunk before deciding. A removed attribute is meaningless without the element it came from, and `-U0` hides that context.

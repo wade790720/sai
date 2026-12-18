@@ -190,8 +190,6 @@ def test_17_deadline_does_not_reach_the_model_phase(server, monkeypatch) -> None
 
 
 def test_reader_never_asks_for_more_than_the_limit() -> None:
-    """Unit-level: even with a lying Content-Length, read1 is never asked for
-    more than what remains of the (bounded) declared length."""
     asked: list[int] = []
 
     class R:

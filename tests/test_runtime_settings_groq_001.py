@@ -1,6 +1,3 @@
-"""RUNTIME-SETTINGS-GROQ-001: the "Llama 4" slot is the Groq provider, and
-the model picker lists what a provider serves now, not a stale config list."""
-
 from __future__ import annotations
 
 import json

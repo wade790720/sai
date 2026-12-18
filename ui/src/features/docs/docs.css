@@ -796,7 +796,6 @@
   flex: 0 0 auto;
 }
 
-/* xyflow draws connection handles by default; this graph is not editable. */
 .docs-arch .react-flow__handle {
   opacity: 0;
   pointer-events: none;

@@ -32,7 +32,6 @@ export function extractPlayerResponse(html) {
   return null;
 }
 
-// Prefer a human track in the person's language, then any human track, then auto (asr).
 export function pickCaptionTrack(tracks, lang = 'en') {
   if (!Array.isArray(tracks) || !tracks.length) return null;
   const base = String(lang).toLowerCase().split('-')[0];

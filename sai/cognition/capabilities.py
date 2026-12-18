@@ -40,7 +40,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 
 
 class CapabilityDenied(PermissionError):
-    """Raised when a capability is not part of the cognitive plane."""
+    """Raised when the plane refuses a call or a write."""
 
 
 class ProvenanceOrigin(str, Enum):
@@ -197,12 +197,9 @@ class CognitivePlane:
 
     @staticmethod
     def describe() -> list[str]:
-        """Every capability that exists."""
         return sorted(CAPABILITIES)
 
     def invoke(self, capability: str, payload: Optional[dict[str, Any]] = None) -> Any:
-        """Call a capability by name. The only place a capability name is
-        resolved."""
         name = str(capability or "").strip()
         payload = dict(payload or {})
 

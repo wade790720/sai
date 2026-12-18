@@ -1,14 +1,3 @@
-"""SAI-363: library uses follow Owner Settings order; GPT subscription can lead.
-
-整編 / 整理 / 萃取 all go through active_answer_route(task_type=\"library\").
-routing_rules.library omits codex_subscription, and _owner_sorted only reorders
-names already in that list, so an enabled subscription never leads those previews.
-
-Synthetic providers only. Tests set SAI_CODEX_SUBSCRIPTION=0, so the subscription
-is injected as a fake (same pattern as test_model_chain_settings_001). No network.
-No real keys. No :8787.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -140,10 +129,6 @@ def test_subscription_off_falls_to_owner_next(tmp_path: Path, monkeypatch) -> No
 
 
 def test_predicted_and_chat_active_route_lead_with_subscription(monkeypatch) -> None:
-    """「關於你」 / attachments disclosure use predicted_answer_route; without the
-    subscription in CAPABILITY_ROUTES they used to skip it and name qwen while
-    Settings next_route and generate_request already led with Codex.
-    """
     router = _router_with(
         monkeypatch, ("qwen", "openai", "anthropic", "groq", "kimi"), with_sub=True,
     )
@@ -157,10 +142,6 @@ def test_predicted_and_chat_active_route_lead_with_subscription(monkeypatch) -> 
 
 
 def test_subscription_empty_default_beats_proven_qwen(tmp_path: Path, monkeypatch) -> None:
-    """Live Codex config uses model \"\". route_available used to treat that as never
-    AVAILABLE, so a later Qwen with any past success became proven and stole the
-    refine preview while Settings showed the subscription first.
-    """
     library, *_ = _setup(tmp_path, FILES)
     router = _router_with(
         monkeypatch, ("qwen", "openai", "anthropic", "groq", "kimi"), with_sub=True,

@@ -13,8 +13,6 @@ from sai.runtime.query_rewrite import QueryRewriter
 
 
 class _FixedRewriter:
-    """Deterministic stand-in for QueryRewriter (no model)."""
-
     def __init__(self, mapping: dict[str, list[str]]) -> None:
         self.mapping = mapping
 
@@ -127,7 +125,6 @@ _BASELINE_EXPAND = {
 
 
 def test_baseline_cross_lang_library_search_recall_precision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Record recall/precision/fallback on the six baseline cross-language questions."""
     import yaml
 
     root = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "library_benchmark"

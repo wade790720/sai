@@ -4,10 +4,6 @@ The chat answer returns before Knowledge Growth, Personal World extraction
 and Domain formation/placement finish. Those phases run as a durable
 CognitionJob (sai.runtime.cognition_job.py) in CognitionWorker
 (sai.runtime.cognition_worker.py), not inline in chat().
-
-build_core() passes a tmp_path persist_dir for every store, because SaiCore's
-default stores point at the project's data/ directories whatever the
-persist_* flags say.
 """
 
 from __future__ import annotations
@@ -50,8 +46,6 @@ pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
 WORKSPACE = "workspace.local-default"
 
-#: looks_transient() (world_router.py) skips a turn under 6 chars as a
-#: greeting, so a shorter turn never reaches the router.
 TURN_TEXT = "我正在測試這個回應優先的認知管線"
 
 WORLD_PAYLOAD = {
@@ -136,8 +130,6 @@ def test_job_created_before_response_returns(tmp_path: Path) -> None:
 
 
 def test_sync_default_unchanged(tmp_path: Path) -> None:
-    """async_cognition defaults to False, so callers that omit it (tests,
-    CLI) still get growth, world and domain formation inline."""
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT))
     assert "growth" in response.metadata
@@ -274,9 +266,6 @@ def test_retry_does_not_duplicate_growth_self_domain_or_placement(tmp_path: Path
 
 
 def test_resume_after_partial_failure_only_reruns_incomplete_phases(tmp_path: Path) -> None:
-    """Growth succeeds, then a simulated crash before World/DomainFormation
-    ran. A resumed job must skip growth (no second model call) and only
-    run the remaining phases."""
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
@@ -396,7 +385,5 @@ def test_job_store_reload_from_disk(tmp_path: Path) -> None:
 
 
 def test_job_store_refuses_when_not_persistent() -> None:
-    """A persist=False CognitionJobStore reports is_persistent False, like
-    the stores PersonalWorldResetService checks (WORLD-001E.1)."""
     store = CognitionJobStore(persist=False)
     assert store.is_persistent is False

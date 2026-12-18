@@ -35,4 +35,4 @@ function MessageList({ messages }: { messages: Message[] }) {
 }
 ```
 
-For 1000 messages, browser skips layout/paint for ~990 off-screen items (10× faster initial render).
+With 1000 messages, the browser skips layout and paint for about 990 off-screen items, and the first render is 10× faster.

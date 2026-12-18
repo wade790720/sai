@@ -2,7 +2,7 @@
 
 日期：2026-12-11。分支 `sai-596-governance-audit`，疊在 SAI-595 之上。這份報告只盤點與提案，沒有刪、搬或改任何治理檔。
 
-判斷原則來自工單。一條規則要有測試、lint 或腳本守著，否則刪掉或改成檢查。可以從 git、程式或測試推導的內容，不再另存一份。
+判斷原則來自工單：一條規則要有測試、lint 或腳本守著，否則刪掉或改成檢查。可以從 git、程式或測試推導的內容，不再另存一份。
 
 ## 量測方式
 
@@ -180,7 +180,7 @@
 
 - CLAUDE.md 的「Enforced rules」表是唯一一張「規則、出過的事、誰守著」的清單，AGENTS.md 引用它，不再各寫一次。
 - 已經有檢查守著的規則，記憶裡的重複說明刪掉，包括 `no-broad-process-kill`、`push-only-after-green`、`worktree-junction-removal`、`push-branch-ref-not-head`。
-- 改成檢查。`agent_guard.py` 加擋 `git stash` 與 `git merge main`，加擋對 8787 埠程序的 stop。保護路徑可在 CI 比對改動路徑與 commit 訊息裡的工單，要 Owner 決定值不值得。
+- 改成檢查。`agent_guard.py` 加擋 `git stash` 與 `git merge main`，加擋對 8787 埠行程的 stop。保護路徑可在 CI 比對改動路徑與 commit 訊息裡的工單，要 Owner 決定值不值得。
 - AGENTS.md 規則 2、5、6 改成現在的流程。AGENTS.md 不是核心文件，但改它是架構者的事。
 - 省下的量。上面四個記憶檔 5,657 B、72 行，加上 `MEMORY.md` 裡它們的 4 行索引 704 B。AGENTS.md 重寫 Enforced rules 表的兩行（規則 7 的寫作規則、UI 只用共用元件）261 B，改成一行指向表格。合計約 6.6 KB、78 行（`fix1-rules-saving.txt`）。量不大，價值在同一條規則只剩一處要改。
 - 影響：`scripts/agent_guard.py` 與 `tests/test_agent_guard.py`（加擋三種指令）、AGENTS.md、CLAUDE.md 的 Enforced rules 表（加三列）、`docs/handbook/reference/developer/agent-reference.md`、上面四個記憶檔與 `MEMORY.md`。

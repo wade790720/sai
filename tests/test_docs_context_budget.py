@@ -32,7 +32,6 @@ def _write(path: Path, text: str) -> Path:
 
 @pytest.fixture
 def split_tree(tmp_path: Path) -> Path:
-    """A tiny split docs/source: two SPEC sections (one key twice), STATE with $file and $dir, two ADRs."""
     src = tmp_path / "docs" / "source"
     _write(src / "spec" / "system.yaml", 'system:\n  version: "1.2"\n# trailing comment\n')
     _write(src / "spec" / "growth.yaml", "growth:\n  a: 1\n")
@@ -155,7 +154,6 @@ def test_bundle_still_carries_whole_documents():
 
 @pytest.fixture
 def retired_tree(split_tree):
-    """split_tree with one growth section, then one SPEC section, three STATE entries and one ADR retired."""
     spec = split_tree / "SPEC.yaml"
     (split_tree / "spec" / "growth-2.yaml").unlink()
     spec.write_text(spec.read_text().replace("- spec/growth-2.yaml\n", ""))

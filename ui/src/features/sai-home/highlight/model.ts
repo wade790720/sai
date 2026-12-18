@@ -1,22 +1,16 @@
 import { compareLabels } from '../../../i18n/collate'
 import { RuntimeHttpError, type Excerpt } from '../../../lib/runtimeApi'
 
-/** A concept the person can file a highlight under. `confirmed` false = still Sai's guess. */
 export interface ConceptOption { id: string; label: string; confirmed: boolean; domainId?: string }
 export interface DomainOption { id: string; label: string }
 
 export type PickKind = 'unfiled' | 'sai' | 'match' | 'new'
-/** `new` = the "+ New concept" row of one domain group (`domainId` unset: no domain). */
 export interface PickRow { key: string; id: string | null; label: string; kind: PickKind; confirmed: boolean; group?: string; domainId?: string }
 
 export const MATCH_MAX = 8
 
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim()
 
-/**
- * The concept a saved highlight is filed under, as the runtime last named it.
- * Only for a concept not in the list: its lifecycle is unknown, so it is not called a guess.
- */
 export const filedAs = (ex: Excerpt): ConceptOption | null =>
   ex.filing.concept_ref ? { id: ex.filing.concept_ref, label: ex.filing.label || ex.filing.concept_ref, confirmed: true } : null
 
@@ -27,14 +21,7 @@ function rank(label: string, q: string): number {
   return l.includes(q) ? 2 : -1
 }
 
-/**
- * The rows of the File-under picker (KNOWLEDGE-FILE-PICKER): always "Unfiled"
- * first, Sai's suggestion when there is no query, then every domain as a
- * heading with its concepts under it and a "+ New concept" row, concepts with
- * no domain last. A query keeps up to MATCH_MAX matches (best match, then
- * confirmed, then shorter) in the domains they belong to; when nothing
- * matches, every domain is listed so the new concept can still be placed.
- */
+/** KNOWLEDGE-FILE-PICKER: when nothing matches, every domain is listed so the new concept can still be placed. */
 export function pickerRows({ concepts, domains, suggestion, query }: {
   concepts: ConceptOption[]
   domains: DomainOption[]
@@ -64,11 +51,6 @@ export function pickerRows({ concepts, domains, suggestion, query }: {
   return rows
 }
 
-/**
- * Which saiHighlight string explains a failed highlight save. A 404 with the
- * generic code means this runtime has no highlight route (an older Sai);
- * no HTTP answer at all means Sai is not reachable.
- */
 export function saveErrorKey(err: unknown): string {
   if (!(err instanceof RuntimeHttpError)) return 'error.unreachable'
   const { status, code } = err
@@ -95,11 +77,6 @@ export function saveErrorKey(err: unknown): string {
   }
 }
 
-/**
- * Calls `reload` each time the person comes back to this tab. Highlights saved from the browser
- * extension land while Sai sits in the background; without this the map keeps the list it loaded first.
- * Returns the cleanup.
- */
 export function onPageReturn(reload: () => void, doc: Document = document): () => void {
   const handler = () => { if (doc.visibilityState === 'visible') reload() }
   doc.addEventListener('visibilitychange', handler)

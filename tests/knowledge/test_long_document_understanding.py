@@ -1,4 +1,4 @@
-"""LIB-IDEAL-003: long-document segment-then-consolidate extraction. Mock router only."""
+"""LIB-IDEAL-003: long-document segment-then-consolidate extraction."""
 
 from __future__ import annotations
 
@@ -30,8 +30,6 @@ LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.M)
 
 
 class Router:
-    """Answers map calls with one claim per non-log segment, quoting it; consolidate per `merge`."""
-
     def __init__(self, consolidate=None, fail_part: int | None = None, quote=None, pairs=None) -> None:
         self.calls: list[str] = []
         self.consolidate = consolidate
@@ -139,7 +137,6 @@ def test_rerun_reuses_answers_and_resumes_a_failed_part(tmp_path: Path):
 
 
 def _pair_with(prompt: str, a_needle: str, b_needle: str) -> str:
-    """The id of the pair whose two lines hold these words, in either order."""
     blocks = prompt.split("\np")
     for block in blocks:
         pid = ("p" + block.split("\n")[0]) if not block.startswith("PAIRS") else None

@@ -1,8 +1,6 @@
 """AUDIT-001: turn isolation on the live core.
 
-Three regressions from the 2026-10-30 audit (findings 1, 2, 11). Each test
-fails on the pre-fix code for the reason the ticket names. No real model
-calls, no real data/, no ports 8787 or 5173.
+Three regressions from the 2026-10-30 audit (findings 1, 2, 11).
 """
 
 from __future__ import annotations
@@ -18,11 +16,7 @@ from tests.test_audit_corr_001 import _build_core, _dirs
 
 
 def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) -> None:
-    """Finding 1: a fetch in flight must not assemble another thread's history.
-
-    The existing F01 test switches the thread after generate_request, which is
-    after the prompt already exists. This one switches inside read_now.read.
-    """
+    """Finding 1: a fetch in flight must not assemble another thread's history."""
     core, _shared = _build_core(_dirs(tmp_path))
     core.read_now.enabled = True
     _response_a, thread_a = core.chat(SaiRequest(input="ALPHA-SECRET prior turn"))

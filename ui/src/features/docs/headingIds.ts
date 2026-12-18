@@ -19,7 +19,6 @@ export function documentOutline(body: string) {
   }
   return headings
 }
-/** Attach stable HTML anchors; Markdown text and canonical body are untouched. */
 export function headingIds() {
   return (tree: Root) => {
     const used = new Map<string, number>()

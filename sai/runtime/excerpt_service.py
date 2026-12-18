@@ -1,6 +1,4 @@
-"""Highlights: their view, filing, create, update and suggest.
-
-SaiCore forwards to this service (SAI-274). It reads core state through `self.core` at call
+"""SaiCore forwards to this service (SAI-274). It reads core state through `self.core` at call
 time, so a test that swaps a core attribute or `core.handle` still takes effect.
 """
 

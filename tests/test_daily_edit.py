@@ -1,5 +1,3 @@
-"""Owner-approved Daily Sync editing: the person edits item text or adds an
-item, and every item still points at one of their projects or highlights."""
 
 from __future__ import annotations
 

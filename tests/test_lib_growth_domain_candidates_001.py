@@ -1,7 +1,7 @@
-"""LIB-GROWTH-DOMAIN-CANDIDATES-001: growth builds domain candidates (signals), never formal regions.
+"""LIB-GROWTH-DOMAIN-CANDIDATES-001: growth builds domain candidates, never formal regions.
 
-Mock only: in-memory stores. No provider is called. A source gets a region when the Owner accepts a
-placement suggestion (tests/knowledge/test_library_reorg.py).
+A source gets a region when the Owner accepts a placement suggestion
+(tests/knowledge/test_library_reorg.py).
 """
 
 from __future__ import annotations

@@ -1,6 +1,5 @@
 import type { HandbookBundle } from './types'
 export type HandbookLink = { kind: 'route'; to: string } | { kind: 'unchanged' } | { kind: 'unavailable' }
-/** Resolve narrative file links through metadata; never infer IDs from filenames. */
 export function resolveHandbookLink(href: string | undefined, activePath: string | undefined, pages: HandbookBundle['pages']): HandbookLink {
   if (!href || !activePath || /^(?:[a-z][a-z\d+.-]*:|\/\/|\/)/i.test(href)) return { kind: 'unchanged' }
   const hashAt = href.indexOf('#'), beforeHash = hashAt < 0 ? href : href.slice(0, hashAt), hash = hashAt < 0 ? '' : href.slice(hashAt)

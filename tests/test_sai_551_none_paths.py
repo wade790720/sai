@@ -1,5 +1,3 @@
-"""A value mypy reported as possibly None that is None at run time."""
-
 from __future__ import annotations
 
 from sai.runtime.publisher import publisher_domain

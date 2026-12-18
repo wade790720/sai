@@ -13,7 +13,6 @@ from tests.knowledge.test_long_document_understanding import LINE, Router, _long
 
 
 def _mapper(fn):
-    """A router whose map answers come from fn(prompt, lines); consolidate and pairs as Router."""
     class R(Router):
         def generate_request(self, request, **kw):
             if request.prompt.startswith(("ITEMS", "PAIRS")):

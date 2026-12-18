@@ -31,8 +31,6 @@ REFINED = json.dumps({"key_points": [], "sections": []})
 
 
 class Model(Fake):
-    """Answers growth and refine requests. `errors` are the codes of the next calls; None is an answer."""
-
     def __init__(self, name: str, model: str) -> None:
         super().__init__(name, model)
         self.errors: list[Optional[str]] = []
@@ -229,7 +227,6 @@ def test_budgets_are_checked_and_the_grant_lasts_30_days_at_most(server) -> None
 
 
 def windows(core: Any, monkeypatch, count: int) -> None:
-    """Every source now has `count` windows; window n holds the text MARKn."""
     segments = [{"id": f"s{n}", "text": f"MARK{n} 第 {n} 段的內容，這裡有足夠的文字可以分成一個視窗。" * 2} for n in range(count)]
     monkeypatch.setattr(refine, "_window_chars", lambda *_a: 60)
     monkeypatch.setattr(core.library, "segments", lambda _sid: segments)
@@ -571,7 +568,6 @@ def test_a_rate_limit_in_the_middle_of_a_document_is_not_a_failure(server, monke
 
 
 def _cut_off(core: Any, base: str, router: ModelRouter) -> str:
-    """The process dies while the model works on the first request."""
     turn_on(base)
     [sid] = import_files(base, {"a.html": "甲"})
 

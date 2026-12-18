@@ -1,5 +1,3 @@
-"""Codex subscription in Settings: login state, sign in/out, the switch.
-A fake `codex` program stands in for the CLI: no model is called, no login is read."""
 from __future__ import annotations
 
 import json
@@ -51,7 +49,6 @@ FAKE = textwrap.dedent(
 
 @pytest.fixture()
 def fake_cli(tmp_path, monkeypatch):
-    """A runnable fake `codex`; its state lives in a folder the test can touch."""
     state = tmp_path / "state"
     state.mkdir()
     script = tmp_path / "fake_codex.py"
@@ -115,7 +112,6 @@ def test_start_login_without_cli_says_not_found(monkeypatch):
 
 
 def test_codex_installed_after_a_not_found_check_shows_within_seconds(fake_cli, monkeypatch):
-    """First run's 重新檢查 must see a Codex installed seconds after the last check, not 60 s later."""
     installed = os.environ["SAI_CODEX_BIN"]
     clock = [1000.0]
     monkeypatch.setattr(codex_cli.time, "monotonic", lambda: clock[0])

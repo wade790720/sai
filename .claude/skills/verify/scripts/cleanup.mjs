@@ -1,4 +1,3 @@
-// Stop one verify run and delete its scratch folder. Evidence under artifacts/<run id>/ is kept.
 // Usage: node .claude/skills/verify/scripts/cleanup.mjs   (env: VERIFY_RUN_ID; defaults to the last launch)
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -10,16 +9,14 @@ const dir = runDir(id)
 const file = path.join(dir, 'run.json')
 const run = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
 
-// Only the tree this run started: serve.mjs -> fake model + vite -> runtime. Never by name.
 if (run?.pid && pidAlive(run.pid)) {
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(run.pid), '/T', '/F'], { stdio: 'ignore' })
   else {
-    try { process.kill(-run.pid, 'SIGTERM') } catch { /* group already gone */ }
+    try { process.kill(-run.pid, 'SIGTERM') } catch { }
   }
   console.log(`stopped process tree ${run.pid}`)
 }
 if (run?.runtime_pid && pidAlive(run.runtime_pid)) {
-  // The runtime pid doctor recorded; normally already gone with the tree.
   process.kill(run.runtime_pid)
   console.log(`stopped runtime ${run.runtime_pid}`)
 }

@@ -1,5 +1,3 @@
-"""Sai Identity: who Sai is and how it behaves."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field

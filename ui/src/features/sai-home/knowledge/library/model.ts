@@ -1,18 +1,11 @@
-/**
- * The Library and the star map share one classification: regions and placements (ADR-126).
- * A source's primary region is derived by the runtime; an unplaced source is in 未歸屬,
- * a display group that is never stored.
- */
+/** ADR-126: the Library and the star map share one classification. 未歸屬 is a display group, never stored. */
 
-/** A region (`DomainCandidate`, id `dom_…`) as the Library names it. */
 export interface RegionRef {
   id: string
   name: string
 }
 
-/** One Library block: the sources whose primary region it is, in arrival order. */
 export interface LibraryGroup {
-  /** Document roots, so a source with several versions counts once. */
   count: number
   sourceIds: string[]
   refined: { done: number; total: number }
@@ -22,32 +15,27 @@ export interface RegionGroup extends LibraryGroup {
   region: RegionRef
 }
 
-/** GET /v1/library: region groups, most sources first, then the 未歸屬 group. */
 export interface LibraryTree {
   regions: RegionGroup[]
   unplaced: LibraryGroup
 }
 
-/** Where a source sits: its primary region (null = 未歸屬) and the other regions it also appears in. */
 export interface SourcePlace {
   primary_region: RegionRef | null
   also_in: RegionRef[]
-  /** 來源資料夾: the folder it was imported from, a fact about the original. '' when there is none. */
   source_folder: string
 }
 
 export interface LibrarySource extends SourcePlace {
   id: string
-  /** The display name: the Owner-approved one, else the source's own title. */
   title: string
   original_title?: string
   source_kind: string | null
   imported_at: string | null
   active: boolean
   citation_count: number
-  /** The keys a Knowledge object cites this source by: its id, and for an upload its folder key. */
   refs?: string[]
-  /** SAI-353: current refined document for this source, when one exists. `as_is`: the 提煉稿 is the source as it is (「不需提煉」). */
+  /** SAI-353: `as_is` means the 提煉稿 is the source as it is (「不需提煉」). */
   refined?: { id: string; stale: boolean; status?: string; as_is?: boolean } | null
 }
 
@@ -57,7 +45,6 @@ function regionRef(value: unknown): RegionRef | null {
   return isRecord(value) && typeof value.id === 'string' && value.id ? { id: value.id, name: String(value.name ?? value.id) } : null
 }
 
-/** The response of GET /v1/library as the screens use it. Throws on a shape the screens cannot trust. */
 export function parseLibraryTree(body: unknown): LibraryTree {
   if (!isRecord(body) || !Array.isArray(body.groups)) throw new Error('library tree: no groups')
   const regions: RegionGroup[] = []
@@ -77,7 +64,6 @@ export function parseLibraryTree(body: unknown): LibraryTree {
   return { regions, unplaced }
 }
 
-/** A source row or page from the runtime, with its place filled in so the screens never meet a missing field. */
 export function withPlace<T extends object>(row: T): T & SourcePlace {
   const r = row as T & Partial<Record<keyof SourcePlace, unknown>>
   return {
@@ -93,7 +79,6 @@ export interface LibraryGrown {
   title: string
   kind: string
   status: string
-  /** A relation candidate: two names and a type, shown as a sentence. */
   relation?: { from: string; to: string; type: string }
 }
 
@@ -114,15 +99,12 @@ export interface LibraryRevision {
   revision: number
   content_hash: string | null
   imported_at: string | null
-  /** The version this page shows. */
   current: boolean
   restored_from?: string
 }
 
-/** One answer that cites a source. A deleted thread still counts, with no title. */
 export interface LibraryCitedBy { thread_id: string; message_id: string; title: string; created_at: string; deleted: boolean }
 
-/** What the auto growth queue did with one step of a source. State null: never queued. */
 export interface AutoGrowthStep {
   state: 'pending' | 'done' | 'skipped' | 'uncertain' | 'failed' | null
   reason: string | null
@@ -134,28 +116,20 @@ export interface LibraryPage extends SourcePlace {
   auto_growth?: { growth: AutoGrowthStep; refine: AutoGrowthStep }
   title: string
   original_title?: string
-  /** Another source with the same bytes: the two count as one source. */
   same_bytes_as?: string | null
   /** LIB-IDEAL-002: every version of this source, oldest first; empty when there is one. */
   revisions?: LibraryRevision[]
-  /** This version has the bytes of that older version again (a restore). */
   restored_from?: string | null
-  /** Other files with the same bytes; this source is their first copy. */
   same_content?: { id: string; title: string; path: string }[]
   source_kind: string | null
-  /** Characters of text that stay in the page's scripts; 0 when that is a small part. */
   unread_chars?: number
-  /** An image source: the text a vision model transcribed, the route that read it, and its description (never cited). */
   ocr?: { provider: string | null; model: string | null; egress_host: string | null; description: string; uncertain: string; text: string
-    /** A scanned PDF, one entry per page in order; a page with no text has an empty one. */
     pages?: readonly { page: number; text: string }[] } | null
   summary: string
-  /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). `markdown`: the stored upload is .md or .markdown, so the page can render it. */
   original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; inline?: boolean; markdown?: boolean }
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
   citation_count: number
-  /** The newest answers citation_count counts (at most 20): where they are, never their text. */
   cited_by?: LibraryCitedBy[]
   figures: LibraryFigure[]
   active: boolean
@@ -180,7 +154,6 @@ export interface EvidenceCheck {
   page?: number | null
 }
 
-/** "第 2 頁 · 段 3"-style locator text; empty when the check has no locator. */
 export function quoteLocator(check: Pick<EvidenceCheck, 'segment_id' | 'page'>, t: (key: string, options?: Record<string, unknown>) => string): string {
   const parts: string[] = []
   if (check.page) parts.push(t('library.locator.page', { page: check.page }))
@@ -203,7 +176,6 @@ export interface EssenceConflict {
   sides: (EvidenceCheck & { position: string })[]
 }
 
-/** The check's English reason as a translation key under library.evidence.reason. */
 export function reasonKey(reason: string | null): string {
   const text = (reason ?? '').toLowerCase()
   if (!text) return 'other'
@@ -215,7 +187,6 @@ export function reasonKey(reason: string | null): string {
   return 'other'
 }
 
-/** One batch of an organise run: a few sources, one model call plus bounded retries, and its result. */
 export interface ReorgBatch {
   source_ids: string[]
   status: 'pending' | 'sent' | 'answered' | 'done' | 'failed' | 'ambiguous'
@@ -224,9 +195,7 @@ export interface ReorgBatch {
   model?: string | null
   seconds?: number
   error_code?: string
-  /** Sources the answer left out or whose suggestion failed validation. */
   missing?: string[]
-  /** Sources that changed or were placed by the Owner after the consent, so they were not sent. */
   skipped?: string[]
 }
 
@@ -242,12 +211,10 @@ export interface LibraryJob {
   result: { proposals: number; counts?: Record<string, number>; batches_done?: number; batches_failed?: number } | null
 }
 
-/** A job that is still moving: the screen polls it. */
 export function jobActive(job: Pick<LibraryJob, 'state'> | null): boolean {
   return job !== null && (job.state === 'PENDING' || job.state === 'RUNNING')
 }
 
-/** Batches finished (done or failed) out of all batches of an organise run. */
 export function batchProgress(job: Pick<LibraryJob, 'batches'>): { done: number; total: number } {
   const batches = job.batches ?? []
   return { done: batches.filter((b) => b.status === 'done' || b.status === 'failed').length, total: batches.length }
@@ -258,15 +225,12 @@ const JOB_REASONS = ['grant_revoked', 'grant_expired', 'calls_used_up', 'provide
   'write_failed', 'cancelled', 'model_chain_used_up', 'timed_out', 'no_free_quota', 'batches_failed', 'outdated_job',
   'request_sent_no_answer', 'request_outcome_unknown']
 
-/** A job's or a batch's reason as a translation key under library.job.reason. */
 export function jobReasonKey(reason: string | null | undefined): string {
   const text = reason ?? ''
   if (text.startsWith('request_sent_no_answer') || text.startsWith('request_outcome_unknown') || text === 'ambiguous') return 'ambiguous'
   return JOB_REASONS.find((key) => text === key || text.startsWith(`${key}:`)) ?? 'other'
 }
 
-/** Every source of a run that has no suggestion yet, with why: its batch failed or did not run,
- * the answer left it out, or it changed after the consent. Pressing organise again covers them. */
 export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string; code?: string }[] {
   const out: { id: string; reason: string; code?: string }[] = []
   for (const b of job.batches ?? []) {
@@ -285,21 +249,17 @@ export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reas
 const PROVIDER_ERRORS = ['BILLING_REQUIRED', 'AUTH_FAILED', 'QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_MODEL',
   'TIMEOUT', 'NETWORK', 'PROVIDER_ERROR', 'MALFORMED', 'NOT_CONFIGURED']
 
-/** The provider's error code as a translation key under library.job.errorCode. */
 export function providerErrorKey(code: string | null | undefined): string {
   return code && PROVIDER_ERRORS.includes(code) ? code : 'UNKNOWN'
 }
 
-/** Errors only the Owner can fix in Settings: the key or the account. */
 export function needsSettings(code: string | null | undefined): boolean {
   return code === 'AUTH_FAILED' || code === 'BILLING_REQUIRED'
 }
 
-/** Where a placement suggestion starts or ends. region_id null with no new_region: no fitting region. */
 export interface PlacementSpot {
   region_id: string | null
   region_name: string | null
-  /** Only on `to`: a region Sai would form on accept. */
   new_region?: string | null
   title: string
 }
@@ -314,7 +274,6 @@ export interface LibraryProposal {
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
 }
 
-/** What a suggestion changes, so the row says only that: the region, the name, or both. */
 export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>): { region: boolean; title: boolean } {
   return {
     region: Boolean(proposal.to.new_region) || (proposal.to.region_id !== null && proposal.to.region_id !== proposal.from.region_id),

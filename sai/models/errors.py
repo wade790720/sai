@@ -77,7 +77,6 @@ _MESSAGE_PHRASES: tuple[tuple[str, E], ...] = (
     (_RETIRED_MODEL, E.INVALID_MODEL),
 )
 
-# No letter or digit on either side; an underscore counts as a break (insufficient_quota).
 _MESSAGE_RULES = tuple(
     (re.compile(r"(?<![a-z0-9])(?:" + phrase + r")(?![a-z0-9])"), code) for phrase, code in _MESSAGE_PHRASES
 )
@@ -125,7 +124,6 @@ def _native(r: httpx.Response) -> tuple[str, str]:
     """(native code, safe message) from the three error shapes Sai talks to:
     OpenAI/DashScope `{"error": {"code", "type", "message"}}`, Anthropic
     `{"error": {"type", "message"}}`, and bare `{"code", "message"}`."""
-    # Redact before the cut: a key cut in two no longer looks like a key.
     try:
         payload = r.json()
     except Exception:

@@ -1,5 +1,3 @@
-"""「不需提煉」 as-is drafts and deleting refined documents with a tombstone. No model is called."""
-
 from __future__ import annotations
 
 import json
@@ -328,8 +326,6 @@ def test_as_is_blocks_keep_the_source_text_when_a_list_item_repeats():
 
 
 def _plain(text: str) -> str:
-    """Source text as the as-is blocks hold it: list marks and table separator rows dropped, cell bars and all
-    whitespace removed."""
     from sai.runtime import refine_structure as structure
 
     kept = [refine._ITEM_MARK.sub("", ln, count=1) for ln in text.split("\n") if not structure.TABLE_SEP.match(ln)]
@@ -586,7 +582,6 @@ def test_a_source_of_headings_only_has_no_as_is_draft(tmp_path: Path):
 
 
 def _older_as_is(library, sid: str, **changed) -> dict:
-    """An as-is row as the versions before as_is/3 stored it."""
     old = {**refine._as_is_result(sid, library.content_hash(sid), list(library.segments(sid))),
            "id": f"ref_old_{sid}", "pipeline": "refine/2", "body": {"sections": [{"heading": None, "blocks": []}]}, **changed}
     refine._append(library, {"type": "result", "source_id": sid, "pipeline": "refine/2", "result": old})

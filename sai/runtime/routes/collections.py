@@ -20,7 +20,7 @@ _PROMOTE_LOCK = threading.Lock()
 
 
 def _promote(core: Any, run_id: str, scope: KnowledgeScope) -> Any:
-    """Promote one staged run. A re-read source then takes the place of its older text in Knowledge."""
+    """A re-read source takes the place of its older text in Knowledge."""
     with _PROMOTE_LOCK:
         bundle = promote_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
         if scope.id == core.workspace_id and any(s.metadata.get("reread") for s in bundle.sources):

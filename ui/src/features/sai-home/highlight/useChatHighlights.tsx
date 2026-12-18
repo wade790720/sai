@@ -50,11 +50,6 @@ function readSelection(): Selected | null {
   return { messageId: wrap.dataset.messageId!, start: at.start, end: at.end, quote, rect: range.getBoundingClientRect(), range: range.cloneRange() }
 }
 
-/**
- * Highlighting inside the V4 conversation: select → Highlight → sticky note;
- * saved highlights drawn as amber marks with a margin pin; hover shows the
- * note, click opens it as a sticky note at the mark; "Open at source" scrolls here and flashes.
- */
 export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, threadId: string | null, messages: StreamMessage[], threadTitle?: string) {
   const { t } = useTranslation('saiHighlight')
   const store = useHighlights()
@@ -136,7 +131,6 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     }
     return null
   }
-  // Refs and setters only, so these stay the same across renders and memoized pins keep them.
   const { keepPeek, dropPeek, showPeek } = useMemo(() => {
     const keepPeek = () => window.clearTimeout(closeTimer.current)
     return {

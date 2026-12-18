@@ -12,7 +12,6 @@ import './settings.css'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'muted' | 'checking'
 
-/** name: shown instead of id, for a row whose id says nothing ("" = the CLI's own default). */
 export type PickerModel = { id: string; tone: Tone; label: string; note?: string; name?: string }
 
 const GROUPS: { tone: Tone[]; title: string }[] = [
@@ -22,7 +21,6 @@ const GROUPS: { tone: Tone[]; title: string }[] = [
   { tone: ['warn', 'bad'], title: '無法使用' },
 ]
 
-/** The shared dropdown with one row per model: a status dot, the id, the status word, grouped by status. */
 export function ModelPicker({ value, models, onChange, label = '模型' }: {
   value: string
   models: PickerModel[]

@@ -114,8 +114,6 @@ def _memory_record(title: str) -> MemoryRecord:
 
 
 class _FailingFile:
-    """Wraps a real unbuffered file; fails at one boundary of the write."""
-
     def __init__(self, real: Any, fail_at: str) -> None:
         self._real, self._fail_at = real, fail_at
 

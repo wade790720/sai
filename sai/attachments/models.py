@@ -1,8 +1,5 @@
 """Attachment records, limits and errors (RUNTIME-CHAT-003A).
 
-    raw blob (bytes, content-addressed)  !=  attachment (a user's handle to it)
-    != source snapshot (003B/003C)       !=  derived representation  != Knowledge
-
 An attachment is a scoped, unguessable handle to an immutable blob. Two
 uploads of the same bytes are two attachments over one blob.
 """
@@ -26,12 +23,9 @@ class AttachmentLimits:
     text_bytes: int = 2 * MB
     message_total_bytes: int = 40 * MB
     image_pixels: int = 40_000_000
-    #: The largest single upload of any type.
     upload_bytes: int = 20 * MB
     upload_deadline_s: float = 60.0
     concurrent_uploads: int = 4
-    #: Lifecycle baseline (see lifecycle.py): unreferenced / referenced age,
-    #: and the budget for unique blob bytes.
     unreferenced_ttl_s: int = 24 * 3600
     referenced_ttl_s: int = 30 * 24 * 3600
     blob_budget_bytes: int = 500 * MB
@@ -76,9 +70,6 @@ _ID = re.compile(r"^att_[A-Za-z0-9_-]{24}$")
 
 
 def new_attachment_id() -> str:
-    """Random, not derived from the content hash, so two scopes that upload
-    the same file cannot name each other's attachment. Hex, because base64 can
-    spell "sk-..." and scrub_secrets then redacts the id as an API key."""
     return "att_" + secrets.token_hex(12)
 
 

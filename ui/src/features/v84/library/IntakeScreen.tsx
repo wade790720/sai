@@ -18,7 +18,6 @@ export function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
   const activate = async () => {
     setBusy(true)
     let failed = 0
-    // One at a time: each activation reloads the knowledge store.
     for (const run of runs) {
       try { await runtimeActivateStaged(run) } catch { failed += 1 }
     }

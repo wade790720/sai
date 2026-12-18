@@ -4,7 +4,7 @@
 
 Date: 2026-10-13, Asia/Taipei. Review role: independent engineering peer review. **Not Chief Architect acceptance, Owner acceptance, or FINAL PASS.**
 
-Scope: read-only audit of `ui/src/features/knowledge-universe/adapter/relationshipExplorer.ts`, `relationshipDemo.ts`, additive presentation fields in `adapter/types.ts`, and `ui/scripts/check-relationship-explorer.mjs`. The React workspace was still being built and was deliberately excluded. No backend, Knowledge, Source Trust, canonical document, generated bundle, Owner data, runtime, Notion, or Git mutation was performed by this reviewer. Only this report is written. Root owns repairs and session logging.
+Scope: read-only audit of `ui/src/features/knowledge-universe/adapter/relationshipExplorer.ts`, `relationshipDemo.ts`, additive presentation fields in `adapter/types.ts`, and `ui/scripts/check-relationship-explorer.mjs`. The React workspace was still being built and was left out on purpose. This reviewer changed no backend, Knowledge, Source Trust, canonical document, generated bundle, Owner data, runtime, Notion, or Git state. Only this report is written. Root owns repairs and session logging.
 
 ## Result at the reviewed snapshot
 
@@ -25,7 +25,7 @@ Line references below belong to these snapshots; implementation is concurrent an
 
 ### [P1] Unresolved Claim endpoints bypass attribution validation without the `concept.` prefix
 
-Location: `relationshipExplorer.ts:116–119`, with the resulting `validProof` assignment at line 132. The adapter only reports a missing Claim endpoint when its string starts with `concept.`. Stable ID prefixes are a convention, not a canonical validity requirement: `sai/knowledge/validator.py:74–82,92–94` checks every present Claim subject/object reference against all known IDs and explicitly treats prefixes as a soft convention. Canonical `Claim` fields are optional generic string references (`sai/knowledge/models.py`, class `Claim`), and cross-scope reference resolution remains OPEN (`SPEC.yaml:808–810`, ADR-022).
+Location: `relationshipExplorer.ts:116–119`, with the resulting `validProof` assignment at line 132. The adapter reports a missing Claim endpoint only when its string starts with `concept.`. Stable ID prefixes are a convention, not a canonical validity requirement: `sai/knowledge/validator.py:74–82,92–94` checks every present Claim subject/object reference against all known IDs and treats prefixes as a soft convention. Canonical `Claim` fields are optional generic string references (`sai/knowledge/models.py`, class `Claim`), and cross-scope reference resolution remains OPEN (`SPEC.yaml:808–810`, ADR-022).
 
 Reproduction with a cloned synthetic bundle, using only in-memory transpilation:
 
@@ -59,7 +59,7 @@ Actual: the OBSERVED scarcity Concept remains in normal search and source associ
 
 Additional governance coverage gap: changing the common Claim's own status to `CANDIDATE` also leaves both rows `validProof: true`, `issues: []`; `claimEvidence` does not inspect Claim lifecycle. This is a cloned Bundle input probe, not a claim that runtime Candidate records are currently merged into the static Bundle. Runtime Candidate integration was outside this source audit.
 
-Required repair: include `OBSERVED` in undecided Concept exclusion and exercise all canonical lifecycle tokens. Decide and consistently implement the same exclusion for explicitly undecided/rejected Claim records entering this prototype, while preserving the separate recorded attribution/authority/adoption meanings. No backend lifecycle or canonical schema change is needed.
+Required repair: include `OBSERVED` in undecided Concept exclusion and exercise all canonical lifecycle tokens. Decide on, and apply everywhere, the same exclusion for undecided/rejected Claim records entering this prototype, while preserving the separate recorded attribution/authority/adoption meanings. No backend lifecycle or canonical schema change is needed.
 
 ## Verified behavior and meaningful checks
 
@@ -86,7 +86,7 @@ Source inspection and executed assertions establish:
 
 ## Limits and handoff
 
-This audit does **not** verify UI rendering, keyboard/touch/focus behavior, narrow-screen layouts, graph/List parity, React Flow accessibility, state changes on returning through the hierarchy, adoption copy in the mutable UI, or runtime Candidate handoff. Root's UI/brower verification must cover those after the component is ready. The pure harness uses `transpileModule`, so it does not replace semantic TypeScript checking or a full UI build. No provider, Owner `:8787`, runtime server, extraction, ingestion, prebuild, Knowledge export, or external-source acquisition was invoked.
+This audit does **not** verify UI rendering, keyboard/touch/focus behavior, narrow-screen layouts, graph/List parity, React Flow accessibility, state changes on returning through the hierarchy, adoption copy in the mutable UI, or runtime Candidate handoff. Root's UI/browser verification must cover those after the component is ready. The pure harness uses `transpileModule`, so it does not replace semantic TypeScript checking or a full UI build. No provider, Owner `:8787`, runtime server, extraction, ingestion, prebuild, Knowledge export, or external-source acquisition was invoked.
 
 The defects were sent to root as soon as identified. Root owns implementation repairs, re-verification, canonical state/log updates, and the authorized stop after SAI-UX-005. This report establishes an internal source-review result only.
 
@@ -108,9 +108,9 @@ node scripts/check-relationship-explorer.mjs
 Relationship Explorer: 147 checks PASS (pure adapter; explicit MOCK fixtures; seed read-only; no runtime/model calls).
 ```
 
-The repaired endpoint check uses the unique index across all bundle object collections (`relationshipExplorer.ts:81–94,118–123`). Each original P1 probe now preserves its two inspectable Evidence rows but returns `validProof: false` with `MISSING_ENDPOINT` carrying the exact unresolved ref: arbitrary missing ID, foreign scope tuple, and duplicate non-prefixed ID. A unique arbitrary Concept ID and a legitimate unique Source endpoint both remain valid, confirming that the repair does not invent a Concept-only endpoint contract or a mandatory prefix. The added harness vectors are at lines 156–177.
+The repaired endpoint check uses the unique index across all bundle object collections (`relationshipExplorer.ts:81–94,118–123`). Each original P1 probe now preserves its two inspectable Evidence rows but returns `validProof: false` with `MISSING_ENDPOINT` carrying the exact unresolved ref: arbitrary missing ID, foreign scope tuple, and duplicate non-prefixed ID. A unique arbitrary Concept ID and a legitimate unique Source endpoint both remain valid, so the repair does not invent a Concept-only endpoint contract or a mandatory prefix. The added harness vectors are at lines 156–177.
 
-The undecided set now includes `OBSERVED` and `UNCONFIRMED` (`relationshipExplorer.ts:57`). The original OBSERVED probe is excluded from ordinary search, source association, neighborhood, and Concept Claims, and its Evidence rows fail complete attribution with `UNCONFIRMED_CONCEPT`. Explicitly undecided Claim status now adds `UNCONFIRMED_CLAIM` at line 117; the original CANDIDATE Claim probe returns both rows with `validProof: false` and that diagnostic. The harness exercises six exclusion tokens for Concept discovery/attribution and Claim attribution at lines 138–150. Its CONFIRMED positive control retains UNKNOWN Source authority at lines 152–154.
+The undecided set now includes `OBSERVED` and `UNCONFIRMED` (`relationshipExplorer.ts:57`). The original OBSERVED probe is excluded from ordinary search, source association, neighborhood, and Concept Claims, and its Evidence rows fail complete attribution with `UNCONFIRMED_CONCEPT`. An undecided Claim status now adds `UNCONFIRMED_CLAIM` at line 117; the original CANDIDATE Claim probe returns both rows with `validProof: false` and that diagnostic. The harness exercises six exclusion tokens for Concept discovery/attribution and Claim attribution at lines 138–150. Its CONFIRMED positive control retains UNKNOWN Source authority at lines 152–154.
 
 An additional independent, in-memory re-run of the original probes and the legitimate-endpoint/adoption controls passed **20 assertions over 8 cloned MOCK input cases**. All eight inputs were deep-frozen and structurally unchanged after calls. This used in-memory `transpileModule` loading only; it wrote no fixture or output file. No runtime, provider, Owner `:8787`, canonical, Notion, or Git action occurred.
 

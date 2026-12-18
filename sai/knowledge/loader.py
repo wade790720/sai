@@ -1,5 +1,3 @@
-"""Load KnowledgeBundle from YAML."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,7 +11,7 @@ from sai.knowledge.validator import KnowledgeValidationError, validate_all
 
 
 class KnowledgeLoadError(ValueError):
-    """Raised when a knowledge YAML file cannot be loaded into a valid bundle."""
+    pass
 
 
 PathLike = Union[str, Path]
@@ -89,5 +87,4 @@ def parse_knowledge_dict(
 
 
 def dump_knowledge_bundle(bundle: KnowledgeBundle) -> dict[str, Any]:
-    """Serialize bundle to a plain dict (for deterministic round-trips)."""
     return bundle.model_dump(mode="json")

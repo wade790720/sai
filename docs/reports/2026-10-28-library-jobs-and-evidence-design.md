@@ -62,7 +62,7 @@ In the existing organize panel: a progress line per job (phase name, plain words
 
 ### Tests (mock provider, temporary root)
 
-Crash after `provider_call=sent` → ambiguous, no second call. Cancel before the call → no call. Expired or revoked grant → no call. A rerun of `write_proposals` → no duplicate rows. Restart recovery from each phase. Another Workspace cannot see or cancel the job. `max_calls` is enforced.
+A crash after `provider_call=sent` leaves the call ambiguous and sends no second call. A cancel before the call sends no call. An expired or revoked grant sends no call. A rerun of `write_proposals` writes no duplicate rows. Restart recovers from each phase. Another Workspace cannot see or cancel the job. `max_calls` is enforced.
 
 ### Not in scope
 
@@ -99,7 +99,7 @@ Essence output only. That is a derived artifact (WS-E) and never becomes Knowled
 
 ### Tests
 
-A quote that is not in the passage → INSUFFICIENT. A missing number → INSUFFICIENT. A framed quote → INSUFFICIENT. `kind: inferred` → INFERRED. A conflict with both quotes valid → CONFLICTED; with one invalid → not conflicted. Text inside a source that tells the model to label everything SUPPORTED has no effect, because the label is computed locally. The B2 flag value is unchanged after a run.
+A quote that is not in the passage, a missing number and a framed quote each give INSUFFICIENT. `kind: inferred` gives INFERRED. A conflict with both quotes valid gives CONFLICTED, and with one invalid quote it is not conflicted. Text inside a source that tells the model to label everything SUPPORTED has no effect, because the label is computed locally. The B2 flag value is unchanged after a run.
 
 ### Decision needed
 

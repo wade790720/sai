@@ -1,8 +1,4 @@
-"""LIB-LIBRARY-TIMEOUT-001: library / essence calls use a 120s floor; chat does not.
-
-Callers: pytest only. No network. Synthetic router/config.
-User instruction: implement the recommended timeout + stable-model walk order.
-"""
+"""LIB-LIBRARY-TIMEOUT-001: library and essence calls use a 120s floor; chat does not."""
 
 from __future__ import annotations
 

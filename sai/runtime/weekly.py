@@ -37,7 +37,6 @@ from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 _log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
-#: The prompt lists at most this many pieces of evidence; the numbers still count all of them.
 MAX_EVIDENCE = 40
 MAX_SUMMARY_CHARS = 600
 _CITE = re.compile(r"\[(E\d+)\]")

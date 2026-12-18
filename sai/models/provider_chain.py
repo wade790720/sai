@@ -300,7 +300,6 @@ def walk(router: Any, request: Any, *, provider: str, models: list[str], task_ty
 
 
 def _not_json_grant_stop(attempts: list[dict[str, Any]], stop: str) -> str:
-    """Budget stop mid not_json keeps reason not_json; revoke/expiry stay as themselves."""
     if attempts and attempts[-1].get("error_code") == NOT_JSON and stop in (
         "calls_used_up", "token_budget", "cost_budget",
     ):

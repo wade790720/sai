@@ -1,12 +1,12 @@
 # V1-5-ACCEPTANCE-PREP-001（2026-10-31）
 
-這張票只把五個判準的數字跑出來；打分與改 ROADMAP 不在這張（Owner 打分，Fable 記進 V1-5-ACCEPTANCE-001）。
+這張票只把五個判準的數字跑出來，打分與改 ROADMAP 不在這張（Owner 打分，Fable 記進 V1-5-ACCEPTANCE-001）。
 
 - 隔離 SAI_ROOT：`C:\Users\Wade_TPE\AppData\Local\Temp\v15-accept-prep-rt52uaw1`（跑完保留）
-- 起點：Owner `data/` 只讀副本（來源 `C:\Users\Wade_TPE\Documents\Sai\data`）+ LIB-IDEAL-001 100 份語料
-- 模型：只用 Qwen（`.env.local` 的 DASHSCOPE_API_KEY）；Groq 關閉
+- 起點：Owner `data/` 唯讀副本（來源 `C:\Users\Wade_TPE\Documents\Sai\data`）+ LIB-IDEAL-001 100 份語料
+- 模型：只用 Qwen（`.env.local` 的 DASHSCOPE_API_KEY），Groq 關閉
 - 原始 JSON：`C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-31-v1-5-acceptance-prep\2026-10-31-v1-5-acceptance-prep.json`（不進 git）
-- 費用估計（有價目的模型合計）：USD 0.0000；未定價模型：qwen/qwen3.7-max-2026-06-08
+- 費用估計（有價目的模型合計）：USD 0.0000，未定價模型：qwen/qwen3.7-max-2026-06-08
 - 總秒數：1287.4
 
 ## 五個判準
@@ -16,7 +16,7 @@
 - **最深層數**：3（產品形狀固定是領域 → 主題 → 來源，最多 3）
 - **領域 / 主題 / 來源列**：9 / 27 / 102
 - **一頁啟發式**：是（規則：domain+topic rows ≤ 40）
-- 截圖：見證據資料夾 `library-tree.txt`；瀏覽器截圖若有會放同資料夾。
+- 截圖：見證據資料夾 `library-tree.txt`，瀏覽器截圖若有也會放同資料夾。
 
 ```
 - 自媒體經營（10）
@@ -66,7 +66,7 @@
 
 ### 3. 十題三篇（Owner 認可至少七題）
 
-語料五題 + 現有資料五題。每題三個來源，跑 `POST /v1/essence`。下面是回答摘要；完整原文在 JSON。
+語料五題 + 現有資料五題。每題三個來源，跑 `POST /v1/essence`。下面是回答摘要，完整原文在 JSON。
 
 #### C-E01（corpus）
 
@@ -301,11 +301,11 @@
 
 ### 4. 三題引對來源
 
-語料有金標的那題列出命中；現有資料兩題由 Owner 判。
+語料有金標的那題列出命中，現有資料兩題由 Owner 判。
 
 #### CIT-01: 怎麼定價？
 
-- 註：語料 marketing/pricing；現有資料由 Owner 判
+- 註：語料 marketing/pricing，現有資料由 Owner 判
 - 秒數 / 費用 / 模型：29.4 s / USD 0.0000 / qwen/qwen3.7-max-2026-06-08
 - 金標命中（語料）：（無金標或未命中）（0/6）
 - 引用數：0
@@ -347,7 +347,7 @@
 
 #### CIT-02: Hook 怎麼寫？
 
-- 註：對現有自媒體／流量來源；Owner 判
+- 註：對現有自媒體／流量來源，Owner 判
 - 秒數 / 費用 / 模型：26.5 s / USD 0.0000 / qwen/qwen3.7-max-2026-06-08
 - 金標命中（語料）：（無金標或未命中）（0/0）
 - 引用數：0
@@ -434,10 +434,10 @@ function useWindowWidth() {
 
 1. **啟動來源成長**：八個資料夾的 `activate` 都回 `growth_ok: 0`（共啟用 98 份語料來源）。這次量到的 73 個 CONCEPT 候選，是副本裡原本就有的，不是這 98 份新長出來的。重複率 0% 因此只反映既有候選，不代表新語料成長後的去重品質。
 2. **O-E05**：題目要三個來源，執行時圖書館只找得到 `source.ingest.col_00efa5074122eaea2aaa-0002`（買房），另外兩筆不在 `/v1/library/sources`，整題標 `sources_missing`，沒有呼叫模型。十題裡實際有答案的是 9 題。
-3. **三題引用**：CIT-01／02／03 的回答都有文字，但 `metadata.citations` 都是空的；CIT-01 對語料金標命中 **0/6**。回答偏通用知識，沒有把圖書館來源掛上。數字就是 0，不補跑。
+3. **三題引用**：CIT-01／02／03 的回答都有文字，但 `metadata.citations` 都是空的，CIT-01 對語料金標命中 **0/6**。回答偏通用知識，沒有把圖書館來源掛上。數字就是 0，不補跑。
 4. **未分類**：整理後仍有 25 份在「未分類」（多輪 `needs_shelf`）。領域正確率（語料金標）約 **72.6%**（95 份有架）。
 5. **截圖**：這次只寫了 `library-tree.txt`，沒有開瀏覽器截圖。
-6. **費用**：實際模型是 `qwen3.7-max-2026-06-08`（免費額度鏈上較後面的模型；`qwen-plus`／`qwen3.8-max` 等已 QUOTA_EXHAUSTED）。腳本價目表沒有這一支，估計費用記 0；token 合計約 input 50k／output 118k、21 次呼叫，見 JSON。
+6. **費用**：實際模型是 `qwen3.7-max-2026-06-08`（免費額度鏈上較後面的模型，`qwen-plus`／`qwen3.8-max` 等已 QUOTA_EXHAUSTED）。腳本價目表沒有這一支，估計費用記 0。token 合計約 input 50k／output 118k、21 次呼叫，見 JSON。
 
 ## 怎麼重跑
 
@@ -447,7 +447,7 @@ python scripts/v1_5_acceptance_prep.py --env-file .env.local --data-src <Owner c
 
 - 必須在非 Owner 真資料的 SAI_ROOT 上跑（`SAI_REQUIRE_ISOLATED_ROOT=1`）。
 - `--skip-import`：已有語料匯入的 scratch 可接著量（進階）。
-- 不碰 8787；金鑰不進報告。
+- 不碰 8787，金鑰也不進報告。
 - 原始 JSON：`C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-31-v1-5-acceptance-prep\`
 
 ## 這張票沒做的事

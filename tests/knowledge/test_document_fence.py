@@ -61,8 +61,6 @@ DOC = "\n\n".join([
 
 
 class Spy:
-    """MOCK."""
-
     def __init__(self) -> None:
         self.requests: list = []
 
@@ -145,7 +143,6 @@ FLOWS = {"refine": run_refine, "understand": run_understand, "essence": run_esse
 
 
 def assert_contained(text: str) -> list[str]:
-    """Every fence opens and closes, and no document text stands outside them. Returns the nonces."""
     marks = list(MARK.finditer(text))
     nonces, outside, at = [], "", 0
     for begin, end in zip(marks[::2], marks[1::2], strict=True):

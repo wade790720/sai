@@ -63,10 +63,6 @@ function openPicker(ns: PickerNs, session: DrivePickerSession, onPicked: (ids: s
     .setVisible(true)
 }
 
-/**
- * "Google Drive" in Settings (LIVING-002B): connect, pick files, see what was
- * staged, Activate each one, disconnect.
- */
 export function GoogleDriveSource() {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()

@@ -24,7 +24,6 @@ export interface LibraryStore extends LibraryData {
   /** A source page that was opened: its title and region, for the breadcrumb. */
   notePage(page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>): void
   source(id: string): Known | undefined
-  /** 「匯入檔案」 on the Library home. Kept here because the engine redraws (and remounts) the home screen. */
   imports: CollectionImport
 }
 

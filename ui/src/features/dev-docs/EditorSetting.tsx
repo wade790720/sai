@@ -4,7 +4,6 @@ import { Select } from '../../components/Select'
 import { EDITOR_SCHEMES, editorScheme, setEditorScheme } from './editor'
 import './devDocsLocales'
 
-/** Settings > Development: which editor "在編輯器開啟" opens (dev build only). */
 export function EditorSetting() {
   const { t } = useTranslation('devDocs')
   const [scheme, setScheme] = useState(editorScheme)

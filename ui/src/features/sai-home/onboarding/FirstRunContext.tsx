@@ -28,12 +28,10 @@ type Props = {
   setDraft: Dispatch<SetStateAction<ContextDraft>>
   saved: Record<string, SavedContext>
   setSaved: Dispatch<SetStateAction<Record<string, SavedContext>>>
-  /** Held by FirstRun, which keeps 上一步 off while a save runs. */
   busy: boolean
   setBusy: (busy: boolean) => void
 }
 
-/** 個人脈絡: each question becomes one declared Personal Context line through the same API as every other write. Coming back and continuing again edits or deletes what was written, never adds it twice. */
 export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, busy, setBusy }: Props) {
   const { t } = useTranslation('saiSetup')
   const [failed, setFailed] = useState(0)

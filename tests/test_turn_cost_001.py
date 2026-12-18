@@ -1,5 +1,3 @@
-"""Per-call model log and turn cost report (TURN-COST-001). Mock and fake providers only."""
-
 from __future__ import annotations
 
 import contextvars

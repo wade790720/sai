@@ -1,5 +1,3 @@
-"""RUNTIME-SHUTDOWN-DEV-ONLY-001: shutdown only with SAI_SHUTDOWN_TOKEN."""
-
 from __future__ import annotations
 
 import json

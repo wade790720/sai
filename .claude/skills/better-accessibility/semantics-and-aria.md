@@ -1,11 +1,11 @@
 # Semantics and ARIA
 
-Native elements first, landmarks, accessible names and the ARIA rules that keep custom widgets honest.
+Native elements first, landmarks, accessible names and the ARIA rules for custom widgets.
 
 ## The rules of ARIA
 
 1. If a native HTML element with the semantics and behavior you need exists, use it instead of repurposing another element with ARIA.
-2. Don't change native semantics unless you really have to.
+2. Don't change native semantics unless you have to.
 3. Every interactive ARIA control must be keyboard-operable; a role is a promise of the full keyboard model, states and behavior.
 4. All interactive elements must have an accessible name.
 
@@ -29,7 +29,7 @@ No ARIA is better than bad ARIA. A screen reader trusts your roles, so a wrong o
 
 A "button" that navigates is a styled `<a>`, and a "link" that performs an action is a styled `<button>`.
 
-Where a native element is truly impossible, the full polyfill is `role="button"` plus `tabindex="0"` plus Enter and Space handlers, which is why the native element is always less code.
+Where a native element is impossible, the full polyfill is `role="button"` plus `tabindex="0"` plus Enter and Space handlers, which is why the native element is always less code.
 
 ## Landmarks and headings
 

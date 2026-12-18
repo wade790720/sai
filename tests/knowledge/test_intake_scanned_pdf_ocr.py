@@ -1,9 +1,3 @@
-"""Scanned PDFs: each page is rendered to an image in the PDF worker and read by the same OCR as an image source.
-
-Page numbers stay: a segment names the page its text came from, and a page with no text keeps its place. Every
-reading here is a fake (no model call); the rendering is real (pypdfium2 in the isolated worker).
-"""
-
 from __future__ import annotations
 
 import io

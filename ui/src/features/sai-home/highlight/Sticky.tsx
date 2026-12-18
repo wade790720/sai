@@ -87,7 +87,6 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
   live?: LiveAnchor
   /** Builds the anchor for this selection: chat (M2) or video (M5). */
   anchor: () => Promise<HighlightDraft['anchor']>
-  /** The conversation's title, shown in the header. */
   source?: string
   /** What to say when the runtime refuses the selection (default: the chat wording). */
   refused?: string

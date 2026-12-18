@@ -17,7 +17,6 @@ import { useDocsHref, useDocsSourceActions } from '../docsLinks'
 
 const remarkPlugins = [remarkGfm, remarkCjkFriendly]
 const rehypePlugins = [headingIds]
-// The code renderer draws the <pre> itself.
 const Bare: Components['pre'] = ({ children }) => <>{children}</>
 
 export function HandbookView() {

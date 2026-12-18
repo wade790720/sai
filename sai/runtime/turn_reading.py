@@ -164,8 +164,6 @@ class TurnReading:
         ):
             raise RuntimeError("snapshot references cannot be judged from in-memory stores")
         refs: list[tuple[Any, Any]] = []
-        # Jobs first: a job writes its Candidate before it finishes, so one that
-        # finishes between the two reads is still seen as a Candidate.
         for job in self.core.cognition_jobs.list_recent(limit=1_000_000):
             if job.status in (JOB_PENDING, JOB_RUNNING):
                 refs += [

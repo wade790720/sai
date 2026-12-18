@@ -162,7 +162,6 @@ def test_one_key_belongs_to_one_node(roadmap, state):
 
 
 def test_built_but_not_accepted_is_never_shipped(roadmap, state):
-    """Q5 (ROADMAP v3): owner_pending and live_pending stay in_progress; fable_verified carries its date and note."""
     for n in roadmap["nodes"]:
         if n.get("acceptance") in ("owner_pending", "live_pending"):
             assert n["status"] != "shipped", n["id"]
@@ -176,7 +175,6 @@ def test_built_but_not_accepted_is_never_shipped(roadmap, state):
 
 
 def test_every_node_serves_a_scenario_and_says_why(roadmap, state):
-    """Nodes are grouped by the handbook's S01-S08 plus base; every node names one and has a why; unfinished nodes name their problem."""
     assert [s["id"] for s in roadmap["scenarios"]] == ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "base"]
     assert "goals" not in roadmap and not any("serves" in n for n in roadmap["nodes"])
     assert vd.validate_roadmap(roadmap, state) == []
@@ -211,7 +209,6 @@ def test_a_shipped_node_over_a_partial_or_planned_capability_fails(roadmap, stat
 
 
 def test_validate_docs_runs_the_roadmap_check(monkeypatch, tmp_path):
-    """The rules are part of the release gate, not only a function."""
     calls = []
     monkeypatch.setattr(vd, "validate_roadmap", lambda r, s: calls.append((r, s)) or ["ROADMAP.yaml: injected"])
     assert vd.main() == 1

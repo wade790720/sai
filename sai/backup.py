@@ -38,7 +38,6 @@ from sai import erase
 MANIFEST = "manifest.json"
 FORMAT = "sai-backup/1"
 PREFIX = "sai-data-"
-#: Rebuildable or throwaway folders under data/.
 EXCLUDED_DIRS = frozenset({"cache", "temp", "tmp", "__pycache__"})
 EXCLUDED_SUFFIXES = (".tmp", ".lock", "-journal", "-wal", "-shm")
 SQLITE_SUFFIXES = (".db", ".sqlite", ".sqlite3")
@@ -69,11 +68,7 @@ def runtime_listening(ports: Iterable[int] = DEFAULT_PORTS, host: str = "127.0.0
 
 def require_runtime_stopped(port: int = DEFAULT_PORTS[0]) -> None:
     """Exit before a script writes data/ while a runtime may be running on it.
-
-    The JSONL stores are not safe for two writer processes, and the runtime keeps rows
-    in memory, so a script that rewrites or appends while it runs loses rows or leaves
-    the runtime serving stale state. `port` is the port of the runtime that owns the
-    data the script writes."""
+    `port` is the port of the runtime that owns the data the script writes."""
     if runtime_listening([port]):
         raise SystemExit(
             f"STOPPED: a process is listening on 127.0.0.1:{port}, so Sai may be running on this data. "
@@ -98,7 +93,6 @@ def _read_jsonl(path: Path) -> tuple[bytes, int]:
 
 
 def _read_whole(path: Path, attempts: int = 5) -> tuple[bytes, bool]:
-    """Bytes of a JSON/YAML file that parse, read twice the same; (bytes, ok)."""
     last = b""
     for _ in range(attempts):
         first = path.read_bytes()
@@ -259,7 +253,6 @@ def restore_backup(
     if data_dir is None:
         raise BackupError("replace_live needs data_dir")
     target = Path(data_dir)
-    # Held until data/ is replaced, so no Sai starts on the data being moved aside.
     with erase.starting(target):
         if live := erase.runtimes(target):
             where = ", ".join(f"127.0.0.1:{port}" for port in live)
@@ -292,7 +285,7 @@ def _unpack(archive: Path, target: Path, *, replace_live: bool, now: datetime | 
         elif target.exists():
             target.rmdir()
         if replace_live:
-            erase.cancel(target)  # else the next start deletes what was just restored
+            erase.cancel(target)
         shutil.move(str(staging), str(target))
     finally:
         if staging.exists():

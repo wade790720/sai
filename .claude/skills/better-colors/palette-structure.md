@@ -40,9 +40,9 @@ Solid fill sits on `600` because white text on most Tailwind `500` hues fails 4.
 
 ## Neutrals
 
-A pure gray ramp is a perfectly good default. It sits under any accent hue without competing and never needs revisiting when the brand color changes.
+A pure gray ramp is a good default. It sits under any accent hue without competing and never needs revisiting when the brand color changes.
 
-Tinting the neutral toward the accent hue is a stylistic option, not a correction. OKLCH chroma `0.005`–`0.02` at the accent's hue puts the grays in the accent's family. Enough to measure, not enough to name.
+Tinting the neutral toward the accent hue is a stylistic option, not a correction. OKLCH chroma `0.005`–`0.02` at the accent's hue puts the grays in the accent's family. The tint is measurable but too faint to name.
 
 Warm neutrals, hue toward orange, read approachable and editorial; cool ones, toward blue, read technical and precise. Whichever you pick, including none, hold it across the whole ramp. A warm gray border on a cool gray background is visible even when neither color is nameable alone.
 

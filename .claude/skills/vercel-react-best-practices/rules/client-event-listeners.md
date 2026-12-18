@@ -25,7 +25,7 @@ function useKeyboardShortcut(key: string, callback: () => void) {
 }
 ```
 
-When using the `useKeyboardShortcut` hook multiple times, each instance will register a new listener.
+Each call to `useKeyboardShortcut` registers its own listener.
 
 **Correct (N instances = 1 listener):**
 

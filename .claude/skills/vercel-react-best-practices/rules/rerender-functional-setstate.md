@@ -29,7 +29,7 @@ function TodoList() {
 }
 ```
 
-The first callback is recreated every time `items` changes, which can cause child components to re-render unnecessarily. The second callback has a stale closure bug—it will always reference the initial `items` value.
+The first callback is recreated every time `items` changes, which can re-render child components for no reason. The second callback has a stale closure bug. It always references the initial `items` value.
 
 **Correct (stable callbacks, no stale closures):**
 
@@ -53,10 +53,10 @@ function TodoList() {
 
 **Benefits:**
 
-1. **Stable callback references** - Callbacks don't need to be recreated when state changes
-2. **No stale closures** - Always operates on the latest state value
-3. **Fewer dependencies** - Simplifies dependency arrays and reduces memory leaks
-4. **Prevents bugs** - Eliminates the most common source of React closure bugs
+1. **Stable callback references.** Callbacks don't need to be recreated when state changes.
+2. **No stale closures.** The update always reads the latest state value.
+3. **Fewer dependencies.** Dependency arrays get shorter and memory leaks fewer.
+4. **Fewer bugs.** It removes the most common source of React closure bugs.
 
 **When to use functional updates:**
 
@@ -71,4 +71,4 @@ function TodoList() {
 - Setting state from props/arguments only: `setName(newName)`
 - State doesn't depend on previous value
 
-**Note:** If your project has [React Compiler](https://react.dev/learn/react-compiler) enabled, the compiler can automatically optimize some cases, but functional updates are still recommended for correctness and to prevent stale closure bugs.
+**Note.** If your project has [React Compiler](https://react.dev/learn/react-compiler) enabled, the compiler optimizes some cases. Use functional updates anyway: they keep updates correct and prevent stale closure bugs.

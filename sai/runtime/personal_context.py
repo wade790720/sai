@@ -87,7 +87,7 @@ class PersonalContextItem:
     origin: str = PersonalContextOrigin.DECLARED.value
     created_at: str = field(default_factory=_utcnow)
     updated_at: str = field(default_factory=_utcnow)
-    status: str = "active"  # active | archived
+    status: str = "active"
     provenance: str = PersonalContextProvenance.MANUAL.value
     supersedes: Optional[str] = None
     source_run_ids: list[str] = field(default_factory=list)
@@ -134,7 +134,6 @@ def _claim_key(item: "PersonalContextItem") -> str:
 
 
 def _confirmation_holds(item: "PersonalContextItem") -> bool:
-    """A recorded human confirm() that is about this item's current claim."""
     meta = item.metadata
     if "confirmed_by" not in meta:
         return False

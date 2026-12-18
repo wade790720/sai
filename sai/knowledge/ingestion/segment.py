@@ -89,7 +89,7 @@ def segment_text(
 
 def _in_code_block(text: str) -> list[bool]:
     """True for each line of a code block, its fences included, read by the same rule refine uses."""
-    from sai.runtime.refine_structure import run_spans  # sai.runtime imports this package at load time
+    from sai.runtime.refine_structure import run_spans
 
     inside = [False] * (text.count("\n") + 1)
     for kind, first, end in run_spans(text):

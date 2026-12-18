@@ -1,5 +1,3 @@
-"""What the model is shown of each source: sized by its context window, picked by section."""
-
 import json
 from types import SimpleNamespace
 
@@ -14,8 +12,6 @@ FILLER = "今天談的是天氣、行程和午餐，大家都很開心。"
 
 
 class _Router:
-    """The answering provider reports `window` tokens per model, or nothing when window is None."""
-
     def __init__(self, window=None, replies=(), chain=("m1",)) -> None:
         engine = SimpleNamespace(model=chain[0])
         if window is not None:
@@ -43,7 +39,6 @@ def shown_rows(request):
 
 
 def book(chapter: str) -> str:
-    """A long text whose one chapter on the subject sits near the end."""
     plain = "\n\n".join(f"## 第 {i} 章\n\n{FILLER * 20}" for i in range(60))
     return f"{plain}\n\n{chapter}\n\n## 附錄\n\n{FILLER * 20}"
 
@@ -103,7 +98,6 @@ def test_a_large_window_adds_no_call_when_every_answer_fails(count, truncated):
 
 @pytest.mark.parametrize("window", [None, 272_000])
 def test_the_matching_section_comes_with_its_heading(window):
-    """The heading holds the subject word; the paragraph under it does not."""
     router = _Router(window)
     essence.synthesize(router, three(book("## 定價\n\n先算每一單的成本，再看顧客願意付多少。")), QUESTION)
     for row in shown_rows(router.requests[0]):
@@ -202,7 +196,6 @@ def test_an_inferred_sentence_keeps_its_quote_and_its_label(tmp_path):
 
 @pytest.mark.parametrize("question", ["", "怎麼定價？"])
 def test_a_logic_sentence_is_asked_for_without_source_names(tmp_path, question):
-    """A region sentence is stored as a claim; a quote from one book cannot support what another book says."""
     _, router = ask(tmp_path, "先算成本", {"source_ids": ["s0", "s1"], "question": question})
     assert "does not name or count sources" in router.requests[0].system
     assert "name in the sentence the sources" not in router.requests[0].system

@@ -10,10 +10,6 @@ file only while its hash still equals the ledger hash for that path; every other
 the person's. A layout change writes the new copy first, then records it, then removes
 the old copy if nobody changed it. Each step is safe to run again after a crash: the
 worst case is one extra copy.
-
-A sync that finds nothing changed reads no original and hashes no copy: a ledger row also keeps the
-original's version and the copy's size, modification time and file id, and a copy that still matches
-both is left as it is. Every other case reads and hashes as above.
 """
 
 from __future__ import annotations
@@ -60,7 +56,6 @@ class UnsafePath(Exception):
 
 
 def default_archive_path() -> Path:
-    """The Documents folder, which Explorer shows as 文件, plus the archive name."""
     return Path.home() / "Documents" / "Sai 檔案庫"
 
 
@@ -74,7 +69,6 @@ def _reserved(name: str) -> bool:
 
 
 def _suffixed(base: str, suffix: str, limit: int) -> str:
-    """`base` + `suffix`, with `base` cut so the whole name stays within `limit` characters."""
     return base[: max(1, limit - len(suffix))].rstrip(" .") + suffix
 
 
@@ -146,13 +140,11 @@ def region_folders(names: dict[str, str]) -> dict[str, str]:
 
 
 def folder_levels(folder: str) -> list[str]:
-    """The import folder as nested folder names. Empty, `.` and `..` levels are dropped."""
     levels = (sanitize_component(part, fallback="") for part in str(folder or "").replace("\\", "/").split("/"))
     return [level for level in levels if level]
 
 
 def fits(root_units: int, rel: str) -> bool:
-    """True when `<root>/<rel>` and its folder stay within the classic Windows path limits."""
     folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
     return (root_units + 1 + units(folder) <= _MAX_DIR and root_units + 1 + units(rel) <= _MAX_FILE
             and root_units + 1 + units(folder) + 1 + _TEMP <= _MAX_FILE)
@@ -248,7 +240,6 @@ class ArchiveExport:
         #: Held for each read or replace of the ledger file. On Windows a read beside os.replace raises
         #: PermissionError, and status() must not wait for a whole sync under `_lock`.
         self._ledger_io = threading.Lock()
-        #: Seconds a requested sync waits, so a burst of region and placement writes runs one sync.
         self.debounce = 0.5
         self._requests = threading.Lock()
         self._wanted = 0
@@ -312,12 +303,7 @@ class ArchiveExport:
             self._note_error("檔案庫資料夾沒有寫入")
 
     def request_sync(self) -> None:
-        """Ask for a sync soon, on one background thread. Returns at once and never raises.
-
-        Requests that arrive while one is waiting or running are coalesced: one worker thread
-        waits `debounce`, then runs one sync if no sync started since the newest request (a
-        library write syncs at once and covers it). Requests during that sync get one more.
-        """
+        """Ask for a sync soon, on one background thread. Returns at once and never raises."""
         if not self.ledger_path.is_file():
             return
         with self._requests:
@@ -392,7 +378,6 @@ class ArchiveExport:
         self._save(state)
 
     def _planned(self, root_units: int = 0) -> list[tuple[str, str, "_Original"]]:
-        """`(source id, relative posix path, original)` for each visible source, from `plan_paths`."""
         from sai.knowledge.library import source_folder
 
         library = self.library
@@ -428,7 +413,6 @@ class ArchiveExport:
         with self._ledger_io:
             if not path.is_file():
                 return _fresh()
-            # A failed read propagates: a ledger locked for a moment is not damage and must not be saved back empty.
             text = path.read_bytes().decode("utf-8", errors="replace")
         try:
             raw = json.loads(text)
@@ -479,14 +463,6 @@ _SAVE_EVERY = 100
 
 
 class _Sync:
-    """One pass over the plan. Each round's new copies are followed by one ledger write (also after every
-    `_SAVE_EVERY` copies), before any old copy is deleted.
-
-    Ledger: `entries` (source id -> the path Sai wrote and its hash), `cleanup` (old paths Sai wrote that
-    no source uses now, with their hash; cleared once handled) and `kept` (old paths the person changed,
-    listed in Settings; Sai has no claim on them).
-    """
-
     def __init__(self, root: Path, root_units: int, state: dict[str, Any], save: Callable[[], None]) -> None:
         self.root = root
         self.root_units = root_units
@@ -545,7 +521,6 @@ class _Sync:
             self.save()
 
     def _step(self, source_id: str, rel: str, original: "_Original") -> bool:
-        """Handle one source. False: its path is still Sai's copy of another source; try again later."""
         if not fits(self.root_units, rel):
             self.errors.append(f"路徑太長，沒有寫出：{rel}。請選一個較短的匯出資料夾路徑。")
             self._note_if_edited(source_id)
@@ -568,7 +543,6 @@ class _Sync:
         return True
 
     def _refresh(self, source_id: str, rel: str, original: "_Original") -> None:
-        """The ledger path is the target. Overwrite only Sai's unchanged copy."""
         dest = contained(self.root, rel)
         data = original.data
         digest = _sha(data)
@@ -590,7 +564,6 @@ class _Sync:
         self._wrote()
 
     def _write_new(self, source_id: str, rel: str, original: "_Original") -> None:
-        """No ledger row, or one at another path: write the target, record it, then clean the old path."""
         dest = contained(self.root, rel)
         data = original.data
         digest = _sha(data)
@@ -610,7 +583,6 @@ class _Sync:
         self._wrote()
 
     def _clean(self) -> None:
-        """Delete each old path whose bytes are still Sai's; a changed one stays and is listed."""
         if not self.cleanup:
             return
         remaining: list[dict[str, str]] = []
@@ -636,7 +608,6 @@ class _Sync:
         self.save()
 
     def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, "_Original"]]) -> Optional[str]:
-        """The smallest waiting source whose current copy sits on another waiting source's target."""
         targets = {planned[sid][0].lower() for sid in waiting}
         for sid in waiting:
             entry = self.ledger.get(sid)
@@ -645,8 +616,6 @@ class _Sync:
         return None
 
     def _claimed(self, rel: str) -> bool:
-        """The path, a folder above it or a file below it is still recorded as Sai's (this source's old copy too).
-        Rows only leave the ledger and cleanup between rounds, when the sets are built again."""
         key = rel.lower()
         parts = key.split("/")
         return (key in self.claimed_files or key in self.claimed_folders
@@ -658,7 +627,6 @@ class _Sync:
         self.claimed_folders.update("/".join(parts[:index]) for index in range(1, len(parts)))
 
     def _same(self, recorded: str, rel: str) -> bool:
-        """Two spellings of one file: equal, or equal but for case on a folder that ignores case."""
         if recorded == rel:
             return True
         if recorded.lower() != rel.lower():
@@ -676,7 +644,6 @@ class _Sync:
         return path if path.is_file() and not path.is_symlink() else None
 
     def _note_if_edited(self, source_id: str) -> None:
-        """List a person's edit of the copy this pass left in place."""
         entry = self.ledger.get(source_id)
         path = self._file(entry["rel"]) if entry else None
         if entry is None or path is None or _sha_file(path) == entry["sha256"]:
@@ -685,7 +652,6 @@ class _Sync:
             self.held.append({"source_id": source_id, "rel": entry["rel"], "reason": "modified"})
 
     def _drop_empty_dirs(self) -> None:
-        """Remove the folders of the files this pass deleted, when they are now empty. Nothing else."""
         folders = {"/".join(PurePosixPath(rel).parts[:index])
                    for rel in self.touched for index in range(1, len(PurePosixPath(rel).parts))}
         for folder in sorted(folders, key=lambda rel: -rel.count("/")):
@@ -701,7 +667,6 @@ class _Sync:
 
 
 def _overlaps(a: str, b: str) -> bool:
-    """One path, or one is a folder holding the other."""
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 
@@ -723,8 +688,6 @@ def _fresh() -> dict[str, Any]:
 
 
 def _damaged(path: Path, text: str) -> dict[str, Any]:
-    """An empty, disabled ledger that keeps the chosen folder when the damaged text still shows it.
-    Without a readable folder the person must choose one again. An empty ledger never deletes or overwrites."""
     state = _fresh()
     state["last_error"] = _keep_damaged(path)
     found = _PATH_TEXT.search(text)
@@ -739,7 +702,6 @@ def _damaged(path: Path, text: str) -> dict[str, Any]:
 
 
 def _keep_damaged(path: Path) -> str:
-    """Copy an unreadable ledger aside before anything can replace it, and say so in Settings."""
     try:
         copy = path.with_name(f"archive.damaged-{path.stat().st_mtime_ns}.json")
         if not copy.exists():
@@ -758,8 +720,6 @@ def _root_units(root: Path) -> int:
 
 
 def _row(raw: Any) -> Optional[dict[str, Any]]:
-    """`rel` and `sha256`. An entry may also hold `src` and `stat`, added with no version change: a row
-    without them is read and hashed once, then gets them."""
     if not (isinstance(raw, dict) and raw.get("rel") and raw.get("sha256")):
         return None
     row: dict[str, Any] = {"rel": str(raw["rel"]), "sha256": str(raw["sha256"])}
@@ -782,8 +742,6 @@ def _entries(raw: Any) -> dict[str, dict[str, str]]:
 
 
 class _Original:
-    """One source's original. `version` changes when its bytes may have; the bytes are read only on use."""
-
     def __init__(self, version: str, load: Callable[[], bytes]) -> None:
         self.version = version
         self._load = load
@@ -805,7 +763,6 @@ class _Original:
 
 
 def _stat_key(path: Path) -> Optional[list[int]]:
-    """Size, modification time and file id of a regular file, without following a link; else None."""
     try:
         st = os.lstat(path)
     except OSError:
@@ -814,12 +771,10 @@ def _stat_key(path: Path) -> Optional[list[int]]:
 
 
 def _unchanged(entry: dict[str, Any], original: _Original, dest: Path) -> bool:
-    """The original is the version recorded, and the copy is the same file, untouched since Sai recorded it."""
     return entry.get("src") == original.version and "stat" in entry and entry["stat"] == _stat_key(dest)
 
 
 def _recorded(rel: str, digest: str, original: _Original, dest: Path) -> dict[str, Any]:
-    """The ledger row for a copy that was just checked or written to hold `digest`."""
     row: dict[str, Any] = {"rel": rel, "sha256": digest}
     stat = _stat_key(dest)
     if stat is not None:
@@ -833,7 +788,6 @@ def _regions_key(regions: Any) -> tuple:
 
 def _original_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, "bytes | Path"]]], library: Any,
                   row: Optional[dict[str, Any]], titles: dict[str, Any]) -> tuple[str, _Original]:
-    """File name and original of one source. `row` is its current shelf row, `titles` the Owner's names."""
     uploaded = read_upload(source)
     if uploaded is not None:
         name, content = uploaded
@@ -848,7 +802,6 @@ def _original_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, 
 
 
 def _replace_durably(tmp: Path, data: bytes, dest: Path) -> None:
-    """Write `tmp`, force it to disk, then replace `dest`, so a crash leaves the old or the new bytes."""
     with tmp.open("wb") as handle:
         handle.write(data)
         handle.flush()
@@ -857,7 +810,6 @@ def _replace_durably(tmp: Path, data: bytes, dest: Path) -> None:
 
 
 def _temp_copy(folder: Path, data: bytes) -> Path:
-    """A new temporary file in `folder`, created exclusively, holding `data` forced to disk."""
     while True:
         tmp = folder / f".~sai-{secrets.token_hex(4)}.tmp"
         try:
@@ -872,7 +824,6 @@ def _temp_copy(folder: Path, data: bytes) -> Path:
 
 
 def _create(dest: Path, data: bytes) -> bool:
-    """Write `dest` only if nothing is there. False when a file appeared first; it is left alone."""
     tmp = _temp_copy(dest.parent, data)
     try:
         try:
@@ -898,8 +849,6 @@ def _create(dest: Path, data: bytes) -> bool:
 
 
 def _overwrite(dest: Path, data: bytes, expected: str) -> bool:
-    """Replace `dest` with `data` only while it still holds Sai's bytes (`expected`), checked after the
-    new bytes are on disk. False when the person changed it meanwhile; it is left alone."""
     tmp = _temp_copy(dest.parent, data)
     try:
         if not dest.is_file() or dest.is_symlink() or _sha_file(dest) != expected:
@@ -912,8 +861,6 @@ def _overwrite(dest: Path, data: bytes, expected: str) -> bool:
 
 
 def _remove_temp_files(root: Path, rels: Iterable[str]) -> None:
-    """Delete temporary files a crash left behind: only names matching `_TEMP_NAME` exactly, only in the
-    folders of paths Sai tracks or plans."""
     folders = {rel.rsplit("/", 1)[0] for rel in rels if "/" in rel}
     for folder in folders:
         try:

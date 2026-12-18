@@ -10,7 +10,6 @@ const ORDER = [
   ['galaxies_proposed', '?', 'galaxy proposed'],
 ] as const
 
-/** What this turn changed in the Personal Universe. The delta counts only successful writes; an empty delta renders nothing. */
 export function GrowthReceipt({ receipt }: { receipt: Receipt }) {
   const { t } = useTranslation('home')
 

@@ -9,7 +9,7 @@ tags: javascript, arrays, performance, optimization, comparison
 
 When comparing arrays with expensive operations (sorting, deep equality, serialization), check lengths first. If lengths differ, the arrays cannot be equal.
 
-In real-world applications, this optimization is especially valuable when the comparison runs in hot paths (event handlers, render loops).
+The check matters most when the comparison runs in a hot path, such as an event handler or a render loop.
 
 **Incorrect (always runs expensive comparison):**
 
@@ -20,7 +20,7 @@ function hasChanges(current: string[], original: string[]) {
 }
 ```
 
-Two O(n log n) sorts run even when `current.length` is 5 and `original.length` is 100. There is also overhead of joining the arrays and comparing the strings.
+Two O(n log n) sorts run even when `current.length` is 5 and `original.length` is 100. Joining the arrays and comparing the strings adds more work.
 
 **Correct (O(1) length check first):**
 
@@ -42,8 +42,8 @@ function hasChanges(current: string[], original: string[]) {
 }
 ```
 
-This new approach is more efficient because:
-- It avoids the overhead of sorting and joining the arrays when lengths differ
-- It avoids consuming memory for the joined strings (especially important for large arrays)
-- It avoids mutating the original arrays
-- It returns early when a difference is found
+The second version:
+- skips sorting and joining when the lengths differ
+- builds no joined strings, which saves memory on large arrays
+- leaves the original arrays unchanged
+- returns at the first difference

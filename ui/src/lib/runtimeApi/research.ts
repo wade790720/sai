@@ -101,7 +101,7 @@ export async function runtimeResearchClaimPreview(runId: string, index: number, 
   return data.preview
 }
 
-/** The person's explicit Save. Writes the claim store and tells the star map to refetch. */
+/** The person's explicit Save. Writes the claim store. */
 export async function runtimeResearchClaimPropose(runId: string, index: number, wording?: string): Promise<{ candidate: { id: string }; existing: boolean }> {
   const result = await fetchJson<{ ok: boolean; candidate: { id: string }; existing: boolean }>(
     `/v1/research/${encodeURIComponent(runId)}/claims/${index}/propose`,

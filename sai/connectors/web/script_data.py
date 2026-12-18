@@ -66,7 +66,6 @@ _NON_LATIN = re.compile(r"[\u0370-\ud7af]+")
 
 _OPTION_KEYS = frozenset({"o", "opts", "options", "choices"})
 _ANSWER_KEYS = frozenset({"a", "ans", "answer", "correct", "right", "ok", "truth", "isTrue", "isCorrect", "tf"})
-#: Object keys that judge their value. A key in Chinese is always written.
 _JUDGING_KEYS = frozenset({"good", "bad", "right", "wrong", "do", "dont", "true", "false", "myth", "fact", "pros", "cons"})
 _NUMBER_KEYS = frozenset({"n", "no", "num", "number", "ch", "chapter", "page", "year", "rank", "step"})
 #: A label the page's code writes on every item of a list, and names that say the same without a label.
@@ -382,7 +381,6 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
 def _constants(code: str) -> dict[str, str]:
     """Names that the code sets once, to a short string."""
     sets = Counter(m[1] for m in _SET.finditer(code))
-    # A tag is drawn apart from the text before it.
     return {m[1]: f" {text} " if "<" in text else text for m in _CONSTANT.finditer(code)
             if sets[m[1]] == 1 and (text := m[2] or m[3] or "")}
 
@@ -564,7 +562,6 @@ class _Writer:
         out: list[tuple[list[str], list[str]]] = []
         quiz = False
         if node.mark == "" and not any(isinstance(v, _Node) for v in node.values()):
-            # A bare list of myths whose label is nowhere in the page would read as advice.
             return out, quiz
 
         def write(lines: Callable[[], list[str]], label: str) -> None:
@@ -720,7 +717,6 @@ def _quiz(rows: list[dict[Any, Any]]) -> Optional[tuple[Any, Any, int]]:
     """(options, answer, number of the first option) of records that ask something. Answer None: not marked."""
     keys = [k for k in list(rows[0])[:16] if k is not None]
     asked = sum(any(isinstance(v, str) and re.search(r"[?？]", v) for v in r.values()) for r in rows) * 2 >= len(rows)
-    # Four lists per record are tried. Every list against every field makes hostile data slow.
     for i, options in [(i, k) for i, k in enumerate(keys) if _is_choices(rows[0][k])][:4]:
         lists: list[Any] = [r.get(options) for r in rows]
         if not all(map(_is_choices, lists)):
@@ -735,7 +731,6 @@ def _quiz(rows: list[dict[Any, Any]]) -> Optional[tuple[Any, Any, int]]:
                 continue
             if asked or options in _OPTION_KEYS or answer in _ANSWER_KEYS or (
                     same_size and answer in beside and all(type(a) is int for _o, a in pairs)
-                    # 1, 2, 3 down the records are chapters.
                     and [a for _o, a in pairs] != list(range(1, len(pairs) + 1))):
                 return options, answer, int(last)
         if options in _OPTION_KEYS or asked and i and all(

@@ -289,9 +289,6 @@ class _State:
         self._fresh: dict[str, tuple[str, str]] = {}
 
     def keys_of(self, v: ClaimVersion) -> set[tuple[str, str]]:
-        """The version's stored (text_key, guard_key), plus the keys its wording gets under today's rules. A rule
-        change (a support/N negation fix) shifts guard_key; stored rows are never rewritten, so matching reads
-        both, else the same wording splits into a second claim and an Owner-rejected wording comes back."""
         fresh = self._fresh.get(v.text)
         if fresh is None:
             text_key, _, guard_key = claim_keys(v.text)
@@ -330,7 +327,6 @@ class ClaimStore:
         return cls(Path(library.file).parent / FILE_NAME, str(library.workspace_id), library=library)
 
     def _read_shelves(self) -> _Shelves:
-        """The library's shelf map and region index, read once per call and passed to every claim view of it."""
         current = getattr(self.library, "_current_map", None)
         shelves = current() if current is not None else None
         build = getattr(self.library, "region_index", None)
@@ -359,7 +355,6 @@ class ClaimStore:
         return state
 
     def _check(self, op: ClaimOp, state: _State) -> Optional[str]:
-        """Why the op cannot apply, or None. Old `claim_topics` rows are not checked: they are ignored."""
         rows = [*op.claims, *op.claim_evidence, *op.claim_support]
         if op.tenant_id != self.tenant_id or any(r.tenant_id != self.tenant_id for r in rows):
             return "tenant_id mismatch"
@@ -397,14 +392,12 @@ class ClaimStore:
             state.support.setdefault(sup.evidence_id, []).append((idx, sup))
 
     def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> list[dict[str, Any]]:
-        """The local checks of this evidence. Checks from an older SUPPORT_VERSION run again in memory."""
         checks = list(sup.checks) if sup else []
         if sup and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
         return checks
 
     def _label(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> tuple[str, Optional[str], bool]:
-        """(support_label, set_by, open): open is awaits_model on the same checks."""
         checks = self._checks(ev, sup, state)
         model_label = sup.model_label if sup else None
         label, by = support.combine(checks, model_label)
@@ -412,7 +405,6 @@ class ClaimStore:
 
     @staticmethod
     def _local_checks(ev: ClaimEvidence, state: _State) -> Optional[list[dict[str, Any]]]:
-        """The local checks run now on the wording this evidence was written for; None when no version has it."""
         wording = next((v.text for v in state.versions.get(ev.claim_id, [])
                         if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
         return None if wording is None else support.local_checks(wording, ev.ref.quote, ev.ref.context)
@@ -457,7 +449,6 @@ class ClaimStore:
 
     @staticmethod
     def _region_ids(claim_id: str, state: _State, regions: RegionIndex) -> list[str]:
-        """The primary regions of the claim's evidence sources, in region creation order."""
         found = {regions.primary.get(ev.ref.source_id) for ev in state.evidence_of.get(claim_id, [])}
         return [dom_id for dom_id in regions.names if dom_id in found]
 
@@ -617,7 +608,6 @@ class ClaimStore:
         return None
 
     def _match(self, state: _State, text_key: str, guard_key: str, *, exclude: Optional[str] = None) -> Optional[str]:
-        """The id of a claim whose current wording is this one and whose status is not rejected."""
         for cid, rows in state.versions.items():
             cur = rows[-1]
             if (cid != exclude and cur.status != REJECTED and cur.text_key == text_key
@@ -627,7 +617,6 @@ class ClaimStore:
 
     @staticmethod
     def _rejected_keys(state: _State, text_key: str) -> set[tuple[str, str]]:
-        """Keys of rejected versions that share this text_key (no other version can match it)."""
         return {k for rows in state.versions.values() for v in rows
                 if v.status == REJECTED and v.text_key == text_key for k in state.keys_of(v)}
 
@@ -637,7 +626,6 @@ class ClaimStore:
     def _evidence_rows(self, state: _State, claim_id: str, claim_text: str, keys: tuple[str, str], side: str,
                        refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], at: str,
                        ) -> tuple[list[ClaimEvidence], list[ClaimSupport]]:
-        """New evidence and its local support row. Existing rows are left out."""
         evidence, supports = [], []
         for ref, check in zip(refs, quote_checks):
             ev_id = self._evidence_id(claim_id, side, keys, ref)
@@ -892,8 +880,6 @@ _PC_FROM = {"confirm": {CANDIDATE, CONFIRMED}, "correct": {CANDIDATE, CONFIRMED,
 
 
 def _pc_chains(store: Any, workspace_id: str) -> dict[str, list[Any]]:
-    """{root id: [root, ..., head]} over every item of the workspace. An item another item supersedes is
-    history; the chain's head carries the claim."""
     items = {i.id: i for i in store.list_all(workspace_id=workspace_id)}
     superseded = {i.supersedes for i in items.values() if i.supersedes in items}
     chains: dict[str, list[Any]] = {}

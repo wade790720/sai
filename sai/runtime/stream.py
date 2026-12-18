@@ -41,8 +41,6 @@ RuntimeListener = Callable[[RuntimeEvent], None]
 
 
 class RuntimeEventStore:
-    """Bounded in-memory index + optional JSONL persistence."""
-
     def __init__(
         self,
         *,
@@ -163,8 +161,6 @@ class RuntimeEventStore:
 
 
 class RuntimeEventPublisher:
-    """Emits ordered RuntimeEvents and publishes them on the shared EventBus."""
-
     def __init__(
         self,
         *,
@@ -270,9 +266,7 @@ class RuntimeEventPublisher:
         )
 
     def run_history_is_trustworthy(self, run_id: str) -> bool:
-        """Learning safety seam for future MVP-004. True only when history
-        is durably COMPLETE. Do not learn from a run whose history may be
-        missing pieces."""
+        """True only when history is durably COMPLETE: never learn from a run that may be missing pieces."""
         return self.history_integrity(run_id)["status"] == HistoryIntegrityStatus.COMPLETE.value
 
     def integrity_summary(self) -> dict[str, Any]:
@@ -288,7 +282,6 @@ class RuntimeEventPublisher:
         return {"integrity_supported": True, "incomplete_runs": incomplete, "unknown_runs": unknown}
 
     def derive_core_status(self, *, run_id: Optional[str] = None) -> dict[str, Any]:
-        """Derive observable Core status from recent/runtime events."""
         events = self.get_events_for_run(run_id) if run_id else self.recent(50)
         if not events:
             return {"sai_core": "IDLE", "state": "IDLE", "from_events": False}
@@ -318,7 +311,7 @@ class RuntimeEventPublisher:
         )
 
     def run_summary(self, run_id: str) -> dict[str, Any]:
-        """Safe summary for future SELF-001. Fields absent from history stay None or empty."""
+        """Fields absent from history stay None or empty."""
         events = self.get_events_for_run(run_id)
         integrity = self.history_integrity(run_id)
         providers_attempted: list[str] = []
@@ -429,7 +422,6 @@ def entity_is_active(
     *,
     lookback: int = 20,
 ) -> bool:
-    """Architecture Graph seam: is this entity active in recent events?"""
     window = events[-lookback:]
     if not window:
         return False

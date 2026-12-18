@@ -1,4 +1,3 @@
-// Read-only: is this verify run worth driving? Exit 0 = PASS.
 // Usage: node .claude/skills/verify/scripts/doctor.mjs   (env: VERIFY_RUN_ID; defaults to the last launch)
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -29,7 +28,6 @@ const status = await getJson(`http://127.0.0.1:${run.ports.api}/v1/status`)
 if (!status.body?.ok) bad(`/v1/status not ok (${status.status} ${status.error ?? ''})`)
 else {
   ok(`/v1/status ok, sai_core ${status.body.sai_core}`)
-  // The port is ours only if the runtime answering it descends from the launcher.
   const pid = status.body.runtime_identity?.pid
   let p = pid, ours = false
   for (let i = 0; i < 6 && p; i++) {

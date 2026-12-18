@@ -14,8 +14,6 @@ from sai.knowledge.ingestion.models import IngestionSourceType
 
 
 class IngestionIntakeError(ValueError):
-    """Raised when a source cannot be accepted for intake."""
-
     def __init__(self, message: str, code: Optional[str] = None) -> None:
         super().__init__(message)
         self.code = code

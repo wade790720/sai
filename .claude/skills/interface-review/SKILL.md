@@ -14,7 +14,7 @@ Correctness, tests, security and performance belong to the project's general cod
 
 ## The change, not the codebase
 
-The author is asking "did I make this worse?". Report what the change caused and stay mostly quiet about what it merely touched. Three pre-existing findings is a courtesy; thirty is a different review and one nobody asked for.
+The author is asking "did I make this worse?". Report what the change caused and stay mostly quiet about what it only touched. Three pre-existing findings is a courtesy; thirty is a different review and one nobody asked for.
 
 Read the whole diff before forming an opinion of it. A skimmed diff produces findings about code the next hunk already fixed.
 
@@ -38,7 +38,7 @@ A clean tree with nothing ahead of the merge base means there is no change to re
 
 Gather the facts in [Nothing to review](scope-resolution.md#nothing-to-review), state them, then offer these routes and wait:
 
-- **The open pull request** on the current branch, first when there is one. A branch whose commits already landed resolves to no change, while its pull request is still exactly what the user meant.
+- **The open pull request** on the current branch, first when there is one. A branch whose commits already landed resolves to no change, while its pull request is still what the user meant.
 - **The last commit**, `HEAD~1..HEAD`, named by short SHA and subject so the user sees what they would get.
 - **A target they name**, such as `pr <n>`, a branch, a ref or a range.
 - **A whole-repository interface audit**, which is not a change review. Hand it to `better-interface` as a repository-scope review, without this skill's scope block, statuses or pre-existing section.

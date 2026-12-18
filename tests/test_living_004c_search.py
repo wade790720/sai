@@ -303,7 +303,6 @@ def test_9c_an_unreadable_private_store_sends_no_search(tmp_path: Path, monkeypa
 
 
 def _lock(monkeypatch, method: str, path: Path) -> None:
-    """Make one file raise PermissionError on read, as a scanner holding it does."""
     real = getattr(Path, method)
 
     def locked(self, *a, **k):
@@ -339,7 +338,6 @@ def test_9d_a_failed_personal_context_reload_sends_no_search(tmp_path: Path, mon
 
 
 def _private_bundle_core(tmp_path: Path, brave) -> tuple[SaiCore, Path]:
-    """A core whose knowledge store holds one bundle titled with the private term Zqbundle."""
     import yaml
 
     from sai.knowledge.models import KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source, SourceKind
@@ -546,7 +544,6 @@ def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
     assert zh["search"]["existing"] == "只用現有資料" and en["search"]["web"] == "Allow web search this run"
     panel = (root / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
     assert 'role="radiogroup"' in panel and "searchStatus?.available" in panel
-    # V4-M1: SaiHome's conversation logic lives in useConversation.ts.
     home = (root / "features" / "home" / "useConversation.ts").read_text("utf-8")
     assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home
     common = [json.loads((root / "locales" / loc / "common.json").read_text("utf-8"))["settings"]["webSearch"]

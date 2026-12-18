@@ -69,7 +69,6 @@ def _library_original(h: Handler, core: Any, library: Any, source_id: str) -> No
 
 
 def _library_archive_zip(h: Handler, export: Any) -> None:
-    """GET /v1/library/archive.zip. Same names as the folder. This Workspace only."""
     if not h._ui_request_allowed():
         h._json(403, {"ok": False, "error": "forbidden_origin"})
         return

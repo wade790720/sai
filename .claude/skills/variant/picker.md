@@ -6,7 +6,7 @@ The control that switches variants. It sits beside the thing being judged, so bu
 
 Never style the picker with the project's tokens, fonts or colors. One that looks native to the product becomes part of what you are looking at.
 
-One dark neutral surface, the system font stack and no project variables. It does not follow the theme, because dark reads as chrome over both light and dark pages.
+It uses one dark neutral surface, the system font stack and no project variables. It does not follow the theme, because dark reads as chrome over both light and dark pages.
 
 ## A grouped list, so it scales
 
@@ -63,8 +63,8 @@ Variants sit in a vertical list under the group headings from **Name the axis be
 
 A container query on the page picks the layout:
 
-- **Room for the list beside the piece:** two columns, the list then the piece at its production width. The list is sticky and scrolls inside itself once it outgrows the viewport, so it stays put while you flip variants.
-- **No room:** the select sits above the piece, in the page flow. A phone opens its native menu for it, which suits a long list.
+- **Room for the list beside the piece.** Two columns: the list, then the piece at its production width. The list is sticky and scrolls inside itself once it outgrows the viewport, so it stays put while you flip variants.
+- **No room.** The select sits above the piece, in the page flow. A phone opens its native menu for it, which suits a long list.
 
 The page spans the full viewport width, because an app's layout often caps content near the piece's own width. The query measures the page inside its padding, so the breakpoint is the list and the gap plus the piece, which is 232px plus the production width. The CSS below uses a 644px piece. Put the production width in `max-width` and the grid column, and set the query to 232px plus it.
 

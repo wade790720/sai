@@ -32,9 +32,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library import _one_label
 
 PROPOSAL_VERSION = 2
-#: A new region past the cap of MAX_DOMAINS regions.
 REGION_FULL = "region_full"
-#: Sources in one organise run: 15 batches. More sources wait for the next run.
 MAX_CATALOGUE = 120
 #: Sources per model call. Chosen from the SAI-396 run: the slowest fallback answered at most ~11.9 s and
 #: ~290 answer tokens per source, so 8 sources stay under ~95 s of the 120 s per-call timeout

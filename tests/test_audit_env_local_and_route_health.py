@@ -1,4 +1,3 @@
-"""Revoke/save find every .env.local spelling python-dotenv reads; route health survives threads; redact covers every stored key."""
 import threading
 
 import pytest
@@ -58,7 +57,6 @@ def test_save_replaces_every_spelling(env_root, line):
 
 
 def test_route_health_new_route_during_save_never_raises(tmp_path, monkeypatch):
-    """A second thread adds a route while the first is serializing the file."""
     import sai.models.route_health as rh
 
     health = RouteHealth(path=tmp_path / "route_health.json")

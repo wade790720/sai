@@ -16,7 +16,7 @@ a { color: var(--color-accent-text); }
 .section-title { color: var(--color-text-primary); }
 ```
 
-The rule runs both ways. A color must not be *absent* where its meaning occurs. If the accent means interactive, an interactive element rendered neutral is just as misleading.
+The rule runs both ways. A color must not be *absent* where its meaning occurs. If the accent means interactive, an interactive element rendered neutral is as misleading.
 
 ## Use tokens in their role
 
@@ -62,9 +62,9 @@ background: linear-gradient(in oklab, #3b82f6, #ec4899);
 background: linear-gradient(in oklch, #3b82f6, #ec4899);
 ```
 
-`oklab` and sRGB are **rectangular**, interpolating in a straight line through the color space. `oklch` is **polar**, interpolating the hue angle, so it arcs around the wheel through every hue between the stops. That is why it stays saturated and why it can produce hues nobody asked for. A blue-to-pink gradient routes through purple, which is either the look or a surprise.
+`oklab` and sRGB are **rectangular**, interpolating in a straight line through the color space. `oklch` is **polar**, interpolating the hue angle, so it arcs around the wheel through every hue between the stops. That is why it stays saturated and why it can produce hues nobody asked for. A blue-to-pink gradient routes through purple.
 
-**The gray dead zone is a rectangular-space problem.** Two hues on opposite sides of the wheel sit either side of the neutral axis. A straight line between them passes near gray, and the middle goes lifeless. Either switch to a polar space, which routes around the axis, or add a third stop between the two and keep the space you have.
+**The gray dead zone is a rectangular-space problem.** Two hues on opposite sides of the wheel sit either side of the neutral axis. A straight line between them passes near gray, and the middle loses saturation. Either switch to a polar space, which routes around the axis, or add a third stop between the two and keep the space you have.
 
 With a polar space you also control which way it goes around:
 

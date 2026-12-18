@@ -1,5 +1,3 @@
-"""The five eval scripts default to the ChatGPT subscription and still take qwen by flag. No model call."""
-
 from __future__ import annotations
 
 import subprocess
@@ -16,7 +14,6 @@ class Stop(Exception):
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    """main() and spawn() write os.environ; monkeypatch puts these back afterwards."""
     for name in ("SAI_CODEX_SUBSCRIPTION", "SAI_ROOT", "DASHSCOPE_API_KEY"):
         monkeypatch.setenv(name, "")
     return tmp_path

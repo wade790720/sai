@@ -1,6 +1,4 @@
-"""KNOWLEDGE-FILE-PICKER: "+ New concept" in the file-under picker creates one
-CONCEPT candidate (a human proposal, never the model's) and places it in the
-domain the person chose."""
+"""KNOWLEDGE-FILE-PICKER: "+ New concept" creates a human proposal, never the model's."""
 
 from __future__ import annotations
 

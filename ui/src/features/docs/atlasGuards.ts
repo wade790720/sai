@@ -1,6 +1,5 @@
 import type { LocalText } from './atlasModel'
 
-/** All 27 original V3 invariants; evidence remains partial or unrecorded as stated. */
 export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?:LocalText}[]>={
   "atlas.runtime": [
     {

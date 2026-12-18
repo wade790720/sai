@@ -108,7 +108,7 @@
     "pick": "選取：{{title}}",
     "confirmPicked_one": "確認勾選的（{{count}}）",
     "confirmPicked_other": "確認勾選的（{{count}}）",
-    "keys": "快捷鍵：↑ ↓ 移動 · Y 確認 · N 劃掉 · E 更正",
+    "keys": "快速鍵：↑ ↓ 移動 · Y 確認 · N 劃掉 · E 更正",
     "confirm": "確認",
     "rewrite": "更正",
     "notMe": "劃掉",

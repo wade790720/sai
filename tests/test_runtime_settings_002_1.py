@@ -1,10 +1,4 @@
-"""RUNTIME-SETTINGS-002.1: Calm Provider UX contracts.
-
-UI-only refinement. Backend RUNTIME-SETTINGS-002 tests must still pass.
-These assertions pin the calm surface: no env names / native codes on the
-default chain row, human status language, no duplicate key section, quota bar
-only with authoritative numerator+denominator.
-"""
+"""RUNTIME-SETTINGS-002.1: Calm Provider UX contracts."""
 
 from __future__ import annotations
 
@@ -65,7 +59,6 @@ def test_fetch_error_is_human_readable():
     ctrl = _read("ProviderControl.tsx")
     soft = ctrl.split("function softError")[1].split("\n}\n")[0]
     assert "failed to fetch" in soft and "連不上 Sai。請確認 Sai 已啟動，再試一次。" in soft
-    # A caught error reaches the screen only through softError, never as its raw message.
     assert re.search(r"set(?:Err|Error)\((?:e|err)(?:\.message)?\)", ctrl) is None
 
 

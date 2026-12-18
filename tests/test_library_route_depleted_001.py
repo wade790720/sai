@@ -1,13 +1,5 @@
-"""Library / essence route selection: half-dead houses no longer trap the walk.
-
-When every *observed* model of the first library provider last failed (quota /
-timeout), never-tried siblings must not keep that house preferred while another
-configured house still has an open route. The library model-chain walk also
-skips lasting QUOTA models with no network call.
-
-Callers: pytest only. Synthetic providers; no network; no real keys; no :8787.
-User instruction: fix essence still showing no_model / quota while Groq is up.
-"""
+"""When every observed model of the first library provider last failed, its never-tried
+models must not keep it preferred while another configured provider has an open route."""
 
 from __future__ import annotations
 

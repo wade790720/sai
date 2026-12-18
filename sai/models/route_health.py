@@ -130,7 +130,6 @@ class LostCalls:
             self._lost.add(model)
             return True
         if self.resending and self._answered:
-            # The route works, that one window is slow.
             return False
         second = model in self._lost
         self._lost.add(model)
@@ -164,7 +163,7 @@ class RouteHealth:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 tmp.write_text(json.dumps({"routes": [asdict(s) for s in self._routes.values()]}), encoding="utf-8")
                 tmp.replace(self.path)
-            except Exception as exc:  # health is a cache, so a failed save must not fail the model call
+            except Exception as exc:
                 _log.warning("route health not saved to %s (%s)", self.path, type(exc).__name__)
                 try:
                     tmp.unlink(missing_ok=True)

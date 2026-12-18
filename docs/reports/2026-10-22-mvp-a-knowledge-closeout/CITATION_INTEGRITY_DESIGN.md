@@ -6,7 +6,7 @@
 
 | 層次 | 名稱 | 問題 | 誰判定 | 現況 |
 |---|---|---|---|---|
-| L1 | Current-turn citation membership | 這個 `[S#]` 是不是本回合 catalog 內真的給過模型的來源？ | 程式（確定性） | **已實作**：`finalize_citations`（`sai/runtime/citations.py:552`）只接受本回合 catalog 的 `[S#]`；假 id 與裸 `[n]` 會被移除並列入 `rejected`（RUNTIME-CHAT-001.2）。 |
+| L1 | Current-turn citation membership | 這個 `[S#]` 是不是本回合 catalog 內真的給過模型的來源？ | 程式（確定性） | **已實作**：`finalize_citations`（`sai/runtime/citations.py:552`）只接受本回合 catalog 的 `[S#]`，假 id 與裸 `[n]` 會被移除並列入 `rejected`（RUNTIME-CHAT-001.2）。 |
 | L2 | Quote integrity（逐字引文核對） | 回答附的引文，正規化後是否真的在被引用的來源裡？句中數字是否都在引文裡？ | 程式（確定性） | **聊天回答沒有**。只有 Growth（`growth_engine.py:518/545`）與 Research ledger（`research.py:530`）呼叫 `check_support`。聊天回答沒有「附引文」欄位，所以無法核對。 |
 | L3 | Claim support / contradiction | 引文的意思是否真的支持這句話？是否有其他來源反駁？ | 需要語意判斷（模型或人） | **沒有**，系統也沒有宣稱有。Research 的 `external_verification` 一律是 `NOT_PERFORMED`。 |
 
@@ -16,14 +16,14 @@
 
 能檢查：
 - 被引用的 material id 或 ref 是本次取得的來源。
-- 引文長度：正規化後（去掉空白、標點、符號）至少 4 字元；原始字串最多 400 字元。
+- 引文長度：正規化後（去掉空白、標點、符號）至少 4 字元，原始字串最多 400 字元。
 - 引文正規化後（NFKC、大小寫，忽略空白、標點、符號）是來源文字的子字串。
 - claim 中每個阿拉伯數字（年份、數量、金額）都出現在引文中。
 - 模型的圖片描述（`vision_description`）不能當作支持。
 - PDF：引文出現在多頁時，不指定單一頁。
 
 不能檢查：
-- 改寫句：claim 換句話說，只要引文是真的就通過；claim 可能誇大或扭曲引文。
+- 改寫句：claim 換句話說，只要引文是真的就通過，但 claim 可能誇大或扭曲引文。
 - 部分支持：claim 是「A 且 B」，引文只有 A，仍通過。
 - 數字的意義：數字在引文中，但指的是另一個量；單位不同（萬／億）；中文數字（「五億」不會被當成數字）。
 - 否定：引文片段「X 是 Y」截自「沒有證據顯示 X 是 Y」，子字串核對仍通過。
@@ -54,7 +54,7 @@
 - 狀態：只有本設計，沒有任何程式碼。不可描述為已完成或已驗證。
 - 範圍：模型可為每個 `[S#]` 附一段短引文（結構化欄位，不進正文）。`finalize_citations` 之後用現有 `check_support` 核對。失敗時 `[n]` 保留 L1 意義，citation entry 標 `quote_check: FAILED` 與原因，UI 顯示「引文未在來源中找到」。沒附引文時標 `quote_check: NOT_PROVIDED`。
 - 不做：L3 語意判斷、自動刪句、新模型呼叫、新 schema 表。
-- 驗收：T1、T2、T3、T4、T7 有確定性測試；T5、T6、T8、T9 有測試證明系統**沒有**宣稱支持。
+- 驗收：T1、T2、T3、T4、T7 有確定性測試，T5、T6、T8、T9 有測試證明系統**沒有**宣稱支持。
 - 前置：Owner 決定 Citation 的產品定義是 L1（在提示詞中）還是 L2（有核對過的引文）。這是 SAI-CORE-MVP-EXIT-001 的 11 項 Owner 決定之一。
 
 **RUNTIME-CHAT-001-L3（建議延後，需要 Owner 授權付費模型）**：用第二個模型判斷 claim 是否被引文支持。成本與誤判率要先量測，本輪不設計細節。

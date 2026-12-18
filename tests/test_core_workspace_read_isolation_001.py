@@ -48,8 +48,6 @@ LEGACY_RUN = "run_legacy_unstamped"
 
 @pytest.fixture(autouse=True)
 def _event_clock(monkeypatch):
-    """Strictly increasing event timestamps: run order must not hinge on
-    several runs landing in one wall-clock second."""
     from sai.runtime import stream
 
     tick = itertools.count()
@@ -109,7 +107,6 @@ def world() -> dict[str, Any]:
 
 @pytest.fixture()
 def http(monkeypatch):
-    """call(core, method, path, body=None) -> (status, json) on a loopback ephemeral port."""
     from sai.runtime import server as srv
 
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
@@ -251,7 +248,6 @@ def test_legacy_unstamped_rows_belong_to_local_default_only(world, http):
 
 
 def test_single_workspace_default_behaviour_unchanged(http):
-    """local-default alone: everything it wrote is listed, as before."""
     core = SaiCore(prefer_mock=True, development_mode=True)
     runs = [core.handle(SaiRequest(input=f"task {i}")).run_id for i in range(3)]
     for r in runs:

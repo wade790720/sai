@@ -1,13 +1,8 @@
 """Attachment text extraction and source snapshots (RUNTIME-CHAT-003B).
 
-    raw blob (003A, immutable bytes)
-      -> extraction (TXT/MD in process; PDF in an isolated child process)
-      -> Snapshot: normalized text + real page boundaries + method/version
-         cached by (blob sha256, extractor version), never by attachment id,
-         so two attachments over one blob share one snapshot, while scope is
-         still checked on the attachment before any snapshot is looked up.
-
-A snapshot is unverified: its text is untrusted user-supplied material.
+Snapshots are keyed by (blob sha256, extractor version), never by attachment
+id, so two attachments over one blob share one snapshot. Scope is checked on
+the attachment before any snapshot is looked up. Snapshot text is untrusted.
 """
 
 from __future__ import annotations
@@ -84,7 +79,6 @@ class Snapshot:
     truncated: bool = False
     extracted_at: str = ""
     elapsed_ms: int = 0
-    #: What the PDF worker isolation enforced on this platform.
     isolation: dict[str, Any] = field(default_factory=dict)
     #: RUNTIME-CHAT-003C, images only: `text` is the model's transcription of
     #: visible text (模型文字辨識) and `description` its interpretation
@@ -126,8 +120,6 @@ _RADICAL_RUN = re.compile("[⺀-⿟]")
 
 
 def fold_radicals(text: str) -> str:
-    """PDF text only: radical code points back to the ideographs they stand
-    for (Kangxi via NFKC, the rest by table). Text files are left as typed."""
     return _RADICAL_RUN.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text.translate(_RADICALS))
 
 
@@ -143,14 +135,10 @@ def version_for(kind: str) -> str:
 
 
 def version_tag(version: str) -> str:
-    """The snapshot file's version component: <sha256>.<tag>.json."""
     return hashlib.sha256(version.encode()).hexdigest()[:12]
 
 
 class SnapshotStore:
-    """data/attachments/snapshots/<ab>/<sha256>.<version tag>.json, written
-    atomically, behind a 64-entry in-memory cache."""
-
     def __init__(self, root_fn) -> None:
         self._root_fn = root_fn
         self._mem: dict[tuple[str, str], Snapshot] = {}
@@ -165,7 +153,6 @@ class SnapshotStore:
         path = self._path(sha, version)
         with self._lock:
             hit = self._mem.get((sha, version))
-        # Cleanup may have deleted the file, or it was never written. A Candidate must not cite it then.
         if hit is not None and path.is_file():
             return hit
         try:
@@ -229,7 +216,6 @@ def extract_text_file(blob: Path, sha: str, kind: str, limits: AttachmentLimits 
 
 
 def _windows_job(pid: int, memory: int):
-    """A Job Object that caps the child's memory and kills it when closed."""
     try:
         import win32api
         import win32con

@@ -202,7 +202,7 @@
   "claim": {
     "rejected": "Crossed out. Sai no longer uses this sentence. It stays in the change list for 30 days.",
     "error": {
-      "stale": "This sentence changed elsewhere. It has been read again; please look once more.",
+      "stale": "This sentence changed elsewhere. Sai loaded it again; please look once more.",
       "duplicate": "A sentence with the same meaning already exists.",
       "text": "A correction needs 1 to 400 characters.",
       "notSupported": "This sentence cannot do that."

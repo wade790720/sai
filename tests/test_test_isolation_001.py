@@ -26,10 +26,7 @@ def in_sandbox(path: Path) -> bool:
 
 
 def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
-    """A core with EVERY persistence flag on and no store overridden: a chat
-    turn, a Knowledge ingest + activation and an upload all write, and the
-    files appear under this test's sandbox root (the guard, enforcing, would
-    have failed the test on any write into real data)."""
+    """Every persistence flag on and no store overridden; the guard fails the test on any write into real data."""
     from sai.attachments import AttachmentService
     from sai.knowledge.ingestion import IngestionRequest, run_ingestion
     from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
@@ -377,8 +374,7 @@ def test_21_a_test_process_cannot_write_the_checkout_data(tmp_path: Path) -> Non
 
 
 def test_a_tests_own_monkeypatch_undo_cannot_unsandbox_it(monkeypatch) -> None:
-    """Found during this ticket: 003B/003C helpers call monkeypatch.undo(),
-    which used to revert the sandbox's SAI_ROOT to the real root mid-test."""
+    """003B/003C helpers call monkeypatch.undo(), which once reverted the sandbox's SAI_ROOT mid-test."""
     monkeypatch.setenv("SOME_TEST_VAR", "1")
     monkeypatch.undo()
     assert in_sandbox(get_data_dir()) and os.environ.get("SAI_TEST_SANDBOX") == "1"

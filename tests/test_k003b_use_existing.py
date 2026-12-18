@@ -1,12 +1,5 @@
-"""K-003B narrow repair (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 Task B).
-
-sai.cognition.growth_engine: a `use_existing` that names no usable Concept of
-this Workspace is rejected with a reason, instead of being silently counted as
-reuse. A real Concept is still reused, by Candidate store id or `concept.*` id.
-test_living_003 test_am / test_ao keep their own contracts.
-
-Synthetic data only, in the per-test SAI_ROOT sandbox (tests/conftest.py).
-"""
+"""K-003B (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001 Task B): a `use_existing` that names no usable
+Concept of this Workspace is rejected with a reason, not counted as reuse."""
 
 from __future__ import annotations
 

@@ -28,7 +28,7 @@ These are not seven standalone features for a person to operate one by one. They
 library
 ```
 
-The person imports PDFs, HTML or a Collection. Sai takes on understanding, classification and connection to produce an organized intelligent library. The result exposes placements, documents, topics, evidence and knowledge relationships rather than a sequence of processing gates the person must advance manually.
+The person imports PDFs, HTML or a Collection. Sai understands, classifies and connects the material into an organized library. The result exposes placements, documents, topics, evidence and knowledge relationships rather than a sequence of processing gates the person must advance manually.
 
 **Govern spans the entire flow.** Its separate card makes that responsibility visible; consent, version and provenance checks do not begin only when processing reaches that card.
 
@@ -44,7 +44,7 @@ Autonomy operates within the permission granted. Continuing work needs visible p
 
 ## Understand relationships, not just individual documents
 
-An intelligent library goes beyond one summary per document. For a real question, it should identify shared reasoning, each source's position, supporting evidence and conflicts, so the reader can understand how a conclusion was reached.
+One summary per document is not enough. For a real question, the library should identify shared reasoning, each source's position, supporting evidence and conflicts, so the reader can understand how a conclusion was reached.
 
 Important statements should lead back to their sources. Distinguish what a source directly states, what Sai infers and where evidence is insufficient. A matching quotation does not guarantee a correct interpretation. Duplicate copies of one document are not independent witnesses.
 
@@ -73,4 +73,4 @@ The diagram describes the intended integrated experience, not a claim that every
 | Cross-language library search | Not built |
 | Synthesis as long-running work, asynchronous import | Not built |
 
-Organization and Library Jobs use only the provider named in the consent or grant. When one model is out of quota, rate limited or unavailable, the request moves to the next model in that provider's chain and records the model that answered. When the whole chain cannot serve the request, the operation fails or waits for approval. It never sends material to another service and never falls back to the development mock. Essence needs no grant: it uses the provider that is answering now and also stays inside that provider's chain. Growth from a chat turn uses only the service that answered the turn, inside that service's chain. World routing after a chat turn does the same. Growth on source activation without a grant uses the normal routing and may move to another service when one fails. Strict provider pinning also applies in development mode; grant, expiry, call and token-budget checks still run before sending. This is verified with synthetic adapters and isolated data; real-model product acceptance remains separate.
+Organization and Library Jobs use only the provider named in the consent or grant. When one model is out of quota, rate limited or unavailable, the request moves to the next model in that provider's chain and records the model that answered. When the whole chain cannot serve the request, the operation fails or waits for approval. It never sends material to another service and never falls back to the development mock. Essence needs no grant: it uses the provider that is answering now and also stays inside that provider's chain. Growth from a chat turn uses only the service that answered the turn, inside that service's chain. World routing after a chat turn does the same. Growth on source activation without a grant uses the normal routing and may move to another service when one fails. Strict provider pinning also applies in development mode; grant, expiry, call and token-budget checks still run before sending. Tests with synthetic adapters and isolated data verify this; real-model product acceptance is a separate step.

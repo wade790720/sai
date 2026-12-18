@@ -12,8 +12,6 @@ pytestmark = pytest.mark.quick
 
 @pytest.mark.parametrize("override", [False, True])
 def test_runtime_ui_dist_environment_precedence(tmp_path, monkeypatch, override):
-    """Runs server.py's body again in this process, where its imports are loaded: a cold import of the runtime
-    took over 30 s under parallel test load."""
     monkeypatch.delenv("SAI_UI_DIST", raising=False)
     packaged_ui = tmp_path / "packaged-ui"
     if override:

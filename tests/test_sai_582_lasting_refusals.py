@@ -1,8 +1,3 @@
-"""A chat turn skips routes that refused for good, and a refusal of the key covers every model of its provider.
-
-Synthetic providers and a fake clock: no network, no keys.
-"""
-
 from __future__ import annotations
 
 import json

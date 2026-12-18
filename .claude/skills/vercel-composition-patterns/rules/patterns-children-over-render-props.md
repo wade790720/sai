@@ -7,9 +7,8 @@ tags: composition, children, render-props
 
 ## Prefer Children Over Render Props
 
-Use `children` for composition instead of `renderX` props. Children are more
-readable, compose naturally, and don't require understanding callback
-signatures.
+Use `children` for composition instead of `renderX` props. Children read as
+plain JSX and need no callback signatures.
 
 **Incorrect (render props):**
 

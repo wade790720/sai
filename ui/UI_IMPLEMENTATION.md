@@ -41,7 +41,7 @@ src/components/AppShell.tsx  (rewired to map-first shell)
 - Select Core / System / Universe / Data nodes
 - Focus dimming (~28% unrelated) + related edge brighten
 - Double-click Universe to drill; Escape to return one level
-- Click canvas → overview (clear selection)
+- Click the canvas to return to the overview and clear the selection
 - Floating Context Inspector on selection
 - Left timeline scrub (mock mind-state)
 - Bottom Ask Sai command layer (expand / collapse, IME-safe Enter)
@@ -65,4 +65,4 @@ cd C:\Users\Wade_TPE\Documents\Sai\ui
 npm run dev
 ```
 
-Build verified: `npm run build` succeeds.
+`npm run build` succeeds.

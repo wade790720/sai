@@ -1,4 +1,3 @@
-"""The broad handlers outside data/ code log, narrow or raise: a failure is no longer silent."""
 from __future__ import annotations
 
 import logging

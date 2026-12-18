@@ -1,5 +1,3 @@
-"""build_routing_prompt keeps its 4,000-character bound without handing the model half a label."""
-
 from sai.runtime.world_router import MAX_INPUT_CHARS, build_routing_prompt
 
 LABELS = [f"領域標籤{i:02d}很長很長的名字" for i in range(20)]

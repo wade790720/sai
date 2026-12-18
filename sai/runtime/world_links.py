@@ -21,7 +21,6 @@ MIN_QUESTION_KEY = 4
 def links(core: Any) -> list[dict[str, Any]]:
     graph = core.world_graph.build()
     label = {str(n["id"]): str(n.get("title") or n["id"]) for n in graph.get("knowledge_nodes", [])}
-    #: A region a concept shows in through its sources has no placement date; the concept's own date stands in.
     born = {str(n["id"]): str(n.get("created_at") or "") for n in graph.get("knowledge_nodes", [])}
     created = {(str(p["knowledge_ref"]), str(p["domain_ref"])): str(p.get("created_at") or "") for p in graph.get("placements", [])}
     out = []

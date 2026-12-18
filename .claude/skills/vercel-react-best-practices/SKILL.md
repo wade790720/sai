@@ -9,7 +9,7 @@ metadata:
 
 # Vercel React Best Practices
 
-Comprehensive performance optimization guide for React and Next.js applications, maintained by Vercel. Contains 70 rules across 8 categories, prioritized by impact to guide automated refactoring and code generation.
+Performance guide for React and Next.js applications, maintained by Vercel. It has 70 rules in 8 categories, ordered by impact, for refactoring and code generation.
 
 ## When to Apply
 
@@ -131,7 +131,7 @@ Reference these guidelines when:
 
 ## How to Use
 
-Read individual rule files for detailed explanations and code examples:
+Read the rule files for explanations and code examples:
 
 ```
 rules/async-parallel.md

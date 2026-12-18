@@ -1,8 +1,7 @@
 """RUNTIME-CHAT-LATENCY-001: a stuck model must not hold a turn for minutes.
 
-The 2026-11-07 incident, replayed offline: a Qwen chain whose first two models
-hang until the call timeout and whose third answers at once. A fake clock
-stands in for wall time, so a 60 s timeout costs nothing here.
+Replays the 2026-11-07 incident: a Qwen chain whose first two models hang
+until the call timeout and whose third answers at once.
 """
 
 from __future__ import annotations
@@ -89,7 +88,6 @@ def turn(core: SaiCore, clock: Clock, text: str = "how do I scale Kubernetes"):
 
 
 def test_repro_the_incident_turn_is_bounded(tmp_path: Path) -> None:
-    """Before: answer 120 s of timeouts, then the Librarian waited for the same two models again (240 s)."""
     core, fake, clock = make(tmp_path, {CHAIN[0], CHAIN[1]})
     resp, took = turn(core, clock)
     assert resp.status == "ok" and resp.text

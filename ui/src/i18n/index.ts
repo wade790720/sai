@@ -34,7 +34,6 @@ export const i18nNamespaces = [
   'saiWorkspace',
 ] as const
 
-/** zh-TW, the default, ships in the main chunk; English comes in as its own chunks the first time it is needed. */
 const bundled = {
   'zh-TW': {
     common: zhCommon,
@@ -49,7 +48,6 @@ const bundled = {
   },
 }
 
-// The dev docs import docs.json themselves.
 const english = import.meta.glob<{ default: ResourceKey }>(['../locales/en/*.json', '!../locales/en/docs.json'])
 
 /**

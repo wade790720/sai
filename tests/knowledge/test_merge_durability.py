@@ -1,5 +1,3 @@
-"""A concept merge survives a failed write, a reload that runs beside it, and a repeat activation."""
-
 import json
 import threading
 from pathlib import Path

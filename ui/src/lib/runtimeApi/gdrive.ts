@@ -28,7 +28,7 @@ export async function runtimeDriveDisconnect(): Promise<{ revoked: boolean }> {
   return fetchJson<{ revoked: boolean }>('/v1/connectors/gdrive/connection', { method: 'DELETE' })
 }
 
-/** The person's Activate: a staged run becomes Workspace Knowledge (existing MVP-003 route). */
+/** The person's Activate: a staged run becomes Workspace Knowledge (MVP-003 route). */
 export async function runtimeActivateStaged(runId: string): Promise<void> {
   await fetchJson(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: '{}' })
 }

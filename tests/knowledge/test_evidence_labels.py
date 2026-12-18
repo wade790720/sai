@@ -1,8 +1,4 @@
-"""LIBRARY-EVIDENCE-001 (WS-D): evidence labels on an essence. Mock router only.
-
-LABEL_CASES is also the correctness evaluation: each row is a model reply with the
-label a careful reader would give it, and the test checks the code gives the same.
-"""
+"""LIBRARY-EVIDENCE-001 (WS-D): evidence labels on an essence."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 Librarian's catalogue (RUNTIME-ANSWER-THEN-RELATE-001).
 
 Every question looks in the Library and in Personal Context; relevance decides
-what enters the prompt. Synthetic data only, in the per-test SAI_ROOT sandbox.
+what enters the prompt.
 """
 
 from __future__ import annotations

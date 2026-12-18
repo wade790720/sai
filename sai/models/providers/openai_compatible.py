@@ -32,9 +32,6 @@ KEY_ROTATE = frozenset(
 
 
 class OpenAICompatibleProvider(ModelProvider):
-    # Chat Completions content parts (image_url data URIs). Whether a given
-    # MODEL can see them is declared per model (config vision_models), never
-    # assumed from this flag.
     supports_images = True
     supports_stream = True
     capabilities = {

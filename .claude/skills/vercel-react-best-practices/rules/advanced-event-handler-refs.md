@@ -7,7 +7,7 @@ tags: advanced, hooks, refs, event-handlers, optimization
 
 ## Store Event Handlers in Refs
 
-Store callbacks in refs when used in effects that shouldn't re-subscribe on callback changes.
+Keep a callback in a ref when an effect uses it and should not re-subscribe each time the callback changes.
 
 **Incorrect (re-subscribes on every render):**
 
@@ -52,4 +52,4 @@ function useWindowEvent(event: string, handler: (e) => void) {
 }
 ```
 
-`useEffectEvent` provides a cleaner API for the same pattern: it creates a stable function reference that always calls the latest version of the handler.
+`useEffectEvent` does the same with less code: it returns a stable function that always calls the latest handler.

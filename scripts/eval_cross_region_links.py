@@ -64,7 +64,6 @@ from sai.cognition.grounding import normalize, segment_id_for_quote
 CORPUS = ROOT / "tests" / "fixtures" / "cross_region" / "corpus.yaml"
 PROVIDER = "codex_subscription"
 GEN_PROVIDERS = ("codex_subscription", "qwen")
-#: "" is the plan's default model: the call sends no model name.
 DEFAULT_MODEL = {"codex_subscription": "", "qwen": "qwen3.8-max"}
 
 LINK_NEIGHBOURS = 5

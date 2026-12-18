@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * fetch is stubbed with an empty SAI_ROOT; no model is called.
  */
 import { act as reactAct } from 'react'
 import { createRoot as reactCreateRoot, type Root } from 'react-dom/client'
@@ -672,7 +670,6 @@ describe('one interface: nothing leads to the old home', () => {
 })
 
 describe('the orb after the navigation change', () => {
-  // MOCK: one PROPOSED candidate so the orb has something new.
   function withPending() {
     emptyRoot()
     const base = globalThis.fetch as unknown as (input: RequestInfo | URL) => Promise<unknown>
@@ -680,7 +677,6 @@ describe('the orb after the navigation change', () => {
       ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'PROPOSED', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: {}, metadata: {} }] })
       : base(input)))
   }
-  // Short steps: one long act() would hold the page change back until it ends.
   const tick = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { await vi.advanceTimersByTimeAsync(50) }) }
 
   it.each([
@@ -783,7 +779,6 @@ describe('the loading screen before the data arrives', () => {
 describe('concepts live on the star map', () => {
   const domain = (id: string, label: string) => ({ id, label, lifecycle: 'CANDIDATE', observation_count: 1, explicit_user_named: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
   const placed = (knowledge_ref: string, domain_ref: string) => ({ id: `p.${knowledge_ref}.${domain_ref}`, knowledge_ref, domain_ref, lifecycle: 'CANDIDATE', observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
-  /** MOCK runtime: two 區域, one concept in the first. A POST to /v1/world/placements adds a placement the next graph read returns. */
   function conceptRoot() {
     emptyRoot()
     const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
@@ -832,7 +827,6 @@ describe('concepts live on the star map', () => {
     const posts = (fetch as unknown as { mock: { calls: [unknown, RequestInit | undefined][] } }).mock.calls.filter(([u, i]) => String(u).includes('/v1/world/placements') && i?.method === 'POST')
     expect(posts.map(([, i]) => JSON.parse(String(i?.body)))).toEqual([{ knowledge_ref: 'c1', domain_ref: 'd2' }])
 
-    // Leave for the 區域 page and come back: the line was for that visit and does not come back.
     const crumb = [...host.querySelectorAll<HTMLButtonElement>('#ladder button')].find((b) => b.textContent?.includes('定價') && !b.textContent.includes('模型'))!
     await act(async () => { crumb.click() })
     await waitFor(() => !(host.querySelector('#ladder')?.textContent ?? '').includes('定價模型') && host.querySelector('li[data-t="rc_c1"]') !== null)
@@ -842,7 +836,6 @@ describe('concepts live on the star map', () => {
     await done()
   }, 30_000)
 
-  /** MOCK runtime: c1 in 定價 and seven more concepts in 招募, or with no 區域. The map draws six per 區域, so the last one is not drawn. */
   function crowdedRoot(others: 'd2' | 'loose') {
     emptyRoot()
     const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
@@ -906,7 +899,6 @@ describe('concepts live on the star map', () => {
       if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [domain('d2', '招募')], placements: many.map((c) => placed(c.id, 'd2')), links: [] } })
       return base(input, init)
     }))
-    // Reduced motion keeps twenty round trips through the map short.
     const media = window.matchMedia.bind(window)
     vi.stubGlobal('matchMedia', (q: string) => (q.includes('reduced-motion') ? { ...media(q), matches: true } : media(q)))
     const { host, waitFor, done } = await mountAt('/#/atlas/d2')

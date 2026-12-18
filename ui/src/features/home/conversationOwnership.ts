@@ -10,11 +10,8 @@
  */
 
 export interface ConversationOwnership {
-  /** Which send this was. A newer send supersedes an older one. */
   readonly requestSeq: number
-  /** Which visible conversation this was. Bumped on every navigation. */
   readonly conversationEpoch: number
-  /** Which thread was selected at send time; null for a blank conversation. */
   readonly threadId: string | null
 }
 
@@ -30,12 +27,9 @@ export type ResponseDisposition =
 const APPLY: ResponseDisposition = { apply: true }
 
 /**
- * May a resolved response still update the visible conversation?
- *
- * All three tokens must match. `conversationEpoch` is what makes the
- * null -> null case decidable; the other two are kept because they catch
- * things the epoch does not (a second send inside one conversation, and a
- * thread swap that somehow left the epoch alone).
+ * `conversationEpoch` decides the null -> null case; `requestSeq` catches a
+ * second send inside one conversation, and `threadId` a thread swap that left
+ * the epoch alone.
  */
 export function dispositionFor(
   captured: ConversationOwnership,
@@ -54,8 +48,6 @@ export function dispositionFor(
 }
 
 /**
- * The visible conversation's request lifecycle.
- *
  * Hold exactly one per screen and route every ownership decision through it,
  * so "is this response still ours?" and "is the screen still waiting?" cannot
  * drift apart. `isReasoning()` is derived from whether an owning request is
@@ -68,7 +60,6 @@ export class ConversationLifecycle {
   private threadId: string | null = null
   private pending: ConversationOwnership | null = null
 
-  /** Ownership of the conversation on screen right now. */
   current(): ConversationOwnership {
     return {
       requestSeq: this.requestSeq,
@@ -77,19 +68,17 @@ export class ConversationLifecycle {
     }
   }
 
-  /** Is the visible conversation waiting on a reply? */
   isReasoning(): boolean {
     return this.pending !== null
   }
 
-  /** A new send. Returns the token this request must carry to completion. */
+  /** Returns the token this request must carry to completion. */
   beginRequest(): ConversationOwnership {
     this.requestSeq += 1
     this.pending = this.current()
     return this.pending
   }
 
-  /** Does this response still own the visible conversation? */
   owns(owned: ConversationOwnership): boolean {
     return dispositionFor(owned, this.current()).apply
   }
@@ -107,21 +96,12 @@ export class ConversationLifecycle {
     return adopted
   }
 
-  /**
-   * The request finished. Returns whether its result may be applied; the
-   * screen stops waiting only for a request that still owns it.
-   */
   settle(owned: ConversationOwnership): boolean {
     if (!this.owns(owned)) return false
     this.pending = null
     return true
   }
 
-  /**
-   * The user moved to another conversation, new, opened, or deleted the one
-   * they were looking at. Anything in flight loses ownership here, and the
-   * screen is no longer the one waiting for it.
-   */
   switchTo(threadId: string | null): void {
     this.conversationEpoch += 1
     this.threadId = threadId

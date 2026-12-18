@@ -55,8 +55,6 @@ def _now() -> str:
 
 
 def _moment(text: str, *, end_of_day: bool = False, offset_minutes: int = 0) -> datetime:
-    """ISO date or datetime to an aware UTC moment. A bare date is a local day (UTC plus
-    `offset_minutes`, as in sai/runtime/daily.py) and as `until` covers that whole day."""
     raw = text.strip()
     if not raw:
         raise ValueError("empty time")

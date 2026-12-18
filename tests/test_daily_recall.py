@@ -181,7 +181,6 @@ def test_word_link_reaches_only_todays_plan_items_and_projects_active_in_30_days
 
 
 def test_local_date_boundary_at_2330(served):
-    """Taipei (UTC+8). The evening review opens at 23:30 local on 10-24 (15:30 UTC)."""
     core, base = served
     day = "2026-10-24"
     eligible = _hl(core, "made at 23:30 local, 14 days before", 0)

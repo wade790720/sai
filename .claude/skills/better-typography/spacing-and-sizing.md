@@ -75,4 +75,4 @@ In Tailwind, centralize the per-level classes in a component or `@layer base` ra
 }
 ```
 
-Supported in Chromium 133+ and Safari 18.2+, not yet Firefox. Unsupported browsers keep the default leading.
+Chromium 133+ and Safari 18.2+ support it; Firefox does not yet. Other browsers keep the default leading.

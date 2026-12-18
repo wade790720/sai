@@ -1,5 +1,3 @@
-// Opens the run's UI in Playwright (installed Edge on Windows) the way ui/e2e/smoke.spec.ts does.
-// proof() writes an ARIA snapshot + screenshot into the run's evidence folder.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -18,16 +16,13 @@ export const launchBrowser = () => chromium.launch({
   headless: !process.env.VERIFY_HEADED,
 })
 
-// A fresh context per journey: its own localStorage, same runtime.
 export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = false } = {}) {
   const run = loadRun()
   const out = path.join(run.evidence, feature)
-  // A rerun of a journey in the same run replaces its proof, so no stale FAILED shot sits beside a pass.
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei' })
   const page = await context.newPage()
-  // Same as ui/e2e/firstRun.ts: the first-run tour would cover every screen.
   await page.route('**/v1/first-run', (route) => route.request().method() === 'GET'
     ? route.fulfill({ json: { ok: true, tenant_id: 'verify', done: !firstRun, empty: firstRun, needed: firstRun }, headers: { 'access-control-allow-origin': '*' } })
     : route.continue())
@@ -45,7 +40,6 @@ export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = 
     fs.writeFileSync(`${base}.aria.txt`, await page.locator('body').ariaSnapshot(), 'utf8')
     await page.screenshot({ path: `${base}.png`, animations: 'disabled', caret: 'hide' })
   }
-  // themes: also capture the other theme through the real toggle, then switch back.
   const proof = async (name, { themes = false } = {}) => {
     const base = path.join(out, `${String(++step).padStart(2, '0')}-${name}`)
     await shot(base)

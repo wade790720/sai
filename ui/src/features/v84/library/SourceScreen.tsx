@@ -22,7 +22,6 @@ import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
 import { Concepts, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 
-/** An image source shows the transcribed text it is cited by. The model's description is shown apart and never cited. */
 function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
   const { t } = useTranslation('saiShell')
   return (
@@ -71,11 +70,9 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   const id = key ? routeId(key) : null
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState<LibraryPage | null>(null)
-  // A failure belongs to one load: a new revision or language starts from a clean slate, and a load that succeeds clears it.
   const loadKey = `${id}|${revision}|${i18n.language}`
   const [failedKey, setFailedKey] = useState<string | null>(null)
   const failed = failedKey === loadKey
-  // A summary shows only for the source and language it was read for, so an older one never stays while a new read runs or fails.
   const summaryKey = `${id}|${i18n.language}`
   const [saved, setSaved] = useState<{ key: string; summary: string | null } | null>(null)
   const summary = saved?.key === summaryKey ? saved.summary : null
@@ -94,13 +91,11 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
     }, () => { if (live) { setPage(null); setFailedKey(loadKey) } })
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
       .then((found) => { if (live) setSaved({ key: summaryKey, summary: found?.summary || null }) }, () => undefined)
-    // Coming back to a load key that failed before starts a new load, so the old failure must not show while it runs.
     return () => { live = false; setFailedKey(null) }
   }, [id, loadKey, summaryKey, i18n.language, notePage])
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
   const refine = useRefine(id, revision, reload, refresh)
-  // The queue works in the background: look again until this source is done.
   const waiting = page?.auto_growth ? [page.auto_growth.growth, page.auto_growth.refine].some((s) => s.state === 'pending') : false
   useEffect(() => {
     if (!waiting) return
@@ -311,7 +306,6 @@ function AliasEditor({ page, onAdded }: { page: LibraryPage; onAdded: (alias: st
   )
 }
 
-/** The delete button, its impact dialog and its error. Focus goes to 取消 when the dialog opens and back after. */
 function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impact: LibraryDeleteImpact) => void }) {
   const { t } = useTranslation('saiShell')
   const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
@@ -361,7 +355,6 @@ function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impa
   </>
 }
 
-/** 提煉 for one source: the saved preview and result, and the consent flow. */
 function useRefine(id: string | null, revision: number, reload: () => void, refresh: () => void) {
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<RefinePreview | null>(null)
@@ -498,7 +491,6 @@ function ActivateSection({ page, onActivated }: { page: LibraryPage; onActivated
   )
 }
 
-/** 自動成長 of this source: queued, done, skipped or stopped, and why. */
 function AutoGrowthState({ page, onRetried }: { page: LibraryPage; onRetried: () => void }) {
   const { t, i18n } = useTranslation('saiShell')
   const [busy, setBusy] = useState(false)

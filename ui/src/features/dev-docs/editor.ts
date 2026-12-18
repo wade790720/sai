@@ -7,7 +7,6 @@ const KEY = 'sai.dev.editorScheme'
 export const DEFAULT_SCHEME = 'cursor://file/'
 export const EDITOR_SCHEMES = ['cursor://file/', 'vscode://file/', 'vscode-insiders://file/'] as const
 
-/** Only an editor's `<name>://file/` form: a stored value never becomes a web or script link. */
 export const isEditorScheme = (value: string) => /^[a-z][a-z0-9+.-]*:\/\/file\/$/i.test(value) && !/^(?:https?|javascript|data|file):/i.test(value)
 
 export function editorScheme(): string {
@@ -28,6 +27,5 @@ export const repoRoot = () => (typeof __SAI_REPO_ROOT__ === 'string' ? __SAI_REP
 
 export const absPath = (rel: string, root = repoRoot()) => `${root.replace(/\/+$/, '')}/${rel}`
 
-/** `cursor://file/C:/…/docs/handbook/x.md:12` */
 export const editorHref = (source: SourceRef, scheme = editorScheme(), root = repoRoot()) =>
   `${scheme}${encodeURI(absPath(source.source_path, root))}:${source.line}`

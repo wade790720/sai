@@ -1,7 +1,6 @@
 """SAI-304 (ADR-112) against the real Library: the essence writer and the HTTP routes.
 
-SAI-383: the regions of a claim are the primary regions of its evidence sources, derived when read. Mock model
-only; every file lives under tmp_path.
+SAI-383: the regions of a claim are the primary regions of its evidence sources, derived when read.
 """
 
 from __future__ import annotations
@@ -25,7 +24,6 @@ def _reply(text: str, source_id: str, quote: str, kind: str = "stated") -> str:
 
 
 def regions(library, *labels: str) -> list[str]:
-    """In-memory region stores on a test Library, and one region per label. Returns their ids."""
     from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
     from sai.runtime.domain_placement import DomainPlacementStore
 
@@ -125,7 +123,6 @@ def test_a_renamed_region_keeps_its_claims_and_its_saved_essence(tmp_path):
 
 
 def test_two_regions_with_the_same_folder_name_keep_their_own_members(tmp_path):
-    """B18: a folder name shared by two regions no longer mixes their essence members."""
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a, b = ids["note.html"], ids["n2.html"]
     assert library.page(a)["source_folder"] == library.page(b)["source_folder"]

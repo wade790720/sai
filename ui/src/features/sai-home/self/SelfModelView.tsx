@@ -22,11 +22,6 @@ import { ChangeList, type Act } from './changes'
 import '../growth/growth.css'
 import './selfDocument.css'
 
-/**
- * 「Sai 認識的你」, the first tab of 關於你: the article Sai writes (ADR-120), each section followed by the claims it
- * rests on (依據), then every other claim, grouped by layer, category and time. The person confirms, corrects,
- * crosses out or puts away each claim. 「只看待確認」 lists every candidate alone, with batch confirm and keys.
- */
 export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart?: () => void; onOpenNote?: () => void; onOpenSettings?: () => void }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')
@@ -58,7 +53,6 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   const pal = PALETTES[readTheme()]
   const portraitHandle = usePortrait(reload)
   const portrait = portraitHandle.state?.portrait ?? null
-  // Until the portrait answers, the claims it cites cannot be told apart from the rest.
   const portraitKnown = portraitHandle.state !== null || portraitHandle.failed
   const all = model?.statements
   const cited = useMemo(() => new Set(portrait?.sections.flatMap((s) => s.items) ?? []), [portrait])
@@ -86,7 +80,6 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
     toast(failed ? t('review.batchPartial', { count: chosen.length - failed, failed }) : t('review.batchDone', { count: chosen.length }), failed ? 'error' : undefined)
     const m = await reload()
     setBusy(false)
-    // The bar and its focused 全選 box give way to the empty state; the switch stays on screen.
     if (m && !m.statements.some((s) => s.claim.status === 'candidate')) document.querySelector<HTMLElement>('[data-pending-only]')?.focus()
   }
   const basis = useCallback((section: PortraitSection) => {
@@ -171,7 +164,6 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   )
 }
 
-/** Each review row, in page order, so the keys move and focus follows the list. */
 const reviewRows = (from: HTMLElement) => [...(from.closest('.sn-self-model')?.querySelectorAll<HTMLElement>('[data-review-row]') ?? [])]
 const focusRow = (id: string | null) => {
   if (id) document.querySelector<HTMLElement>(`[data-review-row][data-claim-id="${CSS.escape(id)}"]`)?.focus()
@@ -215,7 +207,6 @@ function StyleThumb({ id, title }: { id: string; title: string }) {
 function StatementRow({ statement: { claim, item }, act, pick }: {
   statement: Statement
   act: Act
-  /** Set while 「只看待確認」 is on: the row has a checkbox and answers the review keys. */
   pick?: { picked: boolean; toggle: (id: string) => void; busy: boolean }
 }) {
   const { t } = useTranslation('saiSelf')

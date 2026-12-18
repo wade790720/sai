@@ -1,7 +1,4 @@
-"""LIBRARY-ESSENCE-PROVIDER-BIND-001 (ADR-087): every pack stays on the first provider.
-
-Real ModelRouter path (active_answer_route → library_call / walk). No network, no keys.
-"""
+"""LIBRARY-ESSENCE-PROVIDER-BIND-001 (ADR-087): every pack stays on the first provider."""
 
 from __future__ import annotations
 
@@ -30,8 +27,6 @@ OK_JSON = json.dumps({
 
 
 class Fake:
-    """One provider. `script` maps a model to an error code; others answer `reply`."""
-
     def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None) -> None:
         self.name, self.model, self.script = name, model, dict(script or {})
         self.reply = OK_JSON
@@ -69,7 +64,6 @@ class Fake:
 
 
 def _router(*, qwen_script: Optional[dict[str, str]] = None, qwen_chain: Optional[list[str]] = None) -> ModelRouter:
-    """Qwen is preferred; local_openai_compatible is the second house. Real ModelRouter kinds."""
     chain = qwen_chain or ["qwen-a"]
     cfg = {
         "providers": {

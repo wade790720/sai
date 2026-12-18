@@ -1,9 +1,5 @@
-"""KNOWLEDGE-TRUST-002: source presence is not grounding.
-
-A conversation item keeps SOURCE_GROUNDED only with a verbatim quote found in
-material Sai actually acquired (and the claim's figures inside that quote).
-Everything else the model labels SOURCE_GROUNDED becomes ASSISTANT_INFERENCE,
-which can still be a concept, never evidence."""
+"""KNOWLEDGE-TRUST-002: a conversation item keeps SOURCE_GROUNDED only with a verbatim quote
+found in material Sai acquired; anything else becomes ASSISTANT_INFERENCE, never evidence."""
 
 from __future__ import annotations
 

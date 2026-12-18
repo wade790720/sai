@@ -317,7 +317,6 @@ def test_m_the_engine_writes_only_through_the_plane() -> None:
     source = inspect.getsource(mod)
     assert "KnowledgeCandidateStore(" not in source
     apply_body = source.split("def _apply")[1].split("def _provenance")[0]
-    # _apply appends only to its own report and a local list, never to a store.
     assert set(re.findall(r"([\w.]+)\.append\(", apply_body)) <= {"outcome.created", "outcome.rejected", "evidence_items"}
     assert "self.plane." in source
 

@@ -1,5 +1,3 @@
-"""The chat retrieval budget follows the window of the model expected to answer."""
-
 from __future__ import annotations
 
 import json
@@ -152,7 +150,6 @@ class _Answering(MockProvider):
 
 
 def test_budget_route_is_the_route_that_answers(tmp_path):
-    """routing_rules.default disagrees with the GENERAL order; the budget still follows the answer."""
     core = SaiCore(prefer_mock=False, development_mode=False, growth_enabled=False)
     core.router.providers["anthropic"] = _Answering("anthropic", 1_000_000)
     core.router.providers["openai"] = _Answering("openai", 32_000)

@@ -4,10 +4,6 @@ DOMAIN CANDIDATE != GALAXY. FORMED != CONFIRMED. A one-off inferred topic
 mention must not become a durable candidate; a REJECTED candidate must not
 be silently recreated from the same old evidence; no fake scalar score
 anywhere.
-
-Items 21 to 24 of the WORLD-001B test scope (LIVING-003, KNOWLEDGE-TRUST-001
-and WORLD-001A regressions, docs validation) run as the full suite and
-`scripts/validate_docs.py`, not here.
 """
 
 from __future__ import annotations
@@ -64,9 +60,6 @@ def _turn_outcome(
     )
 
 
-# 1. explicit user-named + strong Self -> one PROVISIONAL candidate
-
-
 def test_explicit_named_with_strong_self_forms_provisional_candidate() -> None:
     _context, signals, domains, formation = _service()
     outcome = _turn_outcome(
@@ -84,9 +77,6 @@ def test_explicit_named_with_strong_self_forms_provisional_candidate() -> None:
     assert candidate.lifecycle == "CANDIDATE"
     assert candidate.explicit_user_named is True
     assert candidate.observation_count == 1
-
-
-# 2-3. one isolated inferred signal -> nothing yet; second -> forms
 
 
 def test_one_isolated_inferred_signal_does_not_form_candidate() -> None:
@@ -112,9 +102,6 @@ def test_second_distinct_inferred_observation_forms_candidate() -> None:
     assert set(candidate.observation_refs) == {"run_1", "run_2"}
 
 
-# 4. same signal replayed twice -> not two observations
-
-
 def test_replaying_the_same_signal_does_not_double_count() -> None:
     _context, signals, domains, formation = _service()
     outcome = _turn_outcome(signals, label="Design", origin="INFERRED", run_id="run_1")
@@ -123,9 +110,6 @@ def test_replaying_the_same_signal_does_not_double_count() -> None:
     formation.evaluate_turn(outcome)
 
     assert domains.list_active(workspace_id=WORKSPACE) == [], "still only one distinct run_id — never qualifies"
-
-
-# 5. exact normalized duplicate labels -> one candidate
 
 
 def test_exact_normalized_duplicate_labels_reinforce_one_candidate() -> None:
@@ -140,9 +124,6 @@ def test_exact_normalized_duplicate_labels_reinforce_one_candidate() -> None:
     active = domains.list_active(workspace_id=WORKSPACE)
     assert len(active) == 1
     assert active[0].observation_count == 2
-
-
-# 6. semantically similar but non-identical labels stay separate
 
 
 def test_similar_but_non_identical_labels_are_not_merged() -> None:
@@ -162,10 +143,6 @@ def test_similar_but_non_identical_labels_are_not_merged() -> None:
     )
     active = domains.list_active(workspace_id=WORKSPACE)
     assert {c.label for c in active} == {"Software Development", "Development"}
-
-
-# 7-9. source independence: one run insufficient, variants = one group,
-# two independent runs eligible
 
 
 def test_source_only_single_run_insufficient() -> None:
@@ -212,9 +189,6 @@ def test_two_genuinely_independent_source_runs_are_eligible() -> None:
     assert set(candidate.independence_groups) == {"youtube:vidA", "youtube:vidB"}
 
 
-# 10. source + user conversation support -> eligible
-
-
 def test_source_plus_conversation_support_is_eligible() -> None:
     _context, signals, domains, formation = _service()
     concept = _fake_concept("信任閉環")
@@ -231,9 +205,6 @@ def test_source_plus_conversation_support_is_eligible() -> None:
     assert "run_turn" in candidate.observation_refs
 
 
-# 11. Self + conversation support -> eligible (non-strong-category self item)
-
-
 def test_self_plus_conversation_support_is_eligible() -> None:
     context, signals, domains, formation = _service()
     context.create(category="VALUE", title="極簡高級感", content="我喜歡極簡高級感", workspace_id=WORKSPACE)
@@ -246,23 +217,13 @@ def test_self_plus_conversation_support_is_eligible() -> None:
     assert candidate.supporting_self_refs != []
 
 
-# 12. transient debug signal -> no candidate
-
-
 def test_transient_signal_produces_no_domain_candidate() -> None:
-    """WORLD-001A's own looks_transient() already stops a debug turn from
-    ever reaching PersonalWorldRouter's model call, so no DomainSignal is
-    even recorded, this test proves the (redundant, correct) downstream
-    behaviour: an empty domain_signals_written outcome forms nothing."""
     _context, _signals, domains, formation = _service()
     outcome = WorldRouterOutcome(ran=False, no_change_reason="transient turn")
     result = formation.evaluate_turn(outcome)
 
     assert result.formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == []
-
-
-# 13. rejected candidate not silently recreated
 
 
 def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
@@ -283,9 +244,6 @@ def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
     assert domains.was_rejected(workspace_id=WORKSPACE, label="Astrology")
 
 
-# 14. no auto-confirm
-
-
 def test_formed_candidates_never_auto_confirm() -> None:
     _context, signals, domains, formation = _service()
     formation.evaluate_turn(
@@ -297,9 +255,6 @@ def test_formed_candidates_never_auto_confirm() -> None:
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
     assert candidate.lifecycle == "CANDIDATE"
     assert candidate.lifecycle != "CONFIRMED"
-
-
-# 15. owner/workspace/universe isolation
 
 
 def test_workspace_isolation() -> None:
@@ -324,9 +279,6 @@ def test_workspace_isolation() -> None:
     assert candidate.to_safe_dict()["universe_id"] == universe_id_for_workspace("workspace.a")
 
 
-# 16. formation rerun is idempotent
-
-
 def test_formation_rerun_is_idempotent() -> None:
     _context, signals, domains, formation = _service()
     turn1 = _turn_outcome(signals, label="Design", origin="INFERRED", run_id="run_1")
@@ -343,9 +295,6 @@ def test_formation_rerun_is_idempotent() -> None:
     assert active[0].observation_count == candidate_after_first_pass.observation_count == 2
 
 
-# 17. source-growth failure does not corrupt domain formation
-
-
 def test_source_growth_failure_leaves_domain_formation_untouched() -> None:
     _context, signals, domains, formation = _service()
     failed_outcome = GrowthOutcome(ok=False, ran=False, error="boom", delta=GrowthDelta(), created=[])
@@ -356,16 +305,7 @@ def test_source_growth_failure_leaves_domain_formation_untouched() -> None:
     assert signals.list_recent(workspace_id=WORKSPACE) == []
 
 
-# 18. domain formation failure does not fail chat
-
-
 def test_domain_formation_failure_does_not_fail_chat() -> None:
-    """DomainFormationService.evaluate_turn's own try/except (same discipline
-    as GrowthService.run() / PersonalWorldRouter.route()) is what makes this
-    safe, SaiCore.chat() does not wrap the call a second time, matching how
-    neither of those two callers are double-wrapped either. A broken
-    domain_candidates store proves the REAL evaluate_turn contains the
-    failure rather than merely asserting a test double that bypasses it."""
     context = PersonalContextStore(persist=False)
     signals = DomainSignalStore(persist=False)
 
@@ -398,9 +338,6 @@ def test_domain_formation_failure_does_not_fail_chat() -> None:
     assert "formation error" in response.metadata["domain_formation"]["skipped"][0]["reason"]
 
 
-# 19. API/debug surface explains why candidate exists
-
-
 def test_candidate_dict_explains_why_it_exists() -> None:
     _context, signals, domains, formation = _service()
     formation.evaluate_turn(
@@ -418,9 +355,6 @@ def test_candidate_dict_explains_why_it_exists() -> None:
     assert data["explicit_user_named"] is True
     assert data["lifecycle"] == "CANDIDATE"
     assert "owner_id" in data and "universe_id" in data
-
-
-# 20. no fake scalar score field anywhere
 
 
 def test_no_scalar_score_field_on_domain_candidate() -> None:

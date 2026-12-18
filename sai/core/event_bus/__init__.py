@@ -1,5 +1,3 @@
-"""Lightweight in-process Event Bus (pub/sub)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -57,7 +55,6 @@ class EventBus:
             self._listeners[event_type].append(listener)
 
     def subscribe_all(self, listener: Listener) -> None:
-        """Receive every published Event."""
         with self._lock:
             self._any_listeners.append(listener)
 

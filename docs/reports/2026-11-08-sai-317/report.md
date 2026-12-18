@@ -10,7 +10,7 @@
 
 ## SAI-313 Instagram 端到端
 
-資料：`tests/fixtures/instagram_export`。腳本：同資料夾的 `import_instagram.py`，埠 8831。
+資料在 `tests/fixtures/instagram_export`，腳本是同資料夾的 `import_instagram.py`，埠 8831。
 
 1. create → attachments（posts 5、files 4）→ inventory → release → confirm，得到 4 條 CANDIDATE。
 2. 在 UI 上確認第一條、劃掉第二條：
@@ -20,5 +20,5 @@
 
 ## 觀察
 
-- Instagram 候選的標題是檔名（例如 `instagram-2024-05`），內容是整個月的原文。要改需要動匯入端，不在本票範圍。
+- Instagram 候選的標題是檔名（例如 `instagram-2024-05`），內容是整個月的原文，要改需要動匯入端，不在本票範圍。
 - 收起來（DELETE）在後端沒有還原路徑，待 Owner 決定。

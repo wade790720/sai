@@ -13,8 +13,6 @@ from tests.knowledge.test_long_document_understanding import LINE, Router, _long
 
 
 class Truncating(Router):
-    """Part 1 answers once with JSON cut off by max_tokens, then normally."""
-
     def __init__(self) -> None:
         super().__init__()
         self.bad_done = False
@@ -80,8 +78,6 @@ def test_a_wrong_shaped_pairs_answer_changes_nothing(tmp_path, answer):
 
 
 class TwoDefinitions(Router):
-    """Two parts define Old Moss with a different feeding interval, only as concepts."""
-
     def generate_request(self, request, **kw):
         if "PART" not in request.prompt or request.prompt.startswith("PAIRS"):
             return super().generate_request(request, **kw)

@@ -66,4 +66,4 @@
 | **FUTURE** | 長期願景，非 MVP |
 | **LEGACY** | 舊路徑，勿當現行 SaiCore 主幹 |
 
-手冊是**解說**；實作狀態以 `docs/source/CURRENT_STATE.json` 為準（開發版文件入口（`/next?view=docs`）可看）。
+手冊是**解說**，實作狀態以 `docs/source/CURRENT_STATE.json` 為準（開發版文件入口（`/next?view=docs`）可看）。

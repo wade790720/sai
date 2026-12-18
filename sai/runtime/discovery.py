@@ -21,7 +21,6 @@ MAX_HINTS = 2
 
 
 def hints(hits: list[dict[str, Any]], catalog: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """The top two sources outside the winning domain that share a concept key."""
     counts: dict[str, int] = {}
     for hit in hits:
         domain = str(hit.get("domain") or "")
@@ -102,9 +101,7 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
 
 def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[str, set[str]],
                              resolver: Optional[KeyResolver] = None) -> None:
-    """Candidates of this Workspace. REJECTED and merged rows are skipped.
-
-    A CONCEPT row holds only the source it grew from. A later source that speaks of the same concept
+    """A CONCEPT row holds only the source it grew from. A later source that speaks of the same concept
     is on a REINFORCEMENT, EVIDENCE or RELATION row, so that row's sources get the concept's keys too.
     """
     workspace_id = str(getattr(core, "workspace_id", "") or "")
@@ -142,7 +139,6 @@ def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[
 
 
 def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """Hints for one turn. Does not call a model and does not write."""
     library = getattr(core, "library", None)
     if library is None:
         return []
@@ -177,7 +173,6 @@ def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[
 
 
 def safe_collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """collect, or nothing when the shelves cannot be read. Never raises."""
     try:
         return collect(core, question, basis or [])
     except Exception as exc:

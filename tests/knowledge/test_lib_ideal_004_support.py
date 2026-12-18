@@ -1,5 +1,3 @@
-"""LIB-IDEAL-004: semantic support beside the literal quote label. Local checks and a mock router only."""
-
 from __future__ import annotations
 
 import json
@@ -66,7 +64,6 @@ def test_a_clean_pair_stays_unchecked_without_a_model():
      "After the recount, the trial steeps coffee for 12 hours, not 18 hours."),
 ])
 def test_model_contradicted_on_contrast_x_claim_is_uncertain_neutral(claim, quote):
-    """LIB-IDEAL-004-CONTRAST-001: local saw X, not Y; claim is X; a model CONTRADICTED gives NEUTRAL, not CONTRADICTED."""
     assert _label(claim, quote) == (UNCHECKED, None)
     assert _label(claim, quote, model=CONTRADICTED) == (NEUTRAL, "contrast")
     assert _label(claim, quote, model=ENTAILED) == (ENTAILED, "model")
@@ -195,7 +192,6 @@ def test_real_negations_still_count(text, negated):
     ("機會會再來", "機會不會再來"), ("第一一定最好", "第一不一定最好"), ("AI 智能能取代人類", "AI 智能不能取代人類"),
     ("他現在在家", "他現在不在家嗎？"), ("他現在在家", "他現在不在家呢")])
 def test_a_real_negation_inside_a_compound_is_not_read_as_a_question(claim, quote):
-    """現在不在 has the shape of 在不在, but the 不 denies: it must stay a negation and contradict the claim."""
     assert support._negated(quote) is True
     assert _label(claim, quote) == (CONTRADICTED, "negation")
 
@@ -208,7 +204,6 @@ def test_a_not_a_after_a_pronoun_or_in_a_question_is_not_negation(text):
 @pytest.mark.parametrize("text", ["他現在不在家，對吧？", "這個功能不能用，是吧？", "他現在不在家，是不是？",
                                   "這個功能不能用, right?"])
 def test_a_tag_question_after_a_comma_does_not_hide_the_denial_before_it(text):
-    """The ？ belongs to the tag (對吧, 是吧), not to 現在不在 or 功能不能 in the clause before the comma."""
     assert support.claim_guard(text)["negated"] is True
 
 
@@ -256,7 +251,6 @@ def test_combine_says_entailed_only_when_a_model_did():
 
 
 class SupportRouter(Router):
-    """The LIB-IDEAL-003 mock, plus the support call: ENTAILED for every claim it is shown, with free text."""
 
     def __init__(self, label: str = ENTAILED, **kw) -> None:
         super().__init__(**kw)

@@ -7,7 +7,7 @@ related_targets: ["ui/src/features/knowledge-universe/ConceptWorkspace.tsx"]
 
 # Knowledge workspace extension
 
-Operate mode. Help the owner inspect the exact selected node, then trace recorded concept relationships back to Claims, Evidence and Sources. Scope is WORLD-UI-002 followed by SAI-UX-005; no product identity replacement, backend contract change or authoritative data mutation.
+Operate mode. Help the owner inspect the exact selected node, then trace recorded concept relationships back to Claims, Evidence and Sources. The scope is WORLD-UI-002, then SAI-UX-005. The work does not replace the product identity, change a backend contract or change authoritative data.
 
 ## Direction contract
 
@@ -21,6 +21,6 @@ FIRST VIEWPORT: retain the existing 3D overview and breadcrumb. Show selected-no
 
 FORM: local code-led extension of the established workspace. No direction seed applies. Source-first and Concept-first are compared; bounded Concept-first is the lower-risk prototype. Source selection is an alternate path through the same records.
 
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+FINISH: the build is done only after the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
 
-The incumbent design remains authoritative; ordinary extension documentation records adherence rather than creating a replacement DESIGN.md. The finish review is internal UX engineering evidence, not Chief Architect review or Owner acceptance.
+The existing design stays in force. The extension's notes record how the work follows it and do not replace DESIGN.md. The finish review is internal UX engineering evidence, not a Chief Architect review or Owner acceptance.

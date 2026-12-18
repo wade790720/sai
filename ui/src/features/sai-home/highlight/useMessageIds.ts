@@ -3,12 +3,6 @@ import { runtimeGetThread } from '../../../lib/runtimeApi'
 import type { StreamMessage } from '../../home/types'
 import { isServerMessageId, matchServerIds } from './anchor'
 
-/**
- * The server id of each message, or null. A fresh turn in useConversation
- * keeps local ids (`pending-…`, `assistant-<run_id>`), and an anchor needs the
- * stored id, so once the reply has settled the thread is read once more
- * (a plain GET: no session rebuild, no scroll) and the local ids are mapped.
- */
 export function useMessageIds(threadId: string | null, messages: StreamMessage[], reasoning: boolean) {
   const [map, setMap] = useState<Record<string, string>>({})
   const missing = !reasoning && threadId !== null && messages.some((m) => !m.pending && !isServerMessageId(m.id) && !map[m.id])

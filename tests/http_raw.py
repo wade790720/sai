@@ -10,7 +10,6 @@ import socket
 
 
 def read_one_response(sock: socket.socket, *, timeout: float = 8.0) -> bytes:
-    """Return headers+body for a single response. Content-Length preferred."""
     sock.settimeout(timeout)
     data = b""
     try:

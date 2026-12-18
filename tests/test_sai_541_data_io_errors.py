@@ -1,4 +1,3 @@
-"""A failed read or write of data/ is raised or logged, never mistaken for "no data"."""
 from __future__ import annotations
 
 import importlib

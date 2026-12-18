@@ -98,7 +98,6 @@ def _stat(path: Any) -> tuple[int, int] | None:
 
 
 def _lay(latest: dict[str, dict[str, Any]], row: Any) -> None:
-    """Add one stored row to the latest rows by id: a whole row replaces, a patch row is laid over."""
     if not isinstance(row, dict) or not row.get("id"):
         return
     key = str(row["id"])
@@ -119,7 +118,6 @@ def _lay(latest: dict[str, dict[str, Any]], row: Any) -> None:
 
 
 def _patch(stored: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
-    """The patch row that turns `stored` into `row`: changed fields, and only the answers `stored` lacks."""
     old = (stored.get("checkpoint") or {}).get("answers") or {}
     answers = {k: v for k, v in ((row.get("checkpoint") or {}).get("answers") or {}).items() if old.get(k) != v}
     changed = {k: v for k, v in row.items() if k != "checkpoint" and stored.get(k) != v}
@@ -155,8 +153,6 @@ def grant_models(grant: dict[str, Any]) -> list[str]:
 
 
 class LibraryJobs:
-    """Grants and jobs of one Workspace's library."""
-
     def __init__(self, reorg: Any) -> None:
         self.reorg = reorg
         self.library = reorg.library
@@ -176,8 +172,6 @@ class LibraryJobs:
         self._parsed: dict[Any, tuple[tuple[int, int] | None, dict[str, dict[str, Any]]]] = {}
 
     def _latest(self, path: Any) -> dict[str, dict[str, Any]]:
-        """The latest row per id. Parsed again only when the file's (mtime_ns, size) changed. Callers must not
-        change the rows or the dict: both are shared with later calls."""
         seen = _stat(path)
         parsed = self._parsed.get(path)
         if parsed is not None and parsed[0] == seen:
@@ -195,8 +189,6 @@ class LibraryJobs:
         before = _stat(path)
         repaired = append_jsonl_line(path, line)
         after, parsed = _stat(path), self._parsed.get(path)
-        # The parse stays current only when this line is the one change since it was made: a write by anyone
-        # else changes the size by another amount, and the next read parses the file again.
         if (
             parsed is not None
             and parsed[0] == before
@@ -215,7 +207,6 @@ class LibraryJobs:
     @staticmethod
     def _check_budgets(*budgets: Any) -> None:
         for budget in budgets:
-            # A NaN cap or a negative price would pass every later comparison.
             if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float))
                                        or not math.isfinite(budget) or budget <= 0):
                 raise ReorgError("budget_invalid")
@@ -370,7 +361,6 @@ class LibraryJobs:
         return None
 
     def _retrieval_grant(self) -> Optional[dict[str, Any]]:
-        # Under the lock: a preview that read the use file before a permit wrote it must not put the older use back.
         with self._lock:
             seen = _stat(self.grants_file)
             if seen != self._retrieval_seen:
@@ -546,9 +536,6 @@ class LibraryJobs:
 
     @staticmethod
     def _sources(job: dict[str, Any], *, sent_only: bool = False) -> set[str]:
-        """Every source of an organise job of this version, else none: its inputs and its batches, since a
-        resume drops sources from the inputs that a batch may have paid for. With sent_only, only the
-        sources of its batches that were sent: charged a call, done or answered."""
         if job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION:
             return set()
         if sent_only:
@@ -562,7 +549,6 @@ class LibraryJobs:
 
     @staticmethod
     def _holds(job: dict[str, Any]) -> set[str]:
-        """The sources no other organise job may send while this one is unfinished."""
         if job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION or job["state"] in (SUCCEEDED, CANCELLED):
             return set()
         if job["state"] in (PENDING, RUNNING):
@@ -570,7 +556,6 @@ class LibraryJobs:
         return {sid for b in job["batches"] if b["status"] != BATCH_DONE for sid in b["source_ids"]}
 
     def _held(self, wanted: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
-        """Which job holds each wanted source, and the jobs that hold any, newest first."""
         held: dict[str, str] = {}
         holders = []
         for job in self._jobs():
@@ -582,8 +567,6 @@ class LibraryJobs:
 
     @staticmethod
     def _press_joins(holders: list[dict[str, Any]]) -> dict[str, Any]:
-        """The job a press returns when every wanted source is held: the newest moving one, else the
-        newest stopped one, which the press resumes."""
         return next((j for j in holders if j["state"] in (PENDING, RUNNING)), holders[0])
 
     def resend_batches(self, source_ids: list[str]) -> int:
@@ -608,7 +591,6 @@ class LibraryJobs:
         return copy.deepcopy(self._mine(self._latest(self.jobs_file).get(job_id)))
 
     def _jobs(self) -> list[dict[str, Any]]:
-        """This Workspace's jobs, newest first: the shared rows of `_latest`, for reads inside this class."""
         rows = [r for r in self._latest(self.jobs_file).values() if self._mine(r)]
         rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
         return rows
@@ -626,7 +608,6 @@ class LibraryJobs:
         ended = changes.get("state") in (SUCCEEDED, PARTIAL, FAILED) and (stored or {}).get("state") != changes["state"]
         if ended and self.on_finish is not None and row.get("kind") == PURPOSE:
             self.on_finish(row)
-        # A row built from a `_jobs()` row shares its unchanged parts with the cache.
         return copy.deepcopy(row)
 
     def cancel(self, job_id: str) -> dict[str, Any]:
@@ -663,9 +644,6 @@ class LibraryJobs:
                 if grant["scope"] != job["inputs"]["scope"]:
                     raise ReorgError("consent_mismatch", 409)
                 job = {**job, "grant_id": grant_id}
-            # Rows from before one source had one unfinished job can overlap. A moving job keeps its
-            # sources. Of two jobs the newer one runs, as a press would resume it, and the older one may
-            # not pay again for what it sent; a cancelled newer job keeps only the sources it sent.
             mine, newer = self._holds(job), True
             for other in self._jobs():
                 if other["id"] == job["id"]:

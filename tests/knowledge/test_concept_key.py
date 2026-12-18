@@ -42,8 +42,7 @@ def test_synonym_create_reinforces_the_existing_candidate():
 def test_the_same_wording_on_another_run_stays_its_own_candidate():
     """Owner 2026-10-27: the same wording on another run reinforces the existing candidate.
 
-    This replaces TRACK-A, which deduped only inside one run. Same-run retries still
-    collapse through _find_same_run_candidate. A different workspace stays its own row.
+    This replaces TRACK-A, which deduped only inside one run.
     """
     store = KnowledgeCandidateStore(persist=False)
     first = store.append(_concept("Cash Flow", refs=["source.a"]))

@@ -1,11 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
-/** 'growth' and 'skills' have no dock button: they open from the orbit, Profile and Growth (M6a/M6b). 'video' opens from a link (M5). */
 export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'skills' | 'video' | 'docs'
 
 type DockKey = Exclude<NextMode, 'growth' | 'skills' | 'video'> | 'search'
 
-/** DEV-DOCS-PORTAL-001: the docs cell, shown only in a dev build. */
 const DOCS: [DockKey, string] = ['docs', 'M-5,-8 h7 l4,4 v12 h-11 z M2,-8 v4 h4 M-2.5,0 h5 M-2.5,3.5 h5']
 
 const ICONS: [DockKey, string][] = [
@@ -18,7 +16,6 @@ const ICONS: [DockKey, string][] = [
   ['settings', 'M0,-3 a3,3 0 1 1 0,6 a3,3 0 1 1 0,-6 M0,-8 v2.6 M0,8 v-2.6 M-8,0 h2.6 M8,0 h-2.6 M-5.6,-5.6 l1.8,1.8 M5.6,5.6 l-1.8,-1.8 M-5.6,5.6 l1.8,-1.8 M5.6,-5.6 l-1.8,1.8'],
 ]
 
-/** The V4 dock. Knowledge is a zoom level of this page (M3). */
 export function Dock({ mode, onMode, onSearch, docs = false }: { mode: NextMode; onMode: (mode: NextMode) => void; onSearch: () => void; docs?: boolean }) {
   const { t } = useTranslation('saiShell')
   const icons = docs ? [...ICONS.slice(0, 4), DOCS, ...ICONS.slice(4)] : ICONS

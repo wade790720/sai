@@ -240,7 +240,6 @@ def test_eval_script_dir_finishes_one_three_source_fixture(tmp_path: Path):
 
 
 def test_the_screen_language_fixes_the_answer_language():
-    """An English source read from a zh-TW screen is answered in Traditional Chinese."""
     reply = json.dumps({"logic": [{"text": "一句。", "source_ids": ["source.a"]}], "stances": []})
     sources = [{"id": "source.a", "title": "A", "text": "An English sentence."}]
     router = _Router(reply)

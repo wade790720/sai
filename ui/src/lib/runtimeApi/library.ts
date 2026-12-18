@@ -164,7 +164,6 @@ export interface RefinedSection {
 }
 
 export interface RefinedDocument {
-  /** The concepts grown from its source. */
   concepts?: LibraryGrown[]
   v: number
   id: string
@@ -290,7 +289,6 @@ export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ 
   return body.alias
 }
 
-/** LIBRARY-REORG-001. `consent` is the Owner's press of the button that says what is sent. */
 /** What one organize call would send, and to which provider (ADR-081). Sends nothing. */
 export interface ReorgPreview {
   ok: boolean

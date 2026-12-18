@@ -221,8 +221,6 @@ def test_rejected_knowledge_hidden_from_active_graph() -> None:
 
 
 def test_placement_audit_history_preserved_after_rejection() -> None:
-    """The placement ROW itself is untouched by a domain rejection, only
-    the graph PROJECTION excludes it (domain_placement.py's own design)."""
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
     knowledge.append(concept)
@@ -350,10 +348,6 @@ def test_placement_failure_does_not_fail_chat() -> None:
 
 
 def test_no_extra_model_call_for_placement() -> None:
-    """DomainFormationService.evaluate_turn/evaluate_source_growth make zero
-    model calls of their own (placement is derived from shared run_id /
-    independence_key, never a new prompt), proven by never touching a
-    router at all; the class has no router attribute."""
     assert not hasattr(DomainFormationService, "router")
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     assert not hasattr(formation, "router")

@@ -1,13 +1,4 @@
-"""RUNTIME-SETTINGS-003: YouTube auto-transcript as a Settings toggle.
-
-read_now.youtube_model_transcript defaults ON. Settings (data/settings/
-providers.json, the RUNTIME-SETTINGS-002 preference file) > config/sai.yaml >
-default. The toggle only decides whether the existing Gemini path may run for
-a video that has no transcript yet; it never touches credentials, provider
-routes, or the read-intent rule that decides which links are read at all.
-
-No network: YouTube metadata and Gemini are fakes.
-"""
+"""RUNTIME-SETTINGS-003: YouTube auto-transcript as a Settings toggle."""
 
 from __future__ import annotations
 

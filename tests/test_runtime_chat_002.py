@@ -151,8 +151,6 @@ def test_d_one_private_answer_among_public_fails_the_host(monkeypatch) -> None:
 
 
 def test_d_guarded_backend_checks_at_connect_time(monkeypatch) -> None:
-    """The address is checked inside connect_tcp, and the socket would go to
-    that checked address, no window for a second DNS answer."""
     monkeypatch.setattr(socket, "getaddrinfo", _dns("169.254.169.254"))
     connected: list[str] = []
     monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", lambda self, host, port, **kw: connected.append(host))
@@ -489,8 +487,6 @@ def test_v_read_now_storage_is_gitignored() -> None:
 
 
 def test_v_reread_link_drops_stale_exchange_from_context() -> None:
-    """A thread where Sai once invented a video's upload date: re-reading the
-    same link must not hand that answer back to the model."""
     from sai.runtime.context import ContextAssembler
     from sai.runtime.session import ConversationSession
 

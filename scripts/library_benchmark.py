@@ -854,7 +854,6 @@ class Bench:
             raise RuntimeError(f"confirm: {status}")
         self.result["triage"] = triage
 
-    #: False: activate with the switch off, so nothing grows and nothing is sent.
     grow = True
 
     def _auto_growth_on(self) -> dict[str, Any]:
@@ -870,7 +869,6 @@ class Bench:
         return made["grant"]
 
     def _wait_for_queue(self, limit: float = 6 * 3600) -> dict[str, Any]:
-        """Wait until every queued source has grown and is refined. Stops early on what only a person can fix."""
         start = time.perf_counter()
         while True:
             _, view = self.rt.call("GET", "/v1/library/auto-growth")

@@ -1,5 +1,3 @@
-"""Change log (sai/changes.py): each knowledge change writes one row; /v1/changes reads them back."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

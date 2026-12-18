@@ -1,6 +1,3 @@
-"""The retrieval server names the files of its embedding model, so Sai can tell
-vectors of repaired or updated files from the ones before (SAI-560)."""
-
 from __future__ import annotations
 
 import sys

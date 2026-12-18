@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The open star map reads knowledge again when it grows in the background. fetch and EventSource are MOCK; no model
- * is called.
  */
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -22,14 +19,13 @@ class FakeSource {
   listeners = new Map<string, (e: MessageEvent) => void>()
   constructor() { FakeSource.last = this }
   addEventListener(type: string, fn: (e: MessageEvent) => void) { this.listeners.set(type, fn) }
-  close() { /* nothing to free */ }
+  close() {}
   push(id: string, job: string, timestamp: string, open: Record<string, string> = { view: 'city' }) {
     const event = { event_id: id, event_type: 'job.finished', timestamp, safe_metadata: { job, result: 'done', open, workspace_id: 'w' } }
     this.listeners.get('job')?.({ data: JSON.stringify(event) } as MessageEvent)
   }
 }
 
-/** MOCK runtime: one source and one concept; `grow` adds a second source and a concept, as an import does. */
 function growingRoot() {
   const sources = [source('a', '筆記甲')]
   let candidates = [concept('c1', '舊概念')]

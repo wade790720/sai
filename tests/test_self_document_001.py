@@ -207,7 +207,6 @@ def test_correcting_a_guess_rejects_it(cores, shared, http):
 
 
 def test_document_items_name_their_claim_and_act_through_it(cores, shared, http):
-    """Sai's view of you reads the items and acts on them as claims: the id is the chain's root, the version its length."""
     pc = shared["personal_context"]
     root = pc.create(category="VALUE", title="慢", content="你寧可慢，也不要資料外流", workspace_id=A)
     guess = pc.create(category="GOAL", title="半馬", content="你想跑半馬", origin="INFERRED",
@@ -236,8 +235,6 @@ def test_document_items_name_their_claim_and_act_through_it(cores, shared, http)
 
 @pytest.mark.parametrize("failing_step", ["write_new", "retire_old"])
 def test_correct_leaves_the_old_item_unchanged_when_a_step_fails(shared, monkeypatch, failing_step):
-    """P3: the new item is written first, the old one retired second. If either append
-    fails, the old item is still active and unchanged, in memory and after a restart."""
     from sai.errors import PersistenceError
 
     pc = shared["personal_context"]

@@ -275,7 +275,6 @@ class SaiCore:
         return self._run_ledger.watch_jobs(listener)
 
     def handle(self, request: SaiRequest) -> SaiResponse:
-        """Execute one Sai Core turn and emit ordered RuntimeEvents."""
         # A copied context, so the run's model-call scope (call log) ends with the turn.
         return contextvars.copy_context().run(self._turn_service._handle_turn, request)
 
@@ -322,9 +321,7 @@ class SaiCore:
         return self._turn_finalize._finalize(request, run, model_resp, started, owning_session, relate)
 
     def safe_status(self) -> dict[str, Any]:
-        """Safe runtime status, prefer derivation from RuntimeEvents when available.
-
-        Never waits on a provider probe: `available` is the router's last probe
+        """Never waits on a provider probe: `available` is the router's last probe
         result (None until the first one finishes), refreshed in the background.
         """
         providers = {}

@@ -4,7 +4,6 @@ import type { SelfDocument } from '../../../lib/runtimeApi'
 
 export type Act = (run: () => Promise<unknown>, done?: string, fail?: string) => Promise<boolean>
 
-/** The change list of the last 30 days: added, corrected (with the old text), put away, crossed out. */
 export function ChangeList({ changes }: { changes: SelfDocument['changes'] }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')

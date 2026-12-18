@@ -641,7 +641,7 @@
   "ruff:I001 sai/runtime/understand.py": 2,
   "ruff:I001 sai/runtime/world_router.py": 1,
   "ruff:I001 scripts/backup_data.py": 1,
-  "ruff:I001 scripts/build_docs_bundle.py": 2,
+  "ruff:I001 scripts/build_docs_bundle.py": 1,
   "ruff:I001 scripts/data_compat_fixtures.py": 1,
   "ruff:I001 scripts/eval_support.py": 1,
   "ruff:I001 scripts/library_retrieval_eval.py": 1,

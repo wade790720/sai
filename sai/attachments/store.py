@@ -51,7 +51,6 @@ class AttachmentStore:
 
     @property
     def root(self) -> Path:
-        """Created on first use: constructing a store does no I/O."""
         if self._root is None:
             if self.persist:
                 from sai.paths import get_data_dir
@@ -148,7 +147,6 @@ class AttachmentStore:
             self.records[rec.attachment_id] = rec
 
     def compact(self, max_bytes: int = 2_000_000) -> None:
-        """Rewrite the registry as one row per attachment once it grows."""
         with self._lock:
             path = self._registry()
             if not path.is_file() or path.stat().st_size <= max_bytes:

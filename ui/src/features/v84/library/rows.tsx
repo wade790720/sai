@@ -22,7 +22,6 @@ export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => v
     : <div className="lload" aria-busy="true"><p className="lnone" role="status">{t('library.home.loading')}</p><Skeleton width="60%" /><Skeleton width="90%" /><Skeleton width="40%" /></div>
 }
 
-/** Concepts grown from a source. One the person has not confirmed says so. */
 export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
   const { t } = useTranslation('saiShell')
   return concepts.map((c) => c.status === 'CANDIDATE'

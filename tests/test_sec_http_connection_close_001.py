@@ -102,11 +102,6 @@ def server(tmp_path: Path):
 
 
 def _tcp(port: int, raw: bytes, conns, *, hold: float = 1.5) -> list[list[tuple[str, Any]]]:
-    """Send raw bytes on one socket; snapshot the server log while it is open.
-
-    `hold` alone is not enough on a busy machine: the server may not have read the bytes yet,
-    so the snapshot also waits until every accepted connection has answered or closed.
-    """
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(raw)
         s.settimeout(0.1)
@@ -173,7 +168,6 @@ def _closing_conn(conns, code: int) -> list[tuple[str, Any]]:
     return hits[0]
 
 
-# First requests whose response is a stdlib send_error with Connection: close.
 CLOSING_FIRST = {
     "501_content_length_0": b"PUT /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\n\r\n",
     "501_no_content_length": b"PUT /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
@@ -270,7 +264,6 @@ def test_in_memory_legit_pipeline(monkeypatch, tmp_path, wire) -> None:
 
 
 def test_in_memory_blank_line_between_requests_still_tolerated(monkeypatch, tmp_path, wire) -> None:
-    """A bare CRLF between pipelined requests sends nothing and closes nothing."""
     _, out = _in_memory(monkeypatch, tmp_path, _GET + b"\r\n" + _GET)
     assert _codes(out) == [200, 200]
     assert len(_dispatches(wire)) == 2
@@ -322,7 +315,6 @@ KEEP_FORMS = {
 
 
 def _emit(monkeypatch, values: list[str]) -> None:
-    """Every Sai response sends these Connection header values, in order."""
     def send(self) -> None:
         for value in values:
             self.send_header("Connection", value)
@@ -406,7 +398,6 @@ def test_route_exception_in_memory_body_has_no_exception_text(monkeypatch, tmp_p
 
 
 def test_route_exception_after_send_response_answers_one_500(monkeypatch, tmp_path, wire) -> None:
-    # _cors runs after send_response(200) in _json: the status line is buffered, not sent, when it raises.
     def cors_boom(self) -> None:
         raise RuntimeError("cors boom")
 

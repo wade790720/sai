@@ -2,7 +2,7 @@
 
 A DNS-rebinding page resolves its own name to 127.0.0.1, so its requests
 reach this server with `Host: attacker.example` and, for a plain GET, no
-Origin the write guard would see. Before the fix every GET was served.
+Origin the write guard would see.
 
 Also RFC 9112: one Host, required on HTTP/1.1 (§3.2); no obs-fold (§5.2).
 Evidence is server-side (status written, routes dispatched), as in

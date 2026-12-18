@@ -5,11 +5,7 @@ import { Button } from '../../components/Button'
 import { Tooltip } from '../../components/Tooltip'
 import { copyText } from './copyText'
 
-/**
- * Fenced code in an assistant response (UI-HCI-002): whitespace kept, its own
- * horizontal scroller so a long line cannot widen the panel, a language label
- * and a copy action. No syntax highlighting.
- */
+/** UI-HCI-002: no syntax highlighting. */
 export function CodeBlock({ code, language }: { code: string; language?: string }) {
   const { t } = useTranslation('home')
   const [copied, setCopied] = useState(false)

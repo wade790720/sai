@@ -1,5 +1,3 @@
-"""A place in the chat prompt goes to text, not to the scraps of a web page."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -17,7 +15,6 @@ WS = "workspace.local-default"
 
 
 def _retriever(*documents: list[tuple[str, str]]) -> KnowledgeRetriever:
-    """Each document is its (heading, text) segments in order."""
     sources = {
         f"source.{n}": [SimpleNamespace(id=f"segment.{i:04d}", heading=heading, text=text)
                         for i, (heading, text) in enumerate(segments, 1)]

@@ -1,9 +1,3 @@
-"""One-way originals folder and zip: <region>/<source folder>/<file>, one plan for both.
-
-Sai never renames or moves anything in the folder. It deletes or overwrites a file only while the
-file's hash equals the ledger hash for that path; every other file is the person's.
-"""
-
 from __future__ import annotations
 
 import io
@@ -42,8 +36,6 @@ def _guard_default_folder(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _never_moves(monkeypatch):
-    """Inside an export folder (named `out` here) the only replace or rename is Sai's own temporary
-    file onto its target. Nothing else is renamed or moved."""
     real_replace, real_rename = os.replace, os.rename
 
     def checked(real):
@@ -1098,7 +1090,6 @@ def test_a_reload_after_reset_or_restore_asks_for_a_sync(tmp_path: Path):
 
 
 def test_startup_asks_for_one_sync(monkeypatch):
-    """A change made in the last debounce before exit, or a stale folder after a restore, catches up."""
     from sai.runtime.core import SaiCore
 
     asked = []
@@ -1138,7 +1129,6 @@ def test_a_sync_with_nothing_changed_reads_and_hashes_nothing(tmp_path: Path, mo
 
 
 def test_an_edited_copy_is_still_found_and_kept(tmp_path: Path):
-    """The quick check only skips work. A copy the person changed is hashed, kept and listed."""
     _library, export, root, originals = _open_on_disk(tmp_path)
     (root / "區" / "s1.txt").write_bytes(b"mine")
     export.sync()
@@ -1159,7 +1149,6 @@ def test_a_new_original_replaces_the_unchanged_copy(tmp_path: Path):
 
 
 def test_a_ledger_row_from_before_the_quick_check_still_loads(tmp_path: Path, monkeypatch):
-    """Rows written before `src` and `stat` existed load, are hashed once, then get them."""
     _library, export, root, originals = _open_on_disk(tmp_path)
     ledger = json.loads(export.ledger_path.read_text(encoding="utf-8"))
     ledger["entries"] = {sid: {"rel": row["rel"], "sha256": row["sha256"]} for sid, row in ledger["entries"].items()}
@@ -1191,7 +1180,6 @@ def test_added_evidence_that_keeps_the_region_runs_no_sync(tmp_path: Path, monke
 
 
 def test_one_edited_copy_does_not_turn_the_evidence_skip_off(tmp_path: Path, monkeypatch):
-    """An edited copy stays held until the person acts; added evidence still runs no sync."""
     core, export, region = _core_with_source(tmp_path)
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
@@ -1211,7 +1199,6 @@ def test_one_edited_copy_does_not_turn_the_evidence_skip_off(tmp_path: Path, mon
 
 
 def test_an_occupied_path_keeps_requested_syncs_running(tmp_path: Path):
-    """An occupied path can clear without a library write, so the next request still syncs."""
     core, export, _region_id = _core_with_source(tmp_path)
     root = tmp_path / "out"
     (root / "舊名").mkdir(parents=True)
@@ -1222,7 +1209,6 @@ def test_an_occupied_path_keeps_requested_syncs_running(tmp_path: Path):
 
 
 def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkeypatch):
-    """Moving a region's copies writes the ledger once before the old copies go and once after, not per source."""
     library, export, root, _originals = _open_on_disk(tmp_path, count=6)
     writes = []
     real = archive_module._replace_durably
@@ -1236,11 +1222,10 @@ def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkey
 
 
 class _Crash(BaseException):
-    """Not an Exception, so `sync` cannot catch it, like a killed process."""
+    pass
 
 
 def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_name(tmp_path: Path, monkeypatch):
-    """The ledger is saved every `_SAVE_EVERY` new copies, so a crash strands at most that many."""
     library, export, root, _originals = _open_on_disk(tmp_path, count=11)
     monkeypatch.setattr(archive_module, "_SAVE_EVERY", 4)
     real, created = archive_module._create, []

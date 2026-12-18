@@ -1,14 +1,4 @@
-"""JOB-RETRY-TIMEOUT-001: timeout in a cognition job does not hop models on same-job retry.
-
-Callers: pytest only (acceptance for CognitionWorker + provider_chain next-round).
-No data/ I/O beyond tmp_path SAI_ROOT. No :8787. Mock providers only.
-
-User instruction (verbatim contract): On timeout/5xx/disconnect: do NOT switch model
-inside the same job's retries; mark for next-round worker scan after cooldown.
-Quota exhaustion still walks chain. Failing mock tests: two-model chain, first
-timeouts → same-job retry does not call second; call count unchanged; next round
-after cooldown succeeds. Cover growth AND world routing.
-"""
+"""JOB-RETRY-TIMEOUT-001: a timeout in a cognition job does not hop models on a same-job retry."""
 
 from __future__ import annotations
 

@@ -25,7 +25,6 @@ _SYNONYM_GROUPS: tuple[tuple[str, ...], ...] = (
 
 
 def normalize(text: str) -> str:
-    """NFKC, casefold, traditional-to-simplified, then drop punctuation and whitespace."""
     folded = unicodedata.normalize("NFKC", str(text or "")).casefold()
     folded = fold_script(folded)
     return _PUNCT.sub("", folded)

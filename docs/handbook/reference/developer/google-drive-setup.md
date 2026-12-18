@@ -88,7 +88,7 @@ GOOGLE_DRIVE_APP_ID=<第 7 步的 project number>
 
 1. 打開 Sai → 設定 → **Google Drive**。狀態應顯示「未連線」，旁邊有「連線」。
 2. 按「連線」。新分頁會打開 Google 登入。
-3. 選你的帳號。如果出現「Google 尚未驗證這個應用程式」：按「進階」→「前往 Sai（不安全）」。這是你自己的 app。
+3. 選你的帳號。如果出現「Google 尚未驗證這個應用程式」，按「進階」→「前往 Sai（不安全）」。這是你自己的 app。
 4. 按「允許」。分頁會顯示「Google Drive 已連線」，可以關掉。
 5. 回到 Sai 設定頁。幾秒內狀態變成「已連線」。
 
@@ -113,7 +113,7 @@ GOOGLE_DRIVE_APP_ID=<第 7 步的 project number>
 | 設定頁顯示「尚未設定」 | `GOOGLE_DRIVE_CLIENT_ID` 或 `GOOGLE_DRIVE_CLIENT_SECRET` 沒填，或填完沒重啟 runtime。 |
 | 「挑選檔案」按不下去，下方提示要設定 API key | `GOOGLE_DRIVE_API_KEY` 或 `GOOGLE_DRIVE_APP_ID` 沒填。 |
 | Google 頁面顯示 `redirect_uri_mismatch` | 第 5 步建成了 Web application。重建一個 Desktop app client。 |
-| Picker 開成空白或顯示錯誤 | Google Picker API 沒開（第 2 步）；API key 的網站限制不含 `localhost:5173`（第 6 步）；或 `GOOGLE_DRIVE_APP_ID` 填成 project ID 而不是 project number。 |
+| Picker 開成空白或顯示錯誤 | Google Picker API 沒開（第 2 步）、API key 的網站限制不含 `localhost:5173`（第 6 步），或 `GOOGLE_DRIVE_APP_ID` 填成 project ID 而不是 project number。 |
 | 大約 7 天後又變成「未連線」 | app 還在 Testing（第 4 步）。改成 In production 後重新連線。 |
 | 匯入時顯示「Sai 沒有這個檔案的權限」 | `drive.file` 只開放你在 Picker 裡挑的檔案。請從「挑選檔案」選它。 |
 | 匯入時顯示「這個 PDF 沒有文字層」 | 掃描檔沒有文字。Sai 不做 OCR。 |

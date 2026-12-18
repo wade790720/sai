@@ -2,7 +2,7 @@
 
 Fetch the HTML, then the stylesheets it links, then grep. That answers most questions a scriptable browser answers and a few it cannot.
 
-Do not use a markdown-converting fetch for this. It strips exactly what you came for, so fetch the raw bytes. Work in a temporary directory, never in the user's project.
+Do not use a markdown-converting fetch for this. It strips the markup and CSS you came for, so fetch the raw bytes. Work in a temporary directory, never in the user's project.
 
 ```bash
 cd "$(mktemp -d)" && pwd
@@ -65,6 +65,6 @@ grep -oE '<meta name="generator"[^>]*>' page.html
 
 Say so rather than guessing past it:
 
-- **Paint order and what is actually visible.** A declaration in the CSS may be overridden or never rendered.
+- **Paint order and what is visible.** A declaration in the CSS may be overridden or never rendered.
 - **Live animation state.** Whether an effect moves at all.
 - **Resolved values.** A `rem` stays a `rem`, and you never learn the pixel size.

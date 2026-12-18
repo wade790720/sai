@@ -349,7 +349,6 @@ def test_planner_sees_only_the_request_and_links(tmp_path: Path) -> None:
     _chat(core, "幫我研究 JEV launch plan https://alpha.example/jev", "k-priv-0001")
     plan_prompt = next(p for s, p, _ in router.calls if s == "plan")
     assert "PRIVATE-XYZ" not in plan_prompt and "https://alpha.example/jev" in plan_prompt
-    # The plan is scripted here, so what it can show is that the run read the given link and searched nothing.
     assert fetcher.calls == ["https://alpha.example/jev"]
 
 

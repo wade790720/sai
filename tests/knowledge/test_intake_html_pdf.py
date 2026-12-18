@@ -1,5 +1,3 @@
-"""INTAKE-COLLECTION-001 steps 1-2: HTML and PDF sources in K-003A intake."""
-
 from __future__ import annotations
 
 import json

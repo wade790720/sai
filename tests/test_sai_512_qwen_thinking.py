@@ -1,5 +1,3 @@
-"""SAI-512: FAST calls on Qwen run with thinking off, and a model that refuses the field still answers."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

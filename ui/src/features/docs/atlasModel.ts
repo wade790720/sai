@@ -7,7 +7,6 @@ export const localText = (text: LocalText, english: boolean) => text[english ? 1
 export const roadmapNodes = (bundle: DocsBundle): RoadmapNode[] => isRoadmapV2(bundle.roadmap) ? bundle.roadmap.nodes : []
 
 export interface StateEvidence { key: string; status: string; note?: string; maturity?: string }
-/** Resolve canonical paths, including top-level state objects. Never infer acceptance from a test result. */
 export function stateEvidence(bundle: DocsBundle, node: RoadmapNode): StateEvidence[] {
   return [node.state_key ?? []].flat().map(key => {
     let value: unknown = bundle.state
@@ -31,10 +30,6 @@ export function acceptanceText(node: RoadmapNode): LocalText {
   if (node.acceptance === 'fable_verified') return ['獨立代驗：已記錄；不推定 Owner 親驗', 'Independent review recorded; Owner hands-on acceptance is not inferred']
   return ['Owner 產品驗收：未另列', 'Owner product acceptance: not separately recorded']
 }
-/** A V3 narrative lens, never an aggregate completion or acceptance status.
- * Foundations require a canonical current mapping; unfinished design/future lenses
- * follow canonical implementation progress, independently of pending Owner acceptance.
- */
 export function processLens(bundle: DocsBundle, ids: string[], intent: 'foundation'|'design'|'future'): 'current'|'design'|'future'|'unrecorded' {
   const related=roadmapNodes(bundle).filter(n=>ids.includes(n.id)&&!isLegacyCapability(bundle,n))
   if(!related.length)return 'unrecorded'

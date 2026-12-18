@@ -1,6 +1,6 @@
 # SAI-500：檔案庫段落要不要帶 Qwen3-Embedding 的 query 提示
 
-量測日：2026-11-22。機器：RTX 3060 Ti 8GB，Windows。引擎：`sai/retrieval_server.py`（main 45cebc3b）在 127.0.0.1:18871，`Qwen/Qwen3-Embedding-0.6B`（1024 維）加 `Qwen/Qwen3-Reranker-0.6B`，權重取自既有的 Hugging Face 快取。資料：只有合成語料（`tests/fixtures/library_benchmark`、`tests/fixtures/cross_region`）。不呼叫生成模型。
+量測日：2026-11-22。機器：RTX 3060 Ti 8 GB，Windows。引擎：`sai/retrieval_server.py`（main 45cebc3b）在 127.0.0.1:18871，`Qwen/Qwen3-Embedding-0.6B`（1024 維）加 `Qwen/Qwen3-Reranker-0.6B`，權重取自既有的 Hugging Face 快取。資料：只有合成語料（`tests/fixtures/library_benchmark`、`tests/fixtures/cross_region`）。不呼叫生成模型。
 
 ## 結論
 
@@ -52,7 +52,7 @@
 
 正式 harness 在自架引擎上重跑（`eval_claims_links_retrieval.py run`，6 張圖，然後 `score`）：判定仍是 No-Go。主要 3 張圖的中位數：0.45 找回率 0.491、相關比例 0.35、不相關題帶進筆記 3 題；0.55 找回率 0.354、相關比例 0.466、不相關 0 題。
 
-門檻掃描（主要 3 張圖的中位數，指令 `python docs/reports/sai-500/sai384_sweep.py . <out.md>`；掃描的「通過」欄不含 harness `score_arm` 的整合性（integrity）檢查與「找回率高於基準」，只檢查找回率、相關比例、區域數、不相關題與違規。基準找回率是 0，0.45／0.55 的整合性是 1.0，所以 0.50 的「yes」很可能成立，但沒有直接驗證，完整表格：[`sai384-floors.md`](sai384-floors.md)）：
+門檻掃描（主要 3 張圖的中位數，指令 `python docs/reports/sai-500/sai384_sweep.py . <out.md>`，掃描的「通過」欄不含 harness `score_arm` 的整合性（integrity）檢查與「找回率高於基準」，只檢查找回率、相關比例、區域數、不相關題與違規。基準找回率是 0，0.45／0.55 的整合性是 1.0，所以 0.50 的「yes」很可能成立，但沒有直接驗證。完整表格：[`sai384-floors.md`](sai384-floors.md)）：
 
 | 問題的嵌入 | 相關問題最高餘弦 | 不相關最高 | 通過全部條件的門檻 |
 |---|---|---|---|

@@ -206,8 +206,8 @@ class DomainFormationService:
         DomainCandidate and never writes a placement. It only records a
         DomainSignal marked kind=candidate / origin=growth. A source gets a
         region and a placement when the Owner accepts a placement suggestion
-        (library_reorg, ADR-126 point 12). Labels still join existing domains or open signals via
-        existing_domain_label (CAP-001 lexical rules unchanged).
+        (library_reorg, ADR-126 point 12). Labels join existing domains or open signals through
+        existing_domain_label.
         """
         result = FormationResult()
         if not self.enabled or not outcome.changed:

@@ -1,6 +1,6 @@
 # v2 夜間執行報告（2026-11-08）
 
-Owner 的目標：睡醒時，Notion 上 v2 的 Todo 工單都做完、各自一個 PR、CI 全綠、通過獨立審查後 squash 合併進 main；既有產物不變；卡住的地方要有決策紀錄。
+Owner 的目標：睡醒時，Notion 上 v2 的 Todo 工單都做完、各自一個 PR、CI 全綠、通過獨立審查後 squash 合併進 main，既有產物不變，卡住的地方要有決策紀錄。
 
 ## 結論
 
@@ -45,7 +45,7 @@ Owner 的目標：睡醒時，Notion 上 v2 的 Todo 工單都做完、各自一
 
 ## 建議另開的工單
 
-- `ui/e2e/dropdowns.spec.ts`、`m1-home.spec.ts` 從 #82 起對著舊版首頁，在 main 上也會失敗；CI 沒有跑 Playwright。
+- `ui/e2e/dropdowns.spec.ts`、`m1-home.spec.ts` 從 #82 起對著舊版首頁，在 main 上也會失敗，CI 沒有跑 Playwright。
 - heavy 第一次載入圖書館仍約 8 秒：回應邊界的 `scrub_secrets` 每個字串都查環境變數；第一次解析 1800 份暫存 YAML。
 - Python 3.10.9 的 `html.parser` 在惡意 HTML 上是超線性時間（`extract_page` 本來就有）。
 - ADR-110 的 consequences 還寫著「沒有同意畫面」。
@@ -53,8 +53,8 @@ Owner 的目標：睡醒時，Notion 上 v2 的 Todo 工單都做完、各自一
 ## 怎麼驗證
 
 - 每個 PR 的 CI：validate_docs + 完整 pytest、UI vitest + lint + build、candidate-trace，三項全綠才合併。
-- 每個 PR 都有一位沒寫程式的審查者；FIX FIRST 之後由新的 worker 修正，同一位審查者再看一次。
-- 本機 `pytest -m quick` 一直有 10–16 個已知的本機失敗（serve_ui、sec_http_host、attachment_composer_003d、test_isolation_002），在 CI 是綠的；不是今晚造成的。
+- 每個 PR 都有一位沒寫程式的審查者。FIX FIRST 之後由新的 worker 修正，同一位審查者再看一次。
+- 本機 `pytest -m quick` 一直有 10–16 個已知的本機失敗（serve_ui、sec_http_host、attachment_composer_003d、test_isolation_002），在 CI 是綠的，不是今晚造成的。
 - 舊 API 殘留掃描：`sai.firstRun.done`、`sai.v84.mock`、`nomock`、`markFirstRunDone`、`needsFirstRun` 在 main 上只剩歷史說明與一支故意設定舊鍵的測試。
 
 ## 決策紀錄

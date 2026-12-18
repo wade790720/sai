@@ -4,7 +4,7 @@
 
 想從全貌逐層看到系統、實際旅程與證據，可以先看 [Sai 全貌 / Architecture Atlas](architecture-atlas.md)。本頁原有分層與對話流程保留。
 
-Sai 的能力分成七層。前六層是能力，第七層是介面。分層來源是 `docs/source/ROADMAP.yaml`（v3：七層之外還有六個目標，每個節點寫它服務哪個目標；規則見 ADR-078、ADR-079）。
+Sai 的能力分成七層，前六層是能力，第七層是介面。分層來源是 `docs/source/ROADMAP.yaml`（v3：七層之外還有六個目標，每個節點寫它服務哪個目標，規則見 ADR-078、ADR-079）。
 
 | 層 | 做什麼 | 本手冊的頁面 |
 |----|--------|--------------|
@@ -48,11 +48,11 @@ flowchart LR
 1. 你在 V4 首頁（`/next`）送出一句話。
 2. 本機 runtime 收到 `POST /v1/chat`，進 `SaiCore.chat`（HTTP 入口），再交給 `SaiCore.handle`（一輪的核心）。
 3. `ContextAssembler` 先把問題分成 PERSONAL 或 WORLD（ADR-076）。
-4. PERSONAL 問題帶入你的資料。WORLD 問題只帶語言偏好與啟用的技能。
+4. PERSONAL 問題帶入你的資料，WORLD 問題只帶語言偏好與啟用的技能。
 5. `ModelRouter` 選供應商與模型（ADR-077）。
 6. 每一步都發出 Runtime History 事件（ADR-024）。回答回到你。
-7. 你可以標記回答有用或沒用。這會記成 Outcome。
+7. 你可以標記回答有用或沒用，這會記成 Outcome。
 
 ## 地圖與狀態
 
-每一層的節點與狀態，看開發版文件入口的 Roadmap 地圖（`docs/source/ROADMAP.yaml`）。實作真相只看 `docs/source/CURRENT_STATE.json`。地圖不是實作證明（ADR-078）。
+每一層的節點與狀態，看開發版文件入口的 Roadmap 地圖（`docs/source/ROADMAP.yaml`）。實作真相只看 `docs/source/CURRENT_STATE.json`，地圖不是實作證明（ADR-078）。

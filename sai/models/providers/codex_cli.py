@@ -75,20 +75,13 @@ def _ask_windows_for_desktop_codex() -> str | None:
     return None
 
 
-# Feature switches that would let the agent act instead of answer.
 _DISABLED_FEATURES = (
     "shell_tool", "apps", "plugins", "multi_agent", "image_generation",
     "browser_use", "computer_use", "hooks",
 )
 
-# Item types that mean the agent used a tool. With the flags above none should
-# appear; if one does, the answer is still returned but the call says so.
 _TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
 
-# Checked before the generic classifier: Codex words its own failures. Whole words only, and a
-# status code only after "status", "http", "code" or "error": a request id, a token count or a
-# file name such as login.py must not read as a refusal. "log in" after an article or before a
-# path is a log file ("the log in /tmp").
 _STATUS = r"(?<![a-z0-9])(?:status|http|code|error)\W{0,3}"
 _CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
     (re.compile(r"usage[ _]?limit"), E.QUOTA_EXHAUSTED),
@@ -108,8 +101,6 @@ _CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
 )
 
 
-# A warning that a model will retire rides along with the real error: it must not make the model look
-# retired. Other warnings (quota, sign-in, billing) still count.
 _RETIREMENT_WARNING = re.compile(
     r"^(?=.*\bwarn(?:ing)?\b)(?=.*\b(?:deprecat\w*|" + RETIRED + r")).*$\n?", re.IGNORECASE | re.MULTILINE
 )
@@ -120,7 +111,6 @@ def _without_retirement_warnings(text: str) -> str:
 
 
 def _classify(message: str, calm: str = "") -> E:
-    """calm: the longer stderr message was cut from, retirement warnings removed ("" = use message)."""
     text = message.lower()
     for pattern, code in _CODEX_RULES:
         if pattern.search(text):
@@ -161,11 +151,9 @@ class CodexCliProvider(ModelProvider):
         Capability.KNOWLEDGE_EXTRACTION.value,
     }
     supports_images = True
-    # The CLI opens the connection itself; this names the host for egress disclosure, Sai never calls it.
     base_url = "https://chatgpt.com/backend-api/codex"
 
     LOGIN_CHECK_TTL_S = 60.0
-    # Short, so a recheck seconds after installing Codex sees it, while batch calls skip the PATH scan.
     NOT_FOUND_TTL_S = 5.0
     ROWS_CACHE_S = 600.0
     ROWS_RETRY_S = 60.0
@@ -353,7 +341,7 @@ class CodexCliProvider(ModelProvider):
             return self._error(code, LOGIN_REASON[state], shown_model, started)
 
         system = kwargs.get("system")
-        # Codex has no system slot of its own; the instructions travel first.
+        # Codex has no system slot, so the instructions go first in the prompt.
         full_prompt = (
             f"<instructions>\n{system}\n</instructions>\n\n{prompt}" if system else prompt
         ) + "\n\nAnswer directly in text. Do not run commands, read files, or browse."
@@ -452,7 +440,6 @@ class CodexCliProvider(ModelProvider):
             meta["tool_items"] = tools
         if failure or (returncode not in (0, None) and not answer):
             message = failure or stderr.strip()[-400:] or f"codex exited {returncode}"
-            # Warning lines go before the cut: a cut inside one would leave its words unmarked.
             calm = "" if failure else _without_retirement_warnings(stderr)[-400:]
             return self._error(_classify(message, calm), message, model, started, **meta)
         if not answer:

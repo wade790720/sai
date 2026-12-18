@@ -23,14 +23,14 @@ Owner 的目標：睡醒時，Notion Todo 的工單依指定順序完成，每�
 | SAI-323 第一次使用可返回 | #121 | 0f3862e5 | Done | 審查修正 2 項 |
 | SAI-327 兩頁版型 | #125 | 559339dd | Done | |
 | SAI-322 切換語系不重建 | #124 | 3513fb5c | Done | CI 重跑過一次（不穩定測試） |
-| SAI-340 匯入 23 份文件 | #122 | 441945c4 | Done | 審查修正 2 項；真實匯入由 Owner 執行 |
+| SAI-340 匯入 23 份文件 | #122 | 441945c4 | Done | 審查修正 2 項，真實匯入由 Owner 執行 |
 | SAI-324 個人脈絡選項題 | #126 | 32524491 | Done | 用草案清單 |
-| SAI-339 五種資料量 | #127 | e5d24532 | Done | 用草案資料量表；SAI-300 併入結案 |
-| SAI-328 週回顧滿一週才出現 | #128 | c63b45cc | Review（PARTIAL） | 已合併，審查修正兩輪；工單要的動畫錄影沒有產出，所以不算 Done |
+| SAI-339 五種資料量 | #127 | e5d24532 | Done | 用草案資料量表，SAI-300 併入結案 |
+| SAI-328 週回顧滿一週才出現 | #128 | c63b45cc | Review（PARTIAL） | 已合併，審查修正兩輪，工單要的動畫錄影沒有產出，所以不算 Done |
 | SAI-332 側欄時間線 | #129 | 52f16ce1 | Done | 審查修正 2 項 |
 | SAI-335 待歸架真數字 | #130 | b5e97b69 | Done | 審查修正 1 項 |
 | SAI-333 相處時間 | #131 | 591a820d | Done | 審查修正 1 項 |
-| SAI-326 主畫面語系 | #132 | ace91479 | Done | 審查修正 2 項；英文文案沒有人審過 |
+| SAI-326 主畫面語系 | #132 | ace91479 | Done | 審查修正 2 項，英文文案沒有人審過 |
 | SAI-342、341 | | | Todo | Owner 要決定規則與 ADR 文字 |
 | SAI-338、336、334 | | | Todo | Owner 要定義按鈕、高度、設計 |
 | SAI-330、331、337 | | | Todo | 等 SAI-341（337 等 330） |
@@ -52,7 +52,7 @@ SAI-330 與 SAI-331 的 Depends On 已加上 SAI-341。ADR 編號相撞還沒改
 - 星圖標籤從 25 個區域開始重疊，60 個區域幾乎不能讀。
 - `GET /v1/world/history` 在 10 年量要 90 秒、27.6 MB，首次載入約 310 秒。
 - `test_isolated_opt_in_starts_only_the_scratch_runtime` 不穩定：teardown 後連接埠還沒釋放就斷言。
-- SAI-324：在「其他」寫完整句子會重複前綴（「我是我是插畫家」）；英文句子缺冠詞。
+- SAI-324：在「其他」寫完整句子會重複前綴（「我是我是插畫家」），英文句子缺冠詞。
 - Atlas 第 843 行和 ROADMAP 第 52 行附近還寫舊的情境名稱。
 
 ## Done 條件對照
@@ -66,7 +66,7 @@ SAI-330 與 SAI-331 的 Depends On 已加上 SAI-341。ADR 編號相撞還沒改
 - 每張工單都有一位沒寫程式的審查者。12 張裡有 7 張第一次被擋下。實際抓到的問題包括：編輯後舊標題進入模型脈絡、機密規則漏掉短密碼、區域連結點了會丟錯、切換語系可能白屏。
 - 審查輪數：SAI-328 三次；SAI-323、340、332、335、333、326 各兩次；其餘一次。
 - 合併閘門是腳本：head SHA 相符、分支建在最新 main 上、每一項 check 成功才 squash。
-- 兩個協調工具會影響合併內容，都放在當次 scratchpad，沒有進 repo：`land.sh` 在 rebase 後重跑 Atlas 同步；`resolve_state.py` 在 `docs/source/state` 衝突時保留 main 的句子，再接上分支新增的句子，其他情況一律拒絕。
+- 兩個協調工具會影響合併內容，都放在當次 scratchpad，沒有進 repo：`land.sh` 在 rebase 後重跑 Atlas 同步，`resolve_state.py` 在 `docs/source/state` 衝突時保留 main 的句子，再接上分支新增的句子，其他情況一律拒絕。
 - 部分執行者沒有跑 `deslop` 與 `no-comments` skill，改用人工檢查，各 PR 的審查者沒有因此擋下。
 - PR #124 的 flaky 判斷是推論：同一個 head 不改程式重跑後通過，連接埠競爭的原因沒有另外證明。
 - 本機 `pytest -m quick` 的已知失敗只有 `test_attachment_composer_003d`（本機環境問題，CI 通過）。
@@ -74,7 +74,7 @@ SAI-330 與 SAI-331 的 Depends On 已加上 SAI-341。ADR 編號相撞還沒改
 ## 附帶影響
 
 - 審查者與執行者跑 vitest 時，有幾次穿過 junction 寫進 Owner 的 `ui/node_modules/.vitest-cache`。條目的 key 綁在各自的 wrapper 設定，一般執行讀不到，所以沒有刪。之後的 brief 已關閉這個快取。
-- Notion SQL 查詢額度在開始時已用完，改用 view 模式；沒有開試用。
+- Notion SQL 查詢額度在開始時已用完，改用 view 模式，沒有開試用。
 
 ## 決策紀錄
 

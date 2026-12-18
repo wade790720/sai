@@ -2,12 +2,10 @@ import type { RouteState } from '../../lib/runtimeApi'
 import { humanStatus, statusTone } from './statusLanguage'
 import type { PickerModel } from './ModelPicker'
 
-/** One row's status, from observed route health and the live list. */
 export function describeModel(
   id: string,
   routes: RouteState[],
   retired: boolean,
-  /** Waiting in the background check that is running now. */
   checking = false,
 ): PickerModel {
   if (retired) return { id, tone: 'bad', label: '已不提供' }

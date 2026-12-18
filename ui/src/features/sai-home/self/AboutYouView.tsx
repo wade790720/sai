@@ -9,10 +9,6 @@ import './aboutYou.css'
 const TABS = ['sai', 'you'] as const
 type Tab = (typeof TABS)[number]
 
-/**
- * 「關於你」: two tabs. 「Sai 認識的你」 (the default) is the Personal Context page as it was;
- * 「你認識的你」 is the person's own note. Both panels stay mounted inside the one tab panel, so switching never loses an unsaved edit.
- */
 export function AboutYouView({ onStart, onOpenSettings }: { onStart?: () => void; onOpenSettings?: () => void }) {
   const { t } = useTranslation('saiSelf')
   const [tab, setTab] = useState<Tab>('sai')

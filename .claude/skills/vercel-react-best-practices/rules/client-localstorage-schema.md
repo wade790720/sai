@@ -7,7 +7,7 @@ tags: client, localStorage, storage, versioning, data-minimization
 
 ## Version and Minimize localStorage Data
 
-Add version prefix to keys and store only needed fields. Prevents schema conflicts and accidental storage of sensitive data.
+Add a version prefix to keys and store only the fields you need. This prevents schema conflicts and keeps sensitive data out of storage.
 
 **Incorrect:**
 
@@ -66,6 +66,6 @@ function cachePrefs(user: FullUser) {
 }
 ```
 
-**Always wrap in try-catch:** `getItem()` and `setItem()` throw in incognito/private browsing (Safari, Firefox), when quota exceeded, or when disabled.
+**Always wrap in try-catch.** `getItem()` and `setItem()` throw in incognito/private browsing (Safari, Firefox), when quota exceeded, or when disabled.
 
-**Benefits:** Schema evolution via versioning, reduced storage size, prevents storing tokens/PII/internal flags.
+**Benefits.** Versioned keys let the schema change. Storing only needed fields keeps storage small and keeps tokens, PII and internal flags out of it.

@@ -1,5 +1,3 @@
-"""docs/atlas/sync_progress.py: the Atlas cards link to ROADMAP nodes and hold no items of their own."""
-
 from __future__ import annotations
 
 import importlib.util

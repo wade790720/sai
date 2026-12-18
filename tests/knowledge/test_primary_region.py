@@ -39,7 +39,6 @@ def _source(core: SaiCore, sid: str, title: str) -> str:
 
 
 def _place(core: SaiCore, ref: str, region_id: str, *observations: str) -> None:
-    """Region formation's automatic write: one observation per independent source."""
     for obs in observations:
         core.domain_placements.record_or_reinforce(workspace_id=WS, knowledge_ref=ref, domain_ref=region_id,
                                                    observation=PlacementObservation(
@@ -153,7 +152,6 @@ def test_a_rejected_region_and_a_detached_placement_place_nothing(core):
 
 
 def test_old_shelf_rows_still_load(core, tmp_path: Path):
-    """Version-1 rows carry domain and topic; they load, keep the Owner's name, and classify nothing."""
     pricing = _region(core, "定價")
     library = core.library
     library._cache["source.ingest.old"] = Source(id="source.ingest.old", source_kind=SourceKind.ARTICLE, title="原名")

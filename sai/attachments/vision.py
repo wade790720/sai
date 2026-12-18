@@ -1,16 +1,9 @@
 """Vision acquisition for image attachments (RUNTIME-CHAT-003C).
 
-    scoped 003A image -> safe re-encode (orientation applied, EXIF / GPS / ICC
-    and every other metadata dropped, bounded pixels and bytes)
-    -> ONE declared vision route (disclosed egress host) -> two separate
-    MODEL_DERIVED representations:
-        visible_text  (模型文字辨識), a transcription; may misread
-        description   (模型視覺解析), an interpretation; never evidence
-    -> the existing Snapshot cache, keyed by blob + prompt + preprocessing +
-       provider/model.
-
-The original image stays USER_SUPPLIED; neither representation is the image,
-and nothing here claims the pixels were read correctly.
+An image goes to one declared vision route and comes back as two
+MODEL_DERIVED representations: visible_text (模型文字辨識), a transcription
+that may misread, and description (模型視覺解析), an interpretation that is
+never evidence. The original image stays USER_SUPPLIED.
 """
 
 from __future__ import annotations
@@ -45,7 +38,6 @@ PROMPT = (
     "do not compute, estimate or infer values that are not printed."
 )
 
-# A chat image needs a short answer; a Library image or scanned page is a whole document's text.
 CHAT_MAX_TOKENS = 1500
 LIBRARY_MAX_TOKENS = 4096
 _REJECTED = {"QUOTA_EXHAUSTED", "BILLING_REQUIRED", "AUTH_FAILED", "INVALID_MODEL", "INVALID_REQUEST"}
@@ -124,8 +116,6 @@ def parse(text: str) -> Optional[dict[str, str]]:
 
 
 class VisionExtractor:
-    """Runs one image through the declared vision route(s) of a ModelRouter."""
-
     def __init__(self, router: Any) -> None:
         self.router = router
 
@@ -161,8 +151,7 @@ class VisionExtractor:
         return [r for r in eligible if (r["provider"], r["model"], str(r["egress_host"])) in keys]
 
     def reader(self, approved: list[dict[str, Any]]) -> Callable[[Path], Snapshot]:
-        """Library intake: one image file to its snapshot, over the routes the person approved for that import.
-        Re-encoded as PNG, which keeps small print sharper than JPEG; sanitize falls back to JPEG past the byte cap."""
+        """Library intake: one image file to its snapshot, over the routes the person approved for that import."""
         return lambda path: self.extract(
             path, hashlib.sha256(path.read_bytes()).hexdigest(), "png", approved, max_tokens=LIBRARY_MAX_TOKENS
         )
@@ -238,7 +227,6 @@ class VisionExtractor:
                 {"provider": r["provider"], "model": r["model"], "egress_host": r["egress_host"], "usage": res.usage}
             )
             if cut:
-                # A cut answer is unfinished JSON, or a closed one missing text; either way the text is incomplete.
                 snap.failure_code = "VISION_OUTPUT_TRUNCATED"
                 continue
             fields = parse(res.text)

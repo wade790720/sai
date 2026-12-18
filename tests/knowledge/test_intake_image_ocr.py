@@ -1,8 +1,4 @@
-"""Library images: their text, read by a vision route the person approved for the import, becomes a citable source.
-
-The transcription is the source text (image_ocr, MODEL_DERIVED). The model's description is kept apart and never
-staged as text (ADR-048). Every vision call here goes to a fake provider (tests/isolation.py).
-"""
+"""The model's description is never staged as text (ADR-048)."""
 
 from __future__ import annotations
 

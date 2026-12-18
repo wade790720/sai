@@ -45,7 +45,6 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     setConsent(false)
     await fetchPreview()
   }, [fetchPreview])
-  // consent starts false, so the first load needs no reset.
   useEffect(() => { void fetchPreview() }, [fetchPreview])
   useEffect(() => {
     let gone = false

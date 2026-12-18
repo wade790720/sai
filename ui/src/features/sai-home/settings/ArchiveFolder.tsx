@@ -5,7 +5,6 @@ import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
 import { runtimeArchive, runtimeArchiveZip, runtimeSetArchive, type ArchiveStatus } from '../../../lib/runtimeApi'
 
-/** Settings for the one-way originals folder, and the zip of the same files. */
 export function ArchiveFolder() {
   const { t } = useTranslation('saiSetup')
   const [status, setStatus] = useState<ArchiveStatus | null>(null)

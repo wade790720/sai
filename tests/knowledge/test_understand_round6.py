@@ -56,7 +56,7 @@ def test_a_mixed_unit_group_of_five():
     kept, _cl, _c, _ok = understand.apply_consolidation(
         json.dumps({"same": [["w0.k1", "w1.k1", "w2.k1", "w3.k1", "w4.k1"]]}), concepts, [])
     ids = [c["id"] for c in kept]
-    assert ids == ["w0.k1", "w1.k1", "w2.k1", "w3.k1", "w4.k1"]  # round 7: no two hold the same numbers
+    assert ids == ["w0.k1", "w1.k1", "w2.k1", "w3.k1", "w4.k1"]
 
 
 def test_split_groups_never_rejoin_through_a_second_same_list():

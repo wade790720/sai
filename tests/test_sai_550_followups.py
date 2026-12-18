@@ -1,5 +1,3 @@
-"""Leftovers after a failed write or reload, and the sandbox's dir_fd removals."""
-
 from __future__ import annotations
 
 import logging

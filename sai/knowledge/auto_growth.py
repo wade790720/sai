@@ -42,19 +42,15 @@ PURPOSE = "library_auto_growth"
 VERSION = 1
 MAX_TTL_HOURS = 24 * 30
 DEFAULT_TOKENS = 3_000_000
-#: The ChatGPT subscription's model name when the Owner picks none.
 PLAN_DEFAULT = ""
-#: Characters a prompt adds around the source text: instructions and existing context.
 PROMPT_ALLOWANCE = 4000
 #: Tokens the Codex CLI adds to every request. Measured 2026-12: 18,000 to 20,000 in for about 10,000 characters.
 CODEX_OVERHEAD = 12_000
 
 GROWTH, REFINE = "growth", "refine"
-#: What a grant starts with: later sources only, also what waits in the queue, or also every source not done yet.
 NEW, WAITING, ALL = "new", "waiting", "all"
 PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
 
-#: The provider said no before it answered, so nothing was used and the item waits.
 REFUSED = frozenset({"QUOTA_EXHAUSTED", "RATE_LIMITED", "INVALID_MODEL", "AUTH_FAILED", "BILLING_REQUIRED",
                      "NOT_CONFIGURED"})
 ANSWERED_BADLY = frozenset({"MALFORMED", "INVALID_REQUEST", "VISION_UNSUPPORTED"})
@@ -104,12 +100,9 @@ def _over(grant: dict[str, Any], tokens: int) -> Optional[str]:
 
 
 class _Queue:
-    """The queue file, folded."""
-
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.items: dict[str, dict[str, Any]] = {}
         self.used: dict[str, int] = {}
-        #: item id -> its sends with no recorded answer since the last item row.
         self.open: dict[str, set[str]] = {}
         sends: dict[str, dict[str, Any]] = {}
         for row in rows:
@@ -121,7 +114,7 @@ class _Queue:
                 sends[key] = row
                 self.used[row["grant_id"]] = self.used.get(row["grant_id"], 0) + int(row["tokens"])
                 if row["item"] not in self.items:
-                    continue  # Its item row is damaged. The tokens were still spent.
+                    continue
                 self.open.setdefault(row["item"], set()).add(key)
                 self.items[row["item"]] = {**self.items[row["item"]], "state": SENT, "grant_id": row["grant_id"]}
             elif kind == "settle" and key in sends:
@@ -130,7 +123,6 @@ class _Queue:
                 self.open.get(sent["item"], set()).discard(key)
 
     def pending(self) -> list[dict[str, Any]]:
-        """What the person just activated or asked for goes before the backfill."""
         return sorted((i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill")
 
 
@@ -152,13 +144,9 @@ class AutoGrowth:
         self._wake = threading.Event()
         self._seen: Any = ()
         self._queue = _Queue([])
-        #: (reason, until or None for "until a new grant", grant id): a wait the route health does not know about.
         self._hold: Optional[tuple[str, Optional[float], str]] = None
         self._lost_in_a_row = 0
-        #: The last source that grew since the page last heard growth end.
         self._grown: str | None = None
-
-    # What is stored
 
     def queue(self) -> _Queue:
         try:
@@ -189,8 +177,6 @@ class AutoGrowth:
         mine = [g for g in self.jobs._latest(self.jobs.grants_file).values()
                 if self.jobs._mine(g) and g.get("purpose") == PURPOSE]
         return max(mine, key=lambda g: g["authorization"]["at"], default=None)
-
-    # What is in the way
 
     def problem(self, step: Optional[str] = None) -> Optional[dict[str, Any]]:
         """{reason, until} when nothing may be sent now, else None."""
@@ -251,7 +237,6 @@ class AutoGrowth:
         return router.health.cooling(provider, model)
 
     def _source_check(self) -> Any:
-        """A function that says why a source gets no call, or None. Reads the Library once."""
         library = self.library
         active, withdrawn = library._active_ids(), library.withdrawn_ids(library.workspace_id)
         chains = library._lineage_index()["chains"]
@@ -270,14 +255,11 @@ class AutoGrowth:
 
         return check
 
-    # Turning it on
-
     def _grown_runs(self) -> set[str]:
         events = self.core.growth.growth.list(owner=self.core.growth.ref, limit=100_000)
         return {str(e.run_id) for e in events if e.run_id and not e.metadata.get("partial")}
 
     def _missing(self, source_ids: list[str]) -> list[dict[str, Any]]:
-        """Items for the steps these sources still need. A step that ran, failed or may have been sent is not one."""
         from sai.runtime import refine
 
         grown, refined, known = self._grown_runs(), refine.source_flags(self.library, source_ids), self.queue().items
@@ -290,7 +272,6 @@ class AutoGrowth:
         return out
 
     def _backfill(self) -> list[dict[str, Any]]:
-        """What still waits in the queue and what a backfill would add to it."""
         check = self._source_check()
         ids = [sid for sid in sorted(self.library._active_ids()) if check(sid) is None]
         current = set(ids)
@@ -298,7 +279,6 @@ class AutoGrowth:
         return [*waiting, *self._missing(ids)]
 
     def _requests(self, items: list[dict[str, Any]], provider: str, window_chars: int) -> list[int]:
-        """The estimated tokens of every request these items need."""
         from sai.cognition.growth_engine import EXTRACTION_MAX_OUTPUT_TOKENS, MAX_INPUT_CHARS
         from sai.runtime import refine, understand
         from sai.runtime import refine_structure as structure
@@ -359,12 +339,10 @@ class AutoGrowth:
             if not shown["provider"]:
                 raise ReorgError("no_model")
             include = consent.get("include")
-            # "new" names the waiting items too: it leaves them out.
             part = shown["backfill" if include == ALL else "waiting"]
             if (any(consent.get(k) != shown[k] for k in ("provider", "chains", "egress_host", "window_chars"))
                     or include not in (NEW, WAITING, ALL) or consent.get("scope") != part["scope"]):
                 raise ReorgError("consent_mismatch", 409)
-            # The queue is put right before the grant exists, so nothing the person left out can be sent.
             if include == ALL:
                 for item in self._backfill():
                     if "origin" not in item:
@@ -395,8 +373,6 @@ class AutoGrowth:
         self._wake.set()
         return row
 
-    # Adding and asking again
-
     def on_activated(self, source_ids: list[str]) -> None:
         """Queue sources a person just activated. With the switch off this writes nothing."""
         try:
@@ -408,11 +384,9 @@ class AutoGrowth:
                     self._set(item, PENDING, origin="activation")
             self._wake.set()
         except Exception:
-            # The activation itself already succeeded.
             _log.exception("auto growth: the activated sources were not queued")
 
     def retry(self, source_id: str) -> dict[str, Any]:
-        """The Owner asks again for what failed or may have been sent."""
         with self._locked():
             items = [i for i in self.queue().items.values()
                      if i["source_id"] == source_id and i["state"] in (UNCERTAIN, FAILED)]
@@ -440,8 +414,6 @@ class AutoGrowth:
             else:
                 out[step] = {"state": item["state"], "reason": item["reason"], "until": None}
         return out
-
-    # Sending
 
     def reserve(self, item: dict[str, Any], grant_id: str, model: Optional[str],
                 request: Any) -> tuple[Optional[str], int, Optional[str]]:
@@ -471,8 +443,6 @@ class AutoGrowth:
     def settle(self, send_id: str, tokens: int) -> None:
         with self._locked():
             self._write("settle", {"id": send_id, "tokens": tokens})
-
-    # The worker
 
     @property
     def is_running(self) -> bool:
@@ -511,7 +481,6 @@ class AutoGrowth:
             self._worker_lock = None
 
     def _take_queue(self) -> bool:
-        """One worker per data folder, also between processes. It first closes what a dead one left behind."""
         if self._worker_lock is None:
             self._worker_lock = try_lock(self._worker_lock_file)
             if self._worker_lock is None:
@@ -526,7 +495,6 @@ class AutoGrowth:
         return True
 
     def _back_in_line(self, item_id: str) -> None:
-        """After requests left, the item waits again, unless a newer grant is for later sources only."""
         item, grant = self.queue().items[item_id], self.grant()
         if item["state"] != SENT:
             return
@@ -539,7 +507,6 @@ class AutoGrowth:
         """Work on the first item. False when there is nothing to do now."""
         if not self.file.exists() or not self._take_queue():
             return False
-        # The grant first: an item read before a newer grant left it out must not be sent under that one.
         grant = self.grant()
         item = next(iter(self.queue().pending()), None)
         if grant is None or item is None or self.problem(item["step"]):
@@ -568,10 +535,8 @@ class AutoGrowth:
         return True
 
     def _tell_grown(self, item: dict[str, Any], state: str) -> None:
-        """One ending per pass, not one per source: the open page reads its knowledge again once growth stops."""
         if item["step"] == GROWTH and state == DONE:
             self._grown = item["source_id"]
-        # A new import is not held back by hours of backfill; the backfill is heard when it drains.
         waiting = [
             i
             for i in self.queue().pending()
@@ -590,7 +555,6 @@ class AutoGrowth:
         if guard.answered:
             self._lost_in_a_row = 0
         elif guard.lost:
-            # An offline night must not turn the whole queue uncertain.
             wait = min(LOST_WAIT_S * 2 ** self._lost_in_a_row, LOST_WAIT_CAP_S)
             self._lost_in_a_row += 1
             self._hold = (guard.lost, time.time() + wait, grant_id)
@@ -600,7 +564,6 @@ class AutoGrowth:
         if reason in ("token_budget", "cost_budget"):
             self._hold = (reason, None, grant_id)
         elif self.problem(item["step"]) is None:
-            # Nothing else keeps the next pass from meeting the same thing at once.
             wait = BUSY_WAIT_S if reason in ("already_running", "queue_busy") else REFUSED_WAIT_S
             self._hold = (reason or "PROVIDER_ERROR", time.time() + wait, grant_id)
 
@@ -615,7 +578,6 @@ class AutoGrowth:
         outcome = self.core.growth.from_activated_source(
             run_id=_run_id(sid),
             text=self._text(self.library.segments(sid)),
-            # One document, with all its versions and copies, is one key.
             source_ref=source_independence_key(metadata, sid),
             title=getattr(source, "title", None),
             authority=metadata.get("transcript_authority"),
@@ -665,8 +627,6 @@ class AutoGrowth:
 
 
 class _Guard:
-    """The router of one queue item under one grant. Every request passes the grant check and is counted before it is sent."""
-
     def __init__(self, auto: AutoGrowth, item: dict[str, Any], grant: dict[str, Any]) -> None:
         self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
         self._settle: Optional[tuple[str, int]] = None
@@ -679,7 +639,6 @@ class _Guard:
         return getattr(self._router, name)
 
     def route_refusal(self, provider: str, model: Optional[str]) -> Optional[str]:
-        # The router keeps a used up quota as a refusal until a call succeeds. This queue makes that call itself.
         state = self._auto.cooling(provider, model, self._item["step"])
         if state is None:
             return None
@@ -700,7 +659,6 @@ class _Guard:
             return ModelResponse(text="", provider=provider, model=model, status="error", error_code=code,
                                  error=f"{provider}:{model} is cooling down after {code}", metadata={"cooldown": True})
         try:
-            # The caller stored the last answer before it came back for another one.
             self.close()
             send_id, counted, self.stopped = self._auto.reserve(self._item, self.grant["id"], model, request)
         except TimeoutError:

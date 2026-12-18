@@ -40,7 +40,7 @@ python .claude/skills/data-erase-restore/model/check.py --one-runtime
 python .claude/skills/data-erase-restore/model/check.py --scope erase
 ```
 
-Exit `0` and `PASS(faithful)`: holds in every reachable state. Exit `1` and a path: a promise breaks. Exit `2` and `MODEL_STALE`: the code changed under the model; update the model first (below).
+Exit `0` with `PASS(faithful)` means both promises hold in every reachable state. Exit `1` with a path means a promise breaks. Exit `2` with `MODEL_STALE` means the code changed under the model; update the model first (below).
 
 | Setting | Expected today |
 |---|---|

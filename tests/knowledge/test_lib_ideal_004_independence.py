@@ -1,5 +1,3 @@
-"""LIB-IDEAL-004 step 1: one document is one independent source. tmp_path fixtures only; no model calls."""
-
 from __future__ import annotations
 
 import json
@@ -56,7 +54,7 @@ def test_two_documents_in_one_folder_are_two_sources(tmp_path: Path):
 
 
 def test_a_stored_folder_key_is_read_as_the_document_root():
-    """Rows staged before LIB-IDEAL-004 keep collection:<id>:<folder>; reads never group by it."""
+    """Rows staged before LIB-IDEAL-004 keep collection:<id>:<folder>."""
     folder = "collection:col_x:Course"
     assert source_independence_key({"independence_key": folder}, "source.ingest.a") == "source.ingest.a"
     assert source_independence_key({"independence_key": folder, "lineage": "source.ingest.v1"},
@@ -69,7 +67,6 @@ def test_a_stored_folder_key_is_read_as_the_document_root():
 
 
 def test_a_revision_of_an_old_folder_keyed_row_takes_the_root(tmp_path: Path):
-    """An old state file is not rewritten; the next version still gets the document root."""
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     for path in (tmp_path / "c" / "state").glob("*.json"):
@@ -130,7 +127,6 @@ def _src(sid, **meta):
 
 
 def test_domain_formation_old_signal_folder_key_plus_new_version_counts_once():
-    """An old signal holds A's folder key; A's next version adds A's root. One document: no domain."""
     sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1)]
     formation, domains, outcome = _formation()
     formation.key_resolver = lambda: KeyResolver(sources)
@@ -160,7 +156,6 @@ def test_candidate_evidence_count_reads_an_old_folder_ref_as_its_document():
 
 
 def test_candidate_count_chat_ref_of_v2_plus_activation_root_is_one():
-    """A concept from A v1's activation (ref A1), reinforced in chat citing A v2 (ref = source id A2)."""
     sources = [_src(A1), _src(A2, independence_key=A1, lineage=A1)]
     growth = GrowthService(workspace_id=WS)
     growth.key_resolver = lambda: KeyResolver(sources)
@@ -199,11 +194,6 @@ def test_reject_response_counts_one_document_once():
 
 
 def test_domain_groups_are_served_resolved_and_stored_raw():
-    """A domain formed before LIB-IDEAL-004 from A (folder key) and G; A's v2 then adds A's root.
-
-    A conversation turn naming the label forms it once without the resolver (stores raw OLD+G1),
-    then reinforces it after A's v2 with the resolver.
-    """
     G1 = "source.ingest.g1"
     sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1), _src(G1)]
     formation, domains, outcome = _formation()
@@ -231,7 +221,7 @@ def test_resolver_edges():
 
 
 def _old_folder(tmp_path: Path):
-    """Two different documents staged before LIB-IDEAL-004 in one folder, and a concept grown only from A."""
+    """Two documents staged in one folder before LIB-IDEAL-004."""
     library, service = _setup(tmp_path)
     items = _drop(service, {"course/a.pdf": A, "course/b.pdf": C})
     a, b = _sid(items["course/a.pdf"]), _sid(items["course/b.pdf"])

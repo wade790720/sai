@@ -1,5 +1,3 @@
-"""Imported pages and files keep their structure: article headers, whole tables, whole code blocks."""
-
 from __future__ import annotations
 
 from sai.connectors.web.extract import extract_page

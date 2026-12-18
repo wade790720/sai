@@ -48,7 +48,6 @@ from sai.runtime.candidate_recall import (
     retrieve_candidates,
 )
 
-#: The no_change_reason when no Owner grant paid for an activated source.
 GRANT_MISSING = "grant_missing"
 
 _log = logging.getLogger(__name__)
@@ -87,8 +86,6 @@ def _utcnow() -> str:
 
 
 class GrowthService:
-    """Live Knowledge Growth, contained."""
-
     def __init__(
         self,
         *,

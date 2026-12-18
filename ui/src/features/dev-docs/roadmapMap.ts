@@ -1,27 +1,20 @@
 import { MarkerType, Position, type Edge, type Node } from '@xyflow/react'
 
-/** ROADMAP v3 (docs/source/ROADMAP.yaml), as the bundle carries it. */
 export type RoadmapStatus = 'shipped' | 'in_progress' | 'planned' | 'future'
 export type RoadmapAcceptance = 'owner_pending' | 'fable_verified' | 'live_pending'
 export interface RoadmapLayer { id: string; title: string; summary?: string }
-/** The handbook's S01-S08 plus base. Every node serves at least one; the map is laid out by scenario. */
 export interface RoadmapScenario { id: string; title: string; summary?: string }
-/** One piece of work inside a node; the Atlas shows it on the cards that point at the node. */
 export interface RoadmapItem { text: string; state: 'done' | 'half' | 'todo'; ticket?: string; version?: string }
 export interface RoadmapNode {
   id: string
   title: string
   layer: string
   status: RoadmapStatus
-  /** Scenarios this capability serves; the first one is where the map places it. */
   scenarios?: string[]
   items?: RoadmapItem[]
-  /** Why it exists, one line. */
   why?: string
-  /** While unfinished: the problem it is solving right now. */
   problem?: string
   since?: string
-  /** An id, or {id, url} when the ticket's Notion page is known. */
   tickets?: (string | { id: string; url?: string })[]
   decisions?: string[]
   evidence?: string[]
@@ -30,16 +23,12 @@ export interface RoadmapNode {
   acceptance?: RoadmapAcceptance
   accepted_on?: string
   acceptance_note?: string
-  /** Labelled 「原型」. */
   maturity?: 'prototype'
-  /** Which version of the approved plan delivers it (a horizons id). */
   horizon?: string
 }
-/** One version of the plan: what it proves, and the criterion that says it is done. */
 export interface RoadmapHorizon { id: string; title: string; proves?: string; criterion?: string }
 export interface RoadmapV2 { layers: RoadmapLayer[]; nodes: RoadmapNode[]; scenarios?: RoadmapScenario[]; horizons?: RoadmapHorizon[] }
 
-/** The three toggles: only shipped (how Sai works today), everything, only the future. */
 export type RoadmapFilter = 'shipped' | 'all' | 'future'
 
 export const NODE_W = 188
@@ -62,7 +51,6 @@ export const visibleIn = (filter: RoadmapFilter, status: RoadmapStatus) =>
 
 export const primaryScenario = (n: RoadmapNode) => n.scenarios?.[0] ?? ''
 
-/** Transitive depends_on (what it is built on) and the reverse (what it enables). */
 export function chainOf(map: RoadmapV2, id: string): { up: Set<string>; down: Set<string> } {
   const byId = new Map(map.nodes.map((n) => [n.id, n]))
   const up = new Set<string>()
@@ -74,12 +62,6 @@ export function chainOf(map: RoadmapV2, id: string): { up: Set<string>; down: Se
   return { up, down }
 }
 
-/**
- * Scenario-first layout, plain arithmetic (no layout dependency): one column per scenario, four status bands
- * top to bottom (shipped → in progress → planned → future), bands aligned across columns so a row reads
- * as one status everywhere. depends_on edges run from the foundation downward. With `focus`, the chain of
- * that node (what it builds on, what it enables) is lit and everything else dims. Read-only.
- */
 export function buildRoadmapMap(map: RoadmapV2, filter: RoadmapFilter, focus: string | null = null, horizon: string | null = null): { nodes: Node[]; edges: Edge[] } {
   const scenarios = hasScenarios(map) ? map.scenarios : [{ id: '', title: '' }]
   const members = (g: string, s: RoadmapStatus) => map.nodes.filter((n) => primaryScenario(n) === g && n.status === s && visibleIn(filter, n.status))

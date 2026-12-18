@@ -7,7 +7,7 @@ related_targets: ["ui/src/features/docs/views/HandbookView.tsx","ui/src/features
 
 # SAI-UX-007 · Read surface
 
-Audience: a new Sai reader, then an engineer checking complete recorded sources. Scope: presentation/navigation only; all nine routes and canonical content retained. Reference HTML unavailable; use the Notion-transcribed hierarchy, never its appearance.
+Audience: a new Sai reader, then an engineer checking complete recorded sources. Scope: presentation/navigation only; all nine routes and canonical content retained. The reference HTML is unavailable, so use the hierarchy transcribed in Notion and not its appearance.
 
 ## Direction contract
 
@@ -23,4 +23,4 @@ FORM: A reading journey with on-demand chapter/section contents, chosen over B p
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
-Existing PRODUCT.md/DESIGN.md absent; Home source is established authority. This refinement preserves that identity and does not create a replacement global system. Fresh finish reviewer must score six weighted dimensions and all hard gates; independent documenter checks final adherence. Screenshots are evidence, not shipping rasters.
+PRODUCT.md and DESIGN.md do not exist; the Home source is the authority. This refinement keeps that identity and creates no replacement global system. A fresh finish reviewer scores six weighted dimensions and all hard gates; an independent documenter checks final adherence. Screenshots are evidence, not shipping rasters.

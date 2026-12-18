@@ -34,7 +34,6 @@ export type DomainMetrics = {
 
 export const ORBIT_RADII = [300, 430, 565] as const
 export const ORBIT_CAPACITY = 8
-/** Below this confirmed+candidate claim sample, maturity is shown as 資料不足. */
 export const MATURITY_MIN_SAMPLE = 3
 
 const STORE_KEY = 'sai.star.depth.v1'
@@ -81,7 +80,6 @@ export function depthScore(domainId: string, events: DepthEvent[], now = Date.no
   return score
 }
 
-/** Recent activity for glow: events in the last 14 days, unweighted count scaled 0–1. */
 export function activityScore(domainId: string, events: DepthEvent[], now = Date.now()): number {
   const cut = now - 14 * 24 * 60 * 60 * 1000
   let n = 0
@@ -91,10 +89,6 @@ export function activityScore(domainId: string, events: DepthEvent[], now = Date
   return Math.max(0, Math.min(1, n / 8))
 }
 
-/**
- * Maturity = confirmed-with-support / (confirmed + candidates).
- * Denominator 0 → insufficient. Sample below MATURITY_MIN_SAMPLE → insufficient (still returns ratio for display).
- */
 export function knowledgeMaturity(confirmedWithEvidence: number, confirmed: number, candidates: number): {
   maturity: number | null
   insufficient: boolean
@@ -129,11 +123,7 @@ function radiusFromStock(stock: number): number {
   return 16 + Math.sqrt(Math.max(1, stock)) * 1.9
 }
 
-/**
- * Assign orbit rings by depth rank (highest depth → nearest). Overflow spills to the next farther ring.
- */
 export function assignOrbits(domains: { id: string; depth: number }[]): Map<string, { ring: 0 | 1 | 2; orb: number }> {
-  // spill inward when farther rings are already full (unlikely). Overflow spills outward.
   const sorted = [...domains].sort((a, b) => b.depth - a.depth || a.id.localeCompare(b.id))
   const out = new Map<string, { ring: 0 | 1 | 2; orb: number }>()
   const filled = [0, 0, 0]

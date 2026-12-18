@@ -12,7 +12,6 @@ import { autoGrowthReason } from '../knowledge/library/autoGrowth'
 
 const positive = (text: string) => Number(text) > 0 && Number.isFinite(Number(text))
 
-/** 新來源自動成長: one standing grant. The dialog shows the runtime's preview and sends exactly that back. */
 export function AutoGrowthSwitch() {
   const { t, i18n } = useTranslation('saiShell')
   const [state, setState] = useState<AutoGrowth | null>(null)
@@ -58,12 +57,10 @@ export function AutoGrowthSwitch() {
 
   const on = state?.on ?? false
   const preview = state?.preview
-  // What waits in the queue goes on unless the person leaves it out.
   const include = choice === 'waiting' && !preview?.waiting.sources || choice === 'all' && !preview?.backfill.sources ? 'new' : choice
   const part = include === 'all' ? preview?.backfill : include === 'waiting' ? preview?.waiting : undefined
   const problem = on ? state?.problem ?? null : null
   const noModel = preview !== undefined && !preview.provider
-  // Only a new grant ends these; the others end by themselves or in the model settings.
   const renew = problem !== null && ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'window_smaller'].includes(problem.reason)
   const valid = positive(limit) && (!money && !price || positive(money) && positive(price))
 

@@ -1,5 +1,3 @@
-"""The Owner deletes a source from the Library: its whole document is withdrawn, nothing else is removed."""
-
 from __future__ import annotations
 
 import hashlib
@@ -163,9 +161,6 @@ CASH_LINKS = {"source.lunch": {"same_bytes_as": "source.cash"}, "source.k8s": {"
 
 def _linked_library(tmp_path: Path, links: dict = CASH_LINKS,
                     shelved: tuple = ("source.cash",)) -> tuple[Library, KnowledgeRetriever]:
-    """Sources linked by `links` metadata; only `shelved` get a shelf row.
-
-    Default: source.lunch is a same-bytes copy of source.cash and source.k8s its next version."""
     import yaml
 
     root = build_workspace(tmp_path / "ws")
@@ -286,7 +281,6 @@ def test_concurrent_deletes_append_once(tmp_path: Path):
 
 
 def _rekey(root: Path, keys: dict[str, str], refs: dict[str, list[str]]) -> Path:
-    """Give sources a stored independence key, and concepts source_refs that are keys, not ids."""
     import yaml
 
     path = root / WS / "bundle.eval.yaml"

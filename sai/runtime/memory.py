@@ -125,7 +125,7 @@ class MemoryStore:
             }
 
     def append(self, record: MemoryRecord) -> MemoryRecord:
-        """Append a new record. Never rewrites a previous line on disk."""
+        """Never rewrites a previous line on disk."""
         # AUDIT-CORR-001 F04: write to disk before the in-memory index, so a failed
         # write never leaves a record that is readable until restart and then gone.
         if self._persist:

@@ -1,9 +1,3 @@
-"""The Tavily key is set and removed in Settings through the model-key path.
-
-Real TavilySearchAdapter on an httpx.MockTransport: no network, no real key,
-no real `.env.local` (secrets writes into tmp_path).
-"""
-
 from __future__ import annotations
 
 import json

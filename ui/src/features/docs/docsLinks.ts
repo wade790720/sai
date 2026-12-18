@@ -9,11 +9,6 @@ export const DocsHrefContext = createContext<(to: string) => string>((to) => to)
 
 export const useDocsHref = () => use(DocsHrefContext)
 
-/**
- * The "open in editor" and "copy path" buttons for a file and line. Only the
- * dev portal provides them; elsewhere this is null and the views show nothing,
- * so no editor link reaches a production build.
- */
 export const DocsSourceActionsContext = createContext<((source: SourceRef) => ReactNode) | null>(null)
 
 export const useDocsSourceActions = () => use(DocsSourceActionsContext)

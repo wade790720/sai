@@ -179,7 +179,6 @@ class Sandbox:
             key = f"{getattr(module, '__name__', module)}.{name}"
             orig = getattr(module, name)
             o[key] = (module, name, orig)
-            # the dir_fd keyword each written argument's name is read against
             fd_kws = ("src_dir_fd", "dst_dir_fd") if name in _SRC_DST_FD else ("dir_fd", "dir_fd")
 
             def guarded(*a, **kw):

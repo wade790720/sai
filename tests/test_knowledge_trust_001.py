@@ -1,16 +1,5 @@
-"""KNOWLEDGE-TRUST-001: Epistemic Weighting & Source Authority.
-
-被儲存 != 正確. 被檢索到 != 高可信. 被確認 != 外部證實. 有 citation != 來源可靠.
-多個 transcript variants != 多個獨立證據. 模型推論 != Evidence.
-
-Retrieval relevance (knowledge_retriever.py, candidate_recall.py, untouched
-by this ticket) answers "should Sai see this item?". This suite is about the
-separate question this ticket adds: "how strongly may Sai rely on / phrase
-this item?", derived read-only from existing metadata, never a new scalar
-trust score.
-
-Isolated fakes, same style as test_runtime_chat_001.py. No real data touched.
-"""
+"""KNOWLEDGE-TRUST-001: how strongly Sai may rely on an item, derived read-only from its
+metadata, never a trust score. Retrieval relevance is a separate question."""
 
 from __future__ import annotations
 

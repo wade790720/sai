@@ -20,7 +20,7 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 - **Two authorities, by layer** (ADR-094). **Core layer** = `docs/handbook/*.md`: product direction (why Sai exists, what it is, how it works, what must not be done). It changes rarely and only by the Owner. **SPEC** = the implementation contract for each capability. It changes with features and must serve the core layer. Product direction: the core layer wins. Implementation detail: SPEC wins. Core vs SPEC conflict: **STOP** and report `CORE CONFLICT`; the Owner decides.
 - Records: CURRENT_STATE = what **is** built. LOG = what **happened** (append-only). DECISIONS = **why**. ROADMAP = capability map. OPEN_QUESTIONS: open, do not invent answers. `docs/handbook/reference/` and the `/?view=docs` portal only explain.
 - A task may extend SPEC, never silently contradict it. On conflict: **STOP** and report `SPEC CONFLICT`. Never change SPEC because implementation is inconvenient.
-- Architectural changes need **explicit Owner approval**, then: bump spec version → update SPEC → add ADR → append LOG → update CURRENT_STATE.
+- Architectural changes need **explicit Owner approval**. Then, in order, bump spec version, update SPEC, add ADR, append LOG, update CURRENT_STATE.
 - Inspect the code before proposing replacement architecture. Never assume earlier work succeeded because a model said so: verify with files, tests, runtime or build output.
 
 ## Editing canonical docs

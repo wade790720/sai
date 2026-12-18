@@ -1,12 +1,3 @@
-"""Growth writes links to concepts the extractor was shown.
-
-The extractor is told the allowed relation types, and a relation endpoint that
-names an existing concept (by name, alias or the listed label) resolves to that
-concept's id. The name table is the same `existing` list the prompt shows.
-
-Synthetic data only, in the per-test SAI_ROOT sandbox (tests/conftest.py).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -28,7 +19,6 @@ NEW = "Time-Pressure Narrowing"
 
 
 def _row(cand) -> dict:
-    """An existing-context row as GrowthService.existing_context builds it."""
     return {"id": cand.id, "label": f"{cand.title} ({cand.status})", "name": cand.title,
             "aliases": list(cand.payload.get("aliases") or [])}
 
@@ -71,7 +61,6 @@ def test_an_existing_concept_named_by_name_alias_or_label_resolves(tmp_path: Pat
 
 
 def test_only_the_printed_status_is_stripped(tmp_path: Path) -> None:
-    """"Model (ML)" is another concept, not the shown "Model"."""
     store = _store(tmp_path)
     seed = _seed(tmp_path, store, "Model")
     outcome = _grow(tmp_path, store, _link("Model (ML)"), [_row(seed)])
@@ -112,7 +101,6 @@ def test_a_self_relation_and_repeats_are_not_written(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("field", ["name", "aliases"])
 def test_a_name_that_matches_two_existing_concepts_is_rejected(tmp_path: Path, field: str) -> None:
-    """Two shown names collide, or two aliases collide with no name match."""
     store = _store(tmp_path)
     a = _seed(tmp_path, store, "Attention Narrowing")
     b = _seed(tmp_path, store, "Focus")

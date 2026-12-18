@@ -1,8 +1,7 @@
 # React Composition Patterns
 
-A structured repository for React composition patterns that scale. These
-patterns help avoid boolean prop proliferation by using compound components,
-lifting state, and composing internals.
+React composition patterns that scale. They replace piles of boolean props
+with compound components, lifted state and composed internals.
 
 ## Structure
 
@@ -36,12 +35,12 @@ lifting state, and composing internals.
 
 ## Core Principles
 
-1. **Composition over configuration** — Instead of adding props, let consumers
-   compose
-2. **Lift your state** — State in providers, not trapped in components
-3. **Compose your internals** — Subcomponents access context, not props
-4. **Explicit variants** — Create ThreadComposer, EditComposer, not Composer
-   with isThread
+1. **Composition over configuration.** Instead of adding props, let consumers
+   compose.
+2. **Lift your state.** Keep state in providers, not inside components.
+3. **Compose your internals.** Subcomponents read context, not props.
+4. **Explicit variants.** Create ThreadComposer and EditComposer, not Composer
+   with isThread.
 
 ## Creating a New Rule
 
@@ -51,7 +50,7 @@ lifting state, and composing internals.
    - `state-` for State Management
    - `patterns-` for Implementation Patterns
 3. Fill in the frontmatter and content
-4. Ensure you have clear examples with explanations
+4. Add examples, each with an explanation
 
 ## Impact Levels
 

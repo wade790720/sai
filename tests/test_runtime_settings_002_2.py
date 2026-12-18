@@ -1,8 +1,4 @@
-"""RUNTIME-SETTINGS-002.2: Provider UX polish contracts.
-
-No paid calls. Pins Qwen console URL, toggle wiring, select CSS, and
-enable/disable persistence through the existing settings endpoint.
-"""
+"""RUNTIME-SETTINGS-002.2: Provider UX polish contracts."""
 
 from __future__ import annotations
 

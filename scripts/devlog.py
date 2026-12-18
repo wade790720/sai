@@ -16,7 +16,7 @@ def project_root() -> Path:
 
 
 sys.path.insert(0, str(project_root()))
-from sai import docs_source  # SPEC.yaml may be an index (DOCS-CONTEXT-BUDGET-001)
+from sai import docs_source
 
 
 def now_iso() -> str:

@@ -1,4 +1,3 @@
-"""Today's letter (sai/runtime/letter.py): counts from the change log, grounded sentences, one model call a day."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ class Writer:
 
 
 def _change(kind=changes.SOURCE_IMPORTED, summary="Imported notes.md", tenant=WS, at=None):
-    """A change row stamped explicitly, so a window edge never depends on the wall clock."""
     when = at or datetime.now(timezone.utc) - timedelta(minutes=5)
     return ChangeLogStore().append({"id": f"chg_{summary[:8]}{when.timestamp():.0f}", "tenant_id": tenant, "version": 1,
                                     "at": when.isoformat(timespec="seconds"), "kind": kind, "subject_kind": "source",
@@ -305,7 +303,6 @@ def _job(store, run, phase=PHASE_SUCCEEDED, workspace=WS):
 
 
 def _library_job(tmp_path, **router_kw):
-    """A real job in the real store, waiting to be run."""
     from tests.knowledge import test_library_jobs as lib
 
     router = lib.FakeRouter(**router_kw)
@@ -368,7 +365,6 @@ def _reply(store, letter, **kw):
 
 
 def _model_block(store):
-    """What a model would be told: the store's active items through the real selection and format."""
     picked = select_relevant_context(store.list_active(workspace_id=WS), request_text="這份筆記屬於哪個主題 跑步")
     return ContextAssembler._format_personal_context(None, picked)
 

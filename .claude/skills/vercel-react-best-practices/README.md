@@ -1,6 +1,6 @@
 # React Best Practices
 
-A structured repository for creating and maintaining React Best Practices optimized for agents and LLMs.
+The source rules and build scripts for React Best Practices, a guide written for agents and LLMs.
 
 ## Structure
 
@@ -87,7 +87,7 @@ Reference: [Link](https://example.com)
 
 - Files starting with `_` are special (excluded from build)
 - Rule files: `area-description.md` (e.g., `async-parallel.md`)
-- Section is automatically inferred from filename prefix
+- The build infers the section from the filename prefix
 - Rules are sorted alphabetically by title within each section
 - IDs (e.g., 1.1, 1.2) are auto-generated during build
 
@@ -116,7 +116,7 @@ When adding or modifying rules:
 3. Include clear bad/good examples with explanations
 4. Add appropriate tags
 5. Run `pnpm build` to regenerate AGENTS.md and test-cases.json
-6. Rules are automatically sorted by title - no need to manage numbers!
+6. Do not number rules: the build sorts them by title and assigns the numbers
 
 ## Acknowledgments
 

@@ -1,8 +1,4 @@
-"""RUNTIME-SETTINGS-002.3: browser-to-runtime connection copy.
-
-No paid calls. Pins the chat's unreachable copy and that provider health
-stays separate from browser→runtime connection semantics.
-"""
+"""RUNTIME-SETTINGS-002.3: browser-to-runtime connection copy."""
 
 from __future__ import annotations
 

@@ -9,9 +9,9 @@ tags: rerender, memo, optimization
 
 ## Extract Default Non-primitive Parameter Value from Memoized Component to Constant
 
-When memoized component has a default value for some non-primitive optional parameter, such as an array, function, or object, calling the component without that parameter results in broken memoization. This is because new value instances are created on every rerender, and they do not pass strict equality comparison in `memo()`.
+When memoized component has a default value for some non-primitive optional parameter, such as an array, function, or object, calling the component without that parameter breaks memoization. Every rerender creates a new default value, and it fails the strict equality comparison in `memo()`.
 
-To address this issue, extract the default value into a constant.
+Extract the default value into a constant.
 
 **Incorrect (`onClick` has different values on every rerender):**
 

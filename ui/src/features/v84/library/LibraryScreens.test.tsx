@@ -164,7 +164,6 @@ function store(over: Partial<LibraryStore> = {}): Omit<LibraryStore, 'imports'> 
   }
 }
 
-/** Replays every setProposals call on `start`, the way the real store's setState would. */
 function applied(lib: Omit<LibraryStore, 'imports'>, start: LibraryProposal[]): LibraryProposal[] {
   const calls = vi.mocked(lib.setProposals).mock.calls
   return calls.reduce((rows, [next]) => (typeof next === 'function' ? next(rows) : next), start)
@@ -1055,7 +1054,6 @@ describe('reorganize', () => {
     stub(calls)
     const lib = store({ proposals: rows })
     const el = await draw({ view: 'reorg' }, lib)
-    // The mock store never redraws, so both handlers see the first list, as a quick double decision would.
     const [first, second] = el.querySelectorAll('[data-testid="v85-proposal"]')
     await click(first.querySelector('[data-testid="v85-proposal-accept"]'))
     await click(second.querySelector('[data-testid="v85-proposal-skip"]'))
@@ -1203,7 +1201,7 @@ describe('library on a language switch', () => {
     await act(async () => { await setAppLocale('en') })
     await act(async () => { await setAppLocale('zh-TW') })
     expect(el.querySelector('.lnone[role="alert"]')).toBeNull()
-    expect(el.querySelector('.lnone[role="status"]')?.textContent).toBe('正在讀取來源⋯')
+    expect(el.querySelector('.lnone[role="status"]')?.textContent).toBe('正在讀取來源…')
     mode = 'answer'
     await act(async () => { held.forEach((r) => r()); await new Promise((r) => setTimeout(r, 0)) })
     expect(el.querySelector('[data-testid="v85-lib-source-page"]')).toBeTruthy()

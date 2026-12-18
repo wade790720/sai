@@ -35,7 +35,6 @@ const type = (id: string, value: string) => act(async () => {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 })
 
-/** Answers with each state in turn, then keeps the last one. */
 async function mount(states: AutoGrowth[], grantStatus = 201) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') {

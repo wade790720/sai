@@ -1,4 +1,3 @@
-"""devlog.py appends to the executions mirror only when a full one already exists."""
 import sys
 from pathlib import Path
 

@@ -1,4 +1,5 @@
-"""#25 regression tests. Synthetic adapter recorders; no network or paid calls."""
+"""#25 regression tests."""
+
 from __future__ import annotations
 
 import pytest
@@ -8,7 +9,6 @@ from sai.models.schema import ModelRequest, ModelResponse, ProviderErrorCode
 
 PINNED = "openai"
 NAMES = ("anthropic", PINNED, "kimi", "groq", "qwen", "local_openai_compatible", "mock")
-#: The head of the router's default order: the provider an unpinned or fallback call reaches first.
 FIRST = "groq"
 
 

@@ -6,11 +6,11 @@ Independent documentation pass, 2026-10-13. **The six-file correction extends th
 
 ## Authority and method
 
-Read AGENTS.md and Impeccable `reference/document.md`; existing Home/006, pinned surface briefs and canonical SPEC supply the authority. Root PRODUCT.md/DESIGN.md remain intentionally absent in this bounded code-led extension. No global design document, new identity or speculative token sidecar is created. Read all six current files and complete diffs against `ui/node_modules/.cache/docs-settings-consistency-baseline/manifest.json` and its saved files, the fresh finish review and actual final result JSONs. This documenter writes only this report; the parent owns execution tracking and delivery.
+Read AGENTS.md and Impeccable `reference/document.md`; existing Home/006, pinned surface briefs and canonical SPEC supply the authority. Root PRODUCT.md and DESIGN.md are absent on purpose in this bounded code-led extension. No global design document, new identity or speculative token sidecar is created. Read all six current files and complete diffs against `ui/node_modules/.cache/docs-settings-consistency-baseline/manifest.json` and its saved files, the fresh finish review and actual final result JSONs. This documenter writes only this report; the parent owns execution tracking and delivery.
 
 ## Durable shared rules observed in source
 
-`surface-shell.css` now owns named route geometry variables. Docs and Settings both carry `sai-surface-layout` and consume the same values; per-page CSS no longer invents competing content widths, gutters or title scales. These are shared rules for the implemented reading/settings surfaces, not prescriptions for every Home or Knowledge scene.
+`surface-shell.css` now defines named route geometry variables. Docs and Settings both carry `sai-surface-layout` and consume the same values; per-page CSS no longer sets its own content widths, gutters or title scales. These are shared rules for the implemented reading/settings surfaces, not prescriptions for every Home or Knowledge scene.
 
 | Role | Desktop | At or below 700px |
 |---|---|---|
@@ -34,13 +34,13 @@ The six-file diffs cover shared shell CSS, DocsShell, reading CSS, ProviderKeysP
 
 Read `evidence/docs-settings-consistency/result.json`: **192 checks PASS**, actual Edge SPA, API MOCK, mobile viewport emulation, zh-TW/en, keyboard and reduced motion. Its six contexts span 1191/1440/390 widths and verify shared geometry/type/tab attributes and interactions. Read completed `docs-settings-docs-regression/qa-results.json`: **178/178 PASS**; `docs-settings-settings-regression/qa-results.json`: **180/180 PASS**, zero failures. These are supplied executed browser gates read by this documenter, not independently rerun gates or user-study scores.
 
-Read `docs-settings-consistency-finish-review.md`（已封存：reports-evidence-archive/2026-10-13-sai-ux007-008/docs-settings-consistency-finish-review.md）: **disposition ship** for this corrective scope after independent inspection of all six diffs and 18 valid named captures. Its build/regression pending wording records earlier review timing; the completed regression results are separately recorded above. This documenter visually sampled `1440-en-settings.png` and `390-zh-TW-docs.png`, confirming plain Settings tabs and mobile Sources affordance in the inherited frame; did not claim to inspect all 18 images. Executor supplies TypeScript/build PASS (1.52s), scoped oxlint clean and valid layout-detector `[]`; these commands were not rerun here. An earlier wrong-working-directory detector invocation had no valid project access and is discarded as acceptance evidence, rather than reported as a clean scan.
+Read `docs-settings-consistency-finish-review.md`（已封存：reports-evidence-archive/2026-10-13-sai-ux007-008/docs-settings-consistency-finish-review.md）: **disposition ship** for this corrective scope after independent inspection of all six diffs and 18 valid named captures. Its build/regression pending wording records earlier review timing; the completed regression results are separately recorded above. This documenter visually sampled `1440-en-settings.png` and `390-zh-TW-docs.png`, confirming plain Settings tabs and mobile Sources affordance in the inherited frame; it does not claim to have inspected all 18 images. Executor supplies TypeScript/build PASS (1.52s), scoped oxlint clean and valid layout-detector `[]`; these commands were not rerun here. An earlier wrong-working-directory detector invocation had no valid project access and is discarded as acceptance evidence, rather than reported as a clean scan.
 
 Inherited mobile graph clipping/small initial framing and implementation-oriented technical footer copy remain visible limitations. They are **not canonized as desirable shared design rules**, approved as a mobile graph redesign or silently solved by color consistency. Existing Settings consequence stripes and disclosure glyphs likewise do not become global requirements. This review supplies no new whole-page score, physical-device/screen-reader certification, normal-motion or WebGL readiness conclusion, real provider connectivity or Owner Runtime proof. The parent owns state/log updates, validation and Notion delivery; human acceptance remains outstanding.
 
 ## Inspected source fingerprints
 
-SHA-256 values freeze the six final source files at this pass; later changes require applicable reinspection.
+SHA-256 values freeze the six final source files at this pass; a later change to a file means inspecting it again.
 
 | Source | SHA-256 |
 |---|---|

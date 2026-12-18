@@ -143,7 +143,6 @@ const NOT_SAVED: Record<string, string> = {
   write_failed: '設定沒有存檔：設定檔寫不進磁碟。',
 }
 
-/** SAI-497: why the runtime refused a settings save (`settings_not_saved`), as a copy() key; null for any other failure. */
 export function notSavedReason(err: unknown): string | null {
   if (!(err instanceof RuntimeHttpError) || err.code !== 'settings_not_saved') return null
   return NOT_SAVED[err.reason ?? ''] ?? NOT_SAVED.write_failed

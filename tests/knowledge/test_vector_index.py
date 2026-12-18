@@ -240,8 +240,6 @@ def test_other_model_files_adopted_while_sync_writes_leave_no_old_vector(tmp_pat
     reached = threading.Event()
 
     class Announcing:
-        """The index lock, telling the test when the turn thread waits for it."""
-
         def __init__(self, lock):
             self.lock = lock
 

@@ -13,7 +13,8 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai import docs_source  # SPEC, STATE and DECISIONS are split files (DOCS-CONTEXT-BUDGET-001)
+from sai import docs_source
+
 SOURCE = ROOT / "docs" / "source"
 HANDBOOK = ROOT / "docs" / "handbook"
 OUT = ROOT / "ui" / "src" / "generated" / "docs.bundle.json"

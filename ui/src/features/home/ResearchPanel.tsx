@@ -23,10 +23,7 @@ import { useResearch } from './useResearch'
 const TERMINAL = new Set(['COMPLETED', 'PARTIAL', 'CANCELLED', 'TIMED_OUT', 'FAILED'])
 const HANDLED = new Set(['FRESH_FETCH', 'CACHE_REINCLUSION', 'SEARCH_DISCOVERY'])
 
-/**
- * While research is armed, the composer shows it: the pressed 研究模式 mark. Pressing it turns research off.
- * The + menu of the composer turns it on. `onOff` runs after it turns off: the mark is gone, so the focus needs a new place.
- */
+/** `onOff` runs after research turns off: the mark is gone, so the focus needs a new place. */
 export function ResearchChip({ disabled, onOff }: { disabled: boolean; onOff: () => void }) {
   const research = useResearch()
   const { t } = useTranslation('home')

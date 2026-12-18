@@ -17,7 +17,6 @@ from sai.paths import get_sai_root
 
 _UI = get_sai_root() / "ui"
 _LIFECYCLE_TS = _UI / "src" / "features" / "home" / "conversationOwnership.ts"
-# V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
 _USE_CONVERSATION = _UI / "src" / "features" / "home" / "useConversation.ts"
 
 _HARNESS = r"""
@@ -285,13 +284,11 @@ def _run_harness(tmp_path: Path) -> subprocess.CompletedProcess:
 
 
 def test_f01_conversation_lifecycle(tmp_path: Path) -> None:
-    """The whole request lifecycle: send, reply, send again, abandon, delete."""
     result = _run_harness(tmp_path)
     assert result.returncode == 0, f"\n{result.stdout}\n{result.stderr}"
 
 
 def test_f01_sai_home_delegates_the_lifecycle_to_the_tested_object() -> None:
-    """A tested helper is worthless if the component keeps its own copy."""
     source = _USE_CONVERSATION.read_text(encoding="utf-8")
 
     assert "new ConversationLifecycle()" in source, "SaiHome must hold the lifecycle object"

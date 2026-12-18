@@ -2,7 +2,6 @@ import type { KnowledgeCandidate } from '../../../lib/runtimeApi'
 
 export type PartId = 'knowledge' | 'sources' | 'memory' | 'experience' | 'projects' | 'skills'
 
-/** Growth-event records are not Knowledge (same rule as PersonalUniversePanel). A claim is a ClaimStore row, never a universe candidate. */
 export function isKnowledge(c: KnowledgeCandidate): boolean {
   if (c.kind === 'CLAIM') return false
   if (c.governable === false || c.status === 'REJECTED' || c.status === 'MERGED') return false

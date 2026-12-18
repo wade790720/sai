@@ -1,6 +1,6 @@
 # SAI-274 目標版面：四個大檔依功能拆開
 
-這頁是 SAI-274 第 0 批的產出。第 1 到 4 批照這頁搬程式，要偏離就先改這頁。行號、行數都以 SAI-459 的 commit `0208f62a` 為準：`sai/runtime/server.py` 3,345 行、`sai/runtime/core.py` 2,405 行、`ui/src/lib/runtimeApi.ts` 2,324 行、`sai/models/routing.py` 1,315 行。
+這頁是 SAI-274 第 0 批的產出，第 1 到 4 批照這頁搬程式，要偏離就先改這頁。行號、行數都以 SAI-459 的 commit `0208f62a` 為準：`sai/runtime/server.py` 3,345 行、`sai/runtime/core.py` 2,405 行、`ui/src/lib/runtimeApi.ts` 2,324 行、`sai/models/routing.py` 1,315 行。
 
 四批都已完成，整合在 `wave2-int` 的 `4316ef5e`。各批和原計畫不同的地方已改進下面的版面，實際行數見「拆分後實際行數」，讀取量是在 `4316ef5e` 實測的數字。
 
@@ -12,7 +12,7 @@
 
 - 每一批搬完都跑這支測試，快照要逐位元相同。不同時，測試印出差異。
 - 共三支測試，送出 185 個請求。第一支比對快照。第二支掃 `sai/runtime/` 底下每個 `"/v1/..."` 字串，每條路徑都要出現在請求清單或「不呼叫」清單裡，路由搬到 `routes/` 之後照樣掃得到。第三支（`test_no_probe_falls_through_unnoticed`）檢查每個請求的回應都和「找不到路由」不同，所以搬檔時漏掉一段 if，這支會失敗。
-- 「不呼叫」清單 `UNPROBED` 只有 2 條：SSE 串流和 check-all。`FALLS_THROUGH` 有 12 個請求，沙盒裡沒有授權、模型或失敗的工作，所以它們的回應和找不到路由相同；`EMPTY_LISTS` 列出回空清單的列表和原因。兩份清單都經過審查。
+- 「不呼叫」清單 `UNPROBED` 只有 2 條：SSE 串流和 check-all。`FALLS_THROUGH` 有 12 個請求，沙盒裡沒有授權、模型或失敗的工作，所以它們的回應和找不到路由相同。`EMPTY_LISTS` 列出回空清單的列表和原因。兩份清單都經過審查。
 - 各批只能讓快照維持原樣，不能往 `FALLS_THROUGH` 或 `EMPTY_LISTS` 加項目。搬完之後第三支測試變紅，代表有路由被漏掉，要把路由找回來，不能改清單或跑 `--write`。
 - 刻意要改契約時才重產：`python tests/runtime/test_http_contract_snapshot.py --write`。
 
@@ -32,7 +32,7 @@
 - `tests/test_living_004r2_source_aliases.py` 規定 `sai/` 底下提到 `source_alias` 的檔案只能是 `core.py`、`data_compat.py`、`knowledge_retriever.py`、`server.py`，而且 alias 的寫入要在 `server.py`。
 - 測試會抓 logger `sai.runtime.server`、`sai.runtime.core`、`sai.models.routing`。搬出去的程式碼用原本的名稱取 logger，不用 `__name__`。
 - `tests/runtime/test_core_public_surface.py` 用 `vars(SaiCore)` 釘死 50 個公開方法。測試在 12 處替換 `core.handle`，所以搬出去的 `_run_turn` 要呼叫 `self.core.handle`。
-- `ModelRouter` 被測試繼承、被 `MagicMock(spec=ModelRouter)` 模擬、被 patch 實例屬性；外部用到 `_fallback_chain`、`_owner_sorted`、`_drop_no_fallback`、`_availability_cache`。
+- `ModelRouter` 被測試繼承、被 `MagicMock(spec=ModelRouter)` 模擬、被 patch 實例屬性，外部用到 `_fallback_chain`、`_owner_sorted`、`_drop_no_fallback`、`_availability_cache`。
 - `runtimeApi.lint.test.ts` 只豁免 `lib/runtimeApi.ts` 直接呼叫 `fetch`。四個 Python 測試直接讀 `runtimeApi.ts` 的文字。`EraseData.test.tsx` 對 `import * as api` 做 `vi.spyOn`。
 - `sai/` 底下的新檔要列進 `tests/strict_modules.json`，並通過 `mypy --strict`。ruff、mypy、slop 的基線以檔名為鍵，舊發現搬進新檔就算新增，會擋下。
 
@@ -91,7 +91,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 規則：
 
 - 現在排在 `get_core()` 之前的步驟留在 `do_*`，原樣呼叫搬出去的函式：capture、chrome-extension 的 403、UI 靜態檔、gdrive、`POST /v1/attachments` 上傳、`DELETE /v1/data/erase`、PUT 的 501。
-- 每個方法進入某段的條件原樣保留。例如 DELETE 只把 `/v1/library/refined/` 交給 `_library_route`；`POST /v1/claims`、`GET /v1/collections`（沒有結尾斜線）現在落到通用 404，搬完也一樣。快照會抓到差異。
+- 每個方法進入某段的條件原樣保留。例如 DELETE 只把 `/v1/library/refined/` 交給 `_library_route`。`POST /v1/claims`、`GET /v1/collections`（沒有結尾斜線）現在落到通用 404，搬完也一樣。快照會抓到差異。
 - 共用請求處理放 `sai/runtime/http_transport.py` 的 `RuntimeTransport(BaseHTTPRequestHandler)`，`SaiRuntimeHandler` 繼承它。裡面只用 `self.X` 取屬性，測試 patch 子類別仍然有效。
 - `srv` 放在 `RuntimeTransport`，回傳具體 handler 類別所在的模組，不寫 `SaiRuntimeHandler.srv = sys.modules[__name__]`。`tests/test_desktop_ui_dist.py` 用 `exec_module` 重跑 server.py，模組不在 `sys.modules` 裡，後者會 KeyError。`python -m` 時具體類別在 `__main__`，一樣不會建出第二個 core。
 - `Handler` 是 `routes/_handler.py` 的 Protocol，新檔不 import server 也能過 strict mypy。
@@ -188,7 +188,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 
 ## 四批平行時的檔案分配
 
-四批的程式檔互不重疊。共用的基線 JSON 都能從程式樹重新產生，不手改；兩個狀態檔的合併方式寫在表格下面。
+四批的程式檔互不重疊。共用的基線 JSON 都能從程式樹重新產生，不手改，兩個狀態檔的合併方式寫在表格下面。
 
 | 批次 | 新增 | 修改 | 共用 JSON 與狀態檔 |
 | --- | --- | --- | --- |
@@ -201,7 +201,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 - 這幾個檔裡 core、routing、server 的鍵彼此相鄰，restack 時必然衝突。協調者遇到衝突就取基底版本，在整合後的 HEAD 重跑上面兩個 `--write` 和排序插入，不手動合併。
 - `docs/source/state/working.json` 是 JSON 陣列，每批依 AGENTS.md 第 4 條在尾端加一行，相鄰的新增在 restack 時一樣會衝突。由協調者合併：取基底版本，再把各批那一行依序加回去。`LOG.jsonl` 用 `merge=union`，各批的 `devlog.py add` 列不會衝突，協調者整合後跑一次 `python scripts/validate_docs.py`。
 - 計數只能變少。帶著基線發現的函式（例如 `routing.py` 的 `_probe` 有一個 `silent_except`，`core.py` 也有一個）要嘛留在原檔，要嘛在不改行為的前提下修掉，不能提高基線。
-- 搬到新檔的程式碼要過 `mypy --strict`。`routing.py` 目前有 14 個 strict 錯誤，`server.py` 和 `core.py` 的基線裡也有 mypy 計數。只補型別註記、不改執行路徑；需要 `cast` 時寫在搬過去的那一行。這是各批最大的隱藏工作量。
+- 搬到新檔的程式碼要過 `mypy --strict`。`routing.py` 目前有 14 個 strict 錯誤，`server.py` 和 `core.py` 的基線裡也有 mypy 計數。只補型別註記、不改執行路徑，需要 `cast` 時寫在搬過去的那一行。這是各批最大的隱藏工作量。
 
 ## 拆分後實際行數
 
@@ -295,7 +295,7 @@ SAI-585 改的是 `letter.py`、`weekly.py`、`self_document.py`、`sync_call.py
 
 ## 重要決定
 
-- **server 用段名 dict，不用路徑樣式表。** 段內 if 判斷逐字搬，行為風險最小；契約快照抓得到任何狀態碼或鍵的變化。
+- **server 用段名 dict，不用路徑樣式表。** 段內 if 判斷逐字搬，行為風險最小，契約快照抓得到任何狀態碼或鍵的變化。
 - **core 用 service，照工單寫的 `ResearchService` 做法。** mixin 搬得較省，但不符工單，也要改公開介面測試。
 - **`__init__` 搬到 `core_wiring.py`，第 2 批改 alias 測試的兩份清單。** facade 要在 600 行以內，`__init__` 的 342 行不能留。那支測試的用意是「只有 `server.py` 寫入人工別名」。`tests/test_living_004r2_source_aliases.py` 有兩份清單，兩份都要改：
   - 127 行 `assert users == [...]`：加入 `core_wiring.py`。
@@ -307,4 +307,4 @@ SAI-585 改的是 `letter.py`、`weekly.py`、`self_document.py`、`sync_call.py
 
 ## 需要 Owner 決定
 
-無。core 的 service 形狀照工單；評審曾提出 mixin 也可行，但工單已指定 service。
+無。core 的 service 形狀照工單，評審曾提出 mixin 也可行，但工單已指定 service。

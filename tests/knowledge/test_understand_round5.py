@@ -46,7 +46,7 @@ def test_a_consolidate_group_never_joins_12h_and_24h_through_a_number_free_membe
                 _concept("w2.k1", "Fed every 24 hours.")]
     kept, _cl, _c, ok = understand.apply_consolidation(json.dumps({"same": [["w0.k1", "w1.k1", "w2.k1"]]}),
                                                        concepts, [])
-    # Round 7: a merge needs the same numbers, so a number-free member joins neither; nothing merges.
+    # A merge needs the same numbers, so a number-free member joins neither.
     assert ok and [c["id"] for c in kept] == ["w0.k1", "w1.k1", "w2.k1"]
 
 
@@ -61,7 +61,7 @@ def test_the_local_concept_merge_checks_the_whole_group(tmp_path):
 
     result = understand.extract(library, _mapper(fn), sid)
     moss = [c for c in result["concepts"] if c["name"] == "Old Moss"]
-    assert len(moss) == 3  # round 7: different numbers (none, 12, 24) never merge
+    assert len(moss) == 3
 
 
 def test_bare_numbers_in_definitions_keep_concepts_apart():

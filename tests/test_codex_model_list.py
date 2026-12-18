@@ -1,5 +1,3 @@
-"""The Codex model picker lists what `codex debug models` reports.
-A fake `codex` program stands in for the CLI: no model is called, no login is read."""
 from __future__ import annotations
 
 import json

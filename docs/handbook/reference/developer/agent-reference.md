@@ -20,7 +20,7 @@ Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are ind
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
-The boundary. Workspace ownership is decided by the server at runtime since ADR-062; Workspace registry, Knowledge Pack install and multi-tenant are not implemented:
+Workspace ownership is decided by the server at runtime since ADR-062; Workspace registry, Knowledge Pack install and multi-tenant are not implemented:
 
 - **Sai Kernel** is the reusable cognitive contracts and schemas (user-independent).
 - **Sai Workspace** is one person's evolving cognitive environment (architectural data boundary; **not** a cloud account).
@@ -29,15 +29,15 @@ The boundary. Workspace ownership is decided by the server at runtime since ADR-
 
 Hard rule: **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.**
 
-Current repository ≈ Kernel + one **implicit** Workspace whose ownership the runtime enforces (ADR-062). Do not assume a Workspace registry, multi-tenant SaaS, or a Knowledge Pack runtime exists.
+The current repository is the Kernel plus one **implicit** Workspace whose ownership the runtime enforces (ADR-062). Do not assume a Workspace registry, multi-tenant SaaS, or a Knowledge Pack runtime exists.
 
 **KnowledgeBundle.scope (K-002.3 / ADR-022).** Every canonical Knowledge bundle must declare `{kind, id}` with `kind ∈ {workspace, knowledge_pack, staging}`. Kernel/Template cannot own Knowledge content. Default example namespace: `workspace.local-default`. Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
 
-Discovery in one Workspace ≠ universal Kernel knowledge.
+A discovery in one Workspace is not universal Kernel knowledge.
 
-**Knowledge Intake (K-003A).** All ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
+**Knowledge Intake (K-003A).** All ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. K-003A has no AI extraction and no Workspace commit. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
 
-**Model providers (RUNTIME-001).** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Groq (`GROQ_API_KEY`; was the "Llama 4" slot), and Qwen via `ModelRouter` adapters. Keys from env/`.env`/`.env.local` only, never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED: `sai.runtime.SaiCore`, CLI and a local HTTP endpoint on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001 to MVP-003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED. See `docs/source/CURRENT_STATE.json`.
+**Model providers (RUNTIME-001).** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Groq (`GROQ_API_KEY`; was the "Llama 4" slot), and Qwen via `ModelRouter` adapters. Keys come from env, `.env` or `.env.local` only, never from YAML, LOG, UI or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED: `sai.runtime.SaiCore`, CLI and a local HTTP endpoint on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001 to MVP-003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED. See `docs/source/CURRENT_STATE.json`.
 
 Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B. Do not invent an unscoped global Knowledge Universe.
 
@@ -45,7 +45,7 @@ Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B. Do not invent 
 
 `tests/conftest.py` sandboxes every pytest test: its own temp `SAI_ROOT`, writes into the real `data/`, `.env*` or `config/` refused, provider keys removed, non-loopback network refused. Do not work around it. A test that must call a real model provider is marked `@pytest.mark.real_provider` and only runs with `SAI_TEST_REAL_PROVIDERS=1`. Live smoke against a running runtime uses a separately launched runtime whose `SAI_ROOT` is a scratch directory, never the person's data.
 
-Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the owner's opt-in (`SAI_AUTOSTART=real`: this checkout on :8787). Any other vite starts nothing. Vite serves only `/__sai/volume`, and only to its own page (SAI-619); `/__sai/ensure`, `/__sai/restart` and `/__sai/status` are gone. A UI smoke that needs a runtime sets `SAI_AUTOSTART=isolated` + a scratch `SAI_ROOT` + `SAI_RUNTIME_PORT` (not 8787) + matching `VITE_SAI_API`; the spawned runtime gets `SAI_REQUIRE_ISOLATED_ROOT=1` and exits before opening anything if its root is the real data (`sai.paths.assert_isolated_root`). Set that variable on any hand-launched smoke runtime too. The guardian loop is never auto-started.
+Vite never starts Sai unless asked (TEST-ISOLATION-002). `npm run dev` is the owner's opt-in (`SAI_AUTOSTART=real`: this checkout on :8787). Any other vite starts nothing. Vite serves only `/__sai/volume`, and only to its own page (SAI-619); `/__sai/ensure`, `/__sai/restart` and `/__sai/status` are gone. A UI smoke that needs a runtime sets `SAI_AUTOSTART=isolated`, a scratch `SAI_ROOT`, `SAI_RUNTIME_PORT` (not 8787) and a matching `VITE_SAI_API`; the spawned runtime gets `SAI_REQUIRE_ISOLATED_ROOT=1` and exits before opening anything if its root is the real data (`sai.paths.assert_isolated_root`). Set that variable on any hand-launched smoke runtime too. The guardian loop is never auto-started.
 
 ## A real-model run follows the Settings provider order (Owner, 2026-12-17)
 

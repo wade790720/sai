@@ -7,7 +7,7 @@ tags: async, parallelization, dependencies, better-all
 
 ## Dependency-Based Parallelization
 
-For operations with partial dependencies, use `better-all` to maximize parallelism. It automatically starts each task at the earliest possible moment.
+For operations with partial dependencies, use `better-all` to maximize parallelism. It starts each task as soon as the tasks it depends on resolve.
 
 **Incorrect (profile waits for config unnecessarily):**
 
@@ -35,7 +35,7 @@ const { user, config, profile } = await all({
 
 **Alternative without extra dependencies:**
 
-We can also create all the promises first, and do `Promise.all()` at the end.
+Create all the promises first and await them with `Promise.all()` at the end.
 
 ```typescript
 const userPromise = fetchUser()

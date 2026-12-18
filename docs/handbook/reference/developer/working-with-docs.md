@@ -22,7 +22,7 @@
 
 ## 拆檔後怎麼改 canonical 檔
 
-`SPEC.yaml`、`CURRENT_STATE.json`、`DECISIONS.json` 是索引，內容一個部分一個檔。目的是讓每次開工只讀需要的部分，不必整份載入。
+`SPEC.yaml`、`CURRENT_STATE.json`、`DECISIONS.json` 是索引，內容一個部分一個檔，讓每次開工只讀需要的部分，不必整份載入。
 
 | 要改什麼 | 改哪裡 |
 |----------|--------|
@@ -37,7 +37,7 @@
 
 `LOG.jsonl` 用 `merge=union` 合併（`.gitattributes`）：新增的列不會衝突。更新分支用 `git rebase main`，`main` 的列會排在前面。`git merge main` 會把自己的列排到上面，等於搬動舊列，所以不用。`data/dev/executions.jsonl` 只是本機鏡像，不進 git。
 
-`ui/src/generated/docs.bundle.json` 是產生出來的檔，不進 git，不要手改。`npm test`、`npm run dev`、`npm run build` 之前會自動產生它；dev server 開著時，`docs/` 一改就重新產生。要手動產生：在 `ui` 執行 `npm run docs:bundle`。
+`ui/src/generated/docs.bundle.json` 是產生出來的檔，不進 git，不要手改。`npm test`、`npm run dev`、`npm run build` 之前會自動產生它，dev server 開著時，`docs/` 一改就重新產生。要手動產生：在 `ui` 執行 `npm run docs:bundle`。
 
 改完跑 `python scripts/ctx.py brief --write`，再跑 `python scripts/validate_docs.py`。驗證會檢查索引和檔案是否一致、BRIEF 是不是最新，以及閱讀預算：每次開工必讀（AGENTS.md＋BRIEF＋常駐規則）不超過 8,000 token，單一檔不超過 8,000 token。`python scripts/ctx.py budget` 可看目前用量。
 
@@ -81,7 +81,7 @@ Sai 的能力有實質改變時，執行者要做一次文件與 Roadmap 的影�
 
 ## 截圖與證據不進 git
 
-- 截圖、錄影、QA 的 JSON 與腳本都是證據。證據不進 git。
+- 截圖、錄影、QA 的 JSON 與腳本都是證據，不進 git。
 - 證據放在 side-session-notes，或放在證據封存資料夾：repo 裡的 `.audit/reports-evidence-archive/<報告資料夾>/`（`.gitignore` 已排除 `.audit/`，只存在本機）。
 - 報告（`docs/reports/**/*.md`）只連到證據，不帶證據本身。
 - 一份報告最多留 3 張關鍵截圖在 repo。要留時，用 `git add -f`。

@@ -19,7 +19,7 @@ For a new system, `oklch()` is the best default, because its numbers behave the 
 
 ## A system is ramps, not colors
 
-One neutral ramp, one accent ramp and only the status ramps the product actually renders. A `warning` ramp nothing imports is maintenance for zero pixels. A second accent hue earns its place only when two things must be distinguishable at a glance. Otherwise use more steps of the one accent ramp.
+One neutral ramp, one accent ramp and only the status ramps the product renders. A `warning` ramp nothing imports is maintenance for zero pixels. Add a second accent hue only when two things must be distinguishable at a glance. Otherwise use more steps of the one accent ramp.
 
 ## Every step has a job
 
@@ -49,7 +49,7 @@ Keep an established hierarchy that already signals emphasis another way. Several
 
 ## Measure the rendered pair, then report
 
-Measure a foreground against the background it actually renders on, not the page background. When a pair fails, report the pair, its measured value and the threshold it misses, then leave the colors alone. They are a design decision. Change them only when asked, and remeasure after ([contrast.md](contrast.md)).
+Measure a foreground against the background it renders on, not the page background. When a pair fails, report the pair, its measured value and the threshold it misses, then leave the colors alone. They are a design decision. Change them only when asked, and remeasure after ([contrast.md](contrast.md)).
 
 ## Pick a gradient's interpolation space
 
@@ -79,6 +79,6 @@ The space is a look, not a correctness setting. Default to `in oklab`, and reach
 
 ## Reporting
 
-**Verification.** Without a browser: token values, the gamut of every declared color, both theme blocks present and contrast computed from the declared token pair. With one: the background actually rendered behind the text, including opacity and any image beneath it, measured in both light and dark. Report every check you could not run as `Not verified`.
+**Verification.** Without a browser: token values, the gamut of every declared color, both theme blocks present and contrast computed from the declared token pair. With one: the background rendered behind the text, including opacity and any image beneath it, measured in both light and dark. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reporting.md](reporting.md).

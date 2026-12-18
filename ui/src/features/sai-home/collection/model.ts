@@ -67,7 +67,6 @@ export type Collection = {
   vision_routes?: EgressRoute[]
 }
 
-/** One picked or dropped file and its path inside the collection. */
 export type Picked = { file: File; path: string }
 
 /** A folder pick gives webkitRelativePath; a drop gives the entry path; a plain pick only the name. */
@@ -92,14 +91,12 @@ export function changedRoutes(c: Collection, picks: Record<string, Route>): Reco
   return out
 }
 
-/** Folders that still have Knowledge files to activate. */
 export function pendingFolders(c: Collection): CollectionFolder[] {
   return (c.summary?.folders ?? []).filter((f) => f.knowledge > f.activated)
 }
 
 export type IntakeProgress = { staged: number; shelved: number; waiting: number; unreadable: number }
 
-/** The four states of one drop: staged, on the shelf, waiting for the Owner, unreadable. */
 export function intakeProgress(c: Collection): IntakeProgress {
   let staged = 0
   let shelved = 0

@@ -1,5 +1,3 @@
-"""Tests for Knowledge Data Model v0.1 (K-001)."""
-
 from __future__ import annotations
 
 from copy import deepcopy
@@ -107,7 +105,6 @@ def test_yaml_roundtrip_deterministic():
 
 
 def test_mentions_is_not_auto_supports():
-    """Source MENTIONS relation exists without implying SUPPORTS stance alone."""
     bundle = load_knowledge_bundle(EXAMPLE)
     mentions = [
         r

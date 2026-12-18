@@ -35,7 +35,6 @@ WS, SECOND = "workspace.local-default", "workspace.fixture-second"
 
 
 def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any]], Any]]]:
-    """Fixture name -> (what the store kept, through its own write shape; the field(s) naming one row)."""
     c = core
     safe = lambda objs: [o.to_safe_dict() for o in objs]
     by_id = lambda r: r.get("id")
@@ -72,8 +71,6 @@ def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any
 
 
 def _fresh(core) -> dict[str, dict[str, Any]]:
-    """Fixture name -> one row written now by a store that hands its rows to readers as stored dicts.
-    Its reader sees whatever a row holds, so the check is that today's writer still writes every old field."""
     c, ws = core, core.workspace_id
     change = record_change(SOURCE_IMPORTED, subject_kind="source", subject_id="s", summary="s", refs=["r"], tenant_id=ws)
     letter.today_letter(tenant_id=ws, offset_minutes=0, writer=lambda s, p: (None, "no_model", {}), context=[],
@@ -99,12 +96,6 @@ def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
 
 
 def round_trip_mismatches(core, only: Optional[set[str]] = None) -> list[str]:
-    """Every key of every row on disk comes back with the same value from what the store kept.
-
-    A store keeps the latest row per id, so only that row is compared. Values go through
-    json.dumps(default=str), as the write paths do; nothing else is normalized. `only` limits the check
-    to those fixture names, and to rows a store keeps (no fresh write).
-    """
     disk, kept, fresh = _on_disk(core), _kept(core), _fresh(core) if only is None else {}
     problems = []
     for name, rows in disk.items():

@@ -60,9 +60,6 @@ def _parse(data: bytes) -> tuple[int, dict]:
 
 
 class _LingerSock(_Sock):
-    """`_Sock` plus the raw-socket surface the lingering close uses. `tail`
-    is what the peer still sends after rfile is gone; it is handed out only
-    through recv(), so a byte of it reaching the parser is impossible."""
 
     def __init__(self, raw: bytes, tail: bytes = b"") -> None:
         super().__init__(raw)
@@ -94,7 +91,6 @@ def _in_memory(monkeypatch, tmp_path: Path, raw: bytes, *, tail: bytes = b"") ->
 
 @pytest.mark.parametrize("env, expected", [(None, "True"), ("0", "False"), ("", "False"), ("1", "True")])
 def test_flag_default_on(env, expected) -> None:
-    """The import-time default, in a fresh process: whatever this shell sets."""
     child_env = {k: v for k, v in os.environ.items() if k != "SAI_HTTP_LINGERING_CLOSE"}
     if env is not None:
         child_env["SAI_HTTP_LINGERING_CLOSE"] = env
@@ -134,7 +130,6 @@ def test_in_memory_keepalive_and_peer_eof_do_not_linger(monkeypatch, tmp_path) -
 
 
 class _IdleSock(_LingerSock):
-    """A peer that sends nothing and never closes: recv honours the timeout."""
 
     def settimeout(self, value) -> None:
         self._timeout = value
@@ -169,11 +164,6 @@ def linger_on(monkeypatch):
 
 
 def _drained(monkeypatch, server) -> list[tuple[int, float]]:
-    """Server-side truth: (bytes discarded, seconds spent) per lingering close.
-
-    Only `server`'s closes count: Handler is patched for the whole process,
-    and a handler an earlier test's server left lingering can close during this test.
-    """
     seen: list[tuple[int, float]] = []
     original = Handler._linger_close
 
@@ -189,8 +179,6 @@ def _drained(monkeypatch, server) -> list[tuple[int, float]]:
 
 
 def test_tcp_oversize_413_delivered_with_partial_body(server, linger_on) -> None:
-    """Declared 4x over the limit, 64 KiB actually sent, then read: the 413
-    arrives every time (before: lost 12-16/20 on this host)."""
     _, port, _ = server
     for _ in range(10):
         with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
@@ -201,7 +189,6 @@ def test_tcp_oversize_413_delivered_with_partial_body(server, linger_on) -> None
 
 
 def test_tcp_oversize_413_delivered_full_body_blast(server, linger_on) -> None:
-    """The test_2_3_limit_is_exact shape: LIMIT+1 bytes in one sendall, then read."""
     _, port, _ = server
     body = b"{" + b"x" * LIMIT
     for _ in range(10):
@@ -251,9 +238,6 @@ def test_tcp_linger_byte_cap(server, linger_on, monkeypatch) -> None:
 
 
 def test_tcp_linger_time_cap(server, linger_on, monkeypatch) -> None:
-    """Peer reads the 413, then stays idle and open: the server gives up at the
-    deadline (measured server-side; the client's FIN arrives earlier, at the
-    end of _drain_unread_body's 0.2 s window)."""
     monkeypatch.setattr(Handler, "_LINGER_DEADLINE_S", 0.5)
     _, port, httpd = server
     drained = _drained(monkeypatch, httpd)
@@ -271,7 +255,6 @@ def test_tcp_linger_time_cap(server, linger_on, monkeypatch) -> None:
 
 
 def test_tcp_flag_off_keeps_current_behavior(server, monkeypatch) -> None:
-    """Flag off: no shutdown/drain call at all, keep-alive untouched."""
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", False)
     _, port, httpd = server
     drained = _drained(monkeypatch, httpd)

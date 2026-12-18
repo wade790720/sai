@@ -1,7 +1,4 @@
-"""LIBRARY-REORG-001 narrowed to placement suggestions (ADR-126 point 12), plus the WS-A, WS-E and WS-F parts.
-
-Mock model only: a fake router returns fixed JSON. No provider is called.
-"""
+"""LIBRARY-REORG-001 narrowed to placement suggestions (ADR-126 point 12), plus the WS-A, WS-E and WS-F parts."""
 
 from __future__ import annotations
 
@@ -31,8 +28,6 @@ WS = "workspace.local-default"
 
 
 class FakeRouter:
-    """Returns one fixed reply and records every prompt and routing argument it was given."""
-
     def __init__(self, reply, *, answers_as: str = "fakeprov") -> None:
         self.reply = reply
         self.requests = []
@@ -50,7 +45,6 @@ class FakeRouter:
 
 
 def _ok(reorg) -> dict:
-    """The consent the UI sends: built from the preview the Owner saw."""
     view = reorg.preview()
     return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
 
@@ -148,7 +142,6 @@ def test_router_only_providers_never_reaches_another_provider():
 
 
 def _placing(files: dict[str, bytes], router=None):
-    """A core with regions and placements, and these files staged. Sources start unplaced."""
     from sai.runtime.core import SaiCore
 
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS)
@@ -171,7 +164,6 @@ def _groups(core) -> dict:
 
 
 def _stores(core) -> tuple[int, int, str]:
-    """(region rows, placement rows, shelves.jsonl text): what an accept may write."""
     shelves = core.library.file.read_text(encoding="utf-8") if core.library.file.exists() else ""
     return (len(core.domain_candidates.list_all(workspace_id=WS, limit=10**6)),
             len(core.domain_placements.list_all(workspace_id=WS, limit=10**6)), shelves)
@@ -683,8 +675,6 @@ def test_saved_essence_source_change_and_old_rows(tmp_path):
 
 
 class ActiveRouter(FakeRouter):
-    """anthropic comes first in the fallback order, but chat is using openai now."""
-
     def __init__(self, reply, active=("openai", "gpt-active")) -> None:
         super().__init__(reply, answers_as=active[0])
         self.active = active
@@ -719,9 +709,7 @@ def test_a_consent_for_another_model_is_refused(tmp_path):
 
 
 def test_the_real_router_names_the_route_chat_would_use(tmp_path, monkeypatch):
-    """A cooling anthropic is skipped for library preview (same filter as chat).
-
-    LIB-ROUTING-RULE-001: library order differs from chat; with only
+    """LIB-ROUTING-RULE-001: library order differs from chat; with only
     anthropic and openai keyed and anthropic cooling, both still land on openai.
     """
     from sai.models.routing import ModelRouter
@@ -757,7 +745,6 @@ def _fail(router, name, code, *, at=100.0, success_at=None):
 
 
 def test_a_provider_that_needs_payment_is_not_the_engine_in_use(tmp_path, monkeypatch):
-    """Owner report: anthropic answered BILLING_REQUIRED, yet organize kept naming it."""
     library, _s, _ids, _v = _setup(tmp_path, FILES)
     router = _router_with(monkeypatch)
     router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})

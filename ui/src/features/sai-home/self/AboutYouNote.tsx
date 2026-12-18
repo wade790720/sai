@@ -26,7 +26,7 @@ const readOffers = (key: string): Draft[] => {
     if (list && Array.isArray(list.drafts)) {
       return list.drafts.filter((d): d is Draft => !!d && typeof (d as Draft).markdown === 'string')
     }
-  } catch { /* fall through to the single-draft form */ }
+  } catch {}
   const one = readDraft(offeredKey(key))
   return one === null ? [] : [one]
 }
@@ -50,19 +50,12 @@ const readDraft = (key: string): Draft | null => {
       const base = d.base_version_id
       return typeof base === 'string' || base === null ? { markdown: d.markdown, base_version_id: base } : { markdown: d.markdown }
     }
-  } catch { /* the old format: plain markdown */ }
+  } catch {}
   return { markdown: raw }
 }
-const writeDraft = (key: string, d: Draft) => { try { sessionStorage.setItem(key, JSON.stringify({ v: 1, ...d })) } catch { /* optional */ } }
-const dropDraft = (key: string) => { try { sessionStorage.removeItem(key) } catch { /* optional */ } }
+const writeDraft = (key: string, d: Draft) => { try { sessionStorage.setItem(key, JSON.stringify({ v: 1, ...d })) } catch {} }
+const dropDraft = (key: string) => { try { sessionStorage.removeItem(key) } catch {} }
 
-/**
- * 「你認識的你」: one free-form Markdown page per tenant. It saves after a 5-second pause, on blur and
- * when the page goes away; a save names the version it started from, so a second window cannot overwrite it.
- * While the text differs from the saved text, closing or reloading the tab asks the browser to confirm, and the
- * text is kept as a draft that the page offers back the next time it opens. The draft is never saved unasked:
- * restoring a draft that started from another version than the saved one opens the conflict choices.
- */
 export function AboutYouNote() {
   const { t } = useTranslation('saiSelf')
   const [loaded, setLoaded] = useState<'loading' | 'failed' | 'ready'>('loading')
@@ -84,7 +77,6 @@ export function AboutYouNote() {
     if (l.value === l.saved) dropDraft(l.key)
     else writeDraft(l.key, l.base === undefined ? { markdown: l.value } : { markdown: l.value, base_version_id: l.base })
   }, [])
-  // The draft can be 20k characters: write it after a short pause, not on every keystroke.
   const rememberSoon = () => {
     if (draftTimer.current !== null) window.clearTimeout(draftTimer.current)
     draftTimer.current = window.setTimeout(() => { draftTimer.current = null; remember() }, DRAFT_PAUSE_MS)

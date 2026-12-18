@@ -115,8 +115,6 @@ class _StoresWouldOpen(Exception):
 
 
 def test_a_start_does_not_delete_under_a_sai_that_never_asked(root, monkeypatch):
-    """B starts first on the same data; A asks to delete, stops and starts again."""
-
     def stop_before_the_stores(_prefer_mock):
         raise _StoresWouldOpen
 
@@ -142,7 +140,6 @@ def test_a_start_does_not_delete_under_a_sai_that_never_asked(root, monkeypatch)
 
 
 def test_a_start_with_nothing_pending_waits_for_whoever_holds_start_lock(root):
-    """A restore will hold start.lock while it replaces data/, with no erase marker on disk."""
     start = threading.Thread(target=srv._erase_if_requested, args=(1,), daemon=True)
     with erase.starting(root / "data"):
         start.start()

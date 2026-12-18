@@ -1,5 +1,3 @@
-"""CLI entrypoints for Sai v0.1."""
-
 from __future__ import annotations
 
 import json

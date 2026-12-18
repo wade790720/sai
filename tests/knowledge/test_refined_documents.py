@@ -1,5 +1,3 @@
-"""Rearrange one source into a refined document. Mock router only; no model is called."""
-
 from __future__ import annotations
 
 import hashlib
@@ -28,7 +26,6 @@ LINE = re.compile(r"^\[[^\]]+\] (.*)$", re.M)
 
 
 class Router:
-    """MOCK. Answers each refine window with the first segments as key points and no sections."""
 
     def __init__(self, *, fail_part: int | None = None, points: int = 3) -> None:
         self.calls: list[str] = []
@@ -337,7 +334,6 @@ def _segs(*rows: tuple[str | None, str]) -> list[dict]:
 
 
 def _draft(segs: list[dict], sections: list[dict], points: tuple[str, ...] = ()) -> tuple[list[dict], list[str]]:
-    """(sections, key points) of a one-window source."""
     by_id = {s["id"]: s for s in segs}
     window = {"index": 0, "segment_ids": list(by_id)}
     parsed = refine.parse_window(json.dumps({"key_points": [{"text": p} for p in points], "sections": sections}), window, by_id)
@@ -377,7 +373,6 @@ def test_a_source_without_headings_is_cut_at_the_lines_the_model_names_and_loses
 
 
 class Topics(Router):
-    """MOCK. Every part starts one topic at its first line."""
 
     def answer(self, prompt: str) -> dict:
         first = re.search(r"^\[(\d+)\] Prompt text (\w)", prompt, re.M)
@@ -459,7 +454,6 @@ def test_a_list_stays_a_list_unless_the_page_would_change_its_numbers(numbers, i
 
 
 class LosesCalls(Router):
-    """MOCK behind the real ModelRouter. A part fails with `code` as many times as `failures_by_part` lists."""
 
     name, model = "qwen", "qwen-a"
 

@@ -41,6 +41,6 @@ function Container() {
 }
 ```
 
-This is especially helpful for large and static SVG nodes, which can be expensive to recreate on every render.
+It helps most with large static SVG nodes, which are expensive to recreate on every render.
 
-**Note:** If your project has [React Compiler](https://react.dev/learn/react-compiler) enabled, the compiler automatically hoists static JSX elements and optimizes component re-renders, making manual hoisting unnecessary.
+**Note.** If your project has [React Compiler](https://react.dev/learn/react-compiler) enabled, the compiler hoists static JSX elements and optimizes component re-renders, so manual hoisting is unnecessary.

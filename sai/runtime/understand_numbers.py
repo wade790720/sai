@@ -80,18 +80,12 @@ conceptual scorecard latency""".split())
 #: Unicode gives 什 the value 10. Modern text writes it in 什麼, almost never as a number.
 _NOT_NUMERALS = frozenset("什")
 _NUM = "".join(sorted(_EXTRA_NUMERALS))
-#: Numerals that are no number where they stand (see the module docstring), matched in the normalized text. They
-#: are masked before the scan, so they make no span and are not stray.
 _NOT_A_NUMBER = re.compile(rf"(?<![{_NUM}])參(?![{_NUM}])|(?<![{_NUM}])一(?=併)")
-#: English prefixes before a dash and digits that make a number, not a code: post-2008, top-10.
 _HYPHEN_PREFIXES = frozenset({"pre", "post", "mid", "top", "over", "under"})
 _CODE = re.compile(r"([a-z]+)-([0-9]+)")
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
-#: A word right before a number, joined by a dash, a space or nothing: gpt-4, gpt 4 and gpt4 all name a gpt code.
 _CODE_WORD = re.compile(r"(?<![a-z])([a-z]+)[-\s]?(?=[0-9])")
-#: A count with no numeral (好幾遍, 多種): the claim's 一遍 or 一種 is compared against it.
 _VAGUE_COUNT = re.compile(r"[幾多數]([件段種遍])")
-#: Before 一, words that make it a real count: 只有一種 means "only one kind".
 _COUNTED = re.compile(r"(?:第|只|僅|只有|僅有|唯有)$")
 _MASK = "\x00"
 
@@ -521,10 +515,8 @@ def numbers_agree(a: str, b: str) -> bool:
 
 
 def quantities(text: str) -> set[str]:
-    """The set of spans, for messages in older tests."""
     return set(_spans(text))
 
 
 def grouped(text: str, *, bare: bool = False) -> dict[str, set[str]]:
-    """Older tests ask for spans by unit; spans have no separate unit, so every span is its own group."""
     return {span: {span} for span in _spans(text)}

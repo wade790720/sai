@@ -8,12 +8,6 @@ BATCH, one support.model_check call per batch, and writes each label with ClaimS
 The contradiction check (`kind="contradictions"`) is the same flow over the pairs contradictions.to_ask selects;
 each answer is written as counter evidence and its label.
 
-`start` runs the same check as a job in a thread, so the screen can show 「第 n／N 次」 from `job`. Every run
-that sent something (or failed after trying) appends one versioned row to claim_checks.jsonl next to the claim store; `last` reads the
-newest row of a region and kind through a small index (claim_checks.index.json), so the result is still there after
-a reload and opening the region page never reads the whole log. `cancel` stops a job before its next call: the
-batches already asked keep their answers, the rest are not sent.
-
 `run` and `start` hold one running slot per region and kind: a second check sent while one runs gets 409.
 """
 
@@ -36,11 +30,9 @@ from sai.knowledge.claims import ClaimError, ClaimStore
 from sai.runtime import support, understand
 
 PURPOSE = understand.PURPOSE
-#: Items per model call. Smaller calls answer sooner and let the screen count calls.
 BATCH = 10
 FILE_NAME = "claim_checks.jsonl"
 RESULT_VERSION = 1
-#: What one asked item came to, for the result box: the label the claim now carries from this answer.
 SUPPORTS, NOT_SUPPORTED, OPPOSITE, UNCLEAR, NO_ANSWER = "supports", "not_supported", "opposite", "unclear", "no_answer"
 RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
 
@@ -120,8 +112,6 @@ def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optiona
              shown: dict[str, Any], asked: list[dict[str, Any]], kind: str,
              progress: Optional[Callable[[int], None]] = None,
              stop: Optional[Callable[[], bool]] = None) -> dict[str, Any]:
-    """Sends the batches in order and writes each answer before the next call. A failed call, or `stop` true
-    before a call, ends the run; answers already written stay. Appends the run's row and returns it."""
     provider, model = shown["provider"], route[1]
     metadata = {"extra_body": {"enable_thinking": False}} if understand.thinking_off(provider, model, router) else None
     write = contradictions.writer(store, store.library) if kind == "contradictions" else None
@@ -187,8 +177,6 @@ def _key(tenant_id: Any, kind: Any, region_id: Any) -> str:
 
 
 def _scan(f, start: int, rows: dict[str, int]) -> int:
-    """Indexes each complete row from byte `start` on: the offset of the newest row per tenant, kind and region.
-    Returns the end of the last complete line, so a torn tail is read again once the next append ends it."""
     f.seek(start)
     end = start
     for raw in f:
@@ -216,8 +204,6 @@ def _read_index(path) -> Optional[dict[str, Any]]:
 
 
 def _index(store: ClaimStore, rebuild: bool = False) -> dict[str, int]:
-    """The newest row's offset per tenant, kind and region, from claim_checks.index.json. Only the rows appended
-    since the index was written are read; a missing or broken index, or a log shorter than it says, is rebuilt."""
     path = _path(store)
     index_path = path.with_name(INDEX_NAME)
     with _index_lock:
@@ -287,7 +273,6 @@ def job(store: ClaimStore, job_id: str) -> Optional[dict[str, Any]]:
 
 
 def _running(store: ClaimStore, region_id: str, kind: str) -> Optional[dict[str, Any]]:
-    """Call under _jobs_lock."""
     return next((j for j in _jobs.values() if (j["file"], j["region_id"], j["kind"], j["state"]) ==
                  (str(store.file), region_id, kind, RUNNING)), None)
 
@@ -333,8 +318,6 @@ def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
 
 def _claim(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
            kind: str) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
-    """Takes the slot, then plans and checks the consent inside it: a plan built while another check of the region
-    runs could hold the evidence that check is answering. A refused consent or an empty plan frees the slot."""
     region_id = str(body.get("region_id") or "").strip()
     if not region_id:
         raise ClaimError("scope_required", 400)
@@ -355,7 +338,6 @@ def _drop(item: dict[str, Any]) -> None:
 
 
 def _reserve(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any]:
-    """Takes the one running slot of this region and kind, or raises 409 check_running."""
     with _jobs_lock:
         found = _running(store, region_id, kind)
         if found:
@@ -373,7 +355,6 @@ def _reserve(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any]:
 
 def _hold(item: dict[str, Any], store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]],
           shown: dict[str, Any], asked: list[dict[str, Any]]) -> dict[str, Any]:
-    """Runs the check in the reserved slot and frees it with the outcome, also when the run raises."""
     def progress(done: int) -> None:
         with _jobs_lock:
             item["done"] = done

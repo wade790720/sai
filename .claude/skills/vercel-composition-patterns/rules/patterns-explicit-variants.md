@@ -37,8 +37,8 @@ itself.
 <ForwardMessageComposer messageId="123" />
 ```
 
-Each implementation is unique, explicit and self-contained. Yet they can each
-use shared parts.
+Each variant is explicit and self-contained, and each can still use shared
+parts.
 
 **Implementation:**
 
@@ -97,4 +97,4 @@ Each variant is explicit about:
 - What UI elements it includes
 - What actions are available
 
-No boolean prop combinations to reason about. No impossible states.
+There are no boolean prop combinations to reason about and no impossible states.

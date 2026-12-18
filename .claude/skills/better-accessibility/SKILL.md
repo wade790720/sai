@@ -21,7 +21,7 @@ The first rule of ARIA: don't use ARIA when a native element exists. `<button>` 
 
 ## Disabled means unavailable
 
-Use native `disabled` when a control is genuinely unavailable. Reach for `aria-disabled="true"` only when it should stay focusable, then block pointer, keyboard and form behavior in code and style the state explicitly. The rules are in [semantics-and-aria.md](semantics-and-aria.md).
+Use native `disabled` when a control is unavailable. Reach for `aria-disabled="true"` only when it should stay focusable, then block pointer, keyboard and form behavior in code and style the state explicitly. The rules are in [semantics-and-aria.md](semantics-and-aria.md).
 
 ## Visible focus rings
 
@@ -81,7 +81,7 @@ Inactive controls and logos are exempt. Use `better-colors` to measure the rende
 
 ## Honor prefers-reduced-motion
 
-Wrap movement, scale and blur in `@media (prefers-reduced-motion: no-preference)` so they are opt-in. Opacity fades, loading spinners, instant state changes and a brief press scale stay outside it. Under reduced motion, replace slides and scales with opacity cross-fades, and kill parallax and autoplay entirely. See [motion-and-zoom.md](motion-and-zoom.md).
+Wrap movement, scale and blur in `@media (prefers-reduced-motion: no-preference)` so they are opt-in. Opacity fades, loading spinners, instant state changes and a brief press scale stay outside it. Under reduced motion, replace slides and scales with opacity cross-fades, and remove parallax and autoplay. See [motion-and-zoom.md](motion-and-zoom.md).
 
 ## Nothing the user needs runs on a timer
 

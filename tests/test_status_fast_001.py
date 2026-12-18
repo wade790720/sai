@@ -16,8 +16,7 @@ pytestmark = pytest.mark.quick
 
 
 class SlowProvider:
-    """MOCK provider whose availability probe takes `delay` seconds, or, with a gate, blocks until the test
-    opens the gate."""
+    """MOCK provider with a slow or gated availability probe."""
 
     model = "slow-v0"
 

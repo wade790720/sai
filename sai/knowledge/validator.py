@@ -1,5 +1,3 @@
-"""Reference and semantic-safety validation for KnowledgeBundle."""
-
 from __future__ import annotations
 
 from typing import Iterable
@@ -18,8 +16,6 @@ from sai.knowledge.models import (
 
 
 class KnowledgeValidationError(ValueError):
-    """Raised when a knowledge bundle fails validation."""
-
     def __init__(self, errors: list[str]):
         self.errors = errors
         super().__init__(self._format(errors))
@@ -192,5 +188,4 @@ def _validate_context_temporal(ctx: Context, errors: list[str]) -> None:
 
 
 def validate_all(bundle: KnowledgeBundle) -> None:
-    """Run full validation suite."""
     validate_knowledge_bundle(bundle)

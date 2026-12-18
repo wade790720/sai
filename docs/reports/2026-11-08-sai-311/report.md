@@ -7,7 +7,7 @@
 | 01-empty.png | empty | 空狀態：「Sai 還不認識你。」與下一步「寫下第一條個人脈絡」。 |
 | 02-sparse-before.png | sparse | 動作前的 3 句。 |
 | 03-sparse-after-confirm.png | sparse | 對一筆候選按確認：確認按鈕消失，標記變成「你已確認」。 |
-| 04-sparse-after-crossout.png | sparse | 對另一句按劃掉：它離開清單；提示「已劃掉。Sai 不再用這一句。它在變更紀錄裡留 30 天。」 |
+| 04-sparse-after-crossout.png | sparse | 對另一句按劃掉：它離開清單，提示「已劃掉。Sai 不再用這一句。它在變更紀錄裡留 30 天。」 |
 | 05-sparse-change-list.png | sparse | 兩個動作之後打開變更紀錄。 |
 | 06-heavy.png | heavy | 184 句，沒有水平溢出（scrollWidth 等於 clientWidth）。 |
 

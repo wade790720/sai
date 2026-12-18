@@ -8,7 +8,7 @@ The section ID (in parentheses) is the filename prefix used to group rules.
 ## 1. Eliminating Waterfalls (async)
 
 **Impact:** CRITICAL  
-**Description:** Waterfalls are the #1 performance killer. Each sequential await adds full network latency. Eliminating them yields the largest gains.
+**Description:** Each sequential await adds a full network round trip. Removing waterfalls gives the largest gains.
 
 ## 2. Bundle Size Optimization (bundle)
 
@@ -28,19 +28,19 @@ The section ID (in parentheses) is the filename prefix used to group rules.
 ## 5. Re-render Optimization (rerender)
 
 **Impact:** MEDIUM  
-**Description:** Reducing unnecessary re-renders minimizes wasted computation and improves UI responsiveness.
+**Description:** Fewer re-renders mean less wasted computation and a more responsive UI.
 
 ## 6. Rendering Performance (rendering)
 
 **Impact:** MEDIUM  
-**Description:** Optimizing the rendering process reduces the work the browser needs to do.
+**Description:** Cheaper rendering reduces the work the browser does.
 
 ## 7. JavaScript Performance (js)
 
 **Impact:** LOW-MEDIUM  
-**Description:** Micro-optimizations for hot paths can add up to meaningful improvements.
+**Description:** Small optimizations in hot paths add up.
 
 ## 8. Advanced Patterns (advanced)
 
 **Impact:** LOW  
-**Description:** Advanced patterns for specific cases that require careful implementation.
+**Description:** Patterns for specific cases that need careful implementation.

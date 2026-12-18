@@ -55,7 +55,6 @@ _EMOJI = "🌱 📚 🚀 🔥 🧠 ✍️ 🎯 🇹🇼 👩‍💻".split()
 
 
 def _guard(root: Path) -> None:
-    """The generator writes into root/data, so it must never be the person's own data."""
     from sai.paths import _canonical, _inside, real_data_dirs
 
     data = _canonical(root / "data")
@@ -83,7 +82,6 @@ class _Clock(_REAL_DATETIME, metaclass=_ClockMeta):
 
     @classmethod
     def now(cls, tz: Any = None) -> datetime:
-        # A background thread left by another test must not move this clock or take an id from the sequence.
         if threading.get_ident() != cls.owner:
             return _REAL_DATETIME.now(tz)
         cls.moment += timedelta(seconds=1)
@@ -173,8 +171,6 @@ def _domain_names(count: int) -> list[str]:
 
 
 def _domain_plan(total: int, domains: int) -> list[int]:
-    """The domain index of each of `total` items, in time order. Earlier domains hold more and start sooner, so the
-    star map shows circles of different sizes and ages. Every domain gets at least one item when there are enough."""
     if not domains:
         return []
     if total < domains:
@@ -193,7 +189,6 @@ def _domain_plan(total: int, domains: int) -> list[int]:
 
 
 def _write_sources(rng: random.Random, spec: dict[str, int], moments: list[datetime], stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
-    """Stage the sources; returns source id -> (domain, topic) to shelve."""
     from sai.knowledge.ingestion import collection as col_mod
 
     real_secrets = col_mod.secrets
@@ -246,7 +241,6 @@ def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime]
 
 
 def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datetime], every: int) -> list[str]:
-    """Promote every n-th staged source, so the library shows both active and shelved sources."""
     from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
     from sai.knowledge.workspace_store import promote_bundle
 
@@ -259,8 +253,6 @@ def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datet
 
 
 def _write_concepts(rng: random.Random, count: int, active_ids: list[str]) -> None:
-    """Each concept goes into the bundle of the active source it cites, because the loader skips a bundle whose
-    source_refs name a source outside it."""
     import yaml
 
     from sai.knowledge.loader import load_knowledge_bundle
@@ -289,7 +281,6 @@ def _write_concepts(rng: random.Random, count: int, active_ids: list[str]) -> No
 
 
 def _write_threads(rng: random.Random, moments: list[datetime], store: Any, unknowns: int) -> None:
-    """Answers cite a source, except the first message pair of the first `unknowns` threads: those stay unanswered."""
     for t, moment in enumerate(moments):
         _Clock.at(moment)
         zh = rng.choice(_WORDS_ZH)
@@ -323,7 +314,6 @@ def _write_context(rng: random.Random, moments: list[datetime], store: Any) -> N
 
 
 def _world_plan(concepts: int, domains: int) -> list[list[int]]:
-    """Per concept, the domain indexes it is placed in. Every 4th concept sits in two domains, which makes a link."""
     plan = []
     owners = _domain_plan(concepts, domains)
     for n in range(concepts):
@@ -337,7 +327,6 @@ def _world_plan(concepts: int, domains: int) -> list[list[int]]:
 
 
 def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> dict[str, Any]:
-    """Star-map domains, concepts and placements, through the stores the runtime writes them with."""
     from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
     from sai.cognition.universe import UniverseRef
     from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
@@ -379,8 +368,6 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
 
 
 def _write_relations(candidates: Any, plan: list[list[int]], moments: list[datetime]) -> dict[str, int]:
-    """RELATION candidates between the fixture concepts, as growth writes them: HYPOTHESIZED, still undecided.
-    Every 3rd concept links to one half the list away, which often sits in another region; every 4th link is confirmed."""
     from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, approve_candidate
     from sai.cognition.universe import UniverseRef
     from sai.knowledge.models import Relation, RelationType
@@ -409,13 +396,10 @@ def _write_relations(candidates: Any, plan: list[list[int]], moments: list[datet
 
 
 def _region_ids(world: dict[str, Any]) -> dict[str, str]:
-    """Region name -> its id, for the fixture regions."""
     return {name: dom_id for name, (_when, dom_id) in zip(_domain_names(len(world["domains"])), world["domains"])}
 
 
 def _place_sources(world: dict[str, Any], shelves: dict[str, tuple[str, str]], moments: list[datetime]) -> None:
-    """Each source gets one placement in the region its folder is named after, as region formation writes it.
-    The Library derives its region from that placement; nothing is copied onto the library row."""
     from sai.runtime.domain_candidate import SupportKind
     from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
 
@@ -428,8 +412,6 @@ def _place_sources(world: dict[str, Any], shelves: dict[str, tuple[str, str]], m
 
 
 def _write_refined(library: Any, source_ids: list[str], moments: list[datetime]) -> dict[str, int]:
-    """A refined document for every 3rd active source, in the refine store's own row format, labelled FIXTURE_MODEL.
-    Every 5th one names an older content hash, so it reads as out of date (過時)."""
     from sai.runtime import refine
 
     made = stale = 0
@@ -500,9 +482,6 @@ def _write_letters(rng: random.Random, days: int, as_of: datetime) -> int:
 
 def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, str]], moments: list[datetime],
                         region_ids: dict[str, str]) -> dict[str, int]:
-    """Summary versions and claims on the region of the first source, through the real stores. Claim n takes the n % 6-th
-    state: candidate, confirmed with a fixture ENTAILED, disputed, rejected, archived, a 400-character candidate.
-    The first two claims are the CONTRADICTION pair of sources 0 and 1, countered by the local pass."""
     from sai.knowledge.claims import MAX_TEXT, ClaimStore, EvidenceRef, counter_quote_check
     from sai.knowledge.contradictions import record_local
     from sai.runtime.support import SUPPORT_VERSION

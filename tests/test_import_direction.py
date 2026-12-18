@@ -1,7 +1,4 @@
-"""Import directions from tests/import_rules.json, read from each file's AST.
-
-A string passed to importlib is not seen.
-"""
+"""A string passed to importlib is not seen: the rules read imports from the AST."""
 
 import ast
 import json
@@ -16,7 +13,6 @@ def _under(name: str, prefix: str) -> bool:
 
 
 def imported(rel: str, src: str) -> list[tuple[str, int]]:
-    """(dotted name, line) of each import in the file at `rel`; `from a import b` gives a.b."""
     package = rel.removesuffix(".py").replace("/", ".").removesuffix(".__init__").split(".")
     if not rel.endswith("__init__.py"):
         package = package[:-1]
@@ -32,7 +28,6 @@ def imported(rel: str, src: str) -> list[tuple[str, int]]:
 
 
 def violations(rule: dict, sources: dict[str, str]) -> tuple[list[str], list[dict]]:
-    """Imports that break the rule, and the rule's exceptions that matched nothing."""
     used, out = set(), []
     for rel, src in sorted(sources.items()):
         if not rel.startswith(rule["files"]):

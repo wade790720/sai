@@ -1,10 +1,8 @@
 import type { Excerpt } from '../../../lib/runtimeApi'
 import { collapseWs } from '../highlight/anchor'
 
-/** A YouTube video id: 11 characters of [A-Za-z0-9_-]. */
 export const isVideoId = (id: string | null | undefined): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)
 
-/** 96 → "1:36", 3725 → "1:02:05". Negative or not a number → "0:00". */
 export function fmtTime(seconds: number): string {
   const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
@@ -16,7 +14,6 @@ export const youtubeWatchUrl = (id: string, t = 0) => `https://www.youtube.com/w
 
 export const isHttpUrl = (url: string) => /^https?:\/\//i.test(url)
 
-/** "www.example.com" → "example.com"; not a URL → ''. */
 export function webDomain(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' }
 }
@@ -24,11 +21,6 @@ export function webDomain(url: string): string {
 // Text Fragments syntax characters must be escaped too; encodeURIComponent leaves '-' alone.
 const enc = (s: string) => encodeURIComponent(s).replace(/-/g, '%2D')
 
-/**
- * "Open at source" for a web highlight: url#:~:text=<exact>. A long quote uses
- * the textStart,textEnd form (first and last words), which browsers match more
- * reliably than one long string. Any existing fragment is replaced.
- */
 export function textFragmentUrl(url: string, exact: string): string {
   const base = url.split('#')[0]
   const words = collapseWs(exact).split(' ').filter(Boolean)
@@ -42,7 +34,6 @@ export type ExcerptSource =
   | { kind: 'video'; videoId: string; t: number }
   | { kind: 'web'; url: string; exact: string; domain: string }
 
-/** Where one highlight came from, read from its anchor; null for an anchor this page cannot open. */
 export function excerptSource(ex: Pick<Excerpt, 'anchor' | 'quote'>): ExcerptSource | null {
   const a = ex.anchor
   if (!a) return null

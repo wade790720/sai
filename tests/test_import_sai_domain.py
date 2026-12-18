@@ -1,8 +1,3 @@
-"""The Sai domain import script: manifest checks, the secret stop, and a rerun that adds nothing.
-
-The runtime is a real loopback server on temp stores. Files are fixtures; the real home directory is never read.
-"""
-
 from __future__ import annotations
 
 import importlib.util

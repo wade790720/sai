@@ -308,7 +308,6 @@ describe('the editor', () => {
     await vi.waitFor(() => expect(posts).toHaveLength(1))
     await act(async () => { button(drawer, '儲存').click() })
     await vi.waitFor(() => expect(drawer.textContent).toContain('已儲存'))
-    // Nothing changed in the drawer, so Save writes nothing; before the fix it posted the stale gpt-x.
     expect(posts.slice(1)).toEqual([])
   })
   it('a refused save says why, without the connection hint', async () => {

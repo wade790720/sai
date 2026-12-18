@@ -8,7 +8,6 @@ export interface PinHandlers {
   open: (id: string, el: HTMLElement) => void
 }
 
-/** The margin pins of one message's saved highlights. */
 export function HighlightPins({ list, on }: { list: readonly ChatExcerpt[]; on: PinHandlers }) {
   const { t } = useTranslation('saiHighlight')
   return (

@@ -1,6 +1,6 @@
 # Reading a screenshot
 
-The method for a screenshot, where the answer is a reconstruction rather than a reading. Which property lands in which bucket:
+This is the method for a screenshot, where the answer is a reconstruction rather than a reading. Which property lands in which bucket:
 
 | Exact from pixels | Ratios only | Unavailable |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ The method for a screenshot, where the answer is a reconstruction rather than a 
 
 You do not know the capture's scale. A screenshot may be at 1×, 2× or browser zoom, so a measured 30px could be 15px of type or 30. Never report a `px` size or spacing from an image alone.
 
-One exception. Where the image contains text you can identify as body copy, assume `16px` and express everything as a multiple of it. Say you did, since the assumption may be wrong.
+There is one exception. Where the image contains text you can identify as body copy, assume `16px` and express everything as a multiple of it. Say you did, since the assumption may be wrong.
 
 You cannot even be sure an effect is CSS. A gradient may be a flat image, a `canvas` or a shader.
 

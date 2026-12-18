@@ -43,7 +43,6 @@ def _fmt(n: float) -> str:
 
 
 def report(rows: list[dict], out=print) -> dict:
-    """Print the report and return the numbers."""
     real = [r for r in rows if not r.get("mock")]
     runs = defaultdict(list)
     for r in real:

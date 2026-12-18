@@ -22,7 +22,6 @@ from typing import Any, Optional
 from sai.knowledge.claims import MAX_QUOTE, SUPPORTED, Claim, ClaimStore, EvidenceView, claim_keys, counter_quote_check
 from sai.runtime import support
 
-#: Shared content words over the smaller wording's: a pair worth asking a model about.
 ASK = 0.3
 MIN_SHARED = 2
 

@@ -10,7 +10,6 @@ export const PALETTES: Record<Theme, Record<PartId, string>> = {
 
 const KEY = 'sai.home.theme'
 
-// Read once: callers run on every render (once per chat message).
 let cached: Theme | null = null
 
 export function readTheme(): Theme {

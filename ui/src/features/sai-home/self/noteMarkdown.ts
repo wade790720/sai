@@ -25,7 +25,6 @@ export const noteExtensions = (todoLabel: (text: string) => string = (text) => t
   Markdown,
 ]
 
-/** Markdown in, through the editor's document, Markdown out: what a save stores and a reload shows. */
 export function markdownRoundTrip(markdown: string): string {
   const editor = new Editor({ extensions: noteExtensions(), content: markdown, contentType: 'markdown' })
   const out = editor.getMarkdown()
@@ -33,7 +32,6 @@ export function markdownRoundTrip(markdown: string): string {
   return out
 }
 
-// The blocks the note editor's slash menu offers.
 export type Block = { id: string; run: (editor: Editor, range: Range) => void }
 
 export const BLOCKS: Block[] = [

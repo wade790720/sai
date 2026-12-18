@@ -76,8 +76,6 @@ def _load_json(path: Path) -> Any:
     return json.loads(_read(path))
 
 
-# --- SPEC -------------------------------------------------------------------
-
 def spec_index(spec_path: Path) -> Optional[dict]:
     """The parsed index, or None when SPEC.yaml is a whole SPEC."""
     data = yaml.safe_load(_read(spec_path))
@@ -133,8 +131,6 @@ def duplicate_top_keys(text: str) -> list[str]:
     return dupes
 
 
-# --- CURRENT_STATE ----------------------------------------------------------
-
 def _is_ref(value: Any) -> bool:
     return isinstance(value, dict) and ("$file" in value or "$dir" in value)
 
@@ -186,8 +182,6 @@ def dump_state_index(data: dict) -> str:
     return body[: body.rindex("\n}")] + f',\n  "{RETIRED_KEY}": [\n{lines}\n  ]\n}}\n'
 
 
-# --- DECISIONS --------------------------------------------------------------
-
 def _is_decision_index(rows: Any) -> bool:
     return isinstance(rows, list) and bool(rows) and all(
         isinstance(r, dict) and ("file" in r or "retired_on" in r) for r in rows)
@@ -215,8 +209,6 @@ def dump_decision_index(rows: list[dict]) -> str:
     return "[\n" + body + "\n]\n"
 
 
-# --- LOG --------------------------------------------------------------------
-
 def load_log(log_path: Path) -> list[dict]:
     if not log_path.exists():
         return []
@@ -237,8 +229,6 @@ def log_line(row: dict, width: int = 160) -> str:
         objective = objective[: width - 1] + "…"
     return f"{str(row.get('timestamp', ''))[:10]} {row.get('task_id', '')} [{row.get('result', '')}] {objective}"
 
-
-# --- Layout and budget checks -----------------------------------------------
 
 def _rel(path: Path, root: Path) -> str:
     try:
@@ -416,8 +406,6 @@ def check_budget(root: Path) -> list[str]:
     return errors
 
 
-# --- BRIEF ------------------------------------------------------------------
-
 def _clip(text: Any, width: int) -> str:
     flat = " ".join(str(text).split())
     return flat if len(flat) <= width else flat[: width - 1] + "…"
@@ -497,8 +485,6 @@ def build_brief(source: Path) -> str:
     ]
     return "\n".join(lines)
 
-
-# --- Retiring: delete the file, keep one index line -------------------------
 
 def retired_index(source: Path) -> dict[str, dict[str, dict]]:
     """The retired lines of the three indexes: {'spec': {key: line}, 'state': {key: line}, 'adr': {id: line}}."""

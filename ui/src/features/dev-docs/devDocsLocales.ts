@@ -68,6 +68,5 @@ const en: typeof zh = {
 
 i18n.addResourceBundle('zh-TW', 'devDocs', zh, true, false)
 i18n.addResourceBundle('en', 'devDocs', en, true, false)
-// The docs views and i18n/formatters are reached only from here, so their strings stay out of the main chunk.
 i18n.addResourceBundle('zh-TW', 'docs', zhDocs, true, false)
 i18n.addResourceBundle('en', 'docs', enDocs, true, false)

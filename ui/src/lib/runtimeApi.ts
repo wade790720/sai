@@ -1,5 +1,3 @@
-/** Screens import the runtime client from here; each feature's calls live in runtimeApi/<feature>.ts. */
-
 export * from './runtimeApi/attachments'
 export * from './runtimeApi/capture'
 export * from './runtimeApi/chat'

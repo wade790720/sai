@@ -135,7 +135,6 @@ def test_youtube_url_not_invented_timestamp() -> None:
 
 
 def test_candidate_block_is_not_s_catalog() -> None:
-    """Candidate Knowledge must not masquerade as external [S#] citations."""
     from sai.runtime.candidate_recall import format_candidates, RecalledCandidate
 
     block = format_candidates(
@@ -173,7 +172,6 @@ def test_strip_malformed_leaks() -> None:
 
 
 def test_assembler_prompt_bilingual_titles(tmp_path=None) -> None:
-    """Prompt catalog carries zh-TW and en titles without SOURCE pipe."""
     catalog = build_citation_catalog([_Item(), _Item2()])
     block = format_knowledge_for_prompt(catalog)
     assert "幸運的習慣" in block

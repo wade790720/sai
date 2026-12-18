@@ -48,7 +48,6 @@ class DomainSignal:
     #: dedup, never checked against a fixed taxonomy.
     label: str = ""
     origin: str = INFERRED
-    #: Short human-readable reason this label seemed relevant to the turn.
     reason: str = ""
     created_at: str = field(default_factory=_utcnow)
     updated_at: str = field(default_factory=_utcnow)

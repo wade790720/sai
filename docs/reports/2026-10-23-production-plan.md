@@ -27,7 +27,7 @@
 
 ### 1.1 盤點發現（會影響計畫）
 
-1. **回覆不是串流。** 交接文件寫「`runtimeTurn`（串流）」不正確。`POST /v1/chat` 一次回整段；`runtimeTurn` 是「我送出的訊息到了沒」的對帳查詢。等待時 SaiHome 每 450 ms 輪詢 run events 顯示階段。M1 沿用這個做法，不需要改契約。真串流列為決策 I（可延後）。
+1. **回覆不是串流。** 交接文件寫「`runtimeTurn`（串流）」不正確。`POST /v1/chat` 一次回整段，`runtimeTurn` 則是「我送出的訊息到了沒」的對帳查詢。等待時 SaiHome 每 450 ms 輪詢 run events 顯示階段。M1 沿用這個做法，不需要改契約。真串流列為決策 I（可延後）。
 2. **沒有 feature flag 機制、沒有 toast、沒有首次設定、沒有整頁錯誤畫面。** 只有 `VITE_SAI_API` 和幾個 localStorage key。
 3. **`ui/` 沒有任何測試檔與測試工具。** 只有 `ui/scripts/check-*.mjs` 斷言腳本。Python 有 117 個測試檔。
 4. **已有但 UI 沒用的後端。**`/v1/outcomes`、`/v1/runs/{id}/outcome`、`/v1/reviews`（Self Review）、`/v1/proposals`、`/v1/context`（Self／PROJECT 項目，GET/POST/PATCH/DELETE）、`/v1/knowledge/search`、`/v1/growth/candidates`（清單）。M4、M6 可以直接用。
@@ -36,7 +36,7 @@
 7. **Projects 已存在，形式是 Personal Context 的 `PROJECT` 類別**（`sai/runtime/personal_context.py:61`）。Daily Plan 可以從這裡草擬，不必新建 Projects 模型。
 8. **ADR-059 Hybrid C（SQLite）只是目標架構，還沒有實作，切換要另外授權。** 新資料先用現行 JSONL 寫法（append-only、狀態變更寫新列、workspace 戳記），欄位設計成之後能搬進 SQLite。
 9. **V4 本身和產品原則有幾處衝突（正式版要改）：**
-   - 首頁核心下方與輸入框顯示模型名稱（`claude-opus-5-5 · mock`）。違反原則 4。正式版移除；模型只在 View 面板與 Settings。
+   - 首頁核心下方與輸入框顯示模型名稱（`claude-opus-5-5 · mock`）。違反原則 4。正式版移除，模型只在 View 面板與 Settings。
    - 首次設定把「網頁搜尋」預設為開。SPEC 規定預設 OFF。見決策 C。
    - 使用者可以對 **Sai 自己的回覆**畫重點。被畫的文字是模型推論，不是來源。見決策 A／B 的「引文來源」欄。
    - V4 的 Ctrl+K 用 capture 攔掉正式 app 的 `SearchShortcut`。正式版只能有一個搜尋。
@@ -146,10 +146,10 @@
 - **建議：**
   - 使用者建立的 Excerpt（quote＋note＋intent）建立時即 CONFIRMED，`confirmation_means = USER_AUTHORED`。這不違反「模型不能確認自己的提案」，因為作者是人。
   - 歸檔：存檔時使用者選定的概念 = 使用者的決定（CONFIRMED）。Sai 預選的建議若沒被改動就存檔，也算使用者採納。
-  - Sai 的連結與推測：維持 CANDIDATE，以琥珀虛線顯示，可就地移除；使用者明確採納才轉成自己的筆記。
+  - Sai 的連結與推測：維持 CANDIDATE，以琥珀虛線顯示，可就地移除，使用者明確採納才轉成自己的筆記。
   - 確認不會提高權威：CONFIRMED = 人採納了它，不是外部驗證（沿用 CLAIM 的語意）。
 - **B2（附帶）對話自動成長。**原則 1 與 SPEC `knowledge_growth` 的 CONVERSATION 輸入衝突。選項：
-  1. 關掉對話自動提案；Knowledge 只從 Excerpt 與使用者啟用的來源成長。
+  1. 關掉對話自動提案，Knowledge 只從 Excerpt 與使用者啟用的來源成長。
   2. 保留自動提案，但不顯示在首頁，只當「假設」被喚回。
   3. 維持現狀。
   - **建議選項 1**，以設定開關實作（預設關），舊 Candidate 原樣保留、唯讀可見。理由：SPEC 自己寫明這功能最可能的失敗是「一直學，學到變雜訊」。
@@ -165,33 +165,33 @@
 - **建議。**原則上採選項 1，但 **M1、M2 先維持現狀（選項 3）**，選項 1 排在 M3 之後。理由：自動觸發要改兩條 SPEC 硬規則，風險高，又不是首頁與畫重點迴圈的前提。
   - 選項 1 實作時保留：Query Gateway、隱私閘、每次 ≤5 次搜尋、月上限、搜尋結果不保存。
   - 首次設定的網搜開關預設 **OFF**（不同於 V4 原型）。
-  - 有上網的回覆標「讀了 n 個網頁」；網路內容不自動進 Knowledge，但使用者可以畫重點收錄（`quote_origin = WEB_PAGE`）。
+  - 有上網的回覆標「讀了 n 個網頁」，網路內容不自動進 Knowledge，但使用者可以畫重點收錄（`quote_origin = WEB_PAGE`）。
 - **影響。**改 `research_run.trigger`（目前「No autonomous research」）與 `research_search.consent`（目前每次同意）；需 ADR＋SPEC 升版。與 OQ-025 相關。
 
 ### D. 新首頁取代 `/`
 
-- **問題。**現行 `/` 是 SaiHome；AGENTS.md 禁止第四個平行世界。
+- **問題。**現行 `/` 是 SaiHome，而 AGENTS.md 禁止第四個平行世界。
 - **建議：**
   - 新模組 `ui/src/features/sai-home/`。M1 期間掛在暫時路由 `/next`（不需要新的 flag 機制），驗收後 `/` 改指向它，`/next` 移除。暫時路由是遷移路徑，不是第四個世界。
-  - Knowledge 是首頁的縮放層級（`/?view=knowledge` 可深連）。M3 完成後，`/knowledge` 轉址到首頁的 Knowledge 層；3D Lens 是否保留另議。
+  - Knowledge 是首頁的縮放層級（`/?view=knowledge` 可深連）。M3 完成後，`/knowledge` 轉址到首頁的 Knowledge 層，3D Lens 是否保留另議。
   - `/docs`、`/map`、`/settings` 不變。首頁零件之後可讀 `/map` 的 scene graph（不寫死在元件裡）。
-  - 舊 SaiHome 的 Research 面板、compact／full、Runtime Circuit 不移植；程式在 `/` 切換後移除。
+  - 舊 SaiHome 的 Research 面板、compact／full、Runtime Circuit 不移植，程式在 `/` 切換後移除。
 - **影響。**SPEC `ui.routes` 與 AGENTS.md「三個路由」敘述更新；新 ADR。不改後端。
 
 ### E. Daily Sync、覆盤、年度活動的資料歸屬
 
 - **建議：**
-  - **計畫。**新 `DailyPlan` 紀錄（日期、≤3 項、每項連到一個 `PROJECT` 項目或 Excerpt、狀態）。Sai 只能從既有 PROJECT 與 Excerpt 草擬；沒有來源就不草擬。使用者確認後才算數。
+  - **計畫。**新 `DailyPlan` 紀錄（日期、≤3 項、每項連到一個 `PROJECT` 項目或 Excerpt、狀態）。Sai 只能從既有 PROJECT 與 Excerpt 草擬，沒有來源就不草擬。使用者確認後才算數。
   - **覆盤。**新 `DailyReview` 紀錄（完成、延後、卡在哪、學到的事、精力）。
   - **學到的事 → Outcome。**Outcome 目前綁 `run_id`。擴充 Outcome 允許 `origin = DAILY_REVIEW`＋`review_id`（取代 run）。
-  - **年度方格。**不另建打卡表；從 Excerpt、計畫、覆盤的時間戳推算。只另存「休息日」標記。
+  - **年度方格。**不另建打卡表，從 Excerpt、計畫、覆盤的時間戳推算。只另存「休息日」標記。
   - **推論（例：週二常延誤）。**寫成 Personal Context `INFERRED`＋`CANDIDATE`，附來源（哪幾次覆盤），沿用 ADR-060／063 的確認、修改、刪除。不默默推論。
   - **打卡規則。**週末與休息日不中斷；斷了不懲罰；不推播。
 - **影響。**SPEC 新增 `daily_sync` 段與 Outcome 擴充；ADR；碰到 OQ-008（Self Model 隱私）與 OQ-006（成長指標）。憲章 §10 反目標要檢查：計畫必須連到專案或重點，不能是通用待辦。
 
 ### F. 啟動即開
 
-- **建議。**只適用於未來的打包版。開發期規則不變（TEST-ISOLATION-001／002、`npm run dev` 是 Owner 專用）。正式 UI 不放 Runtime 開關；Sai 起不來時顯示整頁狀態與重試。目前沒有打包版（Companion 已封存），所以本項現在只是原則。
+- **建議。**只適用於未來的打包版。開發期規則不變（TEST-ISOLATION-001／002、`npm run dev` 是 Owner 專用）。正式 UI 不放 Runtime 開關，Sai 起不來時顯示整頁狀態與重試。目前沒有打包版（Companion 已封存），所以本項現在只是原則。
 - **影響。**無 SPEC 變更（現在）。打包時另開 ADR。
 
 ### G. 瀏覽器擴充元件（capture surface）
@@ -209,13 +209,13 @@
 
 ### I. 回覆串流（附加，可延後）
 
-- **問題。**V4 的體驗暗示串流；現行 `/v1/chat` 不串流。
-- **建議。**M1 不做；沿用輪詢階段。等實際使用覺得慢再開。串流要新 HTTP 契約（SSE），屬契約變更。
+- **問題。**V4 的體驗暗示串流，但現行 `/v1/chat` 不串流。
+- **建議。**M1 不做，沿用輪詢階段。等實際使用覺得慢再開。串流要新 HTTP 契約（SSE），屬契約變更。
 - **影響。**現在無。
 
 ### J. 前端測試工具（附加，需要新套件）
 
-- **問題。**交接 §7 要求單元測試與 E2E；`ui/` 沒有任何測試工具。
+- **問題。**交接 §7 要求單元測試與 E2E，但 `ui/` 沒有任何測試工具。
 - **建議。**加 dev 套件 `vitest`（單元：client 介面、錨點邏輯）與 `@playwright/test`（M1、M2 各一條 E2E，跑隔離 runtime）。不加 testing-library，元件測試先不做。
 - **影響。**`ui/package.json` 新增兩個 devDependency。無 SPEC 變更。
 
@@ -232,7 +232,7 @@
   - **N1 唯讀清單 API。**`GET /v1/memory?kind=CASE|PATTERN|PROCEDURE&status=`（workspace 範圍、唯讀），讓成長頁能接上既有的確認／拒絕。只加讀取，不改語意。
   - **N2 回覆的「有用／沒用」。**用既有的 `POST /v1/runs/{id}/outcome`。這也是北極星指標「被用在決定上」的訊號（§6）。既有的學習規則照常運作（Outcome → Case 由現行信任門檻決定）。
   - **N3 Skill ＝ 已確認的 Procedure。**不新建物件。確認的 Pattern → Sai 從相關 Case 提出 Procedure 候選（既有 `POST /v1/memory/procedure`）→ 你確認後在首頁顯示為 Skill。Sai 不會自己確認。
-  - **N4 覆盤 → Case：只能由你按鈕觸發。** 在覆盤的「學到的事」旁加「當成一個 Case」；建立 OBSERVED 的 CASE 候選，origin DAILY_REVIEW，獨立性以日期為單位；永不自動。這會修改 ADR-065 第 (2) 點，需要新 ADR。
+  - **N4 覆盤 → Case：只能由你按鈕觸發。** 在覆盤的「學到的事」旁加「當成一個 Case」，建立 OBSERVED 的 CASE 候選，origin DAILY_REVIEW，獨立性以日期為單位，永不自動。這會修改 ADR-065 第 (2) 點，需要新 ADR。
   - **N5 Self Review。**成長頁加一個「請 Sai 檢討最近的表現」按鈕（既有 `POST /v1/reviews`），不自動、不排程。
 - **影響。**N1 加一條 SPEC 讀取路由；N4 需 ADR 並修改 ADR-065；其餘沿用既有契約。全部不碰程式碼、設定或權限（憲章 §8）。
 
@@ -263,7 +263,7 @@ ui/src/features/sai-home/
 
 - 搜尋不放這裡：擴充既有 `features/search/GlobalSearchDialog.tsx`。
 - 設定：重用 `features/settings` 的 `ProviderControl` 與既有 API，只換外觀。
-- 字串：新 i18next 命名空間 `saiHome`（en、zh-TW 兩份完整）；V2 的 `kh2` 併入。
+- 字串：新 i18next 命名空間 `saiHome`（en、zh-TW 兩份完整），V2 的 `kh2` 併入。
 
 ### 4.2 重用而不重寫
 
@@ -374,7 +374,7 @@ export interface ProfileClient {       // M4
 5. 「用了 n 個重點」一行可展開，數字來自 run summary。
 6. Ctrl+K 只開一個搜尋，能搜到概念與對話。
 7. en／zh-TW 切換，新畫面沒有寫死英文（腳本檢查兩語系 key 一致）。
-8. Settings：存金鑰、語言、外送開關（網搜預設 OFF）；首次設定只出現一次。
+8. Settings：存金鑰、語言、外送開關（網搜預設 OFF），首次設定只出現一次。
 9. 單元測試：ChatClient、失敗分類；E2E：首頁送出 → 回覆 → 改名 → 刪除。
 10. Owner 用一天後同意，`/` 才切換到新首頁。
 
@@ -383,7 +383,7 @@ export interface ProfileClient {       // M4
 驗收：
 1. 在對話中選字 → 便利貼 → 存檔 → 落地動畫 → 重新整理後重點仍在（真的寫入隔離 runtime）。
 2. 下一輪相關提問，回覆附「用了你 1 個重點」，點開能回到原訊息的原字元位置。
-3. Sai 的推測以琥珀虛線顯示，並標「不是你的筆記」；無夠強關聯時不顯示。
+3. Sai 的推測以琥珀虛線顯示，並標「不是你的筆記」，無夠強關聯時不顯示。
 4. 改歸檔、移除連結、刪除，各自寫入並在重整後保留。
 5. 刪對話 → 重點保留，標「來源已刪」。
 6. 對 Sai 回覆畫的重點，`quote_origin = SAI_REPLY`，不會變成 Evidence（pytest 證明）。
@@ -402,9 +402,9 @@ export interface ProfileClient {       // M4
 
 驗收：
 1. 沒有 PROJECT 與重點時，動態島不草擬任何事，並說明原因。
-2. 有資料時，草擬 ≤3 件，每件都連到來源；確認後才算數。
+2. 有資料時，草擬 ≤3 件，每件都連到來源，確認後才算數。
 3. 覆盤存檔 → 產生一筆 Outcome（`origin = DAILY_REVIEW`）。
-4. 年度方格的每一格都能追到真實紀錄；週末與休息日不中斷連續天數。
+4. 年度方格的每一格都能追到真實紀錄，週末與休息日不中斷連續天數。
 5. 「Sai 學到的事」能確認、修改、刪除，並附來源次數。
 6. 22:30 自動彈出用假時鐘測試。
 

@@ -1,5 +1,3 @@
-"""The sandbox reads every dir_fd argument of symlink, rename, replace and link, not only the one for argument 0."""
-
 from __future__ import annotations
 
 import os

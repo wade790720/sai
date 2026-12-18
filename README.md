@@ -18,9 +18,9 @@ npm install
 npm run dev
 ```
 
-`npm run dev` 會一起啟動本機 runtime（`127.0.0.1:8787`）。介面在 `http://localhost:5173/`。直接執行 vite 不會啟動 runtime（TEST-ISOLATION-002）。
+`npm run dev` 會一起啟動本機 runtime（`127.0.0.1:8787`），介面在 `http://localhost:5173/`。直接執行 vite 不會啟動 runtime（TEST-ISOLATION-002）。
 
-開發版才有的文件入口：`/?view=docs`。正式建置沒有它。`/next` 會轉回 `/`，並保留查詢字串。
+開發版才有的文件入口是 `/?view=docs`，正式建置沒有它。`/next` 會轉回 `/`，並保留查詢字串。
 
 模型金鑰在介面的設定頁輸入，寫到 `.env.local`，不進 git。沒有金鑰也能用示範供應商啟動。
 
@@ -40,20 +40,20 @@ cd C:\Users\Wade_TPE\Documents\Sai\ui
 npm test
 ```
 
-`npm test`、`npm run dev`、`npm run build` 會先自動產生 `ui/src/generated/docs.bundle.json`。這個檔不進 git。
+`npm test`、`npm run dev`、`npm run build` 會先自動產生 `ui/src/generated/docs.bundle.json`，這個檔不進 git。
 
 改了 `docs/` 之後：`python scripts/validate_docs.py`。
 
 ## 資料在哪
 
-全部在專案內的 `data/`。它是你的 Workspace：個人脈絡、知識、記憶、執行紀錄都是 append-only 的 JSONL 與 JSON 檔。備份就是複製這個資料夾。隔離測試與沙盒用自己的根目錄，不碰它。
+全部在專案內的 `data/`，這是你的 Workspace：個人脈絡、知識、記憶、執行紀錄都是 append-only 的 JSONL 與 JSON 檔。備份就是複製這個資料夾。隔離測試與沙盒用自己的根目錄，不碰它。
 
 ## 倉庫地圖
 
 - `sai/runtime/`：runtime 與 `SaiCore`（HTTP 入口 `SaiCore.chat`，一輪的核心 `SaiCore.handle`）。
 - `sai/models/`：`ModelRouter`、供應商與模型鏈。
 - `sai/knowledge/`、`sai/cognition/`：知識物件與成長。
-- `ui/`：React 介面；V4 在 `/`。
+- `ui/`：React 介面，V4 在 `/`。
 - `docs/`：手冊與機器真相。
 - `sai/core/`：v0.1 留下的模組。runtime 只用 `identity` 和 `event_bus`，`permissions` 目前沒有呼叫者，見 [Legacy 路徑](docs/handbook/reference/architecture/legacy.md)。
 

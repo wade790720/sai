@@ -145,7 +145,6 @@ def _own_text(text: str) -> tuple[str, bool, bool]:
 @dataclass
 class ReadIntent:
     urls: list[str]
-    #: URL_ONLY | EXPLICIT | MENTION | AMBIGUOUS (unclear: not read) | NONE
     reason: str
 
     @property
@@ -195,8 +194,8 @@ FAILED = "FAILED"
 @dataclass
 class ReadSource:
     url: str
-    kind: str  # web | youtube
-    status: str  # READ | METADATA_ONLY | FAILED
+    kind: str
+    status: str
     host: str
     #: provider:external_id, the independence key an imported Source of this
     #: page or video would carry, so a read and an import count as one source.
@@ -206,7 +205,7 @@ class ReadSource:
     site_name: Optional[str] = None
     channel: Optional[str] = None
     description: Optional[str] = None
-    text: str = ""  # prompt only, never in events or response metadata
+    text: str = ""
     total_chars: int = 0
     truncated: bool = False
     failure_code: Optional[str] = None
@@ -412,9 +411,6 @@ class ReadNowStore:
         cutoff = time.time() - TEXT_MAX_AGE_S
         for old in files[: max(0, len(files) - (TEXT_MAX_FILES - 1))] + [p for p in files if p.stat().st_mtime < cutoff]:
             old.unlink(missing_ok=True)
-
-
-# -- youtube ----------------------------------------------------------------------
 
 
 def cached_transcript(video_id: str) -> Optional[dict[str, Any]]:

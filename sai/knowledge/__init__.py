@@ -1,5 +1,3 @@
-"""Sai Knowledge Universe: typed data model v0.1."""
-
 from __future__ import annotations
 
 from sai.knowledge.loader import KnowledgeLoadError, load_knowledge_bundle

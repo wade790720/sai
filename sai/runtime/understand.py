@@ -45,7 +45,6 @@ from sai.runtime.essence import INFERRED, INSUFFICIENT, LABEL_BASIS, SUPPORTED
 from sai.runtime.fence import FENCE_RULE, fence
 
 PURPOSE = "library_understand"
-#: Bump when a prompt asks for something else or a parse rule changes; a saved result from another version is stale.
 PIPELINE_VERSION = "understand/1"
 WINDOW_CHARS = 3500
 MAX_CONCEPTS = 8
@@ -243,7 +242,6 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
         name = " ".join(str(row.get("name") or "").split())[:120]
         if not name or n >= MAX_CONCEPTS:
             continue
-        # The name's numbers are checked too (round 13): Tier 3 discount is not supported by a source on Tier 2.
         cite = _cite(f"{name}. {row.get('definition') or ''}", row.get("segment_id"), row.get("quote"), by_id)
         concepts.append({"id": f"{prefix}.k{n + 1}", "name": name,
                          "definition": " ".join(str(row.get("definition") or "").split())[:400],
@@ -448,9 +446,7 @@ def _mark_cross_chapter(claims: list[dict[str, Any]]) -> None:
 
 
 MAX_PAIRS = 40
-#: At most this many claims of one bucket (one content word or concept) are compared with each other.
 BUCKET_CAP = 40
-#: At most this many candidate pairs are scored in one run.
 MAX_CANDIDATES = 2000
 
 
@@ -808,7 +804,6 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
                      CONSOLIDATE_SYSTEM, ITEMS_HEAD + fence("ITEMS", rows), CONSOLIDATE_OUTPUT_TOKENS)
         if answer is not None:
             concepts, claims, contradictions, consolidated = apply_consolidation(answer, concepts, claims)
-    # Round 2: measured before this step, contradictions 0/1 and reasons 0/3.
     pairs = candidate_pairs(claims, concepts)
     paired = None
     if pairs:

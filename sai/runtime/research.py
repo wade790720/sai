@@ -42,8 +42,8 @@ from sai.model_json import first_object
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.publisher import publisher_domain
 
-#: Hard ceilings for Research v0.1. SafeFetcher's own limits (timeout, bytes,
-#: redirects, addresses, content types) still apply to every link.
+#: SafeFetcher's own limits (timeout, bytes, redirects, addresses, content types)
+#: still apply to every link.
 BUDGET: dict[str, int] = {
     "max_urls": 8,
     "max_model_calls": 6,
@@ -53,7 +53,6 @@ BUDGET: dict[str, int] = {
 }
 MAX_LEDGER_ENTRIES = 12
 TERMINAL = frozenset({"COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED"})
-#: Stops after which no further research stage may start.
 HARD_STOPS = frozenset({"CANCELLED", "TIME_BUDGET", "MODEL_CALL_LIMIT"})
 
 # LIVING-004B.1: the UI translates every code a person can see (ui/src/locales/*/home.json research.*).
@@ -201,7 +200,6 @@ AUTO_MAX_SEARCHES = 3
 
 
 def wants_web(data: Optional[dict[str, Any]]) -> bool:
-    """Only an explicit JSON true counts; anything else is normal chat."""
     return isinstance(data, dict) and data.get("web") is True
 
 
@@ -496,7 +494,6 @@ REPAIR_NOTE = "\n\nYour previous output was not the required JSON object. Return
 
 
 def ledger_prompt(plan: dict[str, Any], materials: list) -> str:
-    """The ledger call's user prompt: the plan, then each source in its own fence."""
     return ("RESEARCH QUESTION: " + str(plan.get("research_question") or "") +
             "\nCLAIMS TO EXAMINE: " + "; ".join(plan.get("claims_to_examine") or []) +
             "\n\nSOURCE MATERIAL:\n" + "\n\n".join(
@@ -879,7 +876,6 @@ class ResearchCoordinator:
             raise Stop("TIME_BUDGET")
 
     def enter(self, state: str) -> bool:
-        """Move to the next stage only if no hard stop has been reached."""
         if self.stop_reason not in HARD_STOPS:
             try:
                 self.check()
@@ -891,7 +887,6 @@ class ResearchCoordinator:
         return True
 
     def bounded(self, stage: str, fn: Callable[[], Any]) -> Any:
-        """Run one blocking fetch / model call against the deadline."""
         box: dict[str, Any] = {}
         done = threading.Event()
 

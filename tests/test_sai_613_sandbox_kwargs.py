@@ -1,5 +1,3 @@
-"""The sandbox checks a path passed by keyword (os.rename(src=..., dst=...)) as it checks one passed by position."""
-
 from __future__ import annotations
 
 import os
@@ -12,7 +10,6 @@ from tests.sandbox import SANDBOX, canonical
 
 pytestmark = pytest.mark.quick
 
-# Each call names one path inside the guarded folder g by keyword; any other path is in the free folder f.
 CALLS = {
     "os.replace src": lambda g, f: os.replace(src=g / "f", dst=f / "moved"),
     "os.replace dst": lambda g, f: os.replace(src=f / "f", dst=g / "moved"),
@@ -58,7 +55,6 @@ def folders(tmp_path, monkeypatch):
 @pytest.mark.parametrize("call", list(CALLS))
 def test_a_protected_path_passed_by_keyword_is_refused(folders, tmp_path, call):
     before = _snapshot(tmp_path)
-    # the wrapped call refuses, not only a guarded call inside it (shutil.move's os.rename, shutil.copy's open)
     with SANDBOX.expect(f"{call.split()[0].split('.')[1]} into protected real data"):
         CALLS[call](*folders)
     assert _snapshot(tmp_path) == before

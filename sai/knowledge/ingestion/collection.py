@@ -138,7 +138,6 @@ def _first_person(text: str) -> bool:
 
 
 def triage_document(path: str, text: str) -> tuple[str, Optional[str], list[str]]:
-    """(route, Personal Context category or None, signals)."""
     name = path.lower()
     signals: list[str] = []
     category = None

@@ -2,15 +2,15 @@
 
 Use this where no specific effect was named and the question is how the interface is built in general. For one named thing, use [find-the-effect.md](find-the-effect.md).
 
-Every recipe is a function that returns its data, so the result comes back whole. Run the stack first and tokens second, because a page that hands you its custom properties has already told you most of the answer.
+Every recipe is a function that returns its data, so the result comes back whole. Run the stack first and tokens second, because a page's custom properties usually answer most of the question.
 
 ## Cross-origin sheets throw
 
-`sheet.cssRules` throws on a cross-origin stylesheet. Every recipe that walks stylesheets wraps the access and returns the `href` it could not read. Fetch those sheets as in [no-browser.md](no-browser.md), or name them as unread. An explanation that silently skipped the main stylesheet describes a page nobody is looking at.
+`sheet.cssRules` throws on a cross-origin stylesheet. Every recipe that walks stylesheets wraps the access and returns the `href` it could not read. Fetch those sheets as in [no-browser.md](no-browser.md), or name them as unread. An explanation that skips the main stylesheet without saying so is wrong about the page.
 
 ## The stack first
 
-"How was this site built" wants the frontend named before a type scale. Report each hit with the evidence that fired it.
+To answer "how was this site built", name the frontend before the type scale. Report each hit with the evidence that fired it.
 
 ```js
 () => {

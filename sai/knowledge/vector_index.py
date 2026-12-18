@@ -36,13 +36,12 @@ from typing import Callable, Iterable, Optional, Sequence
 from sai.models.embedding import Embedded
 
 INDEX_VERSION = 1
-#: Rows embedded per provider call.
 BATCH = 10
 #: The file is rewritten whole, so it is written every this many batches and when sync ends.
 SAVE_EVERY = 20
 _ROW_KEYS = {"bundle_id", "object_id", "source_id", "sha256"}
 
-Key = tuple[Optional[str], str]  # (bundle_id, object_id) inside one workspace
+Key = tuple[Optional[str], str]
 
 
 @dataclass(frozen=True)
@@ -86,8 +85,6 @@ class VectorIndex:
         self.fingerprint = ""
         self._data: tuple[list[dict], array] = self._load()
         self._no_direction: set[Key] = set()
-        # A turn's search may adopt other model files while a build thread is inside sync: the fingerprint
-        # and every read-modify-write of _data change together under this lock.
         self._lock = threading.RLock()
         self._emptied = False
 
@@ -177,7 +174,6 @@ class VectorIndex:
                 for n in keep:
                     kept_vectors.extend(vectors[n * self.dim : (n + 1) * self.dim])
                 self._data = ([rows[n] for n in keep], kept_vectors)
-            # Items that came back with no direction go last, so a turn limit still reaches the items behind them.
             missing = sorted(self.missing(items), key=lambda i: i.key in self._no_direction)
         todo = missing if limit is None else missing[:limit]
         embedded, unsaved = 0, bool(dropped)
@@ -188,7 +184,6 @@ class VectorIndex:
                 new = answer.vectors
                 if len(new) != len(batch) or any(len(v) != self.dim for v in new):
                     raise ValueError("embedding provider returned a wrong shape")
-                # A vector of zeros, NaN or infinity is not stored: its item stays pending for the next sync.
                 good = [(i, v) for i, v in zip(batch, new) if _has_direction(v)]
                 self._no_direction = (self._no_direction | {i.key for i in batch}) - {i.key for i, _v in good}
                 with self._lock:

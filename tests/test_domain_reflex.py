@@ -30,8 +30,6 @@ WS = "ws_test"
 
 
 class NoulProvider:
-    """Answers each noul question from a {question key: p_yes} table (default 0.5)."""
-
     name = "fake"
     model = "fake-1"
 

@@ -1,7 +1,3 @@
-"""SaaS readiness (F.3): the three GLOBAL stores stamp every write with the
-Workspace that made it. Rows from before stamping read as the local Workspace
-and the old file is never rewritten."""
-
 from __future__ import annotations
 
 import json

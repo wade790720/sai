@@ -1,5 +1,3 @@
-"""The orb reminds only of a job that really ended, and says how it ended."""
-
 from __future__ import annotations
 
 import json

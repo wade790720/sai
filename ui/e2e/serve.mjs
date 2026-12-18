@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { startFakeModel } from './fakeModel.mjs'
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/API_KEY|TOKEN|SECRET|PASSWORD/i.test(k)))
-// The subscription is removed unless a verify run stands a fake Codex CLI in for it (VERIFY_CODEX=1).
 env.SAI_CODEX_SUBSCRIPTION = env.E2E_FAKE_CODEX ? '1' : '0'
 if (env.E2E_FAKE_CODEX) env.SAI_CODEX_BIN = env.E2E_FAKE_CODEX
 env.SAI_LOCAL_BASE_URL = `http://127.0.0.1:${env.E2E_MODEL_PORT}/v1`
@@ -25,7 +24,6 @@ const fixtures = spawnSync(python, ['scripts/ui_fixtures.py', '--scenario', env.
   stdio: 'inherit',
 })
 if (fixtures.status !== 0) process.exit(fixtures.status ?? 1)
-// Without it the runtime runs on built-in defaults, which declare no vision route.
 if (env.E2E_MODELS_CONFIG) {
   fs.mkdirSync(path.join(env.SAI_ROOT, 'config'), { recursive: true })
   fs.copyFileSync(env.E2E_MODELS_CONFIG, path.join(env.SAI_ROOT, 'config', 'models.yaml'))

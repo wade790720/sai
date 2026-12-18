@@ -6,12 +6,11 @@ C2 HUMAN_SUPPLIED, any other supplier (model, auto, translation, import) is refu
 C3 workspace-scoped. An alias in workspace A is invisible in workspace B.
 C4 auditable. Add/remove are appended; removal is a tombstone, history stays.
 C5 non-evidence, Source id, content hashes and authority/trust are byte-identical
-                       before vs after adding aliases; an alias may change which items
-                       retrieval returns (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001), never what a
-                       returned item or its citation says.
+   before vs after adding aliases; an alias may change which items retrieval
+   returns (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001), never what a returned item or its
+   citation says.
 C6 no auto path, loading existing Sources writes zero alias rows; no other
-                       module in `sai` writes the alias store (no translation/backfill);
-                       the Knowledge Retriever only reads it.
+   module in `sai` writes the alias store; the Knowledge Retriever only reads it.
 
 Synthetic data only, inside the per-test SAI_ROOT sandbox (tests/conftest.py).
 """
@@ -115,7 +114,6 @@ def test_loading_existing_sources_creates_zero_alias_rows(tmp_path: Path) -> Non
 
 
 def test_no_other_module_writes_aliases() -> None:
-    """No translation or backfill. The library route is the one human write; retrieval only reads."""
     root = Path(__file__).resolve().parents[1] / "sai"
     users = sorted(
         p.name for p in root.rglob("*.py")
@@ -190,7 +188,6 @@ def test_add_and_remove_leave_history(tmp_path: Path) -> None:
 @pytest.mark.parametrize("variant", ["  heron notes ", "ＨＥＲＯＮ　ＮＯＴＥＳ", "HERON NOTES"])
 @pytest.mark.parametrize("other_source", ["source.heron", "source.k8s"])
 def test_duplicate_active_alias_is_refused(tmp_path: Path, variant: str, other_source: str) -> None:
-    """One ACTIVE alias per (workspace, match_key), same Source or not."""
     store = _store(tmp_path)
     _add(store, "Heron Notes")
     with pytest.raises(SourceAliasError):

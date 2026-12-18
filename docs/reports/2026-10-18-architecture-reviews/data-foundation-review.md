@@ -6,7 +6,7 @@
 - 倉庫：`C:\Users\Wade_TPE\Documents\Sai`，分支 `main`，HEAD `53f9e640b5af162fd790a4c38ca1d5b50141ce53`，工作樹乾淨（僅兩個未追蹤檔）
 - 執行環境：Python 3.10.9、Node v22.23.3、Windows 11 Pro（NTFS）
 - 前次審計：`SAI_AUDIT_REPORT_zh-TW.md`（同一 scratchpad，已完整讀取；本報告視其結論為待驗證假說）
-- 性質：嚴格唯讀。未修改任何檔案、未建票、未呼叫付費供應商。所有實驗在 `SAI_ROOT` 指向 scratchpad 的隔離根目錄下以合成資料執行；未讀取任何真實對話或知識內容，對真實檔只統計列數、位元組與 id 重複次數。
+- 性質：嚴格唯讀。未修改任何檔案、未建票、未呼叫付費供應商。所有實驗在 `SAI_ROOT` 指向 scratchpad 的隔離根目錄下以合成資料執行，未讀取任何真實對話或知識內容，對真實檔只統計列數、位元組與 id 重複次數。
 
 證據等級：**V** 已驗證（親自追完路徑或實測）、**M** 實測數字、**C** 程式碼支持、**H** 假說、**P** 預測（未量測）。
 
@@ -22,13 +22,13 @@
 **為什麼不是前次審計建議的「先 B（通用 AppendStore）、資料量到 10 萬列再 C」：**
 
 1. **跨儲存原子性在今天的規模就是正確性問題，與效能無關。** 本審查以合成資料重現四個缺陷：(a) 候選已寫、GrowthEvent 未寫 → 重試產生重複候選（實測 2 筆變 4 筆）；(b) GrowthEvent 已寫、job 檢查點未寫 → 第三階段看到 0 個新候選，placement 永久遺失；(c) 成長階段中途磁碟滿 → 仍寫出 GrowthEvent 收據，重試被跳過，部分成長被永久視為完成；(d) 四個執行緒同時強化同一 label → 1112 行中 68 行撕裂、同一 label 產生 4 個重複 DomainCandidate。這些都是「一個邏輯操作需要多次追加」的問題。真實資料目前 10,091 列、0 壞列，是因為單 worker 低併發，不是因為設計安全。
-2. **10 萬列門檻在技術上沒有意義。** 實測 100 萬列 JSONL 全量載入 2.2 秒、SQLite 批次寫入 2.2 秒、點查 0.15 ms。資料量不是分水嶺；**原子性與寫入放大**才是。而 SQLite 每列交易（WAL、`synchronous=NORMAL`）實測 0.028 ms，比目前的 `open("a")`+`write` 0.14 ms 更快，比加 `fsync` 的 0.69 ms 快 24 倍。
+2. **10 萬列門檻在技術上沒有意義。** 實測 100 萬列 JSONL 全量載入 2.2 秒、SQLite 批次寫入 2.2 秒、點查 0.15 ms。資料量不是分水嶺，**原子性與寫入放大**才是。而 SQLite 每列交易（WAL、`synchronous=NORMAL`）實測 0.028 ms，比目前的 `open("a")`+`write` 0.14 ms 更快，比加 `fsync` 的 0.69 ms 快 24 倍。
 3. **B2 的「通用 AppendStore + 日誌 + 壓縮 + 鎖」是在自己重新發明 SQLite 已提供的四樣東西**，而且會成為所有儲存的單點失敗來源。對獨力維護者來說，維護一個自製日誌層比維護一組 SQL schema 更貴。
-4. **但不是「全部進資料庫」。** 不可變 blob、日分片事件、YAML bundle 用檔案是對的；它們沒有跨列原子性需求，且檔案可讀性是真實價值。
+4. **但不是「全部進資料庫」。** 不可變 blob、日分片事件、YAML bundle 用檔案是對的，它們沒有跨列原子性需求，且檔案可讀性是真實價值。
 
 **前次審計哪些地方被本審查推翻或修正：**
 - 「`origin ∈ {USER, EXTERNAL_SOURCE, MODEL}` + `verified` 旗標」會把歸屬、接地、治理、認知狀態四個維度壓成兩個。本報告改為七個明確維度與允許轉換矩陣（第 4 節）。
-- 「刪除 `GrowthEvent.candidate_ids/delta`」是錯的。它們是成長階段的**交易收據**，是目前唯一能偵測「部分成長」的證據；問題是沒有人讀它，不是它不該存在。
+- 「刪除 `GrowthEvent.candidate_ids/delta`」是錯的。它們是成長階段的**交易收據**，是目前唯一能偵測「部分成長」的證據，問題是沒有人讀它，不是它不該存在。
 - 「觀察列化 DomainCandidate」方向正確，但在 JSONL 下會把重置／還原、graph 投影、所有權判定全部改寫；在 SQLite 下它只是一張表加一個 `GROUP BY`。這是選擇儲存引擎的理由之一。
 - 「一個通用 assertion 儲存」會把驗證推進條件邏輯。本報告改為「共用治理核心 + 分型 payload」（class-table inheritance）。
 
@@ -103,13 +103,13 @@
 
 ### 3.2 兩個真正不同的最小模型
 
-**模型 I —「三類帳本」（Typed ledgers）**
+**模型 I：「三類帳本」（Typed ledgers）**
 - `statement`（陳述核心：id、kind、workspace、attribution、grounding、lifecycle、created_run、supersedes）+ 每 kind 一張 payload 表（`self_item`、`concept`、`claim`、`domain`、`placement`、`pattern`、`proposal`）。
 - `record`（不可變：`source`、`event`、`message`、`case_snapshot`、`observation`）。
 - `decision`（人類：action、target、actor、at、reason、consent_scope）。
 - 認知狀態、矛盾、universe、graph、recall 區塊都是查詢。
 
-**模型 II —「通用斷言」（Universal assertion）**
+**模型 II：「通用斷言」（Universal assertion）**
 - 一張 `assertion`（id、kind、payload JSON、origin、verified、lifecycle）+ `relation` + `decision` + `event`。
 - 所有分型驗證在應用層以 `if kind == …` 實作。
 
@@ -297,7 +297,7 @@ staging 寫入（非原子，多檔）→ 人按 activate → `tmp 寫 bundle+se
 | 多行程寫入安全 | 需檔案鎖或 DB | — | 無；`threading.Lock` 只保護行程內 | — |
 | 應用層交易一致性 | 多筆寫入全有全無 | — | 無 | SQLite 每列交易 0.028 ms（WAL、NORMAL）；批次 0.0014 ms |
 
-**結論：** 檔案關閉層對「事件、訊息」夠用（遺失最後幾列可觀測且可接受）。對「成長階段、治理決策、同意、job 檢查點」不夠，因為問題不是耐久性而是**原子性**——這些操作需要多筆寫入同時可見或同時不可見，而 fsync 不解決這件事。
+**結論：** 檔案關閉層對「事件、訊息」夠用（遺失最後幾列可觀測且可接受）。對「成長階段、治理決策、同意、job 檢查點」不夠，因為問題不是耐久性而是**原子性**，這些操作需要多筆寫入同時可見或同時不可見，而 fsync 不解決這件事。
 
 **提議的耐久性分級：**
 
@@ -315,9 +315,9 @@ staging 寫入（非原子，多檔）→ 人按 activate → `tmp 寫 bundle+se
 
 ### 8.1 四個選項的具體形態
 
-**OPTION A — 現況**：第 2 節。控制組。
+**OPTION A：現況**：第 2 節。控制組。
 
-**OPTION B1 — 最小修正 JSONL**（不改 schema、不改儲存邊界）
+**OPTION B1：最小修正 JSONL**（不改 schema、不改儲存邊界）
 1. Self item 歸屬驗證：`_apply_self_items` 對 `USER_STATEMENT` 做正規化子字串檢查，未命中 → INFERRED/CANDIDATE。
 2. 啟用來源路徑走 `check_support`。
 3. 候選冪等鍵：`KnowledgeCandidateStore.append` 以 `(owner, run_id, kind, claim_text_key(title))` 查既有，有則回傳既有列不追加。
@@ -332,7 +332,7 @@ staging 寫入（非原子，多檔）→ 人按 activate → `tmp 寫 bundle+se
 - 不解決：放大（no-op 消除把 880 列降到約 61，但仍 O(N²)）；多筆寫入原子性（E4c 類：部分失敗後的「補齊」靠重跑模型，花錢）；跨行程；決策稽核。
 - 成本：約 300–500 行；全套件守護；無遷移。
 
-**OPTION B2 — 共用持久化基礎設施（仍是檔案）**
+**OPTION B2：共用持久化基礎設施（仍是檔案）**
 - `AppendLog`（組合式工具，不是基底類別）：`append(line) → offset`，鎖內寫，可選 fsync，撕裂安全讀，`compact(keep_fn)`。
 - `Journal`：一個邏輯操作先寫 `journal/<op_id>.json`（意圖 + 目標檔 + 列），再逐檔追加，最後刪 journal；啟動時掃描未完成 journal 重放或回滾。
 - 每個儲存保留自己的去重策略（參數），只共用寫入與讀取。
@@ -341,7 +341,7 @@ staging 寫入（非原子，多檔）→ 人按 activate → `tmp 寫 bundle+se
 - 引入：一個自製的 WAL（journal 的冪等重放、崩潰於 journal 刪除前的雙重套用、journal 與目標檔的 fsync 順序）。這正是 SQLite 的核心，且需要自己測。
 - 成本：約 1,500–2,500 行 + 大量崩潰測試；觀察列化需改 graph/reset；無資料遷移但有格式轉換（domain）。
 
-**OPTION C — 交易基礎（混合）**
+**OPTION C：交易基礎（混合）**
 - 一個 `data/sai.db`（SQLite，WAL，`synchronous=NORMAL`，`foreign_keys=ON`）承載 T2 級資料（第 9 節 schema）。
 - 檔案保留：events、integrity、messages/threads、attachments、read_now、connectors、knowledge YAML、settings、`.env.local`。
 - 每個現有儲存類別保留公開介面（`append/get/list/set_status/...`），內部改 SQL；`persist_dir` 參數改 `db_path`（測試已用 `persist_dir` 注入，替換點集中）。
@@ -571,23 +571,23 @@ decision(dc_9, 'user', CONSENT, TOOL, 'tool:calendar.write', …, consent_scope=
 
 ### 10.2 對前次審計九項建議的逐項挑戰
 
-**A. 一個通用 AppendStore** — 部分推翻。七種更新語意（2.1）不能用一個基底統一去重；若做，應為**組合式** `AppendLog`（只負責寫、讀、壓縮），去重策略留在各儲存。但即使如此，它只解決撕裂與鎖，不解決原子性與放大。單點失敗風險真實：一個 compact 的 bug 會同時影響所有儲存。→ 改為「B1 的局部鎖修正」或「C 的引擎」，不做通用基底。
+**A. 一個通用 AppendStore**：部分推翻。七種更新語意（2.1）不能用一個基底統一去重；若做，應為**組合式** `AppendLog`（只負責寫、讀、壓縮），去重策略留在各儲存。但即使如此，它只解決撕裂與鎖，不解決原子性與放大。單點失敗風險真實：一個 compact 的 bug 會同時影響所有儲存。→ 改為「B1 的局部鎖修正」或「C 的引擎」，不做通用基底。
 
-**B. 一個通用生命週期** — 部分支持、需拆分。把 CANDIDATE/CONFIRMED/REJECTED/SUPERSEDED 放在一個欄位，混了 D5（治理）與 D6（生命週期）：一個 CONFIRMED 的宣告可以 SUPERSEDED；一個 REJECTED 的候選不會 SUPERSEDED。→ 兩個欄位，各自小 enum。
+**B. 一個通用生命週期**：部分支持、需拆分。把 CANDIDATE/CONFIRMED/REJECTED/SUPERSEDED 放在一個欄位，混了 D5（治理）與 D6（生命週期）：一個 CONFIRMED 的宣告可以 SUPERSEDED；一個 REJECTED 的候選不會 SUPERSEDED。→ 兩個欄位，各自小 enum。
 
-**C. origin + verified** — 推翻（第 4 節）。至少需要 D1、D3、D5、D6 四個持久欄位；D2 在 source；D4 推導；D7 選填。
+**C. origin + verified**：推翻（第 4 節）。至少需要 D1、D3、D5、D6 四個持久欄位；D2 在 source；D4 推導；D7 選填。
 
-**D. 獨立決策帳本的兩處不一致** — 在 JSONL 下是真問題：決策列寫了、目標 status 列寫失敗 → 誰為準？答案必須是**決策列**（它是人類行為的紀錄），status 是快取，啟動時由最新決策重算。這需要「重算」程式碼，等於又一個 journal。在 SQLite 下兩者在同一交易，問題消失。→ 決策帳本在 B2 需要重算邏輯；在 C 是免費的。這是選 C 的第二個理由。
+**D. 獨立決策帳本的兩處不一致**：在 JSONL 下是真問題：決策列寫了、目標 status 列寫失敗 → 誰為準？答案必須是**決策列**（它是人類行為的紀錄），status 是快取，啟動時由最新決策重算。這需要「重算」程式碼，等於又一個 journal。在 SQLite 下兩者在同一交易，問題消失。→ 決策帳本在 B2 需要重算邏輯；在 C 是免費的。這是選 C 的第二個理由。
 
-**E. 觀察列化** — 支持方向，修正成本估計。在 JSONL 下要改：`world_graph` 聚合、`world_reset` 的 `raw_rows()` 所有權邏輯、`_merge`、`DomainCandidate` 的 `observation_count` 讀取者、UI 的 `supporting_*` 顯示。「no-op 消除 + 壓縮」能把真實檔從 1592 列降到約 61+4 列、放大從 740× 降到約 25×，但仍是 O(N²)（每列仍含全部清單）。→ B1 做 no-op 消除（便宜、立即）；真正的線性化留給 C 的 `observation` 表。
+**E. 觀察列化**：支持方向，修正成本估計。在 JSONL 下要改：`world_graph` 聚合、`world_reset` 的 `raw_rows()` 所有權邏輯、`_merge`、`DomainCandidate` 的 `observation_count` 讀取者、UI 的 `supporting_*` 顯示。「no-op 消除 + 壓縮」能把真實檔從 1592 列降到約 61+4 列、放大從 740× 降到約 25×，但仍是 O(N²)（每列仍含全部清單）。→ B1 做 no-op 消除（便宜、立即）；真正的線性化留給 C 的 `observation` 表。
 
-**F. 刪除 GrowthEvent 欄位** — 推翻（E4c）。`candidate_ids` 與 `delta` 是交易收據。缺的是 `partial` 旗標與讀者。
+**F. 刪除 GrowthEvent 欄位**：推翻（E4c）。`candidate_ids` 與 `delta` 是交易收據。缺的是 `partial` 旗標與讀者。
 
-**G. Job 去全文** — 修正。前次審計說「文字從 transcript 讀」忽略了 purge／restore 會改變 transcript。正確做法：**enqueue 時凍結一份**（job 的輸入快照），之後的狀態列不再重複。這把 10× 降為 1×，又不依賴 transcript 不變。
+**G. Job 去全文**：修正。前次審計說「文字從 transcript 讀」忽略了 purge／restore 會改變 transcript。正確做法：**enqueue 時凍結一份**（job 的輸入快照），之後的狀態列不再重複。這把 10× 降為 1×，又不依賴 transcript 不變。
 
-**H. 統一斷言儲存** — 修正為「共用核心 + 分型 payload」（3.2）。純通用 JSON payload 會把 `category ∈ enum`、CLAIM 必備欄位、PLACEMENT 的雙外鍵全部推進 `if kind` 程式碼。
+**H. 統一斷言儲存**：修正為「共用核心 + 分型 payload」（3.2）。純通用 JSON payload 會把 `category ∈ enum`、CLAIM 必備欄位、PLACEMENT 的雙外鍵全部推進 `if kind` 程式碼。
 
-**I. 10 萬列門檻** — 推翻（E5）。門檻應是：「是否存在需要多筆寫入原子的邏輯操作」。Sai 在 10 列時就有（WF3）。反過來，runtime events 到 100 萬列也不需要資料庫。
+**I. 10 萬列門檻**：推翻（E5）。門檻應是：「是否存在需要多筆寫入原子的邏輯操作」。Sai 在 10 列時就有（WF3）。反過來，runtime events 到 100 萬列也不需要資料庫。
 
 ### 10.3 會改變建議的證據
 - 若 Owner 決定**凍結或移除 Personal World**（OQ-012），則 E1/E3/WF6 消失，Hybrid C 的必要性降到「只為 WF3 與決策稽核」，B1 + 「成長階段寫提案快取再套用」可能足夠。
@@ -613,7 +613,7 @@ decision(dc_9, 'user', CONSENT, TOOL, 'tool:calendar.write', …, consent_scope=
 
 ### 11.2 階段
 
-**階段 0 — 緊急正確性（B1 子集，無遷移，1–2 週）**
+**階段 0：緊急正確性（B1 子集，無遷移，1–2 週）**
 1. Self item 歸屬驗證（I1）。
 2. 啟用來源路徑引文檢查（I2）。
 3. 候選冪等鍵 + `GrowthEvent.partial` + 第三階段讀 `candidate_ids`（I7、I8、I9）。
@@ -624,13 +624,13 @@ decision(dc_9, 'user', CONSENT, TOOL, 'tool:calendar.write', …, consent_scope=
 8. 崩潰注入測試（E4a/b/c、E3）進入套件。
 驗收：E1 no-op 列 = 0；E3 撕裂 = 0 且 id = 1；E4a 重複 = 0；E4b placement 建立；E4c 重試補齊。
 
-**階段 1 — 遷移基礎（不切換，2 週）**
+**階段 1：遷移基礎（不切換，2 週）**
 1. 寫 `sai/ledger/schema.sql` + `migrate.py`（`user_version`）。
 2. 寫匯出器（DB → 各 JSONL 格式）與匯入器（JSONL → DB），**先匯出器**。
 3. 對真實資料做**影子匯入**到 scratch DB，對帳計數（唯讀）；結果只報計數。
 4. 把現有儲存測試參數化：同一測試以 `persist_dir` 與 `db_path` 各跑一次。
 
-**階段 2 — Strangler 切換（每儲存 2–4 天，共 4–6 週）**
+**階段 2：Strangler 切換（每儲存 2–4 天，共 4–6 週）**
 順序由「原子性需求最高、讀者最少」開始：
 1. `growth_receipt`（1 個寫者、2 個讀者）。
 2. `job`（worker + HTTP enqueue）。
@@ -641,7 +641,7 @@ decision(dc_9, 'user', CONSENT, TOOL, 'tool:calendar.write', …, consent_scope=
 7. `memory_rec`、`decision(OUTCOME)`。
 每一步：凍結寫入（停 worker、HTTP 回 503 `migrating` 數秒）→ 匯入 → 對帳 → 切 flag → 解凍。失敗 → 切回 flag，DB 表清空，原檔未動。
 
-**階段 3 — 清理**
+**階段 3：清理**
 刪除 JSONL 版儲存類別、`persist_*` 旗標合一、`world_reset` 改為 DB 快照、刪 galaxy/死狀態。
 
 ### 11.3 可接受切換的條件

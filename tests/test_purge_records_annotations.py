@@ -1,9 +1,4 @@
-"""scripts/purge_records.py also removes message annotations (RUNTIME-ANSWER-THEN-RELATE-001).
-
-An annotation row follows its message: removing a thread removes the rows of
-that thread's messages, matched by message id and workspace. Rows of other
-threads and of another workspace stay. Synthetic data in tmp_path only.
-"""
+"""scripts/purge_records.py also removes message annotations (RUNTIME-ANSWER-THEN-RELATE-001)."""
 
 from __future__ import annotations
 

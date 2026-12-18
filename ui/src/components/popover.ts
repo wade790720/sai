@@ -47,12 +47,10 @@ export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>
     place()
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
-    // Rows that arrive or change while open (a live model list) change the list's width.
     const node = list?.current
     const sized = node && typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
     if (node) sized?.observe(node)
     return () => {
-      // The next open measures its rows afresh, not under this open's min-width.
       setStyle({ visibility: 'hidden' })
       sized?.disconnect()
       cancelAnimationFrame(frame)

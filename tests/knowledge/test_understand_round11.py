@@ -37,7 +37,7 @@ def test_different_number_text_never_merges(a, b):
 
 def test_superscripts_and_subscripts_are_marked():
     assert numbers.tokens("10² m") == ["10^2m"]
-    assert numbers.tokens("x₂ = 5") == ["_2", "5"]  # the subscript 2 is read and keeps its mark (round 12)
+    assert numbers.tokens("x₂ = 5") == ["_2", "5"]
 
 
 def test_words_built_on_a_number_word_fail_closed():
@@ -45,7 +45,7 @@ def test_words_built_on_a_number_word_fail_closed():
     assert numbers.stray("in the sixties") == ["sixties"]
     by_id = _seg("about tenths of a gram")
     assert not understand._cite("about tenths of a gram", "s1", "about tenths of a gram", by_id)["ok"]
-    assert numbers.stray("the tenant") == []  # on the measured allowlist (round 12: "tense" now fails closed)
+    assert numbers.stray("the tenant") == []  # on the measured allowlist
 
 
 def test_concept_names_and_definitions_are_compared_separately():

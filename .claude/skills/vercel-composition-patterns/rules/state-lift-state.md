@@ -7,9 +7,8 @@ tags: composition, state, context, providers
 
 ## Lift State into Provider Components
 
-Move state management into dedicated provider components. This allows sibling
-components outside the main UI to access and modify state without prop drilling
-or awkward refs.
+Move state into provider components. Then sibling components outside the main
+UI can read and change the state without prop drilling or ref workarounds.
 
 **Incorrect (state trapped inside component):**
 
@@ -116,10 +115,9 @@ function ForwardButton() {
 }
 ```
 
-The ForwardButton lives outside the Composer.Frame but still has access to the
-submit action because it's within the provider. Even though it's a one-off
-component, it can still access the composer's state and actions from outside the
-UI itself.
+ForwardButton sits outside Composer.Frame but inside the provider, so it can
+call the submit action. A one-off component like this reads the composer's state
+and actions without being part of the composer UI.
 
-**Key insight:** Components that need shared state don't have to be visually
-nested inside each other—they just need to be within the same provider.
+Components that share state do not have to be nested inside each other in the
+UI. They only need to be inside the same provider.

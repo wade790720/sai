@@ -193,7 +193,6 @@ describe('只看待確認', () => {
     expect(text()).toContain('已確認 2 條')
   })
 
-  // Holds every POST open, so the test sees the batch while it runs.
   const heldBatch = async () => {
     const { posts } = runtime([
       row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate'),

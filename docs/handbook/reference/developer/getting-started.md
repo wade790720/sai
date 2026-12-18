@@ -30,11 +30,11 @@ cd ui && npm run dev
 2. 在 dock 點「設定」。
 3. 在「模型金鑰」一節輸入金鑰。
 
-runtime 把金鑰寫進 `.env.local`（gitignore）。瀏覽器不保存金鑰。你也可以直接編輯 `.env.local`。舊的設定頁已移除（見 [Legacy 路徑](../architecture/legacy.md)）。
+runtime 把金鑰寫進 `.env.local`（gitignore），瀏覽器不保存金鑰。你也可以直接編輯 `.env.local`。舊的設定頁已移除（見 [Legacy 路徑](../architecture/legacy.md)）。
 
 ## 文件入口
 
-開發版的文件入口在 `/?view=docs`。`/next` 會轉回 `/`，並保留查詢字串。
+開發版的文件入口在 `/?view=docs`，`/next` 會轉回 `/`，並保留查詢字串。
 
 ## 完成工作時
 

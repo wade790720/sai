@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Validate Sai Living Documentation canonical sources."""
 
 from __future__ import annotations
 
@@ -43,7 +42,6 @@ HANDBOOK = ROOT / "docs" / "handbook"
 
 
 def validate_log_corrections() -> list[str]:
-    """Release gate: structured references and supersession claims in LOG/executions."""
     result = log_corrections.verify(log_corrections.load_tree(ROOT))
     errors = []
     for f in result["blocking"]:
@@ -55,7 +53,6 @@ def validate_log_corrections() -> list[str]:
 
 
 def validate_handbook() -> list[str]:
-    """Optional narrative handbook. Paths must exist when index.yaml is present."""
     errors: list[str] = []
     index_path = HANDBOOK / "index.yaml"
     if not index_path.exists():
@@ -113,7 +110,6 @@ def capability_keys(state: dict) -> set[str]:
 
 
 def state_status(state: dict, key: str) -> str | None:
-    """The CURRENT_STATE status a state_key points to, lower-cased; None when the key does not resolve."""
     head, _, rest = key.partition(".")
     entry = (state.get(head) or {}).get(rest) if head in ("systems", "universes") and rest else state.get(key)
     if isinstance(entry, str):
@@ -124,7 +120,6 @@ def state_status(state: dict, key: str) -> str | None:
 
 
 def _roadmap_item_errors(nid: str, items: object, horizon_ids: list[str]) -> list[str]:
-    """A node's items: {text, state, ticket?, version?}; the Atlas shows them on every card that points at the node."""
     if items is None:
         return []
     if not isinstance(items, list):
@@ -151,7 +146,6 @@ def _roadmap_item_errors(nid: str, items: object, horizon_ids: list[str]) -> lis
 
 
 def validate_roadmap(roadmap: object, state: object) -> list[str]:
-    """ROADMAP v2: a layered capability map whose nodes point into CURRENT_STATE."""
     if not isinstance(roadmap, dict):
         return ["ROADMAP.yaml root must be object"]
     errors: list[str] = []
@@ -283,8 +277,6 @@ def validate_roadmap(roadmap: object, state: object) -> list[str]:
 
 
 def validate_split_and_budget(root: Path = ROOT) -> list[str]:
-    """Indexes match their files, retired lines are complete and name nothing live, BRIEF.md is current,
-    reading budget holds."""
     source = root / "docs" / "source"
     errors, warnings = docs_source.check_layout(source)
     for w in warnings:
@@ -305,7 +297,6 @@ ADR_SCAN_RULE_AFTER = 101
 
 
 def check_adr_scan_fields(decisions: list, known_ids: set[str]) -> list[str]:
-    """A new ADR names the ADRs it was read against and what it replaces, so two ADRs in effect do not contradict."""
     errors: list[str] = []
     for d in decisions:
         m = re.fullmatch(r"ADR-(\d+)", str(d.get("id", ""))) if isinstance(d, dict) else None

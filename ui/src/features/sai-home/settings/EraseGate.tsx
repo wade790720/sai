@@ -4,7 +4,6 @@ import { Button } from '../../../components/Button'
 import { runtimeCancelErase, runtimeEraseStatus } from '../../../lib/runtimeApi'
 import './sai-setup.css'
 
-/** While a deletion waits for the next start, the app is closed, so no one adds data that is about to go. */
 export function EraseGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('saiSetup')
   const [pending, setPending] = useState(false)
@@ -17,10 +16,10 @@ export function EraseGate({ children }: { children: ReactNode }) {
     const check = () => {
       clearTimeout(retry)
       runtimeEraseStatus().then((s) => { if (alive) { setPending(s.pending === true); setProblem(s.problem) } })
-        .catch(() => { if (alive) retry = window.setTimeout(check, 2000) }) // the page can load before Sai answers
+        .catch(() => { if (alive) retry = window.setTimeout(check, 2000) })
     }
     check()
-    window.addEventListener('focus', check) // the request can come from another tab
+    window.addEventListener('focus', check)
     return () => { alive = false; clearTimeout(retry); window.removeEventListener('focus', check) }
   }, [])
 

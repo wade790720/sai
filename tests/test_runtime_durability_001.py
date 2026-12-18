@@ -1,12 +1,7 @@
 """RUNTIME-DURABILITY-001: one intentional send = one durable logical turn.
 
-Deterministic, in-process failure injection at every durable boundary
-(USER append -> answer -> ASSISTANT append -> cognition enqueue), restarts as
-a fresh SaiCore over the same stores, and real threads for concurrency. HTTP
-wiring is driven through the real request handler over an in-memory socket:
-no TCP, so RUNTIME-NET-001 (loopback resets on this machine) cannot make a
-correctness result pass or fail. Every case counts messages, answer-model
-calls, jobs and downstream effects, not only status codes.
+HTTP runs over an in-memory socket, not TCP, so RUNTIME-NET-001 (loopback
+resets on this machine) cannot make a correctness result pass or fail.
 """
 
 from __future__ import annotations
@@ -448,10 +443,6 @@ def test_http_enqueue_failure_is_200_with_partial_state(served, monkeypatch):
 
 
 def test_lost_upload_response_leaves_a_bounded_orphan_that_never_takes_the_real_one(tmp_path):
-    """POST /v1/attachments has no key: a retried upload whose first response
-    was lost makes a second record. Bounded: one blob (content-addressed), the
-    quota counts it once, the unsent orphan expires after 24 h, and its expiry
-    never removes the bytes the sent copy still uses."""
     from sai.attachments import AttachmentService
     from sai.attachments.models import EXPIRED, LIMITS, REFERENCED
 

@@ -9,7 +9,7 @@ tags: server, rsc, serialization, props, client-components
 
 **Impact: LOW (reduces network payload by avoiding duplicate serialization)**
 
-RSC→client serialization deduplicates by object reference, not value. Same reference = serialized once; new reference = serialized again. Do transformations (`.toSorted()`, `.filter()`, `.map()`) in client, not server.
+RSC-to-client serialization deduplicates by object reference, not value. The same reference is serialized once; a new reference is serialized again. Do transformations (`.toSorted()`, `.filter()`, `.map()`) on the client, not the server.
 
 **Incorrect (duplicates array):**
 
@@ -33,8 +33,8 @@ const sorted = useMemo(() => [...usernames].sort(), [usernames])
 
 Deduplication works recursively. Impact varies by data type:
 
-- `string[]`, `number[]`, `boolean[]`: **HIGH impact** - array + all primitives fully duplicated
-- `object[]`: **LOW impact** - array duplicated, but nested objects deduplicated by reference
+- `string[]`, `number[]`, `boolean[]`: **HIGH impact.** The array and every primitive in it are duplicated.
+- `object[]`: **LOW impact.** The array is duplicated, but nested objects are deduplicated by reference.
 
 ```tsx
 // string[] - duplicates everything
@@ -62,4 +62,4 @@ users={[{id:1},{id:2}]} sorted={users.toSorted()} // sends 2 arrays + 2 unique o
 // Do filtering/destructuring in client
 ```
 
-**Exception:** Pass derived data when transformation is expensive or client doesn't need original.
+**Exception.** Pass derived data when the transformation is expensive or the client doesn't need the original.

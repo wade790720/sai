@@ -17,7 +17,7 @@ The user moves between screens with the sidebar, sees where they are in the brea
 
 Preconditions: baseline.
 
-- **Sidebar.** For each of `對話`, `檔案庫`, `週回顧`, `關於你`, `星圖`, `設定`, `今天`: `side.getByRole('button', { name: new RegExp('^' + name) }).click()`; `crumbs.getByRole('button')` texts are `['Sai', name]`. Retry the click for up to 20 s: lazy screens load on first visit.
+- **Sidebar.** For each of `對話`, `檔案庫`, `週回顧`, `關於你`, `星圖`, `設定`, `今天`: `side.getByRole('button', { name: new RegExp('^' + name) }).click()`; `crumbs.getByRole('button')` texts are `['Sai', name]`. Retry the click for up to 20 s, because lazy screens load on first visit.
 - **Index.** Click `/^所有畫面/`; `getByRole('button', { name: '關閉畫面索引' })` is visible. `page.keyboard.press('Escape')`; it is hidden and the breadcrumb is back to `Sai / 今天`.
 - **Theme.** Read `page.locator('[data-theme]').first()` attribute, click `getByRole('button', { name: '切換深色/淺色（T）' })`; the attribute flips and the computed background colour changes. After `page.reload()` the new theme is still set. Click again to restore.
 

@@ -195,7 +195,6 @@ def test_f04_failed_persist_leaves_no_ghost_in_any_canonical_store(
 
 
 def test_f04_successful_persist_is_still_visible_and_survives_reload(tmp_path: Path) -> None:
-    """The ordering change must not stop successful writes being published."""
     d = tmp_path / "pc"
     store = PersonalContextStore(persist=True, persist_dir=d)
     store.create(category="preference", title="kept", content="this one succeeds")
@@ -248,8 +247,8 @@ def test_f09_local_only_with_no_eligible_provider_returns_normalized_failure() -
 
 
 def test_f09_local_only_never_calls_cloud_and_mock_is_opt_in() -> None:
-    """local_only never reaches cloud. MODEL-CHAIN-002: mock is not an automatic
-    answer when local is down, pin provider=mock (or prefer_mock) to use it."""
+    """MODEL-CHAIN-002: mock is not an automatic answer when local is down; pin
+    provider=mock (or prefer_mock) to use it."""
     router = ModelRouter()
     called = _spy_on_every_provider(router)
     response = router.generate_request(

@@ -44,7 +44,6 @@ LEGACY_RUN, LOST_RUN = "run_legacy_unstamped", "run_history_lost"
 
 
 def _cores(root: Path) -> dict[str, SaiCore]:
-    """Three runtimes over ONE set of persisted stores (a fresh call = a restart)."""
     events = RuntimeEventPublisher(
         bus=EventBus(), persist=True,
         store=RuntimeEventStore(persist=True, persist_dir=root / "events"),
@@ -127,7 +126,6 @@ def test_legacy_run_write_allowed_for_local_default_only(world, http):
 
 
 def test_run_whose_events_were_all_lost_fails_closed_for_everyone(world):
-    """A finalization record has no owner stamp, so no Workspace may write to such a run."""
     a, d = world["cores"][A], world["cores"][D]
     assert _raises(lambda: d.record_outcome(LOST_RUN, outcome_type="FAILURE")) == "run not found"
     assert _raises(lambda: a.record_outcome(LOST_RUN, outcome_type="FAILURE")) == "run not found"
@@ -262,7 +260,6 @@ def test_isolation_holds_after_restart(world):
 
 
 def _drop_event_lines(root: Path, run_id: str, *, keep_every_other: bool = False) -> None:
-    """Synthetic fixture surgery only: remove a run's event lines (all, or every other one)."""
     for path in (root / "events").glob("*.jsonl"):
         out, seen = [], 0
         for ln in path.read_bytes().splitlines(keepends=True):

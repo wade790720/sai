@@ -2,7 +2,7 @@ import type { Collection, Route } from '../../features/sai-home/collection/model
 import type { EgressRoute } from '../../features/home/attachments/model'
 import { fetchJson, getRuntimeApiBase, httpError } from './http'
 
-/** INTAKE-COLLECTION-001: one collection (folder, zip or multi-file drop). Types in features/sai-home/collection/model. */
+/** INTAKE-COLLECTION-001: one collection (folder, zip or multi-file drop). */
 /** `looseIsNew`: a loose file (no folder, not from a zip) is its own original; it never versions an earlier file by name. */
 export async function runtimeCreateCollection(name: string, looseIsNew = false): Promise<Collection> {
   const body = looseIsNew ? { name, loose_is_new: true } : { name }

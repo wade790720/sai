@@ -1,5 +1,3 @@
-"""K-003A: Knowledge source intake and staging pipeline tests."""
-
 from __future__ import annotations
 
 import json

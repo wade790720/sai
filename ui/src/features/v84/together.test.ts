@@ -6,7 +6,6 @@ const zh = i18n.getFixedT('zh-TW', 'saiKnowledge')
 const en = i18n.getFixedT('en', 'saiKnowledge')
 const at = (since: string, today: string, conversations = 0) => ({ since, today, conversations })
 
-// English is loaded on demand, not at start.
 beforeAll(() => i18n.loadLanguages('en'))
 
 describe('togetherSpan', () => {

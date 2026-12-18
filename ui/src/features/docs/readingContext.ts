@@ -5,7 +5,6 @@ const positions = new Map<string, number>()
 const storageKey = 'sai.docs.readingPositions'
 let loaded = false
 
-/** Reading position only; never document content or canonical state. */
 export function useReadingContext() {
   const location = useLocation()
   useLayoutEffect(() => {

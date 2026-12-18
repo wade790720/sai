@@ -73,7 +73,6 @@ class Finding:
 
 
 def check_text(path: str, line: int, col: int, text: str, markdown: bool = False) -> list[Finding]:
-    """Findings for one line of prose. `col` is where `text` starts (1-based)."""
     if IGNORE in text:
         return []
     out = []
@@ -114,8 +113,6 @@ def _python(src: str):
 
 
 def js_comments(src: str):
-    """(offset, text) of every comment, from a small lexer that knows strings,
-    template literals and regex literals well enough to not mistake them."""
     i, n, out = 0, len(src), []
     depth = []
     prev = ""
@@ -257,7 +254,6 @@ def tracked_files() -> list[str]:
 
 
 def changed_rows(base: str, paths: list[str] | None = None) -> dict[str, set[int] | None]:
-    """Rows added since `base` (working tree included); untracked files: every row."""
     diff = _git("diff", "--unified=0", "--no-color", base, "--", *(paths or []))
     rows: dict[str, set[int] | None] = {}
     current = None

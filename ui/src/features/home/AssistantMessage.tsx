@@ -18,7 +18,6 @@ function ModelSwitchLines({ raw }: { raw: unknown }) {
   const { t } = useTranslation('saiChat')
   const switches = switchesOf(raw)
   if (!switches.length) return null
-  // "" is the ChatGPT subscription's own default model.
   const named = (provider: string, model: string) => model || (provider === 'codex_subscription' ? t('switch.subscription') : provider)
   return (
     <>
@@ -34,7 +33,6 @@ function ModelSwitchLines({ raw }: { raw: unknown }) {
 
 const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED'])
 
-/** SAI-581: a turn no model answered. The provider's own words stay in the closed details. */
 function TurnFailure({ code, errors }: { code: unknown; errors: unknown }) {
   const { t } = useTranslation('saiChat')
   const raw = Array.isArray(errors) ? errors.filter((e): e is string => typeof e === 'string' && e !== '') : []
@@ -54,10 +52,7 @@ function TurnFailure({ code, errors }: { code: unknown; errors: unknown }) {
   )
 }
 
-/**
- * One Sai turn (UI-HCI-002). Copy sits outside the Markdown, so rendered headings and lists cannot move it.
- * Read sources and Why live in the line under the message (UsedLine, plan principle 4).
- */
+/** UI-HCI-002: Copy sits outside the Markdown, so rendered headings and lists cannot move it. */
 export const AssistantMessage = memo(function AssistantMessage({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('home')
   const [copied, setCopied] = useState(false)

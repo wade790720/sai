@@ -15,10 +15,7 @@ import { useToast } from '../../../components/useToast'
 import { ITEM_BADGE, localDate } from './model'
 import type { PortraitHandle } from './usePortrait'
 
-/**
- * 「Sai 認識的你」 as an article Sai writes (ADR-120). Each sentence opens its sources; each section can be
- * rewritten by the person and then stays theirs. `basis(section)` draws the section's 依據 (its claims).
- */
+/** `basis(section)` draws the section's 依據 (its claims). */
 export function PortraitArticle({ portrait: { state, failed, load, refresh, setState }, basis, onOpenNote, onOpenSettings, onStart }: {
   portrait: PortraitHandle
   basis: (section: PortraitSection) => ReactNode

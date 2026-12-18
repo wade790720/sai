@@ -298,8 +298,6 @@ _SENTENCE_END = re.compile(r"[。！？!?\n]")
 
 
 def _claim_before(segment: str) -> str:
-    """The sentence a citation marker closes: the last non-empty piece of the
-    text since the previous marker (for "…486 萬元。 [S3]" it is "…486 萬元")."""
     pieces = [p.strip() for p in _SENTENCE_END.split(segment) if p.strip()]
     return pieces[-1] if pieces else ""
 
@@ -309,14 +307,11 @@ def repoint_page_citations(
     catalog: list[dict[str, Any]],
     shown_text: Callable[[dict[str, Any]], Optional[str]],
 ) -> tuple[str, list[dict[str, Any]]]:
-    """A PDF page citation must name the page the claim came from.
+    """Move a PDF page citation to the page its claim came from.
 
-    Deterministic and conservative: only when the claim's figures (numbers of
-    2+ characters) are NOT in the cited page's shown text, and ARE in exactly
-    one other shown page of the same file, is the marker moved to that page.
-    Anything ambiguous (no figures, several candidate pages, figures nowhere)
-    is left as the model wrote it. Runs on the raw answer, before
-    finalize_citations, on both [S#] and bare [n] markers."""
+    A marker moves only when the claim's figures (2+ characters) are missing
+    from the cited page and present on exactly one other shown page of the
+    same file. Run it on the raw answer, before finalize_citations."""
     from sai.cognition.grounding import figures
 
     by_n = {str(e["display_id"]): e for e in catalog}

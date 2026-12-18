@@ -12,18 +12,10 @@ import { attachTargets, conceptRegions, highlightsFor, mergeTargets } from './co
 const QUOTE_MAX = 90
 const cut = (s: string) => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s)
 
-/**
- * The actions of one concept on its star-map page: the 區域 it is in (add, remove), merge into another concept, and its highlights.
- * `onChanged` re-reads the map, then draws and opens `next` and shows `done` there. `onHold` keeps the map from restarting while a request runs
- * or the dialog is open, because a restart redraws the page and would drop this panel with it. After a request succeeds the panel
- * stays busy until that restart replaces it, so it never shows the success line over the 區域 it read before the change.
- * The success line comes back as `notice` and is drawn here, not as a toast: the restart redraws the workspace root a toast sits in.
- */
 export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   cid: string
   ix: KnowledgeIndex
   canon: ReadonlyMap<string, string>
-  /** What the last action on this concept did. */
   notice: string | null
   onChanged: (next: string, done: string) => void
   onHold: (held: boolean) => void

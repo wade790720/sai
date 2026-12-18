@@ -1,5 +1,3 @@
-"""Every prompt that writes zh-TW for the person carries the one shared style rule; English prompts do not."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -92,7 +90,6 @@ def test_english_only_prompts_leave_it_out() -> None:
         ("npm i react", False),
         ("npm i", False),
         ("pnpm i", False),
-        # known limit: a lowercase line led by a listed program, with no function word or punctuation, is a command
         ("git blame shows nothing", False),
         ('git commit -m "fix the bug in the login form"', False),
     ],
@@ -120,7 +117,7 @@ def test_a_declared_language_in_personal_context_keeps_its_place() -> None:
     ids=["one long word", "blank lines", "leading newlines"],
 )
 def test_a_long_message_does_not_stall_the_language_check(message: Callable[[int], str]) -> None:
-    assembler, session = ContextAssembler(), ConversationSession()  # built once: building takes longer than the scan
+    assembler, session = ContextAssembler(), ConversationSession()
 
     def assemble(text: str) -> None:
         assembler.assemble(SaiRequest(input=text), session)

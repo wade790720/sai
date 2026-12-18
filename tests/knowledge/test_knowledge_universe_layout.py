@@ -1,5 +1,3 @@
-"""Tests for Knowledge Universe layout + scene adapter export (K-002)."""
-
 from __future__ import annotations
 
 import json

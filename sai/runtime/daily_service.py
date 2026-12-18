@@ -59,7 +59,6 @@ class DailyService:
         return self.core.excerpts.get_active(ref, self.core.workspace_id)
 
     def daily_sources(self) -> dict[str, Any]:
-        """Sources a person may pick for a plan item; writes nothing."""
         return {
             "sources": daily_mod.pickable_sources(
                 self._daily_projects(),
@@ -76,7 +75,6 @@ class DailyService:
         return {"plan": plan.to_dict() if plan else None, "review": review.to_dict() if review else None}
 
     def daily_draft(self, day: str) -> dict[str, Any]:
-        """Deterministic proposal; writes nothing."""
         daily_mod.parse_date(day)
         apply = [
             e for e in self.core.excerpts.list(workspace_id=self.core.workspace_id, limit=10_000) if e.intent == "APPLY"
@@ -178,7 +176,7 @@ class DailyService:
         return out
 
     def activity_year(self, days: int, offset_minutes: int) -> list[dict[str, Any]]:
-        """Derived from stored timestamps; offset_minutes is local time minus UTC (Taipei = 480)."""
+        """offset_minutes is local time minus UTC (Taipei = 480)."""
         from datetime import datetime as _dt
         from datetime import timedelta as _td
         from datetime import timezone as _tz
@@ -196,9 +194,7 @@ class DailyService:
         )
 
     def together(self, offset_minutes: int) -> dict[str, Any]:
-        """The local date of the earliest real record (conversation, source or personal context) and today's.
-
-        `since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
+        """`since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
         from datetime import datetime as _dt
         from datetime import timedelta as _td
         from datetime import timezone as _tz
@@ -221,7 +217,7 @@ class DailyService:
         }
 
     def daily_review_case(self, day: str) -> dict[str, Any]:
-        """N4: the person turns that day's review into one CASE. Idempotent per review revision."""
+        """N4: idempotent per review revision."""
         daily_mod.parse_date(day)
         review = self.core.daily.get_review(self.core.workspace_id, day)
         if review is None:
@@ -236,11 +232,10 @@ class DailyService:
         return {"case": made["case"].to_safe_dict(), "created": True, "pattern_id": made["pattern_id"]}
 
     def _highlight_recalls(self, active: Any, offset_minutes: int = 0) -> tuple[dict[str, str], set[str]]:
-        """Recall history: {highlight id -> last LOCAL date (YYYY-MM-DD, `offset_minutes` =
-        local minus UTC) it was recalled}
-        and the ids used in a decision. Recalled = in an answer's excerpts_used (M6b) or
-        answered USED / NOT_USED in an evening review (DAILY-RECALL-001); used in a decision =
-        recalled in a run whose latest outcome is ACCEPTED, or answered USED."""
+        """A highlight counts as recalled when an answer's excerpts_used lists it (M6b) or an evening
+        review answered USED or NOT_USED (DAILY-RECALL-001). It counts as used in a decision when a run
+        that recalled it has ACCEPTED as its latest outcome, or when the review answered USED. Dates are
+        local dates (`offset_minutes` is local minus UTC)."""
         last: dict[str, str] = {}
         decided: set[str] = set()
 
@@ -300,8 +295,7 @@ class DailyService:
         return value
 
     def daily_recall(self, day: str, offset_minutes: Any = 0) -> dict[str, Any]:
-        """DAILY-RECALL-001: that day's one highlight to ask about, or null once the day was answered.
-        `day` and every date compared with it are the person's local dates."""
+        """`day` and every date compared with it are the person's local dates (DAILY-RECALL-001)."""
         daily_mod.parse_date(day)
         offset_minutes = self._tz_offset(offset_minutes)
         if self.core.daily.get_recall(self.core.workspace_id, day) is not None:
@@ -330,7 +324,7 @@ class DailyService:
         }
 
     def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        """DAILY-RECALL-001: USED / NOT_USED / NOT_NEEDED. NOT_NEEDED deletes the highlight first
+        """DAILY-RECALL-001: NOT_NEEDED deletes the highlight first
         (the existing tombstone; no archived state), so a failed delete records nothing and can be retried."""
         daily_mod.parse_date(day)
         offset_minutes = self._tz_offset(data.get("tz_offset_minutes"))

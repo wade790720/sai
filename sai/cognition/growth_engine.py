@@ -240,8 +240,6 @@ def extraction_system_prompt() -> str:
 
 
 class KnowledgeGrowthEngine:
-    """Reads a growth input, proposes, validates, and applies through the plane."""
-
     def __init__(
         self,
         plane: CognitivePlane,
@@ -596,8 +594,6 @@ MAX_ALIAS_CHARS = 60
 
 
 def _aliases(raw: Any, name: str) -> list[str]:
-    """LIVING-004R: aliases are model-derived, and the capability marks them
-    so in the candidate's metadata."""
     out: list[str] = []
     for a in raw if isinstance(raw, list) else []:
         text = a.strip() if isinstance(a, str) else ""

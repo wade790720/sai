@@ -1,7 +1,6 @@
 import type { LocalText } from './atlasModel'
 import { atlasGuards } from './atlasGuards'
 
-/** Narrative and navigation only. Progress, acceptance, versions and tickets come from the docs bundle. */
 export interface AtlasSystem {
   id: string; name: string; title: LocalText; what: LocalText; how: LocalText; why: LocalText
   capabilities: string[]; pages: string[]; code: string[]; guards: { rule: LocalText; evidence: string[]; caveat?: LocalText }[]
@@ -88,7 +87,6 @@ export const understandingLayers: {name:string;title:LocalText;intent:'foundatio
   {name:'Validation',title:['Validation / 驗證','Validation'],intent:'future',text:['對照實際結果，保留判斷與修正歷史。','Compare real outcomes and preserve judgment and revision history.'],detail:['記錄驗證對象、先前版本、方法、證據及結果；last_validated 時間戳本身不代表驗證完成。','Record the validation target, prior version, method, evidence and outcome; a last_validated timestamp alone does not establish completed validation.'],capability:'epistemic-engine'},
 ]
 
-/** V3's reading backbone. These describe responsibilities, never completion or acceptance. */
 export const atlasProcess: {intent:'foundation'|'design'|'future';title:LocalText;body:LocalText;systems:string[];capabilities:string[];prefix?:string}[] = [
   {intent:'foundation',title:['取得與整理','Acquire and organize'],body:['保存原件與出處；提供歸屬、名稱、候選及有依據的萃取。','Preserve originals and provenance; provide placements, names, candidates and grounded extraction.'],systems:['atlas.sources'],capabilities:['knowledge-intake','knowledge-library','essence-synthesis']},
   {intent:'design',title:['理解情境與形成建議','Understand context and recommend'],body:['結合目標、限制、知識與經驗，形成可檢查的選項與取捨。','Combine goals, constraints, knowledge and experience into inspectable options and trade-offs.'],systems:['atlas.runtime','atlas.self','atlas.knowledge','atlas.memory'],capabilities:['core-loop','personal-context','hypothesis-contract','goal-recommendations']},

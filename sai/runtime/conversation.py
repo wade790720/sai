@@ -80,7 +80,6 @@ class ConversationMessage:
         return scrub_secrets(asdict(self))
 
     def to_public_dict(self) -> dict[str, Any]:
-        """What leaves the runtime: the stored row minus runtime-only keys."""
         data = self.to_safe_dict()
         data["metadata"] = {k: v for k, v in data["metadata"].items() if k not in PRIVATE_METADATA}
         return data
@@ -140,9 +139,7 @@ def _row_to_message(row: dict[str, Any]) -> Optional[ConversationMessage]:
 
 
 class ConversationStore:
-    """Append-only JSONL store for threads and messages.
-
-    A thread's current state is its latest row, and an update appends a row.
+    """A thread's current state is its latest row, and an update appends a row.
     Messages are only appended; a transcript is never edited.
     """
 
@@ -258,7 +255,6 @@ class ConversationStore:
         status: Optional[str] = None,
         limit: int = 50,
     ) -> list[ConversationThread]:
-        """Most recently updated first."""
         with self._lock:
             threads = list(self._threads.values())
         if workspace_id:
@@ -323,7 +319,6 @@ class ConversationStore:
             self._by_turn[(message.workspace_id, str(key))].append(message.id)
 
     def turn_messages(self, workspace_id: str, client_turn_id: str) -> list[ConversationMessage]:
-        """Every message stamped with this idempotency key in this workspace."""
         with self._lock:
             return [self._messages[i] for i in self._by_turn.get((workspace_id, client_turn_id), [])]
 
@@ -335,8 +330,6 @@ class ConversationStore:
         limit: Optional[int] = None,
         newest_first: bool = False,
     ) -> list[ConversationMessage]:
-        """Chronological by default. `limit` takes the most recent N, still
-        returned oldest-first unless newest_first is set."""
         with self._lock:
             ids = list(self._by_thread.get(thread_id, []))
             messages = [self._messages[i] for i in ids]
@@ -353,7 +346,6 @@ class ConversationStore:
             return self._messages.get(message_id)
 
     def user_messages(self, workspace_id: str) -> list[ConversationMessage]:
-        """The person's own messages in one Workspace, oldest first; a deleted thread's are left out."""
         with self._lock:
             messages = [m for m in self._messages.values()
                         if m.workspace_id == workspace_id and m.role == MessageRole.USER.value]
@@ -364,7 +356,7 @@ class ConversationStore:
         return live
 
     def all_messages(self, workspace_id: str) -> list[ConversationMessage]:
-        """Every stored message of one Workspace, deleted threads included (M6b)."""
+        """Deleted threads included (M6b)."""
         with self._lock:
             return [m for m in self._messages.values() if m.workspace_id == workspace_id]
 

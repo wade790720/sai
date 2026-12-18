@@ -1,14 +1,7 @@
 """V1-1-CLOSEOUT-001: anthropic, openai and qwen leave the prototype.
 
-The three adapters already share ``http_error_response``. This file proves the
-shared classification drives the same model-chain move when the HTTP is mocked:
-
-- a bad key skips the rest of that provider's chain
-- quota, rate limit and a transient error switch to the next model
-- INVALID_REQUEST is returned; another model is not asked
-
-No live network and no real keys. ``model_switches`` keeps the MODEL-CHAIN-001
-shape; this file does not add cases to the existing routing tests.
+The three adapters share ``http_error_response``. Mocked HTTP proves the shared
+classification drives the same model-chain move for each. No live network and no real keys.
 """
 
 from __future__ import annotations

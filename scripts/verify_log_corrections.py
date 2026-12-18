@@ -91,7 +91,6 @@ def load_rev(rev: str, root: Path = ROOT) -> dict[str, list[bytes]]:
 
 
 def is_ref(item) -> bool:
-    """Any verification item that names a row or claims a role is checked in full."""
     return isinstance(item, dict) and any(k in item for k in (*REQUIRED, "role"))
 
 
@@ -104,9 +103,6 @@ def _ts(value):
 
 
 def ref_findings(ref: dict, rows: dict[str, list[bytes]], host: tuple[str, int]) -> list[tuple[str, str]]:
-    """(field, problem) for one reference. Every check that can run, runs; nothing is defaulted.
-
-    A field that cannot be checked because the target row is unresolved is itself a finding."""
     present = {k for k in REQUIRED if k in ref and ref[k] not in (None, "")}
     out = [(k, "missing") for k in REQUIRED if k not in ref]
     out += [(k, "empty") for k in REQUIRED if k in ref and k not in present]

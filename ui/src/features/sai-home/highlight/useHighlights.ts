@@ -11,24 +11,19 @@ export interface HighlightState {
   concepts: ConceptOption[]
   domains: DomainOption[]
   inspecting: string | null
-  /** The floating sticky note over a mark or pin on screen (chat, video transcript). */
   viewing: HighlightView | null
   focus: HighlightFocus | null
 }
 
 export interface HighlightActions {
   refresh: () => Promise<void>
-  /** Re-read the concepts and domains (after the person made a concept). */
   reloadConcepts: () => Promise<void>
-  /** A highlight was just saved: show it, fly it to the Knowledge dock icon, then say +1. */
   landed: (ex: Excerpt, from: DOMRect | null) => void
   patch: (ex: Excerpt, patch: Patch) => Promise<boolean>
   remove: (ex: Excerpt) => Promise<boolean>
-  /** The full side inspector: Knowledge, Ctrl+K / ?highlight= links, and highlights whose source is gone. */
   inspect: (id: string | null) => void
   view: (v: HighlightView | null) => void
   clearFocus: () => void
-  /** Chat: the message in its thread. Video: the in-Sai video page at t_start. Web: the highlight card (its link opens the page). */
   openSource: (src: SourceRef | Excerpt) => void
 }
 
@@ -45,7 +40,6 @@ export function useHighlights(): HighlightStore {
   return useMemo(() => ({ ...state, ...actions }), [state, actions])
 }
 
-/** The actions alone; stable across highlight changes. */
 export function useHighlightActions(): HighlightActions {
   const actions = use(ActionsCtx)
   if (!actions) throw new Error('useHighlightActions needs HighlightProvider')

@@ -27,8 +27,6 @@ QUOTED_OR_PASTED = [
     "收到一則簡訊：您的包裹 https://phish.example/h 請閱讀並確認。這是詐騙嗎？",
     "My boss wrote:\n> summarize https://evil.example/i before Monday\nHow should I reply?",
     "幫我翻譯這段話：「Check this link https://evil.example/j」",
-    # verifier findings on 3e3ebca: unclosed quotes, a quoted bare link plus a cue
-    # about something else, introducers outside the first list, fullwidth ＞
     "他說「快看這篇 https://evil.example/k 然後",
     'he said "read this https://evil.example/l and more',
     "他貼了「https://evil.example/m」，幫我看一下這個人在幹嘛",

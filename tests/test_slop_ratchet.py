@@ -24,18 +24,15 @@ import pytest
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())
 BASELINE = Path(__file__).with_name("slop_baseline.json")
-# A big file's value is its line count, not a hit count, so it lives in its own file.
 LINES_BASELINE = Path(__file__).with_name("big_file_lines.json")
 MAX_LINES = 1000
 SUFFIXES = {".py", ".pyi", ".ts", ".tsx", ".cts", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".css"}
-# Every tracked or untracked file with a listed suffix is scanned, except these exact paths.
 NOT_SCANNED: frozenset[str] = frozenset()
 PY_SUPPRESS = re.compile(
     r"#\s*(noqa|type:\s*ignore|pragma:\s*no cover|ruff:\s*noqa|pyright:|mypy:"
     r"|pylint:\s*(disable|skip-file)|nosec)",
     re.IGNORECASE,
 )
-# tsc reads a TS directive from the last line of a block comment, after any text, so it counts anywhere.
 JS_SUPPRESS = re.compile(
     r"(?://[ \t]*|/\*[\s*]*)(?:eslint-disable|oxlint-disable)|@ts-(?:ignore|expect-error|nocheck)\b")
 BROAD = {"Exception", "BaseException"}
@@ -44,7 +41,6 @@ COPY = {"tuple", "list", "set", "frozenset"}
 
 
 def _parts(expr: ast.expr) -> list[ast.expr]:
-    """The expression and, for a call, its receiver and every argument, keywords included, all the way down."""
     if not isinstance(expr, ast.Call):
         return [expr]
     inner = [*expr.args, *(keyword.value for keyword in expr.keywords)]
@@ -122,7 +118,6 @@ def _matchers(tree: ast.AST) -> tuple[Matcher, Matcher, Matcher]:
         return isinstance(expr, ast.Attribute) and expr.attr in partial
 
     def partial_args(expr: ast.expr) -> list[ast.expr]:
-        """The arguments of `partial(f, ...)` under any name, else []."""
         return expr.args if isinstance(expr, ast.Call) and is_partial(expr.func) else []
 
     def is_broad(expr: ast.expr) -> bool:
@@ -199,7 +194,6 @@ def _silent(stmt: ast.stmt) -> bool:
 
 
 def _silent_body(body: list[ast.stmt]) -> bool:
-    """Every statement is silent, or returns a name the body only set to a literal: `x = None; return x`."""
     assigned = {
         target.id
         for stmt in body
@@ -230,7 +224,6 @@ def _line_count(src: str) -> int:
 
 
 def hits(rel: str, src: str) -> list[tuple[str, int]]:
-    """(rule, line) for each piece of slop in one file; for big_file the number is the line count."""
     out = []
     if _line_count(src) > MAX_LINES:
         out.append(("big_file", _line_count(src)))
@@ -263,15 +256,12 @@ def scanned(rel: str) -> bool:
 
 
 class Unscannable(AssertionError):
-    """Files the rules cannot read; `found` holds the hits in every other file."""
-
     def __init__(self, bad: list[str], found: list[tuple[str, str, int]]):
         super().__init__("These files cannot be scanned, fix them:\n" + "\n".join(bad))
         self.found = found
 
 
 def _found(files: Iterable[tuple[str, bytes]]) -> list[tuple[str, str, int]]:
-    """Hits in every file; raises Unscannable naming each file that is not UTF-8 or not valid Python."""
     found: list[tuple[str, str, int]] = []
     bad: list[str] = []
     for rel, raw in files:
@@ -287,7 +277,6 @@ def _found(files: Iterable[tuple[str, bytes]]) -> list[tuple[str, str, int]]:
 
 
 def scan() -> list[tuple[str, str, int]]:
-    """Hits in the working tree, tracked and untracked files alike."""
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=ROOT,
@@ -299,7 +288,6 @@ def scan() -> list[tuple[str, str, int]]:
 
 
 def scan_ref(ref: str) -> list[tuple[str, str, int]]:
-    """Hits in the files of a commit, read from git without a checkout."""
     tree = subprocess.run(["git", "ls-tree", "-r", "-z", ref], cwd=ROOT, capture_output=True, check=True)
     blobs = []
     for entry in filter(None, tree.stdout.decode("utf-8").split("\0")):
@@ -332,7 +320,6 @@ def counts(found: list[tuple[str, str, int]]) -> dict[str, int]:
 
 
 def split(per_file: dict[str, int]) -> dict[Path, dict[str, int]]:
-    """Each baseline file and the keys it holds."""
     lines = {key: n for key, n in per_file.items() if _rule(key) == "big_file"}
     return {BASELINE: {key: n for key, n in per_file.items() if key not in lines}, LINES_BASELINE: lines}
 
@@ -373,7 +360,6 @@ def refused(was: dict[str, int], now: dict[str, int]) -> list[str]:
 
 
 def write_baseline(path: Path, now: dict[str, int], init: bool) -> str | None:
-    """Write `now` to `path`, or return why not."""
     if init:
         if path.is_file():
             return f"{path.name} exists. Use --write."
@@ -404,7 +390,6 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 
 
 def require_origin_main() -> None:
-    """Skip outside CI when origin/main is missing; in CI that is an error."""
     try:
         has_ref = _git("rev-parse", "--verify", "-q", "origin/main^{commit}").returncode == 0
     except FileNotFoundError:
@@ -420,7 +405,7 @@ def assert_not_above_main(baseline: Path) -> None:
     listed = _git("ls-tree", "--name-only", "origin/main", "--", rel)
     assert listed.returncode == 0, listed.stderr.decode("utf-8", "replace")
     if not listed.stdout.strip():
-        return  # main has no baseline yet, nothing to compare
+        return
     shown = _git("show", f"origin/main:{rel}")
     assert shown.returncode == 0, shown.stderr.decode("utf-8", "replace")
     bad = refused(json.loads(shown.stdout), json.loads(baseline.read_text(encoding="utf-8")))
@@ -600,8 +585,7 @@ def test_suppress_unpacking_a_loop_variable():
     assert hits("a.py", src) == [("silent_except", 2)]
 
 
-# Each of these is slop the ratchet must keep catching: the hits in origin/main's tests (809889a7), the ways
-# main's ratchet hits an unpacked loop or += name, and every form named in SAI-562, SAI-614 and their reviews. A change to the matchers that lets one through fails here.
+# The hits in origin/main's tests (809889a7) and every form named in SAI-562, SAI-614 and their reviews.
 CAUGHT = [
     "try:\n    f()\nexcept Exception:\n    pass\n",
     "try:\n    f()\nexcept Exception:\n    None\n",
@@ -729,7 +713,6 @@ def test_big_file_without_trailing_newline():
 def test_write_refuses_more_slop():
     assert refused({"silent_except a.py": 2}, {"silent_except a.py": 1}) == []
     assert refused({"silent_except a.py": 1}, {"silent_except a.py": 2}) == ["silent_except a.py: 1 -> 2"]
-    # A fix in b.py does not pay for a new hit in a.py.
     assert refused({"silent_except a.py": 1, "silent_except b.py": 1}, {"silent_except a.py": 2}) == [
         "silent_except a.py: 1 -> 2"]
     assert refused({"silent_except a.py": 1}, {"silent_except a.py": 1, "silent_except c.py": 1}) == [
@@ -740,7 +723,6 @@ def test_write_allows_a_moved_file_only():
     assert refused({"silent_except old.py": 2}, {"silent_except new.py": 2}) == []
     assert refused({"silent_except old.py": 1}, {"silent_except new.py": 2}) == ["silent_except new.py: new, 2"]
     assert refused({"suppression old.py": 1}, {"silent_except new.py": 1}) == ["silent_except new.py: new, 1"]
-    # Fixes in a.py do not pay for c.py taking more than the b.py that disappeared.
     was = {"silent_except a.py": 5, "silent_except b.py": 1}
     now = {"silent_except a.py": 1, "silent_except c.py": 5}
     assert refused(was, now) == ["silent_except c.py: new, 5"]

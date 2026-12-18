@@ -1,8 +1,5 @@
-"""Library uses resolve via routing_rules.library. Groq leads the free tiers and Qwen is last
-(its free quota ends 2026-12-14); the ChatGPT subscription, when on, leads every chain.
-
-Synthetic providers only: no network, no keys, no paid calls.
-"""
+"""Groq leads the free tiers and Qwen is last, since its free quota ends 2026-12-14.
+The ChatGPT subscription, when on, leads every chain."""
 
 from __future__ import annotations
 
@@ -92,7 +89,6 @@ def test_the_one_keyed_provider_serves_the_library(tmp_path: Path, monkeypatch, 
 
 
 def _chat_order(config: dict, capability: str, rule: str) -> list[str]:
-    """The order route_model walks for a chat turn: latency prefer, then capability, then the rule."""
     walked = (
         config["latency_preference"]["medium"]["prefer"] + CAPABILITY_ROUTES[capability] + config["routing_rules"][rule]
     )

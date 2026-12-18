@@ -2,21 +2,21 @@
 
 # SAI-UX-007: Executor Report
 
-2026-10-13 · **Review** · independent internal finish disposition **ship, 88.10/100**. Owner Product PASS / Chief Architect FINAL PASS / Done have not been declared. Sequentially completed 007's internal gate before beginning 008. This is a UI reading experience, with no new Knowledge or backend capability.
+2026-10-13 · **Review** · independent internal finish disposition **ship, 88.10/100**. Owner Product PASS / Chief Architect FINAL PASS / Done have not been declared. 007's internal gate finished before 008 began. The change is to the UI reading experience; it adds no Knowledge or backend capability.
 
 ## Baseline and authority
 
 Started from local and published `codex/sai-core-contextual-hud`, HEAD `9dd0e8ea14a981fe5299ffa3efbd3b8a2a7f39ef`. Read the complete 007/008/Epic/accepted006 Notion tickets, AGENTS, authoritative SPEC v0.3, CURRENT_STATE, DECISIONS, ROADMAP, OPEN_QUESTIONS and relevant LOG. Baseline inventory records 482 files and 360 pre-existing modified/untracked paths. Existing Owner changes to server.py, the reset test, personal-context state note, generated bundles and earlier evidence were retained. No commit/push/merge.
 
-The two reference HTML attachments were unavailable. Only the ticket's transcribed hierarchy guidance was used; no claim of having read those HTML files. Home and accepted006 Knowledge remain the visual authority. Impeccable and Notion spec-to-implementation workflows were used; fresh finish reviewer and documenter were required by Impeccable. No new PRODUCT/DESIGN world, brand palette, raster or backend contract was introduced.
+The two reference HTML attachments were unavailable. Only the ticket's transcribed hierarchy guidance was used; this report does not claim to have read those HTML files. Home and accepted006 Knowledge remain the visual authority. Impeccable and Notion spec-to-implementation workflows were used; Impeccable required a fresh finish reviewer and documenter. No new PRODUCT/DESIGN world, brand palette, raster or backend contract was introduced.
 
-Before, nine technical tabs competed equally; Handbook kept its entire chapter list visible; technical state and narrative appeared at the same weight. Screenshots are actual Edge captures in `evidence/before/`, zh-TW/en, 1440×1000 and 390×844.
+Before, nine technical tabs competed equally; Handbook kept its entire chapter list visible; technical state and narrative appeared at the same weight. The screenshots are Edge captures in `evidence/before/`, zh-TW/en, 1440×1000 and 390×844.
 
 ## Two implemented directions and choice
 
-**A (Journey), the selected default `/docs`.** One clear What-is-Sai start; Understand Sai → How it works → Current progress, plus Sources & appendix. This is four reading areas, with the technical appendix secondary. Handbook exposes the chapter index, section outline and complete Markdown independently on demand.
+**A (Journey), the selected default `/docs`.** It has one What-is-Sai start, then Understand Sai → How it works → Current progress, plus Sources & appendix. This is four reading areas, with the technical appendix secondary. Handbook exposes the chapter index, section outline and complete Markdown independently on demand.
 
-**B (Reference), `/docs?layout=reference`.** Same brand and working links, with a persistent source-reference column on desktop and stacked appendix on mobile. It helps a returning engineer but puts technical inventory ahead of a first-time reader's question. A has less cognitive load and is reversible without source migration. Both actual layouts are captured in `007-gate/*-{landing,reference}.png`.
+**B (Reference), `/docs?layout=reference`.** Same brand and working links, with a persistent source-reference column on desktop and stacked appendix on mobile. It helps a returning engineer but puts technical inventory ahead of a first-time reader's question. A has less cognitive load and is reversible without source migration. Both layouts are captured in `007-gate/*-{landing,reference}.png`.
 
 ## Delivered experience
 
@@ -24,7 +24,7 @@ Docs shares Home's rail, topbar, dark ground, type, violet focus and mobile dock
 
 Back/Forward and refresh restore session reading position. Explicit principle/decision/state-filter choices use bounded session-only UI storage; no content or settings are saved there. Native disclosures preserve their content, and deliberate navigation can focus the destination heading. A skip link reaches the reading region. Reduced motion removes transitions/animations and uses instant restoration; the development chart respects reduced motion too.
 
-All original routes remain: `/docs`, `/docs/handbook`, `/docs/architecture`, `/docs/spec`, `/docs/development`, `/docs/learning`, `/docs/decisions`, `/docs/state`, `/docs/packages`; the old full overview is available through `/docs?view=system`. Complete parsed SPEC/ADR/LOG/CURRENT_STATE views remain two actions away via Sources. Complete original Handbook Markdown is available inside each chapter. Labels distinguish narrative, authoritative specification, recorded implementation snapshot and history. CURRENT_STATE is explicitly **not live telemetry**. Original Chinese prose stays Chinese in English UI, with original-language provenance; canonical narrative was not fabricated or translated.
+All original routes remain: `/docs`, `/docs/handbook`, `/docs/architecture`, `/docs/spec`, `/docs/development`, `/docs/learning`, `/docs/decisions`, `/docs/state`, `/docs/packages`; the old full overview is available through `/docs?view=system`. Complete parsed SPEC/ADR/LOG/CURRENT_STATE views remain two actions away via Sources. Complete original Handbook Markdown is available inside each chapter. Labels distinguish narrative, authoritative specification, recorded implementation snapshot and history. CURRENT_STATE is **not live telemetry**. Original Chinese prose stays Chinese in English UI, with original-language provenance; canonical narrative was not fabricated or translated.
 
 The parsed JSON source viewer preserves values but changes YAML/JSONL formatting, comments and LOG ordering to the existing generated bundle's presentation. It does not claim byte-exact raw YAML or remote freshness. Published GitHub source is labelled separately from the newer local snapshot.
 
@@ -63,11 +63,11 @@ Failures were not counted as passes. Initial fixture capture incorrectly returne
 
 ## Evidence, recording and known limits
 
-`evidence/deliverables/` contains all four locale/device before/after pairs and four actual Home/Knowledge/Docs/Settings comparisons. Comparisons are a **single browser window containing real live iframes**, not a composited screenshot. Knowledge uses its existing explicitly MOCK visual scenario; this sprint does not change it. Initial comparisons caught loading-only frames and were rejected, then recaptured after all four real surfaces rendered.
+`evidence/deliverables/` contains all four locale/device before/after pairs and four Home/Knowledge/Docs/Settings comparisons. Comparisons are a **single browser window containing real live iframes**, not a composited screenshot. Knowledge uses its existing MOCK visual scenario; this sprint does not change it. Initial comparisons caught loading-only frames and were rejected, then recaptured after all four real surfaces rendered.
 
-Complete untrimmed operation MP4s: `007-complete-{desktop,mobile}-{zh-TW,en}.mp4`, 34.24–43.76 seconds. Raw WebM is retained; ffprobe confirms viewport and equal duration within 0.15s after H.264 transcode. They include actual navigation/loading, not fabricated state transitions. Some cold-route loading is visible. `video-index.json` identifies each recording, scope and dimensions. Actual control operations are also linked to assertion evidence. API fixtures are explicitly labelled MOCK; Docs source itself is the actual local bundle.
+Complete untrimmed operation MP4s: `007-complete-{desktop,mobile}-{zh-TW,en}.mp4`, 34.24–43.76 seconds. Raw WebM is retained; ffprobe confirms viewport and equal duration within 0.15s after H.264 transcode. They include actual navigation/loading, not fabricated state transitions. Some cold-route loading is visible. `video-index.json` identifies each recording, scope and dimensions. Control operations are also linked to assertion evidence. API fixtures are labelled MOCK; the Docs source is the local bundle.
 
-Limits: phone browser emulation, no physical handset/full screen-reader certification/new user study. Mermaid success is browser-verified; its error/source fallback was source-reviewed, not deliberately failure-injected. Technical appendices retain older dense layouts and some chart color choices; not every disclosure is persisted. These inherited limitations are documented, not silently rewritten. Remote published files may lag the local uncommitted UI; links do not imply remote/local equality after this sprint.
+Limits: phone browser emulation, no physical handset/full screen-reader certification/new user study. Mermaid success is browser-verified; its error/source fallback was source-reviewed, not deliberately failure-injected. Technical appendices retain older dense layouts and some chart color choices; not every disclosure is persisted. These inherited limits are documented here and were not rewritten. Remote published files may lag the local uncommitted UI; links do not imply remote/local equality after this sprint.
 
 ## Files and rollback
 
@@ -77,7 +77,7 @@ Rollback requires comparing the final diff against `baseline.json` and the exact
 
 ## Handoff
 
-Local UI: `http://127.0.0.1:5173/docs`. Review evidence gallery: `http://127.0.0.1:8797/`. Full report, before/after captures, four-page comparisons, test evidence and complete operation recordings are appended to the corresponding Notion ticket. Maintain **Review**. 007 internal gate permitted 008; after 008 delivery, stop for independent Chief Architect review and Owner visual/product acceptance.
+Local UI: `http://127.0.0.1:5173/docs`. Review evidence gallery: `http://127.0.0.1:8797/`. Full report, before/after captures, four-page comparisons, test evidence and complete operation recordings are appended to the corresponding Notion ticket. The ticket stays in **Review**. 007 internal gate permitted 008; after 008 delivery, stop for independent Chief Architect review and Owner visual/product acceptance.
 
 ---
 

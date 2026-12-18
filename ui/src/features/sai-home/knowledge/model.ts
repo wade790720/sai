@@ -7,7 +7,6 @@ import { isKnowledge } from '../shell/useHomeLive'
  * Highlights are projected next to concepts; they never become Knowledge (ADR-064).
  */
 
-/** What the person sees: confirmed by them, or still a candidate. Never more. */
 export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
 
 export interface KSource { id: string; label: string }
@@ -15,37 +14,29 @@ export interface KSource { id: string; label: string }
  *  `regions`: every region it shows in, from its placements, else from its sources' regions (SAI-554). */
 export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[]; regions: string[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
-/** `status` is the relation's own epistemic status (HYPOTHESIZED when growth wrote it); `notes` is its stated basis. */
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle; status: string; notes: string; sources: KSource[] }
 export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
-/** `/v1/universe` returns at most this many rows. The same number as UNIVERSE_LIMIT in growth_service.py. */
 export const UNIVERSE_LIMIT = 2000
-/** The page loads at most this many highlights in one call (HighlightStore). */
 export const HIGHLIGHT_LIMIT = 500
 
 export const TYPE_ORDER = ['concepts', 'claims', 'evidence', 'relations'] as const
 export type Counts = Record<(typeof TYPE_ORDER)[number] | 'highlights', number>
 
 export interface KnowledgeIndex {
-  /** Largest first; Unplaced last. */
   domains: KDomain[]
   domain: Map<string, KDomain>
   concept: Map<string, KConcept>
   evidence: Map<string, KEvidence>
   relations: KRelation[]
   domainOf: Map<string, string>
-  /** By target: a concept, a claim or a relation id. */
   evidenceOf: Map<string, KEvidence[]>
   relationsOf: Map<string, KRelation[]>
   highlightsOf: Map<string, Excerpt[]>
-  /** No concept, or a concept that is not on this map. */
   unfiled: Excerpt[]
   counts: (domainId: string) => Counts
-  /** Equal to the runtime lists after the Knowledge filter. */
   totals: { concepts: number; confirmed: number; claims: number; evidence: number; relations: number; domains: number; highlights: number; unfiled: number }
-  /** The runtime list stopped at its limit: the map shows the first part only. */
   capped: { knowledge: boolean; highlights: boolean }
 }
 
@@ -71,7 +62,6 @@ export interface KnowledgeInput {
   graph: (Pick<PersonalWorldGraph, 'domains' | 'placements'> & Partial<Pick<PersonalWorldGraph, 'knowledge_nodes'>>) | null
   highlights: Excerpt[]
   unplacedLabel: string
-  /** Source key → title, from the library. Without it a source shows its key. */
   sourceNames?: Map<string, string>
 }
 

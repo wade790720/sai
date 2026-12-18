@@ -12,8 +12,6 @@ function readDismissed(): string[] {
   } catch { return [] }
 }
 
-/** Stores of "your data" with rows Sai could not read, and copies kept aside from an earlier start until the Owner dismisses them.
- * Nothing renders only when the check answered, every count is 0 and no copy is left to point at. */
 export function DataSkips() {
   const { t } = useTranslation('saiSetup')
   const [{ skipped, kept }, setSkips] = useState<{ skipped: Record<string, number>; kept: Record<string, string> }>({ skipped: {}, kept: {} })

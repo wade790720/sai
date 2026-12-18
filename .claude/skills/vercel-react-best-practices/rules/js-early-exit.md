@@ -7,7 +7,7 @@ tags: javascript, functions, optimization, early-return
 
 ## Early Return from Functions
 
-Return early when result is determined to skip unnecessary processing.
+Return as soon as the result is known, so the remaining work is skipped.
 
 **Incorrect (processes all items even after finding answer):**
 

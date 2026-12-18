@@ -210,7 +210,6 @@ def test_naming_is_skipped_when_the_batches_would_not_fit_the_budget_after_it(tm
 
 
 def _stopped_after_naming(jobs, reorg, sim) -> dict[str, Any]:
-    """A run whose names are stored and whose batches have not started."""
     grant = jobs.grant(consent=_consent(reorg))
     job = jobs.create(grant["id"])
     real = sim.generate_request

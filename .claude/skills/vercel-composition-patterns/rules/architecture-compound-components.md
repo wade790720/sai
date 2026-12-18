@@ -109,4 +109,4 @@ const Composer = {
 </Composer.Provider>
 ```
 
-Consumers explicitly compose exactly what they need. No hidden conditionals. And the state, actions and meta are dependency-injected by a parent provider, allowing multiple usages of the same component structure.
+Consumers compose what they need, with no hidden conditionals. A parent provider injects the state, actions and meta, so the same component structure can be reused with different providers.

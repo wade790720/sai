@@ -6,7 +6,6 @@ import { v4DocsHref } from './devDocsPaths'
 import { editorHref } from './editor'
 import './devDocsLocales'
 
-/** A Ctrl+K row for a docs page or heading (DEV-DOCS-PORTAL-001). */
 export type DocsHit = { key: string; label: string; path: string; source: string; editor: string }
 
 const VIEW_SOURCES: [string, string][] = [
@@ -21,10 +20,6 @@ const VIEW_SOURCES: [string, string][] = [
 
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
-/**
- * Every docs view, handbook page and handbook heading. A heading's anchor is
- * the id HandbookView gives it (same slug and the same -1, -2 for repeats).
- */
 export function docsHits(bundle = docsBundle as DocsBundle): DocsHit[] {
   const t = i18n.getFixedT(null, 'docs')
   const hits: DocsHit[] = VIEW_SOURCES.map(([view, source]) => ({
@@ -57,5 +52,4 @@ export function docsHits(bundle = docsBundle as DocsBundle): DocsHit[] {
   return hits
 }
 
-/** The footer hint for Ctrl+Enter. */
 export const editorHint = () => i18n.t('devDocs:openInEditor')

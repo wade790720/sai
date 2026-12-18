@@ -119,8 +119,6 @@ def mypy_findings(*paths: str) -> list[tuple[str, str]]:
 
 
 def strict_errors(*paths: str) -> dict[str, list[str]]:
-    """mypy --strict errors of each given file, as "file:line: message  [code]". Files the given ones
-    import are checked too, and their errors are left out."""
     # Its own cache, so the strict run does not invalidate the cache of the baseline run.
     flags = ["--strict", "--cache-dir", ".mypy_cache/strict", "--output", "json"]
     r = _run("mypy", "--config-file", str(CONFIG), *flags, *paths)
@@ -159,14 +157,11 @@ def strict_base() -> str:
 
 
 def new_sai_files(base: str) -> list[str]:
-    """Tracked Python files under sai/ that `base` does not have: new, moved or split out."""
     old = set(_git("ls-tree", "-r", "--name-only", "-z", base, "--", "sai").stdout.split("\0"))
     return [rel for rel in tracked("sai") if rel not in old]
 
 
 def dropped_entries(on_main: list[str], ours: list[str]) -> list[str]:
-    """Entries main has and this branch lost while their file still exists. A file that is gone
-    (deleted, or moved and listed under its new path) takes its entry with it."""
     return [rel for rel in on_main if rel not in ours and (ROOT / rel).is_file()]
 
 
@@ -183,9 +178,6 @@ def pinned(text: str) -> set[tuple[str, str]]:
 
 
 def pins_changed() -> bool:
-    """A version in constraints.txt differs from the merge base, no tracked file but constraints.txt
-    and the baseline does, and no untracked file ruff or mypy could read exists, so every count that
-    moves comes from the new versions. A fix the new versions need lands first."""
     base = merge_base()
     if base is None:
         return False
@@ -204,7 +196,6 @@ def tool_config(text: str) -> dict:
 
 
 def stray_tool_configs() -> list[str]:
-    """Tracked config files ruff or mypy would read on their own, other than the root pyproject.toml."""
     listed = _git("ls-files", "-z", "--", *(f"*{name}" for name in OTHER_CONFIGS)).stdout.split("\0")
     stray = []
     for rel in listed:
@@ -283,7 +274,7 @@ def test_strict_list_only_grows():
     base = strict_base()
     rel = STRICT.relative_to(ROOT).as_posix()
     if not _git("ls-tree", "--name-only", base, "--", rel).stdout.strip():
-        return  # the base has no strict list yet
+        return
     dropped = dropped_entries(json.loads(_git("show", f"{base}:{rel}").stdout), strict_list())
     assert not dropped, (
         "tests/strict_modules.json lost entries that main has. Put them back and fix the file's mypy --strict "
@@ -338,8 +329,6 @@ def test_strict_checks_compare_a_push_to_main_with_the_commit_before_it(tmp_path
 
 
 def changed_python_lines() -> dict[str, list[str]] | None:
-    """Each Python file that differs from strict_base(), with the ruff format --range of each changed
-    hunk. An untracked file gets "", the whole file. None when origin/main and HEAD share no commit here."""
     if merge_base() is None:
         return None
     base = strict_base()
@@ -375,11 +364,9 @@ def test_changed_lines_are_formatted():
 
 
 def test_a_fix_pays_only_for_a_moved_file():
-    # Both files exist: fixing the only F401 in events.py may not let one into weekly.py.
     kept = {"ruff:F401 sai/runtime/events.py": 1}
     assert refused(kept, {"ruff:F401 sai/runtime/weekly.py": 1}) == ["ruff:F401 sai/runtime/weekly.py: new, 1"]
     assert refused({"ruff:F401 sai/runtime/gone.py": 1}, {"ruff:F401 sai/runtime/weekly.py": 1}) == []
-    # A split where the old file stays keeps its key, so the new file is refused.
     split = {"ruff:F401 sai/runtime/events.py": 1, "ruff:F401 sai/runtime/weekly.py": 2}
     assert refused({"ruff:F401 sai/runtime/events.py": 3}, split) == ["ruff:F401 sai/runtime/weekly.py: new, 2"]
 
@@ -402,7 +389,6 @@ def _write(repo: Path, rel: str, text: str) -> None:
 
 @pytest.fixture
 def behind_main(tmp_path, monkeypatch):
-    """A repo whose branch was cut before main edited old.py, and which changed mine.py and 表.py."""
     _git_in(tmp_path, "init", "-q")
     for rel in ("old.py", "mine.py", "表.py"):
         _write(tmp_path, rel, "x=1\ny=2\n")
@@ -528,7 +514,6 @@ def test_stray_configs_are_found(behind_main):
 
 
 def strict_add() -> int:
-    """Add each tracked sai/ file that passes mypy --strict to the list. Drops only entries whose file is gone."""
     passing = [rel for rel, found in strict_errors(*tracked("sai")).items() if not found]
     listed = [rel for rel in strict_list() if (ROOT / rel).is_file()]
     STRICT.write_text(json.dumps(sorted(set(listed) | set(passing)), indent=2) + "\n", encoding="utf-8")

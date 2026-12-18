@@ -3,11 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Citation } from '../../lib/runtimeApi'
 import { useCitationTitle } from './citationTitle'
 
-/**
- * Claim-level citation mark (RUNTIME-CHAT-001 / 001.1). It sits on the text
- * line, not as a superscript; click or Enter opens a source preview. It never
- * shows raw SOURCE | syntax.
- */
+/** RUNTIME-CHAT-001 / 001.1: on the text line, not a superscript, and never raw SOURCE | syntax. */
 export function CitationMark({
   citation,
   n,

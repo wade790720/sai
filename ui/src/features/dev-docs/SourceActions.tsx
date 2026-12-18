@@ -4,7 +4,6 @@ import type { SourceRef } from '../docs/types'
 import { absPath, editorHref } from './editor'
 import './devDocsLocales'
 
-/** "在編輯器開啟" (a cursor:// or vscode:// link to the file and line) and "複製路徑". Read-only: nothing is written. */
 export function SourceActions({ source }: { source: SourceRef }) {
   const { t } = useTranslation('devDocs')
   const [copied, setCopied] = useState(false)

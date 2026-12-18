@@ -50,7 +50,7 @@ SAI-276 把 1504 筆 mypy 錯誤記進 `tests/code_rules_baseline.json`，沒有
 
 ### 只是標註，已改成 mypy 看得懂的寫法：24 筆
 
-這些改動只換寫法，行為不變。沒有加 `# type: ignore` 或 `cast`。
+這些改動只換寫法，行為不變，沒有加 `# type: ignore` 或 `cast`。
 
 | 位置 | 為什麼不會是 None | 改法 |
 |---|---|---|

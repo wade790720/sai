@@ -1,5 +1,3 @@
-"""Codex subscription adapter. A fake `codex` script stands in for the CLI:
-no model is called, no login is read."""
 from __future__ import annotations
 
 import json
@@ -54,8 +52,6 @@ FAKE = textwrap.dedent(
 
 
 class FakeCodex(CodexCliProvider):
-    """Runs the fake script instead of codex; the login check is set by the test."""
-
     def __init__(self, tmp_path, mode, *, login=LoginState.SIGNED_IN, **kw):
         super().__init__(**kw)
         self.script = tmp_path / "fake_codex.py"

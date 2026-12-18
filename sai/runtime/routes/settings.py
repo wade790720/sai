@@ -204,7 +204,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                     h._json(409, {"ok": False, "error": f"controlled by {forced_by}"})
                     return
                 if enabled is not None and not isinstance(enabled, bool):
-                    h._json(400, {"ok": False, "error": "enabled must be a JSON boolean"})  # "false" must not enable
+                    h._json(400, {"ok": False, "error": "enabled must be a JSON boolean"})
                     return
                 try:
                     router.settings.update(

@@ -36,7 +36,7 @@ function setLocalStorage(key: string, value: string) {
 }
 ```
 
-Use a Map (not a hook) so it works everywhere: utilities, event handlers, not just React components.
+Use a Map, not a hook, so it works in utilities and event handlers as well as in React components.
 
 **Cookie caching:**
 

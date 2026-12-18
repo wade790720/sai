@@ -1,5 +1,3 @@
-"""Image routes follow the provider order Settings shows, like text chat."""
-
 from __future__ import annotations
 
 import pytest

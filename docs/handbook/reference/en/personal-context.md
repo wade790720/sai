@@ -1,16 +1,16 @@
 # Personal Context
 
-Personal Context should turn long-term interaction into a clearer, evidence-grounded and revisable understanding of a person. Beyond remembering what someone said, Sai needs to know where an understanding came from, when it applies and what remains unknown.
+Personal Context should turn long-term interaction into an understanding of a person that rests on evidence and can be revised. Remembering what someone said is not enough. Sai needs to know where an understanding came from, when it applies and what is still unknown.
 
 _The mechanics (categories, origin and confirmation, what enters the prompt, the self document, corrections) are documented on the Chinese page._
 
 ## Understanding goes beyond broad labels
 
-"Values quality" or "thinks independently" can describe many people. More useful understanding identifies the situations, considerations and choices that distinguish a person.
+"Values quality" or "thinks independently" can describe many people. Useful understanding names the situations, considerations and choices that set one person apart.
 
 For example, someone may experiment quickly with new ideas but carefully polish work that represents their professional credibility. A testable hypothesis is that quality thresholds depend on importance, risk and stage of validation, rather than a blanket perfectionist label.
 
-That hypothesis needs evidence and tests against future behaviour. A description feeling accurate does not establish understanding.
+That hypothesis needs evidence and tests against future behaviour. A description that feels accurate is not yet understanding.
 
 ## Six complementary perspectives
 
@@ -23,7 +23,7 @@ That hypothesis needs evidence and tests against future behaviour. A description
 | Personal judgment dimensions | Which distinctions shape their judgments? | Repeated comparisons and why those differences matter |
 | Evidence-based revision | Does new information change the understanding? | Support, counterexamples, alternatives and reasons for revision |
 
-These perspectives complement each other. One answer does not establish a value, and work behaviour does not represent a whole personality. Understanding develops across time and contexts.
+One answer does not establish a value, and work behaviour does not represent a whole personality. Understanding develops across time and contexts.
 
 ## Four layers of personal understanding
 
@@ -31,13 +31,13 @@ These perspectives complement each other. One answer does not establish a value,
 memory
 ```
 
-**Every personality or value inference needs its own evidence chain, not just a summary.**
+**Every personality or value inference needs its own evidence chain. A summary is not enough.**
 
-This structure describes the goal of turning long-term interaction into a testable personal model; not every layer is fully implemented.
+This structure is the goal: a testable personal model built from long-term interaction. Not every layer is fully implemented.
 
 Long-term conversation and real feedback enter the Evidence Layer with their sources and context. The Inference Layer forms hypotheses about values, mental models and contextual responses. The Prediction Layer proposes choices in new situations and their reasons. The Validation Layer tests them against explicit confirmation, actual behaviour and counterexamples, then updates the model.
 
-Validation feeds back continuously to the Evidence and Inference layers, keeping understanding traceable and responsive to new evidence. Confirmation is not permanent truth, and silence is not confirmation.
+Validation feeds back to the Evidence and Inference layers, so the understanding stays traceable and changes when new evidence arrives. Confirmation is not permanent truth, and silence is not confirmation.
 
 ## Keep statements, observations, hypotheses and confirmation distinct
 
@@ -48,7 +48,7 @@ Validation feeds back continuously to the Evidence and Inference layers, keeping
 | Personal hypothesis | Sai's provisional interpretation of observations | Include support, counterexamples, alternatives and unknowns |
 | Explicit confirmation | The person accepts a particular description | Record what was accepted, when and under which conditions; it does not confirm every inference |
 
-Repetition does not turn a hypothesis into a confirmed fact. Explaining past behaviour, predicting future choices and establishing causation are also distinct; they should not collapse into a single "understands you" score.
+Repetition does not turn a hypothesis into a confirmed fact. Explaining past behaviour, predicting future choices and establishing causation are also distinct. They should not collapse into a single "understands you" score.
 
 ## Every personal hypothesis needs an evidence chain
 
@@ -67,10 +67,10 @@ This is an example, not a default profile. The purpose is to make an interpretat
 
 When choices appear contradictory, look for missing contextual variables before declaring inconsistency. Ask a question when it can distinguish hypotheses and improve a current recommendation, rather than turning daily interaction into continuous personality testing.
 
-When a prediction fails, consider changed circumstances, changed priorities or an incorrect original interpretation. Counterexamples should change the model rather than prompt excuses for preserving it.
+When a prediction fails, consider changed circumstances, changed priorities or an incorrect original interpretation. A counterexample should change the model, not prompt an excuse to keep it.
 
 Progress means better prediction in new situations, individual specificity, traceable evidence, contextual explanation and the ability to acknowledge mistakes and revise.
 
 ## Existing foundations and the complete goal
 
-Existing foundations include distinctions between personal statements and inferences, experience records, candidate patterns, human confirmation and correction. Complete hypothesis evidence chains, cross-context prediction tests and longitudinal calibration still need development and verification. The flow describes the overall goal, not a claim that every stage is fully automated. The next step is one hypothesis contract: personal inferences, experience patterns and domain candidates share claim, scope, support, counter, version and lifecycle and one review surface (ROADMAP `hypothesis-contract`, ADR-084).
+Existing foundations include distinctions between personal statements and inferences, experience records, candidate patterns, human confirmation and correction. Complete hypothesis evidence chains, cross-context prediction tests and longitudinal calibration are not yet built or verified. The flow describes the overall goal, not a claim that every stage is fully automated. The next step is one hypothesis contract: personal inferences, experience patterns and domain candidates share claim, scope, support, counter, version and lifecycle and one review surface (ROADMAP `hypothesis-contract`, ADR-084).

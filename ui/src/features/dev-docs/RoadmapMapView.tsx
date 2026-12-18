@@ -57,11 +57,10 @@ export function RoadmapMapView() {
   const roadmap = isRoadmapV2(bundle.roadmap) ? bundle.roadmap : null
   if (!roadmap) return <div className="docs-view"><h1 tabIndex={-1} data-reading-heading>{t('mapTitle')}</h1><p className="docs-empty">{t('mapMissing')}</p></div>
   let focusId: string | undefined
-  try { if (location.hash.startsWith('#capability-')) focusId = decodeURIComponent(location.hash.slice(12)) } catch { /* malformed external anchor */ }
+  try { if (location.hash.startsWith('#capability-')) focusId = decodeURIComponent(location.hash.slice(12)) } catch { }
   return <RoadmapMap key={focusId ?? 'overview'} roadmap={roadmap} lines={bundle.sources?.[ROADMAP]?.headings ?? []} focusId={focusId} />
 }
 
-/** size fixes the canvas (server render in tests); the page leaves it to the window. */
 export function RoadmapMap({ roadmap, lines, size, focusId }: { roadmap: RoadmapV2; lines: { title: string; line: number }[]; size?: { width: number; height: number }; focusId?: string }) {
   const { t } = useTranslation('devDocs')
   const [filter, setFilter] = useState<RoadmapFilter>('all')

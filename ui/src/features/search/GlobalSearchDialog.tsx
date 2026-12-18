@@ -15,8 +15,6 @@ import './global-search.css'
 type Kind = 'page' | 'region' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
 type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
 
-// DEV-DOCS-PORTAL-001: docs pages and headings join the Page group in a dev build only (a static condition).
-// UIUX-FIX-COPY-001: page hits use the dock's names (one name per page).
 const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null
 
 function openLink(href: string) {
@@ -52,12 +50,12 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     let mounted = true
     void runtimeUniverse().then((view) => {
       if (mounted) setCandidates(view.candidates.filter((candidate) => candidate.governable !== false && candidate.status !== 'REJECTED'))
-    }).catch(() => { /* Offline search still has pages. */ })
-    void runtimeLibrary().then((tree) => { if (mounted) setRegions(tree.regions.map((g) => g.region)) }).catch(() => { /* same */ })
-    void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
+    }).catch(() => {})
+    void runtimeLibrary().then((tree) => { if (mounted) setRegions(tree.regions.map((g) => g.region)) }).catch(() => {})
+    void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => {})
     // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
-    void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => { /* same */ })
-    if (loadDocsIndex) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => { /* Offline search still has pages. */ })
+    void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => {})
+    if (loadDocsIndex) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => {})
     return () => {
       mounted = false
       previous?.focus()

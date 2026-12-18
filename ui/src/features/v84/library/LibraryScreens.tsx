@@ -14,14 +14,11 @@ type Ask = (source: { id: string; title: string; summary: string }) => void
 
 export interface LibraryContext {
   lib: LibraryStore
-  /** Region ids drawn on the star map, so a region page can open the same region there. */
   atlas: ReadonlySet<string>
   onAsk: Ask
-  /** Opens the thread and brings this answer into view. */
   onOpenAnswer: (threadId: string, messageId: string) => void
 }
 
-/** The library screen for one route, drawn into the element the engine gave. */
 export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; route: LibraryRoute; ctx: LibraryContext; onDrawn: () => void }) {
   useEffect(() => {
     let frame = requestAnimationFrame(onDrawn)

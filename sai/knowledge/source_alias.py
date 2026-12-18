@@ -45,7 +45,7 @@ MAX_ID_CHARS = 200
 
 
 class SourceAliasError(ValueError):
-    """Rejected alias operation (bad input or non-human supplier)."""
+    pass
 
 
 def _utcnow() -> str:
@@ -142,8 +142,6 @@ def _live_key(alias: SourceAlias) -> tuple[str, str]:
 
 
 class SourceAliasStore:
-    """Append-only, workspace-scoped Source alias store."""
-
     def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist

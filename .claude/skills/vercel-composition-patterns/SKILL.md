@@ -14,10 +14,8 @@ metadata:
 
 # React Composition Patterns
 
-Composition patterns for building flexible, maintainable React components. Avoid
-boolean prop proliferation by using compound components, lifting state, and
-composing internals. These patterns make codebases easier for both humans and AI
-agents to work with as they scale.
+Composition patterns for React components. Avoid boolean prop proliferation by
+using compound components, lifting state, and composing internals.
 
 ## When to Apply
 
@@ -64,7 +62,7 @@ Reference these guidelines when:
 
 ### 4. React 19 APIs (MEDIUM)
 
-> **⚠️ React 19+ only.** Skip this section if using React 18 or earlier.
+> **React 19+ only.** Skip this section on React 18 or earlier.
 
 - `react19-no-forwardref` - Don't use `forwardRef`; use `use()` instead of `useContext()`
 

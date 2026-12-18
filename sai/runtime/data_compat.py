@@ -24,7 +24,7 @@ def _loaded(store: Any) -> int:
     return int(store._load_stats["skipped_lines"])
 
 
-#: key -> (fixture name -> live file, skipped rows). The key is also the Settings label key.
+#: The key is also the Settings label key.
 STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]] = {
     "conversations": (
         lambda c: {"conversations-threads.jsonl": c.conversations._threads_file(),
@@ -74,7 +74,7 @@ def skipped(core: Any) -> dict[str, int]:
     return {key: n for key, n in counts.items() if n}
 
 
-#: key -> (the copy this start made, the live file). Only whole-file stores keep a copy aside.
+#: Only whole-file stores keep a copy aside.
 _KEPT: dict[str, Callable[[Any], tuple[Optional[Path], Optional[Path]]]] = {
     "provider_settings": lambda c: (c.router.settings.kept_aside, c.router.settings.path),
     "extension_pairing": lambda c: (c.capture.kept_aside, c.capture._dir / "pairing.json"),
@@ -82,9 +82,7 @@ _KEPT: dict[str, Callable[[Any], tuple[Optional[Path], Optional[Path]]]] = {
 
 
 def kept(core: Any) -> dict[str, str]:
-    """Where a whole-file store that did not load keeps a copy of its original bytes, by store key.
-
-    A copy from an earlier start counts too: after a save and a restart the file loads again,
+    """A copy from an earlier start counts too: after a save and a restart the file loads again,
     and Settings must still point at the old bytes until the Owner dismisses the line.
     """
     found: dict[str, str] = {}

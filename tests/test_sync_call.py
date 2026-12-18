@@ -31,7 +31,6 @@ class StuckRouter:
 
 @contextmanager
 def stuck_model(monkeypatch):
-    """A stuck router and a 0.2 s deadline; the router is let go when the block ends."""
     monkeypatch.setattr(sync_call, "SYNC_DEADLINE_S", 0.2)
     router = StuckRouter()
     try:
@@ -41,7 +40,6 @@ def stuck_model(monkeypatch):
 
 
 def returns_in_time(fn):
-    """Run fn on a thread; fail if it is still waiting after HANG_S."""
     out: list = []
     worker = threading.Thread(target=lambda: out.append(fn()), daemon=True)
     worker.start()

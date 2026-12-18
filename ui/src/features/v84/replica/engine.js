@@ -2,7 +2,6 @@ import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent
 import { weekPlace, weekRange } from '../weekLabel.ts'
 import { weekChangeRows } from '../weekActions.ts'
 
-/* Character diff of a and b as escaped HTML with <del>/<ins>. */
 export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
  const raw=[];let i=0,j=0;const push=(t,c)=>{const l=raw[raw.length-1];if(l&&l.t===t)l.s+=c;else raw.push({t,s:c})};
@@ -37,7 +36,7 @@ function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
- /* Search, the timeline and old links open the plain rc_<id> key, so it goes to a drawn copy first: the home one, else the first. */for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts.filter(c=>c.kind!=='refined'),r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id;
+ for(const pick of [r=>r.concepts.filter(c=>c.home),r=>r.concepts.filter(c=>c.kind!=='refined'),r=>(r.more||[]).filter(c=>c.home),r=>r.more||[]])for(const r of rows)for(const c of pick(r))__OWN[c.id]??=r.id;
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id)),more=(r.more||[]).map(c=>__topicTuple(c,r.id));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics,more}))})}
@@ -58,7 +57,6 @@ const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 
 const PAGEICON={'doc:letter':'today','doc:chats':'chats','doc:lib':'lib','doc:review':'review','doc:self':'self','doc:settings':'settings',city:'city'};
 const iconOf=r=>ICON[PAGEICON[r]||r.split(':')[0]]||ICON.doc;
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
-// After destroy() a pending sleep or tween never settles, so no awaited step (renderTopic, ADAPT callbacks) runs on an unmounted page.
 const sleep=ms=>new Promise(r=>setTimeout(()=>{if(!__dead)r()},ms));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rng(s){s=s%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
@@ -88,7 +86,7 @@ const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.coun
   concepts0:l.concepts[0]?l.concepts[0].label:'',l:''})).map(b=>{b.l=bridgeLabel(b);return b});
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
-/* A concept past the drawn ones has no node: its page zooms to the region's centre. */const TOP={};for(const d of ALL){for(const t of d.topics.concat(d.more||[]))TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||'',lx:0,ly:0}}
+const TOP={};for(const d of ALL){for(const t of d.topics.concat(d.more||[]))TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||'',lx:0,ly:0}}
 function topicSat(t){return [t[1],t[3]?T('map.refinedNode'):t[2],t[5]].filter(x=>x!=='').join(' · ')}
 function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.rf)return libOpen('refined',top.rf);return enter?enter():go('topic')}
 const LINK_CAP=150,NODE={};for(const d of DIST)for(const t of d.topics)if(t[4]){NODE[d.rid+'|'+t[4]]=t[0];if(!NODE['*|'+t[4]])NODE['*|'+t[4]]=t[0]}
@@ -108,7 +106,6 @@ let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
 const wkStore={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const WKFORCE=ADAPT.dev?new URLSearchParams(location.search).get('weekly'):null;
-/* undefined until the weekly read answers; null when no week has ended. */
 let LEW;
 const wkLastMonday=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7-7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const wkEnded=()=>WKFORCE==='new'?LEW||wkLastMonday():LEW;
@@ -505,7 +502,7 @@ function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.tr
 function originOf(e,v){if(!e)return '50% 40%';const r=e.getBoundingClientRect(),q=v.getBoundingClientRect();return `${r.left+r.width/2-q.left}px ${r.top+Math.min(r.height,40)/2-q.top}px`}
 async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#mapView'),T=fast?.6:1;
  if(a==='doc'&&b==='topic'){FD=TOP[FT].d;const s=$('#doc .s.focus')||$(`#doc [data-topic="${FT}"]`),o=originOf(s,dv);leave(dv,'scale(.9)',o);renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin=o;enter(tv,'scale(1.06)');LV='topic';updateUI();await sleep(650*T)}
- else if(a==='topic'&&b==='district'){/* No FT: setFD already chose another region. */const t=TOP[FT];if(t)FD=t.d;leave(tv,'scale(.5)',originOf($('#mini'),tv));Object.assign(cam,t?camTopic(t):camDist(D(FD)));LV='district';updateUI();applyCam();enter(mv,'none');await tween(camDist(D(FD)),1150*T)}
+ else if(a==='topic'&&b==='district'){const t=TOP[FT];if(t)FD=t.d;leave(tv,'scale(.5)',originOf($('#mini'),tv));Object.assign(cam,t?camTopic(t):camDist(D(FD)));LV='district';updateUI();applyCam();enter(mv,'none');await tween(camDist(D(FD)),1150*T)}
  else if(a==='district'&&b==='city'){LV='city';updateUI();await tween(camCity(),950*T)}
  else if(a==='city'&&b==='district'){LV='district';updateUI();await tween(camDist(D(FD)),950*T)}
  else if(a==='district'&&b==='topic'){const p=tween(camTopic(TOP[FT]),800*T);await sleep(430*T);leave(mv,'none');renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin='50% 45%';enter(tv,'scale(.86)');LV='topic';updateUI();await p}
@@ -972,7 +969,6 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
  if(!v84Match(s,V84.items[V84.index].s))v84Push(s);
  v84RenderNav();
 }
-/* `at` is the entry's place in the browser history. A dropped page leaves a gap there, so ← and → jump by the difference. */
 const v84State=()=>({saiV84:true,eng:V84ENG,at:V84.items[V84.index].at});
 function v84Push(s){const old=V84.items[V84.index];
  V84.items=[...V84.items.slice(0,V84.index+1),{s,at:old.at+1}];V84.index++;
@@ -980,17 +976,14 @@ function v84Push(s){const old=V84.items[V84.index];
  try{history.pushState(v84State(),'',v84Url(s));V84.nativeHistory=true}catch{V84.nativeHistory=false}
 }
 const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84Match(y,x))===i);
-/* A region's `r_<n>` id is its row on this map, so the trail carries the Workspace's own region id. */
 function v84Trail(){const out=s=>({...s,d:v84Sid(s.d),selected:v84Sid(s.selected)});
  return{eng:V84ENG,index:V84.index,nativeHistory:V84.nativeHistory,items:V84.items.map(x=>({...x,s:out(x.s)})),recent:V84.recent.map(out)}}
-/* The page as this map knows it, or null when it is gone. */
 function v84Known(s){
  if(s.kind==='city')return{...s,d:FD,selected:RID[s.selected]||null};
  if(s.kind==='district')return RID[s.d]?{...s,d:RID[s.d]}:null;
  if(s.kind==='topic'){const t=[s.t,String(s.t).split('~')[0]].find(k=>TOP[k]);return t?{...s,t}:null}
  return LIBDOCS.has(s.doc)&&ADAPT.library.gone?.({view:s.doc,shelf:s.lt,source:s.ls,domain:null,refined:s.lr})?null:s;
 }
-/* Puts a page, by default the one showing, in the current place, and joins neighbours that became the same page. */
 function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
  const items=[];for(const x of V84.items){const y={s:x===cur?s:as(x.s),at:x.at},last=items.at(-1);if(!last||!v84Match(last.s,y.s))items.push(y);else if(x===cur)items[items.length-1]=y}
  V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
@@ -998,7 +991,6 @@ function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(
  v84RenderNav()}
 async function v84WaitIdle(){let x=0;while(busy&&!__dead&&x++<70)await new Promise(r=>setTimeout(r,30))}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
- /* ← and → already stand on the map page they opened; anything else adds an entry for it. */
  const path=x=>v84Url(x).split('?')[0];if(!V84.restoring||path(V84.items[V84.index].s)!==path(s))v84Push(s);
  ADAPT.restart();return true}
 async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);closePal();
@@ -1053,7 +1045,6 @@ function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snap
  if(!first||v84Url(first)===v84Url(initial))v84Settle();
  else{try{history.replaceState(v84State(),'',v84Url(initial))}catch{}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
-/* No week has ended, so 今天 takes the place of 週回顧. */
 function v84NoReview(){const is=s=>s.doc==='review',to=s=>is(s)?{...s,doc:'letter'}:s,listed=V84.items.some(x=>is(x.s))||V84.recent.some(is);
  V84.items=V84.items.map(x=>({...x,s:to(x.s)}));V84.recent=v84Uniq(V84.recent.map(to));
  if(LV==='doc'&&DOC==='review'){DOC='letter';renderDoc();updateUI()}
@@ -1070,7 +1061,6 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
 __on(window,'popstate',e=>{const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
- /* The browser's own back button can reach a dropped page: what its URL opens now takes that place. */
  if(at!==null&&i<0)V84.items=[...V84.items,{s:s.kind==='doc'?{kind:s.kind,doc:s.doc,lt:s.lt||null,ls:s.ls||null,lr:s.lr||null}:s,at}].sort((a,b)=>a.at-b.at);
  V84.index=Math.max(0,V84.items.findIndex(x=>at===null?v84Match(x.s,s):x.at===at));v84Restore(s)});
 

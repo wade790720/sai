@@ -54,7 +54,6 @@ export type Chip = {
   receipt?: AttachmentReceipt
 }
 
-/** A person's file name, never a path; control characters dropped. */
 export function displayName(raw: string): string {
   const last = (raw || '').replace(/\\/g, '/').split('/').pop() || ''
   const clean = [...last].filter((c) => c > '\u001f' && c !== '\u007f').join('').trim().replace(/^\.+|\.+$/g, '')
@@ -75,8 +74,6 @@ export function familyOf(name: string, mime: string): Family | null {
 let counter = 0
 export const newKey = () => `chip-${Date.now().toString(36)}-${(counter += 1)}`
 
-/** Which of `files` may start uploading next to `existing`, in order, so the
- *  fifth file (or the one that tips the total over 40 MB) is the one refused. */
 export function admit(existing: Chip[], files: { name: string; size: number; type: string }[]): Chip[] {
   const live = existing.filter((c) => c.status !== 'rejected')
   let count = live.length
@@ -126,7 +123,6 @@ export function reduce(chips: Chip[], a: Action): Chip[] {
   }
 }
 
-/** What a send would carry, and whether it must wait. */
 export function sendState(chips: Chip[]): { ids: string[]; busy: boolean } {
   return {
     ids: chips.filter((c) => c.status === 'uploaded' && c.receipt).map((c) => c.receipt!.attachment_id),
@@ -149,8 +145,6 @@ export function routeChanged(routes: EgressRoute[], keys: Set<string>): boolean 
   return routes.some((r) => !keys.has(routeKey(r)) && stale.some((k) => k.startsWith(`${r.provider}|`)))
 }
 
-/** Every route an uploaded image in the composer could be sent to (first route
- *  and any declared fallback), de-duplicated, in order. */
 export function imageRoutes(chips: Chip[]): EgressRoute[] {
   const seen = new Map<string, EgressRoute>()
   for (const c of chips) {
@@ -162,7 +156,6 @@ export function imageRoutes(chips: Chip[]): EgressRoute[] {
   return [...seen.values()]
 }
 
-/** True when an uploaded image has no vision route at all (it will stay unread). */
 export function imagesWithoutRoute(chips: Chip[]): number {
   return chips.filter((c) => c.status === 'uploaded' && c.family === 'image' && c.receipt && !c.receipt.vision_egress).length
 }
@@ -175,7 +168,6 @@ export function classifySendFailure(err: unknown): 'definite' | 'ambiguous' {
   return typeof status === 'number' && status >= 400 && status < 500 ? 'definite' : 'ambiguous'
 }
 
-/** Upload failures worth retrying: no answer, busy (429) or a server error. */
 export function uploadRetryable(err: unknown): boolean {
   const status = (err as { status?: number } | null)?.status
   return typeof status !== 'number' || status === 429 || status >= 500

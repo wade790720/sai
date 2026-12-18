@@ -73,8 +73,6 @@ def split_spec() -> None:
 
 
 def carry_comment_headers(files: list[Path]) -> None:
-    """A comment block right before a key introduces that key: move it into that key's file.
-    Concatenation is unchanged."""
     for a, b in zip(files, files[1:]):
         lines = a.read_text(encoding="utf-8").splitlines(keepends=True)
         last = max(i for i, line in enumerate(lines) if line.strip() and not line.startswith("#"))

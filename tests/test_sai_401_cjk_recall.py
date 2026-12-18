@@ -1,25 +1,9 @@
-"""SAI-401: candidate recall precision guards for Chinese questions, and the known gap.
-
-Candidate recall keeps main's lexical rule: a candidate needs two shared terms
+"""Candidate recall keeps main's lexical rule: a candidate needs two shared terms
 (MIN_SCORE 2). A Chinese question often names its topic with one word (棄兵,
 心態), one bigram, so it scores 1 and recalls nothing. Two rules that let one
 shared word through were tried and failed review (PR #196): the same word means
 different things (壓力 for a tyre, 帳戶 at a bank), and no lexical filter can tell
 those apart. Short Chinese questions are left to semantic recall, a later ticket.
-
-1. Precision guards: unrelated question/concept pairs from both reviews recall
-   nothing, and a long everyday question admits only main's 8. They pass on
-   main and must keep passing when semantic recall lands.
-2. Known gap: related pairs that are not recalled today. Strict xfail, so the
-   change that fixes one must update it.
-3. One word is one term: the overlapping bigrams of a three- or
-   four-character word or idiom no longer pass MIN_SCORE alone, in any
-   alignment. A question that holds a concept's whole four-character name
-   keeps two terms; two independent shared words still recall.
-4. Never above main: the new count is never higher than main's chain count,
-   also for names that repeat a bigram (哈哈哈哈).
-
-Synthetic isolated stores only. No model calls.
 """
 
 from __future__ import annotations

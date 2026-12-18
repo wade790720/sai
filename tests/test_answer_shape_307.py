@@ -1,7 +1,4 @@
-"""SAI-307: the source mix and the follow-ups of one answer come from the turn itself.
-
-The model is the mock with its text scripted per turn; nothing calls a provider.
-"""
+"""SAI-307: the source mix and the follow-ups of one answer come from the turn itself."""
 
 from __future__ import annotations
 

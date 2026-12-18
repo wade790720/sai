@@ -36,10 +36,7 @@ def _row_to_event(row: dict[str, Any]) -> RuntimeEvent | None:
 
 
 def load_runtime_history(persist_dir: Path) -> tuple[list[RuntimeEvent], dict[str, int]]:
-    """Load persisted RuntimeEvents from the dated JSONL files in `persist_dir`.
-
-    Returns (events in append order, stats).
-    """
+    """Returns (events in append order, stats)."""
     rows, dir_stats = read_jsonl_dir_safe(persist_dir)
     events: list[RuntimeEvent] = []
     parse_skipped = 0

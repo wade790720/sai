@@ -10,7 +10,7 @@ For numeric columns, use `tabular-nums` on the interface face before reaching fo
 
 ## Fallback stacks for a type change
 
-When a type change is asked for, two routes. `system-ui` gives each operating system's own interface face. A commercial face such as Helvetica Now is a brand decision and still needs a fallback stack.
+A requested type change has two routes. `system-ui` gives each operating system's own interface face. A commercial face such as Helvetica Now is a brand decision and still needs a fallback stack.
 
 ```css
 /* The platform's native interface face */

@@ -2,7 +2,6 @@ import type { SelfDocItem } from '../../../lib/runtimeApi'
 
 export type ReviewKey = 'up' | 'down' | 'confirm' | 'reject' | 'rewrite'
 
-/** The shortcut a key press means. Typing in a field, or a key with Ctrl / Alt / Meta, is never a shortcut. */
 export function reviewKey(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean; target?: EventTarget | null }): ReviewKey | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null
   const el = e.target as HTMLElement | null
@@ -18,7 +17,6 @@ export function reviewKey(e: { key: string; ctrlKey?: boolean; altKey?: boolean;
   }
 }
 
-/** The focused id after a move, kept inside the list. */
 export function moveFocus(ids: string[], current: string | null, delta: number): string | null {
   if (ids.length === 0) return null
   const at = current ? ids.indexOf(current) : -1
@@ -26,14 +24,12 @@ export function moveFocus(ids: string[], current: string | null, delta: number):
   return ids[Math.min(ids.length - 1, Math.max(0, at + delta))]
 }
 
-/** After `done` leaves the list: focus the item that took its place, or the new last one. */
 export function focusAfter(before: string[], after: string[], done: string): string | null {
   if (after.length === 0) return null
   const at = before.indexOf(done)
   return after[Math.min(Math.max(at, 0), after.length - 1)]
 }
 
-/** An import's own words for where the item came from, or null: the item is not from an import. */
 export function importOrigin(item: SelfDocItem): { month: string | null } | null {
   const path = item.metadata?.collection_path
   const signals = item.metadata?.signals

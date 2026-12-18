@@ -97,7 +97,7 @@ def damaged(name: str) -> bool:
         try:
             if _sha256(file) != expected:
                 return True
-        except OSError:  # a file the model may not use; if it does, the load fails
+        except OSError:
             continue
     return False
 

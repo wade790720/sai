@@ -36,8 +36,6 @@ class IngestionRunStatus(str, Enum):
 
 
 class IngestionRequest(BaseModel):
-    """Request to stage a local text/markdown/HTML/PDF source."""
-
     model_config = ConfigDict(extra="forbid")
 
     source_path: str
@@ -66,8 +64,6 @@ class IngestionRequest(BaseModel):
 
 
 class SourceSegment(BaseModel):
-    """Deterministic source segment for future extraction provenance."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -115,8 +111,6 @@ class IngestionSourceRecord(BaseModel):
 
 
 class IngestionRun(BaseModel):
-    """Machine-readable record of one staging ingestion run."""
-
     model_config = ConfigDict(extra="forbid")
 
     run_id: str

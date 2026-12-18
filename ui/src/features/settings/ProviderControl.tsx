@@ -47,11 +47,6 @@ type DrawerMode =
   | { kind: 'add' }
   | null
 
-/**
- * The model chain and nothing else: one row per provider, top to bottom in the
- * order Sai tries them. Everything about one provider sits behind its 編輯.
- * `renderKey` draws the API key form inside the editor.
- */
 export function ProviderControl({
   refreshToken = 0,
   lead,
@@ -186,8 +181,6 @@ function EngineDrawer({
   const [err, setErr] = useState<string | null>(null)
   const [check, setCheck] = useState<RouteCheck | null>(null)
   const [advanced, setAdvanced] = useState(false)
-  // The runtime can change this card's model while the drawer is open (a key saved, a default filled in);
-  // follow it so Save never writes the stale one back. The saved message stays.
   const [seenModel, setSeenModel] = useState(card.model)
   if (seenModel !== card.model) {
     setSeenModel(card.model)

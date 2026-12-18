@@ -86,8 +86,6 @@ def _about_you(core) -> None:
     core.about_you.save(ws, "# 工作\n\n每週日晚上做每週回顧。", None)
 
     class Scripted(MockProvider):
-        """MOCK: cites the first two inputs the prompt shows."""
-
         def generate(self, prompt: str, **kwargs) -> ModelResponse:
             codes = re.findall(r"^\s*\[([cgmps]\d+)\] ", prompt, re.M)[:2]
             text = json.dumps({"title": "Sai 認識的你", "sections": [

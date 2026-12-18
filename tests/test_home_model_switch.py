@@ -1,9 +1,4 @@
-"""HOME-FEEDBACK-FIXES: Home's model switch saves without a test request.
-
-`POST /v1/providers/{id}/settings` with `check: false` saves the model only:
-no provider call, the route shows UNVERIFIED until a real turn answers on it.
-Without `check` (the Settings page) the switch is still tested at once.
-"""
+"""HOME-FEEDBACK-FIXES: Home's model switch saves without a test request."""
 
 from __future__ import annotations
 

@@ -49,7 +49,6 @@ class ModelSweep:
         s = self.router.health.get(name, model)
         if s is not None and s.unverified_since is not None:
             return True
-        # A refused key or a lasting refusal waits for a new key or the person's own 測試連線.
         if self.router.route_refusal(name, model) is not None:
             return False
         if s is None:

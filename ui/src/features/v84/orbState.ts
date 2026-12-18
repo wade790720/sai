@@ -48,7 +48,7 @@ export function readSeen(): Seen {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Seen> | null
     const list = (value: unknown) => Array.isArray(value) ? value.map(String) : []
     if (raw?.v === 1) return { v: 1, letter: String(raw.letter ?? ''), pending: list(raw.pending), jobs: list(raw.jobs) }
-  } catch { /* unreadable */ }
+  } catch {}
   return { v: 1, letter: '', pending: [], jobs: [] }
 }
 
@@ -56,7 +56,7 @@ export function readSeen(): Seen {
  * another tab saw (R2-B1). Returns what it stored. */
 export function writeSeen(what: Parameters<typeof markSeen>[1]): Seen {
   const next = markSeen(readSeen(), what)
-  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private mode */ }
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {}
   return next
 }
 

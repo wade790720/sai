@@ -1,8 +1,3 @@
-"""LIB-REORG-NOTJSON-RETRY-001: not_json retries once, then walks the chain.
-
-Mock providers only. No network, no keys, no :8787, no real data/.
-"""
-
 from __future__ import annotations
 
 import json
@@ -21,7 +16,6 @@ CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
 
 
 class Fake:
-    """Scripted provider: `replies` is a queue of texts; `script` maps model -> error_code."""
 
     def __init__(self, name: str, model: str, *, replies: Optional[list[str]] = None,
                  script: Optional[dict[str, str]] = None) -> None:
@@ -135,7 +129,6 @@ def test_whole_chain_not_json_fails_and_charges(tmp_path):
 
 
 def test_timeout_still_does_not_switch_model(tmp_path):
-    """Existing ADR-087 contract: TIMEOUT ends the walk; no next model."""
     r = _router(script={"qwen-a": "TIMEOUT"})
     jobs, reorg, _ids, _good = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)

@@ -64,7 +64,7 @@ The LLM's self-reported confidence is over-confident: at ≥ 0.90 it covers 95�
 5. LLM (Groq gpt-oss-120b): close to Jev on accuracy, and better on the Tool Router, but 10× slower and badly calibrated. It is a System-2 fallback, not a per-turn Reflex.
 6. Local Reflex (Laya) cannot handle any of the four workloads directly.
 7. Managed Reflex (Jev) could handle model routing and evidence judging, with escalation below a confidence threshold.
-8. Jev's confidence is useful (≥ 0.9 ⇒ ≥ 98% accurate). Laya's is not calibrated for these tasks. Thresholds must be set per provider.
+8. Jev's confidence is useful (at ≥ 0.9 it is ≥ 98% accurate). Laya's is not calibrated for these tasks. Thresholds must be set per provider.
 9. Laya's latency and privacy advantage does not make up for its accuracy gap.
 10. Jev's quality is worth its cost (≈ US$0.00004 per decision). The data boundary is the real cost: personal text goes to an external service.
 11. High-cardinality routing: **not tested** (5 labels at most).

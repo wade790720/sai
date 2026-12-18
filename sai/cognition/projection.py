@@ -243,7 +243,6 @@ def growth_history_for(
 
 
 def recent_changes_summary(history: list[dict[str, Any]]) -> Optional[str]:
-    """One-line inspector headline for growth history."""
     if not history:
         return None
     n_up = sum(1 for h in history if h.get("kind") == "strengthened")

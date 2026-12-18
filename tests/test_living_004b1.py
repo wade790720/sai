@@ -423,8 +423,6 @@ def test_detail_endpoint_redacts_and_checks_workspace(tmp_path: Path, monkeypatc
 
 
 def test_research_respects_the_link_reading_switch(tmp_path: Path) -> None:
-    """Research reads links only when read_now.enabled is on, the same switch as
-    Read-Now. The switch is also off under the prefer_mock default."""
     fetcher = FakeFetcher(TEXTS)
     core = SaiCore(router=Scripted(), prefer_mock=False, development_mode=False, growth_enabled=False,
                    research_store=ResearchStore(persist=False),
@@ -436,7 +434,6 @@ def test_research_respects_the_link_reading_switch(tmp_path: Path) -> None:
 
 
 def test_ui_consumes_the_switch_at_send_and_places_the_banner_above_the_input() -> None:
-    # V4-M1: SaiHome's conversation logic lives in useConversation.ts.
     home = (UI / "features" / "home" / "useConversation.ts").read_text("utf-8")
     submit = home[home.index("const submit = useCallback"):]
     send_at = submit.index("lastSend.current = sent")

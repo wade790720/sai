@@ -33,7 +33,7 @@ Before a variant enters the picker it clears `better-interface`'s escalation tri
 - Motion and auto-playing content respect `prefers-reduced-motion`.
 - Nothing clips, overlaps or becomes unreachable at 320px width or 200% zoom.
 - Body and control text pass their required contrast ratio.
-- No state or meaning rides on color alone, and no state change on motion alone.
+- No state or meaning depends on color alone, and no state change on motion alone.
 - A destructive action has a confirmation, an undo or a distinct treatment.
 - Truncated content has a way to reach the full value.
 - Nothing hides past a scroll edge or behind a disclosure with no visible cue.
@@ -69,7 +69,7 @@ This step is done when no two variants share a position and you can state each o
 
 ## 4. Build it into the real page
 
-Host the variants on the page that will actually contain the piece, with the real chrome, the real neighbours and realistic data.
+Host the variants on the page that will contain the piece, with the real chrome, the real neighbours and realistic data.
 
 Select with a URL search param such as `?__variant=quiet`, so every variant is a link you can send someone. A grouped list beside the piece sets it. Where there is no room beside the piece, it moves above it as a select with the same groups. [picker.md](picker.md) holds the spec.
 
@@ -79,7 +79,7 @@ Variant files may import production components. Only the hosting page imports a 
 
 Where no page can host it, build one self-contained HTML file and keep the same picker.
 
-Give every variant real content: product-shaped copy, plausible names and the number of items the page will really carry. Lorem ipsum and three rows make every structure look good.
+Give every variant real content: product-shaped copy, plausible names and the number of items the page will carry. Lorem ipsum and three rows make every structure look good.
 
 ## 5. Present the tradeoffs and stop
 
@@ -107,6 +107,6 @@ Asked for another round instead, keep the harness and run **Name the axis before
 | Mistake | Fix |
 | --- | --- |
 | Variants differ only in accent color or a few words | Move one to a different position on the primary axis, or cut it |
-| Lorem ipsum, three rows, "Jane Doe" | Real copy and the item count the page will really carry |
+| Lorem ipsum, three rows, "Jane Doe" | Real copy and the item count the page will carry |
 | Picker restyled with the project's tokens | Keep it visibly outside the design system |
 | One long row of tabs, one per variant | A grouped list beside the piece that scrolls on its own; a select above it where the list does not fit |

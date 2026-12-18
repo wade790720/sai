@@ -90,7 +90,6 @@ class KeyResolver:
         return self.source_key(source_id) or self._folder.get(key) or key
 
     def keys(self, keys: Iterable[Any], *, source_id: Optional[str] = None) -> list[str]:
-        """Distinct resolved keys, in first-seen order."""
         return [k for k in dict.fromkeys(self.key(k, source_id=source_id) for k in keys or []) if k]
 
     def candidate_refs(self, candidate: Any) -> list[str]:

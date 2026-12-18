@@ -37,12 +37,12 @@ function UserList({ users }: { users: User[] }) {
 
 **Why this matters in React:**
 
-1. Props/state mutations break React's immutability model - React expects props and state to be treated as read-only
-2. Causes stale closure bugs - Mutating arrays inside closures (callbacks, effects) can lead to unexpected behavior
+1. Mutating props or state breaks React's immutability model. React expects props and state to be read-only.
+2. Mutating arrays inside closures (callbacks, effects) causes stale closure bugs.
 
 **Browser support (fallback for older browsers):**
 
-`.toSorted()` is available in all modern browsers (Chrome 110+, Safari 16+, Firefox 115+, Node.js 20+). For older environments, use spread operator:
+`.toSorted()` is available in all modern browsers (Chrome 110+, Safari 16+, Firefox 115+, Node.js 20+). For older environments, copy with the spread operator first:
 
 ```typescript
 // Fallback for older browsers

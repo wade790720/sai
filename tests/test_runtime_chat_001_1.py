@@ -41,7 +41,6 @@ def test_zh_tw_style_discourages_habitual_em_dash() -> None:
 
 
 def test_no_global_em_dash_rewriting_of_quotes() -> None:
-    """Style is prompt-only, never rewrite user/source quotations in post-process."""
     quoted = (
         "來源說：「這不是失敗——而是神經系統在如實回報。」"
         "我的整理：這不是失敗，而是如實回報。[S1]"
@@ -63,7 +62,6 @@ def test_no_global_em_dash_rewriting_of_quotes() -> None:
 
 
 def test_i_have_adhd_skill_absent_from_repo() -> None:
-    """Do not invent a dependency on a missing style skill."""
     hits = list(ROOT.rglob("*adhd*")) + list(ROOT.rglob("*i-have-adhd*"))
     assert hits == []
 

@@ -120,11 +120,6 @@ def test_rename_collision_refused_not_silently_merged() -> None:
 
 
 def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
-    """WORLD-001E rename/alias regression.
-
-    A later signal arriving under a domain's pre-rename label must reinforce
-    the renamed candidate, not silently form a second, duplicate one.
-    """
     domains = DomainCandidateStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Product Design", observation=obs)
@@ -191,8 +186,6 @@ def test_manual_detach_hides_active_but_preserves_audit() -> None:
 
 
 def test_reattach_after_detach_revives_placement() -> None:
-    """Re-attaching a detached pair revives it, and automatic reinforcement
-    never revives it on the human's behalf."""
     domains = DomainCandidateStore(persist=False)
     placements = DomainPlacementStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)

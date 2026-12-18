@@ -23,7 +23,6 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  // An inline onClose would otherwise re-bind the listener on every render.
   const onEscape = useEffectEvent(() => onClose())
 
   useEffect(() => {

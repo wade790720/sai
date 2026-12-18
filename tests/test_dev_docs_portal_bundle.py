@@ -26,7 +26,6 @@ def bundle() -> dict:
 
 
 def _check(ref: dict, where: str) -> list[str]:
-    """The file exists, the line is inside it, and a heading's line holds its title."""
     path = REPO / str(ref.get("source_path", ""))
     if not ref.get("source_path") or not path.is_file():
         return [f"{where}: missing file {ref.get('source_path')!r}"]

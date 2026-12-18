@@ -1,10 +1,4 @@
-"""RUNTIME-CHAT-003D: backend seams for the attachment composer.
-
-Image-egress consent is enforced by the runtime (not a decorative checkbox),
-the pre-send receipt discloses both flows (image pixels -> vision route;
-derived text -> answering engine), and thumbnails are sanitized server
-derivatives. Isolated stores + fake vision providers throughout.
-"""
+"""RUNTIME-CHAT-003D: backend seams for the attachment composer."""
 
 from __future__ import annotations
 

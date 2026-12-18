@@ -66,7 +66,6 @@ def _seed(root: Path) -> dict[str, str]:
 
 
 def _tree(root: Path) -> dict[str, tuple]:
-    """Every file and folder under root: content hash, size and mtime (a touch changes mtime)."""
     out = {}
     for p in sorted(root.rglob("*")):
         st = p.stat()
@@ -124,7 +123,6 @@ def test_preview_without_before_reports_earliest_dates_instead(root, tmp_path):
 
 
 def test_preview_is_byte_for_byte_read_only(root, tmp_path):
-    """A separate process, as the Owner runs it: no file or folder appears, changes or is touched."""
     r, _ = root
     before = _tree(r)
     env = {**os.environ, "SAI_ROOT": str(r), "PYTHONIOENCODING": "utf-8"}
@@ -244,7 +242,6 @@ def test_apply_and_restore_refuse_the_real_root(root, tmp_path, monkeypatch):
 
 
 def test_runtime_restore_refuses_a_snapshot_with_files_it_cannot_restore(root, tmp_path):
-    """The runtime's own reset service has no knowledge file: it must not half-restore a cleanup snapshot."""
     from sai.runtime.world_reset import WorldResetError
 
     r, _ = root
@@ -257,7 +254,6 @@ def test_runtime_restore_refuses_a_snapshot_with_files_it_cannot_restore(root, t
 
 
 def test_restore_accepts_a_runtime_snapshot_that_holds_the_note(root):
-    """The runtime's reset service snapshots the person's note too; --restore must bring it back, not refuse."""
     from sai.runtime.about_you import AboutYouRepository
     from sai.runtime.world_reset import PersonalWorldResetService
 
@@ -284,7 +280,6 @@ def test_restore_accepts_a_runtime_snapshot_that_holds_the_note(root):
 
 @pytest.fixture(autouse=True)
 def _runtime_not_running(monkeypatch):
-    """apply/restore check the runtime port; tests must not depend on a runtime on this machine."""
     monkeypatch.setattr(ctd, "runtime_listening", lambda ports: [])
 
 

@@ -48,7 +48,7 @@ function ThemeWrapper({ children }: { children: ReactNode }) {
 }
 ```
 
-Component first renders with default value (`light`), then updates after hydration, causing a visible flash of incorrect content.
+The component first renders with the default value (`light`) and updates after hydration, so the wrong theme flashes on screen.
 
 **Correct (no flicker, no hydration mismatch):**
 
@@ -77,6 +77,6 @@ function ThemeWrapper({ children }: { children: ReactNode }) {
 }
 ```
 
-The inline script executes synchronously before showing the element, ensuring the DOM already has the correct value. No flickering, no hydration mismatch.
+The inline script runs synchronously before the element shows, so the DOM already has the correct value. Nothing flickers and hydration matches.
 
-This pattern is especially useful for theme toggles, user preferences, authentication states, and any client-only data that should render immediately without flashing default values.
+Use this pattern for theme toggles, user preferences, authentication states and other client-only data that must render without flashing default values.

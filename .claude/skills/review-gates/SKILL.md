@@ -32,10 +32,10 @@ pstack 決定做事的方法，工單決定範圍。pstack 建議的額外工作
    - 數量取決於 `constraints.txt` 裡的套件版本，CI 照它安裝。本機要和 CI 數字一致，就用 `pip install -e .[dev] -c constraints.txt`。`constraints.txt` 適用 Python 3.10 以上，每個 Python 版本各取對應的那一行。升版本要單獨一個 commit，不改任何 Python 檔，再用 `python -m tests.test_code_rules --repin` 記錄變動的數量。版本沒變（只改註解或空白），`constraints.txt` 和基準檔以外有檔案改動，或有 ruff、mypy 讀得到的未追蹤檔時，`--repin` 會拒絕。
    - 審查 `--repin` 的 commit：只能改 `constraints.txt` 和基準檔。逐一確認每個變動的鍵符合升級的版本：函式庫升級只動 mypy 的鍵，ruff 的鍵只在 ruff 升級時才動。
    - `ruff format` 只檢查這次分支和 origin/main 分岔點之間改到的行，用 `ruff format --range=<第一行>-<最後一行的下一行> <檔案>` 只排自己改的行，不要整個舊檔重排。
-   - 改到 `sai/knowledge/library_jobs.py` 的送出、`process`、`recover`、`retry` 或扣費時，跑 `verify-library-jobs-send-once` skill 的形式檢查；模型和程式對不上時，先用 `pstack:maintain-formal-verification-skill` 更新模型。
-   - 改到 `sai/erase.py`、`sai/backup.py` 的 `restore_backup`／`_unpack`、`sai/runtime/server.py` 的 `_erase_if_requested` 或 `/v1/data/erase` 時，跑 `data-erase-restore` skill 的形式檢查；出現 `MODEL_STALE` 時，先照該 skill 更新模型。
+   - 改到 `sai/knowledge/library_jobs.py` 的送出、`process`、`recover`、`retry` 或扣費時，跑 `verify-library-jobs-send-once` skill 的形式檢查，模型和程式對不上時，先用 `pstack:maintain-formal-verification-skill` 更新模型。
+   - 改到 `sai/erase.py`、`sai/backup.py` 的 `restore_backup`／`_unpack`、`sai/runtime/server.py` 的 `_erase_if_requested` 或 `/v1/data/erase` 時，跑 `data-erase-restore` skill 的形式檢查，出現 `MODEL_STALE` 時，先照該 skill 更新模型。
    - import 方向寫在 `tests/import_rules.json`：runtime 不引用 `sai/core/` 的舊模組，`sai/models/` 不引用存放個人資料的模組，`sai/`、`scripts/`、`tests/` 都不引用 SAI-269 刪掉的舊模組。畫面呼叫 runtime 一律經過 `ui/src/lib/runtimeApi.ts`，由 `runtimeApi.lint.test.ts` 檢查。新增例外要先取得 Owner 同意。
-   - `pyproject.toml` 的 `[tool.ruff]`、`[tool.mypy]` 和底下的表，以及 `test_code_rules.py` 裡對應的 `REVIEWED_CONFIG`，改動前要先取得 Owner 同意，和 `import_rules.json` 的例外一樣。其他地方不能放 ruff 或 mypy 的設定檔。改動 `tests/test_code_rules.py`、`tests/test_slop_ratchet.py`、`tests/test_import_direction.py`、`.github/workflows/ci.yml` 的 "Code rules" 步驟、`[tool.pytest.ini_options]` 或 `conftest.py` 的 pytest hook，也要先取得 Owner 同意，因為這些地方都能讓檢查略過。
+   - `pyproject.toml` 的 `[tool.ruff]`、`[tool.mypy]` 和底下的表，以及 `test_code_rules.py` 裡對應的 `REVIEWED_CONFIG`，改動前要先取得 Owner 同意，和 `import_rules.json` 的例外一樣。其他地方不能放 ruff 或 mypy 的設定檔。改動 `tests/test_code_rules.py`、`tests/test_slop_ratchet.py`、`tests/test_import_direction.py`、`.github/workflows/ci.yml` 的「Code rules」步驟、`[tool.pytest.ini_options]` 或 `conftest.py` 的 pytest hook，也要先取得 Owner 同意，因為這些地方都能讓檢查略過。
 2. **清理 diff。** 依序用 `pstack:deslop` 和 `pstack:no-comments`，範圍只有這次的 diff。帶工單或 ADR 編號、又說明了原因的註解要保留。
 3. **專項檢查。** 照下面的表。
 4. **實際操作。** 畫面或 runtime 行為有變時，用 `verify` skill（`.claude/skills/verify/SKILL.md`）開隔離的環境操作一次，深色和淺色主題都看。入口或操作方式有變時，用 `pstack:maintain-verification-skill` 更新它的 `features/`。新增使用者看得到的功能時，在 `features/` 加一個功能檔，並在 `features/README.md` 的清單加一行。
@@ -72,7 +72,7 @@ pstack 決定做事的方法，工單決定範圍。pstack 建議的額外工作
 2. **有就用。** 畫面的 CSS 只管位置和寬度。
 3. **差一點就擴充。** 在原元件加具名的變化型，不複製一份，不加開關型的 boolean prop。
 4. **真的沒有就先問 Owner。** 說明現有元件為什麼不適用，以及新元件的名稱和用途。
-5. **只有一個畫面用的組合** 留在那個 feature 的資料夾，裡面的控制項仍然用共用元件。
+5. **只有一個畫面用的組合**留在那個 feature 的資料夾，裡面的控制項仍然用共用元件。
 6. **改共用元件或代號時，** 先搜尋每個使用的地方，逐一打開看，並在報告列出看過哪些。
 7. **補齊。** 展示頁、`components.test.tsx`、兩個 `vercel-*` 檢查。`design-rules.md` 是受保護的路徑，工單沒寫就把要改的句子放進報告。
 
@@ -88,7 +88,7 @@ pstack 決定做事的方法，工單決定範圍。pstack 建議的額外工作
 - `unslop` 的「一句一個意思」（第 28 條）只管英文。中文長文把同一個主題的短句用逗號接起來。
 - 產品名詞以 `docs/handbook/glossary.md` 為準，優先於 `zh-tw-writing` 的用語表。
 - `zh-tw-writing` 裝在使用者層級。環境裡沒有時，照 `unslop` 的 Chinese 一節，並在報告寫明。
-- 核心頁只有 Owner 能改。代理只提出修改建議。
+- 核心頁只有 Owner 能改，代理只提出修改建議。
 
 ## 報告加一段
 

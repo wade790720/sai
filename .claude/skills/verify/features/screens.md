@@ -1,6 +1,6 @@
 # Screens
 
-Every screen the user can reach, seen once with real data or a real empty state. This is the Owner's rule that each screen is checked with empty, sparse and heavy data.
+Every screen the user can reach, seen once with real data or a real empty state. It follows the Owner's rule to check each screen with empty, sparse and heavy data.
 
 ## Sub-features
 

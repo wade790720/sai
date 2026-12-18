@@ -25,10 +25,6 @@ function stateOf(view: View) {
   return { preview, on, setup, failed, settling, pending }
 }
 
-/**
- * 用語意找資料: the consent for hybrid retrieval. Everything shown (service, host, models, counts) comes from
- * GET /v1/library/retrieval, and the grant sends exactly those values back.
- */
 export function RetrievalConsent() {
   const { t, i18n } = useTranslation('saiShell')
   const [view, setView] = useState<View>(null)
@@ -40,7 +36,6 @@ export function RetrievalConsent() {
   const lastPending = useRef<number | null>(null)
   const idlePolls = useRef(0)
   const [stalled, setStalled] = useState(false)
-  // Each answer counts as one poll: three in a row with no fewer pending rows stop the polling.
   const show = useCallback((next: View) => {
     setView(next)
     const { pending } = stateOf(next)

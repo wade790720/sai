@@ -39,18 +39,13 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 PathLike = Union[str, Path]
 
-# A merge can give a concept sources from another bundle. On disk they sit here, so the
-# bundle file only cites its own sources; in memory they rejoin source_refs.
 _MERGED_SOURCE_REFS = "merged_source_refs"
 
-# An activation, an archive, a reload and a merge each read bundle files and then replace
-# them or the maps in memory. One running between another's read and its write puts a stale
-# bundle back. Reentrant, because a merge reloads while it holds the lock.
 _BUNDLE_LOCK = threading.RLock()
 
 
 class WorkspaceKnowledgeError(ValueError):
-    """Raised when a promotion or workspace knowledge operation cannot complete."""
+    pass
 
 
 def default_workspace_root() -> Path:
@@ -88,9 +83,6 @@ def _same_file(new: Path, live: Path) -> bool:
 
 
 def _keep_live_merges(promoted: KnowledgeBundle, live_path: Path) -> KnowledgeBundle:
-    """A repeat activation carries over the live copy of every concept the merge log names,
-    so the staged text cannot undo a merge. The live copy holds more than the log row does
-    (the dropped concept's domains), which is why the log is not replayed here."""
     rows, _stats = read_jsonl_safe(live_path.parent / "merges.jsonl")
     named = {str(i) for row in rows if isinstance(row, dict) for i in [row.get("keep"), *(row.get("drop") or [])]}
     if not live_path.is_file() or not named & {concept.id for concept in promoted.concepts}:
@@ -305,7 +297,6 @@ class WorkspaceKnowledgeStore:
         self._bundles: dict[tuple[str, str], KnowledgeBundle] = {}
         self._paths: dict[tuple[str, str], Path] = {}
         self._redirect: dict[tuple[str, str], str] = {}
-        # Merges the last load set aside because no bundle holds their keep: (scope, bundle, dropped id) -> keep.
         self._undone: dict[tuple[str, str, str], str] = {}
         # FOUNDATION-CORR-001 §5/§6, AUDIT-CORR-001 F08: a source_id repeats
         # across scopes and across bundles in one scope (K-003A restarts
@@ -345,7 +336,6 @@ class WorkspaceKnowledgeStore:
                     try:
                         read.append((scope_id, bundle_path, load_knowledge_bundle(bundle_path, validate=False)))
                     except OSError as exc:
-                        # A missing file is gone; any other OSError means the bundle exists but was not read.
                         logging.getLogger(__name__).warning(
                             "knowledge bundle %s could not be read (%s)", bundle_path, type(exc).__name__
                         )
@@ -400,7 +390,6 @@ class WorkspaceKnowledgeStore:
     def _read_merges(
         self,
     ) -> tuple[dict[tuple[str, str], str], dict[tuple[str, str], set[str]]]:
-        """The drop-to-keep redirects of the merge log, and the source refs each keep was given."""
         redirect: dict[tuple[str, str], str] = {}
         merged_refs: dict[tuple[str, str], set[str]] = {}
         if not self._root.exists():
@@ -458,7 +447,6 @@ class WorkspaceKnowledgeStore:
         return merged
 
     def get_segments_for_bundle(self, bundle_id: str, *, scope_id: str) -> list[SourceSegment]:
-        """Every segment belonging to one activated bundle."""
         out: list[SourceSegment] = []
         for (sid, bid, _src), segs in self._segments_by_key.items():
             if sid == scope_id and bid == bundle_id:
@@ -530,8 +518,6 @@ class WorkspaceKnowledgeStore:
         if keep in drop:
             raise WorkspaceKnowledgeError("a concept cannot merge into itself")
         with _BUNDLE_LOCK:
-            # An activation or an archive is followed by its reload in a separate step, so memory
-            # can be older than disk here. Merging from memory would write the old bundle back.
             self.reload()
             keep_id = self.resolve_id(scope_id, keep)
             located = self._locate(scope_id, keep_id)
@@ -558,7 +544,6 @@ class WorkspaceKnowledgeStore:
             refs = list(keep_concept.source_refs)
             domains = list(keep_concept.domains)
             citations = _concept_citations(keep_concept)
-            # The merge is built on copies. Memory changes only after the files and the log row are written.
             before: dict[str, KnowledgeBundle] = {}
             after: dict[str, KnowledgeBundle] = {}
 
@@ -589,8 +574,6 @@ class WorkspaceKnowledgeStore:
                 for bundle in after.values():
                     written.append(before[bundle.id])
                     self._write_bundle(scope_id, bundle)
-                # attach() finds a placement by concept and domain, so a retry after a failure
-                # below lands on the same placements and the row then names them.
                 if placements is not None:
                     for drop_id in drop:
                         copied.extend(_copy_concept_placements(placements, scope_id, keep_id, drop_id))
@@ -668,8 +651,6 @@ class WorkspaceKnowledgeStore:
         path = self._paths.get((scope_id, bundle.id))
         if not self._persist or path is None:
             return
-        # Memory shows a concept whose keep is gone as unmerged. The file keeps that merge, or it
-        # could never hold again, unless a later merge already moved the concept somewhere else.
         concepts = [
             concept.model_copy(update={"metadata": {**concept.metadata, "merged_into": keep}, "status": "MERGED"})
             if (keep := self._undone.get((scope_id, bundle.id, concept.id))) and not concept.metadata.get("merged_into")
@@ -693,8 +674,6 @@ class WorkspaceKnowledgeStore:
 
 
 def _refs_to_metadata(bundle: KnowledgeBundle, allowed: dict[str, set[str]] | None = None) -> KnowledgeBundle:
-    """Move concept source refs this bundle does not hold into metadata. With `allowed`,
-    only the refs the merge log gave that concept move; any other stays and fails validation."""
     own = {source.id for source in bundle.sources}
     concepts = []
     for concept in bundle.concepts:
@@ -718,8 +697,6 @@ def _refs_to_metadata(bundle: KnowledgeBundle, allowed: dict[str, set[str]] | No
 
 
 def _refs_from_metadata(bundle: KnowledgeBundle, allowed: dict[str, set[str]]) -> KnowledgeBundle:
-    """Fold metadata refs back into source_refs, but only those the merge log gave that concept.
-    The others stay in metadata, so the next write keeps them on disk for a hand repair."""
     concepts = []
     for concept in bundle.concepts:
         meta = dict(concept.metadata or {})
@@ -767,15 +744,6 @@ def check_workspace_bundle(
 def _undo_merges_without_a_keep(
     bundles: dict[tuple[str, str], KnowledgeBundle], redirect: dict[tuple[str, str], str]
 ) -> dict[tuple[str, str, str], str]:
-    """A dropped concept answers as itself again while no loaded bundle holds its keep.
-
-    A source read again, or archived, can take the keep away while the dropped concept's own source
-    stays active; following the merge would then hide knowledge that is still there. Nothing is
-    written here: the files and the log still record the merge, so it holds again once the keep is back.
-    Concept ids are name slugs, so another bundle can hold its own copy of a dropped id; only a copy
-    whose own file marks it merged is revived. Returns the copies revived, so a later bundle write can
-    keep their merge in the file.
-    """
     held = {(scope_id, concept.id) for (scope_id, _bid), bundle in bundles.items() for concept in bundle.concepts}
     orphaned = {key: keep_id for key, keep_id in redirect.items() if (key[0], keep_id) not in held}
     for key in orphaned:

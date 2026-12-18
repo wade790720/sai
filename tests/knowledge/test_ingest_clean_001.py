@@ -1,7 +1,4 @@
-"""INGEST-CLEAN-001: 簡繁 folding for matching, boilerplate removal, garbled-text flag.
-
-No model calls. Temp roots only (TEST-ISOLATION-001).
-"""
+"""INGEST-CLEAN-001: 簡繁 folding for matching, boilerplate removal, garbled-text flag."""
 
 from __future__ import annotations
 

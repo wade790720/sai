@@ -1,5 +1,3 @@
-"""The cross-region link harness: corpus rules and the scoring that needs no model."""
-
 from __future__ import annotations
 
 import os
@@ -259,8 +257,6 @@ def test_an_unreadable_link_answer_is_asked_once_more_then_the_source_is_marked_
 
 @pytest.mark.real_provider
 def test_the_baseline_runs_on_qwen(tmp_path):
-    """Runs the production path on the corpus with Qwen. Needs SAI_TEST_REAL_PROVIDERS=1 and
-    SAI392_ENV_FILE pointing at a dotenv with DASHSCOPE_API_KEY."""
     env_file = os.environ.get("SAI392_ENV_FILE")
     if not env_file:
         pytest.skip("set SAI392_ENV_FILE")

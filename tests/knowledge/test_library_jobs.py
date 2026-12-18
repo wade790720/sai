@@ -1,4 +1,4 @@
-"""LIBRARY-JOBS-001 (WS-B): grants, durable jobs, cancel, retry, recovery. Mock router only."""
+"""LIBRARY-JOBS-001 (WS-B): grants, durable jobs, cancel, retry, recovery."""
 
 from __future__ import annotations
 
@@ -22,12 +22,10 @@ WS = "workspace.local-default"
 
 
 class Crash(BaseException):
-    """Stands in for the process dying while a request is out."""
+    pass
 
 
 class FakeRouter:
-    """One network-looking provider. Records every call and its routing arguments."""
-
     def __init__(self, reply=None, *, raises=None, status="ok", on_call=None, error_code="RATE_LIMITED") -> None:
         self.reply, self.raises, self.status, self.on_call = reply, raises, status, on_call
         self.error_code = error_code
@@ -343,7 +341,6 @@ def _organise_jobs(jobs):
 
 @pytest.mark.parametrize("stopped", [WAITING_APPROVAL, FAILED, PARTIAL])
 def test_a_press_on_sources_of_a_stopped_job_resumes_it_and_pays_once(tmp_path, stopped):
-    """A waiting, failed or partial job still holds its sources: a second press resumes it under the new grant."""
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
@@ -361,8 +358,6 @@ def test_a_press_on_sources_of_a_stopped_job_resumes_it_and_pays_once(tmp_path, 
 
 
 def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp_path, monkeypatch):
-    """On a partial overlap the consent covers only the run a press starts: the free sources, their batches and
-    their calls. The held sources are named with their job, and the run never sends more than that consent."""
     import sai.knowledge.library_reorg as lr
 
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
@@ -394,8 +389,6 @@ def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp
 
 
 def test_a_source_held_after_the_grant_is_refused_and_never_sent(tmp_path):
-    """A press between this preview and this press can take some of its sources: create() leaves them out,
-    so the run sends less than its consent, never more."""
     router = FakeRouter()
     jobs, _reorg, service, ids = _setup(tmp_path, router)
     early = jobs.grant(consent=_consent_of(jobs.preview()))
@@ -420,8 +413,6 @@ def test_a_source_held_after_the_grant_is_refused_and_never_sent(tmp_path):
 
 
 def test_a_stopped_holder_resumes_on_the_first_press_after_every_free_source_has_a_suggestion(tmp_path):
-    """While a free source still waits for a suggestion a press runs a new job for it; once none waits, the
-    preview covers only the held sources and a press resumes their stopped job under the new grant."""
     router = FakeRouter()
     jobs, reorg, service, ids = _setup(tmp_path, router)
     _grant, held = _job(jobs, reorg, max_tokens=100)
@@ -444,7 +435,6 @@ def test_a_stopped_holder_resumes_on_the_first_press_after_every_free_source_has
 
 @pytest.mark.parametrize("leaves", ["withdraw", "move_to_region"])
 def test_a_press_after_a_source_left_a_stopped_job_organises_the_rest_once(tmp_path, leaves):
-    """A source of a waiting job leaves the preview: the next press resumes the job for the source still wanted."""
     from tests.knowledge.test_claim_store_library import regions
 
     router = FakeRouter()
@@ -466,7 +456,6 @@ def test_a_press_after_a_source_left_a_stopped_job_organises_the_rest_once(tmp_p
 
 
 def test_a_source_dropped_on_one_resume_is_sent_when_a_later_press_covers_it(tmp_path, monkeypatch):
-    """A source left the preview and was dropped on a resume; back in the preview, the next press sends it once."""
     import sai.knowledge.library_reorg as lr
 
     router = FakeRouter()
@@ -489,7 +478,6 @@ def test_a_source_dropped_on_one_resume_is_sent_when_a_later_press_covers_it(tmp
 
 
 def test_an_answered_batch_of_a_stopped_job_stays_held_until_it_is_written(tmp_path):
-    """The answer of an answered batch is not written yet: a press resumes that job and does not pay again."""
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     _g, job = _job(jobs, reorg, max_tokens=100)
@@ -502,7 +490,6 @@ def test_an_answered_batch_of_a_stopped_job_stays_held_until_it_is_written(tmp_p
 
 
 def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_path, monkeypatch):
-    """A done batch is never resent, so a partial job does not hold its sources: asking again starts a new job."""
     import sai.knowledge.library_reorg as lr
     from tests.knowledge.test_claim_store_library import regions
 
@@ -533,7 +520,6 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
 
 
 def test_a_resume_under_a_new_grant_labels_suggestions_with_the_provider_that_ran(tmp_path, monkeypatch):
-    """The engine changed between presses: the resumed run goes to the new grant's provider and says so."""
     router = FakeRouter()
     router.providers["prov2"] = router.providers["fakeprov"]
     real = router.generate_request
@@ -552,7 +538,6 @@ def test_a_resume_under_a_new_grant_labels_suggestions_with_the_provider_that_ra
 
 
 def test_a_run_sends_only_the_sources_and_versions_the_grant_covers(tmp_path):
-    """A source added after the consent is not part of the run; a source gone since is skipped, not sent."""
     router = FakeRouter()
     jobs, reorg, service, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
@@ -740,7 +725,6 @@ def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
 
 
 def test_old_domain_report_rows_load_and_never_run(tmp_path):
-    """A domain_report job and grant from before the feature was removed stay inert: no call, no retry, no new grant."""
     router = FakeRouter()
     jobs, _reorg, _s, _ids = _setup(tmp_path, router)
     now = datetime.now(timezone.utc)
@@ -773,7 +757,6 @@ def test_old_domain_report_rows_load_and_never_run(tmp_path):
 
 
 def _two_batches_first_ambiguous(tmp_path, monkeypatch):
-    """A PARTIAL job of two one-source batches: the first request went out and has no answer, the second waits."""
     import sai.knowledge.library_reorg as lr
 
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
@@ -787,7 +770,6 @@ def _two_batches_first_ambiguous(tmp_path, monkeypatch):
 
 
 def test_the_preview_counts_the_batches_a_press_sends_again(tmp_path, monkeypatch):
-    """Before the consent the Owner sees how many batches may already be paid for and go out again."""
     fresh, fresh_reorg, _s, _ids = _setup(tmp_path / "fresh", FakeRouter())
     assert fresh.resend_batches(fresh_reorg.preview()["source_ids"]) == 0
     router, jobs, reorg, ids, stopped = _two_batches_first_ambiguous(tmp_path, monkeypatch)
@@ -801,8 +783,6 @@ def test_the_preview_counts_the_batches_a_press_sends_again(tmp_path, monkeypatc
 
 
 def test_the_preview_counts_timed_out_batches_too(tmp_path, monkeypatch):
-    """A batch that timed out was charged, and a press sends it again. One that failed with no call was not,
-    and a later run that refuses every model before the call does not forget the earlier charge."""
     import sai.knowledge.library_reorg as lr
 
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
@@ -821,8 +801,6 @@ def test_the_preview_counts_timed_out_batches_too(tmp_path, monkeypatch):
 
 
 def test_the_preview_still_counts_a_charged_batch_a_smaller_consent_did_not_reach(tmp_path, monkeypatch):
-    """Testing guide step 3: both batches time out, a consent for 1 call runs the first, and the second,
-    paid for in the first run, is still counted before the next consent."""
     import sai.knowledge.library_reorg as lr
 
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
@@ -842,7 +820,6 @@ def test_the_preview_still_counts_a_charged_batch_a_smaller_consent_did_not_reac
 
 
 def test_the_preview_still_counts_an_ambiguous_batch_a_stopped_resume_did_not_reach(tmp_path, monkeypatch):
-    """The resume stops for its token budget before it sends the ambiguous batch: the batch is still counted."""
     router, jobs, reorg, _ids, _stopped = _two_batches_first_ambiguous(tmp_path, monkeypatch)
     wanted = reorg.preview()["source_ids"]
     assert jobs.resend_batches(wanted) == 1
@@ -856,7 +833,6 @@ def test_the_preview_still_counts_an_ambiguous_batch_a_stopped_resume_did_not_re
 
 
 def test_a_resumed_job_stops_at_the_calls_of_the_new_consent(tmp_path, monkeypatch):
-    """The resumed job has more batches left than the new grant has calls: it stops there and says why."""
     router, jobs, reorg, ids, stopped = _two_batches_first_ambiguous(tmp_path, monkeypatch)
     before = len(router.calls)
     router.reply = _reply(ids)
@@ -870,7 +846,6 @@ def test_a_resumed_job_stops_at_the_calls_of_the_new_consent(tmp_path, monkeypat
 
 
 def test_retry_refuses_a_job_whose_sources_another_unfinished_job_holds(tmp_path):
-    """Rows from before one source had one unfinished job: two stopped jobs over the same sources. Only one runs."""
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
@@ -905,8 +880,6 @@ def test_retry_runs_a_job_whose_newer_twin_was_cancelled(tmp_path):
 
 
 def test_retry_refuses_the_sources_a_cancelled_newer_twin_sent(tmp_path, monkeypatch):
-    """The newer twin writes batch 1 and is cancelled while batch 2 is out, so both batches were paid for.
-    The older job may not send them again."""
     import sai.knowledge.library_reorg as lr
 
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
@@ -930,8 +903,6 @@ def test_retry_refuses_the_sources_a_cancelled_newer_twin_sent(tmp_path, monkeyp
 
 
 def test_retry_refuses_a_source_a_newer_job_paid_for_and_a_later_press_dropped(tmp_path, monkeypatch):
-    """The newer job is charged for X, a press resumes it over Y only, and it finishes. The older job,
-    over X only, may not pay for X again."""
     import sai.knowledge.library_reorg as lr
 
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)

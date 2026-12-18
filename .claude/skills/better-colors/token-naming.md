@@ -20,7 +20,7 @@ Naming is what makes a palette usable by anyone who did not build it. For which 
 
 Dark mode, a white-label theme and an increased-contrast variant all repoint the semantic tier. A codebase applying `--blue-600` directly in components has no theming seam. Adding one later means auditing every usage to work out which meant "the accent" and which just wanted blue.
 
-Add a third, component-level tier (`--color-button-danger-bg`) only where a component genuinely and intentionally diverges from the system. One component token is a documented exception; twenty mean the semantic tier is missing roles.
+Add a third, component-level tier (`--color-button-danger-bg`) only where a component diverges from the system on purpose. One component token is a documented exception; twenty mean the semantic tier is missing roles.
 
 ## The role inventory
 
@@ -58,7 +58,7 @@ Pick one word per concept and use only that word. Consistency matters more than 
 | Edge | `border` | `stroke`, `outline`, `line` |
 | Brand color | `accent` | `primary`, `brand`, `theme` used interchangeably |
 
-Reserve `primary` for exactly one meaning. `--color-text-primary` for body text beside `--color-primary` for the brand is the most common naming collision there is, and it makes every `primary` token ambiguous until you open its definition. Use `accent` for the brand and let `primary` mean "the most prominent of its group".
+Reserve `primary` for exactly one meaning. `--color-text-primary` for body text beside `--color-primary` for the brand is the most common naming collision, and it makes every `primary` token ambiguous until you open its definition. Use `accent` for the brand and let `primary` mean "the most prominent of its group".
 
 ## Anti-patterns
 

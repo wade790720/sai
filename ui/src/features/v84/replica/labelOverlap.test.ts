@@ -27,8 +27,7 @@ const domains = (n: number): ReplicaAdapter['domains'] =>
 let visible = true
 let resized: (() => void)[] = []
 
-// happy-dom has no text layout. A name is 14px per character and 17px tall on screen, like .dl in replica.css,
-// so in world units it is that divided by the zoom (the engine sets --ik = 1/zoom).
+// happy-dom has no text layout.
 const FONT = 14
 const LINE = 17
 function textBox(this: SVGGraphicsElement) {
@@ -97,7 +96,6 @@ function overlaps() {
   const shown = all.filter((x) => x.shown)
   const names = shown.flatMap((a, i) =>
     shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
-  // The selected region always shows its name; the others yield to it.
   const covered = shown.filter((a) => !a.g.matches('.foc')).flatMap((a) =>
     all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
       .map((c) => `${a.name} under ${c.name}`))

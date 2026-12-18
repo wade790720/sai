@@ -155,7 +155,7 @@ def _pid_alive(pid: int) -> bool:
 
     try:
         h = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-    except pywintypes.error:  # no such process
+    except pywintypes.error:
         return False
     try:
         return win32process.GetExitCodeProcess(h) == 259
@@ -173,8 +173,6 @@ def test_9_parser_timeout_and_crash_are_contained(tmp_path: Path, monkeypatch) -
     limits = []
 
     class Worker(subprocess.Popen):
-        """The time limit starts once the worker hangs or has ended: a busy machine can be slow to start Python."""
-
         def communicate(self, input=None, timeout=None):
             limits.append(timeout)
             give_up = time.monotonic() + 300

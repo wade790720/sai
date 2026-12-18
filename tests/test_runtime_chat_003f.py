@@ -1,10 +1,6 @@
 """RUNTIME-CHAT-003F Phase A: the governed multimodal pipeline, end to end.
 
-attachment/image -> acquisition -> extraction/vision -> grounded chat -> durable
-cognition job -> Growth -> Candidate -> Confirmed/Rejected -> recall -> Personal
-World -> restart -> cleanup. Each 003A-003E invariant is re-checked here on the
-whole chain rather than on its own unit. In-process only (no TCP: RUNTIME-NET-001
-owns the transport gates); isolated stores; every model is a scripted fake.
+In-process only: RUNTIME-NET-001 owns the transport gates.
 """
 
 from __future__ import annotations

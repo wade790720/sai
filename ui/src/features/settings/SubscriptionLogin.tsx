@@ -10,7 +10,6 @@ import { useSettingsCopy } from './settingsCopy'
 import { LOGIN_TEXT } from './statusLanguage'
 import { useLoginPoll } from './useLoginPoll'
 
-/** Sign-in controls for a subscription card. The CLI opens the browser and keeps the token. */
 export function SubscriptionLogin({
   card,
   onView,

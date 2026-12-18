@@ -214,7 +214,7 @@ class OpenAIProvider(ModelProvider):
     def smoke_check(self) -> ModelResponse:
         """Minimal live health check using health_model (not main model).
 
-        Omit temperature, some OpenAI models (e.g. gpt-5.6-luna) reject it.
+        It sends no temperature. Some OpenAI models (e.g. gpt-5.6-luna) reject one.
         """
         return self.generate_request(
             ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16),

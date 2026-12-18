@@ -1,4 +1,4 @@
-"""LIB-IDEAL-003: the long-document coverage scorer. No model, no network."""
+"""LIB-IDEAL-003: the long-document coverage scorer."""
 
 from __future__ import annotations
 

@@ -55,8 +55,6 @@ def test_activated_growth_without_grant_never_reaches_a_router_with_a_normal_rou
 
 
 class TimeoutSpy(ChainSpy):
-    """alpha's first model times out."""
-
     def generate_request(self, request: Any, **kw: Any) -> ModelResponse:
         if kw.get("provider") == "alpha" and (kw.get("model") or "a1") == "a1":
             self.calls.append({"provider": "alpha", "model": kw.get("model"),

@@ -14,7 +14,7 @@ Plain JS, CSS and HTML. No bundler, no npm dependencies, no build step.
 
 ## Connect to Sai
 
-The extension speaks Chrome's UI language: Traditional Chinese (`_locales/zh_TW`, the default) or
+The extension follows Chrome's UI language: Traditional Chinese (`_locales/zh_TW`, the default) or
 English (`_locales/en`). Labels below are zh-TW first, English in brackets; they match the Sai UI.
 
 1. Start Sai. By default the extension expects it at `http://127.0.0.1:8787`.
@@ -49,7 +49,7 @@ Colors and fonts copy the Sai Home tokens (`--sn-*`, `--i-*`, `--sai-font`); `te
 | Permission | Why |
 |---|---|
 | `activeTab` | Read your selection on the current page, only after you click the toolbar button or the context-menu item. |
-| `scripting` | Inject the selection reader and the note card into that page (same person action). Also re-inject the YouTube panel after in-app navigation. |
+| `scripting` | Inject the selection reader and the note card into that page (after the same click). Also re-inject the YouTube panel after in-app navigation. |
 | `contextMenus` | The "Highlight with Sai" item on a selection. |
 | `storage` | Keep the capture token and the runtime address in `chrome.storage.local`. |
 | host `http://127.0.0.1:8787/*` | Talk to your local Sai. |
@@ -79,7 +79,7 @@ picks a caption track (a human track in your language first, then auto captions)
 - YouTube can rename or move `ytInitialPlayerResponse` or `captionTracks`.
 - YouTube sometimes answers the caption URL with an empty body (it may require a player-made
   token). The panel then says that YouTube did not send the captions and offers **Try again**.
-- Videos without captions show an honest "no captions" message.
+- Videos without captions show a "no captions" message.
 - The panel docks into `#secondary`; if YouTube changes that layout, it floats on the right instead.
 
 ## Test

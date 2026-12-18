@@ -1,5 +1,3 @@
-"""Instagram export import: parser, collection path, HTTP header. Synthetic fixtures only."""
-
 from __future__ import annotations
 
 import io

@@ -1,5 +1,3 @@
-"""UI-I18N-001: localization foundation contracts (filesystem + pure helpers)."""
-
 from __future__ import annotations
 
 import json
@@ -34,7 +32,6 @@ NAMESPACES = (
 
 
 def detect_initial_locale(stored: str | None, browser_langs: list[str]) -> str:
-    """Mirror of ui/src/i18n/locales.ts detectInitialLocale."""
     if stored in SUPPORTED:
         return stored
     for raw in browser_langs:
@@ -76,7 +73,6 @@ def _keys(node: dict, prefix: str = "") -> set[str]:
 
 
 def test_zh_tw_has_every_key_en_has():
-    """i18n/index.ts falls back to the bundled zh-TW and never loads English for a zh-TW start; this keeps that safe."""
     for ns in NAMESPACES:
         zh = _keys(json.loads((LOCALES / "zh-TW" / f"{ns}.json").read_text(encoding="utf-8")))
         en = _keys(json.loads((LOCALES / "en" / f"{ns}.json").read_text(encoding="utf-8")))

@@ -1,5 +1,3 @@
-"""INTAKE-COLLECTION-001 steps 3-6: collection import, triage, independence, figures."""
-
 from __future__ import annotations
 
 import io
@@ -115,7 +113,6 @@ def test_figures_are_attached_to_their_html_source(tmp_path: Path):
 
 
 def test_one_document_is_one_independence_key(tmp_path: Path):
-    """LIB-IDEAL-004: two handouts in one folder are two sources."""
     svc, cid = build(tmp_path)
     items = by_path(svc.inventory(cid, WS))
     intro, voice = items["Course/01 intro.pdf"], items["Course/02 voice.pdf"]
@@ -245,7 +242,6 @@ def test_http_flow_inventory_then_activate_per_folder(server):
 
 
 def test_release_shelves_knowledge_and_holds_personal(server):
-    """INTAKE-ONEFLOW-001: two Knowledge files are activated; the Personal file waits; a misfile leaves the shelf and retrieval."""
     core, base = server
     status, body = post(base, "/v1/collections", {"name": "oneflow"})
     cid = body["collection"]["id"]
@@ -309,7 +305,6 @@ def test_release_shelves_knowledge_and_holds_personal(server):
 
 
 def test_release_shelves_eighteen_of_twenty_files(server):
-    """A 20-file drop: Knowledge is on the shelf, the two Personal files are not activated."""
     _core, base = server
     _status, body = post(base, "/v1/collections", {"name": "twenty"})
     cid = body["collection"]["id"]
@@ -330,7 +325,6 @@ def test_release_shelves_eighteen_of_twenty_files(server):
 
 
 def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_path: Path):
-    """Every file under 筆記/: the source path loses the folder, the stored bytes still come back."""
     body = "<html><head><title>行銷筆記</title></head><body><p>對照組。</p></body></html>".encode("utf-8")
     svc, cid = build(tmp_path, {"筆記/memo.html": body, "筆記/note.txt": "定價筆記\n\n看價值。".encode("utf-8")})
     item = by_path(svc.inventory(cid, WS))["memo.html"]

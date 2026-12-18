@@ -196,7 +196,6 @@ describe('Select', () => {
         const r = { top: 100, bottom: 136, left: triggerLeft, right: triggerLeft + 200, width: 200, height: 36, x: triggerLeft, y: 100 }
         return { ...r, toJSON: () => r } as DOMRect
       })
-      // As in CSS: the list is as wide as its rows, and never narrower than its inline min-width.
       vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
         return this.classList.contains('sai-listbox__pop') ? Math.max(rows, parseFloat(this.style.minWidth) || 0) : 200
       })

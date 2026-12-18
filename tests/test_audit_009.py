@@ -1,10 +1,4 @@
-"""AUDIT-009: library text in the prompt cannot open a second user turn.
-
-A knowledge snippet is pasted into the prompt with its newlines kept. An
-imported note that contains a blank line and then ``USER: ...`` becomes a
-second user turn. The snippet must sit inside the same per-turn nonce fence
-the file block uses. Temp data only; no real data/.
-"""
+"""AUDIT-009: library text in the prompt cannot open a second user turn."""
 
 from __future__ import annotations
 

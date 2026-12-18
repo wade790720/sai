@@ -1,18 +1,15 @@
-// Every journey in features/, ported from ui/e2e (smoke, concept, orb, settings-engines, quick search, screens), with proof per step.
 // Usage: node .claude/skills/verify/scripts/drive.mjs [journey ...]   (no names = all, in the order below)
 //        env: VERIFY_RUN_ID, VERIFY_HEADED=1 to watch
-// Journeys share one runtime and run in this order: later ones may see earlier ones' writes.
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { loadRun } from './_run.mjs'
 import { expect, launchBrowser, openPage } from './_page.mjs'
 
-const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。' // ui/e2e/fakeModel.mjs
-const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280' // ui/e2e/fakeModel.mjs
+const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
+const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280'
 const PNG_8PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFUlEQVR4nGP8//8/AzbAhFV00EoAAFbUAw037MyjAAAAAElFTkSuQmCC', 'base64')
 
-/** A PDF of `pages` pages that are each one grey 8×8 image and no text, the shape of a scan. `tag` makes the bytes new. */
 function scannedPdf(tag, pages) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null]
   const kids = []
@@ -32,7 +29,6 @@ function scannedPdf(tag, pages) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return Buffer.from(out, 'latin1')
 }
-/** A zip of stored (uncompressed) entries, `{ 'dir/name': text }`; the runtime reads it like a dropped folder. */
 function storedZip(entries) {
   const local = []
   const central = []
@@ -57,7 +53,6 @@ function storedZip(entries) {
   end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(at, 16)
   return Buffer.concat([...local, cd, end])
 }
-// Only for framing the screenshot: a row that re-renders mid-scroll is not a failure.
 const scrollTo = (locator) => locator.scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => {})
 const libraryCount = async (api) => ((await api('/v1/library')).body?.groups ?? []).reduce((n, g) => n + (g.count ?? 0), 0)
 
@@ -160,7 +155,7 @@ const JOURNEYS = {
   },
 
   async 'grow-note'({ page, side, goto, proof, api, meta, run }) {
-    // Needs VERIFY_GROW=1: two turns that each grow a concept; the star map note shows after the first only (SAI-567).
+    // The star map note shows after the first grown concept only (SAI-567).
     const NOTE = '新長出的概念到星圖上了'
     const status = page.locator('#pstat')
     await goto()
@@ -200,7 +195,6 @@ const JOURNEYS = {
     const attach = async () => {
       await side.getByRole('button', { name: /^對話/ }).click()
       await page.getByRole('button', { name: '新對話' }).first().click()
-      // The draft keeps an earlier chip, and the notice shows that chip's routes.
       const remove = page.getByRole('button', { name: /^移除 verify-image-/ })
       for (let n = await remove.count(); n > 0; n--) {
         await remove.first().click()
@@ -216,7 +210,6 @@ const JOURNEYS = {
     await goto()
     const post = (p, body) => page.evaluate(async ([url, b]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status, [`http://127.0.0.1:${run.ports.api}${p}`, body])
     if (await post('/v1/providers/keys', { GROQ_API_KEY: 'verify-fake-groq-key' }) !== 200) throw new Error('saving the fake Groq key failed')
-    // provider_keys._ORDER for this run's providers, so a rerun starts where a fresh run does.
     const builtIn = () => post('/v1/providers/chain', { order: ['groq', 'anthropic', 'openai', 'local_openai_compatible'], fallback: {} })
     if (await builtIn() !== 200) throw new Error('resetting the order failed')
     const before = await attach()
@@ -260,7 +253,6 @@ const JOURNEYS = {
     const mine = threads.find((t) => t.title?.startsWith('圖上寫什麼'))
     const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
     meta({ routes_before: before, routes_after: after, thread_id: mine?.id ?? null })
-    // settings-keys runs later in the same runtime and counts the keyed providers.
     if (await post('/v1/providers/keys', { remove: ['groq'] }) !== 200 || await builtIn() !== 200) throw new Error('could not remove the fake Groq key')
     if (!text.includes(MOCK_IMAGE_TEXT)) throw new Error('the stored answer does not quote the image text')
   },
@@ -326,7 +318,6 @@ const JOURNEYS = {
     const name = `verify-image-${Date.now()}`
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
-    // Bytes after IEND make each run's file new; the same bytes again would be an earlier original.
     await (await chooser).setFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.concat([PNG_8PX, Buffer.from(name)]) })
     const report = page.getByTestId('v85-lib-import-report')
     const ask = report.getByRole('group', { name: '讀取圖片文字' })
@@ -352,7 +343,6 @@ const JOURNEYS = {
     await page.getByRole('button', { name: /^(送出|↑)$/ }).click()
     const thread = page.getByRole('region', { name: '對話內容' })
     await expect(thread.getByText(`圖上寫「${MOCK_IMAGE_TEXT}」`, { exact: false })).toBeVisible({ timeout: 60_000 })
-    // A rerun in the same runtime may cite an earlier run's image: the fake model reads every image the same.
     await expect(thread.getByRole('button', { name: /^來源 \d+：verify-image-\d+$/ }).first()).toBeVisible()
     await proof('cited', { themes: true })
     const threads = (await api('/v1/conversations?limit=500')).body.threads
@@ -466,7 +456,6 @@ const JOURNEYS = {
     await proof('engines')
     const add = page.getByRole('dialog', { name: '新增供應商' })
     const theme = page.getByRole('button', { name: '切換深色/淺色（T）' })
-    // The open dialog covers the theme button, so each theme gets its own opening.
     for (const step of ['add-provider', 'add-provider-other-theme']) {
       await page.getByRole('button', { name: '+ 新增供應商' }).click()
       await expect(add.getByRole('combobox', { name: '服務商' })).toHaveText(/^Groq/)
@@ -498,7 +487,7 @@ const JOURNEYS = {
   },
 
   async 'subscription-order'({ page, side, goto, proof, api, meta, run }) {
-    const SUB_REPLY = 'MOCK 訂閱回答：這是測試用的模擬訂閱。' // fake-codex.mjs
+    const SUB_REPLY = 'MOCK 訂閱回答：這是測試用的模擬訂閱。'
     if (!run.codex) throw new Error('launch this run with VERIFY_CODEX=1: the journey needs the fake Codex CLI')
     const ask = async (question, reply) => {
       await goto()
@@ -689,8 +678,6 @@ const JOURNEYS = {
     meta({ query: thread.title, thread_id: thread.id })
   },
 
-  // Every screen once, in whatever scenario the run was launched with: run it after launching with
-  // VERIFY_SCENARIO=empty and again with 3m (was ui/e2e/screens.spec.ts, without the pixel baselines).
   async screens({ page, side, crumbs, goto, proof, run, meta }) {
     await goto()
     const empty = run.scenario === 'empty'
@@ -806,14 +793,11 @@ const JOURNEYS = {
   },
 }
 
-// Journeys that need data the empty scenario does not have; with no names they are skipped there.
 const NEEDS_CODEX = ['subscription-order', 'route-fallback']
 const NEEDS_GROW = ['grow-note']
 const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'quick-search']
 
 const { scenario, codex, codexFails, grow } = loadRun()
-// With empty data, screens goes first so it sees the empty states before other journeys write anything.
-// A failing Codex CLI is for route-fallback only; the subscription journey needs one that answers.
 const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : n !== 'route-fallback'))
 const all = scenario === 'empty' ? ['screens', ...known.filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : known
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all

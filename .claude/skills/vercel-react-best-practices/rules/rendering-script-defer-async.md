@@ -11,8 +11,8 @@ tags: rendering, script, defer, async, performance
 
 Script tags without `defer` or `async` block HTML parsing while the script downloads and executes. This delays First Contentful Paint and Time to Interactive.
 
-- **`defer`**: Downloads in parallel, executes after HTML parsing completes, maintains execution order
-- **`async`**: Downloads in parallel, executes immediately when ready, no guaranteed order
+- A `defer` script downloads in parallel and runs after HTML parsing completes, in document order.
+- An `async` script downloads in parallel and runs as soon as it arrives, in no guaranteed order.
 
 Use `defer` for scripts that depend on DOM or other scripts. Use `async` for independent scripts like analytics.
 
@@ -50,7 +50,7 @@ export default function Document() {
 }
 ```
 
-**Note:** In Next.js, prefer the `next/script` component with `strategy` prop instead of raw script tags:
+In Next.js, use the `next/script` component and its `strategy` prop instead of raw script tags:
 
 ```tsx
 import Script from 'next/script'

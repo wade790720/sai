@@ -41,7 +41,6 @@ import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
 
-// The self page pulls in the note editor (tiptap); load it only when that page opens.
 const AboutYouView = lazy(() => import('../sai-home/self/AboutYouView').then((m) => ({ default: m.AboutYouView })))
 
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
@@ -51,7 +50,6 @@ const TOPICS_PER_DOMAIN = 6
 const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
-/** Jobs whose ending changes the knowledge the map draws. */
 const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise'])
 const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
 
@@ -152,7 +150,6 @@ function Frame() {
   const [data, setData] = useState<Loaded | null>(null)
   const [page, setPage] = useState<string | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
-  // The engine owns this node; the state above only tells React where to portal.
   const panelRef = useRef<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
   const [reloadData, setReloadData] = useState(0)
@@ -212,8 +209,6 @@ function Frame() {
   const placeRef = useRef(place)
   useLayoutEffect(() => { placeRef.current = place })
   useEffect(() => {
-    // The first read starts after this point, so an ending from before it is already in what it reads. Event times
-    // are whole seconds, so this second counts as after.
     // shortcut: compares the runtime's clock with this browser's; send the runtime's time with the replay once the
     // runtime runs on another machine.
     const since = Math.floor(Date.now() / 1000) * 1000
@@ -326,7 +321,6 @@ function Frame() {
         setData((prev) => (prev && prev.claims !== null ? { ...prev, claims: null } : prev))
       })
     }
-    // A Library change reads everything again, the claims with it.
     const reread = () => setReloadData((n) => n + 1)
     window.addEventListener(CLAIMS_CHANGED_EVENT, refresh)
     window.addEventListener('sai:library', reread)
@@ -345,7 +339,6 @@ function Frame() {
     setLetter('loading')
     void fetchLetter(retry)
   }, [fetchLetter])
-  // letter starts as 'loading', so the first load needs no reset.
   useEffect(() => { void fetchLetter(false) }, [fetchLetter])
   const topicsRef = useRef(new Set<string>())
   useEffect(() => {
@@ -359,7 +352,6 @@ function Frame() {
     if (today && shown) today.outerHTML = todayHTML(letter, moves, shown, topicsRef.current, libRef.current)
   }, [letter, moves, data, lib.sources])
 
-  // A send from the map waits for the new thread; each send is its own object, so it goes out once.
   const [pendingSend, setPendingSend] = useState<{ text: string } | null>(null)
   const sentRef = useRef<{ text: string } | null>(null)
   useEffect(() => {
@@ -572,7 +564,6 @@ function Frame() {
   const libCtx = useMemo(() => ({ lib, atlas, onAsk: askSource }), [lib, atlas, askSource])
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
-  // ConceptPanel holds this callback across an await, so the count comes from a ref, not the closure.
   const reloadRef = useRef(reloadData)
   useLayoutEffect(() => { reloadRef.current = reloadData })
   const conceptChanged = useCallback((next: string, done: string) => {
@@ -637,7 +628,6 @@ function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (
   return null
 }
 
-// Memoized so chat streaming in Frame does not redraw the Library while it is open.
 const Library = memo(function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
   const { openSource } = useHighlightActions()
   const onOpenAnswer = useCallback((threadId: string, messageId: string) => openSource({ thread_id: threadId, message_id: messageId }), [openSource])

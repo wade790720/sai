@@ -140,8 +140,6 @@ def _row_to_job(row: dict[str, Any]) -> Optional[CognitionJob]:
 
 
 class CognitionJobStore:
-    """Append-only JSONL. Current state is the latest row per id on reload."""
-
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
         self._enqueue_lock = threading.Lock()
@@ -215,8 +213,7 @@ class CognitionJobStore:
             return self._current.get(job_id)
 
     def get_for_run(self, run_id: str, *, workspace_id: Optional[str] = None) -> Optional[CognitionJob]:
-        """The idempotent-enqueue lookup: one turn never creates two effective
-        jobs. Newest-created wins if more than one exists."""
+        """The idempotent-enqueue lookup: one turn never creates two effective jobs."""
         with self._lock:
             candidates = [j for j in self._current.values() if j.run_id == run_id]
         if workspace_id:
@@ -238,10 +235,8 @@ class CognitionJobStore:
         knowledge_basis: Optional[list[dict[str, Any]]] = None,
         provider: Optional[str] = None,
     ) -> CognitionJob:
-        """Idempotent: a second enqueue() for the SAME run_id returns the
-        existing job untouched rather than creating a duplicate. The check and
-        the append are one step (RUNTIME-DURABILITY-001): two concurrent
-        retries of one turn cannot both see "no job" and write two."""
+        """The check and the append are one step (RUNTIME-DURABILITY-001): two
+        concurrent retries of one turn cannot both see "no job" and write two."""
         with self._enqueue_lock:
             existing = self.get_for_run(run_id, workspace_id=workspace_id)
             if existing is not None:
@@ -267,8 +262,6 @@ class CognitionJobStore:
         return jobs[:limit]
 
     def list_pending(self, *, workspace_id: Optional[str] = None, now: Optional[str] = None) -> list[CognitionJob]:
-        """PENDING jobs ready to run. A not_before in the future waits for the next round
-        (JOB-RETRY-TIMEOUT-001)."""
         ready_at = now or _utcnow()
         with self._lock:
             jobs = [
@@ -281,10 +274,9 @@ class CognitionJobStore:
         return jobs
 
     def list_stale_running(self, *, older_than: str) -> list[CognitionJob]:
-        """Jobs still RUNNING whose updated_at predates `older_than` (the
-        worker's own startup boundary), a process that died mid-job leaves
-        exactly this shape behind. Never touches a job genuinely RUNNING in
-        the CURRENT process (its updated_at keeps advancing as it works)."""
+        """`older_than` is the worker's startup boundary: a process that died
+        mid-job leaves a RUNNING row older than it, while a job running in this
+        process keeps advancing its updated_at."""
         with self._lock:
             jobs = [j for j in self._current.values() if j.status == JOB_RUNNING]
         return [j for j in jobs if j.updated_at < older_than]
@@ -305,10 +297,7 @@ class CognitionJobStore:
         return self._save(job)
 
     def requeue_pending(self, job_id: str, *, reset_attempts: bool = False) -> Optional[CognitionJob]:
-        """RUNNING or FAILED to PENDING, with phase progress untouched so a
-        resumed job skips what already succeeded.
-
-        Crash recovery keeps attempt_count, so the retry bound holds across
+        """Crash recovery keeps attempt_count, so the retry bound holds across
         restarts. reset_attempts=True gives a fresh attempt budget; without
         it, process_job() would fail an exhausted job again at once.
         """

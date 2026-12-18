@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Break
 
-This skill takes one component and renders it on a harness page under every scenario that can actually reach it. That page is the deliverable: a visual report the user scrolls through, every scenario on one page, with the breaks marked.
+This skill takes one component and renders it on a harness page under every scenario that can reach it. That page is the deliverable: a visual report the user scrolls through, every scenario on one page, with the breaks marked.
 
 It observes rather than judges. A finding here is something that visibly broke on the page, named in the vocabulary of the domain skill that owns the fix. Reviewing code against a standard is `interface-review` and `better-interface`; exploring design alternatives is `variant`; working through a component's product states one at a time is `state-machine`.
 
@@ -34,7 +34,7 @@ The harness page renders the component once per scenario in a single column, wit
 
 A scratch route inside the app holds the real component, imported from the project and untouched. The route inherits the app's layout, fonts, global styles and providers for free.
 
-Where the framework splits server from client components, the page is client code, `"use client"` in Next. Otherwise fixture data can silently vanish crossing that boundary, and the page renders empty.
+Where the framework splits server from client components, the page is client code, `"use client"` in Next. Otherwise fixture data can vanish crossing that boundary, and the page renders empty.
 
 Labels, container widths and fixture props are everything the page adds. No fonts or styles of its own, no simulated themes or token swaps, no probes. A component observed under any of those is a different component.
 

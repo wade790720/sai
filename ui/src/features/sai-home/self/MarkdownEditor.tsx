@@ -6,7 +6,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BLOCKS, noteExtensions, type Block } from './noteMarkdown'
 
-// The plugin's closure owns the menu; the component only draws it and hands a mouse pick back through `pick`.
 type Menu = { items: Block[]; index: number; rect: DOMRect | null; pick: (b: Block) => void }
 
 function slashMenu(onMenu: (m: Menu | null) => void, label: (id: string) => string) {

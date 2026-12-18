@@ -5,11 +5,7 @@ import { useToast } from '../../../components/useToast'
 
 const POLL_MS = 1500
 
-/**
- * Loads the portrait, asks Sai to write once when the tab opens with none, and polls while a write runs.
- * The view that lists the claims owns it, so the article and the claims under it read the same portrait.
- * `onChange`: the article changed (a write ended), so the claims under it may have changed too.
- */
+/** `onChange`: the article changed (a write ended), so the claims under it may have changed too. */
 export function usePortrait(onChange?: () => void) {
   const { t, i18n } = useTranslation('saiSelf')
   const toast = useToast()

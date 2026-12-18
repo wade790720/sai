@@ -7,10 +7,6 @@ import { Link } from '../../../components/Link'
 
 const INSTALL_URL = 'https://github.com/openai/codex'
 
-/**
- * The ChatGPT choice of the model step: the same Codex sign-in Settings starts. Sai only starts the CLI and never sees the account.
- * Using the subscription switches it on with the Settings call, since a fresh install ships it off.
- */
 export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCard; onSignedIn: () => void; onSkip: () => void }) {
   const { t } = useTranslation('saiSetup')
   const [login, setLogin] = useState(card.login)
@@ -22,7 +18,6 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
   const follow = useCallback((view: ControlCenter) => setLogin(loginIn(view)), [loginIn])
   const { waiting, restart } = useLoginPoll(!!login?.in_progress, follow)
   const signedIn = login?.state === 'SIGNED_IN'
-  // A parent redraw makes a new onSignedIn and re-runs the effect below while the switch is still on its way.
   const enabling = useRef(false)
   const enable = useCallback(async () => {
     if (enabling.current) return
@@ -35,7 +30,6 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
     }
     onSignedIn()
   }, [card.enabled, card.id, onSignedIn])
-  // A sign-in finished here moves on by itself; one already there waits for the person to pick it.
   useEffect(() => {
     if (signedIn && !signedInAtStart) enable().catch(() => setFailed('enable'))
   }, [signedIn, signedInAtStart, enable])
@@ -72,7 +66,6 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
       follow(view)
       setStillMissing(loginIn(view)?.state === 'NOT_FOUND')
     } catch {
-      // Unreachable runtime: the state stays as it was and the button can be pressed again.
     } finally {
       setBusy(false)
     }

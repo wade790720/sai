@@ -1,9 +1,5 @@
 """Attachment intake (RUNTIME-CHAT-003A): the use case between HTTP and disk.
 
-    bounded network stream -> server-named temp file (+ SHA-256 while it
-    streams) -> type from the bytes -> per-type byte / pixel limits ->
-    atomic, content-addressed finalize -> scoped attachment record
-
 Uploaded != read. Nothing here opens a document for its meaning, calls a
 model, or touches Knowledge.
 """
@@ -67,7 +63,6 @@ class AttachmentService:
         self.store = AttachmentStore(persist=persist, root=root)
         self.lifecycle = Lifecycle(self.store, limits)
         self._slots = threading.BoundedSemaphore(limits.concurrent_uploads)
-        #: Declared bytes of uploads that passed the budget check and are not finalized yet. Under store._lock.
         self._reserved = 0
         self.snapshots = extract.SnapshotStore(lambda: self.store.root)
         self._pdf_slots = threading.BoundedSemaphore(limits.pdf_workers)
@@ -150,7 +145,6 @@ class AttachmentService:
                 kind=kind, mime=KINDS[kind][0], original_filename=(filename or "")[:255], display_name=name,
                 uploaded_at=now_iso(), width=width, height=height,
             )
-            # One lock hold: cleanup deletes bytes that no record names.
             with self.store._lock:
                 self.store.finalize(temp, sha)
                 temp = None
@@ -203,7 +197,7 @@ class AttachmentService:
     def mark_referenced(self, records: list[AttachmentRecord], thread_id: str) -> None:
         for rec in records:
             with self.store._lock:
-                if rec.state not in LIVE:  # ended since resolve_for_message: cleanup deleted its bytes
+                if rec.state not in LIVE:
                     continue
                 rec.state = REFERENCED
                 rec.referenced_at = now_iso()

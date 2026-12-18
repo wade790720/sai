@@ -101,7 +101,6 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
   )
 }
 
-/** The search box and its results. Owns the query so typing redraws only this, not the whole home. */
 function LibrarySearch() {
   const { t } = useTranslation('saiShell')
   const [query, setQuery] = useState('')
@@ -141,7 +140,6 @@ function LibrarySearch() {
   </>
 }
 
-/** One region, or the unplaced block, on the home: a header with a fold arrow, its rows below while open. */
 function RegionBlock({ dom, name, count, testId, regionId, actions, children }: {
   dom: string
   name: string

@@ -1,9 +1,4 @@
-"""RUNTIME-CHAT-003C: vision extraction and provider capability routing.
-
-Original image: USER_SUPPLIED. OCR: MODEL_DERIVED transcription. Visual
-description: MODEL_DERIVED interpretation, never evidence. Every test runs on
-an isolated core (tests/isolation.py) whose vision route is a fake provider.
-"""
+"""RUNTIME-CHAT-003C: vision extraction and provider capability routing."""
 
 from __future__ import annotations
 
@@ -34,9 +29,9 @@ def image(fmt: str = "PNG", size=(320, 200), exif: bool = False) -> bytes:
     buf = io.BytesIO()
     if exif:
         ex = Image.Exif()
-        ex[0x0112] = 6  # Orientation: rotate 90° CW to display
-        ex[0x010F] = "SecretCam"  # Make
-        ex[0x8825] = GPS  # GPS IFD
+        ex[0x0112] = 6
+        ex[0x010F] = "SecretCam"
+        ex[0x8825] = GPS
         im.save(buf, fmt, exif=ex.tobytes())
     else:
         im.save(buf, fmt)
@@ -312,8 +307,6 @@ def test_isolation_guard_rejects_the_real_workspace(tmp_path: Path) -> None:
 
 
 def test_7_wire_format_of_the_real_adapter(tmp_path: Path) -> None:
-    """The OpenAI-compatible adapter puts a sanitized image into content parts
-    (data URI), checked offline with an injected transport."""
     import base64
 
     import httpx

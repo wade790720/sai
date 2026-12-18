@@ -48,7 +48,6 @@ const PLUGINS = [remarkGfm, remarkCjkFriendly]
 
 /**
  * A stored Markdown upload, rendered. Raw HTML is left as text (no rehype-raw).
- * Links are only http, https or mailto. Images are not requested.
  */
 export const OriginalMarkdown = memo(function OriginalMarkdown({ content }: { content: string }) {
   return (
@@ -74,7 +73,6 @@ function useMarkdownOriginal(id: string, markdown: boolean): string | null | und
   return loaded?.id === id ? loaded.text : undefined
 }
 
-/** Full Markdown when the upload is one, otherwise a line that points at 開啟原件. Never an error screen. */
 export function OriginalBody({ id, markdown, className }: { id: string; markdown?: boolean; className?: string }) {
   const { t } = useTranslation('saiShell')
   const text = useMarkdownOriginal(id, Boolean(markdown))

@@ -150,8 +150,7 @@ def segment_id_for_quote(segments: list[Any], quote: Any) -> Optional[str]:
     """The id of the first segment that contains this quote.
 
     Matching uses the same whitespace and width folding as a support check.
-    A quote that is not in any segment returns None. This function does not
-    discard the item.
+    A quote that is not in any segment returns None.
     """
     q = str(quote or "").strip()
     folded = normalize(q)
@@ -174,7 +173,7 @@ def quote_in_segment(segments: list[Any], quote: Any, segment_id: Optional[str] 
 
     A real segment id is searched on its own. An id this pass did not produce
     is ignored, and the quote may sit in any segment. Whitespace and
-    punctuation may differ. Nothing fuzzier matches. This does not discard.
+    punctuation may differ. Nothing fuzzier matches.
     """
     wanted = str(segment_id or "").strip()
     chosen = segments

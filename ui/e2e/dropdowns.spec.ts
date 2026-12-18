@@ -125,7 +125,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     test('Quick search', async ({ page }) => {
       await page.goto('/')
       const search = page.getByRole('combobox', { name: /search/i }).last()
-      // An English start renders only after its strings load, so the shortcut has no listener until then.
       await expect(async () => {
         await page.keyboard.press('Control+k')
         await expect(search).toBeVisible({ timeout: 2_000 })

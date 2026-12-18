@@ -56,7 +56,6 @@ DERIVED = frozenset({"messages", "message_annotations"})
 
 
 def read_rows(path: Path) -> list[tuple[str, dict[str, Any] | None]]:
-    """Every non-blank line, raw, with its parse or None when it does not parse."""
     out: list[tuple[str, dict[str, Any] | None]] = []
     if not path.exists():
         return out

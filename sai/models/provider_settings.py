@@ -293,7 +293,6 @@ class ProviderSettingsStore:
         return allowed
 
     def _revoke(self, workspace_id: str, *, disallow: bool, stamp: Optional[str] = None, baseline: bool = True) -> None:
-        """Fail closed: a revocation also goes into the rollback baseline, so a refused save keeps search off."""
         stamp = stamp or _now_iso()
         if baseline and self.path is not None:
             self._unsaved_revokes.setdefault(workspace_id, stamp)

@@ -94,7 +94,6 @@ def test_f09_allowed_but_unavailable_local_provider_is_never_called() -> None:
 
 
 def test_f09_available_local_provider_is_still_used() -> None:
-    """Control: availability filtering must not starve a working provider."""
     local = _FakeProvider("local_openai_compatible", available=True)
     cloud = _FakeProvider("anthropic", available=True)
     providers = {p.name: p for p in (local, cloud)}
@@ -111,7 +110,6 @@ def test_f09_available_local_provider_is_still_used() -> None:
 
 
 def test_f09_balanced_routing_still_reaches_an_available_cloud_provider() -> None:
-    """Control: the availability filter must not break ordinary routing."""
     cloud = _FakeProvider("anthropic", available=True)
     mock = _FakeProvider("mock", available=True)
     providers = {p.name: p for p in (cloud, mock)}
@@ -125,7 +123,6 @@ def test_f09_balanced_routing_still_reaches_an_available_cloud_provider() -> Non
 
 
 def test_f09_allowlist_naming_an_unknown_provider_still_fails_cleanly() -> None:
-    """Retained from AUDIT-CORR-001-B: the zero-provider case must keep working."""
     cloud = _FakeProvider("anthropic", available=True)
     mock = _FakeProvider("mock", available=True)
     providers = {p.name: p for p in (cloud, mock)}
@@ -175,7 +172,6 @@ def _live(workspace_root: Path) -> tuple[list[str], str]:
 
 
 def test_f15_first_activation_failure_leaves_nothing_active(tmp_path: Path) -> None:
-    """Retained: a failed FIRST activation must publish nothing."""
     stage = _stage(tmp_path, "a", "VERSION_A_TEXT alpha content")
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -247,7 +243,6 @@ def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path:
 
 
 def test_f15_successful_repeat_activation_replaces_both(tmp_path: Path) -> None:
-    """Control: an unhindered repeat activation swaps bundle AND segments."""
     ws = tmp_path / "ws"
     ws.mkdir()
 
@@ -357,15 +352,10 @@ def test_f01_ui_conversation_ownership_guard(tmp_path: Path) -> None:
 
 
 def test_f01_ui_send_handler_uses_the_ownership_guard() -> None:
-    """The extracted guard is worthless if the component does not call it.
-
-    AUDIT-CORR-001-E moved the structural assertions to
-    test_audit_corr_001e.py::test_f01_sai_home_delegates_the_lifecycle_to_the_
-    tested_object. This file keeps one check: the component must not hand-roll
-    ownership beside the shared predicate.
+    """AUDIT-CORR-001-E moved the structural assertions to test_audit_corr_001e.py;
+    this test only checks that the component does not hand-roll ownership.
     """
     home = _UI / "src" / "features" / "home"
-    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
     source = (home / "useConversation.ts").read_text(encoding="utf-8")
 
     lifecycle = (_UI / "src" / "features" / "home" / "conversationOwnership.ts").read_text(

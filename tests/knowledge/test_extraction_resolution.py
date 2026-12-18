@@ -20,8 +20,6 @@ QUOTE = "The list price is what a buyer sees before a discount."
 
 
 class _FixedExtractor:
-    """A mock provider. It returns one prepared extraction and calls no model."""
-
     def __init__(self, payload: dict) -> None:
         self.payload = payload
         self.calls = 0

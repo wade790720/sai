@@ -334,7 +334,6 @@ class TurnFinalize:
         status_label = "degraded" if degraded else "ok"
         from sai.runtime.discovery import safe_collect
 
-        # Discovery counts matched segments per domain, and a joined passage hides how many matched.
         matched = (run.metadata.get("retrieval") or {}).get("matched_sources")
         _discovery = (
             []

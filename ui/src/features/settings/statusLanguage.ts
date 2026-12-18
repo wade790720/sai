@@ -31,7 +31,6 @@ const BY_CODE: Record<string, string> = {
   MALFORMED: '回應異常',
 }
 
-/** Compact card / summary label. Prefer error code over bare health when blocked. */
 export function humanStatus(
   health: RouteHealthState | string,
   route?: RouteState | null,
@@ -60,9 +59,6 @@ export function statusTone(
   return 'muted'
 }
 
-/** The one status rule for a provider, shared by the chain list and the editor, so
- *  both always say the same thing. Order: 停用 → not signed in or no key → last check.
- *  `health` / `route` default to the current model; the editor passes the model it shows. */
 export function providerStatus(
   card: ProviderCard,
   health: RouteHealthState | string = card.health,
@@ -120,7 +116,6 @@ function english(copy: Copy, key: string): boolean {
   return copy(key) !== key
 }
 
-/** 「上次 14:02 檢查：限速，15:00 後再試」. Empty check time stays 「尚未檢查」. */
 export function routeSentence(route: SentenceRoute | null | undefined, copy: Copy = (s) => s): string {
   if (!route?.last_checked_at) return copy('尚未檢查')
   const when = clockHm(route.last_checked_at)
@@ -147,7 +142,6 @@ export type CheckReport = {
   usage?: { total_tokens?: number | null } | null
 }
 
-/** What the existing 測試連線 button reports. Tokens only when the provider sent them. */
 export function checkReport(check: CheckReport, copy: Copy = (s) => s): string {
   if (check.ok) {
     const tokens = check.usage?.total_tokens
@@ -160,5 +154,4 @@ export function checkReport(check: CheckReport, copy: Copy = (s) => s): string {
   return english(copy, '後再試') ? `${why}, ${copy('後再試')} ${until}` : `${why}，${until} 後再試`
 }
 
-/** The shared Badge tone for a status tone. */
 export const TONE_BADGE: Record<'ok' | 'warn' | 'bad' | 'muted' | 'checking', BadgeTone> = { ok: 'success', warn: 'warning', bad: 'error', muted: 'neutral', checking: 'neutral' }

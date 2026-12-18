@@ -26,7 +26,6 @@ from uuid import uuid4
 from sai.runtime.cognition_job import JOB_FAILED, JOB_PENDING, JOB_RUNNING, JOB_SUCCEEDED, CognitionJob
 from sai.runtime.conversation import ConversationMessage, ConversationStore, MessageRole
 
-#: Opaque, client-generated (a UUID fits); never user text.
 CLIENT_TURN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$")
 
 USER_PERSISTED = "USER_PERSISTED"

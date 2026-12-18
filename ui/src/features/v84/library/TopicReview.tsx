@@ -59,7 +59,6 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
   return <section className="sec" data-n="lvers" data-testid="v85-versions"><h3>{t('library.ver.heading')}</h3>{body()}</section>
 }
 
-/** r3 §5: the Owner actions each status allows. */
 const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
   candidate: ['confirm', 'edit', 'correct', 'reject', 'archive'],
   confirmed: ['correct', 'reject', 'retire', 'archive'],
@@ -247,7 +246,6 @@ function when(iso: string): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
-/** Scrolls to the claim card and flashes it. False when the claim is not on the page (another status filter). */
 function jumpToClaim(claimId: string): boolean {
   const card = [...document.querySelectorAll<HTMLElement>('[data-testid="v85-claim"]')].find((el) => el.dataset.claimId === claimId)
   if (!card) return false
@@ -308,7 +306,6 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     setAgree(false)
     fetchState()
   }, [fetchState])
-  // The callers key this by region, so the first fetch starts from the initial state.
   useEffect(() => { fetchState() }, [fetchState])
   useEffect(() => {
     if (!job || job.state !== 'running') return
@@ -465,7 +462,6 @@ function Contradictions({ regionId, claims, title, onDone, onStale }: {
 
 type ClaimRows = { claims: TopicClaim[]; integrity: ClaimIntegrity }
 
-/** Loads a claim list, newest request wins. `fetch` must be stable; null loads nothing. */
 function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, stamp?: string) {
   const [all, setAll] = useState(false)
   const [data, setData] = useState<ClaimRows | null | undefined>(undefined)
@@ -524,7 +520,6 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, children 
   note: string
   allTestId: string
   title: (id: string) => string
-  /** Shown under the list once claims have loaded. */
   children?: ReactNode
 }) {
   const { t } = useTranslation('saiShell')

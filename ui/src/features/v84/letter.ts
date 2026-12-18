@@ -3,7 +3,6 @@ import { runtimeLetterAnswer, type DailyLetter, type LetterEvidence, type Letter
 
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:letter.${key}`, vars ?? {}) as string
 
-/** `loading` and `error` are states of the request; the rest is the server's answer. */
 export type LetterState = 'loading' | 'error' | DailyLetter
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
@@ -48,7 +47,6 @@ function chips(letter: DailyLetter) {
 const sentence = (s: LetterSentence, extra = '') =>
   `<span class="s ink v84r-lsent" tabindex="0" role="button" data-refs="${s.refs.map(esc).join(' ')}"${extra}>${esc(s.text)}</span>`
 
-/** The lines that show where a sentence came from, as escaped HTML. */
 export function basisHTML(refs: string[], evidence: Record<string, LetterEvidence>, when: (iso: string) => string) {
   const rows = refs.flatMap((id) => {
     const e = evidence[id]
@@ -59,7 +57,6 @@ export function basisHTML(refs: string[], evidence: Record<string, LetterEvidenc
   return rows.length ? `<ul class="srcs">${rows.join('')}</ul>` : ''
 }
 
-/** What the Owner has typed but not saved, by question index. The letter's HTML is replaced on every render. */
 export type LetterDrafts = ReadonlyMap<number, string>
 
 function askHTML(q: DailyLetter['questions'][number], index: number, draft: string) {
@@ -69,7 +66,6 @@ function askHTML(q: DailyLetter['questions'][number], index: number, draft: stri
     + `<div class="v84r-lnote" role="status"></div><button class="d-btn d-btn-primary" data-letter-answer="${index}">${T('save')}</button></div>`
 }
 
-/** Sends the answer next to `button`. Returns the updated letter, or null after showing why it was not saved. */
 export async function submitAnswer(button: HTMLButtonElement, date: string): Promise<DailyLetter | null> {
   const box = button.closest('.ask')
   const say = (text: string) => {

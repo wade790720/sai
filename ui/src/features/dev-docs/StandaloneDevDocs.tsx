@@ -3,7 +3,6 @@ import { Dock, type NextMode } from '../sai-home/shell/Dock'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { DevDocsView } from './DevDocsView'
 
-/** The existing V4 Docs shell, without conversation, daily, onboarding or runtime startup effects. */
 export function StandaloneDevDocs({ onMode }: { onMode: (mode: NextMode) => void }) {
   const { t } = useTranslation('saiShell')
   return <div className="sn-root mode-docs" data-testid="standalone-v4-docs">

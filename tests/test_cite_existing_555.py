@@ -1,5 +1,5 @@
 """SAI-555: a later file that the model maps onto an existing concept becomes one of its sources,
-whichever way the model says so. No model is called; growth answers come from a fake router."""
+whichever way the model says so."""
 
 from __future__ import annotations
 

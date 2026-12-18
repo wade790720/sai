@@ -1,5 +1,3 @@
-"""Weekly review (sai/runtime/weekly.py): local week, honest numbers, cited summary, no model for a quiet week."""
-
 from __future__ import annotations
 
 import json

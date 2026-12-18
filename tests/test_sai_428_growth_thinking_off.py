@@ -1,8 +1,5 @@
-"""SAI-428: growth turns model thinking off; chat answers keep their setting.
-
-Owner 2026-11-14: on qwen3.8-max-0902 a growth call wrote 4,000 to 6,000 output tokens,
-mostly thinking, and often ran past the 180 s growth timeout. Growth uses the same switch
-as understand (`enable_thinking: False` for a Qwen thinking family). Fake providers only.
+"""Owner 2026-11-14 (SAI-428): on qwen3.8-max-0902 a growth call wrote 4,000 to 6,000 output tokens,
+mostly thinking, and often ran past the 180 s growth timeout.
 """
 
 from __future__ import annotations
@@ -23,7 +20,7 @@ OFF = {"enable_thinking": False}
 
 
 class Spy:
-    """A fake router with a Qwen thinking model and a provider without the switch."""
+    """MOCK router with a Qwen thinking model and a provider without the switch."""
 
     def __init__(self) -> None:
         self.providers = {"qwen": SimpleNamespace(model=QWEN_MODEL), "alpha": SimpleNamespace(model="a1")}

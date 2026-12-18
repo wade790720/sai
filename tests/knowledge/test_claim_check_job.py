@@ -1,6 +1,3 @@
-"""The region page's checks as a job (SAI-432): one condition for 「還沒檢查意思」, batches, the job status and the
-kept result. Fake router only; every file lives under tmp_path."""
-
 from __future__ import annotations
 
 import json
@@ -52,8 +49,6 @@ UNCERTAIN = [{"check": "negation", "result": "fail", "label": "NEUTRAL", "uncert
 
 
 def test_an_uncertain_check_beside_a_firm_failure_is_not_counted_as_unchecked(tmp_path, monkeypatch):
-    """The seed data of 2026-11-09: an uncertain negation check named the label and a firm numbers check also
-    failed. The card counted 「還沒檢查意思 1」 and the support check found nothing to ask."""
     monkeypatch.setattr(support, "local_checks", lambda *a, **k: [dict(c) for c in MIXED])
     assert support.combine(MIXED) == ("NEUTRAL", "negation")
     assert not awaits_model(MIXED, None) and awaits_model(UNCERTAIN, None)
@@ -138,8 +133,6 @@ def test_a_check_job_reports_n_of_n_and_keeps_its_result(tmp_path):
 
 
 def test_the_sync_check_and_the_job_share_one_running_slot(tmp_path):
-    """The old sync route asked the model about the same evidence as a running job. Now the second one gets 409,
-    whichever came first, and the model is asked once."""
     _library, store, region_id = _region_with_claim(tmp_path)
     gate = threading.Event()
 
@@ -188,8 +181,6 @@ def test_a_sync_check_that_raises_frees_its_slot(tmp_path, monkeypatch):
 
 
 def test_a_check_still_planning_holds_the_slot(tmp_path, monkeypatch):
-    """A plan built outside the slot could hold the evidence a running check is answering, and the model would be
-    asked about it twice. The slot is taken before the plan, so a second check that starts meanwhile gets 409."""
     _library, store, region_id = _region_with_claim(tmp_path)
     router = FakeRouter(_labels("ENTAILED"))
     body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
