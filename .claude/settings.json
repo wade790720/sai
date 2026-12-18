@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/prose_check.py\" --hook",
+            "command": "python -c \"import os,runpy,subprocess,sys;d=os.environ.get('CLAUDE_PROJECT_DIR') or os.environ.get('CURSOR_PROJECT_DIR') or subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True).stdout.strip();sys.argv=sys.argv[1:];runpy.run_path(os.path.join(d,'scripts',sys.argv[0]),run_name='__main__')\" prose_check.py --hook",
             "timeout": 30
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/agent_guard.py\" --hook",
+            "command": "python -c \"import os,runpy,subprocess,sys;d=os.environ.get('CLAUDE_PROJECT_DIR') or os.environ.get('CURSOR_PROJECT_DIR') or subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True).stdout.strip();sys.argv=sys.argv[1:];runpy.run_path(os.path.join(d,'scripts',sys.argv[0]),run_name='__main__')\" agent_guard.py --hook",
             "timeout": 15
           }
         ]
