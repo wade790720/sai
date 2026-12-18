@@ -26,7 +26,6 @@ function stubRuntime({ firstRun = false, concepts = () => [] as unknown[], tree 
     if (url.includes('/v1/library/proposals')) return json({ proposals: [] })
     if (url.endsWith('/v1/library')) return json(tree)
     if (url.includes('/v1/essence')) return json({ essence: null })
-    if (url.includes('/v1/activity')) return json({ days: [] })
     if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
     if (url.includes('/v1/daily')) return json({ plan: null, review: null })
     if (url.includes('/v1/conversations')) return json({ threads: [] })

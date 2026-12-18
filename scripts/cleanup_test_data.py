@@ -2,7 +2,7 @@
 
 Scope: Knowledge Candidates, Domain Candidates, Domain Signals, Domain Placements and
 Personal Context items. Never chats, highlights, daily plans/reviews, outcomes, memory
-(CASE/PATTERN), skills or attachments.
+(CASE/PATTERN) or attachments.
 
     python scripts/cleanup_test_data.py --preview [--root PATH] [--before YYYY-MM-DD] [--json-out FILE]
     python scripts/cleanup_test_data.py --apply --from-preview FILE --groups g1,g3 --confirm CLEANUP [--root PATH]

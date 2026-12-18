@@ -1,4 +1,4 @@
-# SAI-V4-PRODUCTION-M4: Daily Sync, evening review, year of activity (ADR-065, decision E)
+# SAI-V4-PRODUCTION-M4: Daily Sync and evening review (ADR-065, decision E)
 daily_sync:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M4
@@ -12,7 +12,7 @@ daily_sync:
     One record per local date (YYYY-MM-DD, sent by the client): items (at most
     3) {id, text, source {kind PROJECT | EXCERPT, ref}, why, done}, status
     DRAFT | CONFIRMED | REST, revision. Only the person confirms. REST marks a
-    rest day (no plan expected; streaks do not break).
+    rest day (no plan expected).
   editing: >
     ADR-070. The person may edit an item's text and add their own items on a
     DRAFT or CONFIRMED plan through PUT /v1/daily/{date} {items, status,
@@ -50,7 +50,6 @@ daily_sync:
     Only RUN outcomes enter run-based learning (CASE / PATTERN from a trusted
     run history); DAILY_REVIEW outcomes never do, so source_run_ids
     independence is unchanged. Turning reviews into Cases is M6 work.
-  streak: "computed by the client: weekdays only; weekends and REST days never break it; today not yet done does not break it; a break is never punished"
   inferences: >
     After a review, Sai may write at most two deterministic observations with
     their counts (e.g. planned vs finished, the weekday with the highest

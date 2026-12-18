@@ -61,7 +61,6 @@ sections:
 - spec/research_auto.yaml
 - spec/capture_surface.yaml
 - spec/growth_loop.yaml
-- spec/skills.yaml
 - spec/self_document.yaml
 - spec/answer_then_relate.yaml
 - spec/test_data_cleanup.yaml
@@ -98,3 +97,4 @@ retired:
 - {"key": "source_collection", "title": "Source collections: named groups of sources (sai/cognition/collection.py)", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
 - {"key": "permission_hard_rules", "title": "Permission hard rules read from the action text (R-001)", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
 - {"key": "permissions", "title": "Permission levels READ, SUGGEST, WRITE, EXECUTE, EXTERNAL_ACTION", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
+- {"key": "skills", "title": "Claude-compatible Skills packages: import, install, grow, load in turns", "retired_on": "2026-12-18", "replaced_by": "nothing; deleted with SAI-651"}

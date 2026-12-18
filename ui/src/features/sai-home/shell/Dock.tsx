@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 
-export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'skills' | 'video' | 'docs'
+export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 'growth' | 'video' | 'docs'
 
-type DockKey = Exclude<NextMode, 'growth' | 'skills' | 'video'> | 'search'
+type DockKey = Exclude<NextMode, 'growth' | 'video'> | 'search'
 
 const DOCS: [DockKey, string] = ['docs', 'M-5,-8 h7 l4,4 v12 h-11 z M2,-8 v4 h4 M-2.5,0 h5 M-2.5,3.5 h5']
 
