@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-18 (SAI-655)",
+  "what": "Library home order: 需要你 (left out when nothing waits; each item links to the page that handles it, and 看矛盾 or 去重新萃取 opens the region page at its essence), regions and sources, 最近加入, the semantic search card, then the first 3 claims with 看全部 N 條, where N counts claims. A claim card keeps 看證據 first and its main action second, with no dashed underline. Region page: sources first; an essence not yet extracted is one line; versions are left out when there are none and contradictions when the region has no claim. Meta that every row of a list repeats shows once above the rows; a citation count stays on its row.",
+  "evidence": "vitest library, components and locales; verify journey library-layout on scenarios empty, 1m and 3m, and after review round 1 on 1m and 3m"
+}

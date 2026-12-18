@@ -11,6 +11,7 @@
 - `library-refine`: `提煉` on a source, consent, then `打開提煉稿` shows the refined body.
 - `library-claims`: `確認` on a proposed claim; it stays confirmed after reload.
 - `library-proposals`: `送出並取得提議` then `接受` on a proposal; it leaves the pending list after reload.
+- `library-layout`: 檔案庫 shows a source row inside the first 1440x900 screen, every 需要你 item has a link, at most 3 claims show before `看全部 N 條`; a region page lists its sources before the essence, and an empty essence is one line. Opened by its name, the region page starts at the top; the journey then extracts the essence (the fake model answers with one sentence), moves a source out so the essence goes stale, and checks that 去重新萃取 on 檔案庫 opens the region page with the essence in view.
 
 ## How to get to it (user POV)
 

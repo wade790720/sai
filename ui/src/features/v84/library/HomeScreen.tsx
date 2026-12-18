@@ -9,6 +9,7 @@ import { Link } from '../../../components/Link'
 import { runtimeLibrarySources, type LibrarySearchMeta } from '../../../lib/runtimeApi'
 import { searchQuery, type LibrarySource } from '../../sai-home/knowledge/library/model'
 import { ImportButton, ImportReport, ImportZone } from './LibraryImport'
+import { openAtEssence } from './arrival'
 import { UNPLACED_KEY, byFolder, inPlace, needs, recent, routeKey, searchLine, totals } from './model'
 import { LibraryClaims } from './TopicReview'
 import { RetrievalConsent } from './RetrievalConsent'
@@ -16,6 +17,7 @@ import type { LibraryContext } from './LibraryScreens'
 import { EssenceTag, Loading, SourceRows } from './rows'
 
 const ROWS_PER_BLOCK = 8
+const CLAIMS_SHOWN = 3
 
 export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | null }) {
   const { t, i18n } = useTranslation('saiShell')
@@ -33,7 +35,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
   const sources = lib.sources
   const all = totals(tree, sources)
   const need = needs({
-    staged: sources.filter((s) => !s.active).length,
+    staged: sources.filter((s) => !s.active).map((s) => s.id),
     proposals: lib.proposals.length,
     essences: tree.regions.filter((g) => lib.essences.has(g.region.id))
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
@@ -54,15 +56,13 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
       {sources.length === 0
         ? <Card data-testid="v85-lib-empty"><EmptyState title={t('library.home.emptyTitle')} action={<ImportButton />}>{t('library.home.empty')}</EmptyState></Card>
         : <LibrarySearch />}
-      <h3 className="sh">{t('library.home.needHeading')}</h3>
-      <div className="libneed" data-n="libneed" data-testid="v85-lib-need">
-        {need.length
-          ? need.map((n) => <div key={n.go + n.text} className={`pin c-${n.tone}`} data-go={n.go}><p>{n.text}</p></div>)
-          : <p className="lnone">{t('library.home.needNone')}</p>}
-      </div>
-      <RetrievalConsent />
-      <LibraryClaims title={(id) => lib.source(id)?.title ?? id} />
-      <h3 className="sh" data-n="lshelves">{t('library.home.regions')}</h3>
+      {need.length > 0 && <>
+        <h3 className="sh">{t('library.home.needHeading')}</h3>
+        <div className="libneed" data-n="libneed" data-testid="v85-lib-need">
+          {need.map(({ essenceOf, ...n }) => <div key={n.go + n.text} className={`pin c-${n.tone}`}><p>{n.text}</p><Link data-go={n.go} onClick={essenceOf ? () => openAtEssence(essenceOf) : undefined}>{n.action}</Link></div>)}
+        </div>
+      </>}
+      {sources.length > 0 && <h3 className="sh" data-n="lshelves">{t('library.home.regions')}</h3>}
       {tree.regions.length === 0 && sources.length > 0 && <p className="lnone">{t('library.home.noRegions')}</p>}
       {tree.regions.map((g) => {
         const key = routeKey(g.region.id)
@@ -87,7 +87,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
           {byFolder(unplaced).map(({ folder, sources: rows }) => (
             <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
               <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
-              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
+              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} folderShown />
             </div>
           ))}
           {unplaced.length > ROWS_PER_BLOCK && <Link data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</Link>}
@@ -97,6 +97,8 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
         <h3 className="sh">{t('library.home.recent')}</h3>
         <SourceRows list={recent(sources)} />
       </>}
+      <RetrievalConsent />
+      <LibraryClaims title={(id) => lib.source(id)?.title ?? id} limit={CLAIMS_SHOWN} />
     </ImportZone>
   )
 }

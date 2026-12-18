@@ -218,7 +218,7 @@ describe('library home', () => {
     const blocks = [...el.querySelectorAll('[data-testid="v85-lib-region"]')]
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => [r.getAttribute('data-go'), r.querySelector('.d-badge')?.textContent ?? null])).toEqual([['src:a', null], ['src:source.ingest.run1', '尚未啟用']])
-    expect(blocks[0].querySelector('[data-testid="v85-source-row"] small')?.textContent).toBe('檔案 · specs · 11/5 匯入 · 被引用 12 次 · 待提煉')
+    expect(['[data-testid="v85-rows-shared"]', '[data-testid="v85-source-row"] small'].map((sel) => blocks[0].querySelector(sel)?.textContent), 'what both rows repeat shows once').toEqual(['檔案 · 待提煉', 'specs · 11/5 匯入 · 被引用 12 次'])
     expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
     expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')
     expect(blocks[0].querySelector('.ldh [data-go^="district:"]')?.getAttribute('data-go')).toBe('district:dom_sys')
@@ -228,10 +228,10 @@ describe('library home', () => {
     expect(unplaced?.querySelector('[data-testid="v85-region-name"]')?.textContent).toBe('未歸屬')
     expect([...unplaced!.querySelectorAll('[data-testid="v85-lib-folder"]')].map((f) => f.getAttribute('data-folder'))).toEqual(['下載/2026'])
     expect(unplaced?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:u1')
-    expect([...el.querySelectorAll('.ldom')].at(-1)).toBe(unplaced)
+    expect([...el.querySelectorAll('.ldom, [data-testid="v85-retrieval"], [data-testid="v85-library-claims"]')].slice(-3).map((x) => x.getAttribute('data-testid')), 'sources, then the search card and claims').toEqual(['v85-lib-unplaced', 'v85-retrieval', 'v85-library-claims'])
     expect(el.querySelector('[data-testid="v85-topic-grip"], .spines, [data-testid="v85-move-region"]')).toBeNull()
-    expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => p.textContent)).toEqual([
-      '1 份新來源，等你決定要不要啟用', 'Sai 有 1 筆整理提議，什麼都還沒動', '「系統」的精華裡有 1 個矛盾', '「系統」的精華過時了',
+    expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => `${p.querySelector('p')?.textContent} | ${p.querySelector('[data-go]')?.textContent} ${p.querySelector('[data-go]')?.getAttribute('data-go')}`)).toEqual([
+      '1 份新來源，等你決定要不要啟用 | 去啟用 doc:intake', 'Sai 有 1 筆整理提議，什麼都還沒動 | 看提議 doc:reorg', `「系統」的精華裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的精華過時了 | 去重新萃取 shelf:${KEY}`,
     ])
     expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
   })
@@ -244,7 +244,7 @@ describe('library home', () => {
     expect(empty?.textContent).toContain('按「匯入檔案」，或把檔案拖進這一頁。')
     expect(empty?.textContent).not.toContain('資料夾')
     expect(empty?.querySelector('button[data-testid="v85-lib-import"]')?.textContent).toBe('匯入檔案')
-    expect(el.querySelector('[data-testid="v85-lib-region"], [data-testid="v85-lib-unplaced"], #libq')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-lib-region"], [data-testid="v85-lib-unplaced"], #libq, [data-n="lshelves"]')).toBeNull()
   })
 
   it('offers 整理檔案庫 on 未歸屬 when no suggestion waits, and it opens the organise screen', async () => {
@@ -252,7 +252,7 @@ describe('library home', () => {
     const many: LibrarySource[] = Array.from({ length: 21 }, (_, i) => ({ ...sources[2], id: `u${i}`, title: `n${i}.md` }))
     const el = await draw({}, store({ tree: { regions: [], unplaced: { count: 21, sourceIds: many.map((s) => s.id), refined: { done: 0, total: 21 } } }, sources: many }))
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('21 份來源0 個區域21 份未歸屬0 次被回答引用')
-    expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toBe('現在沒有需要你決定的事。')
+    expect(el.querySelector('[data-testid="v85-lib-need"]'), 'nothing waiting leaves no 需要你 block').toBeNull()
     const action = el.querySelector<HTMLElement>('[data-testid="v85-lib-unplaced"] [data-testid="v85-lib-reorg-open"]')
     expect(action?.textContent).toBe('整理檔案庫')
     const routed: string[] = []
@@ -276,7 +276,7 @@ describe('library home', () => {
     el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal] }))
     expect(el.querySelector('[data-testid="v85-lib-unplaced"]')).toBeTruthy()
     expect(el.querySelector('[data-testid="v85-lib-reorg-open"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-lib-need"] .pin[data-go="doc:reorg"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-lib-need"] .pin [data-go="doc:reorg"]')).toBeTruthy()
   })
 
   it('searches titles and full text and says when synonyms widened it', async () => {
@@ -506,7 +506,7 @@ describe('region essence', () => {
     stub(calls, { essence: null })
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    expect(el.querySelector('[data-testid="v85-essence"]')?.textContent).toContain('這個區域還沒萃取精華')
+    expect([[...el.querySelectorAll('[data-n="lsrcs"], [data-testid="v85-essence"], [data-testid="v85-claims"]')].map((x) => x.textContent?.includes('這個區域還沒萃取精華')), el.querySelector('[data-testid="v85-essence"] h3, [data-testid="v85-versions"], [data-testid="v85-contradictions"]')], 'sources first, then a one-line essence; no versions or contradiction block').toEqual([[false, true, false], null])
     expect(calls.some((c) => c.method === 'GET' && c.url.includes('/v1/essence?region_id=dom_sys'))).toBe(true)
     await click(el.querySelector('[data-testid="v85-essence-ask"]'))
     await click(el.querySelector('[data-testid="v85-essence-go"]'))
@@ -1273,7 +1273,7 @@ describe('提煉稿 actions and the Library layout', () => {
     const marked = [asIs('a'), asIs('source.ingest.run1'), sources[2]]
     const el = await draw({ view: 'shelf', shelf: KEY }, store({ sources: marked }))
     expect(el.querySelector('[data-testid="v85-region-keep-as-is"]')).toBeNull()
-    expect(el.querySelector('[data-source-id="a"] small')?.textContent).toContain('不需提煉')
+    expect(el.querySelector('[data-testid="v85-rows-shared"]')?.textContent).toContain('不需提煉')
     await click(el.querySelector('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]'))
     const undo = document.querySelector('[role="menuitem"][data-action="keep-as-is-undo"]')
     expect(undo?.textContent).toBe('取消「不需提煉」')

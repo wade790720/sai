@@ -410,7 +410,6 @@
       "send": "送出並萃取",
       "heading": "精華",
       "extractedOn": "萃取於 {{day}}",
-      "loading": "正在讀取精華…",
       "none": "這個區域還沒萃取精華。萃取之後，每一句都會標出依據。",
       "extract_one": "萃取精華（{{count}} 份）",
       "extract_other": "萃取精華（{{count}} 份）",
@@ -429,7 +428,13 @@
       "proposals_other": "Sai 有 {{count}} 筆整理提議，什麼都還沒動",
       "conflicts_one": "「{{name}}」的精華裡有 {{count}} 個矛盾",
       "conflicts_other": "「{{name}}」的精華裡有 {{count}} 個矛盾",
-      "stale": "「{{name}}」的精華過時了"
+      "stale": "「{{name}}」的精華過時了",
+      "act": {
+        "staged": "去啟用",
+        "proposals": "看提議",
+        "conflicts": "看矛盾",
+        "stale": "去重新萃取"
+      }
     },
     "searchLine": {
       "found_one": "找到 {{count}} 份",
@@ -453,7 +458,6 @@
       "searchFailed": "搜尋沒有完成。請確認 Sai 已啟動。",
       "noHits": "沒有符合的來源。試試別的字，或用全文裡的一句話。",
       "needHeading": "需要你",
-      "needNone": "現在沒有需要你決定的事。",
       "onMap": "在星圖上 →",
       "recent": "最近加入",
       "greet": "你的原件，都在這裡。",
@@ -515,9 +519,7 @@
         "pipeline_changed": "Sai 的萃取方法更新了，所以重新萃取。",
         "unknown_sources": "舊的結果沒有記下來源，所以重新萃取。"
       },
-      "loading": "正在讀取版本…",
       "failed": "讀取版本失敗。請確認 Sai 已啟動。",
-      "none": "還沒有版本。萃取精華後，每次改寫都會留一版。",
       "whyChanged": "為什麼改：",
       "first": "第 1 版 ",
       "heading": "你的理解 · 版本"
@@ -634,6 +636,9 @@
       "noneAll": "這個區域還沒有主張。",
       "noneOpen": "沒有候選或已確認的主張。",
       "onlyOpen": "只看候選和已確認",
+      "showMore_one": "看全部 {{count}} 條",
+      "showMore_other": "看全部 {{count}} 條",
+      "showFewer": "收起",
       "showAll": "也看已拒絕、已停用、已收起的"
     },
     "check": {

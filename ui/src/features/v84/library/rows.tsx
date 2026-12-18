@@ -13,7 +13,7 @@ import {
   RuntimeHttpError, runtimeLibraryMoveRegion, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, type EssenceResult,
 } from '../../../lib/runtimeApi'
 import type { LibraryGrown, LibrarySource, RegionRef } from '../../sai-home/knowledge/library/model'
-import { ESSENCE_TAG, essenceState, kindLabel, monthDay, routeKey } from './model'
+import { ESSENCE_TAG, essenceState, routeKey, sharedMeta, sourceMeta } from './model'
 
 export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   const { t } = useTranslation('saiShell')
@@ -29,23 +29,14 @@ export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
     : <Badge key={c.id} tone="accent">{c.title}</Badge>)
 }
 
-export function SourceRow({ s }: { s: LibrarySource }) {
+export function SourceRow({ s, omit }: { s: LibrarySource; omit?: ReadonlySet<string> }) {
   const { t } = useTranslation('saiShell')
-  const day = monthDay(s.imported_at)
-  const refined = s.refined
+  const meta = sourceMeta(s, t).filter(([key]) => !omit?.has(key)).map(([, text]) => text).join(' · ')
   return (
     <RowButton className="lrow" data-go={`src:${routeKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
       <span className="lt">
         <b>{s.title}</b>
-        <small>
-          {kindLabel(t, s.source_kind)}
-          {s.source_folder && ` · ${s.source_folder}`}
-          {day && ` · ${t('library.src.importedOn', { day })}`}
-          {s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}
-          {refined && !refined.stale
-            ? ` · ${t(refined.as_is ? 'library.src.keptAsIs' : 'library.src.refined')}`
-            : ` · ${t('library.src.unrefined')}`}
-        </small>
+        {meta && <small>{meta}</small>}
       </span>
       {!s.active && <Badge dot tone="neutral" dashed>{t('library.staged')}</Badge>}
     </RowButton>
@@ -145,12 +136,18 @@ function RowActions({ source, regions, onMoved }: { source: LibrarySource; regio
   )
 }
 
-export function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void }) {
+/** `folderShown`: the group heading above already names the folder, so the shared line leaves it out. */
+export function SourceRows({ list, regions, onMoved, folderShown }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void; folderShown?: boolean }) {
+  const { t } = useTranslation('saiShell')
+  const shared = sharedMeta(list.map((s) => sourceMeta(s, t)))
+  const omit = new Set<string>(shared.map(([key]) => key))
+  const line = shared.filter(([key]) => !(folderShown && key === 'folder')).map(([, text]) => text).join(' · ')
   return (
     <div className="lrows">
+      {line && <p className="lshared" data-testid="v85-rows-shared">{line}</p>}
       {list.map((s) => regions
-        ? <div key={s.id} className="lrow-line"><SourceRow s={s} /><RowActions source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
-        : <SourceRow key={s.id} s={s} />)}
+        ? <div key={s.id} className="lrow-line"><SourceRow s={s} omit={omit} /><RowActions source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
+        : <SourceRow key={s.id} s={s} omit={omit} />)}
     </div>
   )
 }

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { runtimeEssence, runtimeEssenceSaved, type EssenceResult } from '../../../lib/runtimeApi'
+import { arrivedAtEssence } from './arrival'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
 import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf } from './model'
 import { SummaryVersions, TopicClaims } from './TopicReview'
@@ -29,8 +30,6 @@ export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: 
       <h1 className="ttl">{name}</h1>
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
       {place.region && atlas.has(place.region.id) && <div className="libacts"><Link data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</Link></div>}
-      {place.region && <Essence regionId={place.region.id} count={list.length} ctx={ctx} />}
-      {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
       {!place.region && list.length > 0 && lib.proposals.length === 0 && <div className="libacts"><Link data-testid="v85-region-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link></div>}
       {!place.region && <p className="why" data-testid="v85-unplaced-no-record">{t('library.region.unplacedNoRecord')}</p>}
       <section className="sec" data-n="lsrcs">
@@ -42,10 +41,12 @@ export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: 
           : byFolder(list).map(({ folder, sources: rows }) => (
             <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
               <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
-              <SourceRows list={rows} regions={regions} onMoved={lib.refresh} />
+              <SourceRows list={rows} regions={regions} onMoved={lib.refresh} folderShown />
             </div>
           ))}
       </section>
+      {place.region && <Essence regionId={place.region.id} placeKey={place.key} count={list.length} ctx={ctx} />}
+      {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
     </div>
   )
 }
@@ -61,7 +62,7 @@ function RegionRecord({ regionId, ctx }: { regionId: string; ctx: LibraryContext
 
 type Ess = EssenceResult | null
 
-function Essence({ regionId, count, ctx }: { regionId: string; count: number; ctx: LibraryContext }) {
+function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKey: string; count: number; ctx: LibraryContext }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
   const saved = lib.essences.get(regionId)
@@ -73,6 +74,10 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Set<number>>(() => new Set())
   const [left, setLeft] = useState<{ id: string; title?: string }[]>([])
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (section.current && arrivedAtEssence(placeKey)) section.current.scrollIntoView?.({ block: 'start' })
+  }, [placeKey, essence, busy])
 
   useEffect(() => {
     let live = true
@@ -120,21 +125,21 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
     ? <p className="why" data-testid="v85-essence-coverage">{t('library.ess.coverage', { read: essence.chars_read ?? 0, total: essence.chars_total })}</p>
     : null
 
-  if (busy) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
-  if (essence === undefined) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.ess.loading')}</p></section>
+  if (busy) return <section ref={section} className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
+  if (essence === undefined) return null
   if (!has) return (
-    <section className="sec" data-n="less" data-testid="v85-essence">
-      <h3>{t('library.ess.heading')}</h3>
+    <section ref={section} className="lone" data-n="less" data-testid="v85-essence">
       <p className="lnone">{t('library.ess.none')}</p>
+      {!asking && count > 0 && <Button data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</Button>}
       {err}
       {unreadNote}
-      {asking ? consent : count > 0 && <div className="opts"><Button data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</Button></div>}
+      {asking && consent}
     </section>
   )
   const stale = Boolean(essence.stale)
   const at = monthDay(essence.at)
   return (
-    <section className="sec" data-n="less" data-testid="v85-essence">
+    <section ref={section} className="sec" data-n="less" data-testid="v85-essence">
       <h3>{t('library.ess.heading')}{at && ` · ${t('library.ess.extractedOn', { day: at })}`}</h3>
       {essence.question && <p className="why">{t('library.essenceQuestion', { question: essence.question })}</p>}
       {stale && !asking && (

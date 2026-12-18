@@ -3,7 +3,7 @@ import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import {
   UNPLACED_KEY, around, importOutcomes, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
-  placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, stagedRunId, totals,
+  placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, sharedMeta, sourceMeta, stagedRunId, totals,
 } from './model'
 
 const t = i18n.getFixedT(null, 'saiShell')
@@ -113,7 +113,7 @@ describe('essence state and 需要你', () => {
 
   it('lists staged sources, pending proposals, conflicts and stale essences, and nothing else', () => {
     const list = needs({
-      staged: 2,
+      staged: ['source.ingest.r1', 'source.ingest.r2', 'staged-without-run'],
       proposals: 4,
       essences: [
         { place: { key: 'dom_sys', name: '系統' }, essence: { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] } },
@@ -122,18 +122,35 @@ describe('essence state and 需要你', () => {
       ],
     }, t)
     expect(list).toEqual([
-      { tone: 'attn', text: '2 份新來源，等你決定要不要啟用', go: 'doc:intake' },
-      { tone: 'attn', text: 'Sai 有 4 筆整理提議，什麼都還沒動', go: 'doc:reorg' },
-      { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys' },
-      { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run' },
+      { tone: 'attn', text: '2 份新來源，等你決定要不要啟用', go: 'doc:intake', action: '去啟用' },
+      { tone: 'attn', text: 'Sai 有 4 筆整理提議，什麼都還沒動', go: 'doc:reorg', action: '看提議' },
+      { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys', action: '看矛盾', essenceOf: 'dom_sys' },
+      { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run', action: '去重新萃取', essenceOf: 'dom_run' },
     ])
-    expect(needs({ staged: 0, proposals: 0, essences: [] }, t)).toEqual([])
+    expect(needs({ staged: [], proposals: 0, essences: [] }, t)).toEqual([])
+    expect(needs({ staged: ['staged-without-run'], proposals: 0, essences: [] }, t), 'the intake page cannot activate it').toEqual([])
   })
 
   it('lists each region on its own, even when two share a name', () => {
     const conflicted = { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED' as const, basis: '', sides: [] }] }
-    const list = needs({ staged: 0, proposals: 0, essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
-    expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b' }])
+    const list = needs({ staged: [], proposals: 0, essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
+    expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b', action: '看矛盾', essenceOf: 'dom_b' }])
+  })
+})
+
+describe('meta every row repeats', () => {
+  const metaOf = (list: LibrarySource[]) => sharedMeta(list.map((s) => sourceMeta(s, t)))
+
+  it('lifts what every row shares and keeps what differs on the row', () => {
+    const rows = [src({ id: 'a', source_folder: 'AI/Phase2', citation_count: 2 }), src({ id: 'b', source_folder: 'AI/Phase2', imported_at: '2026-11-02T08:00:00Z' })]
+    expect(metaOf(rows)).toEqual([['kind', '檔案'], ['folder', 'AI/Phase2'], ['refined', '待提煉']])
+    expect(sourceMeta(rows[0], t).map(([k]) => k)).toEqual(['kind', 'folder', 'day', 'cited', 'refined'])
+  })
+
+  it('lifts nothing from a single row or from rows that all differ', () => {
+    expect(metaOf([src({ id: 'a' })])).toEqual([])
+    expect(metaOf([src({ id: 'a', citation_count: 2 }), src({ id: 'b', citation_count: 2 })]).map(([k]) => k), 'a count stays on its row').not.toContain('cited')
+    expect(metaOf([src({ id: 'a', source_kind: 'WEBSITE', imported_at: null }), src({ id: 'b', refined: { id: 'r', stale: false, as_is: true } as LibrarySource['refined'] })])).toEqual([])
   })
 })
 
@@ -208,7 +225,7 @@ describe('on a language switch', () => {
     expect(searchLine(1, null, t)).toBe('Found 1 source')
     expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
       .toBe('Found 3 sources · Search widened with synonyms: Workspace → 工作區')
-    expect(needs({ staged: 2, proposals: 1, essences: [] }, t).map((n) => n.text)).toEqual([
+    expect(needs({ staged: ['source.ingest.r1', 'source.ingest.r2'], proposals: 1, essences: [] }, t).map((n) => n.text)).toEqual([
       '2 new sources are waiting for you to decide whether to activate them',
       'Sai has 1 organizing suggestion. Nothing has moved yet',
     ])

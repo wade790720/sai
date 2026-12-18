@@ -40,11 +40,9 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
   const before = prev?.text
   const after = cur?.text
   const changed = useMemo(() => (before !== undefined && after !== undefined ? diff(before, after) : ''), [before, after])
+  if (!regionId || versions === undefined || (versions && !cur)) return null
   const body = () => {
-    if (!regionId) return <p className="lnone">{t('library.ver.none')}</p>
-    if (versions === undefined) return <p className="lnone" role="status">{t('library.ver.loading')}</p>
-    if (versions === null) return <p className="lerr" role="alert">{t('library.ver.failed')}</p>
-    if (!versions.length || !cur) return <p className="lnone">{t('library.ver.none')}</p>
+    if (versions === null || !cur) return <p className="lerr" role="alert">{t('library.ver.failed')}</p>
     return <>
       <div className="opts opts--before" role="group" aria-label={t('library.ver.heading')}>{versions.map((v) => (
         <Button key={v.id} variant="text" aria-pressed={v.n === cur.n} data-testid="v85-version" onClick={() => setSel(v.n)}>
@@ -190,7 +188,7 @@ function ClaimCard(props: CardProps) {
   const counter = countedCounter(c)
   const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
   return (
-    <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
+    <div className={`claim lclaim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
       <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{counterHint && <span data-testid="v85-claim-counter-hint"> · {t('library.claim.hasCounter')}</span>}</small>
       {counts.length > 0 && <small className="lcounts" data-testid="v85-claim-counts">{counts.map(([field, key]) => (
@@ -206,18 +204,15 @@ function ClaimCard(props: CardProps) {
           </div>
         </div>
         : <div className="opts">
-          {evidenceFirst && <Button variant="primary" data-action="evidence" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
+          <Button variant={evidenceFirst ? 'primary' : 'text'} data-action="evidence" aria-expanded={open} disabled={evidenceFirst && busy} onClick={() => setOpen(!open)}>
             {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: evidenceCount })}
-          </Button>}
+          </Button>
           {primary.map((a) => (
             <Button key={a} variant={inMenu ? 'primary' : 'secondary'} data-action={a} disabled={busy} onClick={() => pick(a)}>{label(a)}</Button>))}
           {rest.length > 0 && <Menu icon label={t('library.claim.moreActions')} disabled={busy}
             testId="v85-claim-menu" items={rest.map((a) => ({ key: a, label: label(a), onSelect: () => pick(a) }))}>
             <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden />
           </Menu>}
-          {!evidenceFirst && <Button variant="text" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: evidenceCount })}
-          </Button>}
         </div>}
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
       {open && <div className="lwhy">
@@ -447,6 +442,7 @@ function Contradictions({ regionId, claims, title, onDone, onStale }: {
 }) {
   const { t } = useTranslation('saiShell')
   const open = claims.filter(unresolved)
+  if (!claims.length) return null
   return (
     <section className="sec" data-n="lcontra" data-testid="v85-contradictions">
       <h3>{t('library.claim.contraHeading')}</h3>
@@ -513,7 +509,7 @@ function ClaimGroup({ group, title, onDone, onStale }: {
   )
 }
 
-function ClaimList({ list, n, testId, heading, note, allTestId, title, children }: {
+function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, children }: {
   list: ReturnType<typeof useClaimList>
   n: string
   testId: string
@@ -521,9 +517,11 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, children 
   note: string
   allTestId: string
   title: (id: string) => string
+  limit?: number
   children?: ReactNode
 }) {
   const { t } = useTranslation('saiShell')
+  const [more, setMore] = useState(false)
   const { all, setAll, data, load, replace } = list
   const head = <h3>{heading}</h3>
   if (data === undefined) return <section className="sec" data-n={n} data-testid={testId}>{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
@@ -538,17 +536,22 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, children 
   }
   const integrity = data.integrity ?? { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 }
   const lost = integrity.skipped_lines + integrity.invalid_ops
+  const groups = groupClaims(data.claims)
+  const shown = more || limit === undefined ? groups.length : limit
   return (
     <section className="sec" data-n={n} data-testid={testId}>
       {head}
       <p className="why">{note}</p>
       {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
-      {data.claims.length
-        ? groupClaims(data.claims).map((group) => (
+      {groups.length
+        ? groups.slice(0, shown).map((group) => (
           <ClaimGroup key={group.head.id} group={group} title={title} onDone={replace} onStale={load} />
         ))
         : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
+        {groups.length > (limit ?? Infinity) && <Button variant="text" data-testid={`${testId}-more`} aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? t('library.claim.showFewer') : t('library.claim.showMore', { count: data.claims.length })}
+        </Button>}
         <Button variant="text" data-testid={allTestId} aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
         </Button>
@@ -573,8 +576,8 @@ export function TopicClaims({ regionId, title, stamp }: { regionId: string | nul
 }
 
 /** File-library claim list so every claim, research saves included, can be confirmed or rejected (SAI-320). */
-export function LibraryClaims({ title, stamp }: { title: (id: string) => string; stamp?: string }) {
+export function LibraryClaims({ title, stamp, limit }: { title: (id: string) => string; stamp?: string; limit?: number }) {
   const { t } = useTranslation('saiShell')
   const list = useClaimList(runtimeLibraryClaims, stamp)
-  return <ClaimList list={list} n="llibclaims" testId="v85-library-claims" heading={t('library.claim.libraryHeading')} note={t('library.claim.libraryNote')} allTestId="v85-library-claims-all" title={title} />
+  return <ClaimList list={list} n="llibclaims" testId="v85-library-claims" heading={t('library.claim.libraryHeading')} note={t('library.claim.libraryNote')} allTestId="v85-library-claims-all" title={title} limit={limit} />
 }

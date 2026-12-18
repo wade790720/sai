@@ -410,7 +410,6 @@
       "send": "Send and extract",
       "heading": "Essence",
       "extractedOn": "extracted {{day}}",
-      "loading": "Loading the essence…",
       "none": "This region has no essence yet. After extraction, every sentence shows its basis.",
       "extract_one": "Extract the essence ({{count}} source)",
       "extract_other": "Extract the essence ({{count}} sources)",
@@ -429,7 +428,13 @@
       "proposals_other": "Sai has {{count}} organizing suggestions. Nothing has moved yet",
       "conflicts_one": "The essence of \"{{name}}\" has {{count}} conflict",
       "conflicts_other": "The essence of \"{{name}}\" has {{count}} conflicts",
-      "stale": "The essence of \"{{name}}\" is out of date"
+      "stale": "The essence of \"{{name}}\" is out of date",
+      "act": {
+        "staged": "Activate",
+        "proposals": "See suggestions",
+        "conflicts": "See conflicts",
+        "stale": "Extract again"
+      }
     },
     "searchLine": {
       "found_one": "Found {{count}} source",
@@ -453,7 +458,6 @@
       "searchFailed": "The search did not finish. Check that Sai is running.",
       "noHits": "No source matches. Try other words, or a sentence from the text.",
       "needHeading": "Needs you",
-      "needNone": "Nothing needs your decision now.",
       "onMap": "On the star map →",
       "recent": "Recently added",
       "greet": "Your originals are all here.",
@@ -515,9 +519,7 @@
         "pipeline_changed": "Sai's extraction method was updated, so it was extracted again.",
         "unknown_sources": "The old result did not record its sources, so it was extracted again."
       },
-      "loading": "Loading versions…",
       "failed": "Could not load the versions. Check that Sai is running.",
-      "none": "No version yet. After you extract the essence, every rewrite keeps a version.",
       "whyChanged": " · Why it changed: ",
       "first": "Version 1 ",
       "heading": "Your understanding · versions"
@@ -634,6 +636,9 @@
       "noneAll": "This region has no claims yet.",
       "noneOpen": "No candidate or confirmed claims.",
       "onlyOpen": "Show only candidate and confirmed",
+      "showMore_one": "See all {{count}}",
+      "showMore_other": "See all {{count}}",
+      "showFewer": "Show fewer",
       "showAll": "Also show rejected, retired and put-away claims"
     },
     "check": {

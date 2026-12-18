@@ -216,23 +216,26 @@ export const EVIDENCE: Record<EvidenceLabel, { labelKey: string; tone: 'ok' | 'p
 }
 
 export type NeedTone = 'attn' | 'red' | 'pen'
-export interface Need { tone: NeedTone; text: string; go: string }
+/** `essenceOf`: the link opens that region's page at its essence. */
+export interface Need { tone: NeedTone; text: string; go: string; action: string; essenceOf?: string }
 
 /** 「需要你」: what waits for the Owner in the Library, and only that. */
 export function needs(input: {
-  staged: number
+  /** Ids of sources not yet active; only those the intake page can activate count. */
+  staged: readonly string[]
   proposals: number
   essences: { place: { key: string; name: string }; essence: EssenceResult | null }[]
 }, t: TFunction): Need[] {
   const out: Need[] = []
-  if (input.staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: input.staged }), go: 'doc:intake' })
-  if (input.proposals > 0) out.push({ tone: 'attn', text: t('library.need.proposals', { count: input.proposals }), go: 'doc:reorg' })
+  const staged = input.staged.filter((id) => stagedRunId(id) !== null).length
+  if (staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: staged }), go: 'doc:intake', action: t('library.need.act.staged') })
+  if (input.proposals > 0) out.push({ tone: 'attn', text: t('library.need.proposals', { count: input.proposals }), go: 'doc:reorg', action: t('library.need.act.proposals') })
   for (const { place, essence } of input.essences) {
     const n = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED').length
-    if (n > 0) out.push({ tone: 'red', text: t('library.need.conflicts', { name: place.name, count: n }), go: `shelf:${place.key}` })
+    if (n > 0) out.push({ tone: 'red', text: t('library.need.conflicts', { name: place.name, count: n }), go: `shelf:${place.key}`, action: t('library.need.act.conflicts'), essenceOf: place.key })
   }
   for (const { place, essence } of input.essences) {
-    if (essenceState(essence) === 'stale') out.push({ tone: 'pen', text: t('library.need.stale', { name: place.name }), go: `shelf:${place.key}` })
+    if (essenceState(essence) === 'stale') out.push({ tone: 'pen', text: t('library.need.stale', { name: place.name }), go: `shelf:${place.key}`, action: t('library.need.act.stale'), essenceOf: place.key })
   }
   return out
 }
@@ -371,6 +374,29 @@ export function importOutcomes(
 
 export const kindLabel = (t: TFunction, kind: string | null) =>
   t(kind ? `library.kind.${kind}` : 'library.kind.FILE', { defaultValue: t('library.kind.FILE') })
+
+export type MetaPart = readonly [key: 'kind' | 'folder' | 'day' | 'cited' | 'refined', text: string]
+
+export function sourceMeta(s: LibrarySource, t: TFunction): MetaPart[] {
+  const day = monthDay(s.imported_at)
+  const refined = s.refined
+  const parts: MetaPart[] = [['kind', kindLabel(t, s.source_kind)]]
+  if (s.source_folder) parts.push(['folder', s.source_folder])
+  if (day) parts.push(['day', t('library.src.importedOn', { day })])
+  if (s.citation_count > 0) parts.push(['cited', t('library.src.citedTimes', { count: s.citation_count })])
+  parts.push(['refined', t(refined && !refined.stale ? (refined.as_is ? 'library.src.keptAsIs' : 'library.src.refined') : 'library.src.unrefined')])
+  return parts
+}
+
+/**
+ * Meta every row of a list repeats, so it shows once above the rows instead (SAI-655). A single row keeps its own.
+ * A count stays on its row: lifted, 被引用 2 次 would read as the total of the list.
+ */
+export function sharedMeta(rows: readonly MetaPart[][]): MetaPart[] {
+  if (rows.length < 2) return []
+  const [first, ...rest] = rows
+  return first.filter(([key, text]) => key !== 'cited' && rest.every((row) => row.some(([k, v]) => k === key && v === text)))
+}
 
 export const placeName = (t: TFunction, place: Pick<Place, 'region'>) => place.region?.name ?? t('library.unplaced')
 

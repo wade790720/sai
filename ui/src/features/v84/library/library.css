@@ -4,7 +4,13 @@
 .v84r .libsearch .d-input{width:100%}
 .v84r .lres{margin:var(--sai-space-14) 0 var(--sai-space-6)}
 .v84r .libneed{margin:var(--sai-space-2) 0 var(--sai-space-8)}
-.v84r .libneed .pin.c-pen::before{background:none;border:1.5px dashed var(--t3);width:5px;height:5px}
+.v84r .libneed .pin{display:flex;align-items:baseline;gap:var(--sai-space-12);padding:var(--sai-space-4) 0}
+.v84r .libneed .pin p{margin:0;flex:1 1 auto}
+.v84r .lshared{margin:var(--sai-space-6) var(--sai-space-4);font-size:var(--sai-fs-12);color:var(--t3)}
+.v84r .lone{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-10);margin:var(--sai-space-22) 0 0}
+.v84r .lone>.lnone{margin:0}
+.v84r .lone>.lconsent,.v84r .lone>.why,.v84r .lone>.lerr{flex-basis:100%}
+.v84r .claim.lclaim.pencil,.v84r .claim.lclaim.pencil p{text-decoration:none;cursor:auto}
 .v84r .ldom{margin:var(--sai-space-4) 0 var(--sai-space-26)}
 .v84r .ldh{display:flex;align-items:center;gap:var(--sai-space-10);padding:var(--sai-space-10) var(--sai-space-14);border-radius:var(--sai-radius-12);background:var(--surface);border:1px solid var(--line2)}
 .v84r .ldh b{font-weight:600;font-size:var(--sai-fs-16)}
