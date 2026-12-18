@@ -98,10 +98,11 @@ export function runtimeLibrarySources(
   if (query.active === true) params.set('active', '1')
   if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
   const qs = params.toString()
-  const url = `${getRuntimeApiBase()}/v1/library/sources${qs ? `?${qs}` : ''}`
+  const path = `/v1/library/sources${qs ? `?${qs}` : ''}`
+  const url = getRuntimeApiBase() + path
   const shared = sourcesInFlight.get(url)
   if (shared) return shared
-  const request = fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(`/v1/library/sources${qs ? `?${qs}` : ''}`)
+  const request = fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(path)
     .then((body) => ({ sources: body.sources.map(withPlace), search: body.search ?? null }))
     .finally(() => sourcesInFlight.delete(url))
   sourcesInFlight.set(url, request)
