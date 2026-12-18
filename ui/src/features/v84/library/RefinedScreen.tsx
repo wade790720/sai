@@ -3,15 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
 import {
-  runtimeLibraryRefined, runtimeLibraryRefinedDelete, runtimeLibrarySource, runtimeProviders,
+  runtimeLibraryRefined, runtimeLibraryRefinedDelete, runtimeLibrarySource,
   type RefinedDocument, type RefinedParagraph, type RefinedSection,
 } from '../../../lib/runtimeApi'
 import { monthDay, routeKey } from './model'
 import { OriginalMarkdown } from './OriginalMarkdown'
+import { engineName } from '../../../lib/engineName'
 import { Concepts } from './rows'
-
-// The subscription stores this when Settings named no model. It is not a display name.
-const HIDDEN_MODEL = 'codex-default'
 
 function withoutSelfMarks(text: string, citations: number[]): string {
   const marks = citations.map((n) => `[${n}]`).join('')
@@ -52,14 +50,6 @@ function asIsMarkdown(sections: RefinedSection[], paragraphs: RefinedParagraph[]
   return chunks.filter((c) => c.trim()).join('\n\n')
 }
 
-function providerName(provider: string | null, model: string | null, cards: { id: string; label: string }[] | null): string {
-  if (!provider || !cards) return ''
-  const label = cards.find((c) => c.id === provider)?.label
-  if (!label) return ''
-  const shown = model && model !== HIDDEN_MODEL ? model : ''
-  return shown ? `${label} · ${shown}` : label
-}
-
 export function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: RefinedDocument | null) => void }) {
   const { t } = useTranslation('saiShell')
   const [asking, setAsking] = useState(false)
@@ -94,7 +84,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   const [openRef, setOpenRef] = useState<number | null>(null)
   const [, setRemoved] = useState(false)
   const [titleFor, setTitleFor] = useState<{ id: string; title: string } | null>(null)
-  const [cards, setCards] = useState<{ id: string; label: string }[] | null>(null)
   const sourceId = doc?.sources?.[0]?.id || doc?.source_id || ''
 
   useEffect(() => {
@@ -113,19 +102,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
     )
     return () => { live = false }
   }, [sourceId])
-
-  useEffect(() => {
-    if (!doc?.provider) return
-    let live = true
-    runtimeProviders().then(
-      (view) => {
-        if (!live) return
-        setCards((view.providers ?? []).map((c) => ({ id: c.id, label: c.label })))
-      },
-      () => { if (live) setCards([]) },
-    )
-    return () => { live = false }
-  }, [doc?.provider])
 
   if (!refinedId) return <p className="lnone" role="alert">{t('library.src.refinedNotFound')}</p>
   const removedFrom = removedRefined.get(refinedId)
@@ -167,7 +143,7 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
       {sourceTitle && <h1 className="ttl" data-testid="v85-refined-title">{sourceTitle}</h1>}
       <div className="meta" data-testid="v85-refined-meta">
         {[
-          providerName(doc.provider, doc.model, cards),
+          engineName(doc.provider, doc.model),
           doc.at ? monthDay(doc.at) : '',
           doc.stale ? t('library.src.refineStale') : '',
           doc.partial ? t('library.src.refinePartial') : '',

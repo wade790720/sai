@@ -3,6 +3,7 @@
  * not read: reading happens in the chat turn, and what came of it is the runtime's
  * attachment_reads receipt, never a client guess.
  */
+import { engineName } from '../../../lib/engineName'
 
 export type Family = 'text' | 'pdf' | 'image'
 
@@ -130,8 +131,7 @@ export function sendState(chips: Chip[]): { ids: string[]; busy: boolean } {
   }
 }
 
-/** "" as a model means the provider's own default (the GPT subscription), so it is left out. */
-export const routeName = (r: { provider?: string | null; model?: string | null }) => [r.provider, r.model].filter(Boolean).join(' · ')
+export const routeName = (r: { provider?: string | null; model?: string | null }) => engineName(r.provider, r.model)
 
 export const routeKey = (r: EgressRoute) => `${r.provider}|${r.model}|${r.egress_host ?? ''}`
 

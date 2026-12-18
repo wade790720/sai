@@ -19,8 +19,8 @@ describe('displayName', () => {
 
 describe('routeName', () => {
   it('names the provider alone when the model is the provider default', () => {
-    expect(routeName({ provider: 'codex_subscription', model: '' })).toBe('codex_subscription')
-    expect(routeName({ provider: 'groq', model: 'qwen/qwen3.8-27b' })).toBe('groq · qwen/qwen3.8-27b')
+    expect(routeName({ provider: 'codex_subscription', model: '' })).toBe('ChatGPT 訂閱')
+    expect(routeName({ provider: 'groq', model: 'qwen/qwen3.8-27b' })).toBe('Groq · qwen/qwen3.8-27b')
   })
 })
 

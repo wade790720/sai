@@ -253,5 +253,16 @@
     "warmB": "Second",
     "warmC": "Third",
     "disabledItem": "Disabled item"
+  },
+  "engine": {
+    "codex_subscription": "ChatGPT subscription",
+    "local_openai_compatible": "Local model",
+    "anthropic": "Claude",
+    "openai": "OpenAI",
+    "kimi": "Kimi",
+    "groq": "Groq",
+    "qwen": "Qwen",
+    "nvidia": "NVIDIA NIM",
+    "cerebras": "Cerebras"
   }
 }

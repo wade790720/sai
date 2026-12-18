@@ -9,6 +9,7 @@ import {
   RuntimeHttpError, runtimeAutoGrowth, runtimeAutoGrowthOn, runtimeLibraryGrantRevoke, type AutoGrowth, type AutoGrowthInclude, type AutoGrowthPreview,
 } from '../../../lib/runtimeApi'
 import { autoGrowthReason } from '../knowledge/library/autoGrowth'
+import { modelName, providerName } from '../../../lib/engineName'
 
 const positive = (text: string) => Number(text) > 0 && Number.isFinite(Number(text))
 
@@ -29,7 +30,7 @@ export function AutoGrowthSwitch() {
 
   const n = (value: number) => value.toLocaleString(i18n.language)
   const models = (shown: Pick<AutoGrowthPreview, 'chains'>) => [...new Set([...(shown.chains?.growth ?? []), ...(shown.chains?.refine ?? [])])]
-    .map((m) => m || t('autoGrowth.planDefault')).join(t('library.listSep'))
+    .map((m) => modelName(m) || t('autoGrowth.planDefault')).join(t('library.listSep'))
   const ask = () => {
     setChoice('waiting'); setLimit(String(state?.preview.default_tokens ?? '')); setMoney(''); setPrice(''); setNote(null); setAsking(true)
   }
@@ -72,7 +73,7 @@ export function AutoGrowthSwitch() {
           <span>{t('autoGrowth.lead')}</span>
           {on && state?.grant && <>
             <span data-testid="auto-growth-grant">{t('autoGrowth.on', {
-              provider: state.grant.provider, models: models(state.grant), host: state.grant.egress_host,
+              provider: providerName(state.grant.provider), models: models(state.grant), host: state.grant.egress_host,
               used: n(state.grant.used_tokens), max: n(state.grant.max_tokens),
               date: new Date(state.grant.expires_at).toLocaleDateString(i18n.language),
             })}{state.grant.max_cost_usd != null && t('autoGrowth.onMoney', { money: state.grant.max_cost_usd })}</span>
@@ -95,7 +96,7 @@ export function AutoGrowthSwitch() {
           <Button variant="primary" data-testid="auto-growth-send" disabled={busy || noModel || !valid} onClick={() => void turnOn()}>{t('autoGrowth.turnOn')}</Button>
         </>}>
         {preview && <div className="sn-set-ask" data-testid="auto-growth-ask">
-          <p data-testid="auto-growth-sent">{t('autoGrowth.sent', { provider: preview.provider, models: models(preview), host: preview.egress_host })}</p>
+          <p data-testid="auto-growth-sent">{t('autoGrowth.sent', { provider: providerName(preview.provider), models: models(preview), host: preview.egress_host })}</p>
           <p>{t('autoGrowth.terms', { days: Math.round(preview.max_ttl_hours / 24) })}</p>
           {preview.waiting.sources > 0 && <label><Radio name="auto-growth-scope" data-testid="auto-growth-waiting" checked={include === 'waiting'} onChange={() => setChoice('waiting')} /> {t('autoGrowth.waiting', {
             count: preview.waiting.sources, calls: n(preview.waiting.calls), tokens: n(preview.waiting.tokens),

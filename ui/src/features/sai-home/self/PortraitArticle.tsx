@@ -13,6 +13,7 @@ import { Textarea } from '../../../components/Textarea'
 import { useHighlightActions } from '../highlight/useHighlights'
 import { useToast } from '../../../components/useToast'
 import { ITEM_BADGE, localDate } from './model'
+import { engineName } from '../../../lib/engineName'
 import type { PortraitHandle } from './usePortrait'
 
 /** `basis(section)` draws the section's 依據 (its claims). */
@@ -32,7 +33,7 @@ export function PortraitArticle({ portrait: { state, failed, load, refresh, setS
 
   const route = state.route
   const routeText = !route ? t('portrait.routeNone')
-    : t(route.external ? 'portrait.routeExternal' : 'portrait.route', { route: route.model ? `${route.provider} / ${route.model}` : route.provider })
+    : t(route.external ? 'portrait.routeExternal' : 'portrait.route', { route: engineName(route.provider, route.model, ' / ') })
   const openSettings = onOpenSettings ?? (() => setParams((p) => { p.set('view', 'settings'); return p }))
   const portrait = state.portrait
   const lastFailed = state.last_run && state.last_run.outcome !== 'written' ? state.last_run : null

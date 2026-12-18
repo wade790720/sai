@@ -20,6 +20,7 @@ import { Textarea } from '../../../components/Textarea'
 import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
+import { modelName, providerName } from '../../../lib/engineName'
 
 export function SummaryVersions({ regionId, language, stamp }: { regionId: string | null; language: string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
@@ -120,7 +121,7 @@ function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => s
       <b>{title(e.ref.source_id)}{DEV_MODE && e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
       {freshness && <span data-testid="v85-claim-freshness">{freshness}</span>}
       {e.ref.quote && t('library.quote', { text: e.ref.quote })}
-      <em>{evidenceNote(e, t)}{e.model && ` · ${t('library.claim.checkedBy', { model: e.model })}`}</em>
+      <em>{evidenceNote(e, t)}{modelName(e.model) && ` · ${t('library.claim.checkedBy', { model: modelName(e.model) })}`}</em>
     </blockquote>
   )
 }
@@ -386,9 +387,9 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     if (shown.error === 'no_model') return <p className="why" data-testid={`${id}-nomodel`}>{t('library.check.noModel')}</p>
     if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
-      <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to: shown.provider ?? '' })}</p>
-      <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.length ? shown.models.join(' → ') : t('library.check.defaultModel', { provider: shown.provider }), tokens: shown.tokens_est.toLocaleString() })}</p>
-      <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: shown.provider })}</label>
+      <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to: providerName(shown.provider) })}</p>
+      <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.map(modelName).filter(Boolean).join(' → ') || t('library.check.defaultModel', { provider: providerName(shown.provider) }), tokens: shown.tokens_est.toLocaleString() })}</p>
+      <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: providerName(shown.provider) })}</label>
     </>
   }
   const ready = Boolean(shown && shown.ok && agree && !busy)

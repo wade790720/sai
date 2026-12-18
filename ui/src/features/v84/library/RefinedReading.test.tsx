@@ -135,14 +135,14 @@ describe('refined reading', () => {
     expect(body?.textContent).toContain('空標題')
   })
 
-  it('a model draft keeps citations and shows the Settings provider name', async () => {
+  it('a model draft keeps citations and shows the provider by its own name', async () => {
     const el = await page(
       { ...HEAVY, provider: 'codex_subscription', model: 'codex-default' },
       [{ id: 'codex_subscription', label: 'ChatGPT 訂閱（Codex）' }, { id: 'qwen', label: 'Qwen' }],
     )
     const meta = el.querySelector('[data-testid="v85-refined-meta"]')?.textContent ?? ''
     expect(el.querySelector('[data-testid="v85-refined-title"]')?.textContent).toBe('SPEC.yaml')
-    expect(meta).toContain('ChatGPT 訂閱（Codex）')
+    expect(meta).toContain('ChatGPT 訂閱')
     expect(meta).not.toContain('codex_subscription')
     expect(meta).not.toContain('codex-default')
     expect(el.querySelector('[data-testid="v85-refined-points"]')?.textContent).toContain('證據不足')

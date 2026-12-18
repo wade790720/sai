@@ -83,3 +83,10 @@ def test_router_loads_kimi_groq_qwen(isolated_env: Path, monkeypatch: pytest.Mon
     assert router.providers["qwen"].configured() is True
     assert router.providers["kimi"].model == "kimi-k3"
     assert router.providers["qwen"].model == "qwen3.8-max"
+
+
+@pytest.mark.parametrize("lang", ["zh-TW", "en"])
+def test_every_provider_has_a_screen_name(lang: str) -> None:
+    common = Path(__file__).resolve().parents[1] / "ui" / "src" / "locales" / lang / "common.json"
+    names = json.loads(common.read_text(encoding="utf-8"))["engine"]
+    assert [p for p in provider_keys._ORDER if p not in names] == []

@@ -410,7 +410,7 @@
       "QUOTE_MISMATCH": "A quote was not found in its source",
       "NO_PRIMARY_SOURCE": "No primary source was identified",
       "SOURCE_DATE_UNKNOWN": "No confirmed publication date",
-      "JEV_EVIDENCE": "Jev judged the quote does not settle the claim, so it counts as insufficient"
+      "JEV_EVIDENCE": "The outside checking service judged the quote does not settle the claim, so it counts as insufficient"
     },
     "unresolved": {
       "SOURCES_DISAGREE": "The sources disagree; unresolved",

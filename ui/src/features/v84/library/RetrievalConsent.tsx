@@ -8,6 +8,7 @@ import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { Spinner } from '../../../components/Spinner'
+import { providerName } from '../../../lib/engineName'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 
@@ -101,7 +102,7 @@ export function RetrievalConsent() {
           <div className="opts"><Button variant="primary" data-testid="v85-retrieval-setup-retry" disabled={busy} onClick={() => void retry()}>{t('library.retrieval.retry')}</Button></div>
         </>}
         {fallback && <p className="lerr" role="status" data-testid="v85-retrieval-fallback" data-reason={fallback}>{t(`library.retrieval.fallback.${fallback}`)}</p>}
-        {problem && <p className="lerr" role="alert" data-testid="v85-retrieval-problem" data-problem={preview.problem}>{t(`library.retrieval.problem.${problem}`, { provider: preview.provider })}</p>}
+        {problem && <p className="lerr" role="alert" data-testid="v85-retrieval-problem" data-problem={preview.problem}>{t(`library.retrieval.problem.${problem}`, { provider: providerName(preview.provider) })}</p>}
         {on && grant && <p data-testid="v85-retrieval-on">{t('library.retrieval.on', {
           date: new Date(grant.expires_at).toLocaleDateString(i18n.language), used: n(grant.used_tokens_est), max: n(grant.max_tokens),
         })}</p>}

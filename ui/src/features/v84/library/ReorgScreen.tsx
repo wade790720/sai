@@ -13,6 +13,7 @@ import {
   type LibraryJob, type LibraryProposal,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
+import { engineName, modelName, providerName } from '../../../lib/engineName'
 
 export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
@@ -124,8 +125,8 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   }
 
   const engine = preview?.provider
-    ? preview.chain?.length ? t('library.reorgChain', { provider: preview.provider, chain: preview.chain.join(' → ') })
-      : preview.model ? `${preview.provider} · ${preview.model}` : preview.provider
+    ? preview.chain?.length ? t('library.reorgChain', { provider: providerName(preview.provider), chain: preview.chain.map(modelName).filter(Boolean).join(' → ') })
+      : engineName(preview.provider, preview.model)
     : ''
   const disclosure = preview && preview.provider && preview.count > 0 ? t('library.reorgDisclosure', { count: preview.count, provider: engine }) : null
   const plan = preview && preview.provider && preview.count > 0

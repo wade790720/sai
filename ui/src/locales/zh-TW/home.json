@@ -410,7 +410,7 @@
       "QUOTE_MISMATCH": "有引文在來源中找不到",
       "NO_PRIMARY_SOURCE": "沒有辨識出原始資料來源",
       "SOURCE_DATE_UNKNOWN": "來源沒有可確認的發布日期",
-      "JEV_EVIDENCE": "Jev 判斷這段引文不足以支持或反駁主張，已改為不足"
+      "JEV_EVIDENCE": "外部判斷服務認為這段引文不足以支持或反駁主張，已改為不足"
     },
     "unresolved": {
       "SOURCES_DISAGREE": "來源之間互相矛盾，尚未解決",

@@ -5,6 +5,7 @@ import type { ControlCenter, ProviderCard } from '../../lib/runtimeApi'
 import { moved, saveChain } from './chain'
 import { notSavedReason, useSettingsCopy } from './settingsCopy'
 import { TONE_BADGE, providerStatus } from './statusLanguage'
+import { providerName } from '../../lib/engineName'
 
 const BILLING: Record<string, string> = {
   subscription: '訂閱',
@@ -39,7 +40,7 @@ export function ChainOrder({ view, onView, onEdit }: {
     }
   }
 
-  const label = (c: ProviderCard) => (c.kind === 'local' ? copy('本機模型') : c.label)
+  const label = (c: ProviderCard) => providerName(c.id, c.label)
 
   return (
     <div className="sai-chain">

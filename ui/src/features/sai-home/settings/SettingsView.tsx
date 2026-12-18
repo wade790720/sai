@@ -16,6 +16,7 @@ import { EraseData } from './EraseData'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
+import { providerName } from '../../../lib/engineName'
 import './sai-setup.css'
 
 type KeyCard = ProviderCard & { id: KeyId }
@@ -82,7 +83,8 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
   const [editing, setEditing] = useState(!card.configured)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
-  const placeholder = t('keys.placeholder', { provider: card.label })
+  const name = providerName(card.id, card.label)
+  const placeholder = t('keys.placeholder', { provider: name })
 
   const save = async () => {
     setBusy(true)
@@ -101,7 +103,7 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
   return (
     <div className="sn-set-key">
       {DATA_NOTE_IDS.includes(card.id) && card.endpoint && (
-        <span className="sn-set-reason">{t('keys.dataTo', { provider: card.label, host: hostOf(card.endpoint) })}</span>
+        <span className="sn-set-reason">{t('keys.dataTo', { provider: name, host: hostOf(card.endpoint) })}</span>
       )}
       {editing ? (
         <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
@@ -112,7 +114,7 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
       ) : (
         <span className="sn-set-key__form">
           <span className="sn-set-key__mask">{t('keys.label')} <span aria-hidden>••••••••</span></span>
-          <Button onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: card.label })}>{t('keys.replace')}</Button>
+          <Button onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: name })}>{t('keys.replace')}</Button>
         </span>
       )}
     </div>

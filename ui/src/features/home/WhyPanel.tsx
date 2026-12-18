@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeRunSummary } from '../../lib/runtimeApi'
 import { toCognitiveRunView, type CognitiveRunView } from './cognitiveViewModel'
+import { modelName, providerName } from '../../lib/engineName'
 
 /**
  * Provenance body for one run (UI-HCI-002). Mount it only while open: the
@@ -88,8 +89,8 @@ export function WhyPanel({ runId }: { runId: string }) {
 
           <div className="sai-why__trace">
             {t('why.trace', {
-              provider: view.provider ?? '—',
-              model: view.model ?? '—',
+              provider: providerName(view.provider) || '—',
+              model: modelName(view.model) || '—',
               integrity: view.historyIntegrity,
             })}
             {view.developmentFallback && ` · ${t('why.devFallback')}`}

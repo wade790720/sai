@@ -341,7 +341,7 @@ describe('the article Sai writes', () => {
     expect(text()).toContain('你是慢慢想清楚的人')
     expect(text()).toContain('Sai 推測')
     expect(text()).toContain('你自己寫的，尚未驗證')
-    expect(text()).toContain('qwen / qwen-plus')
+    expect(text()).toContain('Qwen / qwen-plus')
     const say = (t: string) => [...document.querySelectorAll<HTMLButtonElement>('.sn-portrait-say')].find((b) => b.textContent === t)!
     await act(async () => { say('你最近在學陶藝。').click() })
     expect(text()).toContain('「我最近在學陶藝」')

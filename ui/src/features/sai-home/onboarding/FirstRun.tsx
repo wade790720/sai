@@ -15,6 +15,7 @@ import { emptyContextDraft, type ContextDraft } from './contextDraft'
 import { FirstRunSocial } from './FirstRunSocial'
 import { FirstRunChatGPT } from './FirstRunChatGPT'
 import { useCollectionImport } from '../collection/useCollectionImport'
+import { providerName } from '../../../lib/engineName'
 import '../settings/sai-setup.css'
 
 const STEPS = ['tour', 'social', 'context', 'key'] as const
@@ -52,7 +53,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     return () => { alive = false }
   }, [])
 
-  const label = (id: KeyId) => cards.find((c) => c.id === id)?.label ?? id
+  const label = (id: KeyId) => providerName(id, cards.find((c) => c.id === id)?.label)
   const placeholder = t('keys.placeholder', { provider: label(provider) })
 
   const save = async () => {

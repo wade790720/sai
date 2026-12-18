@@ -13,17 +13,17 @@ import { useCognitionJobStatus } from './useCognitionJobStatus'
 import type { AttachmentRead, Citation, CognitionJobStatus, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 import { switchReasonKey, switchesOf } from '../sai-home/chat/modelSwitch'
+import { modelName, providerName } from '../../lib/engineName'
 
 function ModelSwitchLines({ raw }: { raw: unknown }) {
   const { t } = useTranslation('saiChat')
   const switches = switchesOf(raw)
   if (!switches.length) return null
-  const named = (provider: string, model: string) => model || (provider === 'codex_subscription' ? t('switch.subscription') : provider)
   return (
     <>
       {switches.map((s, i) => (
         <p key={i} className="sai-msg__switch" role="note">
-          {t('switch.line', { from: named(s.provider, s.from), to: s.to || t('switch.subscription'), reason: t(`switch.${switchReasonKey(s.reason)}`) })}
+          {t('switch.line', { from: modelName(s.from) || providerName(s.provider), to: modelName(s.to) || t('switch.subscription'), reason: t(`switch.${switchReasonKey(s.reason)}`) })}
           {s.fewerSources && t('switch.fewerSources')}
         </p>
       ))}

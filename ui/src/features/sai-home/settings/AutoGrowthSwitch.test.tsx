@@ -60,7 +60,7 @@ describe('新來源自動成長', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('false')
     await click(toggle())
     expect(sent).toEqual([])
-    expect(at('auto-growth-sent')?.textContent).toBe('來源全文會送給 codex_subscription（chatgpt.com），使用的模型：方案預設模型。')
+    expect(at('auto-growth-sent')?.textContent).toBe('來源全文會送給 ChatGPT 訂閱（chatgpt.com），使用的模型：方案預設模型。')
     expect(at('auto-growth-ask')?.textContent).toContain('也處理現有的 7 份來源（最多 20 次呼叫，估計最多 4,000,000 token）')
     expect(at('auto-growth-ask')?.textContent).toContain('有效 30 天')
     await click(at('auto-growth-send'))

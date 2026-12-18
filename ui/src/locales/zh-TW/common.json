@@ -253,5 +253,16 @@
     "warmB": "第二個",
     "warmC": "第三個",
     "disabledItem": "停用的項目"
+  },
+  "engine": {
+    "codex_subscription": "ChatGPT 訂閱",
+    "local_openai_compatible": "本機模型",
+    "anthropic": "Claude",
+    "openai": "OpenAI",
+    "kimi": "Kimi",
+    "groq": "Groq",
+    "qwen": "Qwen",
+    "nvidia": "NVIDIA NIM",
+    "cerebras": "Cerebras"
   }
 }

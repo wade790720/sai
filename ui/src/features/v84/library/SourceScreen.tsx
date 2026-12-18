@@ -21,12 +21,13 @@ import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, r
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
 import { Concepts, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+import { engineName, modelName, providerName } from '../../../lib/engineName'
 
 function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
   const { t } = useTranslation('saiShell')
   return (
     <div data-testid="v85-source-ocr">
-      <p className="why">{t('library.ocr.by', { route: [ocr.provider, ocr.model].filter(Boolean).join(' · ') })}</p>
+      <p className="why">{t('library.ocr.by', { route: engineName(ocr.provider, ocr.model) })}</p>
       {ocr.pages?.length
         ? ocr.pages.map((p) => (
           <div key={p.page} data-testid="v85-source-ocr-page">
@@ -441,8 +442,8 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
       <div className="lconsent" data-testid="v85-refine-consent">
         <p>{t('library.src.refineConsent', {
           title: preview.title || page.title,
-          provider: preview.provider || '—',
-          chain: (preview.chain || []).join(t('library.listSep')) || (preview.model || '—'),
+          provider: providerName(preview.provider) || '—',
+          chain: (preview.chain || []).map(modelName).filter(Boolean).join(t('library.listSep')) || modelName(preview.model) || '—',
           calls: override ? preview.override_calls ?? preview.calls : preview.calls,
         })}</p>
         <label className="tg">

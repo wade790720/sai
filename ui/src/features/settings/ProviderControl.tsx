@@ -24,6 +24,7 @@ import { Switch } from '../../components/Switch'
 import { SubscriptionLogin } from './SubscriptionLogin'
 import { ChainOrder } from './ChainOrder'
 import { moved, saveChain } from './chain'
+import { providerName } from '../../lib/engineName'
 import './settings.css'
 
 type KeyId = 'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras'
@@ -188,7 +189,7 @@ function EngineDrawer({
     setCheck(null)
   }
   const subscription = card.kind === 'subscription'
-  const name = card.kind === 'local' ? copy('本機模型') : card.label
+  const name = providerName(card.id, card.label)
   const position = providers.findIndex((p) => p.id === card.id)
 
   const routes = [card.route, ...card.other_routes].filter((r): r is RouteState => !!r)
@@ -281,7 +282,7 @@ function EngineDrawer({
             <ModelPicker
               value={model}
               onChange={setModel}
-              label={`${card.label} ${copy('模型')}`}
+              label={`${name} ${copy('模型')}`}
               models={[
                 // A subscription CLI picks its own model when none is named; that choice comes first.
                 ...(subscription ? [''] : []),
@@ -301,7 +302,7 @@ function EngineDrawer({
             )}
             {live && catalog?.current_listed === false && (
               <small className="sai-drawer__hint is-warn">
-                {`${copy('目前的模型')} ${catalog.current_model} ${copy('已不在')} ${card.label} ${copy('的可用清單中，請改選一個')}`}
+                {`${copy('目前的模型')} ${catalog.current_model} ${copy('已不在')} ${name} ${copy('的可用清單中，請改選一個')}`}
               </small>
             )}
           </div>
@@ -393,14 +394,7 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
   )
 }
 
-const ADD_PRESETS = [
-  { id: 'groq', label: 'Groq' },
-  { id: 'kimi', label: 'Kimi' },
-  { id: 'openai', label: 'OpenAI' },
-  { id: 'anthropic', label: 'Claude' },
-  { id: 'qwen', label: 'Qwen' },
-  { id: 'custom', label: '自訂（本機/OpenAI 相容）' },
-] as const
+const ADD_PRESETS = ['groq', 'kimi', 'openai', 'anthropic', 'qwen', 'custom'] as const
 
 const presetProvider = (preset: string) => (preset === 'custom' ? 'local_openai_compatible' : preset)
 
@@ -414,9 +408,9 @@ function AddEngineDrawer({
   onDone: () => Promise<void>
 }) {
   const copy = useSettingsCopy()
-  const [preset, setPreset] = useState<string>(ADD_PRESETS[0].id)
+  const [preset, setPreset] = useState<string>(ADD_PRESETS[0])
   const [key, setKey] = useState('')
-  const [model, setModel] = useState(() => providers.find((p) => p.id === presetProvider(ADD_PRESETS[0].id))?.model ?? '')
+  const [model, setModel] = useState(() => providers.find((p) => p.id === presetProvider(ADD_PRESETS[0]))?.model ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -459,7 +453,7 @@ function AddEngineDrawer({
               setPreset(next)
               const nextCard = providers.find((p) => p.id === presetProvider(next))
               if (nextCard) setModel(nextCard.model)
-            }} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p.id, label: copy(p.label) }))} />
+            }} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p, label: p === 'custom' ? copy('自訂（本機/OpenAI 相容）') : providerName(p) }))} />
           </div>
           <div className="sai-drawer__field">
             <span>{copy("模型")}</span>

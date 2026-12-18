@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { GrowthReceipt as Receipt } from '../../lib/runtimeApi'
+import { engineName } from '../../lib/engineName'
 
 const ORDER = [
   ['concepts_added', '+', 'concept'],
@@ -43,7 +44,7 @@ export function GrowthReceipt({ receipt }: { receipt: Receipt }) {
 
       {receipt.model && (
         <p className="sai-growth__caveat" data-testid="growth-model">
-          {t('growth.model', 'Read by {{engine}}', { engine: [receipt.provider, receipt.model].filter(Boolean).join(' · ') })}
+          {t('growth.model', 'Read by {{engine}}', { engine: engineName(receipt.provider, receipt.model) })}
         </p>
       )}
 
