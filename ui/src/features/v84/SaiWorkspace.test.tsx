@@ -673,7 +673,7 @@ describe('the orb after the navigation change', () => {
     emptyRoot()
     const base = globalThis.fetch as unknown as (input: RequestInfo | URL) => Promise<unknown>
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/v1/universe')
-      ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'PROPOSED', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: {}, metadata: {} }] })
+      ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'CANDIDATE', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: { canonical_name: 'MOCK 待確認' }, metadata: {} }] })
       : base(input)))
   }
   const tick = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { await vi.advanceTimersByTimeAsync(50) }) }

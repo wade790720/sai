@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse
 
+from sai.cognition.candidates import ALLOWED_TRANSITIONS, RevisionConflict
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
@@ -123,6 +124,20 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     h._json(404, {"ok": False, "error": "not_found"})
 
 
+def _refuse_decision(h: Handler, core: SaiCore, candidate_id: str, exc: ValueError) -> None:
+    """A candidate decided elsewhere answers 409 with its status, so the open page reloads to it.
+
+    This wins over a stale revision: a page on an old wording of a decided candidate cannot decide it again either.
+    """
+    current = core.growth.candidates.get(candidate_id)
+    if current is not None and not ALLOWED_TRANSITIONS.get(current.status):
+        h._json(409, {"ok": False, "error": "already_decided", "status": current.status})
+    elif isinstance(exc, RevisionConflict):
+        h._json(409, {"ok": False, "error": "revision_conflict", "current_revision": exc.current_revision})
+    else:
+        h._json(400, {"ok": False, "error": str(exc)})
+
+
 def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     if path == "/v1/growth/candidates":
         if str(data.get("kind") or "CONCEPT").upper() != "CONCEPT":
@@ -148,6 +163,23 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         h._json(200 if out["existing"] else 201, {"ok": True, **out})
         return
 
+    if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):
+        candidate_id = path[len("/v1/growth/candidates/") : -len("/confirm")]
+        expected = data.get("expected_revision")
+        if isinstance(expected, bool) or not isinstance(expected, int):
+            h._json(400, {"ok": False, "error": "expected_revision must be an integer"})
+            return
+        try:
+            record = core.growth.confirm(candidate_id, by=str(data.get("by") or "user"), expected_revision=expected)
+        except KeyError:
+            h._json(404, {"ok": False, "error": "candidate_not_found"})
+            return
+        except ValueError as exc:
+            _refuse_decision(h, core, candidate_id, exc)
+            return
+        h._json(200, {"ok": True, "candidate": record})
+        return
+
     if path.startswith("/v1/growth/candidates/") and path.endswith("/reject"):
         candidate_id = path[len("/v1/growth/candidates/") : -len("/reject")]
         try:
@@ -160,7 +192,7 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             h._json(404, {"ok": False, "error": "candidate_not_found"})
             return
         except ValueError as exc:
-            h._json(400, {"ok": False, "error": str(exc)})
+            _refuse_decision(h, core, candidate_id, exc)
             return
         h._json(200, {"ok": True, "candidate": record})
         return

@@ -7,7 +7,8 @@ test('送出後 orb 經過思考中、回答中，再回到原本的狀態', asy
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
   await page.goto('/')
   const root = page.locator('.v84r')
-  await expect(root).toHaveAttribute('data-orb', /idle|new/, { timeout: 30_000 })
+  // 今天 lists the fixture's proposals and counts them seen after a second; read the orb once it has settled.
+  await expect(root).toHaveAttribute('data-orb', 'idle', { timeout: 30_000 })
   const before = await root.getAttribute('data-orb')
 
   await page.evaluate(() => {

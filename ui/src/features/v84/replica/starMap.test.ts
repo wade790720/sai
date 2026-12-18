@@ -504,6 +504,20 @@ describe('concepts, refined documents and links on the star map', () => {
     expect(root.querySelector('#mapside')?.textContent).not.toContain('犯錯後搶回 → 損失趨避')
   })
 
+  it('opens a link by its route from another page, selected with its rejection', async () => {
+    const h = start({ domains: two, conceptLinks: links })
+    await h.go('doc:letter')
+    await settle()
+    await h.go('link:rel_x')
+    await settle()
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('犯錯後搶回 → 損失趨避')
+    expect(root.querySelector('#mapside [data-kreject]')).toBeTruthy()
+    await h.go('link:rel_ok')
+    await settle()
+    expect(root.querySelector('#mapside')?.textContent).toContain('你已確認')
+    expect(root.querySelector('#mapside [data-kreject]')).toBeNull()
+  })
+
   it('keeps the link and says so when the rejection fails; a confirmed link offers no rejection', async () => {
     const h = start({ domains: two, conceptLinks: links, rejectLink: () => Promise.reject(new Error('409')) })
     await h.go('district:dom_a')

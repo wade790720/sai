@@ -208,6 +208,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("PATCH", "/v1/world/domains/d-missing", {}),
     ("PATCH", "/v1/world/placements/p-missing", {}),
     ("POST", "/v1/growth/candidates", {}),
+    ("POST", "/v1/growth/candidates/c-missing/confirm", {"expected_revision": 0}),
     ("POST", "/v1/growth/candidates/c-missing/reject", {}),
     ("POST", "/v1/knowledge/merge", {}),
     ("GET", "/v1/knowledge/search?q=cash", None),

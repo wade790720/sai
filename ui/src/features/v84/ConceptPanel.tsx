@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeAttachPlacement, runtimeDetachPlacement, runtimeKnowledgeMerge } from '../../lib/runtimeApi'
+import { runtimeAttachPlacement, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeKnowledgeMerge, runtimeRejectCandidate } from '../../lib/runtimeApi'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { RowButton } from '../../components/RowButton'
 import { Select } from '../../components/Select'
 import { useHighlights } from '../sai-home/highlight/useHighlights'
 import type { KnowledgeIndex } from '../sai-home/knowledge/model'
-import { attachTargets, conceptRegions, highlightsFor, mergeTargets } from './conceptActions'
+import { attachTargets, conceptRegions, conceptRoute, highlightsFor, mergeTargets } from './conceptActions'
 
 const QUOTE_MAX = 90
 const cut = (s: string) => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s)
@@ -17,13 +17,13 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   ix: KnowledgeIndex
   canon: ReadonlyMap<string, string>
   notice: string | null
-  onChanged: (next: string, done: string) => void
+  onChanged: (next: string, done: string, gone?: string) => void
   onHold: (held: boolean) => void
 }) {
   const { t } = useTranslation('saiWorkspace')
   const { items, loaded, inspect, reloadConcepts } = useHighlights()
   const [busy, setBusy] = useState<string | null>(null)
-  const [failed, setFailed] = useState<'region' | 'merge' | null>(null)
+  const [failed, setFailed] = useState<'region' | 'merge' | 'decide' | null>(null)
   const [merge, setMerge] = useState<{ id: string; label: string } | null>(null)
   const [waiting, setWaiting] = useState(false)
   useEffect(() => { onHold((busy !== null && !waiting) || merge !== null) }, [busy, waiting, merge, onHold])
@@ -38,19 +38,26 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   const others = mergeTargets(ix, cid)
   const mine = highlightsFor(items, canon, cid)
 
-  const run = async (key: string, kind: 'region' | 'merge', job: () => Promise<unknown>, done: string, next = cid) => {
+  const run = async (key: string, kind: 'region' | 'merge' | 'decide', job: () => Promise<unknown>, done: string, next = cid, gone?: string) => {
     setBusy(key)
     setFailed(null)
     try {
       await job()
-    } catch {
+    } catch (error) {
+      if (kind === 'decide' && (error as { status?: number }).status === 409) {
+        setWaiting(true)
+        if ((error as { code?: string }).code === 'already_decided') onChanged(cid, t('concept.decidedElsewhere'), conceptRoute(ix, new Set(), cid))
+        else onChanged(cid, t('concept.decideStale'))
+        return false
+      }
       setFailed(kind)
       setBusy(null)
       return false
     }
     setWaiting(true)
     if (kind === 'merge') void reloadConcepts()
-    onChanged(next, done)
+    if (gone) onChanged(next, done, gone)
+    else onChanged(next, done)
     return true
   }
   const add = (domainId: string) => {
@@ -77,6 +84,17 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   return <div className="v84r-concept" data-testid="v84-concept" aria-busy={busy !== null || undefined}>
     {waiting && <p className="why" role="status" data-testid="v84-concept-updating">{t('concept.updating')}</p>}
     {notice && busy === null && !failed && <p className="why" role="status" data-testid="v84-concept-done">{notice}</p>}
+    {concept.lifecycle !== 'CONFIRMED' && <section className="sec" data-testid="v84-concept-decide">
+      <h3>{t('concept.decide')}</h3>
+      <p className="why">{t('concept.decideHint')}</p>
+      <div className="v84r-cdecide">
+        <Button variant="primary" busy={busy === 'confirm'} disabled={busy !== null && busy !== 'confirm'}
+          onClick={() => void run('confirm', 'decide', () => runtimeConfirmCandidate(cid, concept.revision), t('concept.confirmed', { name: concept.label }))}>{t('concept.confirm')}</Button>
+        <Button variant="text" busy={busy === 'reject'} disabled={busy !== null && busy !== 'reject'}
+          onClick={() => void run('reject', 'decide', () => runtimeRejectCandidate(cid, 'rejected on the concept page'), t('concept.rejected', { name: concept.label }), cid, conceptRoute(ix, new Set(), cid))}>{t('concept.reject')}</Button>
+      </div>
+      {failed === 'decide' && <p className="lerr" role="alert">{t('concept.decideFailed')}</p>}
+    </section>}
     <section className="sec" data-testid="v84-concept-regions">
       <h3>{t('concept.regions')}</h3>
       {regions.length

@@ -656,6 +656,7 @@
 .v84r .v84r-crow{list-style:none;margin:0 0 var(--sai-space-12);padding:0}
 .v84r .v84r-crow li{display:flex;justify-content:space-between;align-items:center;gap:var(--sai-space-12);min-height:36px;padding:0 var(--sai-space-4);border-bottom:1px solid var(--line);font-size:var(--sai-fs-13)}
 .v84r .v84r-crow b{font-weight:500}
+.v84r .v84r-cdecide{display:flex;gap:var(--sai-space-8);margin:0 0 var(--sai-space-12)}
 .v84r .v84r-chl{list-style:none;margin:0;padding:0}
 .v84r .v84r-chl li{border-bottom:1px solid var(--line);font-size:var(--sai-fs-13);line-height:1.6}
 .v84r .v84r-chlrow{display:flex;justify-content:space-between;gap:var(--sai-space-12);width:100%;text-align:left;padding:var(--sai-space-8) var(--sai-space-4)}

@@ -352,7 +352,8 @@
     "candidate": "Candidate",
     "noPending": "No Knowledge is waiting for you.",
     "thisWeek": "This week",
-    "pending": "Knowledge to confirm"
+    "pending": "Knowledge to confirm",
+    "pendingMore": "{{count}} more."
   },
   "workspace": {
     "loading": "Reading your data…"
@@ -492,7 +493,16 @@
     "highlightsLoading": "Loading highlights…",
     "noHighlights": "This concept has no highlights yet.",
     "noMatch": "Nothing matches.",
-    "updating": "Updating the star map…"
+    "updating": "Updating the star map…",
+    "decide": "Confirm or reject",
+    "decideHint": "Confirmed, it stays on the star map. Rejected, it leaves the star map.",
+    "confirm": "Confirm this concept",
+    "reject": "Reject this concept",
+    "confirmed": "Confirmed \"{{name}}\".",
+    "rejected": "Rejected \"{{name}}\".",
+    "decideFailed": "That did not go through. Try again.",
+    "decideStale": "This concept was just changed elsewhere and is updated here. Decide again.",
+    "decidedElsewhere": "This concept was already decided elsewhere and is updated here."
   },
   "timeline": {
     "named": " \"{{name}}\""

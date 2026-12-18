@@ -726,7 +726,7 @@ __on(document,'click',e=>{
  const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
- if(k==='district'){await v84Go(spec);return}
+ if(k==='district'||k==='link'){await v84Go(spec);return}
  if(k==='chat'){ADAPT.openChat(id);return}
  if(k==='doc')return openDoc(id);
  if(k!=='topic'||!TOP[id])return;
@@ -895,6 +895,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='city'){await go('city');return}
  if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await tween(camDist(D(FD)),600)}else await go('district');return}
  if(kind==='topic'&&TOP[id]){await goTo('topic:'+id);return}
+ if(kind==='link'){await go('city');selLink(id);return}
  if(kind==='doc'){await openDoc(id||'letter');return}
  if(kind==='shelf'||kind==='src'||kind==='lib'||kind==='refined'){await libOpen(kind,id);return}
  if(kind==='chat'){ADAPT.openChat(id);return}

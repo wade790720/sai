@@ -194,6 +194,15 @@ export async function runtimeRejectCandidate(
   return data.candidate
 }
 
+/** Confirms the wording the person saw: a stale `expectedRevision` answers 409 (RuntimeHttpError code 'revision_conflict'). */
+export async function runtimeConfirmCandidate(id: string, expectedRevision: number): Promise<KnowledgeCandidate> {
+  const data = await fetchJson<{ ok: boolean; candidate: KnowledgeCandidate }>(
+    `/v1/growth/candidates/${encodeURIComponent(id)}/confirm`,
+    { method: 'POST', body: JSON.stringify({ by: 'user', expected_revision: expectedRevision }) },
+  )
+  return data.candidate
+}
+
 /** KNOWLEDGE-FILE-PICKER: the person names a new concept, placed in `domainRef` when given. The same name again returns the one that exists. */
 export async function runtimeCreateConcept(name: string, domainRef?: string): Promise<{ candidate: KnowledgeCandidate; existing: boolean }> {
   return fetchJson('/v1/growth/candidates', {

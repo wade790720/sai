@@ -352,7 +352,8 @@
     "candidate": "候選",
     "noPending": "目前沒有待確認的知識。",
     "thisWeek": "本週動態",
-    "pending": "待確認的知識"
+    "pending": "待確認的知識",
+    "pendingMore": "還有 {{count}} 項。"
   },
   "workspace": {
     "loading": "正在讀取你的資料…"
@@ -492,7 +493,16 @@
     "highlightsLoading": "正在讀取重點…",
     "noHighlights": "這個概念還沒有重點。",
     "noMatch": "沒有符合的項目。",
-    "updating": "正在更新星圖…"
+    "updating": "正在更新星圖…",
+    "decide": "確認或拒絕",
+    "decideHint": "確認後它留在星圖上。拒絕後它會從星圖移除。",
+    "confirm": "確認這個概念",
+    "reject": "拒絕這個概念",
+    "confirmed": "已確認「{{name}}」。",
+    "rejected": "已拒絕「{{name}}」。",
+    "decideFailed": "沒有完成。請再試一次。",
+    "decideStale": "這個概念剛在別處改過，這裡已更新。請再決定一次。",
+    "decidedElsewhere": "這個概念已在別處決定，這裡已更新。"
   },
   "timeline": {
     "named": " 「{{name}}」"

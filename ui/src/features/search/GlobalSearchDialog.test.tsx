@@ -70,3 +70,76 @@ describe('GlobalSearchDialog keyboard', () => {
     host.remove()
   })
 })
+
+describe('GlobalSearchDialog 提案 results', () => {
+  const candidates = [
+    { id: 'c1', kind: 'CONCEPT', status: 'CANDIDATE', title: '八角框架', created_at: '', payload: { canonical_name: '八角框架', id: 'concept.c1' } },
+    { id: 'c3', kind: 'CONCEPT', status: 'CANDIDATE', title: '八角延伸', created_at: '', payload: { canonical_name: '八角延伸' } },
+    { id: 'r1', kind: 'RELATION', status: 'CANDIDATE', title: 'r1', created_at: '', payload: { source_ref: 'concept.c1', target_ref: 'c3' } },
+    { id: 'c2', kind: 'CONCEPT', status: 'MERGED', title: '八角舊名', created_at: '', payload: { canonical_name: '八角舊名' } },
+    { id: 'r2', kind: 'RELATION', status: 'CANDIDATE', title: 'r2', created_at: '', payload: { source_ref: 'concept.c1', target_ref: 'concept.八角不在' } },
+  ]
+
+  const open = async (search: Promise<unknown> = Promise.resolve({})) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true, status: 200, json: async () => (String(url).includes('/v1/universe') ? { candidates } : String(url).includes('/v1/knowledge/search') ? search : {}),
+    })))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const here = { at: '' }
+    const Where = () => {
+      const { pathname, search } = useLocation()
+      useLayoutEffect(() => { here.at = pathname + search })
+      return null
+    }
+    await act(async () => { root.render(<MemoryRouter><Where /><GlobalSearchDialog onClose={() => undefined} /></MemoryRouter>) })
+    const input = document.querySelector<HTMLInputElement>('.sai-search input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '八角')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const proposals = () => [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')]
+      .map((b) => b.getAttribute('aria-label') ?? '').filter((l) => l.startsWith('提案 · '))
+    const done = async () => { await act(async () => { root.unmount() }); host.remove() }
+    return { input, here, proposals, done }
+  }
+
+  it('lists only proposals a screen shows', async () => {
+    const s = await open()
+    expect(s.proposals()).toEqual(['提案 · 八角框架', '提案 · 八角延伸', '提案 · 八角框架與八角延伸的關聯'])
+    await s.done()
+  })
+
+  it('opens a concept on its page by Enter and a link on the star map by click', async () => {
+    const s = await open()
+    const rows = [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')]
+    const first = rows.findIndex((b) => b.getAttribute('aria-label') === '提案 · 八角框架')
+    for (let i = 0; i < first; i++) {
+      await act(async () => { s.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })) })
+    }
+    await act(async () => { s.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    expect(decodeURIComponent(s.here.at)).toMatch(/\?go=concept:c1$/)
+    await act(async () => { rows.find((b) => b.getAttribute('aria-label') === '提案 · 八角框架與八角延伸的關聯')!.click() })
+    expect(decodeURIComponent(s.here.at)).toMatch(/\?go=link:r1$/)
+    await s.done()
+  })
+
+  it('keeps the picked row when 概念 results arrive later and push the rows down', async () => {
+    let answer: (body: unknown) => void = () => undefined
+    const s = await open(new Promise((resolve) => { answer = resolve }))
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)) })
+    const labels = () => [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')].map((b) => b.getAttribute('aria-label'))
+    const first = labels().indexOf('提案 · 八角框架')
+    for (let i = 0; i < first; i++) {
+      await act(async () => { s.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })) })
+    }
+    await act(async () => { answer({ ok: true, items: [{ type: 'CONCEPT', scope_id: 's', bundle_id: 'b', object_id: 'concept.c9', title: '八角其他' }] }) })
+    expect(labels().indexOf('提案 · 八角框架'), 'the 概念 row landed above it').toBe(first + 1)
+    const picked = document.querySelector('#sai-search-results [aria-selected="true"] button')
+    expect(picked?.getAttribute('aria-label')).toBe('提案 · 八角框架')
+    await act(async () => { s.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    expect(decodeURIComponent(s.here.at)).toMatch(/\?go=concept:c1$/)
+    await s.done()
+  })
+})

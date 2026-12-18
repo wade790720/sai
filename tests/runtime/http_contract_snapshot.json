@@ -3434,6 +3434,14 @@
     "error": "=candidate_not_found",
     "ok": "bool"
    },
+   "request": "POST /v1/growth/candidates/c-missing/confirm",
+   "status": 404
+  },
+  {
+   "body": {
+    "error": "=candidate_not_found",
+    "ok": "bool"
+   },
    "request": "POST /v1/growth/candidates/c-missing/reject",
    "status": 404
   },

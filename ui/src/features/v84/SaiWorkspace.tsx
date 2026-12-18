@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type KnowledgeCandidate, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -18,7 +18,9 @@ import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { ToastProvider } from '../../components/Toast'
-import { isKnowledge } from '../sai-home/shell/useHomeLive'
+import { useToast } from '../../components/useToast'
+import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
+import { proposalRoutes } from '../search/proposalRoute'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
@@ -45,6 +47,7 @@ const AboutYouView = lazy(() => import('../sai-home/self/AboutYouView').then((m)
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
 const TOPICS_PER_DOMAIN = 6
+const PENDING_SHOWN = 8
 const SEEN_AFTER_MS = 1000
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
 const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise'])
@@ -54,7 +57,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 type Loaded = {
   ix: KnowledgeIndex | null
-  pending: { id: string; title: string }[] | null
+  /** Undecided proposals and the route each opens, the ones search lists too (SAI-661). */
+  pending: { id: string; title: string; route: string }[] | null
   links: WorldLink[]
   unknowns: WorldUnknown[]
   districts: Record<string, WorldDistrict> | null
@@ -102,16 +106,28 @@ function moveLookup(data: Loaded, topics: Set<string>, lib: LibraryStore) {
   }
 }
 
+function pendingOf(candidates: KnowledgeCandidate[]): Loaded['pending'] {
+  const routes = proposalRoutes(candidates)
+  const names = candidateNames(candidates)
+  return candidates.flatMap((c) => {
+    const route = routes.get(c.id)
+    return route ? [{ id: c.id, title: candidateLabel(c, names, i18n.language.startsWith('en')), route }] : []
+  })
+}
+
 function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore) {
   const section = (title: string, inner: string) => `<h3 class="sh">${title}</h3>${inner}`
   const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
   const failed = `<p class="empty">${T('letter.failed')}</p>`
   const linked = moves ? resolveChanges(moves, moveLookup(data, topics, lib)) : null
+  const go = (route: string) => {
+    const id = route.startsWith('concept:') ? route.slice('concept:'.length) : null
+    return id === null ? route : conceptRoute(data.ix, topics, data.canon.get(id) ?? id)
+  }
+  const more = (data.pending?.length ?? 0) - PENDING_SHOWN
   const pending = data.pending === null ? failed : rows(
-    data.pending.map((p) => topics.has(p.id)
-      ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`
-      : `<li><b>${esc(p.title)}</b><span>${T('today.candidate')}</span></li>`),
-    T('today.noPending'))
+    data.pending.slice(0, PENDING_SHOWN).map((p) => `<li><a data-go="${esc(go(p.route))}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`),
+    T('today.noPending')) + (more > 0 ? `<p class="empty">${T('today.pendingMore', { count: more })}</p>` : '')
   const importFirst = data.libraryEmpty ? `<p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
   return `<div id="v84r-today" class="v84r-real">${weekBlock(letter, linked)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
@@ -138,6 +154,7 @@ function Frame() {
   })
 
   const conv = useConversation()
+  const toast = useToast()
   const { openThread, startNewThread, submit, threadId } = conv
   const rootRef = useRef<HTMLDivElement>(null)
   const drawn = useRef<ChildNode[]>([])
@@ -187,7 +204,16 @@ function Frame() {
   const [conceptId, setConceptId] = useState<string | null>(null)
   const [conceptNotice, setConceptNotice] = useState<{ id: string; text: string } | null>(null)
   const [conceptHeld, setConceptHeld] = useState(false)
-  const openAfterStart = useRef<{ cid: string; seq: number; done: string } | null>(null)
+  // What to open once the data read at `seq` has started: a concept (with its done line, and where to go if it is gone) or a link.
+  const openAfterStart = useRef<{ seq: number; cid?: string; done?: string; gone?: string; link?: string } | null>(null)
+  const reloadRef = useRef(reloadData)
+  useLayoutEffect(() => { reloadRef.current = reloadData })
+  const reloadThenOpen = useCallback((what: { cid?: string; done?: string; gone?: string; link?: string }) => {
+    const seq = reloadRef.current + 1
+    reloadRef.current = seq
+    openAfterStart.current = { ...what, seq }
+    setReloadData(seq)
+  }, [])
   const conceptRouteRef = useRef<(cid: string) => string>(() => 'city')
 
   const [seen, setSeen] = useState(readSeen)
@@ -297,7 +323,7 @@ function Frame() {
           return pid ? [[c.id, c.id], [pid, c.id]] as [string, string][] : [[c.id, c.id]] as [string, string][]
         })),
         seq: reloadData,
-        pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
+        pending: universe ? pendingOf(universe.candidates) : null,
       })
     })
     return () => { alive = false }
@@ -385,7 +411,8 @@ function Frame() {
     const linked = new Map<string, number>()
     for (const l of links) for (const id of [l.from, l.to]) linked.set(id, Math.max(linked.get(id) ?? 0, l.cross ? 2 : 1))
     const after = openAfterStart.current && data.seq >= openAfterStart.current.seq ? openAfterStart.current : null
-    if (after) linked.set(after.cid, 3)
+    const afterCid = after?.cid === undefined ? null : data.canon.get(after.cid) ?? after.cid
+    if (afterCid) linked.set(afterCid, 3)
     const perRegion = ix ? regionConcepts(ix) : null
     const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
       const all = perRegion?.get(d.id) ?? []
@@ -425,7 +452,14 @@ function Frame() {
       domains: stocked,
       conceptLinks: links.map((l) => ({ ...l, sources: l.sources.map(sourceGo) })),
       rejectLink: async (id) => {
-        await runtimeRejectCandidate(id, 'rejected on the star map')
+        try {
+          await runtimeRejectCandidate(id, 'rejected on the star map')
+        } catch (error) {
+          // Decided elsewhere: read the map again and show the link as it is now, since a retry would fail the same way.
+          if ((error as { code?: string }).code !== 'already_decided') throw error
+          reloadThenOpen({ link: id })
+          return
+        }
         rejectedLinks.current.add(id)
       },
       links: data.links,
@@ -515,8 +549,14 @@ function Frame() {
     conceptRouteRef.current = (cid) => conceptRoute(ix, topics, cid)
     if (after) {
       openAfterStart.current = null
-      setConceptNotice({ id: after.cid, text: after.done })
-      void handle.go(conceptRoute(ix, topics, after.cid))
+      if (after.link) void handle.go(`link:${after.link}`)
+      else if (afterCid && ix?.concept.has(afterCid)) {
+        if (after.done) setConceptNotice({ id: afterCid, text: after.done })
+        void handle.go(conceptRoute(ix, topics, afterCid))
+      } else {
+        if (after.done) toast(after.done)
+        void handle.go(after.gone ?? 'city')
+      }
     }
     panelRef.current = root.querySelector<HTMLElement>('#v84r-panel')
     setHost(panelRef.current)
@@ -533,7 +573,7 @@ function Frame() {
       setSelfHost(null)
       setConceptId(null)
     }
-  }, [started, loadLetter, setFirstRun, conceptEl])
+  }, [started, loadLetter, setFirstRun, conceptEl, reloadThenOpen, toast])
 
   const onPage = page === 'chats' || page === 'settings'
   useEffect(() => {
@@ -554,14 +594,7 @@ function Frame() {
   const libCtx = useMemo(() => ({ lib, atlas, onAsk: askSource }), [lib, atlas, askSource])
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
-  const reloadRef = useRef(reloadData)
-  useLayoutEffect(() => { reloadRef.current = reloadData })
-  const conceptChanged = useCallback((next: string, done: string) => {
-    const seq = reloadRef.current + 1
-    reloadRef.current = seq
-    openAfterStart.current = { cid: next, seq, done }
-    setReloadData(seq)
-  }, [])
+  const conceptChanged = useCallback((cid: string, done: string, gone?: string) => reloadThenOpen({ cid, done, gone }), [reloadThenOpen])
   const noticeShown = useRef(false)
   useEffect(() => {
     if (!conceptNotice) { noticeShown.current = false; return }
@@ -569,9 +602,13 @@ function Frame() {
     else if (noticeShown.current) setConceptNotice(null)
   }, [conceptNotice, page, conceptId])
   const goRoute = (route: string) => {
-    if (!route.startsWith('concept:')) return route
-    const id = route.slice('concept:'.length)
-    return conceptRouteRef.current(started.data?.canon.get(id) ?? id)
+    const cut = route.indexOf(':')
+    const [kind, id] = [route.slice(0, cut), route.slice(cut + 1)]
+    if (kind !== 'concept' && kind !== 'link') return route
+    const known = kind === 'link' ? started.data?.ix?.relations.some((r) => r.id === id) : started.data?.canon.has(id)
+    // A proposal made after the data was read (another tab, a job): read again, then open it on the new map.
+    if (!known) { reloadThenOpen(kind === 'link' ? { link: id } : { cid: id }); return 'city' }
+    return kind === 'link' ? route : conceptRouteRef.current(started.data?.canon.get(id) ?? id)
   }
   const pageBody = page === 'chats' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
     : page === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />

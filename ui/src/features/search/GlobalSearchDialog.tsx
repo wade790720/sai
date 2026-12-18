@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { runtimeHighlights, runtimeKnowledgeSearch, runtimeLibrary, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
+import { proposalRoutes } from './proposalRoute'
 import { DialogShell } from '../../components/layout'
 import { Button } from '../../components/Button'
 import { cx } from '../../components/cx'
@@ -34,7 +35,8 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const kindLabel = (kind: Kind) => (kind === 'highlight' ? th('search.group') : t(`search.${kind}`))
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
+  // The picked row by key, so results that arrive later and shift the rows do not change what Enter opens.
+  const [activeKey, setActiveKey] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([])
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [highlights, setHighlights] = useState<Excerpt[]>([])
@@ -95,12 +97,16 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     const names = candidateNames(candidates)
     // KNOWLEDGE-SEED-001: search covers the Owner's runtime Knowledge only;
     // the K-002 prototype bundle is a test fixture and is not indexed.
-    const candidateHits: Hit[] = candidates.map((candidate) => ({
-      key: `candidate:${candidate.id}`,
-      label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
-      kind: 'candidate',
-      path: `${HOME_NEXT_PATH}?go=doc:letter`,
-    }))
+    const routes = proposalRoutes(candidates)
+    const candidateHits: Hit[] = candidates.flatMap((candidate) => {
+      const route = routes.get(candidate.id)
+      return route ? [{
+        key: `candidate:${candidate.id}`,
+        label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
+        kind: 'candidate' as const,
+        path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(route)}`,
+      }] : []
+    })
     const regionHits: Hit[] = regions.map((r) => ({
       key: `region:${r.id}`,
       label: r.name,
@@ -128,6 +134,9 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       ...candidateHits.filter(matches).slice(0, 6),
     ]
   }, [trimmed, candidates, regions, threads, highlights, knowledge, docs, i18n.language, t])
+  // Pin the row shown first too, so a result landing above it does not take Enter.
+  if (activeKey === null && hits.length) setActiveKey(hits[0].key)
+  const activeIndex = Math.max(0, hits.findIndex((hit) => hit.key === activeKey))
 
   const openHit = (hit: Hit) => {
     navigate(hit.path)
@@ -141,10 +150,10 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       onClose()
     } else if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActive((current) => Math.min(current + 1, Math.max(0, hits.length - 1)))
+      setActiveKey(hits[Math.min(activeIndex + 1, hits.length - 1)]?.key ?? null)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActive((current) => Math.max(current - 1, 0))
+      setActiveKey(hits[Math.max(activeIndex - 1, 0)]?.key ?? null)
     } else if (event.key === 'Enter' && event.target === inputRef.current && hits[activeIndex]) {
       event.preventDefault()
       const hit = hits[activeIndex]
@@ -161,8 +170,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const activeIndex = Math.min(active, Math.max(0, hits.length - 1))
-
   return (
     <DialogShell panelRef={dialogRef} label={t('search.title')} onBackdrop={onClose} onKeyDown={onKeyDown} className="sai-search">
       <DialogShell.Header className="sai-search__top">
@@ -172,7 +179,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
           className="sai-search__field"
           icon={<svg aria-hidden="true" viewBox="-10 -10 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M-7,-2 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 M1.6,1.6 L7,7" /></svg>}
           value={query}
-          onChange={(event) => { setQuery(event.target.value); setActive(0) }}
+          onChange={(event) => { setQuery(event.target.value); setActiveKey(null) }}
           placeholder={t('search.placeholderAll')}
           aria-label={t('search.title')}
           role="combobox"
@@ -188,7 +195,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
         {hits.length ? hits.map((hit, index) => (
           <li key={hit.key} id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex}>
             {hit.kind !== hits[index - 1]?.kind && <span className="sai-search__group" aria-hidden="true">{kindLabel(hit.kind)}</span>}
-            <RowButton className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActive(index)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
+            <RowButton className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActiveKey(hit.key)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
               <span>{hit.label}</span>
               {hit.source && <code className="sai-search__source">{hit.source}</code>}
             </RowButton>
