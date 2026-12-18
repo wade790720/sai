@@ -130,6 +130,7 @@ nodes:
       - {text: "視窗再窄，劃重點的預覽卡也留在視窗內（#328）", state: done, ticket: SAI-502, version: "v2"}
       - {text: "對話裡的圖片先給 ChatGPT 訂閱讀，Groq 備援；每條路線各有一個勾選框，沒勾的不會用", state: done, ticket: SAI-586, version: "v2"}
       - {text: "回答逐段串流，畫面顯示檢索中、整理來源中，可中途停止", state: done, ticket: SAI-628, version: "v2.5"}
+      - {text: "回答的編號清單、來源比例條加標籤、回饋按鈕有反應、已停止與對話日期", state: done, ticket: SAI-656, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -793,9 +794,10 @@ nodes:
     acceptance_note: test_skills_m6b；技能頁在沙盒可匯入與開啟；Owner 已在真資料看過技能頁。
     horizon: v1
     items:
-      - {text: "移除技能", state: half, ticket: SAI-291}
+      - {text: "移除技能", state: done, ticket: SAI-651}
       - {text: "影片、成長、劃線：劃線搬進 v8.4，影片頁與成長頁刪掉", state: done, ticket: SAI-449}
       - {text: "/legacy 與舊版介面刪掉", state: done, ticket: SAI-449}
+      - {text: "Self Review、兩個沒有呼叫者的端點（年度活動、世界歷史）一併刪掉；舊資料留在磁碟", state: done, ticket: SAI-651, version: "v2.5"}
   - id: gamified-growth
     title: 成長視覺化
     layer: growth
@@ -945,6 +947,7 @@ nodes:
       - {text: "改到 os.name 的測試只在一個斷言內生效，main 的 CI 不再因測試順序失敗", state: done, ticket: SAI-552, version: "v2"}
       - {text: "審查過的工單一批 cherry-pick 到 main 上，整批跑一次 CI 再快轉 main（2026-12-10 起）", state: done}
       - {text: "統一的評測入口與版本化成績單；換模型或供應商順序要附前後成績，確定性指標低於門檻時排程評測失敗", state: done, ticket: SAI-624, version: "v2.5"}
+      - {text: "Windows 完整 pytest 加快：.env 檔只在內容變了才重新解析，兩組重參數縮小", state: done, ticket: SAI-650, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1083,6 +1086,10 @@ nodes:
       - {text: "⌘ K 在星圖等待重建時列出目前的區域（#294）", state: done, ticket: SAI-475, version: "v2"}
       - {text: "搜尋結果的概念打開星圖的概念頁（?go=concept:<id>）（#299）", state: done, ticket: SAI-470, version: "v2"}
       - {text: "全域搜尋（⌘K）只用共用元件（#313）", state: done, ticket: SAI-479, version: "v2"}
+      - {text: "一套字級：標題比內文大，畫面上沒有小於 12px 的字", state: done, ticket: SAI-652, version: "v2.5"}
+      - {text: "沒有價值的介面元素拿掉並留白（右側說明欄、提示卡等）", state: done, ticket: SAI-654, version: "v2.5"}
+      - {text: "畫面標示所在頁面；檔案庫的頁面歸在檔案庫底下", state: done, ticket: SAI-657, version: "v2.5"}
+      - {text: "窄螢幕：1024 與手機寬度可讀可用，對話列表在窄螢幕收成按鈕", state: done, ticket: SAI-659, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface
@@ -1117,6 +1124,7 @@ nodes:
       - {text: "從概念頁可以直接到另一個區域；沒有結束的週時，今天取代紀錄裡的週回顧（#369）", state: done, ticket: SAI-535, version: "v2"}
       - {text: "側欄時間線拿掉並留白", state: done, ticket: SAI-640, version: "v2.5"}
       - {text: "星圖下方播放列拿掉並留白", state: done, ticket: SAI-641, version: "v2.5"}
+      - {text: "星圖名稱、你的分層標題、未知區域互不重疊，側欄不橫向捲動", state: done, ticket: SAI-653, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
@@ -1133,6 +1141,7 @@ nodes:
       - {text: "模型鏈排序與訂閱（#79）", state: done}
       - {text: "Owner 圈出的兩處設定頁間距（#271）", state: done, ticket: SAI-464, version: "v2"}
       - {text: "設定頁改用共用元件（#279）", state: done, ticket: SAI-462, version: "v2"}
+      - {text: "畫面只用服務名稱，不出現內部名稱", state: done, ticket: SAI-658, version: "v2.5"}
   - id: i18n
     title: 介面多語
     layer: surface
@@ -1242,6 +1251,7 @@ nodes:
       - {text: "整理進行中再按一次的說明改成「這次按下接上了進行中的整理，不會重複計費。」（#296）", state: done, ticket: SAI-464, version: "v2"}
       - {text: "主題（topics）：建立這張表", state: done}
       - {text: "書架順序（shelf_order）：建立這張表", state: done}
+      - {text: "檔案庫首頁與區域頁先列來源，空的區塊收起", state: done, ticket: SAI-655, version: "v2.5"}
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
