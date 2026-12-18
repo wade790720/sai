@@ -64,3 +64,38 @@ export function sourceLine(t: (key: string, opts?: Record<string, unknown>) => s
     : src.run_count ? t('item.sourceRuns', { count: src.run_count })
     : t(src.origin === 'INFERRED' ? 'item.sourceInferred' : 'item.sourceManual')
 }
+
+const STYLE_PREFIX = '風格參考圖（style reference image）：'
+const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.gif', '.webp']
+
+/** A relative image path inside a collection. Anything that could leave that tree is not one. */
+export function relativeImagePath(path: string): boolean {
+  if (!path || path.startsWith('/') || path.includes('\\')) return false
+  const parts = path.split('/')
+  if (parts[0].includes(':') || parts.some((part) => part === '' || part === '.' || part === '..')) return false
+  const ext = path.slice(path.lastIndexOf('.')).toLowerCase()
+  return IMAGE_EXT.includes(ext)
+}
+
+/**
+ * An imported style image, read from metadata. `generated` is true while the stored sentence is still the
+ * import sentence, so a correction the person wrote stays on the card. Nothing here rewrites the item.
+ */
+export function styleReference(item: Pick<SelfDocItem, 'content' | 'metadata'>): { folder: string; generated: boolean } | null {
+  const path = item.metadata?.collection_path
+  if (item.metadata?.source !== 'collection_intake' || typeof path !== 'string' || !relativeImagePath(path)) return null
+  const folder = path.includes('/') ? path.slice(0, path.indexOf('/')) : ''
+  return { folder, generated: item.content === `${STYLE_PREFIX}${path}` }
+}
+
+type Copy = (key: string, opts?: Record<string, unknown>) => string
+
+/** The card title for an unedited import: 風格參考圖, plus the folder name when the path has one. */
+export function styleHeading(t: Copy, folder: string): string {
+  return folder ? t('item.styleTitleFolder', { folder }) : t('item.styleTitle')
+}
+
+/** 匯入自「…」資料夾. The stored provenance line is left as it was. */
+export function styleSourceLine(t: Copy, folder: string): string {
+  return folder ? t('item.styleSource', { folder }) : t('item.styleSourceBare')
+}

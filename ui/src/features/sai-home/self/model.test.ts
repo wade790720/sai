@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import en from '../../../locales/en/saiSelf.json'
 import zh from '../../../locales/zh-TW/saiSelf.json'
-import { evidenceOf, itemBadge, localDate, narrativeParts, targetForOrbitItem } from './model'
+import { evidenceOf, itemBadge, localDate, narrativeParts, styleReference, targetForOrbitItem } from './model'
 
 const keys = (o: object, at = ''): string[] =>
   Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${at}${k}.`) : [`${at}${k}`])).sort()
@@ -35,6 +35,17 @@ it('badges say whose words an item is', () => {
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CONFIRMED' })).toBe('confirmed')
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CONFIRMED', needs_reconfirmation: true })).toBe('inferred')
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CANDIDATE' })).toBe('inferred')
+})
+
+it('reads an imported style image from its collection path and leaves a rewritten sentence alone', () => {
+  const path = '喜歡的貼文風格/s1.jpg'
+  const metadata = { source: 'collection_intake', collection_path: path }
+  const content = `風格參考圖（style reference image）：${path}`
+  expect(styleReference({ content, metadata })).toEqual({ folder: '喜歡的貼文風格', generated: true })
+  expect(styleReference({ content: '你改寫的句子', metadata })).toEqual({ folder: '喜歡的貼文風格', generated: false })
+  expect(styleReference({ content, metadata: { source: 'collection_intake', collection_path: 'instagram/instagram-2024-05.md' } })).toBeNull()
+  expect(styleReference({ content, metadata: { source: 'collection_intake', collection_path: '../secret.png' } })).toBeNull()
+  expect(styleReference({ content, metadata: { source: 'manual', collection_path: path } })).toBeNull()
 })
 
 it('evidence shows the turn, the daily review, or a turn that is gone', () => {

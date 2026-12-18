@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeClaimAct, type ClaimAction, type PortraitSection } from '../../../lib/runtimeApi'
+import { runtimeClaimAct, runtimeContextImage, type ClaimAction, type PortraitSection } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
 import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
+import { Dialog } from '../../../components/Dialog'
 import { Checkbox } from '../../../components/Checkbox'
 import { Menu } from '../../../components/Menu'
 import { Switch } from '../../../components/Switch'
@@ -12,7 +13,7 @@ import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../../../components/useToast'
 import { claimErrorKey, LAYERS, loadSelfModel, PERIODS, type SelfModel, type Statement } from './claims'
 import { Evidence } from './Evidence'
-import { ITEM_BADGE, itemBadge, localDate, sourceLine } from './model'
+import { ITEM_BADGE, itemBadge, localDate, sourceLine, styleHeading, styleReference, styleSourceLine } from './model'
 import { focusAfter, importOrigin, moveFocus, reviewKey } from './review'
 import { ItemOrigin } from './ItemOrigin'
 import { PortraitArticle } from './PortraitArticle'
@@ -176,6 +177,41 @@ const focusRow = (id: string | null) => {
   if (id) document.querySelector<HTMLElement>(`[data-review-row][data-claim-id="${CSS.escape(id)}"]`)?.focus()
 }
 
+/** The imported image, small on the card and large in a dialog. A missing file is a sentence, not a broken picture. */
+function StyleThumb({ id, title }: { id: string; title: string }) {
+  const { t } = useTranslation('saiSelf')
+  const [url, setUrl] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    let gone = false
+    let objectUrl = ''
+    runtimeContextImage(id).then((blob) => {
+      if (gone) return
+      objectUrl = URL.createObjectURL(blob)
+      setUrl(objectUrl)
+    }).catch(() => {
+      if (!gone) setMissing(true)
+    })
+    return () => {
+      gone = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [id])
+  if (missing) return <p className="sn-g-meta">{t('item.styleMissing')}</p>
+  if (!url) return null
+  return (
+    <>
+      <Button variant="text" className="sn-self-thumb" aria-label={t('item.styleOpen', { title })} onClick={() => setOpen(true)}>
+        <img src={url} alt="" />
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={title} closeLabel={t('item.styleClose')}>
+        <img className="sn-self-light" src={url} alt={title} />
+      </Dialog>
+    </>
+  )
+}
+
 function StatementRow({ statement: { claim, item }, act, pick }: {
   statement: Statement
   act: Act
@@ -186,6 +222,8 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
   const [editing, setEditing] = useState<string | null>(null)
   const run = (action: ClaimAction, done: string, text?: string) =>
     act(() => runtimeClaimAct(claim.id, action, claim.version, text), done)
+  const style = item ? styleReference(item) : null
+  const heading = style?.generated ? styleHeading(t, style.folder) : claim.text
   const badge = item ? itemBadge(item) : claim.status === 'candidate' ? 'inferred' : 'confirmed'
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
     // Keys from the portalled ⋯ menu or its trigger belong to the menu.
@@ -217,17 +255,19 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
   return (
     <li className="sn-self-item" data-claim-id={claim.id} {...(pick && { 'data-review-row': '', tabIndex: 0, onKeyDown })}>
       <div className="sn-g-prop-top">
-        {pick && <Checkbox checked={pick.picked} aria-disabled={pick.busy || undefined} label={t('review.pick', { title: claim.text })} onChange={() => pick.toggle(claim.id)} />}
-        <b>{claim.text}</b>
+        {pick && <Checkbox checked={pick.picked} aria-disabled={pick.busy || undefined} label={t('review.pick', { title: heading })} onChange={() => pick.toggle(claim.id)} />}
+        <b>{heading}</b>
         <Badge {...ITEM_BADGE[badge]}>{t(`item.badge.${badge}`)}</Badge>
       </div>
-      {item && (importOrigin(item) ? <ItemOrigin item={item} />
+      {item && style && <StyleThumb id={item.id} title={heading} />}
+      {item && (style ? <p className="sn-g-meta">{styleSourceLine(t, style.folder)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>
+        : importOrigin(item) ? <ItemOrigin item={item} />
         : <p className="sn-g-meta">{sourceLine(t, item.source)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>)}
       {item && <Evidence source={item.source} />}
       <div className="sn-g-actions">
         {claim.status === 'candidate' && <Button variant="primary" disabled={pick?.busy} onClick={() => void run('confirm', 'review.confirmed')}>{t('review.confirm')}</Button>}
         <Button disabled={pick?.busy} onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</Button>
-        <Menu icon disabled={pick?.busy} label={t('item.actions', { title: claim.text })} items={[
+        <Menu icon disabled={pick?.busy} label={t('item.actions', { title: heading })} items={[
           { key: 'reject', label: t('review.notMe'), onSelect: () => void run('reject', 'claim.rejected') },
           { key: 'archive', label: t('review.putAway'), onSelect: () => void run('archive', 'item.archived') },
         ]}>

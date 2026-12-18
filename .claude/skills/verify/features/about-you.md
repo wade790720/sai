@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `about-note`: type in the note editor; status `已儲存`; text survives reload.
+- `style-image`: an imported style image shows on `Sai 認識的你` as `風格參考圖 · 喜歡的貼文風格`, with `匯入自「喜歡的貼文風格」資料夾`, a thumbnail that opens large, and `這張圖找不到` when the file is gone.
 
 ## How to get to it (user POV)
 
@@ -18,6 +19,14 @@ Preconditions: baseline.
 - **Write.** Click `getByRole('textbox', { name: '你認識的你' })`, start `page.waitForResponse` for `PUT /v1/about-you/note` ok, `page.keyboard.type(note)`.
 - **Saved.** `getByRole('tabpanel', { name: '你認識的你' }).getByRole('status')` reads `已儲存`.
 - **Persisted.** `page.reload()`, open the tab again; the textbox contains `note`.
+
+## Driving `style-image`
+
+Preconditions: baseline. The journey imports one PNG through `/v1/collections` before opening the page, and posts one preference whose file is not in the collection.
+
+- **Open.** Sidebar `關於你` (the default tab is `Sai 認識的你`).
+- **Card.** Button `看大圖：風格參考圖 · 喜歡的貼文風格`, line `匯入自「喜歡的貼文風格」資料夾`, and `這張圖找不到` for the missing file.
+- **Large.** Click the thumbnail. Dialog name `風格參考圖 · 喜歡的貼文風格`.
 
 ## Gotchas
 

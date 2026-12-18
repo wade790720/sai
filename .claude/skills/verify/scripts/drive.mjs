@@ -737,6 +737,73 @@ const JOURNEYS = {
     }
     meta({ scenario: run.scenario, screens: seen })
   },
+
+  async 'style-image'({ page, side, goto, proof, run, meta }) {
+    // A real import through the collection API, then the card. The stored sentence stays the import sentence.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAAC1UlEQVR4nO3TQQ3AIADAQJgaNKEdMfPAhzS5U9BP59lrAE3f6wDgnoEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMo+sHXegDPkgpqw4AAAAASUVORK5CYII=',
+      'base64',
+    )
+    const origin = `http://127.0.0.1:${run.ports.ui}`
+    const api = `http://127.0.0.1:${run.ports.api}`
+    const headers = { Origin: origin }
+    const read = async (res) => {
+      const text = await res.text()
+      expect(res.ok(), text).toBeTruthy()
+      return text ? JSON.parse(text) : {}
+    }
+    const created = await read(await page.request.post(`${api}/v1/collections`, {
+      data: { name: '初始養分' },
+      headers: { ...headers, 'Content-Type': 'application/json' },
+    }))
+    const cid = created.collection.id
+    await read(await page.request.post(`${api}/v1/attachments`, {
+      data: png,
+      headers: {
+        ...headers,
+        'Content-Type': 'application/octet-stream',
+        'X-Sai-Collection': cid,
+        'X-Sai-Path': encodeURIComponent('drop/喜歡的貼文風格/s1.png'),
+      },
+    }))
+    await read(await page.request.post(`${api}/v1/collections/${cid}/inventory`, {
+      data: {},
+      headers: { ...headers, 'Content-Type': 'application/json' },
+    }))
+    const confirmed = await read(await page.request.post(`${api}/v1/collections/${cid}/confirm`, {
+      data: { routes: {} },
+      headers: { ...headers, 'Content-Type': 'application/json' },
+    }))
+    const imported = confirmed.collection.items.find((item) => String(item.path).endsWith('s1.png'))
+    expect(imported?.personal_context_id, JSON.stringify(confirmed.collection.items)).toBeTruthy()
+    const missing = await read(await page.request.post(`${api}/v1/context`, {
+      data: {
+        category: 'PREFERENCE', title: 'gone.png', origin: 'INFERRED', provenance: 'imported',
+        content: '風格參考圖（style reference image）：不存在的資料夾/gone.png',
+        metadata: { source: 'collection_intake', collection_id: cid, collection_path: '不存在的資料夾/gone.png' },
+      },
+      headers: { ...headers, 'Content-Type': 'application/json' },
+    }))
+    await goto()
+    await side.getByRole('button', { name: '關於你' }).click()
+    const card = page.getByRole('button', { name: '看大圖：風格參考圖 · 喜歡的貼文風格' }).first()
+    await card.scrollIntoViewIfNeeded()
+    await expect(card).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('匯入自「喜歡的貼文風格」資料夾').first()).toBeVisible()
+    await expect(page.getByText('這張圖找不到').first()).toBeVisible()
+    await expect(page.getByText('沒有記錄來自哪段對話')).toHaveCount(0)
+    await proof('cards', { themes: true })
+    await card.click()
+    await expect(page.getByRole('dialog', { name: '風格參考圖 · 喜歡的貼文風格' })).toBeVisible()
+    // The dialog covers the theme control, so this shot stays on the theme already open.
+    await proof('lightbox')
+    const image = await page.request.get(`${api}/v1/context/${imported.personal_context_id}/image`, { headers })
+    expect(image.status()).toBe(200)
+    expect(Buffer.from(await image.body()).equals(png)).toBeTruthy()
+    const gone = await page.request.get(`${api}/v1/context/${missing.item.id}/image`, { headers })
+    expect(gone.status()).toBe(404)
+    meta({ entry: '關於你', folder: '喜歡的貼文風格', image_status: image.status(), missing_status: gone.status() })
+  },
 }
 
 // Journeys that need data the empty scenario does not have; with no names they are skipped there.

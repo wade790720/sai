@@ -10,6 +10,9 @@
 .sn-self-item { padding: var(--sai-space-10) 0; border-top: 1px solid var(--sai-border); font-size: var(--sai-fs-12-5); }
 .sn-self-item p { margin: var(--sai-space-4) 0 0; line-height: 1.5; overflow-wrap: anywhere; }
 .sn-self-item b { font-weight: 500; overflow-wrap: anywhere; }
+.sn-self-thumb.d-btn { height: auto; min-height: 0; margin-top: var(--sai-space-8); }
+.sn-self-thumb img { display: block; width: 128px; height: 96px; object-fit: cover; }
+img.sn-self-light { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; }
 .sn-self-ev { margin-top: var(--sai-space-6); }
 .sn-self-ev blockquote { margin: 0; padding: var(--sai-space-6) var(--sai-space-10); border-left: 2px solid color-mix(in srgb, var(--ce) 55%, transparent); color: var(--sai-text-2); font-size: var(--sai-fs-12); line-height: 1.5; overflow-wrap: anywhere; }
 .sn-self-ev p.sn-g-meta { margin-top: var(--sai-space-4); }

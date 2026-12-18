@@ -39,7 +39,7 @@ const portraitState = (over: Partial<PortraitState> = {}): PortraitState => ({
 })
 
 function runtime(rows: Row[], fail?: { status: number; error: string }, portrait: PortraitState = portraitState({ has_material: rows.length > 0 }),
-  answer: (path: string, body: unknown) => unknown = () => ({ ok: true, portrait: portrait.portrait })) {
+  answer: (path: string, body: unknown) => unknown = () => ({ ok: true, portrait: portrait.portrait }), imageOk = false) {
   const doc = (): SelfDocument => ({
     sections: ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE'].map((category) => ({
       category, narrative: null,
@@ -58,6 +58,10 @@ function runtime(rows: Row[], fail?: { status: number; error: string }, portrait
       const confirmed = path.match(/^\/v1\/claims\/([^/]+)\/confirm$/)
       if (!fail && confirmed) rows.filter((r) => r.claim.id === confirmed[1]).forEach((r) => { r.claim.status = 'confirmed' })
       return fail ? reply(fail.status, { ok: false, error: fail.error }) : reply(200, { ok: true, claim: rows[0].claim })
+    }
+    if (/\/v1\/context\/[^/]+\/image$/.test(path)) {
+      if (!imageOk) return reply(404, { ok: false, error: 'image_missing' })
+      return { ok: true, status: 200, blob: async () => new Blob([Uint8Array.from([137, 80, 78, 71])], { type: 'image/png' }) }
     }
     if (path.startsWith('/v1/self/document')) return reply(200, { ok: true, document: doc() })
     if (path.startsWith('/v1/self/portrait')) return reply(200, { ok: true, ...portrait })
@@ -393,5 +397,43 @@ describe('the article Sai writes', () => {
     await draw()
     expect(text()).toContain('已在設定關閉')
     expect(posts).toEqual([])
+  })
+})
+
+describe('imported style image', () => {
+  const path = '喜歡的貼文風格/s1.jpg'
+  const stored = `風格參考圖（style reference image）：${path}`
+  const styleRow = (imageOk: boolean) => runtime([
+    row('ctx_s', 'PREFERENCE', stored, {
+      content: stored, title: 's1.jpg', origin: 'INFERRED',
+      metadata: { source: 'collection_intake', collection_id: 'col_ab', collection_path: path },
+      source: { provenance: 'imported', origin: 'INFERRED', thread_title: null, run_count: 0, quote: null, daily_review: false, turn: null },
+    }, 'candidate'),
+  ], undefined, undefined, undefined, imageOk)
+
+  it('shows the folder title, the import line and a picture that opens large', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:style')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    styleRow(true)
+    await draw()
+    expect(text()).toContain('風格參考圖 · 喜歡的貼文風格')
+    expect(text()).toContain('匯入自「喜歡的貼文風格」資料夾')
+    expect(text()).not.toContain('沒有記錄來自哪段對話')
+    expect(text()).not.toContain('s1.jpg')
+    expect(text()).not.toContain('style reference image')
+    const thumb = document.querySelector<HTMLButtonElement>('[data-claim-id="ctx_s"] .sn-self-thumb')
+    expect(thumb?.querySelector('img')).not.toBeNull()
+    await act(async () => { thumb!.click() })
+    await settle()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.querySelector('img')?.getAttribute('alt')).toBe('風格參考圖 · 喜歡的貼文風格')
+  })
+
+  it('says the picture is missing instead of showing a broken image', async () => {
+    styleRow(false)
+    await draw()
+    expect(text()).toContain('這張圖找不到')
+    expect(text()).toContain('匯入自「喜歡的貼文風格」資料夾')
+    expect(document.querySelector('[data-claim-id="ctx_s"] img')).toBeNull()
   })
 })

@@ -31,7 +31,7 @@ The journey names in brackets are the arguments to `scripts/drive.mjs`; with no 
 - [Chat](./chat.md) (`chat`, `chat-stream`, `chat-image`, `route-fallback`, `grow-note`): ask Sai from 今天 or 對話, see the answer and the orb's 思考中 and 回答中, find the stored thread; a streamed reply shows 檢索中 or 整理來源中, then pieces, and 停止 keeps a partial answer; attach an image, approve its route, and see the answer quote the image text; with the subscription failing, see the line that names the model that answered instead; with conversation growth on, see the star map note once for two growing turns.
 - [Library](./library.md) (`library-import`, `library-reimport`, `library-image`, `library-scan`, `library-refine`, `library-proposals`, `library-claims`): import a file, read an image's or a scanned PDF's text, refine a source, review a claim, accept a reorganize proposal in 檔案庫.
 - [Navigation](./navigation.md) (`theme`, `navigation`): sidebar, breadcrumb, 所有畫面 index, theme toggle.
-- [About you](./about-you.md) (`about-you`): write a note in 關於你 that survives a reload.
+- [About you](./about-you.md) (`about-you`, `style-image`): write a note in 關於你 that survives a reload; an imported style image shows its thumbnail, folder title and import line.
 - [Settings keys](./settings-keys.md) (`settings-keys`, `subscription-order`): one engine row per provider, then save and remove a search API key in 設定 without any outbound call; drag the ChatGPT subscription below 本機模型 and see the next answer come from 本機模型.
 - [Star map concept](./starmap.md) (`starmap-concept`): add a concept to a second 區域 from its page; it stays after a reload.
 - [Quick search](./quick-search.md) (`quick-search`): Ctrl+K, find a stored thread by its title, open it.

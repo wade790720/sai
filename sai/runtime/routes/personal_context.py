@@ -2,13 +2,25 @@
 
 from __future__ import annotations
 
+import posixpath
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote, unquote
 
 from sai.errors import PersistenceError
+from sai.knowledge.ingestion.collection import IMAGE_EXT, CollectionError, clean_path
 from sai.runtime import about_you, self_document, self_portrait
 from sai.runtime.core import SaiCore
 from sai.runtime.personal_context import _CONFIRMATION_KEYS, PersonalContextProvenance
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
+
+_IMAGE_TYPE = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
 
 
 def _about_you_view(core: Any) -> dict[str, Any]:
@@ -83,7 +95,114 @@ def _about_you_write(h: Handler, fn: Any) -> None:
         h._json(500, {"ok": False, "error": str(exc), "durable": False})
 
 
+def _style_target(item: Any) -> tuple[str, str] | None:
+    """The item's own collection id and image path, or None.
+
+    Only metadata written at import counts. A path that could leave the collection
+    is None, and so is anything that is not an image.
+    """
+    meta = getattr(item, "metadata", None) or {}
+    if meta.get("source") != "collection_intake":
+        return None
+    raw_path, collection_id = meta.get("collection_path"), meta.get("collection_id")
+    if not isinstance(raw_path, str) or not isinstance(collection_id, str):
+        return None
+    if not collection_id.startswith("col_") or "/" in collection_id or "\\" in collection_id:
+        return None
+    try:
+        path = clean_path(raw_path)
+    except CollectionError:
+        return None
+    ext = posixpath.splitext(path)[1].lower()
+    if ext not in IMAGE_EXT or ext not in _IMAGE_TYPE:
+        return None
+    return collection_id, path
+
+
+def _style_file(core: SaiCore, item: Any) -> tuple[str, Path | None, str]:
+    """('', blob, filename) for this item's image. 'not_found' or 'image_missing' otherwise.
+
+    The blob is the collection file stored at metadata.collection_path. A caller-supplied
+    path or sha never reaches here.
+    """
+    target = _style_target(item)
+    collections = getattr(core, "collections", None)
+    if target is None or collections is None:
+        return "not_found", None, ""
+    collection_id, path = target
+    found = collections.original(core.workspace_id, f"collection:{collection_id}/{path}")
+    if found is None:
+        return "image_missing", None, ""
+    blob, name = found
+    if posixpath.splitext(name)[1].lower() not in _IMAGE_TYPE or not blob.is_file():
+        return "image_missing", None, ""
+    return "", blob, name
+
+
+def _send_image(h: Handler, blob: Path, name: str) -> None:
+    ext = posixpath.splitext(name)[1].lower()
+    try:
+        body = blob.read_bytes()
+    except OSError:
+        h._json(404, {"ok": False, "error": "image_missing"})
+        return
+    h.send_response(200)
+    h.send_header("Content-Type", _IMAGE_TYPE[ext])
+    h.send_header("Content-Disposition", f"inline; filename*=UTF-8''{quote(name)}")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("Cache-Control", "private, no-store")
+    h.send_header("Content-Security-Policy", "default-src 'none'")
+    h._cors()
+    h.send_header("Content-Length", str(len(body)))
+    h._send_connection_header()
+    h.end_headers()
+    h.wfile.write(body)
+    h._finish_response_lifecycle()
+
+
+def _context_image(h: Handler, core: SaiCore, item_id: str, qs: Qs) -> None:
+    """GET /v1/context/{id}/image. The allowed UI origin only, and only that item's image.
+
+    A query, another id, or a path that is not the stored collection_path is refused.
+    The bytes go to the page. No model reads them.
+    """
+    if not h._ui_request_allowed():
+        h._json(403, {"ok": False, "error": "forbidden_origin"})
+        return
+    if qs or not item_id or "/" in item_id or "\\" in item_id or item_id in {".", ".."}:
+        h._json(400 if qs else 404, {"ok": False, "error": "rejected" if qs else "not_found"})
+        return
+    owned = _own_id(core, core.personal_context, item_id)
+    item = core.personal_context.get(owned) if owned else None
+    if item is None:
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    error, blob, name = _style_file(core, item)
+    if error or blob is None:
+        h._json(404, {"ok": False, "error": error or "not_found"})
+        return
+    _send_image(h, blob, name)
+
+
+def _image_item_id(path: str) -> str | None:
+    """The id in /v1/context/{id}/image, or None when this request is not that route.
+
+    An empty string means the route matched and the id is not usable.
+    """
+    prefix, suffix = "/v1/context/", "/image"
+    if not (path.startswith(prefix) and path.endswith(suffix) and len(path) > len(prefix) + len(suffix)):
+        return None
+    item_id = unquote(path[len(prefix) : -len(suffix)])
+    if "/" in item_id or "\\" in item_id:
+        return ""
+    return item_id
+
+
 def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
+    image_id = _image_item_id(path)
+    if image_id is not None:
+        _context_image(h, core, image_id, qs)
+        return
     if path == "/v1/about-you":
         h._json(200, {"ok": True, **_about_you_view(core)})
         return

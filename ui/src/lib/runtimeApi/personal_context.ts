@@ -1,4 +1,4 @@
-import { fetchJson } from './http'
+import { fetchJson, getRuntimeApiBase, httpError } from './http'
 import type { TopicClaim } from './claims'
 import type { ContextItem } from './daily'
 
@@ -21,6 +21,13 @@ export async function runtimeEditContext(id: string, content: string, title?: st
 
 export async function runtimeDeleteContext(id: string): Promise<void> {
   await fetchJson(`/v1/context/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+/** The image stored for one imported preference. The id is the only key; a missing file rejects. */
+export async function runtimeContextImage(id: string, base = getRuntimeApiBase()): Promise<Blob> {
+  const res = await fetch(`${base}/v1/context/${encodeURIComponent(id)}/image`)
+  if (!res.ok) throw await httpError(res)
+  return res.blob()
 }
 
 export type SelfNarrative = {
