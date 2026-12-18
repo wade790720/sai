@@ -1,4 +1,5 @@
 /** @vitest-environment happy-dom */
+import i18n from '../../../i18n'
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { YouClaim } from '../../sai-home/self/claims'
@@ -6,8 +7,8 @@ import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
-const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = []): ReplicaAdapter => ({
-  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = [], text = zhText): ReplicaAdapter => ({
+  dev: true, text, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [], unknowns, districts: null,
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -38,7 +39,8 @@ function textBox(this: SVGGraphicsElement) {
   const h = LINE * ik
   const x = +(this.getAttribute('x') ?? 0)
   const y = +(this.getAttribute('y') ?? 0)
-  const anchor = this.getAttribute('text-anchor')
+  // replica.css centers .cap captions.
+  const anchor = this.getAttribute('text-anchor') ?? (this.classList.contains('cap') ? 'middle' : null)
   return new DOMRect(anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x, y - h / 2, w, h)
 }
 
@@ -71,12 +73,12 @@ afterEach(() => {
   root?.remove()
 })
 
-async function start(n: number, you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = []) {
+async function start(n: number, you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = [], text = zhText) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
   Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? width : 0) })
   document.body.append(root)
-  handle = startReplica(root, adapter(domains(n), you, unknowns))
+  handle = startReplica(root, adapter(domains(n), you, unknowns, text))
   await new Promise((r) => setTimeout(r, 30))
 }
 
@@ -145,6 +147,22 @@ describe('星圖區域名稱', () => {
     expect(root.querySelectorAll('#map .dist.you')).toHaveLength(100)
     expect(overlaps()).toEqual([])
     expect(regions().filter((x) => x.shown && x.g.matches(':not(.you)')).length).toBeGreaterThan(0)
+  })
+
+  it('keeps the English 你 layer captions apart', async () => {
+    // One claim each for goal and other gives those layers the narrowest arcs, so their captions sit closest.
+    const layers: YouClaim['layer'][] = ['goal', 'other', ...Array<YouClaim['layer']>(10).fill('self')]
+    const you = layers.map((layer, i): YouClaim => ({ id: `ctx_${i}`, layer, text: `context ${i}`, status: 'confirmed', at: '2026-11-01T00:00:00Z' }))
+    await i18n.loadLanguages('en')
+    await start(25, you, [], i18n.getFixedT('en', 'saiWorkspace') as typeof zhText)
+    const caps = Array.from(root.querySelectorAll<SVGGraphicsElement>('#map .ycap')).map((t) => {
+      const b = t.getBBox()
+      return { text: t.textContent, l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height }
+    })
+    expect(caps.map((c) => c.text)).toEqual(['Self', 'Goals', 'Other context'])
+    const pairs = caps.flatMap((a, i) => caps.slice(i + 1).filter((c) => hits(new DOMRect(a.l, a.t, a.r - a.l, a.b - a.t), c)).map((c) => `${a.text} × ${c.text}`))
+    expect(pairs).toEqual([])
+    expect(overlaps()).toEqual([])
   })
 
   it.each([3, 5])('keeps every name when %i regions have room', async (n) => {

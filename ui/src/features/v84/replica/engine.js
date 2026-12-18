@@ -248,10 +248,18 @@ function fitName(d,l,r){if(!d.l)return;const k=cam.k,w=d.fw,cap=w*NAME_MAX/nameW
 function flipLabel(d,left){if(!!d.flip===left)return;d.flip=left;const x=(left?-1:1)*(d.r+12),w=d.lb[2]-d.lb[0],an=left?'end':'start';
  d.la[0]=x;d.lb=left?[-w,d.lb[1],0,d.lb[3]]:[0,d.lb[1],w,d.lb[3]];
  for(const t of [d.lab,d.sub]){t.setAttribute('x',x.toFixed(1));t.setAttribute('text-anchor',an)}}
+/* Layer captions keep their screen size, so at a small zoom they meet: each moves out from 你 along its angle until it clears the ones before it. */
+function placeCaps(at,k){const boxes=[];
+ for(const c of YCAPS){let b=at(c,c.la[0],c.la[1]);
+  if(c.ang!=null){const u=[Math.cos(rad(c.ang)),Math.sin(rad(c.ang))];
+   for(let i=0,r=c.r0;i<60;i++,r+=8/k){c.la=[YOU.x+u[0]*r,u[1]*r];b=at(c,...c.la);if(!boxes.some(s=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3]))break}
+   c.lab.setAttribute('x',c.la[0].toFixed(1));c.lab.setAttribute('y',c.la[1].toFixed(1))}
+  boxes.push(b)}
+ return boxes}
 function declutter(force){if(!force&&cam.k===DCK)return;
  const on=ALL.filter(d=>d.g.style.display!=='none');
  for(const d of on.concat(YCAPS,SECS))if(!d.lb){if(d.cut){d.lab.textContent=d.l;d.cut=false}if(!(SV.clientWidth&&measureLabel(d))){DCK=0;return}d.fw=d.lb[2]-d.lb[0]}
- const k=cam.k,at=(c,x,y)=>[x*k+c.lb[0],y*k+c.lb[1],x*k+c.lb[2],y*k+c.lb[3]],shown=YCAPS.map(c=>at(c,c.la[0],c.la[1])),hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
+ const k=cam.k,at=(c,x,y)=>[x*k+c.lb[0],y*k+c.lb[1],x*k+c.lb[2],y*k+c.lb[3]],shown=placeCaps(at,k),hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
   circ=on.concat([{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}]),edge=(SV.clientWidth/2-6)/k,names=[],
   near=(b,c,r)=>Math.hypot(c.x*k-Math.max(b[0],Math.min(c.x*k,b[2])),c.y*k-Math.max(b[1],Math.min(c.y*k,b[3])))<r*k,
   over=b=>shown.some(s=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3]);
@@ -512,7 +520,7 @@ __raf(orbLoop);
 
 
 function drawYou(){const g=el('g',{class:'yside'},$('#gdist')),at=(a,r)=>({x:(YOU.x+Math.cos(rad(a))*r).toFixed(1),y:(Math.sin(rad(a))*r).toFixed(1)});
- const seen=new Set();for(const d of YOU_SIDE){if(seen.has(d.layer))continue;seen.add(d.layer);const p=at(d.capA,d.capR);const lab=el('text',{...p,class:'cap ycap','data-i18n':'map.youLayer.'+d.layer},g);lab.textContent=T('map.youLayer.'+d.layer);YCAPS.push({lab,la:[+p.x,+p.y],lb:null})}
+ const seen=new Set();for(const d of YOU_SIDE){if(seen.has(d.layer))continue;seen.add(d.layer);const p=at(d.capA,d.capR);const lab=el('text',{...p,class:'cap ycap','data-i18n':'map.youLayer.'+d.layer},g);lab.textContent=T('map.youLayer.'+d.layer);YCAPS.push({lab,la:[+p.x,+p.y],lb:null,ang:d.capA,r0:d.capR})}
  if(YOU_SIDE.length){const arc=r=>{const p=a=>[(YOU.x+Math.cos(rad(a))*r).toFixed(1),(Math.sin(rad(a))*r).toFixed(1)],[x0,y0]=p(YOU_SPAN[0]-5),[x1,y1]=p(YOU_SPAN[1]+5);return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`};
   YOU_RINGS.forEach((r,i)=>{const key='map.youBand.'+['recent','year','past'][i],x=YOU.x+Math.cos(rad(YOU_SPAN[1]+7))*r+8,y=Math.sin(rad(YOU_SPAN[1]+7))*r-8;el('path',{d:arc(r),class:'yring'},g);
    const lab=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl yl','data-i18n':key},g);lab.textContent=T(key);YCAPS.push({lab,la:[x,y],lb:null})});

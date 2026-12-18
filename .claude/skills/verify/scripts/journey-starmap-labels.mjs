@@ -30,6 +30,7 @@ export const STARMAP_LABELS = {
       return {
         hiddenNames: terrain ? [] : [...svg.querySelectorAll('.dist.lhide:not(.you) > .dl')].map((t) => t.textContent),
         clippedNames: labels.filter((x) => x.name && !inside(x)).map((x) => x.text),
+        clippedCaptions: terrain ? [] : [...svg.querySelectorAll('.ycap')].filter((t) => !inside(box(t.getBoundingClientRect()))).map((t) => t.textContent),
         mode: terrain ? 'terrain' : 'graph', labels: labels.length, names: labels.filter((x) => x.name).map((x) => x.text),
         overlaps: pairs, namesUnderGlow: covered, unknowns: unknowns.length, unknownsVisible,
         panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, scrollLeft: panel.scrollLeft, wide: [...new Set(wide)] },
@@ -59,10 +60,10 @@ export const STARMAP_LABELS = {
     }
     for (const [lang, openMap] of [['', zh], ['en-', en]]) {
       if (lang) await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'en'))
-      for (const [w, label] of [[1440, ''], [1024, ''], [1024, '-long']]) {
+      for (const [w, h, label] of [[1440, 900, ''], [1024, 900, ''], [1024, 700, '-700'], [1024, 900, '-long']]) {
         const at = `${lang}${w}${label}`
-        if (label) await rename(long)
-        await page.setViewportSize({ width: w, height: 900 })
+        if (label === '-long') await rename(long)
+        await page.setViewportSize({ width: w, height: h })
         await openMap()
         await page.waitForTimeout(1_500)
         found[`${at}-graph`] = await measure()
@@ -75,7 +76,7 @@ export const STARMAP_LABELS = {
         await page.locator('#mapside [data-vm="star"]').click()
         await page.waitForTimeout(1_000)
         found[`${at}-graph-again`] = await measure()
-        if (label) await rename(null)
+        if (label === '-long') await rename(null)
       }
     }
     meta({ found, renamed: target.id })
@@ -88,6 +89,7 @@ export const STARMAP_LABELS = {
       ...(f.panel.scrollLeft ? [`${where} panel scrollLeft ${f.panel.scrollLeft}`] : []),
       ...f.hiddenNames.map((x) => `${where} region name hidden ${x}`),
       ...f.clippedNames.map((x) => `${where} region name cut by the map edge ${x}`),
+      ...f.clippedCaptions.map((x) => `${where} layer caption cut by the map edge ${x}`),
       ...(f.names.length ? [] : [`${where} no region name shown`]),
     ])
     if (bad.length) throw new Error(bad.join('\n'))
