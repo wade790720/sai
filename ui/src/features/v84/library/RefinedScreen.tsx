@@ -3,10 +3,62 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
 import {
-  runtimeLibraryRefined, runtimeLibraryRefinedDelete, type RefinedDocument, type RefinedParagraph,
+  runtimeLibraryRefined, runtimeLibraryRefinedDelete, runtimeLibrarySource, runtimeProviders,
+  type RefinedDocument, type RefinedParagraph, type RefinedSection,
 } from '../../../lib/runtimeApi'
 import { monthDay, routeKey } from './model'
+import { OriginalMarkdown } from './OriginalMarkdown'
 import { Concepts } from './rows'
+
+// The subscription stores this when Settings named no model. It is not a display name.
+const HIDDEN_MODEL = 'codex-default'
+
+function withoutSelfMarks(text: string, citations: number[]): string {
+  const marks = citations.map((n) => `[${n}]`).join('')
+  return marks && text.endsWith(marks) ? text.slice(0, -marks.length).trimEnd() : text
+}
+
+function markdownList(ordered: boolean, items: RefinedParagraph[]): string {
+  return items.map((item, i) => {
+    const prefix = ordered ? `${i + 1}. ` : '- '
+    const text = withoutSelfMarks(item.text, item.citations)
+    return text.split('\n').map((line, k) => (k === 0 ? prefix + line : `${' '.repeat(prefix.length)}${line}`)).join('\n')
+  }).join('\n')
+}
+
+function markdownTable(headerRows: number, rows: { cells: string[] }[]): string {
+  if (!rows.length) return ''
+  const width = Math.max(...rows.map((r) => r.cells.length))
+  const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\n/g, ' ')
+  const line = (cells: string[]) => `| ${Array.from({ length: width }, (_, i) => cell(cells[i] ?? '')).join(' | ')} |`
+  const head = headerRows > 0 ? rows[0].cells : Array.from({ length: width }, () => '')
+  const body = rows.slice(headerRows > 0 ? headerRows : 0)
+  const sep = `| ${Array.from({ length: width }, () => '---').join(' | ')} |`
+  return [line(head), sep, ...body.map((r) => line(r.cells))].join('\n')
+}
+
+// as_is keeps the source Markdown inside the block text.
+function asIsMarkdown(sections: RefinedSection[], paragraphs: RefinedParagraph[]): string {
+  if (!sections.length) return paragraphs.map((p) => withoutSelfMarks(p.text, p.citations)).filter((t) => t.trim()).join('\n\n')
+  const chunks: string[] = []
+  for (const s of sections) {
+    if (s.heading) chunks.push(`${s.under ? '###' : '##'} ${s.heading}`)
+    for (const b of s.blocks) {
+      if (b.kind === 'list') chunks.push(markdownList(b.ordered, b.items))
+      else if (b.kind === 'table') chunks.push(markdownTable(b.header_rows, b.rows))
+      else chunks.push(withoutSelfMarks(b.text, b.citations))
+    }
+  }
+  return chunks.filter((c) => c.trim()).join('\n\n')
+}
+
+function providerName(provider: string | null, model: string | null, cards: { id: string; label: string }[] | null): string {
+  if (!provider || !cards) return ''
+  const label = cards.find((c) => c.id === provider)?.label
+  if (!label) return ''
+  const shown = model && model !== HIDDEN_MODEL ? model : ''
+  return shown ? `${label} · ${shown}` : label
+}
 
 export function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: RefinedDocument | null) => void }) {
   const { t } = useTranslation('saiShell')
@@ -41,6 +93,9 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   const [failed, setFailed] = useState(false)
   const [openRef, setOpenRef] = useState<number | null>(null)
   const [, setRemoved] = useState(false)
+  const [titleFor, setTitleFor] = useState<{ id: string; title: string } | null>(null)
+  const [cards, setCards] = useState<{ id: string; label: string }[] | null>(null)
+  const sourceId = doc?.sources?.[0]?.id || doc?.source_id || ''
 
   useEffect(() => {
     if (!refinedId || removedRefined.has(refinedId)) return
@@ -48,6 +103,29 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
     runtimeLibraryRefined(refinedId).then((next) => { if (live) setDoc(next) }, () => { if (live) setFailed(true) })
     return () => { live = false }
   }, [refinedId])
+
+  useEffect(() => {
+    if (!sourceId) return
+    let live = true
+    runtimeLibrarySource(sourceId).then(
+      (page) => { if (live) setTitleFor({ id: sourceId, title: page.title || '' }) },
+      () => { if (live) setTitleFor({ id: sourceId, title: '' }) },
+    )
+    return () => { live = false }
+  }, [sourceId])
+
+  useEffect(() => {
+    if (!doc?.provider) return
+    let live = true
+    runtimeProviders().then(
+      (view) => {
+        if (!live) return
+        setCards((view.providers ?? []).map((c) => ({ id: c.id, label: c.label })))
+      },
+      () => { if (live) setCards([]) },
+    )
+    return () => { live = false }
+  }, [doc?.provider])
 
   if (!refinedId) return <p className="lnone" role="alert">{t('library.src.refinedNotFound')}</p>
   const removedFrom = removedRefined.get(refinedId)
@@ -63,14 +141,16 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   if (failed) return <p className="lnone" role="alert">{t('library.failed')}</p>
   if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
 
-  const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
+  const sourceTitle = titleFor?.id === sourceId && titleFor.title ? titleFor.title : null
+  const asIs = doc.mode === 'as_is'
   const sections = doc.body?.sections ?? []
+  const reading = asIs ? asIsMarkdown(sections, doc.body?.paragraphs ?? []) : ''
   const paras = doc.body?.paragraphs ?? []
   const points = doc.key_points ?? []
   const refs = doc.references ?? []
   const omitted = doc.omitted ?? []
   const cite = (n: number) => (
-    <Link key={`c${n}`} data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</Link>
+    asIs ? null : <Link key={`c${n}`} data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</Link>
   )
   const marked = ({ text, citations }: RefinedParagraph) => {
     const marks = citations.map((n) => `[${n}]`).join('')
@@ -84,13 +164,16 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   return (
     <div data-testid="v85-refined-page" data-refined-id={doc.id}>
       <div className="over">{t('library.paneLibrary')} · {t('library.crumb.refined')}</div>
-      <h1 className="ttl">{t('library.src.refinedTitle')}</h1>
-      <div className="meta">
-        {doc.provider}{doc.model ? ` · ${doc.model}` : ''}{doc.at ? ` · ${monthDay(doc.at)}` : ''}
-        {doc.stale ? ` · ${t('library.src.refineStale')}` : ''}
-        {doc.partial ? ` · ${t('library.src.refinePartial')}` : ''}
+      {sourceTitle && <h1 className="ttl" data-testid="v85-refined-title">{sourceTitle}</h1>}
+      <div className="meta" data-testid="v85-refined-meta">
+        {[
+          providerName(doc.provider, doc.model, cards),
+          doc.at ? monthDay(doc.at) : '',
+          doc.stale ? t('library.src.refineStale') : '',
+          doc.partial ? t('library.src.refinePartial') : '',
+        ].filter(Boolean).join(' · ')}
       </div>
-      {doc.mode === 'as_is' && <p className="why" data-testid="v85-refined-as-is">{t('library.src.asIsNote')}</p>}
+      {asIs && <p className="why" data-testid="v85-refined-as-is">{t('library.src.asIsNote')}</p>}
       {doc.stale && (
         <div className="opts" data-testid="v85-refined-stale">
           {sourceId && <Button data-testid="v85-refined-again" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.reRefine')}</Button>}
@@ -110,6 +193,11 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           <ul className="rlist">{points.map(unit)}</ul>
         </section>
       )}
+      {asIs ? (
+        <div className="rread" data-testid="v85-refined-body">
+          {reading ? <OriginalMarkdown content={reading} /> : <p className="lnone">{t('library.src.refinedEmpty')}</p>}
+        </div>
+      ) : (
       <section className="sec" data-testid="v85-refined-body">
         <h3>{t('library.src.refinedBody')}</h3>
         {!sections.length && !paras.length && <p className="lnone">{t('library.src.refinedEmpty')}</p>}
@@ -118,8 +206,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
             {s.heading && (s.under
               ? <h5>{s.heading}{insuf(s.label)}</h5>
               : <h4>{sections[i - 1]?.under === s.heading ? t('library.src.headingContinued', { heading: s.heading }) : s.heading}{insuf(s.label)}</h4>)}
-            {s.heading_from === 'source' && !s.blocks.length && sections[i + 1]?.under !== s.heading
-              && <p className="lnone">{t('library.src.headingOnly')}</p>}
             {s.blocks.map((b, j) => {
               if (b.kind === 'list') {
                 const items = b.items.map(unit)
@@ -150,32 +236,31 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(p)}{insuf(p.label)}</p>
         ))}
       </section>
+      )}
       {!!doc.concepts?.length && (
         <section className="sec" data-testid="v85-refined-concepts">
           <h3>{t('library.src.grown')}</h3>
           <div className="lchips"><Concepts concepts={doc.concepts} /></div>
         </section>
       )}
-      <section className="sec" data-testid="v85-refined-notes">
-        <h3>{t('library.src.editorNotes')}</h3>
-        <p className="lnone">{t('library.src.noEditorNotes')}</p>
-      </section>
-      <section className="sec" data-testid="v85-refined-refs">
-        <h3>{t('library.src.references')}</h3>
-        <ol className="lrev">
-          {refs.map((r) => (
-            <li key={r.n} className={openRef === r.n ? 'cur' : ''} id={`ref-${r.n}`}>
-              <b>[{r.n}]</b> <span>{r.text}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section className="sec" data-testid="v85-refined-omitted">
-        <h3>{t('library.src.omitted')}</h3>
-        {omitted.length
-          ? <ul className="lrev">{omitted.map((o) => <li key={o.segment_id}><span>{o.text}</span></li>)}</ul>
-          : <p className="lnone">{t('library.src.noOmitted')}</p>}
-      </section>
+      {!asIs && refs.length > 0 && (
+        <section className="sec" data-testid="v85-refined-refs">
+          <h3>{t('library.src.references')}</h3>
+          <ol className="lrev">
+            {refs.map((r) => (
+              <li key={r.n} className={openRef === r.n ? 'cur' : ''} id={`ref-${r.n}`}>
+                <b>[{r.n}]</b> <span>{r.text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {omitted.length > 0 && (
+        <section className="sec" data-testid="v85-refined-omitted">
+          <h3>{t('library.src.omitted')}</h3>
+          <ul className="lrev">{omitted.map((o) => <li key={o.segment_id}><span>{o.text}</span></li>)}</ul>
+        </section>
+      )}
     </div>
   )
 }

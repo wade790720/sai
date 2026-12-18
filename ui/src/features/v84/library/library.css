@@ -71,6 +71,7 @@
 .v84r .lconsent h4{margin:var(--sai-space-4) 0 var(--sai-space-6);font-size:var(--sai-fs-16);font-weight:500}
 .v84r .lconsent p{margin:var(--sai-space-6) 0 var(--sai-space-12);font-size:var(--sai-fs-14);line-height:1.8;color:var(--t2)}
 .v84r .lconsent .tg{margin-bottom:var(--sai-space-12)}
+.v84r .rread{margin:var(--sai-space-8) 0 var(--sai-space-16)}
 .v84r .rsec + .rsec{margin-top:var(--sai-space-20)}
 .v84r .rsec h4{margin:0 0 var(--sai-space-8);font-size:var(--sai-fs-16);font-weight:500}
 .v84r .rsec h5{margin:0 0 var(--sai-space-8);font-size:var(--sai-fs-14);font-weight:500;color:var(--t2)}

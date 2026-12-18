@@ -974,7 +974,7 @@ describe('refined page', () => {
     const table = el.querySelector('[data-testid="v85-refined-table"]')
     expect([...table!.querySelectorAll('th')].map((c) => c.textContent?.trim())).toEqual(['年度', '合計 [3]'])
     expect(table?.querySelectorAll('tbody tr').length).toBe(1)
-    expect(el.querySelector('[data-testid="v85-refined-notes"]')?.textContent).toContain('還沒有補充')
+    expect(el.querySelector('[data-testid="v85-refined-notes"]')).toBeNull()
     expect(el.querySelector('[data-testid="v85-refined-omitted"]')?.textContent).toContain('省略的一段')
     expect(el.querySelector('[data-testid="v85-refined-see-original"]')?.getAttribute('data-go')).toBe('src:a')
   })
@@ -985,10 +985,10 @@ describe('refined page', () => {
     expect(el.querySelector('[data-testid="v85-refined-points"]')).toBeNull()
     expect(el.querySelector('[data-testid="v85-refined-section"] h4')).toBeNull()
     expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('只有一句')
-    expect(el.querySelector('[data-testid="v85-refined-omitted"]')?.textContent).toContain('沒有省略的段落')
+    expect(el.querySelector('[data-testid="v85-refined-omitted"]')).toBeNull()
   })
 
-  it('shows a model heading one level below its source heading, and says why a source heading is empty', async () => {
+  it('shows a model heading one level below its source heading, and an empty source heading stays a heading', async () => {
     const blocks = [{ kind: 'paragraph', text: '一句。 [1]', citations: [1], label: 'ok' }]
     const el = await page({ ...HEAVY, body: { sections: [
       { heading: '卡片', heading_from: 'source', blocks: [] },
@@ -997,7 +997,7 @@ describe('refined page', () => {
       { heading: '結語', heading_from: 'source', blocks: [] },
     ] } })
     const shown = [...el.querySelectorAll('[data-testid="v85-refined-section"]')].map((s) => [...s.children].map((c) => `${c.tagName} ${c.textContent}`))
-    expect(shown).toEqual([['H4 卡片'], ['H5 軍形', 'P 一句。 [1]'], ['H4 卡片（續）', 'P 一句。 [1]'], ['H4 結語', 'P 原文在這個標題下沒有內文。']])
+    expect(shown).toEqual([['H4 卡片'], ['H5 軍形', 'P 一句。 [1]'], ['H4 卡片（續）', 'P 一句。 [1]'], ['H4 結語']])
   })
 
   it('shows a key point with the heading and label it stands under', async () => {
