@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.claim_meaning import proposal_sources, same_claim_meaning
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
@@ -584,6 +585,37 @@ class ClaimStore:
         record_change(CLAIM_CHANGED, subject_kind="claim", subject_id=row.id, summary=f"Claim {row.event}: {row.id}",
                       refs=[op_id], tenant_id=self.tenant_id)
 
+    @staticmethod
+    def _support_sources(state: _State, claim_id: str) -> frozenset[str]:
+        """Source ids of support evidence on the current wording."""
+        cur = state.current(claim_id)
+        if cur is None:
+            return frozenset()
+        keys = (cur.text_key, cur.guard_key)
+        return frozenset(
+            ev.ref.source_id
+            for ev in state.evidence_of.get(claim_id, [])
+            if ev.side == "support" and (ev.text_key, ev.guard_key) == keys and ev.ref.source_id
+        )
+
+    def _meaning_match(
+        self, state: _State, text: str, sources: frozenset[str], *, exclude: str | None = None
+    ) -> str | None:
+        """Oldest live claim with the same sources and the same wording. None when unsure."""
+        if not sources:
+            return None
+        rows = []
+        for cid, versions in state.versions.items():
+            cur = versions[-1]
+            if cid == exclude or cur.status == REJECTED:
+                continue
+            rows.append(cur)
+        rows.sort(key=lambda cur: (cur.at, cur.id))
+        for cur in rows:
+            if same_claim_meaning(text, sources, cur.text, self._support_sources(state, cur.id)):
+                return cur.id
+        return None
+
     def _match(self, state: _State, text_key: str, guard_key: str, *, exclude: Optional[str] = None) -> Optional[str]:
         """The id of a claim whose current wording is this one and whose status is not rejected."""
         for cid, rows in state.versions.items():
@@ -624,6 +656,8 @@ class ClaimStore:
                 override_rejected: bool = False) -> Optional[Claim]:
         """Sai's or the Owner's proposal. Equivalent to a live claim: evidence joins it.
 
+        A same-source wording that matches after the light normalize, or at token
+        Jaccard 0.92 with the same guard, returns that claim and writes nothing.
         Equivalent to a rejected wording: None and nothing written, unless the Owner
         explicitly overrides (SAI-320): then a new candidate opens. Status of an
         existing live claim never changes when later evidence joins it.
@@ -635,12 +669,17 @@ class ClaimStore:
             raise ClaimError("bad_evidence", 400)
         if any(s not in ("support", "counter") for s in side_list):
             raise ClaimError("bad_side", 400)
+        sources = proposal_sources(refs, side_list)
         with self._lock:
             state = self._load()
             at = _now()
             claim_id = self._match(state, text_key, guard_key)
             versions: list[ClaimVersion] = []
             if claim_id is None:
+                near = self._meaning_match(state, text, sources)
+                if near is not None:
+                    _log.info("claim proposal repeats a claim from the same source; not written")
+                    return self._view(near, state, self._read_shelves())
                 if (text_key, guard_key) in self._rejected_keys(state, text_key):
                     if not (override_rejected and by == "owner"):
                         _log.info("claim proposal matches a rejected wording; not written")
@@ -677,6 +716,12 @@ class ClaimStore:
         text_key, _, guard_key = claim_keys(statement)
         with self._lock:
             return self._match(self._load(), text_key, guard_key)
+
+    def same_meaning_id(self, statement: str, source_ids: frozenset[str]) -> str | None:
+        """Id of a live claim with the same sources and the same wording, else None."""
+        text = _clean_text(statement)
+        with self._lock:
+            return self._meaning_match(self._load(), text, source_ids)
 
     def find_research_claim(self, research_run_id: str, claim_index: int, statement: str) -> Optional[Claim]:
         """The live claim that already holds this research proposal (same wording)."""

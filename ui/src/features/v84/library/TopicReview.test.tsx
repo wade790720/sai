@@ -279,6 +279,32 @@ describe('claims', () => {
     expect(el.querySelector('[data-testid="v85-claim"]')?.getAttribute('data-status')).toBe('rejected')
   })
 
+  it('a claim whose citation does not match offers evidence first and keeps confirm in the menu', async () => {
+    stub([], { claims: [claim({ mismatch_count: 2, quote_only_count: 0 })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const card = el.querySelector('[data-testid="v85-claim"]')
+    const primary = card?.querySelector<HTMLButtonElement>('[data-action="evidence"]')
+    expect(primary?.classList.contains('d-btn-primary')).toBe(true)
+    expect(primary?.textContent).toContain('看證據')
+    expect(card?.querySelector('[data-action="confirm"]')).toBeNull()
+    expect(await openMenu(card)).toContain('確認')
+    await click(primary)
+    expect(card?.querySelector('[data-testid="v85-claim-evidence"]')).toBeTruthy()
+  })
+
+  it('shows one row for a repeated claim and opens the other wording', async () => {
+    stub([], { claims: [
+      claim({ id: 'clm_1', text: '甲' }),
+      claim({ id: 'clm_2', text: '甲二', fold_into: 'clm_1', at: '2026-11-09T00:00:00Z' }),
+    ] })
+    const el = await draw(<LibraryClaims title={title} />)
+    expect(el.querySelectorAll('[data-testid="v85-claim"]')).toHaveLength(1)
+    expect(el.textContent).not.toContain('甲二')
+    await click(el.querySelector('[data-testid="v85-claim-versions"]'))
+    expect(el.querySelectorAll('[data-testid="v85-claim"]')).toHaveLength(2)
+    expect(el.textContent).toContain('甲二')
+  })
+
   it('a confirmed claim has no primary action, and a counter it already had shows 這條主張有反例', async () => {
     stub([], { claims: [claim({ status: 'confirmed', review: 'none', counter_count: 1 }), claim({ id: 'clm_2', status: 'confirmed' })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)

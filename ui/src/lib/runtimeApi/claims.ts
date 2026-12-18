@@ -108,6 +108,8 @@ export interface TopicClaim {
   mismatch_count: number
   counter_count: number
   at: string
+  /** Set when this claim repeats an earlier one from the same sources. The row stays. */
+  fold_into?: string
 }
 
 export interface ClaimIntegrity { skipped_lines: number; duplicate_ops: number; invalid_ops: number }

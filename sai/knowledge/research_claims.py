@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from sai.knowledge.claim_meaning import proposal_sources
 from sai.knowledge.claims import Claim, ClaimStore, EvidenceRef, ResearchBlock, SUPPORTED, FAILED
 
 
@@ -34,8 +35,8 @@ def propose_from_research(store: ClaimStore, preview: dict[str, Any]) -> dict[st
     idx = int(preview["claim_index"])
     edited = bool(preview.get("edited"))
     for_current = not edited
-    # Always call propose so new evidence joins an equivalent live claim (Owner decision 1).
-    prior_id = store.live_match_id(text)
+    # Always call propose. An exact live match takes the new evidence. A same-source
+    # near wording returns that claim and writes nothing.
 
     refs: list[EvidenceRef] = []
     checks: list[dict[str, Any]] = []
@@ -86,6 +87,7 @@ def propose_from_research(store: ClaimStore, preview: dict[str, Any]) -> dict[st
                    "checks": [{"source_id": rid, "quote": None, "ok": False, "reason": "lineage only"}]}]
         sides = ["support"]
 
+    prior_id = store.live_match_id(text) or store.same_meaning_id(text, proposal_sources(refs, sides))
     claim = store.propose(
         text, refs, checks, by="owner", sides=sides, override_rejected=True,
     )

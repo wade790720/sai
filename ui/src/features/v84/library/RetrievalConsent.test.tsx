@@ -54,11 +54,19 @@ const click = async (el: Element | null | undefined) => {
   expect(el).toBeTruthy()
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
+const showDetail = async (el: HTMLElement) => {
+  const btn = q(el, 'detail')
+  if (btn?.getAttribute('aria-expanded') !== 'true') await click(btn)
+}
 
 describe('用語意找資料', () => {
   it('without a grant says what is sent and to whom, and turns on only after the box is ticked, sending what it shows', async () => {
     const calls: Call[] = []
     const el = await draw([offer, { ...offer, grant, index: { rows: 10, pending: 663 } }], calls)
+    expect(el.textContent).not.toContain('2.7 GB')
+    expect(q(el, 'status')?.textContent).toContain('現在只比對字面')
+    expect(q(el, 'sent')).toBeNull()
+    await showDetail(el)
     expect(q(el, 'sent')?.textContent).toContain('673 段')
     expect(q(el, 'sent')?.textContent).toContain('Qwen/Qwen3-Reranker-0.6B')
     expect(el.textContent).toContain('最多 20 個候選段落')
@@ -81,6 +89,7 @@ describe('用語意找資料', () => {
 
   it("on a hosted retrieval server names Sai's own service and its host", async () => {
     const el = await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], [])
+    await showDetail(el)
     const sent = q(el, 'sent')?.textContent ?? ''
     expect(sent).toContain('Sai 自己的檢索服務（retrieval.sai.example）')
     expect(sent).toContain('不會送到其他公司')
@@ -90,6 +99,7 @@ describe('用語意找資料', () => {
   it("on this computer says the text stays here, never the engine's config name", async () => {
     const calls: Call[] = []
     const el = await draw([offer, { ...offer, grant }], calls)
+    await showDetail(el)
     const sent = q(el, 'sent')?.textContent ?? ''
     expect(sent).toContain('這台電腦上的 Sai 自己的檢索服務（127.0.0.1）')
     expect(sent).toContain('文字留在這台電腦，不會送到網路上的伺服器')
@@ -127,9 +137,12 @@ describe('用語意找資料', () => {
 
   it('before the click says how much the first time downloads and from where, on this computer only', async () => {
     const el = await draw([offer], [])
+    await showDetail(el)
     for (const said of ['2.7 GB', '0.3 GB', '2.4 GB', 'pypi.org', 'download.pytorch.org', 'huggingface.co', 'RTX 50 系列還不支援']) expect(q(el, 'download')?.textContent).toContain(said)
     await act(async () => { root?.unmount() })
-    expect(q(await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], []), 'download')).toBeNull()
+    const hosted = await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], [])
+    await showDetail(hosted)
+    expect(q(hosted, 'download')).toBeNull()
   })
 
   it.each([
@@ -147,6 +160,7 @@ describe('用語意找資料', () => {
       expect(q(el, 'fallback')).toBeNull()
       for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
       expect(q(el, 'setup')).toBeNull()
+      await showDetail(el)
       expect(q(el, 'index')?.textContent).toContain('673')
     } finally { vi.useRealTimers() }
   })
@@ -172,6 +186,7 @@ describe('用語意找資料', () => {
     const el = await draw([{ ...offer, grant, fallback: 'unreachable', problem: 'download', setup: { state: 'absent' } },
       { ...offer, grant, setup: { state: 'installing', step: 'environment' } }], calls)
     expect(q(el, 'problem')?.textContent).toContain('上次的同意沒有提到這次下載')
+    await showDetail(el)
     expect(q(el, 'download')?.textContent).toContain('2.7 GB')
     expect(q(el, 'fallback')).toBeNull()
     expect(q(el, 'setup')).toBeNull()
@@ -197,6 +212,7 @@ describe('用語意找資料', () => {
     const revoke = calls.find((c) => c.url.endsWith('/v1/library/grants/grant_r1/revoke'))
     expect(revoke?.method).toBe('POST')
     expect(q(el, 'on')).toBeNull()
+    await showDetail(el)
     expect(q(el, 'open')).toBeTruthy()
   })
 
@@ -209,6 +225,7 @@ describe('用語意找資料', () => {
     const el = await draw([{ ...offer, problem }], [])
     expect(q(el, 'problem')?.textContent).toContain(words)
     expect(q(el, 'problem')?.textContent).not.toContain(problem)
+    await showDetail(el)
     await click(q(el, 'agree'))
     expect(q(el, 'open')?.hasAttribute('disabled')).toBe(false)
   })
@@ -257,6 +274,7 @@ describe('用語意找資料', () => {
     const calls: Call[] = []
     const changed = { ...offer, egress_host: 'other.example.com' }
     const el = await draw([offer, changed], calls, { status: 409, body: { ok: false, error: 'consent_mismatch' } })
+    await showDetail(el)
     await click(q(el, 'agree'))
     await click(q(el, 'open'))
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)

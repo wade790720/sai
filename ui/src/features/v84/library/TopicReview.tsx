@@ -182,8 +182,10 @@ function ClaimCard(props: CardProps) {
   const pick = (a: ClaimAction) => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }
   const actions = actionsFor(c)
   const inMenu = MENU_STATUS.includes(c.status)
-  const primary = inMenu ? actions.filter((a) => a === PRIMARY[c.status]) : actions
-  const rest = inMenu ? actions.filter((a) => a !== PRIMARY[c.status]) : []
+  const evidenceCount = c.support.length + c.counter.length
+  const evidenceFirst = c.mismatch_count > 0 && c.status === 'candidate'
+  const primary = evidenceFirst ? [] : (inMenu ? actions.filter((a) => a === PRIMARY[c.status]) : actions)
+  const rest = evidenceFirst ? actions : (inMenu ? actions.filter((a) => a !== PRIMARY[c.status]) : [])
   const counts = BUCKETS.filter(([field]) => c[field] > 0)
   const counter = countedCounter(c)
   const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
@@ -204,15 +206,18 @@ function ClaimCard(props: CardProps) {
           </div>
         </div>
         : <div className="opts">
+          {evidenceFirst && <Button variant="primary" data-action="evidence" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
+            {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: evidenceCount })}
+          </Button>}
           {primary.map((a) => (
             <Button key={a} variant={inMenu ? 'primary' : 'secondary'} data-action={a} disabled={busy} onClick={() => pick(a)}>{label(a)}</Button>))}
           {rest.length > 0 && <Menu icon label={t('library.claim.moreActions')} disabled={busy}
             testId="v85-claim-menu" items={rest.map((a) => ({ key: a, label: label(a), onSelect: () => pick(a) }))}>
             <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden />
           </Menu>}
-          <Button variant="text" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: c.support.length + c.counter.length })}
-          </Button>
+          {!evidenceFirst && <Button variant="text" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: evidenceCount })}
+          </Button>}
         </div>}
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
       {open && <div className="lwhy">
@@ -475,6 +480,42 @@ function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, stam
   return { all, setAll, data, load, replace }
 }
 
+function groupClaims(claims: TopicClaim[]): { head: TopicClaim; rest: TopicClaim[] }[] {
+  const byId = new Map(claims.map((c) => [c.id, c]))
+  const restOf = new Map<string, TopicClaim[]>()
+  const hidden = new Set<string>()
+  for (const claim of claims) {
+    const head = claim.fold_into
+    if (head && head !== claim.id && byId.has(head)) {
+      hidden.add(claim.id)
+      restOf.set(head, [...(restOf.get(head) ?? []), claim])
+    }
+  }
+  return claims.filter((claim) => !hidden.has(claim.id)).map((claim) => ({ head: claim, rest: restOf.get(claim.id) ?? [] }))
+}
+
+function ClaimGroup({ group, title, onDone, onStale }: {
+  group: { head: TopicClaim; rest: TopicClaim[] }
+  title: (id: string) => string
+  onDone: (c: TopicClaim) => void
+  onStale: () => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const [open, setOpen] = useState(false)
+  const { head, rest } = group
+  return (
+    <div data-testid="v85-claim-group">
+      <ClaimCard c={head} title={title} onDone={onDone} onStale={onStale} />
+      {rest.length > 0 && <>
+        <Button variant="text" data-testid="v85-claim-versions" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t('library.claim.hideWordings') : t('library.claim.otherWordings', { count: rest.length })}
+        </Button>
+        {open && rest.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
+      </>}
+    </div>
+  )
+}
+
 function ClaimList({ list, n, testId, heading, note, allTestId, title, children }: {
   list: ReturnType<typeof useClaimList>
   n: string
@@ -507,7 +548,9 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, children 
       <p className="why">{note}</p>
       {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
       {data.claims.length
-        ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
+        ? groupClaims(data.claims).map((group) => (
+          <ClaimGroup key={group.head.id} group={group} title={title} onDone={replace} onStale={load} />
+        ))
         : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
         <Button variant="text" data-testid={allTestId} aria-pressed={all} onClick={() => setAll(!all)}>

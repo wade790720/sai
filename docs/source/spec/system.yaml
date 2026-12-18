@@ -1,11 +1,12 @@
 system:
   name: Sai
-  version: "0.73"
+  version: "0.74"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-18 (SAI-642): version 0.74. The library home keeps the semantic-retrieval consent behind one status line. A same-source claim wording is not written again, and an existing repeat is folded on the page. No claim row is deleted. No model call decides the match (claims.equivalence, hybrid_retrieval.consent).
     2026-12-18 (SAI-625): version 0.73. A local stdio MCP server reads knowledge, one source, and claims through the runtime. One Settings switch, off by default, refuses every tool while it is off. Consent types and the three return levels stay a draft.
     2026-12-17 (SAI-574, SAI-583, SAI-587, ADR-132): version 0.72, per their LOG rows.
     2026-12-17 (SAI-604, SAI-605, SAI-609): version 0.71, per their LOG rows.

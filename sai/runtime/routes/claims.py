@@ -68,11 +68,21 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
                     region_id=region_id or None, status=statuses, review=review
                 )
             _claims_integrity(integrity)
+            from sai.knowledge.claim_meaning import fold_claim_views
+
+            folded = fold_claim_views(rows)
+            claims = []
+            for claim in rows:
+                body = claim.model_dump(mode="json")
+                into = folded.get(claim.id)
+                if into:
+                    body["fold_into"] = into
+                claims.append(body)
             h._json(
                 200,
                 {
                     "ok": True,
-                    "claims": [c.model_dump(mode="json") for c in rows],
+                    "claims": claims,
                     "count": len(rows),
                     "integrity": integrity,
                 },

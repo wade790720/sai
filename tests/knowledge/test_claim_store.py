@@ -668,3 +668,30 @@ def test_confirming_a_confirmed_personal_context_item_writes_nothing(tmp_path, m
     item = _pc_item(store, "confirmed")
     monkeypatch.setattr(store, "confirm", lambda *_a, **_k: pytest.fail("confirm reached the store"))
     assert personal_context_act(store, WS, item.id, "confirm", 1).status == "confirmed"
+
+
+_NEAR = "團隊每季回顧定價留存與交付並把結論寫進備忘供下一季對照使用"
+_NEAR_AGAIN = _NEAR + "並"
+
+
+def test_a_same_source_near_wording_is_not_written(tmp_path):
+    store = _store(tmp_path)
+    first = store.propose(_NEAR, [_ref("s1", "回顧定價")], [OK])
+    again = store.propose(_NEAR_AGAIN, [_ref("s1", "寫進備忘")], [OK])
+    assert again is not None and again.id == first.id
+    assert len(store.list()) == 1 and len(_lines(store)) == 1
+    assert store.get(first.id)[0].text == _NEAR
+
+
+def test_a_different_wording_from_the_same_source_is_still_added(tmp_path):
+    store = _store(tmp_path)
+    first = store.propose(_NEAR, [_ref("s1", "回顧定價")], [OK])
+    other = store.propose("客戶已經決定停用這套方案並改走另一條收費路徑", [_ref("s1", "停用")], [OK])
+    assert other.id != first.id and len(store.list()) == 2
+
+
+def test_a_near_wording_from_another_source_is_still_added(tmp_path):
+    store = _store(tmp_path)
+    first = store.propose(_NEAR, [_ref("s1", "回顧定價")], [OK])
+    other = store.propose(_NEAR_AGAIN, [_ref("s2", "寫進備忘")], [OK])
+    assert other.id != first.id and {c.id for c in store.list()} == {first.id, other.id}
