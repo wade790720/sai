@@ -26,6 +26,8 @@ npm run dev
 
 ## 怎麼測試
 
+需要 Python 3.11 到 3.13。
+
 ```bat
 cd C:\Users\Wade_TPE\Documents\Sai
 python -m pip install -r requirements.txt

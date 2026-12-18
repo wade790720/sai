@@ -1,7 +1,7 @@
 # The versions CI installs (ci.yml python job: uv pip install -e ".[dev]" -c constraints.txt).
 # tests/code_rules_baseline.json holds mypy's exact counts, which depend on these libraries'
-# annotations. Resolved for Python 3.10 and up, keeping what CI installed on 2026-12-09 (3.13):
-#    uv pip compile pyproject.toml --extra dev --python-version 3.10 --universal -o constraints.txt
+# annotations. Resolved for Python 3.11 and up, keeping what CI installed on 2026-12-09 (3.13):
+#    uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal -o constraints.txt
 # After a version change, in a commit with no Python change: python -m tests.test_code_rules --repin
 annotated-types==0.8.0
     # via pydantic
@@ -21,7 +21,6 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
 cryptography==51.0.1
     # via pypdf
-exceptiongroup==1.3.2 ; python_full_version < '3.11'
     # via
     #   anyio
     #   pytest
@@ -57,15 +56,13 @@ packaging==26.4
     # via pytest
 pathspec==1.1.1
     # via mypy
-pillow==12.3.0 ; python_full_version < '3.11'
     # via sai (pyproject.toml)
-pillow==13.0.0 ; python_full_version >= '3.11'
+pillow==13.0.0
     # via sai (pyproject.toml)
 pluggy==1.7.0
     # via pytest
-pycparser==3.11 ; python_full_version < '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi
-pycparser==3.12 ; python_full_version >= '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi
 pydantic==2.14.4
     # via sai (pyproject.toml)
@@ -95,7 +92,6 @@ rich==15.0.0
     # via sai (pyproject.toml)
 ruff==0.17.6
     # via sai (pyproject.toml)
-tomli==2.5.0 ; python_full_version < '3.11'
     # via
     #   mypy
     #   pytest

@@ -29,7 +29,7 @@ pstack 決定做事的方法，工單決定範圍。pstack 建議的額外工作
 1. **機器檢查。** 跑 `AGENTS.md` 規則 5 的指令，再跑 `pytest -q tests/test_slop_ratchet.py tests/test_code_rules.py tests/test_import_direction.py`。改到 `ui/` 時加跑 `npm run lint`。數量變少時執行 `python tests/test_slop_ratchet.py --write` 或 `python -m tests.test_code_rules --write`，數量變多時改程式，不改基準檔。
    - `test_code_rules.py` 跑 ruff 和 mypy，版本固定在 `pyproject.toml`，用 `pip install -e .[dev]` 安裝。新程式碼不能有新的 ruff 或 mypy 錯誤，基準檔是 `tests/code_rules_baseline.json`。只檢查 git 追蹤的檔案，新檔先 `git add` 再跑。
    - 修掉一個錯誤，只有在那個檔案被搬走或改名時，才能抵掉別的檔案裡同規則的新錯誤。檔案還在，就不能抵。
-   - 數量取決於 `constraints.txt` 裡的套件版本，CI 照它安裝。本機要和 CI 數字一致，就用 `pip install -e .[dev] -c constraints.txt`。`constraints.txt` 適用 Python 3.10 以上，每個 Python 版本各取對應的那一行。升版本要單獨一個 commit，不改任何 Python 檔，再用 `python -m tests.test_code_rules --repin` 記錄變動的數量。版本沒變（只改註解或空白），`constraints.txt` 和基準檔以外有檔案改動，或有 ruff、mypy 讀得到的未追蹤檔時，`--repin` 會拒絕。
+   - 數量取決於 `constraints.txt` 裡的套件版本，CI 照它安裝。本機要和 CI 數字一致，就用 `pip install -e .[dev] -c constraints.txt`。`constraints.txt` 適用 Python 3.11 以上，每個套件只有一行。升版本要單獨一個 commit，不改任何 Python 檔，再用 `python -m tests.test_code_rules --repin` 記錄變動的數量。版本沒變（只改註解或空白），`constraints.txt` 和基準檔以外有檔案改動，或有 ruff、mypy 讀得到的未追蹤檔時，`--repin` 會拒絕。
    - 審查 `--repin` 的 commit：只能改 `constraints.txt` 和基準檔。逐一確認每個變動的鍵符合升級的版本：函式庫升級只動 mypy 的鍵，ruff 的鍵只在 ruff 升級時才動。
    - `ruff format` 只檢查這次分支和 origin/main 分岔點之間改到的行，用 `ruff format --range=<第一行>-<最後一行的下一行> <檔案>` 只排自己改的行，不要整個舊檔重排。
    - 改到 `sai/knowledge/library_jobs.py` 的送出、`process`、`recover`、`retry` 或扣費時，跑 `verify-library-jobs-send-once` skill 的形式檢查，模型和程式對不上時，先用 `pstack:maintain-formal-verification-skill` 更新模型。
