@@ -93,7 +93,7 @@ def test_hook_exit_code() -> None:
     assert allowed.returncode == 0
 
 
-def test_settings_hooks_run_without_shell_variables(tmp_path: Path) -> None:
+def test_settings_hooks_run_without_shell_variables() -> None:
     # Cursor runs .claude/settings.json hooks through PowerShell, which leaves "$CLAUDE_PROJECT_DIR" empty (2026-12-17),
     # and a drive path breaks every other clone and worktree: the command finds the repository itself.
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
@@ -101,10 +101,15 @@ def test_settings_hooks_run_without_shell_variables(tmp_path: Path) -> None:
     assert commands and all("$" not in c and "%" not in c and ":/" not in c for c in commands)
     guard_hook = next(c for c in commands if "agent_guard.py" in c)
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR")}
-    # The hook string comes from the repository's settings and runs through a shell, as the editors run it.
-    run = subprocess.run(  # noqa: S602
-        guard_hook.replace("python ", f'"{sys.executable}" ', 1),
-        shell=True,
+    hook = guard_hook.replace("python ", f'& "{sys.executable}" ' if os.name == "nt" else f'"{sys.executable}" ', 1)
+    # Through a shell, as the editors run it: PowerShell is the one Cursor uses on Windows.
+    shell = (
+        ["powershell", "-NoProfile", "-Command", hook + "; exit $LASTEXITCODE"]
+        if os.name == "nt"
+        else ["sh", "-c", hook]
+    )
+    run = subprocess.run(
+        shell,
         check=False,
         cwd=ROOT / "tests",
         env=env,
