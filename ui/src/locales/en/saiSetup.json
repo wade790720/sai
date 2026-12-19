@@ -56,7 +56,9 @@
       "cap": "Limit per 30 days (tokens)",
       "price": "Price per million tokens (USD, optional)",
       "done": "Done",
-      "failed": "Automatic organizing was not saved. Try again."
+      "failed": "Automatic organizing was not saved. Try again.",
+      "confirmTitle": "Check automatic organizing",
+      "confirmLead": "The model is connected. The line above shows where automatic organizing sends material. Check it, then choose Done. To keep it off, turn the switch off first."
     },
     "social": {
       "title": "Connect social",

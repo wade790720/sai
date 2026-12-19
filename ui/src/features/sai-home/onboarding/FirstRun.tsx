@@ -22,9 +22,12 @@ import '../settings/sai-setup.css'
 const STEPS = ['tour', 'social', 'context', 'key'] as const
 type Step = (typeof STEPS)[number]
 const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
+/** A preview that has not answered by then counts as failed, so the person is never held in the dialog. */
+export const PREVIEW_TIMEOUT_MS = 10_000
 
 export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const { t } = useTranslation('saiSetup')
+  const { t: tShell } = useTranslation('saiShell')
   const toast = useToast()
   const [step, setStep] = useState(0)
   const [cards, setCards] = useState<ProviderCard[]>([])
@@ -34,6 +37,8 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [method, setMethod] = useState<'chatgpt' | 'key'>('chatgpt')
   const [autoOn, setAutoOn] = useState(true)
   const [preview, setPreview] = useState<AutoGrowthPreview | null>(null)
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const finishing = useRef(false)
   const [cap, setCap] = useState('')
   const [price, setPrice] = useState('')
   const [paidAsk, setPaidAsk] = useState(false)
@@ -44,53 +49,61 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
   const [contextBusy, setContextBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
-  const lineRef = useRef<AutoGrowthPreview | null>(null)
   const hasKey = cards.some((c) => c.enabled && ((c.credential && c.configured) || c.login?.state === 'SIGNED_IN'))
   const subscription = cards.find((c) => c.login)
   const viaChatgpt = !!subscription && method === 'chatgpt'
   const steps: readonly Step[] = hasKey && !paidAsk ? STEPS.slice(0, -1) : STEPS
   const name = steps[Math.min(step, steps.length - 1)]
   const stepBusy = name === 'social' ? socialBusy : name === 'context' && contextBusy
+  // The route line is the consent (ADR-134): with the switch on, nothing finishes until it is on screen.
+  const noRoute = previewFailed || (preview !== null && !preview.provider)
+  const waiting = autoOn && !noRoute && preview === null
   const next = () => (step >= steps.length - 1 ? finish() : setStep((n) => n + 1))
   const back = () => { setValue(''); setStep((n) => n - 1) }
 
   const applyPreview = (next: AutoGrowthPreview) => {
-    lineRef.current = next
     setPreview(next)
+    setPreviewFailed(false)
     setCap(String(next.default_tokens || ''))
   }
 
   useEffect(() => {
     let alive = true
     runtimeProviders().then((view) => { if (alive) setCards(view.providers) }).catch(() => {})
-    runtimeAutoGrowth().then((view) => {
-      if (!alive) return
-      applyPreview(view.preview)
-    }).catch(() => {})
-    return () => { alive = false }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('preview timeout')), PREVIEW_TIMEOUT_MS) })
+    Promise.race([runtimeAutoGrowth(), late]).then(
+      (view) => { if (alive) applyPreview(view.preview) },
+      () => { if (alive) setPreviewFailed(true) },
+    ).finally(() => clearTimeout(timer))
+    return () => { alive = false; clearTimeout(timer) }
   }, [])
 
   const label = (id: KeyId) => providerName(id, cards.find((c) => c.id === id)?.label)
   const placeholder = t('keys.placeholder', { provider: label(provider) })
 
   const finish = useCallback(async (confirmPaid = false, line?: AutoGrowthPreview | null) => {
+    if (finishing.current || (waiting && !line)) return
     if (paidAsk && !confirmPaid) return
-    const shown = line ?? lineRef.current ?? preview
+    const shown = line ?? preview
+    const on = autoOn && !!shown?.provider
     const tokens = Number(cap)
-    if (autoOn && shown?.pay_per_use && !(tokens > 0)) return
+    if (on && shown?.pay_per_use && !(tokens > 0)) return
+    finishing.current = true
     try {
       await runtimeFirstRunDone({
-        auto_organize: autoOn,
-        ...(autoOn && tokens > 0 ? { max_tokens: tokens } : {}),
-        ...(autoOn && shown?.pay_per_use && Number(price) > 0 ? { price_per_mtok_usd: Number(price) } : {}),
-        ...(shown?.provider ? { provider: shown.provider, egress_host: shown.egress_host } : {}),
+        auto_organize: on,
+        ...(on && tokens > 0 ? { max_tokens: tokens } : {}),
+        ...(on && shown?.pay_per_use && Number(price) > 0 ? { price_per_mtok_usd: Number(price) } : {}),
+        ...(on ? { provider: shown?.provider, egress_host: shown?.egress_host } : {}),
       })
     } catch {
+      finishing.current = false
       toast(t('first.auto.failed'), 'error')
       return
     }
     onDone((imported ?? 0) > 0)
-  }, [autoOn, cap, imported, onDone, paidAsk, preview, price, t, toast])
+  }, [autoOn, cap, imported, onDone, paidAsk, preview, price, t, toast, waiting])
 
   const save = async () => {
     setBusy(true)
@@ -108,10 +121,13 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   }
 
   const afterKey = async () => {
+    const shownBefore = preview
     const view = await runtimeAutoGrowth()
-    applyPreview(view.preview)
+    const fresh = view.preview
+    applyPreview(fresh)
     runtimeProviders().then((cardsView) => setCards(cardsView.providers)).catch(() => {})
-    if (autoOn && view.preview.pay_per_use) {
+    // A route the person has not seen yet, or a paid one, stays on screen until they press 完成.
+    if (autoOn && fresh.provider && (fresh.pay_per_use || fresh.provider !== shownBefore?.provider || fresh.egress_host !== shownBefore?.egress_host)) {
       setPaidAsk(true)
       return
     }
@@ -159,7 +175,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
               {TOUR_POINTS.map((id) => <li key={id}><b>{t(`first.tour.${id}`)}</b> {t(`first.tour.${id}Body`)}</li>)}
             </ul>
             <div className="sn-set-actions">
-              <Button onClick={() => void finish()}>{t('first.skipAll')}</Button>
+              <Button disabled={waiting} onClick={() => void finish()}>{t('first.skipAll')}</Button>
               <Button variant="primary" onClick={next}>{t('first.next')}</Button>
             </div>
           </form>
@@ -172,17 +188,19 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
             {preview?.provider && <span data-testid="first-run-auto-route">{t('first.auto.route', {
               provider: providerName(preview.provider), host: preview.egress_host, cap: Number(cap || preview.default_tokens).toLocaleString(),
             })}</span>}
+            {waiting && <span role="status" data-testid="first-run-auto-loading">{t('common:app.loading')}</span>}
+            {noRoute && <span className="sn-set-reason">{tShell(previewFailed ? 'autoGrowth.unread' : 'autoGrowth.reason.no_model')}</span>}
             {preview?.pay_per_use && autoOn && <>
               <label>{t('first.auto.cap')} <Input variant="number" min={1} data-testid="first-run-auto-cap" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
               <label>{t('first.auto.price')} <Input variant="number" min={0} step="any" data-testid="first-run-auto-price" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             </>}
           </div>
-          <Switch checked={autoOn} label={t('first.auto.title')} onChange={setAutoOn} />
+          <Switch checked={autoOn && !noRoute} disabled={noRoute} label={t('first.auto.title')} onChange={setAutoOn} />
         </div>
         {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (paidAsk) void finish(true); else if (!viaChatgpt && value.trim()) void save() }}>
-            <h2 id="sn-set-first-title">{t(subscription ? 'first.modelTitle' : 'first.keyTitle')}</h2>
-            <p>{t(subscription ? 'first.modelLead' : 'keys.lead')}</p>
+            <h2 id="sn-set-first-title">{t(paidAsk ? 'first.auto.confirmTitle' : subscription ? 'first.modelTitle' : 'first.keyTitle')}</h2>
+            <p>{t(paidAsk ? 'first.auto.confirmLead' : subscription ? 'first.modelLead' : 'keys.lead')}</p>
             {subscription && !paidAsk && (
               <fieldset className="sn-set-first__group">
                 <legend>{t('first.modelHow')}</legend>
@@ -198,7 +216,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
             )}
             {paidAsk ? (
               <div className="sn-set-actions">
-                <Button type="submit" variant="primary" disabled={busy || (autoOn && !(Number(cap) > 0))}>{t('first.auto.done')}</Button>
+                <Button type="submit" variant="primary" disabled={busy || waiting || (autoOn && !(Number(cap) > 0))}>{t('first.auto.done')}</Button>
               </div>
             ) : subscription && viaChatgpt ? (
               <FirstRunChatGPT card={subscription} onSignedIn={() => void afterKey()} onSkip={() => void finish()} />
@@ -209,7 +227,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
                   <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
                 </div>
                 <div className="sn-set-actions">
-                  <Button onClick={() => { setValue(''); void finish() }}>{t('first.skip')}</Button>
+                  <Button disabled={waiting} onClick={() => { setValue(''); void finish() }}>{t('first.skip')}</Button>
                   <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
                 </div>
               </>

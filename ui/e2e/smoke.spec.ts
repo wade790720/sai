@@ -37,6 +37,8 @@ test('第一次使用走完', async ({ page }) => {
   await dialog.getByRole('button', { name: '下一步', exact: true }).click()
   for (const step of [2, 3, 4]) {
     await expect(dialog.getByRole('img', { name: `第 ${step} 步，共 4 步` })).toBeVisible()
+    // The route line is the consent; the last 略過 stays disabled until it is shown.
+    if (step === 4) await expect(dialog.getByTestId('first-run-auto-route')).toBeVisible()
     await dialog.getByRole('button', { name: '略過', exact: true }).click()
   }
   await expect(dialog).toBeHidden()
