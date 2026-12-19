@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from itertools import combinations
 from typing import Any, Callable, Optional
 
 from sai.connectors.web.script_data import page_heading
@@ -299,6 +300,8 @@ def lead(
         max_objects=max_objects - 1,
         max_sources=max_sources - 1,
         char_budget=char_budget - min(char_budget // 2, need),
+        # Unjoined: the final select() places each passage with its own title before joining.
+        join=False,
     )
     share = char_budget - sum(len(i.title) + len(i.excerpt) for i in others)
     first: list[Ranked] = []
@@ -338,6 +341,56 @@ def _as_ranked(item: RetrievedKnowledgeItem) -> Ranked:
         segments=item.segments,
     )
     return Ranked(c, item.score, alias_only=item.alias_only, semantic_only=item.semantic_only)
+
+
+@dataclass(frozen=True)
+class _Span:
+    """Where a chosen passage sits: its section (bundle, source, heading) and segment positions [start, end).
+    `whole` is False when its text was cut, so nothing may follow it."""
+
+    section: tuple[str | None, str | None, str]
+    start: int
+    end: int
+    whole: bool
+
+    def joins(self, other: _Span) -> bool:
+        return self.section == other.section and (
+            (self.end == other.start and self.whole) or (other.end == self.start and other.whole)
+        )
+
+
+def _joined(
+    kept: RetrievedKnowledgeItem, kept_span: _Span, new: RetrievedKnowledgeItem, new_span: _Span
+) -> tuple[RetrievedKnowledgeItem, _Span]:
+    """`kept` and its neighbour `new` as one item in source order, in `kept`'s place."""
+    first, second = (kept, new) if kept_span.start < new_span.start else (new, kept)
+    apart = "\n" if page_heading(kept.title) == kept.title else "\n\n"
+    shift = len(first.excerpt) + len(apart)
+    item = replace(
+        kept,
+        object_id=first.object_id,
+        excerpt=first.excerpt + apart + second.excerpt,
+        score=max(kept.score, new.score),
+        segments=_parts(first) + tuple({**s, "start": s["start"] + shift} for s in _parts(second)),
+    )
+    later = new_span if new_span.start > kept_span.start else kept_span
+    start, end = min(kept_span.start, new_span.start), max(kept_span.end, new_span.end)
+    return item, _Span(kept_span.section, start, end, later.whole)
+
+
+def _parts(item: RetrievedKnowledgeItem) -> tuple[dict[str, Any], ...]:
+    return item.segments or ({"id": item.object_id, "start": 0},)
+
+
+def _coalesce(items: list[RetrievedKnowledgeItem], spans: list[_Span | None]) -> None:
+    """Join chosen neighbours in place until no two touch, each joined item in the earlier place. A matched
+    passage and a discovery-only one stay apart, so the matched one keeps its support."""
+    for i, j in combinations(range(len(items)), 2):
+        a, b = spans[i], spans[j]
+        if a and b and a.joins(b) and items[i].semantic_only == items[j].semantic_only:
+            items[i], spans[i] = _joined(items[i], a, items[j], b)
+            del items[j], spans[j]
+            return _coalesce(items, spans)
 
 
 class KnowledgeRetriever:
@@ -558,9 +611,13 @@ class KnowledgeRetriever:
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
         char_budget: int = DEFAULT_CHAR_BUDGET,
+        join: bool = True,
     ) -> list[RetrievedKnowledgeItem]:
-        """The first ranked candidates that fit the object, source and character limits."""
+        """The first ranked candidates that fit the object, source and character limits. With `join`, chosen
+        passages that are neighbours under one heading become one item, so one stretch of a source gets one
+        citation number."""
         selected: list[RetrievedKnowledgeItem] = []
+        spans: list[_Span | None] = []
         used_chars = 0
         used_sources: set[str] = set()
         for r in ranked:
@@ -576,21 +633,27 @@ class KnowledgeRetriever:
             excerpt = _truncate_to_budget(title, c.text, remaining)
             item_len = len(title) + len(excerpt)
             sent = len(excerpt) if excerpt == c.text else len(excerpt) - len(_TRUNCATION_MARKER)
-            selected.append(
-                RetrievedKnowledgeItem(
-                    scope_id=c.scope_id,
-                    bundle_id=c.bundle_id,
-                    object_id=c.object_id,
-                    source_id=c.source_id,
-                    type=c.type,
-                    title=title,
-                    excerpt=excerpt,
-                    score=r.score,
-                    alias_only=r.alias_only,
-                    semantic_only=r.semantic_only,
-                    segments=tuple(s for s in c.segments if s["start"] < sent),
-                )
+            item = RetrievedKnowledgeItem(
+                scope_id=c.scope_id,
+                bundle_id=c.bundle_id,
+                object_id=c.object_id,
+                source_id=c.source_id,
+                type=c.type,
+                title=title,
+                excerpt=excerpt,
+                score=r.score,
+                alias_only=r.alias_only,
+                semantic_only=r.semantic_only,
+                segments=tuple(s for s in c.segments if s["start"] < sent),
             )
+            span = None
+            if join and sent > 0 and c.position is not None and not (r.explicit or r.alias_only):
+                whole = excerpt == c.text and not c.text.endswith(_TRUNCATION_MARKER)
+                end = c.position + max(1, len(c.segments))
+                span = _Span((c.bundle_id, c.source_id, c.title), c.position, end, whole)
+            selected.append(item)
+            spans.append(span)
+            _coalesce(selected, spans)
             used_chars += item_len
             if c.source_id:
                 used_sources.add(c.source_id)

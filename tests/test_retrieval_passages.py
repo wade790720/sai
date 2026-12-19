@@ -65,11 +65,12 @@ def test_records_of_script_data_stay_apart_in_one_place() -> None:
     assert [i.excerpt[s["start"]:].split("\n\n")[0] for i in items for s in i.segments] == records
 
 
-def test_long_segments_keep_their_own_places_and_ids() -> None:
+def test_long_neighbours_rank_apart_and_arrive_as_one_passage_with_their_ids() -> None:
+    """SAI-665: each long segment ranks on its own; chosen together, the stretch gets one place and one number."""
     long = [f"第{n}段。" + "內容" * 150 for n in range(3)]
     items = _ask(_retriever([("定價方法", t) for t in long] + [("定價方法", "---")]), "怎麼定價", char_budget=5440)
-    assert [i.excerpt for i in items] == [long[0], long[1], f"{long[2]}\n---"]
-    assert [[s["id"] for s in i.segments] for i in items] == [[], [], ["segment.0003", "segment.0004"]]
+    assert [i.excerpt for i in items] == ["\n".join([*long, "---"])]
+    assert [s["id"] for s in items[0].segments] == [f"segment.{i:04d}" for i in range(1, 5)]
 
 
 def test_a_better_match_after_a_long_segment_is_not_cut_off() -> None:

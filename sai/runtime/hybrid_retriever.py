@@ -186,7 +186,7 @@ class HybridRetriever:
     ) -> Retrieved:
         ranked = self.lexical.rank(request_text=request_text, workspace_id=workspace_id,
                                    explicit_ids=explicit_ids, explicit_refs=explicit_refs)
-        limits = {"max_objects": max_objects, "max_sources": max_sources, "char_budget": char_budget}
+        limits: dict[str, Any] = {"max_objects": max_objects, "max_sources": max_sources, "char_budget": char_budget}
 
         def passages(found: list[Ranked]) -> list[Ranked]:
             return lead(to_passages(found, request_text), lead_sources, **limits)
@@ -198,7 +198,7 @@ class HybridRetriever:
             return Retrieved(
                 self.lexical.select(passages(ranked), **limits),
                 trace,
-                [i.source_id for i in self.lexical.select(ranked, **limits) if i.source_id],
+                [i.source_id for i in self.lexical.select(ranked, **limits, join=False) if i.source_id],
             )
 
         if explicit_ids or explicit_refs:
@@ -222,7 +222,7 @@ class HybridRetriever:
         scored, pending = reranked
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
         self._fallback_reason = None
-        matched = [i.source_id for i in self.lexical.select(kept, **limits) if i.source_id]
+        matched = [i.source_id for i in self.lexical.select(kept, **limits, join=False) if i.source_id]
         return Retrieved(
             self.lexical.select(passages(kept), **limits),
             {
