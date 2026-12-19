@@ -1,13 +1,13 @@
 // The narrow-screens journey: 今天, 對話, 檔案庫, 星圖 and a source page at 1440×900, 1024×768 and 375×812 (a touch phone).
 // On each it lists the elements whose right edge passes the window, the main column width, the page title's line count,
 // the chat list's thread names, the star map's side panel, the elements at the right edge near y=590, the controls the composer or the zoom buttons cover with the page scrolled to its end,
-// breadcrumbs under the top-right buttons, and star-map regions outside the map. The star map is also measured after the window narrows under it.
+// breadcrumbs under the top-right buttons, a cut 檔案庫 breadcrumb, region-row items on too many lines, and star-map regions outside the map. The star map is also measured after the window narrows under it.
 // At 1024 and 375 the chat list is driven by keyboard and by touch: focus in and back out, a tap outside, its close button, and the toggle at the end of a long conversation.
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect } from './_page.mjs'
 
-const measure = async (page) => {
+export const measure = async (page) => {
   // A page scrolled to its end shows whether its last controls can come out from under the composer and the zoom buttons.
   await page.evaluate(() => {
     for (const e of document.querySelectorAll('#stage *')) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight
@@ -44,6 +44,21 @@ const measure = async (page) => {
       return top && overlays.some((o) => o.contains(top))
     }).map((b) => `${label(b)} "${(b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 16)}"`)
     const tools = document.querySelector('#top .tools')?.getBoundingClientRect()
+    // Lines an item shows: the distinct tops of its line boxes. A region name is clamped, so its hidden lines still have
+    // boxes; it counts its visible height in lines instead.
+    const linesOf = (e) => {
+      const b = e.matches('[data-testid="v85-region-name"]') && e.querySelector('b')
+      if (b) return Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight))
+      const r = document.createRange()
+      r.selectNodeContents(e)
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size
+    }
+    const region = [...document.querySelectorAll('[data-testid="v85-lib-region"] .ldh, [data-testid="v85-lib-unplaced"] .ldh')].filter(seen).flatMap((h) => [
+      ['name', h.querySelector('[data-testid="v85-region-name"]'), 2], ['count', h.querySelector('.n'), 1],
+      ['essence', h.querySelector('[data-testid="v85-essence-tag"]'), 1], ['map link', h.querySelector('[data-go^="district:"]'), 1],
+      ['reorg link', h.querySelector('[data-testid="v85-lib-reorg-open"]'), 1],
+    ].filter(([, e, most]) => e && linesOf(e) > most).map(([what, e]) => `${what} "${e.textContent.trim().slice(0, 16)}" on ${linesOf(e)} lines`))
+    const here = document.querySelector('#ladder .v84crumb.current span')
     const crumbsOver = tools ? [...document.querySelectorAll('#ladder > *')].filter((e) => seen(e) && e.getBoundingClientRect().right > tools.left + 0.5).map(label) : []
     const map = document.querySelector('#map')
     const m = map && seen(map) ? map.getBoundingClientRect() : null
@@ -55,7 +70,8 @@ const measure = async (page) => {
       vw, scroll_width: document.documentElement.scrollWidth, over, title: h1?.textContent.trim().slice(0, 30) ?? null, title_lines: lines,
       column: column ? Math.round(column.getBoundingClientRect().width) : null,
       thread_name: names.length ? Math.round(Math.min(...names)) : null, map_side: side && seen(side) ? Math.round(side.getBoundingClientRect().width) : null,
-      chat_short: chatMain && seen(chatMain) ? Math.round(chat.getBoundingClientRect().height - chatMain.getBoundingClientRect().height) : 0, edge, covered, map_out: mapOut, crumbs_over: crumbsOver,
+      chat_short: chatMain && seen(chatMain) ? Math.round(chat.getBoundingClientRect().height - chatMain.getBoundingClientRect().height) : 0, edge, covered, map_out: mapOut, crumbs_over: crumbsOver, region,
+      crumb: here ? { text: here.textContent, cut: here.scrollWidth > here.clientWidth } : null,
       kbd_visible: [...document.querySelectorAll('kbd')].filter(seen).length,
       help_entry: [...document.querySelectorAll('#bHelp')].filter(seen).length,
     }
@@ -256,6 +272,8 @@ export const NARROW_SCREENS = {
       ...f.covered.map((x) => `${where} composer or zoom buttons cover ${x}`),
       ...f.map_out.map((x) => `${where} outside the star map: ${x}`),
       ...f.crumbs_over.map((x) => `${where} breadcrumb under the top-right buttons: ${x}`),
+      ...f.region.map((x) => `${where} region row: ${x}`),
+      ...(where.endsWith(' 檔案庫') && f.crumb?.cut ? [`${where} breadcrumb cuts ${f.crumb.text}`] : []),
       ...(where.startsWith('375') && f.kbd_visible ? [`${where} ${f.kbd_visible} keyboard hints on a touch phone`] : []),
       ...(where.startsWith('375') && !f.help_entry ? [`${where} no help entry`] : []),
     ])

@@ -21,6 +21,9 @@
 .v84r .lask{flex-basis:100%;justify-content:flex-end}
 .v84r .lstale:has(.lask){flex-direction:column;align-items:stretch}
 .v84r .ldh>.d-link-primary{font-size:var(--sai-fs-13)}
+/* A phone row wraps whole items instead of breaking 14 份 or 在星圖上 inside; a long region name stops at two lines and keeps
+   to the room beside the 32px collapse button, so the button never sits alone on a line. */
+@media(max-width:760px){.v84r .ldh{flex-wrap:wrap}.v84r .ldh>*{white-space:nowrap}.v84r .ldh>.sai-link-plain{max-width:calc(100% - 32px - var(--sai-space-10));min-width:0;white-space:normal}.v84r .ldh b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}}
 .v84r .ldb>.d-link{display:inline-block;margin:var(--sai-space-8) var(--sai-space-4) 0;font-size:var(--sai-fs-13)}
 .v84r .lfolder .dom{margin:var(--sai-space-14) var(--sai-space-4) var(--sai-space-6);font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .lfolder .dom .n{color:var(--t3);margin-left:var(--sai-space-6)}
