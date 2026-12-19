@@ -17,6 +17,7 @@ export interface MapLink {
   status: string
   notes: string
   sources: KSource[]
+  revision?: number
 }
 
 /** Each region's concepts. A concept in two regions is listed in both, its home region's list first. */
@@ -42,7 +43,7 @@ export function conceptLinks(ix: KnowledgeIndex, rejected: ReadonlySet<string>):
     return [{
       id: r.id, from: a.id, to: b.id, fromLabel: a.label, toLabel: b.label, fromRegion: shared ?? a.domainId, toRegion: shared ?? b.domainId,
       cross: placed && !shared, confirmed: r.lifecycle === 'CONFIRMED',
-      type: r.type, status: r.status, notes: r.notes, sources: r.sources,
+      type: r.type, status: r.status, notes: r.notes, sources: r.sources, revision: r.revision,
     }]
   }
   return ix.relations.flatMap(link).sort((x, y) => Number(y.cross) - Number(x.cross))

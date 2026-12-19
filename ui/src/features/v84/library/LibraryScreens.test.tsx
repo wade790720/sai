@@ -218,7 +218,7 @@ describe('library home', () => {
     const blocks = [...el.querySelectorAll('[data-testid="v85-lib-region"]')]
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => [r.getAttribute('data-go'), r.querySelector('.d-badge')?.textContent ?? null])).toEqual([['src:a', null], ['src:source.ingest.run1', '尚未啟用']])
-    expect(['[data-testid="v85-rows-shared"]', '[data-testid="v85-source-row"] small'].map((sel) => blocks[0].querySelector(sel)?.textContent), 'what both rows repeat shows once').toEqual(['檔案 · 待提煉', 'specs · 11/5 匯入 · 被引用 12 次'])
+    expect(['[data-testid="v85-rows-shared"]', '[data-testid="v85-source-row"] small'].map((sel) => blocks[0].querySelector(sel)?.textContent), 'what both rows repeat shows once').toEqual(['檔案', 'specs · 11/5 匯入 · 被引用 12 次'])
     expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
     expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')
     expect(blocks[0].querySelector('.ldh [data-go^="district:"]')?.getAttribute('data-go')).toBe('district:dom_sys')
@@ -506,7 +506,7 @@ describe('region essence', () => {
     stub(calls, { essence: null })
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    expect([[...el.querySelectorAll('[data-n="lsrcs"], [data-testid="v85-essence"], [data-testid="v85-claims"]')].map((x) => x.textContent?.includes('這個區域還沒萃取精華')), el.querySelector('[data-testid="v85-essence"] h3, [data-testid="v85-versions"], [data-testid="v85-contradictions"]')], 'sources first, then a one-line essence; no versions or contradiction block').toEqual([[false, true, false], null])
+    expect([[...el.querySelectorAll('[data-n="lsrcs"], [data-testid="v85-essence"], [data-testid="v85-claims"]')].map((x) => x.querySelector('[data-testid="v85-essence-ask"]') !== null), el.querySelector('[data-testid="v85-essence"] h3, [data-testid="v85-versions"], [data-testid="v85-contradictions"]')], 'sources first, then the extract button; no versions or contradiction block').toEqual([[false, true, false], null])
     expect(calls.some((c) => c.method === 'GET' && c.url.includes('/v1/essence?region_id=dom_sys'))).toBe(true)
     await click(el.querySelector('[data-testid="v85-essence-ask"]'))
     await click(el.querySelector('[data-testid="v85-essence-go"]'))
@@ -544,7 +544,7 @@ describe('region essence', () => {
     const calls: Call[] = []
     stub(calls, { essenceFor: { dom_a: null, dom_b: saved } })
     const page = await draw({ view: 'shelf', shelf: routeKey('dom_a') }, store({ tree: twins, sources: [] }))
-    expect(page.querySelector('[data-testid="v85-essence"]')?.textContent).toContain('這個區域還沒萃取精華')
+    expect(page.querySelector('[data-testid="v85-essence"]')?.textContent).toEqual(expect.not.stringContaining('還沒萃取'))
     expect(calls.filter((c) => c.url.includes('/v1/essence')).every((c) => c.url.includes('region_id=dom_a'))).toBe(true)
   })
 
@@ -767,7 +767,7 @@ describe('source page', () => {
       auto_growth: { growth: { state: 'uncertain', reason: 'interrupted', until: null }, refine: { state: 'pending', reason: 'token_budget', until: null } },
     } })
     const el = await draw({ view: 'src', source: 'a' }, store())
-    expect([...el.querySelectorAll('[data-testid="v85-concept-unconfirmed"]')].map((b) => b.textContent)).toEqual(['節點 · 待確認'])
+    expect([...el.querySelectorAll('[data-testid="v85-concept-unconfirmed"]')].map((b) => b.textContent)).toEqual(['節點不對對'])
     expect(el.querySelector('[data-testid="v85-auto"]')?.textContent).toContain('不確定有沒有完成。')
     expect(el.querySelector('[data-testid="v85-auto-refine"]')?.textContent).toBe('提煉：排隊中。 token 上限用完了。到設定重新開啟就會繼續。')
     expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry'))).toEqual([])
@@ -954,7 +954,7 @@ describe('refined page', () => {
 
   it('lists the concepts of its source, the unconfirmed ones marked', async () => {
     const el = await page({ ...HEAVY, concepts: [{ id: 'c2', title: '節點', kind: 'CONCEPT', status: 'CANDIDATE' }] })
-    expect(el.querySelector('[data-testid="v85-refined-concepts"] .d-badge')?.textContent).toBe('節點 · 待確認')
+    expect(el.querySelector('[data-testid="v85-refined-concepts"] [data-testid="v85-concept-unconfirmed"]')?.textContent).toBe('節點不對對')
   })
 
   it('heavy: shows key points, section headings, a list and a table, each unit cited', async () => {

@@ -71,8 +71,6 @@
     "alsoIn": "也在 {{names}}",
     "refinedNode": "提煉稿",
     "refinedHeading": "提煉稿",
-    "toRefine_one": "待提煉 {{count}}",
-    "toRefine_other": "待提煉 {{count}}",
     "crossLinks": "跨區域的連結",
     "conceptLinks": "概念之間的連結",
     "conceptsAll_one": "全部 {{count}} 個概念",
@@ -207,7 +205,10 @@
     "rewrite": "重寫這週的摘要",
     "write": "請 Sai 寫這週的摘要",
     "observations": "新的觀察",
-    "summary": "摘要"
+    "summary": "摘要",
+    "learned": "Sai 這週學到的",
+    "wrong": "不對",
+    "right": "對"
   },
   "district": {
     "openRed_one": "「{{title}}」被挑戰過 {{count}} 次",
@@ -224,6 +225,7 @@
     "sources_one": "{{count}} 份來源",
     "sources_other": "{{count}} 份來源",
     "lastSeen": "上次有新內容：{{ago}}",
+    "reject": "不對",
     "helping": "它在幫你",
     "unresolved": "還沒解決",
     "moreOpen_one": "還有 {{count}} 件",
@@ -259,8 +261,6 @@
     "think": "正在想…",
     "answer": "正在回答…",
     "newLetter": "今天的信寫好了",
-    "newPending_one": "有 {{count}} 項知識等你確認",
-    "newPending_other": "有 {{count}} 項知識等你確認",
     "job": {
       "refine": {
         "done": "提煉完成了",
@@ -348,11 +348,7 @@
   },
   "today": {
     "noWeek": "這一週還沒有紀錄。",
-    "candidate": "候選",
-    "noPending": "目前沒有待確認的知識。",
-    "thisWeek": "本週動態",
-    "pending": "待確認的知識",
-    "pendingMore": "還有 {{count}} 項。"
+    "thisWeek": "本週動態"
   },
   "workspace": {
     "loading": "正在讀取你的資料…",
@@ -429,8 +425,9 @@
     "basis": "依據",
     "noNotes": "這條連結沒有寫下理由。看兩端的說明再決定。",
     "sources": "來源",
-    "reject": "拒絕這條連結",
-    "rejectFailed": "沒有拒絕成功，連結還在。再試一次。",
+    "reject": "不對",
+    "confirm": "對",
+    "rejectFailed": "沒有完成。再試一次。",
     "close": "關閉",
     "type": {
       "MENTIONS": "提到",
@@ -495,10 +492,8 @@
     "noHighlights": "這個概念還沒有重點。",
     "noMatch": "沒有符合的項目。",
     "updating": "正在更新星圖…",
-    "decide": "確認或拒絕",
-    "decideHint": "確認後它留在星圖上。拒絕後它會從星圖移除。",
-    "confirm": "確認這個概念",
-    "reject": "拒絕這個概念",
+    "confirm": "對",
+    "reject": "不對",
     "confirmed": "已確認「{{name}}」。",
     "rejected": "已拒絕「{{name}}」。",
     "decideFailed": "沒有完成。請再試一次。",

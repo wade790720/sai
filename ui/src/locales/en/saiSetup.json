@@ -46,7 +46,7 @@
       "map": "Star map",
       "mapBody": "Your sources grow into regions and concepts, so you can see where you have material and where you do not.",
       "today": "Today",
-      "todayBody": "This week's activity, today's plan, and knowledge waiting for your decision.",
+      "todayBody": "This week's activity and today's plan.",
       "privacy": "Your data",
       "privacyBody": "Your data stays on this computer. Sai uses the model you chose to write \"As Sai knows you\"; you can turn this off in Settings. Sai asks before it searches the web."
     },

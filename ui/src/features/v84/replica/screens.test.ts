@@ -274,7 +274,7 @@ describe('empty SAI_ROOT', () => {
 
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString()
 const district = (over: Partial<WorldDistrict> = {}): WorldDistrict => ({
-  sources: 5, since: iso(70), last_seen: iso(0), goals: [], opens: [], opens_more: 0, ...over,
+  sources: 5, since: iso(70), last_seen: iso(0), goals: [], opens: [], opens_more: 0, rejectable: false, ...over,
 })
 const one = { domains: [{ id: 'd1', label: '我的區域', count: 3, sources: 5, concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
 
@@ -323,6 +323,30 @@ describe('區域頁 with stored facts', () => {
     expect(side).toContain('問過 3 次，沒有找到來源：一個沒答案的問題')
     expect(side).toContain('還有 4 件')
     expect(Array.from(root.querySelectorAll('#mapside .opens [data-go]')).map((e) => e.getAttribute('data-go'))).toEqual(['topic:rc_c1'])
+  })
+
+  it('a rejectable region shows 不對 and no 對', async () => {
+    const h = start({ ...one, districts: { d1: district({ rejectable: true }) }, rejectRegion: async () => undefined })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')!
+    expect(side.querySelector('[data-dreject]')?.textContent).toBe('不對')
+    expect([...side.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('對')
+  })
+
+  it('keeps a rejectable region and says so when 不對 fails', async () => {
+    const h = start({
+      ...one,
+      districts: { d1: district({ rejectable: true }) },
+      rejectRegion: () => Promise.reject(new Error('409')),
+    })
+    await h.go('district:r_0')
+    await settle()
+    root.querySelector<HTMLButtonElement>('#mapside [data-dreject]')?.click()
+    for (let i = 0; i < 40 && !(root.querySelector('#mapside')?.textContent ?? '').includes('沒有完成'); i++) await new Promise((r) => setTimeout(r, 50))
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('我的區域')
+    expect(root.querySelector('#mapside [data-dreject]')).toBeTruthy()
+    expect(root.querySelector('#mapside')?.textContent).toContain('沒有完成。請再試一次。')
   })
 
 })
@@ -504,6 +528,11 @@ describe('週回顧 reads the runtime', () => {
       { id: 'review:2026-11-03', kind: 'review', at: '2026-11-03', text: '2026-11-03 的每日回顧：完成 2 件' },
     ],
     summary: { sentences: [{ text: '這週匯入了兩份來源。', cites: ['chg_1', 'review:2026-11-03'] }], at: null, route: 'fake/m1', stale: false },
+    learned: [
+      { id: 'c1', kind: 'concept', title: '損失趨避', revision: 0, rejectable: true },
+      { id: 'r1', kind: 'link', title: '損失趨避 → 錨定', revision: 1, rejectable: true },
+      { id: 'd1', kind: 'region', title: '行為', revision: 0, rejectable: true },
+    ],
   }
   const never = () => Promise.reject(new Error('unused'))
   const opens = {
@@ -532,6 +561,7 @@ describe('週回顧 reads the runtime', () => {
     expect(doc.textContent).not.toContain('這一週')
     expect(doc.querySelector('[data-go="doc:lib"]')).not.toBeNull()
     expect(doc.textContent).not.toContain('其餘照 Sai 的建議')
+    expect(doc.textContent).not.toContain('Sai 這週學到的')
     expect(root.querySelector<HTMLButtonElement>('[data-wk="1"]')!.disabled).toBe(true)
     root.querySelector<HTMLElement>('[data-wk="-1"]')!.click()
     await settle()
@@ -575,9 +605,30 @@ describe('週回顧 reads the runtime', () => {
     expect(doc.textContent).not.toContain('知識有')
     expect(doc.textContent).not.toContain('項變動')
     expect(doc.textContent).toContain('這週匯入了兩份來源。')
+    expect(doc.textContent).toContain('Sai 這週學到的')
+    expect(doc.textContent).toContain('損失趨避')
+    expect([...doc.querySelectorAll('[data-lrej]')].map((b) => b.textContent)).toEqual(['不對', '不對', '不對'])
+    expect([...doc.querySelectorAll('[data-lok]')].map((b) => b.textContent)).toEqual(['對', '對'])
     const note = root.querySelector('#margin .note[data-for="w0"]')!
     expect(note.textContent).toContain('Imported: 睡眠筆記')
     expect(note.textContent).toContain('每日回顧：完成 2 件')
+  })
+
+  it('keeps a learned row and says so when 不對 fails', async () => {
+    const h = start({
+      weekly: { load: () => Promise.resolve(week), write: never },
+      timeline: opens,
+      decideLearned: () => Promise.reject(new Error('500')),
+    })
+    await h.go('doc:review')
+    await settle()
+    const doc = root.querySelector('#doc')!
+    expect(doc.textContent).toContain('損失趨避')
+    doc.querySelector<HTMLButtonElement>('[data-lrej]')?.click()
+    for (let i = 0; i < 40 && !(doc.textContent ?? '').includes('沒有完成'); i++) await new Promise((r) => setTimeout(r, 50))
+    expect(doc.textContent).toContain('損失趨避')
+    expect(doc.querySelector('[data-lrej]')).toBeTruthy()
+    expect(doc.textContent).toContain('沒有完成。請再試一次。')
   })
 
   it('opens proposed concepts and a finished library job, and drops a change that does not open', async () => {

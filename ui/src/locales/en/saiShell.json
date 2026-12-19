@@ -377,12 +377,14 @@
         "no_text": "This source has no readable text.",
         "failed": "Refine failed."
       },
-      "unrefined": "Not refined yet",
       "primaryRegion": "Primary region",
       "alsoIn": "Also in",
       "sourceFolder": "Source folder",
       "activateFailed": "Couldn't activate it. Try again.",
-      "unconfirmed": "unconfirmed"
+      "unconfirmed": "unconfirmed",
+      "wrong": "Wrong",
+      "right": "Right",
+      "decideFailed": "That did not go through. Try again."
     },
     "crumb": {
       "intake": "New sources",
@@ -393,7 +395,6 @@
     },
     "ess": {
       "tag": {
-        "none": "Not extracted",
         "stale": "Essence out of date",
         "conflict": "Has conflicts",
         "ok": "Has essence"
@@ -409,7 +410,6 @@
       "send": "Send and extract",
       "heading": "Essence",
       "extractedOn": "extracted {{day}}",
-      "none": "This region has no essence yet. After extraction, every sentence shows its basis.",
       "extract_one": "Extract the essence ({{count}} source)",
       "extract_other": "Extract the essence ({{count}} sources)",
       "staleNote": "The sources in this region changed after the extraction, so this essence may be out of date.",
@@ -626,7 +626,7 @@
       "contraNote": "Two sources seem to say opposite things about the same matter. The local match records only two sentences that use the same words and differ in a number or a negation. It records nothing when they state a different period or condition. Both sides may hold, so look at both before you decide.",
       "contraNone": "No conflict is waiting for your decision. When Sai extracts an essence, it compares each claim with the claims of other regions. A source that says the opposite is listed here.",
       "heading": "Claims",
-      "noneYet": "This region has no claims yet. After you extract the essence, sentences with quotes become candidate claims for you to confirm.",
+      "noneYet": "This region has no claims yet.",
       "loading": "Loading the claims…",
       "failed": "Could not load the claims. Check that Sai is running.",
       "supportNote": "\"Support\" counts only quotes whose meaning the model checked. The other three are listed apart and are not support.",

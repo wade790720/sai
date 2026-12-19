@@ -14,7 +14,7 @@ export interface KSource { id: string; label: string }
  *  `regions`: every region it shows in, from its placements, else from its sources' regions (SAI-554). */
 export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[]; regions: string[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
-export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle; status: string; notes: string; sources: KSource[] }
+export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle; status: string; notes: string; sources: KSource[]; revision: number }
 export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
@@ -119,6 +119,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     const r: KRelation = {
       id: c.id, from, to, type: str(pay.relation_type) || 'RELATED_TO', lifecycle: lifecycleOf(c),
       status: str(pay.status).toUpperCase() || 'UNKNOWN', notes: str(pay.notes), sources: refSources(c.source_refs, names),
+      revision: Number(rec(c.metadata).revision) || 0,
     }
     relations.push(r)
     if (concept.has(from) && concept.has(to)) { push(relationsOf, from, r); if (to !== from) push(relationsOf, to, r) }

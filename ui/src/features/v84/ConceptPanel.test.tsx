@@ -139,15 +139,15 @@ describe('區域 on the concept page', () => {
   })
 })
 
-describe('確認 and 拒絕 on the concept page (SAI-661)', () => {
+describe('不對 and 對 on the concept page (SAI-661)', () => {
   const decide = () => [...document.querySelectorAll('[data-testid="v84-concept-decide"] button')].map((b) => b.textContent)
 
   it('confirms the wording shown, then re-reads the map on this concept', async () => {
     const ix = index([domain('d1', '商業')], [placement('a', 'd1')])
     ix.concept.get('a')!.revision = 3
     await render(ix)
-    expect(decide()).toEqual(['確認這個概念', '拒絕這個概念'])
-    await act(async () => { button('確認這個概念')!.click() })
+    expect(decide()).toEqual(['不對', '對'])
+    await act(async () => { button('對')!.click() })
     await flush()
     expect(runtimeConfirmCandidate).toHaveBeenCalledWith('a', 3)
     expect(onChanged).toHaveBeenCalledWith('a', '已確認「定價」。')
@@ -155,7 +155,7 @@ describe('確認 and 拒絕 on the concept page (SAI-661)', () => {
 
   it('rejects, then opens the 區域 it was in, since the concept leaves the map', async () => {
     await render(index([domain('d1', '商業')], [placement('a', 'd1')]))
-    await act(async () => { button('拒絕這個概念')!.click() })
+    await act(async () => { button('不對')!.click() })
     await flush()
     expect(runtimeRejectCandidate).toHaveBeenCalledWith('a', expect.any(String))
     expect(onChanged).toHaveBeenCalledWith('a', '已拒絕「定價」。', 'district:d1')
@@ -164,14 +164,14 @@ describe('確認 and 拒絕 on the concept page (SAI-661)', () => {
   it('a confirm on wording changed elsewhere re-reads and says so; another failure says so and re-reads nothing', async () => {
     vi.mocked(runtimeConfirmCandidate).mockRejectedValueOnce(Object.assign(new Error('409'), { status: 409 }))
     await render(index([domain('d1', '商業')], [placement('a', 'd1')]))
-    await act(async () => { button('確認這個概念')!.click() })
+    await act(async () => { button('對')!.click() })
     await flush()
     expect(onChanged).toHaveBeenCalledWith('a', '這個概念剛在別處改過，這裡已更新。請再決定一次。')
     act(() => root.unmount()); host.remove()
     vi.clearAllMocks()
     vi.mocked(runtimeRejectCandidate).mockRejectedValueOnce(new Error('503'))
     await render(index([domain('d1', '商業')], [placement('a', 'd1')]))
-    await act(async () => { button('拒絕這個概念')!.click() })
+    await act(async () => { button('不對')!.click() })
     await flush()
     expect(document.querySelector('[data-testid="v84-concept-decide"] [role="alert"]')?.textContent).toBe('沒有完成。請再試一次。')
     expect(onChanged).not.toHaveBeenCalled()
@@ -180,7 +180,7 @@ describe('確認 and 拒絕 on the concept page (SAI-661)', () => {
   it('a reject on a concept already decided elsewhere re-reads and says so, opening its 區域 if it left the map', async () => {
     vi.mocked(runtimeRejectCandidate).mockRejectedValueOnce(Object.assign(new Error('409'), { status: 409, code: 'already_decided' }))
     await render(index([domain('d1', '商業')], [placement('a', 'd1')]))
-    await act(async () => { button('拒絕這個概念')!.click() })
+    await act(async () => { button('不對')!.click() })
     await flush()
     expect(onChanged).toHaveBeenCalledWith('a', '這個概念已在別處決定，這裡已更新。', 'district:d1')
     expect(document.querySelector('[data-testid="v84-concept-decide"] [role="alert"]')).toBeNull()

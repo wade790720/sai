@@ -264,6 +264,9 @@ class KnowledgeCandidateStore:
                 if same is not None:
                     return same
             if candidate.id not in self._by_id:
+                blocked = self._rejected_repeat(candidate)
+                if blocked is not None:
+                    raise CandidateError("a rejected label is not formed again")
                 hit = self._synonym_hit(candidate)
                 if hit is not None:
                     if hit.status == CONFIRMED_STATUS:
@@ -303,6 +306,43 @@ class KnowledgeCandidateStore:
                 self.on_change()
             except Exception:
                 logging.getLogger(__name__).exception("concept store listener")
+
+    def _rejected_repeat(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
+        """A rejected concept of the same key, or a rejected link of the same ends and type."""
+        with self._lock:
+            rows = list(self._by_id.values())
+        for other in rows:
+            if other.status != REJECTED_STATUS or not other.owner.matches(candidate.owner):
+                continue
+            if candidate.kind is CandidateKind.CONCEPT and other.kind is CandidateKind.CONCEPT:
+                key = concept_key(candidate.title)
+                names = [other.title, *((other.payload or {}).get("aliases") or [])]
+                if key and any(concept_key(name) == key for name in names):
+                    return other
+            if candidate.kind is CandidateKind.RELATION and other.kind is CandidateKind.RELATION:
+                a, b = candidate.payload or {}, other.payload or {}
+                same = self._link_identity(candidate.owner)
+                if (
+                    same.get(str(a.get("source_ref") or ""), str(a.get("source_ref") or "")),
+                    same.get(str(a.get("target_ref") or ""), str(a.get("target_ref") or "")),
+                    str(a.get("relation_type") or ""),
+                ) == (
+                    same.get(str(b.get("source_ref") or ""), str(b.get("source_ref") or "")),
+                    same.get(str(b.get("target_ref") or ""), str(b.get("target_ref") or "")),
+                    str(b.get("relation_type") or ""),
+                ):
+                    return other
+        return None
+
+    def _link_identity(self, owner: UniverseRef) -> dict[str, str]:
+        """Map a candidate store id to its payload id, the same way a growth pass does."""
+        with self._lock:
+            rows = list(self._by_id.values())
+        return {
+            cand.id: str(cand.payload["id"])
+            for cand in rows
+            if cand.owner.matches(owner) and (cand.payload or {}).get("id")
+        }
 
     def _synonym_hit(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
         if candidate.kind is not CandidateKind.CONCEPT:
@@ -472,6 +512,7 @@ class KnowledgeCandidateStore:
                     other.kind == candidate.kind
                     and other.run_id == candidate.run_id
                     and other.owner.matches(candidate.owner)
+                    and other.status != REJECTED_STATUS
                     and claim_text_key(other.title) == key
                     and other.payload.get("target_ref") == candidate.payload.get("target_ref")
                     and other.payload.get("source_ref") == candidate.payload.get("source_ref")

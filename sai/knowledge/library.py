@@ -754,6 +754,7 @@ class Library:
                 "title": candidate.title,
                 "kind": candidate.kind.value,
                 "status": candidate.status,
+                "revision": int((candidate.metadata or {}).get("revision") or 0),
             }
             if candidate.kind.value == "RELATION":
                 # Owner 2026-10-28: a relation shows as two names and a type, never "concept.x RELATED_TO concept.y".

@@ -22,7 +22,10 @@ from typing import Any
 from uuid import uuid4
 
 from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore
+from sai.cognition.candidates import CandidateKind
+from sai.cognition.universe import UniverseRef
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
@@ -32,6 +35,7 @@ from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.self_document import split_sentences
 from sai.runtime.sync_call import call_within
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
+from sai.vocabulary import CANDIDATE_STATUS, REJECTED_STATUS
 
 _log = logging.getLogger(__name__)
 
@@ -152,6 +156,69 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
     return numbers, evidence
 
 
+def _in_week(stamp: str, first: str, last: str, offset_minutes: int) -> bool:
+    day = daily_mod.local_date(stamp, offset_minutes)
+    return day is not None and first <= day.isoformat() <= last
+
+
+def _learned(core: Any, monday: date, offset_minutes: int) -> list[dict[str, Any]]:
+    """Candidate concepts, links and regions Sai grew in this local week, still undecided."""
+    sunday = monday + timedelta(days=6)
+    first, last = monday.isoformat(), sunday.isoformat()
+    ws = core.workspace_id
+    owner = UniverseRef.for_workspace(ws)
+    rows: list[dict[str, Any]] = []
+    titles: dict[str, str] = {}
+    for concept in core.growth.candidates.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000):
+        titles[concept.id] = concept.title
+        payload_id = str((concept.payload or {}).get("id") or "")
+        if payload_id:
+            titles[payload_id] = concept.title
+    knowledge = getattr(core, "knowledge", None) or getattr(core.growth, "knowledge", None)
+    if knowledge is not None:
+        for bundle in knowledge.list_bundles(scope_id=ws):
+            for item in bundle.concepts:
+                titles.setdefault(item.id, item.canonical_name)
+    for c in core.growth.candidates.list(owner=owner, status=CANDIDATE_STATUS, limit=100_000):
+        if c.kind not in (CandidateKind.CONCEPT, CandidateKind.RELATION):
+            continue
+        if (c.metadata or {}).get("merged_into"):
+            continue
+        if not _in_week(c.created_at, first, last, offset_minutes):
+            continue
+        title = c.title
+        if c.kind is CandidateKind.RELATION:
+            pay = c.payload or {}
+            left = titles.get(str(pay.get("source_ref") or ""), str(pay.get("source_ref") or ""))
+            right = titles.get(str(pay.get("target_ref") or ""), str(pay.get("target_ref") or ""))
+            title = f"{left} → {right}" if left or right else title
+        rows.append(
+            {
+                "id": c.id,
+                "kind": "concept" if c.kind is CandidateKind.CONCEPT else "link",
+                "title": title,
+                "revision": int((c.metadata or {}).get("revision") or 0),
+                "rejectable": True,
+            }
+        )
+    live = [p for p in core.domain_placements.list_all(workspace_id=ws, limit=10**7) if p.lifecycle != REJECTED_STATUS]
+    for d in core.domain_candidates.list_active(workspace_id=ws, limit=10_000):
+        if d.lifecycle != CANDIDATE_STATUS:
+            continue
+        if not _in_week(d.created_at, first, last, offset_minutes):
+            continue
+        rows.append(
+            {
+                "id": d.id,
+                "kind": "region",
+                "title": " ".join(str(d.display_name or d.label or "").split()) or d.id,
+                "revision": 0,
+                "rejectable": region_one_tap_rejectable(d, live),
+            }
+        )
+    return rows
+
+
 def _digest(evidence: list[dict[str, Any]]) -> str:
     return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
@@ -186,6 +253,9 @@ def weekly_view(
     """Numbers, evidence and the stored summary of one week. Never calls a model."""
     monday = monday_of(week, offset_minutes)
     numbers, evidence = _evidence(core, monday, offset_minutes)
+    learned = _learned(core, monday, offset_minutes)
+    if learned:
+        numbers = {**numbers, "empty": False}
     saved = (store or WeeklyStore()).latest(core.workspace_id, monday.isoformat())
     summary = None
     if saved is not None:
@@ -193,9 +263,14 @@ def weekly_view(
                    "stale": saved.get("digest") != _digest(evidence)}
     cited = {c for s in (summary or {"sentences": []})["sentences"] for c in s["cites"]}
     shown = {e["id"] for e in evidence[-MAX_EVIDENCE:]} | cited
-    return {"week": {"start": monday.isoformat(), "end": (monday + timedelta(days=6)).isoformat()},
-            "numbers": numbers, "summary": summary, "latest_ended_week": latest_ended_week(core, offset_minutes),
-            "evidence": [e for e in evidence if e["id"] in shown or e["kind"] == "observation"]}
+    return {
+        "week": {"start": monday.isoformat(), "end": (monday + timedelta(days=6)).isoformat()},
+        "numbers": numbers,
+        "summary": summary,
+        "latest_ended_week": latest_ended_week(core, offset_minutes),
+        "evidence": [e for e in evidence if e["id"] in shown or e["kind"] == "observation"],
+        "learned": learned,
+    }
 
 
 def _flat(value: Any):

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type KnowledgeCandidate, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeConfirmCandidate, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -20,8 +20,6 @@ import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { Button } from '../../components/Button'
 import { ToastProvider } from '../../components/Toast'
 import { useToast } from '../../components/useToast'
-import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
-import { proposalRoutes } from '../search/proposalRoute'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
@@ -49,18 +47,13 @@ const AboutYouView = lazy(() => import('../sai-home/self/AboutYouView').then((m)
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
 const TOPICS_PER_DOMAIN = 6
-const PENDING_SHOWN = 8
 const SEEN_AFTER_MS = 1000
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
 const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise'])
 const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
-
 type Loaded = {
   ix: KnowledgeIndex | null
-  /** Undecided proposals and the route each opens, the ones search lists too (SAI-661). */
-  pending: { id: string; title: string; route: string }[] | null
   links: WorldLink[]
   unknowns: WorldUnknown[]
   districts: Record<string, WorldDistrict> | null
@@ -108,30 +101,10 @@ function moveLookup(data: Loaded, topics: Set<string>, lib: LibraryStore) {
   }
 }
 
-function pendingOf(candidates: KnowledgeCandidate[]): Loaded['pending'] {
-  const routes = proposalRoutes(candidates)
-  const names = candidateNames(candidates)
-  return candidates.flatMap((c) => {
-    const route = routes.get(c.id)
-    return route ? [{ id: c.id, title: candidateLabel(c, names, i18n.language.startsWith('en')), route }] : []
-  })
-}
-
 function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore) {
-  const section = (title: string, inner: string) => `<h3 class="sh">${title}</h3>${inner}`
-  const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
-  const failed = `<p class="empty">${T('letter.failed')}</p>`
   const linked = moves ? resolveChanges(moves, moveLookup(data, topics, lib)) : null
-  const go = (route: string) => {
-    const id = route.startsWith('concept:') ? route.slice('concept:'.length) : null
-    return id === null ? route : conceptRoute(data.ix, topics, data.canon.get(id) ?? id)
-  }
-  const more = (data.pending?.length ?? 0) - PENDING_SHOWN
-  const pending = data.pending === null ? failed : rows(
-    data.pending.slice(0, PENDING_SHOWN).map((p) => `<li><a data-go="${esc(go(p.route))}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`),
-    T('today.noPending')) + (more > 0 ? `<p class="empty">${T('today.pendingMore', { count: more })}</p>` : '')
   const importFirst = data.libraryEmpty ? `<p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
-  return `<div id="v84r-today" class="v84r-real">${weekBlock(letter, linked)}${section(T('today.pending'), pending)}${importFirst}</div>`
+  return `<div id="v84r-today" class="v84r-real">${weekBlock(letter, linked)}${importFirst}</div>`
 }
 
 function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
@@ -258,7 +231,7 @@ function Frame() {
     })
   }, [])
   const threads = conv.threadsState.kind === 'ready' ? conv.threads : null
-  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources, threads, j.result === 'done' && lib.sources ? lib.proposals : null)))
+  const unseen = unseenOf(letter, seen, ended.filter((j) => canOpen(j.open, lib.sources, threads, j.result === 'done' && lib.sources ? lib.proposals : null)))
   const orb = orbState(conv, unseen)
   const [orbKey, orbVars] = orbLine(orb, unseen)
   const orbText = T(`orb.${orbKey}`, orbVars)
@@ -269,7 +242,7 @@ function Frame() {
   useEffect(() => {
     if (!data || !onToday) return
     const timer = setTimeout(() => {
-      const what = { letter: onToday ? letter : undefined, pending: data.pending }
+      const what = { letter: onToday ? letter : undefined }
       if (JSON.stringify(markSeen(seen, what)) !== JSON.stringify(seen)) setSeen(writeSeen(what))
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
@@ -330,7 +303,6 @@ function Frame() {
           return pid ? [[c.id, c.id], [pid, c.id]] as [string, string][] : [[c.id, c.id]] as [string, string][]
         })),
         seq: reloadData,
-        pending: universe ? pendingOf(universe.candidates) : null,
       }
       setData((prev) => (prev === null && u.status === 'rejected' ? null : next))
     })
@@ -469,6 +441,25 @@ function Frame() {
           return
         }
         rejectedLinks.current.add(id)
+      },
+      confirmLink: async (id, revision) => {
+        try {
+          await runtimeConfirmCandidate(id, revision)
+        } catch (error) {
+          if ((error as { code?: string }).code !== 'already_decided' && (error as { code?: string }).code !== 'revision_conflict') throw error
+          reloadThenOpen({ link: id })
+        }
+      },
+      rejectRegion: async (id) => {
+        await runtimeRejectRegion(id, 'rejected on the star map')
+        setReloadData((n) => n + 1)
+      },
+      decideLearned: async (item, action) => {
+        if (item.kind === 'region') {
+          if (action === 'reject') await runtimeRejectRegion(item.id, 'rejected on the weekly review')
+        } else if (action === 'confirm') await runtimeConfirmCandidate(item.id, item.revision)
+        else await runtimeRejectCandidate(item.id, 'rejected on the weekly review')
+        setReloadData((n) => n + 1)
       },
       links: data.links,
       unknowns: data.unknowns,

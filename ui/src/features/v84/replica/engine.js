@@ -114,7 +114,7 @@ const wkNew=()=>{const e=wkEnded(),seen=wkStore.get(WKSEEN);return wkShown()&&!!
 function wkSide(){const on=wkShown(),n=wkNew(),b=$('#bReview');$$('[data-weekly]').forEach(x=>{x.hidden=!on});
  b.querySelector('.v84r-newchip').hidden=!n;
  if(n&&wkStore.get(WKANIM)!==wkEnded()){wkStore.set(WKANIM,wkEnded());b.classList.add('v84r-reveal')}else if(!n)b.classList.remove('v84r-reveal')}
-const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:''};
+const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:'',err:false};
 const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
 
@@ -151,12 +151,14 @@ function wkHTML(){const d=WK.data;
  const empty=place==='this'?T('wk.empty'):place==='last'?T('wk.emptyLast'):T('wk.emptyOther');
  const nav=`<div class="rvbar"><button class="d-btn d-btn-secondary" data-wk="-1">${T('wk.prev')}</button><button class="d-btn d-btn-secondary" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
  const head=`<div class="dateline">${T('docName.review')} · ${range}</div><h1 class="greet">${title}</h1>${nav}`;
- if(n.empty)return head+`<p class="empty">${empty}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
+ const learned=(d.learned||[]);
+ const learn=learned.length?`<h3 class="sh">${T('wk.learned')}</h3>${WK.err?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}<ul class="srcs">${learned.map(x=>`<li><b>${esc(x.title)}</b>${x.kind!=='region'||x.rejectable?`<button class="d-btn d-btn-secondary" data-lrej="${esc(x.id)}" data-lkind="${esc(x.kind)}">${T('wk.wrong')}</button>`:''}${x.kind!=='region'?`<button class="d-btn d-btn-primary" data-lok="${esc(x.id)}" data-lrev="${x.revision||0}">${T('wk.right')}</button>`:''}</li>`).join('')}</ul>`:'';
+ if(n.empty&&!learned.length)return head+`<p class="empty">${empty}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
  const obs=d.evidence.filter(e=>e.kind==='observation');
  const s=d.summary;
  const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">'+T('wk.staleNote')+'</p>':''}`:'';
  const ask=(!s||s.stale)?`<p class="para small"><button class="d-btn d-btn-primary" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?T('wk.writing'):s?T('wk.rewrite'):T('wk.write')}</button></p>`:'';
- return head+wkMoves(d)+`${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}
+ return head+learn+wkMoves(d)+`${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}${n.empty?'':`<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
  return s.sentences.map((x,i)=>({f:'w'+i,h:T('topic.basisNote')+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
 function renderNotes(){const a=$('#doc'),m=$('#margin');
@@ -224,7 +226,7 @@ function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics.concat(d.more||[])){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
-  if(d.sub){const sub=d.nsrc!=null?[T('district.sources',{count:d.nsrc}),d.nsrc?T('map.toRefine',{count:d.toRefine||0}):''].filter(Boolean).join(' · '):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub){d.sub.textContent=sub;d.sl.lb=null}}}
+  if(d.sub){const sub=d.nsrc!=null?T('district.sources',{count:d.nsrc}):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub){d.sub.textContent=sub;d.sl.lb=null}}}
  for(const k of KLINKS){if(!k.g)continue;const a=TOP[k.a],b=TOP[k.b],p=`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;k.g.firstChild.setAttribute('d',p);k.p.setAttribute('d',p)}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
@@ -337,10 +339,12 @@ ${k.confirmed?'':`<p class="expl">${T('link.hypNote')}</p>`}
 <h4>${T('link.basis')}</h4><p class="expl">${k.notes?esc(k.notes):T('link.noNotes')}</p><ul class="rec">${end(k.from,k.fromLabel,k.fromRegion)}${end(k.to,k.toLabel,k.toRegion)}</ul>
 ${k.sources.length?`<h4>${T('link.sources')}</h4><ul class="rec">${k.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join('')}</ul>`:''}
 ${k.err?`<p class="empty" role="alert">${T('link.rejectFailed')}</p>`:''}
-<div class="zrow">${k.confirmed?'':`<button class="d-btn d-btn-secondary" data-kreject${k.busy?' disabled':''}>${T('link.reject')}</button>`}<button class="d-btn d-btn-ghost" data-kclose>${T('link.close')}</button></div>`}
+<div class="zrow">${k.confirmed?'':`<button class="d-btn d-btn-secondary" data-kreject${k.busy?' disabled':''}>${T('link.reject')}</button><button class="d-btn d-btn-primary" data-kconfirm${k.busy?' disabled':''}>${T('link.confirm')}</button>`}<button class="d-btn d-btn-ghost" data-kclose>${T('link.close')}</button></div>`}
 function selLink(id){if(!KALL.some(k=>k.id===id&&!k.gone))return;LSEL=id;starMode();updateUI()}
 function rejectLink(k){k.busy=true;k.err=false;renderSide();
  Promise.resolve().then(()=>ADAPT.rejectLink(k.id)).then(()=>{k.gone=true;if(k.g){k.g.remove();k.g=null}if(LSEL===k.id)LSEL=null;updateUI()},()=>{k.busy=false;k.err=true;renderSide()})}
+function confirmLink(k){k.busy=true;k.err=false;renderSide();
+ Promise.resolve().then(()=>ADAPT.confirmLink(k.id,k.revision||0)).then(()=>{k.confirmed=true;k.busy=false;updateUI()},()=>{k.busy=false;k.err=true;renderSide()})}
 const KOPEN=new Set();
 function linksBlock(key,head,list,cap){if(!list.length)return '';const drawn=list.filter(k=>k.g).length,all=KOPEN.has(key)||list.length<=cap;
  return `<h4>${head}</h4><p class="expl">${T('map.linksDrawn',{count:list.length,drawn})}</p><ul class="rec">${(all?list:list.slice(0,cap)).map(linkRow).join('')}</ul>${all?'':`<button type="button" class="d-btn d-btn-ghost" data-kmore="${esc(key)}">${T('map.linksAll',{count:list.length})}</button>`}`}
@@ -361,7 +365,7 @@ ${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cr
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="d-btn d-btn-primary" data-zin>${T('map.enter')}</button><button class="d-btn d-btn-ghost" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${P?esc(districtMeta(d,P)):[T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',esc(__stockText(d))].filter(Boolean).join(' · ')}</p>
 ${P?districtBlocks(P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)}
-${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li><li data-go="shelf:${esc(d.lkey)}" data-to-refine>${T('map.toRefine',{count:d.toRefine||0})}<span>→</span></li>${d.unp&&!ADAPT.library.proposals()?`<li data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
+${P&&P.rejectable?`<div class="zrow"><button class="d-btn d-btn-secondary" data-dreject>${T('district.reject')}</button></div>${DERR?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}`:''}${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li>${d.unp&&!ADAPT.library.proposals()?`<li data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
@@ -370,10 +374,13 @@ $('#mapside').addEventListener('click',e=>{
  const km=e.target.closest('[data-kmore]');if(km){KOPEN.add(km.dataset.kmore);renderSide();return}
  if(e.target.closest('[data-kclose]')){LSEL=null;updateUI();return}
  if(e.target.closest('[data-kreject]')){const k=KALL.find(x=>x.id===LSEL);if(k&&!k.busy)rejectLink(k);return}
+ if(e.target.closest('[data-kconfirm]')){const k=KALL.find(x=>x.id===LSEL);if(k&&!k.busy)confirmLink(k);return}
+ if(e.target.closest('[data-dreject]')){const d=D(FD);if(d&&ADAPT.rejectRegion)Promise.resolve().then(()=>ADAPT.rejectRegion(d.rid)).then(()=>{DERR=false;go('city')},()=>{DERR=true;renderSide()});return}
  const kr=e.target.closest('[data-k]');if(kr){selLink(kr.dataset.k);return}
  const t=e.target.closest('[data-t]');if(t)openMapped(t.dataset.t)});
 
-function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
+let DERR=false;
+function setFD(id){if(FD!==id)DERR=false;FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
 function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}declutter(true)}
@@ -725,7 +732,8 @@ __on(window,'mouseup',()=>{tDrag=null;setTimeout(()=>tMoved=false,0)});
 $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);go('district')}});
 $('#bChats').onclick=()=>{ADAPT.newChat();openDoc('chats')};
 function wireArticle(a){a.addEventListener('click',e=>{
- const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite')wkWrite()})}
+ const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite'){wkWrite();return}
+ const lr=e.target.closest('[data-lrej],[data-lok]');if(lr&&ADAPT.decideLearned){const row=(WK.data.learned||[]).find(x=>x.id===(lr.dataset.lrej||lr.dataset.lok));if(row)Promise.resolve().then(()=>ADAPT.decideLearned(row,lr.dataset.lok?'confirm':'reject')).then(()=>{WK.err=false;wkLoad(WK.week)},()=>{WK.err=true;if(DOC==='review'&&LV==='doc')renderDoc()})}})}
 wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
  const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)goTo(g.dataset.go)});

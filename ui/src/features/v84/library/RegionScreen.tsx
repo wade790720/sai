@@ -129,7 +129,6 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
   if (essence === undefined) return null
   if (!has) return (
     <section ref={section} className="lone" data-n="less" data-testid="v85-essence">
-      <p className="lnone">{t('library.ess.none')}</p>
       {!asking && count > 0 && <Button data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</Button>}
       {err}
       {unreadNote}

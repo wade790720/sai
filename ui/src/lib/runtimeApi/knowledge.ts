@@ -155,6 +155,7 @@ export interface WorldDistrict {
   goals: string[]
   opens: DistrictOpen[]
   opens_more: number
+  rejectable: boolean
 }
 
 export async function runtimeWorldDistricts(): Promise<Record<string, WorldDistrict>> {
@@ -192,6 +193,13 @@ export async function runtimeRejectCandidate(
     { method: 'POST', body: JSON.stringify({ by: 'user', reason }) },
   )
   return data.candidate
+}
+
+export async function runtimeRejectRegion(id: string, reason = ''): Promise<void> {
+  await fetchJson(`/v1/world/domains/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
 }
 
 /** Confirms the wording the person saw: a stale `expectedRevision` answers 409 (RuntimeHttpError code 'revision_conflict'). */

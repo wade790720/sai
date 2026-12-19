@@ -77,13 +77,13 @@ beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); loca
 afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
 
 describe('Library regions on the star map', () => {
-  it('draws each region with the Library source count and 待提煉, then 未歸屬, and hides the empty state', async () => {
+  it('draws each region with the Library source count, then 未歸屬, and hides the empty state', async () => {
     const h = start({ domains: mapSkeleton([], saiTree, null, '未歸屬') })
     await h.go('city')
     await settle()
     const labels = Array.from(root.querySelectorAll('#map .dl')).map((el) => el.textContent)
     expect(labels).toEqual(['Sai', '未歸屬'])
-    expect(root.querySelector('#map .dsub')?.textContent).toBe('23 份來源 · 待提煉 23')
+    expect(root.querySelector('#map .dsub')?.textContent).toBe('23 份來源')
     const text = root.textContent ?? ''
     expect(text).not.toContain('這裡還沒有知識')
     expect(text).not.toContain('星圖上還沒有區域')
@@ -102,7 +102,7 @@ describe('Library regions on the star map', () => {
     expect(labels.filter((l) => l === 'Sai')).toHaveLength(1)
     expect(labels).toContain('另一區域')
     const sai = Array.from(root.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === 'Sai')
-    expect(sai?.querySelector('.dsub')?.textContent).toBe('23 份來源 · 待提煉 23')
+    expect(sai?.querySelector('.dsub')?.textContent).toBe('23 份來源')
   })
 
   it('shows governed stock on the district, not the topic list or the shelf total', async () => {
@@ -567,7 +567,8 @@ describe('concepts, refined documents and links on the star map', () => {
     await h.go('link:rel_x')
     await settle()
     expect(root.querySelector('#mapside h2')?.textContent).toBe('犯錯後搶回 → 損失趨避')
-    expect(root.querySelector('#mapside [data-kreject]')).toBeTruthy()
+    expect(root.querySelector('#mapside [data-kreject]')?.textContent).toBe('不對')
+    expect(root.querySelector('#mapside [data-kconfirm]')?.textContent).toBe('對')
     await h.go('link:rel_ok')
     await settle()
     expect(root.querySelector('#mapside')?.textContent).toContain('你已確認')
@@ -581,7 +582,7 @@ describe('concepts, refined documents and links on the star map', () => {
     root.querySelector<HTMLElement>('#mapside [data-k="rel_x"]')?.click()
     await settle()
     root.querySelector<HTMLButtonElement>('#mapside [data-kreject]')?.click()
-    await until(() => (root.querySelector('#mapside')?.textContent ?? '').includes('沒有拒絕成功'))
+    await until(() => (root.querySelector('#mapside')?.textContent ?? '').includes('沒有完成'))
     expect(root.querySelector('#map .clink[data-k="rel_x"]')).toBeTruthy()
     root.querySelector<HTMLElement>('#mapside [data-kclose]')?.click()
     await settle()
@@ -591,14 +592,14 @@ describe('concepts, refined documents and links on the star map', () => {
     expect(root.querySelector('#mapside [data-kreject]')).toBeNull()
   })
 
-  it('opens a refined document from its node, and 待提煉 goes to the Library region', async () => {
+  it('opens a refined document from its node, and the shelf link goes to the Library region', async () => {
     const h = start({ domains: two })
     await h.go('district:r_0')
     await settle()
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('4 份來源')
     expect(side).toContain('行為經濟學筆記 過時')
-    root.querySelector<HTMLElement>('#mapside [data-to-refine]')?.click()
+    root.querySelector<HTMLElement>('#mapside [data-go="shelf:dom_a"]')?.click()
     await until(() => mountedShelf() === 'dom_a')
     expect(mounted).toEqual({ view: 'shelf', shelf: 'dom_a' })
     await h.go('district:r_0')

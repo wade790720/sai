@@ -44,7 +44,7 @@ export interface MapDomain {
   count: number
   /** The Library's sources here, as its region group counts them; null until the Library answers. */
   sources: number | null
-  /** Of those, the sources with no valid refined document (待提煉). */
+  /** Of those, the sources with no valid refined document. */
   toRefine: number | null
   /** The Library page of this region: routeKey of its id, or UNPLACED_KEY. */
   libraryKey: string
@@ -203,7 +203,7 @@ export function essenceCallCeiling(count: number): number {
 }
 
 export const ESSENCE_TAG: Record<EssenceState, [string, string]> = {
-  none: ['library.ess.tag.none', 'none'],
+  none: ['', 'none'],
   stale: ['library.ess.tag.stale', 'stale'],
   conflict: ['library.ess.tag.conflict', 'conf'],
   ok: ['library.ess.tag.ok', 'ok'],
@@ -384,7 +384,7 @@ export function sourceMeta(s: LibrarySource, t: TFunction): MetaPart[] {
   if (s.source_folder) parts.push(['folder', s.source_folder])
   if (day) parts.push(['day', t('library.src.importedOn', { day })])
   if (s.citation_count > 0) parts.push(['cited', t('library.src.citedTimes', { count: s.citation_count })])
-  parts.push(['refined', t(refined && !refined.stale ? (refined.as_is ? 'library.src.keptAsIs' : 'library.src.refined') : 'library.src.unrefined')])
+  if (refined && !refined.stale) parts.push(['refined', t(refined.as_is ? 'library.src.keptAsIs' : 'library.src.refined')])
   return parts
 }
 

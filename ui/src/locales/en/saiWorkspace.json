@@ -71,8 +71,6 @@
     "alsoIn": "also in {{names}}",
     "refinedNode": "refined document",
     "refinedHeading": "Refined documents",
-    "toRefine_one": "{{count}} to refine",
-    "toRefine_other": "{{count}} to refine",
     "crossLinks": "Links across regions",
     "conceptLinks": "Links between concepts",
     "conceptsAll_one": "All {{count}} concept",
@@ -207,7 +205,10 @@
     "rewrite": "Rewrite this week's summary",
     "write": "Ask Sai to write this week's summary",
     "observations": "New observations",
-    "summary": "Summary"
+    "summary": "Summary",
+    "learned": "What Sai learned this week",
+    "wrong": "Wrong",
+    "right": "Right"
   },
   "district": {
     "openRed_one": "\"{{title}}\" was challenged {{count}} time",
@@ -224,6 +225,7 @@
     "sources_one": "{{count}} source",
     "sources_other": "{{count}} sources",
     "lastSeen": "Last new content: {{ago}}",
+    "reject": "Wrong",
     "helping": "It helps you with",
     "unresolved": "Not settled yet",
     "moreOpen_one": "{{count}} more",
@@ -259,8 +261,6 @@
     "think": "Thinking…",
     "answer": "Answering…",
     "newLetter": "Today's letter is ready",
-    "newPending_one": "{{count}} item waits for you to confirm",
-    "newPending_other": "{{count}} items wait for you to confirm",
     "job": {
       "refine": {
         "done": "Refining is done",
@@ -348,11 +348,7 @@
   },
   "today": {
     "noWeek": "Nothing recorded this week yet.",
-    "candidate": "Candidate",
-    "noPending": "No Knowledge is waiting for you.",
-    "thisWeek": "This week",
-    "pending": "Knowledge to confirm",
-    "pendingMore": "{{count}} more."
+    "thisWeek": "This week"
   },
   "workspace": {
     "loading": "Reading your data…",
@@ -429,7 +425,8 @@
     "basis": "Basis",
     "noNotes": "No reason was written for this link. Read both ends before you decide.",
     "sources": "Sources",
-    "reject": "Reject this link",
+    "reject": "Wrong",
+    "confirm": "Right",
     "rejectFailed": "The rejection did not go through, so the link stays. Try again.",
     "close": "Close",
     "type": {
@@ -495,10 +492,8 @@
     "noHighlights": "This concept has no highlights yet.",
     "noMatch": "Nothing matches.",
     "updating": "Updating the star map…",
-    "decide": "Confirm or reject",
-    "decideHint": "Confirmed, it stays on the star map. Rejected, it leaves the star map.",
-    "confirm": "Confirm this concept",
-    "reject": "Reject this concept",
+    "confirm": "Right",
+    "reject": "Wrong",
     "confirmed": "Confirmed \"{{name}}\".",
     "rejected": "Rejected \"{{name}}\".",
     "decideFailed": "That did not go through. Try again.",

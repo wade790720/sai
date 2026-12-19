@@ -11,8 +11,6 @@ const RESPONDING = PHASES.findIndex((p) => p.key === 'responding')
 export interface Unseen {
   /** Today's letter is written and its page has not been open since. */
   letter: boolean
-  /** Knowledge waiting for confirmation that the person has not seen listed. */
-  pending: number
   /** Background jobs that ended and whose screen has not been open since, oldest first. */
   jobs: JobEnded[]
 }
@@ -24,7 +22,7 @@ export interface Unseen {
 export function orbState(turn: { reasoning: boolean; phase: number; revealing: boolean }, unseen: Unseen): OrbState {
   if (turn.revealing) return 'answer'
   if (turn.reasoning && turn.phase !== -2) return turn.phase === RESPONDING ? 'answer' : 'think'
-  return unseen.letter || unseen.pending > 0 || unseen.jobs.length > 0 ? 'new' : 'idle'
+  return unseen.letter || unseen.jobs.length > 0 ? 'new' : 'idle'
 }
 
 /** The line under the sidebar orb: the i18n key under `orb.` and its values. */
@@ -32,7 +30,7 @@ export function orbLine(state: OrbState, unseen: Unseen): [string, Record<string
   if (state !== 'new') return [state]
   const job = unseen.jobs.at(-1)
   if (job) return [`job.${job.job}.${job.result}`]
-  return unseen.letter ? ['newLetter'] : ['newPending', { count: unseen.pending }]
+  return ['newLetter']
 }
 
 /** The route the orb line opens when it names a job ending, or null when the line is plain text. */
@@ -48,7 +46,6 @@ export function orbGo(state: OrbState, unseen: Unseen): string | null {
 export interface Seen { v: 1; letter: string; pending: string[]; jobs: string[] }
 
 const SEEN_JOBS = 50
-const SEEN_PENDING = 500
 
 const KEY = 'sai-orb-seen'
 
@@ -69,12 +66,10 @@ export function writeSeen(what: Parameters<typeof markSeen>[1]): Seen {
   return next
 }
 
-export function unseenOf(letter: LetterState, pending: { id: string }[] | null, seen: Seen, jobs: JobEnded[] = []): Unseen {
-  const known = new Set(seen.pending)
+export function unseenOf(letter: LetterState, seen: Seen, jobs: JobEnded[] = []): Unseen {
   const looked = new Set(seen.jobs)
   return {
     letter: typeof letter !== 'string' && letter.status === 'written' && letter.date !== seen.letter,
-    pending: (pending ?? []).filter((p) => !known.has(p.id)).length,
     jobs: jobs.filter((j) => !looked.has(j.id)),
   }
 }
@@ -106,8 +101,8 @@ export function canOpen(
   return true
 }
 
-/** Today's page shows the letter and the pending list, so opening it sees both. The review panel sees the pending list. */
-export function markSeen(seen: Seen, what: { letter?: LetterState; pending?: { id: string }[] | null; jobs?: JobEnded[] }): Seen {
+/** Today's page shows the letter, so opening it marks the letter seen. */
+export function markSeen(seen: Seen, what: { letter?: LetterState; jobs?: JobEnded[] }): Seen {
   const read = what.letter && typeof what.letter !== 'string' && what.letter.status === 'written' ? what.letter.date : ''
   const letter = read > seen.letter ? read : seen.letter
   const union = (stored: string[], ids: string[], cap: number) => {
@@ -116,6 +111,5 @@ export function markSeen(seen: Seen, what: { letter?: LetterState; pending?: { i
     let drop = all.length - cap
     return drop <= 0 ? all : all.filter((id) => live.has(id) || drop-- <= 0)
   }
-  const pending = union(seen.pending, (what.pending ?? []).map((p) => p.id), SEEN_PENDING)
-  return { v: 1, letter, pending, jobs: union(seen.jobs, (what.jobs ?? []).map((j) => j.id), SEEN_JOBS) }
+  return { v: 1, letter, pending: seen.pending, jobs: union(seen.jobs, (what.jobs ?? []).map((j) => j.id), SEEN_JOBS) }
 }

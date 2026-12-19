@@ -20,7 +20,7 @@ import { OriginalBody } from './OriginalMarkdown'
 import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeKey, stagedRunId } from './model'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
-import { Concepts, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+import { Concepts, GrownLinks, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
 
 function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
@@ -203,7 +203,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
         {page.concepts.length || page.candidates.length
           ? <div className="lchips">
             <Concepts concepts={page.concepts} />
-            {page.candidates.map((c) => <Badge key={c.id} dashed>{grownLabel(c, t)}</Badge>)}
+            <GrownLinks items={page.candidates} label={(c) => grownLabel(c, t)} />
           </div>
           : <p className="lnone">{t('library.src.noConcepts')}</p>}
         {page.active && <AutoGrowthState page={page} onRetried={reload} />}

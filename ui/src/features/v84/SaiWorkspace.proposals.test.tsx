@@ -63,29 +63,16 @@ afterEach(() => {
   history.replaceState(null, '', '/')
 })
 
-describe('今天 lists the proposals search lists (SAI-661)', () => {
-  const rows = (host: HTMLElement) => [...host.querySelectorAll('#v84r-today .srcs li')]
-
-  it('names each concept and link, links every row to its item, and leaves out decided and other kinds', async () => {
+describe('今天 does not list candidate knowledge (SAI-676)', () => {
+  it('leaves candidate concepts and links off Today and the orb', async () => {
     serve(() => ({ candidates: [
       concept('c1', '八角框架'), concept('c2', '聯想', 'CONFIRMED'), relation('r1', 'concept.c1', 'c2'),
       { id: 'ev', kind: 'EVIDENCE', status: 'CANDIDATE', governable: true, title: 'ev', payload: { target_ref: 'c1', summary: '證據' }, metadata: {}, created_at: '' },
     ] }))
     const m = await mount()
-    expect(rows(m.host).map((li) => li.querySelector('a')?.textContent)).toEqual(['八角框架', '八角框架與聯想的關聯'])
-    expect(rows(m.host)[1].querySelector('a')?.getAttribute('data-go')).toBe('link:r1')
-    expect(m.host.querySelector('#pstat')?.textContent).toContain('有 2 項知識等你確認')
-    await act(async () => { rows(m.host)[0].querySelector<HTMLElement>('a')!.click() })
-    await m.waitFor(() => m.host.querySelector('#tdoc h1')?.textContent === '八角框架')
-    await m.unmount()
-  }, 30_000)
-
-  it('shows the first eight and counts the rest, and the orb counts them all', async () => {
-    serve(() => ({ candidates: Array.from({ length: 11 }, (_, i) => concept(`c${i}`, `概念${i}`)) }))
-    const m = await mount()
-    expect(rows(m.host).length).toBe(8)
-    expect(m.host.querySelector('#v84r-today')?.textContent).toContain('還有 3 項。')
-    expect(m.host.querySelector('#pstat')?.textContent).toContain('有 11 項知識等你確認')
+    expect(m.host.querySelector('#v84r-today')?.textContent ?? '').not.toContain('待確認的知識')
+    expect(m.host.querySelector('#v84r-today')?.textContent ?? '').not.toContain('八角框架')
+    expect(m.host.querySelector('#pstat')?.textContent ?? '').not.toContain('等你確認')
     await m.unmount()
   }, 30_000)
 })
@@ -111,7 +98,7 @@ describe('a proposal made after the page read its data (SAI-661)', () => {
 })
 
 describe('a link decided elsewhere (SAI-661)', () => {
-  it('a 409 on 拒絕這條連結 re-reads the map and shows the link as it is now, not an error', async () => {
+  it('a 409 on 不對 re-reads the map and shows the link as it is now, not an error', async () => {
     let decided = false
     const graph = { domains: [domain('d1', '定價')], placements: [placed('c1', 'd1'), placed('t2', 'd1')], links: [] }
     const c1 = { ...concept('c1', '定價模型'), payload: { id: 'concept.pricing', canonical_name: '定價模型' } }
@@ -133,7 +120,7 @@ describe('a link decided elsewhere (SAI-661)', () => {
 })
 
 describe('a concept decided elsewhere that left the map (SAI-661)', () => {
-  it('a 409 on 拒絕這個概念 opens its former 區域 and says it was decided elsewhere', async () => {
+  it('a 409 on 不對 opens its former 區域 and says it was decided elsewhere', async () => {
     let decided = false
     const graph = { domains: [domain('d1', '定價')], placements: [placed('c1', 'd1'), placed('t2', 'd1')], links: [] }
     const c1 = { ...concept('c1', '定價模型'), payload: { id: 'concept.pricing', canonical_name: '定價模型' } }
@@ -144,7 +131,7 @@ describe('a concept decided elsewhere that left the map (SAI-661)', () => {
     })
     const m = await mount()
     await m.deepLink('concept:t2')
-    const reject = () => [...m.host.querySelectorAll<HTMLButtonElement>('[data-testid="v84-concept-decide"] button')].find((b) => b.textContent === '拒絕這個概念')
+    const reject = () => [...m.host.querySelectorAll<HTMLButtonElement>('[data-testid="v84-concept-decide"] button')].find((b) => b.textContent === '不對')
     await m.waitFor(() => reject() !== undefined)
     const before = reads.universe
     await act(async () => { reject()!.click() })

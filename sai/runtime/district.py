@@ -12,10 +12,12 @@ import unicodedata
 from typing import Any
 
 from sai.knowledge.concept_key import concept_key
+from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.runtime import world_links
 from sai.runtime.letter import confirmed_context
 from sai.runtime.versions import _shape, concept_regions
 from sai.text_fold import fold_script
+from sai.vocabulary import REJECTED_STATUS
 
 MAX_GOALS = 5
 MAX_OPENS = 6
@@ -60,6 +62,11 @@ def districts(core: Any) -> dict[str, dict[str, Any]]:
     nodes = {str(n["id"]): n for n in graph.get("knowledge_nodes", [])}
 
     goals = [i for i in confirmed_context(core.personal_context, core.workspace_id) if i.category in GOAL_CATEGORIES]
+    live = [
+        p
+        for p in core.domain_placements.list_all(workspace_id=core.workspace_id, limit=10**7)
+        if p.lifecycle != REJECTED_STATUS
+    ]
 
     out: dict[str, dict[str, Any]] = {}
     for dom in graph.get("domains", []):
@@ -69,6 +76,7 @@ def districts(core: Any) -> dict[str, dict[str, Any]]:
         names = [t for t in [*titles, str(dom.get("display_name") or dom.get("label") or "")] if t.strip()]
         sources = current.get(did, {}).get("source_count", 0)
         opens, more = _opens([nodes[i] for i in mine if i in nodes], [u for u in unknowns if u["near"] == did])
+        stored = core.domain_candidates.get(did, workspace_id=core.workspace_id)
         out[did] = {
             "sources": sources,
             "since": str(dom.get("created_at") or ""),
@@ -76,5 +84,6 @@ def districts(core: Any) -> dict[str, dict[str, Any]]:
             "goals": [i.title for i in goals if any(_mentions(f"{i.title} {i.content}", n) for n in names)][:MAX_GOALS],
             "opens": opens,
             "opens_more": more,
+            "rejectable": region_one_tap_rejectable(stored, live),
         }
     return out

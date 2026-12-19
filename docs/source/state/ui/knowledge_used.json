@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-19 (SAI-676)",
+  "what": "Today no longer lists candidate knowledge and shows no count of items waiting for the person. A candidate concept or link shows 「不對」 and 「對」 where it appears. A region shows only 「不對」, and only while it holds no placement the person made and was not named or renamed by the person. The weekly review lists 「Sai 這週學到的」 with the same actions, and a learned link shows the two concept titles even when growth stored payload ids. A failed 「不對」 or 「對」 keeps the row and shows 「沒有完成。請再試一次。」. A rejected concept or link of the same label is not formed again, including when a later pass names the same concepts by store id. Candidates stay candidates and stay fenced in chat.",
+  "not_done": "Settings is unchanged (SAI-675). Organize placements and About-you ADMITTED are other tickets.",
+  "evidence": ".audit/sai-668-682/evidence/sai-676/"
+}

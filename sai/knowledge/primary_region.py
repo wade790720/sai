@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
 
-from sai.vocabulary import REJECTED_STATUS
+from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
 
 #: The display group for a source without a region. It is not a region and is never stored.
 UNPLACED = "未歸屬"
@@ -25,6 +25,25 @@ _MANUAL = "manual:"
 
 def is_owner_placement(placement: Any) -> bool:
     return any(str(ref).startswith(_MANUAL) for ref in getattr(placement, "observation_refs", None) or [])
+
+
+def region_holds_owner_placement(domain_id: str, placements: Iterable[Any]) -> bool:
+    return any(
+        getattr(p, "domain_ref", None) == domain_id
+        and getattr(p, "lifecycle", None) != REJECTED_STATUS
+        and is_owner_placement(p)
+        for p in placements
+    )
+
+
+def region_one_tap_rejectable(domain: Any, placements: Iterable[Any]) -> bool:
+    """A one-tap reject is only for a region Sai grew. The person named it, renamed it,
+    confirmed it, or placed a source in it: those stay."""
+    if domain is None or getattr(domain, "lifecycle", None) in (REJECTED_STATUS, CONFIRMED_STATUS):
+        return False
+    if getattr(domain, "explicit_user_named", False) or getattr(domain, "display_name", None):
+        return False
+    return not region_holds_owner_placement(str(domain.id), placements)
 
 
 @dataclass(frozen=True)
@@ -133,4 +152,11 @@ def build_region_index(
     )
 
 
-__all__ = ["RegionIndex", "UNPLACED", "build_region_index", "is_owner_placement"]
+__all__ = [
+    "RegionIndex",
+    "UNPLACED",
+    "build_region_index",
+    "is_owner_placement",
+    "region_holds_owner_placement",
+    "region_one_tap_rejectable",
+]

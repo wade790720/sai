@@ -67,6 +67,15 @@ export interface WeeklyReview {
   /** Monday of the newest finished week that holds a record; null until there is one. */
   latest_ended_week: string | null
   summary: { sentences: { text: string; cites: string[] }[]; at: string | null; route: string | null; stale: boolean } | null
+  learned?: WeeklyLearned[]
+}
+
+export interface WeeklyLearned {
+  id: string
+  kind: 'concept' | 'link' | 'region'
+  title: string
+  revision: number
+  rejectable: boolean
 }
 
 /** `week` is any local date inside the week; omitted means the current local week. Never calls a model. */

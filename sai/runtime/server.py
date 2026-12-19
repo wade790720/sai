@@ -404,7 +404,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/conversations  GET|PATCH /v1/conversations/{id}  "
         "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
         "DELETE /v1/conversations/{id}  "
-        "GET /v1/world/domains  PATCH /v1/world/domains/{id}  "
+        "GET /v1/world/domains  PATCH /v1/world/domains/{id}  POST /v1/world/domains/{id}/reject  "
         "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "GET|POST|DELETE /v1/data/erase  "
         "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  "

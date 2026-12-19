@@ -7,10 +7,12 @@ from urllib.parse import parse_qs, urlparse
 from sai.cognition.candidates import ALLOWED_TRANSITIONS, RevisionConflict
 from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.core import SaiCore
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
 from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated
+from sai.vocabulary import REJECTED_STATUS
 
 
 def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
@@ -161,6 +163,26 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                 reason="named in the file-under picker",
             )
         h._json(200 if out["existing"] else 201, {"ok": True, **out})
+        return
+
+    if path.startswith("/v1/world/domains/") and path.endswith("/reject"):
+        domain_id = path[len("/v1/world/domains/") : -len("/reject")]
+        domains, ws = core.domain_candidates, core.workspace_id
+        domain = domains.get(domain_id, workspace_id=ws)
+        if domain is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        live = [
+            p for p in core.domain_placements.list_all(workspace_id=ws, limit=10**7) if p.lifecycle != REJECTED_STATUS
+        ]
+        if not region_one_tap_rejectable(domain, live):
+            h._json(409, {"ok": False, "error": "region_kept"})
+            return
+        saved = domains.reject(domain_id, workspace_id=ws, reason=str(data.get("reason") or ""))
+        if saved is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        h._json(200, {"ok": True, "domain": saved.to_safe_dict(core.key_resolver())})
         return
 
     if path.startswith("/v1/growth/candidates/") and path.endswith("/confirm"):

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.district import districts
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.personal_context import PersonalContextStore
 
 GRAPH = {
@@ -50,6 +51,8 @@ def _core(tmp_path, graph=GRAPH):
         world_graph=SimpleNamespace(build=lambda: graph),
         conversations=ConversationStore(persist=False),
         personal_context=context,
+        domain_candidates=DomainCandidateStore(persist=False),
+        domain_placements=DomainPlacementStore(persist=False),
     )
 
 
@@ -59,6 +62,7 @@ def test_districts_omit_months_month_tidy_and_automation(tmp_path):
         assert key not in d
     assert d["sources"] == 3
     assert d["since"].startswith("2026-06") and d["last_seen"].startswith("2026-11-07")
+    assert d["rejectable"] is False
 
 
 def test_a_concept_shown_through_its_sources_counts_for_that_region(tmp_path):

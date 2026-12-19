@@ -244,7 +244,8 @@ describe('the star map reads the Library regions', () => {
     await waitFor(() => (host.textContent ?? '').includes('23 份來源'))
     const mapText = host.querySelector('#map')?.textContent ?? ''
     expect(mapText).toContain('Sai')
-    expect(mapText).toContain('23 份來源 · 待提煉 0')
+    expect(mapText).toContain('23 份來源')
+    expect(mapText).not.toContain('待提煉')
     expect(mapText).toContain('未歸屬')
     expect(mapText).not.toContain('檢索筆記甲')
     expect(host.textContent).not.toContain('星圖上還沒有區域')
@@ -252,9 +253,9 @@ describe('the star map reads the Library regions', () => {
     await waitFor(async () => {
       const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === 'Sai')
       await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      return !!host.querySelector('#mapside [data-to-refine][data-go="shelf:dom_sai"]')
+      return !!host.querySelector('#mapside [data-go="shelf:dom_sai"]')
     })
-    await act(async () => { host.querySelector<HTMLElement>('#mapside [data-to-refine]')?.click() })
+    await act(async () => { host.querySelector<HTMLElement>('#mapside [data-go="shelf:dom_sai"]')?.click() })
     await waitFor(() => !!host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]'))
     expect(host.querySelector('[data-testid="v85-lib-region-page"]')?.textContent).toContain('檢索筆記乙')
     await act(async () => { host.querySelector<HTMLElement>('[data-testid="v85-region-on-map"]')?.click() })
@@ -669,40 +670,22 @@ describe('one interface: nothing leads to the old home', () => {
 })
 
 describe('the orb after the navigation change', () => {
-  function withPending() {
+  it('does not count candidate knowledge on Today or the orb', async () => {
     emptyRoot()
     const base = globalThis.fetch as unknown as (input: RequestInfo | URL) => Promise<unknown>
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/v1/universe')
       ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'CANDIDATE', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: { canonical_name: 'MOCK 待確認' }, metadata: {} }] })
       : base(input)))
-  }
-  const tick = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { await vi.advanceTimersByTimeAsync(50) }) }
-
-  it.each([
-    ['今天', async (host: HTMLElement) => { host.querySelector<HTMLElement>('#side [data-go="doc:letter"]')!.click() }],
-  ])('new stays on 設定 and clears after a second on %s', async (_name, open) => {
     vi.stubEnv('DEV', false)
-    withPending()
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
-    const pstat = () => host.querySelector('#pstat')?.textContent ?? ''
-    for (let i = 0; i < 40 && !pstat().includes('等你確認'); i++) await tick(50)
-    expect(pstat()).toContain('有 1 項知識等你確認')
-
-    await act(async () => { host.querySelector<HTMLElement>('#bSettings')!.click() })
-    await tick(1300)
-    expect(host.querySelector('#ladder')?.textContent).toContain('設定')
-    expect(pstat(), 'the 設定 page does not count as seen').toContain('有 1 項知識等你確認')
-
-    await act(async () => { await open(host) })
-    await tick(1300)
-    expect(pstat()).not.toContain('等你確認')
-    expect(JSON.parse(localStorage.getItem('sai-orb-seen') ?? '{}').pending).toEqual(['mock-pending-1'])
-
+    for (let i = 0; i < 40 && !host.querySelector('#v84r-today'); i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(host.querySelector('#v84r-today')?.textContent ?? '').not.toContain('待確認的知識')
+    expect(host.querySelector('#pstat')?.textContent ?? '').not.toContain('等你確認')
+    expect(host.querySelector('#v84r-today')?.textContent ?? '').not.toContain('MOCK 待確認')
     await act(async () => { root.unmount() })
     host.remove()
   }, 30_000)

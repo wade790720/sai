@@ -3340,6 +3340,7 @@
       "last_seen": "str",
       "opens": [],
       "opens_more": "number",
+      "rejectable": "bool",
       "since": "str",
       "sources": "number"
      }
@@ -3400,6 +3401,14 @@
    },
    "request": "PATCH /v1/world/domains/d-missing",
    "status": 400
+  },
+  {
+   "body": {
+    "error": "=region_kept",
+    "ok": "bool"
+   },
+   "request": "POST /v1/world/domains/{region}/reject",
+   "status": 409
   },
   {
    "body": {
@@ -3659,6 +3668,15 @@
      }
     ],
     "latest_ended_week": "str",
+    "learned": [
+     {
+      "id": "str",
+      "kind": "str",
+      "rejectable": "bool",
+      "revision": "number",
+      "title": "str"
+     }
+    ],
     "numbers": {
      "changes": "number",
      "changes_by_kind": {

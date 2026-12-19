@@ -85,13 +85,11 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
     {waiting && <p className="why" role="status" data-testid="v84-concept-updating">{t('concept.updating')}</p>}
     {notice && busy === null && !failed && <p className="why" role="status" data-testid="v84-concept-done">{notice}</p>}
     {concept.lifecycle !== 'CONFIRMED' && <section className="sec" data-testid="v84-concept-decide">
-      <h3>{t('concept.decide')}</h3>
-      <p className="why">{t('concept.decideHint')}</p>
       <div className="v84r-cdecide">
-        <Button variant="primary" busy={busy === 'confirm'} disabled={busy !== null && busy !== 'confirm'}
-          onClick={() => void run('confirm', 'decide', () => runtimeConfirmCandidate(cid, concept.revision), t('concept.confirmed', { name: concept.label }))}>{t('concept.confirm')}</Button>
         <Button variant="text" busy={busy === 'reject'} disabled={busy !== null && busy !== 'reject'}
           onClick={() => void run('reject', 'decide', () => runtimeRejectCandidate(cid, 'rejected on the concept page'), t('concept.rejected', { name: concept.label }), cid, conceptRoute(ix, new Set(), cid))}>{t('concept.reject')}</Button>
+        <Button variant="primary" busy={busy === 'confirm'} disabled={busy !== null && busy !== 'confirm'}
+          onClick={() => void run('confirm', 'decide', () => runtimeConfirmCandidate(cid, concept.revision), t('concept.confirmed', { name: concept.label }))}>{t('concept.confirm')}</Button>
       </div>
       {failed === 'decide' && <p className="lerr" role="alert">{t('concept.decideFailed')}</p>}
     </section>}

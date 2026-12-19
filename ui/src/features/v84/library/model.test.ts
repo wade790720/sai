@@ -143,8 +143,8 @@ describe('meta every row repeats', () => {
 
   it('lifts what every row shares and keeps what differs on the row', () => {
     const rows = [src({ id: 'a', source_folder: 'AI/Phase2', citation_count: 2 }), src({ id: 'b', source_folder: 'AI/Phase2', imported_at: '2026-11-02T08:00:00Z' })]
-    expect(metaOf(rows)).toEqual([['kind', '檔案'], ['folder', 'AI/Phase2'], ['refined', '待提煉']])
-    expect(sourceMeta(rows[0], t).map(([k]) => k)).toEqual(['kind', 'folder', 'day', 'cited', 'refined'])
+    expect(metaOf(rows)).toEqual([['kind', '檔案'], ['folder', 'AI/Phase2']])
+    expect(sourceMeta(rows[0], t).map(([k]) => k)).toEqual(['kind', 'folder', 'day', 'cited'])
   })
 
   it('lifts nothing from a single row or from rows that all differ', () => {

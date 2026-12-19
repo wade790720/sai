@@ -65,6 +65,9 @@ export interface ReplicaAdapter {
   conceptLinks?: (Omit<MapLink, 'sources'> & { sources: { label: string; go?: string }[] })[]
   /** Rejects one relation candidate through the candidate review path. A rejected promise keeps the link. */
   rejectLink?(id: string): Promise<void>
+  confirmLink?(id: string, revision: number): Promise<void>
+  rejectRegion?(id: string): Promise<void>
+  decideLearned?(item: { id: string; kind: string; revision: number }, action: 'confirm' | 'reject'): Promise<void>
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
   /** Questions answered with no citation, grouped; `near` is a domain id or empty. */

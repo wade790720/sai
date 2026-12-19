@@ -79,6 +79,7 @@ export interface LibraryGrown {
   title: string
   kind: string
   status: string
+  revision?: number
   relation?: { from: string; to: string; type: string }
 }
 

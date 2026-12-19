@@ -10,7 +10,7 @@ import { RowButton } from '../../../components/RowButton'
 import { Select } from '../../../components/Select'
 import { Skeleton } from '../../../components/Skeleton'
 import {
-  RuntimeHttpError, runtimeLibraryMoveRegion, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, type EssenceResult,
+  RuntimeHttpError, runtimeConfirmCandidate, runtimeLibraryMoveRegion, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, runtimeRejectCandidate, type EssenceResult,
 } from '../../../lib/runtimeApi'
 import type { LibraryGrown, LibrarySource, RegionRef } from '../../sai-home/knowledge/library/model'
 import { ESSENCE_TAG, essenceState, routeKey, sharedMeta, sourceMeta } from './model'
@@ -22,11 +22,34 @@ export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => v
     : <div className="lload" aria-busy="true"><p className="lnone" role="status">{t('library.home.loading')}</p><Skeleton width="60%" /><Skeleton width="90%" /><Skeleton width="40%" /></div>
 }
 
-export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
+function GrownDecide({ c, dashed, title }: { c: LibraryGrown; dashed?: boolean; title: string }) {
   const { t } = useTranslation('saiShell')
+  const [failed, setFailed] = useState(false)
+  const decide = (action: 'confirm' | 'reject') => {
+    setFailed(false)
+    const job = action === 'confirm' ? runtimeConfirmCandidate(c.id, c.revision ?? 0) : runtimeRejectCandidate(c.id, 'rejected in the library')
+    return job.then(() => { window.dispatchEvent(new Event('sai:library')) }).catch(() => { setFailed(true) })
+  }
+  return (
+    <span data-testid={dashed ? undefined : 'v85-concept-unconfirmed'}>
+      <Badge tone={dashed ? undefined : 'accent'} dashed>{title}</Badge>
+      <Button variant="text" onClick={() => void decide('reject')}>{t('library.src.wrong')}</Button>
+      <Button variant="primary" onClick={() => void decide('confirm')}>{t('library.src.right')}</Button>
+      {failed && <span className="lerr" role="alert">{t('library.src.decideFailed')}</span>}
+    </span>
+  )
+}
+
+export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
   return concepts.map((c) => c.status === 'CANDIDATE'
-    ? <Badge key={c.id} tone="accent" dashed data-testid="v85-concept-unconfirmed">{c.title} · {t('library.src.unconfirmed')}</Badge>
+    ? <GrownDecide key={c.id} c={c} title={c.title} />
     : <Badge key={c.id} tone="accent">{c.title}</Badge>)
+}
+
+export function GrownLinks({ items, label }: { items: LibraryGrown[]; label: (c: LibraryGrown) => string }) {
+  return items.map((c) => c.status === 'CANDIDATE'
+    ? <GrownDecide key={c.id} c={c} dashed title={label(c)} />
+    : <Badge key={c.id} dashed>{label(c)}</Badge>)
 }
 
 export function SourceRow({ s, omit }: { s: LibrarySource; omit?: ReadonlySet<string> }) {
@@ -178,6 +201,8 @@ export function KeepPlaceAsIs({ list }: { list: readonly LibrarySource[] }) {
 export function EssenceTag({ essence }: { essence: EssenceResult | null | undefined }) {
   const { t } = useTranslation('saiShell')
   if (essence === undefined) return <Badge dashed aria-hidden="true">…</Badge>
-  const [label, tone] = ESSENCE_TAG[essenceState(essence)]
-  return <Badge data-testid="v85-essence-tag" tone={tone === 'ok' ? 'accent' : tone === 'conf' ? 'error' : 'neutral'} dashed={tone === 'none' || tone === 'stale'}>{t(label)}</Badge>
+  const state = essenceState(essence)
+  if (state === 'none') return null
+  const [label, tone] = ESSENCE_TAG[state]
+  return <Badge data-testid="v85-essence-tag" tone={tone === 'ok' ? 'accent' : tone === 'conf' ? 'error' : 'neutral'} dashed={tone === 'stale'}>{t(label)}</Badge>
 }

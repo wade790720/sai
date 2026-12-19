@@ -291,6 +291,44 @@ def test_sunday_night_in_the_persons_zone_has_not_ended_the_week(api, monkeypatc
     assert _latest(base, offset=0) is None
 
 
+def test_learned_lists_this_weeks_candidates_with_the_same_actions(api):
+    _core, base = api
+    status, body = _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "Loss aversion"})
+    assert status == 201, body
+    view = _call("GET", f"{base}/v1/reviews/weekly?tz_offset_minutes=0")[1]
+    titles = [row["title"] for row in view["learned"]]
+    assert "Loss aversion" in titles
+    row = next(item for item in view["learned"] if item["title"] == "Loss aversion")
+    assert row["kind"] == "concept" and row["rejectable"] is True
+    assert view["numbers"]["empty"] is False
+
+
+def test_learned_link_shows_concept_titles_when_growth_stores_payload_ids(api):
+    from sai.cognition.capabilities import CognitivePlane
+    from sai.cognition.universe import UniverseRef
+
+    core, base = api
+    plane = CognitivePlane(
+        UniverseRef.for_workspace(core.workspace_id),
+        candidates=core.growth.candidates,
+        growth=core.growth.growth,
+        knowledge=core.growth.knowledge,
+        run_id="run_weekly_growth",
+    )
+    prov = {"origin": "USER_STATEMENT", "run_id": "run_weekly_growth"}
+    left = plane.propose_concept(canonical_name="Loss aversion", provenance=prov)
+    right = plane.propose_concept(canonical_name="Anchoring", provenance=prov)
+    plane.propose_relation(
+        source_ref=str(left.payload["id"]),
+        target_ref=str(right.payload["id"]),
+        relation_type="SUPPORTS",
+        provenance=prov,
+    )
+    view = _call("GET", f"{base}/v1/reviews/weekly?tz_offset_minutes=0")[1]
+    links = [row for row in view["learned"] if row["kind"] == "link"]
+    assert [row["title"] for row in links] == ["Loss aversion → Anchoring"]
+
+
 def test_a_stuck_model_is_a_502_at_the_deadline_and_stores_nothing(api, monkeypatch):
     core, base = api
     _change(core, "2026-11-03T10:00:00+00:00")

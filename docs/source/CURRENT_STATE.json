@@ -165,6 +165,7 @@
       "star_map_clicks",
       "map_hints",
       "map_zoom",
+      "knowledge_used",
       "component_library",
       "map_first_open",
       "accepted"
