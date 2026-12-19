@@ -451,7 +451,9 @@ $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='distr
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
-SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const kl=e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
+/* Region names ignore the pointer (replica.css), so a link line under one would take its clicks: on the city map a click inside a shown name's text box goes to its region. */
+const labelAt=e=>ALL.find(d=>{if(!d.lab.textContent||d.g.matches('.lhide:not(.foc)'))return false;const r=d.lab.getBoundingClientRect();return r.width>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const hit=LV==='city'&&!e.target.closest('.top,.dist,.neb')?labelAt(e):null,kl=!hit&&e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=hit?null:e.target.closest('.top'),d=hit?hit.g:e.target.closest('.dist');
  if(LSEL){LSEL=null;if(!t&&!d){updateUI();return}}
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
  if(e.target.closest('[data-ystart]')){ADAPT.startTour();return}

@@ -504,6 +504,34 @@ describe('concepts, refined documents and links on the star map', () => {
     expect(root.querySelector('#mapside')?.textContent).not.toContain('犯錯後搶回 → 損失趨避')
   })
 
+  it('opens the region when its label is clicked across a link line, and the line elsewhere opens the link', async () => {
+    const h = start({ domains: two, conceptLinks: links })
+    await h.go('city')
+    await settle()
+    const label = Array.from(root.querySelectorAll<SVGTextElement>('#map .dist .dl')).find((el) => el.textContent === '甲區')!
+    // happy-dom has no layout: the label's text box sits at 100..160 x 40..60 on screen.
+    label.getBoundingClientRect = () => new DOMRect(100, 40, 60, 20)
+    const line = root.querySelector<SVGElement>('#map .clink[data-k="rel_x"] .khit')!
+    line.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 130, clientY: 50 }))
+    await settle()
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('甲區')
+    line.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 300, clientY: 50 }))
+    await settle()
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('犯錯後搶回 → 損失趨避')
+  })
+
+  it('leaves a region view as it is when the click lands inside the region name', async () => {
+    const h = start({ domains: mapSkeleton([], saiTree, null, '未歸屬') })
+    await h.go('district:r_0')
+    await settle()
+    const label = Array.from(root.querySelectorAll<SVGTextElement>('#map .dist .dl')).find((el) => el.textContent === 'Sai')!
+    label.getBoundingClientRect = () => new DOMRect(100, 40, 60, 20)
+    root.querySelector('#map')!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 130, clientY: 50 }))
+    for (let i = 0; i < 10 && !mounted; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toBeNull()
+    expect(root.querySelector('#stage')?.classList.contains('lv-district')).toBe(true)
+  })
+
   it('opens a link by its route from another page, selected with its rejection', async () => {
     const h = start({ domains: two, conceptLinks: links })
     await h.go('doc:letter')
