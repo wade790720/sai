@@ -1,4 +1,5 @@
 import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent, edgeStrength, terrainPeakHeight } from './starMetrics.ts'
+import { CONTOUR_LEVELS, contourPath, declutterTerrain, terrainCanvas, terrainField } from './terrain.ts'
 import { weekPlace, weekRange } from '../weekLabel.ts'
 import { weekChangeRows } from '../weekActions.ts'
 
@@ -566,36 +567,13 @@ function setMode(m){if(m===VIEWMODE)return;if(m==='terrain'){if(FSEL){FSEL=null;
  VIEWMODE=m;if(m==='star'){Object.assign(cam,camCity());applyCam()}$('#terrain').dataset.ok='';updateUI()}
 function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMODE==='terrain'&&LV==='city';t.classList.toggle('on',on);SV.classList.toggle('dimmed',on);
  if(on){Object.assign(cam,camCity());applyCam();if(redraw||!t.dataset.ok)drawTerrainV8()}}
-/* Region names first, then Sai and 你, then the fog of unknowns, then the stock lines. A fog moves away from Sai until its circle clears every peak's text or would leave the drawing; its glow and label go while the glow reaches one. */
-function declutterTerrain(svg){const W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),shown=[],names=[],box=t=>{try{const b=t.getBBox();return b.width?[b.x,b.y,b.x+b.width,b.y+b.height]:null}catch{return null}},
-  hit=(b,s)=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3],keep=(t,b,ok)=>{const on=ok&&!(b&&shown.some(s=>hit(b,s)));t.classList.toggle('lhide',!on);if(on&&b)shown.push(b);return on};
- for(const t of svg.querySelectorAll('.tpk')){const b=box(t);if(keep(t,b,true)&&b)names.push(b)}
- for(const t of svg.querySelectorAll(':scope>.tps'))keep(t,box(t),true);
- const sai=svg.querySelector('.tsai'),sx=+sai.getAttribute('cx'),sy=+sai.getAttribute('cy'),peaks=names.concat([...svg.querySelectorAll('.tpeak .tps')].map(box).filter(Boolean));
- for(const g of svg.querySelectorAll('.tfogg')){const [c,ring]=g.querySelectorAll('circle'),r=+c.getAttribute('r'),rr=+ring.getAttribute('r'),l=g.querySelector('.tfl');
-  let x=+c.getAttribute('cx'),y=+c.getAttribute('cy');const n=Math.hypot(x-sx,y-sy)||1,ux=(x-sx)/n,uy=(y-sy)/n,
-   reach=(f,of=names)=>of.some(b=>Math.hypot(x-Math.max(b[0],Math.min(x,b[2])),y-Math.max(b[1],Math.min(y,b[3])))<f);
-  for(let i=0;i<60&&reach(rr,peaks)&&x+ux*6>=rr&&x+ux*6<=W-rr&&y+uy*6>=rr&&y+uy*6<=H-rr;i++){x+=ux*6;y+=uy*6}
-  for(const e of [c,ring]){e.setAttribute('cx',x.toFixed(1));e.setAttribute('cy',y.toFixed(1))}l.setAttribute('x',x.toFixed(1));l.setAttribute('y',(y+4).toFixed(1));
-  g.classList.toggle('quiet',reach(r));keep(l,box(l),!reach(r))}
- if(!svg.classList.contains('dense'))for(const t of svg.querySelectorAll('.tpeak .tps'))keep(t,box(t),true)}
 function drawTerrainV8(){const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
  const light=ROOT.dataset.theme==='light',list=DIST.filter(d=>d.side==='k');
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50}))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
  const kk=Math.min(.8,(W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
  const pts=list.map(d=>{const known=typeof d.stock==='number'?d.stock:null;const area=Math.max(1,known==null?1:known);const th=d.mat||{peak:0,maturity:null,insufficient:true};const amp=th.maturity==null&&th.peak===0?0:(.35+th.peak)/1.35;return{d,x:tx(d.x),y:ty(d.y),A:amp,sig:(28+Math.sqrt(area)*3.2)*c.k,mat:th,peak:th.peak,stock:known,glow:d.glow??0.25}});
- const g=5,nx=Math.ceil(W/g)+1,ny=Math.ceil(H/g)+1,F=new Float32Array(nx*ny);
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*g,y=j*g;let v=0;for(const p of pts){const dx=x-p.x,dy=y-p.y,s2=2*p.sig*p.sig;if(dx*dx+dy*dy<s2*9)v+=p.A*Math.exp(-(dx*dx+dy*dy)/s2)}F[j*nx+i]=Math.min(1,v)}
- const PAL=light?[[248,247,252],[237,234,252],[222,216,251],[200,191,247],[172,160,241],[142,127,232],[113,97,221],[88,71,201]]:[[10,10,19],[22,19,48],[36,30,86],[55,45,130],[82,69,178],[118,104,224],[160,148,250],[210,203,255]];
- const ST=[0,.07,.16,.28,.42,.58,.76,.95],col=v=>{let b=0;while(b<ST.length-2&&v>ST[b+1])b++;const f=Math.min(1,Math.max(0,(v-ST[b])/(ST[b+1]-ST[b]))),A=PAL[b],B=PAL[b+1];return[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f,A[2]+(B[2]-A[2])*f]};
- const sm=document.createElement('canvas');sm.width=nx;sm.height=ny;const sx=sm.getContext('2d'),im=sx.createImageData(nx,ny);
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const v=F[j*nx+i],cc=col(v),sl=(F[j*nx+Math.min(nx-1,i+1)]-F[j*nx+Math.max(0,i-1)])-(F[Math.min(ny-1,j+1)*nx+i]-F[Math.max(0,j-1)*nx+i]),sh=light?1:1+Math.max(-.3,Math.min(.3,sl*9)),o=(j*nx+i)*4;
-  im.data[o]=cc[0]*sh;im.data[o+1]=cc[1]*sh;im.data[o+2]=cc[2]*sh;im.data[o+3]=light?Math.min(255,v*2200):(v<.02?0:Math.min(255,v*5000))}
- sx.putImageData(im,0,0);const cv=document.createElement('canvas'),dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const cx=cv.getContext('2d');cx.imageSmoothingEnabled=true;cx.drawImage(sm,0,0,nx*g*dpr,ny*g*dpr);
- const LVLS=[.06,.14,.24,.36,.5,.66,.82],contour=L=>{let d='';for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=F[j*nx+i],b=F[j*nx+i+1],e2=F[(j+1)*nx+i+1],e=F[(j+1)*nx+i];const k=(a>L?8:0)|(b>L?4:0)|(e2>L?2:0)|(e>L?1:0);if(k===0||k===15)continue;
-  const x=i*g,y=j*g,t=(p,q)=>(L-p)/(q-p),Tp=[x+g*t(a,b),y],Rp=[x+g,y+g*t(b,e2)],Bp=[x+g*t(e,e2),y+g],Lp=[x,y+g*t(a,e)],sg=(p,q)=>{d+=`M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`};
-  switch(k){case 1:case 14:sg(Lp,Bp);break;case 2:case 13:sg(Bp,Rp);break;case 3:case 12:sg(Lp,Rp);break;case 4:case 11:sg(Tp,Rp);break;case 5:sg(Lp,Tp);sg(Bp,Rp);break;case 6:case 9:sg(Tp,Bp);break;case 7:case 8:sg(Lp,Tp);break;case 10:sg(Tp,Rp);sg(Lp,Bp);break}}return d};
- let s=`<svg width="${W}" height="${H}"${pts.length>12?' class="dense"':''}>`;LVLS.forEach((L,i)=>{s+=`<path class="tctr${i%2?' major':''}" style="--i:${i}" d="${contour(L)}"/>`});
+ const field=terrainField(pts,W,H),cv=terrainCanvas(field,W,H,light);
+ let s=`<svg width="${W}" height="${H}"${pts.length>12?' class="dense"':''}>`;CONTOUR_LEVELS.forEach((L,i)=>{s+=`<path class="tctr${i%2?' major':''}" style="--i:${i}" d="${contourPath(field,L)}"/>`});
  for(const b of BRIDGES){const a=D(b.a),bb=D(b.b);if(!a||!bb||a.side!=='k'||bb.side!=='k')continue;const x0=tx(a.x),y0=ty(a.y),x1=tx(bb.x),y1=ty(bb.y);s+=`<path class="tridge" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" style="stroke-width:${Math.max(1,edgeStrength(b.w||0)*.6).toFixed(1)}px"/>`}
  for(const p of pts){
   s+=`<g data-dist="${p.d.id}" class="tpeak" style="--tg:${p.glow};--i:${pts.indexOf(p)}"><title>${esc(p.d.l)}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(10,8+p.glow*10).toFixed(1)}" class="tglow"/><text x="${p.x.toFixed(1)}" y="${(p.y-7).toFixed(1)}" class="tpk" text-anchor="middle">▲ ${esc(cutName(p.d.l,9))}</text><text x="${p.x.toFixed(1)}" y="${(p.y+10).toFixed(1)}" class="tps" text-anchor="middle">${esc(__stockText(p.d))}</text></g>`}
