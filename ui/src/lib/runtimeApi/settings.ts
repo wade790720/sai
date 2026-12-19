@@ -251,7 +251,8 @@ export async function runtimeRemoveProviderKeys(ids: 'tavily'[]): Promise<{ ok: 
 /** Whether this Workspace still owes the first-run flow: never finished, and holds nothing yet. */
 export const runtimeFirstRun = () => fetchJson<{ tenant_id: string; done: boolean; empty: boolean; needed: boolean }>('/v1/first-run')
 
-export const runtimeFirstRunDone = () => fetchJson<{ done: boolean }>('/v1/first-run', { method: 'POST', body: '{}' })
+export const runtimeFirstRunDone = (body: { auto_organize?: boolean; max_tokens?: number; max_cost_usd?: number; price_per_mtok_usd?: number; provider?: string | null; egress_host?: string | null } = {}) =>
+  fetchJson<{ done: boolean }>('/v1/first-run', { method: 'POST', body: JSON.stringify(body) })
 
 export type McpReadConsent = { ok?: boolean; v: number; allowed: boolean }
 

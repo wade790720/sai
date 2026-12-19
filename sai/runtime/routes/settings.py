@@ -125,6 +125,36 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             return
 
         if path == "/v1/first-run":
+            already = core.router.settings.first_run_done(core.workspace_id)
+            body = data or {}
+            if not already and body.get("auto_organize", True) is not False:
+                from sai.knowledge.library_reorg import ReorgError
+
+                shown = core.auto_growth.preview()
+                asked = body.get("provider")
+                host = body.get("egress_host")
+                if not asked or not host or asked != shown.get("provider") or host != shown.get("egress_host"):
+                    h._json(409, {"ok": False, "error": "consent_mismatch"})
+                    return
+                try:
+                    core.auto_growth.from_person(
+                        via="POST /v1/first-run",
+                        include="new",
+                        max_tokens=body.get("max_tokens"),
+                        max_cost_usd=body.get("max_cost_usd"),
+                        price_per_mtok_usd=body.get("price_per_mtok_usd"),
+                    )
+                except ReorgError as exc:
+                    h._json(exc.status, {"ok": False, "error": exc.code})
+                    return
+                except Exception:
+                    import logging
+
+                    logging.getLogger("sai.runtime.routes.settings").exception(
+                        "first run: the standing grant was not written"
+                    )
+                    h._json(500, {"ok": False, "error": "grant_failed"})
+                    return
             try:
                 core.router.settings.mark_first_run_done(core.workspace_id)
             except OSError as exc:
@@ -170,6 +200,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             except OSError as exc:
                 h._settings_not_saved(exc)
                 return
+            core.auto_growth.on_settings_change()
             h._json(200, {"ok": True, **scrub_secrets(control_view(router))})
             return
 
@@ -219,6 +250,8 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                 router.apply_settings()
                 router.health.clear(name, router.providers[name].model)
                 router._availability_cache.pop(name, None)
+                if enabled is not None:
+                    core.auto_growth.on_settings_change()
                 verify = data.get("check", True) is not False
                 if model and verify:
                     check = router.check_route(name, model)
@@ -276,6 +309,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 
             # A new key lifts its provider's refusals, in the same step as the swap to that key.
             core.router.reload_keys(forgive=[slot.provider for i in result["written"] if (slot := slot_for(i))])
+            core.auto_growth.on_settings_change()
             h._json(200, {**result, "runtime_reloaded": True, "prefer_mock": core.prefer_mock})
             return
 

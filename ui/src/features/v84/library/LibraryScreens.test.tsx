@@ -769,7 +769,7 @@ describe('source page', () => {
     const el = await draw({ view: 'src', source: 'a' }, store())
     expect([...el.querySelectorAll('[data-testid="v85-concept-unconfirmed"]')].map((b) => b.textContent)).toEqual(['節點不對對'])
     expect(el.querySelector('[data-testid="v85-auto"]')?.textContent).toContain('不確定有沒有完成。')
-    expect(el.querySelector('[data-testid="v85-auto-refine"]')?.textContent).toBe('提煉：排隊中。 token 上限用完了。到設定重新開啟就會繼續。')
+    expect(el.querySelector('[data-testid="v85-auto-refine"]')?.textContent).toBe('提煉：排隊中。 這 30 天的 token 上限用完了。')
     expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry'))).toEqual([])
     await click(el.querySelector('[data-testid="v85-auto-retry"]'))
     expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry')).map((c) => c.body)).toEqual([{ source_id: 'a' }])

@@ -2405,7 +2405,7 @@
      "also_in": [],
      "auto_growth": {
       "growth": {
-       "reason": "str",
+       "reason": "null",
        "state": "null",
        "until": "null"
       },
@@ -2638,9 +2638,36 @@
      "skipped": "number",
      "uncertain": "number"
     },
-    "grant": "null",
+    "grant": {
+     "at": "str",
+     "chains": {
+      "growth": [
+       "str"
+      ],
+      "refine": [
+       "str"
+      ]
+     },
+     "egress_host": "str",
+     "expires_at": "str",
+     "id": "str",
+     "include": "str",
+     "max_cost_usd": "null",
+     "max_tokens": "number",
+     "period_started_at": "str",
+     "price_per_mtok_usd": "null",
+     "provider": "str",
+     "purpose": "str",
+     "revoked_at": "null",
+     "used_tokens": "number",
+     "v": "number",
+     "window_chars": "number",
+     "workspace_id": "str"
+    },
     "ok": "bool",
     "on": "bool",
+    "paused": "bool",
+    "paused_line": "null",
     "preview": {
      "backfill": {
       "calls": "number",
@@ -2659,6 +2686,7 @@
      "default_tokens": "number",
      "egress_host": "str",
      "max_ttl_hours": "number",
+     "pay_per_use": "bool",
      "provider": "str",
      "purpose": "str",
      "waiting": {
@@ -2672,7 +2700,8 @@
     "problem": {
      "reason": "str",
      "until": "null"
-    }
+    },
+    "uncertain": []
    },
    "request": "GET /v1/library/auto-growth",
    "status": 200

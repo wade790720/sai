@@ -47,6 +47,7 @@ const screenServers = !SCREENS ? [] : (['empty', 'heavy'] as const).map((volume,
   const ports = [0, 1, 2].map((d) => String(Number(UI_PORT) + 10 * (i + 1) + d))
   const root = `${ROOT}-${volume}`
   process.env[`E2E_SCREENS_${volume.toUpperCase()}`] = `http://127.0.0.1:${ports[0]}`
+  process.env[`E2E_SCREENS_${volume.toUpperCase()}_API`] = `http://127.0.0.1:${ports[1]}`
   return server(ports[0], ports[1], ports[2], root, { E2E_SCENARIO: volume === 'empty' ? 'empty' : '3m', E2E_VITE_MODE: 'prd', ...fakeClock })
 })
 

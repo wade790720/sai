@@ -1,5 +1,5 @@
 [
-  "Auto growth (SAI-351, 2026-12-08): with 「新來源自動成長」 on in Settings, activated sources grow and are refined by a queue under one revocable grant. Off by default; not turned on for the Owner's data.",
+  "Standing Library grant (SAI-675, 2026-12-19, ADR-134): first run shows 「讓 Sai 自動整理新資料」 on by default and writes one grant for the provider and host the line last showed. After a key save, first run reloads that line and stays on the cap ask when the new first provider is pay-per-use; the person confirms the cap and optional price. A first-run write that does not name that provider and host is 409. Settings shows provider, host, period use, cap, revoke, pause with 繼續, and uncertain items with 再試一次. A Settings change onto a pay-per-use provider pauses and asks before a new grant. Sai renews the grant every 30 days. An upgrade writes no grant.",
   "Library routing (SAI-524, 2026-12-08): after a passing failure (timeout, rate limit, network, provider error) the ChatGPT subscription leads again as soon as its cooldown ends. During the cooldown the next provider answers.",
   "Python package layout under sai/",
   "CLI python -m sai",

@@ -4,6 +4,7 @@ import { skipFirstRun } from './firstRun'
 
 const PAGES = [['today', '今天'], ['chats', '對話'], ['library', '檔案庫'], ['review', '週回顧'], ['about', '關於你'], ['map', '星圖'], ['settings', '設定']] as const
 const VOLUMES = { empty: process.env.E2E_SCREENS_EMPTY!, heavy: process.env.E2E_SCREENS_HEAVY! }
+const APIS = { [VOLUMES.empty]: process.env.E2E_SCREENS_EMPTY_API!, [VOLUMES.heavy]: process.env.E2E_SCREENS_HEAVY_API! }
 const NOW = new Date('2026-11-01T09:00:00+08:00')
 
 const side = (page: Page) => page.getByRole('complementary').first().getByRole('navigation')
@@ -44,6 +45,7 @@ test.beforeEach(async ({ page }) => {
 async function start(page: Page, url: string, theme: string) {
   test.setTimeout(300_000)
   await skipFirstRun(page)
+  await finishFirstRun(page, url)
   await page.addInitScript((t) => localStorage.setItem('sai-theme', t), theme)
   await page.goto(url)
   // The screen servers start cold: the first load waits for vite to transform every module.
@@ -52,6 +54,19 @@ async function start(page: Page, url: string, theme: string) {
   if (url === VOLUMES.heavy) await expect(page.locator('#v84r-letter .sign')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.v84-workspace')).toHaveAttribute('data-orb', 'idle', { timeout: 20_000 })
   await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', theme)
+}
+
+// Every shot shows a Workspace whose first run ended with the default switch on, so it holds the grant first run writes.
+// Without this, the tour shot's Escape finishes first run and the grant appears only in shots taken after it.
+async function finishFirstRun(page: Page, url: string) {
+  const api = APIS[url]
+  const headers = { Origin: url }
+  const growth = await (await page.request.get(`${api}/v1/library/auto-growth`, { headers })).json()
+  const done = await page.request.post(`${api}/v1/first-run`, {
+    headers,
+    data: { auto_organize: true, provider: growth.preview.provider, egress_host: growth.preview.egress_host },
+  })
+  expect(done.status()).toBe(200)
 }
 
 const mapRead = (page: Page) => expect(page.locator('.v84-workspace')).toHaveAttribute('data-map', /^(current|held)$/, { timeout: 60_000 })

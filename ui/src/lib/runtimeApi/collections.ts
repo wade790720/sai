@@ -57,6 +57,7 @@ export interface AutoGrowthPreview {
   max_ttl_hours: number
   /** Characters of source text one refine call carries. */
   window_chars: number | null
+  pay_per_use?: boolean
   waiting: AutoGrowthPart
   backfill: AutoGrowthPart
 }
@@ -70,6 +71,9 @@ export interface AutoGrowth {
     id: string; provider: string; chains: { growth: string[]; refine: string[] }; egress_host: string
     max_tokens: number; used_tokens: number; max_cost_usd: number | null; expires_at: string
   } | null
+  paused?: boolean
+  paused_line?: string | null
+  uncertain?: { source_id: string; step: string; reason: string | null }[]
   preview: AutoGrowthPreview
 }
 

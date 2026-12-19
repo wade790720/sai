@@ -466,7 +466,14 @@ class LibraryJobs:
             return None
 
     def get_grant(self, grant_id: str) -> dict[str, Any] | None:
-        return copy.deepcopy(self._mine(self._latest(self.grants_file).get(grant_id)))
+        row = self._mine(self._latest(self.grants_file).get(grant_id))
+        if row is None or row.get("purpose") == auto_growth.PURPOSE or row.get("type") == "renewed":
+            from sai.knowledge.standing_grant import fold_file
+
+            folded = self._mine(fold_file(self.grants_file).get(grant_id))
+            if folded is not None:
+                return copy.deepcopy(folded)
+        return copy.deepcopy(row)
 
     def revoke(self, grant_id: str) -> dict[str, Any]:
         with self._lock:

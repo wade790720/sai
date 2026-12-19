@@ -48,6 +48,7 @@
   "sai/knowledge/primary_region.py",
   "sai/knowledge/research_claims.py",
   "sai/knowledge/source_alias.py",
+  "sai/knowledge/standing_grant.py",
   "sai/knowledge/validator.py",
   "sai/knowledge/workspace_store.py",
   "sai/model_json.py",

@@ -1,0 +1,198 @@
+"""Fold, pick and pause rules for the standing Library grant (ADR-134 points 1 to 5)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sai.jsonl_store import read_jsonl_safe
+from sai.models.provider_keys import billing
+
+PURPOSE = "library_auto_growth"
+PERIOD = timedelta(days=30)
+#: Renew when this much of the current 30-day period is left, so one daily check writes one row.
+RENEW_WITHIN = timedelta(days=29)
+ASK = frozenset(
+    {
+        "AUTH_FAILED",
+        "BILLING_REQUIRED",
+        "signed_out",
+        "key_removed",
+        "invalid_chain",
+        "engine_changed",
+        "paid_became_first",
+        "provider_changed",
+    }
+)
+TEMPORARY = frozenset({"RATE_LIMITED", "QUOTA_EXHAUSTED"})
+
+
+def fold_rows(rows: list[Any]) -> dict[str, dict[str, Any]]:
+    """Latest grant per id. A renewed row extends expiry. A revoke wins whatever the order."""
+    latest: dict[str, dict[str, Any]] = {}
+    revoked: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("id"):
+            continue
+        key = str(row["id"])
+        if row.get("type") == "renewed":
+            base = latest.get(key)
+            if base is None or base.get("purpose") != PURPOSE:
+                continue
+            latest[key] = {
+                **base,
+                "expires_at": row["expires_at"],
+                "period_started_at": row.get("period_started_at") or row.get("at"),
+                "renewed_at": row.get("at"),
+                "at": row.get("at") or base.get("at"),
+            }
+        elif row.get("revoked_at") and key in latest:
+            pass
+        else:
+            latest[key] = row
+        if row.get("revoked_at"):
+            revoked[key] = str(row["revoked_at"])
+    for key, at in revoked.items():
+        if key in latest:
+            latest[key] = {**latest[key], "revoked_at": at}
+    return latest
+
+
+def fold_file(path: Any) -> dict[str, dict[str, Any]]:
+    rows, _stats = read_jsonl_safe(path)
+    return fold_rows(rows)
+
+
+def pay_per_use(provider: str | None) -> bool:
+    return provider is not None and billing(provider) == "paid"
+
+
+def _models(router: Any, provider: str) -> list[str]:
+    from sai.models.provider_chain import provider_chain
+    from sai.models.schema import Capability
+
+    growth = provider_chain(router, provider, Capability.KNOWLEDGE_EXTRACTION.value)
+    refine = provider_chain(router, provider, Capability.FAST.value)
+    names = list(dict.fromkeys([*growth, *refine]))
+    if names:
+        return names
+    model = getattr((getattr(router, "providers", None) or {}).get(provider), "model", None)
+    return [str(model)] if model else [""]
+
+
+def _lasting_refusal(router: Any, provider: str) -> str | None:
+    health = getattr(router, "health", None)
+    if health is None:
+        return None
+    mark = health.key_mark(provider) if hasattr(health, "key_mark") else None
+    code = getattr(mark, "last_error_code", None) if mark is not None else None
+    if code in ("AUTH_FAILED", "BILLING_REQUIRED"):
+        return str(code)
+    models = _models(router, provider)
+    codes = []
+    for model in models:
+        state = health.get(provider, model) if hasattr(health, "get") else None
+        codes.append(getattr(state, "last_error_code", None) if state is not None else None)
+    if models and all(c == "INVALID_MODEL" for c in codes):
+        return "invalid_chain"
+    if any(c in ("AUTH_FAILED", "BILLING_REQUIRED") for c in codes) and all(
+        c in ("AUTH_FAILED", "BILLING_REQUIRED", "INVALID_MODEL") for c in codes
+    ):
+        for item in codes:
+            if item == "AUTH_FAILED" or item == "BILLING_REQUIRED":
+                return str(item)
+    return None
+
+
+def first_standing_provider(router: Any, *, prefer_mock: bool = False) -> str | None:
+    """First Settings-order provider that can take the grant. Cooling still counts as first."""
+    if router is None:
+        return None
+    names: list[str] = []
+    if hasattr(router, "eligible_providers"):
+        found = router.eligible_providers(task_type=PURPOSE) or []
+        names = [str(name) for name in found]
+    elif hasattr(router, "providers"):
+        names = [str(name) for name in router.providers]
+    for name in names:
+        if name == "mock" and not prefer_mock:
+            continue
+        if _lasting_refusal(router, name):
+            continue
+        return name
+    if prefer_mock and "mock" in (getattr(router, "providers", None) or {}):
+        available = getattr(router, "provider_available", None)
+        if not callable(available) or available("mock"):
+            return "mock"
+    return None
+
+
+def grant_ask(router: Any, grant: dict[str, Any], *, prefer_mock: bool = False) -> str | None:
+    """Why the standing grant must stop and ask, or None."""
+    from sai.knowledge.library_jobs import egress_host
+
+    provider = grant["provider"]
+    if router is None:
+        return "no_model"
+    engine = (getattr(router, "providers", None) or {}).get(provider)
+    if engine is None:
+        return "key_removed"
+    if provider == "codex_subscription":
+        login = getattr(engine, "login_state", None)
+        state = login() if callable(login) else None
+        signed = getattr(state, "value", state)
+        if signed in ("SIGNED_OUT", "signed_out"):
+            return "signed_out"
+    if hasattr(router, "route_disabled") and router.route_disabled(provider):
+        return "provider_changed"
+    eligible = None
+    if hasattr(router, "eligible_providers"):
+        eligible = list(router.eligible_providers(task_type=PURPOSE) or [])
+    if eligible is not None and provider not in eligible:
+        configured = getattr(engine, "configured", None)
+        if callable(configured) and not configured():
+            return "key_removed"
+        if not first_standing_provider(router, prefer_mock=prefer_mock):
+            return "no_model"
+        return "provider_changed"
+    if egress_host(router, provider) != grant["egress_host"]:
+        return "engine_changed"
+    lasting = _lasting_refusal(router, provider)
+    if lasting == "invalid_chain":
+        return "invalid_chain"
+    if lasting:
+        return lasting
+    first = first_standing_provider(router, prefer_mock=prefer_mock)
+    if first and first != provider:
+        if pay_per_use(first) and not pay_per_use(provider):
+            return "paid_became_first"
+        return "provider_changed"
+    return None
+
+
+def period_start(grant: dict[str, Any]) -> str:
+    return str(grant.get("period_started_at") or (grant.get("authorization") or {}).get("at") or grant.get("at") or "")
+
+
+def should_renew(grant: dict[str, Any], *, now: datetime | None = None) -> bool:
+    if grant.get("revoked_at"):
+        return False
+    now = now or datetime.now(timezone.utc)
+    expires = datetime.fromisoformat(grant["expires_at"])
+    left = expires - now
+    return timedelta(0) < left <= RENEW_WITHIN
+
+
+def renewed_row(grant: dict[str, Any], *, now: datetime | None = None) -> dict[str, Any]:
+    now = now or datetime.now(timezone.utc)
+    expires = datetime.fromisoformat(grant["expires_at"])
+    return {
+        "id": grant["id"],
+        "v": grant.get("v", 1),
+        "type": "renewed",
+        "purpose": PURPOSE,
+        "workspace_id": grant["workspace_id"],
+        "expires_at": (expires + PERIOD).isoformat(),
+        "period_started_at": now.isoformat(),
+        "at": now.isoformat(),
+    }

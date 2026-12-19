@@ -50,6 +50,14 @@
       "privacy": "Your data",
       "privacyBody": "Your data stays on this computer. Sai uses the model you chose to write \"As Sai knows you\"; you can turn this off in Settings. Sai asks before it searches the web."
     },
+    "auto": {
+      "title": "Let Sai organize new material automatically",
+      "route": "Sends to {{provider}} ({{host}}). Limit {{cap}} tokens per 30 days.",
+      "cap": "Limit per 30 days (tokens)",
+      "price": "Price per million tokens (USD, optional)",
+      "done": "Done",
+      "failed": "Automatic organizing was not saved. Try again."
+    },
     "social": {
       "title": "Connect social",
       "lead": "Upload your official Instagram export (.zip, JSON format). Sai puts your posts in Personal Context candidates. Sai does not connect to your account, and candidates are never activated automatically.",

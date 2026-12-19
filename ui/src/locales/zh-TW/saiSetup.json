@@ -50,6 +50,14 @@
       "privacy": "你的資料",
       "privacyBody": "資料存在這台電腦。Sai 會用你選的模型整理「Sai 認識的你」，你可以在設定關閉。要上網搜尋之前，Sai 會先問你。"
     },
+    "auto": {
+      "title": "讓 Sai 自動整理新資料",
+      "route": "會送到 {{provider}}（{{host}}）。每 30 天上限 {{cap}} token。",
+      "cap": "每 30 天上限（token）",
+      "price": "每百萬 token 的價格（USD，可不填）",
+      "done": "完成",
+      "failed": "自動整理沒有寫入。請再試一次。"
+    },
     "social": {
       "title": "連結社群",
       "lead": "上傳 Instagram 的官方匯出檔（.zip，格式選 JSON），Sai 會把你的貼文放進個人脈絡候選。Sai 不會連到你的帳號，候選也不會自動啟用。",

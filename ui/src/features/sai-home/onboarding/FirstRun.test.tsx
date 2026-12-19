@@ -37,6 +37,14 @@ function stub(over: (url: string, method: string) => ReturnType<typeof json> | u
     if (url.endsWith('/confirm')) return json({ ok: true, collection: confirmed })
     if (url.endsWith('/v1/context')) return json({ ok: true, item: { id: 'ctx_1' } })
     if (url.endsWith('/v1/first-run')) return json({ ok: true, done: true })
+    if (url.endsWith('/v1/library/auto-growth')) return json({
+      on: false, problem: { reason: 'off', until: null }, counts: { pending: 0, done: 0, skipped: 0, uncertain: 0, failed: 0 }, grant: null,
+      preview: {
+        purpose: 'library_auto_growth', provider: 'qwen', chains: { growth: ['qwen-a'], refine: ['qwen-a'] }, egress_host: 'dashscope.aliyuncs.com',
+        window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: false,
+        waiting: { sources: 0, calls: 0, tokens: 0, scope: 'none' }, backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' },
+      },
+    })
     return json({ ok: true })
   }))
 }
@@ -126,7 +134,18 @@ describe('first run', () => {
     await click('略過')
     expect(done).toHaveBeenCalledTimes(1)
     expect(calls.filter((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toHaveLength(1)
+    expect(calls.find((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')?.body).toMatchObject({ auto_organize: true })
     expect(calls.some((c) => c.url.endsWith('/v1/attachments'))).toBe(false)
+  })
+
+  it('shows the standing line with the switch on, the provider, the host and the cap', async () => {
+    stub()
+    await draw()
+    await settle()
+    expect(document.querySelector('[data-testid="first-run-auto"]')?.textContent).toContain('讓 Sai 自動整理新資料')
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('dashscope.aliyuncs.com')
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('8,000,000')
+    expect(document.querySelector('[data-testid="first-run-auto"] [role="switch"]')?.getAttribute('aria-checked')).toBe('true')
   })
 
   it('Escape skips the whole flow and marks it done', async () => {
@@ -577,6 +596,116 @@ describe('going back', () => {
     expect(button('上一步')?.hasAttribute('disabled')).toBe(true)
     release()
     await settle()
+  })
+
+  it('after saving a key, redraws the standing line and asks a pay-per-use cap before first run finishes', async () => {
+    let paid = false
+    stub((url, method) => {
+      if (url.endsWith('/v1/providers/keys') && method === 'POST') {
+        paid = true
+        return json({ ok: true, written: ['anthropic'] })
+      }
+      if (url.endsWith('/v1/library/auto-growth')) {
+        return json({
+          on: false, problem: { reason: 'off', until: null },
+          counts: { pending: 0, done: 0, skipped: 0, uncertain: 0, failed: 0 }, grant: null,
+          preview: {
+            purpose: 'library_auto_growth',
+            provider: paid ? 'anthropic' : 'local_openai_compatible',
+            chains: { growth: ['m'], refine: ['m'] },
+            egress_host: paid ? 'api.anthropic.com' : '127.0.0.1',
+            window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: paid,
+            waiting: { sources: 0, calls: 0, tokens: 0, scope: 'none' },
+            backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' },
+          },
+        })
+      }
+      return undefined
+    })
+    const done = vi.fn()
+    await draw(done)
+    await settle()
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('127.0.0.1')
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+    const key = document.querySelector<HTMLInputElement>('input[type="password"]')!
+    await type(key, 'sk-ant-test')
+    await click('儲存')
+    await settle()
+    expect(calls.filter((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toHaveLength(0)
+    expect(done).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('api.anthropic.com')
+    expect(document.querySelector('[data-testid="first-run-auto-cap"]')).toBeTruthy()
+    expect(document.querySelector('[data-testid="first-run-auto-price"]')).toBeTruthy()
+    await type(document.querySelector<HTMLInputElement>('[data-testid="first-run-auto-cap"] input, input[data-testid="first-run-auto-cap"]')!, '1000000')
+    await type(document.querySelector<HTMLInputElement>('[data-testid="first-run-auto-price"] input, input[data-testid="first-run-auto-price"]')!, '0.5')
+    await click('完成')
+    await settle()
+    const posted = calls.find((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')
+    expect(posted?.body).toMatchObject({ auto_organize: true, max_tokens: 1000000, price_per_mtok_usd: 0.5 })
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('after a key save that reloads a configured pay-per-use card, stays on the cap ask and finishes', async () => {
+    let paid = false
+    stub((url, method) => {
+      if (url.endsWith('/v1/providers')) {
+        return json({
+          ok: true,
+          providers: paid
+            ? [{ id: 'anthropic', label: 'Claude', credential: true, configured: true, enabled: true }]
+            : [],
+        })
+      }
+      if (url.endsWith('/v1/providers/keys') && method === 'POST') {
+        paid = true
+        return json({ ok: true, written: ['anthropic'] })
+      }
+      if (url.endsWith('/v1/library/auto-growth')) {
+        return json({
+          on: false, problem: { reason: 'off', until: null },
+          counts: { pending: 0, done: 0, skipped: 0, uncertain: 0, failed: 0 }, grant: null,
+          preview: {
+            purpose: 'library_auto_growth',
+            provider: paid ? 'anthropic' : 'local_openai_compatible',
+            chains: { growth: ['m'], refine: ['m'] },
+            egress_host: paid ? 'api.anthropic.com' : '127.0.0.1',
+            window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: paid,
+            waiting: { sources: 0, calls: 0, tokens: 0, scope: 'none' },
+            backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' },
+          },
+        })
+      }
+      return undefined
+    })
+    const done = vi.fn()
+    await draw(done)
+    await settle()
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('127.0.0.1')
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+    const key = document.querySelector<HTMLInputElement>('input[type="password"]')!
+    await type(key, 'sk-ant-test')
+    await click('儲存')
+    await settle()
+    expect(calls.filter((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toHaveLength(0)
+    expect(done).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('api.anthropic.com')
+    expect(document.querySelector('[data-testid="first-run-auto-cap"]')).toBeTruthy()
+    expect(document.querySelector('[data-testid="first-run-auto-price"]')).toBeTruthy()
+    expect(button('完成')).toBeTruthy()
+    await type(document.querySelector<HTMLInputElement>('[data-testid="first-run-auto-cap"] input, input[data-testid="first-run-auto-cap"]')!, '1000000')
+    await type(document.querySelector<HTMLInputElement>('[data-testid="first-run-auto-price"] input, input[data-testid="first-run-auto-price"]')!, '0.5')
+    await click('完成')
+    await settle()
+    const posted = calls.find((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')
+    expect(posted?.body).toMatchObject({
+      auto_organize: true, max_tokens: 1000000, price_per_mtok_usd: 0.5,
+      provider: 'anthropic', egress_host: 'api.anthropic.com',
+    })
+    expect(done).toHaveBeenCalledTimes(1)
   })
 
   it('clears the key box when leaving the key step', async () => {

@@ -41,7 +41,8 @@ from sai.models.provider_chain import CHAIN_SWITCH, NOT_JSON
 PURPOSE = "library_auto_growth"
 VERSION = 1
 MAX_TTL_HOURS = 24 * 30
-DEFAULT_TOKENS = 3_000_000
+#: Covers one import of 300 files at the queue estimator (measured 7,396,200).
+DEFAULT_TOKENS = 8_000_000
 PLAN_DEFAULT = ""
 PROMPT_ALLOWANCE = 4000
 #: Tokens the Codex CLI adds to every request. Measured 2026-12: 18,000 to 20,000 in for about 10,000 characters.
@@ -51,8 +52,9 @@ GROWTH, REFINE = "growth", "refine"
 NEW, WAITING, ALL = "new", "waiting", "all"
 PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
 
-REFUSED = frozenset({"QUOTA_EXHAUSTED", "RATE_LIMITED", "INVALID_MODEL", "AUTH_FAILED", "BILLING_REQUIRED",
-                     "NOT_CONFIGURED"})
+REFUSED = frozenset(
+    {"QUOTA_EXHAUSTED", "RATE_LIMITED", "INVALID_MODEL", "AUTH_FAILED", "BILLING_REQUIRED", "NOT_CONFIGURED"}
+)
 ANSWERED_BADLY = frozenset({"MALFORMED", "INVALID_REQUEST", "VISION_UNSUPPORTED"})
 SOURCE_GONE = frozenset({"source_deleted", "source_replaced", "source_not_active", "same_content"})
 REFUSED_WAIT_S = 300
@@ -79,22 +81,26 @@ def on_plan_default(router: Any, provider: str | None) -> bool:
     return provider == "codex_subscription" and getattr(engine, "model", None) == PLAN_DEFAULT
 
 
-def route(router: Any) -> tuple[str | None, dict[str, list[str]]]:
-    """(provider, the models of each step) of the engine that answers library calls now."""
-    from sai.models.provider_chain import answer_route, provider_chain
+def route(router: Any, *, prefer_mock: bool = False) -> tuple[str | None, dict[str, list[str]]]:
+    """(provider, the models of each step) of the first standing provider. Cooling still counts."""
+    from sai.knowledge.standing_grant import first_standing_provider
+    from sai.models.provider_chain import provider_chain
     from sai.models.schema import Capability
 
-    provider, _model = answer_route(router, task_type=PURPOSE, capability=Capability.KNOWLEDGE_EXTRACTION.value)
+    provider = first_standing_provider(router, prefer_mock=prefer_mock)
     plan = [PLAN_DEFAULT] if on_plan_default(router, provider) else []
-    return provider, {GROWTH: provider_chain(router, provider, Capability.KNOWLEDGE_EXTRACTION.value) or plan,
-                      REFINE: provider_chain(router, provider, Capability.FAST.value) or plan}
+    return provider, {
+        GROWTH: provider_chain(router, provider, Capability.KNOWLEDGE_EXTRACTION.value) or plan,
+        REFINE: provider_chain(router, provider, Capability.FAST.value) or plan,
+    }
 
 
 def _over(grant: dict[str, Any], tokens: int) -> str | None:
     if tokens > int(grant["max_tokens"]):
         return "token_budget"
-    if grant.get("max_cost_usd") is not None and \
-            tokens / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(grant["max_cost_usd"]):
+    if grant.get("max_cost_usd") is not None and tokens / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(
+        grant["max_cost_usd"]
+    ):
         return "cost_budget"
     return None
 
@@ -123,7 +129,9 @@ class _Queue:
                 self.open.get(sent["item"], set()).discard(key)
 
     def pending(self) -> list[dict[str, Any]]:
-        return sorted((i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill")
+        return sorted(
+            (i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill"
+        )
 
 
 class AutoGrowth:
@@ -164,25 +172,61 @@ class AutoGrowth:
 
     def _write(self, kind: str, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        append_jsonl_line(self.file, json.dumps({"v": VERSION, "type": kind, **row, "at": _now().isoformat()},
-                                                ensure_ascii=False))
+        append_jsonl_line(
+            self.file, json.dumps({"v": VERSION, "type": kind, **row, "at": _now().isoformat()}, ensure_ascii=False)
+        )
 
     def _set(self, item: dict[str, Any], state: str, reason: str | None = None, *, origin: str | None = None) -> None:
-        self._write("item", {"id": item["id"], "step": item["step"], "source_id": item["source_id"],
-                             "state": state, "reason": reason, "origin": origin or item["origin"]})
+        self._write(
+            "item",
+            {
+                "id": item["id"],
+                "step": item["step"],
+                "source_id": item["source_id"],
+                "state": state,
+                "reason": reason,
+                "origin": origin or item["origin"],
+            },
+        )
 
     def grant(self) -> dict[str, Any] | None:
-        """The newest standing grant, revoked or not."""
-        mine = [g for g in self.jobs._latest(self.jobs.grants_file).values()
-                if self.jobs._mine(g) and g.get("purpose") == PURPOSE]
-        return max(mine, key=lambda g: g["authorization"]["at"], default=None)
+        """The newest standing grant, revoked or not. A revoke row wins whatever the order."""
+        from sai.knowledge.standing_grant import fold_file
+
+        mine = [
+            g for g in fold_file(self.jobs.grants_file).values() if self.jobs._mine(g) and g.get("purpose") == PURPOSE
+        ]
+        return max(mine, key=lambda g: (g.get("authorization") or {}).get("at") or g.get("at") or "", default=None)
+
+    def used_tokens(self, grant: dict[str, Any] | None = None) -> int:
+        """Tokens counted in the current 30-day period of this grant."""
+        from sai.knowledge.standing_grant import period_start
+
+        grant = grant or self.grant()
+        if grant is None:
+            return 0
+        start = period_start(grant)
+        rows, _stats = read_jsonl_safe(self.file)
+        sends: dict[str, dict[str, Any]] = {}
+        used = 0
+        for row in rows:
+            if row.get("v") != VERSION:
+                continue
+            kind, key = row.get("type"), str(row.get("id") or "")
+            if kind == "send" and row.get("grant_id") == grant["id"] and str(row.get("at") or "") >= start:
+                sends[key] = row
+                used += int(row["tokens"])
+            elif kind == "settle" and key in sends:
+                sent = sends.pop(key)
+                used += int(row["tokens"]) - int(sent["tokens"])
+        return used
 
     def problem(self, step: str | None = None) -> dict[str, Any] | None:
         """{reason, until} when nothing may be sent now, else None."""
         grant = self.grant()
         reason = self._grant_problem(grant)
         if reason is None:
-            reason = _over(grant, self.queue().used.get(grant["id"], 0) + 1)
+            reason = _over(grant, self.used_tokens(grant) + 1)
         if reason:
             return {"reason": reason, "until": None}
         hold = self._hold
@@ -190,9 +234,10 @@ class AutoGrowth:
             held, until, grant_id = hold
             if grant_id == grant["id"] and (until is None or until > time.time()):
                 return {"reason": held, "until": until and datetime.fromtimestamp(until, timezone.utc).isoformat()}
+        live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
         for name in (step,) if step else (GROWTH, REFINE):
             cooling = []
-            for model in grant["chains"][name]:
+            for model in live[name] or grant["chains"][name]:
                 state = self.cooling(grant["provider"], model, name)
                 if state is None:
                     cooling = []
@@ -202,12 +247,14 @@ class AutoGrowth:
                     break  # The walk stops here too (ADR-087).
             if cooling:
                 first = min(cooling, key=lambda s: s.cooldown_until)
-                return {"reason": first.last_error_code or "PROVIDER_ERROR",
-                        "until": datetime.fromtimestamp(first.cooldown_until, timezone.utc).isoformat()}
+                code = first.last_error_code or "PROVIDER_ERROR"
+                if code in ("AUTH_FAILED", "BILLING_REQUIRED", "INVALID_MODEL"):
+                    return {"reason": code if code != "INVALID_MODEL" else "invalid_chain", "until": None}
+                return {"reason": code, "until": datetime.fromtimestamp(first.cooldown_until, timezone.utc).isoformat()}
         return None
 
     def _grant_problem(self, grant: dict[str, Any] | None) -> str | None:
-        from sai.knowledge.library_jobs import egress_host
+        from sai.knowledge.standing_grant import grant_ask
 
         if grant is None or grant.get("revoked_at"):
             return "off"
@@ -217,12 +264,13 @@ class AutoGrowth:
         if not self.core.growth.enabled:
             return "growth_off"
         router, provider = self.core.router, grant["provider"]
-        if router is None or provider == "mock" and not self.core.prefer_mock \
-                or provider not in (router.eligible_providers(task_type=PURPOSE) or []):
+        if router is None or provider == "mock" and not self.core.prefer_mock:
             return "no_model"
-        if egress_host(router, provider) != grant["egress_host"] or \
-                PLAN_DEFAULT in grant["chains"][GROWTH] and not on_plan_default(router, provider):
-            return "engine_changed"
+        ask = grant_ask(router, grant, prefer_mock=self.core.prefer_mock)
+        if ask:
+            return ask
+        if provider not in (router.eligible_providers(task_type=PURPOSE) or []):
+            return "no_model"
         return None
 
     def cooling(self, provider: str, model: str | None, step: str) -> Any:
@@ -274,7 +322,9 @@ class AutoGrowth:
         check = self._source_check()
         ids = [sid for sid in sorted(self.library._active_ids()) if check(sid) is None]
         current = set(ids)
-        waiting = [i for i in self.queue().items.values() if i["state"] in (PENDING, SENT) and i["source_id"] in current]
+        waiting = [
+            i for i in self.queue().items.values() if i["state"] in (PENDING, SENT) and i["source_id"] in current
+        ]
         return [*waiting, *self._missing(ids)]
 
     def _requests(self, items: list[dict[str, Any]], provider: str, window_chars: int) -> list[int]:
@@ -291,8 +341,10 @@ class AutoGrowth:
                 if chars:
                     out.append(min(chars, MAX_INPUT_CHARS) + EXTRACTION_MAX_OUTPUT_TOKENS + extra)
             elif not structure.skipped(segments):
-                out += [len(part["text"]) + refine.MAX_OUTPUT_TOKENS + extra
-                        for part in understand.windows(segments, window_chars)]
+                out += [
+                    len(part["text"]) + refine.MAX_OUTPUT_TOKENS + extra
+                    for part in understand.windows(segments, window_chars)
+                ]
         return out
 
     def preview(self) -> dict[str, Any]:
@@ -300,7 +352,7 @@ class AutoGrowth:
         from sai.knowledge.library_jobs import egress_host
         from sai.runtime import refine
 
-        provider, chains = route(self.core.router)
+        provider, chains = route(self.core.router, prefer_mock=self.core.prefer_mock)
         if provider == "mock" and not self.core.prefer_mock or not all(chains.values()):
             provider = None
         window_chars = refine._window_chars(self.core.router, provider, chains[REFINE]) if provider else None
@@ -309,22 +361,55 @@ class AutoGrowth:
         def part(items: list[dict[str, Any]]) -> dict[str, Any]:
             requests = self._requests(items, provider, window_chars) if items else []
             scope = hashlib.sha256("\n".join(sorted(i["id"] for i in items)).encode("utf-8")).hexdigest()[:16]
-            return {"sources": len({i["source_id"] for i in items}), "calls": len(requests), "tokens": sum(requests),
-                    "scope": scope}
+            return {
+                "sources": len({i["source_id"] for i in items}),
+                "calls": len(requests),
+                "tokens": sum(requests),
+                "scope": scope,
+            }
 
-        return {"purpose": PURPOSE, "provider": provider, "chains": chains if provider else None,
-                "egress_host": egress_host(self.core.router, provider) if provider else None,
-                "window_chars": window_chars, "default_tokens": DEFAULT_TOKENS, "max_ttl_hours": MAX_TTL_HOURS,
-                "waiting": part([i for i in items if "origin" in i]), "backfill": part(items)}
+        from sai.knowledge.standing_grant import pay_per_use
+
+        return {
+            "purpose": PURPOSE,
+            "provider": provider,
+            "chains": chains if provider else None,
+            "egress_host": egress_host(self.core.router, provider) if provider else None,
+            "window_chars": window_chars,
+            "default_tokens": DEFAULT_TOKENS,
+            "max_ttl_hours": MAX_TTL_HOURS,
+            "pay_per_use": pay_per_use(provider),
+            "waiting": part([i for i in items if "origin" in i]),
+            "backfill": part(items),
+        }
 
     def status(self) -> dict[str, Any]:
+        from sai.knowledge.standing_grant import ASK
+
+        self.maybe_renew()
         grant, queue = self.grant(), self.queue()
         counts = dict.fromkeys((PENDING, DONE, SKIPPED, UNCERTAIN, FAILED), 0)
         for item in queue.items.values():
             counts[PENDING if item["state"] == SENT else item["state"]] += 1
         on = grant is not None and not grant.get("revoked_at")
-        return {"on": on, "problem": self.problem(), "counts": counts,
-                "grant": {**grant, "used_tokens": queue.used.get(grant["id"], 0)} if on else None}
+        problem = self.problem()
+        paused = bool(
+            on and problem and problem.get("reason") in ({"grant_expired", "token_budget", "cost_budget"} | ASK)
+        )
+        uncertain = [
+            {"source_id": i["source_id"], "step": i["step"], "reason": i.get("reason")}
+            for i in queue.items.values()
+            if i["state"] == UNCERTAIN
+        ]
+        return {
+            "on": on,
+            "problem": problem,
+            "counts": counts,
+            "paused": paused,
+            "paused_line": "自動整理已暫停" if paused else None,
+            "uncertain": uncertain,
+            "grant": {**grant, "used_tokens": self.used_tokens(grant)} if on else None,
+        }
 
     def turn_on(
         self,
@@ -334,8 +419,9 @@ class AutoGrowth:
         ttl_hours: float | None,
         max_cost_usd: float | None,
         price_per_mtok_usd: float | None,
+        via: str = "POST /v1/library/grants",
     ) -> dict[str, Any]:
-        """Called only from the Owner route, with the preview the Owner saw."""
+        """Called only from a person's first-run or Settings action."""
         self.jobs._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")
@@ -345,8 +431,11 @@ class AutoGrowth:
                 raise ReorgError("no_model")
             include = consent.get("include")
             part = shown["backfill" if include == ALL else "waiting"]
-            if (any(consent.get(k) != shown[k] for k in ("provider", "chains", "egress_host", "window_chars"))
-                    or include not in (NEW, WAITING, ALL) or consent.get("scope") != part["scope"]):
+            if (
+                any(consent.get(k) != shown[k] for k in ("provider", "egress_host"))
+                or include not in (NEW, WAITING, ALL)
+                or consent.get("scope") != part["scope"]
+            ):
                 raise ReorgError("consent_mismatch", 409)
             if include == ALL:
                 for item in self._backfill():
@@ -358,15 +447,27 @@ class AutoGrowth:
             now = _now()
             hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
             row = {
-                "id": f"grant_{uuid4().hex[:12]}", "v": VERSION, "purpose": PURPOSE,
+                "id": f"grant_{uuid4().hex[:12]}",
+                "v": VERSION,
+                "purpose": PURPOSE,
                 "workspace_id": self.library.workspace_id,
-                "provider": shown["provider"], "chains": shown["chains"], "egress_host": shown["egress_host"],
-                "include": include, "window_chars": shown["window_chars"],
+                "provider": shown["provider"],
+                "chains": shown["chains"],
+                "egress_host": shown["egress_host"],
+                "include": include,
+                "window_chars": shown["window_chars"],
                 "max_tokens": max(int(max_tokens or DEFAULT_TOKENS), 1),
-                "max_cost_usd": max_cost_usd, "price_per_mtok_usd": price_per_mtok_usd,
-                "expires_at": (now + timedelta(hours=hours)).isoformat(), "revoked_at": None,
-                "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": now.isoformat(),
-                                  "preview": {k: shown[k] for k in ("waiting", "backfill")}},
+                "max_cost_usd": max_cost_usd,
+                "price_per_mtok_usd": price_per_mtok_usd,
+                "expires_at": (now + timedelta(hours=hours)).isoformat(),
+                "revoked_at": None,
+                "period_started_at": now.isoformat(),
+                "authorization": {
+                    "actor": "owner",
+                    "via": via,
+                    "at": now.isoformat(),
+                    "preview": {k: shown[k] for k in ("waiting", "backfill")},
+                },
                 "at": now.isoformat(),
             }
             old = self.grant()
@@ -377,6 +478,83 @@ class AutoGrowth:
         self._lost_in_a_row = 0
         self._wake.set()
         return row
+
+    def from_person(
+        self,
+        *,
+        via: str,
+        include: str = NEW,
+        max_tokens: int | None = None,
+        max_cost_usd: float | None = None,
+        price_per_mtok_usd: float | None = None,
+    ) -> dict[str, Any]:
+        """Write one grant from first run or Settings. Sends nothing."""
+        shown = self.preview()
+        if not shown["provider"]:
+            raise ReorgError("no_model")
+        if include not in (NEW, WAITING, ALL):
+            include = NEW
+        part = shown["backfill" if include == ALL else "waiting"]
+        consent = {k: shown[k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")}
+        consent.update(include=include, scope=part["scope"])
+        return self.turn_on(
+            consent,
+            max_tokens=max_tokens,
+            ttl_hours=None,
+            max_cost_usd=max_cost_usd,
+            price_per_mtok_usd=price_per_mtok_usd,
+            via=via,
+        )
+
+    def on_settings_change(self) -> None:
+        """A Settings change that moves the first usable provider writes a new grant.
+
+        A pay-per-use first provider is not written here. The grant stays, status pauses, and
+        Settings asks for the cap and optional price before a new grant is written.
+        """
+        from sai.knowledge.library_jobs import egress_host
+        from sai.knowledge.standing_grant import first_standing_provider, grant_ask, pay_per_use
+
+        grant = self.grant()
+        if grant is None or grant.get("revoked_at"):
+            return
+        ask = grant_ask(self.core.router, grant, prefer_mock=self.core.prefer_mock)
+        if ask in ("key_removed", "signed_out"):
+            return
+        first = first_standing_provider(self.core.router, prefer_mock=self.core.prefer_mock)
+        if first is None:
+            return
+        host = egress_host(self.core.router, first)
+        if first == grant["provider"] and host == grant["egress_host"]:
+            return
+        if pay_per_use(first):
+            return
+        try:
+            self.from_person(
+                via="settings",
+                include=WAITING,
+                max_tokens=grant.get("max_tokens"),
+                max_cost_usd=grant.get("max_cost_usd"),
+                price_per_mtok_usd=grant.get("price_per_mtok_usd"),
+            )
+        except ReorgError:
+            _log.exception("standing grant: Settings change did not write a new grant")
+
+    def maybe_renew(self) -> dict[str, Any] | None:
+        """Append one renewed row when the daily check finds the grant still in force."""
+        from sai.knowledge.standing_grant import renewed_row, should_renew
+
+        grant = self.grant()
+        if grant is None or not should_renew(grant) or self._grant_problem(grant):
+            return None
+        with self._locked():
+            grant = self.grant()
+            if grant is None or not should_renew(grant) or self._grant_problem(grant):
+                return None
+            row = renewed_row(grant)
+            with self.jobs._lock:
+                self.jobs._append(self.jobs.grants_file, row)
+            return row
 
     def on_activated(self, source_ids: list[str]) -> None:
         """Queue sources a person just activated. With the switch off this writes nothing."""
@@ -393,8 +571,11 @@ class AutoGrowth:
 
     def retry(self, source_id: str) -> dict[str, Any]:
         with self._locked():
-            items = [i for i in self.queue().items.values()
-                     if i["source_id"] == source_id and i["state"] in (UNCERTAIN, FAILED)]
+            items = [
+                i
+                for i in self.queue().items.values()
+                if i["source_id"] == source_id and i["state"] in (UNCERTAIN, FAILED)
+            ]
             if not items or not self.library._visible(source_id):
                 raise ReorgError("not_found", 404)
             for item in items:
@@ -411,7 +592,11 @@ class AutoGrowth:
         for step in (GROWTH, REFINE):
             item = items.get(f"{step}:{source_id}")
             if item is None:
-                have = _run_id(source_id) in self._grown_runs() if step == GROWTH else refine.source_flags(self.library, [source_id])[source_id]
+                have = (
+                    _run_id(source_id) in self._grown_runs()
+                    if step == GROWTH
+                    else refine.source_flags(self.library, [source_id])[source_id]
+                )
                 off = not have and (problem or {}).get("reason") == "off"
                 out[step] = {"state": DONE if have else None, "reason": "off" if off else None, "until": None}
             elif item["state"] in (PENDING, SENT):
@@ -433,13 +618,15 @@ class AutoGrowth:
             if grant is None or grant["id"] != grant_id:
                 return None, 0, "grant_changed"
             reason = self._grant_problem(grant)
-            if reason is None and (model or PLAN_DEFAULT) not in grant["chains"][item["step"]]:
+            live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
+            allowed = live[item["step"]] or grant["chains"][item["step"]]
+            if reason is None and (model or PLAN_DEFAULT) not in allowed:
                 reason = "engine_changed"
             reason = reason or self._source_check()(item["source_id"])
             if reason:
                 return None, 0, reason
             tokens = estimate_tokens(request) + (CODEX_OVERHEAD if grant["provider"] == "codex_subscription" else 0)
-            reason = _over(grant, self.queue().used.get(grant["id"], 0) + tokens)
+            reason = _over(grant, self.used_tokens(grant) + tokens)
             if reason:
                 return None, 0, reason
             send_id = f"send_{uuid4().hex[:12]}"
@@ -472,6 +659,7 @@ class AutoGrowth:
         try:
             while not self._stop.is_set():
                 try:
+                    self.maybe_renew()
                     if self.run_next():
                         continue
                 except Exception:
@@ -561,7 +749,7 @@ class AutoGrowth:
         if guard.answered:
             self._lost_in_a_row = 0
         elif guard.lost:
-            wait = min(LOST_WAIT_S * 2 ** self._lost_in_a_row, LOST_WAIT_CAP_S)
+            wait = min(LOST_WAIT_S * 2**self._lost_in_a_row, LOST_WAIT_CAP_S)
             self._lost_in_a_row += 1
             self._hold = (guard.lost, time.time() + wait, grant_id)
             return
@@ -588,7 +776,11 @@ class AutoGrowth:
             title=getattr(source, "title", None),
             authority=metadata.get("transcript_authority"),
             source_origin=(metadata.get("source_envelope") or {}).get("provider"),
-            grant={"provider": guard.grant["provider"], "chain": guard.grant["chains"][GROWTH]},
+            grant={
+                "provider": guard.grant["provider"],
+                "chain": route(self.core.router, prefer_mock=self.core.prefer_mock)[1][GROWTH]
+                or guard.grant["chains"][GROWTH],
+            },
             router=guard,
         )
         if outcome.ok and (outcome.ran or outcome.already_grown):
@@ -608,12 +800,12 @@ class AutoGrowth:
         saved = refine.saved(self.library, sid)
         if saved is not None and not saved.get("partial"):
             return DONE, "as_is" if saved.get("mode") == refine.AS_IS else None
-        provider, models, shown = guard.grant["provider"], guard.grant["chains"][REFINE], guard.grant["window_chars"]
+        live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
+        provider, models = guard.grant["provider"], live[REFINE] or guard.grant["chains"][REFINE]
         now = refine._window_chars(self.core.router, provider, models)
-        if now < shown and len(self._requests([item], provider, now)) > len(self._requests([item], provider, shown)):
-            return PENDING, "window_smaller"
-        result = refine.extract(self.library, guard, sid, provider=provider, models=list(models),
-                                window_chars=shown, extra_calls=0)
+        result = refine.extract(
+            self.library, guard, sid, provider=provider, models=list(models), window_chars=now, extra_calls=0
+        )
         error = result.get("error")
         if result.get("mode") == "skipped":
             return DONE, "as_is"
@@ -662,8 +854,15 @@ class _Guard:
 
         code = self.route_refusal(provider, model)
         if code:
-            return ModelResponse(text="", provider=provider, model=model, status="error", error_code=code,
-                                 error=f"{provider}:{model} is cooling down after {code}", metadata={"cooldown": True})
+            return ModelResponse(
+                text="",
+                provider=provider,
+                model=model,
+                status="error",
+                error_code=code,
+                error=f"{provider}:{model} is cooling down after {code}",
+                metadata={"cooldown": True},
+            )
         try:
             self.close()
             send_id, counted, self.stopped = self._auto.reserve(self._item, self.grant["id"], model, request)
@@ -673,8 +872,11 @@ class _Guard:
             raise Stopped(self.stopped)
         try:
             response = self._router.generate_request(
-                request, provider=provider, **({"model": model} if model else {}),
-                **{**kwargs, "allow_fallback": False, "only_providers": frozenset({provider})})
+                request,
+                provider=provider,
+                **({"model": model} if model else {}),
+                **{**kwargs, "allow_fallback": False, "only_providers": frozenset({provider})},
+            )
         except BaseException as exc:
             self.lost = type(exc).__name__
             raise

@@ -103,7 +103,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/settings/read-now", {"youtube_model_transcript": False}),
     ("POST", "/v1/settings/research-search", {"workspace_allowed": False}),
     ("POST", "/v1/settings/mcp-read", {"allowed": False}),
-    ("POST", "/v1/first-run", {}),
+    ("POST", "/v1/first-run", {"auto_organize": True, "provider": "mock", "egress_host": "local"}),
     ("POST", "/v1/data/erase", {"confirm": "no"}),
     ("POST", "/v1/providers/chain", {"order": "x"}),
     ("POST", "/v1/providers/keys", {"remove": "x"}),
