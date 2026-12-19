@@ -61,6 +61,13 @@ describe('model chain order', () => {
     expect(host.textContent).not.toMatch(/[↑↓]/)
   })
 
+  it('shows a named local engine as 名稱（本機）, and 本機模型 when the model is empty', async () => {
+    const named = await mount([card('local_openai_compatible', 'local', { model: 'qwen2.5:7b' })])
+    expect(named.host.querySelector('.sai-chain__name')?.textContent).toBe('qwen2.5:7b（本機）')
+    const unnamed = await mount([card('local_openai_compatible', 'local', { model: '' })])
+    expect(unnamed.host.querySelector('.sai-chain__name')?.textContent).toBe('本機模型')
+  })
+
   it('every row has 編輯, and it opens that provider', async () => {
     const { host, onEdit } = await mount()
     const edits = [...host.querySelectorAll('button')].filter((b) => b.textContent === '編輯')

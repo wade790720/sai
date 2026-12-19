@@ -59,6 +59,7 @@
     "noneUsed": "Nothing used.",
     "unknownUsed": "Cannot be determined from the recorded history.",
     "trace": "{{provider}} · {{model}} · history {{integrity}}",
+    "traceLocal": "{{provider}} · history {{integrity}}",
     "devFallback": "development fallback",
     "group": {
       "you": "You",

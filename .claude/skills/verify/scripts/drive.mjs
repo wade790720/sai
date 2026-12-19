@@ -221,8 +221,8 @@ const JOURNEYS = {
   },
 
   async 'chat-image'({ page, side, goto, proof, api, meta, run }) {
-    const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
-    const GROQ = '同意送到 groq · qwen/qwen3.8-27b（127.0.0.1）'
+    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
+    const GROQ = '同意送到 Groq · qwen/qwen3.8-27b（127.0.0.1）'
     const notice = page.getByRole('group', { name: '附件會送到哪裡' })
     const attach = async () => {
       await side.getByRole('button', { name: /^對話/ }).click()
@@ -249,8 +249,8 @@ const JOURNEYS = {
     await proof('default-order')
 
     await side.getByRole('button', { name: '設定' }).click()
-    await page.getByRole('button', { name: '編輯 本機模型' }).click()
-    const drawer = page.getByRole('dialog', { name: '本機模型' })
+    await page.getByRole('button', { name: '編輯 qwen2.5:7b（本機）' }).click()
+    const drawer = page.getByRole('dialog', { name: 'qwen2.5:7b（本機）' })
     const up = drawer.getByRole('button', { name: '上移' })
     const place = async () => Number((await drawer.getByText(/^模型鏈順序 \d+\//).textContent()).match(/(\d+)\//)[1])
     for (let at = await place(); at > 1; at--) {
@@ -267,18 +267,18 @@ const JOURNEYS = {
     const primary = notice.getByRole('checkbox', { name: LOCAL })
     const backup = notice.getByRole('checkbox', { name: GROQ })
     await backup.check()
-    await expect(notice.getByText('會送到 groq · qwen/qwen3.8-27b（127.0.0.1） 做', { exact: false })).toBeVisible()
-    await expect(notice.getByText(/會送到 local_openai_compatible · qwen2\.5:7b（/)).toHaveCount(0)
+    await expect(notice.getByText('會送到 Groq · qwen/qwen3.8-27b（127.0.0.1） 做', { exact: false })).toBeVisible()
+    await expect(notice.getByText(/會送到 qwen2\.5:7b（本機）（/)).toHaveCount(0)
     await proof('fallback-only')
     await primary.check()
     await backup.uncheck()
-    await expect(notice.getByText(/會送到 local_openai_compatible · qwen2\.5:7b（127\.0\.0\.1） 做/)).toBeVisible()
+    await expect(notice.getByText(/會送到 qwen2\.5:7b（本機）（127\.0\.0\.1） 做/)).toBeVisible()
     await page.getByRole('textbox', { name: '問 Sai…' }).fill('圖上寫什麼')
     await proof('approved')
     await page.getByRole('button', { name: '送出' }).click()
     const thread = page.getByRole('region', { name: '對話內容' })
     await expect(thread.getByText(MOCK_IMAGE_TEXT).first()).toBeVisible({ timeout: 60_000 })
-    await expect(thread.getByText(/由 local_openai_compatible · qwen2\.5:7b 辨識/)).toBeVisible()
+    await expect(thread.getByRole('list', { name: '附件讀取結果' })).toContainText('由 qwen2.5:7b（本機） 辨識')
     await expect(thread.getByRole('button', { name: /^來源 1：.* · 模型文字辨識$/ })).toBeVisible()
     await proof('answered', { themes: true })
     const threads = (await api('/v1/conversations?limit=500')).body.threads
@@ -344,7 +344,7 @@ const JOURNEYS = {
   },
 
   async 'library-image'({ page, side, goto, proof, api, meta }) {
-    const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
+    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
     const name = `verify-image-${Date.now()}`
@@ -364,7 +364,7 @@ const JOURNEYS = {
     await report.getByRole('button', { name: '打開', exact: true }).click()
     const ocr = page.getByTestId('v85-source-ocr')
     await expect(ocr.getByText(MOCK_IMAGE_TEXT)).toBeVisible({ timeout: 30_000 })
-    await expect(ocr.getByText(/由 local_openai_compatible · qwen2\.5:7b 從圖片辨識出來/)).toBeVisible()
+    await expect(ocr.getByText(/由 qwen2\.5:7b（本機） 從圖片辨識出來/)).toBeVisible()
     await expect(ocr.getByText(/MOCK 圖片描述/)).toBeVisible()
     await proof('source', { themes: true })
     await page.getByTestId('v85-activate-open').click()
@@ -385,7 +385,7 @@ const JOURNEYS = {
   },
 
   async 'library-scan'({ page, side, goto, proof, meta }) {
-    const LOCAL = '同意送到 local_openai_compatible · qwen2.5:7b（127.0.0.1）'
+    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
     const name = `verify-scan-${Date.now()}`

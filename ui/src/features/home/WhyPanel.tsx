@@ -88,11 +88,16 @@ export function WhyPanel({ runId }: { runId: string }) {
           ))}
 
           <div className="sai-why__trace">
-            {t('why.trace', {
-              provider: providerName(view.provider) || '—',
-              model: modelName(view.model) || '—',
-              integrity: view.historyIntegrity,
-            })}
+            {view.provider === 'local_openai_compatible'
+              ? t('why.traceLocal', {
+                provider: providerName(view.provider, undefined, view.model) || '—',
+                integrity: view.historyIntegrity,
+              })
+              : t('why.trace', {
+                provider: providerName(view.provider) || '—',
+                model: modelName(view.model) || '—',
+                integrity: view.historyIntegrity,
+              })}
             {view.developmentFallback && ` · ${t('why.devFallback')}`}
           </div>
         </>

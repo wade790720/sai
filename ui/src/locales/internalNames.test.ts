@@ -16,3 +16,21 @@ it('screen text names no provider id, model placeholder, internal service or env
   expect(Object.keys(screens).length).toBeGreaterThan(10)
   expect(hits).toEqual([])
 })
+
+it('the ChatGPT subscription drawer copy names no environment variable or .env.local', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { dirname, join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const dir = dirname(fileURLToPath(import.meta.url))
+  const quoted = (file: string) =>
+    [...readFileSync(file, 'utf8').matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2])
+  const files = [
+    join(dir, '../features/settings/settingsCopy.ts'),
+    join(dir, '../features/settings/ProviderControl.tsx'),
+  ]
+  const hits = files.flatMap((file) =>
+    quoted(file)
+      .filter((v) => v.includes('.env.local') || v.includes('SAI_CODEX_SUBSCRIPTION') || (file.endsWith('settingsCopy.ts') && ENV_NAME.test(v)))
+      .map((v) => `${file}: ${v}`))
+  expect(hits).toEqual([])
+})

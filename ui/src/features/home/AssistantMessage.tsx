@@ -23,7 +23,7 @@ function ModelSwitchLines({ raw }: { raw: unknown }) {
     <>
       {switches.map((s, i) => (
         <p key={i} className="sai-msg__switch" role="note">
-          {t('switch.line', { from: modelName(s.from) || providerName(s.provider), to: modelName(s.to) || t('switch.subscription'), reason: t(`switch.${switchReasonKey(s.reason)}`) })}
+          {t('switch.line', { from: s.provider === 'local_openai_compatible' ? providerName(s.provider, undefined, s.from) : (modelName(s.from) || providerName(s.provider)), to: modelName(s.to) || t('switch.subscription'), reason: t(`switch.${switchReasonKey(s.reason)}`) })}
           {s.fewerSources && t('switch.fewerSources')}
         </p>
       ))}

@@ -40,7 +40,7 @@ export function ChainOrder({ view, onView, onEdit }: {
     }
   }
 
-  const label = (c: ProviderCard) => providerName(c.id, c.label)
+  const label = (c: ProviderCard) => providerName(c.id, c.label, c.model)
 
   return (
     <div className="sai-chain">

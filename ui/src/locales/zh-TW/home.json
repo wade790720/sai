@@ -59,6 +59,7 @@
     "noneUsed": "沒有用到。",
     "unknownUsed": "從已記錄的歷程無法判斷。",
     "trace": "{{provider}} · {{model}} · 歷程 {{integrity}}",
+    "traceLocal": "{{provider}} · 歷程 {{integrity}}",
     "devFallback": "開發後備",
     "group": {
       "you": "關於你",

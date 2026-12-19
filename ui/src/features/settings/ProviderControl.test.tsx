@@ -174,7 +174,38 @@ describe('subscription sign in, in the editor', () => {
   it('disables the switch when the environment fixes it', async () => {
     const drawer = await mount(codexCard({ state: 'SIGNED_IN', in_progress: false }, 'SAI_CODEX_SUBSCRIPTION'))
     expect(drawer.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true)
-    expect(drawer.textContent).toContain('由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制')
+    expect(drawer.textContent).toContain('訂閱登入請見安裝說明')
+    expect(drawer.textContent).not.toContain('SAI_CODEX_SUBSCRIPTION')
+    expect(drawer.textContent).not.toContain('.env.local')
+  })
+
+  it('keeps environment variable names out of the subscription drawer, including Advanced', async () => {
+    const drawer = await mount({
+      ...codexCard({ state: 'SIGNED_IN', in_progress: false }, 'SAI_CODEX_SUBSCRIPTION'),
+      env_var: 'SAI_CODEX_MODEL',
+      env_overridden: true,
+      model_source: 'settings',
+    })
+    await act(async () => { drawer.querySelector<HTMLButtonElement>('.sai-drawer__adv-toggle')!.click() })
+    expect(drawer.querySelector('.sai-drawer__adv')).toBeTruthy()
+    expect(drawer.textContent).not.toMatch(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/)
+    expect(drawer.textContent).not.toContain('.env.local')
+  })
+
+  it('titles a named local engine 名稱（本機）', async () => {
+    const drawer = await mount({
+      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', model: 'qwen2.5:7b',
+    })
+    expect(drawer.querySelector('.sai-dialog-shell__title')?.textContent).toBe('qwen2.5:7b（本機）')
+    expect(document.querySelector('.sai-chain__name')?.textContent).toBe('qwen2.5:7b（本機）')
+  })
+
+  it('titles an unnamed local engine 本機模型', async () => {
+    const drawer = await mount({
+      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', model: '',
+    })
+    expect(drawer.querySelector('.sai-dialog-shell__title')?.textContent).toBe('本機模型')
+    expect(document.querySelector('.sai-chain__name')?.textContent).toBe('本機模型')
   })
 })
 

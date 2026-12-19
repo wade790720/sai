@@ -83,7 +83,7 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
   const [editing, setEditing] = useState(!card.configured)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
-  const name = providerName(card.id, card.label)
+  const name = providerName(card.id, card.label, card.model)
   const placeholder = t('keys.placeholder', { provider: name })
 
   const save = async () => {

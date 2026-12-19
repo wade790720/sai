@@ -257,6 +257,7 @@
   "engine": {
     "codex_subscription": "ChatGPT subscription",
     "local_openai_compatible": "Local model",
+    "localNamed": "{{name}} (local)",
     "anthropic": "Claude",
     "openai": "OpenAI",
     "kimi": "Kimi",

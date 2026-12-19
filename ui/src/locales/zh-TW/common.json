@@ -257,6 +257,7 @@
   "engine": {
     "codex_subscription": "ChatGPT 訂閱",
     "local_openai_compatible": "本機模型",
+    "localNamed": "{{name}}（本機）",
     "anthropic": "Claude",
     "openai": "OpenAI",
     "kimi": "Kimi",

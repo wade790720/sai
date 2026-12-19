@@ -117,7 +117,7 @@ const EN: Record<string, string> = {
   "登入": "Sign in",
   "登出": "Sign out",
   "用你的 ChatGPT 方案額度，不按量計費。只限本機個人使用。": "Uses your ChatGPT plan allowance, not pay-per-use. Local personal use only.",
-  "由 .env.local 的 SAI_CODEX_SUBSCRIPTION 控制": "Set by SAI_CODEX_SUBSCRIPTION in .env.local",
+  "訂閱登入請見安裝說明": "See the install notes for subscription sign-in.",
   "模型鏈順序": "Model chain order",
   "Sai 由上往下試。拖拉調整順序；沒開「可以當備援」的供應商，只在排第一時使用。": "Sai tries from the top down. Drag to reorder. A provider without \"Can be fallback\" is used only when it is first.",
   "可以當備援": "Can be fallback",

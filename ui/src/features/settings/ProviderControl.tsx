@@ -189,7 +189,7 @@ function EngineDrawer({
     setCheck(null)
   }
   const subscription = card.kind === 'subscription'
-  const name = providerName(card.id, card.label)
+  const name = providerName(card.id, card.label, card.model)
   const position = providers.findIndex((p) => p.id === card.id)
 
   const routes = [card.route, ...card.other_routes].filter((r): r is RouteState => !!r)
@@ -251,7 +251,7 @@ function EngineDrawer({
             </span>
           </div>
           {card.enabled_forced_by && (
-            <p className="sai-drawer__hint">{copy(`由 .env.local 的 ${card.enabled_forced_by} 控制`)}</p>
+            <p className="sai-drawer__hint">{copy('訂閱登入請見安裝說明')}</p>
           )}
 
           <div className="sai-drawer__row">
@@ -355,10 +355,14 @@ function AdvancedPanel({ card }: { card: ProviderCard }) {
       <dt>{copy("設定來源")}</dt>
       <dd>
         {card.model_source}
-        {card.env_overridden && ` · env override ${card.env_var}`}
+        {card.kind !== 'subscription' && card.env_overridden && ` · env override ${card.env_var}`}
       </dd>
-      <dt>{copy("環境變數")}</dt>
-      <dd className="sai-engines__mono">{card.credential?.env || card.env_var || '—'}</dd>
+      {card.kind !== 'subscription' && (
+        <>
+          <dt>{copy("環境變數")}</dt>
+          <dd className="sai-engines__mono">{card.credential?.env || card.env_var || '—'}</dd>
+        </>
+      )}
       <dt>{copy("用量來源")}</dt>
       <dd>{card.usage_provider_reported ? 'PROVIDER_REPORTED' : '—'}</dd>
       <dt>{copy("延遲")}</dt>
