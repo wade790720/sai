@@ -10,6 +10,7 @@ import { REGION_LABELS } from './journey-region-labels.mjs'
 import { TYPE_SCALE } from './journey-type-scale.mjs'
 import { NARROW_SCREENS } from './journey-narrow-screens.mjs'
 import { SEARCH_PROPOSALS } from './journey-search-proposals.mjs'
+import { ABOUT_YOU } from './journey-about-you.mjs'
 
 const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
 const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280'
@@ -695,22 +696,7 @@ const JOURNEYS = {
     await expect(crumbs.getByRole('button')).toHaveText(['Sai', '今天'])
   },
 
-  async 'about-you'({ page, side, goto, proof }) {
-    const note = `verify 筆記 ${Date.now()}：我喜歡在早上讀書。`
-    await goto()
-    await side.getByRole('button', { name: '關於你' }).click()
-    await page.getByRole('tab', { name: '你認識的你' }).click()
-    await page.getByRole('textbox', { name: '你認識的你' }).click()
-    const saved = page.waitForResponse((r) => r.url().endsWith('/v1/about-you/note') && r.request().method() === 'PUT' && r.ok())
-    await page.keyboard.type(note)
-    await saved
-    await expect(page.getByRole('tabpanel', { name: '你認識的你' }).getByRole('status')).toHaveText('已儲存')
-    await proof('saved', { themes: true })
-    await page.reload()
-    await page.getByRole('tab', { name: '你認識的你' }).click()
-    await expect(page.getByRole('textbox', { name: '你認識的你' })).toContainText(note)
-    await proof('after-reload')
-  },
+  ...ABOUT_YOU,
 
   async 'starmap-concept'({ page, goto, proof, api, meta, run }) {
     await goto()

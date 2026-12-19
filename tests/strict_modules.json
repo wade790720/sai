@@ -113,6 +113,7 @@
   "sai/runtime/routes/system.py",
   "sai/runtime/run_ledger.py",
   "sai/runtime/safe_source.py",
+  "sai/runtime/self_admission.py",
   "sai/runtime/self_portrait/__init__.py",
   "sai/runtime/self_portrait/schema.py",
   "sai/runtime/self_portrait/store.py",

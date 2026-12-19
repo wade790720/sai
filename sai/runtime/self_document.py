@@ -25,6 +25,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.personal_context import PersonalContextProvenance
+from sai.runtime.self_admission import shapes_answers
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID
 
 #: The seven sections of the document, in display order (spec §2).
@@ -165,8 +166,9 @@ CHANGES_DAYS = 30
 
 
 def is_settled(item: Any) -> bool:
-    """Confirmed and still about its current claim: the orbit's own rule (useHomeLive.isSettled)."""
-    return item.lifecycle == CONFIRMED_STATUS and not item.needs_reconfirmation
+    """Used in answers: CONFIRMED and still about its current claim, or ADMITTED.
+    ADMITTED is never CONFIRMED."""
+    return shapes_answers(item)
 
 
 def _source(core: Any, item: Any) -> dict[str, Any]:

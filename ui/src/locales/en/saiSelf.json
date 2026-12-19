@@ -52,6 +52,7 @@
     "badge": {
       "said": "You said",
       "confirmed": "You confirmed",
+      "admitted": "Taken as said",
       "inferred": "Sai's guess"
     },
     "sourceThread": "Source: conversation \"{{title}}\"",
@@ -108,10 +109,10 @@
     "pick": "Select: {{title}}",
     "confirmPicked_one": "Confirm selected ({{count}})",
     "confirmPicked_other": "Confirm selected ({{count}})",
-    "keys": "Keys: ↑ ↓ move · Y confirm · N cross out · E correct",
+    "keys": "Keys: ↑ ↓ move · Y confirm · N not so · E correct",
     "confirm": "Confirm",
     "rewrite": "Correct",
-    "notMe": "Cross out",
+    "notMe": "Not so",
     "confirmed": "Confirmed.",
     "batchDone_one": "Confirmed {{count}} item.",
     "batchDone_other": "Confirmed {{count}} items.",

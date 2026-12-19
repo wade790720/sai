@@ -29,6 +29,7 @@ from sai.runtime.read_now import (
     link_key,
 )
 from sai.runtime.schema import SaiRequest, SelectedContext
+from sai.runtime.self_admission import ADMITTED_STATUS
 from sai.runtime.session import ConversationSession
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
@@ -394,7 +395,9 @@ class ContextAssembler:
         ]
         for item in items:
             # ADR-063: provenance stays visible; an INFERRED item is Sai's inference, not the person's words.
-            tag = " (Sai inferred this; the person confirmed it)" if item.origin == "INFERRED" else ""
+            # ADMITTED is never counted as the person's agreement (ADR-134 point 9).
+            inferred_confirmed = item.origin == "INFERRED" and getattr(item, "lifecycle", "") != ADMITTED_STATUS
+            tag = " (Sai inferred this; the person confirmed it)" if inferred_confirmed else ""
             lines.append(f"[{item.category}]{tag}\n{fence('CONTEXT', f'{item.title}: {item.content}')}")
         return "\n".join(lines)
 

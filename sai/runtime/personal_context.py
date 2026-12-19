@@ -29,6 +29,7 @@ from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens
 from sai.runtime.lexical_bridge import tokenize as _tokenize
+from sai.runtime.self_admission import ADMITTED_STATUS, shapes_answers
 from sai.vocabulary import (
     CANDIDATE_STATUS,
     CONFIRMED_STATUS,
@@ -93,8 +94,8 @@ class PersonalContextItem:
     supersedes: str | None = None
     source_run_ids: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
-    #: WORLD-001A: CANDIDATE, OBSERVED, CONFIRMED or REJECTED, the lifecycle
-    #: sai.vocabulary shares with Knowledge Candidates. Only reject() sets
+    #: CANDIDATE, ADMITTED, CONFIRMED or REJECTED. ADMITTED is Self-only
+    #: (ADR-134 point 9) and is never written as CONFIRMED. Only reject() sets
     #: REJECTED, and it also archives the item, so status == "active" filters
     #: already exclude it.
     lifecycle: str = CANDIDATE_STATUS
@@ -389,6 +390,8 @@ class PersonalContextStore:
             if old.origin == PersonalContextOrigin.INFERRED.value and _claim_key(new) != _claim_key(old):
                 # F-B1 (ADR-063): the person confirmed the old claim, not this one.
                 lifecycle, kept = (CANDIDATE_STATUS if old.lifecycle == CONFIRMED_STATUS else old.lifecycle), {}
+            elif old.lifecycle == ADMITTED_STATUS and _claim_key(new) != _claim_key(old):
+                lifecycle = CANDIDATE_STATUS
             archived = replace(old, status="archived", updated_at=_utcnow())
             created = self.create(
                 category=new.category,
@@ -422,6 +425,7 @@ class PersonalContextStore:
             if rejected_head:
                 retired = None
             elif old.lifecycle != CONFIRMED_STATUS or old.needs_reconfirmation:
+                # ADMITTED is not the person's confirmation, so a correction rejects it.
                 meta.update(reason="owner_corrected", rejection_reason="owner_corrected")
                 retired = replace(old, status="archived", lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta)
             else:
@@ -469,6 +473,9 @@ class PersonalContextStore:
             if old is None:
                 return None
             if old.lifecycle == REJECTED_STATUS:
+                return old
+            # ADMITTED is never written as CONFIRMED.
+            if old.lifecycle == ADMITTED_STATUS:
                 return old
             if old.lifecycle == CONFIRMED_STATUS and not old.legacy_auto_admitted and not (
                     old.origin == PersonalContextOrigin.INFERRED.value and not _confirmation_holds(old)):
@@ -520,6 +527,23 @@ class PersonalContextStore:
             runs = list(old.source_run_ids)
             runs.extend(r for r in (source_run_ids or []) if r not in runs)
             return self._append_and_index(replace(old, updated_at=_utcnow(), metadata=meta, source_run_ids=runs))
+
+    def admit(self, item_id: str) -> PersonalContextItem | None:
+        """Move a CANDIDATE Self item to ADMITTED. Never writes CONFIRMED.
+        The person's restatement is a declaration, so origin becomes DECLARED."""
+        with self._write:
+            old = self.get(item_id)
+            if old is None or old.status != "active" or old.lifecycle != CANDIDATE_STATUS:
+                return old
+            return self._append_and_index(
+                replace(
+                    old,
+                    lifecycle=ADMITTED_STATUS,
+                    origin=PersonalContextOrigin.DECLARED.value,
+                    provenance=PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value,
+                    updated_at=_utcnow(),
+                )
+            )
 
     def with_inference_key(self, workspace_id: str, key: str) -> list[PersonalContextItem]:
         """ADR-065: every version (any status) of a Daily Sync observation."""
@@ -666,9 +690,9 @@ def select_relevant_context(
     model call.
 
     Invariants (FOUNDATION-CORR-001):
-      - origin: by default only CONFIRMED items are eligible, DECLARED ones
-        and INFERRED ones a person confirmed with confirm() (ADR-063). Other
-        INFERRED items need include_inferred=True.
+      - origin: by default CONFIRMED items that still hold, and ADMITTED
+        items, are eligible. Other INFERRED items need include_inferred=True.
+        ADMITTED is never CONFIRMED.
       - LANGUAGE: the best eligible LANGUAGE item, if any, takes the first
         slot, and CONSTRAINT items cannot push it out.
       - CONSTRAINT: gets a category weight like PROJECT or GOAL. It is
@@ -682,14 +706,9 @@ def select_relevant_context(
         char_budget. Oversized items are cut with a "[truncated]" marker on
         the returned copy only; the stored item is unchanged.
     """
-    # decision 2: a DECLARED CANDIDATE (model-extracted, awaiting confirm()) is not
-    # yet accepted. MVP-A G1, ADR-063: an INFERRED item counts only after confirm().
-    eligible = [
-        i for i in items
-        if i.status == "active"
-        and (include_inferred or (i.lifecycle == CONFIRMED_STATUS and (
-            i.origin == "DECLARED" or (i.origin == "INFERRED" and _confirmation_holds(i)))))
-    ]
+    # DECLARED CANDIDATE stays out until confirm() or ADMITTED. INFERRED counts
+    # only after confirm(). ADMITTED shapes answers and is never CONFIRMED.
+    eligible = [i for i in items if i.status == "active" and (include_inferred or shapes_answers(i))]
 
     overlap = overlap_scorer(request_text)
     category_hints = detect_category_hints(request_text)

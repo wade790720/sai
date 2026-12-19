@@ -137,14 +137,15 @@ describe('SelfModelView', () => {
     expect(text()).not.toContain('87%')
     expect(buttonIn('ctx_v', '確認')).toBeUndefined()
     expect(['確認', '更正'].every((l) => buttonIn('ctx_g', l))).toBe(true)
-    expect(await menuItems('ctx_g')).toEqual(['劃掉', '收起來'])
+    expect(await menuItems('ctx_g')).toEqual(['不對', '收起來'])
+    expect(buttonIn('ctx_g', '不對')).toBeTruthy()
   })
 
   it('crosses out with the version the person saw', async () => {
     const { posts } = runtime([row('ctx_v', 'VALUE', '你重視邊界', {}, 'confirmed', 3)])
     await draw()
     await openMenu('ctx_v')
-    await act(async () => { menuItem('劃掉')!.click() })
+    await act(async () => { menuItem('不對')!.click() })
     await settle()
     expect(posts).toEqual([{ path: '/v1/claims/ctx_v/reject', body: { version: 3 } }])
     expect(text()).toContain('已劃掉')
@@ -280,7 +281,7 @@ describe('只看待確認', () => {
       await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })) })
       await settle()
     }
-    expect(document.activeElement?.textContent).toBe('劃掉')
+    expect(document.activeElement?.textContent).toBe('不對')
     await press('ArrowDown')
     expect(document.activeElement?.textContent).toBe('收起來')
     await press('y')
@@ -428,6 +429,24 @@ describe('a text preference imported from a folder', () => {
     const single = document.querySelector('[data-claim-id="ctx_f"]')?.textContent
     expect(single).toContain('匯入的檔案')
     expect(single).not.toContain('資料夾')
+  })
+})
+
+describe('an admitted statement', () => {
+  it('shows 已採用 and 不對, and 不對 rejects it', async () => {
+    const { posts } = runtime([
+      row('ctx_a', 'PREFERENCE', '我比較喜歡用表格整理資料。', {
+        origin: 'DECLARED', lifecycle: 'ADMITTED',
+      }, 'confirmed'),
+    ])
+    await draw()
+    expect(text()).toContain('已採用')
+    expect(text()).not.toContain('你已確認')
+    expect(buttonIn('ctx_a', '確認')).toBeUndefined()
+    expect(buttonIn('ctx_a', '不對')).toBeTruthy()
+    await act(async () => { buttonIn('ctx_a', '不對')!.click() })
+    await settle()
+    expect(posts).toEqual([{ path: '/v1/claims/ctx_a/reject', body: { version: 1 } }])
   })
 })
 

@@ -27,10 +27,12 @@ from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.personal_context import (
     PersonalContextCategory,
+    PersonalContextItem,
     PersonalContextOrigin,
     PersonalContextProvenance,
     PersonalContextStore,
 )
+from sai.runtime.self_admission import ADMITTED_STATUS, may_admit, statement_was_rejected
 from sai.vocabulary import CANDIDATE_STATUS
 
 _log = logging.getLogger(__name__)
@@ -100,14 +102,50 @@ _VALID_CATEGORIES = {c.value for c in PersonalContextCategory}
 # WORLD-001A privacy: an inferred Self item never records a sensitive personal
 # attribute. A keyword list is the v0.1 scope; the ticket rules out a privacy platform.
 _SENSITIVE_KEYWORDS = (
-    "疾病", "診斷", "病史", "憂鬱症", "焦慮症", "精神病", "癌症", "愛滋", "hiv",
-    "disease", "diagnosis", "medical condition", "mental illness", "depression",
+    "疾病",
+    "診斷",
+    "病史",
+    "憂鬱症",
+    "焦慮症",
+    "精神病",
+    "癌症",
+    "愛滋",
+    "hiv",
+    "disease",
+    "diagnosis",
+    "medical condition",
+    "mental illness",
+    "depression",
     "cancer",
-    "信仰", "宗教", "佛教徒", "基督徒", "穆斯林", "religion", "religious belief",
-    "政黨", "政治立場", "政治傾向", "political party", "political ideology",
-    "性取向", "性傾向", "sexual orientation", "sex life",
-    "種族", "族裔", "ethnicity", "race",
-    "前科", "犯罪紀錄", "criminal record", "criminal history",
+    "信仰",
+    "宗教",
+    "佛教徒",
+    "基督徒",
+    "穆斯林",
+    "教會",
+    "教堂",
+    "清真寺",
+    "religion",
+    "religious belief",
+    "church",
+    "mosque",
+    "政黨",
+    "政治立場",
+    "政治傾向",
+    "political party",
+    "political ideology",
+    "性取向",
+    "性傾向",
+    "sexual orientation",
+    "sex life",
+    "種族",
+    "族裔",
+    "ethnicity",
+    "race",
+    "前科",
+    "犯罪紀錄",
+    "criminal record",
+    "criminal history",
 )
 
 
@@ -387,9 +425,9 @@ class PersonalWorldRouter:
 
             is_inference = declared_origin != "USER_STATEMENT"
             sensitive = looks_sensitive(f"{title} {content}")
-            # Owner decision 2 (SELF governance): anything a model extracted
-            # enters CANDIDATE; only PersonalContextStore.confirm() (an explicit
-            # human action) moves it to CONFIRMED. Origin still says whose words.
+            # A model-extracted item starts CANDIDATE. ADMITTED is only for a
+            # whole first-person sentence that meets ADR-134 point 9. confirm()
+            # is still the only path to CONFIRMED.
             lifecycle: str = CANDIDATE_STATUS
             quote_span: str | None = None
             if self.require_verbatim_user_statement:
@@ -409,31 +447,106 @@ class PersonalWorldRouter:
                 outcome.skipped.append({"kind": "self_item", "reason": "inferred sensitive attribute refused"})
                 continue
 
-            origin = (
-                PersonalContextOrigin.DECLARED.value
-                if not is_inference
-                else PersonalContextOrigin.INFERRED.value
-            )
+            origin = PersonalContextOrigin.DECLARED.value if not is_inference else PersonalContextOrigin.INFERRED.value
             provenance = (
                 PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value
                 if not is_inference
                 else PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value
             )
-            written = self.personal_context.create_or_reinforce(
+            rejected_before = statement_was_rejected(
+                self.personal_context, workspace_id=routed_input.workspace_id, content=content
+            )
+            if rejected_before:
+                outcome.skipped.append({"kind": "self_item", "reason": "statement_rejected_before"})
+                continue
+            if may_admit(
                 category=category,
-                title=title or content[:80],
+                user_text=routed_input.user_text,
+                content=content,
+                declared=not is_inference,
+                sensitive=sensitive,
+                rejected_before=False,
+            ):
+                lifecycle = ADMITTED_STATUS
+                if quote_span is None:
+                    quote_span = content
+            title = title or content[:80]
+            runs = [routed_input.run_id] if routed_input.run_id else None
+            metadata = {
+                "source_thread_id": routed_input.thread_id,
+                **({"quote_span": quote_span} if quote_span else {}),
+            }
+            # Title match is not the same statement. Admit only a row whose
+            # folded content is the person's sentence; a reused title writes
+            # a new ADMITTED row and leaves the other row as it was.
+            if lifecycle == ADMITTED_STATUS:
+                written = self._write_admitted(
+                    category=category,
+                    title=title,
+                    content=content,
+                    origin=origin,
+                    provenance=provenance,
+                    workspace_id=routed_input.workspace_id,
+                    source_run_ids=runs,
+                    metadata=metadata,
+                )
+            else:
+                written = self.personal_context.create_or_reinforce(
+                    category=category,
+                    title=title,
+                    content=content,
+                    origin=origin,
+                    provenance=provenance,
+                    workspace_id=routed_input.workspace_id,
+                    source_run_ids=runs,
+                    metadata=metadata,
+                    lifecycle=lifecycle,
+                )
+            outcome.self_items_written.append(
+                {
+                    "id": written.id,
+                    "category": written.category,
+                    "origin": written.origin,
+                    "lifecycle": written.lifecycle,
+                }
+            )
+
+    def _write_admitted(
+        self,
+        *,
+        category: str,
+        title: str,
+        content: str,
+        origin: str,
+        provenance: str,
+        workspace_id: str,
+        source_run_ids: list[str] | None,
+        metadata: dict[str, Any],
+    ) -> PersonalContextItem:
+        needle = normalize(content)
+        written: PersonalContextItem | None = None
+        if needle:
+            for item in self.personal_context.list_all(workspace_id=workspace_id):
+                if item.status == "active" and item.category == category and normalize(item.content) == needle:
+                    written = self.personal_context.reinforce(item.id, source_run_ids=source_run_ids) or item
+                    break
+        if written is None:
+            return self.personal_context.create(
+                category=category,
+                title=title,
                 content=content,
                 origin=origin,
                 provenance=provenance,
-                workspace_id=routed_input.workspace_id,
-                source_run_ids=[routed_input.run_id] if routed_input.run_id else None,
-                metadata={"source_thread_id": routed_input.thread_id,
-                          **({"quote_span": quote_span} if quote_span else {})},
-                lifecycle=lifecycle,
+                workspace_id=workspace_id,
+                source_run_ids=source_run_ids,
+                metadata=metadata,
+                lifecycle=ADMITTED_STATUS,
             )
-            outcome.self_items_written.append(
-                {"id": written.id, "category": written.category, "origin": written.origin, "lifecycle": written.lifecycle}
-            )
+        if written.lifecycle == CANDIDATE_STATUS and normalize(written.content) == needle:
+            upgraded = self.personal_context.admit(written.id)
+            if upgraded is not None:
+                return upgraded
+        return written
 
     def _apply_domain_signals(
         self, signals: Any, routed_input: WorldRouterInput, outcome: WorldRouterOutcome

@@ -27,6 +27,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claim_meaning import proposal_sources, same_claim_meaning
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
+from sai.runtime.self_admission import ADMITTED_STATUS
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
 
 _log = logging.getLogger(__name__)
@@ -874,7 +875,12 @@ def counter_quote_check(source_text: str, quote: Any, *, source_id: str = "") ->
 # Personal Context read as claims (ADR-107): nothing is stored here.
 
 PERSONAL_SCOPE = "personal_context"
-_PC_STATUS = {CANDIDATE_STATUS: CANDIDATE, CONFIRMED_STATUS: CONFIRMED, REJECTED_STATUS: REJECTED}
+_PC_STATUS = {
+    CANDIDATE_STATUS: CANDIDATE,
+    ADMITTED_STATUS: CONFIRMED,
+    CONFIRMED_STATUS: CONFIRMED,
+    REJECTED_STATUS: REJECTED,
+}
 _PC_FROM = {"confirm": {CANDIDATE, CONFIRMED}, "correct": {CANDIDATE, CONFIRMED, REJECTED},
             "reject": {CANDIDATE, CONFIRMED}, "archive": {CANDIDATE, CONFIRMED}}
 

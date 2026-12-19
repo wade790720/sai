@@ -39,7 +39,9 @@ class DailyService:
             for i in self.core.personal_context.list_by_category(
                 "PROJECT", workspace_id=self.core.workspace_id, limit=10_000
             )
-            if i.origin == "DECLARED" or (i.lifecycle == "CONFIRMED" and not i.needs_reconfirmation)
+            if i.origin == "DECLARED"
+            or i.lifecycle == "ADMITTED"
+            or (i.lifecycle == "CONFIRMED" and not i.needs_reconfirmation)
         ]
 
     def _daily_source(self, kind: str, ref: str) -> Any:

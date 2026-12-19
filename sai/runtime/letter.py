@@ -1,10 +1,11 @@
 """Today's letter: what changed since the last letter, written once per local day.
 
 The counts come from the change log (sai/changes.py) and never from a model. The
-paragraphs come from one model call over the changes and the confirmed Personal
-Context. A sentence is kept only when it cites an id the call was given, so a
-sentence with no basis never reaches the person. With no change since the last
-letter there is no call and nothing is stored.
+paragraphs come from one model call over the changes and the Personal Context
+that may shape a letter (CONFIRMED and still holding, or ADMITTED). A sentence
+is kept only when it cites an id the call was given, so a sentence with no
+basis never reaches the person. With no change since the last letter there is
+no call and nothing is stored.
 
 Contradictions and finished background jobs are counted from their own stores, over
 the same window as the change-log counts. Only the numbers leave those stores: a
@@ -37,7 +38,7 @@ from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_SUCCEEDED
 from sai.runtime.personal_context import PersonalContextCategory, PersonalContextOrigin, PersonalContextProvenance
 from sai.runtime.sync_call import call_within
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
-from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
+from sai.vocabulary import CANDIDATE_STATUS
 
 _log = logging.getLogger(__name__)
 
@@ -156,9 +157,11 @@ def _evidence(used: Iterable[str], changes: list[dict[str, Any]], context: list[
 
 
 def confirmed_context(store: Any, workspace_id: str) -> list[Any]:
-    """Personal Context the person has confirmed and that still holds. A candidate is not theirs yet."""
-    return [i for i in store.list_active(workspace_id=workspace_id, limit=MAX_CONTEXT)
-            if i.lifecycle == CONFIRMED_STATUS and not i.needs_reconfirmation]
+    """Personal Context that may shape a letter: CONFIRMED and still holding, or ADMITTED.
+    A guess is not theirs yet. ADMITTED is never counted as confirmation."""
+    from sai.runtime.self_admission import shapes_answers
+
+    return [i for i in store.list_active(workspace_id=workspace_id, limit=MAX_CONTEXT) if shapes_answers(i)]
 
 
 def public(row: dict[str, Any]) -> dict[str, Any]:

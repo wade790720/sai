@@ -39,6 +39,13 @@ function answer(body) {
   if (prompt.includes('MOCK 步驟')) return MOCK_STEPS
   if (system.includes('You choose its key points')) return JSON.stringify(refine(prompt))
   if (system.includes("You read a small catalogue of the user's own sources")) return JSON.stringify(essence(prompt))
+  if (system.includes('You read one conversation turn')) {
+    const said = '我比較喜歡用表格整理資料。'
+    const self_items = prompt.includes(said)
+      ? [{ category: 'PREFERENCE', title: '表格', content: said, origin: 'USER_STATEMENT' }]
+      : []
+    return JSON.stringify({ self_items, domain_signals: [] })
+  }
   const grown = system.includes('worth remembering as durable knowledge') && /MOCK 長出 (\S+)/.exec(prompt)
   if (grown) return JSON.stringify({ no_change_reason: null, concepts: [{ canonical_name: grown[1], aliases: [], description: 'MOCK 概念', use_existing: null, origin: 'ASSISTANT_INFERENCE', rationale: 'MOCK 測試用', material: '', support: '' }] })
   const at = prompt.indexOf(MOCK_IMAGE_TEXT)

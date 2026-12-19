@@ -1,0 +1,3 @@
+# Isolated verify: world routing on, matching config/sai.yaml.
+world:
+  enabled: true

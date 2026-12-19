@@ -35,6 +35,7 @@ it('badges say whose words an item is', () => {
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CONFIRMED' })).toBe('confirmed')
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CONFIRMED', needs_reconfirmation: true })).toBe('inferred')
   expect(itemBadge({ origin: 'INFERRED', lifecycle: 'CANDIDATE' })).toBe('inferred')
+  expect(itemBadge({ origin: 'DECLARED', lifecycle: 'ADMITTED' })).toBe('admitted')
 })
 
 it('reads an imported style image from its collection path and leaves a rewritten sentence alone', () => {

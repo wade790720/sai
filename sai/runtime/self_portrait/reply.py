@@ -122,9 +122,15 @@ def check_reply(text: str, inputs: Inputs) -> tuple[Draft | None, int]:
                 continue
             if any(c.kind == "page" for c in cites) and not body.startswith(you_wrote):
                 body = f"{you_wrote}：{body}" if inputs.locale == "zh-TW" else f"{you_wrote}: {body}"
-            basis = (SELF_PAGE if any(c.kind == "page" for c in cites) else
-                     GUESS if guesses & set(cites) else
-                     CONVERSATION if any(c.kind == "msg" for c in cites) else CONFIRMED)
+            basis = (
+                SELF_PAGE
+                if any(c.kind == "page" for c in cites)
+                else GUESS
+                if guesses & set(cites)
+                else CONVERSATION
+                if any(c.kind == "msg" for c in cites) or inputs.admitted & set(cites)
+                else CONFIRMED
+            )
             sentences.append(Sentence(new_id("sen"), body, cites, basis))
         within: list[Sentence] = []
         for s in sentences:

@@ -19,8 +19,8 @@ daily_sync:
     expected_revision}. Each item is checked: at most 3 (400 too_many_items);
     source {kind PROJECT | EXCERPT, ref} present and well formed (400
     invalid_source; an item with no source is refused); ref resolves in the
-    caller's Workspace - PROJECT an active project (DECLARED, or a CONFIRMED
-    inference in force), EXCERPT an ACTIVE highlight of any intent (400
+    caller's Workspace - PROJECT an active project (DECLARED, ADMITTED, or a
+    CONFIRMED inference in force), EXCERPT an ACTIVE highlight of any intent (400
     source_not_found); text trimmed, non-empty (400 text_required), at most 200
     characters (400 text_too_long); text is checked before the source; a
     missing or null text is text_required, a non-text value text_must_be_text.
@@ -36,8 +36,8 @@ daily_sync:
     most 30 rows, labels cut to 120 characters. The add-item picker uses it.
   draft: >
     POST /v1/daily/{date}/draft returns a proposal and writes nothing. It is
-    deterministic: active PROJECT items of Personal Context (DECLARED, or
-    CONFIRMED INFERRED) and recent ACTIVE highlights with intent APPLY, newest
+    deterministic: active PROJECT items of Personal Context (DECLARED, ADMITTED,
+    or CONFIRMED INFERRED) and recent ACTIVE highlights with intent APPLY, newest
     first, at most 3, each with its source and a one-line why. No model call.
     No source -> {plan: null, reason: NO_SOURCES}.
   review: >

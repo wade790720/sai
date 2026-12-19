@@ -52,6 +52,7 @@
     "badge": {
       "said": "你說的",
       "confirmed": "你已確認",
+      "admitted": "已採用",
       "inferred": "Sai 推測"
     },
     "sourceThread": "來源：對話「{{title}}」",
@@ -108,10 +109,10 @@
     "pick": "選取：{{title}}",
     "confirmPicked_one": "確認勾選的（{{count}}）",
     "confirmPicked_other": "確認勾選的（{{count}}）",
-    "keys": "快速鍵：↑ ↓ 移動 · Y 確認 · N 劃掉 · E 更正",
+    "keys": "快速鍵：↑ ↓ 移動 · Y 確認 · N 不對 · E 更正",
     "confirm": "確認",
     "rewrite": "更正",
-    "notMe": "劃掉",
+    "notMe": "不對",
     "confirmed": "已確認。",
     "batchDone_one": "已確認 {{count}} 條。",
     "batchDone_other": "已確認 {{count}} 條。",

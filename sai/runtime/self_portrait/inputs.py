@@ -97,8 +97,12 @@ class Checker:
         """The strictest label any cite gives: the person's page, then a guess, then a message, else confirmed."""
         if any(c.kind == "page" for c in sentence.cites):
             return SELF_PAGE
-        if any(c.kind == "pc" and not is_settled(self.item(c)) for c in sentence.cites if self.item(c) is not None):
+        items = [self.item(c) for c in sentence.cites if c.kind == "pc"]
+        items = [i for i in items if i is not None]
+        if any(not is_settled(i) for i in items):
             return GUESS
+        if any(getattr(i, "lifecycle", "") == "ADMITTED" for i in items):
+            return CONVERSATION
         if any(c.kind == "msg" for c in sentence.cites):
             return CONVERSATION
         return CONFIRMED
@@ -128,6 +132,8 @@ class Inputs:
     #: Messages are left after the cursor, so the next run has new material even with no new input.
     more: bool
     empty: bool
+    #: pc cites whose item is ADMITTED, so a new sentence ranks like a message.
+    admitted: frozenset[Cite] = frozenset()
 
 
 def eligible_messages(core: Any, tenant_id: str) -> list[Any]:
@@ -167,26 +173,45 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
     checker = Checker(core, tenant_id)
     codes: dict[str, Cite] = {}
     identities: dict[Cite, str] = {}
+    admitted: set[Cite] = set()
     lines: list[str] = [PORTRAIT_PROMPT_HEAD.rstrip("\n")]
 
     active = core.personal_context.list_active(workspace_id=tenant_id, limit=10**9)
-    for label, prefix, items, budget in (
-        ("Confirmed:", "c", [i for i in active if is_settled(i)], CONFIRMED_CHARS),
-        ("Guesses:", "g", [i for i in active if not is_settled(i) and i.lifecycle != "REJECTED"], GUESS_CHARS),
+    confirmed_n = 0
+    confirmed_used = 0
+    for label, items in (
+        ("Confirmed:", [i for i in active if is_settled(i) and i.lifecycle != "ADMITTED"]),
+        ("Admitted:", [i for i in active if i.lifecycle == "ADMITTED"]),
     ):
-        block, used = [], 0
+        block = []
         for item in items:
             text = clip(f"{item.title}: {item.content}", ITEM_CHARS)
-            if used + len(text) > budget:
+            if confirmed_used + len(text) > CONFIRMED_CHARS:
                 break
-            used += len(text)
-            code = f"{prefix}{len(block) + 1}"
+            confirmed_used += len(text)
+            confirmed_n += 1
+            code = f"c{confirmed_n}"
             codes[code] = Cite("pc", id=item.id)
             content = sha([item.title, item.content])
             identities[codes[code]] = f"pc:{item.id}@{item.updated_at}:{item.lifecycle}:{content}"
+            if item.lifecycle == "ADMITTED":
+                admitted.add(codes[code])
             block.append(f"[{code}] {text}")
         if block:
             lines += [label, *block]
+    guess_block, guess_used = [], 0
+    for item in (i for i in active if not is_settled(i) and i.lifecycle != "REJECTED"):
+        text = clip(f"{item.title}: {item.content}", ITEM_CHARS)
+        if guess_used + len(text) > GUESS_CHARS:
+            break
+        guess_used += len(text)
+        code = f"g{len(guess_block) + 1}"
+        codes[code] = Cite("pc", id=item.id)
+        content = sha([item.title, item.content])
+        identities[codes[code]] = f"pc:{item.id}@{item.updated_at}:{item.lifecycle}:{content}"
+        guess_block.append(f"[{code}] {text}")
+    if guess_block:
+        lines += ["Guesses:", *guess_block]
 
     chosen, cursor, more = _pick_messages(eligible_messages(core, tenant_id), latest.cursor if latest else None)
     if chosen:
@@ -235,8 +260,19 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
         lines += block
 
     empty = not (codes or previous or locked)
-    return Inputs(locale=locale, lines=lines, codes=codes, identities=identities, previous=previous, locked=locked,
-                  sai_ids=sai_ids, cursor=cursor, more=more, empty=empty)
+    return Inputs(
+        locale=locale,
+        lines=lines,
+        codes=codes,
+        identities=identities,
+        previous=previous,
+        locked=locked,
+        sai_ids=sai_ids,
+        cursor=cursor,
+        more=more,
+        empty=empty,
+        admitted=frozenset(admitted),
+    )
 
 
 def has_material(core: Any, tenant_id: str) -> bool:

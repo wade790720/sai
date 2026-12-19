@@ -9,13 +9,15 @@ export function targetForOrbitItem(id: string): SelfTarget | null {
 
 import type { BadgeTone } from '../../../components/Badge'
 
-export const ITEM_BADGE: Record<'said' | 'confirmed' | 'inferred', { tone: BadgeTone; dashed?: boolean }> = {
+export const ITEM_BADGE: Record<'said' | 'confirmed' | 'admitted' | 'inferred', { tone: BadgeTone; dashed?: boolean }> = {
   said: { tone: 'warning' },
   confirmed: { tone: 'success' },
+  admitted: { tone: 'success' },
   inferred: { tone: 'accent', dashed: true },
 }
 
-export function itemBadge(item: Pick<SelfDocItem, 'origin' | 'lifecycle' | 'needs_reconfirmation'>): 'said' | 'confirmed' | 'inferred' {
+export function itemBadge(item: Pick<SelfDocItem, 'origin' | 'lifecycle' | 'needs_reconfirmation'>): 'said' | 'confirmed' | 'admitted' | 'inferred' {
+  if (item.lifecycle === 'ADMITTED') return 'admitted'
   if (item.origin !== 'INFERRED') return 'said'
   return item.lifecycle === 'CONFIRMED' && !item.needs_reconfirmation ? 'confirmed' : 'inferred'
 }

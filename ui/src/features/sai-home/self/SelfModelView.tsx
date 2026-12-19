@@ -258,6 +258,9 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
       {item && <Evidence source={item.source} />}
       <div className="sn-g-actions">
         {claim.status === 'candidate' && <Button variant="primary" disabled={pick?.busy} onClick={() => void run('confirm', 'review.confirmed')}>{t('review.confirm')}</Button>}
+        {(claim.status === 'candidate' || item?.lifecycle === 'ADMITTED') && (
+          <Button disabled={pick?.busy} onClick={() => void run('reject', 'claim.rejected')}>{t('review.notMe')}</Button>
+        )}
         <Button disabled={pick?.busy} onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</Button>
         <Menu icon disabled={pick?.busy} label={t('item.actions', { title: heading })} items={[
           { key: 'reject', label: t('review.notMe'), onSelect: () => void run('reject', 'claim.rejected') },

@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `about-note`: type in the note editor; status `已儲存`; text survives reload.
+- `about-admitted`: type `我比較喜歡用表格整理資料。` in a new chat; 關於你 shows that sentence with `已採用` and `不對`, and no `確認`.
 - `style-image`: an imported style image shows on `Sai 認識的你` as `風格參考圖 · 喜歡的貼文風格`, with `匯入自「喜歡的貼文風格」資料夾`, a thumbnail that opens large, and `這張圖找不到` when the file is gone.
 
 ## How to get to it (user POV)
@@ -19,6 +20,7 @@ Preconditions: baseline.
 - **Write.** Click `getByRole('textbox', { name: '你認識的你' })`, start `page.waitForResponse` for `PUT /v1/about-you/note` ok, `page.keyboard.type(note)`.
 - **Saved.** `getByRole('tabpanel', { name: '你認識的你' }).getByRole('status')` reads `已儲存`.
 - **Persisted.** `page.reload()`, open the tab again; the textbox contains `note`.
+- **Admitted.** Sidebar `對話`, `新對話`, type `我比較喜歡用表格整理資料。`, send. Wait until `GET /v1/claims?scope=personal_context` lists that sentence. Open `關於你` › `Sai 認識的你`. The row shows `已採用` and `不對`, and no `確認`.
 
 ## Driving `style-image`
 

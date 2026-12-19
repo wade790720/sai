@@ -45,6 +45,7 @@ const env = {
   GROQ_BASE_URL: `http://127.0.0.1:${ports.model}/v1`,
 }
 if (process.env.VERIFY_GROW === '1') env.E2E_SAI_CONFIG = path.join(REPO, '.claude/skills/verify/scripts/grow-sai.yaml')
+else env.E2E_SAI_CONFIG = path.join(REPO, '.claude/skills/verify/scripts/world-sai.yaml')
 const codex = process.env.VERIFY_CODEX === '1'
 if (codex) env.E2E_FAKE_CODEX = path.join(REPO, '.claude/skills/verify/scripts', process.platform === 'win32' ? 'fake-codex.cmd' : 'fake-codex.mjs')
 // Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
