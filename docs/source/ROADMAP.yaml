@@ -132,6 +132,7 @@ nodes:
       - {text: "回答逐段串流，畫面顯示檢索中、整理來源中，可中途停止", state: done, ticket: SAI-628, version: "v2.5"}
       - {text: "回答的編號清單、來源比例條加標籤、回饋按鈕有反應、已停止與對話日期", state: done, ticket: SAI-656, version: "v2.5"}
       - {text: "在來源、提煉稿、區域或概念頁提問，問題以該頁為主題，對話串標出「關於」", state: done, ticket: SAI-660, version: "v2.5"}
+      - {text: "同一份來源同一段落只用一個引用編號，相鄰段落併成一項", state: done, ticket: SAI-665, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -1091,6 +1092,7 @@ nodes:
       - {text: "沒有價值的介面元素拿掉並留白（右側說明欄、提示卡等）", state: done, ticket: SAI-654, version: "v2.5"}
       - {text: "畫面標示所在頁面；檔案庫的頁面歸在檔案庫底下", state: done, ticket: SAI-657, version: "v2.5"}
       - {text: "窄螢幕：1024 與手機寬度可讀可用，對話列表在窄螢幕收成按鈕", state: done, ticket: SAI-659, version: "v2.5"}
+      - {text: "手機寬度下檔案庫區域列整項換行，麵包屑完整顯示檔案庫", state: done, ticket: SAI-667, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface
@@ -1128,6 +1130,8 @@ nodes:
       - {text: "星圖名稱、你的分層標題、未知區域互不重疊，側欄不橫向捲動", state: done, ticket: SAI-653, version: "v2.5"}
       - {text: "區域畫面的標籤互不重疊，也不壓到側欄、縮放鈕和輸入框", state: done, ticket: SAI-662, version: "v2.5"}
       - {text: "搜尋到的提案打開它說的那個概念或連結，並能在那裡確認或拒絕", state: done, ticket: SAI-661, version: "v2.5"}
+      - {text: "城市地圖上點區域名稱會打開區域，連結線不搶點擊", state: done, ticket: SAI-664, version: "v2.5"}
+      - {text: "星圖第一次打開時顯示讀取中，畫完才換成地圖；讀取失敗顯示錯誤與再試一次", state: done, ticket: SAI-666, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
