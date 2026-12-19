@@ -294,7 +294,6 @@
   },
   "crumb": {
     "selected": "{{name}} · selected",
-    "zoomLevels": "− / + zoom level",
     "select": "Selected",
     "topic": "Concept",
     "startHere": "Start exploring from here"

@@ -833,6 +833,15 @@ describe('週回顧 is a sidebar page', () => {
     expect(root.querySelector('#zoom')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(root.querySelector('#bReview svg')?.outerHTML)
   })
+
+  it('R opens 週回顧 when the week is shown', async () => {
+    start()
+    await settle()
+    expect(root.querySelector<HTMLElement>('#bReview')!.hidden).toBe(false)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }))
+    for (let i = 0; i < 40 && root.querySelector('#ladder .v84crumb.current')?.getAttribute('data-v84route') !== 'doc:review'; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(root.querySelector('#ladder .v84crumb.current')?.getAttribute('data-v84route')).toBe('doc:review')
+  })
 })
 
 describe('developer information', () => {

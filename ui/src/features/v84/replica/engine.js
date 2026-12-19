@@ -815,7 +815,7 @@ function v84Breadcrumb(){
  const chain=[],sel=LV==='city'&&CSEL&&D(CSEL);for(let r=here();r&&chain.length<9;r=parentOf(r))chain.unshift(r);
  chain.forEach((r,i)=>{const[l,ic]=crumbOf(r);add(l,r,ic,i===chain.length-1&&!sel)});
  if(sel)add(T('crumb.selected',{name:sel.l}),'district:'+CSEL,ICON.district,true);
- return b.join('')+(zoomable()?`<span class="v84label">${T('crumb.zoomLevels')}</span>`:'');
+ return b.join('');
 }
 function crumbOf(r){const[k,id]=part(r),ic=iconOf(r);
  if(k==='city')return[T('map.starMap'),ic];

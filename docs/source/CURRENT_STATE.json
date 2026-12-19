@@ -163,6 +163,7 @@
       "library_sources_first",
       "type_scale",
       "star_map_clicks",
+      "map_hints",
       "component_library",
       "map_first_open",
       "accepted"

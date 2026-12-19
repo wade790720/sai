@@ -326,7 +326,6 @@ describe('檔案庫 and other pages', () => {
 
 describe('sidebar pages', () => {
   const zoomShown = () => !mapRoot.querySelector('#zoom')?.hasAttribute('hidden')
-  const levelsLabel = () => mapRoot.querySelector('#ladder .v84label') !== null
   const PAGES: [string, string, string, boolean][] = [
     ['#bToday', '今天', 'doc:letter', false],
     ['#bChats', '對話', 'doc:chats', false],
@@ -344,8 +343,23 @@ describe('sidebar pages', () => {
     expect(here()).toBe(route)
     expect(labels()).toEqual(['Sai', label])
     expect(zoomShown()).toBe(zoom)
-    expect(levelsLabel()).toBe(zoom)
+    expect(mapRoot.querySelector('#ladder .v84label')).toBeNull()
+    expect(mapRoot.querySelector('#ladder')?.textContent).not.toContain('縮放層級')
     expect(mapRoot.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(mapRoot.querySelector(`${button} svg`)?.outerHTML)
+  }, 30_000)
+
+  it('the sidebar shows no R or G letter, and G still opens 所有畫面', async () => {
+    expect(mapRoot.querySelector('#bReview kbd')).toBeNull()
+    expect(mapRoot.querySelector('#v84indexOpen kbd')).toBeNull()
+    expect(mapRoot.querySelector('#bFind kbd')?.textContent).toBe('⌘ K')
+    expect(mapRoot.querySelector('#bReview')?.textContent).not.toMatch(/\bR\b/)
+    expect(mapRoot.querySelector('#v84indexOpen')?.textContent).not.toMatch(/\bG\b/)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }))
+    await until(() => mapRoot.querySelector('#v84index')?.classList.contains('on') === true)
+    expect(mapRoot.querySelector('#v84index')?.classList.contains('on')).toBe(true)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await until(() => mapRoot.querySelector('#v84index')?.classList.contains('on') !== true)
+    expect(mapRoot.querySelector('#v84index')?.classList.contains('on')).toBe(false)
   }, 30_000)
 
   it('the − and + keys do nothing on a page without levels', async () => {

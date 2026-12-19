@@ -18,7 +18,6 @@
 .v84r .nav kbd{margin-left:auto;font:var(--sai-fs-meta) var(--font);color:var(--t4)}
 .v84r [data-weekly][hidden]{display:none!important}
 .v84r .v84r-newchip{font-style:normal;font-size:var(--sai-fs-meta);font-weight:600;letter-spacing:.04em;padding:var(--sai-space-1) var(--sai-space-6);border-radius:var(--sai-radius-pill);background:var(--accent);color:var(--v-on-accent);margin-left:auto}
-.v84r .v84r-newchip+kbd{margin-left:var(--sai-space-6)}
 .v84r .nav.v84r-reveal{animation:v84r-reveal 1.6s cubic-bezier(.2,.9,.3,1.2) 1}
 @keyframes v84r-reveal{0%{opacity:0;transform:scale(.86);box-shadow:0 0 0 0 transparent}35%{opacity:1;transform:scale(1.06);box-shadow:0 0 18px 4px var(--accent)}100%{transform:none;box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.v84r .nav.v84r-reveal{animation:none}}
@@ -589,7 +588,6 @@
 .v84r #ladder .v84crumb svg{width:14px;height:14px}
 .v84r #ladder .v84crumb:focus-visible,.v84r .v84h:focus-visible,.v84r .v84entry:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .v84r #ladder .v84slash{color:var(--t4);margin:0 var(--sai-space-2)}
-.v84r #ladder .v84label{margin-left:var(--sai-space-8);white-space:nowrap;color:var(--t4);font-size:var(--sai-fs-meta);letter-spacing:.02em}
 .v84r #top{gap:var(--sai-space-8)}
 .v84r #v84context{padding:var(--sai-space-12) var(--sai-space-8) var(--sai-space-8);border-bottom:1px solid var(--line)}
 .v84r #v84context>span{display:block;color:var(--t4);font-size:var(--sai-fs-meta);margin:0 var(--sai-space-5) var(--sai-space-5)}
@@ -620,7 +618,7 @@
 .v84r .v84entry .arrow{color:var(--t4);font-size:var(--sai-fs-16)}
 .v84r .v84drawerFoot{margin-top:auto;display:flex;justify-content:space-between;padding:var(--sai-space-14) var(--sai-space-25);border-top:1px solid var(--line);font-size:var(--sai-fs-meta);color:var(--t4);gap:var(--sai-space-18)}
 .v84r #v84indexOpen.on{background:var(--active);color:var(--t1)}
-@media(max-width:1120px){.v84r #ladder .v84label{display:none}.v84r #ladder .v84crumb{max-width:135px}.v84r #top{gap:var(--sai-space-5)}}
+@media(max-width:1120px){.v84r #ladder .v84crumb{max-width:135px}.v84r #top{gap:var(--sai-space-5)}}
 @media(max-width:760px){.v84r #app{grid-template-columns:65px minmax(0,1fr)}.v84r #side{padding-left:var(--sai-space-6);padding-right:var(--sai-space-6)}.v84r #side .nav{justify-content:center}.v84r #side .nav kbd,.v84r #side .since,.v84r #side #v84context,.v84r #side .presence>div{display:none}.v84r #side .presence{justify-content:center;padding:var(--sai-space-8) 0 var(--sai-space-16)}.v84r #side .navs{gap:var(--sai-space-7)}.v84r #ladder .v84crumb{max-width:112px}.v84r #ladder .v84crumb span{max-width:85px}.v84r #side .nav span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.v84r #ladder .v84crumb:not(:first-child,.current),.v84r #ladder .v84slash:not(:has(+.current)){display:none}.v84r #ladder .v84crumb.current{flex-shrink:1}.v84r #side .nav{position:relative}.v84r #side .v84r-newchip{position:absolute;top:var(--sai-space-6);right:var(--sai-space-6);width:8px;height:8px;padding:0;font-size:0}}
 /* The phone breadcrumb has about 130px: drop the page icon so a name like 檔案庫 shows in full. */
 @media(max-width:760px){.v84r #ladder .v84crumb svg{display:none}}
