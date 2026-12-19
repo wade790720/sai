@@ -83,7 +83,8 @@ const JOURNEYS = {
     const question = `verify 問題 ${Date.now()}`
     const before = (await api('/v1/conversations?limit=500')).body?.count
     const orb = page.locator('.v84r')
-    await expect(orb).toHaveAttribute('data-orb', /idle|new/, { timeout: 30_000 })
+    // 今天 counts its letter and proposals seen after a second; read the orb once it has settled, as ui/e2e/orb.spec.ts does.
+    await expect(orb).toHaveAttribute('data-orb', 'idle', { timeout: 30_000 })
     const orbBefore = await orb.getAttribute('data-orb')
     await page.evaluate(() => {
       const el = document.querySelector('.v84r')

@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { runtimeLibrarySources } from './runtimeApi'
+import { runtimeLibrarySources, runtimeRejectCandidate, runtimeUniverse } from './runtimeApi'
 
 const json = (body: unknown) => ({
   ok: true,
@@ -44,5 +44,28 @@ describe('runtimeLibrarySources', () => {
 
     await expect(runtimeLibrarySources()).rejects.toThrow()
     await expect(runtimeLibrarySources()).resolves.toEqual({ sources: [], search: null })
+  })
+})
+
+describe('a read after a write the caller made', () => {
+  it('sends its own request and never gets the answer of a read that started before the write', async () => {
+    let answerFirst: (body: unknown) => void = () => undefined
+    const reads: string[] = []
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return Promise.resolve(json({ ok: true, candidate: { id: 'c1' } }))
+      reads.push(url)
+      if (reads.length === 1) return new Promise((resolve) => { answerFirst = (body) => resolve(json(body)) })
+      return Promise.resolve(json({ ok: true, candidates: [{ id: 'after' }] }))
+    })
+    vi.stubGlobal('fetch', fetch)
+
+    const before = runtimeUniverse()
+    await runtimeRejectCandidate('c1')
+    const after = runtimeUniverse()
+    answerFirst({ ok: true, candidates: [{ id: 'before' }] })
+
+    expect(reads).toHaveLength(2)
+    await expect(before).resolves.toMatchObject({ candidates: [{ id: 'before' }] })
+    await expect(after).resolves.toMatchObject({ candidates: [{ id: 'after' }] })
   })
 })

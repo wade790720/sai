@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-19 (SAI-666)",
+  "what": "The first open of the workspace shows 正在讀取你的資料… until the star map is drawn: no empty workspace between the reads and the drawing, and the first drawing waits for the Library read, so the map is drawn once. A failed first /v1/universe read shows 讀取失敗。請確認 Sai 已啟動。 and 再試一次, which reads again, instead of a map drawn from nothing. With no data the map shows its own empty state.",
+  "not_done": "Dev StrictMode still sends each first-open read twice; declutter is about half of the drawing time; a page opened at #/atlas still moves to 今天; the workspace still waits for nine reads; /v1/universe and /v1/world/graph are still read twice on open, once by the workspace and once by the highlight store. Each is a line in the run's followups.",
+  "evidence": "ui/src/features/v84/SaiWorkspace.loading.test.tsx (fails on 4a0734c5), ui/src/lib/runtimeApi.librarySources.test.ts (a read after the caller's own write sends its own request); verify runs on 3m and empty with screenshots and timing."
+}

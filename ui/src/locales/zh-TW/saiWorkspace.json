@@ -356,7 +356,9 @@
     "pendingMore": "還有 {{count}} 項。"
   },
   "workspace": {
-    "loading": "正在讀取你的資料…"
+    "loading": "正在讀取你的資料…",
+    "failed": "讀取失敗。請確認 Sai 已啟動。",
+    "retry": "再試一次"
   },
   "nav": {
     "search": "搜尋",

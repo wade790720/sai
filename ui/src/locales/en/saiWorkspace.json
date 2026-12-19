@@ -356,7 +356,9 @@
     "pendingMore": "{{count}} more."
   },
   "workspace": {
-    "loading": "Reading your data…"
+    "loading": "Reading your data…",
+    "failed": "Could not read it. Check that Sai is running.",
+    "retry": "Try again"
   },
   "nav": {
     "search": "Search",

@@ -17,6 +17,7 @@ import { SettingsView } from '../sai-home/settings/SettingsView'
 import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
+import { Button } from '../../components/Button'
 import { ToastProvider } from '../../components/Toast'
 import { useToast } from '../../components/useToast'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
@@ -167,6 +168,8 @@ function Frame() {
   const panelRef = useRef<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
   const [reloadData, setReloadData] = useState(0)
+  // The first read of the knowledge failed: the map would be drawn from nothing, so the loading screen turns into an error.
+  const [loadFailed, setLoadFailed] = useState(false)
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
   useLayoutEffect(() => { letterRef.current = letter })
@@ -286,12 +289,14 @@ function Frame() {
   const stale = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
   const staleRef = useRef(stale)
   useLayoutEffect(() => { staleRef.current = stale })
+  // The first drawing also waits for the Library read: a map drawn without it is drawn a second time when it arrives.
+  const libRead = lib.tree !== null || lib.failed
   useEffect(() => {
-    if (held || (started.data === data && started.regionSig === regionSig)) return
+    if (held || (started.data === null && !libRead) || (started.data === data && started.regionSig === regionSig)) return
     let alive = true
     void (engine.current?.idle() ?? Promise.resolve()).then(() => { if (alive) setStarted({ data, regionSig }) })
     return () => { alive = false }
-  }, [held, data, regionSig, started])
+  }, [held, libRead, data, regionSig, started])
 
   useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
 
@@ -301,6 +306,7 @@ function Frame() {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const graph = g.status === 'fulfilled' ? g.value : null
+      setLoadFailed(u.status === 'rejected')
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
       const listed = new Set(universe?.candidates.map((c) => c.id))
       const wide = universe && graph ? { ...universe, candidates: [...universe.candidates, ...(graph.knowledge_nodes ?? []).filter((n) => !listed.has(n.id))] } : universe
@@ -308,7 +314,7 @@ function Frame() {
         universe: wide, graph, highlights: [], unplacedLabel: '',
         sourceNames: sourceNames(libSources),
       }) : null
-      setData({
+      const next: Loaded = {
         ix,
         links: k.status === 'fulfilled' ? k.value : [],
         unknowns: q.status === 'fulfilled' ? q.value : [],
@@ -325,7 +331,8 @@ function Frame() {
         })),
         seq: reloadData,
         pending: universe ? pendingOf(universe.candidates) : null,
-      })
+      }
+      setData((prev) => (prev === null && u.status === 'rejected' ? null : next))
     })
     return () => { alive = false }
   }, [reloadData])
@@ -617,9 +624,13 @@ function Frame() {
     : null
 
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}><LibrarySourceContext value={lib.source}>
-    {data
+    {data && started.data
       ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : stale === null ? 'current' : held ? 'held' : 'restarting'} />
-      : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
+      : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}>
+        {loadFailed && !data
+          ? <><p role="alert">{T('workspace.failed')}</p><Button onClick={() => { setLoadFailed(false); setReloadData((n) => n + 1); lib.refresh() }}>{T('workspace.retry')}</Button></>
+          : <><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></>}
+      </div>}
     {host && pageBody && createPortal(<div className="v84r-panelwrap"><div className="v84r-panelbody">{pageBody}</div></div>, host)}
     {selfHost && createPortal(<Suspense fallback={null}><AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} /></Suspense>, selfHost)}
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={libCtx} onDrawn={libraryDrawn} />}

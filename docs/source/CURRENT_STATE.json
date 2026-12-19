@@ -164,6 +164,7 @@
       "type_scale",
       "star_map_clicks",
       "component_library",
+      "map_first_open",
       "accepted"
     ]
   },
