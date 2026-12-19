@@ -3336,24 +3336,12 @@
    "body": {
     "districts": {
      "<key>": {
-      "automation": "str",
       "goals": [],
       "last_seen": "str",
-      "month": {
-       "concepts_new": "number",
-       "sources_added": "null"
-      },
-      "months": [
-       {
-        "month": "str",
-        "sources": "number"
-       }
-      ],
       "opens": [],
       "opens_more": "number",
       "since": "str",
-      "sources": "number",
-      "tidy": "number"
+      "sources": "number"
      }
     },
     "ok": "bool"
@@ -3407,7 +3395,7 @@
   },
   {
    "body": {
-    "error": "=expected one of {display_name: '...' | null}, {automation: 'suggest' | 'tell' | 'do'}",
+    "error": "=expected {display_name: '...' | null}",
     "ok": "bool"
    },
    "request": "PATCH /v1/world/domains/d-missing",

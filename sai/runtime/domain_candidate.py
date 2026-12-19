@@ -52,11 +52,6 @@ def normalize_label(label: str) -> str:
     return " ".join(text.strip().lower().split())
 
 
-#: How much Sai may do on its own in one domain: only suggest, do and tell, or just do. Stored only.
-AUTOMATION_LEVELS = ("suggest", "tell", "do")
-DEFAULT_AUTOMATION = AUTOMATION_LEVELS[0]
-
-
 class SupportKind(str, Enum):
     """Interpretable signal-strength classes: never collapsed into a score."""
 
@@ -483,19 +478,6 @@ class DomainCandidateStore:
             meta["display_name_by"] = by
             meta["display_name_at"] = _utcnow()
             return self._append_and_index(replace(old, display_name=name, updated_at=_utcnow(), metadata=meta))
-
-    def set_automation(
-        self, candidate_id: str, *, workspace_id: str, level: str, by: str = "user"
-    ) -> DomainCandidate | None:
-        """A person's setting for this domain. It is read back; nothing acts on it yet."""
-        if level not in AUTOMATION_LEVELS:
-            raise ValueError(f"automation must be one of {', '.join(AUTOMATION_LEVELS)}")
-        with self._write:
-            old = self.get(candidate_id, workspace_id=workspace_id)
-            if old is None:
-                return None
-            meta = {**old.metadata, "automation": level, "automation_by": by, "automation_at": _utcnow()}
-            return self._append_and_index(replace(old, updated_at=_utcnow(), metadata=meta))
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

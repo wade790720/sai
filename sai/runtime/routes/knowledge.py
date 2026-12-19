@@ -57,7 +57,7 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             return
         from sai.runtime import district
 
-        h._json(200, {"ok": True, "districts": district.districts(core, offset)})
+        h._json(200, {"ok": True, "districts": district.districts(core)})
         return
 
     if path.startswith("/v1/versions/"):
@@ -316,18 +316,12 @@ def _patch(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             except ValueError as exc:
                 h._json(400, {"ok": False, "error": str(exc)})
                 return
-        elif "automation" in data:
-            try:
-                domain = domains.set_automation(domain_id, workspace_id=ws, level=str(data.get("automation")))
-            except ValueError as exc:
-                h._json(400, {"ok": False, "error": str(exc)})
-                return
         else:
             h._json(
                 400,
                 {
                     "ok": False,
-                    "error": "expected one of {display_name: '...' | null}, {automation: 'suggest' | 'tell' | 'do'}",
+                    "error": "expected {display_name: '...' | null}",
                 },
             )
             return

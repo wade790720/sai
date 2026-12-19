@@ -201,10 +201,12 @@ def test_foreign_ids_read_as_missing_on_world_routes(world, http):
     d_b, p_b, c_b = world["domain"][B].id, world["placement"][B].id, world["context"][B].id
     assert http(a, "GET", f"/v1/cognition/jobs/{world['job'][B].id}") == http(a, "GET", "/v1/cognition/jobs/job_nope")
     assert http(a, "GET", "/v1/research/rr-workspace.b") == http(a, "GET", "/v1/research/rr-nope")
-    for body in ({"display_name": "stolen"}, {"automation": "do"}):
-        assert http(a, "PATCH", f"/v1/world/domains/{d_b}", body) == http(a, "PATCH", "/v1/world/domains/x", body)
-    assert http(a, "PATCH", f"/v1/world/placements/{p_b}", {"detach": True}) == \
-        http(a, "PATCH", "/v1/world/placements/x", {"detach": True})
+    assert http(a, "PATCH", f"/v1/world/domains/{d_b}", {"display_name": "stolen"}) == http(
+        a, "PATCH", "/v1/world/domains/x", {"display_name": "stolen"}
+    )
+    assert http(a, "PATCH", f"/v1/world/placements/{p_b}", {"detach": True}) == http(
+        a, "PATCH", "/v1/world/placements/x", {"detach": True}
+    )
     for body in ({"reject": True}, {"confirm": True}, {"title": "stolen"}):
         assert http(a, "PATCH", f"/v1/context/{c_b}", body) == http(a, "PATCH", "/v1/context/x", body)
     assert http(a, "DELETE", f"/v1/context/{c_b}") == http(a, "DELETE", "/v1/context/x")

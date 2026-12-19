@@ -263,7 +263,6 @@ def test_a_workspace_cannot_govern_another_workspace_domain() -> None:
     assert domains.reject(theirs.id, workspace_id="workspace.a") is None
     assert domains.rename(theirs.id, workspace_id="workspace.a", new_label="Cakes") is None
     assert domains.set_display_name(theirs.id, workspace_id="workspace.a", name="烘焙") is None
-    assert domains.set_automation(theirs.id, workspace_id="workspace.a", level="do") is None
     assert domains.get(theirs.id, workspace_id="workspace.b") == before, "workspace.b's domain is unchanged"
 
     confirmed = domains.confirm(mine.id, workspace_id="workspace.a")
