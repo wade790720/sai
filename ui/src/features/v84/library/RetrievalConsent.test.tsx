@@ -103,6 +103,8 @@ describe('用語意找資料', () => {
     const sent = q(el, 'sent')?.textContent ?? ''
     expect(sent).toContain('這台電腦上的 Sai 自己的檢索服務（127.0.0.1）')
     expect(sent).toContain('文字留在這台電腦，不會送到網路上的伺服器')
+    expect(sent).toContain('同意會自動延長')
+    expect(sent).toContain('只有要下載新模型時，才會先問你')
     expect(sent).toContain('Qwen/Qwen3-Embedding-0.6B')
     expect(sent).not.toContain('local_retrieval')
     expect(el.querySelector('label.tg')?.textContent).toContain('我同意把上面寫的內容送給 Sai 自己的檢索服務')
@@ -221,6 +223,7 @@ describe('用語意找資料', () => {
     ['token_budget', '用完額度'],
     ['engine_changed', '和你同意的不同'],
     ['cost_budget', '用完金額上限'],
+    ['weights', '下載新模型'],
   ])('says in plain words why %s stopped it, with no code on screen, and lets the person agree again', async (problem, words) => {
     const el = await draw([{ ...offer, problem }], [])
     expect(q(el, 'problem')?.textContent).toContain(words)

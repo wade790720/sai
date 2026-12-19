@@ -43,7 +43,6 @@ import copy
 import json
 import logging
 import math
-import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -52,7 +51,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge import auto_growth
+from sai.knowledge import auto_growth, retrieval_grant
 from sai.knowledge.library_reorg import (
     NAMING_PURPOSE,
     PIPELINE_VERSION,
@@ -107,6 +106,10 @@ def _lay(latest: dict[str, dict[str, Any]], row: Any) -> None:
     if not isinstance(row, dict) or not row.get("id"):
         return
     key = str(row["id"])
+    if row.get("type") == "renewed":  # ADR-134 points 3 and 6, any purpose: expiry only; a revoke stays
+        if key in latest:
+            latest[key] = {**latest[key], **{k: row[k] for k in ("expires_at", "period_started_at", "at") if k in row}}
+        return
     if "patch" not in row:
         latest[key] = row
         return
@@ -370,7 +373,7 @@ class LibraryJobs:
         embedder = getattr(self.retrieval, "embedder", None)
         if (embedder is None or embedder.name != grant["provider"] or embedder.host != grant["egress_host"]
                 or [embedder.embedding_model, embedder.rerank_model] != grant["models"]):
-            return "engine_changed"
+            return "weights" if retrieval_grant.loopback(self, grant) else "engine_changed"
         return None
 
     def _retrieval_grant(self) -> dict[str, Any] | None:
@@ -384,6 +387,7 @@ class LibraryJobs:
                 ]
                 self._retrieval_row = max(mine, key=lambda g: g["authorization"]["at"], default=None)
                 self._retrieval_seen = seen
+            self._retrieval_row = retrieval_grant.refresh(self, self._retrieval_row)
             grant = self._retrieval_row
             if grant is None or self.grant_problem(grant, paid=True):
                 return None
@@ -456,13 +460,8 @@ class LibraryJobs:
             if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
                 if used / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(grant["max_cost_usd"]):
                     return "cost_budget"
-            row = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant["used_calls"]) + 1,
-                   "used_tokens_est": used, "at": _iso()}
-            self.retrieval_use_file.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.retrieval_use_file.with_suffix(".tmp")
-            tmp.write_text(json.dumps(row), encoding="utf-8")
-            os.replace(tmp, self.retrieval_use_file)
-            self._retrieval_used = row
+            row = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant["used_calls"]) + 1}
+            retrieval_grant.write_use(self, {**row, "used_tokens_est": used, "at": _iso()})
             return None
 
     def get_grant(self, grant_id: str) -> dict[str, Any] | None:

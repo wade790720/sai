@@ -14,7 +14,7 @@ type View = LibraryRetrieval | 'missing' | 'failed' | null
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
 const FAILURES = ['disk_full', 'no_network', 'python', 'vc_redist', 'gpu']
-const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'download']
+const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'download', 'weights']
 
 function stateOf(view: View) {
   const preview = view !== null && typeof view === 'object' ? view : null

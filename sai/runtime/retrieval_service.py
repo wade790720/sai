@@ -14,6 +14,7 @@ Nothing is started for an engine on another host (its operator runs it).
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import subprocess
@@ -33,8 +34,11 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 SERVER = Path(__file__).resolve().parents[1] / "retrieval_server.py"
-DEFAULT_PYTHON = Path(__file__).resolve().parents[2] / ".venv-retrieval" / (
-    "Scripts/python.exe" if os.name == "nt" else "bin/python")
+DEFAULT_PYTHON = (
+    Path(__file__).resolve().parents[2]
+    / ".venv-retrieval"
+    / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+)
 #: A server that exits before it ever answered is started again at most once in this many seconds.
 RESPAWN_SECONDS = 60.0
 #: How long the first index build waits for the server: the first time downloads about 5 GB, hours on a slow connection.
@@ -60,8 +64,19 @@ def python_path() -> Path | None:
 def server_command(engine: OpenAICompatibleEmbedding, python: Path) -> list[str]:
     url = httpx.URL(engine.base_url)
     # -I: the script's folder (sai/) must not shadow the server's own imports.
-    return [str(python), "-I", str(SERVER), "--host", url.host, "--port", str(url.port or 80),
-            "--embed-model", engine.embedding_model, "--rerank-model", engine.rerank_model]
+    return [
+        str(python),
+        "-I",
+        str(SERVER),
+        "--host",
+        url.host,
+        "--port",
+        str(url.port or 80),
+        "--embed-model",
+        engine.embedding_model,
+        "--rerank-model",
+        engine.rerank_model,
+    ]
 
 
 def probe(engine: OpenAICompatibleEmbedding) -> str:
@@ -69,7 +84,9 @@ def probe(engine: OpenAICompatibleEmbedding) -> str:
     answer), slow (no answer within 3 s), or taken."""
     url = httpx.URL(engine.base_url).copy_with(path="/health", query=None)
     try:
-        resp = httpx.get(url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False)  # loopback never goes through a proxy; a refused port costs ~2 s on Windows
+        resp = httpx.get(
+            url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False
+        )  # loopback never goes through a proxy; a refused port costs ~2 s on Windows
         body = resp.json() if resp.status_code == 200 else {}
         models, state = body.get("models"), body.get("state")
     except (httpx.ConnectError, httpx.ConnectTimeout):
@@ -83,6 +100,58 @@ def probe(engine: OpenAICompatibleEmbedding) -> str:
     if state == "loading":
         return "downloading" if body.get("downloading") else "starting"
     return "ours"
+
+
+#: A tokenizer the loader can read offline; any one of them is enough.
+TOKENIZER_FILES = ("tokenizer.json", "tokenizer.model", "vocab.json", "vocab.txt")
+
+
+def _real(file: Path) -> bool:
+    """A file that resolves (a link to a blob that is there) and is not empty."""
+    try:
+        return file.is_file() and file.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def _loads_offline(snap: Path) -> bool:
+    """Every file a sentence-transformers load with local_files_only needs is in this snapshot. When unsure, False:
+    a switch then asks before the download instead of downloading without an ask (ADR-134 point 6)."""
+    try:
+        modules = json.loads((snap / "modules.json").read_text(encoding="utf-8"))
+        index = snap / "model.safetensors.index.json"
+        weights = set(json.loads(index.read_text(encoding="utf-8"))["weight_map"].values()) if index.exists() else None
+        # A Normalize module keeps no files, so its folder is not in the snapshot.
+        folders = [
+            str(m["path"]) for m in modules if m.get("path") and not str(m.get("type", "")).endswith(".Normalize")
+        ]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+    whole = weights is not None or _real(snap / "model.safetensors") or _real(snap / "pytorch_model.bin")
+    return (
+        _real(snap / "config.json")
+        and _real(snap / "tokenizer_config.json")
+        and any(_real(snap / name) for name in TOKENIZER_FILES)
+        and whole
+        and all(_real(snap / name) for name in weights or ())
+        and all((snap / f).is_dir() and any(_real(x) for x in (snap / f).iterdir()) for f in folders)
+    )
+
+
+def weights_cached(model: str) -> bool:
+    """The model is a local folder, or the snapshot its refs/main names in the Hugging Face cache holds every file an
+    offline load needs, so the server's start downloads nothing for it (HF_HUB_CACHE, else HF_HOME/hub, else
+    ~/.cache/huggingface/hub)."""
+    if Path(model).is_dir():
+        return True
+    load_dotenv_once()
+    home = Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface")
+    folder = Path(os.environ.get("HF_HUB_CACHE") or home / "hub") / f"models--{model.replace('/', '--')}"
+    try:
+        revision = (folder / "refs" / "main").read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return bool(revision) and _loads_offline(folder / "snapshots" / revision)
 
 
 class RetrievalService:
@@ -117,7 +186,9 @@ class RetrievalService:
                 self._spawned_at = None
                 return None
             if state == "taken":
-                log.info("retrieval server: something else answers at %s; using it, starting nothing", self.engine.base_url)
+                log.info(
+                    "retrieval server: something else answers at %s; using it, starting nothing", self.engine.base_url
+                )
                 return None
             if state in ("starting", "downloading") or alive:
                 return "unreachable"
@@ -142,7 +213,11 @@ class RetrievalService:
             return {"state": state}
         if python_path() is None:
             if self.installer.failure:
-                return {"state": "failed", "reason": self.installer.failure, "log": str(retrieval_install.home() / "install.log")}
+                return {
+                    "state": "failed",
+                    "reason": self.installer.failure,
+                    "log": str(retrieval_install.home() / "install.log"),
+                }
             step = self.installer.step()
             return {"state": "installing", "step": step} if step else {"state": "absent"}
         if self.child is not None and self.child.poll() is None:
@@ -158,16 +233,27 @@ class RetrievalService:
             return {"state": "failed", "reason": retrieval_install.reason_in(said), "log": str(path)}
         return {"state": "ready"}
 
+    def has_weights(self) -> bool:
+        """Both models are on this computer: a switch to this engine downloads no weights (ADR-134 point 6)."""
+        return weights_cached(self.engine.embedding_model) and weights_cached(self.engine.rerank_model)
+
     def answers(self) -> bool:
         return probe(self.engine) == "ours"
 
     def _crashed(self) -> bool:
         """The last start ended before ensure() saw the server answer, and not because another runtime's server has the port."""
-        return (self._spawned_at is not None and (self.child is None or self.child.poll() is not None)
-                and probe(self.engine) == "free")
+        return (
+            self._spawned_at is not None
+            and (self.child is None or self.child.poll() is not None)
+            and probe(self.engine) == "free"
+        )
 
-    def ready(self, timeout: float = READY_SECONDS, wanted: Callable[[], bool] = lambda: True,
-              may_install: Callable[[], bool] = lambda: True) -> bool:
+    def ready(
+        self,
+        timeout: float = READY_SECONDS,
+        wanted: Callable[[], bool] = lambda: True,
+        may_install: Callable[[], bool] = lambda: True,
+    ) -> bool:
         """ensure(), then wait while its Python installs and its models download and load. False when that failed
         or needs a consent that names the download."""
         deadline = time.monotonic() + timeout
@@ -210,9 +296,12 @@ class RetrievalService:
             with open(path, "ab") as out:
                 self._log_from = out.tell()
                 child = subprocess.Popen(
-                    [*server_command(self.engine, python), "--parent-pid", str(os.getpid())], stdin=subprocess.DEVNULL,
-                    stdout=out, stderr=subprocess.STDOUT,
-                    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+                    [*server_command(self.engine, python), "--parent-pid", str(os.getpid())],
+                    stdin=subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=subprocess.STDOUT,
+                    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+                )
         except OSError:
             log.exception("retrieval server: could not start %s; turns stay lexical", python)
             return None
