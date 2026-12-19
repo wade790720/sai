@@ -131,6 +131,7 @@ nodes:
       - {text: "對話裡的圖片先給 ChatGPT 訂閱讀，Groq 備援；每條路線各有一個勾選框，沒勾的不會用", state: done, ticket: SAI-586, version: "v2"}
       - {text: "回答逐段串流，畫面顯示檢索中、整理來源中，可中途停止", state: done, ticket: SAI-628, version: "v2.5"}
       - {text: "回答的編號清單、來源比例條加標籤、回饋按鈕有反應、已停止與對話日期", state: done, ticket: SAI-656, version: "v2.5"}
+      - {text: "在來源、提煉稿、區域或概念頁提問，問題以該頁為主題，對話串標出「關於」", state: done, ticket: SAI-660, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -1125,6 +1126,8 @@ nodes:
       - {text: "側欄時間線拿掉並留白", state: done, ticket: SAI-640, version: "v2.5"}
       - {text: "星圖下方播放列拿掉並留白", state: done, ticket: SAI-641, version: "v2.5"}
       - {text: "星圖名稱、你的分層標題、未知區域互不重疊，側欄不橫向捲動", state: done, ticket: SAI-653, version: "v2.5"}
+      - {text: "區域畫面的標籤互不重疊，也不壓到側欄、縮放鈕和輸入框", state: done, ticket: SAI-662, version: "v2.5"}
+      - {text: "搜尋到的提案打開它說的那個概念或連結，並能在那裡確認或拒絕", state: done, ticket: SAI-661, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
@@ -1142,6 +1145,7 @@ nodes:
       - {text: "Owner 圈出的兩處設定頁間距（#271）", state: done, ticket: SAI-464, version: "v2"}
       - {text: "設定頁改用共用元件（#279）", state: done, ticket: SAI-462, version: "v2"}
       - {text: "畫面只用服務名稱，不出現內部名稱", state: done, ticket: SAI-658, version: "v2.5"}
+      - {text: "Google Drive 卡片不出現設定名稱或檔名", state: done, ticket: SAI-663, version: "v2.5"}
   - id: i18n
     title: 介面多語
     layer: surface

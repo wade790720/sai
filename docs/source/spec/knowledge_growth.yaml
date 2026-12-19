@@ -143,7 +143,8 @@ knowledge_growth:
   kill_switch: config/sai.yaml growth.enabled (default true; off in development/mock mode)
   api:
     - GET  /v1/universe                              Personal Universe root and candidates (the newest 2000 live objects)
-    - POST /v1/growth/candidates/{id}/reject         HUMAN only
+    - POST /v1/growth/candidates/{id}/confirm        HUMAN only (SAI-661); body expected_revision required (400 without); 409 revision_conflict for a reworded undecided candidate, 409 already_decided {status} for a decided one
+    - POST /v1/growth/candidates/{id}/reject         HUMAN only; 409 already_decided {status} for a decided one (SAI-661)
   edit_before_confirm: >
     KNOWLEDGE-GOV-001. A person may reword an undecided (CANDIDATE/OBSERVED) candidate
     before deciding: CONCEPT canonical_name/description, RELATION notes, EVIDENCE summary
