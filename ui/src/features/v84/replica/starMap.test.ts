@@ -532,6 +532,34 @@ describe('concepts, refined documents and links on the star map', () => {
     expect(root.querySelector('#stage')?.classList.contains('lv-district')).toBe(true)
   })
 
+  it('stays in the region when a document or concept hit under the centre name is clicked', async () => {
+    const h = start({ domains: two })
+    await h.go('district:dom_a')
+    await settle()
+    const label = Array.from(root.querySelectorAll<SVGTextElement>('#map .dist.foc .dl')).find((el) => el.textContent === '甲區')!
+    // happy-dom has no layout: the centre name's text box sits at 100..160 x 40..60 on screen.
+    label.getBoundingClientRect = () => new DOMRect(100, 40, 60, 20)
+    const docHit = root.querySelector<SVGElement>('#map .dist.foc .top[data-t="rf_ref_1"] .hit')!
+    const conceptHit = root.querySelector<SVGElement>('#map .dist.foc .top[data-t="rc_c1"] .hit')!
+    docHit.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 130, clientY: 50 }))
+    await settle()
+    expect(mounted).toBeNull()
+    expect(root.querySelector('#stage')?.classList.contains('lv-district')).toBe(true)
+    conceptHit.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 140, clientY: 48 }))
+    await settle()
+    expect(root.querySelector('#stage')?.classList.contains('lv-topic')).toBe(false)
+    expect(root.querySelector('#stage')?.classList.contains('lv-district')).toBe(true)
+    docHit.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 300, clientY: 50 }))
+    await until(() => mounted?.view === 'refined')
+    expect(mounted?.refined).toBe('ref_1')
+    await h.go('district:dom_a')
+    await settle()
+    root.querySelector<SVGElement>('#map .dist.foc .top[data-t="rc_c2"] .hit')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 300, clientY: 80 }))
+    await until(() => root.querySelector('#stage')?.classList.contains('lv-topic') === true)
+    expect(root.querySelector('#stage')?.classList.contains('lv-topic')).toBe(true)
+  })
+
   it('opens a link by its route from another page, selected with its rejection', async () => {
     const h = start({ domains: two, conceptLinks: links })
     await h.go('doc:letter')

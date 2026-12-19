@@ -1,6 +1,6 @@
 {
-  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-19 (SAI-664)",
-  "what": "On the city map a click inside the text box of a shown region name opens that region, even when a concept link line runs under the name. A click on the line outside every name box still opens the link panel. Region names stay out of pointer hit testing (replica.css); engine.js's map click handler checks the name boxes first, and skips names that declutter hid.",
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-19 (SAI-664, SAI-668)",
+  "what": "On the city map a click inside the text box of a shown region name opens that region, even when a concept link line runs under the name. A click on the line outside every name box still opens the link panel. In a region view a click anywhere inside the centre region name stays on the region, even when a document or concept hit circle covers the name; a document or concept outside the name still opens. Region names stay out of pointer hit testing (replica.css); engine.js's map click handler checks the name boxes first, and skips names that declutter hid.",
   "not_done": "The cursor does not turn into a pointer over a region name; names hidden by declutter do not take clicks.",
-  "evidence": ".audit/sai-650-659/evidence/sai-664/ (starMap.test.ts failing before and passing after; verify journey link-label-click on 1m before and after)"
+  "evidence": ".audit/sai-650-659/evidence/sai-664/ (starMap.test.ts failing before and passing after; verify journey link-label-click on 1m before and after). .audit/sai-668-682/evidence/sai-668/ (starMap.test.ts failing before and passing after; 1m region 心理學02 name click before opened #/library/refined/ref_fb4a5f651402442e and after stayed on #/atlas/dom_3807c8da01bc)."
 }
