@@ -155,6 +155,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/library/reorganize/preview", None),
     ("POST", "/v1/library/reorganize/ask-again", {}),
     ("GET", "/v1/library/auto-growth", None),
+    ("GET", "/v1/library/auto-growth/state", None),
     ("POST", "/v1/library/auto-growth/retry", {"source_id": SOURCE_ID}),
     ("GET", "/v1/library/proposals", None),
     ("POST", "/v1/library/proposals/groups/accept", {"name": "nope"}),

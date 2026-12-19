@@ -42,7 +42,8 @@ export interface EssenceTarget {
   region_id?: string
 }
 
-export async function runtimeEssence(body: EssenceTarget & { question?: string; language?: string }): Promise<EssenceResult> {
+/** `standing`: the standing grant covers this run; it goes to the grant's provider only. */
+export async function runtimeEssence(body: EssenceTarget & { question?: string; language?: string; standing?: boolean }): Promise<EssenceResult> {
   const result = await fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
   claimsChanged()
   return result

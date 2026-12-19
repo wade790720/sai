@@ -4,13 +4,14 @@ import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
-import { runtimeEssence, runtimeEssenceSaved, type EssenceResult } from '../../../lib/runtimeApi'
+import { runtimeEssence, runtimeEssenceSaved, runtimeStanding, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
 import { arrivedAtEssence } from './arrival'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
 import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf } from './model'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 import type { LibraryContext } from './LibraryScreens'
 import { KeepPlaceAsIs, Loading, SourceRows } from './rows'
+import { StandingPaused } from './Standing'
 
 export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
@@ -86,12 +87,16 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
     return () => { live = false }
   }, [regionId, i18n.language])
 
+  const [standing, setStanding] = useState<StandingState | null>(null)
   const title = (id: string) => lib.source(id)?.title ?? id
-  const run = async () => {
-    if (!agree) { setNeedAgree(true); return }
+  const run = async (covered = false) => {
+    if (!covered && !agree) { setNeedAgree(true); return }
     setBusy(true); setError(null); setAsking(false)
     try {
-      const result = await runtimeEssence({ region_id: regionId, language: i18n.language })
+      const result = await runtimeEssence({ region_id: regionId, language: i18n.language, ...(covered ? { standing: true } : {}) })
+      if (result.error === 'standing_stopped') window.dispatchEvent(new Event('sai:library'))
+      // The grant went off, or covers none of these sources: this run asks for its own consent.
+      if (covered && (result.error === 'standing_off' || result.error === 'standing_uncovered')) { setStanding(null); setAsking(true); return }
       setLeft(result.unread ?? [])
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) { setError(result.error || 'failed'); return }
       const next = { ...result, stale: false }
@@ -103,7 +108,19 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
       setBusy(false); setAgree(false)
     }
   }
-  const consent = (
+  // The standing grant, read on the press: on, the run starts at once; paused, one line says why instead of a consent.
+  const ask = async () => {
+    const now = await runtimeStanding().catch(() => null)
+    setStanding(now)
+    if (now?.on && !now.paused) void run(true)
+    else setAsking(true)
+  }
+  const consent = standing?.on && standing.paused ? (
+    <div>
+      <StandingPaused problem={standing.problem} />
+      <div className="opts"><Button variant="text" onClick={() => setAsking(false)}>{t('library.cancel')}</Button></div>
+    </div>
+  ) : (
     <div className="lconsent" data-testid="v85-essence-consent">
       <small>{t('library.consentLeaves')}</small>
       <p data-testid="v85-essence-consent-body">{t('library.ess.consentBody', { count, calls: essenceCallCeiling(count) })}</p>
@@ -129,7 +146,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
   if (essence === undefined) return null
   if (!has) return (
     <section ref={section} className="lone" data-n="less" data-testid="v85-essence">
-      {!asking && count > 0 && <Button data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</Button>}
+      {!asking && count > 0 && <Button data-testid="v85-essence-ask" onClick={() => void ask()}>{t('library.ess.extract', { count })}</Button>}
       {err}
       {unreadNote}
       {asking && consent}
@@ -144,7 +161,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
       {stale && !asking && (
         <div className="lstale" data-testid="v85-essence-stale">
           <p>{t('library.ess.staleNote')}</p>
-          <Button onClick={() => setAsking(true)}>{t('library.ess.again')}</Button>
+          <Button onClick={() => void ask()}>{t('library.ess.again')}</Button>
         </div>
       )}
       {asking && consent}
@@ -194,7 +211,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
           <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
         </div>
       ))}
-      {!stale && !asking && <div className="opts opts--after"><Button variant="text" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</Button></div>}
+      {!stale && !asking && <div className="opts opts--after"><Button variant="text" data-testid="v85-essence-again" onClick={() => void ask()}>{t('library.ess.again')}</Button></div>}
     </section>
   )
 }

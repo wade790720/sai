@@ -204,8 +204,10 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
 
         if path == "/v1/essence":
             from sai.runtime.essence import respond
+            from sai.runtime.standing_runs import essence
 
-            result = respond(core, data or {})
+            body = data or {}
+            result = essence(core, body) if body.get("standing") is True else respond(core, body)
             status = 400 if result.get("error") in ("target_required", "topic_retired") else 200
             h._json(status, result)
             return

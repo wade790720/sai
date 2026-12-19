@@ -11,30 +11,27 @@ whole, as every row written before SAI-620 is.
 
 Rules that make a job safe to leave running:
 
-- A grant names purpose, Workspace, the exact source versions, the scope hash,
-  provider, model, egress host, call and token budget, an optional money
-  budget, expiry (at most 24 hours) and the Owner record. Only an Owner route
+- A grant names purpose, Workspace, the exact source versions, the scope hash, provider, model, egress host, call
+  and token budget, an optional money budget, expiry (at most 24 hours) and the Owner record. Only an Owner route
   creates one. Document text, a model reply or an API key never does.
 - Every budget and grant check runs before the provider call. The grant's use
   is written before the request is sent.
-- A request that was sent and has no recorded answer is ambiguous after a
-  restart. It is never sent again automatically; only an Owner retry does that,
-  and a retry uses another call from the grant.
-- A revoked or expired grant stops the job before any later provider call.
+- A request that was sent and has no recorded answer is ambiguous after a restart. It is never sent again
+  automatically; only an Owner retry does that, and a retry uses another call from the grant.
+- A revoked or expired grant stops the job before any later provider call. A job grant that a standing grant gave
+  (`standing_grant_id`, SAI-679) reads as revoked once the standing grant is (ADR-134).
 - Cancel is checked before each phase and before the call; an answer that
   arrives after a cancel is thrown away.
 
-An organise job (library_reorg, version 2) is a run of batches. Each batch is a
-few sources, one model call plus at most RETRIES_PER_BATCH billable retries,
-and a result: suggestions for its sources, or a recorded reason. The grant
-covers the whole run: batches x (1 + RETRIES_PER_BATCH) calls, as the consent
-screen says. A batch that fails leaves the others' suggestions in place.
+An organise job (library_reorg, version 2) is a run of batches. Each batch is a few sources, one model call plus
+at most RETRIES_PER_BATCH billable retries, and a result: suggestions for its sources, or a recorded reason. The
+grant covers the whole run: batches x (1 + RETRIES_PER_BATCH) calls, as the consent screen says. A batch that fails
+leaves the others' suggestions in place.
 
-A run of more than one batch with a free region slot starts with one naming
-call over all its sources (`naming` on the job row). The grant counts it. Its
-names are stored, and the batches choose only from them. A naming call that
-fails or has no recorded answer is never sent again in that job: the batches
-then name regions themselves, and `naming.reason` says why.
+A run of more than one batch with a free region slot starts with one naming call over all its sources (`naming`
+on the job row). The grant counts it. Its names are stored, and the batches choose only from them. A naming call
+that fails or has no recorded answer is never sent again in that job: the batches then name regions themselves, and
+`naming.reason` says why.
 """
 
 from __future__ import annotations
@@ -232,8 +229,8 @@ class LibraryJobs:
     ) -> dict[str, Any]:
         """An Owner grant for one reorganize job, from the preview the Owner saw.
 
-        Called only from the Owner route. It never widens: one purpose, one
-        source set, one provider and its listed model chain (ADR-087), at most 24 hours.
+        Called only from the Owner route. It never widens: one purpose, one source set, one provider and its listed
+        model chain (ADR-087), at most 24 hours.
         """
         if isinstance(consent, dict) and consent.get("purpose") == RETRIEVAL:
             return self._grant_retrieval(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
@@ -472,6 +469,9 @@ class LibraryJobs:
             folded = self._mine(fold_file(self.grants_file).get(grant_id))
             if folded is not None:
                 return copy.deepcopy(folded)
+        standing = self.get_grant(row["standing_grant_id"]) if row and row.get("standing_grant_id") else None
+        if row is not None and standing is not None and standing.get("revoked_at") and not row.get("revoked_at"):
+            row = {**row, "revoked_at": standing["revoked_at"]}
         return copy.deepcopy(row)
 
     def revoke(self, grant_id: str) -> dict[str, Any]:

@@ -304,7 +304,15 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             return
         opened = {"view": "src", "id": source_id}
         try:
-            result = refine_mod.respond(library, reorg.router, route, source_id, data or {})
+            body = data or {}
+            if body.get("standing") is True:
+                from sai.runtime import standing_runs
+
+                result = standing_runs.refine(
+                    core.auto_growth, source_id, force=bool(body.get("force")), override=body.get("override") is True
+                )
+            else:
+                result = refine_mod.respond(library, reorg.router, route, source_id, body)
         except Exception:
             core.note_job("refine", False, source_id, opened)
             raise
@@ -314,6 +322,9 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             "consent_required": 400,
             "consent_mismatch": 409,
             "already_running": 409,
+            "standing_off": 409,
+            "standing_stopped": 409,
+            "standing_uncovered": 409,
             "no_model": 400,
             "no_text": 400,
             "not_found": 404,

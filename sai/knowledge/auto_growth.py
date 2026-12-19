@@ -38,7 +38,7 @@ from sai.file_lock import file_lock, try_lock
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.library_reorg import ReorgError
-from sai.models.provider_chain import CHAIN_SWITCH, NOT_JSON
+from sai.models.provider_chain import CHAIN_SWITCH
 
 PURPOSE = "library_auto_growth"
 VERSION = 1
@@ -98,8 +98,8 @@ def route(router: Any, *, prefer_mock: bool = False) -> tuple[str | None, dict[s
 
 
 def _chain_of(step: str) -> str:
-    """Organise uses the refine models: both ask for Capability.FAST."""
-    return REFINE if step == ORGANIZE else step
+    """Every step but growth uses the refine models: they ask for Capability.FAST."""
+    return GROWTH if step == GROWTH else REFINE
 
 
 def _over(grant: dict[str, Any], tokens: int) -> str | None:
@@ -397,7 +397,7 @@ class AutoGrowth:
         }
 
     def status(self) -> dict[str, Any]:
-        from sai.knowledge.standing_grant import ASK
+        from sai.runtime.standing_runs import is_paused
 
         self.maybe_renew()
         grant, queue = self.grant(), self.queue()
@@ -406,13 +406,11 @@ class AutoGrowth:
             counts[PENDING if item["state"] == SENT else item["state"]] += 1
         on = grant is not None and not grant.get("revoked_at")
         problem = self.problem()
-        paused = bool(
-            on and problem and problem.get("reason") in ({"grant_expired", "token_budget", "cost_budget"} | ASK)
-        )
+        paused = on and is_paused(problem)
         uncertain = [
             {"source_id": i["source_id"], "step": i["step"], "reason": i.get("reason")}
             for i in queue.items.values()
-            if i["state"] == UNCERTAIN and i["step"] != ORGANIZE
+            if i["state"] == UNCERTAIN and i["source_id"]
         ]
         return {
             "on": on,
@@ -636,8 +634,9 @@ class AutoGrowth:
             allowed = live[chain] or grant["chains"][chain]
             if reason is None and (model or PLAN_DEFAULT) not in allowed:
                 reason = "engine_changed"
-            if item["step"] != ORGANIZE:
-                reason = reason or self._source_check()(item["source_id"])
+            check = self._source_check()
+            for sid in item.get("source_ids") or ([item["source_id"]] if item["source_id"] else []):
+                reason = reason or check(sid)
             if reason:
                 return None, 0, reason
             tokens = estimate_tokens(request) + (CODEX_OVERHEAD if grant["provider"] == "codex_subscription" else 0)
@@ -901,6 +900,7 @@ class AutoGrowth:
 
     def _refine(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, str | None]:
         from sai.runtime import refine
+        from sai.runtime.standing_runs import refine_outcome
 
         sid = item["source_id"]
         saved = refine.saved(self.library, sid)
@@ -912,22 +912,7 @@ class AutoGrowth:
         result = refine.extract(
             self.library, guard, sid, provider=provider, models=list(models), window_chars=now, extra_calls=0
         )
-        error = result.get("error")
-        if result.get("mode") == "skipped":
-            return DONE, "as_is"
-        if result.get("status") == "SUCCEEDED":
-            return DONE, None
-        if error in ("no_text", "not_found"):
-            return SKIPPED, "no_text" if error == "no_text" else "source_deleted"
-        if error == "already_running":
-            return PENDING, error
-        if guard.lost:
-            return UNCERTAIN, guard.lost
-        if any(call.get("bad") or call.get("error") == NOT_JSON for call in result["calls"]):
-            return FAILED, "unusable_answer"
-        if guard.stopped or guard.refused:
-            return PENDING, guard.stopped or guard.refused
-        return FAILED, "unusable_answer"
+        return refine_outcome(result, guard)
 
 
 class _Guard:

@@ -206,7 +206,14 @@ export async function runtimeLibraryRefineGet(id: string): Promise<{ preview: Re
 }
 
 /** `override`: 「仍要提煉」 on a source the gate skipped; the consent then names the full call count. */
-export async function runtimeLibraryRefine(id: string, preview: RefinePreview, override = false): Promise<RefinedDocument> {
+/** `standing`: the standing grant covers this run, so no consent for this source is sent. */
+export async function runtimeLibraryRefine(id: string, preview: RefinePreview, override = false, standing = false): Promise<RefinedDocument> {
+  if (standing) {
+    return fetchJson<RefinedDocument>(`/v1/library/sources/${encodeURIComponent(id)}/refine`, {
+      method: 'POST',
+      body: JSON.stringify({ standing: true, ...(override ? { override: true } : {}) }),
+    })
+  }
   const consent = {
     purpose: preview.purpose,
     provider: preview.provider,
@@ -335,9 +342,10 @@ function libraryConsent(preview: ReorgPreview) {
   return { purpose: preview.purpose, provider: preview.provider, ...engine, scope: preview.scope }
 }
 
-/** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw: exactly the calls it named. */
-export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
-  const consent = libraryConsent(preview)
+/** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw: exactly the calls it named.
+ * `standing`: the standing grant gives it, so no consent for this run is sent. */
+export async function runtimeLibraryGrant(preview: ReorgPreview, standing = false): Promise<{ id: string }> {
+  const consent = standing ? { standing: true, scope: preview.scope } : libraryConsent(preview)
   const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
     method: 'POST', body: JSON.stringify({ consent, max_calls: preview.max_calls, ttl_hours: 24 }),
   })

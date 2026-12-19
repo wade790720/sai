@@ -10,9 +10,9 @@ import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { Tooltip } from '../../../components/Tooltip'
 import {
-  RuntimeHttpError, runtimeActivateStaged, runtimeAutoGrowthRetry, runtimeEssenceSaved, runtimeLibraryAlias, runtimeLibraryDelete,
+  RuntimeHttpError, runtimeActivateStaged, runtimeStanding, runtimeAutoGrowthRetry, runtimeEssenceSaved, runtimeLibraryAlias, runtimeLibraryDelete,
   runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
-  type LibraryDeleteImpact, type RefinePreview, type RefinedDocument,
+  type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type StandingState,
 } from '../../../lib/runtimeApi'
 import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
 import { grownLabel, type LibraryCitedBy, type LibraryPage } from '../../sai-home/knowledge/library/model'
@@ -20,6 +20,7 @@ import { OriginalBody } from './OriginalMarkdown'
 import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeKey, stagedRunId } from './model'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
+import { StandingPaused } from './Standing'
 import { Concepts, GrownLinks, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
 
@@ -96,7 +97,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   }, [id, loadKey, summaryKey, i18n.language, notePage])
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
-  const refine = useRefine(id, revision, reload, refresh)
+  const refine = useRefine(id, revision, reload, refresh, Boolean(page?.active))
   const waiting = page?.auto_growth ? [page.auto_growth.growth, page.auto_growth.refine].some((s) => s.state === 'pending') : false
   useEffect(() => {
     if (!waiting) return
@@ -356,7 +357,8 @@ function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impa
   </>
 }
 
-function useRefine(id: string | null, revision: number, reload: () => void, refresh: () => void) {
+/** On an active source the standing grant, read when 提煉 is pressed, starts the run at once or shows why it is paused. */
+function useRefine(id: string | null, revision: number, reload: () => void, refresh: () => void, active: boolean) {
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<RefinePreview | null>(null)
   const [result, setResult] = useState<RefinedDocument | null>(null)
@@ -364,6 +366,8 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
   const [error, setError] = useState<string | null>(null)
   const [agree, setAgree] = useState(false)
   const [override, setOverride] = useState(false)
+  const [stopped, setStopped] = useState<string | null>(null)
+  const [standing, setStanding] = useState<StandingState | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -377,19 +381,10 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
   }, [id, revision])
 
   const flag: RefinedFlag = result ? { id: result.id, stale: Boolean(result.stale), as_is: result.mode === 'as_is' } : null
-  const openPanel = () => {
-    setOpen(true); setAgree(false); setError(null); setOverride(false)
-    if (id && preview?.mode === 'skipped' && !(flag && !flag.stale)) {
-      void runtimeLibraryRefine(id, preview).then(() => {
-        window.dispatchEvent(new Event('sai:library'))
-        reload()
-      }, () => undefined)
-    }
-  }
-  const send = () => {
+  const send = (withOverride = override, covered = Boolean(standing)) => {
     if (!id || !preview) return
-    setBusy(true); setError(null)
-    void runtimeLibraryRefine(id, preview, override).then((doc) => {
+    setBusy(true); setError(null); setStopped(null)
+    void runtimeLibraryRefine(id, preview, withOverride, covered).then((doc) => {
       setBusy(false)
       if (doc.mode === 'skipped') {
         setPreview({ ...preview, mode: 'skipped', calls: 0, override_calls: preview.calls, rule: doc.rule, outline: doc.outline })
@@ -400,19 +395,47 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
       setResult(doc); setOpen(false); refresh()
     }, (err) => {
       const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'
-      setError(code); setBusy(false)
+      setBusy(false)
+      // The grant went off, or does not cover this source: this run asks for its own consent.
+      if (code === 'standing_off' || code === 'standing_uncovered') { setStanding(null); return }
+      setError(code)
+      if (err instanceof RuntimeHttpError && code === 'standing_stopped') {
+        setStopped(err.reason ?? 'other')
+        window.dispatchEvent(new Event('sai:library'))
+        // This run may be the one that paused the grant: then the paused line replaces the error.
+        void runtimeStanding().then((now) => { if (now.on && now.paused) setStanding(now) }, () => undefined)
+      }
     })
   }
+  const openPanel = async () => {
+    setAgree(false); setError(null); setOverride(false)
+    if (id && preview?.mode === 'skipped' && !(flag && !flag.stale)) {
+      setOpen(true)
+      void runtimeLibraryRefine(id, preview).then(() => {
+        window.dispatchEvent(new Event('sai:library'))
+        reload()
+      }, () => undefined)
+      return
+    }
+    const now = active ? await runtimeStanding().catch(() => null) : null
+    const covered = now?.on ? now : null
+    setStanding(covered)
+    setOpen(true)
+    if (covered && !covered.paused && preview?.mode !== 'skipped') send(false, true)
+  }
   return {
-    isOpen: open, close: () => setOpen(false), open: openPanel, preview, result, flag, busy, error, agree, setAgree, override,
-    startOverride: () => { setOverride(true); setAgree(false); setError(null) },
-    send,
+    isOpen: open, close: () => setOpen(false), open: () => { void openPanel() }, preview, result, flag, busy, error, stopped, agree, setAgree, override, standing,
+    startOverride: () => {
+      setOverride(true); setAgree(false); setError(null)
+      if (standing && !standing.paused) send(true)
+    },
+    send: () => send(),
     removed: (now: RefinedDocument | null) => { setResult(now); refresh() },
   }
 }
 
 function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRefine>; page: LibraryPage; onKept: () => void }) {
-  const { t } = useTranslation('saiShell')
+  const { t, i18n } = useTranslation('saiShell')
   const { preview, result, flag, override } = refine
   return <>
     {refine.isOpen && preview && preview.mode === 'skipped' && !override && (
@@ -427,7 +450,7 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
         <ol className="lrev" data-testid="v85-refine-outline">
           {(preview.outline ?? []).map((o) => <li key={o.segment_id} data-segment-id={o.segment_id}><span>{o.text}</span></li>)}
         </ol>
-        <p>{t('library.src.refineOverrideNote')}</p>
+        {!refine.standing && <p>{t('library.src.refineOverrideNote')}</p>}
         {!(flag && !flag.stale) && <p>{t('library.src.keepAsIsNote')}</p>}
         <div className="opts">
           <Button data-testid="v85-refine-override"
@@ -438,7 +461,16 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
         </div>
       </section>
     )}
-    {refine.isOpen && preview && (preview.mode !== 'skipped' || override) && (
+    {refine.isOpen && refine.standing?.paused && (preview?.mode !== 'skipped' || override) && <StandingPaused problem={refine.standing.problem} />}
+    {refine.isOpen && refine.standing && !refine.standing.paused && (refine.busy || refine.error) && (
+      <div data-testid="v85-refine-standing">
+        {refine.busy && <p className="why" role="status">{t('library.src.refineRunning')}</p>}
+        {refine.error && <p className="lerr" role="alert">{refine.error === 'standing_stopped'
+          ? autoGrowthReason(t, i18n.language, { reason: refine.stopped ?? 'other', until: null })
+          : t(`library.src.refineError.${refine.error}`, { defaultValue: t('library.src.refineFailed') })}</p>}
+      </div>
+    )}
+    {refine.isOpen && !refine.standing && preview && (preview.mode !== 'skipped' || override) && (
       <div className="lconsent" data-testid="v85-refine-consent">
         <p>{t('library.src.refineConsent', {
           title: preview.title || page.title,

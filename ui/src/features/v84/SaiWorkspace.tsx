@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type StandingState, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -36,7 +36,8 @@ import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
-import { weekBlock } from './todayMoves'
+import { pausedBlock, weekBlock } from './todayMoves'
+import { useStanding } from './library/useStanding'
 import { canOpen, markSeen, onJobScreen, orbGo, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
@@ -101,10 +102,10 @@ function moveLookup(data: Loaded, topics: Set<string>, lib: LibraryStore) {
   }
 }
 
-function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore) {
+function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore, standing: StandingState | null) {
   const linked = moves ? resolveChanges(moves, moveLookup(data, topics, lib)) : null
   const importFirst = data.libraryEmpty ? `<p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
-  return `<div id="v84r-today" class="v84r-real">${weekBlock(letter, linked)}${importFirst}</div>`
+  return `<div id="v84r-today" class="v84r-real">${pausedBlock(standing)}${weekBlock(letter, linked)}${importFirst}</div>`
 }
 
 function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
@@ -151,6 +152,9 @@ function Frame() {
   const moves = fetchedMoves?.letter === letter ? fetchedMoves.rows : null
   const movesRef = useRef<ChangeRow[] | null>(null)
   useLayoutEffect(() => { movesRef.current = moves })
+  const standing = useStanding()
+  const standingRef = useRef<StandingState | null>(null)
+  useLayoutEffect(() => { standingRef.current = standing })
   useEffect(() => {
     if (typeof letter === 'string' || !letter.through) return
     let cancel = false
@@ -352,8 +356,8 @@ function Frame() {
     if (body) body.innerHTML = parts.html
     const today = rootRef.current?.querySelector('#v84r-today')
     const shown = data
-    if (today && shown) today.outerHTML = todayHTML(letter, moves, shown, topicsRef.current, libRef.current)
-  }, [letter, moves, data, lib.sources])
+    if (today && shown) today.outerHTML = todayHTML(letter, moves, shown, topicsRef.current, libRef.current, standing)
+  }, [letter, moves, data, lib.sources, standing])
 
   const [pendingSend, setPendingSend] = useState<{ text: string } | null>(null)
   const sentRef = useRef<{ text: string } | null>(null)
@@ -424,7 +428,7 @@ function Frame() {
       text: T,
       get dateline() { return dateline(now) },
       get greeting() { return greetingFor(now.getHours()) },
-      get todayHTML() { return todayHTML(letterRef.current, movesRef.current, data, topics, libRef.current) },
+      get todayHTML() { return todayHTML(letterRef.current, movesRef.current, data, topics, libRef.current, standingRef.current) },
       letter: () => {
         const parts = renderLetter(letterRef.current, letterDrafts.current)
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }

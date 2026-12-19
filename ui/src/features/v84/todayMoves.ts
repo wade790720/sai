@@ -1,4 +1,6 @@
 import i18n from '../../i18n'
+import type { StandingState } from '../../lib/runtimeApi'
+import { autoGrowthReason } from '../sai-home/knowledge/library/autoGrowth'
 import type { TimelineItem } from './timeline'
 import { letterReportsActivity, type LetterState } from './letter'
 
@@ -46,4 +48,13 @@ export function weekBlock(letter: LetterState, linked: readonly TimelineItem[] |
   if (!shown.length) return ''
   const lis = shown.map((it) => `<li data-go="${esc(it.go!)}"><b>${moveLabel(it)}</b></li>`).join('')
   return `<h3 class="sh">${T('today.thisWeek')}</h3><ul class="srcs">${lis}</ul>`
+}
+
+/** 「自動整理已暫停」 and why, on Today. Empty while the standing grant runs or is off. Nothing here asks per item. */
+export function pausedBlock(standing: StandingState | null): string {
+  if (!standing?.paused) return ''
+  const shell = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiShell:${key}`, vars ?? {}) as string
+  const why = standing.problem ? shell('autoGrowth.pausedWhy', { reason: autoGrowthReason(shell, i18n.language, standing.problem) }) : ''
+  return `<p class="lerr" data-testid="today-auto-paused" data-reason="${esc(standing.problem?.reason ?? '')}">${esc(shell('autoGrowth.paused') + why)} `
+    + `<a class="d-link d-link-hover d-link-primary" data-go="doc:settings">${esc(shell('autoGrowth.toSettings'))}</a></p>`
 }

@@ -12,6 +12,21 @@ async function open(page: Page) {
   await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
 }
 
+/** The standing grant first run writes with its switch on. Run alone, no earlier test finished first run: finish it the same way. */
+async function standingOn(page: Page) {
+  const api = process.env.E2E_API
+  const headers = { Origin: `http://127.0.0.1:${process.env.E2E_UI_PORT}` }
+  const growth = await (await page.request.get(`${api}/v1/library/auto-growth`, { headers })).json()
+  if (!growth.on) {
+    const done = await page.request.post(`${api}/v1/first-run`, {
+      headers,
+      data: { auto_organize: true, provider: growth.preview.provider, egress_host: growth.preview.egress_host },
+    })
+    expect(done.status()).toBe(200)
+  }
+  return { api, headers }
+}
+
 test('第一次使用走完', async ({ page }) => {
   await setFirstRun(page, true)
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
@@ -59,33 +74,29 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
   await expect(listed).toBeVisible()
 })
 
-test('提煉一份原件', async ({ page }) => {
+test('自動整理開著時，提煉一份原件不問同意', async ({ page }) => {
   await open(page)
+  const { api, headers } = await standingOn(page)
+  // The standing grant covers active sources only; the fixture activates every other one. Source n has paragraphs
+  // 0 to n % 4, so an active one with n % 4 == 2 ends on paragraph 2, which the fake model makes the heading.
+  const active = await (await page.request.get(`${api}/v1/library/sources?active=1`, { headers })).json()
+  const title: string = active.sources.find((s: { title: string, refined: unknown }) =>
+    /^\S+ \d{4}$/.test(s.title) && !s.refined && Number(s.title.slice(-4)) % 4 === 2 && Number(s.title.slice(-4)) % 25 > 1).title
+  const n = Number(title.slice(-4))
   await side(page).getByRole('button', { name: '檔案庫' }).click()
-  await page.getByRole('button', { name: /^行銷retention 0007 / }).click()
-  await expect(page.getByRole('heading', { name: /^行銷retention 0007/, level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: new RegExp(`^${title} `) }).click()
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: '提煉', exact: true }).click()
-  await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
-  await page.getByRole('button', { name: '送出並提煉' }).click()
   await page.getByRole('button', { name: '打開提煉稿' }).click({ timeout: 30_000 })
+  await expect(page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' })).toHaveCount(0)
   const body = page.getByTestId('v85-refined-body')
-  await expect(body.getByRole('heading', { name: '這是第 7 份來源的第 3 段', level: 5 })).toBeVisible({ timeout: 30_000 })
-  await expect(body.getByText(/^這是第 7 份來源的第 0 段，/)).toBeVisible()
+  await expect(body.getByRole('heading', { name: `這是第 ${n} 份來源的第 2 段`, level: 5 })).toBeVisible({ timeout: 30_000 })
+  await expect(body.getByText(new RegExp(`^這是第 ${n} 份來源的第 0 段，`))).toBeVisible()
 })
 
 test('匯入的來源由 Sai 放進已有區域，週回顧可以移出', async ({ page }) => {
   await open(page)
-  const api = process.env.E2E_API
-  const headers = { Origin: `http://127.0.0.1:${process.env.E2E_UI_PORT}` }
-  const growth = await (await page.request.get(`${api}/v1/library/auto-growth`, { headers })).json()
-  if (!growth.on) {
-    // Run alone, no earlier test finished first run with the switch on: finish it the same way.
-    const done = await page.request.post(`${api}/v1/first-run`, {
-      headers,
-      data: { auto_organize: true, provider: growth.preview.provider, egress_host: growth.preview.egress_host },
-    })
-    expect(done.status()).toBe(200)
-  }
+  const { api, headers } = await standingOn(page)
   const name = 'e2e 讓 Sai 整理的筆記'
   await side(page).getByRole('button', { name: '檔案庫' }).click()
   const chooser = page.waitForEvent('filechooser')

@@ -83,6 +83,19 @@ export async function runtimeAutoGrowth(): Promise<AutoGrowth> {
   return body
 }
 
+/** Whether a refine, organise or essence the person starts runs under the standing grant without asking.
+ * `paused`: expired, a cap reached or a provider change to confirm; Settings has the resume. */
+export interface StandingState {
+  on: boolean
+  paused: boolean
+  problem: { reason: string; until: string | null } | null
+  provider: string | null
+}
+
+export async function runtimeStanding(): Promise<StandingState> {
+  return fetchJson<StandingState>('/v1/library/auto-growth/state')
+}
+
 /** The consent is exactly what the preview showed; a 409 consent_mismatch means it changed since. */
 export async function runtimeAutoGrowthOn(
   preview: AutoGrowthPreview, { include, ...limits }: { include: AutoGrowthInclude; max_tokens: number; max_cost_usd?: number; price_per_mtok_usd?: number },

@@ -119,6 +119,7 @@
   "sai/runtime/self_portrait/__init__.py",
   "sai/runtime/self_portrait/schema.py",
   "sai/runtime/self_portrait/store.py",
+  "sai/runtime/standing_runs.py",
   "sai/runtime/sync_call.py",
   "sai/runtime/thread_service.py",
   "sai/runtime/turn_finalize.py",

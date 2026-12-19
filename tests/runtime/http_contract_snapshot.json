@@ -2706,6 +2706,20 @@
   },
   {
    "body": {
+    "ok": "bool",
+    "on": "bool",
+    "paused": "bool",
+    "problem": {
+     "reason": "str",
+     "until": "null"
+    },
+    "provider": "str"
+   },
+   "request": "GET /v1/library/auto-growth/state",
+   "status": 200
+  },
+  {
+   "body": {
     "error": "=not_found",
     "ok": "bool"
    },

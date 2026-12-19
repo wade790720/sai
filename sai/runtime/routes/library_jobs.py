@@ -59,7 +59,13 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
             except (TypeError, ValueError):
                 h._json(400, {"ok": False, "error": "bad_number"})
                 return
-            grant = jobs.grant(consent=data.get("consent"), **options)
+            consent = data.get("consent")
+            if isinstance(consent, dict) and consent.get("standing") is True:
+                from sai.runtime.standing_runs import organize_grant
+
+                grant = organize_grant(core, consent, **options)
+            else:
+                grant = jobs.grant(consent=consent, **options)
             if grant["purpose"] == "library_retrieval":
                 if getattr(jobs.retrieval, "service", None) is not None:
                     jobs.retrieval.service.retry()
@@ -126,6 +132,10 @@ def _library_reorg_route(h: Handler, core: Any, method: str, path: str, data: di
             _library_jobs_route(h, core, method, path, data)
         elif method == "GET" and path == "/v1/library/auto-growth":
             h._json(200, {"ok": True, **core.auto_growth.status(), "preview": core.auto_growth.preview()})
+        elif method == "GET" and path == "/v1/library/auto-growth/state":
+            from sai.runtime.standing_runs import state
+
+            h._json(200, {"ok": True, **state(core.auto_growth)})
         elif method == "POST" and path == "/v1/library/auto-growth/retry":
             h._json(200, {"ok": True, "auto_growth": core.auto_growth.retry(str(data.get("source_id") or ""))})
         elif method == "POST" and path == "/v1/library/reorganize/ask-again":

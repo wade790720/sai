@@ -752,8 +752,10 @@ def region_members(library: Any, region_id: str) -> list[str]:
     return [str(item["id"]) for item in library.list_sources(region_id=region_id)]
 
 
-def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
-    """POST /v1/essence. This workspace only. source_ids wins over region_id. A retired `topic` is no target."""
+def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] | None = None) -> dict[str, Any]:
+    """POST /v1/essence. This workspace only. source_ids wins over region_id. A retired `topic` is no target.
+    `router` stands in for the runtime's own, as the standing grant's guard does; a source outside `only` is not
+    read (reason not_active)."""
     library = getattr(core, "library", None)
     raw_ids = body.get("source_ids")
     region_id = str(body.get("region_id") or "").strip()
@@ -785,11 +787,11 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         page = library.page(sid)
         full = _full_text(core, sid)
         source = {"id": sid, "title": str(page.get("title") or sid)}
-        if full is None:
-            not_read.append(_unread(source, "not_read"))
+        if full is None or (only is not None and sid not in only):
+            not_read.append(_unread(source, "not_read" if full is None else "not_active"))
             continue
         sources.append({**source, "text": full, "chars_total": len(full)})
-    router = getattr(core, "router", None)
+    router = router or getattr(core, "router", None)
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question, body.get("language"), region_name=name)
         result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
