@@ -8,13 +8,13 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.knowledge.ingestion.models import IngestionSourceType
 
 
 class IngestionIntakeError(ValueError):
-    def __init__(self, message: str, code: Optional[str] = None) -> None:
+    def __init__(self, message: str, code: str | None = None) -> None:
         super().__init__(message)
         self.code = code
 
@@ -49,7 +49,7 @@ class LoadedSource:
     images: list[dict[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     #: PDF only: [start, end) of each page in `text`, page n at index n-1.
-    pages: Optional[list[list[int]]] = None
+    pages: list[list[int]] | None = None
     #: HTML only, 0 when it is a small part of the page's text.
     unread_chars: int = 0
     #: Text a vision model transcribed (image_ocr, MODEL_DERIVED): provider, model, host, usage.
@@ -224,7 +224,7 @@ def _ocr_pdf(path: Path, ocr: OcrReader) -> LoadedSource:
     )
 
 
-def _join_pages(text: str, bounds: Optional[list[list[int]]]) -> tuple[str, Optional[list[list[int]]]]:
+def _join_pages(text: str, bounds: list[list[int]] | None) -> tuple[str, list[list[int]] | None]:
     """The reader's pages joined again without the blank ones (LIB-IDEAL-002).
 
     A blank, figure-only or scanned page in the middle left four newlines that

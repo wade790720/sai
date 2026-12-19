@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -133,8 +133,8 @@ class KnowledgeBase(BaseModel):
 
     id: str
     type: KnowledgeObjectType
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
+    created_at: str | None = None
+    updated_at: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("id")
@@ -150,21 +150,21 @@ class Source(KnowledgeBase):
     source_kind: SourceKind
     title: str
     authors: list[str] = Field(default_factory=list)
-    published_at: Optional[str] = None
-    retrieved_at: Optional[str] = None
-    uri: Optional[str] = None
-    citation: Optional[str] = None
-    notes: Optional[str] = None
+    published_at: str | None = None
+    retrieved_at: str | None = None
+    uri: str | None = None
+    citation: str | None = None
+    notes: str | None = None
 
 
 class Concept(KnowledgeBase):
     type: KnowledgeObjectType = KnowledgeObjectType.CONCEPT
     canonical_name: str
-    description: Optional[str] = None
+    description: str | None = None
     aliases: list[str] = Field(default_factory=list)
     domains: list[str] = Field(default_factory=list)
     source_refs: list[str] = Field(default_factory=list)
-    status: Optional[str] = None
+    status: str | None = None
 
 
 class Case(KnowledgeBase):
@@ -174,7 +174,7 @@ class Case(KnowledgeBase):
     source_refs: list[str] = Field(default_factory=list)
     concept_refs: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)
-    why_representative: Optional[str] = None
+    why_representative: str | None = None
 
 
 class Moderator(BaseModel):
@@ -182,23 +182,23 @@ class Moderator(BaseModel):
 
     variable: str
     effect: ModeratorEffect = ModeratorEffect.UNKNOWN
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 class Context(KnowledgeBase):
     type: KnowledgeObjectType = KnowledgeObjectType.CONTEXT
-    label: Optional[str] = None
-    domain: Optional[str] = None
-    environment: Optional[str] = None
-    population: Optional[str] = None
-    platform: Optional[str] = None
-    market_regime: Optional[str] = None
-    temporal: Optional[str] = None
+    label: str | None = None
+    domain: str | None = None
+    environment: str | None = None
+    population: str | None = None
+    platform: str | None = None
+    market_regime: str | None = None
+    temporal: str | None = None
     conditions: list[str] = Field(default_factory=list)
     moderators: list[Moderator] = Field(default_factory=list)
-    valid_from: Optional[str] = None
-    valid_until: Optional[str] = None
-    observed_at: Optional[str] = None
+    valid_from: str | None = None
+    valid_until: str | None = None
+    observed_at: str | None = None
 
 
 class Pattern(KnowledgeBase):
@@ -207,8 +207,8 @@ class Pattern(KnowledgeBase):
     description: str
     observed_in_refs: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)
-    confidence: Optional[float] = None
-    status: Optional[str] = None
+    confidence: float | None = None
+    status: str | None = None
 
 
 class Hypothesis(KnowledgeBase):
@@ -219,7 +219,7 @@ class Hypothesis(KnowledgeBase):
     context_refs: list[str] = Field(default_factory=list)
     supporting_refs: list[str] = Field(default_factory=list)
     challenging_refs: list[str] = Field(default_factory=list)
-    confidence: Optional[float] = None
+    confidence: float | None = None
     status: HypothesisStatus = HypothesisStatus.PROVISIONAL
     needs_verification: bool = True
 
@@ -228,13 +228,13 @@ class Principle(KnowledgeBase):
     type: KnowledgeObjectType = KnowledgeObjectType.PRINCIPLE
     name: str
     statement: str
-    scope: Optional[str] = None
+    scope: str | None = None
     known_exceptions: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)
-    explanatory_power: Optional[float] = None
-    predictive_power: Optional[float] = None
-    causal_support: Optional[float] = None
-    status: Optional[str] = None
+    explanatory_power: float | None = None
+    predictive_power: float | None = None
+    causal_support: float | None = None
+    status: str | None = None
 
 
 class Relation(KnowledgeBase):
@@ -242,12 +242,12 @@ class Relation(KnowledgeBase):
     source_ref: str
     target_ref: str
     relation_type: RelationType
-    confidence: Optional[float] = None
-    strength: Optional[float] = None
-    status: Optional[RelationStatus] = None
+    confidence: float | None = None
+    strength: float | None = None
+    status: RelationStatus | None = None
     provenance_refs: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 class KnowledgeBundle(BaseModel):
@@ -261,9 +261,9 @@ class KnowledgeBundle(BaseModel):
 
     id: str
     version: str = "0.1"
-    title: Optional[str] = None
-    description: Optional[str] = None
-    created_at: Optional[str] = None
+    title: str | None = None
+    description: str | None = None
+    created_at: str | None = None
     scope: KnowledgeScope
     sources: list[Source] = Field(default_factory=list)
     concepts: list[Concept] = Field(default_factory=list)
@@ -290,7 +290,7 @@ class KnowledgeBundle(BaseModel):
         return {obj.id: obj for obj in self.all_objects()}
 
 
-def parse_iso_date(value: Optional[str]) -> Optional[datetime]:
+def parse_iso_date(value: str | None) -> datetime | None:
     if value is None or not str(value).strip():
         return None
     text = str(value).strip()

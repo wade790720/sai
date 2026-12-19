@@ -16,8 +16,8 @@ from sai.runtime.core import SaiCore
 from sai.runtime.daily import DailyStore
 from sai.runtime.excerpts import ExcerptStore
 from tests.test_capture_m5 import _web
-from tests.timing import LINEAR_8X, growth
 from tests.test_daily_m4 import ANCHOR, DAY, WS
+from tests.timing import LINEAR_8X, growth
 
 
 def test_new_stores_report_degraded_on_a_corrupt_line(tmp_path: Path):

@@ -418,9 +418,10 @@ def test_combining_mark_variants_collide(tmp_path: Path, first: str, second: str
 
 
 def test_match_key_is_stable() -> None:
+    import unicodedata
+
     from sai.knowledge.source_alias import match_key
 
-    import unicodedata
     for c in range(0x110000):
         if 0xD800 <= c < 0xE000:
             continue

@@ -37,7 +37,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.cognition.universe import UniverseRef, universe_id_for_workspace
@@ -167,14 +167,14 @@ class PersonalWorldResetService:
         domain_signals: Any,
         domain_candidates: Any,
         domain_placements: Any,
-        growth_candidates: Optional[Any] = None,
-        growth_events: Optional[Any] = None,
-        knowledge: Optional[Any] = None,
-        snapshot_dir: Optional[Path] = None,
-        worker: Optional[Any] = None,
-        extra_files: Optional[dict[str, Path]] = None,
-        about_you: Optional[AboutYouRepository] = None,
-        portrait: Optional[PortraitStore] = None,
+        growth_candidates: Any | None = None,
+        growth_events: Any | None = None,
+        knowledge: Any | None = None,
+        snapshot_dir: Path | None = None,
+        worker: Any | None = None,
+        extra_files: dict[str, Path] | None = None,
+        about_you: AboutYouRepository | None = None,
+        portrait: PortraitStore | None = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.universe_id = universe_id_for_workspace(workspace_id)

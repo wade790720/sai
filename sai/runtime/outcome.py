@@ -18,13 +18,13 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 
@@ -60,11 +60,11 @@ class OutcomeRecord:
     outcome_type: str = OutcomeType.SUCCESS.value
     result: str = ""
     feedback: str = ""
-    rating: Optional[float] = None
+    rating: float | None = None
     user_confirmed: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
     origin: str = ORIGIN_RUN
-    review_id: Optional[str] = None
+    review_id: str | None = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         return scrub_secrets(asdict(self))
@@ -73,7 +73,7 @@ class OutcomeRecord:
 _REQUIRED_FIELDS = ("id", "run_id", "created_at", "outcome_type")
 
 
-def _row_to_record(row: dict[str, Any]) -> Optional[OutcomeRecord]:
+def _row_to_record(row: dict[str, Any]) -> OutcomeRecord | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -103,7 +103,7 @@ class OutcomeStore:
     appended last.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._persist_dir = persist_dir
@@ -165,18 +165,18 @@ class OutcomeStore:
             self._by_id[record.id] = record
         return record
 
-    def get(self, outcome_id: str) -> Optional[OutcomeRecord]:
+    def get(self, outcome_id: str) -> OutcomeRecord | None:
         with self._lock:
             return self._by_id.get(outcome_id)
 
-    def get_latest_for_run(self, run_id: str, *, workspace_id: Optional[str] = None) -> Optional[OutcomeRecord]:
+    def get_latest_for_run(self, run_id: str, *, workspace_id: str | None = None) -> OutcomeRecord | None:
         with self._lock:
             records = [self._by_id[i] for i in reversed(self._by_run.get(run_id) or [])]
         if workspace_id:
             records = [r for r in records if r.workspace_id == workspace_id]
         return records[0] if records else None
 
-    def list_recent(self, limit: int = 20, *, workspace_id: Optional[str] = None) -> list[OutcomeRecord]:
+    def list_recent(self, limit: int = 20, *, workspace_id: str | None = None) -> list[OutcomeRecord]:
         with self._lock:
             records = [self._by_id[i] for i in reversed(self._order)]
         if workspace_id:

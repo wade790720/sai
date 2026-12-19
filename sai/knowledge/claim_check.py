@@ -22,7 +22,7 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
@@ -45,8 +45,9 @@ def _batches(asked: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return [asked[i:i + BATCH] for i in range(0, len(asked), BATCH)]
 
 
-def _plan(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], region_id: str,
-          kind: str = "support") -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _plan(
+    store: ClaimStore, router: Any, route: tuple[str | None, str | None], region_id: str, kind: str = "support"
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if not region_id:
         raise ClaimError("scope_required", 400)
     provider, model = route
@@ -63,14 +64,16 @@ def _plan(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
     return view, asked
 
 
-def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], region_id: str,
-            kind: str = "support") -> dict[str, Any]:
+def preview(
+    store: ClaimStore, router: Any, route: tuple[str | None, str | None], region_id: str, kind: str = "support"
+) -> dict[str, Any]:
     """What a check would send and to whom. Sends nothing."""
     return _plan(store, router, route, region_id, kind)[0]
 
 
-def _consented(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
-               kind: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _consented(
+    store: ClaimStore, router: Any, route: tuple[str | None, str | None], body: dict[str, Any], kind: str
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     extra = sorted(set(body) - {"consent", "region_id"})
     if extra:
         raise ClaimError("field_not_allowed", 400, fields=extra)
@@ -87,7 +90,7 @@ def _consented(store: ClaimStore, router: Any, route: tuple[Optional[str], Optio
     return shown, asked
 
 
-def _outcome(checks: list[dict[str, Any]], model_label: Optional[str]) -> str:
+def _outcome(checks: list[dict[str, Any]], model_label: str | None) -> str:
     if model_label is None:
         return NO_ANSWER
     label, _by = support.combine(checks, model_label)
@@ -98,7 +101,7 @@ def _outcome(checks: list[dict[str, Any]], model_label: Optional[str]) -> str:
     return UNCLEAR if model_label == support.NEUTRAL else NOT_SUPPORTED
 
 
-def _result(row: dict[str, Any], model_label: Optional[str], kind: str) -> dict[str, Any]:
+def _result(row: dict[str, Any], model_label: str | None, kind: str) -> dict[str, Any]:
     claim_id = row["pair"][0] if kind == "contradictions" else row["claim_id"]
     return {"claim_id": claim_id, "text": row["text"], "quote": row["citations"][0]["quote"][:200],
             "model_label": model_label, "outcome": _outcome(row["support"]["checks"], model_label)}
@@ -108,10 +111,17 @@ def _path(store: ClaimStore):
     return store.file.with_name(FILE_NAME)
 
 
-def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], region_id: str,
-             shown: dict[str, Any], asked: list[dict[str, Any]], kind: str,
-             progress: Optional[Callable[[int], None]] = None,
-             stop: Optional[Callable[[], bool]] = None) -> dict[str, Any]:
+def _execute(
+    store: ClaimStore,
+    router: Any,
+    route: tuple[str | None, str | None],
+    region_id: str,
+    shown: dict[str, Any],
+    asked: list[dict[str, Any]],
+    kind: str,
+    progress: Callable[[int], None] | None = None,
+    stop: Callable[[], bool] | None = None,
+) -> dict[str, Any]:
     provider, model = shown["provider"], route[1]
     metadata = {"extra_body": {"enable_thinking": False}} if understand.thinking_off(provider, model, router) else None
     write = contradictions.writer(store, store.library) if kind == "contradictions" else None
@@ -153,8 +163,9 @@ def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optiona
     return row
 
 
-def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
-        kind: str = "support") -> dict[str, Any]:
+def run(
+    store: ClaimStore, router: Any, route: tuple[str | None, str | None], body: dict[str, Any], kind: str = "support"
+) -> dict[str, Any]:
     """The same check in the caller's thread. It holds the running slot of its region and kind, so it and `start`
     never ask the model about the same evidence twice."""
     item, shown, asked = _claim(store, router, route, body, kind)
@@ -192,7 +203,7 @@ def _scan(f, start: int, rows: dict[str, int]) -> int:
     return end
 
 
-def _read_index(path) -> Optional[dict[str, Any]]:
+def _read_index(path) -> dict[str, Any] | None:
     try:
         idx = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -228,7 +239,7 @@ def _index(store: ClaimStore, rebuild: bool = False) -> dict[str, int]:
         return idx["rows"]
 
 
-def _row_at(store: ClaimStore, offset: int) -> Optional[dict[str, Any]]:
+def _row_at(store: ClaimStore, offset: int) -> dict[str, Any] | None:
     try:
         with _path(store).open("rb") as f:
             f.seek(offset)
@@ -238,7 +249,7 @@ def _row_at(store: ClaimStore, offset: int) -> Optional[dict[str, Any]]:
     return row if isinstance(row, dict) else None
 
 
-def last(store: ClaimStore, region_id: str, kind: str = "support") -> Optional[dict[str, Any]]:
+def last(store: ClaimStore, region_id: str, kind: str = "support") -> dict[str, Any] | None:
     """The newest finished check of this region and kind, or None. Reads one row through the index, not the log.
     Rows of an unknown version are skipped. An index that points at another row is rebuilt once."""
     key = _key(store.tenant_id, kind, region_id)
@@ -265,25 +276,25 @@ def _view(job: dict[str, Any]) -> dict[str, Any]:
             "elapsed_s": int(end - job["started"]), "check": job["check"], "error": job["error"]}
 
 
-def job(store: ClaimStore, job_id: str) -> Optional[dict[str, Any]]:
+def job(store: ClaimStore, job_id: str) -> dict[str, Any] | None:
     """The job's status, or None when it is not this store's job."""
     with _jobs_lock:
         found = _jobs.get(job_id)
         return _view(found) if found and found["file"] == str(store.file) else None
 
 
-def _running(store: ClaimStore, region_id: str, kind: str) -> Optional[dict[str, Any]]:
+def _running(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any] | None:
     return next((j for j in _jobs.values() if (j["file"], j["region_id"], j["kind"], j["state"]) ==
                  (str(store.file), region_id, kind, RUNNING)), None)
 
 
-def running(store: ClaimStore, region_id: str, kind: str = "support") -> Optional[dict[str, Any]]:
+def running(store: ClaimStore, region_id: str, kind: str = "support") -> dict[str, Any] | None:
     with _jobs_lock:
         found = _running(store, region_id, kind)
         return _view(found) if found else None
 
 
-def cancel(store: ClaimStore, job_id: str) -> Optional[dict[str, Any]]:
+def cancel(store: ClaimStore, job_id: str) -> dict[str, Any] | None:
     """Asks a running job to stop before its next call; the call in flight finishes and is kept. Returns the job's
     status, or None when it is not this store's job. A finished job is left as it is."""
     with _jobs_lock:
@@ -295,8 +306,9 @@ def cancel(store: ClaimStore, job_id: str) -> Optional[dict[str, Any]]:
         return _view(found)
 
 
-def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
-          kind: str = "support") -> dict[str, Any]:
+def start(
+    store: ClaimStore, router: Any, route: tuple[str | None, str | None], body: dict[str, Any], kind: str = "support"
+) -> dict[str, Any]:
     """Checks the consent now (the same errors as `run`), then runs the check in a thread. One job per region and
     kind at a time."""
     item, shown, asked = _claim(store, router, route, body, kind)
@@ -316,8 +328,9 @@ def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
         return _view(item)
 
 
-def _claim(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
-           kind: str) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+def _claim(
+    store: ClaimStore, router: Any, route: tuple[str | None, str | None], body: dict[str, Any], kind: str
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
     region_id = str(body.get("region_id") or "").strip()
     if not region_id:
         raise ClaimError("scope_required", 400)
@@ -353,8 +366,14 @@ def _reserve(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any]:
         return item
 
 
-def _hold(item: dict[str, Any], store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]],
-          shown: dict[str, Any], asked: list[dict[str, Any]]) -> dict[str, Any]:
+def _hold(
+    item: dict[str, Any],
+    store: ClaimStore,
+    router: Any,
+    route: tuple[str | None, str | None],
+    shown: dict[str, Any],
+    asked: list[dict[str, Any]],
+) -> dict[str, Any]:
     def progress(done: int) -> None:
         with _jobs_lock:
             item["done"] = done

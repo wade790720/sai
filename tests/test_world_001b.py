@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from sai.cognition.candidates import KnowledgeCandidateStore
-from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.growth import GrowthDelta
+from sai.cognition.growth_engine import GrowthOutcome
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore, normalize_label
 from sai.runtime.domain_formation import DomainFormationService

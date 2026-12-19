@@ -34,7 +34,7 @@ from sai.runtime import http_input
 from sai.runtime import server as server_module
 from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs, _serve
-from tests.test_sec_http_connection_close_001 import _Sock, _dispatches, _inner_post, _marker_count, wire
+from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count, _Sock, wire
 from tests.test_sec_runtime_input_001 import assert_sai_error
 
 Handler = server_module.SaiRuntimeHandler

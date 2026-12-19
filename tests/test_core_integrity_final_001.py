@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -78,7 +78,7 @@ def http(monkeypatch):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
 
-    def call(core: SaiCore, method: str, path: str, body: Optional[dict] = None) -> tuple[int, Any]:
+    def call(core: SaiCore, method: str, path: str, body: dict | None = None) -> tuple[int, Any]:
         monkeypatch.setattr(srv, "_CORE", core)
         data = json.dumps(body).encode() if body is not None else None
         headers = {"Origin": "http://127.0.0.1:5173"}
@@ -171,7 +171,7 @@ def test_knowledge_activation_is_scoped_to_the_staging_owner(world, http, tmp_pa
     src = tmp_path / "note.txt"
     src.write_text("Heron field notes about wetland birds and tidal flats.", encoding="utf-8")
 
-    def stage(run_id: str, ws: Optional[str]) -> None:
+    def stage(run_id: str, ws: str | None) -> None:
         dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=ws) if ws else \
             KnowledgeScope(kind=KnowledgeScopeKind.KNOWLEDGE_PACK, id="pack.birds")
         assert run_ingestion(IngestionRequest(source_path=str(src), run_id=run_id,

@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -63,10 +63,10 @@ def _growth_payload(name: str = "pipeline concept") -> dict[str, Any]:
 def build_core(
     tmp_path: Path,
     *,
-    growth_payload: Optional[dict[str, Any]] = None,
-    world_payload: Optional[dict[str, Any]] = None,
-    growth_raises: Optional[Exception] = None,
-    world_raises: Optional[Exception] = None,
+    growth_payload: dict[str, Any] | None = None,
+    world_payload: dict[str, Any] | None = None,
+    growth_raises: Exception | None = None,
+    world_raises: Exception | None = None,
     world_enabled: bool = True,
     growth_enabled: bool = True,
 ) -> tuple[SaiCore, FakeRouter, FakeRouter]:

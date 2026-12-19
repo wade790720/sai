@@ -29,8 +29,8 @@ SECOND_WORKSPACE = "workspace.fixture-second"
 
 
 def _use(core) -> None:
-    from sai.cognition.growth import GrowthEvent
     from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
+    from sai.cognition.growth import GrowthEvent
     from sai.knowledge.source_alias import HUMAN_SUPPLIED
     from sai.runtime import self_document
     from sai.runtime.schema import SaiRequest

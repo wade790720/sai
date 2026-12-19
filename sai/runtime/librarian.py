@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Optional
+from typing import Any
 
 from sai import paths
 from sai.models.call_log import call_scope
@@ -66,7 +66,7 @@ def build_prompt(question: str, answer: str, rows: list[dict[str, Any]]) -> str:
 _JSON_OBJECT = re.compile(r"\{.*\}", re.S)
 
 
-def parse(text: str, ids: set[str]) -> Optional[tuple[list[dict[str, str]], int]]:
+def parse(text: str, ids: set[str]) -> tuple[list[dict[str, str]], int] | None:
     """(kept, dropped) or None when the reply is not the schema. An entry whose id
     is not in `ids`, a repeat, or one past MAX_RELATED is dropped."""
     m = _JSON_OBJECT.search(text or "")
@@ -100,9 +100,9 @@ def judge(
     answer: str,
     catalog: list[dict[str, Any]],
     *,
-    provider: Optional[str] = None,
+    provider: str | None = None,
     allow_fallback: bool = True,
-    deadline_s: Optional[float] = None,
+    deadline_s: float | None = None,
 ) -> dict[str, Any]:
     """One model call through the turn's router. Never raises for a model problem."""
     rows = catalogue_rows(catalog)

@@ -15,7 +15,7 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -70,7 +70,7 @@ def _moment(text: str, *, end_of_day: bool = False, offset_minutes: int = 0) -> 
 
 
 class ChangeLogStore:
-    def __init__(self, path: Optional[Path] = None) -> None:
+    def __init__(self, path: Path | None = None) -> None:
         self._path = path
 
     @property
@@ -128,7 +128,7 @@ def record_change(
     summary: str,
     refs: Iterable[str] = (),
     tenant_id: str = DEFAULT_WORKSPACE_ID,
-) -> Optional[dict[str, Any]]:
+) -> dict[str, Any] | None:
     """Append one change row. Returns the row, or None when it could not be written (logged)."""
     try:
         if kind not in KINDS:

@@ -1,12 +1,11 @@
 """Expose only the checkout's built UI, independently of workspace data."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
-from pathlib import Path
 import re
+from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
-
 
 _API_ROOTS = frozenset({
     "v1", "status", "health", "providers", "events", "outcomes", "conversations",

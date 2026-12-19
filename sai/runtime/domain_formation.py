@@ -35,13 +35,13 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.growth_engine import GrowthOutcome, independence_key
-from sai.knowledge.independence import KeyResolver
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.concept_key import concept_key
+from sai.knowledge.independence import KeyResolver
 from sai.runtime.domain_candidate import (
     DomainCandidate,
     DomainCandidateStore,
@@ -52,7 +52,11 @@ from sai.runtime.domain_candidate import (
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
 from sai.runtime.domain_signal import (
     CANDIDATE_STATUS_NEEDS_SHELF as _SIGNAL_NEEDS_SHELF,
+)
+from sai.runtime.domain_signal import (
     CANDIDATE_STATUS_OPEN as _SIGNAL_OPEN,
+)
+from sai.runtime.domain_signal import (
     GROWTH_CANDIDATE_KIND,
     GROWTH_CANDIDATE_ORIGIN,
     DomainSignal,
@@ -98,7 +102,7 @@ class FormationResult:
     #: WORLD-001C: placements written in the same evaluation pass.
     placements: list[DomainPlacement] = field(default_factory=list)
     #: TRACK-A A4: set when the broad except fired. The pass did not complete.
-    error: Optional[str] = None
+    error: str | None = None
     #: LIB-GROWTH-DOMAIN-CAP-001: Concepts that matched no domain while the tree was full
     #: (conversation path). Source growth uses `candidates` instead.
     needs_shelf: list[dict[str, Any]] = field(default_factory=list)
@@ -127,8 +131,8 @@ class DomainFormationService:
         personal_context: PersonalContextStore,
         domain_signals: DomainSignalStore,
         domain_candidates: DomainCandidateStore,
-        knowledge_candidates: Optional[KnowledgeCandidateStore] = None,
-        domain_placements: Optional[DomainPlacementStore] = None,
+        knowledge_candidates: KnowledgeCandidateStore | None = None,
+        domain_placements: DomainPlacementStore | None = None,
         enabled: bool = False,
     ) -> None:
         self.workspace_id = workspace_id
@@ -140,17 +144,17 @@ class DomainFormationService:
         self.domain_placements = domain_placements
         self.enabled = enabled
         # ADR-074: a ReflexShadow, set by SaiCore. None = no shadow placement.
-        self.reflex: Optional[Any] = None
+        self.reflex: Any | None = None
         # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
         # None = keys are read as stored; a folder key is then one source of its own.
-        self.key_resolver: Optional[Callable[[], KeyResolver]] = None
+        self.key_resolver: Callable[[], KeyResolver] | None = None
 
     def evaluate_turn(
         self,
         outcome: WorldRouterOutcome,
         *,
-        run_id: Optional[str] = None,
-        knowledge_created: Optional[list[KnowledgeCandidate]] = None,
+        run_id: str | None = None,
+        knowledge_created: list[KnowledgeCandidate] | None = None,
     ) -> FormationResult:
         """Never raises. Reads this turn's outcome only, never the full history.
 
@@ -199,7 +203,9 @@ class DomainFormationService:
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
 
-    def evaluate_source_growth(self, outcome: GrowthOutcome, *, source_ref: Optional[str], run_id: Optional[str]) -> FormationResult:
+    def evaluate_source_growth(
+        self, outcome: GrowthOutcome, *, source_ref: str | None, run_id: str | None
+    ) -> FormationResult:
         """Deterministic, zero-model-call domain *candidates* from CONCEPT titles.
 
         LIB-GROWTH-DOMAIN-CANDIDATES-001: source growth never forms a formal
@@ -252,8 +258,9 @@ class DomainFormationService:
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
 
-    def shadow_place(self, created: Optional[list[KnowledgeCandidate]], result: FormationResult, *,
-                     run_id: Optional[str]) -> None:
+    def shadow_place(
+        self, created: list[KnowledgeCandidate] | None, result: FormationResult, *, run_id: str | None
+    ) -> None:
         """ADR-074: Jev's placement for each new Concept, logged beside the
         placements this pass wrote (the baseline). Never writes a placement."""
         if self.reflex is None or not self.enabled:
@@ -276,14 +283,14 @@ class DomainFormationService:
         explicit: bool,
         support_kind: SupportKind,
         reason: str,
-        independence_keys: Optional[list[str]] = None,
+        independence_keys: list[str] | None = None,
     ) -> list[DomainPlacement]:
         if self.domain_placements is None:
             return []
         written: list[DomainPlacement] = []
         for concept in concepts:
             for domain in domains:
-                placement: Optional[DomainPlacement] = None
+                placement: DomainPlacement | None = None
                 for key in independence_keys or []:
                     placement = self.domain_placements.record_or_reinforce(
                         workspace_id=self.workspace_id,
@@ -316,8 +323,8 @@ class DomainFormationService:
         self,
         signal: DomainSignal,
         *,
-        strong_self_ref: Optional[str],
-    ) -> Optional[DomainCandidate]:
+        strong_self_ref: str | None,
+    ) -> DomainCandidate | None:
         explicit = signal.origin == SIGNAL_USER_NAMED
 
         if explicit and strong_self_ref:
@@ -384,11 +391,11 @@ class DomainFormationService:
         support_kind: SupportKind,
         explicit: bool,
         reason: str,
-        self_ref: Optional[str] = None,
-        knowledge_ref: Optional[str] = None,
-        independence_keys: Optional[list[str]] = None,
-    ) -> Optional[DomainCandidate]:
-        candidate: Optional[DomainCandidate] = None
+        self_ref: str | None = None,
+        knowledge_ref: str | None = None,
+        independence_keys: list[str] | None = None,
+    ) -> DomainCandidate | None:
+        candidate: DomainCandidate | None = None
         if self._tree_full(signal.label):
             return None
         independence_keys = list(dict.fromkeys(independence_keys or []))
@@ -478,7 +485,7 @@ class DomainFormationService:
         found = (self.knowledge_candidates.get(ref) for ref in domain.supporting_knowledge_refs)
         return [str(c.title or "") for c in found if c is not None and c.status != REJECTED_STATUS]
 
-    def _matching_self_ref(self, label: str) -> Optional[str]:
+    def _matching_self_ref(self, label: str) -> str | None:
         label_tokens = tokenize(label)
         if not label_tokens:
             return None
@@ -488,7 +495,7 @@ class DomainFormationService:
                 return item.id
         return None
 
-    def _matching_knowledge_ref(self, label: str) -> Optional[str]:
+    def _matching_knowledge_ref(self, label: str) -> str | None:
         if self.knowledge_candidates is None:
             return None
         label_tokens = tokenize(label)

@@ -36,10 +36,11 @@ import unicodedata
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore, replace_when_free
+from sai.knowledge.independence import is_folder_key
 from sai.knowledge.ingestion import instagram
 from sai.knowledge.ingestion.intake import (
     IMAGE_NO_TEXT,
@@ -52,7 +53,6 @@ from sai.knowledge.ingestion.intake import (
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
-from sai.knowledge.independence import is_folder_key
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
 _log = logging.getLogger(__name__)
@@ -137,7 +137,7 @@ def _first_person(text: str) -> bool:
     return hits >= 5 and hits / max(words, 1) >= 0.05
 
 
-def triage_document(path: str, text: str) -> tuple[str, Optional[str], list[str]]:
+def triage_document(path: str, text: str) -> tuple[str, str | None, list[str]]:
     name = path.lower()
     signals: list[str] = []
     category = None
@@ -171,7 +171,7 @@ def _folder(path: str) -> str:
     return path.split("/", 1)[0] if "/" in path else ""
 
 
-def _staged_metadata(art: Path) -> Optional[dict[str, Any]]:
+def _staged_metadata(art: Path) -> dict[str, Any] | None:
     import yaml
 
     try:
@@ -182,7 +182,7 @@ def _staged_metadata(art: Path) -> Optional[dict[str, Any]]:
     return meta if isinstance(meta, dict) else None
 
 
-def _independence(meta: Optional[dict[str, Any]]) -> Optional[tuple]:
+def _independence(meta: dict[str, Any] | None) -> tuple | None:
     """AUDIT-004: the fields a reused staged folder must still agree on with this inventory."""
     if meta is None:
         return None
@@ -207,7 +207,7 @@ def identity_key(uploaded_path: str) -> str:
     return f"path:{uploaded_path.lower()}"
 
 
-def _identity_path(collection_id: str, uploaded: str, entry: Optional[dict[str, Any]]) -> str:
+def _identity_path(collection_id: str, uploaded: str, entry: dict[str, Any] | None) -> str:
     """A loose file (no folder, not from a zip) in a `loose_is_new` collection is its own
     original: its identity is scoped to its collection, so a later file with the same bare
     name is a new original, not a revision. A folder or zip path keeps LIB-IDEAL-002."""
@@ -215,8 +215,7 @@ def _identity_path(collection_id: str, uploaded: str, entry: Optional[dict[str, 
 
 
 class CollectionService:
-    def __init__(self, *, persist: bool = False, root: Optional[Path] = None,
-                 staging_root: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = False, root: Path | None = None, staging_root: Path | None = None) -> None:
         if root is None:
             if persist:
                 from sai.paths import get_data_dir
@@ -270,7 +269,7 @@ class CollectionService:
             self._parsed[collection_id] = (key, state)
         return state
 
-    def original(self, workspace_id: str, uri: str) -> Optional[tuple[Path, str]]:
+    def original(self, workspace_id: str, uri: str) -> tuple[Path, str] | None:
         """The stored bytes of one collection file, by its source uri `collection:<id>/<path>`.
 
         Returns (blob path, file name), or None when the uri is not a collection file,
@@ -649,7 +648,7 @@ class CollectionService:
         files: dict[str, Any],
         *,
         root: str = "",
-        prior: Optional[dict[str, dict[str, Any]]] = None,
+        prior: dict[str, dict[str, Any]] | None = None,
         reread_run_id: str = "",
         ocr: OcrReader | None = None,
     ) -> dict[str, Any]:
@@ -861,7 +860,7 @@ class CollectionService:
             self._save(state)
             return self.view(state)
 
-    def activation_targets(self, collection_id: str, workspace_id: str, folder: Optional[str]) -> list[dict[str, Any]]:
+    def activation_targets(self, collection_id: str, workspace_id: str, folder: str | None) -> list[dict[str, Any]]:
         state = self._load(collection_id, workspace_id)
         if state["status"] != CONFIRMED:
             raise CollectionError(409, "triage_not_confirmed", "confirm the Knowledge / Personal Context split first")
@@ -902,7 +901,7 @@ def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:
     )
 
 
-def _resolve(html_path: str, src: str) -> Optional[str]:
+def _resolve(html_path: str, src: str) -> str | None:
     parts = urlsplit(src)
     if parts.scheme or parts.netloc or not parts.path:
         return None

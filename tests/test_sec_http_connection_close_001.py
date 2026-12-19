@@ -21,7 +21,7 @@ import socket
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -133,10 +133,10 @@ class _Sock:
     def sendall(self, data: bytes) -> None:
         self.out.write(data)
 
-    def gettimeout(self) -> Optional[float]:
+    def gettimeout(self) -> float | None:
         return None
 
-    def settimeout(self, value: Optional[float]) -> None:
+    def settimeout(self, value: float | None) -> None:
         pass
 
     def recv(self, n: int) -> bytes:

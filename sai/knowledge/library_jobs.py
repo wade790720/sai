@@ -47,14 +47,20 @@ import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge import auto_growth
 from sai.knowledge.library_reorg import (
-    NAMING_PURPOSE, PIPELINE_VERSION, PURPOSE, RETRIES_PER_BATCH, ReorgError, consented_models, parse,
+    NAMING_PURPOSE,
+    PIPELINE_VERSION,
+    PURPOSE,
+    RETRIES_PER_BATCH,
+    ReorgError,
+    consented_models,
+    parse,
 )
 from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, order_models_for_library_walk, used_up, walk, walk_json
 
@@ -85,7 +91,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _iso(when: Optional[datetime] = None) -> str:
+def _iso(when: datetime | None = None) -> str:
     return (when or _now()).isoformat()
 
 
@@ -160,15 +166,15 @@ class LibraryJobs:
         self.grants_file = base / "grants.jsonl"
         self.jobs_file = base / "jobs.jsonl"
         self._lock = threading.RLock()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._wake = threading.Event()
         self.retrieval: Any = None
         self.auto_growth: Any = None
         self.on_finish: Any = None
         self.retrieval_use_file = base / "retrieval_use.json"
         self._retrieval_seen: Any = ()
-        self._retrieval_row: Optional[dict[str, Any]] = None
-        self._retrieval_used: Optional[dict[str, Any]] = None
+        self._retrieval_row: dict[str, Any] | None = None
+        self._retrieval_used: dict[str, Any] | None = None
         self._parsed: dict[Any, tuple[tuple[int, int] | None, dict[str, dict[str, Any]]]] = {}
 
     def _latest(self, path: Any) -> dict[str, dict[str, Any]]:
@@ -201,7 +207,7 @@ class LibraryJobs:
             self._parsed[path] = (after, latest)
         return row
 
-    def _mine(self, row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    def _mine(self, row: dict[str, Any] | None) -> dict[str, Any] | None:
         return row if row and row.get("workspace_id") == self.library.workspace_id else None
 
     @staticmethod
@@ -211,9 +217,16 @@ class LibraryJobs:
                                        or not math.isfinite(budget) or budget <= 0):
                 raise ReorgError("budget_invalid")
 
-    def grant(self, *, consent: Any, max_calls: Optional[int] = None, max_tokens: Optional[int] = None,
-              ttl_hours: Optional[float] = None, max_cost_usd: Optional[float] = None,
-              price_per_mtok_usd: Optional[float] = None) -> dict[str, Any]:
+    def grant(
+        self,
+        *,
+        consent: Any,
+        max_calls: int | None = None,
+        max_tokens: int | None = None,
+        ttl_hours: float | None = None,
+        max_cost_usd: float | None = None,
+        price_per_mtok_usd: float | None = None,
+    ) -> dict[str, Any]:
         """An Owner grant for one reorganize job, from the preview the Owner saw.
 
         Called only from the Owner route. It never widens: one purpose, one
@@ -331,12 +344,12 @@ class LibraryJobs:
         grant, service = self._retrieval_grant(), getattr(self.retrieval, "service", None)
         return grant is not None and service is not None and grant.get("download") == service.download
 
-    def _retrieval_fallback(self) -> Optional[str]:
+    def _retrieval_fallback(self) -> str | None:
         notice = getattr(self.retrieval, "fallback_notice", None)
         found = notice() if callable(notice) else None
         return found if isinstance(found, str) else None
 
-    def _retrieval_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
+    def _retrieval_problem(self, grant: dict[str, Any] | None) -> str | None:
         if grant is None:
             row = self._retrieval_row
             return self.grant_problem(row, paid=True) if row is not None else None
@@ -350,7 +363,7 @@ class LibraryJobs:
             return "cost_budget"
         return None
 
-    def _retrieval_usable(self, grant: dict[str, Any]) -> Optional[str]:
+    def _retrieval_usable(self, grant: dict[str, Any]) -> str | None:
         problem = self.grant_problem(grant, paid=True)
         if problem:
             return problem
@@ -360,7 +373,7 @@ class LibraryJobs:
             return "engine_changed"
         return None
 
-    def _retrieval_grant(self) -> Optional[dict[str, Any]]:
+    def _retrieval_grant(self) -> dict[str, Any] | None:
         with self._lock:
             seen = _stat(self.grants_file)
             if seen != self._retrieval_seen:
@@ -390,8 +403,15 @@ class LibraryJobs:
                 self._retrieval_used = used
             return {**grant, "used_calls": used["used_calls"], "used_tokens_est": used["used_tokens_est"]}
 
-    def _grant_retrieval(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
-                         max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
+    def _grant_retrieval(
+        self,
+        consent: dict[str, Any],
+        *,
+        max_tokens: int | None,
+        ttl_hours: float | None,
+        max_cost_usd: float | None,
+        price_per_mtok_usd: float | None,
+    ) -> dict[str, Any]:
         self._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         preview = self.retrieval_preview()
         if (any(consent.get(k) != preview[k] for k in ("provider", "models", "egress_host"))
@@ -418,7 +438,7 @@ class LibraryJobs:
                     self._append(self.grants_file, {**old, "revoked_at": _iso(), "at": _iso()})
             return self._append(self.grants_file, row)
 
-    def retrieval_permit(self, tokens: int) -> Optional[str]:
+    def retrieval_permit(self, tokens: int) -> str | None:
         """None when retrieval may send `tokens` (an estimate: one per character) now, else why not.
         The use is written before the request, like every other grant: to retrieval_use.json,
         which is replaced each time, so the grant file does not grow with use. With 0 tokens it
@@ -445,7 +465,7 @@ class LibraryJobs:
             self._retrieval_used = row
             return None
 
-    def get_grant(self, grant_id: str) -> Optional[dict[str, Any]]:
+    def get_grant(self, grant_id: str) -> dict[str, Any] | None:
         return copy.deepcopy(self._mine(self._latest(self.grants_file).get(grant_id)))
 
     def revoke(self, grant_id: str) -> dict[str, Any]:
@@ -458,8 +478,7 @@ class LibraryJobs:
             return self._append(self.grants_file, {**grant, "revoked_at": _iso(), "at": _iso()})
 
     @staticmethod
-    def grant_problem(grant: Optional[dict[str, Any]], *, now: Optional[datetime] = None,
-                      paid: bool = False) -> Optional[str]:
+    def grant_problem(grant: dict[str, Any] | None, *, now: datetime | None = None, paid: bool = False) -> str | None:
         """Why this grant cannot pay for another call now, or None.
 
         paid: the next model of a request this grant already paid for (ADR-087). Only
@@ -587,7 +606,7 @@ class LibraryJobs:
             if b["status"] not in (BATCH_DONE, ANSWERED) and b.get("calls") and wanted & set(b["source_ids"])
         )
 
-    def get(self, job_id: str) -> Optional[dict[str, Any]]:
+    def get(self, job_id: str) -> dict[str, Any] | None:
         return copy.deepcopy(self._mine(self._latest(self.jobs_file).get(job_id)))
 
     def _jobs(self) -> list[dict[str, Any]]:
@@ -621,7 +640,7 @@ class LibraryJobs:
                 return self._save(job, cancel_requested_at=_iso())
             return self._save(job, cancel_requested_at=_iso(), state=CANCELLED, reason="cancelled")
 
-    def retry(self, job_id: str, grant_id: Optional[str] = None) -> dict[str, Any]:
+    def retry(self, job_id: str, grant_id: str | None = None) -> dict[str, Any]:
         """Owner retry of a FAILED, waiting or PARTIAL job. A resend uses another call from a grant.
 
         `grant_id` attaches a new Owner grant, for example when the old one is used up or
@@ -677,7 +696,7 @@ class LibraryJobs:
                 changed.append(job["id"])
         return changed
 
-    def _stop_if_cancelled(self, job: dict[str, Any]) -> Optional[dict[str, Any]]:
+    def _stop_if_cancelled(self, job: dict[str, Any]) -> dict[str, Any] | None:
         fresh = self.get(job["id"]) or job
         if fresh.get("cancel_requested_at"):
             return self._save({**job, "cancel_requested_at": fresh["cancel_requested_at"]},
@@ -744,7 +763,7 @@ class LibraryJobs:
         sent = {r["id"] for r in rows}
         return rows, [sid for sid in ids if sid not in sent]
 
-    def _usable_grant(self, job: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    def _usable_grant(self, job: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
         grant = self.get_grant(job["grant_id"])
         problem = self.grant_problem(grant)
         if problem:
@@ -808,7 +827,7 @@ class LibraryJobs:
             return end(reason=problem, **seen)
         return end(status=BATCH_DONE, names=names, **seen)
 
-    def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
+    def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], dict[str, Any] | None]:
         batch = job["batches"][i]
         rows, skipped = self._covered_rows(job, batch["source_ids"])
         if batch["status"] == ANSWERED:
@@ -842,13 +861,13 @@ class LibraryJobs:
         calls = [1]
         started: list[bool] = []
 
-        def before(_model: Optional[str]) -> Optional[str]:
+        def before(_model: str | None) -> str | None:
             if not started:
                 started.append(True)
                 return None
             return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
 
-        def charge() -> Optional[str]:
+        def charge() -> str | None:
             with self._lock:
                 if calls[0] >= 1 + RETRIES_PER_BATCH:
                     return "calls_used_up"
@@ -897,8 +916,9 @@ class LibraryJobs:
             return job, stopped
         return self._write_batch(job, i, rows, skipped)
 
-    def _write_batch(self, job: dict[str, Any], i: int, rows: list[dict[str, Any]],
-                     skipped: list[str]) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
+    def _write_batch(
+        self, job: dict[str, Any], i: int, rows: list[dict[str, Any]], skipped: list[str]
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         parsed = parse((job.get("checkpoint") or {}).get("answers", {}).get(str(i), ""))
         if parsed is None:
             return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON), None
@@ -918,7 +938,7 @@ class LibraryJobs:
         return self._batch(job, i, status=BATCH_DONE, proposals=len(result["proposals"]),
                            counts=result["counts"], missing=missing, skipped=skipped), None
 
-    def _budget_problem(self, grant: dict[str, Any], tokens: int) -> Optional[str]:
+    def _budget_problem(self, grant: dict[str, Any], tokens: int) -> str | None:
         left = int(grant["max_tokens"]) - int(grant["used_tokens_est"])
         if tokens > left:
             return f"token_budget: needs about {tokens}, {left} left"

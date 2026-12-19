@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -39,8 +39,7 @@ VISION = {"image_kind": "photo", "visible_text": "PERMIT HX-204",
 
 
 class Pipeline:
-
-    def __init__(self, tmp_path: Path, monkeypatch, vision: Optional[FakeVision] = None) -> None:
+    def __init__(self, tmp_path: Path, monkeypatch, vision: FakeVision | None = None) -> None:
         self.tmp = tmp_path
         self.monkeypatch = monkeypatch
         self.vision = vision or FakeVision(reply=VISION)
@@ -67,8 +66,17 @@ class Pipeline:
         self.monkeypatch.setattr(core.router, "generate_request", scripted)
         self.worker = CognitionWorker(core=core)
 
-    def send(self, text: str, recs: list, key: str, *, answer: str = "Answer. [S1]", growth: Any = None,
-             consent: bool = True, thread: Optional[str] = None):
+    def send(
+        self,
+        text: str,
+        recs: list,
+        key: str,
+        *,
+        answer: str = "Answer. [S1]",
+        growth: Any = None,
+        consent: bool = True,
+        thread: str | None = None,
+    ):
         self.answer = answer
         if growth is not None:
             self.growth_router.payload = growth

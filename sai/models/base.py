@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderStatus
 
@@ -55,7 +55,7 @@ class ModelProvider(ABC):
             merged.setdefault("extra_body", extra)
         return self.generate(request.prompt, **merged)
 
-    def status_snapshot(self, *, model: Optional[str] = None) -> ProviderStatus:
+    def status_snapshot(self, *, model: str | None = None) -> ProviderStatus:
         configured = False
         available = False
         err = None

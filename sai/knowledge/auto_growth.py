@@ -29,7 +29,7 @@ import logging
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.file_lock import file_lock, try_lock
@@ -74,12 +74,12 @@ def _run_id(source_id: str) -> str:
     return source_id.removeprefix("source.ingest.")
 
 
-def on_plan_default(router: Any, provider: Optional[str]) -> bool:
+def on_plan_default(router: Any, provider: str | None) -> bool:
     engine = (getattr(router, "providers", None) or {}).get(provider)
     return provider == "codex_subscription" and getattr(engine, "model", None) == PLAN_DEFAULT
 
 
-def route(router: Any) -> tuple[Optional[str], dict[str, list[str]]]:
+def route(router: Any) -> tuple[str | None, dict[str, list[str]]]:
     """(provider, the models of each step) of the engine that answers library calls now."""
     from sai.models.provider_chain import answer_route, provider_chain
     from sai.models.schema import Capability
@@ -90,7 +90,7 @@ def route(router: Any) -> tuple[Optional[str], dict[str, list[str]]]:
                       REFINE: provider_chain(router, provider, Capability.FAST.value) or plan}
 
 
-def _over(grant: dict[str, Any], tokens: int) -> Optional[str]:
+def _over(grant: dict[str, Any], tokens: int) -> str | None:
     if tokens > int(grant["max_tokens"]):
         return "token_budget"
     if grant.get("max_cost_usd") is not None and \
@@ -139,12 +139,12 @@ class AutoGrowth:
         self._worker_lock_file = base / "auto_growth_worker.lock"
         self._poll_s = poll_s
         self._worker_lock: Any = None
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._seen: Any = ()
         self._queue = _Queue([])
-        self._hold: Optional[tuple[str, Optional[float], str]] = None
+        self._hold: tuple[str, float | None, str] | None = None
         self._lost_in_a_row = 0
         self._grown: str | None = None
 
@@ -167,18 +167,17 @@ class AutoGrowth:
         append_jsonl_line(self.file, json.dumps({"v": VERSION, "type": kind, **row, "at": _now().isoformat()},
                                                 ensure_ascii=False))
 
-    def _set(self, item: dict[str, Any], state: str, reason: Optional[str] = None, *,
-             origin: Optional[str] = None) -> None:
+    def _set(self, item: dict[str, Any], state: str, reason: str | None = None, *, origin: str | None = None) -> None:
         self._write("item", {"id": item["id"], "step": item["step"], "source_id": item["source_id"],
                              "state": state, "reason": reason, "origin": origin or item["origin"]})
 
-    def grant(self) -> Optional[dict[str, Any]]:
+    def grant(self) -> dict[str, Any] | None:
         """The newest standing grant, revoked or not."""
         mine = [g for g in self.jobs._latest(self.jobs.grants_file).values()
                 if self.jobs._mine(g) and g.get("purpose") == PURPOSE]
         return max(mine, key=lambda g: g["authorization"]["at"], default=None)
 
-    def problem(self, step: Optional[str] = None) -> Optional[dict[str, Any]]:
+    def problem(self, step: str | None = None) -> dict[str, Any] | None:
         """{reason, until} when nothing may be sent now, else None."""
         grant = self.grant()
         reason = self._grant_problem(grant)
@@ -207,7 +206,7 @@ class AutoGrowth:
                         "until": datetime.fromtimestamp(first.cooldown_until, timezone.utc).isoformat()}
         return None
 
-    def _grant_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
+    def _grant_problem(self, grant: dict[str, Any] | None) -> str | None:
         from sai.knowledge.library_jobs import egress_host
 
         if grant is None or grant.get("revoked_at"):
@@ -226,7 +225,7 @@ class AutoGrowth:
             return "engine_changed"
         return None
 
-    def cooling(self, provider: str, model: Optional[str], step: str) -> Any:
+    def cooling(self, provider: str, model: str | None, step: str) -> Any:
         """The route's health while it cools down, else None."""
         from sai.models.schema import Capability
 
@@ -241,7 +240,7 @@ class AutoGrowth:
         active, withdrawn = library._active_ids(), library.withdrawn_ids(library.workspace_id)
         chains = library._lineage_index()["chains"]
 
-        def check(source_id: str) -> Optional[str]:
+        def check(source_id: str) -> str | None:
             if source_id in withdrawn:
                 return "source_deleted"
             meta = getattr(library._find_source(source_id), "metadata", None) or {}
@@ -299,7 +298,6 @@ class AutoGrowth:
     def preview(self) -> dict[str, Any]:
         """What turning it on would allow and what the backfill would send. Sends nothing."""
         from sai.knowledge.library_jobs import egress_host
-
         from sai.runtime import refine
 
         provider, chains = route(self.core.router)
@@ -328,8 +326,15 @@ class AutoGrowth:
         return {"on": on, "problem": self.problem(), "counts": counts,
                 "grant": {**grant, "used_tokens": queue.used.get(grant["id"], 0)} if on else None}
 
-    def turn_on(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
-                max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
+    def turn_on(
+        self,
+        consent: dict[str, Any],
+        *,
+        max_tokens: int | None,
+        ttl_hours: float | None,
+        max_cost_usd: float | None,
+        price_per_mtok_usd: float | None,
+    ) -> dict[str, Any]:
         """Called only from the Owner route, with the preview the Owner saw."""
         self.jobs._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         if max_cost_usd is not None and not price_per_mtok_usd:
@@ -415,8 +420,9 @@ class AutoGrowth:
                 out[step] = {"state": item["state"], "reason": item["reason"], "until": None}
         return out
 
-    def reserve(self, item: dict[str, Any], grant_id: str, model: Optional[str],
-                request: Any) -> tuple[Optional[str], int, Optional[str]]:
+    def reserve(
+        self, item: dict[str, Any], grant_id: str, model: str | None, request: Any
+    ) -> tuple[str | None, int, str | None]:
         """(send id, counted tokens, None) when this request may leave now, else (None, 0, reason)."""
         from sai.knowledge.library_jobs import estimate_tokens
 
@@ -454,7 +460,7 @@ class AutoGrowth:
             self._thread = threading.Thread(target=self._loop, name="auto-growth", daemon=True)
             self._thread.start()
 
-    def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
+    def stop(self, *, timeout: float | None = 5.0) -> bool:
         """True when the thread has ended. A request that already left is waited for up to `timeout`."""
         self._stop.set()
         self._wake.set()
@@ -550,7 +556,7 @@ class AutoGrowth:
             self.core.note_job("grow", True, self._grown, {"view": "city"})
             self._grown = None
 
-    def _pause(self, item: dict[str, Any], state: str, reason: Optional[str], guard: "_Guard") -> None:
+    def _pause(self, item: dict[str, Any], state: str, reason: str | None, guard: "_Guard") -> None:
         grant_id = guard.grant["id"]
         if guard.answered:
             self._lost_in_a_row = 0
@@ -571,7 +577,7 @@ class AutoGrowth:
     def _text(segments: list[Any]) -> str:
         return "\n\n".join(s.text for s in segments if (getattr(s, "text", "") or "").strip())
 
-    def _grow(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, Optional[str]]:
+    def _grow(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, str | None]:
         sid = item["source_id"]
         source = self.library._find_source(sid)
         metadata = getattr(source, "metadata", None) or {}
@@ -595,7 +601,7 @@ class AutoGrowth:
             return PENDING, guard.stopped or guard.refused
         return (SKIPPED, "no_text") if outcome.ok else (FAILED, outcome.error)
 
-    def _refine(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, Optional[str]]:
+    def _refine(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, str | None]:
         from sai.runtime import refine
 
         sid = item["source_id"]
@@ -629,16 +635,16 @@ class AutoGrowth:
 class _Guard:
     def __init__(self, auto: AutoGrowth, item: dict[str, Any], grant: dict[str, Any]) -> None:
         self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
-        self._settle: Optional[tuple[str, int]] = None
+        self._settle: tuple[str, int] | None = None
         self.answered = False
-        self.stopped: Optional[str] = None
-        self.refused: Optional[str] = None
-        self.lost: Optional[str] = None
+        self.stopped: str | None = None
+        self.refused: str | None = None
+        self.lost: str | None = None
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._router, name)
 
-    def route_refusal(self, provider: str, model: Optional[str]) -> Optional[str]:
+    def route_refusal(self, provider: str, model: str | None) -> str | None:
         state = self._auto.cooling(provider, model, self._item["step"])
         if state is None:
             return None
@@ -650,7 +656,7 @@ class _Guard:
             self._auto.settle(*self._settle)
             self._settle = None
 
-    def generate_request(self, request: Any, *, provider: str, model: Optional[str] = None, **kwargs: Any) -> Any:
+    def generate_request(self, request: Any, *, provider: str, model: str | None = None, **kwargs: Any) -> Any:
         from sai.models.schema import ModelResponse
         from sai.models.usage import normalize_total_tokens, normalize_usage
 

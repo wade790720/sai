@@ -13,7 +13,7 @@ import json
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -73,7 +73,7 @@ class GrowthEvent(BaseModel):
     owner: UniverseRef
     recorded_at: str = Field(default_factory=_utcnow)
     delta: GrowthDelta = Field(default_factory=GrowthDelta)
-    run_id: Optional[str] = None
+    run_id: str | None = None
     summary: str = ""
     candidate_ids: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -89,7 +89,7 @@ def default_growth_dir() -> Path:
 class GrowthEventStore:
     """Append-only JSONL, same contract as the candidate store."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._persist_dir = persist_dir
@@ -134,9 +134,7 @@ class GrowthEventStore:
             self._events.append(event)
         return event
 
-    def list(
-        self, *, owner: Optional[UniverseRef] = None, limit: int = 100
-    ) -> list[GrowthEvent]:
+    def list(self, *, owner: UniverseRef | None = None, limit: int = 100) -> list[GrowthEvent]:
         """Newest first, filtered on the full ownership triple."""
         with self._lock:
             events = list(reversed(self._events))
@@ -150,7 +148,7 @@ class GrowthEventStore:
             total = total + event.delta
         return total
 
-    def for_run(self, owner: UniverseRef, run_id: str) -> Optional[GrowthEvent]:
+    def for_run(self, owner: UniverseRef, run_id: str) -> GrowthEvent | None:
         """The newest event for this run, the durable "already grown" marker
         `GrowthService` checks (LIVING-003-LIVE-003B).
 

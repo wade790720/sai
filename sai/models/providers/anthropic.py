@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -39,12 +39,12 @@ class AnthropicProvider(ModelProvider):
         self,
         model: str = DEFAULT_MODEL,
         *,
-        health_model: Optional[str] = None,
+        health_model: str | None = None,
         api_key_env: str = "ANTHROPIC_API_KEY",
         timeout: float = 60.0,
         enabled: bool = True,
-        api_key: Optional[str] = None,
-        transport: Optional[httpx.BaseTransport] = None,
+        api_key: str | None = None,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
         self.health_model = health_model or DEFAULT_HEALTH_MODEL
@@ -57,7 +57,7 @@ class AnthropicProvider(ModelProvider):
     def enabled(self) -> bool:
         return self._enabled
 
-    def _resolve_key(self) -> Optional[str]:
+    def _resolve_key(self) -> str | None:
         if self._api_key_override is not None:
             key = self._api_key_override.strip()
             return key or None

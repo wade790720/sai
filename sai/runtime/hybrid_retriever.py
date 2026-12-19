@@ -15,7 +15,7 @@ import logging
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
@@ -69,7 +69,7 @@ def fallback_reason(exc: BaseException) -> str:
     return "provider_error"
 
 
-def retrieval_notice(trace: Any) -> Optional[dict[str, str]]:
+def retrieval_notice(trace: Any) -> dict[str, str] | None:
     """What the chat turn shows, or None when this turn stays quiet."""
     if not isinstance(trace, dict) or trace.get("mode") != "lexical":
         return None
@@ -83,8 +83,9 @@ class Retrieved(list):
     """The retrieved items, with how they were found: {mode, reason?, ...}.
     `matched_sources` is the Source of each best segment before any were joined."""
 
-    def __init__(self, items: list[RetrievedKnowledgeItem], trace: dict[str, Any],
-                 matched_sources: Optional[list[str]] = None) -> None:
+    def __init__(
+        self, items: list[RetrievedKnowledgeItem], trace: dict[str, Any], matched_sources: list[str] | None = None
+    ) -> None:
         super().__init__(items)
         self.trace = trace
         self.matched_sources = matched_sources
@@ -97,9 +98,16 @@ def passage(candidate: Any) -> str:
 
 
 class HybridRetriever:
-    def __init__(self, lexical: KnowledgeRetriever, *, embedder: Any, index_root: Path,
-                 permit: Callable[[int], Optional[str]], service: Any = None,
-                 may_install: Callable[[], bool] = lambda: False) -> None:
+    def __init__(
+        self,
+        lexical: KnowledgeRetriever,
+        *,
+        embedder: Any,
+        index_root: Path,
+        permit: Callable[[int], str | None],
+        service: Any = None,
+        may_install: Callable[[], bool] = lambda: False,
+    ) -> None:
         self.lexical = lexical
         self.embedder = embedder
         self.index_root = Path(index_root)
@@ -110,7 +118,7 @@ class HybridRetriever:
         self._index_lock = threading.Lock()
         self._build_lock = threading.Lock()
         self._resting_until = 0.0
-        self._fallback_reason: Optional[str] = None
+        self._fallback_reason: str | None = None
 
     def index(self, workspace_id: str) -> VectorIndex:
         e = self.embedder
@@ -131,7 +139,7 @@ class HybridRetriever:
             raise PermissionError(reason)
         return self.embedder.embed(texts)
 
-    def _sync(self, workspace_id: str, items: list[IndexItem], limit: Optional[int] = None) -> dict[str, Any]:
+    def _sync(self, workspace_id: str, items: list[IndexItem], limit: int | None = None) -> dict[str, Any]:
         index, stopped, embedded = self.index(workspace_id), None, None
         try:
             if limit is None:  # a build learns which model files answer before it decides which rows to keep
@@ -155,7 +163,7 @@ class HybridRetriever:
                 return {"rows": len(self.index(workspace_id)), "embedded": None, "pending": None,
                         "stopped": "provider_error"}
 
-    def fallback_notice(self) -> Optional[str]:
+    def fallback_notice(self) -> str | None:
         """Why turns are on words until hybrid retrieval works again, or None."""
         if self._fallback_reason == "unreachable" and self.service is not None and self.service.answers():
             self._fallback_reason, self._resting_until = None, 0.0
@@ -177,8 +185,8 @@ class HybridRetriever:
         *,
         request_text: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: Optional[list[str]] = None,
-        explicit_refs: Optional[list[dict[str, Any]]] = None,
+        explicit_ids: list[str] | None = None,
+        explicit_refs: list[dict[str, Any]] | None = None,
         lead_sources: frozenset[str] = frozenset(),
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,

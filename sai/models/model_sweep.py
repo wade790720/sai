@@ -15,7 +15,7 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 LOCAL = "local_openai_compatible"
 
@@ -42,8 +42,8 @@ class ModelSweep:
         self._lock = threading.Lock()
         self._running = False
         self._pending: dict[str, list[str]] = {}
-        self._started_at: Optional[float] = None
-        self._finished_at: Optional[float] = None
+        self._started_at: float | None = None
+        self._finished_at: float | None = None
 
     def _due(self, name: str, model: str) -> bool:
         s = self.router.health.get(name, model)

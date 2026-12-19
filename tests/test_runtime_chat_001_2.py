@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -32,7 +32,7 @@ from tests.timing import LINEAR_8X, growth
 
 
 class Turns:
-    def __init__(self, tmp_path: Path, monkeypatch, vision: Optional[FakeVision] = None) -> None:
+    def __init__(self, tmp_path: Path, monkeypatch, vision: FakeVision | None = None) -> None:
         self.core = isolated_core(tmp_path, vision=vision)
         self.core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conversations")
         self.tmp = tmp_path
@@ -50,9 +50,9 @@ class Turns:
             return resp
 
         monkeypatch.setattr(self.core.router, "generate_request", scripted)
-        self.thread: Optional[str] = None
+        self.thread: str | None = None
 
-    def send(self, text: str, answer: str, recs: tuple = (), key: Optional[str] = None):
+    def send(self, text: str, answer: str, recs: tuple = (), key: str | None = None):
         self.answer = answer
         self.first = True
         meta: dict[str, Any] = {"attachments": [r.summary() for r in recs]} if recs else {}

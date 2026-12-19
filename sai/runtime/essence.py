@@ -14,15 +14,15 @@ import re
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.model_json import first_object
-from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.lexical_bridge import scoring_tokens, tokenize
+from sai.runtime.versions import add_version
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 from sai.text_fold import fold_script
 
@@ -237,14 +237,14 @@ def call_ceiling(count: int) -> int:
     return min(RUN_MAX_CALLS, batches * ESSENCE_MAX_CALLS)
 
 
-def window_limit(count: int, context_window: Optional[int]) -> Optional[int]:
+def window_limit(count: int, context_window: int | None) -> int | None:
     """Characters per source for a model that takes `context_window` tokens. None: small or unknown."""
     if not context_window or context_window < LARGE_WINDOW:
         return None
     return min(SOURCE_CHARS, min(CALL_CHARS, int(context_window) // WINDOW_SHARE) // max(1, min(count, MAX_SOURCES)))
 
 
-def context_window(router: Any, provider: Optional[str], models: list[str]) -> Optional[int]:
+def context_window(router: Any, provider: str | None, models: list[str]) -> int | None:
     """The smallest window in the chain, since any of its models may answer. None when one is unknown."""
     engine = (getattr(router, "providers", None) or {}).get(provider) if provider else None
     lookup = getattr(engine, "context_window", None)
@@ -255,7 +255,8 @@ def context_window(router: Any, provider: Optional[str], models: list[str]) -> O
 
 
 def pack_attempts(
-    sources: list[dict[str, Any]], context_window: Optional[int] = None,
+    sources: list[dict[str, Any]],
+    context_window: int | None = None,
 ) -> list[tuple[list[dict[str, Any]], int, tuple[int, ...]]]:
     """(subset, passage_chars, output_token_budgets) from generous to tight.
 
@@ -297,9 +298,7 @@ def catalogue(sources: list[dict[str, Any]], query: str = "", *, limit: int = PA
     return rows
 
 
-def parse(
-    text: str, ids: set[str]
-) -> Optional[tuple[list[dict[str, Any]], list[dict[str, str]], int, int]]:
+def parse(text: str, ids: set[str]) -> tuple[list[dict[str, Any]], list[dict[str, str]], int, int] | None:
     """(logic sentences, stances, stance drops, logic drops) or None.
 
     A logic sentence with no catalogue id is dropped. If none remain, this is
@@ -366,8 +365,8 @@ def _call_essence(
     router: Any,
     request: ModelRequest,
     *,
-    provider: Optional[str] = None,
-    models: Optional[list[str]] = None,
+    provider: str | None = None,
+    models: list[str] | None = None,
 ) -> Any:
     """A bound `provider` walks its own chain only (ADR-087); unbound, library_call follows the Settings order (ADR-132)."""
     from sai.models.provider_chain import library_call, provider_chain, used_up, walk
@@ -393,8 +392,9 @@ def _truncated_empty(response: Any) -> bool:
     return (not text) and bool(getattr(response, "truncated", False) or getattr(response, "finish_reason", None) == "length")
 
 
-def _stamp(result: dict[str, Any], *, calls: int, chars_read: int,
-           provider: Optional[str], models: Optional[list[str]]) -> dict[str, Any]:
+def _stamp(
+    result: dict[str, Any], *, calls: int, chars_read: int, provider: str | None, models: list[str] | None
+) -> dict[str, Any]:
     result["calls"] = calls
     result["chars_read"] = chars_read
     if provider:
@@ -410,9 +410,9 @@ def synthesize(
     question: str = "",
     language: str | None = None,
     *,
-    provider: Optional[str] = None,
-    models: Optional[list[str]] = None,
-    call_cap: Optional[int] = None,
+    provider: str | None = None,
+    models: list[str] | None = None,
+    call_cap: int | None = None,
     region_name: str = "",
 ) -> dict[str, Any]:
     """One batch. Bound model calls; shrink the catalogue on the same provider when TPM is tight.
@@ -565,8 +565,8 @@ def read_in_batches(router: Any, sources: list[dict[str, Any]], question: str = 
     """
     groups = [sources[i:i + MAX_SOURCES] for i in range(0, len(sources), MAX_SOURCES)]
     remaining = RUN_MAX_CALLS
-    provider: Optional[str] = None
-    models: Optional[list[str]] = None
+    provider: str | None = None
+    models: list[str] | None = None
     done: list[dict[str, Any]] = []
     unread: list[dict[str, str]] = []
     stopped = "failed"
@@ -723,7 +723,7 @@ def _field(segment: Any, name: str) -> Any:
     return segment.get(name) if isinstance(segment, dict) else getattr(segment, name, None)
 
 
-def _full_text(core: Any, source_id: str) -> Optional[str]:
+def _full_text(core: Any, source_id: str) -> str | None:
     """The source's segments with their headings, which Library._text leaves out. None when it could not be read."""
     library = getattr(core, "library", None)
     knowledge = getattr(core, "knowledge", None)
@@ -878,7 +878,7 @@ _KEPT = (
 )
 
 
-def target_key(body: dict[str, Any]) -> Optional[str]:
+def target_key(body: dict[str, Any]) -> str | None:
     """`sources:<sorted ids>`, else `region:<dom_id>`; source ids win, as in respond.
 
     `topic:<name>` is a retired key (before SAI-383). It is only read back, as history.
@@ -896,7 +896,7 @@ def target_key(body: dict[str, Any]) -> Optional[str]:
     return f"topic:{topic}" if topic else None
 
 
-def _file(core: Any) -> Optional[Path]:
+def _file(core: Any) -> Path | None:
     shelves = getattr(getattr(core, "library", None), "file", None)
     return Path(shelves).parent / "essence.jsonl" if shelves else None
 
@@ -923,7 +923,7 @@ def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     return {"members": ids, "hashes": hashes, "pipeline": PIPELINE_VERSION}
 
 
-def stale_reason(core: Any, key: str, saved_deps: Any) -> Optional[str]:
+def stale_reason(core: Any, key: str, saved_deps: Any) -> str | None:
     """None when the saved result still matches its sources; else why not."""
     if key.startswith("topic:"):
         return "topic_retired"
@@ -941,8 +941,15 @@ def stale_reason(core: Any, key: str, saved_deps: Any) -> Optional[str]:
     return None
 
 
-def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], *,
-          question: str = "", deps: Optional[dict[str, Any]] = None) -> Optional[str]:
+def _save(
+    core: Any,
+    key: str | None,
+    language: Any,
+    result: dict[str, Any],
+    *,
+    question: str = "",
+    deps: dict[str, Any] | None = None,
+) -> str | None:
     path = _file(core)
     if path is None or key is None:
         return None
@@ -958,7 +965,7 @@ def _save(core: Any, key: Optional[str], language: Any, result: dict[str, Any], 
     return at
 
 
-def saved(core: Any, query: dict[str, Any]) -> Optional[dict[str, Any]]:
+def saved(core: Any, query: dict[str, Any]) -> dict[str, Any] | None:
     """The latest saved result for this target, or None. Reads only this workspace's file.
 
     With a language, only a result in that language comes back. The result names

@@ -27,7 +27,7 @@ import time
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -35,16 +35,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sai.knowledge.concept_key import concept_key
-
 from scripts.library_benchmark import (
     Bench,
     Runtime,
+    _tokens,
     cost,
     prepare_models,
     restore_config,
     spawn,
     unpriced,
-    _tokens,
 )
 
 FIXTURES = ROOT / "tests" / "fixtures" / "library_benchmark"
@@ -283,7 +282,7 @@ def resolve_corpus_sources(bench: Bench, doc_ids: list[str]) -> list[str]:
     return [bench.source_of[doc] for doc in doc_ids if doc in bench.source_of]
 
 
-def measure_citations(rt: Runtime, bench: Optional[Bench]) -> list[dict[str, Any]]:
+def measure_citations(rt: Runtime, bench: Bench | None) -> list[dict[str, Any]]:
     rows = []
     for q in CITATION_QUESTIONS:
         rt.wait_ready("qwen")
@@ -506,7 +505,7 @@ def write_report(path: Path, result: dict[str, Any]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--env-file", required=True)
     parser.add_argument("--data-src", default="", help="Owner data/ to copy (default: sibling Sai checkout data/)")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from sai.runtime.lexical_bridge import scoring_tokens
 
@@ -64,7 +64,7 @@ def search_sources(
     *,
     region_id: str = "",
     q: str = "",
-    rewriter: Optional[Any] = None,
+    rewriter: Any | None = None,
 ) -> LibrarySearchResult:
     """Search shelves: a direct match first, then QueryRewriter terms, then any query token, else nothing.
 

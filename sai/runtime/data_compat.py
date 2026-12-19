@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.changes import ChangeLogStore
 from sai.jsonl_store import newest_unreadable
@@ -72,7 +72,7 @@ def skipped(core: Any) -> dict[str, int]:
 
 
 #: Only whole-file stores keep a copy aside.
-_KEPT: dict[str, Callable[[Any], tuple[Optional[Path], Optional[Path]]]] = {
+_KEPT: dict[str, Callable[[Any], tuple[Path | None, Path | None]]] = {
     "provider_settings": lambda c: (c.router.settings.kept_aside, c.router.settings.path),
     "extension_pairing": lambda c: (c.capture.kept_aside, c.capture._dir / "pairing.json"),
 }

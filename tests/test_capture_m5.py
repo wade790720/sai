@@ -8,7 +8,6 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
@@ -25,8 +24,14 @@ OTHER_EXT = "chrome-extension://" + "b" * 32
 VID = "dQw4w9WgXcQ"
 
 
-def _req(method: str, url: str, body: Optional[dict] = None, origin: Optional[str] = UI,
-         token: Optional[str] = None, raw: bool = False):
+def _req(
+    method: str,
+    url: str,
+    body: dict | None = None,
+    origin: str | None = UI,
+    token: str | None = None,
+    raw: bool = False,
+):
     headers = {"Content-Type": "application/json"}
     if origin:
         headers["Origin"] = origin
@@ -258,7 +263,7 @@ def test_new_anchors_recall_with_citation_fields_and_never_growth(tmp_path):
 def test_cors_preflight_for_the_extension_only_on_capture_routes(served):
     _, base = served
 
-    def preflight(path: str, origin: str) -> Optional[str]:
+    def preflight(path: str, origin: str) -> str | None:
         req = urllib.request.Request(f"{base}{path}", method="OPTIONS", headers={
             "Origin": origin, "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type, x-sai-capture-token"})
@@ -281,7 +286,7 @@ def test_cors_preflight_for_the_extension_only_on_capture_routes(served):
         "Access-Control-Allow-Origin") is None
 
 
-def _hello(base: str, challenge: str, origin: Optional[str] = EXT):
+def _hello(base: str, challenge: str, origin: str | None = EXT):
     return _req("GET", f"{base}/v1/capture/hello?challenge={challenge}", origin=origin)
 
 

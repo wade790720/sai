@@ -6,8 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from sai.knowledge.ingestion import IngestionRequest, run_ingestion
-from sai.knowledge.ingestion import intake
+from sai.knowledge.ingestion import IngestionRequest, intake, run_ingestion
 from sai.knowledge.ingestion.intake import LoadedSource
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
@@ -29,8 +28,9 @@ def _ingest(tmp_path: Path, data: bytes, run_id: str):
 
 def _old_load_pdf(path, ocr=None):
     """cce4d63's _load_pdf: the reader's text as is, no page map."""
-    from sai.attachments.extract import extract_pdf
     import hashlib
+
+    from sai.attachments.extract import extract_pdf
 
     snap = extract_pdf(path, hashlib.sha256(Path(path).read_bytes()).hexdigest())
     return LoadedSource(snap.text, warnings=[])

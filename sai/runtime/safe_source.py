@@ -14,7 +14,7 @@ written before this existed (a citation stored with a path) are safe too.
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 #: Keys whose value is a location a client may open. Only these are touched:
@@ -25,7 +25,7 @@ _HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.?)+$|^\[[0-9a-f:.
 _PATH_LIKE = re.compile(r"^(?:[a-z]:[\\/]|\\\\|//|/|~[\\/]|file:)", re.I)
 
 
-def safe_url(value: Any) -> Optional[str]:
+def safe_url(value: Any) -> str | None:
     """The value if it is an http(s) URL with a real host, else None."""
     if not isinstance(value, str):
         return None

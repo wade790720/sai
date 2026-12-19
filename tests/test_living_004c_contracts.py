@@ -14,8 +14,15 @@ import httpx
 import pytest
 
 from sai.runtime import search as S
-from sai.runtime.search import (BraveSearchAdapter, MockSearchAdapter, SearchBudget, SearchSession, check_query,
-                                consent_from_request, private_terms)
+from sai.runtime.search import (
+    BraveSearchAdapter,
+    MockSearchAdapter,
+    SearchBudget,
+    SearchSession,
+    check_query,
+    consent_from_request,
+    private_terms,
+)
 
 CONFIG = {"enabled": True, "provider": "mock-search", "egress_host": "search.mock.invalid", "max_searches_per_run": 5}
 GRANT = {"granted": True, "provider": "mock-search", "egress_host": "search.mock.invalid", "max_searches": 5}

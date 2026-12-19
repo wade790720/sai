@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 import pytest
@@ -47,9 +47,9 @@ EN = "I only invest in assets that produce positive cash flow within eighteen mo
 
 def fake_youtube_client(
     *,
-    title: Optional[str] = "How I Think About Cash Flow",
-    channel: Optional[str] = "Long Form Interviews",
-    duration: Optional[float] = None,
+    title: str | None = "How I Think About Cash Flow",
+    channel: str | None = "Long Form Interviews",
+    duration: float | None = None,
     status: int = 200,
     with_key: bool = False,
 ) -> YouTubeClient:
@@ -843,9 +843,9 @@ def test_bp_an_unknown_title_still_produces_a_heading(tmp_path: Path) -> None:
 
 from sai.connectors.youtube import (
     AUTHORITY_TRUST_ORDER,
+    TRANSCRIPTION_PROMPT,
     GeminiTranscriptError,
     GeminiTranscriptProvider,
-    TRANSCRIPTION_PROMPT,
 )
 from sai.connectors.youtube.gemini import (
     GEMINI_API_URL,
@@ -858,9 +858,9 @@ SPOKEN = "我那時候其實沒有想那麼多。就是覺得這件事情應該�
 
 def gemini_provider(
     *,
-    body: Optional[dict] = None,
+    body: dict | None = None,
     status: int = 200,
-    capture: Optional[list] = None,
+    capture: list | None = None,
     **kwargs: Any,
 ) -> GeminiTranscriptProvider:
     def handler(request: httpx.Request) -> httpx.Response:

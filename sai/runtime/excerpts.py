@@ -20,7 +20,7 @@ import threading
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.cognition.candidates import RevisionConflict
@@ -227,13 +227,13 @@ class Excerpt:
         return asdict(self)
 
 
-def filing_for(concept_ref: Optional[str], origin: str = "USER") -> dict[str, Any]:
+def filing_for(concept_ref: str | None, origin: str = "USER") -> dict[str, Any]:
     if concept_ref is None:
         return {"concept_ref": None, "status": None, "origin": None}
     return {"concept_ref": concept_ref, "status": "CONFIRMED", "origin": origin}
 
 
-def _row_to_excerpt(row: dict[str, Any]) -> Optional[Excerpt]:
+def _row_to_excerpt(row: dict[str, Any]) -> Excerpt | None:
     try:
         exc = Excerpt(**{k: row[k] for k in Excerpt.__dataclass_fields__ if k in row})
         if not (exc.id.startswith("exc_") and exc.workspace_id and _int(exc.revision)):
@@ -249,7 +249,7 @@ def _row_to_excerpt(row: dict[str, Any]) -> Optional[Excerpt]:
 class ExcerptStore:
     """Append-only, workspace-scoped store of the person's highlights."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "highlights"
@@ -287,16 +287,17 @@ class ExcerptStore:
         self._current[exc.id] = exc
         return exc
 
-    def get(self, excerpt_id: str) -> Optional[Excerpt]:
+    def get(self, excerpt_id: str) -> Excerpt | None:
         """Any status (the caller checks workspace + ACTIVE)."""
         return self._current.get(excerpt_id)
 
-    def get_active(self, excerpt_id: str, workspace_id: str) -> Optional[Excerpt]:
+    def get_active(self, excerpt_id: str, workspace_id: str) -> Excerpt | None:
         exc = self._current.get(excerpt_id)
         return exc if exc is not None and exc.workspace_id == workspace_id and exc.status == ACTIVE else None
 
-    def list(self, *, workspace_id: str, thread_id: Optional[str] = None, concept_ref: Optional[str] = None,
-             limit: int = 100) -> list[Excerpt]:
+    def list(
+        self, *, workspace_id: str, thread_id: str | None = None, concept_ref: str | None = None, limit: int = 100
+    ) -> list[Excerpt]:
         with self._lock:
             rows = [e for e in self._current.values() if e.workspace_id == workspace_id and e.status == ACTIVE]
         if thread_id:
@@ -306,8 +307,9 @@ class ExcerptStore:
         rows.sort(key=lambda e: e.created_at, reverse=True)
         return rows[: max(0, limit)]
 
-    def recall(self, request_text: str, *, workspace_id: str, labels: Optional[dict[str, str]] = None,
-               limit: int = MAX_RECALL) -> list[Excerpt]:
+    def recall(
+        self, request_text: str, *, workspace_id: str, labels: dict[str, str] | None = None, limit: int = MAX_RECALL
+    ) -> list[Excerpt]:
         """ACTIVE Excerpts whose quote, note or filed concept label share at
         least two scoring tokens with the request; best overlap first."""
         query = scoring_tokens(request_text or "")

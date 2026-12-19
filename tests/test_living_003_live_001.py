@@ -21,8 +21,8 @@ from sai.cognition.projection import (
     project_receipt_created,
     title_leaks_internal_ref,
 )
-from tests.test_living_003 import conversation, engine_for, proposal, concept, service
 from tests.growth_rows import candidate_rows
+from tests.test_living_003 import concept, conversation, engine_for, proposal, service
 
 
 def _grow_value_loop(tmp_path: Path):

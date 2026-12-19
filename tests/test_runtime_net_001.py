@@ -221,7 +221,7 @@ def test_eof_before_any_request_releases_worker(server) -> None:
 def test_in_memory_socket_handler_returns(monkeypatch, tmp_path: Path) -> None:
     """Regression for the 003E hang: in-memory one-shot request must return."""
     import io
-    from typing import Any, Optional
+    from typing import Any
 
     from tests.test_audit_corr_001 import _build_core, _dirs
 
@@ -236,10 +236,10 @@ def test_in_memory_socket_handler_returns(monkeypatch, tmp_path: Path) -> None:
         def sendall(self, data: bytes) -> None:
             self.out.write(data)
 
-        def gettimeout(self) -> Optional[float]:
+        def gettimeout(self) -> float | None:
             return None
 
-        def settimeout(self, value: Optional[float]) -> None:
+        def settimeout(self, value: float | None) -> None:
             pass
 
         def recv(self, n: int) -> bytes:

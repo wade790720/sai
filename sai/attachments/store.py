@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import BinaryIO, Iterable, Optional
+from typing import BinaryIO, Iterable
 
 from sai.attachments.models import AttachmentRecord
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -41,7 +41,7 @@ def replace_when_free(tmp: Path, path: Path) -> None:
 
 
 class AttachmentStore:
-    def __init__(self, *, persist: bool = False, root: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = False, root: Path | None = None) -> None:
         self.persist = persist
         self._root = Path(root) if root else None
         self._lock = threading.RLock()
@@ -92,7 +92,7 @@ class AttachmentStore:
             os.replace(temp, target)
             return True
 
-    def discard_temp(self, temp: Optional[Path]) -> None:
+    def discard_temp(self, temp: Path | None) -> None:
         if temp is not None:
             try:
                 temp.unlink(missing_ok=True)

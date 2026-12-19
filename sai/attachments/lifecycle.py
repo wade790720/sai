@@ -12,7 +12,16 @@ import logging
 import time
 from typing import Callable, Iterable
 
-from sai.attachments.models import EXPIRED, LIVE, REFERENCED, UPLOADED, AttachmentLimits, AttachmentRecord, now_iso, parse_iso
+from sai.attachments.models import (
+    EXPIRED,
+    LIVE,
+    REFERENCED,
+    UPLOADED,
+    AttachmentLimits,
+    AttachmentRecord,
+    now_iso,
+    parse_iso,
+)
 from sai.attachments.store import AttachmentStore
 
 _log = logging.getLogger(__name__)

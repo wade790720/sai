@@ -26,7 +26,6 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import CONFIGURATION_ERRORS, ModelRequest, ModelResponse
 from sai.paths import get_sai_root
 
-
 CLOUD = {"anthropic", "openai", "kimi", "groq", "qwen", "cloud_openai_compatible"}
 
 

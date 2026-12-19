@@ -6,27 +6,26 @@ import json
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
 from sai.runtime.citations import finalize_citations
-from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_GROWTH, PHASE_WORLD, PHASE_SUCCEEDED
+from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_GROWTH, PHASE_SUCCEEDED, PHASE_WORLD
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.core import SaiCore
 from sai.runtime.excerpts import ExcerptStore, quote_hash
 from sai.runtime.growth_service import GrowthService, conversation_growth_enabled_from_config
 from sai.runtime.schema import SaiRequest
+from tests.growth_rows import candidate_rows
 from tests.test_reset_context_workspace import _serve
 from tests.test_runtime_settings_002 import _post
-from tests.growth_rows import candidate_rows
 
 ORIGIN = "http://localhost:5173"
 USER_TEXT = "I think **cash flow discipline** matters more than growth for a small studio."
 SAI_TEXT = "A useful rule: keep six months of runway before hiring [1]. See [the guide](https://x.y)."
 
 
-def _call(method: str, url: str, body: Optional[dict] = None, origin: Optional[str] = ORIGIN) -> tuple[int, dict]:
+def _call(method: str, url: str, body: dict | None = None, origin: str | None = ORIGIN) -> tuple[int, dict]:
     headers = {"Content-Type": "application/json"}
     if origin:
         headers["Origin"] = origin

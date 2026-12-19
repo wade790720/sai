@@ -7,7 +7,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.source import SourceEnvelope, SourceProvider
 from sai.cognition.universe import UniverseRef
@@ -54,13 +54,13 @@ class YouTubeImportResult:
     metadata: VideoMetadata
     transcript: TranscriptResult
     content_path: Path
-    run: Optional[IngestionRun] = None
-    reimport_of: Optional[str] = None
+    run: IngestionRun | None = None
+    reimport_of: str | None = None
     unchanged: bool = False
-    content_hash: Optional[str] = None
+    content_hash: str | None = None
     #: Which transcript of this video, and which version of it.
-    variant: Optional[str] = None
-    artifact: Optional[str] = None
+    variant: str | None = None
+    artifact: str | None = None
 
     def summary(self) -> dict[str, Any]:
         run = self.run
@@ -105,11 +105,11 @@ class YouTubeAdapter:
 
     def __init__(
         self,
-        client: Optional[YouTubeClient] = None,
+        client: YouTubeClient | None = None,
         *,
-        owner: Optional[UniverseRef] = None,
-        cache_dir: Optional[Path] = None,
-        staging_root: Optional[Path] = None,
+        owner: UniverseRef | None = None,
+        cache_dir: Path | None = None,
+        staging_root: Path | None = None,
     ) -> None:
         self.client = client if client is not None else YouTubeClient()
         self.owner = owner or UniverseRef.default()
@@ -121,7 +121,7 @@ class YouTubeAdapter:
         metadata: VideoMetadata,
         transcript: TranscriptResult,
         *,
-        artifact: Optional[str] = None,
+        artifact: str | None = None,
     ) -> SourceEnvelope:
         """`youtube_metadata_source` says who supplied the title,
         `transcript_method` how the words were obtained, and
@@ -151,9 +151,9 @@ class YouTubeAdapter:
         self,
         url_or_id: str,
         *,
-        transcript: Optional[Path] = None,
-        provider: Optional[TranscriptProvider] = None,
-        claimed_origin: Optional[str] = None,
+        transcript: Path | None = None,
+        provider: TranscriptProvider | None = None,
+        claimed_origin: str | None = None,
     ) -> YouTubeImportResult:
         """One video, end to end. Stops at STAGING, never activates.
 

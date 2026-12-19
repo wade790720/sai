@@ -10,10 +10,10 @@ import pytest
 from sai import changes
 from sai.changes import ChangeLogStore
 from sai.knowledge.library_jobs import FAILED, PARTIAL, SUCCEEDED
-from sai.runtime.context import ContextAssembler
-from sai.runtime.core import SaiCore
 from sai.runtime import letter as letter_mod
 from sai.runtime.cognition_job import PHASE_SKIPPED, PHASE_SUCCEEDED, CognitionJobStore
+from sai.runtime.context import ContextAssembler
+from sai.runtime.core import SaiCore
 from sai.runtime.letter import AnswerError, LetterStore, answer_question, confirmed_context, store_tally, today_letter
 from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
 from tests.test_excerpts_m2 import _call

@@ -158,13 +158,13 @@ def test_entity_activity_seam():
 
 
 def test_http_events_endpoint_safe(tmp_path: Path):
-    from threading import Thread
     import time
     import urllib.request
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
 
     import sai.runtime.server as srv
     from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
-    from http.server import ThreadingHTTPServer
 
     pub = RuntimeEventPublisher(
         bus=EventBus(),

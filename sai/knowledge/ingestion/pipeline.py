@@ -6,10 +6,11 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 
 import yaml
 
+from sai.changes import SOURCE_IMPORTED, record_change
 from sai.knowledge.ingestion.intake import (
     IngestionIntakeError,
     OcrReader,
@@ -37,7 +38,6 @@ from sai.knowledge.models import (
     Source,
     SourceKind,
 )
-from sai.changes import SOURCE_IMPORTED, record_change
 from sai.paths import get_sai_root
 
 PathLike = Union[str, Path]
@@ -49,7 +49,7 @@ class IngestionError(ValueError):
     `code` names why a source was unreadable (e.g. pdf_no_text_layer), when known.
     """
 
-    def __init__(self, message: str, code: Optional[str] = None) -> None:
+    def __init__(self, message: str, code: str | None = None) -> None:
         super().__init__(message)
         self.code = code
 
@@ -62,7 +62,7 @@ def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _slug_run_id(content_hash: str, explicit: Optional[str] = None) -> str:
+def _slug_run_id(content_hash: str, explicit: str | None = None) -> str:
     if explicit:
         rid = explicit.strip()
         if not rid:
@@ -96,7 +96,7 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 def run_ingestion(
     request: IngestionRequest,
     *,
-    staging_root: Optional[PathLike] = None,
+    staging_root: PathLike | None = None,
     ocr: OcrReader | None = None,
 ) -> IngestionRun:
     """Normalize and segment a source into a staging KnowledgeBundle.

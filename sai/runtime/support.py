@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Optional
+from typing import Any
 
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.fence import FENCE_RULE, fence
@@ -229,11 +229,11 @@ def _pair(clause: str, kept: list[str], contrast: list[str], same: bool) -> dict
             "conditioned": (before + " , " + kept[at]) if before else kept[at], "frame": 0}
 
 
-def _quantities(text: str) -> list[tuple[str, Optional[str]]]:
+def _quantities(text: str) -> list[tuple[str, str | None]]:
     """(number, unit) of every number span: 12 hours -> (12, hour), 攝氏 6 度 -> (6, °c), one third -> (one third, None).
 
     The number is the span's numerals and joiners; the unit is the next word when it is in UNITS, else None."""
-    out: list[tuple[str, Optional[str]]] = []
+    out: list[tuple[str, str | None]] = []
     for first, last, _span in numbers._analyse(text or "")[0]:
         raw, size = (text or "")[first:].lower(), last - first + 1
         if any(numbers.is_numeral(ch) for ch in raw[:size]):
@@ -264,7 +264,7 @@ _NUMBER_WORD = re.compile(r"(\d+(?:[.,:/]\d+)*)\s*(?:%|[A-Za-z°µ]{1,3}\b|[一-
                           r"(?:of\s+)?([A-Za-z]{3,}|[一-鿿]{2})")
 
 
-def _moved(claim: str, quote: str) -> Optional[tuple[str, str]]:
+def _moved(claim: str, quote: str) -> tuple[str, str] | None:
     """A merged number: the quote ties the claim's word to another number, and the claim's number to another word."""
     pairs = [(m.group(1), m.group(2).lower()) for m in _NUMBER_WORD.finditer(quote)]
     for m in _NUMBER_WORD.finditer(claim):
@@ -276,7 +276,7 @@ def _moved(claim: str, quote: str) -> Optional[tuple[str, str]]:
     return None
 
 
-def _numbers(claim: str, quote: str) -> Optional[tuple[str, str]]:
+def _numbers(claim: str, quote: str) -> tuple[str, str] | None:
     """(label, detail) when a number of the claim is not the quote's, else None.
 
     Held: the quote has the same number with the same unit, or one side names no known unit. The same number with
@@ -286,7 +286,7 @@ def _numbers(claim: str, quote: str) -> Optional[tuple[str, str]]:
     theirs = _quantities(quote)
     for ch in numbers.stray(claim):
         return NEUTRAL, f"unread numeral {ch}"
-    worst: Optional[tuple[str, str]] = None
+    worst: tuple[str, str] | None = None
     skip = numbers.forgiven(claim, quote)
     for span, (value, unit) in zip(numbers.tokens(claim), _quantities(claim)):
         if skip[span]:
@@ -312,8 +312,9 @@ def _after_cue(text: str) -> str:
     return plain[m.start():] if m else ""
 
 
-def _negation(clause: str, pair: dict[str, Any], kept: list[str], multi: bool,
-              sibling_agrees: bool) -> Optional[tuple[str, str, bool]]:
+def _negation(
+    clause: str, pair: dict[str, Any], kept: list[str], multi: bool, sibling_agrees: bool
+) -> tuple[str, str, bool] | None:
     """(label, detail, uncertain) of one claim clause against the quote clause it pairs with, or None.
 
     sibling_agrees: another clause of the same claim pairs with the same quote clause and has its polarity, so the
@@ -353,7 +354,7 @@ def _unsure_of_bie(
     return found
 
 
-def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[dict[str, Any]]:
+def local_checks(claim: str, quote: str, context: str | None = None) -> list[dict[str, Any]]:
     """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}.
 
     `quote` is the raw source text the citation covers; `context` is the source sentence that holds it. Claim and
@@ -375,7 +376,7 @@ def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[
     multi = len(mine) > 1
     out: list[dict[str, Any]] = []
 
-    def put(name: str, results: list[Optional[tuple]]) -> None:
+    def put(name: str, results: list[tuple | None]) -> None:
         found = [r for r in results if r]
         sure = [r for r in found if not (len(r) > 2 and r[2])]
         pick = min(sure or found, key=lambda r: _RANK[r[0]]) if found else None
@@ -390,14 +391,14 @@ def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[
 
     put("negation", [_unsure_of_bie(_negation(c, p, kept, multi, agrees(c, p)), c, p) for c, p, _q in pairs])
 
-    def flip(c: str, best: str) -> Optional[tuple[str, str]]:
+    def flip(c: str, best: str) -> tuple[str, str] | None:
         a, b = _directions(c), _directions(best)
         g = next((g for g in a if g in b and len(a[g]) == 1 and len(b[g]) == 1 and a[g] != b[g]), None)
         return None if g is None else (CONTRADICTED, f"{g}: claim {next(iter(a[g]))}, quote {next(iter(b[g]))}")
 
     put("direction", [flip(c, p["best"]) for c, p, _q in about_k])
 
-    def rate(c: str, best: str) -> Optional[tuple[str, str]]:
+    def rate(c: str, best: str) -> tuple[str, str] | None:
         a, b = _pers(_strip_bound(c)), _pers(_strip_bound(best))
         return None if a == b else (NEUTRAL, f"per {'/'.join(sorted(a)) or '-'} vs per {'/'.join(sorted(b)) or '-'}")
 
@@ -433,7 +434,7 @@ def local_checks(claim: str, quote: str, context: Optional[str] = None) -> list[
     return out
 
 
-def combine(checks: list[dict[str, Any]], model_label: Optional[str] = None) -> tuple[str, Optional[str]]:
+def combine(checks: list[dict[str, Any]], model_label: str | None = None) -> tuple[str, str | None]:
     """(support_label, set_by). A firm local result and the model label can only lower each other; an uncertain
     result counts only while no model label exists. ENTAILED comes only from a model that said ENTAILED.
 
@@ -462,7 +463,7 @@ def firm(checks: list[dict[str, Any]]) -> bool:
     return any(c.get("result") == "fail" and not c.get("uncertain") for c in checks)
 
 
-def sentence_around(text: str, quote: str) -> Optional[str]:
+def sentence_around(text: str, quote: str) -> str | None:
     """The sentence(s) of `text` that hold `quote` (raw source text), bounded; None when it is not found."""
     at = text.find(quote) if quote else -1
     if at < 0:
@@ -472,8 +473,7 @@ def sentence_around(text: str, quote: str) -> Optional[str]:
     return text[start:stop.start() if stop else min(len(text), at + len(quote) + 400)].strip()
 
 
-def assess(claim: dict[str, Any], segment_text: Optional[str] = None,
-           model_label: Optional[str] = None) -> dict[str, Any]:
+def assess(claim: dict[str, Any], segment_text: str | None = None, model_label: str | None = None) -> dict[str, Any]:
     """The support record of one claim and its first citation. Never changes the claim's quote label."""
     cite = (claim.get("citations") or [{}])[0]
     quote = cite.get("quote") or ""
@@ -486,7 +486,7 @@ def assess(claim: dict[str, Any], segment_text: Optional[str] = None,
             "basis": BASIS, "version": SUPPORT_VERSION}
 
 
-def apply(claims: list[dict[str, Any]], by_id: dict[str, Any], model_labels: Optional[dict[str, str]] = None) -> None:
+def apply(claims: list[dict[str, Any]], by_id: dict[str, Any], model_labels: dict[str, str] | None = None) -> None:
     """Writes quote_label, support_label and support on every claim. label (the quote label) stays as it was."""
     for claim in claims:
         seg = by_id.get((claim.get("citations") or [{}])[0].get("segment_id") or "")
@@ -541,8 +541,15 @@ def to_ask(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
             and not firm((c.get("support") or {}).get("checks") or [])][:MAX_MODEL_CLAIMS]
 
 
-def model_check(router: Any, claims: list[dict[str, Any]], *, provider: str, models: list[str],
-                purpose: str, metadata: Optional[dict[str, Any]] = None) -> tuple[dict[str, str], dict[str, Any]]:
+def model_check(
+    router: Any,
+    claims: list[dict[str, Any]],
+    *,
+    provider: str,
+    models: list[str],
+    purpose: str,
+    metadata: dict[str, Any] | None = None,
+) -> tuple[dict[str, str], dict[str, Any]]:
     """One call on `provider`, walking `models` (ADR-087). Returns ({id: label}, call record without text)."""
     from sai.models.provider_chain import used_up, walk
     from sai.models.schema import Capability, ModelRequest

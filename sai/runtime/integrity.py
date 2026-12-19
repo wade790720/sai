@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_dir_safe
 from sai.models.secrets import scrub_secrets
@@ -53,7 +53,7 @@ class RunIntegrityRecord:
     schema_version: str = "1"
     #: TRACK-A A8: False when the run completed but append_message raised, so
     #: the answer never reached the transcript. None when nothing is known.
-    transcript_persisted: Optional[bool] = None
+    transcript_persisted: bool | None = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         row = asdict(self)
@@ -65,7 +65,7 @@ class RunIntegrityRecord:
 _REQUIRED_FIELDS = ("run_id", "finalized_at", "expected_event_count", "expected_max_sequence")
 
 
-def _row_to_record(row: dict[str, Any]) -> Optional[RunIntegrityRecord]:
+def _row_to_record(row: dict[str, Any]) -> RunIntegrityRecord | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -90,7 +90,7 @@ class RunIntegrityStore:
     memory, but is_durable() reports False for that run.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: PathLike | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._persist_dir = Path(persist_dir) if persist_dir else None
@@ -154,7 +154,7 @@ class RunIntegrityStore:
             return False
         return self.finalize(replace(record, **fields))
 
-    def get(self, run_id: str) -> Optional[RunIntegrityRecord]:
+    def get(self, run_id: str) -> RunIntegrityRecord | None:
         with self._lock:
             return self._records.get(run_id)
 
@@ -172,9 +172,7 @@ class RunIntegrityStore:
             }
 
 
-def _find_missing_sequence_ranges(
-    sequences: list[int], *, expected_max_sequence: Optional[int] = None
-) -> list[list[int]]:
+def _find_missing_sequence_ranges(sequences: list[int], *, expected_max_sequence: int | None = None) -> list[list[int]]:
     present = sorted(set(sequences))
     if not present:
         if expected_max_sequence:
@@ -196,7 +194,7 @@ def derive_history_integrity(
     *,
     events: list[RuntimeEvent],
     write_errors: int,
-    integrity_record: Optional[RunIntegrityRecord],
+    integrity_record: RunIntegrityRecord | None,
     persistence_enabled: bool = True,
 ) -> dict[str, Any]:
     events_sorted = sorted(events, key=lambda e: e.sequence)

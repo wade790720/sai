@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from sai.knowledge.ingestion.normalize import normalize_text
 from sai.knowledge.ingestion.segment import segment_text
+from sai.runtime.refine_structure import has_clear_structure, structure_counts
 from sai.runtime.understand import windows
 from scripts import refine_eval as ev
-from sai.runtime.refine_structure import has_clear_structure, structure_counts
 
 
 def _segments(name: str) -> list[dict]:

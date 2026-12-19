@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from uuid import uuid4
 
 from sai.changes import DOMAIN_ACCEPTED, DOMAIN_CREATED, DOMAIN_REJECTED, record_change
@@ -92,10 +92,10 @@ class DomainCandidate:
     formation_reason: str = ""
     #: {SupportKind.value: count}: why Sai thinks this is a domain.
     origin_mix: dict[str, int] = field(default_factory=dict)
-    description: Optional[str] = None
+    description: str | None = None
     #: ADR-074: the plain name the person confirmed. `label` stays the stable key.
-    display_name: Optional[str] = None
-    suggested_parent_label: Optional[str] = None
+    display_name: str | None = None
+    suggested_parent_label: str | None = None
     related_domain_labels: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -113,7 +113,7 @@ class DomainCandidate:
 _REQUIRED_FIELDS = ("id", "label", "created_at", "updated_at")
 
 
-def _row_to_candidate(row: dict[str, Any]) -> Optional[DomainCandidate]:
+def _row_to_candidate(row: dict[str, Any]) -> DomainCandidate | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -156,10 +156,10 @@ class DomainObservation:
     observation_ref: str
     reason: str = ""
     explicit_user_named: bool = False
-    self_ref: Optional[str] = None
-    knowledge_ref: Optional[str] = None
-    signal_id: Optional[str] = None
-    independence_key: Optional[str] = None
+    self_ref: str | None = None
+    knowledge_ref: str | None = None
+    signal_id: str | None = None
+    independence_key: str | None = None
 
 
 #: TRACK-A A5: a re-observation is a real write only when one of these changes
@@ -174,7 +174,7 @@ _SUPPORT_FIELDS = (
 class DomainCandidateStore:
     """Append-only JSONL, same contract as every other sai.runtime store."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         # TRACK-A A5: one lock across find + merge + append, so two threads
         # cannot both miss the find and form the same label twice.
@@ -185,7 +185,7 @@ class DomainCandidateStore:
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         #: Called after each appended row, set by SaiCore. Must not block and must not raise into the write.
-        self.on_change: Optional[Callable[[], None]] = None
+        self.on_change: Callable[[], None] | None = None
         if self._persist:
             self._load_existing()
 
@@ -264,7 +264,7 @@ class DomainCandidateStore:
             except Exception:
                 logging.getLogger(__name__).exception("candidate store listener")
 
-    def get(self, candidate_id: str, *, workspace_id: str) -> Optional[DomainCandidate]:
+    def get(self, candidate_id: str, *, workspace_id: str) -> DomainCandidate | None:
         """None for an unknown id and for another Workspace's id alike, so a caller cannot tell them apart."""
         with self._lock:
             candidate = self._current.get(candidate_id)
@@ -292,7 +292,7 @@ class DomainCandidateStore:
 
     def _find_by_normalized_label(
         self, *, workspace_id: str, normalized_label: str, include_rejected: bool = True
-    ) -> Optional[DomainCandidate]:
+    ) -> DomainCandidate | None:
         """WORLD-001E: matches the normalized label or any normalized alias.
         rename() appends the old label to `aliases`, so a signal under a
         pre-rename label reinforces the renamed domain instead of forming a
@@ -319,7 +319,7 @@ class DomainCandidateStore:
 
     def form_or_reinforce(
         self, *, workspace_id: str, label: str, observation: DomainObservation
-    ) -> Optional[DomainCandidate]:
+    ) -> DomainCandidate | None:
         """The write path formation policy calls once a label qualifies.
         Returns None when a REJECTED candidate owns this normalized label
         (WORLD-001B rule 5: a rejected Domain Candidate is never recreated
@@ -401,7 +401,7 @@ class DomainCandidateStore:
             formation_reason=observation.reason or candidate.formation_reason,
         )
 
-    def reject(self, candidate_id: str, *, workspace_id: str, reason: str = "") -> Optional[DomainCandidate]:
+    def reject(self, candidate_id: str, *, workspace_id: str, reason: str = "") -> DomainCandidate | None:
         with self._write:  # Track A R7: one write lock with reset/restore
             old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
@@ -419,7 +419,7 @@ class DomainCandidateStore:
             record_change(kind, subject_kind="domain", subject_id=saved.id,
                           summary=f"{verb} domain: {saved.label}", tenant_id=saved.workspace_id)
 
-    def confirm(self, candidate_id: str, *, workspace_id: str, by: str = "user") -> Optional[DomainCandidate]:
+    def confirm(self, candidate_id: str, *, workspace_id: str, by: str = "user") -> DomainCandidate | None:
         """WORLD-001D. Changes the lifecycle only: the same id survives, never
         becomes a knowledge.bundle Galaxy, and every DomainPlacement on this id
         keeps working."""
@@ -438,7 +438,7 @@ class DomainCandidateStore:
 
     def rename(
         self, candidate_id: str, *, workspace_id: str, new_label: str, by: str = "user"
-    ) -> Optional[DomainCandidate]:
+    ) -> DomainCandidate | None:
         """WORLD-001D. Same id; the old label becomes an alias, so a later
         signal under it still finds this domain. Refuses a label that belongs
         to a different candidate in this workspace, so a rename never merges
@@ -468,8 +468,8 @@ class DomainCandidateStore:
             )
 
     def set_display_name(
-        self, candidate_id: str, *, workspace_id: str, name: Optional[str], by: str = "user"
-    ) -> Optional[DomainCandidate]:
+        self, candidate_id: str, *, workspace_id: str, name: str | None, by: str = "user"
+    ) -> DomainCandidate | None:
         """ADR-074. A person's action only (WORLD-001D: never auto-confirmed). None or "" clears it.
         Same id, same label, so every placement keeps working."""
         with self._write:
@@ -486,7 +486,7 @@ class DomainCandidateStore:
 
     def set_automation(
         self, candidate_id: str, *, workspace_id: str, level: str, by: str = "user"
-    ) -> Optional[DomainCandidate]:
+    ) -> DomainCandidate | None:
         """A person's setting for this domain. It is read back; nothing acts on it yet."""
         if level not in AUTOMATION_LEVELS:
             raise ValueError(f"automation must be one of {', '.join(AUTOMATION_LEVELS)}")

@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Iterable
 
 from sai.knowledge.models import (
-    Context,
     FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES,
+    Context,
     Hypothesis,
     HypothesisStatus,
     KnowledgeBundle,

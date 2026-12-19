@@ -29,7 +29,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable
 
 import yaml
 
@@ -133,8 +133,14 @@ class BackupResult:
     pruned: list[Path]
 
 
-def create_backup(data_dir: Path, dest_dir: Optional[Path] = None, *, keep: int = DEFAULT_KEEP,
-                  ports: Iterable[int] = DEFAULT_PORTS, now: Optional[datetime] = None) -> BackupResult:
+def create_backup(
+    data_dir: Path,
+    dest_dir: Path | None = None,
+    *,
+    keep: int = DEFAULT_KEEP,
+    ports: Iterable[int] = DEFAULT_PORTS,
+    now: datetime | None = None,
+) -> BackupResult:
     data_dir = Path(data_dir).resolve()
     dest_dir = Path(dest_dir or default_backup_dir()).resolve()
     if not data_dir.is_dir():
@@ -186,7 +192,7 @@ def create_backup(data_dir: Path, dest_dir: Optional[Path] = None, *, keep: int 
     return BackupResult(target, len(entries), total, trimmed, unsettled, running, pruned)
 
 
-def list_backups(dest_dir: Optional[Path] = None) -> list[Path]:
+def list_backups(dest_dir: Path | None = None) -> list[Path]:
     dest_dir = Path(dest_dir or default_backup_dir())
     return sorted(dest_dir.glob(f"{PREFIX}*.zip")) if dest_dir.is_dir() else []
 
@@ -232,11 +238,11 @@ def verify_backup(archive: Path) -> list[str]:
 def restore_backup(
     archive: Path,
     *,
-    to: Optional[Path] = None,
-    data_dir: Optional[Path] = None,
+    to: Path | None = None,
+    data_dir: Path | None = None,
     replace_live: bool = False,
     ports: Iterable[int] = (),
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
 ) -> Path:
     """Restore into a new folder (`to`), or, with replace_live, into `data_dir`
     after moving the current folder aside. Always verifies first."""

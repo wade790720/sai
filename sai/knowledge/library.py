@@ -15,15 +15,15 @@ import threading
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
-from sai.text_fold import fold_script
 from sai.knowledge.workspace_store import safe_scope_dir
+from sai.text_fold import fold_script
 from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 
 #: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
@@ -51,7 +51,7 @@ def _refs(source_id: str, source: Any) -> list[str]:
 
 
 
-def _run_id(source_id: str) -> Optional[str]:
+def _run_id(source_id: str) -> str | None:
     if not isinstance(source_id, str) or not source_id.startswith(_SOURCE_PREFIX):
         return None
     run_id = source_id[len(_SOURCE_PREFIX):]
@@ -60,7 +60,7 @@ def _run_id(source_id: str) -> Optional[str]:
     return run_id
 
 
-def _declared_workspace(source: Any) -> Optional[str]:
+def _declared_workspace(source: Any) -> str | None:
     notes = str(getattr(source, "notes", None) or "")
     marker = "requested_destination="
     for part in notes.split(";"):
@@ -73,7 +73,7 @@ def _declared_workspace(source: Any) -> Optional[str]:
     return None
 
 
-def _relative_figure_path(value: Any) -> Optional[str]:
+def _relative_figure_path(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     text = value.replace("\\", "/").strip()
@@ -131,7 +131,7 @@ class Library:
         domains: Any = None,
         candidates: Any = None,
         conversations: Any = None,
-        staging_root: Optional[Path] = None,
+        staging_root: Path | None = None,
     ) -> None:
         from sai.knowledge.ingestion.pipeline import default_staging_root
 
@@ -146,7 +146,7 @@ class Library:
         self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
-        self._owners: dict[str, Optional[str]] = {}
+        self._owners: dict[str, str | None] = {}
         self.aliases: Any = None
         self.archive_export: Any = None
         self._archive_local = threading.local()
@@ -160,7 +160,7 @@ class Library:
         except Exception:
             logging.getLogger(__name__).exception("archive export")
 
-    def on_staged(self, run: Any, *, workspace_id: str) -> Optional[dict[str, Any]]:
+    def on_staged(self, run: Any, *, workspace_id: str) -> dict[str, Any] | None:
         """Record a collection item that just staged. Called before activation."""
         if workspace_id != self.workspace_id:
             return None
@@ -186,7 +186,7 @@ class Library:
                 added.append(row)
         return added
 
-    def add(self, source: Any, *, reason: str = "") -> Optional[dict[str, Any]]:
+    def add(self, source: Any, *, reason: str = "") -> dict[str, Any] | None:
         """Put a source in the library. A source that already has a row is left as it is."""
         with self._lock:
             record = source if not isinstance(source, str) else self._find_source(source)
@@ -201,7 +201,7 @@ class Library:
             self._publish_archive()
         return row
 
-    def withdraw(self, source_id: str, *, reason: str) -> Optional[dict[str, Any]]:
+    def withdraw(self, source_id: str, *, reason: str) -> dict[str, Any] | None:
         """The Owner took a source off the library. Append-only: a later row hides it."""
         with self._lock:
             current = self._current(source_id)
@@ -229,7 +229,7 @@ class Library:
         ids += [s.id for s in unshelved if s.id not in ids and root_of(s.id, s) == root]
         return ids if source_id in ids else [source_id, *ids]
 
-    def delete_impact(self, source_id: str) -> Optional[dict[str, Any]]:
+    def delete_impact(self, source_id: str) -> dict[str, Any] | None:
         """What deleting this source's document would affect. Reads only.
 
         None when the id is unknown here. `already_deleted` when the Owner deleted it before.
@@ -257,7 +257,7 @@ class Library:
             "concepts": len(concepts),
         }
 
-    def delete(self, source_id: str) -> Optional[dict[str, Any]]:
+    def delete(self, source_id: str) -> dict[str, Any] | None:
         """The Owner deletes a source: its whole document (every revision and same-bytes copy) is withdrawn.
 
         One withdrawn row per id, appended. The original's bytes, segments, claims and concepts stay on
@@ -303,7 +303,7 @@ class Library:
                     kept.update(keys(source.id, source))
         return gone - kept
 
-    def move_to_region(self, source_id: str, region_id: str) -> Optional[dict[str, Any]]:
+    def move_to_region(self, source_id: str, region_id: str) -> dict[str, Any] | None:
         """The Owner moves a source: one Owner placement on the region.
 
         When the old primary region was also an Owner placement, that placement is detached,
@@ -361,7 +361,7 @@ class Library:
         for row in self.aliases.list_for_source(workspace_id=self.workspace_id, source_id=old_id):
             self.aliases.move(workspace_id=self.workspace_id, alias_id=row.alias_id, source_id=new_id, actor="reread")
 
-    def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
+    def rename(self, source_id: str, title: str) -> dict[str, Any] | None:
         """Owner rename of the display name. The original title is untouched.
 
         Returns {"shelf": row, "old_title": name before} or None when the source is unknown here.
@@ -383,7 +383,7 @@ class Library:
                 if row is None:
                     return None
                 if label == old:
-                    result: Optional[dict[str, Any]] = {"shelf": row, "old_title": None}
+                    result: dict[str, Any] | None = {"shelf": row, "old_title": None}
                 else:
                     new = self._append(source_id, by="owner", reason="rename", title=label)
                     result = {"shelf": new, "old_title": old}
@@ -392,7 +392,7 @@ class Library:
         self._publish_archive()
         return result
 
-    def display_title(self, source_id: str, source: Any = None, titles: Optional[dict[str, Any]] = None) -> str:
+    def display_title(self, source_id: str, source: Any = None, titles: dict[str, Any] | None = None) -> str:
         """The last Owner-approved display name, else the source title. Later moves keep it."""
         titles = self._owner_titles() if titles is None else titles
         if source_id in titles:
@@ -401,7 +401,7 @@ class Library:
             source = self._find_source(source_id)
         return source.title if source is not None else source_id
 
-    def _owner_titles(self, rows: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+    def _owner_titles(self, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         return {row["source_id"]: row["title"] for row in (self._rows() if rows is None else rows)
                 if isinstance(row["source_id"], str) and row.get("by") == "owner" and row.get("title")}
 
@@ -417,7 +417,7 @@ class Library:
                 found.setdefault(alias.source_id, []).append(alias.alias)
         return found
 
-    def region_index(self, shelves: Optional[dict[str, dict[str, Any]]] = None) -> RegionIndex:
+    def region_index(self, shelves: dict[str, dict[str, Any]] | None = None) -> RegionIndex:
         shelves = self._current_map() if shelves is None else shelves
         keyed = [(sid, _refs(sid, self._find_source(sid))) for sid, row in shelves.items() if not row.get("withdrawn")]
         resolver = KeyResolver(find=self._find_source)
@@ -442,12 +442,12 @@ class Library:
         rows = self._rows()
         ids, _shelves, index, regions = self._catalog(rows)
         titles = self._owner_titles(rows)
-        members: dict[Optional[str], list[str]] = {}
+        members: dict[str | None, list[str]] = {}
         for sid in ids:
             if sid not in index["hidden"]:
                 members.setdefault(regions.primary.get(sid), []).append(sid)
 
-        def group(region_id: Optional[str], name: str) -> dict[str, Any]:
+        def group(region_id: str | None, name: str) -> dict[str, Any]:
             sids = members.get(region_id, [])
             return {"region_id": region_id, "name": name,
                     "count": len({index["roots"].get(sid, sid) for sid in sids}),
@@ -458,7 +458,7 @@ class Library:
                         key=lambda g: (-g["count"], rank[g["region_id"]]))
         return {"groups": [*groups, group(None, UNPLACED)]}
 
-    def earliest_shelved_at(self) -> Optional[str]:
+    def earliest_shelved_at(self) -> str | None:
         rows = self._rows()
         gone = {source_id for source_id, row in self._current_map(rows).items() if row.get("withdrawn")}
         stamps = [str(row["at"]) for row in rows if row.get("at") and str(row["source_id"]) not in gone]
@@ -501,14 +501,14 @@ class Library:
             found.append(item)
         return found
 
-    def content_hash(self, source_id: str) -> Optional[str]:
+    def content_hash(self, source_id: str) -> str | None:
         """The content hash of a visible source, without building its page."""
         if not self._visible(source_id):
             return None
         source = self._find_source(source_id)
         return ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("content_hash")
 
-    def page(self, source_id: str) -> Optional[dict[str, Any]]:
+    def page(self, source_id: str) -> dict[str, Any] | None:
         if not self._visible(source_id):
             return None
         source = self._find_source(source_id)
@@ -557,7 +557,7 @@ class Library:
             "unread_chars": int(meta.get("unread_chars") or 0),
         }
 
-    def revisions(self, source_id: str, meta: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    def revisions(self, source_id: str, meta: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """The revision chain this source is in (LIB-IDEAL-002), oldest first.
 
         A chain is the first version's id (its lineage) plus every source that names it
@@ -642,8 +642,9 @@ class Library:
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 
-    def _root(self, sid: str, meta: dict[str, Any], rows: dict[str, dict[str, Any]],
-              lineage_of: Optional[dict[str, str]] = None) -> str:
+    def _root(
+        self, sid: str, meta: dict[str, Any], rows: dict[str, dict[str, Any]], lineage_of: dict[str, str] | None = None
+    ) -> str:
         first = str(meta.get("same_bytes_as") or sid)
         if (rows.get(first) or {}).get("withdrawn"):
             return _WITHDRAWN_ROOT + first
@@ -668,7 +669,7 @@ class Library:
         rows, _stats = read_jsonl_safe(path)
         return [row for row in rows if isinstance(row, dict)]
 
-    def locate(self, source_id: str, quote: Any) -> Optional[dict[str, Any]]:
+    def locate(self, source_id: str, quote: Any) -> dict[str, Any] | None:
         """{segment_id, page} of the first segment that says this quote itself, not as a rumour, question or
         condition. Else None. page is None outside a PDF."""
         from sai.cognition.grounding import SourceMaterial, check_support
@@ -796,7 +797,7 @@ class Library:
         declared = _declared_workspace(source)
         return declared is None or declared == self.workspace_id
 
-    def _find_source(self, source_id: str) -> Optional[Source]:
+    def _find_source(self, source_id: str) -> Source | None:
         cached = self._cache.get(source_id)
         if cached is not None and self._belongs(cached):
             return cached
@@ -811,7 +812,7 @@ class Library:
             return staged
         return None
 
-    def _staging_owner(self, run_id: str) -> Optional[str]:
+    def _staging_owner(self, run_id: str) -> str | None:
         if run_id in self._owners:
             return self._owners[run_id]
         path = self._inside(self.staging_root, run_id, "manifest.json")
@@ -829,7 +830,7 @@ class Library:
     def _staging_visible(self, run_id: str) -> bool:
         return (self._staging_owner(run_id) or DEFAULT_WORKSPACE_ID) == self.workspace_id
 
-    def _read_staged(self, source_id: str) -> Optional[Source]:
+    def _read_staged(self, source_id: str) -> Source | None:
         run_id = _run_id(source_id)
         if run_id is None or not self._staging_visible(run_id):
             return None
@@ -838,7 +839,7 @@ class Library:
             return None
         return self._read_bundle_file(path)
 
-    def _read_bundle_file(self, path: Path) -> Optional[Source]:
+    def _read_bundle_file(self, path: Path) -> Source | None:
         if not path.is_file():
             return None
         import yaml
@@ -878,7 +879,7 @@ class Library:
         except OSError:
             return ""
 
-    def _inside(self, root: Path, *parts: str) -> Optional[Path]:
+    def _inside(self, root: Path, *parts: str) -> Path | None:
         try:
             base = root.resolve()
             path = base.joinpath(*parts).resolve()
@@ -902,14 +903,14 @@ class Library:
         rows, stats = read_jsonl_safe(self.file)
         return stats["skipped_lines"] + sum(not row.get("source_id") for row in rows)
 
-    def _current(self, source_id: str) -> Optional[dict[str, Any]]:
+    def _current(self, source_id: str) -> dict[str, Any] | None:
         rows = [row for row in self._rows() if row.get("source_id") == source_id]
         owners = [row for row in rows if row.get("by") == "owner"]
         if owners:
             return owners[-1]
         return rows[-1] if rows else None
 
-    def _current_map(self, rows: Optional[list[dict[str, Any]]] = None) -> dict[str, dict[str, Any]]:
+    def _current_map(self, rows: list[dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
         latest: dict[str, dict[str, Any]] = {}
         owners: dict[str, dict[str, Any]] = {}
         for row in self._rows() if rows is None else rows:
@@ -920,8 +921,9 @@ class Library:
         latest.update(owners)
         return latest
 
-    def _append(self, source_id: str, *, by: str, reason: str, title: Optional[str] = None,
-                withdrawn: bool = False) -> dict[str, Any]:
+    def _append(
+        self, source_id: str, *, by: str, reason: str, title: str | None = None, withdrawn: bool = False
+    ) -> dict[str, Any]:
         row = {
             "v": SHELF_VERSION,
             "source_id": source_id,
@@ -940,8 +942,9 @@ class Library:
     def _list_context(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
         return {"titles": self._owner_titles(rows), "citations": self._citation_counts()}
 
-    def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str],
-                   shared: dict[str, Any]) -> dict[str, Any]:
+    def _list_item(
+        self, source_id: str, row: dict[str, Any], source: Source | None, active: set[str], shared: dict[str, Any]
+    ) -> dict[str, Any]:
         return {
             "id": source_id,
             "title": self.display_title(source_id, source, shared["titles"]),
@@ -963,20 +966,20 @@ def _regions(index: RegionIndex, source_id: str) -> dict[str, Any]:
             "also_in": [{"id": d, "name": index.names[d]} for d in index.others.get(source_id, ())]}
 
 
-def _text_quality(source: Any) -> Optional[dict[str, Any]]:
+def _text_quality(source: Any) -> dict[str, Any] | None:
     """INGEST-CLEAN-001: {low_quality, flags} from intake; None for a source staged before the check."""
     value = ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("text_quality")
     return value if isinstance(value, dict) else None
 
 
-def _kind_value(source: Any) -> Optional[str]:
+def _kind_value(source: Any) -> str | None:
     if source is None:
         return None
     kind = getattr(source, "source_kind", None)
     return kind.value if isinstance(kind, SourceKind) else (str(kind) if kind else None)
 
 
-def _imported_at(source: Any, row: Optional[dict[str, Any]]) -> Optional[str]:
+def _imported_at(source: Any, row: dict[str, Any] | None) -> str | None:
     retrieved = getattr(source, "retrieved_at", None) if source is not None else None
     if retrieved:
         return str(retrieved)

@@ -16,7 +16,7 @@ import re
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from PIL import Image, ImageOps
 
@@ -102,7 +102,7 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
     return ImageInput(mime=mime, data=data, width=im.width, height=im.height), meta
 
 
-def parse(text: str) -> Optional[dict[str, str]]:
+def parse(text: str) -> dict[str, str] | None:
     m = re.search(r"\{.*\}", text or "", re.S)
     if not m:
         return None
@@ -134,7 +134,7 @@ class VisionExtractor:
         then declared fallbacks when allow_fallback is on)."""
         return [{k: r[k] for k in ("provider", "model", "egress_host")} for r in self.routes() if r["eligible"]]
 
-    def disclosure(self) -> Optional[dict[str, Any]]:
+    def disclosure(self) -> dict[str, Any] | None:
         """Where an image WOULD go now, shown before anything is sent."""
         routes = self.eligible()
         return routes[0] if routes else None
@@ -161,7 +161,7 @@ class VisionExtractor:
         blob: Path,
         sha: str,
         kind: str,
-        approved: Optional[list[dict[str, Any]]] = None,
+        approved: list[dict[str, Any]] | None = None,
         *,
         max_tokens: int = CHAT_MAX_TOKENS,
     ) -> Snapshot:

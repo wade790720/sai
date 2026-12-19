@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.call_log import CallLog
 from sai.models.provider_settings import ProviderSettingsStore
@@ -26,12 +26,12 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
 
     def __init__(
         self,
-        config: Optional[dict[str, Any]] = None,
+        config: dict[str, Any] | None = None,
         *,
-        settings: Optional[ProviderSettingsStore] = None,
-        usage: Optional[UsageLedger] = None,
-        health: Optional[RouteHealth] = None,
-        calls: Optional[CallLog] = None,
+        settings: ProviderSettingsStore | None = None,
+        usage: UsageLedger | None = None,
+        health: RouteHealth | None = None,
+        calls: CallLog | None = None,
     ) -> None:
         load_dotenv_once()
         self.config = config or load_models_config()
@@ -49,8 +49,8 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
         self.health.timeout_cooldown_s = self._seconds("timeout_cooldown_seconds", DEFAULT_TIMEOUT_COOLDOWN_S)
         self.clock: Any = time.monotonic
         self.calls = calls or CallLog()
-        self.model_sources: dict[str, dict[str, Optional[str]]] = {}
-        self.last_success: Optional[dict[str, Any]] = None
+        self.model_sources: dict[str, dict[str, str | None]] = {}
+        self.last_success: dict[str, Any] | None = None
         self.providers = self._build_providers()
         self.apply_settings()
 

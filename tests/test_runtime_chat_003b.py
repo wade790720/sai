@@ -18,14 +18,12 @@ from PIL import Image
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from sai.attachments import LIMITS, AttachmentService
+from sai.attachments import LIMITS, AttachmentService, reading
 from sai.attachments import extract as ex
-from sai.attachments import reading
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest
-from tests.test_living_003 import concept, proposal, service
 from tests.growth_rows import candidate_rows
-
+from tests.test_living_003 import concept, proposal, service
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")

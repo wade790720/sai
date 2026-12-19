@@ -15,9 +15,9 @@ from sai.connectors.web.extract import extract_page
 from sai.connectors.web.script_data import ScriptText
 from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasStore
 from sai.runtime.refine_structure import has_clear_structure, structure_counts
-from tests.knowledge.test_intake_collection import WS, build, by_path, http, page, post, put
 from tests.knowledge.test_archive_export import _region
 from tests.knowledge.test_auto_growth import drain, server, states, turn_on
+from tests.knowledge.test_intake_collection import WS, build, by_path, http, page, post, put
 
 SHELL = "<html><head><title>燈塔筆記</title></head><body><h1>燈塔筆記</h1><p>這一頁的章節由程式畫出來。</p>%s</body></html>"
 

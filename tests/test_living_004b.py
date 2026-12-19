@@ -12,7 +12,7 @@ import json
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -40,7 +40,7 @@ TEXTS = {
 
 
 class FakeFetcher:
-    def __init__(self, pages: dict, *, errors: Optional[dict] = None, on_fetch=None) -> None:
+    def __init__(self, pages: dict, *, errors: dict | None = None, on_fetch=None) -> None:
         self.pages, self.errors, self.on_fetch, self.calls = pages, errors or {}, on_fetch, []
 
     def fetch(self, url: str) -> FetchResult:
@@ -75,7 +75,7 @@ class Scripted(ModelRouter):
         return [c[0] for c in self.calls]
 
 
-def _core(tmp_path: Path, router: Optional[Scripted] = None, fetcher: Optional[FakeFetcher] = None, **kw) -> SaiCore:
+def _core(tmp_path: Path, router: Scripted | None = None, fetcher: FakeFetcher | None = None, **kw) -> SaiCore:
     store = ResearchStore(persist=True, persist_dir=tmp_path / "research")
     read_now = ReadNowService(fetcher=fetcher or FakeFetcher(TEXTS), store=ReadNowStore(persist=False))
     return SaiCore(router=router or Scripted(), prefer_mock=False, development_mode=False, growth_enabled=False,

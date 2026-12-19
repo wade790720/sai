@@ -11,7 +11,7 @@ import json
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -50,7 +50,7 @@ def spy_answers(core, monkeypatch) -> list[str]:
     return calls
 
 
-def send(core, key: Optional[str] = KEY, text: str = TURN_TEXT, thread_id: Optional[str] = None, **meta):
+def send(core, key: str | None = KEY, text: str = TURN_TEXT, thread_id: str | None = None, **meta):
     return core.chat(SaiRequest(input=text, metadata=dict(meta)), thread_id=thread_id,
                      async_cognition=True, client_turn_id=key)
 
@@ -377,17 +377,17 @@ class _Sock:
     def sendall(self, data: bytes) -> None:
         self.out.write(data)
 
-    def gettimeout(self) -> Optional[float]:
+    def gettimeout(self) -> float | None:
         return None
 
-    def settimeout(self, value: Optional[float]) -> None:
+    def settimeout(self, value: float | None) -> None:
         pass
 
     def recv(self, n: int) -> bytes:
         return b""
 
 
-def http(method: str, path: str, body: Optional[dict] = None) -> tuple[int, dict]:
+def http(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
     from sai.runtime import server as server_module
 
     payload = json.dumps(body).encode() if body is not None else b""

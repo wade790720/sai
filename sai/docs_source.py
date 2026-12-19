@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -76,7 +76,7 @@ def _load_json(path: Path) -> Any:
     return json.loads(_read(path))
 
 
-def spec_index(spec_path: Path) -> Optional[dict]:
+def spec_index(spec_path: Path) -> dict | None:
     """The parsed index, or None when SPEC.yaml is a whole SPEC."""
     data = yaml.safe_load(_read(spec_path))
     if isinstance(data, dict) and INDEX_KEY in data and isinstance(data.get("sections"), list):
@@ -97,7 +97,7 @@ def load_spec(spec_path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _first_key(text: str) -> Optional[str]:
+def _first_key(text: str) -> str | None:
     """The top-level key a section file holds: its first line that is not blank or a comment."""
     for line in text.splitlines():
         if not line.strip() or line.startswith("#"):
@@ -215,7 +215,7 @@ def load_log(log_path: Path) -> list[dict]:
     return [json.loads(line) for line in _read(log_path).splitlines() if line.strip()]
 
 
-def log_tail(log_path: Path, n: int = 5, task: Optional[str] = None) -> list[dict]:
+def log_tail(log_path: Path, n: int = 5, task: str | None = None) -> list[dict]:
     rows = load_log(log_path)
     if task:
         needle = task.lower()

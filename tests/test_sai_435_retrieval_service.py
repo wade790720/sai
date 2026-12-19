@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from sai.models.embedding import OpenAICompatibleEmbedding
 from sai import retrieval_server
+from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.retrieval_server import as_probability, fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService

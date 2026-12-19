@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from sai.runtime.self_portrait.schema import (
     AUTHOR_USER,
@@ -57,7 +57,7 @@ class Checker:
         self.core = core
         self.tenant_id = tenant_id
         self.page_on = core.about_you.reading_enabled(tenant_id)
-        self._quotes: Optional[set[str]] = None
+        self._quotes: set[str] | None = None
 
     def item(self, cite: Cite) -> Any:
         item = self.core.personal_context.get(cite.id) if cite.kind == "pc" else None
@@ -90,7 +90,7 @@ class Checker:
     def visible(self, sentence: Sentence) -> bool:
         return all(self.ok(c) for c in sentence.cites)
 
-    def stands(self, proposal: Optional[Proposal]) -> bool:
+    def stands(self, proposal: Proposal | None) -> bool:
         return proposal is not None and bool(proposal.cites) and all(self.ok(c) for c in proposal.cites)
 
     def basis(self, sentence: Sentence) -> str:
@@ -103,7 +103,7 @@ class Checker:
             return CONVERSATION
         return CONFIRMED
 
-    def failed_keys(self, version: Optional[PortraitVersion]) -> list[str]:
+    def failed_keys(self, version: PortraitVersion | None) -> list[str]:
         if version is None:
             return []
         cites = [c for s in version.sections for t in s.sentences for c in t.cites]
@@ -124,7 +124,7 @@ class Inputs:
     locked: dict[str, Section]
     #: Sections Sai wrote when the prompt was made.
     sai_ids: set[str]
-    cursor: Optional[Cursor]
+    cursor: Cursor | None
     #: Messages are left after the cursor, so the next run has new material even with no new input.
     more: bool
     empty: bool
@@ -146,7 +146,7 @@ def _within_budget(messages: list[Any]) -> list[Any]:
     return chosen
 
 
-def _pick_messages(messages: list[Any], cursor: Optional[Cursor]) -> tuple[list[Any], Optional[Cursor], bool]:
+def _pick_messages(messages: list[Any], cursor: Cursor | None) -> tuple[list[Any], Cursor | None, bool]:
     if cursor is None:
         chosen = list(reversed(_within_budget(list(reversed(messages)))))
         more = False
@@ -163,7 +163,7 @@ def _pick_messages(messages: list[Any], cursor: Optional[Cursor]) -> tuple[list[
     return chosen, Cursor(last, tuple(same)), more
 
 
-def gather(core: Any, tenant_id: str, latest: Optional[PortraitVersion], locale: str) -> Inputs:
+def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: str) -> Inputs:
     checker = Checker(core, tenant_id)
     codes: dict[str, Cite] = {}
     identities: dict[Cite, str] = {}
@@ -262,7 +262,7 @@ def digest_parts(core: Any, tenant_id: str) -> dict[str, Any]:
     return {"items": items, "messages": messages, "page": "off" if not on else (note.version_id if note else "none")}
 
 
-def input_digest(core: Any, tenant_id: str, parts: dict[str, Any], version: Optional[PortraitVersion]) -> str:
+def input_digest(core: Any, tenant_id: str, parts: dict[str, Any], version: PortraitVersion | None) -> str:
     """The parts, plus the cites of `version` that no longer stand (a deleted chat, a removed item)."""
     return sha({**parts, "failed": Checker(core, tenant_id).failed_keys(version)})
 

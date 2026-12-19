@@ -16,7 +16,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from sai.connectors.web.script_data import read_scripts
 
@@ -44,12 +44,12 @@ _WS = re.compile(r"[ \t\r\f\v 　]+")
 @dataclass
 class ExtractedPage:
     text: str
-    title: Optional[str] = None
-    site_name: Optional[str] = None
-    description: Optional[str] = None
-    byline: Optional[str] = None
-    language: Optional[str] = None
-    canonical_url: Optional[str] = None
+    title: str | None = None
+    site_name: str | None = None
+    description: str | None = None
+    byline: str | None = None
+    language: str | None = None
+    canonical_url: str | None = None
     total_chars: int = 0
     truncated: bool = False
     method: str = "html"
@@ -82,16 +82,16 @@ class _Parser(HTMLParser):
         self.images: list[dict[str, str]] = []
         self.scripts: list[tuple[str, list[str]]] = []
         self.ids: list[str] = []
-        self.row: Optional[list[bool]] = None
+        self.row: list[bool] | None = None
         self.table_rows = 0
         self.skip_stack: list[str] = []
         self.main_depth = 0
-        self.main_tag: Optional[str] = None
+        self.main_tag: str | None = None
         self.in_title = False
         self.title = ""
         self.meta: dict[str, str] = {}
-        self.lang: Optional[str] = None
-        self.canonical: Optional[str] = None
+        self.lang: str | None = None
+        self.canonical: str | None = None
         self.blocks: list[tuple[str, bool]] = []
         self.buf: list[str] = []
         self.prefix = ""
@@ -184,7 +184,7 @@ class _Parser(HTMLParser):
             self.blocks.append((row, self.main_depth > 0))
         self.table_rows += 1
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k.lower(): (v or "") for k, v in attrs}
         if tag == "html" and a.get("lang"):
             self.lang = a["lang"].strip()[:16]

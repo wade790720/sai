@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextvars
 import logging
 import os
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable
 
 from sai.attachments import AttachmentService
 from sai.cognition.growth_engine import GrowthOutcome
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
 StateCallback = Callable[[RuntimeState, dict[str, Any]], None]
 
 
-def _detect_git_commit() -> Optional[str]:
+def _detect_git_commit() -> str | None:
     try:
         import subprocess
 
@@ -81,7 +81,7 @@ def _detect_git_commit() -> Optional[str]:
         return None
 
 
-def _detect_spec_version() -> Optional[str]:
+def _detect_spec_version() -> str | None:
     try:
         from sai.docs_source import load_spec
         from sai.paths import get_sai_root
@@ -131,7 +131,7 @@ class SaiCore:
     development_mode: bool
     prefer_mock: bool
     allow_fallback: bool
-    _on_state_change: Optional[StateCallback]
+    _on_state_change: StateCallback | None
     events: RuntimeEventPublisher
     outcomes: OutcomeStore
     conversations: ConversationStore
@@ -141,14 +141,14 @@ class SaiCore:
     research_service: ResearchService
     auto_growth: AutoGrowth
     workers: Workers
-    active_thread_id: Optional[str]
+    active_thread_id: str | None
     _sessions: dict[str, ConversationSession]
     state: RuntimeState
-    last_run: Optional[SaiRun]
+    last_run: SaiRun | None
     _pid: int
     _started_at: str
-    _git_commit: Optional[str]
-    _spec_version: Optional[str]
+    _git_commit: str | None
+    _spec_version: str | None
     _turn_service: TurnService
     _turn_finalize: TurnFinalize
     _turn_reading: TurnReading
@@ -161,59 +161,59 @@ class SaiCore:
     def __init__(
         self,
         *,
-        router: Optional[ModelRouter] = None,
-        session: Optional[ConversationSession] = None,
-        assembler: Optional[ContextAssembler] = None,
-        development_mode: Optional[bool] = None,
+        router: ModelRouter | None = None,
+        session: ConversationSession | None = None,
+        assembler: ContextAssembler | None = None,
+        development_mode: bool | None = None,
         prefer_mock: bool = False,
-        on_state_change: Optional[StateCallback] = None,
+        on_state_change: StateCallback | None = None,
         allow_fallback: bool = True,
-        events: Optional[RuntimeEventPublisher] = None,
+        events: RuntimeEventPublisher | None = None,
         persist_events: bool = False,
-        memory: Optional[MemoryStore] = None,
+        memory: MemoryStore | None = None,
         persist_memory: bool = False,
-        outcomes: Optional[OutcomeStore] = None,
+        outcomes: OutcomeStore | None = None,
         persist_outcomes: bool = False,
-        conversations: Optional[ConversationStore] = None,
+        conversations: ConversationStore | None = None,
         persist_conversations: bool = False,
-        personal_context: Optional[PersonalContextStore] = None,
+        personal_context: PersonalContextStore | None = None,
         persist_personal_context: bool = False,
-        knowledge: Optional[WorkspaceKnowledgeStore] = None,
+        knowledge: WorkspaceKnowledgeStore | None = None,
         persist_knowledge: bool = False,
-        growth: Optional[GrowthService] = None,
-        growth_enabled: Optional[bool] = None,
-        world: Optional[PersonalWorldRouter] = None,
-        world_enabled: Optional[bool] = None,
+        growth: GrowthService | None = None,
+        growth_enabled: bool | None = None,
+        world: PersonalWorldRouter | None = None,
+        world_enabled: bool | None = None,
         persist_world: bool = False,
-        domain_candidates: Optional[DomainCandidateStore] = None,
-        domain_placements: Optional[DomainPlacementStore] = None,
-        domain_formation: Optional[DomainFormationService] = None,
-        cognition_jobs: Optional[CognitionJobStore] = None,
+        domain_candidates: DomainCandidateStore | None = None,
+        domain_placements: DomainPlacementStore | None = None,
+        domain_formation: DomainFormationService | None = None,
+        cognition_jobs: CognitionJobStore | None = None,
         persist_cognition_jobs: bool = False,
-        read_now: Optional[ReadNowService] = None,
+        read_now: ReadNowService | None = None,
         persist_read_now: bool = False,
-        reflex: Optional[Any] = None,
+        reflex: Any | None = None,
         persist_reflex: bool = False,
-        attachments: Optional[AttachmentService] = None,
+        attachments: AttachmentService | None = None,
         persist_attachments: bool = False,
-        research_store: Optional["research_mod.ResearchStore"] = None,
+        research_store: "research_mod.ResearchStore" | None = None,
         persist_research: bool = False,
-        search_adapter: Optional[Any] = None,
-        search_config: Optional[dict[str, Any]] = None,
-        search_budget: Optional["search_mod.SearchBudget"] = None,
-        excerpts: Optional[ExcerptStore] = None,
+        search_adapter: Any | None = None,
+        search_config: dict[str, Any] | None = None,
+        search_budget: "search_mod.SearchBudget" | None = None,
+        excerpts: ExcerptStore | None = None,
         persist_excerpts: bool = False,
-        capture: Optional[CaptureStore] = None,
+        capture: CaptureStore | None = None,
         persist_capture: bool = False,
-        daily: Optional[DailyStore] = None,
+        daily: DailyStore | None = None,
         persist_daily: bool = False,
-        narratives: Optional[SelfNarrativeStore] = None,
+        narratives: SelfNarrativeStore | None = None,
         persist_narratives: bool = False,
-        about_you: Optional[AboutYouRepository] = None,
+        about_you: AboutYouRepository | None = None,
         persist_about_you: bool = False,
-        portrait: Optional[PortraitStore] = None,
+        portrait: PortraitStore | None = None,
         persist_portrait: bool = False,
-        answer_then_relate: Optional[bool] = None,
+        answer_then_relate: bool | None = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
         options = dict(locals())
@@ -241,8 +241,8 @@ class SaiCore:
         run: SaiRun,
         event_type: RuntimeEventType,
         *,
-        status: Optional[str] = None,
-        entity_ref: Optional[EntityRef] = None,
+        status: str | None = None,
+        entity_ref: EntityRef | None = None,
         **safe_metadata: Any,
     ) -> None:
         self._run_ledger._emit_event(run, event_type, status=status, entity_ref=entity_ref, **safe_metadata)
@@ -266,23 +266,20 @@ class SaiCore:
     def search_status(self) -> dict:
         return self.research_service.search_status()
 
-    def standing_receipt(self) -> Optional[dict]:
+    def standing_receipt(self) -> dict | None:
         return self.research_service.standing_receipt()
 
-    def set_standing_consent(self, grant: Any) -> tuple[Optional[str], dict]:
+    def set_standing_consent(self, grant: Any) -> tuple[str | None, dict]:
         return self.research_service.set_standing_consent(grant)
 
-    def research_cancel(self, *, client_turn_id: Optional[str] = None,
-                        research_run_id: Optional[str] = None) -> Optional[dict]:
+    def research_cancel(self, *, client_turn_id: str | None = None, research_run_id: str | None = None) -> dict | None:
         return self.research_service.research_cancel(client_turn_id=client_turn_id,
                                                      research_run_id=research_run_id)
 
-    def research_claim_preview(self, research_run_id: str, claim_index: int,
-                               wording: Optional[str] = None) -> Optional[dict]:
+    def research_claim_preview(self, research_run_id: str, claim_index: int, wording: str | None = None) -> dict | None:
         return self.research_service.research_claim_preview(research_run_id, claim_index, wording)
 
-    def research_claim_propose(self, research_run_id: str, claim_index: int,
-                               wording: Optional[str] = None) -> Optional[dict]:
+    def research_claim_propose(self, research_run_id: str, claim_index: int, wording: str | None = None) -> dict | None:
         return self.research_service.research_claim_propose(research_run_id, claim_index, wording)
 
     def _retrieval_budget(self, request: SaiRequest) -> dict[str, Any]:
@@ -300,8 +297,8 @@ class SaiCore:
         run: SaiRun,
         model_resp: ModelResponse,
         started: float,
-        owning_session: Optional[ConversationSession] = None,
-        relate: Optional[dict[str, Any]] = None,
+        owning_session: ConversationSession | None = None,
+        relate: dict[str, Any] | None = None,
     ) -> SaiResponse:
         return self._turn_finalize._finalize(request, run, model_resp, started, owning_session, relate)
 
@@ -373,7 +370,7 @@ class SaiCore:
     def recent_events(self, limit: int = 100) -> list[dict[str, Any]]:
         return self._run_ledger.recent_events(limit)
 
-    def run_summary(self, run_id: Optional[str] = None) -> dict[str, Any]:
+    def run_summary(self, run_id: str | None = None) -> dict[str, Any]:
         return self._run_ledger.run_summary(run_id)
 
     def record_outcome(
@@ -382,10 +379,10 @@ class SaiCore:
         *,
         outcome_type: str,
         feedback: str = "",
-        result: Optional[str] = None,
-        rating: Optional[float] = None,
+        result: str | None = None,
+        rating: float | None = None,
         user_confirmed: bool = False,
-        metadata: Optional[dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return self._run_ledger.record_outcome(
             run_id,
@@ -397,13 +394,13 @@ class SaiCore:
             metadata=metadata,
         )
 
-    def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
+    def get_outcome(self, run_id: str) -> dict[str, Any] | None:
         return self._run_ledger.get_outcome(run_id)
 
-    def run_workspace_id(self, run_id: str) -> Optional[str]:
+    def run_workspace_id(self, run_id: str) -> str | None:
         return self._run_ledger.run_workspace_id(run_id)
 
-    def _owns(self, owner: Optional[str]) -> bool:
+    def _owns(self, owner: str | None) -> bool:
         return self._run_ledger._owns(owner)
 
     def key_resolver(self) -> Any:
@@ -412,7 +409,7 @@ class SaiCore:
     def staging_run_visible(self, run_id: str) -> bool:
         return self._run_ledger.staging_run_visible(run_id)
 
-    def _derive_core_status(self, run_id: Optional[str]) -> dict[str, Any]:
+    def _derive_core_status(self, run_id: str | None) -> dict[str, Any]:
         return self._run_ledger._derive_core_status(run_id)
 
     def _visible_thread(self, thread_id: str):
@@ -422,10 +419,10 @@ class SaiCore:
         self,
         request: SaiRequest,
         *,
-        thread_id: Optional[str] = None,
+        thread_id: str | None = None,
         async_cognition: bool = False,
-        client_turn_id: Optional[str] = None,
-        attachment_records: Optional[list[Any]] = None,
+        client_turn_id: str | None = None,
+        attachment_records: list[Any] | None = None,
     ) -> tuple[SaiResponse, dict[str, Any]]:
         return self._thread_service.chat(
             request,
@@ -435,13 +432,13 @@ class SaiCore:
             attachment_records=attachment_records,
         )
 
-    def turn_status(self, client_turn_id: str, thread_id: Optional[str] = None) -> Optional[dict[str, Any]]:
+    def turn_status(self, client_turn_id: str, thread_id: str | None = None) -> dict[str, Any] | None:
         return self._thread_service.turn_status(client_turn_id, thread_id)
 
     def _referenced_snapshots(self) -> set[tuple[str, str]]:
         return self._turn_reading._referenced_snapshots()
 
-    def _turn_growth(self, *, provider: Optional[str], **turn: Any) -> GrowthOutcome:
+    def _turn_growth(self, *, provider: str | None, **turn: Any) -> GrowthOutcome:
         return self._post_turn._turn_growth(provider=provider, **turn)
 
     def _turn_world(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
@@ -454,8 +451,8 @@ class SaiCore:
         run_id: str,
         user_text: str,
         assistant_text: str,
-        knowledge_basis: Optional[list[dict[str, Any]]] = None,
-        provider: Optional[str] = None,
+        knowledge_basis: list[dict[str, Any]] | None = None,
+        provider: str | None = None,
     ) -> dict[str, Any]:
         return self._post_turn.run_post_turn_cognition(
             thread_id=thread_id,
@@ -467,30 +464,26 @@ class SaiCore:
         )
 
     def list_threads(
-        self, *, status: Optional[str] = None, limit: int = 50, include_empty: bool = False
+        self, *, status: str | None = None, limit: int = 50, include_empty: bool = False
     ) -> list[dict[str, Any]]:
         return self._thread_service.list_threads(status=status, limit=limit, include_empty=include_empty)
 
-    def get_thread(self, thread_id: str, *, include_messages: bool = True) -> Optional[dict[str, Any]]:
+    def get_thread(self, thread_id: str, *, include_messages: bool = True) -> dict[str, Any] | None:
         return self._thread_service.get_thread(thread_id, include_messages=include_messages)
 
-    def list_thread_messages(
-        self, thread_id: str, *, limit: Optional[int] = None
-    ) -> Optional[list[dict[str, Any]]]:
+    def list_thread_messages(self, thread_id: str, *, limit: int | None = None) -> list[dict[str, Any]] | None:
         return self._thread_service.list_thread_messages(thread_id, limit=limit)
 
-    def open_thread(self, thread_id: str) -> Optional[dict[str, Any]]:
+    def open_thread(self, thread_id: str) -> dict[str, Any] | None:
         return self._thread_service.open_thread(thread_id)
 
-    def update_thread(
-        self, thread_id: str, *, title: Optional[str] = None, status: Optional[str] = None
-    ) -> dict[str, Any]:
+    def update_thread(self, thread_id: str, *, title: str | None = None, status: str | None = None) -> dict[str, Any]:
         return self._thread_service.update_thread(thread_id, title=title, status=status)
 
     def delete_thread(self, thread_id: str) -> dict[str, Any]:
         return self._thread_service.delete_thread(thread_id)
 
-    def excerpt_view(self, exc: Any, labels: Optional[dict[str, str]] = None) -> dict[str, Any]:
+    def excerpt_view(self, exc: Any, labels: dict[str, str] | None = None) -> dict[str, Any]:
         return self._excerpt_service.excerpt_view(exc, labels)
 
     def create_excerpt(self, data: dict[str, Any], *, via_capture: bool = False) -> Any:

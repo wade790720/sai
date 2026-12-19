@@ -14,18 +14,16 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 from itertools import combinations
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.connectors.web.script_data import page_heading
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
-from sai.runtime.lexical_bridge import expand_tokens, fold_script, has_knowledge_seeking_intent
+from sai.runtime.lexical_bridge import expand_tokens, fold_script, has_knowledge_seeking_intent, straddle_bigrams
 from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
-from sai.runtime.lexical_bridge import straddle_bigrams
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-
 
 DEFAULT_MAX_OBJECTS = 8
 DEFAULT_MAX_SOURCES = 5
@@ -65,9 +63,9 @@ class RetrievedKnowledgeItem:
     never object_id alone."""
 
     scope_id: str
-    bundle_id: Optional[str]
+    bundle_id: str | None
     object_id: str
-    source_id: Optional[str]
+    source_id: str | None
     type: str
     title: str
     excerpt: str
@@ -94,9 +92,9 @@ class RetrievedKnowledgeItem:
 @dataclass
 class _Candidate:
     scope_id: str
-    bundle_id: Optional[str]
+    bundle_id: str | None
     object_id: str
-    source_id: Optional[str]
+    source_id: str | None
     type: str
     title: str
     text: str
@@ -105,7 +103,7 @@ class _Candidate:
     #: the request. It makes the Source a candidate, not each segment support.
     alias_hit: bool = False
     #: Place of a segment in its Source. None without a heading of its own.
-    position: Optional[int] = None
+    position: int | None = None
     segments: tuple[dict[str, Any], ...] = ()
 
 
@@ -120,7 +118,7 @@ class Ranked:
     semantic_only: bool = False
 
 
-def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> Optional[_Candidate]:
+def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> _Candidate | None:
     t = obj.type.value
     names = ""
     if t == "CONCEPT":
@@ -250,7 +248,7 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
     return [r for _, r in sorted(keyed, key=lambda pair: pair[0])]
 
 
-def char_budget_for(context_window: Optional[int]) -> int:
+def char_budget_for(context_window: int | None) -> int:
     """Chat retrieval characters for a model that takes `context_window` tokens.
     An unknown or small window keeps DEFAULT_CHAR_BUDGET."""
     if not context_window:
@@ -398,8 +396,8 @@ class KnowledgeRetriever:
 
     def __init__(
         self,
-        store: Optional[WorkspaceKnowledgeStore] = None,
-        aliases: Optional[SourceAliasStore] = None,
+        store: WorkspaceKnowledgeStore | None = None,
+        aliases: SourceAliasStore | None = None,
     ) -> None:
         self.store = store or WorkspaceKnowledgeStore()
         if aliases is None:
@@ -409,7 +407,7 @@ class KnowledgeRetriever:
                 self.store.root.resolve() == default_workspace_root().resolve())
             aliases = SourceAliasStore(persist=same_root)
         self.aliases = aliases
-        self.withdrawn: Optional[Callable[[str], set[str]]] = None
+        self.withdrawn: Callable[[str], set[str]] | None = None
 
     def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:
         """LIVING-004R.2: True when the request holds every content token of one
@@ -470,8 +468,8 @@ class KnowledgeRetriever:
         *,
         request_text: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: Optional[list[str]] = None,
-        explicit_refs: Optional[list[dict[str, Any]]] = None,
+        explicit_ids: list[str] | None = None,
+        explicit_refs: list[dict[str, Any]] | None = None,
         lead_sources: frozenset[str] = frozenset(),
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
@@ -541,8 +539,8 @@ class KnowledgeRetriever:
         *,
         request_text: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: Optional[list[str]] = None,
-        explicit_refs: Optional[list[dict[str, Any]]] = None,
+        explicit_ids: list[str] | None = None,
+        explicit_refs: list[dict[str, Any]] | None = None,
     ) -> list[Ranked]:
         """Every explicit or lexically relevant candidate, best first, before any budget."""
         base_tokens = _retrieval_tokens(request_text or "")
@@ -550,7 +548,7 @@ class KnowledgeRetriever:
         candidates = self.candidates(workspace_id, base_tokens)
 
         # FOUNDATION-CORR-001 §7: an ambiguous selection is rejected, never widened to all matches.
-        explicit_keys: set[tuple[Optional[str], str]] = set()
+        explicit_keys: set[tuple[str | None, str]] = set()
 
         for ref in explicit_refs or []:
             oid = ref.get("object_id")

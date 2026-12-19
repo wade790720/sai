@@ -5,16 +5,16 @@ from types import SimpleNamespace
 import pytest
 
 from sai import changes
-from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.changes import KINDS, ChangeLogStore
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
+from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import promote_bundle
-from sai.runtime.versions import add_version
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.versions import add_version
 from tests.knowledge.test_library_reorg import FILES, WS, _setup
 from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve

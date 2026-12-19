@@ -14,13 +14,13 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 
@@ -59,7 +59,7 @@ class MemoryRecord:
 _REQUIRED_FIELDS = ("id", "kind", "created_at", "title", "content")
 
 
-def _row_to_record(row: dict[str, Any]) -> Optional[MemoryRecord]:
+def _row_to_record(row: dict[str, Any]) -> MemoryRecord | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -85,7 +85,7 @@ class MemoryStore:
     written line is never changed.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._persist_dir = persist_dir
@@ -145,18 +145,18 @@ class MemoryStore:
             self._by_id[record.id] = record
         return record
 
-    def get(self, record_id: str) -> Optional[MemoryRecord]:
+    def get(self, record_id: str) -> MemoryRecord | None:
         with self._lock:
             return self._by_id.get(record_id)
 
-    def list_recent(self, limit: int = 20, *, workspace_id: Optional[str] = None) -> list[MemoryRecord]:
+    def list_recent(self, limit: int = 20, *, workspace_id: str | None = None) -> list[MemoryRecord]:
         with self._lock:
             records = [self._by_id[i] for i in reversed(self._order)]
         if workspace_id:
             records = [r for r in records if r.workspace_id == workspace_id]
         return records[:limit]
 
-    def list_by_kind(self, kind: str, *, workspace_id: Optional[str] = None, limit: int = 20) -> list[MemoryRecord]:
+    def list_by_kind(self, kind: str, *, workspace_id: str | None = None, limit: int = 20) -> list[MemoryRecord]:
         with self._lock:
             matches = [self._by_id[i] for i in reversed(self._order) if self._by_id[i].kind == kind]
         if workspace_id:

@@ -181,8 +181,8 @@ def test_exact_tuple_idempotent_across_calls() -> None:
     formation.evaluate_turn(outcome, run_id="run_1", knowledge_created=[concept])
     domain_id = domains.list_active(workspace_id=WORKSPACE)[0].id
 
-    from sai.runtime.domain_placement import PlacementObservation
     from sai.runtime.domain_candidate import SupportKind
+    from sai.runtime.domain_placement import PlacementObservation
 
     for _ in range(3):
         placements.record_or_reinforce(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 
@@ -37,7 +37,7 @@ class SelectedContext:
     type: str
     id: str
     label: str
-    summary: Optional[str] = None
+    summary: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_safe_dict(self) -> dict[str, Any]:
@@ -51,7 +51,7 @@ class SessionTurn:
     role: str
     text: str
     at: str = field(default_factory=_utcnow)
-    run_id: Optional[str] = None
+    run_id: str | None = None
 
 
 @dataclass
@@ -59,12 +59,12 @@ class SaiRequest:
     request_id: str = field(default_factory=lambda: new_id("req"))
     input: str = ""
     created_at: str = field(default_factory=_utcnow)
-    capability: Optional[str] = None
-    selected_context: Optional[SelectedContext] = None
+    capability: str | None = None
+    selected_context: SelectedContext | None = None
     context_refs: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
-    locale: Optional[str] = None
-    max_tokens: Optional[int] = None
+    locale: str | None = None
+    max_tokens: int | None = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets
@@ -78,17 +78,17 @@ class SaiRun:
     run_id: str = field(default_factory=lambda: new_id("run"))
     request_id: str = ""
     started_at: str = field(default_factory=_utcnow)
-    completed_at: Optional[str] = None
+    completed_at: str | None = None
     status: str = RuntimeState.IDLE.value
-    selected_capability: Optional[str] = None
-    preferred_provider: Optional[str] = None
-    selected_provider: Optional[str] = None
-    selected_model: Optional[str] = None
+    selected_capability: str | None = None
+    preferred_provider: str | None = None
+    selected_provider: str | None = None
+    selected_model: str | None = None
     degraded: bool = False
     development_fallback: bool = False
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    timing_ms: Optional[float] = None
+    timing_ms: float | None = None
     state_trace: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
     personal_context_used: list[str] = field(default_factory=list)
@@ -103,8 +103,8 @@ class SaiRun:
     candidates_used: list[dict[str, Any]] = field(default_factory=list)
     excerpts_used: list[dict[str, Any]] = field(default_factory=list)
     #: ADR-119: {version_id, headings} when this turn's prompt read the person's own note.
-    about_you_used: Optional[dict[str, Any]] = None
-    portrait_used: Optional[dict[str, Any]] = None
+    about_you_used: dict[str, Any] | None = None
+    portrait_used: dict[str, Any] | None = None
     # RUNTIME-CHAT-002: links read this turn, provenance summaries, no text.
     read_sources: list[dict[str, Any]] = field(default_factory=list)
     # RUNTIME-CHAT-003B: attachments read this turn, receipts, no text.
@@ -121,16 +121,16 @@ class SaiResponse:
     run_id: str
     text: str
     status: str
-    provider: Optional[str] = None
-    model: Optional[str] = None
-    capability: Optional[str] = None
+    provider: str | None = None
+    model: str | None = None
+    capability: str | None = None
     degraded: bool = False
     development_fallback: bool = False
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
-    confidence: Optional[float] = None
+    confidence: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
-    run: Optional[SaiRun] = None
+    run: SaiRun | None = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         from sai.models.secrets import scrub_secrets

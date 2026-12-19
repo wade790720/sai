@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.candidates import CandidateKind, reject_candidate
 from sai.cognition.growth_engine import GrowthInput, GrowthOrigin
@@ -21,7 +21,7 @@ from sai.runtime.citations import (
     finalize_citations,
     format_knowledge_for_prompt,
 )
-from sai.runtime.context import ContextAssembler, EPISTEMIC_CONTRACT
+from sai.runtime.context import EPISTEMIC_CONTRACT, ContextAssembler
 from sai.runtime.epistemics import (
     Authority,
     VerificationState,
@@ -258,7 +258,7 @@ def test_rejected_candidate_excluded_from_recall(tmp_path: Path) -> None:
 @dataclass
 class _FakeSource:
     id: str
-    uri: Optional[str] = None
+    uri: str | None = None
     source_kind: str = "OTHER"
     metadata: dict = field(default_factory=dict)
 

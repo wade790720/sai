@@ -14,17 +14,17 @@ import pytest
 from sai.attachments import AttachmentService
 from sai.cognition.candidates import KnowledgeCandidateStore
 from sai.cognition.growth import GrowthEventStore
-from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
 from sai.runtime.candidate_recall import format_candidates, retrieve_candidates
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.schema import SaiRequest
+from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
+from tests.growth_rows import candidate_rows
 from tests.isolation import FakeVision, isolated_core
 from tests.test_living_003 import FakeRouter, concept, proposal
 from tests.test_runtime_chat_003b import make_pdf, up
 from tests.test_runtime_chat_003c import image
-from tests.growth_rows import candidate_rows
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")

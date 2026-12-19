@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.usage import normalize_total_tokens, normalize_usage
@@ -29,15 +29,15 @@ SCHEMA = "model_call/1"
 
 @dataclass(frozen=True)
 class CallScope:
-    run_id: Optional[str] = None
-    stage: Optional[str] = None
+    run_id: str | None = None
+    stage: str | None = None
 
 
 _SCOPE: contextvars.ContextVar[CallScope] = contextvars.ContextVar("sai_call_scope", default=CallScope())
 
 
 @contextmanager
-def call_scope(*, run_id: Optional[str] = None, stage: Optional[str] = None) -> Iterator[CallScope]:
+def call_scope(*, run_id: str | None = None, stage: str | None = None) -> Iterator[CallScope]:
     outer = _SCOPE.get()
     scope = replace(outer, **{k: v for k, v in (("run_id", run_id), ("stage", stage)) if v})
     token = _SCOPE.set(scope)
@@ -47,7 +47,7 @@ def call_scope(*, run_id: Optional[str] = None, stage: Optional[str] = None) -> 
         _SCOPE.reset(token)
 
 
-def bind_call_scope(*, run_id: Optional[str] = None, stage: Optional[str] = None) -> None:
+def bind_call_scope(*, run_id: str | None = None, stage: str | None = None) -> None:
     """Set the scope for the rest of the current context. Use it inside
     contextvars.copy_context().run(...), so it ends when that run returns."""
     outer = _SCOPE.get()
@@ -58,7 +58,7 @@ def current_scope() -> CallScope:
     return _SCOPE.get()
 
 
-def stage_for(task_type: Optional[str], capability: Optional[str]) -> str:
+def stage_for(task_type: str | None, capability: str | None) -> str:
     if task_type and task_type != "default":
         return task_type
     scope = current_scope()
@@ -76,16 +76,26 @@ def default_path() -> Path:
 class CallLog:
     """Append-only. `path=None` keeps it in memory."""
 
-    def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
+    def __init__(self, path: Path | None = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
         self.workspace_id = workspace_id
         self._rows: list[dict[str, Any]] = []
         if path is not None and Path(path).exists():
             self._rows, _ = read_jsonl_safe(path)
 
-    def record(self, *, provider: str, model: Optional[str], ok: bool, error_code: Optional[str],
-               latency_ms: Optional[float], usage: Optional[dict[str, Any]], mock: bool,
-               task_type: Optional[str], capability: Optional[str]) -> dict[str, Any]:
+    def record(
+        self,
+        *,
+        provider: str,
+        model: str | None,
+        ok: bool,
+        error_code: str | None,
+        latency_ms: float | None,
+        usage: dict[str, Any] | None,
+        mock: bool,
+        task_type: str | None,
+        capability: str | None,
+    ) -> dict[str, Any]:
         inp, out, cached = normalize_usage(usage)
         row: dict[str, Any] = {
             "schema": SCHEMA,

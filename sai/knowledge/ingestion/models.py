@@ -7,12 +7,11 @@ not Kernel truth.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-
 
 NORMALIZATION_VERSION = "normalize.v2"  # v2: boilerplate step (INGEST-CLEAN-001)
 SEGMENTATION_VERSION = "segment.v2"
@@ -40,12 +39,12 @@ class IngestionRequest(BaseModel):
 
     source_path: str
     requested_destination_scope: KnowledgeScope
-    run_id: Optional[str] = None
-    source_type: Optional[IngestionSourceType] = None
-    title: Optional[str] = None
+    run_id: str | None = None
+    source_type: IngestionSourceType | None = None
+    title: str | None = None
     authors: list[str] = Field(default_factory=list)
-    published_at: Optional[str] = None
-    uri: Optional[str] = None
+    published_at: str | None = None
+    uri: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("requested_destination_scope")
@@ -69,14 +68,14 @@ class SourceSegment(BaseModel):
     id: str
     ordinal: int
     text: str
-    heading: Optional[str] = None
+    heading: str | None = None
     char_start: int
     char_end: int
     source_ref: str
-    content_hash: Optional[str] = None
+    content_hash: str | None = None
     #: PDF only (LIB-IDEAL-002): the physical page (1-based) the segment sits on.
     #: None for other types, and for segments staged before page maps existed.
-    page: Optional[int] = None
+    page: int | None = None
 
 
 class ExtractorState(BaseModel):
@@ -86,9 +85,9 @@ class ExtractorState(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: str = "not_run"
-    provider: Optional[str] = None
-    model: Optional[str] = None
-    prompt_schema_version: Optional[str] = None
+    provider: str | None = None
+    model: str | None = None
+    prompt_schema_version: str | None = None
 
 
 class IngestionSourceRecord(BaseModel):
@@ -99,8 +98,8 @@ class IngestionSourceRecord(BaseModel):
     title: str
     authors: list[str] = Field(default_factory=list)
     original_path: str
-    uri: Optional[str] = None
-    published_at: Optional[str] = None
+    uri: str | None = None
+    published_at: str | None = None
     ingested_at: str
     content_hash: str
     byte_length: int
@@ -116,20 +115,20 @@ class IngestionRun(BaseModel):
     run_id: str
     created_at: str
     status: IngestionRunStatus
-    source: Optional[IngestionSourceRecord] = None
+    source: IngestionSourceRecord | None = None
     requested_destination_scope: KnowledgeScope
     staging_scope: KnowledgeScope
-    content_hash: Optional[str] = None
+    content_hash: str | None = None
     normalization_version: str = NORMALIZATION_VERSION
     segmentation_version: str = SEGMENTATION_VERSION
     segment_count: int = 0
     #: INGEST-CLEAN-001: removed boilerplate (count, reasons, samples; the full list is boilerplate.json).
-    boilerplate: Optional[dict[str, Any]] = None
+    boilerplate: dict[str, Any] | None = None
     #: INGEST-CLEAN-001: garbled-text check (sai.knowledge.ingestion.quality.text_quality).
-    text_quality: Optional[dict[str, Any]] = None
+    text_quality: dict[str, Any] | None = None
     warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     extractor: ExtractorState = Field(default_factory=ExtractorState)
-    artifact_dir: Optional[str] = None
-    manifest_path: Optional[str] = None
-    staged_bundle_path: Optional[str] = None
+    artifact_dir: str | None = None
+    manifest_path: str | None = None
+    staged_bundle_path: str | None = None

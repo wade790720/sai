@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from sai.cognition.growth_engine import GrowthInput, GrowthOrigin
 from sai.cognition.grounding import SourceMaterial, check_support
+from sai.cognition.growth_engine import GrowthInput, GrowthOrigin
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
-from tests.test_living_003 import concept, engine_for, proposal, service
 from tests.growth_rows import candidate_rows
+from tests.test_living_003 import concept, engine_for, proposal, service
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")

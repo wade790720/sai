@@ -14,11 +14,11 @@ import threading
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.core.event_bus import Event, EventBus, EventType, default_bus
-from sai.models.secrets import scrub_secrets
 from sai.jsonl_store import append_jsonl_line
+from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.events import (
     EVENT_TO_STATE,
@@ -46,7 +46,7 @@ class RuntimeEventStore:
         *,
         max_recent: int = 1000,
         persist: bool = True,
-        persist_dir: Optional[Path] = None,
+        persist_dir: Path | None = None,
     ) -> None:
         self._lock = threading.Lock()
         self._recent: list[RuntimeEvent] = []
@@ -95,7 +95,7 @@ class RuntimeEventStore:
                 **self._load_stats,
             }
 
-    def list_run_ids(self, limit: Optional[int] = 20) -> list[str]:
+    def list_run_ids(self, limit: int | None = 20) -> list[str]:
         """Run ids ordered by most recent activity (last event timestamp) first."""
         with self._lock:
             items = [
@@ -137,7 +137,7 @@ class RuntimeEventStore:
         with self._lock:
             return self._write_errors_by_run.get(run_id, 0)
 
-    def recent(self, limit: Optional[int] = 100) -> list[RuntimeEvent]:
+    def recent(self, limit: int | None = 100) -> list[RuntimeEvent]:
         with self._lock:
             return list(self._recent[-limit:] if limit else self._recent)
 
@@ -164,10 +164,10 @@ class RuntimeEventPublisher:
     def __init__(
         self,
         *,
-        bus: Optional[EventBus] = None,
-        store: Optional[RuntimeEventStore] = None,
+        bus: EventBus | None = None,
+        store: RuntimeEventStore | None = None,
         persist: bool = True,
-        integrity_store: Optional[RunIntegrityStore] = None,
+        integrity_store: RunIntegrityStore | None = None,
     ) -> None:
         self.bus = bus or default_bus
         self.store = store or RuntimeEventStore(persist=persist)
@@ -197,10 +197,10 @@ class RuntimeEventPublisher:
         run_id: str,
         event_type: RuntimeEventType | str,
         source: str = "sai.runtime",
-        request_id: Optional[str] = None,
-        status: Optional[str] = None,
-        entity_ref: Optional[EntityRef] = None,
-        safe_metadata: Optional[dict[str, Any]] = None,
+        request_id: str | None = None,
+        status: str | None = None,
+        entity_ref: EntityRef | None = None,
+        safe_metadata: dict[str, Any] | None = None,
     ) -> RuntimeEvent:
         et = event_type.value if isinstance(event_type, RuntimeEventType) else str(event_type)
         event = RuntimeEvent(
@@ -244,7 +244,7 @@ class RuntimeEventPublisher:
     def get_events_for_run(self, run_id: str) -> list[RuntimeEvent]:
         return self.store.get_events_for_run(run_id)
 
-    def recent(self, limit: Optional[int] = 100) -> list[RuntimeEvent]:
+    def recent(self, limit: int | None = 100) -> list[RuntimeEvent]:
         return self.store.recent(limit)
 
     def history_integrity(self, run_id: str) -> dict[str, Any]:
@@ -281,7 +281,7 @@ class RuntimeEventPublisher:
                 unknown += 1
         return {"integrity_supported": True, "incomplete_runs": incomplete, "unknown_runs": unknown}
 
-    def derive_core_status(self, *, run_id: Optional[str] = None) -> dict[str, Any]:
+    def derive_core_status(self, *, run_id: str | None = None) -> dict[str, Any]:
         events = self.get_events_for_run(run_id) if run_id else self.recent(50)
         if not events:
             return {"sai_core": "IDLE", "state": "IDLE", "from_events": False}
@@ -328,9 +328,9 @@ class RuntimeEventPublisher:
         knowledge_sources_used: list[str] = []
         knowledge_types_used: list[str] = []
         memory_used: list[dict[str, Any]] = []
-        query_rewrite: Optional[dict[str, Any]] = None
-        retrieval: Optional[dict[str, Any]] = None
-        answer_then_relate: Optional[dict[str, Any]] = None
+        query_rewrite: dict[str, Any] | None = None
+        retrieval: dict[str, Any] | None = None
+        answer_then_relate: dict[str, Any] | None = None
         model_switches: list[dict[str, Any]] = []
         request_id = events[0].request_id if events else None
         started_at = events[0].timestamp if events else None
@@ -447,7 +447,7 @@ def entity_is_active(
     return False
 
 
-_default_publisher: Optional[RuntimeEventPublisher] = None
+_default_publisher: RuntimeEventPublisher | None = None
 
 
 def get_default_publisher(*, persist: bool = True) -> RuntimeEventPublisher:

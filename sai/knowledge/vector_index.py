@@ -31,7 +31,7 @@ import threading
 from array import array
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Optional, Sequence
+from typing import Callable, Iterable, Sequence
 
 from sai.models.embedding import Embedded
 
@@ -41,13 +41,13 @@ BATCH = 10
 SAVE_EVERY = 20
 _ROW_KEYS = {"bundle_id", "object_id", "source_id", "sha256"}
 
-Key = tuple[Optional[str], str]
+Key = tuple[str | None, str]
 
 
 @dataclass(frozen=True)
 class IndexItem:
     key: Key
-    source_id: Optional[str]
+    source_id: str | None
     text: str
 
     @property
@@ -155,8 +155,8 @@ class VectorIndex:
     def sync(
         self,
         items: Sequence[IndexItem],
-        embed: Optional[Callable[[list[str]], Embedded]] = None,
-        limit: Optional[int] = None,
+        embed: Callable[[list[str]], Embedded] | None = None,
+        limit: int | None = None,
     ) -> SyncReport:
         """Make the index match `items`: drop rows whose item is gone or whose
         text changed, then embed what is missing (at most `limit` rows). When

@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from typing import Any, Optional
+from typing import Any
 
-from sai.runtime.lexical_bridge import expand_tokens, tokenize as _tokenize
+from sai.runtime.lexical_bridge import expand_tokens
+from sai.runtime.lexical_bridge import tokenize as _tokenize
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord
 
@@ -37,8 +38,10 @@ PATTERN_MIN_EVIDENCE = 2
 from sai.vocabulary import (
     CANDIDATE_STATUS,
     CONFIRMED_STATUS,
-    OBSERVED_STATUS as CASE_STATUS,
     REJECTED_STATUS,
+)
+from sai.vocabulary import (
+    OBSERVED_STATUS as CASE_STATUS,
 )
 
 _CONFIRMABLE_KINDS = frozenset({MemoryRecordKind.PATTERN.value, MemoryRecordKind.PROCEDURE.value})
@@ -91,7 +94,7 @@ def _case_metadata(outcome: OutcomeRecord, run_summary: dict[str, Any], workspac
     }
 
 
-def _case_signature(case: MemoryRecord) -> tuple[str, Optional[str], Optional[str]]:
+def _case_signature(case: MemoryRecord) -> tuple[str, str | None, str | None]:
     md = case.metadata or {}
     return (case.workspace_id, md.get("outcome_type"), md.get("capability"))
 
@@ -116,7 +119,7 @@ def _pattern_confidence(evidence_count: int) -> float:
     return 0.80
 
 
-def _pattern_title(signature: tuple[str, Optional[str], Optional[str]], evidence_count: int) -> str:
+def _pattern_title(signature: tuple[str, str | None, str | None], evidence_count: int) -> str:
     _, outcome_type, capability = signature
     return f"{evidence_count} similar {outcome_type or 'outcome'} cases — {capability or 'general'}"
 
@@ -141,7 +144,7 @@ def _pattern_content(cases: list[MemoryRecord]) -> str:
 
 def _maybe_create_pattern_candidate(
     memory: MemoryStore, workspace_id: str, new_case: MemoryRecord
-) -> Optional[MemoryRecord]:
+) -> MemoryRecord | None:
     signature = _case_signature(new_case)
     if not signature[1]:
         return None
@@ -248,7 +251,7 @@ ORIGIN_DAILY_REVIEW = "DAILY_REVIEW"
 REVIEW_CAPABILITY = "daily_review"
 
 
-def review_case(memory: MemoryStore, review: Any) -> Optional[MemoryRecord]:
+def review_case(memory: MemoryStore, review: Any) -> MemoryRecord | None:
     """The Case already made from this review revision, if any."""
     for c in memory.list_by_kind(MemoryRecordKind.CASE.value, workspace_id=review.workspace_id, limit=100_000):
         md = c.metadata or {}

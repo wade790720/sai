@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from sai.runtime.events import EntityRef, RuntimeEvent
 from sai.jsonl_store import read_jsonl_dir_safe
+from sai.runtime.events import EntityRef, RuntimeEvent
 
 _REQUIRED_FIELDS = ("event_id", "run_id", "event_type", "timestamp", "source", "sequence")
 

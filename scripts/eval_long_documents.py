@@ -30,7 +30,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -62,7 +62,7 @@ def _load_module(path: Path) -> Any:
     return module
 
 
-def documents(gold: dict[str, Any], benchmark: Optional[Path], corpus: Optional[Path]) -> dict[str, tuple[str, bytes]]:
+def documents(gold: dict[str, Any], benchmark: Path | None, corpus: Path | None) -> dict[str, tuple[str, bytes]]:
     out: dict[str, tuple[str, bytes]] = {}
     bench = by_id = None
     if benchmark and benchmark.is_file() and corpus and corpus.is_file():
@@ -122,7 +122,7 @@ def score(spec: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
     claims, concepts = result.get("claims") or [], result.get("concepts") or []
     claim_hay = [(c, _haystack(c)) for c in claims]
     concept_hay = [(c, _haystack(c)) for c in concepts] + claim_hay
-    found: dict[str, Optional[dict[str, Any]]] = {}
+    found: dict[str, dict[str, Any] | None] = {}
     for g in spec.get("claims", []):
         found[g["id"]] = next((c for c, hay in claim_hay if _hit(g["expect"], hay)), None)
     concept_found = {g["id"]: any(_hit(g["expect"], hay) for _c, hay in concept_hay) for g in spec.get("concepts", [])}
@@ -184,7 +184,7 @@ def _tokens(calls: list[dict[str, Any]]) -> tuple[int, int, float]:
 
 
 
-def _probe(router: Any, provider: str, model: str) -> Optional[str]:
+def _probe(router: Any, provider: str, model: str) -> str | None:
     from sai.models.schema import ModelRequest
 
     try:
@@ -196,8 +196,14 @@ def _probe(router: Any, provider: str, model: str) -> Optional[str]:
     return None if getattr(response, "status", "") == "ok" else str(getattr(response, "error_code", None) or response.error)
 
 
-def run(models: list[tuple[str, str]], mock: bool, benchmark: Optional[Path], corpus: Optional[Path],
-        only: Optional[set[str]] = None, rounds: int = 1) -> dict[str, Any]:
+def run(
+    models: list[tuple[str, str]],
+    mock: bool,
+    benchmark: Path | None,
+    corpus: Path | None,
+    only: set[str] | None = None,
+    rounds: int = 1,
+) -> dict[str, Any]:
     from sai.runtime import understand
 
     gold = yaml.safe_load((FIXTURES / "gold.yaml").read_text(encoding="utf-8"))
@@ -271,9 +277,7 @@ def totals(run_row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def spawn(
-    argv: list[str], env_file: Optional[Path], provider_timeout: Optional[float] = None, codex: bool = False
-) -> int:
+def spawn(argv: list[str], env_file: Path | None, provider_timeout: float | None = None, codex: bool = False) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai-lib003-root-"))
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     if provider_timeout:
@@ -303,7 +307,7 @@ def spawn(
         shutil.rmtree(root, ignore_errors=True)
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser()
     parser.add_argument("--mock", action="store_true")

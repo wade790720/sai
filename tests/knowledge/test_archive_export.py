@@ -15,8 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from sai.knowledge import archive_export as archive_module
-from sai.knowledge.archive_export import (ArchiveExport, assign_names, fits, plan_paths, sanitize_filename,
-                                          units)
+from sai.knowledge.archive_export import ArchiveExport, assign_names, fits, plan_paths, sanitize_filename, units
 from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind

@@ -16,7 +16,6 @@ from sai.models.schema import Capability
 from sai.runtime.understand import PURPOSE as UNDERSTAND_PURPOSE
 from tests.knowledge.test_library_reorg import FILES, _setup
 
-
 pytestmark = pytest.mark.quick
 
 # Built from the Settings list, so a provider added there must also reach every chat order.

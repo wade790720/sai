@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from sai.runtime.schema import SessionTurn
 
@@ -14,12 +13,12 @@ class ConversationSession:
     turns: list[SessionTurn] = field(default_factory=list)
     session_id: str = "local"
 
-    def append(self, role: str, text: str, *, run_id: Optional[str] = None) -> None:
+    def append(self, role: str, text: str, *, run_id: str | None = None) -> None:
         self.turns.append(SessionTurn(role=role, text=text, run_id=run_id))
         if len(self.turns) > self.max_turns:
             self.turns = self.turns[-self.max_turns :]
 
-    def recent(self, limit: Optional[int] = None) -> list[SessionTurn]:
+    def recent(self, limit: int | None = None) -> list[SessionTurn]:
         n = limit if limit is not None else self.max_turns
         return list(self.turns[-n:])
 

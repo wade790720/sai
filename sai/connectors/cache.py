@@ -27,7 +27,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.paths import get_sai_root
 
@@ -39,7 +39,7 @@ def connector_cache_dir(provider: str) -> Path:
     return get_sai_root() / "data" / "connectors" / str(provider).lower()
 
 
-def variant_key(*parts: Optional[str]) -> str:
+def variant_key(*parts: str | None) -> str:
     """Build a variant name from the parts that make a transcript distinct,
     typically (method, model).
 
@@ -53,19 +53,19 @@ def variant_key(*parts: Optional[str]) -> str:
 class ConnectorCache:
     """Materialized source text plus a per-item, per-variant import ledger."""
 
-    def __init__(self, provider: str, *, cache_dir: Optional[Path] = None) -> None:
+    def __init__(self, provider: str, *, cache_dir: Path | None = None) -> None:
         self.provider = str(provider).upper()
         self.dir = Path(cache_dir) if cache_dir else connector_cache_dir(provider)
 
-    def item_dir(self, external_id: str, *, variant: Optional[str] = None) -> Path:
+    def item_dir(self, external_id: str, *, variant: str | None = None) -> Path:
         return self.dir / _safe(external_id) if variant else self.dir
 
     def content_path(
         self,
         external_id: str,
         *,
-        variant: Optional[str] = None,
-        content_hash: Optional[str] = None,
+        variant: str | None = None,
+        content_hash: str | None = None,
     ) -> Path:
         if not variant:
             return self.dir / f"{_safe(external_id)}.md"
@@ -74,7 +74,7 @@ class ConnectorCache:
             stem = f"{stem}.{_safe(content_hash)[:HASH_PREFIX_CHARS]}"
         return self.item_dir(external_id, variant=variant) / f"{stem}.md"
 
-    def ledger_path(self, external_id: str, *, variant: Optional[str] = None) -> Path:
+    def ledger_path(self, external_id: str, *, variant: str | None = None) -> Path:
         if not variant:
             return self.dir / f"{_safe(external_id)}.import.json"
         return self.item_dir(external_id, variant=variant) / f"{_safe(variant)}.import.json"
@@ -90,8 +90,8 @@ class ConnectorCache:
         external_id: str,
         text: str,
         *,
-        variant: Optional[str] = None,
-        content_hash: Optional[str] = None,
+        variant: str | None = None,
+        content_hash: str | None = None,
     ) -> Path:
         """Write UTF-8 with no BOM and LF newlines, so the same source gives
         the same bytes on every platform.
@@ -110,9 +110,7 @@ class ConnectorCache:
         path.write_text(body, encoding="utf-8", newline="\n")
         return path
 
-    def previous(
-        self, external_id: Optional[str], *, variant: Optional[str] = None
-    ) -> Optional[dict[str, Any]]:
+    def previous(self, external_id: str | None, *, variant: str | None = None) -> dict[str, Any] | None:
         """The last import of this variant, not of this item.
 
         Transcripts of different variants are different artifacts and are
@@ -131,9 +129,7 @@ class ConnectorCache:
             return legacy
         return None
 
-    def record(
-        self, external_id: str, entry: dict[str, Any], *, variant: Optional[str] = None
-    ) -> Path:
+    def record(self, external_id: str, entry: dict[str, Any], *, variant: str | None = None) -> Path:
         path = self.ledger_path(external_id, variant=variant)
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {"provider": self.provider, "external_id": external_id}
@@ -148,7 +144,7 @@ class ConnectorCache:
         return path
 
 
-def _read_json(path: Path) -> Optional[dict[str, Any]]:
+def _read_json(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
@@ -159,7 +155,7 @@ def _read_json(path: Path) -> Optional[dict[str, Any]]:
     return data if isinstance(data, dict) else None
 
 
-def _safe(value: Optional[str]) -> str:
+def _safe(value: str | None) -> str:
     """Turn a provider-controlled string into a filename that cannot carry a path."""
     raw = str(value or "").strip()
     if not raw:

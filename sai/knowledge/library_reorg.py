@@ -25,7 +25,7 @@ import re
 import threading
 from collections.abc import Collection
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -105,7 +105,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def consented_models(consent: dict[str, Any], model: Optional[str], chain: list[str]) -> Optional[list[str]]:
+def consented_models(consent: dict[str, Any], model: str | None, chain: list[str]) -> list[str] | None:
     """ADR-087: the models a consent covers, or None when it no longer matches the preview.
 
     A consent with "chain" covers that chain, which must still be the provider's chain.
@@ -175,7 +175,7 @@ class LibraryReorg:
         """The active regions shown to the model: id -> display name, in creation order."""
         return dict(self.library.region_index().names)
 
-    def catalogue(self, ids: Optional[list[str]] = None) -> list[dict[str, Any]]:
+    def catalogue(self, ids: list[str] | None = None) -> list[dict[str, Any]]:
         """One organise run: at most MAX_CATALOGUE sources. Sources never asked about come first, then unplaced
         ones. A source the Owner placed never enters, nor one with a pending suggestion, nor one whose suggestion the
         Owner rejected (excluded), so pressing organise again covers only the rest; sources already asked (refused,
@@ -287,7 +287,7 @@ class LibraryReorg:
             metadata={"purpose": NAMING_PURPOSE},
         )
 
-    def read_names(self, text: str) -> tuple[list[str], Optional[str]]:
+    def read_names(self, text: str) -> tuple[list[str], str | None]:
         """(new region names, None), or ([], why the answer cannot be used). An answer with one bad name or too many
         names is refused whole: without that name its sources would have no region. A name that only a rejected region
         carries is left out, and the rest is kept: refusing the answer would let the batches split the other fields."""
@@ -313,17 +313,17 @@ class LibraryReorg:
             return [], "no_names"
         return list(out.values()), None
 
-    def route(self) -> tuple[Optional[str], Optional[str]]:
+    def route(self) -> tuple[str | None, str | None]:
         """(provider, model) of the engine that is actually answering now (provider_chain.answer_route)."""
         from sai.models.provider_chain import answer_route
         from sai.models.schema import Capability
 
         return answer_route(self.router, task_type=PURPOSE, capability=Capability.FAST.value)
 
-    def _provider(self) -> Optional[str]:
+    def _provider(self) -> str | None:
         return self.route()[0]
 
-    def chain(self, provider: Optional[str]) -> list[str]:
+    def chain(self, provider: str | None) -> list[str]:
         """ADR-087: the models of this provider a library request may use, in order."""
         from sai.models.provider_chain import provider_chain
         from sai.models.schema import Capability
@@ -351,8 +351,9 @@ class LibraryReorg:
                 "batch_size": BATCH_SIZE, "batches": batches, "retries_per_batch": RETRIES_PER_BATCH,
                 "naming_calls": naming_calls, "max_calls": naming_calls + batches * (1 + RETRIES_PER_BATCH)}
 
-    def build_request(self, rows: list[dict[str, Any]], run_titles: Optional[list[str]] = None,
-                      planned: Optional[list[str]] = None) -> Any:
+    def build_request(
+        self, rows: list[dict[str, Any]], run_titles: list[str] | None = None, planned: list[str] | None = None
+    ) -> Any:
         """The organize request for these catalogue rows (one batch), with the titles of the whole run.
         `planned`: the names of the naming call; the batch may then add no name of its own."""
         from sai.models.schema import Capability, ModelRequest
@@ -383,9 +384,17 @@ class LibraryReorg:
             metadata={"purpose": PURPOSE},
         )
 
-    def _write(self, parsed: list[Any], rows: list[dict[str, Any]], *, model: str,
-               provider: str = "", scope: str = "", job_id: Optional[str] = None,
-               planned: Optional[list[str]] = None) -> dict[str, Any]:
+    def _write(
+        self,
+        parsed: list[Any],
+        rows: list[dict[str, Any]],
+        *,
+        model: str,
+        provider: str = "",
+        scope: str = "",
+        job_id: str | None = None,
+        planned: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Validate the answer and write PENDING suggestions. With a job_id the ids are fixed per (job, source),
         so a rerun of the same job finds what it already wrote and adds nothing (LIBRARY-JOBS-001).
 
@@ -581,7 +590,7 @@ class LibraryReorg:
                     out.aliases.setdefault(key, set()).add(d.id)
         return out
 
-    def _form(self, name: str, proposal_id: str) -> Optional[str]:
+    def _form(self, name: str, proposal_id: str) -> str | None:
         from sai.runtime.domain_candidate import DomainObservation, SupportKind
         from sai.runtime.domain_formation import regions_full
 
@@ -636,7 +645,7 @@ class _RegionNames:
         self.aliases: dict[str, set[str]] = {}
         self.rejected: set[str] = set()
 
-    def resolve(self, norm: str) -> tuple[Optional[str], Optional[str]]:
+    def resolve(self, norm: str) -> tuple[str | None, str | None]:
         ids = self.shown.get(norm) or self.aliases.get(norm)
         if ids:
             return (next(iter(ids)), None) if len(ids) == 1 else (None, "ambiguous_name")
@@ -651,11 +660,11 @@ def clear_region_name(name: str) -> bool:
     return not any(ch in NOT_IN_A_NAME for ch in text)
 
 
-def parse(text: str) -> Optional[list[Any]]:
+def parse(text: str) -> list[Any] | None:
     return _json_list(text, "proposals")
 
 
-def _json_list(text: str, key: str) -> Optional[list[Any]]:
+def _json_list(text: str, key: str) -> list[Any] | None:
     match = _JSON_OBJECT.search(text or "")
     if not match:
         return None

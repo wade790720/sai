@@ -7,7 +7,7 @@ Values are written to `.env.local`, never YAML, LOG, Knowledge, or Templates.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.secrets import get_api_key, is_configured, remove_env_local, upsert_env_local
 
@@ -102,11 +102,11 @@ _SLOT_BY_ID = {s.id: s for s in PROVIDER_KEY_SLOTS}
 _SLOT_BY_ENV = {s.env: s for s in PROVIDER_KEY_SLOTS}
 
 
-def slot_for(id_or_env: str) -> Optional[ProviderKeySlot]:
+def slot_for(id_or_env: str) -> ProviderKeySlot | None:
     return _SLOT_BY_ID.get(id_or_env) or _SLOT_BY_ENV.get(id_or_env)
 
 
-def key_hint(env_name: str) -> Optional[str]:
+def key_hint(env_name: str) -> str | None:
     """Return a non-secret hint like ···abcd (last 4), or None."""
     key = get_api_key(env_name)
     if not key or len(key) < 4:
@@ -152,7 +152,7 @@ _CARD_META = {
 _ENABLED_FORCED_BY = {"codex_subscription": "SAI_CODEX_SUBSCRIPTION"}
 
 
-def enabled_forced_by(router: Any, name: str) -> Optional[str]:
+def enabled_forced_by(router: Any, name: str) -> str | None:
     return _ENABLED_FORCED_BY.get(name) if router.route_forced(name) else None
 
 _SLOT_BY_PROVIDER = {s.provider: s for s in PROVIDER_KEY_SLOTS}
@@ -183,7 +183,7 @@ _ORDER = (
 
 def _chain_view(
     router: Any, name: str, routes: list[dict[str, Any]]
-) -> tuple[list[dict[str, Any]], Optional[dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     """MODEL-CHAIN-001: each configured chain of one provider, model by model,
     and the GENERAL model routing would call now ({model, position, length})."""
     from sai.models.schema import Capability
@@ -193,11 +193,11 @@ def _chain_view(
         return [], None
     caps = [c.value for c in Capability if c.value in cfg or c is Capability.GENERAL]
     chains: list[dict[str, Any]] = []
-    chain_next: Optional[dict[str, Any]] = None
+    chain_next: dict[str, Any] | None = None
     for cap in caps:
         models = router.model_chain(name, cap)
         rows: list[dict[str, Any]] = []
-        in_use: Optional[int] = None
+        in_use: int | None = None
         for i, m in enumerate(models):
             route = next((r for r in routes if r["provider"] == name and r["model"] == m), None)
             if in_use is None and router.route_refusal(name, m) is None:
@@ -292,7 +292,7 @@ def control_view(router: Any) -> dict[str, Any]:
             }
         )
 
-    def predicted(c: dict[str, Any]) -> Optional[dict[str, Any]]:
+    def predicted(c: dict[str, Any]) -> dict[str, Any] | None:
         if not (c["configured"] and c["enabled"]):
             return None
         if c["chain_next"] is not None:

@@ -18,7 +18,7 @@ import re
 import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore
@@ -58,7 +58,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def monday_of(week: Optional[str], offset_minutes: int) -> date:
+def monday_of(week: str | None, offset_minutes: int) -> date:
     """The Monday of the local week that holds `week` (YYYY-MM-DD); default is the current local week."""
     if week:
         day = daily_mod.parse_date(week)
@@ -73,14 +73,14 @@ def monday_of(week: Optional[str], offset_minutes: int) -> date:
 
 
 class WeeklyStore:
-    def __init__(self, path: Optional[Path] = None) -> None:
+    def __init__(self, path: Path | None = None) -> None:
         self._path = path
 
     @property
     def path(self) -> Path:
         return self._path if self._path is not None else get_data_dir() / "reviews" / "weekly.jsonl"
 
-    def latest(self, tenant_id: str, week: str) -> Optional[dict[str, Any]]:
+    def latest(self, tenant_id: str, week: str) -> dict[str, Any] | None:
         rows, _ = read_jsonl_safe(self.path)
         mine = [r for r in rows if r.get("tenant_id") == tenant_id and r.get("week") == week
                 and isinstance(r.get("sentences"), list)]
@@ -156,7 +156,7 @@ def _digest(evidence: list[dict[str, Any]]) -> str:
     return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
 
-def latest_ended_week(core: Any, offset_minutes: int = 0) -> Optional[str]:
+def latest_ended_week(core: Any, offset_minutes: int = 0) -> str | None:
     """Monday of the newest finished local week that holds a record, or None. One pass over each store.
 
     A week is empty exactly when `numbers.empty` is true, and observations need reviews, so the dates
@@ -180,7 +180,9 @@ def latest_ended_week(core: Any, offset_minutes: int = 0) -> Optional[str]:
     return monday_of(max(ended).isoformat(), 0).isoformat() if ended else None
 
 
-def weekly_view(core: Any, week: Optional[str], offset_minutes: int = 0, *, store: Optional[WeeklyStore] = None) -> dict[str, Any]:
+def weekly_view(
+    core: Any, week: str | None, offset_minutes: int = 0, *, store: WeeklyStore | None = None
+) -> dict[str, Any]:
     """Numbers, evidence and the stored summary of one week. Never calls a model."""
     monday = monday_of(week, offset_minutes)
     numbers, evidence = _evidence(core, monday, offset_minutes)
@@ -208,13 +210,15 @@ def _prompt(keyed: list[tuple[str, dict[str, str]]]) -> str:
     return "Evidence of the week:\n" + "\n".join(f"[{k}]\n{fence(k, e['text'])}" for k, e in keyed)
 
 
-def write_summary(core: Any, week: Optional[str], offset_minutes: int = 0, *, store: Optional[WeeklyStore] = None) -> dict[str, Any]:
+def write_summary(
+    core: Any, week: str | None, offset_minutes: int = 0, *, store: WeeklyStore | None = None
+) -> dict[str, Any]:
     """Run only when the person asks. One model call per set of evidence: the same set returns the stored summary."""
     with _LOCK:
         return _write_summary(core, week, offset_minutes, store or WeeklyStore())
 
 
-def _write_summary(core: Any, week: Optional[str], offset_minutes: int, store: WeeklyStore) -> dict[str, Any]:
+def _write_summary(core: Any, week: str | None, offset_minutes: int, store: WeeklyStore) -> dict[str, Any]:
     from sai.models.schema import Capability, ModelRequest
 
     monday = monday_of(week, offset_minutes)

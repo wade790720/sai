@@ -10,7 +10,7 @@ A connector source (a YouTube video) keeps `provider:external_id`.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable
 
 #: INTAKE-COLLECTION-001 stored `collection:<id>:<folder>`. That merged every
 #: document in one folder; LIB-IDEAL-004 reads such a key as the document root.
@@ -21,7 +21,7 @@ def is_folder_key(key: Any) -> bool:
     return str(key or "").startswith(_FOLDER_KEY_PREFIX)
 
 
-def document_root(metadata: Optional[dict[str, Any]], source_id: Optional[str]) -> Optional[str]:
+def document_root(metadata: dict[str, Any] | None, source_id: str | None) -> str | None:
     """The first version of the document, from the Source's own metadata.
 
     shortcut: a same-bytes copy of a later version resolves to that version, not to
@@ -33,8 +33,8 @@ def document_root(metadata: Optional[dict[str, Any]], source_id: Optional[str]) 
 
 
 def source_independence_key(
-    metadata: Optional[dict[str, Any]], source_id: Optional[str], *, root: Optional[str] = None
-) -> Optional[str]:
+    metadata: dict[str, Any] | None, source_id: str | None, *, root: str | None = None
+) -> str | None:
     """The stored key, else the connector's external_ref, else the document root.
 
     A stored folder key is read as the document root, never as a group.
@@ -60,9 +60,9 @@ class KeyResolver:
     itself: one source of its own, never merged with another key.
     """
 
-    def __init__(self, sources: Iterable[Any] = (), *, find: Optional[Callable[[str], Any]] = None) -> None:
+    def __init__(self, sources: Iterable[Any] = (), *, find: Callable[[str], Any] | None = None) -> None:
         self._find = find
-        self._keys: dict[str, Optional[str]] = {}
+        self._keys: dict[str, str | None] = {}
         roots: dict[str, set[str]] = {}
         for source in sources:
             sid = str(getattr(source, "id", "") or "")
@@ -74,7 +74,7 @@ class KeyResolver:
                 roots.setdefault(str(meta["independence_key"]), set()).add(str(self._keys[sid]))
         self._folder = {key: next(iter(found)) for key, found in roots.items() if len(found) == 1}
 
-    def source_key(self, source_id: Optional[str]) -> Optional[str]:
+    def source_key(self, source_id: str | None) -> str | None:
         if not source_id:
             return None
         if source_id not in self._keys and self._find is not None:
@@ -83,13 +83,13 @@ class KeyResolver:
             self._keys[source_id] = source_independence_key(meta, source_id) if isinstance(meta, dict) else None
         return self._keys.get(source_id)
 
-    def key(self, key: Any, *, source_id: Optional[str] = None) -> str:
+    def key(self, key: Any, *, source_id: str | None = None) -> str:
         key = str(key or "").strip()
         if not is_folder_key(key):
             return (self.source_key(key) if key.startswith(_SOURCE_PREFIX) else None) or key
         return self.source_key(source_id) or self._folder.get(key) or key
 
-    def keys(self, keys: Iterable[Any], *, source_id: Optional[str] = None) -> list[str]:
+    def keys(self, keys: Iterable[Any], *, source_id: str | None = None) -> list[str]:
         return [k for k in dict.fromkeys(self.key(k, source_id=source_id) for k in keys or []) if k]
 
     def candidate_refs(self, candidate: Any) -> list[str]:

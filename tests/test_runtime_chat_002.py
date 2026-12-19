@@ -469,11 +469,9 @@ def test_v_text_cache_bound_holds_when_mtimes_tie(tmp_path: Path, monkeypatch) -
 
 def test_v_read_now_storage_is_gitignored() -> None:
     import subprocess
-
-    from sai.connectors.cache import connector_cache_dir
-
     from pathlib import Path
 
+    from sai.connectors.cache import connector_cache_dir
     from sai.paths import get_sai_root
 
     # Tests run in a sandboxed Sai root (TEST-ISOLATION-001), so the cache path is

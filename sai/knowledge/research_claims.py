@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from sai.knowledge.claim_meaning import proposal_sources
-from sai.knowledge.claims import Claim, ClaimStore, EvidenceRef, ResearchBlock, SUPPORTED, FAILED
+from sai.knowledge.claims import FAILED, SUPPORTED, Claim, ClaimStore, EvidenceRef, ResearchBlock
 
 
 def _quote_check(entry: dict[str, Any], *, source_id: str, for_current: bool) -> dict[str, Any]:

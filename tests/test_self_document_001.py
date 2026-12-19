@@ -11,7 +11,7 @@ import threading
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -49,7 +49,7 @@ def http(monkeypatch):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
 
-    def call(core: SaiCore, method: str, path: str, body: Optional[dict] = None) -> tuple[int, dict]:
+    def call(core: SaiCore, method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
         monkeypatch.setattr(srv, "_CORE", core)
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(base + path, data=data, method=method,

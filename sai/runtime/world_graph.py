@@ -23,7 +23,7 @@ placements without changing the placement row (see domain_placement.py).
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
 from sai.cognition.projection import project_knowledge_nodes
@@ -46,16 +46,16 @@ class PersonalWorldGraphService:
         workspace_id: str,
         personal_context: PersonalContextStore,
         domain_candidates: DomainCandidateStore,
-        domain_placements: Optional[DomainPlacementStore] = None,
-        knowledge_candidates: Optional[KnowledgeCandidateStore] = None,
+        domain_placements: DomainPlacementStore | None = None,
+        knowledge_candidates: KnowledgeCandidateStore | None = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.personal_context = personal_context
         self.domain_candidates = domain_candidates
         self.domain_placements = domain_placements
         self.knowledge_candidates = knowledge_candidates
-        self.key_resolver: Optional[Any] = None
-        self.region_index: Optional[Any] = None
+        self.key_resolver: Any | None = None
+        self.region_index: Any | None = None
 
     def build(self) -> dict[str, Any]:
         resolver = self.key_resolver() if self.key_resolver is not None else None

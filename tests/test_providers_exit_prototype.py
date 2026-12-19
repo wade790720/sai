@@ -7,7 +7,7 @@ classification drives the same model-chain move for each. No live network and no
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 import pytest
@@ -142,7 +142,7 @@ def _router(monkeypatch: pytest.MonkeyPatch, provider: str, case: str) -> tuple[
     transport = httpx.MockTransport(handler)
     real_client = httpx.Client
 
-    def client(*args: Any, transport: Optional[httpx.BaseTransport] = None, **kwargs: Any) -> httpx.Client:
+    def client(*args: Any, transport: httpx.BaseTransport | None = None, **kwargs: Any) -> httpx.Client:
         return real_client(*args, transport=transport or httpx.MockTransport(handler), **kwargs)
 
     monkeypatch.setattr(httpx, "Client", client)

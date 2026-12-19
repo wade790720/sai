@@ -41,7 +41,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional, Protocol
+from typing import Any, Callable, Protocol
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
@@ -240,8 +240,7 @@ def gate(summary: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def stricter(ledger_relation: str, decision: Optional[str],
-             confidence: Optional[float]) -> tuple[Optional[str], str]:
+def stricter(ledger_relation: str, decision: str | None, confidence: float | None) -> tuple[str | None, str]:
     """(the relation Jev's answer gives the row, why). None keeps the ledger's relation.
 
     Jev may only take a SUPPORTS or a CHALLENGES away, and only when confident; it never adds one."""
@@ -267,9 +266,15 @@ def default_path() -> Path:
 class ReflexShadow:
     """`allowed=False` (tests, prefer_mock) makes every call a no-op whatever the setting."""
 
-    def __init__(self, *, settings: Any = None, provider: Optional[DecisionProvider] = None,
-                 allowed: bool = True, path: Optional[Path] = None,
-                 configured: Optional[Callable[[], bool]] = None) -> None:
+    def __init__(
+        self,
+        *,
+        settings: Any = None,
+        provider: DecisionProvider | None = None,
+        allowed: bool = True,
+        path: Path | None = None,
+        configured: Callable[[], bool] | None = None,
+    ) -> None:
         self.settings = settings
         self.provider = provider or JevProvider()
         self.allowed = allowed
@@ -277,7 +282,7 @@ class ReflexShadow:
         self._configured = configured or JevProvider.configured
         self.records: list[dict[str, Any]] = []
         self._q: "queue.Queue[tuple]" = queue.Queue(QUEUE_MAX)
-        self._worker: Optional[threading.Thread] = None
+        self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
         self.dropped = 0
         self._dir_ready = False
@@ -304,7 +309,7 @@ class ReflexShadow:
         return self._submit("evidence", {"claim": claim, "evidence": quote}, q, baseline, run_id,
                             _hash(claim, quote))
 
-    def formal_blocker(self) -> tuple[Optional[str], dict[str, Any]]:
+    def formal_blocker(self) -> tuple[str | None, dict[str, Any]]:
         """(why the current path decides, the failed gate conditions); (None, {}) lets Jev decide."""
         if not self.switched_on(FORMAL_SWITCH):
             return "formal_off", {}
@@ -348,7 +353,7 @@ class ReflexShadow:
             out["rows"][why] = out["rows"].get(why, 0) + 1
         return out
 
-    def _ask_evidence(self, row: dict[str, Any]) -> tuple[Optional[str], Optional[float], float, Optional[str]]:
+    def _ask_evidence(self, row: dict[str, Any]) -> tuple[str | None, float | None, float, str | None]:
         q = {"relation": {"type": "choice", "criteria": EVIDENCE_LABELS,
                           "instructions": "How does the evidence relate to the claim? " + _SAFE}}
         t0 = time.perf_counter()
@@ -412,9 +417,20 @@ class ReflexShadow:
         self._record(kind, decision, confidence, baseline, run_id, input_hash,
                      (time.perf_counter() - t0) * 1000, error)
 
-    def _record(self, kind: str, decision: Any, confidence: Any, baseline: Any, run_id: str, input_hash: str,
-                latency_ms: float, error: Optional[str], *, decided_by: str = "current",
-                why: Optional[str] = None) -> None:
+    def _record(
+        self,
+        kind: str,
+        decision: Any,
+        confidence: Any,
+        baseline: Any,
+        run_id: str,
+        input_hash: str,
+        latency_ms: float,
+        error: str | None,
+        *,
+        decided_by: str = "current",
+        why: str | None = None,
+    ) -> None:
         rec = {"version": RECORD_VERSION, "id": f"rfx_{input_hash}_{int(time.time() * 1000)}",
                "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "reflex_type": kind, "run_id": run_id or None, "input_hash": input_hash,

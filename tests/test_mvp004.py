@@ -10,16 +10,15 @@ import json
 import shutil
 from pathlib import Path
 
-
 from sai.core.event_bus import EventBus
 from sai.runtime import learning
 from sai.runtime.core import SaiCore
 from sai.runtime.integrity import RunIntegrityStore
 from sai.runtime.memory import MemoryRecord, MemoryStore
+from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
-from sai.runtime.outcome import OutcomeStore
 
 
 def _build_core(tmp_path: Path, *, workspace_id: str = DEFAULT_WORKSPACE_ID, prefer_mock: bool = True):

@@ -13,7 +13,7 @@ import os
 import shutil
 import threading
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 
 _log = logging.getLogger(__name__)
 
@@ -163,13 +163,13 @@ def read_jsonl_dir_safe(dir_path: Path, *, pattern: str = "*.jsonl") -> tuple[li
     }
 
 
-def keep_unreadable(path: Path) -> Optional[Path]:
+def keep_unreadable(path: Path) -> Path | None:
     """Copy a whole-file store that did not parse to `<name>.<mtime_ns>.unreadable`, before a save replaces it.
 
     The name comes from the file's modification time, so each start with the same broken file keeps one
     copy. None when no copy could be made: the caller must then not replace the file.
     """
-    tmp: Optional[Path] = None
+    tmp: Path | None = None
     try:
         aside = path.with_name(f"{path.name}.{path.stat().st_mtime_ns}.unreadable")
         if not aside.exists():
@@ -185,7 +185,7 @@ def keep_unreadable(path: Path) -> Optional[Path]:
         return None
 
 
-def newest_unreadable(path: Path) -> Optional[Path]:
+def newest_unreadable(path: Path) -> Path | None:
     """The newest copy `keep_unreadable` made of this file at an earlier start, or None."""
     copies = list(path.parent.glob(f"{glob.escape(path.name)}.*.unreadable"))
     return max(copies, key=lambda p: p.stat().st_mtime_ns) if copies else None

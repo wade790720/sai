@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -44,7 +44,6 @@ from sai.runtime.growth_service import GrowthService
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
 from tests.growth_rows import candidate_rows
 
-
 # ADR-064 (B2) made conversation growth opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
@@ -52,7 +51,7 @@ pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 class FakeRouter:
     providers: dict = {}
 
-    def __init__(self, payload: Any, *, raises: Optional[Exception] = None) -> None:
+    def __init__(self, payload: Any, *, raises: Exception | None = None) -> None:
         self.payload = payload
         self.raises = raises
         self.requests: list[Any] = []

@@ -8,8 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from sai.knowledge.claims import ClaimStore, EvidenceRef
-from sai.knowledge.library import Library
 from sai.knowledge.ingestion.normalize import content_sha256
+from sai.knowledge.library import Library
 from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _region, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 

@@ -17,7 +17,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -54,7 +54,7 @@ class SelfNarrative:
     provenance: str = PersonalContextProvenance.FUTURE_INFERENCE_PROPOSAL.value
     lifecycle: str = CANDIDATE_STATUS
     route: str = ""
-    supersedes: Optional[str] = None
+    supersedes: str | None = None
     created_at: str = field(default_factory=_utcnow)
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -62,7 +62,7 @@ class SelfNarrative:
         return scrub_secrets(asdict(self))
 
 
-def _row_to_narrative(row: dict[str, Any]) -> Optional[SelfNarrative]:
+def _row_to_narrative(row: dict[str, Any]) -> SelfNarrative | None:
     try:
         if not row.get("id") or str(row.get("category")) not in CATEGORIES:
             return None
@@ -87,7 +87,7 @@ def _row_to_narrative(row: dict[str, Any]) -> Optional[SelfNarrative]:
 class SelfNarrativeStore:
     """Append-only. The latest row per (workspace_id, category) is the current narrative."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._persist_dir = persist_dir
@@ -121,7 +121,7 @@ class SelfNarrativeStore:
             self._latest[(narrative.workspace_id, narrative.category)] = narrative
             return narrative
 
-    def latest(self, workspace_id: str, category: str) -> Optional[SelfNarrative]:
+    def latest(self, workspace_id: str, category: str) -> SelfNarrative | None:
         with self._lock:
             return self._latest.get((workspace_id, str(category).upper()))
 
@@ -186,7 +186,7 @@ def _source(core: Any, item: Any) -> dict[str, Any]:
 TURN_TEXT_MAX = 140
 
 
-def _source_turn(core: Any, item: Any, thread: Any) -> Optional[dict[str, Any]]:
+def _source_turn(core: Any, item: Any, thread: Any) -> dict[str, Any] | None:
     """PC-EVIDENCE-001: the person's own words in the turn an item came from.
     None: the item records no turn. state "missing": the turn or its thread is gone."""
     if not item.source_run_ids:
@@ -234,7 +234,7 @@ def _changes(items: list[Any], now: datetime) -> list[dict[str, Any]]:
     return out
 
 
-def generation_route(core: Any) -> Optional[dict[str, Any]]:
+def generation_route(core: Any) -> dict[str, Any] | None:
     """Which engine 更新 would use: the same choice as an ordinary chat turn."""
     if core.prefer_mock:
         return {"provider": "mock", "model": None, "external": False}

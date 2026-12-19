@@ -9,7 +9,7 @@ import logging
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterator, Optional
+from typing import Any, Callable, Iterator
 
 from sai.cognition.candidates import (
     CandidateKind,
@@ -20,8 +20,8 @@ from sai.cognition.candidates import (
     revise_candidate,
 )
 from sai.cognition.capabilities import CognitivePlane, _slug
-from sai.cognition.growth import GrowthDelta, GrowthEventStore
 from sai.cognition.grounding import SourceMaterial, bounded_materials
+from sai.cognition.growth import GrowthDelta, GrowthEventStore
 from sai.cognition.growth_engine import (
     ANSWER_SEPARATOR,
     GrowthInput,
@@ -39,14 +39,14 @@ from sai.knowledge.independence import KeyResolver
 from sai.knowledge.library_jobs import grant_models
 from sai.knowledge.models import Concept
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
-from sai.runtime.domain_formation import DomainFormationService
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
-from sai.vocabulary import REJECTED_STATUS
 from sai.runtime.candidate_recall import (
     DEDUP_MIN_SCORE,
     RecalledCandidate,
     retrieve_candidates,
 )
+from sai.runtime.domain_formation import DomainFormationService
+from sai.vocabulary import REJECTED_STATUS
 
 GRANT_MISSING = "grant_missing"
 
@@ -90,15 +90,15 @@ class GrowthService:
         self,
         *,
         workspace_id: str,
-        candidates: Optional[KnowledgeCandidateStore] = None,
-        growth: Optional[GrowthEventStore] = None,
-        knowledge: Optional[WorkspaceKnowledgeStore] = None,
+        candidates: KnowledgeCandidateStore | None = None,
+        growth: GrowthEventStore | None = None,
+        knowledge: WorkspaceKnowledgeStore | None = None,
         router: Any = None,
-        enabled: Optional[bool] = None,
+        enabled: bool | None = None,
         persist: bool = False,
-        model: Optional[str] = None,
-        domain_formation: Optional[DomainFormationService] = None,
-        conversation_enabled: Optional[bool] = None,
+        model: str | None = None,
+        domain_formation: DomainFormationService | None = None,
+        conversation_enabled: bool | None = None,
     ) -> None:
         self.ref = UniverseRef.for_workspace(workspace_id)
         self.candidates = (
@@ -108,14 +108,14 @@ class GrowthService:
         self.knowledge = knowledge
         self.router = router
         # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
-        self.key_resolver: Optional[Callable[[], KeyResolver]] = None
+        self.key_resolver: Callable[[], KeyResolver] | None = None
         self.model = model
         self.domain_formation = domain_formation
         # KNOWLEDGE-TRUST-002: maps a content_hash to the text a turn read (Read-Now store).
         # None: only excerpts in the basis are material.
-        self.material_resolver: Optional[Callable[[Optional[str]], Optional[str]]] = None
+        self.material_resolver: Callable[[str | None], str | None] | None = None
         # RUNTIME-CHAT-003B: maps an attachment basis row to the excerpt text shown.
-        self.attachment_resolver: Optional[Callable[[dict[str, Any]], Optional[str]]] = None
+        self.attachment_resolver: Callable[[dict[str, Any]], str | None] | None = None
         self.enabled = growth_enabled_from_config() if enabled is None else bool(enabled)
         self.conversation_enabled = (
             conversation_growth_enabled_from_config() if conversation_enabled is None else bool(conversation_enabled)
@@ -140,8 +140,14 @@ class GrowthService:
                 self._runs_in_flight.discard(run_id)
                 self._run_done.notify_all()
 
-    def run(self, growth_input: GrowthInput, *, provider: Optional[str] = None,
-            models: Optional[list[str]] = None, router: Any = None) -> GrowthOutcome:
+    def run(
+        self,
+        growth_input: GrowthInput,
+        *,
+        provider: str | None = None,
+        models: list[str] | None = None,
+        router: Any = None,
+    ) -> GrowthOutcome:
         """The only way a growth pass happens. Never raises.
 
         GROWTH-PROVIDER-BIND-001: `provider` binds the pass to that provider's model
@@ -174,8 +180,8 @@ class GrowthService:
         run_id: str,
         user_text: str,
         assistant_text: str,
-        knowledge_basis: Optional[list[dict[str, Any]]] = None,
-        provider: Optional[str] = None,
+        knowledge_basis: list[dict[str, Any]] | None = None,
+        provider: str | None = None,
     ) -> GrowthOutcome:
         """A completed turn.
 
@@ -270,11 +276,11 @@ class GrowthService:
         *,
         run_id: str,
         text: str,
-        source_ref: Optional[str],
-        title: Optional[str] = None,
-        authority: Optional[str] = None,
-        source_origin: Optional[str] = None,
-        grant: Optional[dict[str, Any]] = None,
+        source_ref: str | None,
+        title: str | None = None,
+        authority: str | None = None,
+        source_origin: str | None = None,
+        grant: dict[str, Any] | None = None,
         router: Any = None,
     ) -> GrowthOutcome:
         """A source a human explicitly activated.
@@ -329,7 +335,7 @@ class GrowthService:
                 self.domain_formation.evaluate_source_growth(outcome, source_ref=source_ref, run_id=run_id)
             return outcome
 
-    def existing_context(self, request_text: str, source_ref: Optional[str] = None) -> list[dict[str, Any]]:
+    def existing_context(self, request_text: str, source_ref: str | None = None) -> list[dict[str, Any]]:
         """What the extractor is shown so it can say "already have this": the concepts this document grew before,
         then candidates that match the text, then activated concepts."""
         found = self._grown_from(source_ref) if source_ref else []
@@ -388,9 +394,7 @@ class GrowthService:
     def totals(self) -> dict[str, int]:
         return self.growth.total_for(self.ref).model_dump(mode="json")
 
-    def list_knowledge_nodes(
-        self, *, status: Optional[str] = None, limit: int = UNIVERSE_LIMIT
-    ) -> list[dict[str, Any]]:
+    def list_knowledge_nodes(self, *, status: str | None = None, limit: int = UNIVERSE_LIMIT) -> list[dict[str, Any]]:
         """Projected Personal Universe: the newest `limit` durable objects, REJECTED excluded,
         each with its lifecycle (PROVISIONAL or CONFIRMED) and placement.
         REINFORCEMENT and other growth-event records never become nodes.
@@ -407,7 +411,7 @@ class GrowthService:
     def _resolver(self) -> KeyResolver:
         return self.key_resolver() if self.key_resolver is not None else KeyResolver()
 
-    def get_candidate(self, candidate_id: str) -> Optional[dict[str, Any]]:
+    def get_candidate(self, candidate_id: str) -> dict[str, Any] | None:
         candidate = self.candidates.resolve(candidate_id)
         if candidate is None or not candidate.owner.matches(self.ref):
             return None
@@ -424,9 +428,7 @@ class GrowthService:
         data["growth_history"] = []
         return data
 
-    def confirm(
-        self, candidate_id: str, *, by: str = "user", expected_revision: Optional[int] = None
-    ) -> dict[str, Any]:
+    def confirm(self, candidate_id: str, *, by: str = "user", expected_revision: int | None = None) -> dict[str, Any]:
         """LIVING-003-LIVE-002 rule 8: confirming is a `set_status` on the existing
         row. It writes no GrowthEvent and returns the same identity, now CONFIRMED."""
         self._assert_owned(candidate_id)

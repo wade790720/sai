@@ -6,7 +6,7 @@ import hashlib
 import re
 import unicodedata
 from collections import Counter
-from typing import Any, Optional
+from typing import Any
 
 from sai.knowledge.ingestion.models import NORMALIZATION_VERSION
 from sai.text_fold import fold_script
@@ -98,8 +98,8 @@ def _running_key(line: str) -> str:
 
 
 def strip_boilerplate(
-    raw: str, pages: Optional[list[list[int]]] = None
-) -> tuple[str, Optional[list[list[int]]], dict[str, Any]]:
+    raw: str, pages: list[list[int]] | None = None
+) -> tuple[str, list[list[int]] | None, dict[str, Any]]:
     """Remove web-clip chrome, or PDF running headers/footers and page numbers.
 
     Returns (text, pages, report). `pages` ([start, end) per page, PDF only) is

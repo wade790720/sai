@@ -20,7 +20,7 @@ import hashlib
 import json
 import re
 import threading
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.runtime.cognition_job import JOB_FAILED, JOB_PENDING, JOB_RUNNING, JOB_SUCCEEDED, CognitionJob
@@ -79,8 +79,9 @@ def fingerprint(request: Any) -> str:
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:32]
 
 
-def find_turn(conversations: ConversationStore, workspace_id: str, client_turn_id: str,
-              thread_id: Optional[str]) -> tuple[Optional[ConversationMessage], Optional[ConversationMessage]]:
+def find_turn(
+    conversations: ConversationStore, workspace_id: str, client_turn_id: str, thread_id: str | None
+) -> tuple[ConversationMessage | None, ConversationMessage | None]:
     """(user, assistant) of this key in this scope. A key is scoped to its
     thread; a send that started a new thread is found by the same request
     (no thread) and, once known, by that thread too. The same key in another
@@ -102,8 +103,15 @@ def find_turn(conversations: ConversationStore, workspace_id: str, client_turn_i
 _JOB_STATUS = {JOB_PENDING: "queued", JOB_RUNNING: "running", JOB_SUCCEEDED: "succeeded", JOB_FAILED: "failed"}
 
 
-def turn_view(user: ConversationMessage, assistant: Optional[ConversationMessage], job: Optional[CognitionJob],
-              *, replayed: bool, job_reused: bool = False, enqueue_failed: bool = False) -> dict[str, Any]:
+def turn_view(
+    user: ConversationMessage,
+    assistant: ConversationMessage | None,
+    job: CognitionJob | None,
+    *,
+    replayed: bool,
+    job_reused: bool = False,
+    enqueue_failed: bool = False,
+) -> dict[str, Any]:
     """The machine-readable state of one logical turn, ids and states only."""
     md = user.metadata
     if assistant is None:

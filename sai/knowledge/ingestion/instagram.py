@@ -18,7 +18,7 @@ import re
 import zipfile
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from typing import Any, Optional
+from typing import Any
 
 MB = 1024 * 1024
 MEMBER_BYTES = 8 * MB
@@ -57,7 +57,7 @@ def _clean(text: Any) -> str:
     return text.strip()[:MAX_CAPTION_CHARS]
 
 
-def _iso(ts: Any) -> Optional[str]:
+def _iso(ts: Any) -> str | None:
     if isinstance(ts, bool) or not isinstance(ts, (int, float)):
         return None
     try:
@@ -98,7 +98,7 @@ class _HtmlPosts(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.posts: list[dict[str, Any]] = []
-        self._field: Optional[str] = None
+        self._field: str | None = None
         self._buf: list[str] = []
         self._cur: dict[str, Any] = {}
 
@@ -109,7 +109,7 @@ class _HtmlPosts(HTMLParser):
             self.posts.append(self._cur)
         self._cur = {}
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         cls = dict(attrs).get("class") or ""
         if tag == "h2":
             self._flush()
@@ -143,7 +143,7 @@ def _html_posts(data: bytes, origin: str) -> list[dict[str, Any]]:
     for row in parser.posts:
         stamp = row.get("time") or ""
         try:
-            when: Optional[str] = datetime.strptime(stamp, _HTML_DATE).strftime("%Y-%m-%d %H:%M")
+            when: str | None = datetime.strptime(stamp, _HTML_DATE).strftime("%Y-%m-%d %H:%M")
         except ValueError:
             when = stamp[:60] or None
         posts.append({"text": _clean(row.get("caption")), "time": when, "link": _clean(row.get("link")) or None,

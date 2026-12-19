@@ -16,13 +16,13 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 TITLE_MAX_CHARS = 60
@@ -73,7 +73,7 @@ class ConversationMessage:
     role: str = MessageRole.USER.value
     content: str = ""
     created_at: str = field(default_factory=_utcnow)
-    run_id: Optional[str] = None
+    run_id: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_safe_dict(self) -> dict[str, Any]:
@@ -103,7 +103,7 @@ _THREAD_REQUIRED = ("id", "created_at", "updated_at", "status")
 _MESSAGE_REQUIRED = ("id", "thread_id", "role", "created_at")
 
 
-def _row_to_thread(row: dict[str, Any]) -> Optional[ConversationThread]:
+def _row_to_thread(row: dict[str, Any]) -> ConversationThread | None:
     if not all(k in row for k in _THREAD_REQUIRED):
         return None
     try:
@@ -120,7 +120,7 @@ def _row_to_thread(row: dict[str, Any]) -> Optional[ConversationThread]:
         return None
 
 
-def _row_to_message(row: dict[str, Any]) -> Optional[ConversationMessage]:
+def _row_to_message(row: dict[str, Any]) -> ConversationMessage | None:
     if not all(k in row for k in _MESSAGE_REQUIRED):
         return None
     try:
@@ -143,7 +143,7 @@ class ConversationStore:
     Messages are only appended; a transcript is never edited.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._persist_dir = persist_dir
@@ -230,7 +230,7 @@ class ConversationStore:
         *,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         title: str = "",
-        metadata: Optional[dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> ConversationThread:
         thread = ConversationThread(
             workspace_id=workspace_id,
@@ -244,15 +244,15 @@ class ConversationStore:
             self._threads[thread.id] = thread
         return thread
 
-    def get_thread(self, thread_id: str) -> Optional[ConversationThread]:
+    def get_thread(self, thread_id: str) -> ConversationThread | None:
         with self._lock:
             return self._threads.get(thread_id)
 
     def list_threads(
         self,
         *,
-        workspace_id: Optional[str] = None,
-        status: Optional[str] = None,
+        workspace_id: str | None = None,
+        status: str | None = None,
         limit: int = 50,
     ) -> list[ConversationThread]:
         with self._lock:
@@ -270,8 +270,8 @@ class ConversationStore:
         self,
         thread_id: str,
         *,
-        title: Optional[str] = None,
-        status: Optional[str] = None,
+        title: str | None = None,
+        status: str | None = None,
         touch: bool = True,
     ) -> ConversationThread:
         old = self.get_thread(thread_id)
@@ -295,8 +295,8 @@ class ConversationStore:
         role: str,
         content: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        run_id: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        run_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> ConversationMessage:
         message = ConversationMessage(
             thread_id=thread_id,
@@ -326,8 +326,8 @@ class ConversationStore:
         self,
         thread_id: str,
         *,
-        workspace_id: Optional[str] = None,
-        limit: Optional[int] = None,
+        workspace_id: str | None = None,
+        limit: int | None = None,
         newest_first: bool = False,
     ) -> list[ConversationMessage]:
         with self._lock:
@@ -341,7 +341,7 @@ class ConversationStore:
             messages = list(reversed(messages))
         return messages
 
-    def get_message(self, message_id: str) -> Optional[ConversationMessage]:
+    def get_message(self, message_id: str) -> ConversationMessage | None:
         with self._lock:
             return self._messages.get(message_id)
 

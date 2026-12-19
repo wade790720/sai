@@ -7,7 +7,7 @@ import re
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional, Union
+from typing import Any, Callable, Union
 
 import pytest
 
@@ -45,7 +45,7 @@ class _Stub(MockProvider):
         super().__init__()
         self.reply, self.status, self.truncated = reply, status, truncated
         self.prompts: list[str] = []
-        self.gate: Optional[threading.Event] = None
+        self.gate: threading.Event | None = None
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
         self.prompts.append(prompt)
@@ -69,7 +69,7 @@ def code_for(prompt: str, needle: str) -> str:
     return next(c for c, t in codes(prompt).items() if needle in t)
 
 
-def reply_citing(*needles: str, heading: str = "工作", extra: Optional[list] = None) -> Callable[[str], str]:
+def reply_citing(*needles: str, heading: str = "工作", extra: list | None = None) -> Callable[[str], str]:
     def build(prompt: str) -> str:
         sentences = [{"text": f"關於{n}的一句。", "cites": [code_for(prompt, n)]} for n in needles]
         return json.dumps({"title": "Sai 認識的你", "sections": [
@@ -116,7 +116,7 @@ def say(stores: dict[str, Any], text: str, *, ws: str = WS, thread: Any = None) 
     return thread, message
 
 
-def latest(core: SaiCore) -> Optional[PortraitVersion]:
+def latest(core: SaiCore) -> PortraitVersion | None:
     return core.portrait.store.latest(core.workspace_id)
 
 

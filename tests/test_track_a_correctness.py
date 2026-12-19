@@ -10,13 +10,13 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
 from sai.attachments.store import AttachmentStore
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition import growth_engine
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
 from sai.jsonl_store import read_jsonl_safe
@@ -38,7 +38,8 @@ from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
 from tests.test_runtime_durability_001 import core_at, counts, http
-from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # pytest fixtures, resolved by name
+from tests.test_world_001e1 import _seed_world_data, stores  # pytest fixtures, resolved by name
+from tests.test_world_001e1 import service as reset_service
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
@@ -53,7 +54,7 @@ def _persistence_error() -> PersistenceError:
     return PersistenceError(subsystem="test", operation="append", path_category="test", cause=OSError("disk"))
 
 
-def _concept(title: str, *, run_id: Optional[str] = RUN) -> KnowledgeCandidate:
+def _concept(title: str, *, run_id: str | None = RUN) -> KnowledgeCandidate:
     return KnowledgeCandidate(
         kind=CandidateKind.CONCEPT, owner=OWNER, title=title, run_id=run_id,
         payload={"canonical_name": title}, provenance={"origin": "USER_STATEMENT", "run_id": run_id},

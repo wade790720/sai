@@ -17,7 +17,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.errors import PersistenceError
 from sai.jsonl_store import keep_unreadable
@@ -59,7 +59,7 @@ def _text(value: Any, limit: int, code: str) -> str:
 
 
 class CaptureStore:
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "capture"
@@ -68,7 +68,7 @@ class CaptureStore:
         self._degraded = bool(persist and not self._pairings and (self._dir / "pairing.json").is_file()
                               and (self._dir / "pairing.json").stat().st_size > 2)
         # SAI-485: a copy of the unreadable file, made before the next pairing replaces it.
-        self.kept_aside: Optional[Path] = keep_unreadable(self._dir / "pairing.json") if self._degraded else None
+        self.kept_aside: Path | None = keep_unreadable(self._dir / "pairing.json") if self._degraded else None
 
     @staticmethod
     def _read(path: Path) -> dict[str, Any]:
@@ -152,10 +152,10 @@ class CaptureStore:
                     raise
         return previous is not None
 
-    def pairing(self, workspace_id: str) -> Optional[dict[str, Any]]:
+    def pairing(self, workspace_id: str) -> dict[str, Any] | None:
         return self._pairings.get(workspace_id)
 
-    def hello_proof(self, workspace_id: str, origin: Optional[str], challenge: Any) -> Optional[str]:
+    def hello_proof(self, workspace_id: str, origin: str | None, challenge: Any) -> str | None:
         """HMAC-SHA256(key=sha256(token) bytes, challenge) for this Workspace's pairing, else None.
         The extension computes the same from its stored token, so it can tell this runtime from a squatter.
         Origin may be absent (Chrome background GETs often omit it); when present it must match the pairing."""
@@ -168,7 +168,7 @@ class CaptureStore:
             return None
         return hmac.new(bytes.fromhex(pair["token_sha256"]), challenge.encode(), hashlib.sha256).hexdigest()
 
-    def check(self, workspace_id: str, token: Optional[str], origin: Optional[str]) -> Optional[tuple[int, str]]:
+    def check(self, workspace_id: str, token: str | None, origin: str | None) -> tuple[int, str] | None:
         """None when the request may use a capture route, else (status, error).
         CAPTURE-HELLO-ORIGIN-001: Chrome extension GETs often omit Origin; a matching
         token is enough when Origin is absent. A present Origin must still match."""

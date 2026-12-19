@@ -26,7 +26,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import IO, Optional
+from typing import IO
 
 from sai.paths import get_sai_root
 
@@ -118,7 +118,7 @@ def _env_python() -> Path:
     return env_dir() / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def installed_python() -> Optional[Path]:
+def installed_python() -> Path | None:
     """The environment's Python, or None when it is absent, half built or in doubt, or its base Python is gone."""
     try:
         mark = json.loads((env_dir() / "installed.json").read_text(encoding="utf-8"))
@@ -136,7 +136,7 @@ def doubt() -> None:
         log.warning("retrieval install: cannot set %s in doubt: %s", env_dir(), exc)
 
 
-def accelerator() -> Optional[str]:
+def accelerator() -> str | None:
     """cu124 with an NVIDIA card that holds both models and that the pinned torch supports, cpu with another card.
     None when nvidia-smi cannot say: there is no card, or its driver is being updated."""
     smi = shutil.which("nvidia-smi")
@@ -177,7 +177,7 @@ def commands(wheels: str) -> list[tuple[str, list[str]]]:
     ]
 
 
-def _lock() -> Optional[IO[bytes]]:
+def _lock() -> IO[bytes] | None:
     """install.log, open and locked, or None while another install holds it. Each step inherits it as its
     output, so a pip that outlives a killed runtime still holds the lock and nobody builds over it."""
     home().mkdir(parents=True, exist_ok=True)
@@ -209,17 +209,17 @@ class Installer:
     """The install as one runtime sees it. A failure stays until a person retries, so no chat turn starts an install again."""
 
     def __init__(self) -> None:
-        self.failure: Optional[str] = None
+        self.failure: str | None = None
         self._step = "environment"
-        self._thread: Optional[threading.Thread] = None
-        self._child: Optional[subprocess.Popen] = None
+        self._thread: threading.Thread | None = None
+        self._child: subprocess.Popen | None = None
         self._cancel = threading.Event()
         self._guard = threading.Lock()
 
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
-    def step(self) -> Optional[str]:
+    def step(self) -> str | None:
         """The step of the install that runs now, in this runtime or in another one; None when none runs."""
         if self.running():
             return self._step
@@ -276,7 +276,7 @@ class Installer:
             self.failure = failure
             log.info("retrieval install: %s (log %s)", failure or "done", home() / "install.log")
 
-    def _install(self, out: IO[bytes], cancel: threading.Event) -> Optional[str]:
+    def _install(self, out: IO[bytes], cancel: threading.Event) -> str | None:
         base = home()
         out.truncate(0)
         shutil.rmtree(base / "tmp", ignore_errors=True)
@@ -327,7 +327,7 @@ class Installer:
         return None
 
     @staticmethod
-    def _built_for(mark: Path, env: str | None = None) -> Optional[str]:
+    def _built_for(mark: Path, env: str | None = None) -> str | None:
         """The wheels `mark` names, when they are a build this version knows and, with `env`, were for that environment."""
         try:
             data = json.loads(mark.read_text(encoding="utf-8"))
@@ -336,7 +336,9 @@ class Installer:
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
-    def _command(self, step: str, command: list[str], out: IO[bytes], env: dict[str, str], cancel: threading.Event) -> Optional[str]:
+    def _command(
+        self, step: str, command: list[str], out: IO[bytes], env: dict[str, str], cancel: threading.Event
+    ) -> str | None:
         """Run one step. None when it worked or was cancelled, else the reason it failed."""
         self._step = step
         (home() / "step").write_text(step, encoding="utf-8")

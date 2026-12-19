@@ -18,10 +18,10 @@ from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime import refine as refine_mod
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from tests.knowledge.organise_path import organise
 from tests.knowledge.test_archive_export import _files, _open, _put, _source
 from tests.knowledge.test_library_reorg import FILES, FakeRouter, _ok, _placing, _reply
 from tests.knowledge.test_library_reorg import _region as _reorg_region
-from tests.knowledge.organise_path import organise
 from tests.knowledge.test_source_revisions import PAGES, _drop, _region, _setup, _sid
 from tests.test_living_004r1 import WS, build_workspace
 from tests.test_runtime_chat_003b import make_pdf

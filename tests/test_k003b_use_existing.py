@@ -4,7 +4,6 @@ Concept of this Workspace is rejected with a reason, not counted as reuse."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
@@ -20,8 +19,14 @@ from tests.test_living_004r1 import build_workspace
 OTHER = "workspace.other"
 
 
-def _engine(tmp_path: Path, payload, store: KnowledgeCandidateStore, *,
-            knowledge: Optional[WorkspaceKnowledgeStore] = None, ref: Optional[UniverseRef] = None):
+def _engine(
+    tmp_path: Path,
+    payload,
+    store: KnowledgeCandidateStore,
+    *,
+    knowledge: WorkspaceKnowledgeStore | None = None,
+    ref: UniverseRef | None = None,
+):
     plane = CognitivePlane(
         ref or UniverseRef.default(),
         candidates=store,
@@ -36,12 +41,12 @@ def _store(tmp_path: Path) -> KnowledgeCandidateStore:
     return KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
 
 
-def _seed(tmp_path: Path, store: KnowledgeCandidateStore, name: str, *, ref: Optional[UniverseRef] = None):
+def _seed(tmp_path: Path, store: KnowledgeCandidateStore, name: str, *, ref: UniverseRef | None = None):
     [cand] = _engine(tmp_path, proposal(concepts=[concept(name)]), store, ref=ref).grow(conversation()).created
     return cand
 
 
-def _reuse(name: str, ref: str, *, relate_to: Optional[str] = None):
+def _reuse(name: str, ref: str, *, relate_to: str | None = None):
     rel = [{"source": name, "target": relate_to, "origin": "USER_STATEMENT", "rationale": "x"}] if relate_to else []
     return proposal(concepts=[concept(name, use_existing=ref)], relations=rel)
 

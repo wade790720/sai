@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.candidates import KnowledgeCandidateStore
 from sai.cognition.capabilities import CognitivePlane
@@ -22,8 +22,7 @@ CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
 
 
 class Fake:
-
-    def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None) -> None:
+    def __init__(self, name: str, model: str, script: dict[str, str] | None = None) -> None:
         self.name, self.model, self.script = name, model, dict(script or {})
         self.reply = "{}"
         self.calls: list[str] = []
@@ -35,7 +34,7 @@ class Fake:
     def configured(self) -> bool:
         return True
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None) -> ModelResponse:
         m = model or self.model
         self.calls.append(m)
         if self.on_call:
@@ -51,7 +50,7 @@ class Fake:
         return self.generate_request(ModelRequest(prompt=prompt), **kw)
 
 
-def _router(script: Optional[dict[str, str]] = None) -> ModelRouter:
+def _router(script: dict[str, str] | None = None) -> ModelRouter:
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}}},
         "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},

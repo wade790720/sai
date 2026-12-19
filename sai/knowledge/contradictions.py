@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any, Optional
+from typing import Any
 
 from sai.knowledge.claims import MAX_QUOTE, SUPPORTED, Claim, ClaimStore, EvidenceView, claim_keys, counter_quote_check
 from sai.runtime import support
@@ -37,7 +37,7 @@ def _overlap(ca: set[str], cb: set[str]) -> float:
     return shared / min(len(ca), len(cb)) if shared >= MIN_SHARED else 0.0
 
 
-def differs(a: str, b: str) -> Optional[str]:
+def differs(a: str, b: str) -> str | None:
     """'time' or 'condition' when the two wordings speak of another period or another condition, else None."""
     ga, gb = support.claim_guard(a), support.claim_guard(b)
     pa, pb = ({m.group(0).lower() for m in _PERIODS.finditer(t)} for t in (a, b))
@@ -53,7 +53,7 @@ def _has(claim: Claim, ev: EvidenceView) -> bool:
                (ev.ref.source_id, ev.ref.segment_id, ev.ref.quote[:MAX_QUOTE]) for c in claim.counter)
 
 
-def _pairs(claims: list[Claim], region_id: Optional[str] = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
+def _pairs(claims: list[Claim], region_id: str | None = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
     out = []
     words = {c.id: support._content(c.text) for c in claims}
     for a in claims:
@@ -72,13 +72,13 @@ def _pairs(claims: list[Claim], region_id: Optional[str] = None) -> list[tuple[f
     return out
 
 
-def _counter(library: Any, ev: EvidenceView) -> Optional[tuple[Any, dict[str, Any]]]:
+def _counter(library: Any, ev: EvidenceView) -> tuple[Any, dict[str, Any]] | None:
     ref = ev.ref.model_copy(update={"origin": "contradiction"})
     check = counter_quote_check(library._text(ref.source_id), ref.quote, source_id=ref.source_id)
     return (ref, check) if check["label"] == SUPPORTED else None
 
 
-def _add(store: ClaimStore, library: Any, claim_id: str, ev: EvidenceView) -> Optional[str]:
+def _add(store: ClaimStore, library: Any, claim_id: str, ev: EvidenceView) -> str | None:
     got = _counter(library, ev)
     if got is None:
         return None

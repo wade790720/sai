@@ -29,7 +29,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -69,8 +69,8 @@ class SourceAlias:
     supplied_by: str
     actor: str
     created_at: str
-    removed_at: Optional[str] = None
-    removed_by: Optional[str] = None
+    removed_at: str | None = None
+    removed_by: str | None = None
 
     @property
     def active(self) -> bool:
@@ -118,7 +118,7 @@ def _require_human(supplied_by: Any) -> None:
         raise SourceAliasError(f"supplied_by must be {HUMAN_SUPPLIED!r}, got {supplied_by!r}")
 
 
-def _row_to_alias(row: dict[str, Any]) -> Optional[SourceAlias]:
+def _row_to_alias(row: dict[str, Any]) -> SourceAlias | None:
     try:
         alias = SourceAlias(
             alias_id=_text(row["alias_id"], "alias_id", MAX_ID_CHARS),
@@ -142,7 +142,7 @@ def _live_key(alias: SourceAlias) -> tuple[str, str]:
 
 
 class SourceAliasStore:
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: PathLike | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "knowledge" / "source_aliases"
@@ -217,8 +217,7 @@ class SourceAliasStore:
                 alias_id=f"salias_{uuid4().hex[:12]}", workspace_id=ws, source_id=sid, alias=text,
                 supplied_by=HUMAN_SUPPLIED, actor=who, created_at=_utcnow()))
 
-    def remove(self, *, workspace_id: str, alias_id: str, actor: str,
-               supplied_by: str) -> Optional[SourceAlias]:
+    def remove(self, *, workspace_id: str, alias_id: str, actor: str, supplied_by: str) -> SourceAlias | None:
         """Explicit human removal: appends a tombstone row, deletes nothing.
         None when the alias does not exist in this workspace."""
         _require_human(supplied_by)
@@ -232,7 +231,7 @@ class SourceAliasStore:
                 return current
             return self._append_locked(replace(current, removed_at=_utcnow(), removed_by=who))
 
-    def move(self, *, workspace_id: str, alias_id: str, source_id: str, actor: str) -> Optional[SourceAlias]:
+    def move(self, *, workspace_id: str, alias_id: str, source_id: str, actor: str) -> SourceAlias | None:
         """The human's alias follows its document to another version. One row, so a crash cannot lose the alias."""
         ws, sid = _ws(workspace_id), _text(source_id, "source_id", MAX_ID_CHARS)
         who = _text(actor, "actor", MAX_ID_CHARS)
@@ -257,7 +256,7 @@ class SourceAliasStore:
             holder = self._live.get((workspace_id, match_key(alias.strip())))
             return [self._current[holder].source_id] if holder else []
 
-    def history(self, *, workspace_id: str, source_id: Optional[str] = None) -> list[SourceAlias]:
+    def history(self, *, workspace_id: str, source_id: str | None = None) -> list[SourceAlias]:
         """Audit trail: every row ever written for this workspace, in write order."""
         workspace_id = _ws(workspace_id)
         if source_id is not None:

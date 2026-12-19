@@ -30,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -281,7 +281,7 @@ def run(
     mock: bool,
     model: str,
     provider: str = PROVIDERS[0],
-    only: Optional[set[str]] = None,
+    only: set[str] | None = None,
     rescore: bool = False,
     override: bool = False,
     replay: bool = False,
@@ -345,7 +345,7 @@ def run(
 
 
 def spawn(
-    argv: list[str], env_file: Optional[Path], call_timeout: Optional[float] = None, provider: str = PROVIDERS[0]
+    argv: list[str], env_file: Path | None, call_timeout: float | None = None, provider: str = PROVIDERS[0]
 ) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai418-root-"))
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
@@ -377,7 +377,7 @@ def spawn(
         shutil.rmtree(root, ignore_errors=True)
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser()
     parser.add_argument("--mock", action="store_true")

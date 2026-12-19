@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.models.schema import ProviderErrorCode
 
@@ -75,7 +75,7 @@ def answer_route(
     task_type: str,
     capability: str,
     exclude: frozenset[str] = frozenset(),
-) -> tuple[Optional[str], Optional[str]]:
+) -> tuple[str | None, str | None]:
     """(provider, model) of the engine that is actually answering now.
 
     Library uses resolve via routing_rules.library, then the Owner's Settings order
@@ -116,7 +116,7 @@ def answer_route(
     return name, (str(model) if model else None)
 
 
-def provider_chain(router: Any, provider: Optional[str], capability: Optional[str] = None) -> list[str]:
+def provider_chain(router: Any, provider: str | None, capability: str | None = None) -> list[str]:
     """The models a library request may use at this provider, in order.
 
     Delegates to ModelRouter.model_chain (MODEL-CHAIN-002): the capability's own
@@ -142,7 +142,7 @@ def switches(response: Any) -> bool:
     return getattr(response, "error_code", None) in CHAIN_SWITCH
 
 
-def may_have_been_served(code_or_text: Optional[str]) -> bool:
+def may_have_been_served(code_or_text: str | None) -> bool:
     """True when a failure reason is timeout / network / provider 5xx-class.
 
     Accepts a bare code or a growth/world error string such as
@@ -165,7 +165,7 @@ def may_have_been_served(code_or_text: Optional[str]) -> bool:
     return False
 
 
-def served_error_code(code_or_text: Optional[str]) -> Optional[str]:
+def served_error_code(code_or_text: str | None) -> str | None:
     """The MAY_HAVE_BEEN_SERVED code inside a reason string, else None."""
     if not code_or_text:
         return None
@@ -191,7 +191,7 @@ def next_round_not_before(
     code: str = ProviderErrorCode.TIMEOUT.value,
     *,
     consecutive_failures: int = 1,
-    now: Optional[float] = None,
+    now: float | None = None,
 ) -> str:
     """UTC ISO timestamp when a may-have-been-served job may be scanned again."""
     wait = next_round_wait_s(code, consecutive_failures=consecutive_failures)
@@ -235,8 +235,15 @@ def stricter_json_request(request: Any, *, provider: str, router: Any) -> Any:
     )
 
 
-def walk(router: Any, request: Any, *, provider: str, models: list[str], task_type: str,
-         before: Optional[Callable[[Optional[str]], Optional[str]]] = None) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
+def walk(
+    router: Any,
+    request: Any,
+    *,
+    provider: str,
+    models: list[str],
+    task_type: str,
+    before: Callable[[str | None], str | None] | None = None,
+) -> tuple[Any, list[dict[str, Any]], str | None]:
     """Try each model of `provider` in order. Returns (last response, attempts, stop reason).
 
     `before(model)` runs before every model; a non-empty answer stops the walk with that
@@ -315,9 +322,9 @@ def walk_json(
     models: list[str],
     task_type: str,
     parse_fn: Callable[[str], Any],
-    before: Optional[Callable[[Optional[str]], Optional[str]]] = None,
-    charge: Optional[Callable[[], Optional[str]]] = None,
-) -> tuple[Any, list[dict[str, Any]], Optional[str], Any]:
+    before: Callable[[str | None], str | None] | None = None,
+    charge: Callable[[], str | None] | None = None,
+) -> tuple[Any, list[dict[str, Any]], str | None, Any]:
     """Library reorg walk: parse JSON; on not_json retry once, then next model (LIB-REORG-NOTJSON-RETRY-001).
 
     Returns (last response, attempts, stop reason, parsed). `parsed` is set only on success.

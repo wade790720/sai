@@ -12,12 +12,6 @@ from sai.connectors.youtube.adapter import (
     YouTubeAdapter,
     YouTubeImportResult,
 )
-from sai.connectors.youtube.gemini import (
-    GEMINI_API_KEY_ENV,
-    TRANSCRIPTION_PROMPT,
-    GeminiTranscriptError,
-    GeminiTranscriptProvider,
-)
 from sai.connectors.youtube.client import (
     YOUTUBE_API_KEY_ENV,
     VideoMetadata,
@@ -27,12 +21,15 @@ from sai.connectors.youtube.client import (
     canonical_url,
     parse_video_ref,
 )
+from sai.connectors.youtube.gemini import (
+    GEMINI_API_KEY_ENV,
+    TRANSCRIPTION_PROMPT,
+    GeminiTranscriptError,
+    GeminiTranscriptProvider,
+)
 from sai.connectors.youtube.transcript import (
     AUTHORITY_TRUST_ORDER,
     METHOD_DEFAULT_AUTHORITY,
-    collapse_ideographic_spacing,
-    ideographic_spacing_ratio,
-    split_long_run,
     FileTranscriptProvider,
     TranscriptAuthority,
     TranscriptCue,
@@ -41,6 +38,9 @@ from sai.connectors.youtube.transcript import (
     TranscriptProvider,
     TranscriptResult,
     YtDlpTranscriptProvider,
+    collapse_ideographic_spacing,
+    ideographic_spacing_ratio,
+    split_long_run,
 )
 
 __all__ = [

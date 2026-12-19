@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator
 
 from sai.models.base import ModelProvider
 from sai.models.schema import ModelResponse
@@ -58,8 +58,9 @@ def assert_isolated(core: Any, tmp_path: Path) -> None:
 class FakeVision(ModelProvider):
     supports_images = True
 
-    def __init__(self, name: str = "fakevis", reply: Optional[dict] = None, fail: Optional[str] = None,
-                 configured: bool = True) -> None:
+    def __init__(
+        self, name: str = "fakevis", reply: dict | None = None, fail: str | None = None, configured: bool = True
+    ) -> None:
         self.name = name
         self.model = "see-1"
         self.base_url = f"https://{name}.vision.example/v1"
@@ -109,7 +110,7 @@ def use_vision(core: Any, *providers: FakeVision, allow_fallback: bool = False) 
         core.attachments.vision = VisionExtractor(core.router)
 
 
-def isolated_core(tmp_path: Path, *, vision: Optional[FakeVision] = None, **kwargs: Any):
+def isolated_core(tmp_path: Path, *, vision: FakeVision | None = None, **kwargs: Any):
     from sai.attachments import AttachmentService
     from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
     from sai.runtime.core import SaiCore

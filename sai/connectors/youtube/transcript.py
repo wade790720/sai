@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional, Protocol
+from typing import Any, Protocol
 
 SEGMENT_SECONDS = 120
 
@@ -82,10 +82,10 @@ class TranscriptError(ValueError):
 class TranscriptCue:
     """One timed line, as it appeared in the source file."""
 
-    start: Optional[float]
-    end: Optional[float]
+    start: float | None
+    end: float | None
     text: str
-    speaker: Optional[str] = None
+    speaker: str | None = None
 
 
 @dataclass
@@ -95,26 +95,26 @@ class TranscriptResult:
     text: str
     method: TranscriptMethod
     cues: list[TranscriptCue] = field(default_factory=list)
-    language: Optional[str] = None
-    source_path: Optional[str] = None
-    video_id: Optional[str] = None
+    language: str | None = None
+    source_path: str | None = None
+    video_id: str | None = None
     warnings: list[str] = field(default_factory=list)
-    coverage_ratio: Optional[float] = None
+    coverage_ratio: float | None = None
     duplicate_lines_collapsed: int = 0
 
     #: Who vouches for the text. Defaults from the method, never above it.
-    authority: Optional[TranscriptAuthority] = None
+    authority: TranscriptAuthority | None = None
     #: What performed an official verification. Required for PLATFORM_VERIFIED.
-    verified_by: Optional[str] = None
+    verified_by: str | None = None
     #: Where the person SAYS this came from, e.g. "youtube_transcript_panel".
     #: A claim, recorded as one. It never changes authority.
-    claimed_origin: Optional[str] = None
+    claimed_origin: str | None = None
 
     #: Which model wrote this down, for MODEL_DERIVED transcripts.
-    generated_by: Optional[str] = None
-    generated_at: Optional[str] = None
+    generated_by: str | None = None
+    generated_at: str | None = None
     #: Why generation stopped, when the provider reports it.
-    finish_reason: Optional[str] = None
+    finish_reason: str | None = None
     #: Known-incomplete, independently of coverage. A provider that hit an
     #: output limit KNOWS the end is missing even when duration is unknown.
     truncated: bool = False
@@ -138,7 +138,7 @@ class TranscriptResult:
         return self.authority is TranscriptAuthority.PLATFORM_VERIFIED
 
     @property
-    def complete(self) -> Optional[bool]:
+    def complete(self) -> bool | None:
         """None means unknown: no duration was measured and no truncation reported."""
         if self.truncated:
             return False
@@ -249,7 +249,7 @@ def split_long_run(text: str, *, target: int = PARAGRAPH_TARGET_CHARS) -> list[s
     return paragraphs
 
 
-def parse_transcript_file(path: Path) -> tuple[list[TranscriptCue], Optional[str]]:
+def parse_transcript_file(path: Path) -> tuple[list[TranscriptCue], str | None]:
     """Read a transcript file into cues. Returns (cues, detected_language)."""
     suffix = path.suffix.lower()
     if suffix not in SUPPORTED_SUFFIXES:
@@ -339,7 +339,7 @@ def parse_plain(raw: str) -> list[TranscriptCue]:
     for line in raw.replace("\r\n", "\n").split("\n"):
         if not line.strip():
             continue
-        start: Optional[float] = None
+        start: float | None = None
         text = line.strip()
         match = stamp.match(text)
         if match:
@@ -357,7 +357,7 @@ def parse_plain(raw: str) -> list[TranscriptCue]:
     return cues
 
 
-def _split_speaker(text: str) -> tuple[Optional[str], str]:
+def _split_speaker(text: str) -> tuple[str | None, str]:
     """Split off a speaker label only when the line starts with one."""
     match = _SPEAKER.match(text)
     if match and len(match.group(2).strip()) > 1:
@@ -376,7 +376,7 @@ def _clock(value: str) -> float:
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
-def _language_hint(raw: str) -> Optional[str]:
+def _language_hint(raw: str) -> str | None:
     sample = raw[:4000]
     if any("一" <= c <= "鿿" for c in sample):
         return "zh"
@@ -427,8 +427,8 @@ def cues_to_text(cues: list[TranscriptCue], *, segment_seconds: int = SEGMENT_SE
 
     lines: list[str] = []
     block: list[str] = []
-    block_start: Optional[float] = None
-    last_speaker: Optional[str] = None
+    block_start: float | None = None
+    last_speaker: str | None = None
 
     def flush() -> None:
         nonlocal block, last_speaker
@@ -470,7 +470,7 @@ def _untimed_paragraphs(cues: list[TranscriptCue], *, target: int) -> str:
     paragraphs: list[str] = []
     current: list[str] = []
     length = 0
-    last_speaker: Optional[str] = None
+    last_speaker: str | None = None
 
     for cue in cues:
         if cue.speaker and cue.speaker != last_speaker:
@@ -496,7 +496,7 @@ def _stamp(seconds: float) -> str:
     return f"{total // 3600:02d}:{(total % 3600) // 60:02d}:{total % 60:02d}"
 
 
-def coverage(cues: list[TranscriptCue], duration_seconds: Optional[float]) -> Optional[float]:
+def coverage(cues: list[TranscriptCue], duration_seconds: float | None) -> float | None:
     """How much of the video the transcript covers. None when the duration is unknown."""
     if not duration_seconds or duration_seconds <= 0:
         return None
@@ -515,9 +515,9 @@ class FileTranscriptProvider:
         self,
         path: Path,
         *,
-        method: Optional[TranscriptMethod] = None,
-        claimed_origin: Optional[str] = None,
-        authority: Optional[TranscriptAuthority] = None,
+        method: TranscriptMethod | None = None,
+        claimed_origin: str | None = None,
+        authority: TranscriptAuthority | None = None,
     ) -> None:
         self.path = Path(path)
         self.claimed_origin = claimed_origin
@@ -598,9 +598,9 @@ class YtDlpTranscriptProvider:
     def __init__(
         self,
         *,
-        languages: Optional[list[str]] = None,
-        workdir: Optional[Path] = None,
-        runner: Optional[Any] = None,
+        languages: list[str] | None = None,
+        workdir: Path | None = None,
+        runner: Any | None = None,
     ) -> None:
         self.languages = languages or ["zh-TW", "zh-Hant", "zh", "en"]
         self.workdir = Path(workdir) if workdir else None
@@ -637,7 +637,7 @@ class YtDlpTranscriptProvider:
             ],
         )
 
-    def _download(self, video_id: str) -> tuple[Path, Optional[str]]:
+    def _download(self, video_id: str) -> tuple[Path, str | None]:
         if self._runner is not None:
             return self._runner(video_id, self.languages)
         raise TranscriptError(

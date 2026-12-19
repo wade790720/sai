@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -17,8 +17,15 @@ class ProcessDied(BaseException):
 
 
 class Namer(SimQwen):
-    def __init__(self, plan: Any = None, *, error: Optional[str] = None, dies: bool = False, invent: bool = False,
-                 models: tuple[str, ...] = ("m", "n")) -> None:
+    def __init__(
+        self,
+        plan: Any = None,
+        *,
+        error: str | None = None,
+        dies: bool = False,
+        invent: bool = False,
+        models: tuple[str, ...] = ("m", "n"),
+    ) -> None:
         super().__init__({model: (1.0, 10.0) for model in models})
         self.plan, self.error, self.dies, self.invent = plan, error, dies, invent
         self.naming: list[Any] = []

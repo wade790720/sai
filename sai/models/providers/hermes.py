@@ -4,7 +4,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.base import ModelProvider
 from sai.models.schema import Capability, ModelResponse
@@ -31,7 +31,7 @@ class HermesProvider(ModelProvider):
     def enabled(self) -> bool:
         return self._enabled
 
-    def _resolve_cmd(self) -> Optional[list[str]]:
+    def _resolve_cmd(self) -> list[str] | None:
         which = shutil.which("hermes")
         if which:
             return [which]

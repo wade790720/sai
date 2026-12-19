@@ -9,7 +9,7 @@ second, the status only when neither says anything.
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -139,7 +139,7 @@ def _native(r: httpx.Response) -> tuple[str, str]:
     return native, redact(message)[:300]
 
 
-def _retry_after(r: httpx.Response) -> Optional[float]:
+def _retry_after(r: httpx.Response) -> float | None:
     raw = r.headers.get("retry-after")
     try:
         return max(0.0, float(raw)) if raw else None

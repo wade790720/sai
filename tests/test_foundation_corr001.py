@@ -17,6 +17,7 @@ from sai.errors import AmbiguousReferenceError, PersistenceError
 from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, promote_bundle
+from sai.paths import get_sai_root
 from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.history import load_runtime_history
@@ -24,6 +25,8 @@ from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetrie
 from sai.runtime.memory import MemoryRecord, MemoryStore
 from sai.runtime.personal_context import (
     DEFAULT_CHAR_BUDGET as PC_DEFAULT_CHAR_BUDGET,
+)
+from sai.runtime.personal_context import (
     DEFAULT_WORKSPACE_ID,
     PersonalContextStore,
     select_relevant_context,
@@ -31,7 +34,6 @@ from sai.runtime.personal_context import (
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
-from sai.paths import get_sai_root
 
 FIXTURE_TXT = get_sai_root() / "data" / "knowledge" / "fixtures" / "k003a_plain.txt"
 

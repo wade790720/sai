@@ -52,7 +52,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -76,9 +76,12 @@ RERANK_POOL = 10
 RERANK_MIN = 0.1
 _ARM = {"mechanism": False, "rerank": False, "drop_growth_cross": False, "verify": False,
         "neighbours": LINK_NEIGHBOURS, "shown_max": LINK_SHOWN_MAX}
-APPROACHES: dict[str, Optional[dict[str, Any]]] = {
-    "baseline": None, "candidate": _ARM, "mechanism": {**_ARM, "mechanism": True},
-    "rerank": {**_ARM, "rerank": True}, "mechanism_rerank": {**_ARM, "mechanism": True, "rerank": True},
+APPROACHES: dict[str, dict[str, Any] | None] = {
+    "baseline": None,
+    "candidate": _ARM,
+    "mechanism": {**_ARM, "mechanism": True},
+    "rerank": {**_ARM, "rerank": True},
+    "mechanism_rerank": {**_ARM, "mechanism": True, "rerank": True},
     "link_only": {**_ARM, "drop_growth_cross": True},
     "verified": {**_ARM, "drop_growth_cross": True, "verify": True, "neighbours": 10, "shown_max": 30},
 }
@@ -92,7 +95,7 @@ RETRY_WAITS = (20, 60, 120)
 STOP_CODES = frozenset({"QUOTA_EXHAUSTED", "BILLING", "AUTH", "AUTHENTICATION", "INVALID_MODEL"})
 
 #: SAI-422/429: None sends no enable_thinking, so the phase keeps what production sends (growth: off since SAI-428).
-THINKING: dict[str, Optional[bool]] = {"growth": None, "link": None, "answer": None}
+THINKING: dict[str, bool | None] = {"growth": None, "link": None, "answer": None}
 
 THRESHOLDS = {"precision": 0.70, "max_violations": 1, "recall": 0.50, "mean_regions": 2.0, "answers_multi_region": 4}
 
@@ -149,16 +152,16 @@ def load_corpus(path: Path = CORPUS) -> dict[str, Any]:
     return data
 
 
-def locate(quote: str, corpus: dict[str, Any]) -> Optional[str]:
+def locate(quote: str, corpus: dict[str, Any]) -> str | None:
     return segment_id_for_quote(corpus["passages"], quote) if quote else None
 
 
-def quote_of(provenance: Optional[dict[str, Any]]) -> str:
+def quote_of(provenance: dict[str, Any] | None) -> str:
     support = str((provenance or {}).get("support") or "")
     return support.split(": ", 1)[1] if ": " in support else support
 
 
-def source_of(refs: list[str]) -> Optional[str]:
+def source_of(refs: list[str]) -> str | None:
     for ref in refs or []:
         if str(ref).startswith("corpus:"):
             return str(ref)[len("corpus:"):]
@@ -196,12 +199,13 @@ def snapshot(store: Any, owner: Any, corpus: dict[str, Any]) -> dict[str, Any]:
 
 
 
-def link_key(a: Optional[str], b: Optional[str]) -> str:
+def link_key(a: str | None, b: str | None) -> str:
     return "|".join(sorted([str(a), str(b)]))
 
 
-def score_links(graph: dict[str, Any], corpus: dict[str, Any],
-                judgments: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def score_links(
+    graph: dict[str, Any], corpus: dict[str, Any], judgments: dict[str, Any] | None = None
+) -> dict[str, Any]:
     expected = {link_key(e["a"], e["b"]): e["id"] for e in corpus["expected_links"]}
     banned = {link_key(a, b) for a, b in corpus["must_not_link"]}
     judgments = judgments or {}
@@ -433,7 +437,7 @@ def concept_text(c: dict[str, Any]) -> str:
 
 
 
-def quote_problem(item: dict[str, Any], src: dict[str, Any], tgt: dict[str, Any]) -> Optional[str]:
+def quote_problem(item: dict[str, Any], src: dict[str, Any], tgt: dict[str, Any]) -> str | None:
     if not str(item.get("mechanism") or "").strip():
         return "no mechanism"
     for side, concept in (("source", src), ("target", tgt)):
@@ -454,12 +458,12 @@ def verify_prompt(items: list[tuple[dict[str, Any], dict[str, Any], dict[str, An
         for n, (item, src, tgt) in enumerate(items, start=1))
 
 
-def verify_checks(parsed: dict[str, Any], count: int) -> list[Optional[dict[str, Any]]]:
+def verify_checks(parsed: dict[str, Any], count: int) -> list[dict[str, Any] | None]:
     by_id = {str(c.get("id")): c for c in (parsed.get("checks") or []) if isinstance(c, dict)}
     return [by_id.get(f"V{n}") for n in range(1, count + 1)]
 
 
-def ask_json(router: Any, model: str, system: str, prompt: str) -> tuple[Optional[dict[str, Any]], list[str]]:
+def ask_json(router: Any, model: str, system: str, prompt: str) -> tuple[dict[str, Any] | None, list[str]]:
     from sai.cognition.growth_engine import GrowthError, parse_proposal
 
     raws: list[str] = []
@@ -726,8 +730,9 @@ def judge_key(row: dict[str, Any]) -> str:
 PROMPT_ID = re.compile(r"(?<![A-Za-z0-9])[NXV]\d+(?![0-9])")
 
 
-def judging_sheet(out: Path | list[Path], corpus: dict[str, Any],
-                  seed: Optional[int] = SHEET_SEED) -> list[dict[str, Any]]:
+def judging_sheet(
+    out: Path | list[Path], corpus: dict[str, Any], seed: int | None = SHEET_SEED
+) -> list[dict[str, Any]]:
     text = {p["id"]: p["text"] for p in corpus["passages"]}
     items: dict[str, dict[str, Any]] = {}
     for path in (p for o in ([out] if isinstance(out, Path) else out) for p in run_files(o)):
@@ -794,7 +799,7 @@ def arm_verdict(runs: list[dict[str, Any]]) -> dict[str, Any]:
             "checks": checks, "pass": complete and unjudged == 0 and all(checks.values())}
 
 
-def score(out: Path, corpus: dict[str, Any], judgments_path: Optional[Path]) -> dict[str, Any]:
+def score(out: Path, corpus: dict[str, Any], judgments_path: Path | None) -> dict[str, Any]:
     judgments = (yaml.safe_load(judgments_path.read_text(encoding="utf-8")) or {}) if judgments_path else {}
     runs = {p.stem: run_summary(json.loads(p.read_text(encoding="utf-8")), corpus, judgments)
             for p in run_files(out)}
@@ -836,7 +841,7 @@ def scratch_root() -> Path:
     return root
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_run = sub.add_parser("run")

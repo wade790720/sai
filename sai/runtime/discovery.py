@@ -8,7 +8,7 @@ no write.
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
@@ -99,8 +99,9 @@ def _keys_by_source(core: Any) -> dict[str, set[str]]:
     return found
 
 
-def _read_concept_candidates(core: Any, found: dict[str, set[str]], index: dict[str, set[str]],
-                             resolver: Optional[KeyResolver] = None) -> None:
+def _read_concept_candidates(
+    core: Any, found: dict[str, set[str]], index: dict[str, set[str]], resolver: KeyResolver | None = None
+) -> None:
     """A CONCEPT row holds only the source it grew from. A later source that speaks of the same concept
     is on a REINFORCEMENT, EVIDENCE or RELATION row, so that row's sources get the concept's keys too.
     """

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -15,9 +15,9 @@ from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import (
     WorkspaceKnowledgeError,
-    safe_scope_dir,
     WorkspaceKnowledgeStore,
     promote_bundle,
+    safe_scope_dir,
 )
 from sai.models.routing import ModelRouter
 from sai.paths import get_sai_root
@@ -52,7 +52,7 @@ def _build_core(
     *,
     workspace_id: str = DEFAULT_WORKSPACE_ID,
     persist_events: bool = True,
-    shared: Optional[dict] = None,
+    shared: dict | None = None,
 ) -> SaiCore:
     """`shared` lets two workspaces point at the same stores, so cross-workspace ownership is testable (F03)."""
     if shared is None:
@@ -480,7 +480,6 @@ def _serve(tmp_path: Path):
     from http.server import ThreadingHTTPServer
 
     from sai.runtime import server as server_module
-
     from tests.isolation import assert_isolated
 
     dirs = _dirs(tmp_path)
@@ -493,7 +492,7 @@ def _serve(tmp_path: Path):
     return httpd, core, f"http://127.0.0.1:{httpd.server_address[1]}"
 
 
-def _post(url: str, body: str, *, origin: Optional[str], content_type: str) -> int:
+def _post(url: str, body: str, *, origin: str | None, content_type: str) -> int:
     import urllib.error
     import urllib.request
 

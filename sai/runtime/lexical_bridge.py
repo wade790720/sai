@@ -12,8 +12,6 @@ from functools import lru_cache
 
 from sai.text_fold import fold_script
 
-
-
 GENERIC_ALIASES: dict[str, list[str]] = {
     "goal": ["目標"],
     "constraint": ["限制"],

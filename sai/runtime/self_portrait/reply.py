@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, replace
-from typing import Any, Optional
+from typing import Any
 
 from sai.runtime.self_portrait.inputs import Checker, Inputs
 from sai.runtime.self_portrait.schema import (
@@ -37,7 +37,7 @@ from sai.runtime.self_portrait.schema import (
 @dataclass
 class Draft:
     title: str
-    sections: list[tuple[Optional[str], str, list[Sentence], bool]]
+    sections: list[tuple[str | None, str, list[Sentence], bool]]
 
 
 class ReplyShapeError(ValueError):
@@ -53,7 +53,7 @@ def strip_markers(text: str) -> str:
     return " ".join(_MARKER.sub("", text).split())
 
 
-def _parse_json(text: str) -> Optional[dict[str, Any]]:
+def _parse_json(text: str) -> dict[str, Any] | None:
     m = _FENCE.match(text or "")
     try:
         data = json.loads(m.group(1) if m else (text or ""))
@@ -85,7 +85,7 @@ def _text(value: Any, what: str) -> str:
     return value
 
 
-def check_reply(text: str, inputs: Inputs) -> tuple[Optional[Draft], int]:
+def check_reply(text: str, inputs: Inputs) -> tuple[Draft | None, int]:
     """(draft, dropped sentences). None: not JSON of the asked shape. Codes not shown in this prompt are dropped,
     and a sentence left with no cite is dropped. A sentence that cites the person's page gets the 「你寫到」 lead here.
     Raises ReplyShapeError when a field has the wrong type."""
@@ -97,7 +97,7 @@ def check_reply(text: str, inputs: Inputs) -> tuple[Optional[Draft], int]:
     dropped = 0
     total = 0
     seen: set[str] = set()
-    sections: list[tuple[Optional[str], str, list[Sentence], bool]] = []
+    sections: list[tuple[str | None, str, list[Sentence], bool]] = []
     for raw in data["sections"]:
         if not isinstance(raw, dict):
             raise ReplyShapeError("a section is not an object")
@@ -157,7 +157,7 @@ class Merged:
     proposals: dict[str, Proposal]
 
 
-def merge(latest: Optional[PortraitVersion], draft: Draft, inputs: Inputs, checker: Checker) -> Merged:
+def merge(latest: PortraitVersion | None, draft: Draft, inputs: Inputs, checker: Checker) -> Merged:
     """Run against the latest version at write time, not the one the prompt saw: a section the person changed in
     the meantime stays theirs. A proposal from an earlier run stays only while its cites stand."""
     current = list(latest.sections) if latest else []
@@ -191,7 +191,7 @@ def merge(latest: Optional[PortraitVersion], draft: Draft, inputs: Inputs, check
             rev = now.rev if same else now.rev + 1
         sai.append(Section(new_id_, heading, AUTHOR_SAI, rev, tuple(sentences)))
 
-    def earlier(s: Section) -> Optional[Proposal]:
+    def earlier(s: Section) -> Proposal | None:
         return s.proposal if checker.stands(s.proposal) else None
 
     mine = {i: replace(s, proposal=proposals.get(s.id) or earlier(s)) for i, s in enumerate(current)

@@ -6,7 +6,7 @@ import json
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.base import ModelProvider
 from sai.models.call_log import CallLog, bind_call_scope, call_scope, current_scope, stage_for, summarize
@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 class Fake(ModelProvider):
-    def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None) -> None:
+    def __init__(self, name: str, model: str, script: dict[str, str] | None = None) -> None:
         self.name, self.model, self.script = name, model, script or {}
 
     def configured(self) -> bool:
@@ -29,7 +29,7 @@ class Fake(ModelProvider):
     def generate(self, prompt: str, **kw: Any) -> ModelResponse:
         return self.generate_request(ModelRequest(prompt=prompt), **kw)
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None, **_: Any) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None, **_: Any) -> ModelResponse:
         m = model or self.model
         code = self.script.get(m)
         if code is None:
@@ -40,7 +40,7 @@ class Fake(ModelProvider):
                              error_code=code, latency_ms=3.0)
 
 
-def _router(calls: CallLog, script: Optional[dict[str, str]] = None) -> ModelRouter:
+def _router(calls: CallLog, script: dict[str, str] | None = None) -> ModelRouter:
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": ["qwen-a", "qwen-b"]}}},
         "routing_rules": {"default": ["qwen", "mock"]},

@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, replace
-from typing import Any, Optional
+from typing import Any
 
 #: How much source text one growth pass may be shown, across all materials.
 MATERIAL_BUDGET_CHARS = 12_000
@@ -38,10 +38,10 @@ class SourceMaterial:
     #: RUNTIME-CHAT-003B: the PDF page this material is; all pages share one
     #: file-level ref. None without pages, or on a returned support whose
     #: quote is on several pages.
-    page: Optional[int] = None
+    page: int | None = None
     #: RUNTIME-CHAT-003E: the immutable snapshot this text came from, kept by a
     #: durable Candidate so its provenance stays resolvable. Attachments only.
-    snapshot: Optional[dict[str, Any]] = None
+    snapshot: dict[str, Any] | None = None
     #: SAI-518: the segments joined in `text`, as {id, start}. A quote must lie inside
     #: one of them: across two, the figure of one line supports a claim about the next.
     segments: tuple[dict[str, Any], ...] = ()
@@ -109,7 +109,7 @@ def check_support(
     source_id: Any,
     quote: Any,
     materials: list[SourceMaterial],
-) -> tuple[Optional[SourceMaterial], Optional[str]]:
+) -> tuple[SourceMaterial | None, str | None]:
     """(the supporting material, None) or (None, why it is not supported).
 
     RUNTIME-CHAT-003B: naming one page's material (M2) searches that page only.
@@ -146,7 +146,7 @@ def check_support(
     return found[0], None
 
 
-def segment_id_for_quote(segments: list[Any], quote: Any) -> Optional[str]:
+def segment_id_for_quote(segments: list[Any], quote: Any) -> str | None:
     """The id of the first segment that contains this quote.
 
     Matching uses the same whitespace and width folding as a support check.
@@ -168,7 +168,7 @@ def segment_id_for_quote(segments: list[Any], quote: Any) -> Optional[str]:
     return None
 
 
-def quote_in_segment(segments: list[Any], quote: Any, segment_id: Optional[str] = None) -> bool:
+def quote_in_segment(segments: list[Any], quote: Any, segment_id: str | None = None) -> bool:
     """Whether this quote occurs in the corresponding segment.
 
     A real segment id is searched on its own. An id this pass did not produce

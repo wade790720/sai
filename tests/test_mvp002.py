@@ -19,8 +19,8 @@ from sai.runtime.personal_context import (
 )
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
-from sai.vocabulary import CONFIRMED_STATUS
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
+from sai.vocabulary import CONFIRMED_STATUS
 
 
 def test_create_declared_item(tmp_path: Path):
@@ -206,10 +206,10 @@ def test_runtime_event_records_ids_not_content(tmp_path: Path):
 
 
 def test_http_context_crud(tmp_path: Path):
-    from http.server import ThreadingHTTPServer
-    from threading import Thread
     import time
     import urllib.request
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
 
     import sai.runtime.server as srv
 

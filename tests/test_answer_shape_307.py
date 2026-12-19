@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from sai.runtime.answer_shape import source_mix, split_follow_ups
-from tests.test_runtime_chat_001_2 import Turns
 from tests.test_answer_shape_307_fix import flag_responses
+from tests.test_runtime_chat_001_2 import Turns
 from tests.test_runtime_chat_003b import up
 
 pytestmark = pytest.mark.quick

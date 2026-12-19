@@ -18,16 +18,15 @@ from typing import Any
 import pytest
 
 from sai.connectors.web.fetch import FetchError
+from sai.models.schema import ModelResponse
 from sai.runtime import research as R
 from sai.runtime import search as S
 from sai.runtime.core import SaiCore
 from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore
 from sai.runtime.search import SearchBudget
-from sai.models.schema import ModelResponse
 from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
 from tests.test_living_004b import Scripted as _Scripted
-
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -224,12 +223,12 @@ def test_8_historical_ids_are_never_current_evidence(tmp_path: Path) -> None:
 
 
 def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
-    from tests.test_living_004b1 import CONV_RUN
     from sai.cognition.candidates import KnowledgeCandidateStore
     from sai.cognition.capabilities import CognitivePlane
     from sai.cognition.growth import GrowthEventStore
     from sai.cognition.universe import UniverseRef
     from sai.runtime.growth_service import GrowthService
+    from tests.test_living_004b1 import CONV_RUN
 
     cands = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
     grow = GrowthEventStore(persist=True, persist_dir=tmp_path / "grow")
@@ -451,10 +450,10 @@ def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_pa
 
 
 def test_11_adr049_route_consent_still_holds_with_search(tmp_path: Path) -> None:
+    from sai.runtime.schema import SaiRequest
     from tests.isolation import FakeVision, isolated_core
     from tests.test_runtime_chat_003b import up
     from tests.test_runtime_chat_003c import image
-    from sai.runtime.schema import SaiRequest
 
     fake = FakeVision()
     core = isolated_core(tmp_path, vision=fake, research_store=ResearchStore(persist=False),
@@ -501,8 +500,8 @@ def test_unfetched_leads_titles_and_ranks_are_never_persisted(tmp_path: Path) ->
 
 
 def test_http_consent_sanitizing_and_settings(monkeypatch, tmp_path: Path) -> None:
-    from http.server import ThreadingHTTPServer
     import urllib.request
+    from http.server import ThreadingHTTPServer
 
     from sai.runtime import server as server_module
     from tests.test_runtime_settings_002 import _post

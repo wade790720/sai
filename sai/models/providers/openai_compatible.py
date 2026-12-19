@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -11,7 +11,6 @@ from sai.models.base import ModelProvider
 from sai.models.errors import http_error_response
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
-
 
 #: Request fields a caller may add through ModelRequest.metadata.extra_body.
 #: response_format is only the JSON-object mode. Any other value is dropped.
@@ -49,7 +48,7 @@ class OpenAICompatibleProvider(ModelProvider):
         timeout: float = 30.0,
         *,
         enabled: bool = True,
-        api_keys: Optional[list[str]] = None,
+        api_keys: list[str] | None = None,
     ) -> None:
         self.name = name
         self.base_url = base_url.rstrip("/")
@@ -106,7 +105,7 @@ class OpenAICompatibleProvider(ModelProvider):
         """One call, rotating keys on a refusal-before-answer (KEY_ROTATE) only."""
         n = max(1, len(self._keys))
         start = self._key_index
-        response: Optional[ModelResponse] = None
+        response: ModelResponse | None = None
         for step in range(n):
             index = (start + step) % n
             response = self._generate_once(prompt, self._keys[index] if self._keys else "", **kwargs)

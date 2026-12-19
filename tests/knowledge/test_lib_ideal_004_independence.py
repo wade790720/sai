@@ -9,14 +9,14 @@ from sai.cognition.growth import GrowthDelta
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.independence import KeyResolver, source_independence_key
-from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.citations import build_citation_catalog
+from sai.runtime.discovery import _keys_by_source
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_signal import DomainSignalStore
-from sai.runtime.discovery import _keys_by_source
 from sai.runtime.epistemics import group_independence
 from sai.runtime.growth_service import GrowthService
+from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.world_router import WorldRouterOutcome
 from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf

@@ -13,7 +13,7 @@ import time
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Iterator, Optional
+from typing import Any, Callable, Iterator
 
 from sai.attachments import extract, sniff
 from sai.attachments.lifecycle import Lifecycle
@@ -56,7 +56,7 @@ class AttachmentService:
         self,
         *,
         persist: bool = False,
-        root: Optional[Path] = None,
+        root: Path | None = None,
         limits: AttachmentLimits = LIMITS,
     ) -> None:
         self.limits = limits
@@ -78,7 +78,7 @@ class AttachmentService:
             raise AttachmentError(400, "attachment_empty", "the file is empty")
         if not self._slots.acquire(blocking=False):
             raise AttachmentError(429, "attachment_limit_exceeded", "too many uploads in progress; try again")
-        temp: Optional[Path] = None
+        temp: Path | None = None
         reserved = 0
         try:
             self._maybe_lifecycle()
@@ -221,7 +221,7 @@ class AttachmentService:
     def readable(self, rec: AttachmentRecord) -> bool:
         return KINDS[rec.kind][1] in ("text", "pdf") or (self.is_image(rec) and self.vision is not None)
 
-    def cached_snapshot(self, rec: AttachmentRecord) -> Optional[extract.Snapshot]:
+    def cached_snapshot(self, rec: AttachmentRecord) -> extract.Snapshot | None:
         """Callers resolve `rec` through resolve() first: scope is checked on
         the attachment, never on the (shared) snapshot. An image's snapshot is
         per vision route (a different model is a different derivation); any
@@ -236,7 +236,7 @@ class AttachmentService:
             return None
         return self.snapshots.get(rec.sha256, extract.version_for(rec.kind))
 
-    def extract(self, rec: AttachmentRecord, approved: Optional[list[dict[str, Any]]] = None) -> extract.Snapshot:
+    def extract(self, rec: AttachmentRecord, approved: list[dict[str, Any]] | None = None) -> extract.Snapshot:
         """Extract now. Deterministic outcomes are cached. A timeout or a busy
         reader is not, so the next use tries again on the same bytes."""
         blob = self.store.blob_path(rec.sha256)
@@ -273,7 +273,7 @@ class AttachmentService:
             out["answer_route"] = self.vision.router.predicted_answer_route()
         return out
 
-    def material_for(self, basis: dict[str, Any], workspace_id: str) -> Optional[str]:
+    def material_for(self, basis: dict[str, Any], workspace_id: str) -> str | None:
         """KNOWLEDGE-TRUST-002 resolver: exactly the excerpt a turn showed the
         model, re-read from the immutable snapshot, or None (then nothing
         can be grounded in it). Scope is checked on the attachment record.

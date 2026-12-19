@@ -29,7 +29,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -186,7 +186,7 @@ def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) 
     return rows
 
 
-def cause(row, pool, select, is_gold) -> Optional[str]:
+def cause(row, pool, select, is_gold) -> str | None:
     if row["rank"] == 1 and row["quote_in_prompt"]:
         return None
     if row["pool_rank"] is None:
@@ -286,7 +286,7 @@ def report(meta: dict[str, Any], results: dict[str, list[dict[str, Any]]], group
     return "\n".join(lines) + "\n"
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--settings", default="lexical", help="comma list from lexical, hybrid")
     parser.add_argument("--root", default="", help="a SAI_ROOT made by library_benchmark.py --prepare, instead of "
@@ -307,11 +307,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         shutil.rmtree(scratch, ignore_errors=True)  # an index file still open on Windows stays behind
 
 
-def run(args, settings: list[str], scratch: Path, argv: Optional[list[str]]) -> int:
+def run(args, settings: list[str], scratch: Path, argv: list[str] | None) -> int:
     from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
     from sai.runtime.context import ContextAssembler
-    from sai.runtime.knowledge_retriever import (DEFAULT_CHAR_BUDGET, DEFAULT_MAX_OBJECTS, DEFAULT_MAX_SOURCES,
-                                                 KnowledgeRetriever)
+    from sai.runtime.knowledge_retriever import (
+        DEFAULT_CHAR_BUDGET,
+        DEFAULT_MAX_OBJECTS,
+        DEFAULT_MAX_SOURCES,
+        KnowledgeRetriever,
+    )
     from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
 
     corpus, questions = load()

@@ -20,7 +20,7 @@ import threading
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -46,7 +46,7 @@ class PlacementObservation:
     observation_ref: str
     reason: str = ""
     explicit: bool = False
-    independence_key: Optional[str] = None
+    independence_key: str | None = None
 
 
 @dataclass
@@ -81,7 +81,7 @@ class DomainPlacement:
 _REQUIRED_FIELDS = ("id", "knowledge_ref", "domain_ref", "created_at", "updated_at")
 
 
-def _row_to_placement(row: dict[str, Any]) -> Optional[DomainPlacement]:
+def _row_to_placement(row: dict[str, Any]) -> DomainPlacement | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -116,7 +116,7 @@ class DomainPlacementStore:
     """Append-only JSONL. One current row per (workspace_id, knowledge_ref,
     domain_ref); the latest row wins on reload."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         # TRACK-A A5: one lock across find + merge + append (see DomainCandidateStore).
         self._write = threading.RLock()
@@ -126,7 +126,7 @@ class DomainPlacementStore:
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         #: Called after each appended row, set by SaiCore. Must not block and must not raise into the write.
-        self.on_change: Optional[Callable[[], None]] = None
+        self.on_change: Callable[[], None] | None = None
         if self._persist:
             self._load_existing()
 
@@ -205,7 +205,7 @@ class DomainPlacementStore:
             except Exception:
                 logging.getLogger(__name__).exception("placement store listener")
 
-    def _find(self, *, workspace_id: str, knowledge_ref: str, domain_ref: str) -> Optional[DomainPlacement]:
+    def _find(self, *, workspace_id: str, knowledge_ref: str, domain_ref: str) -> DomainPlacement | None:
         with self._lock:
             for p in self._current.values():
                 if p.workspace_id == workspace_id and p.knowledge_ref == knowledge_ref and p.domain_ref == domain_ref:
@@ -257,7 +257,7 @@ class DomainPlacementStore:
             merged = self._merge(base, observation)
             return self._append_and_index(replace(merged, lifecycle=CANDIDATE_STATUS))
 
-    def detach(self, placement_id: str, *, by: str = "user", reason: str = "") -> Optional[DomainPlacement]:
+    def detach(self, placement_id: str, *, by: str = "user", reason: str = "") -> DomainPlacement | None:
         """WORLD-001D. Marks the placement REJECTED, which hides it from the
         graph projection. The Knowledge, the Domain and the row's observation
         history stay."""
@@ -271,7 +271,7 @@ class DomainPlacementStore:
                 meta["detach_reason"] = reason
             return self._append_and_index(replace(old, lifecycle=REJECTED_STATUS, updated_at=_utcnow(), metadata=meta))
 
-    def get(self, placement_id: str) -> Optional[DomainPlacement]:
+    def get(self, placement_id: str) -> DomainPlacement | None:
         with self._lock:
             return self._current.get(placement_id)
 

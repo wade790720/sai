@@ -16,7 +16,7 @@ from __future__ import annotations
 import io
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.source import SourceEnvelope, SourceProvider
 from sai.cognition.universe import UniverseRef
@@ -80,9 +80,9 @@ class DriveAdapter:
         self,
         client: DriveClient,
         *,
-        owner: Optional[UniverseRef] = None,
-        cache_dir: Optional[Path] = None,
-        staging_root: Optional[Path] = None,
+        owner: UniverseRef | None = None,
+        cache_dir: Path | None = None,
+        staging_root: Path | None = None,
     ) -> None:
         self.client = client
         self.owner = owner or UniverseRef.default()

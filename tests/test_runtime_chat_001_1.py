@@ -10,9 +10,9 @@ import pytest
 
 from sai.runtime.citations import finalize_citations, strip_internal_syntax
 from sai.runtime.context import ContextAssembler
-from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME_CSS = ROOT / "ui" / "src" / "features" / "home" / "home.css"

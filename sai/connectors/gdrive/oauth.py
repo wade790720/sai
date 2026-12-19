@@ -23,7 +23,7 @@ import hashlib
 import secrets as pysecrets
 import threading
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from urllib.parse import urlencode
 
 import httpx
@@ -72,7 +72,7 @@ class DriveOAuth:
     def __init__(
         self,
         *,
-        transport: Optional[httpx.BaseTransport] = None,
+        transport: httpx.BaseTransport | None = None,
         clock: Callable[[], float] = time.time,
         timeout: float = 20.0,
     ) -> None:
@@ -81,7 +81,7 @@ class DriveOAuth:
         self._timeout = timeout
         self._lock = threading.Lock()
         self._pending: dict[str, tuple[str, str, float]] = {}
-        self._access: Optional[tuple[str, float]] = None
+        self._access: tuple[str, float] | None = None
 
     def configured(self) -> bool:
         return bool(get_api_key(CLIENT_ID_ENV) and get_api_key(CLIENT_SECRET_ENV))

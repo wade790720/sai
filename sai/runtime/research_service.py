@@ -7,7 +7,7 @@ swaps ``core.search_adapter`` after start still takes effect.
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.cognition.universe import UniverseRef
 from sai.model_json import only_object
@@ -31,7 +31,7 @@ class ResearchService:
     def _research_emit(self, run: SaiRun, event: RuntimeEventType, **md: Any) -> None:
         self.core._emit_event(run, event, status="ok", entity_ref=EntityRef(type="core_module", id="research"), **md)
 
-    def _research_begin(self, run: SaiRun, request: SaiRequest) -> Optional[Any]:
+    def _research_begin(self, run: SaiRun, request: SaiRequest) -> Any | None:
         md = request.metadata or {}
         hint = str(md["provider"]) if md.get("provider") else ("mock" if self.core.prefer_mock else None)
         trig = research_mod.research_trigger(request.input or "", md)
@@ -88,7 +88,7 @@ class ResearchService:
                                 research_run_id=rec["research_run_id"], planned=data is not None)
         return coord
 
-    def _model_wants_web(self, request: SaiRequest, hint: Optional[str]) -> bool:
+    def _model_wants_web(self, request: SaiRequest, hint: str | None) -> bool:
         """ADR-123: one small model call that sees only this turn's question. Any
         failure means no search: normal chat wins."""
         from sai.models.schema import ModelRequest
@@ -112,7 +112,7 @@ class ResearchService:
         coord.run["sources"].append(entry)
         return entry
 
-    def _research_acquire(self, coord: Any, run: SaiRun, request: SaiRequest, file_reads: Optional[list] = None) -> list:
+    def _research_acquire(self, coord: Any, run: SaiRun, request: SaiRequest, file_reads: list | None = None) -> list:
         from sai.runtime.read_now import READ, ReadSource, link_key
 
         md = request.metadata or {}
@@ -233,7 +233,7 @@ class ResearchService:
             "standing_consent": self._standing_view(),
         }
 
-    def _stored_receipt(self) -> Optional[dict]:
+    def _stored_receipt(self) -> dict | None:
         """The stored receipt; one for another route or without the Workspace
         permission is revoked here (ADR-066), so it can never re-arm by itself."""
         settings = getattr(self.core.router, "settings", None)
@@ -250,14 +250,14 @@ class ResearchService:
             return None
         return rec
 
-    def _standing_view(self) -> Optional[dict]:
+    def _standing_view(self) -> dict | None:
         rec = self._stored_receipt()
         if rec is None:
             return None
         return {"active": self.standing_receipt() is not None,
                 **{k: rec.get(k) for k in ("granted_at", "provider", "egress_host", "max_searches_per_run")}}
 
-    def standing_receipt(self) -> Optional[dict]:
+    def standing_receipt(self) -> dict | None:
         """The Workspace's standing web-search receipt, only while search is
         available on the exact route it was granted for; otherwise None."""
         rec = self._stored_receipt()
@@ -273,7 +273,7 @@ class ResearchService:
         return (bool(self.core.search_config.get("enabled")) and allowed and bool(getattr(self.core.read_now, "enabled", False))
                 and self.core.search_adapter is not None and self.core.search_adapter.configured())
 
-    def set_standing_consent(self, grant: Any) -> tuple[Optional[str], dict]:
+    def set_standing_consent(self, grant: Any) -> tuple[str | None, dict]:
         """The person's explicit Settings action only. (error_code or None, status view)."""
         if not isinstance(grant, bool):
             return "STANDING_CONSENT_NOT_BOOLEAN", self.search_status()
@@ -316,7 +316,7 @@ class ResearchService:
             coord.search_consent = consent
         coord.save()
 
-    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> Optional[list[str]]:
+    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> list[str] | None:
         """Texts whose terms no query may carry, or None when a store could not be
         read: searching without its terms on the block list could leak them."""
         texts: list[str] = []
@@ -378,7 +378,7 @@ class ResearchService:
         if consent is None or not coord.planned_queries or not coord.enter("SEARCHING"):
             return []
 
-        def stop() -> Optional[str]:
+        def stop() -> str | None:
             try:
                 coord.check()
                 return None
@@ -466,7 +466,7 @@ class ResearchService:
             coord.save()
         return leads
 
-    def _search_grounding(self, coord: Any, question: str, queries: list[str]) -> Optional[list[bool]]:
+    def _search_grounding(self, coord: Any, question: str, queries: list[str]) -> list[bool] | None:
         if coord.stop_reason in research_mod.HARD_STOPS:
             return None
         prompt = "QUESTION:\n" + question + "\n\nCANDIDATE QUERIES:\n" + "\n".join(
@@ -527,7 +527,7 @@ class ResearchService:
                                 via="search", host=_host_of(final), read_status=src.status)
             coord.save()
 
-    def _research_reinclude(self, item: dict) -> Optional[tuple[dict, str]]:
+    def _research_reinclude(self, item: dict) -> tuple[dict, str] | None:
         """I2: an earlier run's source, re-registered in this run from its immutable
         content-addressed snapshot: the same stored material, not freshly verified."""
         rid, content_hash = item.get("research_run_id"), item.get("content_hash")
@@ -690,8 +690,7 @@ class ResearchService:
         coord.save()
         return research_summary(rec)
 
-    def research_cancel(self, *, client_turn_id: Optional[str] = None,
-                        research_run_id: Optional[str] = None) -> Optional[dict]:
+    def research_cancel(self, *, client_turn_id: str | None = None, research_run_id: str | None = None) -> dict | None:
         """Cooperative and idempotent. A terminal run is returned unchanged."""
         store = self.core.research.store
         rec = (store.get(research_run_id) if research_run_id
@@ -708,8 +707,7 @@ class ResearchService:
                              source="sai.runtime.SaiCore")
         return rec
 
-    def research_claim_preview(self, research_run_id: str, claim_index: int,
-                               wording: Optional[str] = None) -> Optional[dict]:
+    def research_claim_preview(self, research_run_id: str, claim_index: int, wording: str | None = None) -> dict | None:
         """LIVING-004D: what proposing this claim as Knowledge would mean, read-only.
 
         Everything trusted is derived here from the server-side ResearchRun
@@ -785,8 +783,7 @@ class ResearchService:
             "proposed_candidate_id": existing.id if existing is not None else None,
         }
 
-    def research_claim_propose(self, research_run_id: str, claim_index: int,
-                               wording: Optional[str] = None) -> Optional[dict]:
+    def research_claim_propose(self, research_run_id: str, claim_index: int, wording: str | None = None) -> dict | None:
         """SAI-320 / ADR-124: save the previewed claim into the claim store,
         only for the person's explicit action on the allowed-origin local seam.
         None when the run/claim is not this Workspace's; ValueError(reason) when
@@ -804,7 +801,7 @@ class ResearchService:
         return propose_from_research(ClaimStore.for_library(self.core.library), p)
 
 
-def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
+def _claim_source(rec: dict, cite: Any) -> dict | None:
     """LIVING-004D / OQ-028: the immutable, finalized ref of an eligible
     current-run source for this cite, or None (forged cite, historical /
     recalled / unacquired source, or no stable identity)."""

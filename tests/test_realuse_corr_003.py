@@ -16,9 +16,9 @@ import yaml
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.lexical_bridge import tokenize
-from sai.text_fold import fold_script
 from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
+from sai.text_fold import fold_script
 
 SCOPE = "workspace.cjk"
 

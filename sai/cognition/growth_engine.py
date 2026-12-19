@@ -19,23 +19,23 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
-from sai.cognition.grounding import SourceMaterial, check_support, quote_in_segment, segment_id_for_quote
-from sai.knowledge.ingestion.segment import segment_text
-from sai.knowledge.models import RelationType
-from sai.model_json import only_object, without_reasoning
-from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.cognition.capabilities import (
     CapabilityDenied,
     CognitivePlane,
     CognitiveProvenance,
     ProvenanceOrigin,
 )
+from sai.cognition.grounding import SourceMaterial, check_support, quote_in_segment, segment_id_for_quote
 from sai.cognition.growth import GrowthDelta, GrowthEvent
 from sai.cognition.projection import project_receipt_created
+from sai.knowledge.ingestion.segment import segment_text
+from sai.knowledge.models import RelationType
+from sai.model_json import only_object, without_reasoning
 from sai.models.schema import Capability, ModelRequest
+from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 
 MAX_CONCEPTS = 5
 MAX_RELATIONS = 8
@@ -74,13 +74,13 @@ class GrowthInput:
     text: str
     #: Thread id, or the ingestion run id of the activated source.
     reference: str
-    run_id: Optional[str] = None
+    run_id: str | None = None
     #: provider:external_id of the source, when there is one; the independence
     #: boundary (see `independence_key`).
-    source_ref: Optional[str] = None
-    source_authority: Optional[str] = None
-    source_origin: Optional[str] = None
-    title: Optional[str] = None
+    source_ref: str | None = None
+    source_authority: str | None = None
+    source_origin: str | None = None
+    title: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     #: A conversation turn: how many leading characters of `text` are the person's own words. Their words may
     #: hold the separator themselves, so the split is not searched for.
@@ -104,9 +104,9 @@ class GrowthOutcome:
     ok: bool = True
     ran: bool = False
     delta: GrowthDelta = field(default_factory=GrowthDelta)
-    event: Optional[GrowthEvent] = None
+    event: GrowthEvent | None = None
     created: list[KnowledgeCandidate] = field(default_factory=list)
-    no_change_reason: Optional[str] = None
+    no_change_reason: str | None = None
     rejected: list[dict[str, Any]] = field(default_factory=list)
     #: KNOWLEDGE-TRUST-002: SOURCE_GROUNDED items whose support is not in the
     #: acquired material, kept as ASSISTANT_INFERENCE (evidence is refused).
@@ -114,12 +114,12 @@ class GrowthOutcome:
     #: SEMANTIC-EXTRACTION-002: items whose quote was not in their segment,
     #: which are not written.
     quotes_discarded: int = 0
-    error: Optional[str] = None
-    latency_ms: Optional[float] = None
+    error: str | None = None
+    latency_ms: float | None = None
     input_chars: int = 0
     output_chars: int = 0
-    provider: Optional[str] = None
-    model: Optional[str] = None
+    provider: str | None = None
+    model: str | None = None
     #: LIVING-003-LIVE-003B: a GrowthEvent already exists for this run_id, so
     #: nothing ran. `delta` is empty because this call added nothing; `event`
     #: points at the original event.
@@ -129,7 +129,7 @@ class GrowthOutcome:
     def changed(self) -> bool:
         return not self.delta.is_empty()
 
-    def receipt(self) -> Optional[dict[str, Any]]:
+    def receipt(self) -> dict[str, Any] | None:
         """What the UI shows after a turn. None when nothing durable happened:
         a receipt for an empty delta would claim growth that did not occur."""
         if not self.changed:
@@ -177,7 +177,7 @@ EXTRACTION_ORIGINS: dict[str, ProvenanceOrigin] = {
 NON_EVIDENTIAL_ORIGINS = frozenset({ProvenanceOrigin.ASSISTANT_INFERENCE})
 
 
-def independence_key(source_ref: Optional[str]) -> Optional[str]:
+def independence_key(source_ref: str | None) -> str | None:
     """What counts as one source for corroboration: `provider:external_id`.
 
     Two transcripts of one video are one source. Counting them twice would
@@ -245,10 +245,10 @@ class KnowledgeGrowthEngine:
         plane: CognitivePlane,
         *,
         router: Any = None,
-        model: Optional[str] = None,
+        model: str | None = None,
         max_output_tokens: int = EXTRACTION_MAX_OUTPUT_TOKENS,
-        provider: Optional[str] = None,
-        models: Optional[list[str]] = None,
+        provider: str | None = None,
+        models: list[str] | None = None,
     ) -> None:
         self.plane = plane
         self.router = router
@@ -259,9 +259,7 @@ class KnowledgeGrowthEngine:
         self.provider = provider
         self.models = models
 
-    def grow(
-        self, growth_input: GrowthInput, *, existing: Optional[list[dict[str, Any]]] = None
-    ) -> GrowthOutcome:
+    def grow(self, growth_input: GrowthInput, *, existing: list[dict[str, Any]] | None = None) -> GrowthOutcome:
         """Run one growth pass. Never raises: the caller is a conversation
         turn or a source activation, and neither may fail because extraction did.
         """
@@ -317,7 +315,6 @@ class KnowledgeGrowthEngine:
             )
         # GROWTH-PROVIDER-BIND-001: only the bound provider's chain, never another provider or the mock.
         from sai.models.provider_chain import CHAIN_USED_UP, provider_chain, used_up, walk
-
         from sai.runtime.understand import thinking_off
 
         models = self.models or provider_chain(self.router, self.provider, request.capability)
@@ -337,7 +334,7 @@ class KnowledgeGrowthEngine:
         proposal: dict[str, Any],
         growth_input: GrowthInput,
         outcome: GrowthOutcome,
-        existing: Optional[list[dict[str, Any]]] = None,
+        existing: list[dict[str, Any]] | None = None,
     ) -> None:
         created_names: dict[str, str] = {}
         segments = _source_segments(growth_input)
@@ -460,8 +457,8 @@ class KnowledgeGrowthEngine:
         outcome: GrowthOutcome,
         *,
         kind: str,
-        segments: Optional[list[Any]] = None,
-    ) -> Optional[CognitiveProvenance]:
+        segments: list[Any] | None = None,
+    ) -> CognitiveProvenance | None:
         rationale = _text(item.get("rationale"))
         if not rationale:
             outcome.rejected.append({"kind": kind, "reason": "no rationale for durability"})
@@ -488,8 +485,8 @@ class KnowledgeGrowthEngine:
 
         key = independence_key(growth_input.source_ref)
         refs = [key] if key else []
-        support: Optional[str] = None
-        locator: Optional[str] = None
+        support: str | None = None
+        locator: str | None = None
         grounded_in = None
         # KNOWLEDGE-TRUST-002: in an exchange the model's SOURCE_GROUNDED label
         # is a claim. Only a verbatim quote in the acquired material, holding
@@ -576,7 +573,7 @@ def _source_segments(growth_input: GrowthInput) -> list[Any]:
     return segment_text(growth_input.bounded_text(), source_ref=ref)
 
 
-def _segment_id_for(item: dict[str, Any], segments: list[Any]) -> Optional[str]:
+def _segment_id_for(item: dict[str, Any], segments: list[Any]) -> str | None:
     real = set()
     for seg in segments:
         sid = seg.get("id") if isinstance(seg, dict) else getattr(seg, "id", None)
@@ -719,7 +716,7 @@ def _shown_names(existing: list[dict[str, Any]]) -> tuple[dict[str, set[str]], d
 
 
 def _resolver(created: dict[str, str], shown: tuple[dict[str, set[str]], dict[str, set[str]]]):
-    def resolve(ref: str) -> tuple[str, Optional[str]]:
+    def resolve(ref: str) -> tuple[str, str | None]:
         key = _norm(ref)
         if key in created:
             return created[key], None

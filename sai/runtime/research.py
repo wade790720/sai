@@ -33,7 +33,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -152,12 +152,12 @@ def _pick(pair: tuple[str, str], zh: bool) -> str:
     return pair[0] if zh else pair[1]
 
 
-def stop_text(stop: Optional[str], zh: bool) -> str:
+def stop_text(stop: str | None, zh: bool) -> str:
     pair = _STOP_TEXT.get(stop or "", ("未完成", "it did not finish"))
     return _pick(pair, zh).format(n=BUDGET["max_urls"], s=BUDGET["max_seconds"])
 
 
-def failure_text(code: Optional[str], zh: bool) -> str:
+def failure_text(code: str | None, zh: bool) -> str:
     return _pick(_FAILURE_TEXT.get(code or "", _FAILURE_TEXT["UNKNOWN"]), zh)
 _UNSUPPORTED_CODES = frozenset({"UNSUPPORTED_CONTENT_TYPE", "NO_READABLE_TEXT", "UNSUPPORTED_ENCODING"})
 _RELATIONS = frozenset({"SUPPORTS", "CHALLENGES", "CONTEXT_ONLY", "INSUFFICIENT"})
@@ -199,11 +199,11 @@ WEB_DECISION_SYSTEM = (
 AUTO_MAX_SEARCHES = 3
 
 
-def wants_web(data: Optional[dict[str, Any]]) -> bool:
+def wants_web(data: dict[str, Any] | None) -> bool:
     return isinstance(data, dict) and data.get("web") is True
 
 
-def research_trigger(request_text: str, metadata: dict[str, Any]) -> Optional[tuple[str, bool]]:
+def research_trigger(request_text: str, metadata: dict[str, Any]) -> tuple[str, bool] | None:
     """(trigger_origin, ui_mode) for a person-started research turn, or None. The UI
     flag is set by the server from the request's top-level `research_mode` only;
     either entry point suffices. A model-decided turn is started by the caller."""
@@ -248,7 +248,7 @@ class ResearchStore:
     (the Candidate store's discipline). References and hashes only, never
     source bodies (they live content-addressed in the Read-Now store)."""
 
-    def __init__(self, *, persist: bool = False, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = False, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._persist = persist
         self._dir = persist_dir
@@ -290,7 +290,7 @@ class ResearchStore:
             self._by_id[rid] = row
             return dict(row)
 
-    def get(self, research_run_id: str) -> Optional[dict[str, Any]]:
+    def get(self, research_run_id: str) -> dict[str, Any] | None:
         with self._lock:
             row = self._by_id.get(research_run_id)
             return json.loads(json.dumps(row)) if row else None
@@ -300,13 +300,13 @@ class ResearchStore:
             rows = [self._by_id[i] for i in reversed(self._order) if self._by_id[i].get("workspace_id") == workspace_id]
         return [json.loads(json.dumps(r)) for r in rows[:limit]]
 
-    def by_turn(self, *, workspace_id: str, client_turn_id: str) -> Optional[dict[str, Any]]:
+    def by_turn(self, *, workspace_id: str, client_turn_id: str) -> dict[str, Any] | None:
         for row in self.list(workspace_id=workspace_id, limit=100_000):
             if row.get("client_turn_id") == client_turn_id:
                 return row
         return None
 
-    def request_cancel(self, research_run_id: str) -> Optional[dict[str, Any]]:
+    def request_cancel(self, research_run_id: str) -> dict[str, Any] | None:
         """Idempotent: the first request's timestamp stands; a terminal run is
         left exactly as it is."""
         run = self.get(research_run_id)
@@ -375,7 +375,7 @@ QUERY_CHECK_SYSTEM = (
 )
 
 
-def _verdict_tokens(value: Any) -> Optional[list[str]]:
+def _verdict_tokens(value: Any) -> list[str] | None:
     if isinstance(value, str):
         stripped = value.strip()
         if stripped.startswith("["):
@@ -409,7 +409,7 @@ def _verdict_tokens(value: Any) -> Optional[list[str]]:
     return out
 
 
-def _verdicts_in_object(data: dict[str, Any]) -> Optional[list[str]]:
+def _verdicts_in_object(data: dict[str, Any]) -> list[str] | None:
     if "verdicts" in data:
         return _verdict_tokens(data.get("verdicts"))
     if "verdict" in data:
@@ -435,7 +435,7 @@ def _json_objects(text: str) -> list[dict[str, Any]]:
         start = end
 
 
-def parse_verdicts(data: Any, n: int) -> Optional[list[bool]]:
+def parse_verdicts(data: Any, n: int) -> list[bool] | None:
     """Exactly n ALLOW/REJECT verdicts, or None (the caller fails closed).
 
     Accepts the parsed object or the raw model text: a fenced object, prose
@@ -448,7 +448,7 @@ def parse_verdicts(data: Any, n: int) -> Optional[list[bool]]:
     return [word == "ALLOW" for word in words]
 
 
-def _verdict_words(data: Any, n: int) -> Optional[list[str]]:
+def _verdict_words(data: Any, n: int) -> list[str] | None:
     if isinstance(data, dict):
         return _verdicts_in_object(data)
     if not isinstance(data, str):
@@ -467,7 +467,7 @@ def _verdict_words(data: Any, n: int) -> Optional[list[str]]:
     return _verdict_tokens(data)
 
 
-def plan_queries(data: Optional[dict[str, Any]], limit: int) -> list[tuple[str, Any]]:
+def plan_queries(data: dict[str, Any] | None, limit: int) -> list[tuple[str, Any]]:
     """The planner's proposed queries, transient: never stored in the run record."""
     out = []
     for item in (data or {}).get("search_queries") or []:
@@ -517,7 +517,7 @@ SYNTHESIS_RULES_SEARCH = SYNTHESIS_RULES.replace(
     ". A web search WAS run for this request with the person's consent: its results were only leads; "
     "cite only the [S#] pages Sai fetched in this run, never a search result itself.")
 
-def clean_plan(data: Optional[dict[str, Any]], request_text: str) -> dict[str, Any]:
+def clean_plan(data: dict[str, Any] | None, request_text: str) -> dict[str, Any]:
     data = data or {}
 
     def strings(v: Any, n: int) -> list[str]:
@@ -564,8 +564,9 @@ def _source_type(entry: dict[str, Any]) -> str:
     return "workspace"
 
 
-def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]], materials: list,
-                    included_at: dict[str, str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def evaluate_ledger(
+    raw: dict[str, Any] | None, catalog: list[dict[str, Any]], materials: list, included_at: dict[str, str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Deterministic checks over the model's entries: (ledger rows, claim assessments).
 
     LIVING-004D keeps four operations apart and never merges them:
@@ -762,7 +763,7 @@ def limitation_footer(run: dict[str, Any], zh: bool, *, include_stop: bool = Tru
     return "\n\n" + head + ("；" if zh else "; ").join(parts) + ("。" if zh else ".")
 
 
-def early_answer_text(run: dict[str, Any], stop: Optional[str], zh: bool) -> str:
+def early_answer_text(run: dict[str, Any], stop: str | None, zh: bool) -> str:
     """The deterministic answer when research stops before synthesis: never a
     finished research answer. Quote-checked ledger items (this run's [S#] only)
     are listed as an explicitly incomplete partial result."""
@@ -788,8 +789,16 @@ def early_answer_text(run: dict[str, Any], stop: Optional[str], zh: bool) -> str
     return head + "\n" + "\n".join(lines)
 
 
-def new_run(*, workspace_id: str, thread_id: Optional[str], client_turn_id: Optional[str], sai_run_id: str,
-            trigger_origin: str, ui_mode: bool, request_text: str) -> dict[str, Any]:
+def new_run(
+    *,
+    workspace_id: str,
+    thread_id: str | None,
+    client_turn_id: str | None,
+    sai_run_id: str,
+    trigger_origin: str,
+    ui_mode: bool,
+    request_text: str,
+) -> dict[str, Any]:
     now = _now()
     return {
         "research_run_id": f"rr_{uuid4().hex[:12]}",
@@ -845,18 +854,26 @@ class ResearchCoordinator:
     abandoned, the turn stops waiting and discards its result, though the
     provider or site may still finish on its own."""
 
-    def __init__(self, store: ResearchStore, run: dict[str, Any], *, router: Any, provider_hint: Optional[str],
-                 allow_fallback: bool, emit: Callable[..., None]) -> None:
+    def __init__(
+        self,
+        store: ResearchStore,
+        run: dict[str, Any],
+        *,
+        router: Any,
+        provider_hint: str | None,
+        allow_fallback: bool,
+        emit: Callable[..., None],
+    ) -> None:
         self.store, self.run, self.router = store, run, router
         self.provider_hint, self.allow_fallback, self.emit = provider_hint, allow_fallback, emit
         self.started = _monotonic()
         self.deadline = self.started + BUDGET["max_seconds"]
-        self.stop_reason: Optional[str] = None
+        self.stop_reason: str | None = None
         self.abandoned = False
         self.synthesized = False
         self.search_consent: Any = None
         self.planned_queries: list[tuple[str, Any]] = []
-        self.last_model_text: Optional[str] = None
+        self.last_model_text: str | None = None
 
     def state(self, state: str) -> None:
         self.run["state"] = state
@@ -976,6 +993,6 @@ class ResearchCoordinator:
 class ResearchService:
     """What SaiCore holds: the store, closed out at startup so nothing resumes."""
 
-    def __init__(self, store: Optional[ResearchStore] = None, *, persist: bool = False) -> None:
+    def __init__(self, store: ResearchStore | None = None, *, persist: bool = False) -> None:
         self.store = store if store is not None else ResearchStore(persist=persist)
         self.interrupted = self.store.interrupt_open()

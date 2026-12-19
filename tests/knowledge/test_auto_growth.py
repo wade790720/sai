@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 import pytest
 
@@ -33,13 +33,13 @@ REFINED = json.dumps({"key_points": [], "sections": []})
 class Model(Fake):
     def __init__(self, name: str, model: str) -> None:
         super().__init__(name, model)
-        self.errors: list[Optional[str]] = []
-        self.seen: list[tuple[str, Optional[str]]] = []
-        self.before: Optional[Callable[[], None]] = None
-        self.usage: Optional[dict[str, int]] = {"input_tokens": 900, "output_tokens": 100}
+        self.errors: list[str | None] = []
+        self.seen: list[tuple[str, str | None]] = []
+        self.before: Callable[[], None] | None = None
+        self.usage: dict[str, int] | None = {"input_tokens": 900, "output_tokens": 100}
         self.grown = GROWN
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None) -> ModelResponse:
         step = "refine" if "key_points" in (req.system or "") else "growth"
         self.seen.append((step, model))
         self.calls.append(model or self.model)
@@ -103,8 +103,14 @@ def shown(base: str) -> dict[str, Any]:
     return body
 
 
-def ask_on(base: str, *, backfill: bool = False, include: Optional[str] = None,
-           consent: Optional[dict[str, Any]] = None, **limits: Any) -> tuple[int, dict]:
+def ask_on(
+    base: str,
+    *,
+    backfill: bool = False,
+    include: str | None = None,
+    consent: dict[str, Any] | None = None,
+    **limits: Any,
+) -> tuple[int, dict]:
     preview = shown(base)["preview"]
     include = include or ("all" if backfill else "new")
     asked = {**{k: preview[k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")}, "include": include,
@@ -298,7 +304,7 @@ def test_an_item_read_before_a_newer_grant_left_it_out_is_not_sent(server, monke
     [sid] = import_files(base, {"a.html": "甲"})
     real, made = core.auto_growth.problem, []
 
-    def problem(step: Optional[str] = None) -> Any:
+    def problem(step: str | None = None) -> Any:
         if step and not made:
             made.append(1)
             turn_on(base, include="new")
@@ -382,7 +388,7 @@ def test_one_window_without_a_usable_answer_is_sent_once(server, monkeypatch, co
     windows(core, monkeypatch, 4)
     real, sent = gpt.generate_request, []
 
-    def generate(request: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+    def generate(request: ModelRequest, model: str | None = None) -> ModelResponse:
         sent.append(next(n for n in range(4) if f"MARK{n}" in request.prompt))
         if code == "MALFORMED" and sent[-1] == 1:
             return ModelResponse(text="not json", provider=gpt.name, model=model, status="ok", usage=gpt.usage)

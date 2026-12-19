@@ -1,4 +1,4 @@
-from sai.models import ModelRouter, MockProvider
+from sai.models import MockProvider, ModelRouter
 
 
 def test_model_router_exhausted_chain_is_error_not_silent_mock():

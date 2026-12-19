@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -115,12 +115,12 @@ class VideoMetadata:
     which official surface answered."""
 
     video_id: str
-    title: Optional[str] = None
-    channel_name: Optional[str] = None
-    channel_id: Optional[str] = None
-    published_at: Optional[str] = None
-    duration_seconds: Optional[float] = None
-    language: Optional[str] = None
+    title: str | None = None
+    channel_name: str | None = None
+    channel_id: str | None = None
+    published_at: str | None = None
+    duration_seconds: float | None = None
+    language: str | None = None
     source: str = "none"
     warnings: list[str] = field(default_factory=list)
 
@@ -152,9 +152,9 @@ class YouTubeClient:
         self,
         *,
         api_key_env: str = YOUTUBE_API_KEY_ENV,
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
-        transport: Optional[httpx.BaseTransport] = None,
+        transport: httpx.BaseTransport | None = None,
         offline: bool = False,
     ) -> None:
         self.api_key_env = api_key_env
@@ -163,7 +163,7 @@ class YouTubeClient:
         self._transport = transport
         self.offline = offline
 
-    def _key(self) -> Optional[str]:
+    def _key(self) -> str | None:
         if self._api_key_override is not None:
             return self._api_key_override.strip() or None
         return get_api_key(self.api_key_env)
@@ -251,7 +251,7 @@ class YouTubeClient:
         )
 
 
-def parse_iso8601_duration(value: Any) -> Optional[float]:
+def parse_iso8601_duration(value: Any) -> float | None:
     """Seconds in an ISO 8601 duration such as PT1H23M45S. None when absent,
     unparsable or zero."""
     text = str(value or "").strip()
@@ -270,6 +270,6 @@ def parse_iso8601_duration(value: Any) -> Optional[float]:
     return float(total) or None
 
 
-def _clean(value: Any) -> Optional[str]:
+def _clean(value: Any) -> str | None:
     text = str(value or "").strip()
     return text or None

@@ -4,7 +4,7 @@ models must not keep it preferred while another configured provider has an open 
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -41,7 +41,7 @@ class Fake:
     def configured(self) -> bool:
         return True
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None, **_kwargs: Any) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None, **_kwargs: Any) -> ModelResponse:
         m = model or self.model
         self.calls.append(m)
         return ModelResponse(

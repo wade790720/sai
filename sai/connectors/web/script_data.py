@@ -12,7 +12,7 @@ import re
 from bisect import bisect
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Union
+from typing import Any, Callable, Iterable, Iterator, Mapping, Union
 
 MAX_DEPTH = 32
 SHORT = 40
@@ -104,7 +104,7 @@ class _Frame:
     __slots__ = ("kind", "start", "in_literal", "depth", "fields", "key", "in_key", "value", "state", "plus", "text",
                  "named")
 
-    def __init__(self, kind: str, start: int, parent: Optional["_Frame"]) -> None:
+    def __init__(self, kind: str, start: int, parent: "_Frame" | None) -> None:
         self.kind, self.start = kind, start
         literal = parent is not None and parent.kind in "AO"
         self.in_literal = kind != "B" and parent is not None and (literal or parent.in_literal)
@@ -176,7 +176,7 @@ class _Node:
 
     array: bool
     fields: list[tuple[Any, Any]]
-    mark: Optional[str] = None
+    mark: str | None = None
     labels: Mapping[Any, str] = field(default_factory=dict)
 
     def values(self) -> list[Any]:
@@ -219,7 +219,7 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
     prev = ";"
     pos, size, no_regex_before = 0, len(code), 0
 
-    def each_call() -> Optional[int]:
+    def each_call() -> int | None:
         return next((f.start for f in reversed(stack[-12:]) if f.kind == "P" and code.endswith(_EACH, 0, f.start)), None)
 
     def found(text: str, after: int) -> None:
@@ -358,7 +358,7 @@ def _scan(code: str) -> tuple[list[_Node], list[str]]:
     passed = _passed_lists(code, pairs)
     named = Counter(m[1] for start, _end, _node in roots if (m := _ASSIGNED.search(code[max(0, start - 60):start])))
     for start, end, node in roots:
-        call: Optional[int] = None
+        call: int | None = None
         here, name = _EACH_HERE.match(code, end), _ASSIGNED.search(code[max(0, start - 60):start])
         if here:
             call = here.end() - 1
@@ -385,7 +385,7 @@ def _constants(code: str) -> dict[str, str]:
             if sets[m[1]] == 1 and (text := m[2] or m[3] or "")}
 
 
-def _pair(code: str, call: int, shown: set[tuple[str, str, int]]) -> Optional[tuple[int, int]]:
+def _pair(code: str, call: int, shown: set[tuple[str, str, int]]) -> tuple[int, int] | None:
     """(struck out, shown instead): the two fields of the item that this forEach or map draws as bad and good."""
     item = _EACH_ITEM.match(code, call)
     fields = {kind: at for kind, name, at in shown if item and name == item[1]}
@@ -713,7 +713,7 @@ def _chosen(options: _Node, answer: Any, first: int) -> list[str]:
     return out
 
 
-def _quiz(rows: list[dict[Any, Any]]) -> Optional[tuple[Any, Any, int]]:
+def _quiz(rows: list[dict[Any, Any]]) -> tuple[Any, Any, int] | None:
     """(options, answer, number of the first option) of records that ask something. Answer None: not marked."""
     keys = [k for k in list(rows[0])[:16] if k is not None]
     asked = sum(any(isinstance(v, str) and re.search(r"[?？]", v) for v in r.values()) for r in rows) * 2 >= len(rows)

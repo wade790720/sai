@@ -14,7 +14,7 @@ Every reader builds one `RegionIndex` per request, so the Library and the star m
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable
 
 from sai.vocabulary import REJECTED_STATUS
 
@@ -64,8 +64,8 @@ def build_region_index(
     domains: Any,
     placements: Any,
     candidates: Any = None,
-    candidate_refs: Optional[Callable[[Any], list[str]]] = None,
-    versions: Optional[dict[str, list[str]]] = None,
+    candidate_refs: Callable[[Any], list[str]] | None = None,
+    versions: dict[str, list[str]] | None = None,
 ) -> RegionIndex:
     """`sources`: (source id, the keys a concept cites it by). Reads each store once.
 

@@ -14,7 +14,7 @@ import urllib.request
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 import httpx
 import pytest
@@ -107,14 +107,14 @@ def openai_no_quota(_: httpx.Request) -> httpx.Response:
 def _router(
     monkeypatch: pytest.MonkeyPatch,
     *,
-    anthropic: Optional[Callable] = None,
-    openai: Optional[Callable] = None,
-    qwen: Optional[Qwen] = None,
+    anthropic: Callable | None = None,
+    openai: Callable | None = None,
+    qwen: Qwen | None = None,
     qwen_model: str = "qwen-plus",
-    settings: Optional[ProviderSettingsStore] = None,
-    usage: Optional[UsageLedger] = None,
-    clock: Optional[Callable[[], float]] = None,
-    env: Optional[dict[str, str]] = None,
+    settings: ProviderSettingsStore | None = None,
+    usage: UsageLedger | None = None,
+    clock: Callable[[], float] | None = None,
+    env: dict[str, str] | None = None,
 ) -> ModelRouter:
     load_dotenv_once()
     for var in ("QWEN_MODEL", "ANTHROPIC_MODEL", "OPENAI_MODEL", "KIMI_MODEL", "SAI_LOCAL_MODEL"):
@@ -537,7 +537,7 @@ def test_active_is_the_last_route_that_answered(monkeypatch):
     assert view["unavailable_routes"] == 1
 
 
-def _post(url: str, body: dict, origin: Optional[str] = "http://localhost:5173") -> tuple[int, dict]:
+def _post(url: str, body: dict, origin: str | None = "http://localhost:5173") -> tuple[int, dict]:
     headers = {"Content-Type": "application/json"}
     if origin:
         headers["Origin"] = origin

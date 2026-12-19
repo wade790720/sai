@@ -19,7 +19,7 @@ import re
 import tempfile
 import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 _ENV_LOADED = False
 _ENV_WRITE_LOCK = threading.RLock()
@@ -133,7 +133,7 @@ def reset_dotenv_cache_for_tests() -> None:
     _ENV_LOADED = False
 
 
-def get_api_key(env_name: str) -> Optional[str]:
+def get_api_key(env_name: str) -> str | None:
     """Return API key from environment (after dotenv merge), or None if unset/empty."""
     load_dotenv_once()
     value = os.environ.get(env_name, "")
@@ -173,7 +173,7 @@ def remove_env_local(env_name: str) -> Path:
         return _upsert_env_local(env_name, None)
 
 
-def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
+def _upsert_env_local(env_name: str, value: str | None) -> Path:
     if not env_name or not re.fullmatch(r"[A-Z][A-Z0-9_]*", env_name):
         raise ValueError("invalid env name")
     if value is not None:

@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
-from sai.knowledge.independence import source_independence_key
 from sai.connectors.youtube.transcript import TranscriptAuthority
+from sai.knowledge.independence import source_independence_key
 from sai.vocabulary import CONFIRMED_STATUS
 
 
@@ -55,11 +55,11 @@ class EpistemicProfile:
 
     authority: Authority
     verification_state: VerificationState
-    independence_key: Optional[str]
+    independence_key: str | None
     source_label: str
 
 
-def authority_for_source_metadata(metadata: Optional[dict[str, Any]]) -> Authority:
+def authority_for_source_metadata(metadata: dict[str, Any] | None) -> Authority:
     """Who vouches for this text: `transcript_authority` (LIVING-002C), else
     MODEL_DERIVED for a NotebookLM synthesis, else UNKNOWN. A URL or a
     successful import is not evidence of authority.
@@ -80,9 +80,7 @@ def verification_state_for(authority: Authority) -> VerificationState:
     return _VERIFICATION_BY_AUTHORITY.get(authority, VerificationState.UNKNOWN)
 
 
-def independence_key_for_source_metadata(
-    metadata: Optional[dict[str, Any]], *, source_id: Optional[str]
-) -> Optional[str]:
+def independence_key_for_source_metadata(metadata: dict[str, Any] | None, *, source_id: str | None) -> str | None:
     """The stored independence_key, else `provider:external_id` (LIVING-001 §3
     SourceEnvelope.external_ref), else the document root (LIB-IDEAL-004). Two
     versions of one document are one witness, never merged by guesswork."""
@@ -109,9 +107,9 @@ _WORKSPACE_NOTE_KINDS = frozenset({"OTHER", "ARTICLE", "PERSONAL_OBSERVATION"})
 
 def profile_for_source(
     *,
-    metadata: Optional[dict[str, Any]],
-    source_kind: Optional[str],
-    source_id: Optional[str],
+    metadata: dict[str, Any] | None,
+    source_kind: str | None,
+    source_id: str | None,
 ) -> EpistemicProfile:
     authority = authority_for_source_metadata(metadata)
     verification = verification_state_for(authority)

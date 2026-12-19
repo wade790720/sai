@@ -19,7 +19,7 @@ import time
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.attachments.models import LIMITS, AttachmentLimits, now_iso
 from sai.attachments.store import replace_when_free
@@ -67,13 +67,13 @@ class Snapshot:
     kind: str
     status: str
     method: str
-    failure_code: Optional[str] = None
+    failure_code: str | None = None
     text: str = ""
-    text_hash: Optional[str] = None
+    text_hash: str | None = None
     #: PDF only: [start, end) of each page in `text`, page n at index n-1.
     #: Physical page order in the file, not printed page labels.
-    pages: Optional[list[list[int]]] = None
-    page_count: Optional[int] = None
+    pages: list[list[int]] | None = None
+    page_count: int | None = None
     empty_pages: list[int] = field(default_factory=list)
     failed_pages: list[int] = field(default_factory=list)
     truncated: bool = False
@@ -85,7 +85,7 @@ class Snapshot:
     #: (模型視覺解析). Both are MODEL_DERIVED and kept apart. `vision` records
     #: the route, egress host, every attempt and sanitized size, never image bytes.
     description: str = ""
-    description_hash: Optional[str] = None
+    description_hash: str | None = None
     vision: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
@@ -149,7 +149,7 @@ class SnapshotStore:
             raise ValueError("not a sha256 hex digest")
         return Path(self._root_fn()) / "snapshots" / sha[:2] / f"{sha}.{version_tag(version)}.json"
 
-    def get(self, sha: str, version: str) -> Optional[Snapshot]:
+    def get(self, sha: str, version: str) -> Snapshot | None:
         path = self._path(sha, version)
         with self._lock:
             hit = self._mem.get((sha, version))
@@ -299,7 +299,9 @@ def run_pdf_worker(
     return (result if isinstance(result, dict) else {"ok": False, "code": "WORKER_FAILED"}), isolation
 
 
-def extract_pdf(blob: Path, sha: str, limits: AttachmentLimits = LIMITS, slots: Optional[threading.Semaphore] = None) -> Snapshot:
+def extract_pdf(
+    blob: Path, sha: str, limits: AttachmentLimits = LIMITS, slots: threading.Semaphore | None = None
+) -> Snapshot:
     started = time.monotonic()
     snap = Snapshot(blob_sha=sha, version=version_for("pdf"), kind="pdf", status=FAILED,
                     method=version_for("pdf").split("+", 1)[1])

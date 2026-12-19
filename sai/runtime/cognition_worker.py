@@ -12,7 +12,7 @@ import logging
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.provider_chain import may_have_been_served, next_round_not_before, served_error_code
 from sai.runtime.cognition_job import (
@@ -43,9 +43,9 @@ class CognitionWorker:
     def __init__(self, *, core: Any, poll_interval_s: float = 1.0) -> None:
         self._core = core
         self._poll_interval_s = poll_interval_s
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
-        self._started_at: Optional[str] = None
+        self._started_at: str | None = None
 
     @property
     def is_running(self) -> bool:
@@ -66,7 +66,7 @@ class CognitionWorker:
         self._thread = threading.Thread(target=self._run_loop, name="cognition-worker", daemon=True)
         self._thread.start()
 
-    def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
+    def stop(self, *, timeout: float | None = 5.0) -> bool:
         """After a timed-out join the thread stays referenced (is_running stays
         True), so start() cannot start a second loop beside it (TRACK-A A10)."""
         self._stop_event.set()
@@ -248,7 +248,7 @@ class Workers:
         for worker in self._workers:
             worker.start()
 
-    def stop(self, *, timeout: Optional[float] = 5.0) -> bool:
+    def stop(self, *, timeout: float | None = 5.0) -> bool:
         deadline = time.monotonic() + (timeout or 0)
         return all([w.stop(timeout=None if timeout is None else max(deadline - time.monotonic(), 0.1))
                     for w in self._workers])

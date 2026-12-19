@@ -14,7 +14,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable
 from uuid import uuid4
 
 from sai.cognition.candidates import RevisionConflict
@@ -167,7 +167,7 @@ class Review:
     blocked: str
     learned: str
     energy: int
-    outcome_id: Optional[str] = None
+    outcome_id: str | None = None
     #: DAILY-RECALL-001: {"recall": {"recall_id", "answer"}} once that day's recall is answered.
     metadata: dict[str, Any] = field(default_factory=dict)
     revision: int = 1
@@ -217,7 +217,7 @@ def _row_to(cls: Any, check: Callable[[Any], bool], row: dict[str, Any]) -> Any:
 
 
 class DailyStore:
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.RLock()
         self._persist = persist
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "daily"
@@ -276,10 +276,10 @@ class DailyStore:
         if expected != have:
             raise RevisionConflict(key, have)
 
-    def get_plan(self, workspace_id: str, day: str) -> Optional[Plan]:
+    def get_plan(self, workspace_id: str, day: str) -> Plan | None:
         return self._plans.get((workspace_id, day))
 
-    def get_review(self, workspace_id: str, day: str) -> Optional[Review]:
+    def get_review(self, workspace_id: str, day: str) -> Review | None:
         return self._reviews.get((workspace_id, day))
 
     def list_plans(self, workspace_id: str) -> list[Plan]:
@@ -292,7 +292,7 @@ class DailyStore:
         rows.sort(key=lambda r: r.date, reverse=True)
         return rows[: max(0, limit)]
 
-    def get_recall(self, workspace_id: str, day: str) -> Optional[dict[str, Any]]:
+    def get_recall(self, workspace_id: str, day: str) -> dict[str, Any] | None:
         return self._recalls.get((workspace_id, day))
 
     def list_recalls(self, workspace_id: str) -> list[dict[str, Any]]:
@@ -366,7 +366,7 @@ class DailyStore:
                     raise
             return self._append_locked("reviews", rec)
 
-    def save_recall(self, workspace_id: str, day: str, recall_id: str, answer: str) -> Optional[Review]:
+    def save_recall(self, workspace_id: str, day: str, recall_id: str, answer: str) -> Review | None:
         """DAILY-RECALL-001: one answer per day, never replaced. Stamps that day's
         review (a new revision) when there is one; a review saved later copies it."""
         if answer not in RECALL_ANSWERS:
@@ -397,8 +397,15 @@ def _recall_meta(row: dict[str, Any]) -> dict[str, Any]:
     return {"recall_id": row["recall_id"], "answer": row["answer"]}
 
 
-def pick_recall(highlights: Iterable[Any], *, day: date, last_recalled: dict[str, str], plan_refs: set[str],
-                link_texts: list[str], offset_minutes: int = 0) -> Optional[Any]:
+def pick_recall(
+    highlights: Iterable[Any],
+    *,
+    day: date,
+    last_recalled: dict[str, str],
+    plan_refs: set[str],
+    link_texts: list[str],
+    offset_minutes: int = 0,
+) -> Any | None:
     """DAILY-RECALL-001. The caller passes only ACTIVE highlights. Every date is
     the person's local date (`offset_minutes` is local minus UTC). `link_texts`
     holds today's plan items and the projects active in the last 30 days."""
@@ -493,7 +500,7 @@ def observations(reviews: list[Review], plans: dict[str, Plan]) -> list[dict[str
     return out[:MAX_INFERENCES]
 
 
-def local_date(timestamp: str, offset_minutes: int) -> Optional[date]:
+def local_date(timestamp: str, offset_minutes: int) -> date | None:
     try:
         ts = datetime.fromisoformat(timestamp)
     except (TypeError, ValueError):

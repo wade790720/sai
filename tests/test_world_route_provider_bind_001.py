@@ -11,7 +11,7 @@ import json
 import threading
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -27,8 +27,7 @@ TIMEOUT = ProviderErrorCode.TIMEOUT.value
 
 
 class WorldSpy:
-
-    def __init__(self, *, alpha_fails: Optional[dict[str, str]] = None, barrier: Any = None) -> None:
+    def __init__(self, *, alpha_fails: dict[str, str] | None = None, barrier: Any = None) -> None:
         self.providers = {n: SimpleNamespace(model=m) for n, m in (("alpha", "a1"), ("beta", "b1"), ("mock", "m"))}
         self.alpha_fails = alpha_fails or {}
         self.barrier = barrier
@@ -59,7 +58,7 @@ def assert_only(spy: WorldSpy, provider: str) -> None:
         assert call["allow_fallback"] is False and call["only_providers"] == frozenset({provider})
 
 
-def core_answered_by(tmp_path: Path, spy: WorldSpy, provider: Optional[str], *, prefer_mock: bool = True) -> Any:
+def core_answered_by(tmp_path: Path, spy: WorldSpy, provider: str | None, *, prefer_mock: bool = True) -> Any:
     core, _g, _w = build_core(tmp_path, growth_enabled=False)
     core.world.router = spy
     core.prefer_mock = prefer_mock

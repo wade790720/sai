@@ -23,21 +23,21 @@ import logging
 import re
 import threading
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable
 
 from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore, _moment
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claims import CANDIDATE, ClaimStore
 from sai.knowledge.library_jobs import SUCCEEDED
-from sai.models.schema import Capability, ModelRequest
 from sai.models.call_log import call_scope
+from sai.models.schema import Capability, ModelRequest
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
 from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_SUCCEEDED
-from sai.runtime.sync_call import call_within
 from sai.runtime.personal_context import PersonalContextCategory, PersonalContextOrigin, PersonalContextProvenance
-from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
+from sai.runtime.sync_call import call_within
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
+from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
 
 _log = logging.getLogger(__name__)
 
@@ -52,9 +52,9 @@ MAX_ANSWER = 1000
 WRITTEN, FAILED, EMPTY = "written", "failed", "empty"
 
 #: text, error code, provider and model used; text is None when the call did not produce a real answer
-Writer = Callable[[str, str], tuple[Optional[str], str, dict[str, Any]]]
+Writer = Callable[[str, str], tuple[str | None, str, dict[str, Any]]]
 #: (since, until) to the numbers other stores hold for that window; a number is None when its store could not be read
-Tally = Callable[[str, str], dict[str, Optional[int]]]
+Tally = Callable[[str, str], dict[str, int | None]]
 
 _LOCK = threading.Lock()
 
@@ -109,7 +109,7 @@ def _parse(text: str) -> dict[str, Any]:
     return data
 
 
-def _sentence(raw: Any, labels: dict[str, str]) -> Optional[dict[str, Any]]:
+def _sentence(raw: Any, labels: dict[str, str]) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("text"), str):
         return None
     refs = [r for r in dict.fromkeys(raw.get("refs") or []) if isinstance(r, str) and r in labels][:MAX_REFS]
@@ -205,7 +205,7 @@ def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, 
     return len(chat) + len(library)
 
 
-def _count(read: Callable[[], int]) -> Optional[int]:
+def _count(read: Callable[[], int]) -> int | None:
     try:
         return read()
     except Exception as exc:
@@ -214,7 +214,7 @@ def _count(read: Callable[[], int]) -> Optional[int]:
 
 
 def store_tally(core: Any) -> Tally:
-    def tally(since: str, until: str) -> dict[str, Optional[int]]:
+    def tally(since: str, until: str) -> dict[str, int | None]:
         return {"contradictions": _count(lambda: _contradictions(core.library, since, until)),
                 "background_jobs": _count(lambda: _background_jobs(
                     core.cognition_jobs, core.library_jobs, core.workspace_id, since, until))}
@@ -255,8 +255,16 @@ def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context
         return public(store.append({**row, "questions": questions}))
 
 
-def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context: list[Any], tally: Tally,
-                 retry: bool = False, now: Optional[datetime] = None) -> dict[str, Any]:
+def today_letter(
+    *,
+    tenant_id: str,
+    offset_minutes: int,
+    writer: Writer,
+    context: list[Any],
+    tally: Tally,
+    retry: bool = False,
+    now: datetime | None = None,
+) -> dict[str, Any]:
     """Today's letter for the local day `offset_minutes` east of UTC. Never raises for a model failure."""
     now = now or _now()
     day = (now + timedelta(minutes=offset_minutes)).date().isoformat()
@@ -305,7 +313,8 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
 
 def router_writer(router: Any) -> Writer:
     """A Writer that makes one router call. A mock answer counts as no answer."""
-    def write(system: str, prompt: str) -> tuple[Optional[str], str, dict[str, Any]]:
+
+    def write(system: str, prompt: str) -> tuple[str | None, str, dict[str, Any]]:
         request = ModelRequest(
             prompt=prompt, system=system, capability=Capability.FAST.value, max_tokens=1500, temperature=0.3
         )

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
@@ -33,7 +32,7 @@ ZH_SOURCES = {
 }
 
 
-def _retriever(tmp_path: Path, *, aliases: Optional[SourceAliasStore] = None, sources=ZH_SOURCES):
+def _retriever(tmp_path: Path, *, aliases: SourceAliasStore | None = None, sources=ZH_SOURCES):
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", sources=sources))
     return KnowledgeRetriever(store, aliases=aliases or SourceAliasStore(persist=False))
 

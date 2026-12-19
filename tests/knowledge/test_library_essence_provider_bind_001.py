@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -27,7 +27,7 @@ OK_JSON = json.dumps({
 
 
 class Fake:
-    def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None) -> None:
+    def __init__(self, name: str, model: str, script: dict[str, str] | None = None) -> None:
         self.name, self.model, self.script = name, model, dict(script or {})
         self.reply = OK_JSON
         self.calls: list[str] = []
@@ -39,7 +39,7 @@ class Fake:
     def configured(self) -> bool:
         return True
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None, **_kwargs: Any) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None, **_kwargs: Any) -> ModelResponse:
         m = model or self.model
         self.calls.append(m)
         if self.truncated_once:
@@ -63,7 +63,7 @@ class Fake:
         return self.generate_request(ModelRequest(prompt=prompt), **kw)
 
 
-def _router(*, qwen_script: Optional[dict[str, str]] = None, qwen_chain: Optional[list[str]] = None) -> ModelRouter:
+def _router(*, qwen_script: dict[str, str] | None = None, qwen_chain: list[str] | None = None) -> ModelRouter:
     chain = qwen_chain or ["qwen-a"]
     cfg = {
         "providers": {

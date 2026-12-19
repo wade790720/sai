@@ -4,8 +4,8 @@ import time
 from types import SimpleNamespace
 
 from sai.runtime.conversation import ConversationStore
-from sai.runtime.world_links import links, unknowns
 from sai.runtime.versions import _shape
+from sai.runtime.world_links import links, unknowns
 
 
 def _core(graph=None):

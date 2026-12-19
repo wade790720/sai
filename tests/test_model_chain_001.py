@@ -6,7 +6,7 @@ test names are the spec's §8 tests.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.route_health import RouteHealth
@@ -17,7 +17,7 @@ CHAIN = {"GENERAL": ["qwen-a", "qwen-b", "qwen-c"], "CODING": ["qwen-code", "qwe
 
 
 class Fake:
-    def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None, available: bool = True):
+    def __init__(self, name: str, model: str, script: dict[str, str] | None = None, available: bool = True):
         self.name, self.model, self.script, self._available = name, model, dict(script or {}), available
         self.calls: list[str] = []
         self.status = 403
@@ -28,7 +28,7 @@ class Fake:
     def configured(self) -> bool:
         return self._available
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None) -> ModelResponse:
         m = model or self.model
         self.calls.append(m)
         code = self.script.get(m)
@@ -48,10 +48,10 @@ class Fake:
 
 
 def router(
-    scripts: Optional[dict[str, dict[str, str]]] = None,
+    scripts: dict[str, dict[str, str]] | None = None,
     *,
-    chain: Optional[dict[str, list[str]]] = None,
-    settings: Optional[ProviderSettingsStore] = None,
+    chain: dict[str, list[str]] | None = None,
+    settings: ProviderSettingsStore | None = None,
     clock: Any = None,
 ) -> ModelRouter:
     scripts = scripts or {}

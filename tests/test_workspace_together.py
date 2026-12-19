@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from sai.runtime import personal_context as pc_mod
 from sai.knowledge import library as library_mod
+from sai.runtime import personal_context as pc_mod
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainObservation, SupportKind

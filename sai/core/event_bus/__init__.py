@@ -7,7 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Callable, DefaultDict, List, Optional
+from typing import Any, Callable, DefaultDict, List
 from uuid import uuid4
 
 logger = logging.getLogger("sai.event_bus")
@@ -48,7 +48,7 @@ class EventBus:
         self._history: List[Event] = []
         self._lock = threading.Lock()
         self._max_history = 500
-        self._queue: Optional[asyncio.Queue] = None
+        self._queue: asyncio.Queue | None = None
 
     def subscribe(self, event_type: EventType, listener: Listener) -> None:
         with self._lock:
@@ -68,7 +68,7 @@ class EventBus:
             if listener in self._any_listeners:
                 self._any_listeners.remove(listener)
 
-    def publish(self, event_type: EventType, payload: Optional[dict[str, Any]] = None) -> Event:
+    def publish(self, event_type: EventType, payload: dict[str, Any] | None = None) -> Event:
         event = Event(type=event_type, payload=payload or {})
         with self._lock:
             self._history.append(event)

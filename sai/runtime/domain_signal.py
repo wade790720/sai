@@ -15,7 +15,7 @@ import threading
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -68,7 +68,7 @@ class DomainSignal:
 _REQUIRED_FIELDS = ("id", "label", "created_at", "updated_at")
 
 
-def _row_to_signal(row: dict[str, Any]) -> Optional[DomainSignal]:
+def _row_to_signal(row: dict[str, Any]) -> DomainSignal | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -123,7 +123,7 @@ def _normalize_label(label: str) -> str:
 class DomainSignalStore:
     """Append-only JSONL, same contract as PersonalContextStore/GrowthEventStore."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._write = threading.RLock()  # Track A R7: reset/restore hold it across replace + reload
         self._persist = persist
@@ -200,7 +200,7 @@ class DomainSignalStore:
             self._current[signal.id] = signal
         return signal
 
-    def _find(self, *, workspace_id: str, normalized_label: str) -> Optional[DomainSignal]:
+    def _find(self, *, workspace_id: str, normalized_label: str) -> DomainSignal | None:
         with self._lock:
             for signal in self._current.values():
                 if (signal.workspace_id == workspace_id and _normalize_label(signal.label) == normalized_label
@@ -208,11 +208,11 @@ class DomainSignalStore:
                     return signal
         return None
 
-    def get(self, signal_id: str) -> Optional[DomainSignal]:
+    def get(self, signal_id: str) -> DomainSignal | None:
         with self._lock:
             return self._current.get(signal_id)
 
-    def find_by_label(self, *, workspace_id: str, label: str) -> Optional[DomainSignal]:
+    def find_by_label(self, *, workspace_id: str, label: str) -> DomainSignal | None:
         """WORLD-001B: the signal's current state by label, so formation reads
         the updated observed_count and source_run_ids."""
         return self._find(workspace_id=workspace_id, normalized_label=_normalize_label(label))
@@ -224,9 +224,9 @@ class DomainSignalStore:
         label: str,
         origin: str = INFERRED,
         reason: str = "",
-        run_id: Optional[str] = None,
-        independence_key: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        run_id: str | None = None,
+        independence_key: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> DomainSignal:
         """Record one occurrence. A repeat of the same (workspace, label)
         updates the existing signal (observed_count, reason, run_ids) instead
@@ -277,9 +277,7 @@ class DomainSignalStore:
                 )
             )
 
-    def list_recent(
-        self, *, workspace_id: Optional[str] = None, limit: int = 50
-    ) -> list[DomainSignal]:
+    def list_recent(self, *, workspace_id: str | None = None, limit: int = 50) -> list[DomainSignal]:
         with self._lock:
             signals = list(self._current.values())
         if workspace_id:

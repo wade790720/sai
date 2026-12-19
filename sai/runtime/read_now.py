@@ -39,7 +39,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sai.connectors.web.extract import extract_page
@@ -199,26 +199,26 @@ class ReadSource:
     host: str
     #: provider:external_id, the independence key an imported Source of this
     #: page or video would carry, so a read and an import count as one source.
-    ref: Optional[str] = None
-    final_url: Optional[str] = None
-    title: Optional[str] = None
-    site_name: Optional[str] = None
-    channel: Optional[str] = None
-    description: Optional[str] = None
+    ref: str | None = None
+    final_url: str | None = None
+    title: str | None = None
+    site_name: str | None = None
+    channel: str | None = None
+    description: str | None = None
     text: str = ""
     total_chars: int = 0
     truncated: bool = False
-    failure_code: Optional[str] = None
-    failure: Optional[str] = None
-    fetched_at: Optional[str] = None
-    content_hash: Optional[str] = None
+    failure_code: str | None = None
+    failure: str | None = None
+    fetched_at: str | None = None
+    content_hash: str | None = None
     elapsed_ms: int = 0
     #: Who vouches for the TEXT. UNKNOWN for a web page: fetched is not verified.
     authority: str = "UNKNOWN"
-    extraction: Optional[str] = None
+    extraction: str | None = None
     redirects: int = 0
     #: YouTube only: how the transcript was obtained, or None (no transcript).
-    transcript: Optional[dict[str, Any]] = None
+    transcript: dict[str, Any] | None = None
     warnings: list[str] = field(default_factory=list)
 
     def summary(self) -> dict[str, Any]:
@@ -316,7 +316,7 @@ class ReadNowStore:
     """Bounded provenance log and bounded text cache by content hash. Kept in
     memory only when persist is False, the default."""
 
-    def __init__(self, *, persist: bool = False, root: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = False, root: Path | None = None) -> None:
         self.persist = persist
         if root is None:
             from sai.connectors.cache import connector_cache_dir
@@ -359,7 +359,7 @@ class ReadNowStore:
                     with contextlib.suppress(OSError):
                         tmp.unlink()
 
-    def text_for(self, content_hash: Optional[str]) -> Optional[str]:
+    def text_for(self, content_hash: str | None) -> str | None:
         """The text that was read, by content hash, or None if it has aged
         out of the bounded cache (then nothing can be grounded in it)."""
         if not content_hash:
@@ -373,7 +373,7 @@ class ReadNowStore:
         except OSError:
             return None
 
-    def model_transcript(self, video_id: str) -> Optional[dict[str, Any]]:
+    def model_transcript(self, video_id: str) -> dict[str, Any] | None:
         """A transcript Read-Now already had a model make for this video."""
         hit = self._transcripts.get(video_id)
         if hit is not None or not self.persist:
@@ -413,7 +413,7 @@ class ReadNowStore:
             old.unlink(missing_ok=True)
 
 
-def cached_transcript(video_id: str) -> Optional[dict[str, Any]]:
+def cached_transcript(video_id: str) -> dict[str, Any] | None:
     """A transcript the person already imported for this video (any variant),
     strongest authority first by the published AUTHORITY_TRUST_ORDER. Read
     only. Read-Now never writes into the import cache, so a later
@@ -429,7 +429,7 @@ def cached_transcript(video_id: str) -> Optional[dict[str, Any]]:
     cache = ConnectorCache("youtube")
     found: list[dict[str, Any]] = []
 
-    def add(ledger: Optional[dict[str, Any]], path: Path, variant: Optional[str]) -> None:
+    def add(ledger: dict[str, Any] | None, path: Path, variant: str | None) -> None:
         if not ledger or not path.is_file():
             return
         method = str(ledger.get("transcript_method") or "")
@@ -464,11 +464,11 @@ class ReadNowService:
         self,
         *,
         enabled: bool = True,
-        fetcher: Optional[SafeFetcher] = None,
-        youtube_metadata: Optional[Callable[[str], Any]] = None,
-        transcript_lookup: Callable[[str], Optional[dict[str, Any]]] = cached_transcript,
+        fetcher: SafeFetcher | None = None,
+        youtube_metadata: Callable[[str], Any] | None = None,
+        transcript_lookup: Callable[[str], dict[str, Any] | None] = cached_transcript,
         model_transcript: bool = False,
-        store: Optional[ReadNowStore] = None,
+        store: ReadNowStore | None = None,
         persist: bool = False,
     ) -> None:
         self.enabled = enabled
@@ -576,7 +576,7 @@ class ReadNowService:
         return ReadSource(**base, status=FAILED, failure_code="VIDEO_UNAVAILABLE",
                           failure="YouTube returned no information for this video (private, removed or unavailable)")
 
-    def _model_transcript(self, video_id: str, warnings: list[str]) -> Optional[dict[str, Any]]:
+    def _model_transcript(self, video_id: str, warnings: list[str]) -> dict[str, Any] | None:
         from sai.connectors.youtube.gemini import GeminiTranscriptProvider
 
         result = None
@@ -644,8 +644,9 @@ _TRANSCRIPT_WORDS = {
 }
 
 
-def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
-                      budgets: Optional[list[int]] = None) -> str:
+def format_read_block(
+    sources: list[ReadSource], entries: list[dict[str, Any]], budgets: list[int] | None = None
+) -> str:
     """The READ-NOW prompt block. Page text sits between fences built from a
     per-turn nonce, so a page cannot forge the end of its own fence.
 
@@ -705,7 +706,7 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
     return "\n".join(lines)
 
 
-def youtube_transcript_setting(settings: Any, config: Optional[dict[str, Any]] = None) -> tuple[bool, str]:
+def youtube_transcript_setting(settings: Any, config: dict[str, Any] | None = None) -> tuple[bool, str]:
     """RUNTIME-SETTINGS-003: may Read-Now have a model transcribe a video that
     has no transcript? Settings > config/sai.yaml > default ON (OQ-024). Only
     this gate: which links are read at all is still the read-intent rule."""

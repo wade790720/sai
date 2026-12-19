@@ -386,9 +386,9 @@ def test_research_history_is_workspace_isolated(tmp_path: Path) -> None:
 
 
 def test_detail_endpoint_redacts_and_checks_workspace(tmp_path: Path, monkeypatch) -> None:
-    from http.server import ThreadingHTTPServer
     import urllib.error
     import urllib.request
+    from http.server import ThreadingHTTPServer
 
     from sai.runtime import server as server_module
 

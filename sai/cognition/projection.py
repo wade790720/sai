@@ -10,7 +10,7 @@ confirm; `lifecycle_of()` names the difference.
 
 from __future__ import annotations
 
-from typing import Any, Optional, Union
+from typing import Any, Union
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, grounding_status
 from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
@@ -35,7 +35,7 @@ _REF_PREFIXES = ("concept.", "relation.", "evidence.", "galaxy.", "cand_")
 CandidateLike = Union[KnowledgeCandidate, dict[str, Any]]
 
 
-def _kind_of(candidate: CandidateLike) -> Optional[CandidateKind]:
+def _kind_of(candidate: CandidateLike) -> CandidateKind | None:
     raw = candidate.kind if isinstance(candidate, KnowledgeCandidate) else candidate.get("kind")
     if isinstance(raw, CandidateKind):
         return raw
@@ -169,7 +169,7 @@ def is_visible_universe_node(candidate: CandidateLike) -> bool:
     return is_knowledge_node(candidate) and _status_of(candidate) != REJECTED_STATUS
 
 
-def object_ref(candidate: CandidateLike) -> Optional[str]:
+def object_ref(candidate: CandidateLike) -> str | None:
     """Stable Knowledge object id this row represents or targets."""
     kind = _kind_of(candidate)
     payload = _payload_of(candidate)
@@ -242,7 +242,7 @@ def growth_history_for(
     return history
 
 
-def recent_changes_summary(history: list[dict[str, Any]]) -> Optional[str]:
+def recent_changes_summary(history: list[dict[str, Any]]) -> str | None:
     if not history:
         return None
     n_up = sum(1 for h in history if h.get("kind") == "strengthened")
@@ -262,7 +262,7 @@ def recent_changes_summary(history: list[dict[str, Any]]) -> Optional[str]:
 def project_knowledge_node(
     candidate: CandidateLike,
     *,
-    all_candidates: Optional[list[CandidateLike]] = None,
+    all_candidates: list[CandidateLike] | None = None,
 ) -> dict[str, Any]:
     """Safe dict for the Universe and inspector: display title, lifecycle and
     optional history. `id` is the stored row's, so it survives confirm."""

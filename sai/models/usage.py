@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.vocabulary import DEFAULT_WORKSPACE_ID, WorkspaceScope
@@ -26,14 +26,14 @@ def default_path() -> Path:
     return get_data_dir() / "usage" / "observed.jsonl"
 
 
-def _as_nonneg_int(value: Any) -> Optional[int]:
+def _as_nonneg_int(value: Any) -> int | None:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         n = int(value)
         return n if n >= 0 else None
     return None
 
 
-def normalize_usage(usage: Optional[dict[str, Any]]) -> tuple[int, int, int]:
+def normalize_usage(usage: dict[str, Any] | None) -> tuple[int, int, int]:
     """(input, output, cached) across the three shapes Sai receives:
     Responses API, Anthropic Messages, Chat Completions."""
     u = usage or {}
@@ -53,7 +53,7 @@ def normalize_usage(usage: Optional[dict[str, Any]]) -> tuple[int, int, int]:
     return n("input_tokens", "prompt_tokens"), n("output_tokens", "completion_tokens"), int(cached_n)
 
 
-def normalize_total_tokens(usage: Optional[dict[str, Any]]) -> Optional[int]:
+def normalize_total_tokens(usage: dict[str, Any] | None) -> int | None:
     """Provider-reported total when present (Chat Completions / Responses)."""
     u = usage or {}
     return _as_nonneg_int(u.get("total_tokens"))
@@ -62,7 +62,7 @@ def normalize_total_tokens(usage: Optional[dict[str, Any]]) -> Optional[int]:
 class UsageLedger:
     """Append-only. `path=None` keeps it in memory."""
 
-    def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
+    def __init__(self, path: Path | None = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
         self.scope = WorkspaceScope(workspace_id)
         self.workspace_id = self.scope.workspace_id
@@ -72,7 +72,7 @@ class UsageLedger:
             for r in self._rows:
                 r.setdefault("workspace_id", DEFAULT_WORKSPACE_ID)
 
-    def record(self, provider: str, model: str, usage: Optional[dict[str, Any]]) -> None:
+    def record(self, provider: str, model: str, usage: dict[str, Any] | None) -> None:
         inp, out, cached = normalize_usage(usage)
         total = normalize_total_tokens(usage)
         row: dict[str, Any] = {

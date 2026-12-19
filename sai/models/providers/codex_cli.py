@@ -29,7 +29,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Sequence
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.base import ModelProvider
 from sai.models.errors import RETIRED, classify
@@ -163,7 +163,7 @@ class CodexCliProvider(ModelProvider):
         self,
         *,
         model: str = "",
-        command: Optional[str] = None,
+        command: str | None = None,
         timeout: float = 180.0,
         enabled: bool = True,
     ) -> None:
@@ -171,14 +171,14 @@ class CodexCliProvider(ModelProvider):
         self._command = command
         self.timeout = timeout
         self._enabled = enabled
-        self._login: Optional[tuple[float, LoginState]] = None
-        self._rows: Optional[tuple[float, Optional[list[dict]]]] = None
-        self._login_proc: Optional[subprocess.Popen] = None
+        self._login: tuple[float, LoginState] | None = None
+        self._rows: tuple[float, list[dict] | None] | None = None
+        self._login_proc: subprocess.Popen | None = None
 
     def enabled(self) -> bool:
         return self._enabled
 
-    def resolve_command(self) -> Optional[str]:
+    def resolve_command(self) -> str | None:
         for cand in (self._command, os.environ.get("SAI_CODEX_BIN")):
             if cand and (os.path.isfile(cand) or shutil.which(cand)):
                 return shutil.which(cand) or cand
@@ -253,7 +253,7 @@ class CodexCliProvider(ModelProvider):
         """The models the Codex app offers, in its order."""
         return [str(m["slug"]) for m in self._listed_rows()]
 
-    def context_window(self, model: str) -> Optional[int]:
+    def context_window(self, model: str) -> int | None:
         """Input tokens the model takes, as the Codex CLI reports it; None when unknown.
         "" (the CLI's own default) gets the smallest listed window: any model it picks takes that much."""
         from sai.models.model_catalog import CatalogError
@@ -346,7 +346,7 @@ class CodexCliProvider(ModelProvider):
             f"<instructions>\n{system}\n</instructions>\n\n{prompt}" if system else prompt
         ) + "\n\nAnswer directly in text. Do not run commands, read files, or browse."
         timeout = float(kwargs.get("timeout") or self.timeout)
-        cancel: Optional[threading.Event] = kwargs.get("cancel_event")
+        cancel: threading.Event | None = kwargs.get("cancel_event")
 
         workdir = tempfile.mkdtemp(prefix="sai-codex-")
         try:
@@ -381,10 +381,11 @@ class CodexCliProvider(ModelProvider):
         return self.parse(out, err, proc.returncode, shown_model, started)
 
     @staticmethod
-    def _wait(proc: subprocess.Popen, stdin_text: str, timeout: float,
-              cancel: Optional[threading.Event]) -> tuple[str, str, Optional[str]]:
+    def _wait(
+        proc: subprocess.Popen, stdin_text: str, timeout: float, cancel: threading.Event | None
+    ) -> tuple[str, str, str | None]:
         deadline = time.monotonic() + timeout
-        pending: Optional[str] = stdin_text
+        pending: str | None = stdin_text
         while True:
             try:
                 out, err = proc.communicate(pending, timeout=0.5)
@@ -398,11 +399,10 @@ class CodexCliProvider(ModelProvider):
                     out, err = proc.communicate()
                     return out or "", err or "", stopped
 
-    def parse(self, stdout: str, stderr: str, returncode: Optional[int], model: str,
-              started: float) -> ModelResponse:
+    def parse(self, stdout: str, stderr: str, returncode: int | None, model: str, started: float) -> ModelResponse:
         """Turn the `codex exec --json` event stream into one ModelResponse."""
         answer = ""
-        usage: Optional[dict[str, Any]] = None
+        usage: dict[str, Any] | None = None
         failure = ""
         tools: list[str] = []
         thread_id = None

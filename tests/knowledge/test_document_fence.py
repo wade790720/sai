@@ -10,8 +10,8 @@ import pytest
 
 from sai.attachments import reading
 from sai.attachments.extract import READY, Snapshot
-from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine, build_extraction_prompt
 from sai.cognition.grounding import SourceMaterial
+from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine, build_extraction_prompt
 from sai.connectors.web.extract import extract_page
 from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.provider_chain import JSON_ONLY_HINT, stricter_json_request

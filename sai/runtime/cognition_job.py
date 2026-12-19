@@ -23,7 +23,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -74,18 +74,18 @@ class CognitionJob:
     updated_at: str = field(default_factory=_utcnow)
     status: str = JOB_PENDING
     attempt_count: int = 0
-    current_phase: Optional[str] = None
+    current_phase: str | None = None
     phases: dict[str, dict[str, Any]] = field(default_factory=_default_phase_state)
-    provider: Optional[str] = None
-    model: Optional[str] = None
-    error_class: Optional[str] = None
-    error_message: Optional[str] = None
+    provider: str | None = None
+    model: str | None = None
+    error_class: str | None = None
+    error_message: str | None = None
     # JOB-RETRY-TIMEOUT-001: ISO UTC; the job stays PENDING but is not scanned until
     # this instant, so a timeout, 5xx or disconnect waits for the next round after
     # cooldown with no model hop.
-    not_before: Optional[str] = None
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
+    not_before: str | None = None
+    started_at: str | None = None
+    completed_at: str | None = None
     elapsed_ms: dict[str, float] = field(default_factory=dict)
     user_text: str = ""
     assistant_text: str = ""
@@ -107,7 +107,7 @@ class CognitionJob:
 _REQUIRED_FIELDS = ("id", "run_id", "workspace_id", "created_at", "updated_at", "status")
 
 
-def _row_to_job(row: dict[str, Any]) -> Optional[CognitionJob]:
+def _row_to_job(row: dict[str, Any]) -> CognitionJob | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -140,7 +140,7 @@ def _row_to_job(row: dict[str, Any]) -> Optional[CognitionJob]:
 
 
 class CognitionJobStore:
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._enqueue_lock = threading.Lock()
         self._persist = persist
@@ -208,11 +208,11 @@ class CognitionJobStore:
             self._current[job.id] = job
         return job
 
-    def get(self, job_id: str) -> Optional[CognitionJob]:
+    def get(self, job_id: str) -> CognitionJob | None:
         with self._lock:
             return self._current.get(job_id)
 
-    def get_for_run(self, run_id: str, *, workspace_id: Optional[str] = None) -> Optional[CognitionJob]:
+    def get_for_run(self, run_id: str, *, workspace_id: str | None = None) -> CognitionJob | None:
         """The idempotent-enqueue lookup: one turn never creates two effective jobs."""
         with self._lock:
             candidates = [j for j in self._current.values() if j.run_id == run_id]
@@ -232,8 +232,8 @@ class CognitionJobStore:
         universe_id: str,
         user_text: str,
         assistant_text: str,
-        knowledge_basis: Optional[list[dict[str, Any]]] = None,
-        provider: Optional[str] = None,
+        knowledge_basis: list[dict[str, Any]] | None = None,
+        provider: str | None = None,
     ) -> CognitionJob:
         """The check and the append are one step (RUNTIME-DURABILITY-001): two
         concurrent retries of one turn cannot both see "no job" and write two."""
@@ -253,7 +253,7 @@ class CognitionJobStore:
             )
             return self._append_and_index(job)
 
-    def list_recent(self, *, workspace_id: Optional[str] = None, limit: int = 20) -> list[CognitionJob]:
+    def list_recent(self, *, workspace_id: str | None = None, limit: int = 20) -> list[CognitionJob]:
         with self._lock:
             jobs = list(self._current.values())
         if workspace_id:
@@ -261,7 +261,7 @@ class CognitionJobStore:
         jobs.sort(key=lambda j: j.updated_at, reverse=True)
         return jobs[:limit]
 
-    def list_pending(self, *, workspace_id: Optional[str] = None, now: Optional[str] = None) -> list[CognitionJob]:
+    def list_pending(self, *, workspace_id: str | None = None, now: str | None = None) -> list[CognitionJob]:
         ready_at = now or _utcnow()
         with self._lock:
             jobs = [
@@ -285,7 +285,7 @@ class CognitionJobStore:
         job.updated_at = _utcnow()
         return self._append_and_index(job)
 
-    def mark_running(self, job_id: str) -> Optional[CognitionJob]:
+    def mark_running(self, job_id: str) -> CognitionJob | None:
         job = self.get(job_id)
         if job is None:
             return None
@@ -296,7 +296,7 @@ class CognitionJobStore:
             job.started_at = _utcnow()
         return self._save(job)
 
-    def requeue_pending(self, job_id: str, *, reset_attempts: bool = False) -> Optional[CognitionJob]:
+    def requeue_pending(self, job_id: str, *, reset_attempts: bool = False) -> CognitionJob | None:
         """Crash recovery keeps attempt_count, so the retry bound holds across
         restarts. reset_attempts=True gives a fresh attempt budget; without
         it, process_job() would fail an exhausted job again at once.
@@ -316,9 +316,9 @@ class CognitionJobStore:
         phase: str,
         *,
         status: str,
-        summary: Optional[dict[str, Any]] = None,
-        elapsed_ms: Optional[float] = None,
-    ) -> Optional[CognitionJob]:
+        summary: dict[str, Any] | None = None,
+        elapsed_ms: float | None = None,
+    ) -> CognitionJob | None:
         job = self.get(job_id)
         if job is None:
             return None
@@ -330,7 +330,7 @@ class CognitionJobStore:
             job.elapsed_ms[phase] = elapsed_ms
         return self._save(job)
 
-    def mark_succeeded(self, job_id: str) -> Optional[CognitionJob]:
+    def mark_succeeded(self, job_id: str) -> CognitionJob | None:
         job = self.get(job_id)
         if job is None:
             return None
@@ -349,8 +349,8 @@ class CognitionJobStore:
         error_class: str,
         error_message: str,
         terminal: bool,
-        not_before: Optional[str] = None,
-    ) -> Optional[CognitionJob]:
+        not_before: str | None = None,
+    ) -> CognitionJob | None:
         job = self.get(job_id)
         if job is None:
             return None

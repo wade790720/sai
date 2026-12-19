@@ -88,6 +88,7 @@ def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
     label is what the product shows (ADR-087): the product never sends a pair with a firm local failure, so its
     model label is dropped."""
     import yaml
+
     from sai.models.routing import ModelRouter
     from sai.paths import assert_isolated_root
     from sai.runtime import understand

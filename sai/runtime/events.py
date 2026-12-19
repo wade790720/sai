@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 
@@ -93,9 +93,9 @@ class RuntimeEvent:
     timestamp: str
     source: str
     sequence: int
-    request_id: Optional[str] = None
-    status: Optional[str] = None
-    entity_ref: Optional[EntityRef] = None
+    request_id: str | None = None
+    status: str | None = None
+    entity_ref: EntityRef | None = None
     safe_metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_safe_dict(self) -> dict[str, Any]:

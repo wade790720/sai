@@ -20,9 +20,9 @@ import os
 import threading
 import time
 from dataclasses import asdict, dataclass, fields
-from pathlib import Path
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from pathlib import Path
+from typing import Any, Callable
 
 from sai.models.errors import refuses_the_key
 from sai.models.schema import ProviderErrorCode, error_category
@@ -56,14 +56,14 @@ _CHECK_REASON = {
 }
 
 
-def check_reason(code: Optional[str]) -> Optional[str]:
+def check_reason(code: str | None) -> str | None:
     """rate_limit / quota / auth / provider_error. None when nothing failed."""
     if not code or code == E.NOT_CONFIGURED.value:
         return None
     return _CHECK_REASON.get(code, "provider_error")
 
 
-def _iso(ts: Optional[float]) -> Optional[str]:
+def _iso(ts: float | None) -> str | None:
     if ts is None:
         return None
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
@@ -73,16 +73,16 @@ def _iso(ts: Optional[float]) -> Optional[str]:
 class RouteState:
     provider: str
     model: str
-    last_success_at: Optional[float] = None
-    last_failure_at: Optional[float] = None
-    last_checked_at: Optional[float] = None
-    last_latency_ms: Optional[float] = None
-    last_error_code: Optional[str] = None
-    last_provider_error_code: Optional[str] = None
-    last_safe_error_message: Optional[str] = None
-    cooldown_until: Optional[float] = None
+    last_success_at: float | None = None
+    last_failure_at: float | None = None
+    last_checked_at: float | None = None
+    last_latency_ms: float | None = None
+    last_error_code: str | None = None
+    last_provider_error_code: str | None = None
+    last_safe_error_message: str | None = None
+    cooldown_until: float | None = None
     consecutive_failures: int = 0
-    unverified_since: Optional[float] = None
+    unverified_since: float | None = None
     #: The last failure refused the key or the account (errors.refuses_the_key), not this model alone.
     key_refused: bool = False
 
@@ -137,7 +137,7 @@ class LostCalls:
 
 
 class RouteHealth:
-    def __init__(self, clock: Callable[[], float] = time.time, *, path: Optional[Path] = None) -> None:
+    def __init__(self, clock: Callable[[], float] = time.time, *, path: Path | None = None) -> None:
         self._clock = clock
         self.timeout_cooldown_s = DEFAULT_TIMEOUT_COOLDOWN_S
         self._routes: dict[tuple[str, str], RouteState] = {}
@@ -176,10 +176,10 @@ class RouteHealth:
             self._routes[key] = RouteState(provider=provider, model=model)
         return self._routes[key]
 
-    def get(self, provider: str, model: str) -> Optional[RouteState]:
+    def get(self, provider: str, model: str) -> RouteState | None:
         return self._routes.get((provider, model))
 
-    def record_success(self, provider: str, model: str, latency_ms: Optional[float]) -> None:
+    def record_success(self, provider: str, model: str, latency_ms: float | None) -> None:
         with self._lock:
             s = self._get(provider, model)
             now = self._clock()
@@ -239,11 +239,11 @@ class RouteHealth:
         provider: str,
         model: str,
         *,
-        code: Optional[str],
-        native_code: Optional[str] = None,
-        message: Optional[str] = None,
-        latency_ms: Optional[float] = None,
-        retry_after_s: Optional[float] = None,
+        code: str | None,
+        native_code: str | None = None,
+        message: str | None = None,
+        latency_ms: float | None = None,
+        retry_after_s: float | None = None,
         http_status: int | None = None,
     ) -> None:
         if code == E.NOT_CONFIGURED.value:
@@ -259,7 +259,7 @@ class RouteHealth:
             s.key_refused = refuses_the_key(code, http_status, native_code)
             s.consecutive_failures += 1
             s.unverified_since = None
-            wait: Optional[float] = None
+            wait: float | None = None
             if code in _BLOCKING:
                 wait = _BLOCKING[code]
             elif code == E.TIMEOUT.value:
@@ -273,7 +273,7 @@ class RouteHealth:
             s.cooldown_until = now + wait if wait else None
             self._save()
 
-    def cooling(self, provider: str, model: str) -> Optional[RouteState]:
+    def cooling(self, provider: str, model: str) -> RouteState | None:
         """The route's state when it is in cooldown right now, else None."""
         s = self._routes.get((provider, model))
         if s and s.cooldown_until is not None and s.cooldown_until > self._clock():
@@ -302,7 +302,7 @@ class RouteHealth:
             return s.last_error_code
         return None
 
-    def clear(self, provider: Optional[str] = None, model: Optional[str] = None) -> None:
+    def clear(self, provider: str | None = None, model: str | None = None) -> None:
         """Lift cooldowns, one route, one provider, or all. History stays, so
         the page can still say what went wrong last time."""
         with self._lock:

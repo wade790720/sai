@@ -416,8 +416,8 @@ def test_search_results_are_transient_and_never_reach_knowledge(tmp_path: Path) 
 
 
 def test_http_standing_consent_endpoint(monkeypatch, tmp_path: Path) -> None:
-    from http.server import ThreadingHTTPServer
     import urllib.request
+    from http.server import ThreadingHTTPServer
 
     from sai.runtime import server as server_module
     from tests.test_runtime_settings_002 import _post

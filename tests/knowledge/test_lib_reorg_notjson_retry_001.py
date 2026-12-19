@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
@@ -16,9 +16,9 @@ CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
 
 
 class Fake:
-
-    def __init__(self, name: str, model: str, *, replies: Optional[list[str]] = None,
-                 script: Optional[dict[str, str]] = None) -> None:
+    def __init__(
+        self, name: str, model: str, *, replies: list[str] | None = None, script: dict[str, str] | None = None
+    ) -> None:
         self.name, self.model = name, model
         self.replies = list(replies or [])
         self.script = dict(script or {})
@@ -32,7 +32,7 @@ class Fake:
     def configured(self) -> bool:
         return True
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None) -> ModelResponse:
+    def generate_request(self, req: ModelRequest, model: str | None = None) -> ModelResponse:
         m = model or self.model
         self.calls.append(m)
         self.requests.append(req)
@@ -52,7 +52,7 @@ class Fake:
         return self.generate_request(ModelRequest(prompt=prompt), **kw)
 
 
-def _router(*, replies: Optional[list[str]] = None, script: Optional[dict[str, str]] = None) -> ModelRouter:
+def _router(*, replies: list[str] | None = None, script: dict[str, str] | None = None) -> ModelRouter:
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}}},
         "routing_rules": {"default": ["qwen", "mock"]},

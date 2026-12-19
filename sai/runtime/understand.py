@@ -29,10 +29,10 @@ import json
 import re
 import threading
 import time
-from functools import lru_cache
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.jsonl_store import json_safe as _clean
@@ -150,7 +150,7 @@ def _located(segment_text: str) -> tuple[str, tuple[int, ...]]:
     return "".join(chars), tuple(origin)
 
 
-def _source_range(segment_text: str, quote: str) -> Optional[tuple[int, int]]:
+def _source_range(segment_text: str, quote: str) -> tuple[int, int] | None:
     """[start, end) of the raw segment text that the quote covers, found the way the quote is located
     (grounding.normalize: width and case folded, spaces and punctuation ignored). None when it cannot be mapped."""
     from sai.cognition.grounding import normalize
@@ -163,7 +163,7 @@ def _source_range(segment_text: str, quote: str) -> Optional[tuple[int, int]]:
     return origin[at], origin[at + len(wanted) - 1] + 1
 
 
-def _segment_for_quote(segments: list[Any], quote: str) -> Optional[str]:
+def _segment_for_quote(segments: list[Any], quote: str) -> str | None:
     """The id of the first segment holding the quote, with grounding's quote-length rules."""
     from sai.cognition.grounding import MAX_QUOTE_CHARS, MIN_QUOTE_CHARS, normalize
 
@@ -215,7 +215,8 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
 
 
 def _framed(cite: dict[str, Any], by_id: dict[str, Any]) -> bool:
-    from sai.cognition.grounding import _framed as framed, normalize
+    from sai.cognition.grounding import _framed as framed
+    from sai.cognition.grounding import normalize
 
     seg = by_id.get(cite.get("segment_id") or "")
     if seg is None or not cite.get("quote"):
@@ -227,7 +228,7 @@ def _framed(cite: dict[str, Any], by_id: dict[str, Any]) -> bool:
     return bool(framed(text, normalize(cite["quote"])))
 
 
-def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Optional[dict[str, list[dict[str, Any]]]]:
+def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> dict[str, list[dict[str, Any]]] | None:
     """Concepts and claims of one window answer, each cited and labelled.
 
     None when it is not JSON or any field has the wrong type (a cut-off or malformed answer): the part
@@ -456,7 +457,7 @@ class _NameFinder:
     def __init__(self, names: set[str]) -> None:
         self.goto: list[dict[str, int]] = [{}]
         self.fail: list[int] = [0]
-        self.own: list[Optional[str]] = [None]
+        self.own: list[str | None] = [None]
         self.link: list[int] = [0]
         for name in sorted(names):
             state = 0
@@ -652,7 +653,7 @@ def scope(source_id: str, content_hash: Any) -> str:
 _QWEN_THINKING = re.compile(r"^qwen(?:[3-9]|-plus|-flash|-turbo)", re.I)
 
 
-def resolved_model(router: Any, provider: Optional[str], model: Optional[str]) -> Optional[str]:
+def resolved_model(router: Any, provider: str | None, model: str | None) -> str | None:
     """The model a call will use: the one named, else the provider's configured model, else None."""
     if model or not provider:
         return model
@@ -660,7 +661,7 @@ def resolved_model(router: Any, provider: Optional[str], model: Optional[str]) -
     return str(found) if found else None
 
 
-def thinking_off(provider: Optional[str], model: Optional[str], router: Any = None) -> bool:
+def thinking_off(provider: str | None, model: str | None, router: Any = None) -> bool:
     """True for a Qwen thinking family. With no model known, Qwen gets thinking off too: the field is
     harmless on a model without thinking, and a thinking model would run past the timeout."""
     if provider != "qwen":
@@ -669,7 +670,9 @@ def thinking_off(provider: Optional[str], model: Optional[str], router: Any = No
     return model is None or bool(_QWEN_THINKING.match(model))
 
 
-def _call(router: Any, system: str, prompt: str, max_tokens: int, provider: Optional[str], model: Optional[str]) -> tuple[Any, float]:
+def _call(
+    router: Any, system: str, prompt: str, max_tokens: int, provider: str | None, model: str | None
+) -> tuple[Any, float]:
     metadata: dict[str, Any] = {"purpose": PURPOSE}
     if thinking_off(provider, model, router):
         metadata["extra_body"] = {"enable_thinking": False}
@@ -689,8 +692,16 @@ _RUNNING: set[tuple[str, str]] = set()
 _RUNNING_LOCK = threading.Lock()
 
 
-def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str] = None,
-            model: Optional[str] = None, force: bool = False, support_check: bool = False) -> dict[str, Any]:
+def extract(
+    library: Any,
+    router: Any,
+    source_id: str,
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    force: bool = False,
+    support_check: bool = False,
+) -> dict[str, Any]:
     """Run (or resume) the pipeline on one source and save the result. Never raises for a model problem.
 
     support_check (LIB-IDEAL-004): one more call on the same provider that labels claim support. Only respond
@@ -712,8 +723,16 @@ def extract(library: Any, router: Any, source_id: str, *, provider: Optional[str
             _RUNNING.discard(guard)
 
 
-def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[str], model: Optional[str],
-             force: bool, support_check: bool = False) -> dict[str, Any]:
+def _extract(
+    library: Any,
+    router: Any,
+    source_id: str,
+    *,
+    provider: str | None,
+    model: str | None,
+    force: bool,
+    support_check: bool = False,
+) -> dict[str, Any]:
     page = library.page(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
@@ -734,7 +753,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
     claims: list[dict[str, Any]] = []
     failed: list[int] = []
 
-    def ask(phase: str, digest: str, system: str, prompt: str, budget: int) -> Optional[str]:
+    def ask(phase: str, digest: str, system: str, prompt: str, budget: int) -> str | None:
         hit = cached.get((phase, digest))
         if hit is not None and answer_ok(phase, hit.get("text")):
             calls.append({"phase": phase, "cached": True, **{k: hit.get(k) for k in ("usage", "latency_ms", "answered_model")}})
@@ -859,7 +878,7 @@ def _has_a_good_part(result: dict[str, Any]) -> bool:
     return int(counts.get("windows") or 0) > len(result.get("windows_failed") or [])
 
 
-def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
+def saved(library: Any, source_id: str) -> dict[str, Any] | None:
     """The latest saved result with at least one answered part, marked stale when the source or the
     pipeline changed. A newer run in which every part failed does not hide it; it is named in
     newer_failed {at, error}, and its row stays in the store as a record."""
@@ -901,7 +920,7 @@ def support_models(router: Any, provider: str) -> list[str]:
     return provider_chain(router, provider, Capability.FAST.value)
 
 
-def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id: str) -> dict[str, Any]:
+def preview(library: Any, route: tuple[str | None, str | None], source_id: str) -> dict[str, Any]:
     """What a run would send and to whom. Sends nothing (ADR-081)."""
     page = library.page(source_id)
     if page is None:
@@ -916,8 +935,9 @@ def preview(library: Any, route: tuple[Optional[str], Optional[str]], source_id:
             "scope": scope(source_id, page.get("content_hash"))}
 
 
-def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]], source_id: str,
-            body: dict[str, Any]) -> dict[str, Any]:
+def respond(
+    library: Any, router: Any, route: tuple[str | None, str | None], source_id: str, body: dict[str, Any]
+) -> dict[str, Any]:
     """Runs only under a consent for this document version and provider."""
     consent = body.get("consent")
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:

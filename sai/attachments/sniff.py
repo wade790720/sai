@@ -15,7 +15,6 @@ from __future__ import annotations
 import os
 import unicodedata
 from pathlib import Path
-from typing import Optional
 
 from sai.attachments.models import AttachmentError
 
@@ -53,7 +52,7 @@ _FAMILY = {"pdf": "pdf", "png": "image", "jpeg": "image", "webp": "image", "txt"
 _ACTIVE_TEXT_STARTS = ("<svg", "<!doctype html", "<html", "<?xml", "<script", "<head", "<body", "<iframe")
 
 
-def detect_binary(head: bytes) -> Optional[str]:
+def detect_binary(head: bytes) -> str | None:
     """pdf / png / jpeg / webp from the first bytes, None if none of them.
     Raises for a recognised refused format."""
     for sig, kind in _BINARY_SIGNATURES:

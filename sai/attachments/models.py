@@ -10,7 +10,7 @@ import re
 import secrets
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 MB = 1024 * 1024
 
@@ -81,7 +81,7 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def parse_iso(value: Optional[str]) -> float:
+def parse_iso(value: str | None) -> float:
     return datetime.fromisoformat(value).timestamp() if value else 0.0
 
 
@@ -97,14 +97,14 @@ class AttachmentRecord:
     display_name: str
     uploaded_at: str
     state: str = UPLOADED
-    referenced_at: Optional[str] = None
+    referenced_at: str | None = None
     thread_ids: list[str] = field(default_factory=list)
     #: Durable reasons this attachment must outlive its TTL (003E: a Knowledge
     #: item traced to it). Lifecycle never reclaims a pinned attachment.
     pins: list[str] = field(default_factory=list)
-    width: Optional[int] = None
-    height: Optional[int] = None
-    ended_at: Optional[str] = None
+    width: int | None = None
+    height: int | None = None
+    ended_at: str | None = None
 
     def to_row(self) -> dict[str, Any]:
         return asdict(self)

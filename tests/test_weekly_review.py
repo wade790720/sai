@@ -235,6 +235,7 @@ def test_a_rejected_name_never_reaches_the_model_but_an_accepted_one_does(api):
 
 def _at(monkeypatch, iso):
     from datetime import datetime
+
     from sai.runtime import weekly
     monkeypatch.setattr(weekly, "_now", lambda: datetime.fromisoformat(iso))
 

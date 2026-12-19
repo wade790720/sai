@@ -12,7 +12,6 @@ back as support for the idea they rejected.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from sai.cognition.candidates import (
     CandidateKind,
@@ -22,9 +21,9 @@ from sai.cognition.candidates import (
 from sai.cognition.universe import UniverseRef
 from sai.runtime.epistemics import candidate_status_note
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
-from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, _split_runs, scoring_tokens
 from sai.text_fold import fold_script
+from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 
 MAX_CANDIDATES = 4
 
@@ -52,12 +51,12 @@ class RecalledCandidate:
     title: str
     excerpt: str
     score: float
-    provenance_origin: Optional[str] = None
+    provenance_origin: str | None = None
     #: RUNTIME-CHAT-003E: authority and representation of what a SOURCE_GROUNDED
     #: item rests on, so recall does not present it as plain fact.
-    source_authority: Optional[str] = None
-    representation: Optional[str] = None
-    grounding: Optional[str] = None
+    source_authority: str | None = None
+    representation: str | None = None
+    grounding: str | None = None
     challenges: dict[str, int] = field(default_factory=dict)
     challenge_authorities: list[str] = field(default_factory=list)
 

@@ -8,7 +8,7 @@ markers in the answer, never raw [SOURCE | title] in prose.
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 from sai.runtime.epistemics import group_independence, profile_for_source
 from sai.runtime.fence import fence, new_nonce
@@ -156,7 +156,7 @@ def _thematic_suffixes(raw: str) -> list[bool]:
     return ok
 
 
-def _prefix(raw: str, in_list: bool, item_col: int) -> tuple[int, int, int, Optional[int]]:
+def _prefix(raw: str, in_list: bool, item_col: int) -> tuple[int, int, int, int | None]:
     """A line's container prefix: blockquote `>` and list markers in any order.
     Returns (quote depth, content offset, quote-content offset, content column
     of the list item this line opens or None). Columns are relative to the
@@ -187,7 +187,7 @@ def _prefix(raw: str, in_list: bool, item_col: int) -> tuple[int, int, int, Opti
     return depth, off, qstart, col
 
 
-def _quotes(line: str, limit: Optional[int]) -> tuple[int, int]:
+def _quotes(line: str, limit: int | None) -> tuple[int, int]:
     depth, off = 0, 0
     while limit is None or depth < limit:
         m = _QUOTE_RE.match(line, off)
@@ -320,9 +320,9 @@ HUMAN_SOURCE_TYPES = {
 def build_citation_catalog(
     items: list[Any],
     *,
-    uri_by_source: Optional[dict[str, Optional[str]]] = None,
-    kind_by_source: Optional[dict[str, Optional[str]]] = None,
-    metadata_by_source: Optional[dict[str, Optional[dict[str, Any]]]] = None,
+    uri_by_source: dict[str, str | None] | None = None,
+    kind_by_source: dict[str, str | None] | None = None,
+    metadata_by_source: dict[str, dict[str, Any] | None] | None = None,
     start: int = 1,
 ) -> list[dict[str, Any]]:
     """Stable [S1]… catalog from retrieved Knowledge items for one turn.
@@ -392,7 +392,7 @@ def build_citation_catalog(
     return catalog
 
 
-def _provider_from_kind(kind: Optional[str]) -> Optional[str]:
+def _provider_from_kind(kind: str | None) -> str | None:
     if not kind:
         return None
     k = str(kind).lower()

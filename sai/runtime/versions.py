@@ -14,7 +14,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.changes import SUMMARY_REVISED, record_change
 from sai.jsonl_store import append_jsonl_line
@@ -32,7 +32,7 @@ def _local_day() -> str:
     return datetime.now().astimezone().date().isoformat()
 
 
-def _dir(core: Any) -> Optional[Path]:
+def _dir(core: Any) -> Path | None:
     shelves = getattr(getattr(core, "library", None), "file", None)
     return Path(shelves).parent if shelves else None
 
@@ -67,8 +67,9 @@ def list_versions(core: Any, subject_id: str, language: str = "") -> list[dict[s
             and (not language or r.get("language", "") == language)]
 
 
-def add_version(core: Any, subject_id: str, text: str, why: str, source_ids: list[str],
-                language: str = "") -> Optional[dict[str, Any]]:
+def add_version(
+    core: Any, subject_id: str, text: str, why: str, source_ids: list[str], language: str = ""
+) -> dict[str, Any] | None:
     """The one place a summary version is added. Returns the new row, or None
     when the text is unchanged or the write failed (a lost version never loses the answer)."""
     path = _dir(core)

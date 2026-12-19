@@ -60,8 +60,8 @@ def test_failure_falls_back_to_config_and_says_so(monkeypatch, status, code) -> 
 
 
 def test_router_has_groq_not_llama4(isolated_env, monkeypatch) -> None:
-    from sai.models.secrets import upsert_env_local
     from sai.models.routing import ModelRouter
+    from sai.models.secrets import upsert_env_local
 
     upsert_env_local("GROQ_API_KEY", "gsk_router_test_zzzz")
     router = ModelRouter()

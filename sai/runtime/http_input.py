@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping
 
 KIB = 1024
 
@@ -37,7 +37,7 @@ class BodyError(Exception):
     """A request body that will not be processed, with its HTTP status and a
     stable code. The message never contains request content."""
 
-    def __init__(self, status: int, code: str, message: str, *, limit: Optional[int] = None) -> None:
+    def __init__(self, status: int, code: str, message: str, *, limit: int | None = None) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
@@ -73,7 +73,7 @@ def _ascii_digits(value: str) -> bool:
     return value.isascii() and value.isdigit()
 
 
-def declared_length(headers: Mapping[str, str]) -> Optional[int]:
+def declared_length(headers: Mapping[str, str]) -> int | None:
     raw = headers.get("Content-Length")
     return int(raw.strip()) if raw is not None and _ascii_digits(raw.strip()) else None
 

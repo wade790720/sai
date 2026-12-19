@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from typing import Optional
 
 from sai.models.schema import Capability
 
@@ -32,7 +31,7 @@ _VISUAL = re.compile(
 def classify_capability(
     text: str,
     *,
-    explicit: Optional[str] = None,
+    explicit: str | None = None,
 ) -> str:
     """Return a Capability value. Explicit hint wins; else small heuristics; else GENERAL."""
     if explicit:

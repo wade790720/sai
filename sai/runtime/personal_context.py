@@ -19,15 +19,16 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from uuid import uuid4
 
 from sai.changes import PERSONAL_CONTEXT_CHANGED, record_change
 from sai.errors import PersistenceError
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens, tokenize as _tokenize
+from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens
+from sai.runtime.lexical_bridge import tokenize as _tokenize
 from sai.vocabulary import (
     CANDIDATE_STATUS,
     CONFIRMED_STATUS,
@@ -89,7 +90,7 @@ class PersonalContextItem:
     updated_at: str = field(default_factory=_utcnow)
     status: str = "active"
     provenance: str = PersonalContextProvenance.MANUAL.value
-    supersedes: Optional[str] = None
+    supersedes: str | None = None
     source_run_ids: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
     #: WORLD-001A: CANDIDATE, OBSERVED, CONFIRMED or REJECTED, the lifecycle
@@ -146,7 +147,7 @@ def _confirmation_holds(item: "PersonalContextItem") -> bool:
 _REQUIRED_FIELDS = ("id", "category", "title", "content", "created_at", "updated_at")
 
 
-def _row_to_item(row: dict[str, Any]) -> Optional[PersonalContextItem]:
+def _row_to_item(row: dict[str, Any]) -> PersonalContextItem | None:
     if not all(k in row for k in _REQUIRED_FIELDS):
         return None
     try:
@@ -178,7 +179,7 @@ class PersonalContextStore:
     and delete both append a row; no earlier line is changed.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         # TRACK-A A5: find-similar and create/reinforce share one lock, so a repeat
         # observation reinforces the existing row instead of creating a duplicate.
@@ -188,7 +189,7 @@ class PersonalContextStore:
         self._current: dict[str, PersonalContextItem] = {}
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
-        self._load_error: Optional[Exception] = None
+        self._load_error: Exception | None = None
         if self._persist:
             self._load_existing()
 
@@ -286,10 +287,10 @@ class PersonalContextStore:
         origin: str = PersonalContextOrigin.DECLARED.value,
         provenance: str = PersonalContextProvenance.MANUAL.value,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        supersedes: Optional[str] = None,
-        source_run_ids: Optional[list[str]] = None,
-        metadata: Optional[dict[str, Any]] = None,
-        lifecycle: Optional[str] = None,
+        supersedes: str | None = None,
+        source_run_ids: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        lifecycle: str | None = None,
     ) -> PersonalContextItem:
         now = _utcnow()
         origin_norm = str(origin).upper()
@@ -317,7 +318,7 @@ class PersonalContextStore:
             )
         return stored
 
-    def get(self, item_id: str) -> Optional[PersonalContextItem]:
+    def get(self, item_id: str) -> PersonalContextItem | None:
         with self._lock:
             return self._current.get(item_id)
 
@@ -346,7 +347,7 @@ class PersonalContextStore:
         self,
         category: str,
         *,
-        workspace_id: Optional[str] = None,
+        workspace_id: str | None = None,
         active_only: bool = True,
         limit: int = 200,
     ) -> list[PersonalContextItem]:
@@ -365,10 +366,10 @@ class PersonalContextStore:
         self,
         item_id: str,
         *,
-        title: Optional[str] = None,
-        content: Optional[str] = None,
-        category: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        title: str | None = None,
+        content: str | None = None,
+        category: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> PersonalContextItem:
         """Edit: create a new item that supersedes the old one, then archive the
         old one. The new row is written first, so if that write fails the old
@@ -406,7 +407,7 @@ class PersonalContextStore:
             self._append_and_index(archived)
             return created
 
-    def correct(self, item_id: str, *, content: str, title: Optional[str] = None) -> PersonalContextItem:
+    def correct(self, item_id: str, *, content: str, title: str | None = None) -> PersonalContextItem:
         """SELF-DOCUMENT-001 §5: the person's correction is a declaration. A
         settled old item is archived and a guess is rejected, both with reason
         owner_corrected. A new DECLARED, manual, CONFIRMED item supersedes it."""
@@ -440,7 +441,7 @@ class PersonalContextStore:
                 self._append_and_index(retired)
             return new
 
-    def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:
+    def deactivate(self, item_id: str) -> PersonalContextItem | None:
         """Delete: append an archived row for the same id. Earlier rows stay
         on disk."""
         with self._write:
@@ -455,7 +456,7 @@ class PersonalContextStore:
                 )
             return stored
 
-    def confirm(self, item_id: str, *, by: str = "user") -> Optional[PersonalContextItem]:
+    def confirm(self, item_id: str, *, by: str = "user") -> PersonalContextItem | None:
         """WORLD-001D: a person said 「對，這是我」 to a CANDIDATE Self item.
         Apart from the DECLARED default in create(), this is the only way an
         item becomes CONFIRMED. Appends a new row for the same id. Confirming
@@ -480,7 +481,7 @@ class PersonalContextStore:
                 replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta)
             )
 
-    def reject(self, item_id: str, *, reason: str = "") -> Optional[PersonalContextItem]:
+    def reject(self, item_id: str, *, reason: str = "") -> PersonalContextItem | None:
         """WORLD-001A: a person said this Self item is wrong, which differs
         from deactivate() and update_supersede() (no longer current). Appends
         a REJECTED, archived row for the same id. REJECTED is final: nothing
@@ -502,9 +503,7 @@ class PersonalContextStore:
                 )
             )
 
-    def reinforce(
-        self, item_id: str, *, source_run_ids: Optional[list[str]] = None
-    ) -> Optional[PersonalContextItem]:
+    def reinforce(self, item_id: str, *, source_run_ids: list[str] | None = None) -> PersonalContextItem | None:
         """WORLD-001A: the same Self item was observed again. Raises its
         observation count instead of adding a second item for the same idea;
         only metadata and updated_at change. TRACK-A A5: the new run ids are
@@ -528,7 +527,7 @@ class PersonalContextStore:
             return [i for i in self._current.values()
                     if i.workspace_id == workspace_id and i.metadata.get("inference_key") == key]
 
-    def refresh_candidate(self, item_id: str, *, content: str, metadata: dict[str, Any]) -> Optional[PersonalContextItem]:
+    def refresh_candidate(self, item_id: str, *, content: str, metadata: dict[str, Any]) -> PersonalContextItem | None:
         """ADR-065: Sai rewrites its own untouched inference in place (same id).
         An item the person confirmed, edited, rejected or deleted is never
         touched: None is returned instead."""
@@ -545,7 +544,7 @@ class PersonalContextStore:
 
     def find_similar_active(
         self, *, workspace_id: str, category: str, content: str, title: str = ""
-    ) -> Optional[PersonalContextItem]:
+    ) -> PersonalContextItem | None:
         """Exact match after lowercasing and collapsing whitespace. WORLD-001A
         forbids embeddings or semantic similarity here."""
         norm_content = self._normalize(content)
@@ -573,9 +572,9 @@ class PersonalContextStore:
         origin: str = PersonalContextOrigin.DECLARED.value,
         provenance: str = PersonalContextProvenance.MANUAL.value,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        source_run_ids: Optional[list[str]] = None,
-        metadata: Optional[dict[str, Any]] = None,
-        lifecycle: Optional[str] = None,
+        source_run_ids: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        lifecycle: str | None = None,
     ) -> PersonalContextItem:
         """WORLD-001A: an idea seen again reinforces the existing item instead
         of adding a near-identical one."""
@@ -713,7 +712,7 @@ def select_relevant_context(
 
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
-    language_reserved: Optional[PersonalContextItem] = None
+    language_reserved: PersonalContextItem | None = None
     rest: list[tuple[float, str, PersonalContextItem]] = []
     for s, u, item in scored:
         if language_reserved is None and item.category == PersonalContextCategory.LANGUAGE.value:

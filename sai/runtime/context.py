@@ -3,23 +3,22 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from sai.attachments import reading as file_reading
-
 from sai.core.identity import SaiIdentity
+from sai.runtime import about_you as about_you_mod
+from sai.runtime import excerpts as excerpts_mod
+from sai.runtime import self_portrait
 from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
+from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
-from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
-from sai.runtime import excerpts as excerpts_mod
 from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
-from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
-from sai.runtime import about_you as about_you_mod
-from sai.runtime import self_portrait
+from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.read_now import (
     PROMPT_CHARS,
     READ,
@@ -277,16 +276,16 @@ class AssembledContext:
     #: ADR-064: the highlights recall put into this prompt, cited or not.
     excerpts_used: list[dict] = field(default_factory=list)
     #: ADR-119: {version_id, headings} of the person's own note when this prompt read it, else None.
-    about_you_used: Optional[dict] = None
+    about_you_used: dict | None = None
     #: ADR-120: {version_id, chars} of the 「Sai 認識的你」 digest this prompt carried, else None.
-    portrait_used: Optional[dict] = None
+    portrait_used: dict | None = None
     #: RUNTIME-CHAT-002: safe summaries of links read this turn, without text.
     read_sources: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-003B: receipts of this turn's attachments, without text.
     attachment_reads: list[dict] = field(default_factory=list)
     #: ADR-071 C4: {rewritten, terms} when a query rewrite was tried; run summary only.
-    query_rewrite: Optional[dict] = None
-    retrieval: Optional[dict] = None
+    query_rewrite: dict | None = None
+    retrieval: dict | None = None
     relate_catalog: list[dict] = field(default_factory=list)
 
 
@@ -325,25 +324,25 @@ class ContextAssembler:
     def __init__(
         self,
         *,
-        identity: Optional[SaiIdentity] = None,
+        identity: SaiIdentity | None = None,
         max_recent_turns: int = 8,
-        personal_context: Optional[PersonalContextStore] = None,
-        knowledge_retriever: Optional[KnowledgeRetriever] = None,
-        memory: Optional[MemoryStore] = None,
+        personal_context: PersonalContextStore | None = None,
+        knowledge_retriever: KnowledgeRetriever | None = None,
+        memory: MemoryStore | None = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        growth: Optional[Any] = None,
-        excerpts: Optional[Any] = None,
-        query_rewriter: Optional[Any] = None,
+        growth: Any | None = None,
+        excerpts: Any | None = None,
+        query_rewriter: Any | None = None,
         answer_then_relate: bool = False,
-        about_you: Optional[Any] = None,
-        portrait: Optional[Any] = None,
+        about_you: Any | None = None,
+        portrait: Any | None = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
         self.personal_context = personal_context
         self.knowledge_retriever = knowledge_retriever
-        self.hybrid_retriever: Optional[Any] = None
-        self.retrieval_budget: Optional[Any] = None
+        self.hybrid_retriever: Any | None = None
+        self.retrieval_budget: Any | None = None
         self.memory = memory
         # FOUNDATION-CORR-001 §1: one runtime, one active workspace, and every
         # scoped read passes it explicitly.
@@ -380,7 +379,7 @@ class ContextAssembler:
             f"{grounding}"
         )
 
-    def _format_selected(self, selected: Optional[SelectedContext]) -> str:
+    def _format_selected(self, selected: SelectedContext | None) -> str:
         if selected is None:
             return ""
         about = f"label={selected.label}" + (f"\nSummary: {selected.summary}" if selected.summary else "")
@@ -400,12 +399,12 @@ class ContextAssembler:
         return "\n".join(lines)
 
     def _catalog_for(self, items: list[RetrievedKnowledgeItem], start: int = 1) -> list[dict]:
-        uri_by_source: dict[str, Optional[str]] = {}
-        kind_by_source: dict[str, Optional[str]] = {}
+        uri_by_source: dict[str, str | None] = {}
+        kind_by_source: dict[str, str | None] = {}
         # KNOWLEDGE-TRUST-001: also collect each Source's metadata, where
         # transcript_authority, NotebookLM's synthesis flag and the independence
         # ref already live (LIVING-002C, LIVING-001 §3). Nothing new is persisted.
-        metadata_by_source: dict[str, Optional[dict]] = {}
+        metadata_by_source: dict[str, dict | None] = {}
         store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
         if store is not None and items:
             try:
@@ -523,8 +522,8 @@ class ContextAssembler:
         self,
         request: SaiRequest,
         session: ConversationSession,
-        read_sources: Optional[list[ReadSource]] = None,
-        file_reads: Optional[list[file_reading.FileRead]] = None,
+        read_sources: list[ReadSource] | None = None,
+        file_reads: list[file_reading.FileRead] | None = None,
     ) -> AssembledContext:
         blocks: list[str] = []
         selected_block = self._format_selected(request.selected_context)
@@ -558,8 +557,8 @@ class ContextAssembler:
                 blocks.append(note_block)
 
         kn_items: list[RetrievedKnowledgeItem] = []
-        query_rewrite: Optional[dict] = None
-        retrieval: Optional[dict] = None
+        query_rewrite: dict | None = None
+        retrieval: dict | None = None
         found_by_rewrite = False
         if self.knowledge_retriever is not None:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])

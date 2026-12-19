@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.attachments.extract import NO_TEXT, READY, REASONS, Snapshot
 from sai.runtime.fence import FENCE_RULE, fence
@@ -35,7 +35,7 @@ _PAGE_MENTION = re.compile(r"第\s*(\d{1,3})\s*[頁页]|\bp(?:age|g|\.)?\s*(\d{1
 class Excerpt:
     start: int
     end: int
-    page: Optional[int] = None
+    page: int | None = None
     #: RUNTIME-CHAT-003C: the body the span is in. "text" is a file's text,
     #: "ocr" an image's transcription, "vision_description" the model's
     #: interpretation of the image.
@@ -64,8 +64,8 @@ class FileRead:
     kind: str
     ref: str
     status: str
-    failure_code: Optional[str] = None
-    snapshot: Optional[Snapshot] = None
+    failure_code: str | None = None
+    snapshot: Snapshot | None = None
     reused: bool = False
     excerpts: list[Excerpt] = field(default_factory=list)
 
@@ -93,8 +93,9 @@ class FileRead:
         }
 
 
-def file_read(rec: Any, snapshot: Optional[Snapshot], *, reused: bool, image: bool = False,
-              failure: Optional[str] = None) -> FileRead:
+def file_read(
+    rec: Any, snapshot: Snapshot | None, *, reused: bool, image: bool = False, failure: str | None = None
+) -> FileRead:
     base = dict(attachment_id=rec.attachment_id, display_name=rec.display_name, kind=rec.kind,
                 ref="file:" + rec.sha256[:16])
     if image:
@@ -305,7 +306,7 @@ def _claim_before(segment: str) -> str:
 def repoint_page_citations(
     text: str,
     catalog: list[dict[str, Any]],
-    shown_text: Callable[[dict[str, Any]], Optional[str]],
+    shown_text: Callable[[dict[str, Any]], str | None],
 ) -> tuple[str, list[dict[str, Any]]]:
     """Move a PDF page citation to the page its claim came from.
 

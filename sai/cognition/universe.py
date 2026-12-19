@@ -14,7 +14,6 @@ with no migration.
 from __future__ import annotations
 
 import re
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -116,7 +115,7 @@ class PersonalUniverse(BaseModel):
     title: str = "Personal Universe"
 
     @classmethod
-    def resolve(cls, ref: Optional[UniverseRef] = None) -> "PersonalUniverse":
+    def resolve(cls, ref: UniverseRef | None = None) -> "PersonalUniverse":
         ref = ref or UniverseRef.default()
         return cls(id=ref.universe_id, owner_id=ref.owner_id, workspace_id=ref.workspace_id)
 

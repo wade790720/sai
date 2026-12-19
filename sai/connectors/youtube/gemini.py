@@ -11,7 +11,7 @@ private or unlisted ones.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -67,10 +67,10 @@ class GeminiTranscriptProvider:
         self,
         *,
         model: str = DEFAULT_MODEL,
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
         api_key_env: str = GEMINI_API_KEY_ENV,
         timeout: float = DEFAULT_TIMEOUT,
-        transport: Optional[httpx.BaseTransport] = None,
+        transport: httpx.BaseTransport | None = None,
         max_output_tokens: int = TRANSCRIPT_MAX_OUTPUT_TOKENS,
     ) -> None:
         self.model = model
@@ -80,7 +80,7 @@ class GeminiTranscriptProvider:
         self._transport = transport
         self.max_output_tokens = max_output_tokens
 
-    def _key(self) -> Optional[str]:
+    def _key(self) -> str | None:
         if self._api_key_override is not None:
             return self._api_key_override.strip() or None
         return get_api_key(self.api_key_env)
@@ -160,9 +160,7 @@ class GeminiTranscriptProvider:
 
         return self._to_result(video_id, text, finish=finish, truncated=truncated)
 
-    def _to_result(
-        self, video_id: str, text: str, *, finish: Optional[str], truncated: bool
-    ) -> TranscriptResult:
+    def _to_result(self, video_id: str, text: str, *, finish: str | None, truncated: bool) -> TranscriptResult:
         repaired, _removed = collapse_ideographic_spacing(text)
         cues = parse_plain(repaired)
         if not cues:
@@ -233,7 +231,7 @@ def _extract_text(body: dict[str, Any]) -> str:
     return "".join(chunks)
 
 
-def _finish_reason(body: dict[str, Any]) -> Optional[str]:
+def _finish_reason(body: dict[str, Any]) -> str | None:
     """Why generation stopped, or None when the response does not say."""
     for key in ("finish_reason", "finishReason", "stop_reason", "stopReason"):
         value = body.get(key)

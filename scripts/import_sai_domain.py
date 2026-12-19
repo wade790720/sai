@@ -25,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple
 
 REPO = Path(__file__).resolve().parents[1]
 ORIGIN = "http://localhost:5173"
@@ -132,8 +132,9 @@ def scan_secrets(entries: list[Entry]) -> list[tuple[str, str]]:
     return hits
 
 
-def _request(base: str, method: str, path: str, body: Optional[bytes] = None,
-             headers: Optional[dict[str, str]] = None) -> bytes:
+def _request(
+    base: str, method: str, path: str, body: bytes | None = None, headers: dict[str, str] | None = None
+) -> bytes:
     req = urllib.request.Request(base + path, data=body, method=method, headers={"Origin": ORIGIN, **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -144,7 +145,7 @@ def _request(base: str, method: str, path: str, body: Optional[bytes] = None,
         raise Failure(f"cannot reach the runtime at {base}: {exc.reason}", 1) from None
 
 
-def api(base: str, method: str, path: str, body: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def api(base: str, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
     raw = None if body is None else json.dumps(body).encode()
     return json.loads(_request(base, method, path, raw, {"Content-Type": "application/json"}))
 
@@ -156,7 +157,7 @@ def _upload_path(entry: "Entry") -> str:
 def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
     found: dict[str, str] = {}
     listed = api(base, "GET", "/v1/library/sources")["sources"]
-    hashes: dict[str, Optional[str]] = {}
+    hashes: dict[str, str | None] = {}
     for entry in entries:
         want = hashlib.sha256(entry.file.read_bytes()).hexdigest()
         folder = posixpath.dirname(_upload_path(entry))
@@ -253,7 +254,7 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--port", type=int, help="the runtime port; required unless --check")

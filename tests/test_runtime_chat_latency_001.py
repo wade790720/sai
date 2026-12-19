@@ -7,7 +7,7 @@ until the call timeout and whose third answers at once.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models.route_health import RouteHealth
@@ -46,8 +46,9 @@ class Stuck:
     def configured(self) -> bool:
         return True
 
-    def generate_request(self, req: ModelRequest, model: Optional[str] = None,
-                         timeout: Optional[float] = None) -> ModelResponse:
+    def generate_request(
+        self, req: ModelRequest, model: str | None = None, timeout: float | None = None
+    ) -> ModelResponse:
         m = model or self.model
         wait = self.timeout if timeout is None else timeout
         kind = "librarian" if req.prompt.startswith(librarian.LIBRARIAN_PROMPT_HEAD) else "answer"

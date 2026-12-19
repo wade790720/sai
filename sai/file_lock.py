@@ -9,10 +9,10 @@ import contextlib
 import os
 import time
 from pathlib import Path
-from typing import IO, Iterator, Optional
+from typing import IO, Iterator
 
 
-def try_lock(path: Path) -> Optional[IO[bytes]]:
+def try_lock(path: Path) -> IO[bytes] | None:
     """The open, locked file, or None when someone else holds the lock. Closing the file lets go."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = open(path, "ab")

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import click
 from rich.console import Console
@@ -65,8 +65,8 @@ def youtube() -> None:
 @_port_option
 def youtube_import(
     video: str,
-    transcript: Optional[Path],
-    claimed_origin: Optional[str],
+    transcript: Path | None,
+    claimed_origin: str | None,
     auto_transcript: bool,
     offline: bool,
     as_json: bool,

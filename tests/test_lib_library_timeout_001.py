@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 import yaml
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.quick
 class CaptureTimeout:
     def __init__(self, name: str = "qwen", model: str = "qwen-a") -> None:
         self.name, self.model = name, model
-        self.timeouts: list[Optional[float]] = []
+        self.timeouts: list[float | None] = []
 
     def available(self) -> bool:
         return True

@@ -21,7 +21,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 import httpx
 
@@ -45,7 +45,7 @@ LOG_BYTES = 5_000_000
 log = logging.getLogger(__name__)
 
 
-def given_python() -> Optional[Path]:
+def given_python() -> Path | None:
     """The Python that a person provides: SAI_RETRIEVAL_PYTHON (env, .env or .env.local), else .venv-retrieval in the repository."""
     load_dotenv_once()
     named = (os.environ.get("SAI_RETRIEVAL_PYTHON") or "").strip()
@@ -53,7 +53,7 @@ def given_python() -> Optional[Path]:
     return path if path.is_file() else None
 
 
-def python_path() -> Optional[Path]:
+def python_path() -> Path | None:
     return given_python() or retrieval_install.installed_python()
 
 
@@ -93,13 +93,15 @@ class RetrievalService:
         self.installer = retrieval_install.Installer()
         #: Names what an install downloads. A grant records it when its consent text said so.
         self.download = retrieval_install.pins_digest()
-        self.child: Optional[subprocess.Popen] = None
+        self.child: subprocess.Popen | None = None
         self._log_from = 0
-        self._spawned_at: Optional[float] = None
+        self._spawned_at: float | None = None
         self._stopped = False
         self._lock = threading.Lock()
 
-    def ensure(self, wanted: Callable[[], bool] = lambda: True, may_install: Callable[[], bool] = lambda: True) -> Optional[str]:
+    def ensure(
+        self, wanted: Callable[[], bool] = lambda: True, may_install: Callable[[], bool] = lambda: True
+    ) -> str | None:
         """Start the server when nothing answers at its port, or install its Python when there is none. None when
         it serves, when something else answers there, after stop(), or without consent; else unreachable (setup() says why).
         `wanted` is asked under the lock that cancel() takes, so a withdrawn consent starts nothing.
@@ -195,7 +197,7 @@ class RetrievalService:
                 self._end(self.child)
                 self._spawned_at = None
 
-    def _spawn(self, python: Path) -> Optional[subprocess.Popen]:
+    def _spawn(self, python: Path) -> subprocess.Popen | None:
         logs = get_data_dir() / "logs"
         logs.mkdir(parents=True, exist_ok=True)
         path = logs / "retrieval_server.log"
@@ -234,7 +236,7 @@ class RetrievalService:
             child.wait(timeout=5)
 
 
-def local(engine: Any) -> Optional[RetrievalService]:
+def local(engine: Any) -> RetrievalService | None:
     """The service for an engine on this computer; None for none or a hosted one (its operator runs it)."""
     base_url = getattr(engine, "base_url", None)
     return RetrievalService(engine) if base_url and httpx.URL(base_url).host in LOOPBACK else None
@@ -251,7 +253,7 @@ def prepare(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
     threading.Thread(target=run, name="retrieval-server", daemon=True).start()
 
 
-def on_boot(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> Optional[RetrievalService]:
+def on_boot(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> RetrievalService | None:
     """The runtime's service, prepared only when this SAI_ROOT holds a usable retrieval grant. It also finishes a
     setup that the last shutdown cut short."""
     service = getattr(retriever, "service", None)

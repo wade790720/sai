@@ -9,7 +9,7 @@ stored, never Evidence, never an alias, and never enters request_text.
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable
 
 from sai.models.call_log import call_scope
 from sai.models.schema import Capability
@@ -26,7 +26,7 @@ REWRITE_SYSTEM = (
 )
 
 
-def dominant_script(texts: Iterable[str]) -> Optional[str]:
+def dominant_script(texts: Iterable[str]) -> str | None:
     """'cjk' or 'latin' by character count; None when there are no letters or a tie."""
     cjk = latin = 0
     for text in texts:

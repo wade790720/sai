@@ -21,7 +21,6 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import httpcore
@@ -48,7 +47,7 @@ _META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9._:-]
 class FetchError(Exception):
     """A read that did not happen, with a stable `code`."""
 
-    def __init__(self, code: str, message: str, *, status: Optional[int] = None) -> None:
+    def __init__(self, code: str, message: str, *, status: int | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.status = status
@@ -166,7 +165,7 @@ class SafeFetcher:
         deadline_s: float = DEFAULT_DEADLINE_S,
         max_bytes: int = MAX_BYTES,
         max_redirects: int = MAX_REDIRECTS,
-        backend: Optional[httpcore.NetworkBackend] = None,
+        backend: httpcore.NetworkBackend | None = None,
     ) -> None:
         self.deadline_s = deadline_s
         self.max_bytes = max_bytes

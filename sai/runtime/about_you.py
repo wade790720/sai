@@ -17,7 +17,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -48,7 +48,7 @@ class NoteVersion:
     tenant_id: str
     markdown: str
     version_id: str = field(default_factory=lambda: f"ayn_{uuid4().hex[:12]}")
-    base_version_id: Optional[str] = None
+    base_version_id: str | None = None
     created_at: str = field(default_factory=_utcnow)
     schema_version: int = SCHEMA_VERSION
 
@@ -67,7 +67,7 @@ class NoteError(Exception):
         return {"ok": False, "error": self.code, **self.extra}
 
 
-def _row_to_version(row: dict[str, Any]) -> Optional[NoteVersion]:
+def _row_to_version(row: dict[str, Any]) -> NoteVersion | None:
     if not row.get("version_id") or not isinstance(row.get("markdown"), str):
         return None
     return NoteVersion(
@@ -84,7 +84,7 @@ def _row_to_version(row: dict[str, Any]) -> Optional[NoteVersion]:
 class AboutYouRepository:
     """Append-only note rows and setting rows. Reads take the tenant and have no default."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._write = threading.RLock()
         self._persist = persist
@@ -146,13 +146,13 @@ class AboutYouRepository:
             raise PersistenceError(subsystem="about_you", operation="append", path_category=what,
                                    cause=exc) from exc
 
-    def latest_version(self, tenant_id: str) -> Optional[NoteVersion]:
+    def latest_version(self, tenant_id: str) -> NoteVersion | None:
         if not tenant_id:
             raise ValueError("tenant_id is required")
         with self._lock:
             return self._latest.get(tenant_id)
 
-    def save(self, tenant_id: str, markdown: Any, base_version_id: Any) -> tuple[Optional[NoteVersion], bool]:
+    def save(self, tenant_id: str, markdown: Any, base_version_id: Any) -> tuple[NoteVersion | None, bool]:
         """(current version, written). Same text writes nothing; a stale base answers 409."""
         if not tenant_id:
             raise ValueError("tenant_id is required")
@@ -265,7 +265,7 @@ def _render(section: Section) -> str:
     return text.replace("<<<", "‹‹‹").replace(">>>", "›››")
 
 
-def context_block(version: Optional[NoteVersion], request_text: str) -> tuple[str, Optional[dict[str, Any]]]:
+def context_block(version: NoteVersion | None, request_text: str) -> tuple[str, dict[str, Any] | None]:
     """(prompt block, used record). Sections that share words with the request, best first, within CONTEXT_CHARS."""
     if version is None:
         return "", None

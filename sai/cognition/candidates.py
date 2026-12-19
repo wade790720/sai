@@ -22,7 +22,7 @@ import unicodedata
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional, Union
+from typing import Any, Callable
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -30,8 +30,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sai.changes import CONCEPT_ACCEPTED, CONCEPT_CREATED, CONCEPT_REJECTED, CONCEPTS_MERGED, record_change
 from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
-from sai.knowledge.concept_key import concept_key
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.concept_key import concept_key
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.vocabulary import (
@@ -160,12 +160,12 @@ class KnowledgeCandidate(BaseModel):
 
     provenance: dict[str, Any] = Field(default_factory=dict)
     source_refs: list[str] = Field(default_factory=list)
-    run_id: Optional[str] = None
-    confidence: Optional[float] = None
+    run_id: str | None = None
+    confidence: float | None = None
 
-    galaxy_id: Optional[str] = None
+    galaxy_id: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-    schema_version: Optional[int] = None
+    schema_version: int | None = None
 
     @field_validator("title")
     @classmethod
@@ -177,7 +177,7 @@ class KnowledgeCandidate(BaseModel):
 
     @field_validator("confidence")
     @classmethod
-    def _confidence_range(cls, v: Optional[float]) -> Optional[float]:
+    def _confidence_range(cls, v: float | None) -> float | None:
         if v is None:
             return v
         if not 0.0 <= float(v) <= 1.0:
@@ -215,7 +215,7 @@ class KnowledgeCandidateStore:
     same id, never a rewrite of an old one.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._write = threading.RLock()
         self._persist = persist
@@ -224,7 +224,7 @@ class KnowledgeCandidateStore:
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         #: Called after a rewrite that changes status or source_refs. Set by SaiCore. Must not block.
-        self.on_change: Optional[Callable[[], None]] = None
+        self.on_change: Callable[[], None] | None = None
         if self._persist:
             self._load_existing()
 
@@ -304,7 +304,7 @@ class KnowledgeCandidateStore:
             except Exception:
                 logging.getLogger(__name__).exception("concept store listener")
 
-    def _synonym_hit(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
+    def _synonym_hit(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
         if candidate.kind is not CandidateKind.CONCEPT:
             return None
         key = concept_key(candidate.title)
@@ -450,7 +450,7 @@ class KnowledgeCandidateStore:
             "placement_ids": copied,
         }
 
-    def resolve(self, candidate_id: str) -> Optional[KnowledgeCandidate]:
+    def resolve(self, candidate_id: str) -> KnowledgeCandidate | None:
         """Follow merged_into. A dropped id answers as the concept it was merged into."""
         seen: set[str] = set()
         current = self.get(candidate_id)
@@ -462,7 +462,7 @@ class KnowledgeCandidateStore:
             current = self.get(nxt)
         return None
 
-    def _find_same_run_candidate(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
+    def _find_same_run_candidate(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
         key = claim_text_key(candidate.title)
         with self._lock:
             if candidate.id in self._by_id:
@@ -479,17 +479,17 @@ class KnowledgeCandidateStore:
                     return other
         return None
 
-    def get(self, candidate_id: str) -> Optional[KnowledgeCandidate]:
+    def get(self, candidate_id: str) -> KnowledgeCandidate | None:
         with self._lock:
             return self._by_id.get(candidate_id)
 
     def list(
         self,
         *,
-        owner: Optional[UniverseRef] = None,
-        kind: Optional[CandidateKind] = None,
-        status: Optional[str] = None,
-        since: Optional[str] = None,
+        owner: UniverseRef | None = None,
+        kind: CandidateKind | None = None,
+        status: str | None = None,
+        since: str | None = None,
         limit: int = 200,
     ) -> list[KnowledgeCandidate]:
         """Newest first. `owner` filters on the full triple, never on
@@ -511,8 +511,8 @@ class KnowledgeCandidateStore:
         candidate_id: str,
         new_status: str,
         *,
-        extra_metadata: Optional[dict[str, Any]] = None,
-        expected_revision: Optional[int] = None,
+        extra_metadata: dict[str, Any] | None = None,
+        expected_revision: int | None = None,
     ) -> KnowledgeCandidate:
         """Governed transition. Appends ONE new row; never rewrites history.
 
@@ -626,7 +626,7 @@ class KnowledgeCandidateStore:
 _CONVERSATION_RUN = re.compile(r"^run_[0-9a-f]{12}$")
 
 
-def grounding_status(candidate: Any) -> Optional[str]:
+def grounding_status(candidate: Any) -> str | None:
     """LIVING-004R / OQ-026 (I4): how a SOURCE_GROUNDED item's grounding stands,
     derived at read time, never written back.
 
@@ -658,13 +658,13 @@ def revision_of(candidate: KnowledgeCandidate) -> int:
     return int(candidate.metadata.get("revision") or 0)
 
 
-def _clean_edit(kind: CandidateKind, fields: Any) -> dict[str, Optional[str]]:
+def _clean_edit(kind: CandidateKind, fields: Any) -> dict[str, str | None]:
     limits = EDITABLE_FIELDS.get(kind)
     if not limits:
         raise CandidateError(f"a {kind.value} candidate has no editable text")
     if not isinstance(fields, dict) or not fields:
         raise CandidateError("fields must name at least one editable field")
-    out: dict[str, Optional[str]] = {}
+    out: dict[str, str | None] = {}
     for key, value in fields.items():
         if key not in limits:
             raise CandidateError(f"{key} is not editable for {kind.value} (editable: {', '.join(sorted(limits))})")
@@ -703,7 +703,7 @@ def approve_candidate(
     candidate_id: str,
     *,
     approved_by: str,
-    expected_revision: Optional[int] = None,
+    expected_revision: int | None = None,
 ) -> KnowledgeCandidate:
     """Human approval. Deliberately a module function, not a plane method.
 

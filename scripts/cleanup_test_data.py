@@ -28,7 +28,7 @@ import sys
 from dataclasses import replace
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -141,7 +141,7 @@ def _is_demo(store: str, row: dict[str, Any], demo_ids: set[str]) -> bool:
     )
 
 
-def _ingest_run(store: str, row: dict[str, Any]) -> Optional[str]:
+def _ingest_run(store: str, row: dict[str, Any]) -> str | None:
     if store == "knowledge_candidates":
         run = str(row.get("run_id") or _d(row.get("provenance")).get("run_id") or "")
         return run if run.startswith("ingest-") else None
@@ -155,7 +155,7 @@ def _row_hash(row: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def build_preview(root: Path, before: Optional[str]) -> dict[str, Any]:
+def build_preview(root: Path, before: str | None) -> dict[str, Any]:
     data = root / "data"
     items: list[dict[str, Any]] = []
     for store, rel in FILES.items():
@@ -319,8 +319,16 @@ def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: st
     return "archived"
 
 
-def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, allow_real_root: bool,
-          member_ids: Optional[list[str]] = None, *, port: int = RUNTIME_PORT) -> dict:
+def apply(
+    root: Path,
+    preview_path: Path,
+    group_ids: list[str],
+    confirm: str,
+    allow_real_root: bool,
+    member_ids: list[str] | None = None,
+    *,
+    port: int = RUNTIME_PORT,
+) -> dict:
     if confirm != CONFIRM:
         raise Refused(f"typed confirmation required: --confirm {CONFIRM}")
     try:
@@ -387,7 +395,7 @@ def _date(text: str) -> str:
     return date.fromisoformat(text).isoformat()
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preview", action="store_true")

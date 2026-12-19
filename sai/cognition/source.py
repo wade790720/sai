@@ -8,7 +8,7 @@ provider can say goes in `metadata`.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -57,17 +57,17 @@ class SourceEnvelope(BaseModel):
     title: str
     source_kind: SourceKind = SourceKind.OTHER
 
-    content: Optional[str] = None
-    content_ref: Optional[str] = None
+    content: str | None = None
+    content_ref: str | None = None
 
-    external_id: Optional[str] = None
-    external_scope: Optional[str] = None
+    external_id: str | None = None
+    external_scope: str | None = None
 
-    uri: Optional[str] = None
+    uri: str | None = None
     authors: list[str] = Field(default_factory=list)
-    published_at: Optional[str] = None
-    retrieved_at: Optional[str] = None
-    created_at: Optional[str] = None
+    published_at: str | None = None
+    retrieved_at: str | None = None
+    created_at: str | None = None
 
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -96,7 +96,7 @@ class SourceEnvelope(BaseModel):
             raise ValueError(f"{self.provider.value} sources require external_id")
         return self
 
-    def external_ref(self) -> Optional[str]:
+    def external_ref(self) -> str | None:
         """Stable provider-side key: `notion:page-abc123`. None for local material."""
         if not self.external_id:
             return None
@@ -120,8 +120,8 @@ class SourceEnvelope(BaseModel):
     def to_ingestion_request(
         self,
         *,
-        source_type: Optional[IngestionSourceType] = None,
-        run_id: Optional[str] = None,
+        source_type: IngestionSourceType | None = None,
+        run_id: str | None = None,
     ) -> IngestionRequest:
         """Bridge into the existing ingestion pipeline.
 

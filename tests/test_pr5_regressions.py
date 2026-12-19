@@ -5,9 +5,9 @@ import pytest
 
 from sai.runtime import citations, world_reset
 from sai.runtime.personal_context import PersonalContextStore
-from tests.test_world_001e1 import stores, service
 from tests.test_reset_context_workspace import _core, _serve
 from tests.test_runtime_settings_002 import _post
+from tests.test_world_001e1 import service, stores
 
 
 @pytest.mark.parametrize("operation", ["reset", "restore"])

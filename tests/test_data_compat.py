@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 import pytest
 
@@ -22,10 +22,10 @@ from sai.changes import SOURCE_IMPORTED, ChangeLogStore, record_change
 from sai.jsonl_store import read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.runtime import data_compat, letter
+from sai.runtime import server as srv
 from sai.runtime.about_you import READING_ENABLED, AboutYouRepository
 from sai.runtime.capture import CaptureStore
 from sai.runtime.letter import LetterStore
-from sai.runtime import server as srv
 from tests.test_reset_context_workspace import _serve
 
 FIXTURES = Path(__file__).parent / "fixtures" / "data_compat"
@@ -92,7 +92,7 @@ def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
-def round_trip_mismatches(core, only: Optional[set[str]] = None) -> list[str]:
+def round_trip_mismatches(core, only: set[str] | None = None) -> list[str]:
     disk, kept, fresh = _on_disk(core), _kept(core), _fresh(core) if only is None else {}
     problems = []
     for name, rows in disk.items():

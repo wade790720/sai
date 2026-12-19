@@ -21,7 +21,7 @@ import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.jsonl_store import keep_unreadable
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
@@ -62,7 +62,7 @@ REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "jev_evidence_formal")
 class ProviderSettingsStore:
     """`path=None` keeps everything in memory (tests, throwaway routers)."""
 
-    def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
+    def __init__(self, path: Path | None = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
         self.workspace_id = workspace_id
         self.file_workspace_id = DEFAULT_WORKSPACE_ID
@@ -81,7 +81,7 @@ class ProviderSettingsStore:
         self._mcp_read: dict[str, Any] = {}
         self.skipped_files = 0
         # SAI-485: the copy of that unreadable file, made before any save replaces it.
-        self.kept_aside: Optional[Path] = None
+        self.kept_aside: Path | None = None
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
@@ -201,9 +201,7 @@ class ProviderSettingsStore:
                     pass
                 raise
 
-    def update(
-        self, provider: str, *, model: Optional[str] = None, enabled: Optional[bool] = None
-    ) -> dict[str, Any]:
+    def update(self, provider: str, *, model: str | None = None, enabled: bool | None = None) -> dict[str, Any]:
         with self._persist_lock:
             entry = self._data.setdefault(provider, {})
             if model == "":
@@ -292,7 +290,7 @@ class ProviderSettingsStore:
             self._persist()
         return allowed
 
-    def _revoke(self, workspace_id: str, *, disallow: bool, stamp: Optional[str] = None, baseline: bool = True) -> None:
+    def _revoke(self, workspace_id: str, *, disallow: bool, stamp: str | None = None, baseline: bool = True) -> None:
         stamp = stamp or _now_iso()
         if baseline and self.path is not None:
             self._unsaved_revokes.setdefault(workspace_id, stamp)
@@ -305,12 +303,12 @@ class ProviderSettingsStore:
                 book["standing"][workspace_id] = {**rec, "revoked_at": stamp}
 
     # ADR-066: the person's standing web-search consent, one receipt per Workspace.
-    def standing_consent(self, workspace_id: str) -> Optional[dict[str, Any]]:
+    def standing_consent(self, workspace_id: str) -> dict[str, Any] | None:
         """The active (not revoked) receipt, or None."""
         rec = (self._research_search.get("standing") or {}).get(workspace_id)
         return dict(rec) if isinstance(rec, dict) and not rec.get("revoked_at") else None
 
-    def set_standing_consent(self, *, workspace_id: str, receipt: Optional[dict[str, Any]]) -> None:
+    def set_standing_consent(self, *, workspace_id: str, receipt: dict[str, Any] | None) -> None:
         """Grant with a receipt, or revoke with None (the old receipt keeps its revoked_at)."""
         with self._persist_lock:
             if receipt is None and workspace_id not in (self._research_search.get("standing") or {}):

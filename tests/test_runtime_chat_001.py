@@ -16,7 +16,7 @@ from sai.runtime.citations import (
     format_knowledge_for_prompt,
     strip_internal_syntax,
 )
-from sai.runtime.context import ContextAssembler, GROUNDING_WITH_SOURCES
+from sai.runtime.context import GROUNDING_WITH_SOURCES, ContextAssembler
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 
@@ -135,7 +135,7 @@ def test_youtube_url_not_invented_timestamp() -> None:
 
 
 def test_candidate_block_is_not_s_catalog() -> None:
-    from sai.runtime.candidate_recall import format_candidates, RecalledCandidate
+    from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 
     block = format_candidates(
         [

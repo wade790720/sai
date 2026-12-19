@@ -6,7 +6,7 @@ import contextlib
 import json
 import threading
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator
 
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -22,12 +22,12 @@ LEGACY_RUNS_SUFFIX = ".runs.jsonl"
 class PortraitStore:
     """Append-only, one file of versions and one of runs per tenant. Reads take the tenant and have no default."""
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
-        self._latest: dict[str, Optional[PortraitVersion]] = {}
+        self._latest: dict[str, PortraitVersion | None] = {}
         self._runs: dict[str, list[PortraitRun]] = {}
         self._skipped: dict[str, int] = {}
         #: Changes on every reload, so a run that started before a world reset does not write after it.
@@ -75,7 +75,7 @@ class PortraitStore:
 
     def _load(self, tenant_id: str) -> None:
         files = self.tenant_files(tenant_id)
-        latest: Optional[PortraitVersion] = None
+        latest: PortraitVersion | None = None
         runs: list[PortraitRun] = []
         skipped = 0
         if self._persist:
@@ -104,7 +104,7 @@ class PortraitStore:
             self._skipped.clear()
             self.generation += 1
 
-    def latest(self, tenant_id: str) -> Optional[PortraitVersion]:
+    def latest(self, tenant_id: str) -> PortraitVersion | None:
         with self._lock:
             if tenant_id not in self._latest:
                 self._load(tenant_id)

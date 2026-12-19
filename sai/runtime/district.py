@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 
 from sai.changes import CONCEPT_CREATED, CONCEPTS_MERGED, ChangeLogStore
 from sai.knowledge.concept_key import concept_key
@@ -76,7 +76,7 @@ def _opens(node_by_domain: list[dict[str, Any]], asked: list[dict[str, Any]]) ->
     return every[:MAX_OPENS], max(0, len(every) - MAX_OPENS)
 
 
-def districts(core: Any, offset_minutes: int = 0, now: Optional[datetime] = None) -> dict[str, dict[str, Any]]:
+def districts(core: Any, offset_minutes: int = 0, now: datetime | None = None) -> dict[str, dict[str, Any]]:
     now = now or datetime.now(timezone.utc)
     local = now + timedelta(minutes=offset_minutes)
     month, today = local.strftime("%Y-%m"), local.date().isoformat()

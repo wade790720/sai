@@ -17,11 +17,14 @@ import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 
 import yaml
 from pydantic import ValidationError
 
+from sai.changes import CONCEPTS_MERGED, SOURCE_ACTIVATED, record_change
+from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.concept_key import concept_key
 from sai.knowledge.ingestion.models import SourceSegment
 from sai.knowledge.ingestion.pipeline import default_staging_root
 from sai.knowledge.loader import (
@@ -30,12 +33,9 @@ from sai.knowledge.loader import (
     load_knowledge_bundle,
     parse_knowledge_dict,
 )
-from sai.knowledge.concept_key import concept_key
 from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source
 from sai.knowledge.validator import KnowledgeValidationError, validate_all
-from sai.changes import CONCEPTS_MERGED, SOURCE_ACTIVATED, record_change
 from sai.paths import get_sai_root
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
 PathLike = Union[str, Path]
 
@@ -102,8 +102,8 @@ def promote_bundle(
     run_id_or_dir: PathLike,
     *,
     destination_scope: KnowledgeScope,
-    staging_root: Optional[PathLike] = None,
-    workspace_root: Optional[PathLike] = None,
+    staging_root: PathLike | None = None,
+    workspace_root: PathLike | None = None,
 ) -> KnowledgeBundle:
     """Activate a K-003A staged bundle into a workspace or knowledge_pack scope.
 
@@ -248,7 +248,7 @@ def archive_promoted_bundle(
     run_id: str,
     *,
     destination_scope: KnowledgeScope,
-    workspace_root: Optional[PathLike] = None,
+    workspace_root: PathLike | None = None,
 ) -> bool:
     """Rename one promoted bundle and its segments to a ``.archived`` suffix.
 
@@ -288,7 +288,7 @@ class WorkspaceKnowledgeStore:
     raised.
     """
 
-    def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
+    def __init__(self, *, persist: bool = True, persist_dir: PathLike | None = None) -> None:
         self._persist = persist
         self._root = Path(persist_dir) if persist_dir else default_workspace_root()
         self._lock = threading.Lock()
@@ -412,7 +412,7 @@ class WorkspaceKnowledgeStore:
     def root(self) -> Path:
         return self._root
 
-    def list_bundles(self, *, scope_id: Optional[str] = None, strict: bool = False) -> list[KnowledgeBundle]:
+    def list_bundles(self, *, scope_id: str | None = None, strict: bool = False) -> list[KnowledgeBundle]:
         """strict=True raises when the last load could not read a bundle file,
         for a caller that must not act on a partial list."""
         with self._lock:
@@ -420,15 +420,13 @@ class WorkspaceKnowledgeStore:
                 raise OSError(f"{self._unreadable_files} knowledge bundle file(s) or folder(s) could not be read")
             return [b for (sid, _bid), b in self._bundles.items() if not scope_id or sid == scope_id]
 
-    def list_sources(self, *, scope_id: Optional[str] = None) -> list[Source]:
+    def list_sources(self, *, scope_id: str | None = None) -> list[Source]:
         out: list[Source] = []
         for bundle in self.list_bundles(scope_id=scope_id):
             out.extend(bundle.sources)
         return out
 
-    def get_segments(
-        self, source_id: str, *, scope_id: str, bundle_id: Optional[str] = None
-    ) -> list[SourceSegment]:
+    def get_segments(self, source_id: str, *, scope_id: str, bundle_id: str | None = None) -> list[SourceSegment]:
         """Segments of one source in one scope (FOUNDATION-CORR-001 §5/§6: a
         source_id can exist in two scopes with different content).
 
@@ -483,7 +481,7 @@ class WorkspaceKnowledgeStore:
             current = nxt
         return current
 
-    def get_concept(self, concept_id: str, *, scope_id: str) -> Optional[Concept]:
+    def get_concept(self, concept_id: str, *, scope_id: str) -> Concept | None:
         target = self.resolve_id(scope_id, concept_id)
         for (sid, _bid), bundle in self._bundles.items():
             if sid != scope_id:
@@ -638,7 +636,7 @@ class WorkspaceKnowledgeStore:
                 out.append(concept)
         return out
 
-    def _locate(self, scope_id: str, concept_id: str) -> Optional[tuple[KnowledgeBundle, int, Concept]]:
+    def _locate(self, scope_id: str, concept_id: str) -> tuple[KnowledgeBundle, int, Concept] | None:
         for (sid, _bid), bundle in self._bundles.items():
             if sid != scope_id:
                 continue

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 import httpx
 
@@ -31,7 +31,7 @@ class DriveClient:
         self,
         token_source: Callable[[], str],
         *,
-        transport: Optional[httpx.BaseTransport] = None,
+        transport: httpx.BaseTransport | None = None,
         timeout: float = 30.0,
         max_bytes: int = MAX_BYTES,
     ) -> None:

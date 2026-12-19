@@ -20,6 +20,7 @@ from sai.knowledge.workspace_store import (
     WorkspaceKnowledgeStore,
     promote_bundle,
 )
+from sai.paths import get_sai_root
 from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.events import RuntimeEventType
@@ -29,7 +30,6 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextSt
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
-from sai.paths import get_sai_root
 
 FIXTURE_TXT = get_sai_root() / "data" / "knowledge" / "fixtures" / "k003a_plain.txt"
 FIXTURE_MD = get_sai_root() / "data" / "knowledge" / "fixtures" / "k003a_flash_sale_notes.md"
@@ -247,10 +247,10 @@ def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
 
 
 def test_http_knowledge_activate_search(tmp_path: Path):
-    from http.server import ThreadingHTTPServer
-    from threading import Thread
     import time
     import urllib.request
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
 
     import sai.runtime.server as srv
 

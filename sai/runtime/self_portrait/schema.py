@@ -7,7 +7,7 @@ import json
 import re
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 SCHEMA_VERSION = 1
@@ -105,7 +105,7 @@ class Cite:
         return {"kind": "page", "version_id": self.version_id, "quote": self.quote}
 
     @staticmethod
-    def from_row(row: Any) -> Optional["Cite"]:
+    def from_row(row: Any) -> "Cite" | None:
         if not isinstance(row, dict):
             return None
         kind = row.get("kind")
@@ -132,7 +132,7 @@ class Sentence:
         return {"id": self.id, "text": self.text, "cites": [c.row() for c in self.cites], "basis": self.basis}
 
     @staticmethod
-    def from_row(row: Any) -> Optional["Sentence"]:
+    def from_row(row: Any) -> "Sentence" | None:
         if not isinstance(row, dict) or not isinstance(row.get("text"), str):
             return None
         cites = cites_from_rows(row.get("cites"))
@@ -158,7 +158,7 @@ class Proposal:
                 "cites": [c.row() for c in self.cites]}
 
     @staticmethod
-    def from_row(row: Any) -> Optional["Proposal"]:
+    def from_row(row: Any) -> "Proposal" | None:
         if not isinstance(row, dict) or not isinstance(row.get("text"), str):
             return None
         return Proposal(str(row.get("heading") or ""), row["text"], str(row.get("key") or ""),
@@ -174,8 +174,8 @@ class Section:
     rev: int = 1
     sentences: tuple[Sentence, ...] = ()
     text: str = ""
-    proposal: Optional[Proposal] = None
-    dismissed_key: Optional[str] = None
+    proposal: Proposal | None = None
+    dismissed_key: str | None = None
 
     def row(self) -> dict[str, Any]:
         return {"id": self.id, "heading": self.heading, "author": self.author, "rev": self.rev,
@@ -183,7 +183,7 @@ class Section:
                 "proposal": self.proposal.row() if self.proposal else None, "dismissed_key": self.dismissed_key}
 
     @staticmethod
-    def from_row(row: Any) -> Optional["Section"]:
+    def from_row(row: Any) -> "Section" | None:
         if not isinstance(row, dict) or not row.get("id"):
             return None
         author = AUTHOR_USER if row.get("author") == AUTHOR_USER else AUTHOR_SAI
@@ -208,7 +208,7 @@ class Cursor:
         return {"at": self.at, "ids_at": list(self.ids_at)}
 
     @staticmethod
-    def from_row(row: Any) -> Optional["Cursor"]:
+    def from_row(row: Any) -> "Cursor" | None:
         if not isinstance(row, dict) or not row.get("at"):
             return None
         return Cursor(str(row["at"]), tuple(str(i) for i in row.get("ids_at") or []))
@@ -222,12 +222,12 @@ class PortraitVersion:
     locale: str
     title: str
     sections: tuple[Section, ...]
-    cursor: Optional[Cursor]
+    cursor: Cursor | None
     input_digest: str
-    base_version: Optional[int] = None
+    base_version: int | None = None
     id: str = field(default_factory=lambda: new_id("por", 12))
     created_at: str = field(default_factory=utcnow)
-    run: Optional[dict[str, Any]] = None
+    run: dict[str, Any] | None = None
     schema_version: int = SCHEMA_VERSION
 
     def row(self) -> dict[str, Any]:
@@ -238,7 +238,7 @@ class PortraitVersion:
                 "created_at": self.created_at, "run": self.run}
 
     @staticmethod
-    def from_row(row: Any) -> Optional["PortraitVersion"]:
+    def from_row(row: Any) -> "PortraitVersion" | None:
         if not isinstance(row, dict) or not row.get("id") or not row.get("tenant_id"):
             return None
         try:
@@ -253,7 +253,7 @@ class PortraitVersion:
         except (TypeError, ValueError):
             return None
 
-    def section(self, section_id: str) -> Optional[Section]:
+    def section(self, section_id: str) -> Section | None:
         return next((s for s in self.sections if s.id == section_id), None)
 
     def follow(self, kind: str, sections: tuple[Section, ...]) -> "PortraitVersion":
@@ -268,12 +268,12 @@ class PortraitRun:
     trigger: str
     outcome: str
     input_digest: str
-    version_id: Optional[str] = None
+    version_id: str | None = None
     tokens_in: int = 0
     tokens_out: int = 0
     dropped_sentences: int = 0
     route: str = ""
-    error: Optional[str] = None
+    error: str | None = None
     at: str = field(default_factory=utcnow)
     schema_version: int = SCHEMA_VERSION
 
@@ -281,7 +281,7 @@ class PortraitRun:
         return asdict(self)
 
     @staticmethod
-    def from_row(row: Any) -> Optional["PortraitRun"]:
+    def from_row(row: Any) -> "PortraitRun" | None:
         if not isinstance(row, dict) or not row.get("outcome") or not row.get("tenant_id"):
             return None
         known = {f for f in PortraitRun.__dataclass_fields__}

@@ -7,7 +7,6 @@ from typing import Any, Callable
 
 if sys.platform == "win32":
     import ctypes
-
     from ctypes import wintypes
 
     _kernel32 = ctypes.WinDLL("kernel32")

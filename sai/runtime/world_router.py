@@ -17,12 +17,13 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.schema import Capability, ModelRequest
-from sai.runtime.domain_signal import DomainSignalStore
+from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.runtime.domain_signal import INFERRED as SIGNAL_INFERRED
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
+from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.personal_context import (
     PersonalContextCategory,
@@ -30,7 +31,6 @@ from sai.runtime.personal_context import (
     PersonalContextProvenance,
     PersonalContextStore,
 )
-from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.vocabulary import CANDIDATE_STATUS
 
 _log = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ def normalize(text: str) -> str:
 MIN_QUOTE_CHARS = 8
 
 
-def _quote_span(user_text: str, content: str) -> Optional[str]:
+def _quote_span(user_text: str, content: str) -> str | None:
     needle = normalize(content)
     if len(needle) < MIN_QUOTE_CHARS:
         return None
@@ -185,8 +185,8 @@ def build_routing_prompt(
     user_text: str,
     assistant_text: str,
     *,
-    existing_self_titles: Optional[list[str]] = None,
-    existing_domain_labels: Optional[list[str]] = None,
+    existing_self_titles: list[str] | None = None,
+    existing_domain_labels: list[str] | None = None,
 ) -> str:
     # The turn takes the budget first, cut before fencing so both fences close. Hints get only whole lines:
     # the model is told to reuse a label verbatim, so a label cut mid-word would come back as a new domain.
@@ -245,7 +245,7 @@ class WorldRouterInput:
     assistant_text: str
     #: WORLD-ROUTE-PROVIDER-BIND-001: the provider that answered the turn. None keeps
     #: the normal extraction routing (direct callers); a chat turn always sets it.
-    provider: Optional[str] = None
+    provider: str | None = None
 
 
 @dataclass
@@ -255,11 +255,11 @@ class WorldRouterOutcome:
     self_items_written: list[dict[str, Any]] = field(default_factory=list)
     domain_signals_written: list[dict[str, Any]] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
-    no_change_reason: Optional[str] = None
-    error: Optional[str] = None
-    latency_ms: Optional[float] = None
-    provider: Optional[str] = None
-    model: Optional[str] = None
+    no_change_reason: str | None = None
+    error: str | None = None
+    latency_ms: float | None = None
+    provider: str | None = None
+    model: str | None = None
 
     @property
     def changed(self) -> bool:
@@ -287,12 +287,12 @@ class PersonalWorldRouter:
         *,
         workspace_id: str,
         personal_context: PersonalContextStore,
-        domain_signals: Optional[DomainSignalStore] = None,
+        domain_signals: DomainSignalStore | None = None,
         domain_candidates: Any = None,
         router: Any = None,
-        model: Optional[str] = None,
+        model: str | None = None,
         enabled: bool = False,
-        require_verbatim_user_statement: Optional[bool] = None,
+        require_verbatim_user_statement: bool | None = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.personal_context = personal_context
@@ -354,7 +354,7 @@ class PersonalWorldRouter:
             outcome.no_change_reason = "no self/domain signal in this turn"
         return outcome
 
-    def _generate(self, request: ModelRequest, provider: Optional[str]) -> Any:
+    def _generate(self, request: ModelRequest, provider: str | None) -> Any:
         if not provider:
             return self.router.generate_request(
                 request, task_type="personal_world_routing", model=self.model
@@ -391,7 +391,7 @@ class PersonalWorldRouter:
             # enters CANDIDATE; only PersonalContextStore.confirm() (an explicit
             # human action) moves it to CONFIRMED. Origin still says whose words.
             lifecycle: str = CANDIDATE_STATUS
-            quote_span: Optional[str] = None
+            quote_span: str | None = None
             if self.require_verbatim_user_statement:
                 # TRACK-A B1 (flagged): the model's USER_STATEMENT label is a
                 # claim; words the person did not say are Sai's inference.

@@ -39,7 +39,7 @@ import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional, Protocol
+from typing import Any, Callable, Iterable, Protocol
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -116,8 +116,9 @@ class SearchConsent:
     source: str = "UI_EXPLICIT"
 
 
-def consent_from_request(raw: Any, *, config: dict[str, Any], research_run_id: str, client_turn_id: str,
-                         scope: str) -> Optional[SearchConsent]:
+def consent_from_request(
+    raw: Any, *, config: dict[str, Any], research_run_id: str, client_turn_id: str, scope: str
+) -> SearchConsent | None:
     """Fail closed: search disabled, a missing/ambiguous grant, or a grant for a
     route other than the configured one is no consent (ADR-049's exact-route rule)."""
     if not config.get("enabled") or not isinstance(raw, dict) or not client_turn_id:
@@ -156,8 +157,9 @@ def private_terms(private_texts: Iterable[str], question: str) -> set[str]:
     return denied - _terms(question)
 
 
-def check_query(query: str, origin: Any, *, denied_terms: set[str],
-                question: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
+def check_query(
+    query: str, origin: Any, *, denied_terms: set[str], question: str | None = None
+) -> tuple[str | None, str | None]:
     """(outbound query, None) or (None, reason). Checks the exact text that would
     be sent, not the instructions a model was given. The origin label is the
     planner's claim: an unknown or malformed label is refused, and USER_ORIGIN
@@ -197,9 +199,16 @@ class SearchBudget:
     provider-confirmed unbilled failure releases. It cannot stop a provider from
     billing a request already sent."""
 
-    def __init__(self, path: Optional[Path], *, monthly_limit: float, cost_per_search: float,
-                 unit: str = "credits", provider: str = "tavily",
-                 workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
+    def __init__(
+        self,
+        path: Path | None,
+        *,
+        monthly_limit: float,
+        cost_per_search: float,
+        unit: str = "credits",
+        provider: str = "tavily",
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+    ) -> None:
         self.path, self.limit, self.price = path, float(monthly_limit), float(cost_per_search)
         self.scope = WorkspaceScope(workspace_id)
         self.unit, self.provider, self.workspace_id = unit, provider, self.scope.workspace_id
@@ -219,7 +228,7 @@ class SearchBudget:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             append_jsonl_line(self.path, json.dumps(row))
 
-    def spent(self, month: Optional[str] = None) -> float:
+    def spent(self, month: str | None = None) -> float:
         month = month or _now().strftime("%Y-%m")
         return round(
             sum(
@@ -233,10 +242,10 @@ class SearchBudget:
             6,
         )
 
-    def has_room(self, month: Optional[str] = None) -> bool:
+    def has_room(self, month: str | None = None) -> bool:
         return self.spent(month) + self.price <= self.limit + 1e-9
 
-    def reserve(self, research_run_id: str) -> Optional[str]:
+    def reserve(self, research_run_id: str) -> str | None:
         with self._lock:
             month = _now().strftime("%Y-%m")
             if not self.has_room(month):
@@ -248,7 +257,7 @@ class SearchBudget:
                          "at": _now().isoformat(timespec="seconds")})
             return rid
 
-    def settle(self, reservation_id: str, outcome: str, actual: Optional[float] = None) -> float:
+    def settle(self, reservation_id: str, outcome: str, actual: float | None = None) -> float:
         """Settle once; returns the cost counted. `actual` = what the provider
         reported for a billed call (e.g. Tavily usage.credits)."""
         if outcome not in ("BILLED", "NOT_BILLED", "UNKNOWN"):
@@ -280,9 +289,9 @@ class SearchLead:
 class SearchResponse:
     status: str
     leads: list[SearchLead] = field(default_factory=list)
-    billed: Optional[bool] = None
-    error_code: Optional[str] = None
-    cost: Optional[float] = None
+    billed: bool | None = None
+    error_code: str | None = None
+    cost: float | None = None
 
 
 class SearchAdapter(Protocol):
@@ -311,7 +320,7 @@ class BraveSearchAdapter:
                  transport: Any = None) -> None:
         self.key_env, self.count, self.timeout, self.transport = key_env, count, timeout, transport
 
-    def _key(self) -> Optional[str]:
+    def _key(self) -> str | None:
         from sai.models.secrets import get_api_key
 
         return get_api_key(self.key_env)
@@ -360,7 +369,7 @@ class TavilySearchAdapter:
         self.key_env, self.max_results, self.timeout, self.transport = key_env, max_results, timeout, transport
         self.search_depth = search_depth if search_depth in ("basic", "fast", "ultra-fast") else "basic"
 
-    def _key(self) -> Optional[str]:
+    def _key(self) -> str | None:
         from sai.models.secrets import get_api_key
 
         return get_api_key(self.key_env)
@@ -407,8 +416,14 @@ class MockSearchAdapter:
     egress_host = "search.mock.invalid"
     exact_query_preflight = True
 
-    def __init__(self, results: Optional[dict[str, list[str]]] = None, *, fail: Optional[str] = None,
-                 billed_on_error: Optional[bool] = False, on_search: Optional[Callable[[str], None]] = None) -> None:
+    def __init__(
+        self,
+        results: dict[str, list[str]] | None = None,
+        *,
+        fail: str | None = None,
+        billed_on_error: bool | None = False,
+        on_search: Callable[[str], None] | None = None,
+    ) -> None:
         self.results, self.fail, self.billed_on_error, self.on_search = results or {}, fail, billed_on_error, on_search
         self.queries: list[str] = []
         self.api_key = "mock-key-never-logged"
@@ -437,16 +452,17 @@ class SearchSession:
     TIME_BUDGET) when no new search may start; `invoke` runs the blocking call
     (the ResearchCoordinator passes its deadline-bounded runner)."""
 
-    consent: Optional[SearchConsent]
+    consent: SearchConsent | None
     budget: SearchBudget
     denied_terms: set[str] = field(default_factory=set)
-    stop: Callable[[], Optional[str]] = lambda: None
+    stop: Callable[[], str | None] = lambda: None
     invoke: Callable[[Callable[[], Any]], Any] = lambda fn: fn()
     audit: list[dict[str, Any]] = field(default_factory=list)
     calls: int = 0
 
-    def search(self, adapter: SearchAdapter, query: str, origin: Any = "USER_ORIGIN"
-               ) -> tuple[list[SearchLead], Optional[str]]:
+    def search(
+        self, adapter: SearchAdapter, query: str, origin: Any = "USER_ORIGIN"
+    ) -> tuple[list[SearchLead], str | None]:
         """(transient leads, refusal reason). Every refusal happens before anything leaves Sai."""
         c = self.consent
         if c is None:
@@ -501,8 +517,16 @@ class SearchSession:
         if self.consent is not None:
             self.audit.append(self._row(None, origin, "DOWNGRADED", None, None, "GATEWAY_ORIGIN_DOWNGRADED"))
 
-    def _row(self, query: Optional[str], origin: Any, status: str, reservation: Optional[str],
-             outcome: Optional[str], error: Optional[str], cost: Optional[float] = None) -> dict[str, Any]:
+    def _row(
+        self,
+        query: str | None,
+        origin: Any,
+        status: str,
+        reservation: str | None,
+        outcome: str | None,
+        error: str | None,
+        cost: float | None = None,
+    ) -> dict[str, Any]:
         c = self.consent
         assert c is not None
         if cost is None:

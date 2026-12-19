@@ -26,7 +26,7 @@ import statistics
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -118,7 +118,7 @@ def build_world(corpus: dict[str, Any], fixture: dict[str, Any]) -> dict[str, An
     return {"claims": claims, "region": region, "kind": kind, "library": library}
 
 
-def _check(world: dict[str, Any], source_id: str, source_rev: Optional[str]) -> dict[str, Any]:
+def _check(world: dict[str, Any], source_id: str, source_rev: str | None) -> dict[str, Any]:
     from sai.knowledge.claims import derive_source_check
 
     return derive_source_check(world["library"], source_id, source_rev).model_dump()
@@ -133,7 +133,7 @@ def evidence_row(world: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
             "source_check": _check(world, ev["source_id"], ev.get("source_rev"))}
 
 
-def gate_claim(claim: dict[str, Any], world: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+def gate_claim(claim: dict[str, Any], world: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     """Rules 1-4 and 6 of the design."""
     if claim["status"] in OFF_STATUSES:
         return None, claim["status"]
@@ -155,7 +155,7 @@ def gate_claim(claim: dict[str, Any], world: dict[str, Any]) -> tuple[Optional[d
     return note, None
 
 
-def gate_concept(c: dict[str, Any], world: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+def gate_concept(c: dict[str, Any], world: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     if str(c.get("status") or "").upper() == "REJECTED":
         return None, "rejected"
     sid = (c.get("passage") or "").split("#")[0] or c.get("source")
@@ -292,7 +292,7 @@ def score_question(result: dict[str, Any], relevant: list[str], corpus: dict[str
     ev_notes = [n for n in result["notes"] if n["role"] == "evidence"]
     rel = set(relevant)
 
-    def covered(kind: Optional[str]) -> set[str]:
+    def covered(kind: str | None) -> set[str]:
         return {e["passage"] for n in ev_notes if kind in (None, n["kind"]) for e in n["evidence"] if e["passage"]}
 
     rows = [e for n in ev_notes for e in n["evidence"] if e["passage"]]
@@ -310,7 +310,7 @@ def score_question(result: dict[str, Any], relevant: list[str], corpus: dict[str
     }
 
 
-def _mean(xs: list[Optional[float]]) -> Optional[float]:
+def _mean(xs: list[float | None]) -> float | None:
     xs = [x for x in xs if x is not None]
     return round(sum(xs) / len(xs), 3) if xs else None
 
@@ -336,7 +336,7 @@ def score_arm(arm_result: dict[str, Any], fixture: dict[str, Any], corpus: dict[
     }
 
 
-def arm_verdict(runs: list[dict[str, Any]], baseline_recall: Optional[float]) -> dict[str, Any]:
+def arm_verdict(runs: list[dict[str, Any]], baseline_recall: float | None) -> dict[str, Any]:
     keys = ("recall", "concept_recall", "claim_recall", "integrity", "relevance", "mean_regions",
             "multi_region", "unrelated_with_notes", "violations")
     # None (no evidence in a run) counts as 0 for the median, like SAI-403's "無".
@@ -442,7 +442,7 @@ def configured_embedder() -> Any:
     return embedder
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ("probe", "run"):

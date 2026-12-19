@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from scripts.library_benchmark import equivalents, load
-from scripts.library_retrieval_eval import build_library, groups_for, measure, summarize
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.context import ContextAssembler
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
+from scripts.library_benchmark import equivalents, load
+from scripts.library_retrieval_eval import build_library, groups_for, measure, summarize
 
 BATCH = ["Q01", "Q03", "Q04", "Q05", "Q08", "Q09", "Q11", "Q13", "Q14", "Q22", "Q26"]
 

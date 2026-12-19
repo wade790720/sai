@@ -13,7 +13,6 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -90,7 +89,7 @@ def _adapter(tmp_path: Path, fake: FakeDrive) -> DriveAdapter:
 
 
 class GoogleAuth:
-    def __init__(self, *, refresh_error: Optional[str] = None, revoke_status: int = 200) -> None:
+    def __init__(self, *, refresh_error: str | None = None, revoke_status: int = 200) -> None:
         self.forms: list[dict[str, str]] = []
         self.refresh_error = refresh_error
         self.revoke_status = revoke_status
@@ -268,7 +267,7 @@ def test_connector_grows_nothing():
         assert forbidden not in src
 
 
-def _req(method: str, url: str, body: Optional[dict] = None, origin: Optional[str] = UI):
+def _req(method: str, url: str, body: dict | None = None, origin: str | None = UI):
     headers = {"Content-Type": "application/json", **({"Origin": origin} if origin else {})}
     data = json.dumps(body).encode() if body is not None else None
     try:

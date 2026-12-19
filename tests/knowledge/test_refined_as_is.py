@@ -275,11 +275,10 @@ def _delete(url: str) -> tuple[int, dict]:
 
 
 def test_http_mark_and_delete(monkeypatch, tmp_path: Path):
-    from sai.runtime.core import SaiCore
-    from tests.test_living_004r1 import WS
-
     from sai.knowledge.ingestion.collection import CollectionService
+    from sai.runtime.core import SaiCore
     from tests.knowledge.test_source_revisions import _drop, _sid
+    from tests.test_living_004r1 import WS
 
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
     service = CollectionService(root=tmp_path / "c", staging_root=core.library.staging_root)

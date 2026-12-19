@@ -21,17 +21,17 @@ stay absent. Nothing reads it to grant anything.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from sai.cognition.candidates import (
     AUTO_CREATABLE_KINDS,
+    REJECTED_STATUS,
     CandidateError,
     CandidateKind,
     KnowledgeCandidate,
     KnowledgeCandidateStore,
-    REJECTED_STATUS,
 )
 from sai.cognition.growth import GrowthDelta, GrowthEvent, GrowthEventStore
 from sai.cognition.universe import PersonalUniverse, UniverseRef
@@ -78,31 +78,31 @@ class CognitiveProvenance(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     origin: ProvenanceOrigin
-    run_id: Optional[str] = None
+    run_id: str | None = None
     source_refs: list[str] = Field(default_factory=list)
-    envelope_id: Optional[str] = None
-    note: Optional[str] = None
+    envelope_id: str | None = None
+    note: str | None = None
     #: KNOWLEDGE-TRUST-002: for a conversation item admitted as
     #: SOURCE_GROUNDED, the verbatim passage of the acquired material that
     #: supports it ("M1: ..."), checked by sai.cognition.grounding.
-    support: Optional[str] = None
+    support: str | None = None
     #: RUNTIME-CHAT-003B: where in the source that passage is ("page:2"), set
     #: only when the quote was verified on that page alone. None = file-level.
-    locator: Optional[str] = None
+    locator: str | None = None
     #: RUNTIME-CHAT-003E, SOURCE_GROUNDED only: the authority of the grounding
     #: material (USER_SUPPLIED file text, MODEL_DERIVED image transcription,
     #: UNKNOWN web page). Carried, never upgraded by confirmation or recall.
-    source_authority: Optional[str] = None
+    source_authority: str | None = None
     #: RUNTIME-CHAT-003E: what that material was ("file", "image_ocr", "web").
     #: A model's visual description is never one: it grounds nothing.
-    representation: Optional[str] = None
+    representation: str | None = None
     #: The immutable snapshot the support quote was checked against
     #: ({attachment_id, snapshot_version, text_hash, representation}); keeps
     #: that snapshot from cleanup while this record exists. No text, no path.
-    source_snapshot: Optional[dict[str, Any]] = None
+    source_snapshot: dict[str, Any] | None = None
     #: SEMANTIC-EXTRACTION-001. Set only when this id is a segment the pass
     #: actually produced. A model-invented id is not stored.
-    segment_id: Optional[str] = None
+    segment_id: str | None = None
 
     @model_validator(mode="after")
     def _must_point_somewhere(self) -> "CognitiveProvenance":
@@ -157,12 +157,12 @@ class CognitivePlane:
 
     def __init__(
         self,
-        ref: Optional[UniverseRef] = None,
+        ref: UniverseRef | None = None,
         *,
-        candidates: Optional[KnowledgeCandidateStore] = None,
-        growth: Optional[GrowthEventStore] = None,
-        knowledge: Optional[WorkspaceKnowledgeStore] = None,
-        run_id: Optional[str] = None,
+        candidates: KnowledgeCandidateStore | None = None,
+        growth: GrowthEventStore | None = None,
+        knowledge: WorkspaceKnowledgeStore | None = None,
+        run_id: str | None = None,
     ) -> None:
         ref = ref or UniverseRef.default()
         if not ref.consistent():
@@ -199,7 +199,7 @@ class CognitivePlane:
     def describe() -> list[str]:
         return sorted(CAPABILITIES)
 
-    def invoke(self, capability: str, payload: Optional[dict[str, Any]] = None) -> Any:
+    def invoke(self, capability: str, payload: dict[str, Any] | None = None) -> Any:
         name = str(capability or "").strip()
         payload = dict(payload or {})
 
@@ -259,7 +259,7 @@ class CognitivePlane:
                 for cand in self._candidates.list(owner=self._ref, limit=10_000)
                 if (cand.payload or {}).get("id")}
 
-    def use_existing_problem(self, ref: str) -> Optional[str]:
+    def use_existing_problem(self, ref: str) -> str | None:
         """K-003B: None when `ref` names a Concept this workspace can reuse, else
         the rejected reason. Not a capability (absent from CAPABILITIES).
 
@@ -311,9 +311,9 @@ class CognitivePlane:
         title: str,
         payload: dict[str, Any],
         provenance: CognitiveProvenance,
-        confidence: Optional[float] = None,
-        galaxy_id: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        confidence: float | None = None,
+        galaxy_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> KnowledgeCandidate:
         if kind not in AUTO_CREATABLE_KINDS and kind != CandidateKind.GALAXY_PROMOTION:
             raise CapabilityDenied(f"{kind.value} may not be created by a capability")
@@ -337,12 +337,12 @@ class CognitivePlane:
         self,
         *,
         canonical_name: str,
-        description: Optional[str] = None,
+        description: str | None = None,
         provenance: Any = None,
-        aliases: Optional[list[str]] = None,
-        domains: Optional[list[str]] = None,
-        galaxy_id: Optional[str] = None,
-        confidence: Optional[float] = None,
+        aliases: list[str] | None = None,
+        domains: list[str] | None = None,
+        galaxy_id: str | None = None,
+        confidence: float | None = None,
     ) -> KnowledgeCandidate:
         """Propose a concept. Validated against the real Concept model, so an
         approved candidate is promotable without re-interpretation."""
@@ -378,8 +378,8 @@ class CognitivePlane:
         target_ref: str,
         relation_type: str = RelationType.RELATED_TO.value,
         provenance: Any = None,
-        notes: Optional[str] = None,
-        confidence: Optional[float] = None,
+        notes: str | None = None,
+        confidence: float | None = None,
     ) -> KnowledgeCandidate:
         """Propose an edge. Both endpoints must already exist in this universe."""
         prov = self._provenance(provenance)
@@ -462,9 +462,7 @@ class CognitivePlane:
         self._delta = self._delta + delta
         return cand
 
-    def strengthen(
-        self, *, target_ref: str, note: Optional[str] = None, provenance: Any = None
-    ) -> KnowledgeCandidate:
+    def strengthen(self, *, target_ref: str, note: str | None = None, provenance: Any = None) -> KnowledgeCandidate:
         """Record that an existing concept held up again.
 
         Counted apart from add_evidence: it makes no epistemic claim of its
@@ -488,7 +486,7 @@ class CognitivePlane:
         label: str,
         rationale: str,
         provenance: Any = None,
-        concept_refs: Optional[list[str]] = None,
+        concept_refs: list[str] | None = None,
     ) -> KnowledgeCandidate:
         """Propose that a cluster has become a domain of its own.
 

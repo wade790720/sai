@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 
 class Capability(str, Enum):
@@ -48,7 +48,7 @@ ERROR_CATEGORY = {
 }
 
 
-def error_category(code: Optional[str]) -> Optional[str]:
+def error_category(code: str | None) -> str | None:
     return ERROR_CATEGORY.get(code or "", code) if code else None
 
 
@@ -81,7 +81,7 @@ DEFAULT_MAX_OUTPUT_TOKENS = 4096
 TRUNCATION_FINISH_REASONS = frozenset({"length", "max_tokens", "MAX_TOKENS"})
 
 
-def is_truncated_finish(finish_reason: Optional[str]) -> bool:
+def is_truncated_finish(finish_reason: str | None) -> bool:
     """True when the provider stopped because it ran out of output budget."""
     return bool(finish_reason) and str(finish_reason) in TRUNCATION_FINISH_REASONS
 
@@ -103,10 +103,10 @@ class ModelRequest:
     """Provider-neutral generation request."""
 
     prompt: str
-    system: Optional[str] = None
+    system: str | None = None
     capability: str = Capability.GENERAL.value
-    temperature: Optional[float] = None
-    max_tokens: Optional[int] = None
+    temperature: float | None = None
+    max_tokens: int | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     #: RUNTIME-CHAT-003C: only for a route declared vision-capable.
     images: list[ImageInput] = field(default_factory=list, repr=False)
@@ -121,15 +121,15 @@ class ModelResponse:
     model: str
     mock: bool = False
     status: str = "ok"
-    error: Optional[str] = None
-    error_code: Optional[str] = None
-    latency_ms: Optional[float] = None
-    usage: Optional[dict[str, Any]] = None
+    error: str | None = None
+    error_code: str | None = None
+    latency_ms: float | None = None
+    usage: dict[str, Any] | None = None
     # REALUSE-CORR-001: a cut-off answer used to look finished. The raw reason
     # stays beside the flag because each provider names it differently.
-    finish_reason: Optional[str] = None
+    finish_reason: str | None = None
     truncated: bool = False
-    metadata: Optional[dict[str, Any]] = None
+    metadata: dict[str, Any] | None = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -144,11 +144,11 @@ class ProviderStatus:
     enabled: bool
     configured: bool
     available: bool
-    model: Optional[str] = None
-    last_check: Optional[str] = None
-    latency_ms: Optional[float] = None
-    error_code: Optional[str] = None
-    safe_message: Optional[str] = None
+    model: str | None = None
+    last_check: str | None = None
+    latency_ms: float | None = None
+    error_code: str | None = None
+    safe_message: str | None = None
     capabilities: list[str] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:

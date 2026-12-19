@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from sai.models.errors import classify
-from sai.models.route_health import RouteHealth, _TRANSIENT
+from sai.models.route_health import _TRANSIENT, RouteHealth
 from sai.models.schema import ProviderErrorCode as E
 from tests.test_runtime_settings_002 import _router
 

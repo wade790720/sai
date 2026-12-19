@@ -12,11 +12,16 @@ from types import SimpleNamespace
 
 import pytest
 
+from sai.jsonl_store import append_jsonl_line
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
-from sai.jsonl_store import append_jsonl_line
 from sai.knowledge.library_reorg import (
-    BATCH_SIZE, REGION_FULL, REORG_PROMPT_HEAD, REORG_SYSTEM, LibraryReorg, ReorgError,
+    BATCH_SIZE,
+    REGION_FULL,
+    REORG_PROMPT_HEAD,
+    REORG_SYSTEM,
+    LibraryReorg,
+    ReorgError,
 )
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.runtime import essence

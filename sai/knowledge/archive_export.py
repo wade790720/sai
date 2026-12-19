@@ -27,7 +27,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable
 
 from sai.knowledge.primary_region import UNPLACED
 
@@ -150,8 +150,9 @@ def fits(root_units: int, rel: str) -> bool:
             and root_units + 1 + units(folder) + 1 + _TEMP <= _MAX_FILE)
 
 
-def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: dict[str, str],
-               root_units: int = 0) -> dict[str, str]:
+def plan_paths(
+    entries: Iterable[tuple[str, str | None, str, str]], names: dict[str, str], root_units: int = 0
+) -> dict[str, str]:
     """Source id -> relative posix path `<region>/<source folder levels>/<file>`.
 
     `entries`: (source id, primary region id or None, source folder, sanitized file name). The result
@@ -233,7 +234,7 @@ class ArchiveExport:
     """Workspace-scoped. `read_upload(source)` returns None or `(file name, content)`. Content is the bytes,
     or the path of a file whose bytes never change, such as a content-addressed blob."""
 
-    def __init__(self, library: Any, read_upload: Callable[[Any], Optional[tuple[str, "bytes | Path"]]]) -> None:
+    def __init__(self, library: Any, read_upload: Callable[[Any], tuple[str, "bytes | Path"] | None]) -> None:
         self.library = library
         self.read_upload = read_upload
         self._lock = threading.Lock()
@@ -244,9 +245,9 @@ class ArchiveExport:
         self._requests = threading.Lock()
         self._wanted = 0
         self._covered = 0
-        self._worker: Optional[threading.Thread] = None
-        self._regions_planned: Optional[tuple] = None
-        self._regions_used: Optional[tuple] = None
+        self._worker: threading.Thread | None = None
+        self._regions_planned: tuple | None = None
+        self._regions_used: tuple | None = None
 
     @property
     def ledger_path(self) -> Path:
@@ -270,7 +271,7 @@ class ArchiveExport:
             "blocked": [str(row.get("rel") or "") for row in held if row.get("reason") == "occupied" and row.get("rel")],
         }
 
-    def update(self, *, enabled: Optional[bool] = None, path: Optional[str] = None) -> dict[str, Any]:
+    def update(self, *, enabled: bool | None = None, path: str | None = None) -> dict[str, Any]:
         with self._lock:
             state = self._load()
             if path is not None:
@@ -386,7 +387,7 @@ class ArchiveExport:
         self._regions_planned = _regions_key(regions)
         titles = library._owner_titles(rows)
         original_of: dict[str, _Original] = {}
-        entries: list[tuple[str, Optional[str], str, str]] = []
+        entries: list[tuple[str, str | None, str, str]] = []
         for source_id in ids:
             source = library._find_source(source_id) if source_id not in index["hidden"] else None
             if source is None:
@@ -607,7 +608,7 @@ class _Sync:
         self.cleanup[:] = remaining
         self.save()
 
-    def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, "_Original"]]) -> Optional[str]:
+    def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, "_Original"]]) -> str | None:
         targets = {planned[sid][0].lower() for sid in waiting}
         for sid in waiting:
             entry = self.ledger.get(sid)
@@ -636,7 +637,7 @@ class _Sync:
         except (OSError, UnsafePath):
             return False
 
-    def _file(self, rel: str) -> Optional[Path]:
+    def _file(self, rel: str) -> Path | None:
         try:
             path = contained(self.root, rel)
         except UnsafePath:
@@ -719,7 +720,7 @@ def _root_units(root: Path) -> int:
     return units(str(root.absolute()))
 
 
-def _row(raw: Any) -> Optional[dict[str, Any]]:
+def _row(raw: Any) -> dict[str, Any] | None:
     if not (isinstance(raw, dict) and raw.get("rel") and raw.get("sha256")):
         return None
     row: dict[str, Any] = {"rel": str(raw["rel"]), "sha256": str(raw["sha256"])}
@@ -745,7 +746,7 @@ class _Original:
     def __init__(self, version: str, load: Callable[[], bytes]) -> None:
         self.version = version
         self._load = load
-        self._data: Optional[bytes] = None
+        self._data: bytes | None = None
 
     @classmethod
     def of(cls, content: "bytes | Path") -> "_Original":
@@ -762,7 +763,7 @@ class _Original:
         return self._data
 
 
-def _stat_key(path: Path) -> Optional[list[int]]:
+def _stat_key(path: Path) -> list[int] | None:
     try:
         st = os.lstat(path)
     except OSError:
@@ -786,8 +787,13 @@ def _regions_key(regions: Any) -> tuple:
     return tuple(sorted(regions.primary.items())), tuple(sorted(regions.names.items()))
 
 
-def _original_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, "bytes | Path"]]], library: Any,
-                  row: Optional[dict[str, Any]], titles: dict[str, Any]) -> tuple[str, _Original]:
+def _original_for(
+    source: Any,
+    read_upload: Callable[[Any], tuple[str, "bytes | Path"] | None],
+    library: Any,
+    row: dict[str, Any] | None,
+    titles: dict[str, Any],
+) -> tuple[str, _Original]:
     uploaded = read_upload(source)
     if uploaded is not None:
         name, content = uploaded

@@ -12,7 +12,7 @@ import os
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 from urllib.parse import urljoin
 
 import httpx
@@ -74,10 +74,20 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
     """`POST {base_url}/embeddings` (the OpenAI shape) and a rerank endpoint
     that takes `{model, query, documents}` and returns `results[{index, relevance_score}]`."""
 
-    def __init__(self, *, name: str, base_url: str, api_key: str, embedding_model: str, dim: int,
-                 rerank_model: str, rerank_url: str, timeout: float = 10.0,
-                 http_client_factory: Optional[Callable[..., Any]] = None,
-                 on_call: Optional[Callable[[str, bool, float, int], None]] = None) -> None:
+    def __init__(
+        self,
+        *,
+        name: str,
+        base_url: str,
+        api_key: str,
+        embedding_model: str,
+        dim: int,
+        rerank_model: str,
+        rerank_url: str,
+        timeout: float = 10.0,
+        http_client_factory: Callable[..., Any] | None = None,
+        on_call: Callable[[str, bool, float, int], None] | None = None,
+    ) -> None:
         self.name, self.embedding_model, self.rerank_model, self.dim = name, embedding_model, rerank_model, dim
         self.base_url, self.rerank_url = base_url.rstrip("/"), rerank_url
         self.host = httpx.URL(self.base_url).host
@@ -141,7 +151,7 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
 SELF_HOSTED_KEY = "local"
 
 
-def from_router(router: Any) -> Optional[EmbeddingProvider]:
+def from_router(router: Any) -> EmbeddingProvider | None:
     """The engine `retrieval.provider` picks in config/models.yaml (or SAI_RETRIEVAL_PROVIDER):
     Sai's own retrieval server at its base_url (SAI_RETRIEVAL_BASE_URL moves it), with no
     third-party key. None when the engine is not configured."""

@@ -18,7 +18,7 @@ C. Sai produced precise-looking citations, episode numbers, interview dates,
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -33,12 +33,10 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 
-
 LONG_ANSWER = "一、成交是唯一的職業技能\n" * 40
 
 
-def _fake_chat_client(*, finish_reason: str, content: str = LONG_ANSWER,
-                      usage: Optional[dict] = None):
+def _fake_chat_client(*, finish_reason: str, content: str = LONG_ANSWER, usage: dict | None = None):
     captured: dict[str, Any] = {}
 
     class Response:
@@ -148,8 +146,8 @@ def test_a7_a_long_assistant_message_persists_and_reloads_intact(tmp_path: Path)
 def test_a8_truncation_survives_into_the_runtime_response() -> None:
     from sai.models.routing import ModelRouter
     from sai.runtime.core import SaiCore
-    from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
     from sai.runtime.integrity import RunIntegrityStore
+    from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
 
     class TruncatingProvider:
         name, model = "mock", "truncating-fake"

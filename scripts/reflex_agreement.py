@@ -28,12 +28,24 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from sai.jsonl_store import read_jsonl_safe
-from sai.runtime.reflex import (GATE, MIN_AGREEMENT, MIN_HIGH_CONF_COVERAGE, TYPES, YES_MIN, DecisionProvider,
-                                JevProvider, ReflexShadow, default_path, gate, placement_agreement, summarize,
-                                wilson)
+from sai.runtime.reflex import (
+    GATE,
+    MIN_AGREEMENT,
+    MIN_HIGH_CONF_COVERAGE,
+    TYPES,
+    YES_MIN,
+    DecisionProvider,
+    JevProvider,
+    ReflexShadow,
+    default_path,
+    gate,
+    placement_agreement,
+    summarize,
+    wilson,
+)
 from sai.runtime.reflex import percentile as _pct
 
 
@@ -69,10 +81,10 @@ def load_set(set_dir: Path = SET_DIR) -> dict[str, list[dict[str, Any]]]:
                    if line.strip()] for kind in TYPES}
 
 
-def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str]) -> Optional[str]:
+def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str]) -> str | None:
     from sai.cognition.grounding import SourceMaterial
     from sai.model_json import first_object
-    from sai.runtime.research import BUDGET, LEDGER_SYSTEM, REPAIR_NOTE, _RELATIONS, _detail_in_quote, ledger_prompt
+    from sai.runtime.research import _RELATIONS, BUDGET, LEDGER_SYSTEM, REPAIR_NOTE, _detail_in_quote, ledger_prompt
 
     prompt = ledger_prompt({"research_question": "Is this claim true?", "claims_to_examine": [claim]},
                            [SourceMaterial(id="S1", ref="S1", title="", authority="UNKNOWN", kind="web", text=quote)])
@@ -90,7 +102,7 @@ def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str])
     return "INSUFFICIENT" if said == "SUPPORTS" and not _detail_in_quote(claim, quote) else said
 
 
-def _qwen_generate() -> Optional[Callable[[str, str], str]]:
+def _qwen_generate() -> Callable[[str, str], str] | None:
     from sai.models.providers.openai_compatible import OpenAICompatibleProvider
     from sai.models.secrets import get_api_keys
     from sai.paths import load_models_config
@@ -157,8 +169,14 @@ class _AllSwitchesOn:
         return {"jev_shadow": True, "jev_domain_shadow": True}
 
 
-def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[[str, str], str]],
-           set_dir: Path = SET_DIR, limit: Optional[int] = None, resume: bool = False) -> list[dict[str, Any]]:
+def replay(
+    out_dir: Path,
+    provider: DecisionProvider,
+    ledger: Callable[[str, str], str] | None,
+    set_dir: Path = SET_DIR,
+    limit: int | None = None,
+    resume: bool = False,
+) -> list[dict[str, Any]]:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "replay.jsonl"
     if path.exists() and not resume:
@@ -190,8 +208,7 @@ def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[
     return rows
 
 
-def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any],
-                ledger: Optional[Callable[[str, str], str]]) -> Any:
+def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any], ledger: Callable[[str, str], str] | None) -> Any:
     if kind == "evidence":
         try:
             baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None

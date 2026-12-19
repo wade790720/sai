@@ -22,12 +22,12 @@ scratch = Path(tempfile.mkdtemp(prefix="sai500-"))
 os.environ["SAI_ROOT"] = str(scratch)
 
 import scripts.library_retrieval_eval as E
-from scripts.library_benchmark import equivalents, load
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.context import ContextAssembler
 from sai.runtime.hybrid_retriever import RELEVANCE_MIN, VECTOR_TOP_N
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
+from scripts.library_benchmark import equivalents, load
 
 QUERY = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
 PROMPTS = {"none": "", "query": QUERY}

@@ -2,15 +2,14 @@
 
 import json
 
-from sai.cognition.capabilities import CognitivePlane
-from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
-from sai.cognition.growth import GrowthEventStore
 from sai.cognition import growth_engine
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
+from sai.cognition.capabilities import CognitivePlane
+from sai.cognition.growth import GrowthEventStore
 from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.ingestion.segment import segment_text
 from sai.models.schema import ModelResponse
-
 
 SOURCE = (
     "Pricing starts from the published list.\n\n"
