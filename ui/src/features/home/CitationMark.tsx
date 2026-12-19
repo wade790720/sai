@@ -7,9 +7,11 @@ import { useCitationTitle } from './citationTitle'
 export function CitationMark({
   citation,
   n,
+  face,
 }: {
   citation?: Citation
   n: string
+  face?: string
 }) {
   const { t } = useTranslation('home')
   const [open, setOpen] = useState(false)
@@ -91,7 +93,7 @@ export function CitationMark({
         className={`sai-cite__mark${open ? ' is-open' : ''}`}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={t('citation.markLabel', { n, title, defaultValue: `來源 ${n}：${title}` })}
+        aria-label={n ? t('citation.markLabel', { n, title, defaultValue: `來源 ${n}：${title}` }) : title}
         onClick={toggle}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -100,7 +102,7 @@ export function CitationMark({
           }
         }}
       >
-        [{n}]
+        {face ?? `[${n}]`}
       </span>
       {open && (
         <span

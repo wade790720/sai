@@ -279,10 +279,13 @@ export function useConversation() {
     const controller = new AbortController()
     stopRef.current = controller
     let sawChunk = false
+    let draftCiteIds: string[] = []
     try {
       await runtimeChatStream(text, { ...chatOpts(sent), signal: controller.signal }, {
-        stage: (stage) => {
-          if (lifecycle.owns(owned)) setStreamStage(stage)
+        stage: (stage, citeIds) => {
+          if (!lifecycle.owns(owned)) return
+          setStreamStage(stage)
+          if (citeIds) draftCiteIds = citeIds
         },
         chunk: (piece) => {
           if (!lifecycle.owns(owned)) return
@@ -300,6 +303,7 @@ export function useConversation() {
                 role: 'ASSISTANT',
                 content: piece,
                 created_at: new Date().toISOString(),
+                metadata: { cite_ids: draftCiteIds },
               },
             ])
             return

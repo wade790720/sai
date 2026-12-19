@@ -541,7 +541,6 @@
   "ruff:F811 tests/test_track_a_correctness.py": 8,
   "ruff:F841 sai/cognition/candidates.py": 1,
   "ruff:F841 sai/interfaces/cli/main.py": 1,
-  "ruff:F841 sai/runtime/citations.py": 1,
   "ruff:F841 scripts/ui_fixtures.py": 1,
   "ruff:F841 tests/knowledge/test_lib_ideal_002_r3_independent.py": 2,
   "ruff:F841 tests/test_foundation_corr001.py": 1,

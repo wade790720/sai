@@ -39,6 +39,7 @@ class StageName(Enum):
 class StageEvent:
     kind: Literal["stage"]
     stage: StageName
+    cite_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -99,7 +100,7 @@ class TurnStream:
             self._abort = True
             self.phase = TurnPhase.ABORTED
 
-    def stage(self, stage: StageName) -> None:
+    def stage(self, stage: StageName, cite_ids: list[str] | tuple[str, ...] | None = None) -> None:
         with self._lock:
             if self._abort:
                 return
@@ -107,7 +108,8 @@ class TurnStream:
             if self.phase != expect:
                 raise TurnStreamOrder(f"{self.phase.value} cannot enter {stage.value}")
             self.phase = TurnPhase.RETRIEVING if stage is StageName.RETRIEVING else TurnPhase.PREPARING
-        self._emit(StageEvent("stage", stage))
+        ids = tuple(cite_ids) if cite_ids is not None else None
+        self._emit(StageEvent("stage", stage, ids))
 
     def chunk(self, text: str) -> None:
         if not text:
@@ -163,7 +165,10 @@ class TurnStream:
 
 def encode_event(event: TurnEvent) -> bytes:
     if isinstance(event, StageEvent):
-        name, data = "stage", {"stage": event.stage.value}
+        body: dict[str, Any] = {"stage": event.stage.value}
+        if event.cite_ids is not None:
+            body["cite_ids"] = list(event.cite_ids)
+        name, data = "stage", body
     elif isinstance(event, ChunkEvent):
         name, data = "chunk", {"text": event.text}
     elif isinstance(event, AnswerEvent):

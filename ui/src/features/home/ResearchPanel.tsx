@@ -12,6 +12,7 @@ import {
   runtimeResearchCancel,
   runtimeResearchList,
   runtimeResearchRun,
+  type Citation,
   type ResearchSummary,
 } from '../../lib/runtimeApi'
 import { ClaimEvidence } from './ResearchEvidence'
@@ -125,36 +126,46 @@ export function ResearchLive() {
 
 const NEEDS_LOOK = new Set(['FAILED', 'UNSUPPORTED', 'UNVERIFIED_LEGACY'])
 
-function SourceList({ run }: { run: ResearchSummary }) {
+function answerCiteNumber(citeId: string | undefined, citations: readonly Citation[] | undefined): string | null {
+  if (!citeId || !citations) return null
+  const hit = citations.find((c) => c.cite_id && c.cite_id.toUpperCase() === citeId.toUpperCase())
+  const n = hit ? String(hit.display_id || hit.id || '') : ''
+  return n || null
+}
+
+function SourceList({ run, citations }: { run: ResearchSummary; citations?: readonly Citation[] }) {
   const { t } = useTranslation('home')
   if (run.sources.length === 0) return <p className="sai-research__muted">{t('research.noSources')}</p>
   return (
     <ul className="sai-research__sources">
-      {run.sources.map((s, i) => (
-        <li key={i} id={s.cite_id ? sourceAnchor(run.research_run_id, s.cite_id) : undefined} tabIndex={s.cite_id ? -1 : undefined}>
-          {s.cite_id && <span className="sai-research__cite">[{s.cite_id}]</span>}{' '}
-          <span>{s.title || s.host || s.url}</span>{' '}
-          {s.acquisition_mode === 'SEARCH_DISCOVERY' && (
-            <span className="sai-research__muted">{t('research.search.found')} · </span>
-          )}
-          {s.acquisition_mode === 'CANDIDATE_RECALL' ? (
-            // LIVING-004B.1: a recalled Candidate shows its own trust class, never "read in this run".
-            <>
-              <Badge tone={NEEDS_LOOK.has(s.trust || '') ? 'warning' : 'neutral'}>{t(`research.trust.${s.trust || 'UNKNOWN'}`)}</Badge>
-              {s.candidate_status === 'CONFIRMED' && <span className="sai-research__muted"> · {t('research.confirmed')}</span>}
-              <span className="sai-research__muted"> · {t('research.recalled')}</span>
-            </>
-          ) : (
-            <Badge tone={NEEDS_LOOK.has(s.state) ? 'warning' : 'neutral'}>{t(`research.source.${s.state}`)}</Badge>
-          )}
-          {s.failure_code && (
-            <span className="sai-research__muted"> · {t(`research.failure.${s.failure_code}`, { defaultValue: t('research.failure.OTHER') })}</span>
-          )}
-          {s.acquisition_mode === 'CACHE_REINCLUSION' && (
-            <span className="sai-research__muted"> · {t('research.reincluded', { at: (s.original_fetched_at || '').slice(0, 10) })}</span>
-          )}
-        </li>
-      ))}
+      {run.sources.map((s, i) => {
+        const n = citations ? answerCiteNumber(s.cite_id, citations) : s.cite_id
+        return (
+          <li key={i} id={s.cite_id ? sourceAnchor(run.research_run_id, s.cite_id) : undefined} tabIndex={s.cite_id ? -1 : undefined}>
+            {n && <span className="sai-research__cite">[{n}]</span>}{' '}
+            <span>{s.title || s.host || s.url}</span>{' '}
+            {s.acquisition_mode === 'SEARCH_DISCOVERY' && (
+              <span className="sai-research__muted">{t('research.search.found')} · </span>
+            )}
+            {s.acquisition_mode === 'CANDIDATE_RECALL' ? (
+              // LIVING-004B.1: a recalled Candidate shows its own trust class, never "read in this run".
+              <>
+                <Badge tone={NEEDS_LOOK.has(s.trust || '') ? 'warning' : 'neutral'}>{t(`research.trust.${s.trust || 'UNKNOWN'}`)}</Badge>
+                {s.candidate_status === 'CONFIRMED' && <span className="sai-research__muted"> · {t('research.confirmed')}</span>}
+                <span className="sai-research__muted"> · {t('research.recalled')}</span>
+              </>
+            ) : (
+              <Badge tone={NEEDS_LOOK.has(s.state) ? 'warning' : 'neutral'}>{t(`research.source.${s.state}`)}</Badge>
+            )}
+            {s.failure_code && (
+              <span className="sai-research__muted"> · {t(`research.failure.${s.failure_code}`, { defaultValue: t('research.failure.OTHER') })}</span>
+            )}
+            {s.acquisition_mode === 'CACHE_REINCLUSION' && (
+              <span className="sai-research__muted"> · {t('research.reincluded', { at: (s.original_fetched_at || '').slice(0, 10) })}</span>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -199,7 +210,7 @@ function Limits({ run }: { run: ResearchSummary }) {
   )
 }
 
-export function ResearchCard({ run }: { run: ResearchSummary }) {
+export function ResearchCard({ run, citations }: { run: ResearchSummary; citations?: readonly Citation[] }) {
   const { t } = useTranslation('home')
   return (
     <details className="sai-research__card">
@@ -209,9 +220,9 @@ export function ResearchCard({ run }: { run: ResearchSummary }) {
           ? ` · ${t(`research.stop.${run.stop_reason}`)}`
           : ''}
       </summary>
-      <SourceList run={run} />
+      <SourceList run={run} citations={citations} />
       <SearchAudit run={run} />
-      <ClaimEvidence run={run} />
+      <ClaimEvidence run={run} citations={citations} />
       <Limits run={run} />
       <p className="sai-research__muted">{t('research.textNotTruth')}</p>
     </details>

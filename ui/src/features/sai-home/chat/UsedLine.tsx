@@ -60,7 +60,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           {t(`retrievalFallback.${fallback.reason}`)}
         </p>
       )}
-      {relate && <RelatedBlock raw={message.metadata?.relate} />}
+      {relate && <RelatedBlock raw={message.metadata?.relate} citations={citations} />}
       {discovery.length > 0 && (
         <div className="sn-chat-used-row" data-testid="discovery">
           <span>{t('used.maybe')}</span>

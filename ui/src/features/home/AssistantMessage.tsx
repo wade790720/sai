@@ -82,13 +82,27 @@ export const AssistantMessage = memo(function AssistantMessage({ message }: { me
     <div className="sai-msg sai-msg--sai">
       {/* RUNTIME-CHAT-003B/C/D: an uploaded file is not a read one; the runtime reports which. */}
       {fileReads.length > 0 && <AttachmentReadReceipt reads={fileReads} />}
-      {message.metadata?.research ? <ResearchCard run={message.metadata.research as ResearchSummary} /> : null}
+      {message.metadata?.research ? (
+        <ResearchCard
+          run={message.metadata.research as ResearchSummary}
+          citations={
+            Array.isArray(message.metadata?.citations)
+              ? (message.metadata.citations as Citation[])
+              : undefined
+          }
+        />
+      ) : null}
       {failed ? <TurnFailure code={message.metadata?.error_code} errors={message.metadata?.errors} /> : (
         <MarkdownMessage
           content={message.content}
           citations={
             Array.isArray(message.metadata?.citations)
               ? (message.metadata.citations as Citation[])
+              : undefined
+          }
+          catalogIds={
+            Array.isArray(message.metadata?.cite_ids)
+              ? (message.metadata.cite_ids as string[])
               : undefined
           }
         />

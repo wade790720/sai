@@ -8,7 +8,7 @@ import { CodeBlock } from './CodeBlock'
 import { CitationMark } from './CitationMark'
 import { useCitationTitle } from './citationTitle'
 import { remarkLiteralBreaks } from './markdownBreaks'
-import { injectCitationLinks } from './citationText'
+import { appearanceCiteNumbers, injectCitationLinks } from './citationText'
 import type { Citation } from '../../lib/runtimeApi'
 
 /* RUNTIME-CHAT-001: presentation only; ConversationMessage.content keeps the stored text. */
@@ -59,12 +59,17 @@ const STATIC: Components = {
 export const MarkdownMessage = memo(function MarkdownMessage({
   content,
   citations,
+  catalogIds,
 }: {
   content: string
   citations?: Citation[]
+  catalogIds?: readonly string[]
 }) {
   const catalog = useMemo(() => byId(citations), [citations])
-  const prepared = injectCitationLinks(content || '')
+  const draft = !citations?.length
+  const prepared = injectCitationLinks(
+    appearanceCiteNumbers(content || '', draft ? { catalogIds: catalogIds ?? [], draft: true } : undefined),
+  )
 
   const components = useMemo<Components>(() => ({
     ...STATIC,

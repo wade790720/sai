@@ -6,6 +6,11 @@ describe('turn event frames', () => {
     const ping = turnEventFromBlock(': ping')
     expect(ping).toBeNull()
     expect(turnEventFromBlock('event: stage\ndata: {"stage":"retrieving"}')).toEqual({ kind: 'stage', stage: 'retrieving' })
+    expect(turnEventFromBlock('event: stage\ndata: {"stage":"preparing","cite_ids":["S1","S2"]}')).toEqual({
+      kind: 'stage',
+      stage: 'preparing',
+      cite_ids: ['S1', 'S2'],
+    })
     expect(turnEventFromBlock('event: chunk\ndata: {"text":"甲"}')).toEqual({ kind: 'chunk', text: '甲' })
     const answer = turnEventFromBlock('event: answer\ndata: {"ok":true,"response":{"text":"甲"}}')
     expect(answer?.kind).toBe('answer')

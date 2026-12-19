@@ -13,6 +13,7 @@ import {
   type ResearchClaim,
   type ResearchClaimPreview,
   type ResearchEvidence,
+  type Citation,
   type ResearchSummary,
 } from '../../lib/runtimeApi'
 
@@ -25,7 +26,7 @@ import {
 
 const CHALLENGED = new Set(['CONTESTED', 'TEXTUALLY_CHALLENGED', 'QUOTE_MISMATCH'])
 
-export function ClaimEvidence({ run }: { run: ResearchSummary }) {
+export function ClaimEvidence({ run, citations }: { run: ResearchSummary; citations?: readonly Citation[] }) {
   const { t } = useTranslation('home')
   const [open, setOpen] = useState<number | null>(null)
   const [preview, setPreview] = useState<number | null>(null)
@@ -41,7 +42,7 @@ export function ClaimEvidence({ run }: { run: ResearchSummary }) {
               <span>{c.claim}</span>
               <Badge tone={CHALLENGED.has(c.status) ? 'warning' : 'neutral'}>{t(`research.claim.${c.status}`)}</Badge>
             </RowButton>
-            {open === i && <ClaimDetail run={run} claim={c} cited={cited} onPropose={() => setPreview(i)} />}
+            {open === i && <ClaimDetail run={run} claim={c} cited={cited} citations={citations} onPropose={() => setPreview(i)} />}
           </li>
         ))}
       </ul>
@@ -50,7 +51,7 @@ export function ClaimEvidence({ run }: { run: ResearchSummary }) {
   )
 }
 
-function ClaimDetail({ run, claim, cited, onPropose }: { run: ResearchSummary; claim: ResearchClaim; cited: Set<string | null | undefined>; onPropose: () => void }) {
+function ClaimDetail({ run, claim, cited, citations, onPropose }: { run: ResearchSummary; claim: ResearchClaim; cited: Set<string | null | undefined>; citations?: readonly Citation[]; onPropose: () => void }) {
   const { t } = useTranslation('home')
   const groups: [string, ResearchEvidence[] | undefined][] = [
     ['supporting', claim.supporting],
@@ -69,7 +70,7 @@ function ClaimDetail({ run, claim, cited, onPropose }: { run: ResearchSummary; c
             <p className="sai-research__evidence-title">{t(`research.evidence.${k}`)}</p>
             <ul className="sai-research__evidence">
               {list.map((e, j) => (
-                <EvidenceItem key={j} run={run} e={e} available={Boolean(e.cite_id && cited.has(e.cite_id))} />
+                <EvidenceItem key={j} run={run} e={e} available={Boolean(e.cite_id && cited.has(e.cite_id))} citations={citations} />
               ))}
             </ul>
           </div>
@@ -92,13 +93,15 @@ function ClaimDetail({ run, claim, cited, onPropose }: { run: ResearchSummary; c
   )
 }
 
-function EvidenceItem({ run, e, available }: { run: ResearchSummary; e: ResearchEvidence; available: boolean }) {
+function EvidenceItem({ run, e, available, citations }: { run: ResearchSummary; e: ResearchEvidence; available: boolean; citations?: readonly Citation[] }) {
   const { t } = useTranslation('home')
   const go = () => {
     const el = document.getElementById(sourceAnchor(run.research_run_id, e.cite_id!))
     el?.focus()
     el?.scrollIntoView({ block: 'nearest' })
   }
+  const cited = citations?.find((c) => c.cite_id && e.cite_id && c.cite_id.toUpperCase() === e.cite_id.toUpperCase())
+  const mark = citations ? (cited ? String(cited.display_id || cited.id || '') : '') : (e.cite_id || '')
   const meta = [
     t(`research.evidence.relation.${e.relation}`, { defaultValue: e.relation }),
     e.downgrade_reason ? t(`research.evidenceLimit.${e.downgrade_reason}`, { defaultValue: e.downgrade_reason }) : null,
@@ -108,8 +111,10 @@ function EvidenceItem({ run, e, available }: { run: ResearchSummary; e: Research
   ].filter(Boolean)
   return (
     <li>
-      {e.cite_id && available ? (
-        <Link className="sai-research__cite-link" onClick={go}>[{e.cite_id}]</Link>
+      {e.cite_id && available && mark ? (
+        <Link className="sai-research__cite-link" onClick={go}>[{mark}]</Link>
+      ) : e.cite_id && available ? (
+        <Link className="sai-research__cite-link" onClick={go}>↗</Link>
       ) : (
         <span className="sai-research__muted">{t('research.evidence.sourceUnavailable')}</span>
       )}{' '}

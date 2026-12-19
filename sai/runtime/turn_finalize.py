@@ -276,7 +276,6 @@ class TurnFinalize:
             text, citations, rejected_cites = finalize_citations(text, list(run.citation_catalog or []))
             if rejected_cites:
                 warnings.append("dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8]))
-
         # F01: self.session may now be another thread's, which would leak this turn into it.
         session = owning_session if owning_session is not None else self.core.session
         session.append("user", request.input, run_id=run.run_id)

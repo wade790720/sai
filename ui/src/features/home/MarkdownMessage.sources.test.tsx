@@ -28,6 +28,39 @@ describe('citation list heading', () => {
   })
 })
 
+it('a streamed draft shows first-appearance numbers', () => {
+  const page = renderToStaticMarkup(
+    <MarkdownMessage content="先看 [S4]，再看 [S5]。" catalogIds={['S4', 'S5']} />)
+  expect(page).toContain('[1]')
+  expect(page).toContain('[2]')
+  expect(page).not.toContain('[S4]')
+  expect(page).not.toContain('[S5]')
+})
+
+it('an unknown streamed id does not shift the later finished number', () => {
+  const page = renderToStaticMarkup(
+    <MarkdownMessage content="甲 [S9]。乙 [S2]。" catalogIds={['S1', 'S2', 'S3']} />)
+  expect(page).toContain('[1]')
+  expect(page).not.toContain('[2]')
+  expect(page).not.toContain('[S9]')
+  expect(page).not.toContain('[S2]')
+})
+
+it('a stored answer keeps catalog-gap numbers that match its source list', () => {
+  const cites = [
+    { id: '4', display_id: '4', title: '來源丁' },
+    { id: '5', display_id: '5', title: '來源戊' },
+  ]
+  const page = renderToStaticMarkup(
+    <MarkdownMessage content="結論見 [4] 與 [5]。" citations={cites as never} />)
+  expect(page).toContain('來源 4：來源丁')
+  expect(page).toContain('來源 5：來源戊')
+  expect(page.match(/sai-cite-summary__n">\[(\d+)\]/g)).toEqual([
+    'sai-cite-summary__n">[4]',
+    'sai-cite-summary__n">[5]',
+  ])
+})
+
 it('a Library passage shows its document before its section, a web page keeps its title', () => {
   const cites = [
     { id: '1', title: '網頁互動內容 5', source_type: 'SOURCE', source_id: 's1' },

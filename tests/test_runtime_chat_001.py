@@ -84,11 +84,11 @@ def test_citation_marker_follows_claim_and_resolves() -> None:
         "視覺 polish 應讓位給認知流程的連續性。[S1]"
     )
     text, citations, _ = finalize_citations(raw, catalog)
-    assert text.index("[2]") < text.index("[1]") or "[2]" in text
+    assert text.index("[1]") < text.index("[2]")
     by_id = {c["id"]: c for c in citations}
-    assert by_id["2"]["title"] == "幸運的習慣"
-    assert by_id["1"]["title"] == "Sai MVP Working Agreement"
-    assert "functional cognitive continuity" in by_id["1"]["snippet"]
+    assert by_id["1"]["title"] == "幸運的習慣"
+    assert by_id["2"]["title"] == "Sai MVP Working Agreement"
+    assert "functional cognitive continuity" in by_id["2"]["snippet"]
 
 
 def test_multiple_citations_on_one_claim() -> None:

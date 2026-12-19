@@ -457,11 +457,18 @@ def test_x2_page_guard_moves_only_the_unambiguous(tmp_path: Path, monkeypatch, a
 def test_x3_runtime_turn_cites_the_page_the_figure_is_on(tmp_path: Path, monkeypatch) -> None:
     core = _core(tmp_path)
     rec = up(core.attachments, make_pdf(PAGES_NUM), "numbers.pdf")
-    resp, _, _ = _turn(core, "How many people and what budget?", [rec], monkeypatch,
-                       answer="Headcount reached 85 people. [S3] The budget is 7300 dollars. [S3]")
+    resp, _, _ = _turn(
+        core,
+        "How many people and what budget?",
+        [rec],
+        monkeypatch,
+        answer="Headcount reached 85 people. [S3] The budget is 7300 dollars. [S3]",
+    )
     assert [(c["title"], c["page"]) for c in resp.metadata["citations"]] == [
-        ("numbers.pdf · 第 2 頁", 2), ("numbers.pdf · 第 3 頁", 3)]
-    assert resp.text == "Headcount reached 85 people. [2] The budget is 7300 dollars. [3]"
+        ("numbers.pdf · 第 2 頁", 2),
+        ("numbers.pdf · 第 3 頁", 3),
+    ]
+    assert resp.text == "Headcount reached 85 people. [1] The budget is 7300 dollars. [2]"
     assert any("re-pointed page citation" in w for w in resp.warnings)
 
 

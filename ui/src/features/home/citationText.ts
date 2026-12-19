@@ -294,6 +294,48 @@ function removeLeaks(s: string, startsLine: boolean): string {
   return out + s.slice(last)
 }
 
+const BARE_STREAM = /(?<![ \t])[ \t]*\[(\d{1,3})\](?![(:])/g
+
+/** Streamed drafts still carry catalog [S#]. Show the same first-appearance
+ *  [n] the finished answer will store, so the numbers do not jump.
+ *  A draft numbers only ids in this turn's catalog, and hides a bare [n]
+ *  that finalize will drop. */
+export function appearanceCiteNumbers(
+  text: string,
+  opts?: { catalogIds?: readonly string[]; draft?: boolean },
+): string {
+  if (!text) return text
+  const draft = Boolean(opts?.draft)
+  const allowed = opts?.catalogIds
+    ? new Set(opts.catalogIds.map((id) => id.toUpperCase()))
+    : null
+  if (!draft && !/[[【［]S\d/i.test(text)) return text
+  const seen = new Map<string, string>()
+  let next = 1
+  const token = /[[【［]S(\d+)[\]】］]/gi
+  const rewrite = (seg: string) => {
+    const bare = draft ? seg.replace(BARE_STREAM, '') : seg
+    return bare.replace(token, (_all, num: string) => {
+      const key = `S${num}`.toUpperCase()
+      if (allowed && !allowed.has(key)) return ''
+      let n = seen.get(key)
+      if (!n) {
+        n = String(next)
+        next += 1
+        seen.set(key, n)
+      }
+      return `[${n}]`
+    })
+  }
+  let out = ''
+  let last = 0
+  for (const [start, end] of codeSpans(text)) {
+    out += rewrite(text.slice(last, start)) + text.slice(start, end)
+    last = end
+  }
+  return out + rewrite(text.slice(last))
+}
+
 /** Turn bare [1] into markdown links the custom `a` renderer intercepts.
  *  A space before a mark becomes a no-break space and U+2060 WORD JOINER
  *  glues the mark on, so it never wraps away from the text it cites (001.1).

@@ -113,7 +113,7 @@ export async function runtimeChat(input: string, opts?: ChatSendOpts): Promise<R
 export type TurnStage = 'retrieving' | 'preparing'
 
 export type TurnSseEvent =
-  | { kind: 'stage'; stage: TurnStage }
+  | { kind: 'stage'; stage: TurnStage; cite_ids?: string[] }
   | { kind: 'chunk'; text: string }
   | { kind: 'answer'; body: RuntimeChatResponse & { thread?: ConversationThread } }
   | { kind: 'error'; body: { ok: false; error: string; message?: string; durable?: boolean } }
@@ -143,7 +143,10 @@ export function turnEventFromBlock(block: string): TurnSseEvent | null {
   }
   const body = parsed !== null && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
   if (name === 'stage' && (body.stage === 'retrieving' || body.stage === 'preparing')) {
-    return { kind: 'stage', stage: body.stage }
+    const cite_ids = Array.isArray(body.cite_ids)
+      ? body.cite_ids.filter((id): id is string => typeof id === 'string')
+      : undefined
+    return cite_ids ? { kind: 'stage', stage: body.stage, cite_ids } : { kind: 'stage', stage: body.stage }
   }
   if (name === 'chunk' && typeof body.text === 'string') return { kind: 'chunk', text: body.text }
   if (name === 'answer') return { kind: 'answer', body: parsed as RuntimeChatResponse & { thread?: ConversationThread } }
@@ -172,7 +175,7 @@ export async function runtimeChatStream(
   input: string,
   opts: ChatSendOpts | undefined,
   on: {
-    stage?: (stage: TurnStage) => void
+    stage?: (stage: TurnStage, citeIds?: string[]) => void
     chunk?: (text: string) => void
     answer: (body: RuntimeChatResponse & { thread?: ConversationThread }) => void
   },
@@ -193,7 +196,7 @@ export async function runtimeChatStream(
   const feed = (block: string) => {
     const ev = turnEventFromBlock(block)
     if (!ev || ev.kind === 'end') return
-    if (ev.kind === 'stage') on.stage?.(ev.stage)
+    if (ev.kind === 'stage') on.stage?.(ev.stage, ev.cite_ids)
     else if (ev.kind === 'chunk') on.chunk?.(ev.text)
     else if (ev.kind === 'answer') {
       answered = true

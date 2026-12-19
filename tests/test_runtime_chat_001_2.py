@@ -256,8 +256,8 @@ def test_5_6_two_sources_number_in_attachment_order(tmp_path, monkeypatch):
     b = up(t.core.attachments, b"Beta: budget is small.", "beta.txt")
     resp = t.send("both?", "Small budget [S2], March launch [S1].", (a, b))
     by = {c["display_id"]: c["attachment_id"] for c in cites(resp)}
-    assert by == {"1": a.attachment_id, "2": b.attachment_id}
-    assert resp.text.index("[2]") < resp.text.index("[1]")
+    assert by == {"1": b.attachment_id, "2": a.attachment_id}
+    assert resp.text.index("[1]") < resp.text.index("[2]")
 
 
 def test_7_25_earlier_message_keeps_its_citations_after_reload(tmp_path, monkeypatch):

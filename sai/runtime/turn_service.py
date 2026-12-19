@@ -144,7 +144,8 @@ class TurnService:
             )
 
             if turn_stream is not None:
-                turn_stream.stage(StageName.PREPARING)
+                cite_ids = [str(e["cite_id"]) for e in (run.citation_catalog or []) if e.get("cite_id")]
+                turn_stream.stage(StageName.PREPARING, cite_ids=cite_ids)
             self.core._emit_state(
                 RuntimeState.ROUTING,
                 capability=capability,

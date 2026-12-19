@@ -540,7 +540,6 @@ def finalize_citations(
     """
     raw = text or ""
     by_cite = {str(e["cite_id"]).upper(): e for e in catalog}
-    by_display = {str(e["display_id"]): e for e in catalog}
     used_keys: list[str] = []
     rejected: list[str] = []
 
@@ -552,13 +551,14 @@ def finalize_citations(
             return ""
         if key not in used_keys:
             used_keys.append(key)
-        display = by_cite[key]["display_id"]
-        return f"[{display}]"
+        # Display numbers follow first appearance, not catalog position.
+        return f"[{used_keys.index(key) + 1}]"
 
     def _drop_bare(seg: str) -> str:
         def rm(match: re.Match[str]) -> str:
             rejected.append(f"[{match.group(1)}]")
             return ""
+
         return BARE_MARKER_RE.sub(rm, seg)
 
     rewritten = outside_code(raw, _drop_bare)
@@ -567,11 +567,11 @@ def finalize_citations(
     cleaned = strip_internal_syntax(outside_code(rewritten, humanize_read_labels))
 
     citations: list[dict[str, Any]] = []
-    for key in used_keys:
+    for index, key in enumerate(used_keys, start=1):
         entry = dict(by_cite[key])
-        entry["label"] = HUMAN_SOURCE_TYPES.get(
-            str(entry.get("source_type") or "").upper(), "來源"
-        )
+        entry["display_id"] = str(index)
+        entry["id"] = str(index)
+        entry["label"] = HUMAN_SOURCE_TYPES.get(str(entry.get("source_type") or "").upper(), "來源")
         citations.append(entry)
 
     return cleaned, citations, rejected
