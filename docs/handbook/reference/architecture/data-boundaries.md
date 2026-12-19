@@ -10,7 +10,7 @@
 | ConversationSession | 這幾輪聊了什麼 | 記憶體 | 不是長期記憶（ADR-033） |
 | Personal Context | 關於你的條目 | `context/items.jsonl` | 不是檔案庫 |
 | Self 敘述 | Sai 對一節的說法 | `context/narratives.jsonl` | 不是條目，只讀舊資料（ADR-120） |
-| Workspace Knowledge | 你啟用的資料 | `knowledge/workspace/` | 不是執行紀錄 |
+| Workspace Knowledge | 已啟用的資料，你放進來的到達時就啟用 | `knowledge/workspace/` | 不是執行紀錄 |
 | Candidate | Sai 提議的新知識 | `cognition/` | 不是已確認的知識 |
 | Excerpt 劃線 | 你標記的段落 | `highlights/excerpts.jsonl` | 不是證據（ADR-064） |
 | Runtime History | 執行時的事件 | `events/runtime/` | 不是學到的經驗 |

@@ -111,7 +111,7 @@ sections:
         title: 檔案庫：匯入、整理、工作、本質
         path: reference/tester/library.md
       - id: tester-intake
-        title: 匯入一條線
+        title: 匯入檔案
         path: reference/tester/intake.md
       - id: tester-research
         title: 研究與網路搜尋

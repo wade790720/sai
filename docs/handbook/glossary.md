@@ -24,7 +24,7 @@
 | **主張** | Claim | `claim` | 無 | 一句可以被支持或質疑的說法 |
 | **證據** | Evidence | `evidence` | 無 | 支持或質疑一個主張的原文 |
 | **提煉稿** | Refined draft | `refine`、`ref_` | 無 | Sai 把一份來源重新編排後的稿。提煉稿不算證據 |
-| **提煉** | Refine | `refine` | 整編（當介面動作時）、還沒提煉 | 產生提煉稿的動作，也是按鈕上的字。狀態是「已提煉」（Refined）和「待提煉」（Not refined yet） |
+| **提煉** | Refine | `refine` | 整編（當介面動作時）、還沒提煉 | 產生提煉稿的動作，也是按鈕上的字。狀態是「已提煉」（Refined）。介面不列還沒提煉的份數 |
 | **重點** | Key points | `key_points` | 無 | 提煉稿最上方的 3 到 5 句，每句都有引文 |
 | **大綱** | Outline | `outline` | 無 | 來源自己的標題清單。來源已經有清楚的結構時，Sai 不提煉，只給大綱。按「仍要提煉」（Refine anyway）仍可提煉 |
 | **整編、匯編** | 不出現在介面 | 無 | 無 | 提煉的兩種做法。只出現在這一頁 |
@@ -32,6 +32,10 @@
 | **未歸屬** | Unplaced | 沒有區域歸屬 | 未分類、待歸架 | 沒有區域的來源、概念、提煉稿或主張。檔案庫與星圖共用 |
 | **待複核** | Needs review | `needs_review` | 無 | 證據的來源已改版或已不存在（例如來源被刪除） |
 | **個人脈絡** | Personal Context | `personal_context` | 無 | 關於你的條目。「脈絡」只用在這個詞裡 |
+| **讓 Sai 自動整理新資料** | Let Sai organize new material automatically | `library_auto_growth` grant | 無 | 第一次使用與設定裡的一行開關，寫出服務、網址與每 30 天的 token 上限。開著就是一份常設同意：新來源的提煉、整理、萃取與成長都送給這一個服務，不再逐份問你。手冊叫它「常設同意」，介面只用開關上的字 |
+| **自動整理已暫停** | Automatic organizing is paused | grant `paused` | 無 | 常設同意停下來時顯示的一行。來源頁、整理畫面、區域頁與今天頁在後面接原因與「到設定繼續」；設定頁另有自己的「繼續」 |
+| **已採用** | Taken as said | `ADMITTED` | 無 | 關於你條目的一種狀態。你自己打的第一人稱句子，五類、不敏感，Sai 直接採用，回答會用。已採用不等於你確認過，按「不對」就永久拒絕 |
+| **Sai 推論** | Sai inferred | 候選（CANDIDATE） | 無 | 星圖上用虛線底標出 Sai 長出來、你還沒確認的概念與連結。它們不排隊等你，按「不對」拿掉，按「對」確認 |
 
 ## 停用名詞清單
 
@@ -158,13 +162,13 @@
 | **PERSONAL / WORLD** | 每輪問題的兩種類型，WORLD 問題不帶你的資料 |
 | **Librarian** | 回答後判斷哪些筆記「跟你有關」的一次模型判斷 |
 | **DECLARED / INFERRED** | 你說過的 / Sai 推測的 |
-| **CANDIDATE / CONFIRMED** | 等你確認 / 你確認過，只有你能確認 |
+| **CANDIDATE / ADMITTED / CONFIRMED** | Sai 推測、不排隊等你 / 你自己說的、直接採用 / 你確認過，只有你能確認 |
 | **自我文件** | 「Sai 怎麼看我」，從個人脈絡即時組出，不存檔 |
 | **supersede** | 寫一條新條目取代舊條目，舊條目退休，不改寫 |
-| **Workspace Knowledge** | 你明確啟用的資料 |
+| **Workspace Knowledge** | 已啟用的資料。你放進來的資料到達時就啟用，你可以停用 |
 | **STAGING** | 匯入後、啟用前的暫存區，不會長出任何東西 |
 | **CognitivePlane** | 知識候選與治理的範疇 |
-| **Candidate** | Sai 提議的新知識，只有你能確認或拒絕 |
+| **Candidate** | Sai 提議的新知識，只有你能確認或拒絕。候選不排隊等你，出現的地方有「不對」「對」 |
 | **Excerpt（劃線）** | 你標記的段落，不是證據 |
 | **Runtime History** | 一輪實際發生的事件紀錄 |
 | **history_integrity** | 紀錄能不能當證據：COMPLETE / INCOMPLETE / UNKNOWN |

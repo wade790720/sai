@@ -91,14 +91,16 @@ AI 推論不會因為反覆出現在摘要或回答裡，就變成本人已確�
 |------|----|------|
 | origin | DECLARED | 你明確說過 |
 | origin | INFERRED | Sai 推測 |
-| lifecycle | CANDIDATE | 等你確認 |
+| lifecycle | CANDIDATE | Sai 推測或沒有採用，不排隊等你 |
+| lifecycle | ADMITTED | 已採用：你自己說的，回答會用，但不算你確認過 |
 | lifecycle | CONFIRMED | 你確認過 |
 
 規則：
 
-- 從對話抽出的自我條目一律是 CANDIDATE（ADR-060）。
+- 從對話抽出的條目，全部條件成立時是 ADMITTED（ADR-134）：類別是 LANGUAGE、PREFERENCE、PROJECT、GOAL 或 INTEREST；原句是你這一輪打出的一整句，以「我」開頭，不在引號或貼上的段落裡；句子不是問句、假設或轉述；同一句沒被你拒絕過；敏感檢查沒有抓到。其他條目都是 CANDIDATE（ADR-060）。
 - 每日回顧算出的觀察是 INFERRED + CANDIDATE（ADR-065）。
-- 只有你按確認，條目才變 CONFIRMED。
+- 只有你按確認，條目才變 CONFIRMED。ADMITTED 永遠不會變成 CONFIRMED。
+- 關於你裡，ADMITTED 與猜測都有「不對」，按下就永久拒絕。猜測沒有通知，也不排隊。
 
 圖：一條條目從哪來、誰確認、何時進提示。更正不是改舊行，是新條目取代舊條目。
 
@@ -106,6 +108,8 @@ AI 推論不會因為反覆出現在摘要或回答裡，就變成本人已確�
 flowchart LR
   SAY[你明確說] --> DC[DECLARED · CONFIRMED]
   CHAT[從對話抽出] --> CAND[CANDIDATE<br/>DECLARED 或 INFERRED]
+  CHAT -->|你打的第一人稱句子，五類、不敏感| AD[ADMITTED]
+  AD --> SEL
   REV[每日回顧的觀察] --> CAND
   CAND -->|你確認| CF[CONFIRMED]
   CF -->|你改了已確認推測的內容| CAND
@@ -118,10 +122,11 @@ flowchart LR
 
 ## 哪些條目進提示
 
-`select_relevant_context` 預設只選這兩種（ADR-063）：
+`select_relevant_context` 預設只選這三種（ADR-063、ADR-134）：
 
 - DECLARED 且 CONFIRMED。
 - INFERRED，而且你確認過目前這段文字。
+- ADMITTED（ADR-134）。
 
 你改了已確認推測的內容，它會回到 CANDIDATE。WORLD 問題只帶 LANGUAGE 分類（ADR-076）。
 
@@ -129,7 +134,7 @@ flowchart LR
 
 - `GET /v1/self/document` 在讀取時從條目組出文件，文件本身不存檔。
 - 文件有七節：PROFILE、PREFERENCE、VALUE、GOAL、INTEREST、CONSTRAINT、LANGUAGE。
-- 已確認的條目算定案，其他條目標成「推測」。
+- 已確認的條目算定案。ADMITTED 條目標「已採用」，「Sai 認識的你」裡靠它的句子，排序與標示都和靠你訊息的句子一樣。其他條目標成「推測」。
 - 敘述只從 `data/context/narratives.jsonl` 讀出。沒有路由會再產生或改寫敘述，舊的敘述照樣顯示。
 - 敘述不進聊天的提示。
 

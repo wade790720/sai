@@ -4,7 +4,7 @@
 
 ## 白話
 
-Knowledge 是你交給 Sai、並且明確啟用的資料。它不是聊天紀錄，也不是 Runtime History。
+Knowledge 是你交給 Sai、已經啟用的資料。你放進來的資料到達時就啟用，你可以再停用。它不是聊天紀錄，也不是 Runtime History。
 
 ## 從匯入到使用
 
@@ -12,28 +12,29 @@ Knowledge 是你交給 Sai、並且明確啟用的資料。它不是聊天紀錄
 flowchart LR
   In[匯入] --> ST[STAGING]
   ST --> Val[驗證]
-  Val --> Act[明確 activate / promote]
+  Val --> Act[activate / promote：放進來就啟用]
   Act --> WS[Workspace Knowledge]
   WS --> Ret[請求時檢索]
 ```
 
 1. 匯入的資料先進 STAGING，STAGING 不會長出任何東西。
-2. 你啟用後，資料才變成 Workspace Knowledge（ADR-028）。
+2. 啟用後，資料才變成 Workspace Knowledge（ADR-028）。檔案庫匯入、Drive 匯入與分類為個人的檔案都在到達時啟用（ADR-134），文字讀不清楚的檔案除外。
 3. 每輪對話用詞彙比對檢索，不用 embeddings（SPEC `workspace_knowledge_retrieval`）。
 
 ## 成長治理（SPEC `knowledge_growth`）
 
 - 模型只提議，不寫入，只有 CognitivePlane 能寫。
-- 新物件都是 Candidate，只有你能確認或拒絕。
+- 新物件都是 Candidate，只有你能確認或拒絕。候選不排隊等你：今天頁沒有待確認清單，出現的地方有「不對」「對」，週回顧有「Sai 這週學到的」（ADR-134）。
+- 開著「讓 Sai 自動整理新資料」時，新來源在那份常設同意下提煉與成長，只送給它指定的服務，不再逐份問你。
 - 一般對話預設不長出 Knowledge，`growth.conversation` 預設是 false（ADR-064）。
-- `growth.conversation` 關閉時，成長只來自你啟用的資料。你的劃線（Excerpt）不是證據，也不是成長材料。
+- `growth.conversation` 關閉時，成長只來自已啟用的資料。你的劃線（Excerpt）不是證據，也不是成長材料。
 - Candidate 在提示裡有自己的區塊，不混進 Workspace Knowledge。
 
 圖：成長只走一條路。模型提議，CognitivePlane 寫入，你確認。
 
 ```mermaid
 flowchart LR
-  SRC[你啟用的資料] --> GE[growth_engine 提議]
+  SRC[已啟用的資料] --> GE[growth_engine 提議]
   CONV[一般對話] -.->|growth.conversation 預設 false| GE
   GE --> CP[CognitivePlane：唯一寫入者]
   CP --> CAND[Candidate<br/>概念 / 區域 / 連結]

@@ -9,7 +9,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.18'
-last_updated: '2026-12-18'
+last_updated: '2026-12-20'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 scenarios:
   - id: S01
@@ -133,6 +133,7 @@ nodes:
       - {text: "回答的編號清單、來源比例條加標籤、回饋按鈕有反應、已停止與對話日期", state: done, ticket: SAI-656, version: "v2.5"}
       - {text: "在來源、提煉稿、區域或概念頁提問，問題以該頁為主題，對話串標出「關於」", state: done, ticket: SAI-660, version: "v2.5"}
       - {text: "同一份來源同一段落只用一個引用編號，相鄰段落併成一項", state: done, ticket: SAI-665, version: "v2.5"}
+      - {text: "回答的引用從 [1] 起，照第一次出現的順序編號；研究卡與相關列用回答的同一組號碼", state: done, ticket: SAI-670, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -441,13 +442,14 @@ nodes:
     scenarios:
       - S05
     why: 所有匯入先進暫存區再啟用，Kernel 永遠不擁有你的知識內容。
-    problem: INTAKE-ONEFLOW-001 已上 main：release 先清點、知識類自動上架、個人類停確認卡、改判個人會下架。等 Owner 試一次。
-    acceptance_note: Owner 丟一個資料夾進首頁，知識類自動上架、個人類停在確認卡，說可以。
+    problem: 放進來就啟用（SAI-678）：檔案庫「匯入檔案」、拖進檔案庫首頁的檔案或資料夾、Drive 匯入與 Sai 判斷是個人資料的檔案都直接啟用，不再停在確認卡，你改判個人仍會下架。常設同意之前暫存的來源與文字讀不清楚的檔案，仍在檔案庫等你啟用。等 Owner 試一次。
+    acceptance_note: Owner 把一個資料夾拖進檔案庫首頁，知識類與個人資料都直接啟用，說可以。
     tickets:
       - INTAKE-ONEFLOW-001
     horizon: v1.1
     items:
       - {text: "掃描版 PDF 的 OCR", state: done, ticket: SAI-589}
+      - {text: "放進來就啟用：檔案庫匯入、Drive 匯入與分類為個人的檔案都直接啟用，Drive 檔案可以停用", state: done, ticket: SAI-678, version: "v2.5"}
       - {text: "檔案庫讀圖片：文字辨識成可引用的來源", state: done, ticket: SAI-588}
   - id: semantic-extraction
     title: 語意抽取（K-003B）
@@ -501,6 +503,7 @@ nodes:
       - {text: "量過：段落帶不帶 query 提示沒有差別，不改；SAI-384、392 門檻在自架引擎上重量（#332）", state: done, ticket: SAI-500, version: "v2.5"}
       - {text: "「重試」保住顯示卡套件，壞掉的模型檔會重新下載（#368）", state: done, ticket: SAI-534, version: "v2.5"}
       - {text: "啟動時核對模型的大檔案，壞掉就重新下載（#370）", state: done, ticket: SAI-537, version: "v2.5"}
+      - {text: "本機檢索引擎只在要下載新模型時問：同意自動延長，換成這台電腦已有的模型就直接重建索引", state: done, ticket: SAI-680, version: "v2.5"}
       - {text: "檢索紀錄（search_traces）：建立這張表", state: todo}
   - id: xlang-query-rewrite
     title: 跨語言查詢改寫
@@ -563,6 +566,8 @@ nodes:
       - {text: "從生活紀錄產生發現", state: todo}
       - {text: "「轉貼不等於本人的信念」寫進程式", state: todo}
       - {text: "知識候選與確認", state: done}
+      - {text: "候選不再排隊等你：今天頁拿掉待確認的知識與計數；候選出現的地方有「不對」「對」，區域只有「不對」；週回顧有「Sai 這週學到的」", state: done, ticket: SAI-676, version: "v2.5"}
+      - {text: "沒用到的候選要不要淡出：調查完成，真資料上 0 次召回，建議先不做，錯的候選先靠「不對」", state: done, ticket: SAI-682, version: "v2.5"}
   - id: citations
     title: 引用範圍
     layer: knowledge
@@ -743,6 +748,7 @@ nodes:
       - {text: "你認識的你（about_you_notes）：建立這張表", state: done}
       - {text: "Sai 認識的你（self_portraits）：建立這張表", state: done}
       - {text: "匯入風格參考圖在偏好卡顯示；星圖「你」側標籤對齊卡片用詞", state: done, ticket: SAI-639, version: "v2.5"}
+      - {text: "你自己打的第一人稱句子（五類、不敏感）直接採用：關於你顯示「已採用」與「不對」，回答會用；採用不等於你確認過，猜測仍是候選", state: done, ticket: SAI-677, version: "v2.5"}
   - id: weekly-review
     title: 每週回顧
     layer: self
@@ -835,6 +841,7 @@ nodes:
       - {text: "星圖的時間軸（Graph Snapshots）", state: done, ticket: SAI-52}
       - {text: "星圖下方播放列拿掉並留白", state: done, ticket: SAI-641, version: "v2.5"}
       - {text: "大量資料下的載入速度", state: done, ticket: SAI-345}
+      - {text: "區域資料只留來源數、起訖、目標與入口：拿掉月份、整理次數與自動化程度；PATCH 只能改名，只送自動化程度回 400", state: done, ticket: SAI-671, version: "v2.5"}
   - id: tool-loop
     title: 工具執行迴圈（MVP-B，含 PermissionLayer 重寫）
     layer: growth
@@ -1092,6 +1099,7 @@ nodes:
       - {text: "沒有價值的介面元素拿掉並留白（右側說明欄、提示卡等）", state: done, ticket: SAI-654, version: "v2.5"}
       - {text: "畫面標示所在頁面；檔案庫的頁面歸在檔案庫底下", state: done, ticket: SAI-657, version: "v2.5"}
       - {text: "窄螢幕：1024 與手機寬度可讀可用，對話列表在窄螢幕收成按鈕", state: done, ticket: SAI-659, version: "v2.5"}
+      - {text: "麵包屑拿掉「− / + 縮放層級」，側欄拿掉 R、G 字母，留白", state: done, ticket: SAI-672, version: "v2.5"}
       - {text: "手機寬度下檔案庫區域列整項換行，麵包屑完整顯示檔案庫", state: done, ticket: SAI-667, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
@@ -1132,6 +1140,8 @@ nodes:
       - {text: "搜尋到的提案打開它說的那個概念或連結，並能在那裡確認或拒絕", state: done, ticket: SAI-661, version: "v2.5"}
       - {text: "城市地圖上點區域名稱會打開區域，連結線不搶點擊", state: done, ticket: SAI-664, version: "v2.5"}
       - {text: "星圖第一次打開時顯示讀取中，畫完才換成地圖；讀取失敗顯示錯誤與再試一次", state: done, ticket: SAI-666, version: "v2.5"}
+      - {text: "區域畫面點中央的區域名稱會留在區域，不打開名稱底下的文件或概念", state: done, ticket: SAI-668, version: "v2.5"}
+      - {text: "檔案庫、來源與提煉稿頁不顯示星圖的 + / − 縮放鈕，Tab 也走不到", state: done, ticket: SAI-669, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
@@ -1150,6 +1160,7 @@ nodes:
       - {text: "設定頁改用共用元件（#279）", state: done, ticket: SAI-462, version: "v2"}
       - {text: "畫面只用服務名稱，不出現內部名稱", state: done, ticket: SAI-658, version: "v2.5"}
       - {text: "Google Drive 卡片不出現設定名稱或檔名", state: done, ticket: SAI-663, version: "v2.5"}
+      - {text: "自訂本機引擎顯示「模型名稱（本機）」；ChatGPT 訂閱抽屜不出現環境變數名稱", state: done, ticket: SAI-673, version: "v2.5"}
   - id: i18n
     title: 介面多語
     layer: surface
@@ -1218,7 +1229,7 @@ nodes:
     scenarios:
       - S05
     why: 匯進來的東西要像圖書館一樣整整齊齊：領域、主題、來源三層以內，隨時打得開、找得到、調得出來當養分。
-    problem: 已合併：自動上架；Sai 提議架位、顯示名稱與編號，Owner 核准；模型呼叫要逐次同意，只送到指定的服務（授權綁服務與它的模型鏈，ADR-087）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」；圖書館搜尋跨語／同義擴展（LIB-IDEAL-005，複用 ADR-071 QueryRewriter，不 embeddings）。真模型基準（2026-10-30）：問答 22/40、跨語言聊天 0/6（聊天 first-pass 擋 rewrite；005 量的是 Library 搜尋路徑）；整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。真資料驗收通過（SAI-182，2026-12-08）：78 份來源、8 個區域、0 份未歸屬。還沒做：非同步匯入、來源改版後自動重算衍生結果。
+    problem: 已合併：自動上架；未歸屬的來源由 Sai 放進已有區域，新區域等你在週回顧接受（SAI-681）；開著「讓 Sai 自動整理新資料」時，提煉、整理與萃取不再逐次同意，只送到那份常設同意指定的服務與網址（SAI-679，ADR-134）；同一個檔案再匯入只算一份（獨立性鍵是文件根，ADR-086）；整理以耐久工作執行；長文件主張有字面與語意兩個標籤（ADR-088）；成長與整理拿不準就不合併，樹滿了標「需要架位」；圖書館搜尋跨語／同義擴展（LIB-IDEAL-005，複用 ADR-071 QueryRewriter，不 embeddings）。真模型基準（2026-10-30）：問答 22/40、跨語言聊天 0/6（聊天 first-pass 擋 rewrite；005 量的是 Library 搜尋路徑）；整理單跑 domain 準確率 91.5%，成長在啟用來源時還沒拿授權所以 0/98（LIB-ACTIVATE-GROWTH-GRANT-001）。真資料驗收通過（SAI-182，2026-12-08）：78 份來源、8 個區域、0 份未歸屬。還沒做：非同步匯入、來源改版後自動重算衍生結果。
     tickets:
       - KNOWLEDGE-LIBRARY-001
       - KNOWLEDGE-LIBRARY-002
@@ -1260,6 +1271,8 @@ nodes:
       - {text: "主題（topics）：建立這張表", state: done}
       - {text: "書架順序（shelf_order）：建立這張表", state: done}
       - {text: "檔案庫首頁與區域頁先列來源，空的區塊收起", state: done, ticket: SAI-655, version: "v2.5"}
+      - {text: "提煉、整理與區域萃取在常設同意下直接開始，不再逐次同意；暫停時只顯示一行「自動整理已暫停」", state: done, ticket: SAI-679, version: "v2.5"}
+      - {text: "未歸屬的來源由 Sai 放進已有區域，排在你放的之後，可以移出；新區域的建議在週回顧依區域分組，一次接受", state: done, ticket: SAI-681, version: "v2.5"}
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
@@ -1370,11 +1383,13 @@ nodes:
     scenarios:
       - base
     why: 一個原語、一張同意卡、一種收據，治理才檢查得完。圖書館工作的 grant 已經是對的形狀。
-    problem: 定一組共同必填欄位（目的、範圍、Provider 或工具、預算、到期、撤銷、授權人與途徑）加用途 profile；把 Research 搜尋同意、Library grant、growth 開關對上這組欄位。
+    problem: 檔案庫的提煉、整理、萃取與新來源成長已併成一份常設同意（SAI-674、SAI-675）。還沒做：定一組共同必填欄位（目的、範圍、Provider 或工具、預算、到期、撤銷、授權人與途徑）加用途 profile，把 Research 搜尋同意與檢索同意也對上這組欄位。
     items:
       - {text: "Google Drive 的 OAuth 與撤銷", state: done}
       - {text: "其他連接器的 OAuth 與撤銷", state: todo}
       - {text: "圖書館工作的授權", state: done}
+      - {text: "Sai 在一份常設同意內做事，你負責更正；只在不能復原、沒核可過的服務或到了上限時才問", state: done, ticket: SAI-674, version: "v2.5"}
+      - {text: "第一次使用與設定的一行「讓 Sai 自動整理新資料」：預設開，寫出服務、網址與每 30 天 800 萬 token 上限；每日延長，換服務問一次", state: done, ticket: SAI-675, version: "v2.5"}
   - id: action-receipts
     title: 行動收據
     layer: growth

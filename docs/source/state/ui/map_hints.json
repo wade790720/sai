@@ -1,6 +1,5 @@
 {
   "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-19 (SAI-672)",
   "what": "The star map, the city map and a region view show no 「− / + 縮放層級」 hint in the breadcrumb, and the sidebar shows no R or G letter. Those places stay blank. The −, +, R and G keys still work. ⌘ K stays on 搜尋. The − and + zoom buttons stay.",
-  "not_done": "The 40 Linux Playwright screenshot baselines that failed CI run 50460378184 were replaced from that run's actuals. index-*, tour-* and showcase-* stayed unchanged.",
   "evidence": ".audit/sai-668-682/evidence/sai-672/ (before and after screenshots of 星圖, 城市 and 區域; before-keys.json and after-keys.json for R, G, − and +)."
 }
