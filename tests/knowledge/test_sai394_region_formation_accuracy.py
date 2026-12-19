@@ -186,7 +186,8 @@ def _keep_library_timeout(tune):
 
 def test_organise_under_default_limits(tmp_path, monkeypatch):
     """SAI-408: the product path. Each press is the button (grant for the planned calls, background job, the
-    shipped 120 s per-call timeout); accept-all after it is the measuring device. Press again while sources
+    shipped 120 s per-call timeout); the job places what fits an existing region and accepting each new-region group
+    after it is the measuring device (SAI-681). Press again while sources
     without a suggestion remain and the last press placed something, at most 4 presses."""
     env_file = os.environ.get("SAI394_ENV_FILE")
     if not env_file:
@@ -211,11 +212,17 @@ def test_organise_under_default_limits(tmp_path, monkeypatch):
                 presses.append(press)
                 if "batches" not in press:
                     break
-                _, acc = rt.call("POST", "/v1/library/proposals/accept-all", {})
-                press["accepted"] = len(acc.get("accepted") or [])
-                press["placed"] = sum(1 for p in acc.get("accepted") or [] if p.get("region_id"))
-                print(f"\npress {len(presses)}: {press['state']} {press['reason']} calls {press['used_calls']}/"
-                      f"{press['max_calls']} placed {press['placed']} in {press['seconds']} s")
+                groups = [
+                    rt.call("POST", "/v1/library/proposals/groups/accept", {"name": g["name"]})
+                    for g in rt.call("GET", "/v1/reviews/weekly")[1].get("new_regions") or []
+                ]
+                press["placed"] = (press["result"] or {}).get("placed", 0) + sum(
+                    len(o.get("placed") or []) for _, o in groups
+                )
+                print(
+                    f"\npress {len(presses)}: {press['state']} {press['reason']} calls {press['used_calls']}/"
+                    f"{press['max_calls']} placed {press['placed']} in {press['seconds']} s"
+                )
                 if not press["placed"]:
                     break
 

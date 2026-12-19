@@ -41,8 +41,6 @@ UNPROBED = {
 # Real routes whose probe still answers exactly like an unknown path of the same method, so a deleted branch
 # goes unseen. Each needs data that only a model run or a consented job creates.
 FALLS_THROUGH = {
-    "POST /v1/library/proposals/p-missing/accept": "a proposal comes only from a reorganize job under a grant",
-    "POST /v1/library/proposals/p-missing/reject": "a proposal comes only from a reorganize job under a grant",
     "GET /v1/library/grants/g-missing": "a grant needs a reorganize preview with a provider and sources",
     "POST /v1/library/grants/g-missing/revoke": "a grant needs a reorganize preview with a provider and sources",
     "POST /v1/library/auto-growth/retry": "only a source whose automatic growth failed can be retried",
@@ -159,9 +157,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/library/auto-growth", None),
     ("POST", "/v1/library/auto-growth/retry", {"source_id": SOURCE_ID}),
     ("GET", "/v1/library/proposals", None),
-    ("POST", "/v1/library/proposals/accept-all", {}),
-    ("POST", "/v1/library/proposals/p-missing/accept", {}),
-    ("POST", "/v1/library/proposals/p-missing/reject", {}),
+    ("POST", "/v1/library/proposals/groups/accept", {"name": "nope"}),
     ("GET", "/v1/library/retrieval", None),
     ("POST", "/v1/library/retrieval/retry", {}),
     ("POST", "/v1/library/grants", {}),

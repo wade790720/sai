@@ -48,14 +48,15 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
     await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from('這是 E2E 匯入的一份原件。\n第二行。') })
   }
   const report = page.getByTestId('v85-lib-import-report')
-  const unplaced = page.getByTestId('v85-lib-unplaced')
+  // With the grant first run wrote, Sai may already have placed it in a region (SAI-681), so look in the whole Library.
+  const listed = page.getByTestId('v85-lib-home').getByRole('button', { name: new RegExp(`^${name}`) }).first()
   await pickFile()
   await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
-  await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
+  await expect(listed).toBeVisible()
   await pickFile()
   await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 0 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
   await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已經在檔案庫。沒有再存一份。`)
-  await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
+  await expect(listed).toBeVisible()
 })
 
 test('提煉一份原件', async ({ page }) => {
@@ -72,33 +73,34 @@ test('提煉一份原件', async ({ page }) => {
   await expect(body.getByText(/^這是第 7 份來源的第 0 段，/)).toBeVisible()
 })
 
-test('執行整理並接受一個提議', async ({ page }) => {
+test('匯入的來源由 Sai 放進已有區域，週回顧可以移出', async ({ page }) => {
   await open(page)
-  const openProposals = async () => {
-    await side(page).getByRole('button', { name: /^所有畫面/ }).click()
-    await page.locator('#v84index').getByRole('button', { name: /^整理提議/ }).click()
-    await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
+  const api = process.env.E2E_API
+  const headers = { Origin: `http://127.0.0.1:${process.env.E2E_UI_PORT}` }
+  const growth = await (await page.request.get(`${api}/v1/library/auto-growth`, { headers })).json()
+  if (!growth.on) {
+    // Run alone, no earlier test finished first run with the switch on: finish it the same way.
+    const done = await page.request.post(`${api}/v1/first-run`, {
+      headers,
+      data: { auto_organize: true, provider: growth.preview.provider, egress_host: growth.preview.egress_host },
+    })
+    expect(done.status()).toBe(200)
   }
-  await openProposals()
-  await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
-  await page.getByRole('button', { name: '送出並取得提議' }).click()
-  const first = page.getByTestId('v85-proposal').first()
-  await expect(first).toContainText('MOCK 提議', { timeout: 60_000 })
-  const id = await first.getAttribute('data-proposal-id')
-  const proposal = page.locator(`[data-proposal-id="${id}"]`)
-  const accepted = page.waitForResponse((r) => r.url().endsWith(`/v1/library/proposals/${id}/accept`) && r.request().method() === 'POST')
-  const reread = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/library' && r.request().method() === 'GET')
-  await proposal.getByRole('button', { name: '接受', exact: true }).click()
-  expect((await accepted).ok()).toBe(true)
-  await expect(proposal).toContainText('已接受')
-  await reread
-  await expect(proposal).toContainText('已接受')
-  await expect(proposal.getByRole('button', { name: '接受', exact: true })).toHaveCount(0)
-  await page.reload()
-  await openProposals()
-  await expect(page.getByRole('heading', { name: /^提議 · \d+ 筆待決定$/, level: 3 })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('v85-proposal').first()).toBeVisible()
-  await expect(proposal).toHaveCount(0)
+  const name = 'e2e 讓 Sai 整理的筆記'
+  await side(page).getByRole('button', { name: '檔案庫' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
+  await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from('這是要讓 Sai 自己整理的一份原件。\n第二行。') })
+  const placed = async () => ((await (await page.request.get(`${api}/v1/reviews/weekly`, { headers })).json()).placed ?? []).map((p: { title: string }) => p.title)
+  await expect.poll(placed, { timeout: 60_000 }).toContain(name)
+  await side(page).getByRole('button', { name: '週回顧' }).click()
+  const row = page.getByTestId('wk-placed').filter({ hasText: name })
+  await expect(row).toContainText('：放進「', { timeout: 30_000 })
+  const moved = page.waitForResponse((r) => r.url().includes('/v1/world/placements/') && r.request().method() === 'PATCH')
+  await row.getByRole('button', { name: '移出', exact: true }).click()
+  expect((await moved).ok()).toBe(true)
+  await expect(row).toHaveCount(0)
+  expect(await placed()).not.toContain(name)
 })
 
 test('在主張審查頁確認一條主張', async ({ page }) => {

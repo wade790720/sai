@@ -223,13 +223,11 @@ export interface Need { tone: NeedTone; text: string; go: string; action: string
 export function needs(input: {
   /** Ids of sources not yet active; only those the intake page can activate count. */
   staged: readonly string[]
-  proposals: number
   essences: { place: { key: string; name: string }; essence: EssenceResult | null }[]
 }, t: TFunction): Need[] {
   const out: Need[] = []
   const staged = input.staged.filter((id) => stagedRunId(id) !== null).length
   if (staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: staged }), go: 'doc:intake', action: t('library.need.act.staged') })
-  if (input.proposals > 0) out.push({ tone: 'attn', text: t('library.need.proposals', { count: input.proposals }), go: 'doc:reorg', action: t('library.need.act.proposals') })
   for (const { place, essence } of input.essences) {
     const n = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED').length
     if (n > 0) out.push({ tone: 'red', text: t('library.need.conflicts', { name: place.name, count: n }), go: `shelf:${place.key}`, action: t('library.need.act.conflicts'), essenceOf: place.key })

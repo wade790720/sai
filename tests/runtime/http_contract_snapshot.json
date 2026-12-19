@@ -16,8 +16,6 @@
   "POST /v1/library/jobs": "a library job needs a grant",
   "POST /v1/library/jobs/j-missing/cancel": "a library job needs a grant",
   "POST /v1/library/jobs/j-missing/retry": "a library job needs a grant",
-  "POST /v1/library/proposals/p-missing/accept": "a proposal comes only from a reorganize job under a grant",
-  "POST /v1/library/proposals/p-missing/reject": "a proposal comes only from a reorganize job under a grant",
   "POST /v1/runtime/shutdown": "without the process token it answers like an unknown path on purpose"
  },
  "responses": [
@@ -2725,29 +2723,10 @@
   },
   {
    "body": {
-    "accepted": [],
-    "aliases": [],
-    "ok": "bool",
-    "over_cap": {},
-    "stale": []
-   },
-   "request": "POST /v1/library/proposals/accept-all",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=not_found",
+    "error": "=no_group",
     "ok": "bool"
    },
-   "request": "POST /v1/library/proposals/p-missing/accept",
-   "status": 404
-  },
-  {
-   "body": {
-    "error": "=not_found",
-    "ok": "bool"
-   },
-   "request": "POST /v1/library/proposals/p-missing/reject",
+   "request": "POST /v1/library/proposals/groups/accept",
    "status": 404
   },
   {
@@ -3706,6 +3685,7 @@
       "title": "str"
      }
     ],
+    "new_regions": [],
     "numbers": {
      "changes": "number",
      "changes_by_kind": {
@@ -3722,6 +3702,7 @@
      "reviews": "number"
     },
     "ok": "bool",
+    "placed": [],
     "summary": "null",
     "week": {
      "end": "str",

@@ -631,6 +631,33 @@ describe('週回顧 reads the runtime', () => {
     expect(doc.textContent).toContain('沒有完成。請再試一次。')
   })
 
+  it('lists what Sai placed with 移出, and one accept per suggested new region', async () => {
+    const calls: string[] = []
+    const placing: WeeklyReview = {
+      ...week,
+      placed: [{ source_id: 's1', title: '睡眠筆記', region_id: 'd1', region_name: '健康', placement_id: 'place_1' }],
+      new_regions: [{ name: '烘焙', sources: [{ id: 's2', title: '麵包' }, { id: 's3', title: '蛋糕' }] }],
+    }
+    const h = start({
+      weekly: { load: () => Promise.resolve(placing), write: never },
+      timeline: opens,
+      placements: {
+        moveOut: async (id) => { calls.push(`out:${id}`) },
+        acceptGroup: async (name) => { calls.push(`group:${name}`) },
+      },
+    })
+    await h.go('doc:review')
+    await settle()
+    const doc = root.querySelector('#doc')!
+    expect(doc.textContent).toContain('Sai 這週放進區域的')
+    expect(doc.querySelector('[data-testid="wk-placed"]')?.textContent).toBe('睡眠筆記：放進「健康」移出')
+    expect(doc.querySelector('[data-testid="wk-new-region"]')?.textContent).toBe('烘焙：2 份，麵包、蛋糕開這個區域，放進全部')
+    doc.querySelector<HTMLButtonElement>('[data-pdet]')?.click()
+    doc.querySelector<HTMLButtonElement>('[data-gacc]')?.click()
+    for (let i = 0; i < 40 && calls.length < 2; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(calls).toEqual(['out:place_1', 'group:烘焙'])
+  })
+
   it('opens proposed concepts and a finished library job, and drops a change that does not open', async () => {
     const mixed: WeeklyReview = {
       ...week,

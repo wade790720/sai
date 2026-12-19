@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeConfirmCandidate, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -460,6 +460,16 @@ function Frame() {
         } else if (action === 'confirm') await runtimeConfirmCandidate(item.id, item.revision)
         else await runtimeRejectCandidate(item.id, 'rejected on the weekly review')
         setReloadData((n) => n + 1)
+      },
+      placements: {
+        moveOut: async (placementId) => {
+          await runtimeDetachPlacement(placementId, 'moved out on the weekly review')
+          setReloadData((n) => n + 1)
+        },
+        acceptGroup: async (name) => {
+          await runtimeLibraryAcceptGroup(name)
+          setReloadData((n) => n + 1)
+        },
       },
       links: data.links,
       unknowns: data.unknowns,

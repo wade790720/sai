@@ -429,32 +429,37 @@ const JOURNEYS = {
     await proof('refined', { themes: true })
   },
 
-  async 'library-proposals'({ page, side, goto, proof, meta }) {
+  async 'library-proposals'({ page, side, crumbs, goto, proof, meta, api }) {
+    // SAI-681: organise places 未歸屬 sources in existing regions; the weekly review lists them with 移出.
     await goto()
-    const openProposals = async () => {
-      await side.getByRole('button', { name: /^所有畫面/ }).click()
-      await page.locator('#v84index').getByRole('button', { name: /^整理提議/ }).click()
-      await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
-    }
-    await openProposals()
+    await side.getByRole('button', { name: /^所有畫面/ }).click()
+    await page.locator('#v84index').getByRole('button', { name: /^整理提議/ }).click()
+    await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
     await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
+    await proof('consent')
+    const done = page.waitForResponse(async (r) => /^\/v1\/library\/jobs\/[^/]+$/.test(new URL(r.url()).pathname) && (await r.json()).job?.state === 'SUCCEEDED', { timeout: 60_000 })
     await page.getByRole('button', { name: '送出並取得提議' }).click()
-    const first = page.getByTestId('v85-proposal').first()
-    await expect(first).toContainText('MOCK 提議', { timeout: 60_000 })
-    await proof('proposed')
-    const id = await first.getAttribute('data-proposal-id')
-    const proposal = page.locator(`[data-proposal-id="${id}"]`)
-    const accepted = page.waitForResponse((r) => r.url().endsWith(`/v1/library/proposals/${id}/accept`) && r.request().method() === 'POST')
-    await proposal.getByRole('button', { name: '接受', exact: true }).click()
-    if (!(await accepted).ok()) throw new Error(`accept ${id} failed`)
-    await expect(proposal).toContainText('已接受')
-    await proof('accepted', { themes: true })
-    await page.reload()
-    await openProposals()
-    await expect(page.getByRole('heading', { name: /^提議 · \d+ 筆待決定$/, level: 3 })).toBeVisible({ timeout: 30_000 })
-    await expect(proposal).toHaveCount(0)
-    await proof('after-reload')
-    meta({ proposal_id: id })
+    await done
+    const [placed] = (await api('/v1/reviews/weekly')).body?.placed ?? []
+    if (!placed) throw new Error('the weekly review lists no source Sai placed')
+    await side.getByRole('button', { name: '檔案庫' }).click()
+    await page.getByRole('button', { name: placed.region_name, exact: true }).click()
+    await expect(crumbs.getByRole('button', { name: placed.region_name })).toBeVisible({ timeout: 30_000 })
+    const source = page.getByRole('main').getByRole('button', { name: new RegExp(`^${placed.title}`) })
+    await expect(source).toBeVisible({ timeout: 30_000 })
+    await source.scrollIntoViewIfNeeded()
+    await proof('library-region', { themes: true })
+    await side.getByRole('button', { name: '週回顧' }).click()
+    const row = page.locator(`[data-testid="wk-placed"][data-source-id="${placed.source_id}"]`)
+    await expect(row).toContainText(`：放進「${placed.region_name}」`, { timeout: 30_000 })
+    await proof('weekly-placed', { themes: true })
+    await row.getByRole('button', { name: '移出', exact: true }).click()
+    await expect(row).toHaveCount(0, { timeout: 30_000 })
+    await expect(page.getByText(/^正在讀/)).toHaveCount(0, { timeout: 30_000 })
+    const after = (await api('/v1/reviews/weekly')).body?.placed ?? []
+    if (after.some((p) => p.source_id === placed.source_id)) throw new Error('移出 left the placement active')
+    await proof('weekly-moved-out')
+    meta({ placed })
   },
 
   async 'library-claims'({ page, side, goto, proof }) {

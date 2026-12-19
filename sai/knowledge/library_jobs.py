@@ -758,9 +758,12 @@ class LibraryJobs:
                 counts[key] = counts.get(key, 0) + int(value)
         result = {"proposals": sum(int(b.get("proposals") or 0) for b in done), "counts": counts,
                   "batches_done": len(done), "batches_failed": len(job["batches"]) - len(done)}
-        if len(done) == len(job["batches"]):
-            return self._save(job, state=SUCCEEDED, reason=None, result=result)
-        return self._save(job, state=PARTIAL if done else FAILED, reason="batches_failed", result=result)
+        try:
+            result["placed"] = len(self.reorg.place_unplaced())
+        except Exception:
+            _log.exception("organise: placing the 未歸屬 sources failed")
+        state = SUCCEEDED if len(done) == len(job["batches"]) else PARTIAL if done else FAILED
+        return self._save(job, state=state, reason=None if state == SUCCEEDED else "batches_failed", result=result)
 
     def _covered_rows(self, job: dict[str, Any], ids: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
         granted = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}

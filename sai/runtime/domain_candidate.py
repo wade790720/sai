@@ -60,6 +60,8 @@ class SupportKind(str, Enum):
     DURABLE_KNOWLEDGE_SUPPORT = "DURABLE_KNOWLEDGE_SUPPORT"
     INFERRED_CONVERSATION_SIGNAL = "INFERRED_CONVERSATION_SIGNAL"
     SOURCE_GROUNDED_SIGNAL = "SOURCE_GROUNDED_SIGNAL"
+    #: Sai placed a source the person had left under 未歸屬 into an existing region (ADR-134 point 8).
+    SAI_ORGANIZED = "SAI_ORGANIZED"
 
 
 @dataclass

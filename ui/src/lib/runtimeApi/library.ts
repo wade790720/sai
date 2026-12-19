@@ -369,14 +369,9 @@ export async function runtimeLibraryProposals(): Promise<LibraryProposal[]> {
   return body.proposals
 }
 
-/** Accept or skip one proposal. A 409 means it went stale (the shelf changed) and nothing was applied. */
-export async function runtimeLibraryDecide(id: string, decision: 'accept' | 'reject'): Promise<void> {
-  await fetchJson(`/v1/library/proposals/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: '{}' })
-}
-
-/** over_cap: proposal id -> region_full; those stay pending. */
-export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProposal[]; stale: string[]; over_cap?: Record<string, string> }> {
-  return fetchJson('/v1/library/proposals/accept-all', { method: 'POST', body: '{}' })
+/** Accepts one new-region group of the weekly review: the region is formed and every source of the group placed there. No title is applied. */
+export async function runtimeLibraryAcceptGroup(name: string): Promise<{ region_id: string | null; placed: string[]; stale: string[] }> {
+  return fetchJson('/v1/library/proposals/groups/accept', { method: 'POST', body: JSON.stringify({ name }) })
 }
 
 /** Moves a source to an existing region: one Owner placement. 404 region_not_found when the region is gone. */

@@ -9,6 +9,7 @@ from sai.changes import KINDS, ChangeLogStore
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.claims import ClaimStore, EvidenceRef
+from sai.knowledge.library_reorg import LibraryReorg
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import promote_bundle
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
@@ -43,7 +44,14 @@ def test_each_change_point_writes_one_row(tmp_path):
 
     promote_bundle(run_id, destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS),
                    staging_root=tmp_path / "staging", workspace_root=tmp_path / "knowledge")
-    library.move_to_region(source_id, _region(library, "護理"))
+    nursing = _region(library, "護理")
+    library.move_to_region(source_id, nursing)
+    other = next(sid for sid in ids.values() if sid != source_id)
+    reorg = LibraryReorg(library)
+    reorg._write([{"source_id": other, "region_id": nursing}], reorg.catalogue([other]), model="m")
+    assert [p["source_id"] for p in reorg.place_unplaced()] == [other]
+    row = _rows(kind=changes.SOURCE_PLACED)[0]
+    assert row["subject_id"] == other and row["refs"][1] == nursing
     claims = ClaimStore.for_library(library)
     claim = claims.propose("評估很重要", [EvidenceRef(source_id=source_id, quote="評估", independence_key=source_id,
                                                     origin="essence")], [{"label": "SUPPORTED"}])

@@ -174,6 +174,12 @@ def _stores(core) -> tuple[int, int, str]:
             len(core.domain_placements.list_all(workspace_id=WS, limit=10**6)), shelves)
 
 
+def _reject(core, proposal_id: str) -> None:
+    """A REJECTED row as the one-by-one skip wrote it before ADR-134. Such rows still keep a source out."""
+    reorg = core.library_reorg
+    reorg._append({**reorg._current()[proposal_id], "status": "REJECTED"})
+
+
 def _suggest(core, *items: dict) -> dict:
     reorg = core.library_reorg
     reorg.router = FakeRouter(_reply(*items))
@@ -231,7 +237,10 @@ def test_suggestions_are_validated_at_the_boundary(tmp_path):
     assert first["pipeline_version"] == "library-reorg/5" and first["request_id"] and first["model"] == "mock-model"
     assert nofit["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": "n5"}
     assert "topic" not in json.dumps(out["proposals"])
-    assert _stores(core) == before
+    after = _stores(core)
+    assert after[:2] == (before[0], before[1] + 1), "only Sai's placement of a in 健康, no region"
+    assert core.library.page(a)["primary_region"] == {"id": health.id, "name": "健康"}
+    assert core.library.page(a)["title"] == "note", "a suggested title is never applied"
 
 
 def test_a_new_region_name_only_while_under_the_cap(tmp_path):
@@ -247,8 +256,8 @@ def test_a_new_region_name_only_while_under_the_cap(tmp_path):
     assert out["proposals"][0]["to"]["region_id"] == _region(core, "區域3").id
     assert out["proposals"][0]["to"]["new_region"] is None
     _region(core, "第八個")
-    core.library_reorg.reject(out["proposals"][0]["id"])
-    core.library_reorg.ask_again(c)
+    (placed,) = core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=c)
+    core.domain_placements.detach(placed.id)
     out = _suggest(core, {"source_id": c, "new_region": "法律"})
     assert out["proposals"] == [] and out["counts"]["region_full"] == 1
 
@@ -271,11 +280,10 @@ def test_accept_writes_one_region_and_one_placement_and_nothing_else(tmp_path):
     assert core.library.region_index().owner_placement[a] == placement.id
     assert _groups(core) == {"醫學": {a}, "未歸屬": {b}}
     page = core.library.page(a)
-    assert page["primary_region"] == {"id": region.id, "name": "醫學"} and page["title"] == "高血壓護理筆記"
+    assert page["primary_region"] == {"id": region.id, "name": "醫學"} and page["title"] == "note", "no title"
     assert core.world_graph.build()["source_regions"][a] == {"primary_region_id": region.id, "other_region_ids": []}
     shelf_rows = [json.loads(line) for line in after[2].splitlines() if json.loads(line)["source_id"] == a]
     assert all("domain" not in r and "topic" not in r for r in shelf_rows)
-    assert done["rename"] == {"source_id": a, "old_title": "note"}
     assert core.library_reorg.accept(pb["id"])["region_id"] == region.id
     assert _groups(core) == {"醫學": {a, b}, "未歸屬": set()}
 
@@ -290,11 +298,10 @@ def test_accepting_twice_converges_to_the_same_state(tmp_path):
     with pytest.raises(ReorgError) as err:
         reorg.accept(proposal["id"])
     assert err.value.code == "not_pending"
-    assert reorg.accept_all()["accepted"] == []
     assert _stores(core) == state
     reorg._append(proposal)
-    again = reorg.accept(proposal["id"])
-    assert again["rename"] is None and _stores(core) == state
+    reorg.accept(proposal["id"])
+    assert _stores(core) == state
     assert _groups(core) == {"醫學": {a}, "未歸屬": {ids["n2.html"]}}
 
 
@@ -304,7 +311,7 @@ def test_no_fitting_region_writes_nothing(tmp_path):
     (proposal,) = _suggest(core, {"source_id": a, "region_id": None, "new_region": None, "reason": "沒有合適的"})["proposals"]
     before = _stores(core)
     done = core.library_reorg.accept(proposal["id"])
-    assert done["region_id"] is None and done["placement"] is None and done["rename"] is None
+    assert done["region_id"] is None and done["placement"] is None
     assert _stores(core) == before and _groups(core)["未歸屬"] == {a, ids["n2.html"]}
 
 
@@ -318,12 +325,9 @@ def test_an_owner_placed_source_is_never_suggested_and_an_owner_move_makes_a_sug
     out = organise(core.library_reorg, _ok(core.library_reorg))
     catalogue = [json.loads(line)["id"] for line in router.requests[0].prompt.split("CATALOGUE:\n", 1)[1].splitlines()[:-1]]
     assert b not in catalogue and [p["source_id"] for p in out["proposals"]] == [a]
+    assert core.library.page(a)["primary_region"]["id"] == other.id, "Sai placed a"
     core.library.move_to_region(a, mine.id)
-    before = _stores(core)
-    with pytest.raises(ReorgError) as err:
-        core.library_reorg.accept(out["proposals"][0]["id"])
-    assert err.value.code == "stale" and _stores(core) == before
-    assert core.library.page(a)["primary_region"]["id"] == mine.id
+    assert core.library.page(a)["primary_region"]["id"] == mine.id, "the Owner's placement wins over Sai's"
 
 
 def test_accept_refuses_a_new_region_once_the_cap_is_reached(tmp_path):
@@ -337,7 +341,9 @@ def test_accept_refuses_a_new_region_once_the_cap_is_reached(tmp_path):
     with pytest.raises(ReorgError) as err:
         core.library_reorg.accept(proposal["id"])
     assert err.value.code == REGION_FULL and _stores(core) == before
-    assert core.library_reorg.accept_all()["over_cap"] == {proposal["id"]: REGION_FULL}
+    with pytest.raises(ReorgError) as err:
+        core.library_reorg.accept_group("醫學")
+    assert err.value.code == REGION_FULL
     assert [p["id"] for p in core.library_reorg.pending()] == [proposal["id"]]
 
 
@@ -352,15 +358,10 @@ def test_a_rejected_region_is_never_suggested_and_a_region_rejected_later_supers
     assert out["counts"]["region_rejected"] == 1 and out["counts"]["region_full"] == 0
     assert [p["to"]["new_region"] for p in out["proposals"]] == ["法律"]
     target = _region(core, "區域0")
-    (proposal,) = _suggest(core, {"source_id": c, "region_id": target.id})["proposals"]
+    _suggest(core, {"source_id": c, "region_id": target.id})
+    assert core.library.page(c)["primary_region"]["id"] == target.id
     core.domain_candidates.reject(target.id, workspace_id=WS)
-    before = _stores(core)
-    with pytest.raises(ReorgError) as err:
-        core.library_reorg.accept(proposal["id"])
-    assert err.value.code == "stale" and _stores(core) == before
-    assert core.library_reorg._current()[proposal["id"]]["status"] == "SUPERSEDED"
-    assert proposal["id"] not in [p["id"] for p in core.library_reorg.pending()]
-    assert core.library_reorg.accept_all()["stale"] == []
+    assert c in _groups(core)["未歸屬"]
 
 
 def test_a_new_name_that_is_a_region_alias_is_that_region(tmp_path):
@@ -374,7 +375,6 @@ def test_a_new_name_that_is_a_region_alias_is_that_region(tmp_path):
     (proposal,) = out["proposals"]
     assert out["counts"]["region_full"] == 0
     assert proposal["to"] == {"region_id": health.id, "region_name": "健康醫療", "new_region": None, "title": "note"}
-    core.library_reorg.accept(proposal["id"])
     assert core.library.page(a)["primary_region"] == {"id": health.id, "name": "健康醫療"}
     core.domain_candidates.set_display_name(health.id, workspace_id=WS, name="身心健康")
     out = _suggest(core, {"source_id": b, "new_region": "身心健康"})
@@ -465,7 +465,7 @@ def test_reject_changes_nothing_and_is_remembered(tmp_path):
     target = {"source_id": a, "new_region": "醫學", "title": "新名"}
     pid = _suggest(core, target)["proposals"][0]["id"]
     before = _stores(core)
-    core.library_reorg.reject(pid)
+    _reject(core, pid)
     assert _stores(core) == before and core.library.page(a)["title"] == "note"
     assert a not in core.library_reorg.preview()["source_ids"]
     assert a in core.library_reorg.preview()["excluded_ids"]
@@ -517,7 +517,7 @@ def test_old_shelf_rows_and_old_proposals_still_load(tmp_path):
     assert _suggest(core, {"source_id": a, "new_region": "醫學"})["proposals"][0]["v"] == 2
 
 
-def test_http_suggest_accept_all_and_search(monkeypatch, tmp_path):
+def test_http_suggest_group_accept_and_search(monkeypatch, tmp_path):
     import urllib.parse
     import urllib.request
 
@@ -558,15 +558,21 @@ def test_http_suggest_accept_all_and_search(monkeypatch, tmp_path):
         assert get("/v1/library/proposals")["count"] == 1
         assert [g["name"] for g in get("/v1/library")["groups"]] == ["未歸屬"]
         assert get("/v1/world/graph")["graph"]["source_regions"][sid]["primary_region_id"] is None
-        assert _post(f"{base}/v1/library/proposals/nope/accept", {})[0] == 404
-        status, body = _post(f"{base}/v1/library/proposals/accept-all", {})
-        assert status == 200 and len(body["accepted"]) == 1 and body["over_cap"] == {} and body["stale"] == []
-        region_id = body["accepted"][0]["region_id"]
+        assert _post(f"{base}/v1/library/proposals/groups/accept", {"name": "nope"})[:2] == (
+            404,
+            {"ok": False, "error": "no_group"},
+        )
+        status, body = _post(f"{base}/v1/library/proposals/groups/accept", {"name": "醫學"})
+        assert status == 200 and body["placed"] == [sid] and body["stale"] == []
+        region_id = body["region_id"]
         groups = get("/v1/library")["groups"]
         assert [(g["region_id"], g["name"], [s["id"] for s in g["sources"]]) for g in groups] == [
             (region_id, "醫學", [sid]), (None, "未歸屬", [])]
         assert get("/v1/world/graph")["graph"]["source_regions"][sid] == {"primary_region_id": region_id, "other_region_ids": []}
-        found = get("/v1/library/sources?q=" + urllib.parse.quote("護理筆記"))["sources"]
+        assert get(f"/v1/library/sources/{sid}")["source"]["title"] == "note", "a suggested title is never applied"
+        status, body = _post(f"{base}/v1/library/sources/{sid}/title", {"title": "護理入門"})
+        assert status == 200 and body["alias"] == "note"
+        found = get("/v1/library/sources?q=" + urllib.parse.quote("護理入門"))["sources"]
         assert [s["id"] for s in found] == [sid] and found[0]["primary_region"] == {"id": region_id, "name": "醫學"}
         assert get("/v1/library/sources?q=note")["sources"][0]["id"] == sid
         assert get(f"/v1/library/sources/{sid}")["source"]["aliases"] == ["note"]
@@ -574,10 +580,6 @@ def test_http_suggest_accept_all_and_search(monkeypatch, tmp_path):
 
         alias = core.source_aliases.list_for_source(workspace_id=WS, source_id=sid)[0]
         assert alias.supplied_by == HUMAN_SUPPLIED and alias.actor == "owner"
-        status, body = _post(f"{base}/v1/library/sources/{sid}/title", {"title": "護理入門"})
-        assert status == 200 and body["alias"] == "護理筆記"
-        page = get(f"/v1/library/sources/{sid}")["source"]
-        assert page["title"] == "護理入門" and page["primary_region"]["id"] == region_id
         assert _post(f"{base}/v1/library/sources/{sid}/title", {"title": " "})[0] == 400
         assert _post(f"{base}/v1/library/sources/source.ingest.nope/title", {"title": "x"})[0] == 404
         assert get("/v1/library/sources")["sources"][0]["refs"] == [sid]

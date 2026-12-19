@@ -185,7 +185,8 @@
     "domain_accepted": "採納區域",
     "domain_rejected": "拒絕區域",
     "personal_context_changed": "改過個人脈絡",
-    "claim_changed": "改過主張"
+    "claim_changed": "改過主張",
+    "source_placed": "Sai 放進區域"
   },
   "wk": {
     "noModel": "現在沒有可用的模型。",
@@ -208,7 +209,14 @@
     "summary": "摘要",
     "learned": "Sai 這週學到的",
     "wrong": "不對",
-    "right": "對"
+    "right": "對",
+    "placed": "Sai 這週放進區域的",
+    "placedIn": "：放進「{{region}}」",
+    "moveOut": "移出",
+    "newRegions": "Sai 建議開的新區域",
+    "groupSources_one": "：{{count}} 份，{{titles}}",
+    "groupSources_other": "：{{count}} 份，{{titles}}",
+    "openRegion": "開這個區域，放進全部"
   },
   "district": {
     "openRed_one": "「{{title}}」被挑戰過 {{count}} 次",

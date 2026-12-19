@@ -1,7 +1,7 @@
 import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent, edgeStrength, terrainPeakHeight } from './starMetrics.ts'
 import { CONTOUR_LEVELS, contourPath, declutterTerrain, terrainCanvas, terrainField } from './terrain.ts'
 import { weekPlace, weekRange } from '../weekLabel.ts'
-import { weekChangeRows } from '../weekActions.ts'
+import { weekChangeRows, weekPlacementsHTML } from '../weekActions.ts'
 
 export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
@@ -153,12 +153,13 @@ function wkHTML(){const d=WK.data;
  const head=`<div class="dateline">${T('docName.review')} · ${range}</div><h1 class="greet">${title}</h1>${nav}`;
  const learned=(d.learned||[]);
  const learn=learned.length?`<h3 class="sh">${T('wk.learned')}</h3>${WK.err?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}<ul class="srcs">${learned.map(x=>`<li><b>${esc(x.title)}</b>${x.kind!=='region'||x.rejectable?`<button class="d-btn d-btn-secondary" data-lrej="${esc(x.id)}" data-lkind="${esc(x.kind)}">${T('wk.wrong')}</button>`:''}${x.kind!=='region'?`<button class="d-btn d-btn-primary" data-lok="${esc(x.id)}" data-lrev="${x.revision||0}">${T('wk.right')}</button>`:''}</li>`).join('')}</ul>`:'';
- if(n.empty&&!learned.length)return head+`<p class="empty">${empty}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
+ const placing=weekPlacementsHTML(d,T,esc),placeErr=placing&&WK.err&&!learned.length?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:'';
+ if(n.empty&&!learned.length&&!placing)return head+`<p class="empty">${empty}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
  const obs=d.evidence.filter(e=>e.kind==='observation');
  const s=d.summary;
  const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">'+T('wk.staleNote')+'</p>':''}`:'';
  const ask=(!s||s.stale)?`<p class="para small"><button class="d-btn d-btn-primary" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?T('wk.writing'):s?T('wk.rewrite'):T('wk.write')}</button></p>`:'';
- return head+learn+wkMoves(d)+`${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}${n.empty?'':`<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}`}
+ return head+learn+placeErr+placing+wkMoves(d)+`${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}${n.empty?'':`<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
  return s.sentences.map((x,i)=>({f:'w'+i,h:T('topic.basisNote')+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
 function renderNotes(){const a=$('#doc'),m=$('#margin');
@@ -733,7 +734,8 @@ $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-di
 $('#bChats').onclick=()=>{ADAPT.newChat();openDoc('chats')};
 function wireArticle(a){a.addEventListener('click',e=>{
  const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite'){wkWrite();return}
- const lr=e.target.closest('[data-lrej],[data-lok]');if(lr&&ADAPT.decideLearned){const row=(WK.data.learned||[]).find(x=>x.id===(lr.dataset.lrej||lr.dataset.lok));if(row)Promise.resolve().then(()=>ADAPT.decideLearned(row,lr.dataset.lok?'confirm':'reject')).then(()=>{WK.err=false;wkLoad(WK.week)},()=>{WK.err=true;if(DOC==='review'&&LV==='doc')renderDoc()})}})}
+ const lr=e.target.closest('[data-lrej],[data-lok]');if(lr&&ADAPT.decideLearned){const row=(WK.data.learned||[]).find(x=>x.id===(lr.dataset.lrej||lr.dataset.lok));if(row)Promise.resolve().then(()=>ADAPT.decideLearned(row,lr.dataset.lok?'confirm':'reject')).then(()=>{WK.err=false;wkLoad(WK.week)},()=>{WK.err=true;if(DOC==='review'&&LV==='doc')renderDoc()})}
+ const pl=e.target.closest('[data-pdet],[data-gacc]');if(pl&&ADAPT.placements)Promise.resolve().then(()=>pl.dataset.pdet?ADAPT.placements.moveOut(pl.dataset.pdet):ADAPT.placements.acceptGroup(pl.dataset.gacc)).then(()=>{WK.err=false;wkLoad(WK.week)},()=>{WK.err=true;if(DOC==='review'&&LV==='doc')renderDoc()})})}
 wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
  const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)goTo(g.dataset.go)});

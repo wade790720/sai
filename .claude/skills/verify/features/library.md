@@ -10,7 +10,7 @@
 - `library-scan`: a 3-page scanned PDF (image pages, no text) waits the same way; once read, its source page shows each page's text under 第 N 頁.
 - `library-refine`: `提煉` on a source, consent, then `打開提煉稿` shows the refined body.
 - `library-claims`: `確認` on a proposed claim; it stays confirmed after reload.
-- `library-proposals`: `送出並取得提議` then `接受` on a proposal; it leaves the pending list after reload.
+- `library-proposals`: `送出並取得提議`; Sai places a 未歸屬 source in an existing region, 檔案庫 shows it there, 週回顧 lists it, and `移出` takes it out (SAI-681).
 - `library-layout`: 檔案庫 shows a source row inside the first 1440x900 screen, every 需要你 item has a link, at most 3 claims show before `看全部 N 條`; a region page lists its sources before the essence, and an empty essence is one line. Opened by its name, the region page starts at the top; the journey then extracts the essence (the fake model answers with one sentence), moves a source out so the essence goes stale, and checks that 去重新萃取 on 檔案庫 opens the region page with the essence in view.
 
 ## How to get to it (user POV)
@@ -27,7 +27,7 @@ Preconditions: baseline, scenario `1m`. Steps mirror `ui/e2e/smoke.spec.ts`.
 - **Image.** Import a PNG the same way (bytes after IEND make each run's file new). The row reads `圖片還沒讀。…`; the group `讀取圖片文字` has the checkbox `同意送到 qwen2.5:7b（本機）（127.0.0.1）` and a disabled `讀取圖片文字` button until it is ticked. After the click the summary reads `新增 1 份原件`. `打開` leads to the source page, where `getByTestId('v85-source-ocr')` shows `MOCK 圖上文字：總額 NT$ 1,280`, the route line `由 qwen2.5:7b（本機） 從圖片辨識出來` and `MOCK 圖片描述` apart. `啟用這份`, then `問這份` and a question: the answer quotes the image text and a `來源 N：verify-image-…` button cites it.
 - **Refine.** Open `getByRole('button', { name: /^行銷retention 0007 / })`; heading level 1 `行銷retention 0007`. Click `提煉`, check `我同意把上面寫的內容送給模型`, click `送出並提煉`, then `打開提煉稿` (up to 30 s). `getByTestId('v85-refined-body')` has heading level 5 `這是第 7 份來源的第 3 段`.
 - **Claim.** On 檔案庫, heading level 3 `檔案庫的主張`. The row with text `這是第 0 份來源的第 0 段（甲）` reads `Sai 提出，你還沒表態`; click its `確認`; it reads `你已確認`, and still does after `page.reload()`.
-- **Proposals.** Open `所有畫面` → `#v84index` button `/^整理提議/`; heading `Sai 的整理提議`. Check the consent box, click `送出並取得提議`; the first `getByTestId('v85-proposal')` contains `MOCK 提議`. Click its `接受`; `POST /v1/library/proposals/<id>/accept` returns ok and the row reads `已接受`. After reload that `data-proposal-id` is gone.
+- **Proposals.** Open `所有畫面` → `#v84index` button `/^整理提議/`; heading `Sai 的整理提議`. Check the consent box, click `送出並取得提議` and wait for the job to reach `SUCCEEDED`. `GET /v1/reviews/weekly` lists the source in `placed`; 檔案庫 shows it in that region; 週回顧 shows `：放進「<region>」` on its `wk-placed` row. Click `移出`; the row goes away and the weekly response no longer lists it.
 - **Side effects.** `api('/v1/library')`: group counts grow by one after the import.
 
 ## Gotchas

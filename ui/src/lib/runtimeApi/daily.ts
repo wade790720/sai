@@ -68,6 +68,10 @@ export interface WeeklyReview {
   latest_ended_week: string | null
   summary: { sentences: { text: string; cites: string[] }[]; at: string | null; route: string | null; stale: boolean } | null
   learned?: WeeklyLearned[]
+  /** Sources Sai placed from 未歸屬 into an existing region this week, still in place. 移出 detaches `placement_id`. */
+  placed?: { source_id: string; title: string; region_id: string; region_name: string; placement_id: string }[]
+  /** New regions Sai suggests, grouped by name. One accept places every source of the group. */
+  new_regions?: { name: string; sources: { id: string; title: string }[] }[]
 }
 
 export interface WeeklyLearned {

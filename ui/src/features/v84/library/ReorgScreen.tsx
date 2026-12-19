@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import {
-  RuntimeHttpError, runtimeLibraryAcceptAll, runtimeLibraryAskAgain, runtimeLibraryDecide, runtimeLibraryGrant,
+  RuntimeHttpError, runtimeLibraryAskAgain, runtimeLibraryGrant,
   runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs, runtimeLibraryGrantRevoke, runtimeLibraryJobStart,
   runtimeLibraryProposals, runtimeLibraryReorgPreview, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import {
-  batchProgress, jobActive, jobReasonKey, needsSettings, proposalChanges, providerErrorKey, sourcesWithoutSuggestion,
-  type LibraryJob, type LibraryProposal,
+  batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
@@ -22,12 +20,9 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const [preview, setPreview] = useState<ReorgPreview | null>(null)
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<'failed' | 'none' | 'consent' | 'changed' | 'nomodel' | null>(null)
+  const [note, setNote] = useState<'failed' | 'consent' | 'changed' | 'nomodel' | null>(null)
   const [job, setJob] = useState<LibraryJob | null>(null)
   const [joined, setJoined] = useState(false)
-  const [blocked, setBlocked] = useState<Record<string, string>>({})
-  const [decided, setDecided] = useState<{ p: LibraryProposal; v: 'accept' | 'reject' }[]>([])
-  const proposals = lib.proposals
 
   const fetchPreview = useCallback(
     () =>
@@ -69,15 +64,13 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       runtimeLibraryJob(job.id).then(async (next) => {
         setJob(next)
         if (jobActive(next)) return
-        const rows = await runtimeLibraryProposals()
-        setProposals(rows)
-        setBlocked({})
-        if (rows.length === 0 && next.state === 'SUCCEEDED') setNote('none')
+        setProposals(await runtimeLibraryProposals())
+        refresh()
         await loadPreview()
       }).catch(() => setNote('failed'))
     }, 800)
     return () => window.clearTimeout(id)
-  }, [job, setProposals, loadPreview])
+  }, [job, setProposals, refresh, loadPreview])
 
   const reorganize = async () => {
     if (!consent || !preview) { setNote('consent'); return }
@@ -100,30 +93,6 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     if (!job) return
     try { setJob(await runtimeLibraryJobCancel(job.id)) } catch { setNote('failed') }
   }
-  const decide = async (p: LibraryProposal, v: 'accept' | 'reject') => {
-    try {
-      await runtimeLibraryDecide(p.id, v)
-      setProposals((prev) => prev.filter((x) => x.id !== p.id))
-      setDecided((list) => [...list, { p, v }])
-      if (v === 'accept') refresh()
-    } catch (err) {
-      const why = err instanceof RuntimeHttpError && err.code === 'region_full' ? err.code : 'stale'
-      setBlocked((prev) => ({ ...prev, [p.id]: why }))
-    }
-  }
-  const acceptAll = async () => {
-    setBusy(true)
-    try {
-      const result = await runtimeLibraryAcceptAll()
-      const left: Record<string, string> = { ...(result.over_cap ?? {}) }
-      for (const id of result.stale) left[id] = 'stale'
-      setBlocked(left)
-      setDecided((list) => [...list, ...proposals.filter((x) => !(x.id in left)).map((p) => ({ p, v: 'accept' as const }))])
-      setProposals((prev) => prev.filter((x) => x.id in left))
-      refresh()
-    } catch { setNote('failed') } finally { setBusy(false) }
-  }
-
   const engine = preview?.provider
     ? preview.chain?.length ? t('library.reorgChain', { provider: providerName(preview.provider), chain: preview.chain.map(modelName).filter(Boolean).join(' → ') })
       : engineName(preview.provider, preview.model)
@@ -172,7 +141,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     <div data-testid="v85-lib-reorg">
       <div className="dateline">{t('library.paneLibrary')} · {t('library.crumb.reorg')}</div>
       <h1 className="greet">{t('library.rp.title')}</h1>
-      <p className="sub">{proposals.length ? t('library.rp.subPending') : decided.length ? t('library.rp.subDecided') : t('library.rp.subNone')}</p>
+      <p className="sub" data-testid="v85-reorg-where">{t('library.rp.sub')}</p>
       {job && progress && (
         <div className="ljob" data-n="ljob" data-testid="v85-reorg-job" data-state={job.state} data-reason={job.reason ?? ''}
           data-done={progress.done} data-total={progress.total}>
@@ -206,10 +175,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {note === 'consent' && <p className="lerr" role="alert">{t('library.reorgConsentNeeded')}</p>}
       {note === 'changed' && <p className="lerr" role="alert">{t('library.reorgChanged')}</p>}
       {note === 'nomodel' && <p className="lerr" role="alert">{t('library.reorgNoModel')}</p>}
-      {note === 'none' && <p className="why">{t('library.reorgNone')}</p>}
-      {proposals.length === 0 || without.length > 0
-        ? start
-        : <details className="lsent2"><summary>{t('library.rp.again')}</summary>{start}</details>}
+      {start}
       {excluded.length > 0 && (
         <details className="lsent2" data-testid="v85-reorg-excluded">
           <summary>{t('library.rp.excluded', { count: excluded.length })}</summary>
@@ -222,50 +188,6 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           </ul>
         </details>
       )}
-      {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">{t('library.rp.heading', { count: proposals.length })}</h3>}
-      {proposals.map((p) => <PendingProposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
-      {decided.map(({ p, v }) => <DecidedProposal key={p.id} p={p} done={v} />)}
-      {proposals.length > 1 && <div className="opts opts--after"><Button data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>{t('library.reorgAcceptAll')}</Button></div>}
-    </div>
-  )
-}
-
-function ProposalBody({ p, blocked }: { p: LibraryProposal; blocked?: string }) {
-  const { t } = useTranslation('saiShell')
-  const changes = proposalChanges(p)
-  return (
-    <div className="pt">
-      <b>{changes.title ? t('library.rp.renamed', { from: p.from.title, to: p.to.title }) : p.from.title}</b>
-      <p className="pmv" data-testid="v85-proposal-target">
-        {changes.region
-          ? <><span>{p.from.region_name ?? t('library.rp.unplaced')}</span><i>→</i><span className="to">{p.to.new_region ? t('library.rp.newRegion', { name: p.to.new_region }) : p.to.region_name}</span></>
-          : !p.to.region_id && <span>{t('library.rp.noFit')}</span>}
-      </p>
-      {p.reason && <small>{t('library.reorgReason', { reason: p.reason })}</small>}
-      {blocked && <p className="lerr" data-testid="v85-proposal-blocked" data-reason={blocked}>{t(blocked === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked}`)}</p>}
-    </div>
-  )
-}
-
-function PendingProposal({ p, blocked, onDecide }: { p: LibraryProposal; blocked?: string; onDecide: (v: 'accept' | 'reject') => void }) {
-  const { t } = useTranslation('saiShell')
-  return (
-    <div className="prop" data-testid="v85-proposal" data-proposal-id={p.id}>
-      <ProposalBody p={p} blocked={blocked} />
-      <div className="opts">
-        <Button variant="primary" data-testid="v85-proposal-accept" disabled={Boolean(blocked)} onClick={() => onDecide('accept')}>{t('library.reorgAccept')}</Button>
-        <Button variant="text" data-testid="v85-proposal-skip" onClick={() => onDecide('reject')}>{t('library.reorgSkip')}</Button>
-      </div>
-    </div>
-  )
-}
-
-function DecidedProposal({ p, done }: { p: LibraryProposal; done: 'accept' | 'reject' }) {
-  const { t } = useTranslation('saiShell')
-  return (
-    <div className="prop done" data-testid="v85-proposal" data-proposal-id={p.id}>
-      <ProposalBody p={p} />
-      <Badge dot tone={done === 'accept' ? 'accent' : 'neutral'}>{done === 'accept' ? t('library.rp.accepted') : t('library.rp.skipped')}</Badge>
     </div>
   )
 }

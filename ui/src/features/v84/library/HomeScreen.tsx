@@ -36,7 +36,6 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
   const all = totals(tree, sources)
   const need = needs({
     staged: sources.filter((s) => !s.active).map((s) => s.id),
-    proposals: lib.proposals.length,
     essences: tree.regions.filter((g) => lib.essences.has(g.region.id))
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
   }, t)
@@ -82,7 +81,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
       })}
       {unplaced.length > 0 && (
         <RegionBlock dom={UNPLACED_KEY} name={t('library.unplaced')} count={unplaced.length} testId="v85-lib-unplaced"
-          actions={lib.proposals.length === 0 && <Link data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link>}>
+          actions={<Link data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link>}>
           <p className="why">{t('library.home.unplacedNote')}</p>
           {byFolder(unplaced).map(({ folder, sources: rows }) => (
             <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>

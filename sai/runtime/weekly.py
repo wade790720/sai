@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore
+from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, SOURCE_PLACED, ChangeLogStore
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -219,6 +219,42 @@ def _learned(core: Any, monday: date, offset_minutes: int) -> list[dict[str, Any
     return rows
 
 
+def _placed(core: Any, monday: date, offset_minutes: int) -> list[dict[str, Any]]:
+    """Sources Sai placed from 未歸屬 into an existing region in this local week and still there (the person did not
+    move them elsewhere). 移出 detaches."""
+    sunday = monday + timedelta(days=6)
+    ws = core.workspace_id
+    rows = ChangeLogStore().query(
+        since=monday.isoformat(),
+        until=sunday.isoformat(),
+        tenant_id=ws,
+        kind=SOURCE_PLACED,
+        offset_minutes=offset_minutes,
+    )["changes"]
+    library = core.library
+    index = library.region_index()
+    names = index.names
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        refs = row.get("refs") if isinstance(row.get("refs"), list) else []
+        placement = core.domain_placements.get(str(refs[0])) if refs else None
+        if placement is None or placement.lifecycle == REJECTED_STATUS or placement.domain_ref not in names:
+            continue
+        sid = str(row.get("subject_id") or "")
+        if not library._visible(sid) or index.primary.get(sid) != placement.domain_ref:
+            continue
+        out.append(
+            {
+                "source_id": sid,
+                "title": library.display_title(sid),
+                "region_id": placement.domain_ref,
+                "region_name": names[placement.domain_ref],
+                "placement_id": placement.id,
+            }
+        )
+    return out
+
+
 def _digest(evidence: list[dict[str, Any]]) -> str:
     return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
@@ -254,7 +290,9 @@ def weekly_view(
     monday = monday_of(week, offset_minutes)
     numbers, evidence = _evidence(core, monday, offset_minutes)
     learned = _learned(core, monday, offset_minutes)
-    if learned:
+    placed = _placed(core, monday, offset_minutes)
+    new_regions = core.library_reorg.new_region_groups()
+    if learned or placed or new_regions:
         numbers = {**numbers, "empty": False}
     saved = (store or WeeklyStore()).latest(core.workspace_id, monday.isoformat())
     summary = None
@@ -270,6 +308,8 @@ def weekly_view(
         "latest_ended_week": latest_ended_week(core, offset_minutes),
         "evidence": [e for e in evidence if e["id"] in shown or e["kind"] == "observation"],
         "learned": learned,
+        "placed": placed,
+        "new_regions": new_regions,
     }
 
 

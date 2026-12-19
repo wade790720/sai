@@ -121,11 +121,6 @@
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
     "reorgChanged": "The sources or the model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
     "reorgNoModel": "No model service is available now, so the archive cannot be organized.",
-    "reorgReason": "Reason: {{reason}}",
-    "reorgAccept": "Accept",
-    "reorgSkip": "Skip",
-    "reorgAcceptAll": "Accept all",
-    "reorgStale": "This suggestion is out of date: the source's region or name changed after it was made, so it was not applied.",
     "sameBytes": "This is the same file as another source, so it counts as one source.",
     "openSameBytes": "Open the other copy",
     "restored": "This version restores the content of version {{n}}.",
@@ -144,9 +139,6 @@
       "uncertain": "What the model could not read reliably: {{text}}",
       "page": "Page {{n}}",
       "pageEmpty": "No text was read on this page."
-    },
-    "noCode": {
-      "region_full": "Not applied. Regions are full: at most 8. Skip this one, or move the source to an existing region."
     },
     "ask": "Ask about this",
     "kind": {
@@ -424,14 +416,11 @@
     "need": {
       "staged_one": "{{count}} new source is waiting for you to decide whether to activate it",
       "staged_other": "{{count}} new sources are waiting for you to decide whether to activate them",
-      "proposals_one": "Sai has {{count}} organizing suggestion. Nothing has moved yet",
-      "proposals_other": "Sai has {{count}} organizing suggestions. Nothing has moved yet",
       "conflicts_one": "The essence of \"{{name}}\" has {{count}} conflict",
       "conflicts_other": "The essence of \"{{name}}\" has {{count}} conflicts",
       "stale": "The essence of \"{{name}}\" is out of date",
       "act": {
         "staged": "Activate",
-        "proposals": "See suggestions",
         "conflicts": "See conflicts",
         "stale": "Extract again"
       }
@@ -493,19 +482,8 @@
       "title": "Sai's organizing suggestions",
       "askTitle": "Ask Sai for organizing suggestions",
       "checking": "Checking what would be sent…",
-      "subPending": "Nothing has moved. Only what you accept will move, and originals do not change.",
-      "subDecided": "All decided.",
-      "subNone": "No suggestion is waiting for a decision.",
+      "sub": "Sai places unplaced sources in existing regions. Suggestions to open a new region wait in the weekly review, one accept per group. Originals do not change.",
       "sent": "What was sent this time",
-      "again": "Ask Sai to organize again",
-      "heading_one": "Suggestions · {{count}} to decide",
-      "heading_other": "Suggestions · {{count}} to decide",
-      "renamed": "{{from}} renamed to \"{{to}}\"",
-      "unplaced": "Unplaced",
-      "newRegion": "New region: {{name}}",
-      "noFit": "No region fits. It stays unplaced.",
-      "accepted": "Accepted",
-      "skipped": "Skipped",
       "excluded_one": "You skipped the suggestion for {{count}} source · later organize runs leave it out",
       "excluded_other": "You skipped the suggestions for {{count}} sources · later organize runs leave them out",
       "askAgain": "Suggest a region again"

@@ -11,6 +11,8 @@ nothing more.
 The queue is append-only; the latest row per item wins:
 
 - item  {id: "growth:<source id>" | "refine:<source id>", step, source_id, state, reason, origin}
+        or {id: "organize:<run>", step: organize, source_id: ""}: once the queue drains, one organise run for the
+        未歸屬 sources no model was asked about yet (ADR-134 point 8). It sends on the refine models.
 - send  {id, item, grant_id, tokens}: written before a request leaves. It counts the tokens and marks the item as sent.
 - settle {id, tokens}: what the request used. A send without one keeps its estimate.
 
@@ -48,7 +50,7 @@ PROMPT_ALLOWANCE = 4000
 #: Tokens the Codex CLI adds to every request. Measured 2026-12: 18,000 to 20,000 in for about 10,000 characters.
 CODEX_OVERHEAD = 12_000
 
-GROWTH, REFINE = "growth", "refine"
+GROWTH, REFINE, ORGANIZE = "growth", "refine", "organize"
 NEW, WAITING, ALL = "new", "waiting", "all"
 PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
 
@@ -95,6 +97,11 @@ def route(router: Any, *, prefer_mock: bool = False) -> tuple[str | None, dict[s
     }
 
 
+def _chain_of(step: str) -> str:
+    """Organise uses the refine models: both ask for Capability.FAST."""
+    return REFINE if step == ORGANIZE else step
+
+
 def _over(grant: dict[str, Any], tokens: int) -> str | None:
     if tokens > int(grant["max_tokens"]):
         return "token_budget"
@@ -110,15 +117,19 @@ class _Queue:
         self.items: dict[str, dict[str, Any]] = {}
         self.used: dict[str, int] = {}
         self.open: dict[str, set[str]] = {}
+        self.queued_at: dict[str, str] = {}
+        self.sent_under: dict[str, set[str]] = {}
         sends: dict[str, dict[str, Any]] = {}
         for row in rows:
             kind, key = row.get("type"), str(row.get("id") or "")
             if kind == "item":
+                self.queued_at.setdefault(key, str(row.get("at") or ""))
                 self.items[key] = row
                 self.open.pop(key, None)
             elif kind == "send":
                 sends[key] = row
                 self.used[row["grant_id"]] = self.used.get(row["grant_id"], 0) + int(row["tokens"])
+                self.sent_under.setdefault(row["grant_id"], set()).add(row["item"])
                 if row["item"] not in self.items:
                     continue
                 self.open.setdefault(row["item"], set()).add(key)
@@ -155,6 +166,8 @@ class AutoGrowth:
         self._hold: tuple[str, float | None, str] | None = None
         self._lost_in_a_row = 0
         self._grown: str | None = None
+        #: An organise run is due the next time the queue is empty: after start, and after each item.
+        self._organize_due = True
 
     def queue(self) -> _Queue:
         try:
@@ -235,7 +248,7 @@ class AutoGrowth:
             if grant_id == grant["id"] and (until is None or until > time.time()):
                 return {"reason": held, "until": until and datetime.fromtimestamp(until, timezone.utc).isoformat()}
         live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
-        for name in (step,) if step else (GROWTH, REFINE):
+        for name in (_chain_of(step),) if step else (GROWTH, REFINE):
             cooling = []
             for model in live[name] or grant["chains"][name]:
                 state = self.cooling(grant["provider"], model, name)
@@ -399,7 +412,7 @@ class AutoGrowth:
         uncertain = [
             {"source_id": i["source_id"], "step": i["step"], "reason": i.get("reason")}
             for i in queue.items.values()
-            if i["state"] == UNCERTAIN
+            if i["state"] == UNCERTAIN and i["step"] != ORGANIZE
         ]
         return {
             "on": on,
@@ -619,10 +632,12 @@ class AutoGrowth:
                 return None, 0, "grant_changed"
             reason = self._grant_problem(grant)
             live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
-            allowed = live[item["step"]] or grant["chains"][item["step"]]
+            chain = _chain_of(item["step"])
+            allowed = live[chain] or grant["chains"][chain]
             if reason is None and (model or PLAN_DEFAULT) not in allowed:
                 reason = "engine_changed"
-            reason = reason or self._source_check()(item["source_id"])
+            if item["step"] != ORGANIZE:
+                reason = reason or self._source_check()(item["source_id"])
             if reason:
                 return None, 0, reason
             tokens = estimate_tokens(request) + (CODEX_OVERHEAD if grant["provider"] == "codex_subscription" else 0)
@@ -703,16 +718,21 @@ class AutoGrowth:
             return False
         grant = self.grant()
         item = next(iter(self.queue().pending()), None)
+        if item is None and grant is not None and self._organize_due:
+            item = self._queue_organize()
         if grant is None or item is None or self.problem(item["step"]):
             self._flush_grown()
             return False
+        if item["step"] != ORGANIZE:
+            self._organize_due = True
         guard = _Guard(self, item, grant)
-        gone = self._source_check()(item["source_id"])
+        gone = None if item["step"] == ORGANIZE else self._source_check()(item["source_id"])
         if gone:
             state, reason = SKIPPED, gone
         else:
+            step = {GROWTH: self._grow, REFINE: self._refine, ORGANIZE: self._organize}[item["step"]]
             try:
-                state, reason = (self._grow if item["step"] == GROWTH else self._refine)(item, guard)
+                state, reason = step(item, guard)
             except Exception as exc:
                 _log.exception("auto growth: %s", item["id"])
                 state, reason = (UNCERTAIN if guard.lost else FAILED), type(exc).__name__
@@ -727,6 +747,92 @@ class AutoGrowth:
         self._pause(item, state, reason, guard)
         self._tell_grown(item, state)
         return True
+
+    def _queue_organize(self) -> dict[str, Any] | None:
+        """The queue drained: queue one organise run when a 未歸屬 source was never asked about and nothing
+        stops the grant. Checked again only after the next item, so an idle queue reads the Library once."""
+        self._organize_due = False
+        grant = self.grant()
+        if grant is None or self._grant_problem(grant) or not self._organize_rows(grant):
+            return None
+        item = {"id": f"organize:{uuid4().hex[:12]}", "step": ORGANIZE, "source_id": "", "origin": "drain"}
+        with self._locked():
+            self._set(item, PENDING)
+        return self.queue().items[item["id"]]
+
+    def _organize_rows(self, grant: dict[str, Any]) -> list[dict[str, Any]]:
+        """The unasked 未歸屬 sources this grant may send: each passes the refine and growth source check. Only a
+        grant with include all takes the older backlog; under include new or waiting a source counts when this
+        grant sent one of its growth or refine items, or one was queued after the grant was given."""
+        check = self._source_check()
+        rows = [row for row in self.core.library_reorg.catalogue(unasked=True) if check(row["id"]) is None]
+        if grant["include"] == ALL:
+            return rows
+        queue, given = self.queue(), str((grant.get("authorization") or {}).get("at") or grant.get("at") or "")
+        mine = queue.sent_under.get(grant["id"], set())
+        ours = [queue.items[key] for key in queue.items if key in mine or queue.queued_at.get(key, "") >= given]
+        came = {item["source_id"] for item in ours if item["step"] != ORGANIZE}
+        return [row for row in rows if row["id"] in came]
+
+    def _organize(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
+        """One organise run under the standing grant, then Sai places what fits an existing region.
+
+        Each batch's sources are marked asked once its answer arrives or is lost, so none is sent again by
+        itself. A batch the grant or the provider stopped before it left goes back in line with the item.
+        """
+        reorg = self.core.library_reorg
+        try:
+            return self._ask(reorg, guard)
+        finally:
+            reorg.place_unplaced()
+
+    def _ask(self, reorg: Any, guard: _Guard) -> tuple[str, str | None]:
+        from sai.knowledge.library_reorg import PURPOSE as REORG
+        from sai.knowledge.library_reorg import parse
+        from sai.models.provider_chain import walk_json
+
+        rows = self._organize_rows(guard.grant)
+        titles = [row["title"] for row in rows]
+        by_id = {row["id"]: row for row in rows}
+        provider = guard.grant["provider"]
+        models = route(self.core.router, prefer_mock=self.core.prefer_mock)[1][REFINE] or guard.grant["chains"][REFINE]
+        for ids in reorg.batches(list(by_id)):
+            batch = [by_id[sid] for sid in ids]
+            guard.answered = False
+            try:
+                response, _attempts, _stop, parsed = walk_json(
+                    guard,
+                    reorg.build_request(batch, titles),
+                    provider=provider,
+                    models=list(models),
+                    task_type=REORG,
+                    parse_fn=parse,
+                )
+            except Stopped:
+                return PENDING, guard.stopped
+            except Exception:
+                if guard.lost:
+                    reorg.mark_asked(ids)
+                    return UNCERTAIN, guard.lost
+                raise
+            if guard.lost:
+                reorg.mark_asked(ids)
+                return UNCERTAIN, guard.lost
+            if not guard.answered:
+                return PENDING, guard.stopped or guard.refused or "no_answer"
+            if parsed is not None:
+                written = reorg._write(
+                    parsed,
+                    batch,
+                    model=getattr(response, "model", None) or "",
+                    provider=provider,
+                    scope=f"standing:{guard.grant['id']}",
+                )
+                got = {p["source_id"] for p in written["proposals"]}
+                reorg.mark_asked([sid for sid in ids if sid not in got])
+            else:
+                reorg.mark_asked(ids)
+        return DONE, None
 
     def _tell_grown(self, item: dict[str, Any], state: str) -> None:
         if item["step"] == GROWTH and state == DONE:

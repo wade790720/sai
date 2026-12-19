@@ -8,10 +8,8 @@ import {
   providerErrorKey,
   sourcesWithoutSuggestion,
   type ReorgBatch,
-  proposalChanges,
   quoteLocator,
   reasonKey,
-  type LibraryProposal,
   searchQuery,
   withPlace,
 } from './model'
@@ -53,22 +51,6 @@ describe('library tree (one classification)', () => {
   it('trims a search', () => {
     expect(searchQuery('  pricing  ')).toBe('pricing')
   })
-})
-
-describe('placement suggestions (ADR-126)', () => {
-  const spot = (region_id: string | null, title: string, new_region: string | null = null) =>
-    ({ region_id, region_name: region_id ? `name ${region_id}` : null, new_region, title })
-  const proposal = (id: string, from: ReturnType<typeof spot>, to: ReturnType<typeof spot>): LibraryProposal => ({
-    id, source_id: `source.ingest.${id}`, from, to, reason: '', status: 'PENDING',
-  })
-
-  it('names only what changes', () => {
-    expect(proposalChanges(proposal('a', spot(null, 'note'), spot('dom_1', 'note')))).toEqual({ region: true, title: false })
-    expect(proposalChanges(proposal('b', spot(null, 'note'), spot(null, 'note', '醫學')))).toEqual({ region: true, title: false })
-    expect(proposalChanges(proposal('c', spot('dom_1', 'note'), spot('dom_1', '護理筆記')))).toEqual({ region: false, title: true })
-    expect(proposalChanges(proposal('d', spot(null, 'note'), spot(null, 'note')))).toEqual({ region: false, title: false })
-  })
-
 })
 
 describe('evidence reasons (LIBRARY-EVIDENCE-001)', () => {

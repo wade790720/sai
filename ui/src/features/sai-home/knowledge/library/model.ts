@@ -274,10 +274,3 @@ export interface LibraryProposal {
   reason: string
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
 }
-
-export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>): { region: boolean; title: boolean } {
-  return {
-    region: Boolean(proposal.to.new_region) || (proposal.to.region_id !== null && proposal.to.region_id !== proposal.from.region_id),
-    title: proposal.from.title !== proposal.to.title,
-  }
-}

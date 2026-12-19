@@ -345,8 +345,8 @@ def test_a_deleted_source_gets_no_organize_suggestion(tmp_path: Path):
     region = _reorg_region(core, "財務").id
     reorg = core.library_reorg
     reorg.router = FakeRouter(_reply({"source_id": a, "region_id": region, "new_region": None, "reason": "r"}))
+    rows = reorg.catalogue([a])  # before the run: its end places a in the region (SAI-681)
     assert [p["source_id"] for p in organise(reorg, _ok(reorg))["proposals"]] == [a]
-    rows = reorg.catalogue([a])
     core.library.delete(a)
     assert reorg.pending() == []
     size = reorg.file.stat().st_size

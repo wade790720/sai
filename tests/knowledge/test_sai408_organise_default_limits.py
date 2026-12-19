@@ -83,6 +83,11 @@ class SimQwen:
         return self.generate_request(ModelRequest(prompt=prompt), **kw)
 
 
+def _reject(reorg, proposal_id: str) -> None:
+    """A REJECTED row as the one-by-one skip wrote it before ADR-134. Such rows still keep a source out."""
+    reorg._append({**reorg._current()[proposal_id], "status": "REJECTED"})
+
+
 def _router(provider: SimQwen) -> ModelRouter:
     chain = list(provider.rates)
     cfg = {
@@ -323,7 +328,7 @@ def test_sources_already_asked_go_behind_sources_never_sent(monkeypatch, tmp_pat
     first = reorg.preview()["source_ids"]
     assert _press_organise(jobs, reorg)["state"] == SUCCEEDED
     for proposal in reorg.pending():
-        reorg.reject(proposal["id"])
+        _reject(reorg, proposal["id"])
     assert reorg.preview()["source_ids"] == [sid for sid in reorg.preview()["source_ids"] if sid not in first]
     assert reorg.preview()["count"] == 2
 
@@ -382,7 +387,7 @@ def test_rejected_sources_stay_out_of_later_runs_until_asked_again(tmp_path):
     pending = reorg.pending()
     assert len(pending) == 120
     for proposal in pending:
-        reorg.reject(proposal["id"])
+        _reject(reorg, proposal["id"])
     rejected = {p["source_id"] for p in pending}
 
     view = reorg.preview()
@@ -393,7 +398,7 @@ def test_rejected_sources_stay_out_of_later_runs_until_asked_again(tmp_path):
     assert _sent(sim) == 5
 
     for proposal in reorg.pending():
-        reorg.reject(proposal["id"])
+        _reject(reorg, proposal["id"])
     assert reorg.preview()["count"] == 0
     back = sorted(rejected)[0]
     assert reorg.ask_again(back) == {"source_id": back, "cleared": 1}
@@ -418,7 +423,7 @@ def test_a_new_revision_of_a_rejected_source_comes_back(tmp_path):
     jobs, reorg = _library(tmp_path, 2, _router(sim))
     _press_organise(jobs, reorg)
     for proposal in reorg.pending():
-        reorg.reject(proposal["id"])
+        _reject(reorg, proposal["id"])
     assert reorg.preview()["count"] == 0
     service = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
     service.library = reorg.library

@@ -942,7 +942,6 @@ class Bench:
             if "batches" not in row:
                 rounds.append(row)
                 break
-            written = row["proposals"]
             row["error"] = row["reason"]
             if row["state"] == "WAITING_APPROVAL" and row["provider"] == "groq" and self.live and not self.groq_off:
                 # A refused run is not a quality result: Groq's free tier refused it.
@@ -951,12 +950,12 @@ class Bench:
                 row["retry"] = "groq refused; next round runs with groq turned off"
                 rounds.append(row)
                 continue
-            placed = 0
-            if written:
-                _, acc = self.rt.call("POST", "/v1/library/proposals/accept-all", {})
-                row["accepted"] = len(acc.get("accepted") or [])
-                row["over_cap"] = len(acc.get("over_cap") or {})
-                placed = row["placed"] = sum(1 for p in acc.get("accepted") or [] if p.get("region_id"))
+            # SAI-681: the job placed what fits a region; accept each new-region group as the weekly review does
+            names = [g["name"] for g in self.rt.call("GET", "/v1/reviews/weekly")[1].get("new_regions") or []]
+            groups = [self.rt.call("POST", "/v1/library/proposals/groups/accept", {"name": n}) for n in names]
+            row["over_cap"] = sum(status == 409 for status, _ in groups)
+            placed = (row["result"] or {}).get("placed", 0) + sum(len(o.get("placed") or []) for _, o in groups)
+            row["placed"] = placed
             rounds.append(row)
             if not placed:
                 break

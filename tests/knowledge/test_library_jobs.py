@@ -66,6 +66,11 @@ class FakeRouter:
         )
 
 
+def _reject(reorg, proposal_id: str) -> None:
+    """A REJECTED row as the one-by-one skip wrote it before ADR-134. Such rows still keep a source out."""
+    reorg._append({**reorg._current()[proposal_id], "status": "REJECTED"})
+
+
 def _html(title, body):
     return f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>".encode()
 
@@ -515,7 +520,7 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
     job = jobs.process(job["id"])
     assert job["state"] == PARTIAL and len(job["batches"]) == 2
     done, failed = job["batches"][0]["source_ids"][0], job["batches"][1]["source_ids"][0]
-    reorg.reject(next(p["id"] for p in reorg.pending() if p["source_id"] == done))
+    _reject(reorg, next(p["id"] for p in reorg.pending() if p["source_id"] == done))
     reorg.ask_again(done)
     reorg.library.move_to_region(failed, regions(reorg.library, "護理")[0])
     assert reorg.preview()["source_ids"] == [done]

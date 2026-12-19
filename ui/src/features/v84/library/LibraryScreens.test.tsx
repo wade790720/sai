@@ -91,7 +91,6 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: opts.jobs ?? [] })
     if (url.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
     if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: opts.job ?? { id: 'job_1', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_1', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null } })
-    if (url.includes('/v1/library/proposals/') && url.endsWith('/accept')) return json({ ok: true })
     if (url.includes('/v1/library/proposals')) return json({ proposals: opts.proposals ?? [] })
     if (url.includes('/v1/library/sources?')) return json({ sources: [sources[0]], search: { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true } })
     if (url.endsWith('/original')) {
@@ -164,11 +163,6 @@ function store(over: Partial<LibraryStore> = {}): Omit<LibraryStore, 'imports'> 
   }
 }
 
-function applied(lib: Omit<LibraryStore, 'imports'>, start: LibraryProposal[]): LibraryProposal[] {
-  const calls = vi.mocked(lib.setProposals).mock.calls
-  return calls.reduce((rows, [next]) => (typeof next === 'function' ? next(rows) : next), start)
-}
-
 let root: Root | null = null
 let host: HTMLElement | null = null
 afterEach(() => {
@@ -231,7 +225,7 @@ describe('library home', () => {
     expect([...el.querySelectorAll('.ldom, [data-testid="v85-retrieval"], [data-testid="v85-library-claims"]')].slice(-3).map((x) => x.getAttribute('data-testid')), 'sources, then the search card and claims').toEqual(['v85-lib-unplaced', 'v85-retrieval', 'v85-library-claims'])
     expect(el.querySelector('[data-testid="v85-topic-grip"], .spines, [data-testid="v85-move-region"]')).toBeNull()
     expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => `${p.querySelector('p')?.textContent} | ${p.querySelector('[data-go]')?.textContent} ${p.querySelector('[data-go]')?.getAttribute('data-go')}`)).toEqual([
-      '1 份新來源，等你決定要不要啟用 | 去啟用 doc:intake', 'Sai 有 1 筆整理提議，什麼都還沒動 | 看提議 doc:reorg', `「系統」的精華裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的精華過時了 | 去重新萃取 shelf:${KEY}`,
+      '1 份新來源，等你決定要不要啟用 | 去啟用 doc:intake', `「系統」的精華裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的精華過時了 | 去重新萃取 shelf:${KEY}`,
     ])
     expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
   })
@@ -275,8 +269,8 @@ describe('library home', () => {
     act(() => root?.unmount()); host?.remove()
     el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal] }))
     expect(el.querySelector('[data-testid="v85-lib-unplaced"]')).toBeTruthy()
-    expect(el.querySelector('[data-testid="v85-lib-reorg-open"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-lib-need"] .pin [data-go="doc:reorg"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-lib-reorg-open"]'), 'a waiting suggestion does not hide 整理檔案庫').toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-lib-need"] .pin [data-go="doc:reorg"]'), 'no counter asks for the suggestions').toBeNull()
   })
 
   it('searches titles and full text and says when synonyms widened it', async () => {
@@ -464,11 +458,11 @@ describe('未歸屬 region page', () => {
     expect(routed).toEqual(['doc:reorg'])
   })
 
-  it('has no 整理檔案庫 while a suggestion waits, with no 未歸屬 source, or on a region page', async () => {
+  it('has 整理檔案庫 on 未歸屬 while a suggestion waits, and none with no 未歸屬 source or on a region page', async () => {
     stub([])
     let el = await draw({ view: 'shelf', shelf: UNPLACED_KEY }, store({ proposals: [{ id: 'p1' } as LibraryProposal] }))
     expect(el.querySelector('[data-testid="v85-lib-region-page"]')).toBeTruthy()
-    expect(el.querySelector('[data-testid="v85-region-reorg-open"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-region-reorg-open"]')).toBeTruthy()
     act(() => root?.unmount()); host?.remove()
     el = await draw({ view: 'shelf', shelf: UNPLACED_KEY }, store({ tree: { ...tree, unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: sources.slice(0, 2) }))
     expect(el.querySelector('[data-testid="v85-lib-region-page"]')).toBeTruthy()
@@ -1021,43 +1015,20 @@ describe('refined page', () => {
 })
 
 describe('reorganize', () => {
-  it('needs the consent tick before the grant and the job, and accepts one proposal at a time', async () => {
+  it('needs the consent tick before the grant and the job, and shows no suggestion to accept one by one', async () => {
     const calls: Call[] = []
     const proposal: LibraryProposal = {
       id: 'p1', source_id: 'a', status: 'PENDING', reason: '在講 LOG 的分工。',
       from: { region_id: null, region_name: null, title: '對話 10/19' },
-      to: { region_id: 'dom_1', region_name: '系統', new_region: null, title: '對話 10/19' },
+      to: { region_id: null, region_name: null, new_region: '活文件', title: '對話 10/19' },
     }
-    const fresh: LibraryProposal = { ...proposal, id: 'p2', to: { region_id: null, region_name: null, new_region: '活文件', title: '對話 10/19' } }
-    const none: LibraryProposal = { ...proposal, id: 'p3', to: { region_id: null, region_name: null, new_region: null, title: '對話 10/19' } }
     stub(calls)
-    const lib = store({ proposals: [proposal, fresh, none] })
-    const el = await draw({ view: 'reorg' }, lib)
+    const el = await draw({ view: 'reorg' }, store({ proposals: [proposal] }))
     expect(el.querySelector('[data-testid="v85-reorg-disclosure"]')?.getAttribute('data-provider')).toBe('qwen')
     expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')?.disabled).toBe(true)
     expect(calls.some((c) => c.url.endsWith('/v1/library/grants'))).toBe(false)
-    const targets = [...el.querySelectorAll('[data-testid="v85-proposal-target"]')].map((n) => n.textContent)
-    expect(targets).toEqual(['未歸屬→系統', '未歸屬→新區域：活文件', '沒有合適的區域，留在未歸屬。'])
-    const row = el.querySelector('[data-testid="v85-proposal"]')
-    await click(row?.querySelector('[data-testid="v85-proposal-accept"]'))
-    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/proposals/p1/accept'))).toBe(true)
-    expect(applied(lib, [proposal, fresh, none])).toEqual([fresh, none])
-  })
-  it('keeps both decisions when a second proposal is decided before the list redraws', async () => {
-    const calls: Call[] = []
-    const base: LibraryProposal = {
-      id: 'p1', source_id: 'a', status: 'PENDING', reason: '',
-      from: { region_id: null, region_name: null, title: 'A' },
-      to: { region_id: 'dom_1', region_name: '系統', new_region: null, title: 'A' },
-    }
-    const rows = [base, { ...base, id: 'p2' }, { ...base, id: 'p3' }]
-    stub(calls)
-    const lib = store({ proposals: rows })
-    const el = await draw({ view: 'reorg' }, lib)
-    const [first, second] = el.querySelectorAll('[data-testid="v85-proposal"]')
-    await click(first.querySelector('[data-testid="v85-proposal-accept"]'))
-    await click(second.querySelector('[data-testid="v85-proposal-skip"]'))
-    expect(applied(lib, rows).map((p) => p.id)).toEqual(['p3'])
+    expect(el.querySelector('[data-testid="v85-reorg-where"]')?.textContent).toBe('Sai 會把未歸屬的來源放進已有的區域。要開新區域的建議在週回顧，一次接受一組。原件不會改。')
+    expect(el.querySelector('[data-testid="v85-proposal"], [data-testid="v85-proposal-accept"], [data-testid="v85-reorg-accept-all"]')).toBeNull()
   })
   it('says when the call count includes the call that names the new regions', async () => {
     stub([], { naming: 1 })

@@ -90,6 +90,8 @@ def server(tmp_path: Path):
     router.providers["qwen"] = Model("qwen", "qwen-a")
     use(core, router)
     core.growth.enabled = True
+    # These tests count growth and refine passes; the organise run after the queue drains has its own tests.
+    core.auto_growth._queue_organize = lambda: None
     yield core, base, router
     httpd.shutdown()
     core.auto_growth.stop()
@@ -635,6 +637,7 @@ def test_after_a_restart_a_cut_off_request_is_uncertain_and_the_queue_goes_on(se
     sid = _cut_off(core, base, router)
 
     core.auto_growth = core.library_jobs.auto_growth = AutoGrowth(core)
+    core.auto_growth._queue_organize = lambda: None
     drain(core)
 
     assert router.providers["qwen"].steps == ["growth", "refine"]
@@ -654,6 +657,7 @@ def test_a_run_cut_off_between_requests_goes_on_after_a_restart(server, newer, a
         turn_on(base, include=newer)
 
     core.auto_growth = core.library_jobs.auto_growth = AutoGrowth(core)
+    core.auto_growth._queue_organize = lambda: None
     drain(core)
     assert states(base, sid) == (after, after)
 

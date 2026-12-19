@@ -185,7 +185,8 @@
     "domain_accepted": "Adopted a region",
     "domain_rejected": "Rejected a region",
     "personal_context_changed": "Changed personal context",
-    "claim_changed": "Changed a claim"
+    "claim_changed": "Changed a claim",
+    "source_placed": "Sai placed a source"
   },
   "wk": {
     "noModel": "No model is available now.",
@@ -208,7 +209,14 @@
     "summary": "Summary",
     "learned": "What Sai learned this week",
     "wrong": "Wrong",
-    "right": "Right"
+    "right": "Right",
+    "placed": "What Sai placed in a region this week",
+    "placedIn": ": placed in \"{{region}}\"",
+    "moveOut": "Move out",
+    "newRegions": "New regions Sai suggests",
+    "groupSources_one": ": {{count}} source, {{titles}}",
+    "groupSources_other": ": {{count}} sources, {{titles}}",
+    "openRegion": "Open this region for all of them"
   },
   "district": {
     "openRed_one": "\"{{title}}\" was challenged {{count}} time",

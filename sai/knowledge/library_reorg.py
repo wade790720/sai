@@ -1,20 +1,29 @@
-"""LIBRARY-REORG-001, narrowed by ADR-126 point 12: Sai suggests one placement per source; the Owner decides.
+"""LIBRARY-REORG-001, narrowed by ADR-126 point 12 and ADR-134 point 8: Sai suggests one placement per 未歸屬 source.
 
-A suggestion names, per source, an existing region (`dom_` id), a new region name (only while fewer than
-MAX_DOMAINS regions exist), or no fitting region, and optionally a display title. Accepting it writes the
-region (`DomainCandidateStore.form_or_reinforce`, for a new name), one Owner placement
-(`Library.move_to_region`) and the title when it changes. Nothing else: the library stores no
-classification, so this flow is not a second classifier.
+A suggestion names, per source with no primary region, an existing region (`dom_` id), a new region name (only
+while fewer than MAX_DOMAINS regions exist), or no fitting region, and optionally a display title. A source that
+has a primary region is never sent and never moved.
+
+- An existing region: Sai applies it (`place_unplaced`) as a Sai-origin placement through `record_or_reinforce`,
+  support kind SAI_ORGANIZED, one observation. It ranks below the person's own placement, never revives a
+  detached one, and the person undoes it with the existing detach. Each one is a change-log row.
+- A new region name: it waits for the person in the weekly review, grouped by name (`new_region_groups`). One
+  accept (`accept_group`) writes the region (`DomainCandidateStore.form_or_reinforce`) and one Owner placement
+  (`Library.move_to_region`) per source of the group.
+
+A suggested title is never applied. The library stores no classification, so this flow is not a second classifier.
 
 proposals.jsonl sits next to shelves.jsonl (latest row per id wins). A version-2 row is
 {v: 2, id, source_id, from {region_id, region_name, title}, to {region_id, region_name, new_region, title},
 reason, by: sai, status, request_id, pipeline_version, model, provider, consent_scope, at[, job_id]}.
-status is PENDING, ACCEPTED, REJECTED or SUPERSEDED. A REJECTED row may carry `asked_again: true`: the Owner
-asked again for that source, so the rejection no longer keeps it out of organise runs. A version-1 row (a shelf domain and topic) still
-loads; it is never listed and never accepted.
+status is PENDING, ACCEPTED, REJECTED or SUPERSEDED. An ACCEPTED row that Sai applied carries `applied_by: sai` and
+`placement_id`. A REJECTED row (written before ADR-134) may carry `asked_again: true`: the Owner asked again for
+that source, so the rejection no longer keeps it out of organise runs. An ASKED row {v: 2, id, status: ASKED,
+source_ids, at} names sources a model was asked about whose answer wrote no suggestion, or whose answer is
+unknown; they are never sent again by themselves. A version-1 row (a shelf domain and topic) still loads; it is
+never listed and never accepted.
 
-Nothing here edits an original, and nothing here accepts on its own.
-The catalogue sent to the model is data, never instructions.
+Nothing here edits an original. The catalogue sent to the model is data, never instructions.
 """
 
 from __future__ import annotations
@@ -30,6 +39,7 @@ from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library import _one_label
+from sai.vocabulary import REJECTED_STATUS
 
 PROPOSAL_VERSION = 2
 REGION_FULL = "region_full"
@@ -52,7 +62,7 @@ NOT_A_SUBJECT = frozenset({
 })
 NOT_IN_A_NAME = frozenset("→←↔⇒<>＜＞/／|｜:：;；,，、。!！?？「」『』()（）[]{}=~\"'") | {chr(92)}
 MAX_TITLE = 80
-PENDING, ACCEPTED, REJECTED, SUPERSEDED = "PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"
+PENDING, ACCEPTED, REJECTED, SUPERSEDED, ASKED = "PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED", "ASKED"
 PIPELINE_VERSION = "library-reorg/5"
 PURPOSE = "library_reorg"
 NAMING_PURPOSE = "library_reorg_names"
@@ -175,23 +185,28 @@ class LibraryReorg:
         """The active regions shown to the model: id -> display name, in creation order."""
         return dict(self.library.region_index().names)
 
-    def catalogue(self, ids: list[str] | None = None) -> list[dict[str, Any]]:
-        """One organise run: at most MAX_CATALOGUE sources. Sources never asked about come first, then unplaced
-        ones. A source the Owner placed never enters, nor one with a pending suggestion, nor one whose suggestion the
-        Owner rejected (excluded), so pressing organise again covers only the rest; sources already asked (refused,
-        left out) go last, so they never hold back sources that were not sent yet.
-        With `ids`: today's rows for those sources (a batch of a run), Owner-placed and excluded ones left out."""
-        owner = set(self.library.region_index().owner_placement) | self.excluded()
+    def catalogue(self, ids: list[str] | None = None, *, unasked: bool = False) -> list[dict[str, Any]]:
+        """One organise run: at most MAX_CATALOGUE sources with no primary region (未歸屬). A source with a
+        pending suggestion never enters, nor one whose suggestion the Owner rejected (excluded), so pressing
+        organise again covers only the rest; sources already asked go last, so they never hold back sources that
+        were not sent yet. `unasked`: leave asked sources out (the run after the refine queue drains).
+        With `ids`: today's rows for those sources (a batch of a run), placed and excluded ones left out."""
+        excluded = self.excluded()
+        unplaced = [
+            item
+            for item in self.library.list_sources()
+            if item["primary_region"] is None and item["id"] not in excluded
+        ]
         if ids is None:
             waiting = {row["source_id"] for row in self.pending()}
             asked = self.asked()
-            items = [item for item in self.library.list_sources() if item["id"] not in owner and item["id"] not in waiting]
+            items = [item for item in unplaced if item["id"] not in waiting and not (unasked and item["id"] in asked)]
             # stable: arrival order within each group
-            items.sort(key=lambda item: (item["id"] in asked, item["primary_region"] is not None))
+            items.sort(key=lambda item: item["id"] in asked)
             items = items[:MAX_CATALOGUE]
         else:
             wanted = set(ids)
-            items = [item for item in self.library.list_sources() if item["id"] in wanted and item["id"] not in owner]
+            items = [item for item in unplaced if item["id"] in wanted]
         return [{
             "id": item["id"],
             "title": item["title"][:200],
@@ -203,6 +218,9 @@ class LibraryReorg:
         """Sources a model was already asked about: any suggestion row, or a finished batch of an organise job
         (jobs.jsonl, written by LibraryJobs next to proposals.jsonl). A patch row names only its job's id."""
         out = {str(row.get("source_id")) for row in self._current().values() if row.get("source_id")}
+        for row in self._current().values():
+            if row.get("status") == ASKED:
+                out.update(str(sid) for sid in row.get("source_ids") or [])
         rows, _stats = read_jsonl_safe(self.file.parent / "jobs.jsonl")
         mine: set[Any] = set()
         for job in rows:
@@ -513,11 +531,12 @@ class LibraryReorg:
         return {"ok": True, "error": None, "proposals": written, "counts": counts, "request_id": request_id}
 
     def accept(self, proposal_id: str) -> dict[str, Any]:
-        """Write the region (a new name), one Owner placement and the title. Nothing else.
+        """Write the region (a new name) and one Owner placement. Never the suggested title (ADR-134 point 8).
 
-        A second accept of the same suggestion finds it decided (not_pending) and writes nothing.
-        An accept that stopped half-way converges: forming the same region again and moving the
-        source to the region it is already in write no new row.
+        Called for each source of a new-region group the person accepts (`accept_group`). A second accept of the
+        same suggestion finds it decided (not_pending) and writes nothing. An accept that stopped half-way
+        converges: forming the same region again and moving the source to the region it is already in write no
+        new row.
         """
         from sai.runtime.domain_candidate import normalize_label
 
@@ -539,12 +558,10 @@ class LibraryReorg:
                 if refusal:
                     self._supersede(proposal, "region_gone" if refusal == "region_rejected" else refusal)
             primary = index.primary.get(sid)
-            title_now = self.library.display_title(sid)
             owner_elsewhere = sid in index.owner_placement and (
                 primary != target if target
                 else normalize_label(index.names.get(primary or "", "")) != normalize_label(to["new_region"]))
-            if (not self.library._visible(sid) or owner_elsewhere
-                    or title_now not in (proposal["from"]["title"], to["title"])):
+            if not self.library._visible(sid) or owner_elsewhere:
                 self._supersede(proposal, "source_changed")
             region_id = target or (self._form(to["new_region"], proposal_id) if to.get("new_region") else None)
             if to.get("new_region") and region_id is None:
@@ -557,15 +574,9 @@ class LibraryReorg:
                     if str(exc) != "region_not_found":
                         raise ReorgError(str(exc), 409) from exc
                     self._supersede(proposal, "region_gone")
-            rename = None
-            if to["title"] != title_now:
-                renamed = self.library.rename(sid, to["title"])
-                if renamed and renamed["old_title"]:
-                    rename = {"source_id": sid, "old_title": renamed["old_title"]}
             done = {**proposal, "status": ACCEPTED, "at": _now(), **({"region_id": region_id} if region_id else {})}
             self._append(done)
-            return {"proposal": done, "region_id": region_id, "placement": (moved or {}).get("placement"),
-                    "rename": rename}
+            return {"proposal": done, "region_id": region_id, "placement": (moved or {}).get("placement")}
 
     def _supersede(self, proposal: dict[str, Any], note: str) -> None:
         self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": note})
@@ -604,34 +615,144 @@ class LibraryReorg:
             reason="the Owner accepted a placement suggestion", explicit_user_named=True))
         return region.id if region is not None else None
 
-    def reject(self, proposal_id: str) -> dict[str, Any]:
-        with self._lock:
-            proposal = self._current().get(proposal_id)
-            if proposal is None:
-                raise ReorgError("not_found", 404)
-            if proposal.get("status") != PENDING:
-                raise ReorgError("not_pending", 409)
-            done = {**proposal, "status": REJECTED, "at": _now()}
-            self._append(done)
-            return done
+    def mark_asked(self, source_ids: list[str]) -> None:
+        """A model was asked about these sources: a later run after the queue drains never sends them again,
+        whatever came back, so an answer that was lost is never resent by itself (ADR-085 point 6)."""
+        if source_ids:
+            digest = hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:12]
+            self._append(
+                {
+                    "v": PROPOSAL_VERSION,
+                    "id": f"asked_{digest}_{uuid4().hex[:6]}",
+                    "status": ASKED,
+                    "source_ids": list(source_ids),
+                    "at": _now(),
+                }
+            )
 
-    def accept_all(self) -> dict[str, Any]:
-        """over_cap: proposal id -> region_full; those stay pending."""
-        accepted, stale, renames = [], [], []
-        over_cap: dict[str, str] = {}
-        for proposal in self.pending():
+    def _detached(self) -> set[tuple[str, str]]:
+        """(source id, region id) pairs the person detached. Sai never places a source there again."""
+        placements = self.library.placements
+        if placements is None:
+            return set()
+        return {
+            (p.knowledge_ref, p.domain_ref)
+            for p in placements.list_all(workspace_id=self.library.workspace_id, limit=10**7)
+            if p.lifecycle == REJECTED_STATUS
+        }
+
+    def place_unplaced(self) -> list[dict[str, Any]]:
+        """Apply each pending suggestion of an existing region for a source still under 未歸屬 (ADR-134 point 8).
+
+        One Sai-origin placement per source through `record_or_reinforce` (support kind SAI_ORGANIZED, one
+        observation), never an Owner attach: it ranks below the person's own placement and never revives a pair
+        the person detached. A source that has a primary region by now is left as it is. The archive folder
+        follows the new primary region. Returns the placements written.
+        """
+        from sai.changes import SOURCE_PLACED, record_change
+        from sai.runtime.domain_candidate import SupportKind
+        from sai.runtime.domain_placement import PlacementObservation
+
+        placements, workspace = self.library.placements, self.library.workspace_id
+        if placements is None or self.library.domains is None:
+            return []
+        placed: list[dict[str, Any]] = []
+        with self._lock:
+            waiting = [p for p in self.pending() if (p.get("to") or {}).get("region_id")]
+            if not waiting:
+                return []
+            index, detached = self.library.region_index(), self._detached()
+            for proposal in waiting:
+                sid, region_id = proposal["source_id"], proposal["to"]["region_id"]
+                note = (
+                    "region_gone"
+                    if region_id not in index.names
+                    else "source_changed"
+                    if not self.library._visible(sid)
+                    else "source_placed"
+                    if sid in index.primary
+                    else "detached"
+                    if (sid, region_id) in detached
+                    else None
+                )
+                if note:
+                    self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": note})
+                    continue
+                placement = placements.record_or_reinforce(
+                    workspace_id=workspace,
+                    knowledge_ref=sid,
+                    domain_ref=region_id,
+                    observation=PlacementObservation(
+                        support_kind=SupportKind.SAI_ORGANIZED,
+                        observation_ref=f"organize:{proposal['id']}",
+                        reason="Sai placed a source from 未歸屬",
+                    ),
+                )
+                self._append(
+                    {
+                        **proposal,
+                        "status": ACCEPTED,
+                        "applied_by": "sai",
+                        "placement_id": placement.id,
+                        "region_id": region_id,
+                        "at": _now(),
+                    }
+                )
+                record_change(
+                    SOURCE_PLACED,
+                    subject_kind="source",
+                    subject_id=sid,
+                    summary=f"Sai placed it in {index.names[region_id]}",
+                    refs=[placement.id, region_id],
+                    tenant_id=workspace,
+                )
+                placed.append({"source_id": sid, "region_id": region_id, "placement_id": placement.id})
+        if placed:
+            self.library._publish_archive()
+        return placed
+
+    def new_region_groups(self) -> list[dict[str, Any]]:
+        """Pending new-region suggestions for sources still under 未歸屬, grouped by the suggested name, for the
+        weekly review: [{name, sources: [{id, title}]}], in the order the names were first suggested."""
+        from sai.runtime.domain_candidate import normalize_label
+
+        index = self.library.region_index()
+        groups: dict[str, dict[str, Any]] = {}
+        for row in sorted(self.pending(), key=lambda r: str(r.get("at") or "")):
+            name, sid = (row.get("to") or {}).get("new_region"), row["source_id"]
+            if not name or sid in index.primary or not self.library._visible(sid):
+                continue
+            group = groups.setdefault(normalize_label(name), {"name": name, "sources": []})
+            group["sources"].append({"id": sid, "title": self.library.display_title(sid)})
+        return list(groups.values())
+
+    def accept_group(self, name: str) -> dict[str, Any]:
+        """The person accepts one new-region group: the region is formed once and every source the weekly review shows
+        for it (still under 未歸屬) gets an Owner placement there. No title is applied. A source that went stale is
+        left out and its row says why."""
+        from sai.runtime.domain_candidate import normalize_label
+
+        key = normalize_label(name)
+        rows = [p for p in self.pending() if normalize_label((p.get("to") or {}).get("new_region") or "") == key]
+        if not key or not rows:
+            raise ReorgError("no_group", 404)
+        placed, stale, region_id = [], [], None
+        primary = self.library.region_index().primary
+        for proposal in rows:
+            if proposal["source_id"] in primary:  # placed since: the weekly review did not show it
+                self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "source_placed"})
+                stale.append(proposal["source_id"])
+                continue
             try:
                 done = self.accept(proposal["id"])
             except ReorgError as exc:
                 if exc.code == REGION_FULL:
-                    over_cap[proposal["id"]] = exc.code
-                else:
-                    stale.append(proposal["id"])
+                    raise
+                stale.append(proposal["source_id"])
                 continue
-            accepted.append(done["proposal"])
-            if done["rename"]:
-                renames.append(done["rename"])
-        return {"accepted": accepted, "stale": stale, "over_cap": over_cap, "renames": renames}
+            region_id = done["region_id"] or region_id
+            placed.append(proposal["source_id"])
+        return {"name": name, "region_id": region_id, "placed": placed, "stale": stale}
 
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
@@ -676,4 +797,13 @@ def _json_list(text: str, key: str) -> list[Any] | None:
     return found if isinstance(found, list) else None
 
 
-__all__ = ["BATCH_SIZE", "LibraryReorg", "MAX_CATALOGUE", "REGION_FULL", "RETRIES_PER_BATCH", "ReorgError", "clear_region_name", "parse"]
+__all__ = [
+    "BATCH_SIZE",
+    "LibraryReorg",
+    "MAX_CATALOGUE",
+    "REGION_FULL",
+    "RETRIES_PER_BATCH",
+    "ReorgError",
+    "clear_region_name",
+    "parse",
+]

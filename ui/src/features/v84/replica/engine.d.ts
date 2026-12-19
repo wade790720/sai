@@ -68,6 +68,8 @@ export interface ReplicaAdapter {
   confirmLink?(id: string, revision: number): Promise<void>
   rejectRegion?(id: string): Promise<void>
   decideLearned?(item: { id: string; kind: string; revision: number }, action: 'confirm' | 'reject'): Promise<void>
+  /** The weekly review's placements: 移出 detaches a placement Sai made; one accept opens a suggested region for its whole group. */
+  placements?: { moveOut(placementId: string): Promise<void>; acceptGroup(name: string): Promise<void> }
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
   /** Questions answered with no citation, grouped; `near` is a domain id or empty. */

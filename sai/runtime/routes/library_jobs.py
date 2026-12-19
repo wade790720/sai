@@ -110,7 +110,7 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
 
 
 def _library_reorg_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
-    """LIBRARY-REORG-001. Sai suggests placements; only these Owner calls write a region or a placement."""
+    """LIBRARY-REORG-001. Sai places 未歸屬 sources in existing regions; a new region waits for the Owner's group accept."""
     from sai.knowledge.library_reorg import ReorgError
 
     reorg = getattr(core, "library_reorg", None)
@@ -133,18 +133,8 @@ def _library_reorg_route(h: Handler, core: Any, method: str, path: str, data: di
         elif method == "GET" and path == "/v1/library/proposals":
             rows = reorg.pending()
             h._json(200, {"ok": True, "count": len(rows), "proposals": rows})
-        elif method == "POST" and path == "/v1/library/proposals/accept-all":
-            result = reorg.accept_all()
-            result["aliases"] = [a for a in (h.srv._alias_old_name(core, r) for r in result.pop("renames")) if a]
-            h._json(200, {"ok": True, **result})
-        elif method == "POST" and path.endswith("/accept"):
-            pid = path[len("/v1/library/proposals/") : -len("/accept")]
-            result = reorg.accept(pid)
-            result["alias"] = h.srv._alias_old_name(core, result.pop("rename"))
-            h._json(200, {"ok": True, **result})
-        elif method == "POST" and path.endswith("/reject"):
-            pid = path[len("/v1/library/proposals/") : -len("/reject")]
-            h._json(200, {"ok": True, "proposal": reorg.reject(pid)})
+        elif method == "POST" and path == "/v1/library/proposals/groups/accept":
+            h._json(200, {"ok": True, **reorg.accept_group(str(data.get("name") or ""))})
         else:
             h._json(404, {"ok": False, "error": "not_found"})
     except ReorgError as exc:

@@ -121,11 +121,6 @@
     "reorgConsentNeeded": "要先同意送出，才能取得提議。",
     "reorgChanged": "來源清單或模型服務在你同意之後變了，所以沒有送出。請看過新的說明，再同意一次。",
     "reorgNoModel": "目前沒有可用的模型服務，所以不能整理。",
-    "reorgReason": "理由：{{reason}}",
-    "reorgAccept": "接受",
-    "reorgSkip": "略過",
-    "reorgAcceptAll": "全部接受",
-    "reorgStale": "這筆建議過時了：來源的區域或名稱在建議之後改過，所以沒有套用。",
     "sameBytes": "這份和另一份來源是同一個檔案，算作同一個出處。",
     "openSameBytes": "看另一份",
     "restored": "這一版恢復了第 {{n}} 版的內容。",
@@ -144,9 +139,6 @@
       "uncertain": "模型不確定的部分：{{text}}",
       "page": "第 {{n}} 頁",
       "pageEmpty": "這一頁沒有讀到文字。"
-    },
-    "noCode": {
-      "region_full": "沒有套用。區域已經滿了：最多 8 個。請略過這筆，或把來源移到已有的區域。"
     },
     "ask": "問這份",
     "kind": {
@@ -424,14 +416,11 @@
     "need": {
       "staged_one": "{{count}} 份新來源，等你決定要不要啟用",
       "staged_other": "{{count}} 份新來源，等你決定要不要啟用",
-      "proposals_one": "Sai 有 {{count}} 筆整理提議，什麼都還沒動",
-      "proposals_other": "Sai 有 {{count}} 筆整理提議，什麼都還沒動",
       "conflicts_one": "「{{name}}」的精華裡有 {{count}} 個矛盾",
       "conflicts_other": "「{{name}}」的精華裡有 {{count}} 個矛盾",
       "stale": "「{{name}}」的精華過時了",
       "act": {
         "staged": "去啟用",
-        "proposals": "看提議",
         "conflicts": "看矛盾",
         "stale": "去重新萃取"
       }
@@ -493,19 +482,8 @@
       "title": "Sai 的整理提議",
       "askTitle": "請 Sai 提出整理建議",
       "checking": "正在確認要送出什麼…",
-      "subPending": "什麼都還沒移動。你接受的才會動，原件不會改。",
-      "subDecided": "都決定好了。",
-      "subNone": "現在沒有待決定的提議。",
+      "sub": "Sai 會把未歸屬的來源放進已有的區域。要開新區域的建議在週回顧，一次接受一組。原件不會改。",
       "sent": "這次送出了什麼",
-      "again": "請 Sai 再整理一次",
-      "heading_one": "提議 · {{count}} 筆待決定",
-      "heading_other": "提議 · {{count}} 筆待決定",
-      "renamed": "{{from}} 改名為「{{to}}」",
-      "unplaced": "未歸屬",
-      "newRegion": "新區域：{{name}}",
-      "noFit": "沒有合適的區域，留在未歸屬。",
-      "accepted": "已接受",
-      "skipped": "已略過",
       "excluded_one": "你略過建議的來源 · {{count}} 份，之後的整理不再送出",
       "excluded_other": "你略過建議的來源 · {{count}} 份，之後的整理不再送出",
       "askAgain": "重新建議區域"

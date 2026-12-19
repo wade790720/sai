@@ -111,10 +111,9 @@ describe('essence state and 需要你', () => {
     expect(essenceState({ ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] })).toBe('conflict')
   })
 
-  it('lists staged sources, pending proposals, conflicts and stale essences, and nothing else', () => {
+  it('lists staged sources, conflicts and stale essences, and nothing else', () => {
     const list = needs({
       staged: ['source.ingest.r1', 'source.ingest.r2', 'staged-without-run'],
-      proposals: 4,
       essences: [
         { place: { key: 'dom_sys', name: '系統' }, essence: { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] } },
         { place: { key: 'dom_run', name: '跑步' }, essence: { ...base, stale: true } },
@@ -123,17 +122,16 @@ describe('essence state and 需要你', () => {
     }, t)
     expect(list).toEqual([
       { tone: 'attn', text: '2 份新來源，等你決定要不要啟用', go: 'doc:intake', action: '去啟用' },
-      { tone: 'attn', text: 'Sai 有 4 筆整理提議，什麼都還沒動', go: 'doc:reorg', action: '看提議' },
       { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys', action: '看矛盾', essenceOf: 'dom_sys' },
       { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run', action: '去重新萃取', essenceOf: 'dom_run' },
     ])
-    expect(needs({ staged: [], proposals: 0, essences: [] }, t)).toEqual([])
-    expect(needs({ staged: ['staged-without-run'], proposals: 0, essences: [] }, t), 'the intake page cannot activate it').toEqual([])
+    expect(needs({ staged: [], essences: [] }, t)).toEqual([])
+    expect(needs({ staged: ['staged-without-run'], essences: [] }, t), 'the intake page cannot activate it').toEqual([])
   })
 
   it('lists each region on its own, even when two share a name', () => {
     const conflicted = { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED' as const, basis: '', sides: [] }] }
-    const list = needs({ staged: [], proposals: 0, essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
+    const list = needs({ staged: [], essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
     expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b', action: '看矛盾', essenceOf: 'dom_b' }])
   })
 })
@@ -225,9 +223,8 @@ describe('on a language switch', () => {
     expect(searchLine(1, null, t)).toBe('Found 1 source')
     expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
       .toBe('Found 3 sources · Search widened with synonyms: Workspace → 工作區')
-    expect(needs({ staged: ['source.ingest.r1', 'source.ingest.r2'], proposals: 1, essences: [] }, t).map((n) => n.text)).toEqual([
+    expect(needs({ staged: ['source.ingest.r1', 'source.ingest.r2'], essences: [] }, t).map((n) => n.text)).toEqual([
       '2 new sources are waiting for you to decide whether to activate them',
-      'Sai has 1 organizing suggestion. Nothing has moved yet',
     ])
     expect(crumbs({ view: 'shelf', shelf: UNPLACED_KEY, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Unplaced', route: 'shelf:unplaced' }])
   })
