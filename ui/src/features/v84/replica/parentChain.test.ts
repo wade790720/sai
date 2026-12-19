@@ -329,13 +329,13 @@ describe('sidebar pages', () => {
   const PAGES: [string, string, string, boolean][] = [
     ['#bToday', '今天', 'doc:letter', false],
     ['#bChats', '對話', 'doc:chats', false],
-    ['#bLib', '檔案庫', 'doc:lib', true],
+    ['#bLib', '檔案庫', 'doc:lib', false],
     ['#bSelf', '關於你', 'doc:self', false],
     ['#bMap', '星圖', 'city', true],
     ['#bSettings', '設定', 'doc:settings', false],
   ]
 
-  it.each(PAGES)('%s: the breadcrumb is Sai / %s; the zoom control only on the star map and the Library', async (button, label, route, zoom) => {
+  it.each(PAGES)('%s: the breadcrumb is Sai / %s; the zoom control only on the star map', async (button, label, route, zoom) => {
     if (route !== 'doc:letter') await open('city')
     mapRoot.querySelector<HTMLElement>(button)?.click()
     await until(() => here() === route)
@@ -346,6 +346,27 @@ describe('sidebar pages', () => {
     expect(mapRoot.querySelector('#ladder .v84label')).toBeNull()
     expect(mapRoot.querySelector('#ladder')?.textContent).not.toContain('縮放層級')
     expect(mapRoot.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(mapRoot.querySelector(`${button} svg`)?.outerHTML)
+  }, 30_000)
+
+  it('Library, source and refined pages hide + and −, and Tab cannot land on them', async () => {
+    const tabbableZoom = () =>
+      [...mapRoot.querySelectorAll<HTMLElement>('#zin, #zout')].filter((el) => !el.closest('[hidden]'))
+    for (const route of ['doc:lib', 'src:s1', 'refined:rf1']) {
+      await open(route)
+      expect(mapRoot.querySelector('#stage')?.classList.contains('lv-doc')).toBe(true)
+      expect(zoomShown()).toBe(false)
+      expect(tabbableZoom()).toEqual([])
+    }
+  }, 30_000)
+
+  it('the star map, a region and a concept page still show + and −', async () => {
+    await open('city')
+    expect(zoomShown()).toBe(true)
+    await open('district:r_0')
+    expect(zoomShown()).toBe(true)
+    await plus()
+    await until(() => here().startsWith('topic:') || mounted?.view === 'refined')
+    if (here().startsWith('topic:')) expect(zoomShown()).toBe(true)
   }, 30_000)
 
   it('the sidebar shows no R or G letter, and G still opens 所有畫面', async () => {

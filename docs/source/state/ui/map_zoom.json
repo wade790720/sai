@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-19 (SAI-669)",
+  "what": "The − and + zoom buttons show only where the star map is visible: 現在, a city view, a region view and a concept page. Library, source, refined-document and the other lv-doc pages hide those buttons, and Tab does not land on them. The − and + keys still walk the parent chain on Library pages.",
+  "not_done": "The 12 Linux Playwright screenshot baselines that failed CI run 50467020258 (library-*, intake-* and reorg-*, empty and heavy, light and dark) were replaced from that run's actuals. index-*, tour-*, showcase-* and the other page baselines stayed unchanged.",
+  "evidence": ".audit/sai-668-682/evidence/sai-669/ (parentChain.test.ts failing before and passing after; Library screenshots at 1440 and 375 before and after; star-map − still returns from a region)."
+}

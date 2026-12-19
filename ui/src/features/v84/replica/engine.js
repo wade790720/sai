@@ -437,7 +437,7 @@ function childOf(r){const[k,id]=part(r);return DOWN[k]?DOWN[k](id):null}
 const zoomable=()=>LV!=='doc'||LIBDOCS.has(DOC);
 function zoomOut(){if(!zoomable())return;if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
 function zoomIn(){if(!zoomable())return;const r=childOf(here());if(r)v84Go(r)}
-function syncZoom(){$('#zoom').hidden=!zoomable();$('#composer').hidden=LV==='doc'&&DOC==='chats';const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h),zi=$('#zin'),zo=$('#zout');
+function syncZoom(){$('#zoom').hidden=LV==='doc'||!zoomable();$('#composer').hidden=LV==='doc'&&DOC==='chats';const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h),zi=$('#zin'),zo=$('#zout');
  zo.setAttribute('aria-disabled',String(o));zi.setAttribute('aria-disabled',String(i));
  zi.dataset.i18nTitle=i&&LV==='city'?'zoom.pickRegion':'zoom.in';zi.title=T(zi.dataset.i18nTitle)}
 function drawLadder(){$('#ladder').innerHTML=v84Breadcrumb();syncZoom()}
