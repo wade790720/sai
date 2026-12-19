@@ -34,5 +34,12 @@
     "ADR-115 point 1 (one consent on the source page starts a refine): the standing grant also starts one. The source-page consent stays for a refine the person starts",
     "ADR-089 (growth stays on ADR-064): activation still calls no model; it adds queue items when the switch is on"
   ],
-  "acceptance_note": "The Owner asked for one standing grant in SAI-351. The executor chose the default limit of 3,000,000 tokens and the lifetime of 30 days. They are for the Owner to accept."
+  "acceptance_note": "The Owner asked for one standing grant in SAI-351. The executor chose the default limit of 3,000,000 tokens and the lifetime of 30 days. They are for the Owner to accept.",
+  "amended": [
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Points (1), (2), (3), (8) and (9): on at first run (not on upgrade), one first-run and Settings line replaces the consent screen, renewed rows extend the grant, a chain change within the same provider and host does not stop the queue, 待確認 becomes the Sai 推論 mark (ADR-134 points 2 to 5 and 7)."
+    }
+  ]
 }

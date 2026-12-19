@@ -1,11 +1,12 @@
 system:
   name: Sai
-  version: "0.75"
+  version: "0.76"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-19 (SAI-674): version 0.76. ADR-134 is in effect: Sai acts inside one standing setup and the person corrects. Sai asks only for what cannot be undone, a provider never approved, or a reached cap. SPEC sections stay as they are; later tickets update the sections they implement.
     2026-12-19 (SAI-650 to 659 landing batch, SAI-651): version 0.75. Skills are retired: the SPEC section skills is removed and listed under retired, and the chat prompt no longer carries a skill block (answer_then_relate.one_path; ADR-068 consequences, ADR-110 point 1 and ADR-127 point 5 amended). growth_loop keeps reply feedback (N2) and review Cases (N4); its header no longer names Skills. daily_sync drops GET /v1/activity/year with its activity and streak lines; a REST day only marks a rest day (ADR-065 point 3 amended). No stored row is deleted: old data/skills rows stay on disk and nothing reads them.
     2026-12-18 (SAI-642): version 0.74. The library home keeps the semantic-retrieval consent behind one status line. A same-source claim wording is not written again, and an existing repeat is folded on the page. No claim row is deleted. No model call decides the match (claims.equivalence, hybrid_retrieval.consent).
     2026-12-18 (SAI-625): version 0.73. A local stdio MCP server reads knowledge, one source, and claims through the runtime. One Settings switch, off by default, refuses every tool while it is off. Consent types and the three return levels stay a draft.

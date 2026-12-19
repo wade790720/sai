@@ -39,6 +39,11 @@
       "on": "2026-12-08",
       "by": "SAI-513",
       "change": "The Domain report is deleted (the Owner cancelled SAI-279 on 2026-12-08). Point 4 and the context no longer name it."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (1): refine of a new source runs under the standing grant; the per-source consent is removed (ADR-134 point 2)."
     }
   ]
 }

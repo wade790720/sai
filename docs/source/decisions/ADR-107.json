@@ -50,6 +50,11 @@
       "on": "2026-11-10",
       "by": "ADR-120 (SAI-331)",
       "change": "point 5: the correction rule now points at ADR-120 (ADR-075 is retired); editing 「Sai 認識的你」 creates no item; the article's digest, including sentences resting on the person's messages, is its own block."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Points (4), (5) and (6): an extracted item that meets ADR-134 point 9 starts ADMITTED and shapes answers; ADMITTED is never CONFIRMED, so points (3) and (10) hold."
     }
   ]
 }

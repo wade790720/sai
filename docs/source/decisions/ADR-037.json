@@ -23,6 +23,11 @@
       "on": "2026-12-11",
       "by": "SAI-601",
       "change": "SAI-459 deleted the routes that rename and confirm a Domain on 2026-12-11; the decision now says so before the rename rule. Attach (POST /v1/world/placements) and detach (PATCH /v1/world/placements/{id}) stay."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "The 2026-12-11 amendment: a region reject route returns for regions with no placement by the person (ADR-134 point 7). The attach and record_or_reinforce rules are unchanged."
     }
   ]
 }

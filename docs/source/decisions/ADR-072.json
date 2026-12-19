@@ -18,6 +18,11 @@
       "on": "2026-11-16",
       "by": "SAI-449 (ADR-127)",
       "change": "removed the sentence about the sandbox refusing Drive routes; the sandbox no longer exists."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Points (6) and (7): a Drive import activates on arrival; the person can deactivate it (ADR-134 point 10)."
     }
   ]
 }

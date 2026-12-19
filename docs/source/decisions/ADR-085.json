@@ -29,6 +29,11 @@
       "on": "2026-12-08",
       "by": "SAI-513",
       "change": "The Domain report is deleted (the Owner cancelled SAI-279 on 2026-12-08). Point (4) no longer mentions the Domain report grant."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Points (2), (3), (5) and (10) for refine, organize, understand and automatic growth: one standing grant from first run or Settings replaces the per-request consent; its expiry is extended by appended renewed rows (ADR-134 point 3). A revoke still stops every call; point (9) is kept."
     }
   ]
 }

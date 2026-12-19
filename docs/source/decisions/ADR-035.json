@@ -38,6 +38,11 @@
       "on": "2026-12-11",
       "by": "SAI-601",
       "change": "SAI-459 deleted the domain confirm, reject and rename actions, the name suggestions and the setting reflex.domain_names on 2026-12-11. Point 3 and point 4 now say no route confirms, rejects or renames; point 11 says the person sets the display name and no model proposes names. Removed the consequence that names go to the model provider and TypeSafe."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (3): a reject route for regions with no placement by the person returns; no region confirm route returns (ADR-134 point 7)."
     }
   ]
 }

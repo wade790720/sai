@@ -28,5 +28,12 @@
     "ADR-102 point (12) and ADR-087 point (2), the words 「a route that is cooling down」: a route with a lasting refusal is refused before a call in the same way. A library walk already read this rule (route_refusal); the chat turn now reads it too",
     "ADR-102 point (12), the words \"then the next model\" after \"billing is required\", limited to a key-level refusal: a BILLING_REQUIRED that refuses the key (provider_control lasting_refusal.key_level) skips every remaining model of that provider with no call. A model-level BILLING_REQUIRED still moves to the next model"
   ],
-  "acceptance_note": "Owner on 2026-12-10, in chat: 「GPT 訂閱為主、Groq 備援，582 同意改 SPEC」. Points (2) and (3) follow the review of SAI-582 (round 1). The executor chose that a model saved without a test also ends its refusal, because the route then reads UNVERIFIED like a new key."
+  "acceptance_note": "Owner on 2026-12-10, in chat: 「GPT 訂閱為主、Groq 備援，582 同意改 SPEC」. Points (2) and (3) follow the review of SAI-582 (round 1). The executor chose that a model saved without a test also ends its refusal, because the route then reads UNVERIFIED like a new key.",
+  "amended": [
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (1), standing Library grant only: AUTH_FAILED, BILLING_REQUIRED, a sign-out or INVALID_MODEL on every model stops the grant and asks once; RATE_LIMITED and QUOTA_EXHAUSTED keep the cooldown (ADR-134 point 4)."
+    }
+  ]
 }

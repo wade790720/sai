@@ -14,6 +14,11 @@
       "on": "2026-11-08",
       "by": "ADR-112 (SAI-304, Owner approved design r3)",
       "change": "points 1 and 2: the lifecycle is the five states of ADR-112 and corrected is a version event, not a state. Points 3 to 6 stand."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (2) is narrowed: the review surface stays, and inline actions plus the weekly section 「Sai 這週學到的」 are added (ADR-134 point 7)."
     }
   ]
 }

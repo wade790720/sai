@@ -31,6 +31,11 @@
       "on": "2026-12-19",
       "by": "SAI-650 to 659 landing batch",
       "change": "SAI-459 deleted the self-narrative routes (ADR-120). SAI-651 deleted the skills backend, the Self Review and proposal stores and GET /v1/reviews/{id}, the last of the growth backend (ADR-031, ADR-068 N5). Those clauses of point (5) no longer apply. Still in effect: reply outcomes, the daily plan and review backend, and the rule that stored data is never deleted or rewritten."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (2): 待確認的知識 leaves Today (ADR-134 point 7)."
     }
   ]
 }

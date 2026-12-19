@@ -48,6 +48,11 @@
       "on": "2026-12-11",
       "by": "SAI-601",
       "change": "SAI-459 deleted the narrative routes (/v1/self/narrative/*), which the SAI-449 amendment said were kept, and the reset routes on 2026-12-11. Point 9 says no route reaches reset. Stored narratives are still read by GET /v1/self/document."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Points (2) and (6): a digest sentence resting on an ADMITTED item enters the digest and is not labelled Sai 推測; guesses stay out (ADR-134 point 9)."
     }
   ]
 }

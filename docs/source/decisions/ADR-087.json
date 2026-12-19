@@ -24,6 +24,11 @@
       "on": "2026-12-17",
       "by": "SAI-583 (ADR-132, Owner 2026-12-17)",
       "change": "Points (3) and (6): a library request with no consent or grant (essence) is no longer held to one provider. When its provider refused before answering, it moves to the next provider in the Settings order in the same call. Requests under a consent or grant are unchanged."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (1): a changed model chain within the same provider and host no longer turns a standing grant into consent_mismatch (ADR-134 point 4)."
     }
   ]
 }

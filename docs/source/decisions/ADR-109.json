@@ -26,6 +26,11 @@
       "on": "2026-11-16",
       "by": "SAI-449 (ADR-127)",
       "change": "point 1: the temporary /legacy entrance is removed; point 2: Today no longer reads the daily plan. The Owner chose one interface on 2026-11-16."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "Point (5): the human confirmation queue on Today is removed; candidates keep their status (ADR-134 point 7)."
     }
   ]
 }

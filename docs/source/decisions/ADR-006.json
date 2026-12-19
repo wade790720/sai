@@ -15,6 +15,11 @@
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "removed two sentences about parts that are retired: the Interrupt Manager and game control. The decision is unchanged."
+    },
+    {
+      "on": "2026-12-19",
+      "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
+      "change": "The default 'observe / analyze / suggest / record' gains 'apply a reversible, Sai-origin change inside the standing setup' (ADR-134 points 7 and 8)."
     }
   ]
 }
