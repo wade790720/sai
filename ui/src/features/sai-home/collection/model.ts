@@ -2,9 +2,9 @@
  * Collection intake (INTAKE-COLLECTION-001), pure, no React, no I/O.
  *
  *   pick / drop -> uploading (n of N) -> inventory
- *   -> confirm releases Knowledge, then confirms Personal
+ *   -> confirm releases every staged document, a file triaged as Personal too (ADR-134 point 10)
  *
- * The runtime decides what each file is. Personal files wait, and the card says why.
+ * The runtime decides what each file is.
  */
 
 import type { EgressRoute } from '../../home/attachments/model'
@@ -73,49 +73,6 @@ export type Picked = { file: File; path: string }
 export function pickedPath(file: File, entryPath?: string): string {
   const raw = entryPath || (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
   return raw.replace(/\\/g, '/').replace(/^\/+/, '')
-}
-
-/** What the Owner can move between Knowledge and Personal Context: staged documents and unreferenced images. */
-export function triageRows(c: Collection): CollectionItem[] {
-  const rows = c.items.filter((i) => i.status === 'STAGED' || i.status === 'IMAGE')
-  return [...rows.filter((i) => i.route_proposed === 'personal'), ...rows.filter((i) => i.route_proposed !== 'personal')]
-}
-
-/** Only the routes the Owner changed are sent; the runtime keeps its proposal for the rest. */
-export function changedRoutes(c: Collection, picks: Record<string, Route>): Record<string, Route> {
-  const out: Record<string, Route> = {}
-  for (const i of triageRows(c)) {
-    const want = picks[i.path]
-    if (want && want !== i.route) out[i.path] = want
-  }
-  return out
-}
-
-export function pendingFolders(c: Collection): CollectionFolder[] {
-  return (c.summary?.folders ?? []).filter((f) => f.knowledge > f.activated)
-}
-
-export type IntakeProgress = { staged: number; shelved: number; waiting: number; unreadable: number }
-
-export function intakeProgress(c: Collection): IntakeProgress {
-  let staged = 0
-  let shelved = 0
-  let waiting = 0
-  let unreadable = 0
-  for (const item of c.items) {
-    if (item.status === 'UNREADABLE') {
-      unreadable += 1
-      continue
-    }
-    if (item.status !== 'STAGED' && item.status !== 'IMAGE') continue
-    if (item.route === 'personal') {
-      if (c.status !== 'CONFIRMED') waiting += 1
-      continue
-    }
-    if (item.activated) shelved += 1
-    else if (item.status === 'STAGED') staged += 1
-  }
-  return { staged, shelved, waiting, unreadable }
 }
 
 export type Phase = 'idle' | 'uploading' | 'inventory' | 'ready' | 'confirming' | 'activating' | 'failed'

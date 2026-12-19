@@ -142,7 +142,9 @@ def test_confirm_writes_personal_context_candidates_and_respects_moves(tmp_path:
     targets = svc.activation_targets(cid, WS, "Course")
     assert [t["path"] for t in targets] == ["Course/01 intro.pdf", "Course/02 voice.pdf"]
     everything = {t["path"] for t in svc.activation_targets(cid, WS, None)}
-    assert "Evelyn_執行路線圖.html" not in everything and "IG萃取/allymeili-腳本拆解.md" in everything
+    # Sai triaged Evelyn's plan as Personal: it is active too (ADR-134 point 10). The Owner's move keeps Books out.
+    assert {"Evelyn_執行路線圖.html", "IG萃取/allymeili-腳本拆解.md"} <= everything
+    assert "Books/故事精華.html" not in everything
 
 
 def test_zip_is_expanded_and_unsafe_members_dropped(tmp_path: Path):
@@ -234,14 +236,14 @@ def test_http_flow_inventory_then_activate_per_folder(server):
     status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "Course"})
     assert status == 200 and len(body["activated"]) == 2 and body["failed"] == []
     status, body = post(base, f"/v1/collections/{cid}/activate", {})
-    assert status == 200 and len(body["activated"]) == 2
-    assert body["collection"]["summary"]["activated"] == 4
+    assert status == 200 and len(body["activated"]) == 4
+    assert body["collection"]["summary"]["activated"] == 6
     status, body = http("GET", f"{base}/v1/collections/{cid}")
     assert status == 200 and body["collection"]["status"] == "CONFIRMED"
     assert str(core.collections.root) not in json.dumps(body)
 
 
-def test_release_shelves_knowledge_and_holds_personal(server):
+def test_release_shelves_knowledge_and_personal_files(server):
     core, base = server
     status, body = post(base, "/v1/collections", {"name": "oneflow"})
     cid = body["collection"]["id"]
@@ -261,7 +263,7 @@ def test_release_shelves_knowledge_and_holds_personal(server):
     items = by_path(body["collection"])
     assert items["定價.html"]["activated"] is True
     assert items["方法.txt"]["activated"] is True
-    assert items["執行計畫.html"]["route"] == "personal" and not items["執行計畫.html"].get("activated")
+    assert items["執行計畫.html"]["route"] == "personal" and items["執行計畫.html"]["activated"] is True
     assert body["collection"]["status"] == "INVENTORIED"
     assert body["collection"]["summary"]["problems"] == [{"path": "掃描.pdf", "reason": "pdf_no_text_layer"}]
     assert post(base, f"/v1/collections/{cid}/activate", {})[1]["error"] == "triage_not_confirmed"
@@ -269,7 +271,7 @@ def test_release_shelves_knowledge_and_holds_personal(server):
     status, listed = http("GET", f"{base}/v1/library/sources")
     assert status == 200
     titles = {row["title"] for row in listed["sources"]}
-    assert "定價筆記" in titles and "方法" in titles
+    assert "定價筆記" in titles and "方法" in titles and "執行計畫" in titles
 
     token = "QUARTZPRICE7741"
     question = f"根據資料 {token}"
@@ -304,7 +306,7 @@ def test_release_shelves_knowledge_and_holds_personal(server):
     assert any(token in path.read_text(encoding="utf-8") for path in parked)
 
 
-def test_release_shelves_eighteen_of_twenty_files(server):
+def test_release_shelves_all_twenty_files_personal_ones_too(server):
     _core, base = server
     _status, body = post(base, "/v1/collections", {"name": "twenty"})
     cid = body["collection"]["id"]
@@ -317,11 +319,11 @@ def test_release_shelves_eighteen_of_twenty_files(server):
     status, body = post(base, f"/v1/collections/{cid}/release", {})
     assert status == 200, body
     items = by_path(body["collection"])
-    assert sum(1 for i in items.values() if i.get("activated")) == 18
-    assert items["執行計畫.txt"]["route"] == "personal" and not items["執行計畫.txt"].get("activated")
-    assert items["我的目標.txt"]["route"] == "personal" and not items["我的目標.txt"].get("activated")
+    assert sum(1 for i in items.values() if i.get("activated")) == 20
+    assert items["執行計畫.txt"]["route"] == "personal" and items["執行計畫.txt"]["activated"] is True
+    assert items["我的目標.txt"]["route"] == "personal" and items["我的目標.txt"]["activated"] is True
     status, listed = http("GET", f"{base}/v1/library/sources")
-    assert status == 200 and listed["count"] >= 18
+    assert status == 200 and listed["count"] >= 20
 
 
 def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_path: Path):
@@ -367,3 +369,40 @@ def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monk
     assert not list((tmp_path / "col").rglob("*.tmp"))
     assert CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging").inventory(cid, "ws")["items"]
 
+
+def test_a_library_import_is_active_on_arrival_personal_files_too(server):
+    """SAI-678 (ADR-134 point 10): 檔案庫「匯入檔案」 creates a loose_is_new collection and inventories it.
+    Every readable file is active when the inventory answers; garbled text stays held."""
+    _core, base = server
+    status, body = post(base, "/v1/collections", {"name": "", "loose_is_new": True})
+    cid = body["collection"]["id"]
+    assert status == 201
+    goal = "我今年想把英文練好。我每天早上讀一篇文章。我會記下我不懂的字。我週末複習。我希望年底能看懂原文書。\n"
+    files = {
+        "我的目標.txt": goal.encode(),
+        "筆記.txt": "定價的三個原則寫給後來的人。\n".encode(),
+        "亂碼.txt": ("\ufffd" * 40 + "abc\n").encode(),
+    }
+    for path, data in files.items():
+        status, body = put(base, cid, path, data)
+        assert status == 201, body
+    status, body = post(base, f"/v1/collections/{cid}/inventory", {})
+    assert status == 200, body
+    items = by_path(body["collection"])
+    assert items["我的目標.txt"]["route"] == "personal" and items["我的目標.txt"]["activated"] is True
+    assert items["筆記.txt"]["activated"] is True
+    assert not items["亂碼.txt"].get("activated")
+    status, listed = http("GET", f"{base}/v1/library/sources")
+    active = {row["id"]: row["active"] for row in listed["sources"]}
+    assert active[f"source.ingest.{items['我的目標.txt']['run_id']}"] is True
+    assert active[f"source.ingest.{items['筆記.txt']['run_id']}"] is True
+    assert active[f"source.ingest.{items['亂碼.txt']['run_id']}"] is False
+
+
+def test_a_collection_that_is_not_a_library_import_still_waits_for_release(server):
+    _core, base = server
+    status, body = post(base, "/v1/collections", {"name": "drop"})
+    cid = body["collection"]["id"]
+    put(base, cid, "筆記.txt", "定價的三個原則寫給後來的人。\n".encode())
+    status, body = post(base, f"/v1/collections/{cid}/inventory", {})
+    assert status == 200 and not by_path(body["collection"])["筆記.txt"].get("activated")

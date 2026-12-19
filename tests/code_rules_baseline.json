@@ -816,7 +816,7 @@
   "ruff:UP012 tests/knowledge/test_library.py": 2,
   "ruff:UP012 tests/runtime/test_v15_http_e2e.py": 1,
   "ruff:UP012 tests/test_audit_corr_001.py": 1,
-  "ruff:UP012 tests/test_gdrive_connector.py": 2,
+  "ruff:UP012 tests/test_gdrive_connector.py": 1,
   "ruff:UP012 tests/test_living_004c_search.py": 1,
   "ruff:UP012 tests/test_runtime_chat_003a.py": 1,
   "ruff:UP012 tests/test_runtime_chat_003b.py": 4,

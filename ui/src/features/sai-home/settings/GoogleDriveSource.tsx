@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  runtimeActivateStaged, runtimeDriveConnect, runtimeDriveDisconnect, runtimeDriveImport, runtimeDrivePicker, runtimeDriveStatus,
+  runtimeDriveConnect, runtimeDriveDeactivate, runtimeDriveDisconnect, runtimeDriveImport, runtimeDrivePicker, runtimeDriveStatus,
   type DrivePickerSession, type DriveStatus,
 } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
@@ -93,23 +93,23 @@ export function GoogleDriveSource() {
     setWaiting(true)
   })
   const importPicked = (ids: string[]) => run(async () => {
-    let staged = 0
+    let added = 0
     for (const id of ids) {
-      try { if ((await runtimeDriveImport(id)).status !== 'UNCHANGED') staged += 1 } catch { toast(t('drive.importFailed'), 'error') }
+      try { if ((await runtimeDriveImport(id)).activated) added += 1 } catch { toast(t('drive.importFailed'), 'error') }
     }
     await read()
     libraryChanged()
-    if (ids.length) toast(t('drive.staged', { count: staged }))
+    if (ids.length) toast(added ? t('drive.added', { count: added }) : t('drive.nothingAdded'))
   })
   const pick = () => run(async () => {
     const [ns, session] = await Promise.all([loadPicker(), runtimeDrivePicker()])
     openPicker(ns, session, (ids) => void importPicked(ids))
   })
-  const activate = (runId: string) => run(async () => {
-    await runtimeActivateStaged(runId)
+  const deactivate = (runId: string) => run(async () => {
+    await runtimeDriveDeactivate(runId)
     await read()
     libraryChanged()
-    toast(t('drive.activated'))
+    toast(t('drive.deactivated'))
   })
   const disconnect = () => run(async () => {
     const r = await runtimeDriveDisconnect()
@@ -143,9 +143,9 @@ export function GoogleDriveSource() {
           {status?.imports.map((f) => (
             <li key={f.external_id} className="sn-set-key">
               <span className="sn-set-key__name">{f.title}</span>
-              <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(f.active ? 'drive.active' : 'drive.stagedState')}</span>
+              <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(`drive.state.${f.state}`)}</span>
               <span className="sn-set-key__form">
-                {!f.active && <Button disabled={busy} onClick={() => void activate(f.run_id)}>{t('drive.activate')}</Button>}
+                {f.active && <Button disabled={busy} onClick={() => void deactivate(f.run_id)}>{t('drive.deactivate')}</Button>}
               </span>
             </li>
           ))}

@@ -34,15 +34,18 @@ source_connectors:
       max_bytes: 10485760
       identity: provider GOOGLE_DRIVE + external_id (Drive file id); external_scope folder:<first parent>
       reimport: same content hash -> UNCHANGED, nothing staged
-      ingestion: SourceEnvelope -> IngestionRequest -> K-003A -> STAGING; never activates
-      activation: the person presses Activate in Settings -> POST /v1/knowledge/{run_id}/activate
-      knowledge_growth: NONE at import (ADR-064)
+      ingestion: SourceEnvelope -> IngestionRequest -> K-003A -> STAGING; the adapter never activates
+      activation: "ADR-134 point 10 (SAI-678): POST /v1/connectors/gdrive/import activates the run on arrival through the same promote path as a local import (Library record, refine and growth queue under the standing grant). Settings has no Activate button. Garbled text (INGEST-CLEAN-001) is held and not activated. A source the Owner deleted in the Library stays deleted. A re-pick brings back exactly the versions 停用 took out (Library rows withdrawn with reason drive_deactivated) and activates a version never activated. The answer carries state and activated (true only when this call turned something on)."
+      deactivation: "The person presses 停用 in Settings -> POST /v1/connectors/gdrive/deactivate {run_id} (only a run in this Workspace's Drive ledger; any other is 404 drive_import_not_found). Each active source that the Drive import of that file brought in, any version, is withdrawn from the Library with reason drive_deactivated and its promoted bundle is archived out of the live set, so retrieval cannot cite it and the refine and growth queue skips it. A local copy of the same text is not touched. The bytes stay on disk."
+      states: "GET /v1/connectors/gdrive/status gives each import a state: active, off (turned off), deleted (deleted in the Library), held (garbled text) or staged (imported before ADR-134; a re-pick turns it on)."
+      knowledge_growth: NONE in the adapter; the activated source joins the auto-growth queue under the standing grant (ADR-134 point 2)
       http:
         - GET /v1/connectors/gdrive/status
         - POST /v1/connectors/gdrive/connect
         - GET /v1/connectors/gdrive/callback
         - POST /v1/connectors/gdrive/picker
         - POST /v1/connectors/gdrive/import
+        - POST /v1/connectors/gdrive/deactivate
         - DELETE /v1/connectors/gdrive/connection
       ui: V4 home Settings, Google Drive section
       cache: data/connectors/gdrive/<file_id>.md plus <file_id>.import.json

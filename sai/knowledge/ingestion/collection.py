@@ -7,9 +7,12 @@ drop becomes one collection.
        files with a reason code, images an HTML page references kept as its
        figures, topics per folder, a triage proposal (Knowledge or Personal
        Context)
-    -> release activates every Knowledge file on the manual activate path
-    -> Personal files stay on the confirmation card until the Owner confirms
-       (Personal Context CANDIDATEs are written then).
+    -> release activates every staged document on the manual activate path,
+       a file Sai triaged as Personal too (ADR-134 point 10); confirm writes
+       Personal Context CANDIDATEs for Personal items, an Instagram export
+       (never activated) included.
+    A Library 匯入檔案 collection (loose_is_new) runs the release step at the end of
+    inventory and read-images (the runtime route does it), so it is active on arrival.
 
 Inventory calls no model and reads no image. read_images sends the images and
 the pages of scanned PDFs to the vision routes the person approved (their text
@@ -800,13 +803,16 @@ class CollectionService:
         """Held for a whole release, so a second one finds what the first left. Not `_lock`: growth calls models."""
         return self._releases.setdefault(collection_id, threading.Lock())
 
+    def active_on_arrival(self, collection_id: str, workspace_id: str) -> bool:
+        """A Library 匯入檔案 collection (loose_is_new): what it stages is activated with no release call."""
+        return bool(self._load(collection_id, workspace_id).get("loose_is_new"))
+
     def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
-        """Staged Knowledge not yet activated. Inventory first. Does not confirm Personal files."""
+        """Staged documents not yet activated, Personal ones too (ADR-134 point 10). Inventory first."""
         state = self._load(collection_id, workspace_id)
         if state["status"] == OPEN:
             raise CollectionError(409, "inventory_required", "build the inventory first")
-        return [i for i in state["items"] if i["status"] == STAGED and i.get("route") == KNOWLEDGE
-                and not i.get("activated")]
+        return [i for i in state["items"] if _activates(i)]
 
     def runs_leaving_for_personal(self, collection_id: str, workspace_id: str,
                                   routes: dict[str, str]) -> list[str]:
@@ -866,8 +872,7 @@ class CollectionService:
             raise CollectionError(409, "triage_not_confirmed", "confirm the Knowledge / Personal Context split first")
         if folder is not None and folder not in {i["folder"] for i in state["items"]}:
             raise CollectionError(400, "folder_not_found", "no such folder in this collection")
-        return [i for i in state["items"] if i["status"] == STAGED and i.get("route") == KNOWLEDGE
-                and not i.get("activated") and (folder is None or i["folder"] == folder)]
+        return [i for i in state["items"] if _activates(i) and (folder is None or i["folder"] == folder)]
 
     def mark_activated(self, collection_id: str, workspace_id: str, run_ids: list[str]) -> dict[str, Any]:
         with self._lock:
@@ -879,6 +884,20 @@ class CollectionService:
             state["summary"] = _summary(state["items"])
             self._save(state)
             return self.view(state)
+
+
+def _activates(item: dict[str, Any]) -> bool:
+    """A staged document not yet active. A file Sai triaged as Personal is active too (ADR-134 point 10); one the
+    Owner moved to Personal stays out, and an Instagram export stays Personal Context only."""
+    if item["status"] != STAGED or item.get("activated"):
+        return False
+    if item.get("route") == KNOWLEDGE:
+        return True
+    return (
+        item.get("route") == PERSONAL
+        and item.get("route_proposed") == PERSONAL
+        and "instagram_export" not in item.get("signals", [])
+    )
 
 
 def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:

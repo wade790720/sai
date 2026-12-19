@@ -211,6 +211,16 @@ class Library:
         self._publish_archive()
         return row
 
+    def restore(self, source_id: str, *, withdrawn_for: str, reason: str) -> dict[str, Any] | None:
+        """Put back a source withdrawn for `withdrawn_for`; one deleted by the Owner, or visible, is left (None)."""
+        with self._lock:
+            current = self._current(source_id)
+            if current is None or not current.get("withdrawn") or current.get("reason") != withdrawn_for:
+                return None
+            row = self._append(source_id, by="owner", reason=reason)
+        self._publish_archive()
+        return row
+
     def document_ids(self, source_id: str) -> list[str]:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()

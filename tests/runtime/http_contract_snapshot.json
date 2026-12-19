@@ -3991,6 +3991,14 @@
   },
   {
    "body": {
+    "error": "=drive_import_not_found",
+    "ok": "bool"
+   },
+   "request": "POST /v1/connectors/gdrive/deactivate",
+   "status": 404
+  },
+  {
+   "body": {
     "hint": "str",
     "ok": "bool",
     "removed_locally": "bool",

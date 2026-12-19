@@ -1,9 +1,11 @@
 import { fetchJson } from './http'
 
-export type DriveImport = { external_id: string; title: string; mime_type: string; run_id: string; staged_at: string | null; active: boolean }
+/** active; off: the person turned it off; deleted: deleted in the Library; held: garbled text; staged: imported before files were active on arrival. */
+export type DriveState = 'active' | 'off' | 'deleted' | 'held' | 'staged'
+export type DriveImport = { external_id: string; title: string; mime_type: string; run_id: string; staged_at: string | null; state: DriveState; active: boolean }
 export type DriveStatus = { configured: boolean; picker_configured: boolean; connected: boolean; imports: DriveImport[] }
 export type DrivePickerSession = { oauth_token: string; developer_key: string; app_id: string }
-export type DriveImportResult = { file_id: string; title: string; status: 'STAGED' | 'UNCHANGED' | string; run_id: string | null }
+export type DriveImportResult = { file_id: string; title: string; status: 'STAGED' | 'UNCHANGED' | string; run_id: string | null; state: DriveState; active: boolean; activated: boolean }
 
 export async function runtimeDriveStatus(): Promise<DriveStatus> {
   return fetchJson<{ ok: boolean } & DriveStatus>('/v1/connectors/gdrive/status')
@@ -19,9 +21,14 @@ export async function runtimeDrivePicker(): Promise<DrivePickerSession> {
   return fetchJson<{ ok: boolean } & DrivePickerSession>('/v1/connectors/gdrive/picker', { method: 'POST', body: '{}' })
 }
 
-/** Stages one picked file. It grows no Knowledge until the person activates it. */
+/** Imports one picked file. It is active on arrival; picking a file the person turned off turns it on again. `activated`: this call turned something on. */
 export async function runtimeDriveImport(fileId: string): Promise<DriveImportResult> {
   return (await fetchJson<{ import: DriveImportResult }>('/v1/connectors/gdrive/import', { method: 'POST', body: JSON.stringify({ file_id: fileId }) })).import
+}
+
+/** The person turns one Drive file off: it leaves the Library, answers and refining. */
+export async function runtimeDriveDeactivate(runId: string): Promise<void> {
+  await fetchJson('/v1/connectors/gdrive/deactivate', { method: 'POST', body: JSON.stringify({ run_id: runId }) })
 }
 
 export async function runtimeDriveDisconnect(): Promise<{ revoked: boolean }> {

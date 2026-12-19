@@ -23,7 +23,6 @@ from sai.connectors.gdrive import SCOPE, DriveAdapter, DriveClient, DriveError, 
 from sai.connectors.gdrive import adapter as adapter_mod
 from sai.connectors.gdrive.oauth import REFRESH_TOKEN_ENV
 from sai.models.secrets import redact
-from sai.runtime.core import SaiCore
 
 UI = "http://localhost:5173"
 DOC_ID = "1AbCdEfGhIjKlMnOpQrStUv"
@@ -261,7 +260,7 @@ def test_bad_file_id_never_reaches_drive(tmp_path):
 
 
 def test_connector_grows_nothing():
-    """An import stages; growth waits for the person's Activate (ADR-064)."""
+    """The adapter only stages; the runtime route activates the import (ADR-134 point 10)."""
     src = "".join(p.read_text(encoding="utf-8") for p in Path(adapter_mod.__file__).parent.glob("*.py"))
     for forbidden in ("CognitivePlane", "promote_bundle", "sai.runtime", "candidates"):
         assert forbidden not in src
@@ -282,23 +281,26 @@ def _req(method: str, url: str, body: dict | None = None, origin: str | None = U
 @pytest.fixture
 def served(monkeypatch, tmp_path):
     from sai.runtime import server as srv
-    from tests.test_reset_context_workspace import _serve
+    from tests.test_audit_corr_001 import _serve
 
     fake = FakeDrive()
-    fake.add(DOC_ID, adapter_mod.GOOGLE_DOC, "# Plan\n\nCompound habits over decades.".encode(), name="Plan")
+    fake.add(DOC_ID, adapter_mod.GOOGLE_DOC, b"# Plan\n\nCompound habits over decades. DRIVETOKEN5531.", name="Plan")
     auth = GoogleAuth()
     oauth = DriveOAuth(transport=httpx.MockTransport(auth))
     monkeypatch.setattr(srv, "_GDRIVE_OAUTH", oauth)
-    monkeypatch.setattr(srv, "_gdrive_adapter", lambda core: DriveAdapter(fake))
-    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id="workspace.local-default")
+    adapter = DriveAdapter(fake, cache_dir=tmp_path / "gdrive")
+    monkeypatch.setattr(srv, "_gdrive_adapter", lambda core: adapter)
+    httpd, core, base = _serve(tmp_path)
     core.growth.known_concepts = lambda: {}
-    httpd, base = _serve(monkeypatch, core)
-    yield base, auth, oauth
+    yield base, auth, oauth, core
     httpd.shutdown()
 
 
-def test_http_connect_callback_import_activate(served):
-    base, auth, oauth = served
+def test_http_connect_callback_import_is_active_and_can_be_turned_off(served):
+    """ADR-134 point 10: a Drive import is active on arrival; the person turns it off, and picking it again turns it on."""
+    from sai.runtime.schema import SaiRequest
+
+    base, auth, oauth, core = served
     status, body = _req("GET", f"{base}/v1/connectors/gdrive/status")
     assert status == 200 and body["configured"] and not body["connected"] and body["imports"] == []
 
@@ -310,23 +312,43 @@ def test_http_connect_callback_import_activate(served):
     assert status == 200 and "已連線" in page and "1//" not in page and "ya29" not in page
 
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})
-    assert status == 200 and body["import"]["status"] == "STAGED", body
+    assert status == 200 and body["import"]["status"] == "STAGED" and body["import"]["active"] is True, body
     run_id = body["import"]["run_id"]
+    sid = f"source.ingest.{run_id}"
     status, body = _req("GET", f"{base}/v1/connectors/gdrive/status")
-    assert body["connected"] and [(i["run_id"], i["active"]) for i in body["imports"]] == [(run_id, False)]
+    assert body["connected"] and [(i["run_id"], i["active"]) for i in body["imports"]] == [(run_id, True)]
     assert "1//" not in json.dumps(body) and "ya29" not in json.dumps(body)
 
-    status, _ = _req("POST", f"{base}/v1/knowledge/{run_id}/activate", {})
-    assert status == 200
+    def shelved() -> bool:
+        return sid in {row["id"] for row in _req("GET", f"{base}/v1/library/sources")[1]["sources"]}
+
+    def answered() -> bool:
+        run = core.handle(SaiRequest(input="根據資料 DRIVETOKEN5531")).run
+        return any(row.get("source_id") == sid for row in run.knowledge_used)
+
+    assert shelved() and answered()
+    assert core.auto_growth._source_check()(sid) is None
+
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": run_id})
+    assert status == 200 and body["active"] is False, body
     status, body = _req("GET", f"{base}/v1/connectors/gdrive/status")
-    assert body["imports"][0]["active"] is True
+    assert [(i["run_id"], i["active"]) for i in body["imports"]] == [(run_id, False)]
+    assert not shelved() and not answered()
+    assert core.auto_growth._source_check()(sid) is not None
+
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})
+    assert status == 200 and body["import"]["status"] == "UNCHANGED" and body["import"]["active"] is True, body
+    assert shelved() and answered()
+
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": "col_other-0001"})
+    assert status == 404 and body["error"] == "drive_import_not_found"
 
     status, body = _req("DELETE", f"{base}/v1/connectors/gdrive/connection")
     assert status == 200 and body["revoked"] and not oauth.connected()
 
 
 def test_http_errors_and_guards(served, monkeypatch):
-    base, _auth, _oauth = served
+    base, _auth, _oauth, _core = served
     status, page = _req("GET", f"{base}/v1/connectors/gdrive/callback?state=forged&code=abc", origin=None)
     assert status == 400 and "bad_state" in page
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": "missingFile1"})
@@ -339,3 +361,88 @@ def test_http_errors_and_guards(served, monkeypatch):
     assert status == 403
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/picker", {})
     assert status == 409 and body["error"] == "not_connected"
+
+
+def _signed_in(base, auth):
+    _status, body = _req("POST", f"{base}/v1/connectors/gdrive/connect", {})
+    q = {k: v[0] for k, v in parse_qs(urlparse(body["auth_url"]).query).items()}
+    auth.challenge = q["code_challenge"]
+    _req("GET", f"{base}/v1/connectors/gdrive/callback?state={q['state']}&code=abc", origin=None)
+
+
+def _drive_states(base):
+    return {i["run_id"]: i["state"] for i in _req("GET", f"{base}/v1/connectors/gdrive/status")[1]["imports"]}
+
+
+def test_turning_off_takes_out_only_what_drive_brought_in_and_a_repick_restores_exactly_that(served, monkeypatch):
+    """S1: a local copy grouped with the Drive file stays; every active Drive version goes off and comes back."""
+    base, auth, _oauth, core = served
+    _signed_in(base, auth)
+    _s, body = _req("POST", f"{base}/v1/collections", {"name": "local"})
+    cid = body["collection"]["id"]
+    req = urllib.request.Request(
+        f"{base}/v1/attachments",
+        data="本機的一份筆記。\n".encode(),
+        method="POST",
+        headers={
+            "Content-Type": "application/octet-stream",
+            "X-Sai-Collection": cid,
+            "X-Sai-Path": "local.txt",
+            "Origin": UI,
+        },
+    )
+    urllib.request.urlopen(req, timeout=10).read()
+    _req("POST", f"{base}/v1/collections/{cid}/release", {})
+    local = next(
+        s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id) if s.id.startswith(f"source.ingest.{cid}")
+    )
+
+    first = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
+    drive = f"source.ingest.{first['run_id']}"
+    real = core.library.document_ids
+    monkeypatch.setattr(core.library, "document_ids", lambda sid: [*real(sid), local])
+
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": first["run_id"]})
+    assert status == 200 and body["active"] is False
+    active = {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
+    assert local in active and drive not in active
+    assert core.library._visible(local)
+
+    again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
+    assert again["status"] == "UNCHANGED" and again["active"] is True and again["activated"] is True
+    active = {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
+    assert {local, drive} <= active
+
+
+def test_a_file_deleted_in_the_library_is_not_shown_active_and_a_repick_does_not_bring_it_back(served):
+    """S2: Library delete wins over a Drive re-pick, and the card says so."""
+    base, auth, _oauth, core = served
+    _signed_in(base, auth)
+    first = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
+    sid = f"source.ingest.{first['run_id']}"
+    status, _ = _req("POST", f"{base}/v1/library/sources/{sid}/delete", {"confirm": True})
+    assert status == 200
+    assert _drive_states(base) == {first["run_id"]: "deleted"}
+
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": first["run_id"]})
+    assert status == 200 and body["state"] == "deleted"
+    again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
+    assert again["active"] is False and again["activated"] is False
+    assert not core.library._visible(sid)
+    assert _drive_states(base) == {first["run_id"]: "deleted"}
+
+
+def test_a_garbled_drive_file_is_held_like_a_garbled_local_file(served, monkeypatch):
+    """S3: INGEST-CLEAN-001 holds garbled text out of activation on arrival."""
+    from sai.runtime import server as srv
+
+    base, auth, _oauth, core = served
+    _signed_in(base, auth)
+    fake = srv._gdrive_adapter(core).client
+    fake.add("1GarbledFileIdAbcdefghij", adapter_mod.GOOGLE_DOC, ("\ufffd" * 40 + "abc").encode(), name="Garbled")
+    body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": "1GarbledFileIdAbcdefghij"})[1]["import"]
+    assert body["active"] is False and body["activated"] is False
+    assert _drive_states(base)[body["run_id"]] == "held"
+    assert f"source.ingest.{body['run_id']}" not in {
+        s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)
+    }

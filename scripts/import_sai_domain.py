@@ -183,8 +183,6 @@ def regions(base: str) -> dict[str, str]:
 
 
 def _why(label: str, item: dict[str, Any]) -> str:
-    if item.get("route") == "personal" and item.get("signals"):
-        return f"{label} (Personal signals: {', '.join(item['signals'])}; the Owner decides on its card)"
     return f"{label} ({item.get('reason') or item.get('status') or 'missing'})"
 
 

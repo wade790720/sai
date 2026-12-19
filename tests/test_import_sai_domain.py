@@ -291,18 +291,16 @@ def test_questions_report_whether_the_expected_source_is_in_the_top_five(server,
     assert row.split(" | ")[2] == "yes"
 
 
-def test_a_personal_file_stays_on_its_card_and_the_others_are_placed_once(server, tmp_path, capsys):
+def test_a_personal_file_is_imported_and_placed_like_the_others(server, tmp_path, capsys):
+    """ADR-134 point 10 (SAI-678): a file triaged as Personal is active on release; there is no card to wait on."""
     _core, port = server
     manifest = write_manifest(tmp_path, {**BODIES, **PERSONAL_FILE})
     argv = ["--manifest", str(manifest), "--port", str(port)]
 
-    assert imp.main(argv) == 1
-    err = capsys.readouterr().err
-    assert "home/plan.md (Personal signals: " in err and "first_person" in err
-    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
-    assert len(sai_sources(port)) == len(BODIES)
+    assert imp.main(argv) == 0
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1, "開發流程/home": 1}
+    assert len(sai_sources(port)) == len(BODIES) + 1
 
-    assert imp.main(argv) == 1
-    assert "already imported: 3, to import: 1" in capsys.readouterr().out
-    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
-    assert len(sai_sources(port)) == len(BODIES)
+    assert imp.main(argv) == 0
+    assert "already imported: 4, to import: 0" in capsys.readouterr().out
+    assert len(sai_sources(port)) == len(BODIES) + 1

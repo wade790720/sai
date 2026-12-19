@@ -143,6 +143,15 @@ def _upload_collection_file(h: Handler, core: Any) -> None:
     h._json(201, {"ok": True, "collection_file": result})
 
 
+def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str, Any]:
+    """ADR-134 point 10: a Library import is active on arrival, through the release path and its holds."""
+    if not core.collections.active_on_arrival(collection_id, core.workspace_id):
+        return view
+    with core.collections.release_lock(collection_id):
+        targets = core.collections.knowledge_targets(collection_id, core.workspace_id)
+        return _imported(core, collection_id, targets)["collection"] if targets else view
+
+
 def _with_vision_routes(core: Any, view: dict[str, Any]) -> dict[str, Any]:
     """The collection, and every route its images could be sent to for reading, shown before anything is sent."""
     vision = getattr(core.attachments, "vision", None)
@@ -161,11 +170,11 @@ def _read_images(h: Handler, core: Any, collection_id: str, consent: Any) -> Non
         return
     with core.collections.release_lock(collection_id):
         view = core.collections.read_images(collection_id, core.workspace_id, vision.reader(approved))
-    h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
+    h._json(200, {"ok": True, "collection": _with_vision_routes(core, _on_arrival(core, collection_id, view))})
 
 
 def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
-    """INTAKE-COLLECTION-001. Upload and inventory never activate.
+    """INTAKE-COLLECTION-001. Upload never activates; inventory activates only a Library import (ADR-134 point 10).
     release (INTAKE-ONEFLOW-001) activates Knowledge through the same
     activate path. activate itself still requires a confirmed split."""
     from sai.knowledge.ingestion.collection import CollectionError
@@ -188,7 +197,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                 },
             )
         elif len(parts) == 2 and parts[1] == "inventory":
-            view = core.collections.inventory(parts[0], core.workspace_id)
+            view = _on_arrival(core, parts[0], core.collections.inventory(parts[0], core.workspace_id))
             h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
         elif len(parts) == 2 and parts[1] == "read-images":
             _read_images(h, core, parts[0], data.get("vision_consent"))
