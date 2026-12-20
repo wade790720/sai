@@ -85,6 +85,7 @@
   "sai/runtime/district.py",
   "sai/runtime/domain_formation.py",
   "sai/runtime/epistemics.py",
+  "sai/runtime/essence_batches.py",
   "sai/runtime/excerpt_service.py",
   "sai/runtime/fence.py",
   "sai/runtime/history.py",

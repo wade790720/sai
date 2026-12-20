@@ -120,7 +120,7 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
 
       if (volume === 'empty') return
       await viaIndex(page, 'district:')
-      await expect(crumbs(page).getByRole('button')).toHaveCount(3)
+      await expect(crumbs(page).getByRole('button')).toHaveCount(2)
       await shot(page, `district-${volume}-${theme}.png`)
 
       const concept = page.locator('#topicView h1')
