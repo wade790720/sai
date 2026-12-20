@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from sai.cognition.grounding import normalize
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse, ProviderErrorCode
-from sai.runtime import essence
+from sai.runtime import essence, essence_batches
 from sai.runtime.core import SaiCore
 from tests.knowledge.test_claim_store_library import regions
 
@@ -123,7 +123,7 @@ def _mem(n: int, router: _Mock):
 
 
 def _batches(router: _Mock) -> list[list[str]]:
-    return [[row["id"] for row in _rows(prompt)] for prompt in router.prompts]
+    return [[row["id"] for row in _rows(prompt)] for prompt in router.prompts if "CATALOGUE:" in prompt]
 
 
 def _assert_grounded(result: dict, texts: dict[str, str]) -> None:
@@ -147,8 +147,8 @@ def test_call_ceiling_matches_the_consent_screen():
     assert essence.call_ceiling(0) == 0
     assert essence.call_ceiling(1) == 3
     assert essence.call_ceiling(8) == 3
-    assert essence.call_ceiling(9) == 6
-    assert essence.call_ceiling(20) == 9
+    assert essence.call_ceiling(9) == 7
+    assert essence.call_ceiling(20) == 10
     assert essence.call_ceiling(80) == 30
     assert essence.call_ceiling(81) == 30
 
@@ -181,7 +181,9 @@ def test_twenty_sources_are_three_batches_joined_on_the_same_mock():
     batches = _batches(router)
     assert [len(batch) for batch in batches] == [8, 8, 4]
     assert {sid for batch in batches for sid in batch} == set(ids)
-    assert result["calls"] == 3
+    assert result["calls"] == 4
+    assert router.prompts[-1].startswith("PARTS:")
+    assert result["summary"] == "MOCK 摘要只重述這一批來源。"
     assert result["unread"] == []
     assert result["partial"] is False
     assert set(result["used"]) == set(ids)
@@ -252,13 +254,13 @@ def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
     monkeypatch.setattr("sai.models.provider_chain.answer_route", _once)
     router = _two_houses()
     sources = [{"id": f"s{i}", "title": f"t{i}", "text": f"來源{i}談血壓控制的日常記錄，內容足夠核對引文。"} for i in range(9)]
-    result = essence.read_in_batches(router, sources, "血壓")
+    result = essence_batches.read_in_batches(router, sources, "血壓")
     assert picks["n"] == 2
     assert result["ok"] is True
-    assert result["calls"] == 2
+    assert result["calls"] == 3
     assert router.providers["local_openai_compatible"].calls == []
     assert router.providers["mock"].calls == []
-    assert len(router.providers["qwen"].calls) == 2
+    assert len(router.providers["qwen"].calls) == 3
 
 
 def test_a_saved_row_without_the_new_fields_still_loads(tmp_path):
@@ -347,3 +349,30 @@ def _two_houses() -> ModelRouter:
     }
     router.apply_settings()
     return router
+
+
+class _Joiner(_Mock):
+    def generate_request(self, request, **kwargs):
+        if request.prompt.startswith("PARTS:"):
+            self.prompts.append(request.prompt)
+            text = json.dumps({"summary": "第一段講**重點一**。\n\n第二段講**重點二**。"}, ensure_ascii=False)
+            return ModelResponse(text=text, provider="mock", model="mock-v0", mock=True, status="ok")
+        return super().generate_request(request, **kwargs)
+
+
+def test_two_batches_get_one_joined_summary_in_paragraphs():
+    """Owner 2026-12-20: joined batch summaries repeated each other; one more call writes one summary."""
+    router = _Joiner()
+    core, ids = _mem(9, router)
+    result = essence.respond(core, {"source_ids": ids, "question": "這些來源說了什麼"})
+    assert result["calls"] == essence.call_ceiling(9) - 4 == 3
+    assert "MOCK 摘要只重述這一批來源。" in router.prompts[-1]
+    assert result["summary"] == "第一段講**重點一**。\n\n第二段講**重點二**。"
+
+
+def test_a_failed_join_keeps_the_batch_summaries():
+    router = _Mock(fail_on=3)
+    core, ids = _mem(9, router)
+    result = essence.respond(core, {"source_ids": ids, "question": "這些來源說了什麼"})
+    assert result["ok"] is True and result["calls"] == 3
+    assert result["summary"] == "MOCK 摘要只重述這一批來源。\n\nMOCK 摘要只重述這一批來源。"

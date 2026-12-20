@@ -42,6 +42,12 @@ SECTION_CHARS = 1500
 ESSENCE_MAX_TOKENS = DEFAULT_MAX_OUTPUT_TOKENS
 ESSENCE_RETRY_MAX_TOKENS = DEFAULT_MAX_OUTPUT_TOKENS * 2
 
+#: The summary's paragraphs and the one marked phrase each; the merge prompt shares it so both read alike.
+SUMMARY_FORM = (
+    "Separate paragraphs with a blank line (\\n\\n), one idea a paragraph. In each paragraph wrap the one phrase a "
+    "reader most needs to remember in double asterisks, like **this phrase**, and mark nothing else. "
+)
+
 ESSENCE_SYSTEM = (
     "You read a small catalogue of the user's own sources and say what they share. "
     "Reply with JSON only, exactly this shape, keys in this order: "
@@ -52,14 +58,15 @@ ESSENCE_SYSTEM = (
     '"quote": "<exact words>", "position": "<its answer>"}, {"source_id": "<another id>", "quote": "<exact words>", '
     '"position": "<its answer>"}], "same_case": "<one person, one decision: what each quote tells them>", '
     '"can_both_hold": true | false}], '
-    '"summary": "<the main points as connected prose, 3 to 5 full sentences>"}. '
+    '"summary": "<the main points as connected prose, 3 to 5 full sentences in 1 to 3 short paragraphs>"}. '
     "Every logic sentence needs at least one catalogue id. kind is stated when the sources say it, inferred when it is "
     "your own interpretation. For every sentence, stated or inferred, give for each cited source a short quote copied "
     "word for word from one paragraph of that source's text, never from a ## heading, and put every figure the "
     "sentence states in the quote. "
     "summary tells a reader what the sources are about and why it matters, as a short story in 3 to 5 full sentences: "
     "no lists, bullets, numbering, arrows or headings. "
-    f"At most {MAX_SOURCES} stances. Use only source ids from the catalogue. "
+    + SUMMARY_FORM
+    + f"At most {MAX_SOURCES} stances. Use only source ids from the catalogue. "
     "A stance is what the source itself argues. An example, a counterexample, a view it quotes to reject, a "
     "character's line, a quiz or a page instruction is not its stance. "
     "Each catalogue row has shown: whole, parts (the sections nearest the question) or opening (no section shares "
@@ -86,8 +93,7 @@ ESSENCE_SYSTEM = (
     "Such a pair is no conflict, and neither the logic nor the summary presents it as one. "
     "An empty list is a good answer when nothing passes. "
     "The summary claims nothing beyond the logic, stances and conflicts, and says all only of what every source says. "
-    "A sentence or a stance without a catalogue id is useless. "
-    + FENCE_RULE
+    "A sentence or a stance without a catalogue id is useless. " + FENCE_RULE
 )
 
 LANGUAGES = {"zh-TW": "Traditional Chinese as used in Taiwan", "en": "English"}
@@ -234,7 +240,8 @@ def call_ceiling(count: int) -> int:
     if n <= 0:
         return 0
     batches = (n + MAX_SOURCES - 1) // MAX_SOURCES
-    return min(RUN_MAX_CALLS, batches * ESSENCE_MAX_CALLS)
+    # More than one batch adds the call that joins their summaries.
+    return min(RUN_MAX_CALLS, batches * ESSENCE_MAX_CALLS + (1 if batches > 1 else 0))
 
 
 def window_limit(count: int, context_window: int | None) -> int | None:
@@ -346,12 +353,18 @@ def parse(text: str, ids: set[str]) -> tuple[list[dict[str, Any]], list[dict[str
 MAX_SUMMARY = 800
 
 
+def paragraphs(text: str) -> str:
+    """Each paragraph on one line, paragraphs apart by one blank line, at most MAX_SUMMARY characters."""
+    parts = [" ".join(part.split()) for part in re.split(r"\n\s*\n", text)]
+    return "\n\n".join(part for part in parts if part)[:MAX_SUMMARY]
+
+
 def summary_of(text: str) -> str:
-    """The narrative summary as one paragraph. Empty when the model gave none."""
+    """The narrative summary in its paragraphs. Empty when the model gave none."""
     raw = (first_object(text) or {}).get("summary")
     if isinstance(raw, dict):  # GLM nests the last key: {"summary": {"summary": "..."}}
         raw = raw.get("summary")
-    return " ".join(str(raw).split())[:MAX_SUMMARY] if isinstance(raw, str) else ""
+    return paragraphs(raw) if isinstance(raw, str) else ""
 
 
 def _empty(error: str, used: list[str]) -> dict[str, Any]:
@@ -518,92 +531,6 @@ def synthesize(
 def _unread(source: dict[str, Any], reason: str) -> dict[str, str]:
     sid = str(source.get("id") or "")
     return {"id": sid, "title": str(source.get("title") or sid), "reason": reason}
-
-
-def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
-    logic: list[dict[str, Any]] = []
-    evidence_rows: list[dict[str, Any]] = []
-    stances: list[dict[str, str]] = []
-    seen: set[str] = set()
-    conflicts: list[dict[str, Any]] = []
-    summaries: list[str] = []
-    used: list[str] = []
-    dropped = logic_dropped = conflicts_dropped = 0
-    for part in parts:
-        logic.extend(part.get("logic") or [])
-        evidence_rows.extend(part.get("evidence") or [])
-        for stance in part.get("stances") or []:
-            sid = str(stance.get("source_id") or "")
-            if sid and sid not in seen:
-                seen.add(sid)
-                stances.append(stance)
-        conflicts.extend(part.get("conflicts") or [])
-        summary = str(part.get("summary") or "").strip()
-        if summary:
-            summaries.append(summary)
-        for sid in part.get("used") or []:
-            if sid not in used:
-                used.append(sid)
-        dropped += int(part.get("dropped") or 0)
-        logic_dropped += int(part.get("logic_dropped") or 0)
-        conflicts_dropped += int(part.get("conflicts_dropped") or 0)
-    return {
-        "ok": True, "error": None,
-        "summary": "\n\n".join(summaries),
-        "logic": logic, "stances": stances,
-        "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
-        "evidence": evidence_rows, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
-    }
-
-
-def read_in_batches(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None,
-                    *, region_name: str = "") -> dict[str, Any]:
-    """Every source enters one batch of at most eight. Stop at RUN_MAX_CALLS and list what was not read.
-
-    A failed batch leaves that batch and every later source unread. Finished batches stay,
-    so the caller gets a partial result instead of nothing.
-    """
-    groups = [sources[i:i + MAX_SOURCES] for i in range(0, len(sources), MAX_SOURCES)]
-    remaining = RUN_MAX_CALLS
-    provider: str | None = None
-    models: list[str] | None = None
-    done: list[dict[str, Any]] = []
-    unread: list[dict[str, str]] = []
-    stopped = "failed"
-    for index, group in enumerate(groups):
-        if remaining < 1:
-            unread.extend(_unread(src, "call_limit") for later in groups[index:] for src in later)
-            break
-        out = synthesize(
-            router, group, question, language, region_name=region_name,
-            provider=provider, models=models, call_cap=min(ESSENCE_MAX_CALLS, remaining),
-        )
-        remaining = max(0, remaining - int(out.get("calls") or 0))
-        if provider is None and out.get("provider"):
-            provider = str(out["provider"])
-            models = list(out.get("models") or []) or None
-        if not out.get("ok"):
-            stopped = str(out.get("error") or "failed")
-            unread.extend(_unread(src, "failed") for later in groups[index:] for src in later)
-            break
-        used = set(out.get("used") or [])
-        for src in group:
-            if str(src.get("id") or "") not in used:
-                unread.append(_unread(src, "not_sent"))
-        done.append(out)
-    calls = RUN_MAX_CALLS - remaining
-    chars_read = sum(int(part.get("chars_read") or 0) for part in done)
-    if not done:
-        result = _empty(stopped, [])
-        result.update(calls=calls, chars_read=0, unread=unread, partial=True, truncated=True)
-        return result
-    merged = _merge(done)
-    merged["calls"] = calls
-    merged["chars_read"] = chars_read
-    merged["unread"] = unread
-    merged["partial"] = bool(unread)
-    merged["truncated"] = bool(unread) or any(part.get("truncated") for part in done)
-    return merged
 
 
 SUPPORTED, INFERRED, INSUFFICIENT = "SUPPORTED", "INFERRED", "INSUFFICIENT"
@@ -798,6 +725,8 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
         result.setdefault("unread", [])
         result.setdefault("partial", False)
     else:
+        from sai.runtime.essence_batches import read_in_batches
+
         result = read_in_batches(router, sources, question, body.get("language"), region_name=name)
     result["chars_total"] = sum(int(src.get("chars_total") or 0) for src in sources)
     result.setdefault("chars_read", 0)

@@ -35,6 +35,7 @@
 .v84r .lmove .lerr{margin:0;font-size:var(--sai-fs-12)}
 .v84r .lplace{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sai-space-6) var(--sai-space-14);margin:var(--sai-space-10) 0 0;font-size:var(--sai-fs-14)}
 .v84r .lplace dt{color:var(--t3)}
+.v84r [data-n=lrev]>h4{margin:var(--sai-space-20) 0 var(--sai-space-6);font-size:var(--sai-fs-subsection);font-weight:var(--sai-fw-subsection);color:var(--t2)}
 .v84r .lplace dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-10)}
 .v84r .lmd{min-width:0}
 .v84r .lmd .sai-prose__table-scroll,.v84r .lmd .sai-code{max-width:100%}
@@ -65,7 +66,7 @@
 .v84r .lwhy blockquote b{display:block;font-weight:500;font-size:var(--sai-fs-12);color:var(--blue)}
 .v84r .lwhy p{margin:var(--sai-space-6) 0;font-size:var(--sai-fs-14);color:var(--t2)}
 .v84r .lwhy em{display:block;font-style:normal;font-size:var(--sai-fs-12);color:var(--t3);margin-top:var(--sai-space-6)}
-.v84r .lconf{margin-top:var(--sai-space-22);padding:var(--sai-space-16) var(--sai-space-18);border-radius:var(--sai-radius-14);background:var(--red-soft)}
+.v84r .lconf{margin:var(--sai-space-10) 0 var(--sai-space-16);padding:var(--sai-space-16) var(--sai-space-18);border-radius:var(--sai-radius-14);background:var(--red-soft)}
 .v84r .lconf h4{display:flex;align-items:center;gap:var(--sai-space-9);margin:0 0 var(--sai-space-10);font-size:var(--sai-fs-subsection);font-weight:var(--sai-fw-subsection)}
 .v84r .lconf h4 i{width:8px;height:8px;background:var(--red);transform:rotate(45deg);border-radius:var(--sai-radius-1)}
 .v84r .lside{padding:var(--sai-space-8) 0;border-top:1px solid var(--line)}
@@ -74,6 +75,15 @@
 .v84r .lstale{display:flex;align-items:center;gap:var(--sai-space-14);justify-content:space-between;margin:0 0 var(--sai-space-14);padding:var(--sai-space-12) var(--sai-space-14);border-radius:var(--sai-radius-12);border:1px dashed var(--t3)}
 .v84r .lstale p{margin:0;font-size:var(--sai-fs-14);color:var(--t2)}
 .v84r .ess.dim{color:var(--t3)}
+/* Essence summary: short paragraphs, a stronger first one, and the one phrase each paragraph marks. */
+.v84r .lprose .ess + .ess{margin-top:var(--sai-space-12)}
+.v84r .lprose .ess.lfirst{color:var(--t1);font-weight:500}
+.v84r .lprose mark{background:none;color:inherit;font-weight:600;box-shadow:inset 0 -0.5em 0 color-mix(in srgb, var(--attn) 32%, transparent)}
+.v84r [data-n=lvers] .ess{white-space:pre-line}
+.v84r .lpoints{margin:var(--sai-space-22) 0 var(--sai-space-6);font-size:var(--sai-fs-subsection);font-weight:var(--sai-fw-subsection);color:var(--t2)}
+.v84r .llogic{counter-reset:lpoint}
+.v84r .llogic>.lsent>p::before{counter-increment:lpoint;content:counter(lpoint) ".";display:inline-block;min-width:1.6em;color:var(--t3);font-variant-numeric:tabular-nums}
+.v84r .llogic>.lsent:first-child{background:var(--accent-soft);border-radius:var(--sai-radius-8)}
 .v84r .lconsent{margin:var(--sai-space-18) 0 var(--sai-space-6);padding:var(--sai-space-18) var(--sai-space-20);border-radius:var(--sai-radius-14);background:var(--surface);border:1px solid var(--line2)}
 .v84r .lconsent small{font-size:var(--sai-fs-12);font-weight:500;color:var(--attn)}
 .v84r .lconsent.done small{color:var(--green)}
@@ -173,3 +183,6 @@
 .v84r .limport li.lerr{font-size:var(--sai-fs-13);margin:0 0 var(--sai-space-4)}
 .v84r .limport li b{font-weight:500;color:var(--t1);margin-right:var(--sai-space-6)}
 .v84r .ldrop{outline:2px dashed var(--accent);outline-offset:var(--sai-space-8);border-radius:var(--sai-radius-12)}
+/* 從這份學到的: names on one line each, cut with an ellipsis; the full name is in the title tooltip. */
+.lconcepts{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sai-space-4) var(--sai-space-16);margin:0}
+.lconcepts .lconcept{max-width:min(100%,22em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

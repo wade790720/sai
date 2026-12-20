@@ -98,7 +98,7 @@ const adapter = (): ReplicaAdapter => ({
 const crumbs = () => [...mapRoot.querySelectorAll<HTMLElement>('#ladder .v84crumb')].map((c) => ({ label: c.textContent ?? '', route: c.dataset.v84route ?? '' }))
 const here = () => mapRoot.querySelector<HTMLElement>('#ladder .v84crumb.current')?.dataset.v84route ?? ''
 const labels = () => crumbs().map((c) => c.label)
-const upCrumb = () => crumbs().slice(1).slice(-2, -1)[0]?.route ?? null
+const upCrumb = () => crumbs().slice(-2, -1)[0]?.route ?? null
 
 async function until(ok: () => boolean) {
   for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50))
@@ -148,9 +148,9 @@ afterEach(() => {
 })
 
 describe('星圖', () => {
-  it('− stays; + enters the selected region; the breadcrumb is Sai / 星圖', async () => {
+  it('− stays; + enters the selected region; the breadcrumb is 星圖', async () => {
     await open('city')
-    expect(labels()).toEqual(['Sai', '星圖'])
+    expect(labels()).toEqual(['星圖'])
     await minus()
     expect(here()).toBe('city')
     await plus()
@@ -164,9 +164,9 @@ describe('星圖', () => {
 })
 
 describe('星圖上的區域', () => {
-  it('− opens the star map; the breadcrumb is Sai / 星圖 / 甲區', async () => {
+  it('− opens the star map; the breadcrumb is 星圖 / 甲區', async () => {
     await open('district:r_0')
-    expect(labels()).toEqual(['Sai', '星圖', '甲區'])
+    expect(labels()).toEqual(['星圖', '甲區'])
     await minusTo('city')
   }, 30_000)
 
@@ -205,9 +205,9 @@ const sideOn = () => mapRoot.querySelector('#side .navs .nav[aria-current="page"
 const composerContext = () => mapRoot.querySelector('#ctx')?.textContent
 
 describe('區域的來源頁', () => {
-  it('− opens the Library; + opens the first source; the breadcrumb is Sai / 檔案庫 / 乙區, as the sidebar says', async () => {
+  it('− opens the Library; + opens the first source; the breadcrumb is 檔案庫 / 乙區, as the sidebar says', async () => {
     await open('shelf:dom_b')
-    expect(labels()).toEqual(['Sai', '檔案庫', '乙區'])
+    expect(labels()).toEqual(['檔案庫', '乙區'])
     expect(sideOn()).toBe('檔案庫')
     expect(composerContext()).toBe('關於：乙區')
     await plus()
@@ -221,7 +221,7 @@ describe('區域的來源頁', () => {
     await open('district:r_1')
     await plus()
     await until(() => here() === 'shelf:dom_b' && sideOn() === '檔案庫')
-    expect(labels()).toEqual(['Sai', '檔案庫', '乙區'])
+    expect(labels()).toEqual(['檔案庫', '乙區'])
     expect(sideOn()).toBe('檔案庫')
   }, 30_000)
 
@@ -234,9 +234,9 @@ describe('區域的來源頁', () => {
 })
 
 describe('一份來源', () => {
-  it('− opens its region page; the breadcrumb is Sai / 檔案庫 / 甲區 / 第一份', async () => {
+  it('− opens its region page; the breadcrumb is 檔案庫 / 甲區 / 第一份', async () => {
     await open('src:s1')
-    expect(labels()).toEqual(['Sai', '檔案庫', '甲區', '第一份'])
+    expect(labels()).toEqual(['檔案庫', '甲區', '第一份'])
     expect(composerContext()).toBe('關於：第一份')
     await minusTo('shelf:dom_a')
   }, 30_000)
@@ -255,7 +255,7 @@ describe('一份來源', () => {
 describe('提煉稿', () => {
   it('drawn on the map: − opens its source; + does nothing; the breadcrumb ends in 提煉稿', async () => {
     await open('refined:rf1')
-    expect(labels()).toEqual(['Sai', '檔案庫', '甲區', '第一份', '提煉稿'])
+    expect(labels()).toEqual(['檔案庫', '甲區', '第一份', '提煉稿'])
     expect(sideOn()).toBe('檔案庫')
     expect(composerContext()).toBe('關於：第一份')
     await plus()
@@ -271,7 +271,7 @@ describe('提煉稿', () => {
 
   it('a refined document not drawn on the map: the composer names its source, not 今天', async () => {
     await open('refined:rf9')
-    expect(labels()).toEqual(['Sai', '檔案庫', '乙區', '第三份', '提煉稿'])
+    expect(labels()).toEqual(['檔案庫', '乙區', '第三份', '提煉稿'])
     expect(composerContext()).toBe('關於：第三份')
     await minusTo('src:s3')
   }, 30_000)
@@ -307,9 +307,9 @@ describe('a question typed in the composer', () => {
 })
 
 describe('檔案庫 and other pages', () => {
-  it('the Library home is a top page: Sai / 檔案庫, − and + do nothing', async () => {
+  it('the Library home is a top page: 檔案庫, − and + do nothing', async () => {
     await open('doc:lib')
-    expect(labels()).toEqual(['Sai', '檔案庫'])
+    expect(labels()).toEqual(['檔案庫'])
     await plus()
     expect(here()).toBe('doc:lib')
     expect(mapRoot.querySelector('#zout')?.getAttribute('aria-disabled')).toBe('true')
@@ -319,7 +319,7 @@ describe('檔案庫 and other pages', () => {
 
   it('新進來源 sits under the Library: − opens the Library home', async () => {
     await open('doc:intake')
-    expect(labels()).toEqual(['Sai', '檔案庫', '新進來源'])
+    expect(labels()).toEqual(['檔案庫', '新進來源'])
     await minusTo('doc:lib')
   }, 30_000)
 })
@@ -335,13 +335,13 @@ describe('sidebar pages', () => {
     ['#bSettings', '設定', 'doc:settings', false],
   ]
 
-  it.each(PAGES)('%s: the breadcrumb is Sai / %s; the zoom control only on the star map', async (button, label, route, zoom) => {
+  it.each(PAGES)('%s: the breadcrumb is %s; the zoom control only on the star map', async (button, label, route, zoom) => {
     if (route !== 'doc:letter') await open('city')
     mapRoot.querySelector<HTMLElement>(button)?.click()
     await until(() => here() === route)
     await settle()
     expect(here()).toBe(route)
-    expect(labels()).toEqual(['Sai', label])
+    expect(labels()).toEqual([label])
     expect(zoomShown()).toBe(zoom)
     expect(mapRoot.querySelector('#ladder .v84label')).toBeNull()
     expect(mapRoot.querySelector('#ladder')?.textContent).not.toContain('縮放層級')
@@ -505,7 +505,7 @@ describe('a restart with other regions and sources', () => {
     expect(recent()).not.toContain('甲區')
     await press('#v84back', 'src:s2')
     await press('#v84back', 'district:r_0')
-    expect(labels()).toEqual(['Sai', '星圖', '乙區'])
+    expect(labels()).toEqual(['星圖', '乙區'])
     await press('#v84back', 'doc:letter')
     expect(disabled('#v84back')).toBe(true)
     await press('#v84forward', 'district:r_0')
@@ -676,7 +676,7 @@ describe('from a concept to the page of another region', () => {
   async function regionA() {
     await until(() => here() === 'district:r_0')
     expect(here()).toBe('district:r_0')
-    expect(labels()).toEqual(['Sai', '星圖', '甲區'])
+    expect(labels()).toEqual(['星圖', '甲區'])
     expect(onMap()).toBe(true)
   }
 

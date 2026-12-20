@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, type ReactNode, useEffect, useState } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
@@ -73,10 +73,16 @@ function useMarkdownOriginal(id: string, markdown: boolean): string | null | und
   return loaded?.id === id ? loaded.text : undefined
 }
 
-export function OriginalBody({ id, markdown, className }: { id: string; markdown?: boolean; className?: string }) {
+/** The 原文 section: the stored Markdown, then whatever else the page has (OCR, figures). Nothing to show, no section. */
+export function OriginalBody({ id, markdown, title, children }: { id: string; markdown?: boolean; title: string; children?: ReactNode }) {
   const { t } = useTranslation('saiShell')
   const text = useMarkdownOriginal(id, Boolean(markdown))
-  if (text) return <OriginalMarkdown content={text} />
-  if (text === undefined) return <p className={className} role="status">{t('library.src.loading')}</p>
-  return <p className={className} data-testid="lib-read-via-original">{t('library.readViaOriginal')}</p>
+  if (!text && text !== undefined && !children) return null
+  return (
+    <section className="sec" data-n="lorig">
+      <h3>{title}</h3>
+      {text === undefined ? <p role="status">{t('library.src.loading')}</p> : text && <OriginalMarkdown content={text} />}
+      {children}
+    </section>
+  )
 }

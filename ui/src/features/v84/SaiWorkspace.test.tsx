@@ -658,7 +658,7 @@ describe('one interface: nothing leads to the old home', () => {
     expect(host.querySelector('.sn-chat-list')?.textContent).toContain('舊的對話')
     expect(host.querySelector('.sn-chat-stream')?.textContent).not.toContain('你好')
     expect(host.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
-    expect(host.querySelector('#ladder')?.textContent).toBe('Sai/對話')
+    expect(host.querySelector('#ladder')?.textContent).toBe('對話')
     await act(async () => { host.querySelector<HTMLElement>('#bToday')?.click() })
     await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') === null)
     await act(async () => { host.querySelector<HTMLElement>('#bChats')?.click() })

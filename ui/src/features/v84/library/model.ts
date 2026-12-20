@@ -199,7 +199,8 @@ export function essenceCallCeiling(count: number): number {
   const n = Math.max(0, Math.floor(count) || 0)
   if (n <= 0) return 0
   const batches = Math.ceil(n / 8)
-  return Math.min(30, batches * 3)
+  // More than one batch adds the call that joins their summaries (sai/runtime/essence.py call_ceiling).
+  return Math.min(30, batches * 3 + (batches > 1 ? 1 : 0))
 }
 
 export const ESSENCE_TAG: Record<EssenceState, [string, string]> = {
@@ -399,3 +400,8 @@ export function sharedMeta(rows: readonly MetaPart[][]): MetaPart[] {
 export const placeName = (t: TFunction, place: Pick<Place, 'region'>) => place.region?.name ?? t('library.unplaced')
 
 export const regionsOf = (tree: LibraryTree) => tree.regions.map((g) => g.region)
+
+/** The summary as plain text, for a diff or one line: the marks gone, paragraphs kept. */
+export function plainEssence(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, '$1')
+}

@@ -49,7 +49,7 @@ async function start(page: Page, url: string, theme: string) {
   await page.addInitScript((t) => localStorage.setItem('sai-theme', t), theme)
   await page.goto(url)
   // The screen servers start cold: the first load waits for vite to transform every module.
-  await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 120_000 })
+  await expect(crumbs(page).getByRole('button')).toHaveText(['今天'], { timeout: 120_000 })
   await mapRead(page)
   if (url === VOLUMES.heavy) await expect(page.locator('#v84r-letter .sign')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.v84-workspace')).toHaveAttribute('data-orb', 'idle', { timeout: 20_000 })
@@ -84,7 +84,7 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       for (const [id, name] of PAGES.filter(([id]) => volume !== 'empty' || id !== 'review')) {
         await expect(async () => {
           await side(page).getByRole('button', { name: new RegExp(`^${name}`) }).click()
-          await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
+          await expect(crumbs(page).getByRole('button')).toHaveText([name], { timeout: 2_000 })
         }).toPass({ timeout: 20_000 })
         if (id === 'about') {
           await expect(page.locator('.sn-about').getByRole('button', { name: '變更紀錄' })).toBeVisible({ timeout: 20_000 })
@@ -102,7 +102,7 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       await page.keyboard.press('Escape')
 
       await viaIndex(page, 'doc:intake')
-      await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '檔案庫', '新進來源'])
+      await expect(crumbs(page).getByRole('button')).toHaveText(['檔案庫', '新進來源'])
       await shot(page, `intake-${volume}-${theme}.png`)
 
       await viaIndex(page, 'doc:reorg')

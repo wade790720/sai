@@ -279,16 +279,16 @@ def test_target_key_treats_the_same_sources_as_one_target():
     assert target_key({}) is None
 
 
-def test_the_summary_is_one_narrative_paragraph():
-    """Owner 2026-10-28: the summary reads as prose; no summary from the model leaves it empty."""
+def test_the_summary_is_narrative_paragraphs():
+    """Owner 2026-10-28: the summary reads as prose; 2026-12-20: in short paragraphs, each with one marked phrase."""
     from sai.runtime.essence import ESSENCE_SYSTEM, MAX_SUMMARY
 
-    assert "no lists" in ESSENCE_SYSTEM and '"summary"' in ESSENCE_SYSTEM
+    assert "no lists" in ESSENCE_SYSTEM and '"summary"' in ESSENCE_SYSTEM and "**this phrase**" in ESSENCE_SYSTEM
     logic = [{"text": "Prices rise.", "source_ids": ["source.a"]}]
     sources = [{"id": "source.a", "title": "A", "text": "Prices rise over time."}]
-    text = "這份來源談價格。\n  它說明為什麼會漲。" + "長" * 900
+    text = "這份來源談價格。\n  它說明為什麼會漲。\n\n  第二段談**影響**。" + "長" * 900
     result = synthesize(_Router(json.dumps({"summary": text, "logic": logic, "stances": []})), sources)
-    assert result["summary"].startswith("這份來源談價格。 它說明為什麼會漲。")
+    assert result["summary"].startswith("這份來源談價格。 它說明為什麼會漲。\n\n第二段談**影響**。")
     assert len(result["summary"]) == MAX_SUMMARY
     assert synthesize(_Router(json.dumps({"logic": logic, "stances": []})), sources)["summary"] == ""
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from sai.changes import LIBRARY_RESTRUCTURED, record_change
+from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.models import Source, SourceKind
@@ -761,7 +762,7 @@ class Library:
         for candidate in self._linked_candidates(keys):
             item = {
                 "id": candidate.id,
-                "title": candidate.title,
+                "title": display_title(candidate),  # never the internal "reinforced: cand_…" label
                 "kind": candidate.kind.value,
                 "status": candidate.status,
                 "revision": int((candidate.metadata or {}).get("revision") or 0),
@@ -771,10 +772,7 @@ class Library:
                 pay = candidate.payload or {}
                 item["relation"] = {"from": self._ref_name(pay.get("source_ref")), "to": self._ref_name(pay.get("target_ref")),
                                     "type": str(pay.get("relation_type") or "RELATED_TO")}
-            if candidate.kind.value == "CONCEPT":
-                concepts.append(item)
-            else:
-                candidates.append(item)
+            (concepts if candidate.kind.value == "CONCEPT" else candidates).append(item)
         if self.knowledge is not None:
             known = {item["id"] for item in concepts}
             for bundle in self.knowledge.list_bundles(scope_id=self.workspace_id):

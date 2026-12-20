@@ -194,6 +194,18 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     ))
     rel = [item for item in library.page(via.id)["candidates"] if "relation" in item]
     assert rel[0]["relation"] == {"from": "三步驟週期", "to": "定價概念", "type": "RELATED_TO"}
+    candidates.append(
+        KnowledgeCandidate(
+            kind=CandidateKind.REINFORCEMENT,
+            owner=UniverseRef.for_workspace(WS),
+            source_refs=[via.id],
+            title="reinforced: concept.定價概念",
+            payload={"target_ref": "concept.定價概念"},
+        )
+    )
+    grown = library.page(via.id)
+    assert grown is not None
+    assert not any("reinforced:" in item["title"] for item in grown["candidates"]), "no internal label"
 
     domains.reject(domain.id, workspace_id=WS, reason="不再使用")
     rejected = _source("source.ingest.rejected", "被拒")

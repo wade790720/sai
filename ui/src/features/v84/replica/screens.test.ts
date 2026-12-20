@@ -902,12 +902,12 @@ describe('週回顧 appears after a finished week', () => {
 })
 
 describe('週回顧 is a sidebar page', () => {
-  it('its breadcrumb is Sai / 週回顧 and it has no zoom control', async () => {
+  it('its breadcrumb is 週回顧 and it has no zoom control', async () => {
     const h = start()
     await settle()
     await h.go('doc:review')
     for (let i = 0; i < 40 && root.querySelector('#ladder .v84crumb.current')?.getAttribute('data-v84route') !== 'doc:review'; i++) await new Promise((r) => setTimeout(r, 50))
-    expect([...root.querySelectorAll('#ladder .v84crumb')].map((c) => c.textContent)).toEqual(['Sai', '週回顧'])
+    expect([...root.querySelectorAll('#ladder .v84crumb')].map((c) => c.textContent)).toEqual(['週回顧'])
     expect(root.querySelector('#zoom')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(root.querySelector('#bReview svg')?.outerHTML)
   })

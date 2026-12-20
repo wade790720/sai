@@ -192,6 +192,8 @@
 
 .d-link {
   font: inherit;
+  /* A link button that wraps in running text reads from the start, like the text around it. */
+  text-align: start;
 }
 
 .d-link-hover:focus-visible {

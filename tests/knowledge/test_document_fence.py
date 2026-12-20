@@ -18,6 +18,7 @@ from sai.models.provider_chain import JSON_ONLY_HINT, stricter_json_request
 from sai.models.schema import ModelRequest
 from sai.runtime import (
     essence,
+    essence_batches,
     excerpts,
     librarian,
     read_now,
@@ -321,7 +322,7 @@ def test_a_region_name_is_fenced_and_a_typed_question_is_not(tmp_path: Path):
     router = Spy()
     for body in ({"region_id": rid}, {"region_id": rid, "question": "How long?"}):
         essence.respond(_core(library, router), body)
-    essence.read_in_batches(router, [{"id": "source.a", "title": "a", "text": "b"}], region_name=ORDER)
+    essence_batches.read_in_batches(router, [{"id": "source.a", "title": "a", "text": "b"}], region_name=ORDER)
     by_name, typed, batched = [r.prompt.split("CATALOGUE:")[0] for r in router.requests]
     for head in (by_name, batched):
         begin, end = MARK.finditer(head)

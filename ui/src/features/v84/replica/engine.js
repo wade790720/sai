@@ -743,6 +743,7 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
  if(k==='district'||k==='link'){await v84Go(spec);return}
  if(k==='chat'){ADAPT.openChat(id);return}
+ if(k==='concept'){ADAPT.openConcept?.(id);return}
  if(k==='doc')return openDoc(id);
  if(k!=='topic'||!TOP[id])return;
  await openMapped(id,async()=>{
@@ -781,7 +782,7 @@ __on(window,'keydown',e=>{
  else if(e.key==='/'){e.preventDefault();openPal()}else if(e.key==='?'){toggleHelp()}else if(e.key.toLowerCase()==='t')toggleTheme();else if(e.key.toLowerCase()==='r')openReview()});
 __on(window,'resize',()=>{applyCam();renderNotes()});
 
-$('#bTour').onclick=()=>ADAPT.startTour();
+$('#bTour').onclick=()=>{toggleHelp(false);ADAPT.startTour()};
 
 
 const V84ENG=TRAIL?.eng||Math.random().toString(36).slice(2);
@@ -820,7 +821,7 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
 }
 function v84Crumb(label,route,icon,current){return `<button type="button" class="v84crumb${current?' current':''}" data-v84route="${esc(route)}" title="${esc(label)}" ${current?'aria-current="page"':''}>${icon||''}<span>${esc(label)}</span></button>`}
 function v84Breadcrumb(){
- const b=[v84Crumb('Sai','doc:letter','',false)];
+ const b=[];
  const add=(label,route,icon,current)=>{if(b.length)b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
  const chain=[],sel=LV==='city'&&CSEL&&D(CSEL);for(let r=here();r&&chain.length<9;r=parentOf(r))chain.unshift(r);
  chain.forEach((r,i)=>{const[l,ic]=crumbOf(r);add(l,r,ic,i===chain.length-1&&!sel)});

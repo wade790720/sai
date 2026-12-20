@@ -7,7 +7,8 @@ import { Link } from '../../../components/Link'
 import { runtimeEssence, runtimeEssenceSaved, runtimeStanding, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
 import { arrivedAtEssence } from './arrival'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
-import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf } from './model'
+import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf, routeKey } from './model'
+import { EssenceProse } from './EssenceProse'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 import type { LibraryContext } from './LibraryScreens'
 import { KeepPlaceAsIs, Loading, SourceRows } from './rows'
@@ -27,7 +28,6 @@ export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: 
 
   return (
     <div data-testid="v85-lib-region-page" data-region-id={place.region?.id ?? ''}>
-      <div className="over">{t('library.paneLibrary')}</div>
       <h1 className="ttl">{name}</h1>
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
       {place.region && atlas.has(place.region.id) && <div className="libacts"><Link data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</Link></div>}
@@ -166,9 +166,23 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
       )}
       {asking && consent}
       {err}
-      {essence.summary && <p className={`ess${stale ? ' dim' : ''}`}>{essence.summary}</p>}
+      {(essence.conflicts ?? []).map((c, i) => (
+        <div key={`${i}:${c.about}`} className="lconf" data-n={i === 0 ? 'lconf' : undefined} data-testid="v85-essence-conflict" data-status={c.status}>
+          <h4><i />{t('library.ess.conflictHead', { kind: c.status === 'CONFLICTED' ? t('library.evidence.conflicts') : t('library.evidence.UNCONFIRMED'), about: c.about })}</h4>
+          {c.sides.map((side, j) => (
+            <div key={`${side.source_id}:${j}`} className="lside">
+              <b><Link data-go={`src:${routeKey(side.source_id)}`}>{title(side.source_id)}</Link> · {side.position}</b>
+              {side.quote && <blockquote>{t('library.quote', { text: side.quote })}</blockquote>}
+              {!side.ok && <p className="why">{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</p>}
+            </div>
+          ))}
+          <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
+        </div>
+      ))}
+      {essence.summary && <EssenceProse text={essence.summary} dim={stale} />}
       {coverage}
       {unreadNote}
+      <h4 className="lpoints">{t('library.ess.points')}</h4>
       <div className="llogic">
         {essence.logic.map((sentence, i) => {
           const ev = essence.evidence?.[i]
@@ -198,19 +212,6 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
           )
         })}
       </div>
-      {(essence.conflicts ?? []).map((c, i) => (
-        <div key={`${i}:${c.about}`} className="lconf" data-n={i === 0 ? 'lconf' : undefined} data-testid="v85-essence-conflict" data-status={c.status}>
-          <h4><i />{t('library.ess.conflictHead', { kind: c.status === 'CONFLICTED' ? t('library.evidence.conflicts') : t('library.evidence.UNCONFIRMED'), about: c.about })}</h4>
-          {c.sides.map((side, j) => (
-            <div key={`${side.source_id}:${j}`} className="lside">
-              <b>{title(side.source_id)} · {side.position}</b>
-              {side.quote && <blockquote>{t('library.quote', { text: side.quote })}</blockquote>}
-              {!side.ok && <p className="why">{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</p>}
-            </div>
-          ))}
-          <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
-        </div>
-      ))}
       {!stale && !asking && <div className="opts opts--after"><Button variant="text" data-testid="v85-essence-again" onClick={() => void ask()}>{t('library.ess.again')}</Button></div>}
     </section>
   )

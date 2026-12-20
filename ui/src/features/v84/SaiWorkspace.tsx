@@ -493,6 +493,7 @@ function Frame() {
         setConceptId(el && id ? id : null)
       },
       openChat: (id) => { void actions.current.openThread(id); void engine.current?.go('doc:chats') },
+      openConcept: (id) => { void engine.current?.go(conceptRouteRef.current(data.canon.get(id) ?? id)) },
       newChat: () => actions.current.startNewThread(),
       send: (text, subject) => {
         const about = subjectContext(subject, libRef.current, (id) => ix?.concept.get(id)?.sources.flatMap((s) => data.refs.get(s.id) ?? []))

@@ -550,6 +550,8 @@
 .v84r .hbox{position:absolute;top:58px;right:24px;width:min(380px,calc(100vw - 48px));max-height:calc(100vh - 90px);overflow:auto;padding:var(--sai-space-20) var(--sai-space-22);border-radius:var(--sai-radius-16);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
 .v84r .hbox h3{font-size:var(--sai-fs-section);font-weight:var(--sai-fw-section);color:var(--t1);margin:var(--sai-space-18) 0 var(--sai-space-8)}
 .v84r .hbox h3:first-child{margin-top:0}
+.v84r .hbox .htour{margin:0 0 var(--sai-space-4)}
+.v84r .hbox .htour + h3{margin-top:var(--sai-space-14)}
 .v84r .ckey,.v84r .unl{list-style:none;margin:0;padding:0}
 .v84r .ckey li{display:grid;grid-template-columns:22px 64px 1fr;align-items:center;gap:var(--sai-space-6);font-size:var(--sai-fs-13);color:var(--t2);padding:var(--sai-space-4) 0}
 .v84r .ckey b{font-weight:500;color:var(--t1)}
@@ -582,7 +584,7 @@
 .v84r .v84h:disabled{opacity:.28;cursor:default}
 .v84r #ladder .v84crumb{max-width:215px;min-width:0;gap:var(--sai-space-5)}
 /* children are crumb, slash, crumb: this pins Sai and the root crumb only */
-.v84r #ladder .v84crumb:nth-child(-n+3){flex:none}
+.v84r #ladder .v84crumb:nth-child(-n+2){flex:none}
 .v84r #ladder .v84crumb.current{background:var(--active);color:var(--t1);font-weight:600}
 .v84r #ladder .v84crumb:not(.current){color:var(--t3)}
 .v84r #ladder .v84crumb svg{width:14px;height:14px}

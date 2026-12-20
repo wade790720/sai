@@ -81,6 +81,8 @@ export interface ReplicaAdapter {
   mountConcept?(el: HTMLElement | null, id: string | null): void
   /** Opens the conversation page on this thread. */
   openChat(id: string): void
+  /** Opens concept `id` where the star map shows it (`concept:<id>` links). */
+  openConcept?(id: string): void
   /** Empties the conversation page for a new conversation. Saves nothing. */
   newChat(): void
   /** Starts a new conversation with `text`. `subject` is the object of the page it was typed on, as the 關於 chip names it:

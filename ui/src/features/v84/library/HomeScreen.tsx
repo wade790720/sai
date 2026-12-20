@@ -6,11 +6,12 @@ import { EmptyState } from '../../../components/EmptyState'
 import { IconButton } from '../../../components/IconButton'
 import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
-import { runtimeLibrarySources, type LibrarySearchMeta } from '../../../lib/runtimeApi'
+import { Tooltip } from '../../../components/Tooltip'
+import { runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta } from '../../../lib/runtimeApi'
 import { searchQuery, type LibrarySource } from '../../sai-home/knowledge/library/model'
 import { ImportButton, ImportReport, ImportZone } from './LibraryImport'
 import { openAtEssence } from './arrival'
-import { UNPLACED_KEY, byFolder, inPlace, needs, recent, routeKey, searchLine, totals } from './model'
+import { UNPLACED_KEY, byFolder, essenceState, inPlace, needs, recent, routeKey, searchLine, totals } from './model'
 import { LibraryClaims } from './TopicReview'
 import { RetrievalConsent } from './RetrievalConsent'
 import type { LibraryContext } from './LibraryScreens'
@@ -69,7 +70,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
         return (
           <RegionBlock key={g.region.id} dom={key} name={g.region.name} count={g.count} testId="v85-lib-region" regionId={g.region.id}
             actions={<>
-              <EssenceTag essence={lib.essences.get(g.region.id)} />
+              <RegionEssenceTag essence={lib.essences.get(g.region.id)} placeKey={key} title={(id) => lib.source(id)?.title ?? id} />
               {atlas.has(g.region.id) && <Link data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</Link>}
             </>}>
             {list.length
@@ -139,6 +140,23 @@ function LibrarySearch() {
       </div>
     )}
   </>
+}
+
+/** 有矛盾 opens the region at its essence, where the conflicts come first; the tooltip names each pair. */
+function RegionEssenceTag({ essence, placeKey, title }: { essence: EssenceResult | null | undefined; placeKey: string; title: (id: string) => string }) {
+  const { t } = useTranslation('saiShell')
+  if (essenceState(essence) !== 'conflict') return <EssenceTag essence={essence} />
+  // shortcut: a title is cut at 24 characters so the tooltip stays a few lines; the region page shows it whole.
+  const name = (id: string) => { const full = title(id); return full.length > 24 ? `${full.slice(0, 23)}…` : full }
+  const pairs = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED')
+    .map((c) => t('library.ess.conflictPair', { a: name(c.sides[0]?.source_id ?? ''), b: name(c.sides[1]?.source_id ?? ''), about: c.about }))
+  return (
+    <Tooltip label={pairs.join(t('library.listSep'))}>
+      <Link variant="plain" data-testid="v85-essence-conflict-link" data-go={`shelf:${placeKey}`} onClick={() => openAtEssence(placeKey)}>
+        <EssenceTag essence={essence} />
+      </Link>
+    </Tooltip>
+  )
 }
 
 function RegionBlock({ dom, name, count, testId, regionId, actions, children }: {

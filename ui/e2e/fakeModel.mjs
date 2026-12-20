@@ -10,10 +10,22 @@ function refine(prompt) {
   return { key_points: [], sections: last ? [{ heading: last[2], segment: last[1] }] : [] }
 }
 
-// One logic sentence on the first catalogue source, so a region essence can be extracted and saved.
+// One logic sentence on the first catalogue source, so a region essence can be extracted and saved. With two sources
+// the first two disagree, quoting a line of each, so the conflict block and the 有矛盾 tag can be seen.
 function essence(prompt) {
-  const id = /"id": "([^"]+)"/.exec(prompt)?.[1]
-  return { stances: [], logic: id ? [{ support: [], source_ids: [id], text: 'MOCK 精華的一句。', kind: 'inferred' }] : [], conflicts: [], summary: 'MOCK 精華摘要。' }
+  const rows = prompt.split('\n').filter((line) => line.startsWith('{"id"')).map((line) => JSON.parse(line))
+  const id = rows[0]?.id
+  const quote = (row) => (row.text.split('\n').find((line) => line.trim() && !line.startsWith('#')) ?? '').trim().slice(0, 12)
+  const conflicts = rows.length > 1 && quote(rows[0]) && quote(rows[1])
+    ? [{ about: 'MOCK 該不該先做', sides: [
+      { source_id: rows[0].id, quote: quote(rows[0]), position: 'MOCK 先做' },
+      { source_id: rows[1].id, quote: quote(rows[1]), position: 'MOCK 先不做' },
+    ], same_case: 'MOCK 同一個決定', can_both_hold: false }]
+    : []
+  return {
+    stances: [], logic: id ? [{ support: [], source_ids: [id], text: 'MOCK 精華的一句。', kind: 'inferred' }] : [], conflicts,
+    summary: 'MOCK 精華摘要先講**第一個重點**。\n\nMOCK 第二段講**第二個重點**。',
+  }
 }
 
 function reorg(prompt) {
@@ -39,6 +51,7 @@ function answer(body) {
   if (prompt.includes('MOCK 步驟')) return MOCK_STEPS
   if (system.includes('You choose its key points')) return JSON.stringify(refine(prompt))
   if (system.includes("You read a small catalogue of the user's own sources")) return JSON.stringify(essence(prompt))
+  if (system.includes('You join partial summaries')) return JSON.stringify({ summary: 'MOCK 合併後的摘要講**共同的重點**。\n\nMOCK 第二段講**各批的差別**。' })
   if (system.includes('You read one conversation turn')) {
     const said = '我比較喜歡用表格整理資料。'
     const self_items = prompt.includes(said)

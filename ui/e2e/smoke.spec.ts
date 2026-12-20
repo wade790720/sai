@@ -9,7 +9,7 @@ async function open(page: Page) {
   await skipFirstRun(page)
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
   await page.goto('/')
-  await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
+  await expect(crumbs(page).getByRole('button')).toHaveText(['今天'], { timeout: 30_000 })
 }
 
 /** The standing grant first run writes with its switch on. Run alone, no earlier test finished first run: finish it the same way. */
@@ -42,7 +42,7 @@ test('第一次使用走完', async ({ page }) => {
     await dialog.getByRole('button', { name: '略過', exact: true }).click()
   }
   await expect(dialog).toBeHidden()
-  await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'])
+  await expect(crumbs(page).getByRole('button')).toHaveText(['今天'])
 })
 
 test('送出一則對話並看到回答', async ({ page }) => {
@@ -158,7 +158,7 @@ test('切換深色和淺色主題', async ({ page }) => {
   await expect.poll(background).not.toBe(before)
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', other)
-  await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
+  await expect(crumbs(page).getByRole('button')).toHaveText(['今天'], { timeout: 30_000 })
   await expect(root).toHaveAttribute('data-theme', other)
   await toggle.click()
   await expect(root).toHaveAttribute('data-theme', first!)
@@ -169,14 +169,14 @@ test('用側欄走過每一頁並檢查麵包屑', async ({ page }) => {
   for (const name of ['對話', '檔案庫', '週回顧', '關於你', '星圖', '設定', '今天']) {
     await expect(async () => {
       await side(page).getByRole('button', { name: new RegExp(`^${name}`) }).click()
-      await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
+      await expect(crumbs(page).getByRole('button')).toHaveText([name], { timeout: 2_000 })
     }).toPass({ timeout: 20_000 })
   }
   await side(page).getByRole('button', { name: /^所有畫面/ }).click()
   await expect(page.getByRole('button', { name: '關閉畫面索引' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '關閉畫面索引' })).toBeHidden()
-  await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'])
+  await expect(crumbs(page).getByRole('button')).toHaveText(['今天'])
 })
 
 test('在「關於你」寫一段筆記並重新整理後還在', async ({ page }) => {

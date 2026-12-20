@@ -483,6 +483,8 @@ describe('region essence', () => {
     expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[2].textContent).toContain('沒有提供引文')
     expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[1].textContent).toContain('來源裡沒有一段含有這句引文')
     const conflict = el.querySelector('[data-testid="v85-essence-conflict"]')
+    expect([conflict?.querySelector('[data-testid="v85-essence-prose"], [data-testid="v85-essence-sentence"]'), conflict?.querySelector('.lside [data-go]')?.getAttribute('data-go')]).toEqual([null, 'src:a'])
+    expect(conflict?.compareDocumentPosition(el.querySelector('[data-testid="v85-essence-sentence"]')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(conflict?.textContent).toContain('來源之間的矛盾：能不能用真實資料？')
     expect(conflict?.textContent).toContain('新筆記.md · 可以')
     await click(el.querySelector('[data-testid="v85-essence-sentence"]'))
@@ -534,6 +536,8 @@ describe('region essence', () => {
     const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('[data-testid="v85-essence-tag"]')?.textContent)
     expect(tags[0]).toBe('精華過時')
     expect(tags[1]).not.toBe('精華過時')
+    const conflict = home.querySelectorAll('[data-testid="v85-lib-region"]')[1].querySelector('[data-testid="v85-essence-conflict-link"]')
+    expect([conflict?.textContent, conflict?.getAttribute('data-go')]).toEqual(['有矛盾', `shelf:${routeKey('dom_b')}`])
     act(() => root?.unmount())
     const calls: Call[] = []
     stub(calls, { essenceFor: { dom_a: null, dom_b: saved } })
@@ -686,12 +690,9 @@ describe('source page: answers that cite it', () => {
   })
   const section = (el: HTMLElement) => el.querySelector('[data-n="lcite"]')!
 
-  it('says so when no answer cites it', async () => {
+  it('leaves the section out when no answer cites it', async () => {
     stub([], { citedBy: { count: 0, rows: [] } })
-    const el = await draw({ view: 'src', source: 'a' }, store())
-    expect(section(el).querySelector('h3')?.textContent).toBe('引用過它的回答 · 0 則')
-    expect(section(el).textContent).toContain('還沒有回答引用這份。')
-    expect(section(el).querySelector('[data-testid="v85-cited-by"]')).toBeNull()
+    expect((await draw({ view: 'src', source: 'a' }, store())).querySelector('[data-n="lcite"]')).toBeNull()
   })
 
   it('lists each answer with its thread title and time, and a click opens that answer', async () => {
@@ -722,29 +723,26 @@ describe('source page: answers that cite it', () => {
 })
 
 describe('source page', () => {
-  it('shows versions newest first, aliases, grown concepts, and hands the source to the conversation', async () => {
+  it('shows the region, what Sai learned and the siblings, and hands the source to the conversation', async () => {
     stub([])
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
-    expect(el.querySelector('.over')?.textContent).toBe('檔案庫')
-    expect(el.querySelector('[data-testid="v85-source-region"] [data-go]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(el.querySelector('[data-testid="v85-source-region"] [data-go]')?.textContent).toBe('系統')
-    expect(el.querySelector('[data-testid="v85-source-also-in"]')?.textContent).toBe('跑步')
-    expect(el.querySelector('[data-testid="v85-source-folder"]')?.textContent).toBe('specs')
+    const region = el.querySelector('[data-testid="v85-source-region"] [data-go]')
+    expect([region?.getAttribute('data-go'), region?.textContent]).toEqual([`shelf:${KEY}`, '系統'])
     expect(el.textContent).toContain('同區域的其他來源')
     expect(byText(el, '.sec', '同區域的其他來源')?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')).toBe('source.ingest.run1')
-    expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
-    expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
-    expect(el.querySelector('.lrev [data-go]')?.getAttribute('data-go')).toBe('src:a0')
-    expect(byText(el, '.d-badge', '規格書')).toBeTruthy()
-    expect(byText(el, '.d-badge-primary', '系統邊界')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-source-meta"]')?.textContent).toBe('檔案 · 系統 · 11/5 匯入')
+    const learned = el.querySelector('[data-testid="v85-source-concepts"] [data-go]')
+    expect([learned?.getAttribute('data-go'), learned?.textContent, learned?.getAttribute('title')]).toEqual(['concept:c1', '系統邊界', '系統邊界'])
+    // Versions, folder, storage place and aliases are not shown on this page any more.
+    expect(el.querySelector('[data-n="lrev"], [data-testid="v85-source-place"], [data-testid="v85-alias-add"]')).toBeNull()
     await click(el.querySelector('[data-testid="v85-ask"]'))
     expect(onAsk).toHaveBeenCalledWith({ id: 'a', title: 'SPEC.yaml', summary: '開頭' })
     const rename = el.querySelector('[data-testid="v85-rename"]')
     expect(rename?.getAttribute('aria-label')).toBe('改名稱')
     expect(rename?.textContent).not.toContain('改名稱')
     expect(el.querySelector('[data-testid="v85-move"]')).toBeNull()
-    expect(el.querySelector('[data-testid="lib-read-via-original"]')?.textContent).toContain('開啟原件')
+    expect(el.querySelector('[data-n="lorig"]')).toBeNull()
   })
 
   it.each([[0, null], [3200, '3200']])('says the content is incomplete when scripts hold %i more characters', async (unread, shown) => {
@@ -754,14 +752,16 @@ describe('source page', () => {
     else expect(note).toBeNull()
   })
 
-  it('marks an unconfirmed concept, says what auto growth did, and sends a stopped step again only on 再試一次', async () => {
+  it('lists at most 8 concepts with no confirm buttons, shows only the stuck steps, and sends one again only on 再試一次', async () => {
     const calls: Call[] = []
     stub(calls, { page: {
-      concepts: [{ id: 'c1', title: '系統邊界', kind: 'CONCEPT', status: 'CONFIRMED' }, { id: 'c2', title: '節點', kind: 'CONCEPT', status: 'CANDIDATE' }],
+      concepts: Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, title: `概念 ${i}`, kind: 'CONCEPT', status: i ? 'CANDIDATE' : 'CONFIRMED' })),
       auto_growth: { growth: { state: 'uncertain', reason: 'interrupted', until: null }, refine: { state: 'pending', reason: 'token_budget', until: null } },
     } })
     const el = await draw({ view: 'src', source: 'a' }, store())
-    expect([...el.querySelectorAll('[data-testid="v85-concept-unconfirmed"]')].map((b) => b.textContent)).toEqual(['節點不對對'])
+    expect(el.querySelectorAll('[data-testid="v85-source-concepts"] [data-go]')).toHaveLength(8)
+    expect(el.querySelector('[data-testid="v85-source-concepts"]')?.textContent).toContain('還有 2 個')
+    expect(el.querySelector('[data-testid="v85-concept-unconfirmed"]')).toBeNull()
     expect(el.querySelector('[data-testid="v85-auto"]')?.textContent).toContain('不確定有沒有完成。')
     expect(el.querySelector('[data-testid="v85-auto-refine"]')?.textContent).toBe('提煉：排隊中。 這 30 天的 token 上限用完了。')
     expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry'))).toEqual([])
@@ -784,33 +784,13 @@ describe('source page', () => {
     const el = await draw({ view: 'src', source: 'a' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(el.querySelector('[data-n="lsum"]')?.textContent).toContain('Kernel 是契約。')
-    expect(el.querySelector('.lmd h1')?.textContent).toBe('標題')
-    expect(el.querySelector('.lmd strong')?.textContent).toBe('粗')
+    expect([el.querySelector('.lmd h1')?.textContent, el.querySelector('.lmd strong')?.textContent]).toEqual(['標題', '粗'])
     expect(el.querySelector('[data-testid="v85-open-original"]')?.textContent).toBe('開啟原件')
   })
 
-  it.each([
-    ['CONVERSATION', 'Sai 記下的對話'],
-    ['LOCAL_FILE', '在這台電腦上'],
-  ])('says where a %s original came from', async (location, words) => {
-    stub([], { location })
-    const el = await draw({ view: 'src', source: 'a' }, store())
-    expect(el.querySelector('.meta')?.textContent).toContain(words)
-  })
-
-  it('adds an alias through the runtime', async () => {
-    const calls: Call[] = []
-    stub(calls)
-    const el = await draw({ view: 'src', source: 'a' }, store())
-    await click(el.querySelector('[data-testid="v85-alias-add"]'))
-    const input = el.querySelector<HTMLInputElement>('[data-testid="v85-alias-input"]')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Spec')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    await act(async () => { input.form?.requestSubmit(); await new Promise((r) => setTimeout(r, 0)) })
-    expect(calls.find((c) => c.url.endsWith('/v1/library/sources/a/aliases'))?.body).toEqual({ alias: 'Spec' })
-    expect(byText(el, '.d-badge', 'Spec')).toBeTruthy()
+  it('says nothing about steps that finished or were skipped', async () => {
+    stub([], { page: { auto_growth: { growth: { state: 'done', reason: null, until: null }, refine: { state: 'skipped', reason: 'short', until: null } } } })
+    expect((await draw({ view: 'src', source: 'a' }, store())).querySelector('[data-testid="v85-auto"]')).toBeNull()
   })
 
   it('opens 提煉 consent listing provider and chain, then saves a refined draft', async () => {
@@ -891,18 +871,18 @@ describe('source page', () => {
 })
 
 describe('deleting a source', () => {
+  const openDelete = async (el: HTMLElement) => { await click(el.querySelector('[data-testid="v85-source-more"]')); await click(document.querySelector('[role="menuitem"][data-action="delete"]')) }
   it('shows what is affected, writes nothing until the Owner confirms, and the cancel button has the focus', async () => {
     const calls: Call[] = []
     stub(calls)
     const lib = store()
     const el = await draw({ view: 'src', source: 'a' }, lib)
-    const open = el.querySelector<HTMLButtonElement>('[data-testid="v85-delete-open"]')
-    expect(open?.textContent).toBe('刪除')
-    expect(open?.tagName).toBe('BUTTON')
+    await click(el.querySelector('[data-testid="v85-source-more"]'))
+    const open = document.querySelector<HTMLButtonElement>('[role="menuitem"][data-action="delete"]')
+    expect([open?.textContent, open?.className]).toEqual(['刪除', 'sai-menu-danger'])
     await click(open)
     const dialog = document.querySelector('[role="dialog"]')
-    expect(dialog?.getAttribute('aria-modal')).toBe('true')
-    expect(dialog?.textContent).toContain('要刪除「SPEC.yaml」嗎？')
+    expect([dialog?.getAttribute('aria-modal'), dialog?.textContent?.includes('要刪除「SPEC.yaml」嗎？')]).toEqual(['true', true])
     const confirm = document.querySelector('[data-testid="v85-delete-confirm"]')
     expect(confirm?.textContent).toContain('共 2 份')
     expect(document.querySelector('[data-testid="v85-delete-refined"]')?.textContent).toBe('1 份提煉稿不再顯示。')
@@ -913,10 +893,9 @@ describe('deleting a source', () => {
     expect(document.querySelector('[data-testid="v85-delete-send"]')?.className).toContain('d-btn-error')
     expect(calls.filter((c) => c.url.endsWith('/delete')).map((c) => c.method)).toEqual(['GET'])
     await click(document.querySelector('[data-testid="v85-delete-cancel"]'))
-    expect(document.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-open')
+    expect([document.querySelector('[data-testid="v85-delete-confirm"]'), document.activeElement?.getAttribute('data-testid')]).toEqual([null, 'v85-source-more'])
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
-    await click(el.querySelector('[data-testid="v85-delete-open"]'))
+    await openDelete(el)
     await click(document.querySelector('[data-testid="v85-delete-send"]'))
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/v1/library/sources/a/delete'))?.body).toEqual({ confirm: true })
     expect(el.querySelector('[data-testid="v85-source-deleted"]')?.textContent).toContain('已刪除「SPEC.yaml」。原件仍在磁碟上。')
@@ -924,16 +903,15 @@ describe('deleting a source', () => {
     expect(lib.refresh).toHaveBeenCalled()
   })
 
-  it('closes on Escape, writes nothing and returns the focus to 刪除', async () => {
+  it('closes on Escape, writes nothing and returns the focus to the menu that held 刪除', async () => {
     const calls: Call[] = []
     stub(calls)
     const el = await draw({ view: 'src', source: 'a' }, store())
-    await click(el.querySelector('[data-testid="v85-delete-open"]'))
+    await openDelete(el)
     const confirm = document.querySelector('[data-testid="v85-delete-confirm"]')
     expect(confirm?.textContent).toContain('對話也不再引用它')
     await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-    expect(document.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-open')
+    expect([document.querySelector('[data-testid="v85-delete-confirm"]'), document.activeElement?.getAttribute('data-testid')]).toEqual([null, 'v85-source-more'])
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
   })
 })

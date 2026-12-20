@@ -10,10 +10,11 @@ import { RowButton } from '../../../components/RowButton'
 import { Select } from '../../../components/Select'
 import { Skeleton } from '../../../components/Skeleton'
 import {
-  RuntimeHttpError, runtimeConfirmCandidate, runtimeLibraryMoveRegion, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, runtimeRejectCandidate, type EssenceResult,
+  RuntimeHttpError, runtimeConfirmCandidate, runtimeLibraryMoveRegion, runtimeLibraryKeepAsIs, runtimeRejectCandidate, type EssenceResult,
 } from '../../../lib/runtimeApi'
 import type { LibraryGrown, LibrarySource, RegionRef } from '../../sai-home/knowledge/library/model'
 import { ESSENCE_TAG, essenceState, routeKey, sharedMeta, sourceMeta } from './model'
+import { useKeepAsIs } from './useKeepAsIs'
 
 export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   const { t } = useTranslation('saiShell')
@@ -22,7 +23,7 @@ export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => v
     : <div className="lload" aria-busy="true"><p className="lnone" role="status">{t('library.home.loading')}</p><Skeleton width="60%" /><Skeleton width="90%" /><Skeleton width="40%" /></div>
 }
 
-function GrownDecide({ c, dashed, title }: { c: LibraryGrown; dashed?: boolean; title: string }) {
+function GrownDecide({ c }: { c: LibraryGrown }) {
   const { t } = useTranslation('saiShell')
   const [failed, setFailed] = useState(false)
   const decide = (action: 'confirm' | 'reject') => {
@@ -31,8 +32,8 @@ function GrownDecide({ c, dashed, title }: { c: LibraryGrown; dashed?: boolean; 
     return job.then(() => { window.dispatchEvent(new Event('sai:library')) }).catch(() => { setFailed(true) })
   }
   return (
-    <span data-testid={dashed ? undefined : 'v85-concept-unconfirmed'}>
-      <Badge tone={dashed ? undefined : 'accent'} dashed>{title}</Badge>
+    <span data-testid="v85-concept-unconfirmed">
+      <Badge tone="accent" dashed>{c.title}</Badge>
       <Button variant="text" onClick={() => void decide('reject')}>{t('library.src.wrong')}</Button>
       <Button variant="primary" onClick={() => void decide('confirm')}>{t('library.src.right')}</Button>
       {failed && <span className="lerr" role="alert">{t('library.src.decideFailed')}</span>}
@@ -42,14 +43,8 @@ function GrownDecide({ c, dashed, title }: { c: LibraryGrown; dashed?: boolean; 
 
 export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
   return concepts.map((c) => c.status === 'CANDIDATE'
-    ? <GrownDecide key={c.id} c={c} title={c.title} />
+    ? <GrownDecide key={c.id} c={c} />
     : <Badge key={c.id} tone="accent">{c.title}</Badge>)
-}
-
-export function GrownLinks({ items, label }: { items: LibraryGrown[]; label: (c: LibraryGrown) => string }) {
-  return items.map((c) => c.status === 'CANDIDATE'
-    ? <GrownDecide key={c.id} c={c} dashed title={label(c)} />
-    : <Badge key={c.id} dashed>{label(c)}</Badge>)
 }
 
 export function SourceRow({ s, omit }: { s: LibrarySource; omit?: ReadonlySet<string> }) {
@@ -101,28 +96,6 @@ export function MoveToRegion({ source, regions, onMoved }: {
 
 export type RefinedFlag = LibrarySource['refined']
 
-function useKeepAsIs(sourceId: string, refined: RefinedFlag, onDone?: () => void) {
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const valid = !!refined && !refined.stale
-  const run = async () => {
-    setBusy(true); setFailed(false)
-    try {
-      if (valid) await runtimeLibraryRefinedDelete(refined.id)
-      else {
-        const got = await runtimeLibraryKeepAsIs([sourceId])
-        if (!got.sources[sourceId]?.ok) throw new Error(got.sources[sourceId]?.error ?? 'failed')
-      }
-      window.dispatchEvent(new Event('sai:library'))
-      onDone?.()
-    } catch { setFailed(true) } finally { setBusy(false) }
-  }
-  return {
-    shown: !(valid && !refined.as_is), valid, busy, run,
-    label: valid ? 'library.src.undoKeepAsIs' : 'library.src.keepAsIs',
-    error: failed ? (valid ? 'library.src.removeRefinedFailed' : 'library.src.keepAsIsFailed') : null,
-  }
-}
 
 export function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: RefinedFlag; onDone?: () => void }) {
   const { t } = useTranslation('saiShell')
@@ -130,7 +103,7 @@ export function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refi
   if (!keep.shown) return null
   return (
     <span className="lkeep">
-      <Button variant="text" data-testid={keep.valid ? 'v85-keep-as-is-undo' : 'v85-keep-as-is'} disabled={keep.busy} onClick={() => void keep.run()}>
+      <Button data-testid={keep.valid ? 'v85-keep-as-is-undo' : 'v85-keep-as-is'} disabled={keep.busy} onClick={() => void keep.run()}>
         {t(keep.label)}
       </Button>
       {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}

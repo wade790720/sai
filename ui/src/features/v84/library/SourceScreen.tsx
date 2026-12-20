@@ -1,27 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pencil } from 'lucide-react'
-import { Badge } from '../../../components/Badge'
+import { MoreHorizontal, Pencil } from 'lucide-react'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Dialog } from '../../../components/Dialog'
 import { IconButton } from '../../../components/IconButton'
 import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
+import { Menu, type MenuItem } from '../../../components/Menu'
 import { Tooltip } from '../../../components/Tooltip'
 import {
-  RuntimeHttpError, runtimeActivateStaged, runtimeStanding, runtimeAutoGrowthRetry, runtimeEssenceSaved, runtimeLibraryAlias, runtimeLibraryDelete,
+  RuntimeHttpError, runtimeActivateStaged, runtimeStanding, runtimeAutoGrowthRetry, runtimeEssenceSaved, runtimeLibraryDelete,
   runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
   type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type StandingState,
 } from '../../../lib/runtimeApi'
 import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
-import { grownLabel, type LibraryCitedBy, type LibraryPage } from '../../sai-home/knowledge/library/model'
+import { type LibraryCitedBy, type LibraryPage, type RegionRef } from '../../sai-home/knowledge/library/model'
+import { EssenceProse } from './EssenceProse'
 import { OriginalBody } from './OriginalMarkdown'
-import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeKey, stagedRunId } from './model'
+import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, stagedRunId } from './model'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
 import { StandingPaused } from './Standing'
-import { Concepts, GrownLinks, KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+import { KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+import { useKeepAsIs } from './useKeepAsIs'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
 
 function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
@@ -40,6 +42,22 @@ function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
       {ocr.uncertain && <p className="why">{t('library.ocr.uncertain', { text: ocr.uncertain })}</p>}
       {ocr.description && <p className="why">{t('library.ocr.description', { text: ocr.description })}</p>}
     </div>
+  )
+}
+
+const CONCEPTS_SHOWN = 8
+
+/** What Sai took from this source, as names that open the concept. No 對/不對 here: Sai acts, the concept page corrects. */
+function ConceptLinks({ concepts }: { concepts: LibraryPage['concepts'] }) {
+  const { t } = useTranslation('saiShell')
+  const shown = concepts.filter((c) => c.status !== 'REJECTED')
+  return (
+    <p className="lconcepts" data-testid="v85-source-concepts">
+      {shown.slice(0, CONCEPTS_SHOWN).map((c) => (
+        <Link key={c.id} className="lconcept" title={c.title} data-go={`concept:${c.id}`}>{c.title}</Link>
+      ))}
+      {shown.length > CONCEPTS_SHOWN && <span className="why">{t('library.src.moreConcepts', { count: shown.length - CONCEPTS_SHOWN })}</span>}
+    </p>
   )
 }
 
@@ -119,11 +137,10 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
 
   const place = placeOf(lib.tree, page)
-  const revisions = [...(page.revisions ?? [])].reverse()
-  const current = page.revisions?.find((r) => r.current)?.revision ?? 1
-  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'CONVERSATION' ? t('library.src.whereChat') : t('library.localFile')
   const day = monthDay(page.imported_at)
   const siblings = lib.sources ? inPlace(lib.sources, page.primary_region).filter((s) => s.id !== page.id) : []
+  const refined = Boolean(refine.result && !refine.result.stale)
+  const figures = page.figures.flatMap((f) => f.src ? [f.src] : [])
 
   const openOriginal = async () => {
     setOriginalFailed(false)
@@ -150,36 +167,26 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
-      <div className="over">{t('library.paneLibrary')}</div>
       <RenameTitle page={page} onRenamed={reload} />
       {page.original_title && page.original_title !== page.title && <div className="meta">{t('library.originalTitle', { title: page.original_title })}</div>}
-      <div className="meta">
-        {kindLabel(t, page.source_kind)} · {where}{day && ` · ${t('library.src.importedOn', { day })}`} · {t('library.versionN', { n: current })} · {t('library.src.citedTimes', { count: page.citation_count })} · {page.active ? t('library.active') : t('library.staged')}
-      </div>
-      <dl className="lplace" data-testid="v85-source-place">
-        <dt>{t('library.src.primaryRegion')}</dt>
-        <dd data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
+      <div className="meta" data-testid="v85-source-meta">
+        {kindLabel(t, page.source_kind)}
+        {' · '}
+        <span data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
           {place ? <Link data-go={`shelf:${place.key}`}>{placeName(t, place)}</Link> : placeName(t, { region: page.primary_region })}
-          {lib.tree && <MoveToRegion source={page} regions={regionsOf(lib.tree)} onMoved={reload} />}
-        </dd>
-        {page.also_in.length > 0 && <>
-          <dt>{t('library.src.alsoIn')}</dt>
-          <dd data-testid="v85-source-also-in">{page.also_in.map((r, i) => <span key={r.id}>{i > 0 && t('library.listSep')}<Link data-go={`shelf:${routeKey(r.id)}`}>{r.name}</Link></span>)}</dd>
-        </>}
-        <dt>{t('library.src.sourceFolder')}</dt>
-        <dd data-testid="v85-source-folder">{page.source_folder || t('library.noFolder')}</dd>
-      </dl>
+        </span>
+        {day && ` · ${t('library.src.importedOn', { day })}`}
+        {!page.active && ` · ${t('library.staged')}`}
+      </div>
       <div className="libacts" data-n="lacts">
         <Button variant="primary" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</Button>
         <Button data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>
-        <Button data-testid="v85-refine-open" disabled={refine.busy}
-          onClick={refine.open}>{t('library.src.refine')}</Button>
-        {refine.result && !refine.result.stale && (
-          <Button data-testid="v85-open-refined" data-go={`refined:${refine.result.id}`}>{t('library.src.openRefined')}</Button>
-        )}
-        <KeepAsIs sourceId={page.id} refined={refine.flag} onDone={reload} />
-        <DeleteSource page={page} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
+        {refined
+          ? <Button data-testid="v85-open-refined" data-go={`refined:${refine.result?.id}`}>{t('library.src.openRefined')}</Button>
+          : <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
+        <SourceMore page={page} regions={lib.tree ? regionsOf(lib.tree) : []} refine={refine} refined={refined}
+          onChanged={reload} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
       </div>
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       <RefinePanel refine={refine} page={page} onKept={reload} />
@@ -187,56 +194,35 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       {summary && (
         <section className="sec" data-n="lsum">
           <h3>{t('library.summary')}</h3>
-          <p className="ess">{summary}</p>
+          <EssenceProse text={summary} />
         </section>
       )}
-      <section className="sec" data-n="lorig">
-        <h3>{t('library.originalFile')}</h3>
-        {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
-        {page.ocr ? <OcrText ocr={page.ocr} /> : <OriginalBody id={page.id} markdown={page.original.markdown} />}
-        {page.original.uri && <p className="lpath">{page.original.uri}</p>}
-        {page.figures.map((figure, i) => figure.src
-          ? <img key={`${figure.src}:${i}`} className="lfig" src={figure.src} alt="" />
-          : figure.path ? <p key={`${figure.path}:${i}`} className="lpath">{figure.path}</p> : null)}
-      </section>
-      <section className="sec" data-n="lgrow">
-        <h3>{t('library.src.grown')}</h3>
-        {page.concepts.length || page.candidates.length
-          ? <div className="lchips">
-            <Concepts concepts={page.concepts} />
-            <GrownLinks items={page.candidates} label={(c) => grownLabel(c, t)} />
-          </div>
-          : <p className="lnone">{t('library.src.noConcepts')}</p>}
-        {page.active && <AutoGrowthState page={page} onRetried={reload} />}
-      </section>
-      <section className="sec" data-n="lrev">
-        <h3>{t('library.src.versions')}</h3>
-        {revisions.length > 1
-          ? <ol className="lrev">{revisions.map((r) => (
-            <li key={r.id} className={r.current ? 'cur' : ''}>
-              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <Link data-go={`src:${routeKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</Link>}
-              <span>{monthDay(r.imported_at)}{r.current ? ` · ${t('library.current')}` : ''}</span>
-            </li>
-          ))}</ol>
-          : <ol className="lrev"><li className="cur"><b>{t('library.versionN', { n: 1 })}</b><span>{day}{day && ' · '}{t('library.current')}</span></li></ol>}
-        {revisions.length > 1 && <p className="why">{t('library.src.oldKept')}</p>}
-        {page.restored_from && <p className="why">{t('library.restored', { n: page.revisions?.find((r) => r.id === page.restored_from)?.revision ?? '?' })}</p>}
-        {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <Link data-go={`src:${routeKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</Link></p>}
-        {(page.same_content ?? []).length > 0 && (
-          <p className="why">{t('library.sameContent')} {page.same_content?.map((c) => <Link key={c.id} title={c.path} data-go={`src:${routeKey(c.id)}`}>{c.path || c.title} </Link>)}</p>
-        )}
-      </section>
-      <section className="sec" data-n="lcite">
-        <h3>{t('library.src.citedBy', { count: page.citation_count })}</h3>
-        {page.citation_count > 0
-          ? <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
-          : <p className="lnone">{t('library.citedEmpty')}</p>}
-      </section>
-      <AliasEditor page={page} onAdded={(value) => setPage({ ...page, aliases: [...(page.aliases ?? []), value] })} />
-      <section className="sec">
-        <h3>{t('library.src.siblings')}</h3>
-        {siblings.length ? <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.src.noSiblings')}</p>}
-      </section>
+      {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
+      <OriginalBody id={page.id} markdown={page.original.markdown && !page.ocr} title={t('library.originalFile')}>
+        {(page.ocr || figures.length > 0) && <>
+          {page.ocr && <OcrText ocr={page.ocr} />}
+          {figures.map((src, i) => <img key={`${src}:${i}`} className="lfig" src={src} alt="" />)}
+        </>}
+      </OriginalBody>
+      {page.concepts.length > 0 && (
+        <section className="sec" data-n="lgrow">
+          <h3>{t('library.src.learned')}</h3>
+          <ConceptLinks concepts={page.concepts} />
+        </section>
+      )}
+      {page.active && <AutoGrowthState page={page} onRetried={reload} />}
+      {page.citation_count > 0 && (
+        <section className="sec" data-n="lcite">
+          <h3>{t('library.src.citedBy', { count: page.citation_count })}</h3>
+          <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
+        </section>
+      )}
+      {siblings.length > 0 && (
+        <section className="sec">
+          <h3>{t('library.src.siblings')}</h3>
+          <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div>
+        </section>
+      )}
     </div>
   )
 }
@@ -275,51 +261,22 @@ function RenameTitle({ page, onRenamed }: { page: LibraryPage; onRenamed: () => 
   </>
 }
 
-function AliasEditor({ page, onAdded }: { page: LibraryPage; onAdded: (alias: string) => void }) {
+function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
+  page: LibraryPage
+  regions: readonly RegionRef[]
+  refine: ReturnType<typeof useRefine>
+  refined: boolean
+  onChanged: () => void
+  onDeleted: (impact: LibraryDeleteImpact) => void
+}) {
   const { t } = useTranslation('saiShell')
-  const [aliasing, setAliasing] = useState(false)
-  const [alias, setAlias] = useState('')
-  const [aliasError, setAliasError] = useState(false)
-  const addAlias = async () => {
-    const value = alias.trim()
-    if (!value) return
-    setAliasError(false)
-    try {
-      await runtimeLibraryAlias(page.id, value)
-      onAdded(value)
-      setAlias(''); setAliasing(false)
-    } catch { setAliasError(true) }
-  }
-  return (
-    <section className="sec" data-n="lalias">
-      <h3>{t('library.aliases')}</h3>
-      <div className="lchips">
-        {(page.aliases ?? []).map((a) => <Badge key={a}>{a}</Badge>)}
-        {aliasing
-          ? <form onSubmit={(e) => { e.preventDefault(); void addAlias() }}>
-            <Input data-testid="v85-alias-input" aria-label={t('library.aliases')} placeholder={t('library.src.aliasPlaceholder')} value={alias} autoFocus
-              onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAliasing(false) } }} />
-          </form>
-          : <Button variant="text" data-testid="v85-alias-add" onClick={() => setAliasing(true)}>{t('library.src.addAlias')}</Button>}
-      </div>
-      {aliasError && <p className="lerr" role="alert">{t('library.aliasFailed')}</p>}
-      <p className="why">{t('library.src.aliasHint')}</p>
-    </section>
-  )
-}
-
-function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impact: LibraryDeleteImpact) => void }) {
-  const { t } = useTranslation('saiShell')
+  const keep = useKeepAsIs(page.id, refine.flag, onChanged)
+  const [moving, setMoving] = useState(false)
   const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
   const deleteCancel = useRef<HTMLButtonElement>(null)
-  const deleteOpen = useRef<HTMLButtonElement>(null)
-  const deleteWasOpen = useRef(false)
-  useEffect(() => {
-    if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
-    else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
-  }, [deleteImpact])
+  useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
   const askDelete = async () => {
     setDeleteFailed(false); setDeleteBusy(true)
     try {
@@ -334,9 +291,20 @@ function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impa
       setDeleteImpact(null); onDeleted({ ...result, title: page.title })
     } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
   }
+  const items: MenuItem[] = []
+  if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
+  if (refined) items.push({ key: 'refine', label: t('library.src.reRefine'), onSelect: refine.open, disabled: refine.busy })
+  if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
+  items.push({ key: 'delete', label: t('library.src.delete'), onSelect: () => void askDelete(), danger: true, disabled: deleteBusy || deleteImpact !== null })
   return <>
-    <Button variant="text" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
-      onClick={() => void askDelete()}>{t('library.src.delete')}</Button>
+    <Menu icon label={t('library.src.more')} items={items} testId="v85-source-more">
+      <MoreHorizontal size={16} aria-hidden="true" />
+    </Menu>
+    {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
+    {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}</span>}
+    <Dialog open={moving} onClose={() => setMoving(false)} title={t('library.move.label', { title: page.title })} closeLabel={t('library.cancel')}>
+      <MoveToRegion source={page} regions={regions} onMoved={() => { setMoving(false); onChanged() }} />
+    </Dialog>
     <Dialog open={deleteImpact !== null} onClose={() => setDeleteImpact(null)} closeLabel={t('library.cancel')}
       title={t('library.src.deleteTitle', { title: deleteImpact?.title ?? page.title })}
       footer={<>
@@ -353,7 +321,6 @@ function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impa
         <p>{t('library.src.deleteKeep')}</p>
       </div>}
     </Dialog>
-    {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}</span>}
   </>
 }
 
@@ -535,11 +502,13 @@ function AutoGrowthState({ page, onRetried }: { page: LibraryPage; onRetried: ()
     try { await runtimeAutoGrowthRetry(page.id); onRetried() } catch { setFailed(true) } finally { setBusy(false) }
   }
   const stuck = [auto.growth, auto.refine].some((s) => s.state === 'uncertain' || s.state === 'failed')
+  // Done, skipped or never queued needs nothing from the reader; only a running or stuck step is shown.
+  const shown = (['growth', 'refine'] as const).filter((step) => ['pending', 'uncertain', 'failed'].includes(auto[step].state ?? ''))
+  if (!shown.length) return null
   return (
     <div data-testid="v85-auto">
-      {(['growth', 'refine'] as const).map((step) => {
+      {shown.map((step) => {
         const { state, reason, until } = auto[step]
-        if (state === null && reason === null) return null
         return (
           <p key={step} className="why" data-testid={`v85-auto-${step}`} data-state={state ?? 'none'} data-reason={reason ?? ''}>
             {t(`autoGrowth.step.${step}`)}{t(`autoGrowth.state.${state ?? 'none'}`)}

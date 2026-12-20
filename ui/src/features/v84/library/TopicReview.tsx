@@ -19,8 +19,9 @@ import { RowButton } from '../../../components/RowButton'
 import { Textarea } from '../../../components/Textarea'
 import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/engine'
-import { monthDay } from './model'
+import { monthDay, plainEssence } from './model'
 import { modelName, providerName } from '../../../lib/engineName'
+import { EssenceProse } from './EssenceProse'
 
 export function SummaryVersions({ regionId, language, stamp }: { regionId: string | null; language: string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
@@ -37,8 +38,8 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
 
   const cur = versions ? versions[sel - 1] ?? versions[versions.length - 1] : undefined
   const prev = cur && versions ? versions[cur.n - 2] : undefined
-  const before = prev?.text
-  const after = cur?.text
+  const before = prev && plainEssence(prev.text)
+  const after = cur && plainEssence(cur.text)
   const changed = useMemo(() => (before !== undefined && after !== undefined ? diff(before, after) : ''), [before, after])
   if (!regionId || versions === undefined || (versions && !cur)) return null
   const body = () => {
@@ -51,7 +52,7 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
       </div>
       {prev
         ? <p className="ess" data-testid="v85-version-diff" dangerouslySetInnerHTML={{ __html: changed }} />
-        : <p className="ess">{cur.text}</p>}
+        : <EssenceProse text={cur.text} />}
       <p className="why">{prev ? <><b>{t('library.versionRange', { from: prev.n, to: cur.n })}</b>{t('library.ver.whyChanged')}</> : <b>{t('library.ver.first')}</b>}{t(`library.ver.why.${cur.why}`, { defaultValue: cur.why })}</p>
     </>
   }
