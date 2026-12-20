@@ -14,6 +14,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -41,6 +42,16 @@ PUSH_MSG = (
     "A push chained after tests (2026-10-31) or a rebase script (2026-11-08) went out "
     "although that step had failed. Run the check, read its exit code, then push in a "
     "separate command: git branch --show-current, then git push origin <branch>:<branch>."
+)
+
+TICKET = re.compile(r"\bSAI-\d+\b")
+MAIN = "main"
+TICKET_MSG = (
+    "Blocked: these commits would land on main without a ticket number: {commits}. Every commit pushed to "
+    "main names its Notion ticket as SAI-<n> (AGENTS.md rules 1, 2 and 6); on 2026-12-20 the library "
+    "redesign (7bf3dd3b) landed with no ticket, no branch and no ROADMAP entry. Open the ticket first, then "
+    "put SAI-<n> in each message: git commit --amend for the last commit, or git reset --soft {base} and "
+    "one new commit that names it."
 )
 
 WORKTREE_REMOVE = re.compile(
@@ -115,15 +126,59 @@ def _links_under(root: Path, depth: int = 3) -> list[Path]:
     return found
 
 
+def _git(args: list[str], cwd: str) -> str | None:
+    try:
+        run = subprocess.run(
+            ["git", *args], check=False, cwd=cwd, capture_output=True, text=True, encoding="utf-8", timeout=20
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return run.stdout if run.returncode == 0 else None
+
+
+def _unticketed(push: str, cwd: str) -> tuple[list[str], str]:
+    """Commits this push would add to main whose message has no SAI-<n>, and the remote main they follow."""
+    words = push.split()
+    at = words.index("push")
+    if "-C" in words[:at]:
+        cwd = os.path.join(cwd, words[words.index("-C") + 1])
+    positional = [w for w in words[at + 1 :] if not w.startswith("-")]
+    remote = positional[0] if positional else "origin"
+    specs = positional[1:]
+    if not specs:
+        branch = (_git(["branch", "--show-current"], cwd) or "").strip()
+        specs = [branch] if branch else []
+    base = f"{remote}/{MAIN}"
+    missing: list[str] = []
+    for spec in specs:
+        src, _, dst = spec.lstrip("+").partition(":")
+        if (dst or src).removeprefix("refs/heads/") != MAIN or not src:
+            continue
+        log = _git(["log", "--format=%h%x1f%s%x1f%B%x1e", f"{base}..{src}"], cwd) or ""
+        for record in filter(None, (r.strip() for r in log.split("\x1e"))):
+            sha, subject, body = record.split("\x1f", 2)
+            if not TICKET.search(body):
+                missing.append(f"{sha} {subject}")
+    return missing, base
+
+
 def verdict(command: str, cwd: str | None = None) -> str | None:
     """The block message for `command`, or None when it may run."""
     code = _code(command)
     if any(p.search(code) for p in KILL_BY_NAME):
         return KILL_MSG
     if PUSH.search(code):
-        others = [s for s in _segments(code) if not PUSH.search(s) and not CD_ONLY.match(s)]
+        segments = _segments(code)
+        others = [s for s in segments if not PUSH.search(s) and not CD_ONLY.match(s)]
         if others:
             return PUSH_MSG
+        if cwd:
+            for cd in (s.split(None, 1)[1] for s in segments if CD_ONLY.match(s)):
+                cwd = cd if os.path.isdir(cd) else cwd
+            push = next(s for s in segments if PUSH.search(s))
+            missing, base = _unticketed(push, cwd)
+            if missing:
+                return TICKET_MSG.format(commits="; ".join(missing), base=base)
     for match in WORKTREE_REMOVE.finditer(_drop_heredoc_bodies(command)):
         target = Path(match.group(4))
         if not target.is_absolute() and cwd:

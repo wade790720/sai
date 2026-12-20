@@ -1,0 +1,7 @@
+{
+  "status": "verified",
+  "maturity": "IMPLEMENTED + tested (SAI-695, 2026-12-20)",
+  "note": "scripts/agent_guard.py, the PreToolUse hook on every agent Bash and PowerShell call, blocks stopping processes by name, a git push chained after another step, git worktree remove while a junction remains, and a push to main that would add a commit whose message has no SAI-<n>. The ticket check reads origin/main..<source> with git log; pushes to other branches, deletions and folders that are not repositories pass.",
+  "not_done": "The Owner's own pushes from a terminal are not checked. A cd to a Git Bash path such as /c/... is not followed; the hook's working folder is used.",
+  "evidence": "tests/test_agent_guard.py: the ticket tests use the message of 7bf3dd3b, fail on the guard before SAI-695 and pass now."
+}

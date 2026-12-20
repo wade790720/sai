@@ -116,7 +116,8 @@
       "jsonl-append-integrity",
       "workspace-read-isolation",
       "claim-store",
-      "mcp-server"
+      "mcp-server",
+      "agent-guard"
     ]
   },
   "ui": {
@@ -168,6 +169,7 @@
       "knowledge_used",
       "component_library",
       "map_first_open",
+      "library_reading",
       "accepted"
     ]
   },

@@ -20,5 +20,6 @@ Each rule an agent broke more than once, and what stops the next one. A rule wit
 | Run `git push` alone, after reading the result of the step before it | 2026-10-31 push chained after a failing test run; 2026-11-08 push chained after a failed rebase force-pushed main's commit onto PR #110 | `scripts/agent_guard.py` |
 | Unhook junctions before `git worktree remove` | 2026-10-25 removal followed the `ui/node_modules` junction and deleted the Owner's packages | `scripts/agent_guard.py` (blocks while a junction or link remains) |
 | Before removing a worktree, check no process runs from it | 2026-10-31 a worktree was removed under a running vite on :5173 | not enforced |
+| Every commit pushed to main names its ticket (SAI-n) | 2026-12-20 the library redesign (7bf3dd3b) landed with no ticket, branch or ROADMAP entry | `scripts/agent_guard.py` |
 | Writing rules (rule 7) | | `scripts/prose_check.py` (PostToolUse hook, CI) |
 | UI uses shared controls only | | `nativeControls.lint.test.ts` |

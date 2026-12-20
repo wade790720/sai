@@ -118,3 +118,64 @@ def test_settings_hooks_run_without_shell_variables() -> None:
         text=True,
     )
     assert run.returncode == 2 and "PID" in run.stderr
+
+
+def _repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True
+        )
+
+    git("init", "-q", "-b", "main")
+    git("commit", "-q", "--allow-empty", "-m", "SAI-1: base")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    # 2026-12-20: 7bf3dd3b landed on main with no ticket.
+    git(
+        "commit", "-q", "--allow-empty", "-m", "Library pages: essence layout, traceable conflicts, lighter source page"
+    )
+    return repo
+
+
+PUSHES_TO_MAIN = ["git push origin main:main", "git push origin HEAD:main", "git push origin main", "git push"]
+
+
+@pytest.mark.parametrize("command", PUSHES_TO_MAIN)
+def test_push_to_main_without_a_ticket_is_blocked(tmp_path: Path, command: str) -> None:
+    repo = _repo(tmp_path)
+    message = guard.verdict(command, str(repo))
+    assert message is not None and "Library pages" in message and "SAI-<n>" in message
+    assert guard.verdict(f"git -C repo {command.removeprefix('git ')}", str(tmp_path)) is not None
+
+
+def test_push_to_main_with_a_ticket_runs(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--amend",
+            "--allow-empty",
+            "-m",
+            "SAI-694: library pages",
+        ],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    for command in PUSHES_TO_MAIN:
+        assert guard.verdict(command, str(repo)) is None
+
+
+def test_push_to_another_branch_runs(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    assert guard.verdict("git push origin main:sai-694-library", str(repo)) is None
+    assert guard.verdict("git push origin :main", str(repo)) is None
+    assert guard.verdict("git push origin main:main", str(tmp_path / "not-a-repo")) is None

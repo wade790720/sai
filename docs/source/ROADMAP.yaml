@@ -932,6 +932,7 @@ nodes:
     state_key:
       - systems.test-isolation
       - systems.candidate-trace-pr-checks
+      - systems.agent-guard
     scenarios:
       - base
     why: 測試永遠碰不到真資料；PR 檢查守住候選追蹤。
@@ -957,6 +958,7 @@ nodes:
       - {text: "審查過的工單一批 cherry-pick 到 main 上，整批跑一次 CI 再快轉 main（2026-12-10 起）", state: done}
       - {text: "統一的評測入口與版本化成績單；換模型或供應商順序要附前後成績，確定性指標低於門檻時排程評測失敗", state: done, ticket: SAI-624, version: "v2.5"}
       - {text: "Windows 完整 pytest 加快：.env 檔只在內容變了才重新解析，兩組重參數縮小", state: done, ticket: SAI-650, version: "v2.5"}
+      - {text: "agent 推到 main 的 commit 訊息都要帶 SAI 編號，沒有就擋下", state: done, ticket: SAI-695, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1101,6 +1103,7 @@ nodes:
       - {text: "窄螢幕：1024 與手機寬度可讀可用，對話列表在窄螢幕收成按鈕", state: done, ticket: SAI-659, version: "v2.5"}
       - {text: "麵包屑拿掉「− / + 縮放層級」，側欄拿掉 R、G 字母，留白", state: done, ticket: SAI-672, version: "v2.5"}
       - {text: "手機寬度下檔案庫區域列整項換行，麵包屑完整顯示檔案庫", state: done, ticket: SAI-667, version: "v2.5"}
+      - {text: "檔案庫：精華分段並標出重點、「有矛盾」可點到哪幾份互相矛盾、來源頁只留標題與主要動作、內部代號不再出現", state: done, ticket: SAI-694, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface

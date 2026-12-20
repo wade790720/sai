@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-20 (SAI-694)",
+  "what": "A region's 精華 comes in short paragraphs with one marked key phrase each; when a region is read in batches, one extra model call merges the batch summaries, and the batch summaries stay if that call fails. A numbered 重點 list follows. The 有矛盾 tag on the Library list links to the region's 精華, where conflicts come first, and its tooltip lists each pair as A ↔ B. A source page shows the title, one line (type, region, import date), 開啟原件, 問這份, 提煉 or 打開提煉稿 and a ⋯ menu (移到區域, 重新提煉, 不需提煉, 刪除); 從這份學到的 lists concept names as links, at most 8, with no 對／不對 buttons. Grown items are named by display_title, so internal ids do not show. The breadcrumb starts at 檔案庫 and 導覽 is in the ? panel.",
+  "not_done": "Saved 精華 keeps its old layout until 重新萃取. Four verify skill scripts still expect a 'Sai' crumb. Some locale keys and grownLabel lost their callers (SAI-689). Relations, evidence and reinforced items are confirmed only on the concept page and the star map.",
+  "evidence": "tests/knowledge/test_essence_batches.py, tests/knowledge/test_library.py, ui/src/features/v84/library/EssenceProse.test.tsx, ui/src/features/v84/library/LibraryScreens.test.tsx; verify runs on empty, 1m and 3m with screenshots; main CI run 50610480058."
+}
