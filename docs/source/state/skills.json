@@ -1,5 +1,5 @@
 {
   "task": "SAI-V4-PRODUCTION-M6b (ADR-068, decisions N1, N2, N3', N4, N5)",
   "status": "REMOVED 2026-12-18 (SAI-651): the Skills page went with SAI-291, and SAI-651 deleted the backend: sai/runtime/skills.py, skill_service.py, routes/skills.py, every /v1/skills route, the skill block in the chat prompt and skills_used under answers. Stored data/skills rows stay on disk and nothing reads them. The SPEC section skills is retired and ADR-068 point N3-prime no longer applies.",
-  "growth_loop": "Useful/Not useful via run Outcomes; review -> Case only by the person's action (independence by date). The memory list, Self Review and north-star counts were deleted with SAI-459"
+  "growth_loop": "Useful/Not useful via run Outcomes; review -> Case was deleted on 2026-12-21. The memory list, Self Review and north-star counts were deleted with SAI-459"
 }

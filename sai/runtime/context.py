@@ -8,15 +8,12 @@ from typing import Any
 from sai.attachments import reading as file_reading
 from sai.core.identity import SaiIdentity
 from sai.runtime import about_you as about_you_mod
-from sai.runtime import excerpts as excerpts_mod
 from sai.runtime import self_portrait
 from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
-from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
-from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.read_now import (
@@ -118,8 +115,8 @@ GROUNDING_WITH_SOURCES = (
     "may support one claim: [S1][S3]. "
     "Do NOT weave internal type-pipe source brackets or source titles into "
     "sentence grammar (no 「根據 [type | title]」). Do not invent citation ids. "
-    "Do not cite Candidate Knowledge or Learned Experience as [S#] — those are "
-    "not retrieved sources. Do not attach a citation to your own synthesis or "
+    "Do not cite Candidate Knowledge as [S#]: it is "
+    "not a retrieved source. Do not attach a citation to your own synthesis or "
     "inference merely because related sources are present; a citation means "
     "that source supports that claim. "
     "Precision requires provenance: for anything NOT covered by a retrieved "
@@ -268,14 +265,9 @@ class AssembledContext:
     # RUNTIME-CHAT-001: this turn's stable [S1] catalog, built over the same
     # retrieved items as knowledge_basis, not a second store.
     citation_catalog: list[dict] = field(default_factory=list)
-    # MVP-004 §17: Learned Experience refs {id, kind, status} only, never the
-    # memory body, and never merged into knowledge_used.
-    memory_used: list[dict] = field(default_factory=list)
     # LIVING-003: Sai's own unconfirmed proposals. Merged into knowledge_used
     # they would become a source Sai cites, so Sai would cite itself.
     candidates_used: list[dict] = field(default_factory=list)
-    #: ADR-064: the highlights recall put into this prompt, cited or not.
-    excerpts_used: list[dict] = field(default_factory=list)
     #: ADR-119: {version_id, headings} of the person's own note when this prompt read it, else None.
     about_you_used: dict | None = None
     #: ADR-120: {version_id, chars} of the 「Sai 認識的你」 digest this prompt carried, else None.
@@ -292,19 +284,10 @@ class AssembledContext:
 
 #: Spec 5: the Librarian sees the first k catalogue entries.
 RELATE_K = 8
-#: Architect decision 7: when highlights were recalled, at least this many of the k slots are theirs.
-RELATE_HIGHLIGHT_SLOTS = 2
-HYBRID_CATALOG_LIFT = 1000.0
 
 
-def rank_catalog(knowledge: list[tuple[float, dict]], highlights: list[tuple[float, dict]],
-                 k: int = RELATE_K) -> list[dict]:
-    """Decision 7: the best RELATE_HIGHLIGHT_SLOTS highlights always get a
-    place among the k entries."""
-    reserved = highlights[:RELATE_HIGHLIGHT_SLOTS]
-    others = sorted(knowledge + highlights[len(reserved):], key=lambda t: -t[0])
-    chosen = sorted(reserved + others[: max(0, k - len(reserved))], key=lambda t: -t[0])
-    return [entry for _score, entry in chosen]
+def rank_catalog(knowledge: list[tuple[float, dict]], k: int = RELATE_K) -> list[dict]:
+    return [entry for _score, entry in sorted(knowledge, key=lambda t: -t[0])[:k]]
 
 
 SUBJECT_SOURCES_MAX = 200
@@ -329,10 +312,8 @@ class ContextAssembler:
         max_recent_turns: int = 8,
         personal_context: PersonalContextStore | None = None,
         knowledge_retriever: KnowledgeRetriever | None = None,
-        memory: MemoryStore | None = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
         growth: Any | None = None,
-        excerpts: Any | None = None,
         query_rewriter: Any | None = None,
         answer_then_relate: bool = False,
         about_you: Any | None = None,
@@ -344,12 +325,10 @@ class ContextAssembler:
         self.knowledge_retriever = knowledge_retriever
         self.hybrid_retriever: Any | None = None
         self.retrieval_budget: Any | None = None
-        self.memory = memory
         # FOUNDATION-CORR-001 §1: one runtime, one active workspace, and every
         # scoped read passes it explicitly.
         self.workspace_id = workspace_id
         self.growth = growth
-        self.excerpts = excerpts
         self.query_rewriter = query_rewriter
         self.portrait = portrait
         self.about_you = about_you
@@ -429,18 +408,6 @@ class ContextAssembler:
             start=start,
         )
 
-    def _format_learned_experience(self, items: list[LearnedMemoryItem]) -> str:
-        if not items:
-            return ""
-        lines = [
-            "Learned Experience (bounded evidence from past outcomes in this Workspace — "
-            f"candidate observations from real history, not confirmed truth; weigh accordingly). {FENCE_RULE}"
-        ]
-        for item in items:
-            about = f"{item.title}\n{item.excerpt}"
-            lines.append(f"[{item.kind} | {item.status}]\n{fence('LEARNED', about)}")
-        return "\n".join(lines)
-
     def _format_recent(self, session: ConversationSession, reread: frozenset[str] = frozenset()) -> str:
         """`reread`: link keys read again this turn (RUNTIME-CHAT-002). An
         earlier exchange about the same link is left out, because in live tests
@@ -510,16 +477,6 @@ class ContextAssembler:
                 "content matters, say you have not read them and offer to (the user can say 「幫我看這個連結」)."
             )
         return blocks
-
-    def _ranked(self, request_text: str, kn_items: list, kn_catalog: list[dict], hl_items: list,
-                hl_entries: list[dict]) -> list[dict]:
-        labels = self.growth.known_concepts() if (self.growth is not None and hl_items) else {}
-        query = excerpts_mod.scoring_tokens(request_text or "")
-        lift = HYBRID_CATALOG_LIFT if (getattr(kn_items, "trace", None) or {}).get("mode") == "hybrid" else 0.0
-        return rank_catalog(
-            [(float(getattr(i, "score", 0.0)) + lift, e) for i, e in zip(kn_items, kn_catalog)],
-            [(float(excerpts_mod.recall_score(query, h, labels)), e) for h, e in zip(hl_items, hl_entries)],
-        )
 
     def assemble(
         self,
@@ -641,15 +598,6 @@ class ContextAssembler:
         if kn_block:
             blocks.append(kn_block)
 
-        learned_items: list[LearnedMemoryItem] = []
-        if self.memory is not None:
-            learned_items = retrieve_learned_experience(
-                request_text=request.input, workspace_id=self.workspace_id, memory=self.memory
-            )
-        learned_block = self._format_learned_experience(learned_items)
-        if learned_block:
-            blocks.append(learned_block)
-
         candidate_items: list[RecalledCandidate] = []
         if self.growth is not None:
             candidate_items = self.growth.recall(request.input)
@@ -657,21 +605,7 @@ class ContextAssembler:
         if candidate_block:
             blocks.append(candidate_block)
 
-        # ADR-064: citable in the shared [S#] numbering, but kept out of
-        # knowledge_basis below. A highlight is never growth material.
-        hl_items: list = []
-        hl_entries: list[dict] = []
-        if self.excerpts is not None and self.excerpts.stats()["active"]:
-            labels = self.growth.known_concepts() if self.growth is not None else {}
-            hl_items = self.excerpts.recall(request.input, workspace_id=self.workspace_id, labels=labels)
-            hl_entries = excerpts_mod.catalog_entries(hl_items, start=len(citation_catalog) + 1, labels=labels)
-            hl_block = excerpts_mod.format_block(hl_items, hl_entries, labels)
-            if hl_block:
-                blocks.append(hl_block)
-                citation_catalog += hl_entries
-
-        recalled = bool(note_block or kn_block or learned_block or candidate_block or hl_items
-                        or any(i.category != "LANGUAGE" for i in pc_items))
+        recalled = bool(note_block or kn_block or candidate_block or any(i.category != "LANGUAGE" for i in pc_items))
         # ADR-120: the digest counts as recalled data for the relevance line, but it is in every
         # turn, so it is not something found for this question (ADR-110 point 4).
         if recalled or portrait_block:
@@ -682,13 +616,15 @@ class ContextAssembler:
         prompt = "\n\n".join(blocks)
         return AssembledContext(
             # REALUSE-CORR-001 C: only knowledge or files retrieved in this run
-            # license precise attribution. Learned memory and candidates are
+            # license precise attribution. Candidates are
             # Sai's own, not retrieved sources.
             system=self._system_prompt(
                 has_retrieved_sources=bool(kn_items) or bool(file_entries),
-                read_now=bool(read_sources), files=bool(file_reads),
+                read_now=bool(read_sources),
+                files=bool(file_reads),
                 own_knowledge=not (recalled or selected_block or read_sources or file_reads),
-                portrait=bool(portrait_block)),
+                portrait=bool(portrait_block),
+            ),
             prompt=prompt,
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             selected_context_included=request.selected_context is not None,
@@ -727,30 +663,27 @@ class ContextAssembler:
                     "type": i.type,
                     "title": i.title,
                     "cite_id": kn_catalog[idx]["cite_id"] if idx < len(kn_catalog) else None,
-                    "display_id": kn_catalog[idx]["display_id"]
-                    if idx < len(kn_catalog)
-                    else None,
+                    "display_id": kn_catalog[idx]["display_id"] if idx < len(kn_catalog) else None,
                     "excerpt": i.excerpt,
                     "authority": kn_catalog[idx].get("authority") if idx < len(kn_catalog) else None,
                     # OQ-034.3: discovered by an alias only, never growth material.
                     "alias_only": bool(getattr(i, "alias_only", False)),
                     # ADR-071 C3: found by an alias, the query rewrite or a semantic match is discovery, not support.
-                    "discovery_only": found_by_rewrite or bool(getattr(i, "alias_only", False))
+                    "discovery_only": found_by_rewrite
+                    or bool(getattr(i, "alias_only", False))
                     or bool(getattr(i, "semantic_only", False)),
                 }
                 for idx, i in enumerate(kn_items)
             ],
             citation_catalog=citation_catalog,
-            memory_used=[i.to_ref() for i in learned_items],
             candidates_used=[i.to_ref() for i in candidate_items],
-            excerpts_used=[{"excerpt_id": e.id, **excerpts_mod.source_fields(e), "quote_origin": e.quote_origin}
-                           for e in hl_items],
             about_you_used=about_you_used,
             portrait_used=portrait_used,
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
             query_rewrite=query_rewrite,
             retrieval=retrieval,
-            relate_catalog=self._ranked(request.input, kn_items, kn_catalog, hl_items, hl_entries)
-            if self.answer_then_relate else [],
+            relate_catalog=rank_catalog([(float(getattr(i, "score", 0.0)), e) for i, e in zip(kn_items, kn_catalog)])
+            if self.answer_then_relate
+            else [],
         )

@@ -21,7 +21,6 @@ from sai.cognition.universe import UniverseRef
 from sai.errors import PersistenceError
 from sai.jsonl_store import read_jsonl_safe
 from sai.models import secrets
-from sai.runtime import run_ledger
 from sai.runtime import world_reset as world_reset_module
 from sai.runtime import world_router as world_router_module
 from sai.runtime.cognition_job import JOB_PENDING, JOB_SUCCEEDED, PHASE_DOMAIN_FORMATION, PHASE_FAILED, PHASE_GROWTH
@@ -386,43 +385,6 @@ def test_a8_http_caller_gets_500_durable_false(tmp_path: Path, monkeypatch: pyte
 
 
 # A9. a learning persistence failure after the outcome is stored marks it PENDING, not silent
-
-
-def test_a9_learning_persistence_failure_marks_outcome_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    core, *_ = core_at(tmp_path)
-    response = core.handle(SaiRequest(input="summarise the quarterly report"))
-    monkeypatch.setattr(
-        run_ledger.learning, "generate_learning_from_outcome", lambda **kw: (_ for _ in ()).throw(_persistence_error())
-    )
-
-    result = core.record_outcome(response.run_id, outcome_type="SUCCESS", feedback="fine")
-
-    assert result["learning_status"] == "PENDING" and result["case_id"] is None
-    assert result["outcome"]["metadata"]["learning_pending"] is True
-    stored = core.get_outcome(response.run_id)
-    assert stored["id"] == result["outcome"]["id"] and stored["metadata"]["learning_pending"] is True
-    assert core.outcomes.count() == 1
-
-
-def test_a9_pending_flag_write_failure_still_returns_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    core, *_ = core_at(tmp_path)
-    response = core.handle(SaiRequest(input="summarise the quarterly report"))
-    monkeypatch.setattr(
-        run_ledger.learning, "generate_learning_from_outcome", lambda **kw: (_ for _ in ()).throw(_persistence_error())
-    )
-    real_append, calls = core.outcomes.append, {"n": 0}
-
-    def flaky(record):
-        calls["n"] += 1
-        if calls["n"] == 2:
-            raise _persistence_error()
-        return real_append(record)
-
-    monkeypatch.setattr(core.outcomes, "append", flaky)
-    result = core.record_outcome(response.run_id, outcome_type="SUCCESS", feedback="fine")
-    assert result["learning_status"] == "PENDING" and result["reason"] == "outcome stored; pending flag not persisted"
-    assert "learning_pending" not in result["outcome"]["metadata"]
-    assert core.get_outcome(response.run_id)["id"] == result["outcome"]["id"] and core.outcomes.count() == 1
 
 
 # A10. reset()/restore() pause a running CognitionWorker around the file swap

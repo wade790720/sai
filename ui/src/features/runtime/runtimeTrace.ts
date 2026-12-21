@@ -36,7 +36,6 @@ export interface ContextCounts {
   personal?: number
   knowledge?: number
   sources?: number
-  memory?: number
   conversation?: number
 }
 
@@ -176,7 +175,7 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
     const m = md(ctx)
     contextCounts = {
       personal: len(m.personal_context_ids), knowledge: len(m.knowledge_used),
-      sources: len(m.knowledge_sources_used), memory: len(m.memory_used),
+      sources: len(m.knowledge_sources_used),
       conversation: num(m.recent_turn_count),
     }
     steps.push({ module: 'context', lane: 'answer', status: 'succeeded' })
@@ -184,7 +183,6 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
       ['personal', len(m.personal_context_ids)],
       ['knowledge', len(m.knowledge_used)],
       ['sources', len(m.knowledge_sources_used)],
-      ['memory', len(m.memory_used)],
       ['conversation', num(m.recent_turn_count)],
     ]
     for (const [module, count] of branches) {

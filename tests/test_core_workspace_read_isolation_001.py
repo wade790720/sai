@@ -31,7 +31,6 @@ from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.events import RuntimeEventType
-from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.research import ResearchStore
@@ -59,7 +58,6 @@ def world() -> dict[str, Any]:
         outcomes=OutcomeStore(persist=False),
         conversations=ConversationStore(persist=False),
         personal_context=PersonalContextStore(persist=False),
-        memory=MemoryStore(persist=False),
         domain_candidates=DomainCandidateStore(persist=False),
         domain_placements=DomainPlacementStore(persist=False),
         cognition_jobs=CognitionJobStore(persist=False),
@@ -76,9 +74,6 @@ def world() -> dict[str, Any]:
     out_b = [cores[B].record_outcome(r, outcome_type="SUCCESS", feedback="B-secret")["outcome"] for r in b_runs]
     legacy_out = shared["outcomes"].append(OutcomeRecord(run_id=LEGACY_RUN, feedback="legacy-feedback"))
 
-    memory = {ws: shared["memory"].append(MemoryRecord(kind=MemoryRecordKind.PATTERN.value, workspace_id=ws,
-                                                       title=f"{ws}-mem", content="x", status="CANDIDATE"))
-              for ws in (A, B)}
     context = {ws: shared["personal_context"].create(category="GOAL", title=f"{ws}-goal", content="secret",
                                                      workspace_id=ws) for ws in (A, B)}
     domain = {ws: shared["domain_candidates"]._append_and_index(
@@ -100,7 +95,6 @@ def world() -> dict[str, Any]:
         out_a=out_a,
         out_b=out_b,
         legacy_out=legacy_out,
-        memory=memory,
         context=context,
         domain=domain,
         placement=placement,
@@ -256,4 +250,3 @@ def test_single_workspace_default_behaviour_unchanged(http):
     assert body["summary"]["event_count"] > 0
     status = core.safe_status()
     assert status["derived_from_events"] is True and status["last_event_type"]
-

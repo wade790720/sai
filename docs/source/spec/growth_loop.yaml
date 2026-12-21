@@ -1,14 +1,6 @@
-# SAI-V4-PRODUCTION-M6b - growth loop: reply feedback and review Cases (ADR-068, decisions N2 and N4)
+# Reply feedback (ADR-068, decision N2)
 growth_loop:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M6b
   decision: ADR-068
-  reply_feedback: "N2: the UI records 'useful' / 'not useful' on an answer through the existing POST /v1/runs/{id}/outcome (ACCEPTED / REJECTED, user_confirmed true). Existing trust-gated learning is unchanged."
-  review_to_case: >
-    N4 (amends ADR-065 (2)): POST /v1/daily/{date}/review/case, an explicit
-    person action only, creates one CASE MemoryRecord (status OBSERVED, origin
-    DAILY_REVIEW, review_id, independence_key review:<date>) from that day's
-    review (learned sentence, blocked, done). Idempotent per review revision.
-    Never automatic; a REFLECTION Outcome alone still never enters learning.
-    Pattern detection may count review Cases as independent by date.
-
+  reply_feedback: "N2: the UI records 'useful' / 'not useful' on an answer through POST /v1/runs/{id}/outcome (ACCEPTED / REJECTED, user_confirmed true). The Outcome is stored in data/outcomes and nothing learns from it: Cases, Patterns and Procedures were deleted on 2026-12-21 (Owner decision)."

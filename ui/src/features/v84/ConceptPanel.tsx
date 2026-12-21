@@ -3,25 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { runtimeAttachPlacement, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeKnowledgeMerge, runtimeRejectCandidate } from '../../lib/runtimeApi'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
-import { RowButton } from '../../components/RowButton'
 import { Select } from '../../components/Select'
-import { useHighlights } from '../sai-home/highlight/useHighlights'
 import type { KnowledgeIndex } from '../sai-home/knowledge/model'
-import { attachTargets, conceptRegions, conceptRoute, highlightsFor, mergeTargets } from './conceptActions'
+import { attachTargets, conceptRegions, conceptRoute, mergeTargets } from './conceptActions'
 
-const QUOTE_MAX = 90
-const cut = (s: string) => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s)
-
-export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
+export function ConceptPanel({ cid, ix, notice, onChanged, onHold }: {
   cid: string
   ix: KnowledgeIndex
-  canon: ReadonlyMap<string, string>
   notice: string | null
   onChanged: (next: string, done: string, gone?: string) => void
   onHold: (held: boolean) => void
 }) {
   const { t } = useTranslation('saiWorkspace')
-  const { items, loaded, inspect, reloadConcepts } = useHighlights()
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState<'region' | 'merge' | 'decide' | null>(null)
   const [merge, setMerge] = useState<{ id: string; label: string } | null>(null)
@@ -36,7 +29,6 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   const regions = conceptRegions(ix, cid)
   const targets = attachTargets(ix, cid)
   const others = mergeTargets(ix, cid)
-  const mine = highlightsFor(items, canon, cid)
 
   const run = async (key: string, kind: 'region' | 'merge' | 'decide', job: () => Promise<unknown>, done: string, next = cid, gone?: string) => {
     setBusy(key)
@@ -55,7 +47,6 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
       return false
     }
     setWaiting(true)
-    if (kind === 'merge') void reloadConcepts()
     if (gone) onChanged(next, done, gone)
     else onChanged(next, done)
     return true
@@ -122,14 +113,6 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
               onChange={(id) => { setFailed(null); setMerge(others.find((c) => c.id === id) ?? null) }} />
           </>
         : <p className="why">{t('concept.noMerge')}</p>}
-    </section>
-    <section className="sec" data-testid="v84-concept-highlights">
-      <h3>{t('concept.highlights')}</h3>
-      {!loaded ? <p className="why">{t('concept.highlightsLoading')}</p>
-        : mine.length ? <ul className="v84r-chl">{mine.map((h) => <li key={h.id}>
-            <RowButton className="v84r-chlrow" onClick={() => inspect(h.id)}><span>"{cut(h.quote)}"</span><small>{h.created_at.slice(0, 10)}</small></RowButton>
-          </li>)}</ul>
-        : <p className="why" data-testid="v84-concept-no-highlights">{t('concept.noHighlights')}</p>}
     </section>
     <Dialog open={merge !== null} onClose={() => { if (busy === null) setMerge(null) }} closeLabel={t('concept.cancel')} title={t('concept.mergeTitle')}
       footer={<>

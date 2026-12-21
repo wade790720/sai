@@ -26,7 +26,7 @@ from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from sai.runtime.world_reset import RESET_CONFIRM_VALUE, PersonalWorldResetService
-from tests.test_excerpts_m2 import _call
+from tests.http_json import _call
 from tests.test_reset_context_workspace import _serve
 
 WS = "workspace.local-default"

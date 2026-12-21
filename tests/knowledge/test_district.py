@@ -172,7 +172,7 @@ def test_a_stored_row_with_automation_metadata_still_loads(tmp_path):
 
 def test_http_districts_are_private_and_patch_rejects_automation(monkeypatch):
     from sai.runtime.core import SaiCore
-    from tests.test_excerpts_m2 import _call
+    from tests.http_json import _call
     from tests.test_reset_context_workspace import _serve
 
     core = SaiCore(prefer_mock=True, development_mode=True)

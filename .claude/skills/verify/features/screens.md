@@ -19,8 +19,8 @@ Every screen the user can reach, seen once with real data or a real empty state.
 
 Preconditions: baseline. Run it on three launches: `VERIFY_SCENARIO=empty`, `1m`, `3m`.
 
-- **Sidebar.** Click each sidebar button until the breadcrumb reads `Sai / <name>`; on 關於你 wait for `變更紀錄`. Proof in both themes.
-- **Index.** `#v84indexOpen`, then `[data-v84nav^="doc:intake"]` (breadcrumb `Sai / 檔案庫 / 新進來源`) and `[data-v84nav^="doc:reorg"]` (heading `Sai 的整理提議`, no `正在確認要送出什麼`).
+- **Sidebar.** Click each sidebar button until the breadcrumb reads `<name>`; on 關於你 wait for `變更紀錄`. Proof in both themes.
+- **Index.** `#v84indexOpen`, then `[data-v84nav^="doc:intake"]` (breadcrumb `檔案庫 / 新進來源`) and `[data-v84nav^="doc:reorg"]` (heading `Sai 的整理提議`, no `正在確認要送出什麼`).
 - **Map.** `[data-v84nav^="district:"]` (three breadcrumb buttons), then the first `#mapside [data-t^="rc_cand_"]` until `#topicView h1` shows.
 - **Proof.** `drive.mjs screens` prints `PASS screens`; `meta.json` lists the screens seen and the scenario.
 - **No clutter.** `drive.mjs no-clutter` walks the pages above at both widths, counts each removed element that is visible, and fails naming every one still on screen; `meta.json` keeps the counts and the main column width per page.

@@ -13,9 +13,7 @@
     "delete": "Delete",
     "deleteAsk": "Delete this chat?",
     "cancel": "Cancel",
-    "deleted": "Chat deleted",
-    "deletedKeepsHighlights_one": "Chat deleted. Its {{count}} highlight stays, marked \"source deleted\".",
-    "deletedKeepsHighlights_other": "Chat deleted. Its {{count}} highlights stay, marked \"source deleted\"."
+    "deleted": "Chat deleted"
   },
   "group": {
     "today": "Today",
@@ -71,8 +69,6 @@
     "untitledNote": "Untitled note",
     "detail": "Details",
     "hideDetail": "Hide details",
-    "highlights_one": "Used {{count}} of your highlights",
-    "highlights_other": "Used {{count}} of your highlights",
     "aboutYou": "Read your own note (As you know yourself)",
     "aboutYouHeadings": "Read your own note (As you know yourself): {{headings}}",
     "maybe": "Maybe related",

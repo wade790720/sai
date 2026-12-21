@@ -4,8 +4,7 @@ SPEC.yaml kernel_workspace_boundary: personal data never becomes kernel
 logic. Each fact is a Workspace item that ContextAssembler reads, never text
 hardcoded into a system prompt or a provider adapter.
 
-Kept apart from ConversationSession turns (sai.runtime.session), reusable
-MemoryStore records (sai.runtime.memory) and Runtime History
+Kept apart from ConversationSession turns (sai.runtime.session) and Runtime History
 (sai.runtime.stream).
 """
 
@@ -544,23 +543,6 @@ class PersonalContextStore:
                     updated_at=_utcnow(),
                 )
             )
-
-    def with_inference_key(self, workspace_id: str, key: str) -> list[PersonalContextItem]:
-        """ADR-065: every version (any status) of a Daily Sync observation."""
-        with self._lock:
-            return [i for i in self._current.values()
-                    if i.workspace_id == workspace_id and i.metadata.get("inference_key") == key]
-
-    def refresh_candidate(self, item_id: str, *, content: str, metadata: dict[str, Any]) -> PersonalContextItem | None:
-        """ADR-065: Sai rewrites its own untouched inference in place (same id).
-        An item the person confirmed, edited, rejected or deleted is never
-        touched: None is returned instead."""
-        with self._write:
-            old = self.get(item_id)
-            if (old is None or old.status != "active" or old.lifecycle != CANDIDATE_STATUS
-                    or old.supersedes is not None or "confirmed_by" in old.metadata):
-                return None
-            return self._append_and_index(replace(old, content=content, metadata=metadata, updated_at=_utcnow()))
 
     @staticmethod
     def _normalize(text: str) -> str:

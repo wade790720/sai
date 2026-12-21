@@ -7,7 +7,6 @@ project:
 
 paths:
   data: "data"
-  memory: "data/memory"
   logs: "data/logs"
   events: "data/events"
   outcomes: "data/outcomes"
@@ -43,7 +42,7 @@ logging:
 growth:
   enabled: true
   # ADR-064 (B2): learning from every conversation turn is off by default.
-  # Knowledge comes from the person's highlights and activated sources;
+  # Knowledge comes from activated sources;
   # Self extraction (world) is unaffected.
   conversation: false
 

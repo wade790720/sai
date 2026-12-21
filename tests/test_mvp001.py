@@ -8,7 +8,6 @@ from pathlib import Path
 from sai.core.event_bus import EventBus
 from sai.runtime.core import SaiCore
 from sai.runtime.events import RuntimeEventType
-from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
 
@@ -130,55 +129,3 @@ def test_secret_like_metadata_scrubbed_after_reload(tmp_path: Path):
     events = reloaded_store.get_events_for_run(resp.run_id)
     blob = json.dumps([e.to_safe_dict() for e in events])
     assert "sk-ant-abcdefghijklmnop" not in blob
-
-
-def test_memory_records_persist_and_reload_all_kinds(tmp_path: Path):
-    store = MemoryStore(persist=True, persist_dir=tmp_path)
-    case = store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="A case", content="c"))
-    pattern = store.append(MemoryRecord(kind=MemoryRecordKind.PATTERN.value, title="A pattern", content="p"))
-    procedure = store.append(MemoryRecord(kind=MemoryRecordKind.PROCEDURE.value, title="A procedure", content="pr"))
-
-    reloaded = MemoryStore(persist=True, persist_dir=tmp_path)
-    assert reloaded.get(case.id) is not None
-    assert reloaded.get(case.id).kind == "CASE"
-    assert reloaded.get(pattern.id).kind == "PATTERN"
-    assert reloaded.get(procedure.id).kind == "PROCEDURE"
-    assert reloaded.count() == 3
-
-
-def test_memory_filter_by_kind(tmp_path: Path):
-    store = MemoryStore(persist=True, persist_dir=tmp_path)
-    store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="c1", content="x"))
-    store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="c2", content="x"))
-    store.append(MemoryRecord(kind=MemoryRecordKind.PATTERN.value, title="p1", content="x"))
-
-    reloaded = MemoryStore(persist=True, persist_dir=tmp_path)
-    cases = reloaded.list_by_kind("CASE")
-    patterns = reloaded.list_by_kind("PATTERN")
-    assert len(cases) == 2
-    assert len(patterns) == 1
-    assert all(r.kind == "CASE" for r in cases)
-
-
-def test_memory_malformed_line_is_skipped_safely(tmp_path: Path):
-    store = MemoryStore(persist=True, persist_dir=tmp_path)
-    store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="good", content="x"))
-    (tmp_path / "records.jsonl").open("a", encoding="utf-8").write("{not json\n")
-
-    reloaded = MemoryStore(persist=True, persist_dir=tmp_path)
-    assert reloaded.count() == 1
-    assert reloaded.stats()["skipped_lines"] >= 1
-
-
-def test_conversation_session_not_auto_persisted_as_memory(tmp_path: Path):
-    memory_dir = tmp_path / "memory"
-    memory_store = MemoryStore(persist=True, persist_dir=memory_dir)
-    core = SaiCore(prefer_mock=True, development_mode=True, memory=memory_store)
-
-    core.handle(SaiRequest(input="hello"))
-    core.handle(SaiRequest(input="how are you"))
-
-    assert core.session.turn_count() > 0
-    assert memory_store.count() == 0
-
-

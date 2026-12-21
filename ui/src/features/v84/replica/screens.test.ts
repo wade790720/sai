@@ -15,7 +15,7 @@ const DEMO = [
 
 const emptyWeek: WeeklyReview = {
   week: { start: '2026-11-02', end: '2026-11-08' },
-  numbers: { changes: 0, changes_by_kind: {}, reviews: 0, plans_confirmed: 0, plan_items: 0, plan_items_done: 0, recall_answers: 0, observations: 0, empty: true },
+  numbers: { changes: 0, changes_by_kind: {}, empty: true },
   evidence: [],
   latest_ended_week: null,
   summary: null,
@@ -521,13 +521,12 @@ describe('real data on every screen', () => {
 describe('週回顧 reads the runtime', () => {
   const week: WeeklyReview = {
     week: { start: '2026-11-02', end: '2026-11-08' },
-    numbers: { ...emptyWeek.numbers, changes: 2, changes_by_kind: { source_imported: 2 }, reviews: 1, empty: false },
+    numbers: { ...emptyWeek.numbers, changes: 2, changes_by_kind: { source_imported: 2 }, empty: false },
     latest_ended_week: null,
     evidence: [
       { id: 'chg_1', kind: 'change', change_kind: 'source_imported', subject_id: 's1', subject_kind: 'source', refs: [], at: '2026-11-03T10:00:00+00:00', text: 'Imported: 睡眠筆記' },
-      { id: 'review:2026-11-03', kind: 'review', at: '2026-11-03', text: '2026-11-03 的每日回顧：完成 2 件' },
     ],
-    summary: { sentences: [{ text: '這週匯入了兩份來源。', cites: ['chg_1', 'review:2026-11-03'] }], at: null, route: 'fake/m1', stale: false },
+    summary: { sentences: [{ text: '這週匯入了兩份來源。', cites: ['chg_1'] }], at: null, route: 'fake/m1', stale: false },
     learned: [
       { id: 'c1', kind: 'concept', title: '損失趨避', revision: 0, rejectable: true },
       { id: 'r1', kind: 'link', title: '損失趨避 → 錨定', revision: 1, rejectable: true },
@@ -611,7 +610,6 @@ describe('週回顧 reads the runtime', () => {
     expect([...doc.querySelectorAll('[data-lok]')].map((b) => b.textContent)).toEqual(['對', '對'])
     const note = root.querySelector('#margin .note[data-for="w0"]')!
     expect(note.textContent).toContain('Imported: 睡眠筆記')
-    expect(note.textContent).toContain('每日回顧：完成 2 件')
   })
 
   it('keeps a learned row and says so when 不對 fails', async () => {
@@ -661,7 +659,7 @@ describe('週回顧 reads the runtime', () => {
   it('opens proposed concepts and a finished library job, and drops a change that does not open', async () => {
     const mixed: WeeklyReview = {
       ...week,
-      numbers: { ...week.numbers, changes: 6, changes_by_kind: { source_imported: 1, concept_created: 1, library_restructured: 1, domain_rejected: 1 }, reviews: 0 },
+      numbers: { ...week.numbers, changes: 6, changes_by_kind: { source_imported: 1, concept_created: 1, library_restructured: 1, domain_rejected: 1 } },
       evidence: [
         { id: 's', kind: 'change', change_kind: 'source_imported', subject_id: 's1', at: '2026-11-03T10:00:00+00:00', text: 'Imported' },
         { id: 'c', kind: 'change', change_kind: 'concept_created', subject_id: 'c1', at: '2026-11-04T10:00:00+00:00', text: 'Concept' },

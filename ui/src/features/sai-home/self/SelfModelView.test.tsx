@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import type { PersonalContextClaim, Portrait, PortraitState, SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
-import { HighlightProvider } from '../highlight/HighlightStore'
+import { OpenAnswerProvider } from '../chat/OpenAnswerProvider'
 import { ToastProvider } from '../../../components/Toast'
 import { periodOf, touchedAt } from './claims'
 import { SelfModelView } from './SelfModelView'
@@ -82,7 +82,7 @@ async function draw(onStart?: () => void, onOpenNote?: () => void) {
   document.body.appendChild(host)
   root = createRoot(host)
   await act(async () => {
-    root?.render(<MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}><SelfModelView onStart={onStart} onOpenNote={onOpenNote} /></HighlightProvider></ToastProvider></MemoryRouter>)
+    root?.render(<MemoryRouter><ToastProvider><OpenAnswerProvider openThread={async () => true}><SelfModelView onStart={onStart} onOpenNote={onOpenNote} /></OpenAnswerProvider></ToastProvider></MemoryRouter>)
   })
   await settle()
 }

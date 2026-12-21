@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { runtimeGetThread } from '../../../lib/runtimeApi'
 import type { StreamMessage } from '../../home/types'
-import { isServerMessageId, matchServerIds } from './anchor'
+import { isServerMessageId, matchServerIds } from './messageIds'
 
 export function useMessageIds(threadId: string | null, messages: StreamMessage[], reasoning: boolean) {
   const [map, setMap] = useState<Record<string, string>>({})

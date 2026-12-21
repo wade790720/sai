@@ -1,7 +1,6 @@
 import type { EgressRoute } from '../../features/home/attachments/model'
 import { fetchJson, getRuntimeApiBase, httpError, RuntimeHttpError } from './http'
 import type { SearchConsentGrant } from './research'
-import type { ExcerptQuoteOrigin } from './excerpts'
 
 export type RuntimeSelectedContext = {
   type: string
@@ -261,12 +260,6 @@ export type Citation = {
   page?: number | null
   representation?: 'text' | 'ocr' | 'vision_description' | null
   authority?: string | null
-  /** SAI-V4-PRODUCTION-M2: one of the person's highlights recalled for this turn. */
-  excerpt?: boolean
-  excerpt_id?: string
-  thread_id?: string | null
-  message_id?: string | null
-  quote_origin?: ExcerptQuoteOrigin
 }
 
 /** RUNTIME-CHAT-003B/C: what the runtime did with one attachment in one turn. */

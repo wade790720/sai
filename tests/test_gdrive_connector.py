@@ -291,7 +291,6 @@ def served(monkeypatch, tmp_path):
     adapter = DriveAdapter(fake, cache_dir=tmp_path / "gdrive")
     monkeypatch.setattr(srv, "_gdrive_adapter", lambda core: adapter)
     httpd, core, base = _serve(tmp_path)
-    core.growth.known_concepts = lambda: {}
     yield base, auth, oauth, core
     httpd.shutdown()
 
@@ -368,6 +367,15 @@ def _signed_in(base, auth):
     q = {k: v[0] for k, v in parse_qs(urlparse(body["auth_url"]).query).items()}
     auth.challenge = q["code_challenge"]
     _req("GET", f"{base}/v1/connectors/gdrive/callback?state={q['state']}&code=abc", origin=None)
+
+
+def test_http_picker_gets_its_token_unscrubbed(served, monkeypatch):
+    base, auth, oauth, _core = served
+    monkeypatch.setenv("GOOGLE_DRIVE_API_KEY", "AIza-test")
+    monkeypatch.setenv("GOOGLE_DRIVE_APP_ID", "123456")
+    _signed_in(base, auth)
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/picker", {})
+    assert (status, body) == (200, {"ok": True, **oauth.picker_session()})
 
 
 def _drive_states(base):

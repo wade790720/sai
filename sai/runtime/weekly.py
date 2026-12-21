@@ -1,10 +1,9 @@
 """Weekly review: one local week of what really changed, answered and was observed.
 
-The numbers come only from the change log (sai/changes.py) and the daily records
-(sai/runtime/daily.py); no model is involved. The summary is a model's text in which every
+The numbers come only from the change log (sai/changes.py); no model is involved. The summary is a model's text in which every
 sentence cites at least one piece of evidence of that week; a sentence without a valid cite is
 dropped before anything is stored. A week is Monday to Sunday of the person's local calendar
-(`offset_minutes` = local minus UTC, as in daily.py).
+(`offset_minutes` = local minus UTC).
 
 Summaries live in data/reviews/weekly.jsonl, append-only, newest row per (tenant, week) wins.
 """
@@ -29,9 +28,8 @@ from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
-from sai.runtime import daily as daily_mod
-from sai.runtime.daily import DailyError
 from sai.runtime.fence import FENCE_RULE, fence
+from sai.runtime.local_dates import LocalDateError, local_date, parse_date
 from sai.runtime.self_document import split_sentences
 from sai.runtime.sync_call import call_within
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
@@ -45,7 +43,6 @@ MAX_SUMMARY_CHARS = 600
 _CITE = re.compile(r"\[(E\d+)\]")
 _LOCK = threading.Lock()
 _DIGITS = re.compile(r"\d+")
-_RECALL_WORDS = {"USED": "用上了", "NOT_USED": "沒用上", "NOT_NEEDED": "不需要"}
 
 SYSTEM = (
     (
@@ -65,14 +62,14 @@ def _now() -> datetime:
 def monday_of(week: str | None, offset_minutes: int) -> date:
     """The Monday of the local week that holds `week` (YYYY-MM-DD); default is the current local week."""
     if week:
-        day = daily_mod.parse_date(week)
+        day = parse_date(week)
     else:
         day = (_now() + timedelta(minutes=offset_minutes)).date()
     monday = day - timedelta(days=day.weekday())
     try:
         monday + timedelta(days=6)
     except OverflowError:
-        raise DailyError("invalid_date") from None
+        raise LocalDateError("invalid_date") from None
     return monday
 
 
@@ -103,14 +100,7 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
     try:
         log = ChangeLogStore().query(since=first, until=last, tenant_id=ws, offset_minutes=offset_minutes)
     except (ValueError, OverflowError):
-        raise DailyError("invalid_date") from None
-    in_week = lambda d: first <= str(d) <= last
-    reviews = [r for r in core.daily.list_reviews(ws) if in_week(r.date)]
-    plans = {p.date: p for p in core.daily.list_plans(ws)}
-    confirmed = [plans[d] for d in sorted(plans) if in_week(d) and plans[d].status == "CONFIRMED"]
-    recalls = [r for r in core.daily.list_recalls(ws) if in_week(r.get("date"))]
-    observed = daily_mod.observations(reviews, {d: p for d, p in plans.items() if in_week(d)})
-
+        raise LocalDateError("invalid_date") from None
     later = ChangeLogStore().query(since=first, tenant_id=ws, offset_minutes=offset_minutes)["changes"]
     rejected = {c.get("subject_id") for c in later if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
     evidence: list[dict[str, Any]] = []
@@ -134,30 +124,12 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
                 "refs": [str(r) for r in refs],
             }
         )
-    for r in sorted(reviews, key=lambda r: r.date):
-        said = "；".join(x for x in (r.learned and f"學到：{r.learned}", r.blocked and f"卡住：{r.blocked}") if x)
-        evidence.append({"id": f"review:{r.date}", "kind": "review", "at": r.date,
-                         "text": f"{r.date} 的每日回顧：完成 {len(r.done)} 件、延後 {len(r.deferred)} 件" + (f"。{said}" if said else "")})
-    for r in sorted(recalls, key=lambda r: r["date"]):
-        evidence.append({"id": f"recall:{r['date']}", "kind": "recall", "at": r["date"],
-                         "text": f"{r['date']} 回答了每日提問：{_RECALL_WORDS.get(r.get('answer'), r.get('answer'))}"})
-    for o in observed:
-        evidence.append({"id": f"observation:{o['inference_key']}", "kind": "observation", "at": last, "text": o["content"]})
-
-    numbers = {
-        "changes": len(log["changes"]), "changes_by_kind": log["counts"],
-        "reviews": len(reviews), "plans_confirmed": len(confirmed),
-        "plan_items": sum(len(p.items) for p in confirmed),
-        "plan_items_done": sum(1 for p in confirmed for i in p.items if i.get("done")),
-        "recall_answers": len(recalls), "observations": len(observed),
-    }
-    numbers["empty"] = not (numbers["changes"] or numbers["reviews"] or numbers["plans_confirmed"]
-                            or numbers["recall_answers"] or numbers["observations"])
+    numbers = {"changes": len(log["changes"]), "changes_by_kind": log["counts"], "empty": not log["changes"]}
     return numbers, evidence
 
 
 def _in_week(stamp: str, first: str, last: str, offset_minutes: int) -> bool:
-    day = daily_mod.local_date(stamp, offset_minutes)
+    day = local_date(stamp, offset_minutes)
     return day is not None and first <= day.isoformat() <= last
 
 
@@ -260,25 +232,16 @@ def _digest(evidence: list[dict[str, Any]]) -> str:
 
 
 def latest_ended_week(core: Any, offset_minutes: int = 0) -> str | None:
-    """Monday of the newest finished local week that holds a record, or None. One pass over each store.
+    """Monday of the newest finished local week that holds a record, or None. One pass over the change log.
 
-    A week is empty exactly when `numbers.empty` is true, and observations need reviews, so the dates
-    of changes, reviews, confirmed plans and recall answers decide it.
+    A week is empty exactly when `numbers.empty` is true, so the dates of changes decide it.
     """
     this_monday = monday_of(None, offset_minutes)
     ws = core.workspace_id
     days: list[date] = []
     changes = ChangeLogStore().query(until=(this_monday - timedelta(days=1)).isoformat(), tenant_id=ws,
                                      offset_minutes=offset_minutes)["changes"]
-    days += [d for d in (daily_mod.local_date(str(c["at"]), offset_minutes) for c in changes) if d]
-    texts = [r.date for r in core.daily.list_reviews(ws)]
-    texts += [p.date for p in core.daily.list_plans(ws) if p.status == "CONFIRMED"]
-    texts += [str(r.get("date")) for r in core.daily.list_recalls(ws)]
-    for t in texts:
-        try:
-            days.append(daily_mod.parse_date(t))
-        except DailyError:
-            continue
+    days += [d for d in (local_date(str(c["at"]), offset_minutes) for c in changes) if d]
     ended = [d for d in days if d < this_monday]
     return monday_of(max(ended).isoformat(), 0).isoformat() if ended else None
 
@@ -306,7 +269,7 @@ def weekly_view(
         "numbers": numbers,
         "summary": summary,
         "latest_ended_week": latest_ended_week(core, offset_minutes),
-        "evidence": [e for e in evidence if e["id"] in shown or e["kind"] == "observation"],
+        "evidence": [e for e in evidence if e["id"] in shown],
         "learned": learned,
         "placed": placed,
         "new_regions": new_regions,
@@ -339,7 +302,7 @@ def _write_summary(core: Any, week: str | None, offset_minutes: int, store: Week
     monday = monday_of(week, offset_minutes)
     numbers, evidence = _evidence(core, monday, offset_minutes)
     if numbers["empty"] or not evidence:
-        raise DailyError("week_empty", 409)
+        raise LocalDateError("week_empty", 409)
     saved = store.latest(core.workspace_id, monday.isoformat())
     if saved is not None and saved.get("digest") == _digest(evidence):
         return weekly_view(core, week, offset_minutes, store=store)
@@ -364,12 +327,12 @@ def _write_summary(core: Any, week: str | None, offset_minutes: int, store: Week
             )
     except Exception:
         _log.exception("weekly summary failed: %s", monday)
-        raise DailyError("model_failed", 502)
+        raise LocalDateError("model_failed", 502)
     if resp.status != "ok":
         _log.warning("weekly summary model status %s: %s", resp.status, resp.error_code)
-        raise DailyError("model_failed", 502)
+        raise LocalDateError("model_failed", 502)
     if resp.mock:
-        raise DailyError("no_model_available", 503)
+        raise LocalDateError("no_model_available", 503)
     by_key = {k: e["id"] for k, e in keyed}
     texts = {e["id"]: e["text"] for _, e in keyed}
     known = {str(v) for v in _flat(numbers)}
@@ -386,7 +349,7 @@ def _write_summary(core: Any, week: str | None, offset_minutes: int, store: Week
         sentences.append({"text": text, "cites": cites})
     if not sentences:
         _log.warning("weekly summary had no sentence with a valid cite (%d dropped)", dropped)
-        raise DailyError("no_usable_summary", 422)
+        raise LocalDateError("no_usable_summary", 422)
     store.append({"version": SCHEMA_VERSION, "tenant_id": core.workspace_id, "week": monday.isoformat(),
                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "digest": _digest(evidence),
                   "route": f"{resp.provider}/{resp.model}", "dropped": dropped, "sentences": sentences})

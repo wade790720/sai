@@ -6,7 +6,6 @@ import zhHome from '../locales/zh-TW/home.json'
 import zhSaiShell from '../locales/zh-TW/saiShell.json'
 import zhSaiChat from '../locales/zh-TW/saiChat.json'
 import zhSaiSetup from '../locales/zh-TW/saiSetup.json'
-import zhSaiHighlight from '../locales/zh-TW/saiHighlight.json'
 import zhSaiKnowledge from '../locales/zh-TW/saiKnowledge.json'
 import zhSaiSelf from '../locales/zh-TW/saiSelf.json'
 import zhSaiWorkspace from '../locales/zh-TW/saiWorkspace.json'
@@ -28,7 +27,6 @@ export const i18nNamespaces = [
   'saiShell',
   'saiChat',
   'saiSetup',
-  'saiHighlight',
   'saiKnowledge',
   'saiSelf',
   'saiWorkspace',
@@ -41,7 +39,6 @@ const bundled = {
     saiShell: zhSaiShell,
     saiChat: zhSaiChat,
     saiSetup: zhSaiSetup,
-    saiHighlight: zhSaiHighlight,
     saiKnowledge: zhSaiKnowledge,
     saiSelf: zhSaiSelf,
     saiWorkspace: zhSaiWorkspace,

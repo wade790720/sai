@@ -13,7 +13,6 @@ import { Link } from '../../../components/Link'
 import { ArchiveFolder } from './ArchiveFolder'
 import { DataSkips } from './DataSkips'
 import { EraseData } from './EraseData'
-import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
 import { providerName } from '../../../lib/engineName'
@@ -53,12 +52,6 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
         <h2 id="sn-set-out">{t('outbound.title')}</h2>
         <OutboundSwitches />
       </Panel>
-
-      <section aria-labelledby="sn-set-ext">
-        <h2 id="sn-set-ext">{t('extension.title')}</h2>
-        <p>{t('extension.lead')}</p>
-        <ExtensionPairing />
-      </section>
 
       <section aria-labelledby="sn-set-drive">
         <h2 id="sn-set-drive">{t('drive.title')}</h2>

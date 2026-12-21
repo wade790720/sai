@@ -5,20 +5,15 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../i18n'
-import type { Excerpt, KnowledgeCandidate, PersonalWorldGraph } from '../../lib/runtimeApi'
+import type { KnowledgeCandidate, PersonalWorldGraph } from '../../lib/runtimeApi'
 import { buildKnowledgeIndex } from '../sai-home/knowledge/model'
 
-const inspect = vi.fn()
-let highlights: Excerpt[] = []
 vi.mock('../../lib/runtimeApi', () => ({
   runtimeAttachPlacement: vi.fn(async () => ({})),
   runtimeDetachPlacement: vi.fn(async () => ({})),
   runtimeKnowledgeMerge: vi.fn(async () => ({ keep: 'b', drop: ['a'], citation_count: 0 })),
   runtimeConfirmCandidate: vi.fn(async () => ({})),
   runtimeRejectCandidate: vi.fn(async () => ({})),
-}))
-vi.mock('../sai-home/highlight/useHighlights', () => ({
-  useHighlights: () => ({ items: highlights, loaded: true, inspect, reloadConcepts: vi.fn(async () => undefined) }),
 }))
 
 import { runtimeAttachPlacement, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeKnowledgeMerge, runtimeRejectCandidate } from '../../lib/runtimeApi'
@@ -33,8 +28,7 @@ const domain = (id: string, label: string) =>
 const placement = (knowledge_ref: string, domain_ref: string) =>
   ({ id: `p.${knowledge_ref}.${domain_ref}`, knowledge_ref, domain_ref, lifecycle: 'CANDIDATE', observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
 const index = (domains: ReturnType<typeof domain>[], placements: ReturnType<typeof placement>[], concepts = [concept('a', '定價'), concept('b', '訂價策略')]) =>
-  buildKnowledgeIndex({ universe: { candidates: concepts }, graph: { domains, placements } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements'>, highlights: [], unplacedLabel: '未歸屬' })
-const canon = new Map([['a', 'a'], ['concept.a', 'a'], ['b', 'b'], ['concept.b', 'b']])
+  buildKnowledgeIndex({ universe: { candidates: concepts }, graph: { domains, placements } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements'>, unplacedLabel: '未歸屬' })
 
 let host: HTMLDivElement
 let root: Root
@@ -48,7 +42,7 @@ async function render(ix: ReturnType<typeof index>, cid = 'a') {
   host.className = 'v84r v84-workspace'
   document.body.appendChild(host)
   root = createRoot(host)
-  await act(async () => { root.render(<ConceptPanel cid={cid} ix={ix} canon={canon} notice={null} onChanged={onChanged} onHold={onHold} />) })
+  await act(async () => { root.render(<ConceptPanel cid={cid} ix={ix} notice={null} onChanged={onChanged} onHold={onHold} />) })
 }
 async function pick(name: string, label: string) {
   const trigger = document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
@@ -60,7 +54,6 @@ async function pick(name: string, label: string) {
 
 beforeEach(async () => {
   await setAppLocale('zh-TW')
-  highlights = []
   vi.clearAllMocks()
 })
 afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = '' })
@@ -105,7 +98,7 @@ describe('區域 on the concept page', () => {
   it("a concept with no placement lists its sources' 區域 with nothing to remove, and adding it elsewhere says it leaves them (SAI-554)", async () => {
     const domains = [domain('d1', '商業'), domain('d2', '人'), domain('d3', '法律')]
     const at = (placements: ReturnType<typeof placement>[], derived: string[]) => buildKnowledgeIndex({ universe: { candidates: [concept('a', '定價')] },
-      graph: { domains, placements, knowledge_nodes: [{ id: 'a', derived_region_ids: derived }] } as unknown as PersonalWorldGraph, highlights: [], unplacedLabel: '未歸屬' })
+      graph: { domains, placements, knowledge_nodes: [{ id: 'a', derived_region_ids: derived }] } as unknown as PersonalWorldGraph, unplacedLabel: '未歸屬' })
     const rows = () => [...document.querySelectorAll('[data-testid="v84-concept-regions"] li')].map((li) => li.textContent)
     await render(at([], ['d1', 'd2']))
     expect(rows()).toEqual(['商業它的來源在這裡', '人它的來源在這裡'])
@@ -125,7 +118,7 @@ describe('區域 on the concept page', () => {
   it('picking a 區域 the concept shows in through its sources makes it its own in one step (SAI-558)', async () => {
     const domains = [domain('d1', '商業'), domain('d2', '人')]
     const at = (derived: string[]) => buildKnowledgeIndex({ universe: { candidates: [concept('a', '定價')] },
-      graph: { domains, placements: [], knowledge_nodes: [{ id: 'a', derived_region_ids: derived }] } as unknown as PersonalWorldGraph, highlights: [], unplacedLabel: '未歸屬' })
+      graph: { domains, placements: [], knowledge_nodes: [{ id: 'a', derived_region_ids: derived }] } as unknown as PersonalWorldGraph, unplacedLabel: '未歸屬' })
     await render(at(['d1', 'd2']))
     await pick('加入其他區域', '商業')
     expect(runtimeAttachPlacement).toHaveBeenCalledWith('a', 'd1')
@@ -216,25 +209,5 @@ describe('merge on the concept page', () => {
     await flush()
     expect(document.querySelector('[data-testid="v84-concept-merge-dialog"] [role="alert"]')?.textContent).toBe('合併沒有完成。請再試一次。')
     expect(onChanged).not.toHaveBeenCalled()
-  })
-})
-
-describe('highlights on the concept page', () => {
-  it("lists the concept's highlights, and a row opens it", async () => {
-    highlights = [
-      { id: 'h1', quote: '先定價再談折扣', created_at: '2026-11-01T00:00:00Z', filing: { concept_ref: 'concept.a', status: null, origin: null } },
-      { id: 'h2', quote: '別的', created_at: '2026-11-01T00:00:00Z', filing: { concept_ref: 'b', status: null, origin: null } },
-    ] as unknown as Excerpt[]
-    await render(index([domain('d1', '商業')], [placement('a', 'd1')]))
-    const rows = document.querySelectorAll('[data-testid="v84-concept-highlights"] li')
-    expect(rows.length).toBe(1)
-    expect(rows[0].textContent).toContain('先定價再談折扣')
-    await act(async () => { rows[0].querySelector('button')!.click() })
-    expect(inspect).toHaveBeenCalledWith('h1')
-  })
-
-  it('says so when the concept has none', async () => {
-    await render(index([domain('d1', '商業')], [placement('a', 'd1')]))
-    expect(document.querySelector('[data-testid="v84-concept-no-highlights"]')?.textContent).toBe('這個概念還沒有重點。')
   })
 })

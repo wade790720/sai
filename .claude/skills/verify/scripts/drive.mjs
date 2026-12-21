@@ -681,7 +681,7 @@ const JOURNEYS = {
     await expect.poll(background).not.toBe(before)
     await proof(other)
     await page.reload()
-    await expect(crumbs.getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
+    await expect(crumbs.getByRole('button')).toHaveText(['今天'], { timeout: 30_000 })
     await expect(root).toHaveAttribute('data-theme', other)
     await proof(`${other}-after-reload`)
     await toggle.click()
@@ -693,7 +693,7 @@ const JOURNEYS = {
     for (const name of ['對話', '檔案庫', '週回顧', '關於你', '星圖', '設定', '今天']) {
       await expect(async () => {
         await side.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-        await expect(crumbs.getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
+        await expect(crumbs.getByRole('button')).toHaveText([name], { timeout: 2_000 })
       }).toPass({ timeout: 20_000 })
       await proof(name, { themes: true })
     }
@@ -702,7 +702,7 @@ const JOURNEYS = {
     await proof('index')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: '關閉畫面索引' })).toBeHidden()
-    await expect(crumbs.getByRole('button')).toHaveText(['Sai', '今天'])
+    await expect(crumbs.getByRole('button')).toHaveText(['今天'])
   },
 
   ...ABOUT_YOU,
@@ -776,7 +776,7 @@ const JOURNEYS = {
       if (empty && name === '週回顧') continue
       await expect(async () => {
         await side.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-        await expect(crumbs.getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
+        await expect(crumbs.getByRole('button')).toHaveText([name], { timeout: 2_000 })
       }).toPass({ timeout: 20_000 })
       if (name === '關於你') await expect(page.locator('.sn-about').getByRole('button', { name: '變更紀錄' })).toBeVisible({ timeout: 20_000 })
       await proof(name, { themes: true })
@@ -793,7 +793,7 @@ const JOURNEYS = {
     await proof('所有畫面')
     await page.keyboard.press('Escape')
     await viaIndex('doc:intake')
-    await expect(crumbs.getByRole('button')).toHaveText(['Sai', '檔案庫', '新進來源'])
+    await expect(crumbs.getByRole('button')).toHaveText(['檔案庫', '新進來源'])
     await proof('新進來源', { themes: true })
     await viaIndex('doc:reorg')
     await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
@@ -802,7 +802,7 @@ const JOURNEYS = {
     seen.push('所有畫面', '新進來源', '整理提議')
     if (!empty) {
       await viaIndex('district:')
-      await expect(crumbs.getByRole('button')).toHaveCount(3)
+      await expect(crumbs.getByRole('button')).toHaveCount(2)
       await proof('區域', { themes: true })
       const concept = page.locator('#topicView h1')
       await expect(async () => {
@@ -858,11 +858,11 @@ const JOURNEYS = {
       await viaIndex('doc:intake')
       await look(`${w}-新進來源`); await proof(`${w}-新進來源`)
       await side.getByRole('button', { name: /^星圖/ }).click()
-      await expect(crumbs.getByRole('button')).toHaveText(['Sai', '星圖'], { timeout: 20_000 })
+      await expect(crumbs.getByRole('button')).toHaveText(['星圖'], { timeout: 20_000 })
       await page.waitForTimeout(1_000)
       await look(`${w}-星圖`); await proof(`${w}-星圖`)
       await viaIndex('district:')
-      await expect(crumbs.getByRole('button')).toHaveCount(3)
+      await expect(crumbs.getByRole('button')).toHaveCount(2)
       await page.waitForTimeout(1_000)
       await look(`${w}-星圖區域`); await proof(`${w}-星圖區域`)
       const concept = page.locator('#topicView h1')

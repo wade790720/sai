@@ -4,7 +4,7 @@
 # Change a section in its file. A new section is a new file plus a line here.
 # Bumping the version: spec/system.yaml system.version and system_version below.
 _index: 'DOCS-CONTEXT-BUDGET-001 (ADR-093): SPEC split into one file per top-level key'
-system_version: '0.76'
+system_version: '0.78'
 sections:
 - spec/system.yaml
 - spec/desktop.yaml
@@ -56,10 +56,7 @@ sections:
 - spec/research_run.yaml
 - spec/research_search.yaml
 - spec/research_evidence.yaml
-- spec/excerpt.yaml
-- spec/daily_sync.yaml
 - spec/research_auto.yaml
-- spec/capture_surface.yaml
 - spec/growth_loop.yaml
 - spec/self_document.yaml
 - spec/answer_then_relate.yaml
@@ -98,3 +95,6 @@ retired:
 - {"key": "permission_hard_rules", "title": "Permission hard rules read from the action text (R-001)", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
 - {"key": "permissions", "title": "Permission levels READ, SUGGEST, WRITE, EXECUTE, EXTERNAL_ACTION", "retired_on": "2026-12-11", "replaced_by": "nothing; deleted with SAI-459"}
 - {"key": "skills", "title": "Claude-compatible Skills packages: import, install, grow, load in turns", "retired_on": "2026-12-18", "replaced_by": "nothing; deleted with SAI-651"}
+- {"key": "daily_sync", "title": "Daily plan, evening review and daily recall", "retired_on": "2026-12-21", "replaced_by": "nothing (Owner decision 2026-12-21)"}
+- {"key": "excerpt", "title": "The person's highlights", "retired_on": "2026-12-21", "replaced_by": "nothing (Owner decision 2026-12-21)"}
+- {"key": "capture_surface", "title": "Capture surface (browser extension)", "retired_on": "2026-12-21", "replaced_by": "nothing (Owner decision 2026-12-21)"}

@@ -31,7 +31,6 @@ from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime.core import SaiCore
 from sai.runtime.events import RuntimeEventType
 from sai.runtime.integrity import RunIntegrityRecord, RunIntegrityStore
-from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
@@ -49,7 +48,6 @@ def _cores(root: Path) -> dict[str, SaiCore]:
     shared = dict(
         events=events, persist_events=True,
         outcomes=OutcomeStore(persist=True, persist_dir=root / "outcomes"), persist_outcomes=True,
-        memory=MemoryStore(persist=True, persist_dir=root / "memory"), persist_memory=True,
         attachments=AttachmentService(root=root / "attachments"),
     )
     return {ws: SaiCore(prefer_mock=True, development_mode=True, workspace_id=ws, **shared) for ws in (A, B, D)}
@@ -96,8 +94,8 @@ def http(monkeypatch):
     httpd.server_close()
 
 
-def _counts(core: SaiCore) -> tuple[int, int]:
-    return core.outcomes.count(), core.memory.count()
+def _counts(core: SaiCore) -> int:
+    return core.outcomes.count()
 
 
 def _raises(fn) -> str:
@@ -116,8 +114,6 @@ def test_legacy_run_write_allowed_for_local_default_only(world, http):
     assert _counts(a) == before
     status, body = http(d, "POST", f"/v1/runs/{LEGACY_RUN}/outcome", {"outcome_type": "SUCCESS", "feedback": "legacy ok"})
     assert status == 200 and body["outcome"]["workspace_id"] == D
-    if body.get("case_id"):
-        assert d.memory.get(body["case_id"]).workspace_id == D
     assert d.get_outcome(LEGACY_RUN)["feedback"] == "legacy ok" and a.get_outcome(LEGACY_RUN) is None
 
 
@@ -142,7 +138,6 @@ def test_cross_workspace_run_writes_create_nothing(world):
     before = _counts(b)
     assert _raises(lambda: b.record_outcome(world["a_run"], outcome_type="SUCCESS")) == "run not found"
     assert _counts(b) == before
-    assert not [m for m in b.memory.list_recent(10**6) if world["a_run"] in m.source_run_ids and m.workspace_id == B]
 
 
 def test_missing_and_foreign_ids_answer_the_same(world, http):
@@ -156,15 +151,6 @@ def test_missing_and_foreign_ids_answer_the_same(world, http):
     got[1]["summary"]["run_id"] = want[1]["summary"]["run_id"] = "*"
     assert got == want
     assert b.outcomes.get_latest_for_run("run_nope") is None
-
-
-def test_own_outcome_still_learns(world):
-    a = world["cores"][A]
-    first = world["out_a"]
-    assert first["learning_status"] == "CREATED" and a.memory.get(first["case_id"]).workspace_id == A
-    second = a.record_outcome(a.handle(SaiRequest(input="A private planning task again")).run_id,
-                              outcome_type="FAILURE", feedback="A-secret-feedback")
-    assert second["learning_status"] == "CREATED"
 
 
 def test_knowledge_activation_is_scoped_to_the_staging_owner(world, http, tmp_path: Path):
@@ -209,10 +195,8 @@ def test_status_counts_are_this_workspace_only(world, http):
     status = a.safe_status()
     assert status["outcomes"]["outcomes"] == 1
     assert status["runtime_history"]["runs_indexed"] == 1
-    assert status["memory_store"]["records"] == len(a.memory.list_recent(10**6, workspace_id=A))
     for key in (
         "runtime_history",
-        "memory_store",
         "outcomes",
         "conversations",
         "personal_context",
@@ -225,8 +209,8 @@ def test_status_counts_are_this_workspace_only(world, http):
 
 def test_degraded_flag_still_reports_store_health(world, http):
     a = world["cores"][A]
-    a.memory._load_stats["skipped_lines"] = 2
-    assert a.safe_status()["memory_store"]["degraded"] is True
+    a.outcomes._load_stats["skipped_lines"] = 2
+    assert a.safe_status()["outcomes"]["degraded"] is True
 
 
 def test_foreign_attachment_reads_exactly_like_a_missing_one(world, http):
@@ -282,7 +266,7 @@ def test_b1_lost_foreign_run_summary_reads_exactly_like_a_missing_run(world, htt
     _drop_event_lines(root, b_run)
     cores = _cores(root)
     a, b, d = cores[A], cores[B], cores[D]
-    before = (d.outcomes.count(), d.memory.count())
+    before = _counts(d)
     missing = d.run_summary("run_definitely_missing")
     assert missing["history_integrity"]["status"] == "UNKNOWN"
     for core in (d, a, b):
@@ -294,7 +278,7 @@ def test_b1_lost_foreign_run_summary_reads_exactly_like_a_missing_run(world, htt
         override = http(core, "GET", f"/v1/runs/{b_run}/summary?workspace_id={B}")
         assert _neutral(override[1]["summary"]) == _neutral(want[1]["summary"])
         assert core.get_events_for_run(b_run) == []
-    assert (d.outcomes.count(), d.memory.count()) == before
+    assert _counts(d) == before
 
 
 def test_b1_keeps_legacy_and_owned_incomplete_runs_visible_to_their_owner(world, http):
@@ -306,8 +290,8 @@ def test_b1_keeps_legacy_and_owned_incomplete_runs_visible_to_their_owner(world,
     assert own["event_count"] > 0 and own["history_integrity"]["status"] == "INCOMPLETE"
     missing = _neutral(b.run_summary("run_definitely_missing"))
     assert _neutral(b.run_summary(a_run)) == missing and _neutral(d.run_summary(a_run)) == missing
-    # MVP-004: the owner may still record an Outcome; learning stays off.
-    assert a.record_outcome(a_run, outcome_type="FAILURE")["learning_status"] == "SKIPPED"
+    # MVP-004: the owner may still record an Outcome.
+    assert a.record_outcome(a_run, outcome_type="FAILURE")["outcome"]["run_id"] == a_run
     assert d.run_summary(LEGACY_RUN)["event_count"] == 2
     assert _neutral(a.run_summary(LEGACY_RUN)) == _neutral(a.run_summary("run_definitely_missing"))
     _, body = http(d, "GET", f"/v1/runs/{LEGACY_RUN}/summary")

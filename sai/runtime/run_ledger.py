@@ -6,14 +6,11 @@ time, so a test that swaps a core attribute or `core.handle` still takes effect.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from sai.errors import PersistenceError
 from sai.models.call_log import CallLog
 from sai.models.call_log import summarize as summarize_calls
 from sai.models.secrets import scrub_secrets
-from sai.runtime import learning
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.outcome import OutcomeRecord
 from sai.runtime.schema import RuntimeState, SaiRun
@@ -53,8 +50,8 @@ class RunLedger:
         )
 
     def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
-        """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
-        review, a growth pass) on the same feed Home reads. The id it is about
+        """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a growth pass,
+        a finished job) on the same feed Home reads. The id it is about
         is its run id; the workspace stamp keeps it visible to its owner only."""
         self.core.events.emit(
             run_id=about_id,
@@ -123,9 +120,6 @@ class RunLedger:
                 "incomplete_runs": integrity.count("INCOMPLETE"),
                 "unknown_runs": integrity.count("UNKNOWN"),
             },
-            "memory_store": health(
-                self.core.memory.stats(), records=len(self.core.memory.list_recent(every, workspace_id=ws))
-            ),
             "outcomes": health(
                 self.core.outcomes.stats(), outcomes=len(self.core.outcomes.list_recent(every, workspace_id=ws))
             ),
@@ -141,15 +135,6 @@ class RunLedger:
             "workspace_knowledge": health(
                 self.core.knowledge.stats(), bundles=len(bundles), sources=sum(len(b.sources) for b in bundles)
             ),
-            "highlights": health(
-                self.core.excerpts.stats(), active=len(self.core.excerpts.list(workspace_id=ws, limit=every))
-            ),
-            "daily": health(
-                self.core.daily.stats(),
-                plans=len(self.core.daily.list_plans(ws)),
-                reviews=len(self.core.daily.list_reviews(ws)),
-            ),
-            "capture": health(self.core.capture.stats(), paired=self.core.capture.pairing(ws) is not None),
         }
 
     def get_events_for_run(self, run_id: str) -> list[dict[str, Any]]:
@@ -184,12 +169,6 @@ class RunLedger:
         user_confirmed: bool = False,
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Persist an Outcome for `run_id`, then attempt trust-gated learning.
-
-        The Outcome is always stored, even when the run's history turns out
-        to be untrustworthy, only learning generation (CASE/PATTERN) stops
-        in that case (MVP-004 §4/§21).
-        """
         self._assert_run_owned(run_id)
         outcome_type = str(outcome_type).strip().upper() or "SUCCESS"
         record = OutcomeRecord(
@@ -203,30 +182,7 @@ class RunLedger:
             metadata=dict(metadata or {}),
         )
         self.core.outcomes.append(record)
-
-        history = self.core.events.history_integrity(run_id)
-        trustworthy = history["status"] == "COMPLETE"
-        run_summary = self.core.events.run_summary(run_id) if trustworthy else {}
-        try:
-            result_payload = learning.generate_learning_from_outcome(
-                outcome=record,
-                trustworthy=trustworthy,
-                history_status=history["status"],
-                run_summary=run_summary,
-                memory=self.core.memory,
-            )
-        except PersistenceError as exc:
-            # TRACK-A A9: the outcome is stored; the learning it owes is
-            # recorded as pending on the same id, never silently dropped.
-            reason = f"learning persistence failed: {type(exc).__name__}"
-            try:
-                record = self.core.outcomes.append(
-                    replace(record, metadata={**record.metadata, "learning_pending": True})
-                )
-            except PersistenceError:
-                reason = "outcome stored; pending flag not persisted"
-            result_payload = {"learning_status": "PENDING", "reason": reason, "case_id": None, "pattern_id": None}
-        return {"outcome": record.to_safe_dict(), **result_payload}
+        return {"outcome": record.to_safe_dict()}
 
     def get_outcome(self, run_id: str) -> dict[str, Any] | None:
         record = self.core.outcomes.get_latest_for_run(run_id, workspace_id=self.core.workspace_id)

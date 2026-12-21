@@ -4,7 +4,7 @@ Execution status (final_status ok|degraded|error) and history integrity
 (COMPLETE|INCOMPLETE|UNKNOWN) are separate. A run can finish `ok` while its
 history is durably incomplete, and that fact must survive a process restart.
 RunIntegrityRecord rows live in data/events/runtime-integrity/, apart from the
-RuntimeEvent rows in data/events/runtime/, and never merge into MemoryRecord.
+RuntimeEvent rows in data/events/runtime/.
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@ import pytest
 
 from sai.runtime.core import SaiCore
 from sai.runtime.personal_context import PersonalContextStore
-from tests.test_excerpts_m2 import _call
+from tests.http_json import _call
 from tests.test_reset_context_workspace import _serve
 
 WS = "workspace.local-default"

@@ -36,6 +36,16 @@
       "on": "2026-12-19",
       "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
       "change": "Point (2): 待確認的知識 leaves Today (ADR-134 point 7)."
+    },
+    {
+      "on": "2026-12-21",
+      "by": "SAI-696 (Owner decision)",
+      "change": "The daily plan and review backend is deleted. Every stored row stays on disk."
+    },
+    {
+      "on": "2026-12-21",
+      "by": "SAI-696 (Owner decision)",
+      "change": "The browser extension, its pairing and highlights are deleted, so the last sentence of point 3 and the ?highlight= link of point 1 no longer apply."
     }
   ]
 }

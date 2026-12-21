@@ -23,7 +23,6 @@ from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasStore
 from sai.models.usage import UsageLedger
 from sai.runtime.cognition_job import CognitionJobStore
 from sai.runtime.conversation import ConversationStore, MessageRole
-from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.research import ResearchStore
@@ -106,9 +105,8 @@ def test_seam_concurrent_appends_are_whole_lines(tmp_path: Path) -> None:
 
 
 
-def _memory_record(title: str) -> MemoryRecord:
-    return MemoryRecord(kind=MemoryRecordKind.CASE.value, workspace_id=DEFAULT_WORKSPACE_ID,
-                        title=title, content=title, status="OBSERVED")
+def _outcome_record(tag: str) -> OutcomeRecord:
+    return OutcomeRecord(run_id="run_x", workspace_id=DEFAULT_WORKSPACE_ID, feedback=tag)
 
 
 class _FailingFile:
@@ -135,8 +133,8 @@ class _FailingFile:
 
 @pytest.mark.parametrize("fail_at", ["open", "write", "short"])
 def test_failed_append_is_honest_and_not_published(tmp_path: Path, monkeypatch, fail_at: str) -> None:
-    store = MemoryStore(persist=True, persist_dir=tmp_path)
-    store.append(_memory_record("kept"))
+    store = OutcomeStore(persist=True, persist_dir=tmp_path)
+    store.append(_outcome_record("kept"))
     real_open = Path.open
 
     def failing_open(self: Path, mode: str = "r", *a: Any, **k: Any) -> Any:
@@ -147,27 +145,27 @@ def test_failed_append_is_honest_and_not_published(tmp_path: Path, monkeypatch, 
         return real_open(self, mode, *a, **k)
 
     monkeypatch.setattr(Path, "open", failing_open)
-    doomed = _memory_record("doomed")
+    doomed = _outcome_record("doomed")
     with pytest.raises(PersistenceError):
         store.append(doomed)
     monkeypatch.undo()
     assert store.get(doomed.id) is None
 
-    later = store.append(_memory_record("later"))
-    reloaded = MemoryStore(persist=True, persist_dir=tmp_path)
-    titles = [r.title for r in reloaded.list_recent(100)]
+    later = store.append(_outcome_record("later"))
+    reloaded = OutcomeStore(persist=True, persist_dir=tmp_path)
+    titles = [r.feedback for r in reloaded.list_recent(100)]
     assert sorted(titles) == ["kept", "later"]
     assert reloaded.get(later.id) is not None
 
 
 
 
-def test_memory_store_concurrent_appends(tmp_path: Path) -> None:
-    store = MemoryStore(persist=True, persist_dir=tmp_path)
+def test_outcome_store_concurrent_appends(tmp_path: Path) -> None:
+    store = OutcomeStore(persist=True, persist_dir=tmp_path)
 
     def worker(n: int) -> None:
         for i in range(25):
-            store.append(_memory_record(f"{n}-{i}"))
+            store.append(_outcome_record(f"{n}-{i}"))
 
     threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
     for t in threads:
@@ -177,7 +175,7 @@ def test_memory_store_concurrent_appends(tmp_path: Path) -> None:
     (path,) = list(tmp_path.rglob("*.jsonl"))
     rows, stats = read_jsonl_safe(path)
     assert len(rows) == 200 and stats["skipped_lines"] == 0
-    assert len(MemoryStore(persist=True, persist_dir=tmp_path).list_recent(1000)) == 200
+    assert len(OutcomeStore(persist=True, persist_dir=tmp_path).list_recent(1000)) == 200
 
 
 def test_conversation_store_concurrent_appends(tmp_path: Path) -> None:
@@ -198,12 +196,6 @@ def test_conversation_store_concurrent_appends(tmp_path: Path) -> None:
     assert reloaded._load_stats["skipped_lines"] == 0
     msgs = reloaded.list_messages(thread_id, workspace_id=DEFAULT_WORKSPACE_ID)
     assert len({m.content for m in msgs}) == 200
-
-
-def _memory(d: Path):
-    return (lambda: MemoryStore(persist=True, persist_dir=d),
-            lambda s, tag: s.append(_memory_record(tag)),
-            lambda s: {r.title for r in s.list_recent(1000)})
 
 
 def _personal_context(d: Path):
@@ -272,7 +264,6 @@ def _runtime_events(d: Path):
 STORE_CASES: dict[str, Callable[[Path], tuple]] = {
     "outcome": _outcome,
     "runtime_events": _runtime_events,
-    "memory": _memory,
     "personal_context": _personal_context,
     "conversation": _conversation,
     "cognition_job": _cognition_job,
@@ -303,10 +294,9 @@ def test_store_recovers_after_torn_tail_and_restart(name: str, tmp_path: Path) -
 
 
 def test_restart_sees_exactly_the_persisted_records(tmp_path: Path) -> None:
-    store = MemoryStore(persist=True, persist_dir=tmp_path)
-    ids = [store.append(_memory_record(f"r{i}")).id for i in range(5)]
-    assert [r.id for r in MemoryStore(persist=True, persist_dir=tmp_path).list_recent(100)][::-1] == ids
-
+    store = OutcomeStore(persist=True, persist_dir=tmp_path)
+    ids = [store.append(_outcome_record(f"r{i}")).id for i in range(5)]
+    assert [r.id for r in OutcomeStore(persist=True, persist_dir=tmp_path).list_recent(100)][::-1] == ids
 
 
 MIGRATED = [
@@ -321,7 +311,6 @@ MIGRATED = [
     "sai/runtime/domain_placement.py",
     "sai/runtime/domain_signal.py",
     "sai/runtime/integrity.py",
-    "sai/runtime/memory.py",
     "sai/runtime/personal_context.py",
     "sai/runtime/read_now.py",
     "sai/runtime/research.py",

@@ -10,7 +10,7 @@ import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { Textarea } from '../../../components/Textarea'
-import { useHighlightActions } from '../highlight/useHighlights'
+import { useOpenAnswer } from '../chat/openAnswer'
 import { useToast } from '../../../components/useToast'
 import { ITEM_BADGE, localDate } from './model'
 import { engineName } from '../../../lib/engineName'
@@ -158,7 +158,7 @@ function PortraitSectionView({ section, basis, onSaved, onStale }: {
 
 function SentenceView({ sentence }: { sentence: PortraitSentence }) {
   const { t } = useTranslation('saiSelf')
-  const { openSource } = useHighlightActions()
+  const openAnswer = useOpenAnswer()
   const [open, setOpen] = useState(false)
   const label = sentence.basis === 'GUESS' ? 'guess' : sentence.basis === 'SELF_PAGE' ? 'selfPage' : null
   return (
@@ -173,7 +173,7 @@ function SentenceView({ sentence }: { sentence: PortraitSentence }) {
               {c.kind === 'msg' && (
                 <>
                   {t('portrait.cite.msg', { date: localDate(c.at), title: c.thread_title })}「{c.text}」{' '}
-                  <Link onClick={() => openSource({ thread_id: c.thread_id, message_id: c.id })}>{t('item.evidence.open')}</Link>
+                  <Link onClick={() => openAnswer(c.thread_id, c.id)}>{t('item.evidence.open')}</Link>
                 </>
               )}
               {c.kind === 'page' && <>{t('portrait.cite.page')}「{c.quote}」</>}

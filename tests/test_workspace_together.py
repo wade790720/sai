@@ -10,8 +10,8 @@ from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.personal_context import PersonalContextStore
+from tests.http_json import _call
 from tests.test_cleanup_test_data import ctd
-from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve
 
 WS = "workspace.local-default"

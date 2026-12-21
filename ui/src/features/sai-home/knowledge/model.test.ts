@@ -1,34 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import type { Excerpt, KnowledgeCandidate, PersonalWorldGraph } from '../../../lib/runtimeApi'
-import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, sourceNames, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
+import type { KnowledgeCandidate, PersonalWorldGraph } from '../../../lib/runtimeApi'
+import { buildKnowledgeIndex, sourceNames, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
 
 const cand = (id: string, kind: string, extra: Partial<KnowledgeCandidate> = {}): KnowledgeCandidate =>
   ({ id, kind, status: 'CANDIDATE', title: id, created_at: '2026-10-01T00:00:00Z', payload: {}, ...extra })
 const concept = (id: string, extra: Partial<KnowledgeCandidate> = {}) => cand(id, 'CONCEPT', { payload: { id: `concept.${id}` }, ...extra })
-const hl = (id: string, concept_ref: string | null): Excerpt => ({
-  id, quote: `quote ${id}`, note: '', intent: 'INSIGHT', anchor: { kind: 'CHAT', thread_id: 't', message_id: 'm', start: 0, end: 1 } as unknown as Excerpt['anchor'],
-  quote_origin: 'SAI_REPLY', source_state: 'AVAILABLE', filing: { concept_ref, status: null, origin: null }, links: [],
-  created_at: '2026-10-02T00:00:00Z', updated_at: '2026-10-02T00:00:00Z', revision: 1, status: 'ACTIVE',
-})
 const domain = (id: string, label: string, lifecycle = 'CANDIDATE') =>
   ({ id, label, lifecycle, observation_count: 1, explicit_user_named: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
 const placement = (knowledge_ref: string, domain_ref: string, lifecycle = 'CANDIDATE') =>
   ({ id: `p.${knowledge_ref}.${domain_ref}`, knowledge_ref, domain_ref, lifecycle, observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
 const graph = (domains: ReturnType<typeof domain>[], placements: ReturnType<typeof placement>[]) =>
   ({ domains, placements } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements'>)
-const build = (p: Partial<KnowledgeInput>) => buildKnowledgeIndex({ universe: null, graph: null, highlights: [], unplacedLabel: 'Unplaced', ...p })
+const build = (p: Partial<KnowledgeInput>) => buildKnowledgeIndex({ universe: null, graph: null, unplacedLabel: 'Unplaced', ...p })
 
 describe('buildKnowledgeIndex', () => {
   it('is honestly empty with no data, and has no domain', () => {
     const ix = build({ universe: { candidates: [] }, graph: graph([], []) })
     expect(ix.domains).toEqual([])
     expect(ix.totals.concepts).toBe(0)
-  })
-
-  it('keeps highlights when there is no Knowledge: all of them are unfiled', () => {
-    const ix = build({ highlights: [hl('h1', null), hl('h2', 'concept.gone')] })
-    expect(ix.totals.highlights).toBe(2)
-    expect(ix.unfiled.map((h) => h.id)).toEqual(['h1', 'h2'])
   })
 
   it('puts concepts without a domain in one Unplaced group, last', () => {
@@ -97,20 +86,6 @@ describe('buildKnowledgeIndex', () => {
     expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 2, claims: 0, evidence: 1 })
   })
 
-  it('counts highlights per concept and per domain, and the rest as unfiled', () => {
-    const ix = build({
-      universe: { candidates: [concept('a'), concept('b'), concept('c')] },
-      graph: graph([domain('d1', 'One')], [placement('a', 'd1'), placement('b', 'd1')]),
-      highlights: [hl('h1', 'a'), hl('h2', 'concept.a'), hl('h3', 'b'), hl('h4', 'c'), hl('h5', null), hl('h6', 'not-on-map')],
-    })
-    expect(ix.highlightsOf.get('a')!.length).toBe(2)
-    expect(ix.counts('d1').highlights).toBe(3)
-    expect(ix.counts(UNPLACED).highlights).toBe(1)
-    expect(ix.unfiled.map((h) => h.id)).toEqual(['h5', 'h6'])
-    const placed = [...ix.highlightsOf.values()].reduce((n, l) => n + l.length, 0)
-    expect(placed + ix.unfiled.length).toBe(ix.totals.highlights)
-  })
-
   it('ignores a legacy galaxy assignment and leaves the concept unplaced', () => {
     const legacy = { ...concept('g'), placement: { method: 'assigned', galaxy_id: 'gal' } } as KnowledgeCandidate
     const ix = build({
@@ -139,17 +114,17 @@ describe('buildKnowledgeIndex', () => {
   })
 
   it('flags the runtime limits', () => {
-    const full = build({ universe: { candidates: Array.from({ length: UNIVERSE_LIMIT }, (_, i) => concept(`c${i}`)) }, highlights: Array.from({ length: HIGHLIGHT_LIMIT }, (_, i) => hl(`h${i}`, null)) })
-    expect(full.capped).toEqual({ knowledge: true, highlights: true })
-    expect(build({ universe: { candidates: [concept('a')] } }).capped).toEqual({ knowledge: false, highlights: false })
+    const full = build({ universe: { candidates: Array.from({ length: UNIVERSE_LIMIT }, (_, i) => concept(`c${i}`)) } })
+    expect(full.capped).toEqual({ knowledge: true })
+    expect(build({ universe: { candidates: [concept('a')] } }).capped).toEqual({ knowledge: false })
   })
 })
 
 describe('aggregation at scale', () => {
-  it('counts a thousand concepts and their highlights in one group', () => {
+  it('counts a thousand concepts in one group', () => {
     const many = Array.from({ length: 1000 }, (_, i) => concept(`c${i}`))
-    const ix = build({ universe: { candidates: many }, highlights: Array.from({ length: 1000 }, (_, i) => hl(`h${i}`, `c${i % 1000}`)) })
-    expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 1000, highlights: 1000 })
+    const ix = build({ universe: { candidates: many } })
+    expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 1000 })
   })
 })
 
@@ -164,7 +139,7 @@ describe('source names (Owner 2026-10-28)', () => {
     expect(names.get('collection:col_1:.')).toBe('流量密碼 +1')
     expect(names.get('source.ingest.b')).toBe('腳本拆解')
     const concept = { id: 'k1', kind: 'CONCEPT', title: 'c', source_refs: ['collection:col_2:書', 'unknown:key'], payload: {} } as unknown as KnowledgeCandidate
-    const ix = buildKnowledgeIndex({ universe: { candidates: [concept] }, graph: null, highlights: [], unplacedLabel: 'U', sourceNames: names })
+    const ix = buildKnowledgeIndex({ universe: { candidates: [concept] }, graph: null, unplacedLabel: 'U', sourceNames: names })
     expect(ix.concept.get('k1')?.sources.map((s) => s.label)).toEqual(['八角框架', 'unknown:key'])
   })
 })

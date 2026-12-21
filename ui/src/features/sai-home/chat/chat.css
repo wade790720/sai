@@ -86,10 +86,7 @@
 .sn-chat-used-row { display: contents; }
 .sn-chat-used-mark { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: var(--sai-sem-knowledge); transform: rotate(45deg); }
 .sn-chat-used-mark.is-web { background: var(--sai-text-secondary); }
-.sn-chat-used-mark.is-hl { background: var(--sai-amber); }
-.sn-chat-used-row .d-btn.is-hl, .sn-chat-used-row .d-btn.is-hl:hover { color: var(--sai-amber); }
 .sn-chat-used-row .d-btn.is-web { color: var(--sai-text-secondary); }
-.sn-chat-used-list.is-hl .d-link { font-style: italic; color: var(--sai-amber-pale); }
 .sn-chat-used-note { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; color: var(--sai-text-secondary); }
 .sn-chat-used-note i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; }
 .sn-chat-used-list {
@@ -119,7 +116,7 @@
 .sn-chat-asks span { color: var(--sai-muted); }
 .sn-chat-used-list .is-failed { color: var(--sai-muted); }
 .sn-chat-used .sai-why__body { flex-basis: 100%; }
-/* RUNTIME-ANSWER-THEN-RELATE-001: the lower layer, apart from the answer; amber like highlights. */
+/* RUNTIME-ANSWER-THEN-RELATE-001: the lower layer, apart from the answer; amber. */
 .sn-chat-related { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--sai-space-2); }
 .sn-chat-related-head { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; margin: 0; font-size: var(--sai-fs-12); color: var(--sai-amber, var(--sai-sem-knowledge)); }
 .sn-chat-related-head i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
@@ -195,3 +192,6 @@
 .sn-chat-used > .sn-chat-used-row:first-child > .d-btn {
   padding-inline-start: 0;
 }
+
+.sn-chat-msg.is-user { display: flex; flex-direction: column; }
+.sn-chat-msg.is-focus { border-radius: var(--sai-radius-10); box-shadow: 0 0 0 2px rgb(var(--sai-amber-rgb) / 0.75); transition: box-shadow 0.4s; }

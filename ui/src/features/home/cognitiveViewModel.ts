@@ -4,7 +4,7 @@
  * `historyComplete` carries that distinction to the UI.
  */
 
-export type ProvenanceGroupKey = 'you' | 'knowledge' | 'experience'
+export type ProvenanceGroupKey = 'you' | 'knowledge'
 
 export interface ProvenanceItem {
   /** Stable-ish identifier for keying; not shown raw unless there is nothing better. */
@@ -61,22 +61,6 @@ function mapKnowledge(summary: Record<string, unknown>): ProvenanceItem[] {
   })
 }
 
-function mapMemory(summary: Record<string, unknown>): ProvenanceItem[] {
-  return asArray(summary.memory_used).map((raw, i) => {
-    const ref = (raw ?? {}) as Record<string, unknown>
-    const id = asString(ref.id) ?? `memory-${i}`
-    const kind = asString(ref.kind) ?? 'MEMORY'
-    const status = asString(ref.status)
-    return { id, label: KIND_LABELS[kind] ?? kind.toLowerCase(), detail: status ?? undefined }
-  })
-}
-
-const KIND_LABELS: Record<string, string> = {
-  CASE: 'experience',
-  PATTERN: 'learning',
-  PROCEDURE: 'how we work',
-}
-
 export function toCognitiveRunView(
   runId: string,
   summary: Record<string, unknown>,
@@ -87,7 +71,6 @@ export function toCognitiveRunView(
   const groups: ProvenanceGroup[] = [
     { key: 'you', items: mapContext(summary) },
     { key: 'knowledge', items: mapKnowledge(summary) },
-    { key: 'experience', items: mapMemory(summary) },
   ]
 
   return {

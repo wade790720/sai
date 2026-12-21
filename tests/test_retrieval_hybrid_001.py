@@ -466,15 +466,6 @@ def test_a_new_grant_replaces_the_earlier_one_so_a_revoke_stops_retrieval(tmp_pa
     assert core.library_jobs.retrieval_permit(1) == "no_grant"
 
 
-def test_hybrid_passages_come_before_unreserved_highlights_in_the_catalogue(tmp_path: Path) -> None:
-    from sai.runtime.context import HYBRID_CATALOG_LIFT, rank_catalog
-
-    passages = [(0.9 + HYBRID_CATALOG_LIFT, {"cite_id": f"S{n}"}) for n in range(1, 4)]
-    highlights = [(1.0, {"cite_id": f"H{n}"}) for n in range(1, 8)]
-    ids = [e["cite_id"] for e in rank_catalog(passages, highlights)]
-    assert {"S1", "S2", "S3"} <= set(ids) and len(ids) == 8 and {"H1", "H2"} <= set(ids)
-
-
 def test_a_revoked_or_expired_or_spent_grant_stops_paying(tmp_path: Path, monkeypatch) -> None:
     core = _core(tmp_path, MockEmbedding())
     jobs = core.library_jobs

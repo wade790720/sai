@@ -67,7 +67,7 @@ def split_follow_ups(text: str) -> tuple[str, list[str]]:
 def _kind(citation: dict[str, Any]) -> str:
     if citation.get("read_now"):
         return "web"
-    if citation.get("excerpt") or citation.get("attachment"):
+    if citation.get("attachment"):
         return "personal"
     return "library"
 
@@ -81,7 +81,7 @@ def source_mix(citations: list[dict[str, Any]]) -> dict[str, Any]:
     seen: set[str] = set()
     counts: dict[str, int] = {}
     for c in citations or []:
-        key = str(c.get("source_id") or c.get("object_id") or c.get("excerpt_id") or c.get("title") or c.get("cite_id"))
+        key = str(c.get("source_id") or c.get("object_id") or c.get("title") or c.get("cite_id"))
         if key in seen:
             continue
         seen.add(key)

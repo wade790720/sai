@@ -25,8 +25,7 @@ from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
 from sai.runtime.integrity import RunIntegrityStore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
-from sai.runtime.outcome import OutcomeStore
+from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
@@ -63,7 +62,6 @@ def _build_core(
         )
         shared = {
             "events": pub,
-            "memory": MemoryStore(persist=True, persist_dir=dirs["memory"]),
             "outcomes": OutcomeStore(persist=True, persist_dir=dirs["outcomes"]),
             "conversations": ConversationStore(persist=True, persist_dir=dirs["conversations"]),
         }
@@ -78,8 +76,6 @@ def _build_core(
         development_mode=True,
         events=shared["events"],
         persist_events=persist_events,
-        memory=shared["memory"],
-        persist_memory=True,
         outcomes=shared["outcomes"],
         persist_outcomes=True,
         conversations=shared["conversations"],
@@ -121,40 +117,6 @@ def test_f01_late_completion_cannot_contaminate_another_thread(tmp_path: Path) -
     assert all("ALPHA" not in m["content"] for m in b_messages)
 
 
-def test_f02_duplicate_outcome_for_one_run_cannot_create_a_pattern(tmp_path: Path) -> None:
-    """Contract: N CASEs from ONE run is one piece of evidence, not N."""
-    core, _ = _build_core(_dirs(tmp_path))
-    response = core.handle(SaiRequest(input="do the same task"))
-    run_id = response.run_id
-
-    core.record_outcome(run_id, outcome_type="SUCCESS", feedback="worked well")
-    core.record_outcome(run_id, outcome_type="SUCCESS", feedback="worked well")
-
-    patterns = core.memory.list_by_kind(
-        MemoryRecordKind.PATTERN.value, workspace_id=core.workspace_id, limit=100
-    )
-    assert patterns == [], "one run must never be enough evidence for a Pattern"
-
-    cases = core.memory.list_by_kind(
-        MemoryRecordKind.CASE.value, workspace_id=core.workspace_id, limit=100
-    )
-    distinct_runs = {rid for c in cases for rid in (c.source_run_ids or [])}
-    assert distinct_runs == {run_id}
-
-
-def test_f02_two_distinct_runs_still_produce_a_pattern_candidate(tmp_path: Path) -> None:
-    core, _ = _build_core(_dirs(tmp_path))
-    for _ in range(2):
-        response = core.handle(SaiRequest(input="summarise the quarterly report"))
-        core.record_outcome(response.run_id, outcome_type="SUCCESS", feedback="useful summary")
-
-    patterns = core.memory.list_by_kind(
-        MemoryRecordKind.PATTERN.value, workspace_id=core.workspace_id, limit=100
-    )
-    assert len(patterns) == 1
-    assert len({rid for rid in (patterns[0].source_run_ids or [])}) >= 2
-
-
 def test_f03_workspace_b_cannot_record_an_outcome_for_workspace_a_run(tmp_path: Path) -> None:
     """Contract: an id existing globally is not proof of ownership."""
     dirs = _dirs(tmp_path)
@@ -172,15 +134,9 @@ def test_f03_workspace_b_cannot_record_an_outcome_for_workspace_a_run(tmp_path: 
 def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) -> None:
     """Contract: never expose a write as current when persistence failed."""
     dirs = _dirs(tmp_path)
-    store = MemoryStore(persist=True, persist_dir=dirs["memory"])
+    store = OutcomeStore(persist=True, persist_dir=dirs["outcomes"])
 
-    record = MemoryRecord(
-        kind=MemoryRecordKind.CASE.value,
-        workspace_id=DEFAULT_WORKSPACE_ID,
-        title="doomed",
-        content="this write will fail",
-        status="OBSERVED",
-    )
+    record = OutcomeRecord(run_id="run_doomed", workspace_id=DEFAULT_WORKSPACE_ID, feedback="this write will fail")
 
     def explode(*_args, **_kwargs):
         raise OSError("disk full")
@@ -193,7 +149,7 @@ def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) 
     assert store.get(record.id) is None, "failed write must not be retrievable"
     assert all(r.id != record.id for r in store.list_recent(100))
 
-    reloaded = MemoryStore(persist=True, persist_dir=dirs["memory"])
+    reloaded = OutcomeStore(persist=True, persist_dir=dirs["outcomes"])
     assert reloaded.get(record.id) is None
 
 
@@ -395,7 +351,7 @@ def test_f12_openai_compatible_adapter_forwards_system_and_max_tokens() -> None:
     assert "SYSTEM-INSTRUCTION-MARKER" not in user_text, "system must not be folded into user"
 
 
-def test_f13_non_persistent_run_is_not_durable_and_does_not_auto_learn(tmp_path: Path) -> None:
+def test_f13_non_persistent_run_is_not_durable(tmp_path: Path) -> None:
     """Contract: logical completeness of an in-memory run is not durability."""
     core, _ = _build_core(_dirs(tmp_path), persist_events=False)
     response = core.handle(SaiRequest(input="ephemeral run"))
@@ -403,12 +359,6 @@ def test_f13_non_persistent_run_is_not_durable_and_does_not_auto_learn(tmp_path:
     integrity = core.events.history_integrity(response.run_id)
     assert integrity.get("durable") is False
     assert core.events.run_history_is_trustworthy(response.run_id) is False
-
-    result = core.record_outcome(response.run_id, outcome_type="SUCCESS", feedback="fine")
-    assert result.get("learning_status") != "CREATED"
-    assert core.memory.list_by_kind(
-        MemoryRecordKind.CASE.value, workspace_id=core.workspace_id, limit=10
-    ) == []
 
 
 def test_f13_persistent_run_remains_trusted(tmp_path: Path) -> None:

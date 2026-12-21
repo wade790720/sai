@@ -12,7 +12,6 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from sai.runtime.core import SaiCore
-from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import PersonalContextStore
 from tests.test_runtime_settings_002 import _post
 
@@ -27,9 +26,12 @@ def _serve(monkeypatch, core):
 
 
 def _core(tmp_path: Path, ws: str = "workspace.local-default") -> SaiCore:
-    return SaiCore(prefer_mock=True, development_mode=True, workspace_id=ws,
-                   personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
-                   memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"))
+    return SaiCore(
+        prefer_mock=True,
+        development_mode=True,
+        workspace_id=ws,
+        personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
+    )
 
 
 def _rows(tmp_path: Path) -> list[dict]:

@@ -9,7 +9,7 @@ from sai.changes import ChangeLogStore
 from sai.models.schema import ModelResponse
 from sai.runtime.core import SaiCore
 from sai.runtime.weekly import WeeklyStore
-from tests.test_excerpts_m2 import _call
+from tests.http_json import _call
 from tests.test_reset_context_workspace import _serve
 from tests.test_sync_call import returns_in_time, stuck_model
 
@@ -56,18 +56,10 @@ def test_the_week_uses_the_person_local_boundaries(api):
 
 def test_numbers_come_from_the_records_and_other_tenants_are_ignored(api):
     core, base = api
-    ws = core.workspace_id
     _change(core, "2026-11-03T10:00:00+00:00")
     _change(core, "2026-11-04T10:00:00+00:00", tenant="workspace.someone-else")
-    core.daily.save_review(ws, "2026-11-03", {"done": ["a", "b"], "deferred": [], "blocked": "", "learned": "slow is fine",
-                                              "energy": 3}, expected_revision=None, record_learned=lambda *_: "out_1")
-    core.daily.save_recall(ws, "2026-11-04", "exc_1", "USED")
     view = _get(base)
-    assert view["numbers"] | {"changes_by_kind": None} == {
-        "changes": 1, "changes_by_kind": None, "reviews": 1, "plans_confirmed": 0, "plan_items": 0,
-        "plan_items_done": 0, "recall_answers": 1, "observations": 0, "empty": False}
-    texts = " ".join(e["text"] for e in view["evidence"])
-    assert "學到：slow is fine" in texts and "用上了" in texts
+    assert view["numbers"] | {"changes_by_kind": None} == {"changes": 1, "changes_by_kind": None, "empty": False}
     assert view["summary"] is None
     change = next(e for e in view["evidence"] if e["kind"] == "change")
     assert change["change_kind"] == "source_imported" and change["subject_id"] == "s"
@@ -153,29 +145,6 @@ def test_a_sentence_with_a_count_the_evidence_lacks_is_dropped(api):
     assert [s["text"] for s in body["summary"]["sentences"]] == ["這週共有 1 項變動。"]
 
 
-def test_an_edited_day_review_marks_the_summary_stale(api):
-    core, base = api
-    ws = core.workspace_id
-    save = lambda learned, rev: core.daily.save_review(ws, "2026-11-03", {"done": ["a"], "deferred": [], "blocked": "", "learned": learned,
-                                                                         "energy": 3}, expected_revision=rev, record_learned=lambda *_: "out_1")
-    save("first", None)
-    core.router.text = "這週寫了每日回顧。[E1]"
-    assert _call("POST", f"{base}/v1/reviews/weekly", {"week": "2026-11-04"})[1]["summary"]["stale"] is False
-    rev = core.daily.list_reviews(ws)[0]
-    save("second", getattr(rev, "revision", None))
-    assert _get(base)["summary"]["stale"] is True
-
-
-def test_observations_count_only_this_weeks_reviews(api):
-    core, base = api
-    ws = core.workspace_id
-    for d in ("2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-11-03"):
-        core.daily.save_review(ws, d, {"done": ["a"], "deferred": [], "blocked": "", "learned": "", "energy": 3},
-                               expected_revision=None, record_learned=lambda *_: "out_1")
-    view = _get(base)
-    assert view["numbers"]["reviews"] == 1 and view["numbers"]["observations"] == 0
-
-
 def test_a_week_at_the_edge_of_the_calendar_is_a_400_not_a_500(api):
     _, base = api
     seen: dict[int, int] = {}
@@ -244,11 +213,6 @@ def _latest(base, offset=0):
     return _get(base, week="2026-11-04", offset=offset)["latest_ended_week"]
 
 
-def _review(core, day):
-    core.daily.save_review(core.workspace_id, day, {"done": ["a"], "deferred": [], "blocked": "", "learned": "", "energy": 3},
-                           expected_revision=None, record_learned=lambda *_: "out_1")
-
-
 def test_latest_ended_week_is_null_without_records_or_with_only_this_week(api, monkeypatch):
     core, base = api
     _at(monkeypatch, "2026-11-11T10:00:00+00:00")
@@ -267,15 +231,14 @@ def test_latest_ended_week_is_last_week_when_it_has_a_record(api, monkeypatch):
 def test_an_older_week_counts_when_last_week_is_blank(api, monkeypatch):
     core, base = api
     _at(monkeypatch, "2026-11-18T10:00:00+00:00")
-    _review(core, "2026-11-03")
-    core.daily.save_recall(core.workspace_id, "2026-11-04", "exc_1", "USED")
+    _change(core, "2026-11-03T10:00:00+00:00")
     assert _latest(base) == "2026-11-02"
 
 
 def test_a_record_in_a_later_week_wins_and_other_tenants_are_ignored(api, monkeypatch):
     core, base = api
     _at(monkeypatch, "2026-11-18T10:00:00+00:00")
-    _review(core, "2026-11-03")
+    _change(core, "2026-11-03T10:00:00+00:00")
     _change(core, "2026-11-10T10:00:00+00:00")
     _change(core, "2026-11-12T10:00:00+00:00", tenant="workspace.someone-else")
     assert _latest(base) == "2026-11-09"

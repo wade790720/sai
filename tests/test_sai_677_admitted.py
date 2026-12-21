@@ -9,7 +9,6 @@ from typing import Any, cast
 from sai import vocabulary
 from sai.knowledge.claims import personal_context_claims
 from sai.runtime.context import ContextAssembler
-from sai.runtime.daily_service import DailyService
 from sai.runtime.letter import confirmed_context
 from sai.runtime.personal_context import (
     PersonalContextOrigin,
@@ -186,21 +185,6 @@ def test_readers_take_admitted_and_leave_guesses_out() -> None:
     assert is_settled(admitted) and not is_settled(guess) and is_settled(confirmed)
     letter_ids = {i.id for i in confirmed_context(store, WORKSPACE)}
     assert admitted.id in letter_ids and guess.id not in letter_ids
-    project = store.create(
-        category="PROJECT",
-        title="課",
-        content="我正在做一個 AI 個人品牌課程",
-        workspace_id=WORKSPACE,
-        origin="DECLARED",
-        lifecycle=ADMITTED_STATUS,
-    )
-
-    class _Core:
-        workspace_id = WORKSPACE
-        personal_context = store
-
-    daily_ids = {i.id for i in DailyService(cast(Any, _Core()))._daily_projects()}
-    assert project.id in daily_ids
     assert "ADMITTED" not in vocabulary.__all__
     assert not hasattr(vocabulary, "ADMITTED_STATUS")
 

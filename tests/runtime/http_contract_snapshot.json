@@ -112,7 +112,6 @@
        "knowledge_sources_used": [],
        "knowledge_types_used": [],
        "knowledge_used": [],
-       "memory_used": [],
        "personal_context_categories": [],
        "personal_context_ids": [],
        "prompt_chars": "number",
@@ -338,13 +337,11 @@
       },
       "development_fallback": "bool",
       "error_code": "null",
-      "excerpts_used": [],
       "final_provider": "str",
       "finish_reason": "null",
       "knowledge_basis": [],
       "latency_ms": "null",
       "max_tokens": "number",
-      "memory_used": [],
       "personal_context_used": [],
       "preferred_provider": "str",
       "read_sources": [],
@@ -371,12 +368,10 @@
       "degraded": "bool",
       "development_fallback": "bool",
       "errors": [],
-      "excerpts_used": [],
       "knowledge_basis": [],
       "knowledge_sources_used": [],
       "knowledge_types_used": [],
       "knowledge_used": [],
-      "memory_used": [],
       "metadata": {
        "attempted_providers": [
         "str"
@@ -482,7 +477,6 @@
      "knowledge_types_used": [],
      "knowledge_used": [],
      "latency_ms": "null",
-     "memory_used": [],
      "model_calls": {
       "by_stage": {
        "answer": {
@@ -569,7 +563,6 @@
        "attachment_reads": [],
        "candidates_used": [],
        "citations": [],
-       "excerpts_used": [],
        "post_turn": "str",
        "read_sources": [],
        "relate": {
@@ -607,50 +600,6 @@
   },
   {
    "body": {
-    "excerpt": {
-     "actor_basis": "str",
-     "anchor": {
-      "end": "number",
-      "kind": "str",
-      "message_id": "str",
-      "quote_hash": "str",
-      "start": "number",
-      "thread_id": "str"
-     },
-     "confirmation_means": "str",
-     "confirmation_status": "str",
-     "created_at": "str",
-     "created_by": "str",
-     "filing": {
-      "concept_ref": "null",
-      "label": "null",
-      "origin": "null",
-      "status": "null"
-     },
-     "id": "str",
-     "intent": "str",
-     "links": [],
-     "note": "str",
-     "quote": "str",
-     "quote_origin": "str",
-     "revision": "number",
-     "source_state": "str",
-     "status": "str",
-     "updated_at": "str",
-     "workspace_id": "str"
-    },
-    "ok": "bool"
-   },
-   "request": "POST /v1/highlights",
-   "status": 201
-  },
-  {
-   "body": {
-    "capture": {
-     "degraded": "bool",
-     "paired": "bool",
-     "persistent": "bool"
-    },
     "conversation_turns": "number",
     "conversations": {
      "degraded": "bool",
@@ -658,19 +607,8 @@
      "persistent": "bool",
      "threads": "number"
     },
-    "daily": {
-     "degraded": "bool",
-     "persistent": "bool",
-     "plans": "number",
-     "reviews": "number"
-    },
     "derived_from_events": "bool",
     "development_mode": "bool",
-    "highlights": {
-     "active": "number",
-     "degraded": "bool",
-     "persistent": "bool"
-    },
     "last_event_type": "str",
     "last_run": {
      "about_you_used": "null",
@@ -681,12 +619,10 @@
      "degraded": "bool",
      "development_fallback": "bool",
      "errors": [],
-     "excerpts_used": [],
      "knowledge_basis": [],
      "knowledge_sources_used": [],
      "knowledge_types_used": [],
      "knowledge_used": [],
-     "memory_used": [],
      "metadata": {
       "attempted_providers": [
        "str"
@@ -747,11 +683,6 @@
      "warnings": [
       "str"
      ]
-    },
-    "memory_store": {
-     "degraded": "bool",
-     "persistent": "bool",
-     "records": "number"
     },
     "ok": "bool",
     "outcomes": {
@@ -1284,7 +1215,6 @@
         "attachment_reads": [],
         "candidates_used": [],
         "citations": [],
-        "excerpts_used": [],
         "post_turn": "str",
         "read_sources": [],
         "relate": {
@@ -1341,7 +1271,6 @@
         "attachment_reads": [],
         "candidates_used": [],
         "citations": [],
-        "excerpts_used": [],
         "post_turn": "str",
         "read_sources": [],
         "relate": {
@@ -1403,20 +1332,6 @@
     "count": "number",
     "events": [
      {
-      "entity_ref": "null",
-      "event_id": "str",
-      "event_type": "str",
-      "request_id": "null",
-      "run_id": "str",
-      "safe_metadata": {
-       "workspace_id": "str"
-      },
-      "sequence": "number",
-      "source": "str",
-      "status": "str",
-      "timestamp": "str"
-     },
-     {
       "entity_ref": {
        "id": "str",
        "type": "str"
@@ -1460,7 +1375,6 @@
        "knowledge_sources_used": [],
        "knowledge_types_used": [],
        "knowledge_used": [],
-       "memory_used": [],
        "personal_context_categories": [],
        "personal_context_ids": [],
        "prompt_chars": "number",
@@ -1714,7 +1628,6 @@
      "knowledge_types_used": [],
      "knowledge_used": [],
      "latency_ms": "null",
-     "memory_used": [],
      "model_calls": {
       "by_stage": {
        "answer": {
@@ -1765,8 +1678,6 @@
   },
   {
    "body": {
-    "case_id": "str",
-    "learning_status": "str",
     "ok": "bool",
     "outcome": {
      "created_at": "str",
@@ -1781,9 +1692,7 @@
      "run_id": "str",
      "user_confirmed": "bool",
      "workspace_id": "str"
-    },
-    "pattern_id": "null",
-    "reason": "null"
+    }
    },
    "request": "POST /v1/runs/{run}/outcome",
    "status": 200
@@ -1955,12 +1864,10 @@
       "errors": [
        "str"
       ],
-      "excerpts_used": [],
       "knowledge_basis": [],
       "knowledge_sources_used": [],
       "knowledge_types_used": [],
       "knowledge_used": [],
-      "memory_used": [],
       "metadata": {},
       "personal_context_used": [],
       "portrait_used": "null",
@@ -2017,7 +1924,6 @@
      "knowledge_types_used": [],
      "knowledge_used": [],
      "latency_ms": "null",
-     "memory_used": [],
      "model_calls": {
       "by_stage": {},
       "cached_tokens": "number",
@@ -3494,177 +3400,6 @@
   },
   {
    "body": {
-    "inferences": [],
-    "inferences_pending": "bool",
-    "ok": "bool",
-    "review": {
-     "blocked": "str",
-     "created_at": "str",
-     "date": "str",
-     "deferred": [],
-     "done": [],
-     "energy": "number",
-     "id": "str",
-     "learned": "str",
-     "metadata": {},
-     "outcome_id": "str",
-     "revision": "number",
-     "updated_at": "str",
-     "workspace_id": "str"
-    }
-   },
-   "request": "POST /v1/daily/2026-12-11/review",
-   "status": 200
-  },
-  {
-   "body": {
-    "count": "number",
-    "ok": "bool",
-    "reviews": [
-     {
-      "blocked": "str",
-      "created_at": "str",
-      "date": "str",
-      "deferred": [],
-      "done": [],
-      "energy": "number",
-      "id": "str",
-      "learned": "str",
-      "metadata": {},
-      "outcome_id": "str",
-      "revision": "number",
-      "updated_at": "str",
-      "workspace_id": "str"
-     }
-    ]
-   },
-   "request": "GET /v1/daily/reviews",
-   "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "sources": [
-     {
-      "kind": "str",
-      "label": "str",
-      "note": "str",
-      "ref": "str"
-     }
-    ]
-   },
-   "request": "GET /v1/daily/sources",
-   "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "plan": "null",
-    "review": {
-     "blocked": "str",
-     "created_at": "str",
-     "date": "str",
-     "deferred": [],
-     "done": [],
-     "energy": "number",
-     "id": "str",
-     "learned": "str",
-     "metadata": {},
-     "outcome_id": "str",
-     "revision": "number",
-     "updated_at": "str",
-     "workspace_id": "str"
-    }
-   },
-   "request": "GET /v1/daily/2026-12-11",
-   "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "recall": "null"
-   },
-   "request": "GET /v1/daily/2026-12-11/recall",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=invalid_status",
-    "ok": "bool"
-   },
-   "request": "PUT /v1/daily/2026-12-11",
-   "status": 400
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "plan": "null",
-    "reason": "str"
-   },
-   "request": "POST /v1/daily/2026-12-11/draft",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=invalid_energy",
-    "ok": "bool"
-   },
-   "request": "POST /v1/daily/2026-12-11/review",
-   "status": 400
-  },
-  {
-   "body": {
-    "error": "=invalid_answer",
-    "ok": "bool"
-   },
-   "request": "POST /v1/daily/2026-12-11/recall",
-   "status": 400
-  },
-  {
-   "body": {
-    "case": {
-     "content": "str",
-     "created_at": "str",
-     "id": "str",
-     "kind": "str",
-     "metadata": {
-      "blocked": "str",
-      "capability": "str",
-      "done": [],
-      "feedback": "str",
-      "independence_key": "str",
-      "kind": "str",
-      "learned": "str",
-      "origin": "str",
-      "outcome_type": "str",
-      "review_date": "str",
-      "review_id": "str",
-      "review_revision": "number",
-      "user_confirmed": "bool",
-      "workspace_id": "str"
-     },
-     "source_run_ids": [],
-     "status": "str",
-     "title": "str",
-     "workspace_id": "str"
-    },
-    "created": "bool",
-    "ok": "bool",
-    "pattern_id": "null"
-   },
-   "request": "POST /v1/daily/2026-12-11/review/case",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=done_must_be_boolean",
-    "ok": "bool"
-   },
-   "request": "PATCH /v1/daily/2026-12-11/items/i-missing",
-   "status": 400
-  },
-  {
-   "body": {
     "evidence": [
      {
       "at": "str",
@@ -3689,7 +3424,7 @@
       "text": "str"
      }
     ],
-    "latest_ended_week": "str",
+    "latest_ended_week": "null",
     "learned": [
      {
       "id": "str",
@@ -3707,13 +3442,7 @@
       "library_restructured": "number",
       "personal_context_changed": "number"
      },
-     "empty": "bool",
-     "observations": "number",
-     "plan_items": "number",
-     "plan_items_done": "number",
-     "plans_confirmed": "number",
-     "recall_answers": "number",
-     "reviews": "number"
+     "empty": "bool"
     },
     "ok": "bool",
     "placed": [],
@@ -3793,152 +3522,6 @@
   },
   {
    "body": {
-    "count": "number",
-    "items": [
-     {
-      "actor_basis": "str",
-      "anchor": {
-       "end": "number",
-       "kind": "str",
-       "message_id": "str",
-       "quote_hash": "str",
-       "start": "number",
-       "thread_id": "str"
-      },
-      "confirmation_means": "str",
-      "confirmation_status": "str",
-      "created_at": "str",
-      "created_by": "str",
-      "filing": {
-       "concept_ref": "null",
-       "label": "null",
-       "origin": "null",
-       "status": "null"
-      },
-      "id": "str",
-      "intent": "str",
-      "links": [],
-      "note": "str",
-      "quote": "str",
-      "quote_origin": "str",
-      "revision": "number",
-      "source_state": "str",
-      "status": "str",
-      "updated_at": "str",
-      "workspace_id": "str"
-     }
-    ],
-    "ok": "bool"
-   },
-   "request": "GET /v1/highlights",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=quote_required",
-    "ok": "bool"
-   },
-   "request": "POST /v1/highlights/suggest",
-   "status": 400
-  },
-  {
-   "body": {
-    "error": "=quote_required",
-    "ok": "bool"
-   },
-   "request": "POST /v1/highlights",
-   "status": 400
-  },
-  {
-   "body": {
-    "excerpt": {
-     "actor_basis": "str",
-     "anchor": {
-      "end": "number",
-      "kind": "str",
-      "message_id": "str",
-      "quote_hash": "str",
-      "start": "number",
-      "thread_id": "str"
-     },
-     "confirmation_means": "str",
-     "confirmation_status": "str",
-     "created_at": "str",
-     "created_by": "str",
-     "filing": {
-      "concept_ref": "null",
-      "label": "null",
-      "origin": "null",
-      "status": "null"
-     },
-     "id": "str",
-     "intent": "str",
-     "links": [],
-     "note": "str",
-     "quote": "str",
-     "quote_origin": "str",
-     "revision": "number",
-     "source_state": "str",
-     "status": "str",
-     "updated_at": "str",
-     "workspace_id": "str"
-    },
-    "ok": "bool"
-   },
-   "request": "PATCH /v1/highlights/{highlight}",
-   "status": 200
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "paired": "bool"
-   },
-   "request": "GET /v1/capture/status",
-   "status": 200
-  },
-  {
-   "body": {
-    "error": "=forbidden_origin",
-    "ok": "bool"
-   },
-   "request": "GET /v1/capture/hello?challenge=abc",
-   "status": 403
-  },
-  {
-   "body": {
-    "code": "str",
-    "expires_at": "str",
-    "ok": "bool"
-   },
-   "request": "POST /v1/capture/pair",
-   "status": 201
-  },
-  {
-   "body": {
-    "error": "=forbidden_origin",
-    "ok": "bool"
-   },
-   "request": "POST /v1/capture/pair/complete",
-   "status": 403
-  },
-  {
-   "body": {
-    "error": "=capture_unauthorized",
-    "ok": "bool"
-   },
-   "request": "POST /v1/capture/highlight",
-   "status": 401
-  },
-  {
-   "body": {
-    "ok": "bool",
-    "revoked": "bool"
-   },
-   "request": "DELETE /v1/capture/pair",
-   "status": 200
-  },
-  {
-   "body": {
     "configured": "bool",
     "connected": "bool",
     "imports": [],
@@ -4000,45 +3583,6 @@
     "revoked": "bool"
    },
    "request": "DELETE /v1/connectors/gdrive/connection",
-   "status": 200
-  },
-  {
-   "body": {
-    "excerpt": {
-     "actor_basis": "str",
-     "anchor": {
-      "end": "number",
-      "kind": "str",
-      "message_id": "str",
-      "quote_hash": "str",
-      "start": "number",
-      "thread_id": "str"
-     },
-     "confirmation_means": "str",
-     "confirmation_status": "str",
-     "created_at": "str",
-     "created_by": "str",
-     "filing": {
-      "concept_ref": "null",
-      "label": "null",
-      "origin": "null",
-      "status": "null"
-     },
-     "id": "str",
-     "intent": "str",
-     "links": [],
-     "note": "str",
-     "quote": "str",
-     "quote_origin": "str",
-     "revision": "number",
-     "source_state": "str",
-     "status": "str",
-     "updated_at": "str",
-     "workspace_id": "str"
-    },
-    "ok": "bool"
-   },
-   "request": "DELETE /v1/highlights/{highlight}?expected_revision=2",
    "status": 200
   },
   {

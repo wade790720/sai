@@ -69,9 +69,6 @@ class RuntimeEventType(str, Enum):
     # ACTIVITY-REAL-EVENTS: facts outside a chat run, on the same feed. Counts only, never a title or a quote.
     GROWTH_CANDIDATES_CREATED = "growth.candidates.created"
     GROWTH_DOMAIN_FORMED = "growth.domain.formed"
-    HIGHLIGHT_SAVED = "highlight.saved"
-    DAILY_PLAN_CONFIRMED = "daily.plan.confirmed"
-    DAILY_REVIEW_SAVED = "daily.review.saved"
     # SAI-474: a background job the person started ended (done or failed). Kind, result and where to look only.
     JOB_FINISHED = "job.finished"
 

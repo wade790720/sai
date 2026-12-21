@@ -19,7 +19,6 @@ from sai.models.schema import ModelRequest
 from sai.runtime import (
     essence,
     essence_batches,
-    excerpts,
     librarian,
     read_now,
     refine,
@@ -33,7 +32,6 @@ from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt
 from sai.runtime.context import ContextAssembler
 from sai.runtime.fence import FENCE_RULE, fence
-from sai.runtime.learning import LearnedMemoryItem
 from sai.runtime.schema import SelectedContext
 from sai.runtime.self_portrait import AUTHOR_USER, KIND_SAI_RUN, PortraitVersion, Section, context_block
 from sai.runtime.session import ConversationSession
@@ -191,12 +189,6 @@ def snapshot(kind: str, **kw) -> Snapshot:
     return Snapshot(blob_sha="", version="1", kind=kind, status=READY, method="text", text=DOC, **kw)
 
 
-def highlight() -> str:
-    marked = excerpts.Excerpt(id="e1", workspace_id="w", quote=TITLE, note="my own note", intent="INSIGHT", anchor={},
-                              quote_origin="WEB_PAGE", filing={"concept_ref": "c1"})
-    return excerpts.format_block([marked], [{"cite_id": "S1"}], {"c1": TITLE})
-
-
 def session(asked: str, answer: str) -> ConversationSession:
     held = ConversationSession()
     held.append("user", asked)
@@ -217,14 +209,10 @@ ANSWER_BLOCKS = {
     "library": lambda: format_knowledge_for_prompt(build_citation_catalog([{"title": TITLE, "excerpt": DOC}])),
     "library title only": lambda: format_knowledge_for_prompt(build_citation_catalog([{"title": TITLE}])),
     "candidate": lambda: format_candidates([RecalledCandidate("c1", "CONCEPT", "CANDIDATE", TITLE, DOC, 1.0)]),
-    "highlight": highlight,
     "selected": lambda: ContextAssembler()._format_selected(SelectedContext("source", "s1", TITLE, DOC)),
     "librarian": lambda: librarian.build_prompt("How long?", TITLE, [{"id": "S1", "title": TITLE}]),
     "personal context": lambda: ContextAssembler()._format_personal_context(
         [SimpleNamespace(category="preference", origin="INFERRED", title=TITLE, content=DOC)]
-    ),
-    "learned experience": lambda: ContextAssembler()._format_learned_experience(
-        [LearnedMemoryItem("l1", "LESSON", "CANDIDATE", TITLE, DOC, 1.0)]
     ),
     "earlier answer": lambda: ContextAssembler()._format_recent(session("How long?", DOC)),
     "self portrait": lambda: context_block(
@@ -245,9 +233,8 @@ def test_titles_and_names_in_the_answer_prompt_stay_inside_the_fence(block: str)
 
 
 def test_every_answer_source_keeps_its_citation_id_outside_the_fence():
-    for block in ("page", "title-only video", "file", "read image", "library", "library title only", "highlight"):
+    for block in ("page", "title-only video", "file", "read image", "library", "library title only"):
         assert re.search(r"^\[S1\].*\n<<<S1 ", ANSWER_BLOCKS[block](), re.M), block
-    assert "my own note" in highlight().split("\n<<<")[0]
 
 
 @pytest.mark.parametrize("head", [

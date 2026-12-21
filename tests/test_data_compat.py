@@ -24,7 +24,6 @@ from sai.models.secrets import scrub_secrets
 from sai.runtime import data_compat, letter
 from sai.runtime import server as srv
 from sai.runtime.about_you import READING_ENABLED, AboutYouRepository
-from sai.runtime.capture import CaptureStore
 from sai.runtime.letter import LetterStore
 from tests.test_reset_context_workspace import _serve
 
@@ -53,8 +52,6 @@ def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any
                                      lambda r: (r.get("tenant_id"), r.get("key"))),
         "portrait.jsonl": ([c.portrait.store.latest(c.workspace_id).row()], lambda r: r.get("tenant_id")),
         "portrait+runs.jsonl": ([r.row() for r in c.portrait.store.runs(c.workspace_id)], lambda r: (r.get("at"), r.get("version_id"))),
-        "highlights.jsonl": ([e.to_dict() for e in c.excerpts._current.values()], by_id),
-        "memory.jsonl": (safe(c.memory._by_id.values()), by_id),
         "outcomes.jsonl": (safe(c.outcomes._by_id.values()), by_id),
         "narratives.jsonl": (safe(c.narratives._latest.values()), lambda r: (r.get("workspace_id"), r.get("category"))),
         "regions.jsonl": (safe(c.domain_candidates._current.values()), by_id),
@@ -75,13 +72,14 @@ def _fresh(core) -> dict[str, dict[str, Any]]:
     rows, _ = read_jsonl_safe(LetterStore().path)
     shelf = c.library._append(next(r["source_id"] for r in c.library._rows()), by="owner", reason="r", title="t",
                               withdrawn=True)
-    capture = CaptureStore(persist_dir=Path(tempfile.mkdtemp()))
-    capture.complete(ws, capture.new_code(ws)["code"], "chrome-extension://" + "a" * 32)
     about_you = AboutYouRepository(persist_dir=Path(tempfile.mkdtemp()))
     about_you.set_setting(ws, READING_ENABLED, False)
-    return {"changes.jsonl": change, "letters.jsonl": rows[-1], "shelves.jsonl": shelf,
-            "about_you_settings.jsonl": read_jsonl_safe(about_you.settings_path())[0][0],
-            "extension_pairing.json": next(iter(capture._read(capture._dir / "pairing.json").values()))}
+    return {
+        "changes.jsonl": change,
+        "letters.jsonl": rows[-1],
+        "shelves.jsonl": shelf,
+        "about_you_settings.jsonl": read_jsonl_safe(about_you.settings_path())[0][0],
+    }
 
 
 def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
@@ -102,10 +100,7 @@ def round_trip_mismatches(core, only: set[str] | None = None) -> list[str]:
             written = fresh[name]
             for row in rows:
                 for key in row:
-                    if name == "extension_pairing.json":
-                        problems += [f"{name}: {key}.{k} is not written any more"
-                                     for k in row[key] if k not in written]
-                    elif key not in written:
+                    if key not in written:
                         problems.append(f"{name}: {key} is not written any more")
             if name not in kept:
                 continue
@@ -347,18 +342,7 @@ def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> Non
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b'{"providers": {')
     core = srv._build_core(True)
-    core.capture = None
     assert data_compat.kept(core) == {"provider_settings": str(_kept_copies(path)[0])}
-
-
-def test_pairing_keeps_the_unreadable_pairing_file(tmp_path: Path) -> None:
-    broken = b'{"ws": {"token_sha256": "ab'
-    (tmp_path / "pairing.json").write_bytes(broken)
-    capture = CaptureStore(persist_dir=tmp_path)
-    code = capture.new_code("ws")["code"]
-    capture.complete("ws", code, "chrome-extension://" + "a" * 32)
-    assert [p.read_bytes() for p in _kept_copies(tmp_path / "pairing.json")] == [broken]
-    assert capture.kept_aside == _kept_copies(tmp_path / "pairing.json")[0]
 
 
 def test_a_store_that_cannot_be_counted_does_not_hide_the_others(monkeypatch) -> None:

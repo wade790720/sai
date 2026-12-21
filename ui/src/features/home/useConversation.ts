@@ -83,7 +83,6 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
     // polls this instead of reading a synchronous growth_receipt.
     cognition: meta?.cognition,
     research: meta?.research,
-    excerpts_used: Array.isArray(meta?.excerpts_used) ? meta.excerpts_used : [],
     about_you_used: meta?.about_you_used,
     portrait_used: meta?.portrait_used,
     relate: meta?.relate,

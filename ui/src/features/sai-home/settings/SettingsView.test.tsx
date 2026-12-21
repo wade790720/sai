@@ -99,7 +99,6 @@ describe('SettingsView model providers', () => {
       if (url.includes('gdrive')) {
         return json({ connected: false, configured: false, picker_configured: false, imports: [] })
       }
-      if (url.includes('/capture')) return json({ paired: false })
       if (url.includes('/reflex')) {
         return json({
           jev_shadow: false,

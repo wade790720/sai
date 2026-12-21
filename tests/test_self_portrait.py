@@ -589,7 +589,7 @@ def test_rows_of_schema_version_1_still_load(stores):
 
 
 def test_http_routes(stores, monkeypatch):
-    from tests.test_excerpts_m2 import _call
+    from tests.http_json import _call
     from tests.test_reset_context_workspace import _serve
 
     item(stores, "沉澱", "決策前需要時間沉澱")

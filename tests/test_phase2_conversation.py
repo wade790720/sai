@@ -15,7 +15,6 @@ from sai.core.event_bus import EventBus
 from sai.runtime.conversation import TITLE_MAX_CHARS, ConversationStore, derive_title
 from sai.runtime.core import SaiCore
 from sai.runtime.integrity import RunIntegrityStore
-from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
@@ -41,8 +40,6 @@ def _build_core(dirs: dict, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> SaiC
         development_mode=True,
         events=pub,
         persist_events=True,
-        memory=MemoryStore(persist=True, persist_dir=dirs["memory"]),
-        persist_memory=True,
         outcomes=OutcomeStore(persist=True, persist_dir=dirs["outcomes"]),
         persist_outcomes=True,
         conversations=ConversationStore(persist=True, persist_dir=dirs["conversations"]),

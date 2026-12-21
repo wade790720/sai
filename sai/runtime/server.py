@@ -24,12 +24,10 @@ from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.routes import (
     attachments,
-    capture,
     chat,
     claims,
     collections,
     daily,
-    excerpts,
     gdrive,
     knowledge,
     library,
@@ -98,7 +96,6 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         development_mode=False,
         events=pub,
         persist_events=True,
-        persist_memory=True,
         persist_outcomes=True,
         persist_conversations=True,
         persist_personal_context=True,
@@ -111,9 +108,6 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_reflex=True,
         persist_attachments=True,
         persist_research=True,
-        persist_excerpts=True,
-        persist_capture=True,
-        persist_daily=True,
         persist_narratives=True,
         persist_about_you=True,
         persist_portrait=True,
@@ -141,9 +135,6 @@ class SaiRuntimeHandler(RuntimeTransport):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
-        if path.startswith("/v1/capture/"):
-            capture._capture_route(self, "GET", path)
-            return
         if (self.headers.get("Origin") or "").startswith("chrome-extension://"):
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
@@ -159,9 +150,6 @@ class SaiRuntimeHandler(RuntimeTransport):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path.startswith("/v1/capture/"):
-            capture._capture_route(self, "POST", path)
-            return
         if self._reject_untrusted_mutation():
             return
         if path == "/v1/attachments":
@@ -197,23 +185,11 @@ class SaiRuntimeHandler(RuntimeTransport):
             if data is not None:
                 about_you_put(self, get_core(), data)
             return
-        if not (path.startswith("/v1/daily/") and path.count("/") == 3):
-            self.send_error(501, f"Unsupported method ({self.command!r})")
-            return
-        if self._reject_untrusted_mutation():
-            return
-        data = self._read_json(path)
-        if data is None:
-            return
-        core = get_core()
-        daily._daily(self, 200, lambda: core.save_daily_plan(path[len("/v1/daily/") :], data))
+        self.send_error(501, f"Unsupported method ({self.command!r})")
 
     def do_DELETE(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
-        if path.startswith("/v1/capture/"):
-            capture._capture_route(self, "DELETE", path)
-            return
         if self._reject_untrusted_mutation():
             return
         if path.startswith("/v1/connectors/gdrive/"):
@@ -242,7 +218,6 @@ class SaiRuntimeHandler(RuntimeTransport):
 
 _ROUTES: dict[str, RouteFn] = {
     "changes": daily.handle,
-    "daily": daily.handle,
     "letter": daily.handle,
     "reviews": daily.handle,
     "workspace": daily.handle,
@@ -270,7 +245,6 @@ _ROUTES: dict[str, RouteFn] = {
     "universe": knowledge.handle,
     "versions": knowledge.handle,
     "world": knowledge.handle,
-    "highlights": excerpts.handle,
     "library": library.handle,
     "research": research.handle,
 }
@@ -407,10 +381,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         "GET /v1/world/domains  PATCH /v1/world/domains/{id}  POST /v1/world/domains/{id}/reject  "
         "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
         "GET|POST|DELETE /v1/data/erase  "
-        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}  "
-        "GET|PUT /v1/daily/{date}  GET /v1/daily/sources  POST /v1/daily/{date}/draft|review  "
-        "PATCH /v1/daily/{date}/items/{id}  GET /v1/daily/reviews  "
-        "POST /v1/daily/{date}/review/case  GET|POST /v1/daily/{date}/recall"
+        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}"
     )
     try:
         httpd.serve_forever()

@@ -1,10 +1,8 @@
-import type { Excerpt, KnowledgeCandidate, PersonalUniverseView, PersonalWorldGraph } from '../../../lib/runtimeApi'
+import type { KnowledgeCandidate, PersonalUniverseView, PersonalWorldGraph } from '../../../lib/runtimeApi'
 import { isKnowledge } from '../shell/useHomeLive'
 
 /**
- * An object with no domain goes to one "Unplaced" group, a highlight with no
- * concept on this map goes to "Unfiled" (ADR-058).
- * Highlights are projected next to concepts; they never become Knowledge (ADR-064).
+ * An object with no domain goes to one "Unplaced" group (ADR-058).
  */
 
 export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
@@ -19,10 +17,9 @@ export interface KDomain { id: string; label: string; /** The stable label, set 
 
 export const UNPLACED = 'domain:unplaced'
 export const UNIVERSE_LIMIT = 2000
-export const HIGHLIGHT_LIMIT = 500
 
 export const TYPE_ORDER = ['concepts', 'claims', 'evidence', 'relations'] as const
-export type Counts = Record<(typeof TYPE_ORDER)[number] | 'highlights', number>
+export type Counts = Record<(typeof TYPE_ORDER)[number], number>
 
 export interface KnowledgeIndex {
   domains: KDomain[]
@@ -33,11 +30,9 @@ export interface KnowledgeIndex {
   domainOf: Map<string, string>
   evidenceOf: Map<string, KEvidence[]>
   relationsOf: Map<string, KRelation[]>
-  highlightsOf: Map<string, Excerpt[]>
-  unfiled: Excerpt[]
   counts: (domainId: string) => Counts
-  totals: { concepts: number; confirmed: number; claims: number; evidence: number; relations: number; domains: number; highlights: number; unfiled: number }
-  capped: { knowledge: boolean; highlights: boolean }
+  totals: { concepts: number; confirmed: number; claims: number; evidence: number; relations: number; domains: number }
+  capped: { knowledge: boolean }
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
@@ -60,12 +55,11 @@ export function sourceNames(rows: { title: string; refs?: string[] }[]): Map<str
 export interface KnowledgeInput {
   universe: Pick<PersonalUniverseView, 'candidates'> | null
   graph: (Pick<PersonalWorldGraph, 'domains' | 'placements'> & Partial<Pick<PersonalWorldGraph, 'knowledge_nodes'>>) | null
-  highlights: Excerpt[]
   unplacedLabel: string
   sourceNames?: Map<string, string>
 }
 
-export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel, sourceNames: names }: KnowledgeInput): KnowledgeIndex {
+export function buildKnowledgeIndex({ universe, graph, unplacedLabel, sourceNames: names }: KnowledgeInput): KnowledgeIndex {
   const rows = (universe?.candidates ?? []).filter(isKnowledge)
   const canon = new Map<string, string>()
   for (const c of rows) {
@@ -139,14 +133,6 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     push(evidenceOf, e.targetId, e)
   }
 
-  const highlightsOf = new Map<string, Excerpt[]>()
-  const unfiled: Excerpt[] = []
-  for (const h of highlights) {
-    const ref = h.filing.concept_ref ? resolve(h.filing.concept_ref) : ''
-    if (concept.has(ref)) push(highlightsOf, ref, h)
-    else unfiled.push(h)
-  }
-
   if (unplaced.concepts.length) domain.set(UNPLACED, unplaced)
   const domains = [...domain.values()].sort((a, b) => Number(!!a.unplaced) - Number(!!b.unplaced) || b.concepts.length - a.concepts.length)
 
@@ -161,14 +147,13 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
       claims: 0,
       evidence: cs.map((c) => c.id).reduce((n, id) => n + (evidenceOf.get(id)?.length ?? 0), 0),
       relations: relations.filter((r) => ids.has(r.from) && ids.has(r.to)).length,
-      highlights: cs.reduce((n, c) => n + (highlightsOf.get(c.id)?.length ?? 0), 0),
     }
     memo.set(domId, out)
     return out
   }
 
   return {
-    domains, domain, concept, evidence, relations, domainOf, evidenceOf, relationsOf, highlightsOf, unfiled, counts,
+    domains, domain, concept, evidence, relations, domainOf, evidenceOf, relationsOf, counts,
     totals: {
       concepts: concept.size,
       confirmed: [...concept.values()].filter((c) => c.lifecycle === 'CONFIRMED').length,
@@ -176,9 +161,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
       evidence: evidence.size,
       relations: relations.length,
       domains: domains.filter((d) => !d.unplaced).length,
-      highlights: highlights.length,
-      unfiled: unfiled.length,
     },
-    capped: { knowledge: (universe?.candidates.length ?? 0) >= UNIVERSE_LIMIT, highlights: highlights.length >= HIGHLIGHT_LIMIT },
+    capped: { knowledge: (universe?.candidates.length ?? 0) >= UNIVERSE_LIMIT },
   }
 }

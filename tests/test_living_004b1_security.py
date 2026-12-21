@@ -167,11 +167,20 @@ def _persisted_core(tmp_path: Path, router, fetcher) -> SaiCore:
     cands = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cand")
     grow = GrowthEventStore(persist=True, persist_dir=tmp_path / "grow")
     svc = GrowthService(workspace_id=WS, candidates=cands, growth=grow, enabled=True)
-    return SaiCore(router=router, prefer_mock=False, development_mode=False, growth=svc,
-                   research_store=ResearchStore(persist=True, persist_dir=tmp_path / "research"),
-                   read_now=ReadNowService(fetcher=fetcher, store=ReadNowStore(persist=True, root=tmp_path / "readnow")),
-                   persist_events=True, persist_conversations=True, persist_knowledge=True, persist_world=True,
-                   persist_cognition_jobs=True, persist_memory=True, persist_personal_context=True)
+    return SaiCore(
+        router=router,
+        prefer_mock=False,
+        development_mode=False,
+        growth=svc,
+        research_store=ResearchStore(persist=True, persist_dir=tmp_path / "research"),
+        read_now=ReadNowService(fetcher=fetcher, store=ReadNowStore(persist=True, root=tmp_path / "readnow")),
+        persist_events=True,
+        persist_conversations=True,
+        persist_knowledge=True,
+        persist_world=True,
+        persist_cognition_jobs=True,
+        persist_personal_context=True,
+    )
 
 
 def _tree(*roots: Path, skip: Path) -> dict[str, str]:

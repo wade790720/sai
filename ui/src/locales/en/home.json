@@ -63,8 +63,7 @@
     "devFallback": "development fallback",
     "group": {
       "you": "You",
-      "knowledge": "Knowledge",
-      "experience": "Past experience"
+      "knowledge": "Knowledge"
     },
     "used": "Used"
   },

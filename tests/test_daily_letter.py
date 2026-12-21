@@ -16,7 +16,7 @@ from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.letter import AnswerError, LetterStore, answer_question, confirmed_context, store_tally, today_letter
 from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
-from tests.test_excerpts_m2 import _call
+from tests.http_json import _call
 from tests.test_reset_context_workspace import _serve
 from tests.test_sync_call import returns_in_time, stuck_model
 

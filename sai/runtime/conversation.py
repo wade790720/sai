@@ -1,9 +1,8 @@
 """Persistent, user-visible conversation transcript (PHASE2-FOUNDATION-001).
 
 This is what the user and Sai said, not model context. ConversationSession
-holds the bounded slice the model sees, RuntimeEvent history holds execution
-facts without prompt or response bodies, and MemoryRecord holds what Sai keeps
-as experience. An assistant message carries the `run_id` of the run that
+holds the bounded slice the model sees, and RuntimeEvent history holds execution
+facts without prompt or response bodies. An assistant message carries the `run_id` of the run that
 produced it. Hidden chain-of-thought is never stored here.
 """
 

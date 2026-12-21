@@ -9,9 +9,8 @@ import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
 import { ChatView } from '../sai-home/chat/ChatView'
-import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
-import { useHighlightActions } from '../sai-home/highlight/useHighlights'
-import { HighlightInspector } from '../sai-home/highlight/Inspector'
+import { OpenAnswerProvider } from '../sai-home/chat/OpenAnswerProvider'
+import { useOpenAnswer } from '../sai-home/chat/openAnswer'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
@@ -288,7 +287,7 @@ function Frame() {
       const listed = new Set(universe?.candidates.map((c) => c.id))
       const wide = universe && graph ? { ...universe, candidates: [...universe.candidates, ...(graph.knowledge_nodes ?? []).filter((n) => !listed.has(n.id))] } : universe
       const ix = wide ? buildKnowledgeIndex({
-        universe: wide, graph, highlights: [], unplacedLabel: '',
+        universe: wide, graph, unplacedLabel: '',
         sourceNames: sourceNames(libSources),
       }) : null
       const next: Loaded = {
@@ -597,7 +596,7 @@ function Frame() {
   }, [host, onPage])
 
   const openChatPage = useCallback(() => { void engine.current?.go('doc:chats') }, [])
-  const openFromHighlight = useCallback(async (id: string) => {
+  const openChatThread = useCallback(async (id: string) => {
     openChatPage()
     return openThread(id)
   }, [openThread, openChatPage])
@@ -629,7 +628,7 @@ function Frame() {
     : page === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
     : null
 
-  return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}><LibrarySourceContext value={lib.source}>
+  return <OpenAnswerProvider openThread={openChatThread}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}><LibrarySourceContext value={lib.source}>
     {data && started.data
       ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : stale === null ? 'current' : held ? 'held' : 'restarting'} />
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}>
@@ -641,42 +640,36 @@ function Frame() {
     {selfHost && createPortal(<Suspense fallback={null}><AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} /></Suspense>, selfHost)}
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={libCtx} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) void engine.current?.go('doc:self') }} />}
-    <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
-    {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} canon={started.data.canon} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
+    {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
     {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onGo={(route) => { void engine.current?.go(goRoute(route)) }} />}
     {DEV_MODE && <DataVolumeSwitch />}
-  </LibrarySourceContext></ResearchProvider></AttachmentsProvider></HighlightProvider>
+  </LibrarySourceContext></ResearchProvider></AttachmentsProvider></OpenAnswerProvider>
 }
 
 function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
-  const { inspect } = useHighlightActions()
   const openThreadLink = useEffectEvent(onThread)
   const goLink = useEffectEvent(onGo)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const thread = params.get('thread')
-    const highlight = params.get('highlight')
     const knowledge = params.get('view') === 'knowledge'
     const go = params.get('go')
-    if (!thread && !highlight && !knowledge && !go) return
+    if (!thread && !knowledge && !go) return
     params.delete('thread')
-    params.delete('highlight')
     params.delete('go')
     if (knowledge) params.delete('view')
     const rest = params.toString()
     history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
     if (thread) openThreadLink(thread)
-    if (highlight) inspect(highlight)
     if (go) goLink(go)
     else if (knowledge) goLink('city')
-  }, [key, inspect])
+  }, [key])
   return null
 }
 
 const Library = memo(function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
-  const { openSource } = useHighlightActions()
-  const onOpenAnswer = useCallback((threadId: string, messageId: string) => openSource({ thread_id: threadId, message_id: messageId }), [openSource])
+  const onOpenAnswer = useOpenAnswer()
   const full = useMemo(() => ({ ...ctx, onOpenAnswer }), [ctx, onOpenAnswer])
   return <LibraryHost {...rest} ctx={full} />
 })

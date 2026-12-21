@@ -28,7 +28,7 @@ export const atlasSystems: AtlasSystem[] = [
     what:['保存結果與經驗，形成可審查的規律或做法候選。','Keep outcomes and experiences to form reviewable pattern or procedure candidates.'],
     how:['Outcome → 可信 History → CASE → PATTERN/PROCEDURE 候選 → 人確認 → 有界回想。','Outcome → trusted History → CASE → PATTERN / PROCEDURE candidates → human confirmation → bounded recall.'],
     why:['讓過去經驗能幫助下一次工作，同時保留適用範圍與反例。','Reuse experience while retaining scope and counterexamples.'],
-    capabilities:['memory','outcome-learning','conversation-memory','weekly-review','contextual-recall'],pages:['memory-learning'],code:["sai/runtime/memory.py", "sai/runtime/learning.py", "sai/runtime/outcome.py", "tests/test_mvp004.py"],
+    capabilities:['memory','outcome-learning','conversation-memory','weekly-review','contextual-recall'],pages:['memory-learning'],code:["sai/runtime/outcome.py", "sai/runtime/run_ledger.py", "tests/test_prepr_data_fixes.py"],
     guards:atlasGuards['atlas.memory'] },
   { id:'atlas.knowledge', name:'Knowledge', title:['可溯源、可反駁的知識','Traceable, challengeable knowledge'],
     what:['保存主張、來源、候選與關係，支援有依據的回答。','Keep claims, sources, candidates and relations for grounded answers.'],

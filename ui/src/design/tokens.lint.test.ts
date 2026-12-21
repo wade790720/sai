@@ -21,7 +21,6 @@ const NEW_UI = [
   'features/home/homeUx.css',
   'features/home/attachments/',
   'features/sai-home/chat/',
-  'features/sai-home/highlight/',
   'features/sai-home/self/',
   'features/sai-home/shell/',
   'features/sai-home/settings/',

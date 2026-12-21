@@ -17,23 +17,17 @@ from sai.models.secrets import scrub_secrets
 from sai.runtime import research as research_mod
 from sai.runtime import search as search_mod
 from sai.runtime.about_you import AboutYouRepository
-from sai.runtime.capture import CaptureStore
 from sai.runtime.cognition_job import CognitionJobStore
 from sai.runtime.cognition_worker import CognitionWorker, Workers
 from sai.runtime.context import ContextAssembler
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core_wiring import wire
-from sai.runtime.daily import DailyStore
-from sai.runtime.daily_service import DailyService
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.events import EntityRef, RuntimeEventType
-from sai.runtime.excerpt_service import ExcerptService
-from sai.runtime.excerpts import ExcerptStore
 from sai.runtime.growth_service import GrowthService
-from sai.runtime.memory import MemoryStore
-from sai.runtime.outcome import OutcomeRecord, OutcomeStore
+from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.post_turn import PostTurn
 from sai.runtime.read_now import ReadNowService
@@ -102,7 +96,6 @@ class SaiCore:
     personal_context: PersonalContextStore
     knowledge: WorkspaceKnowledgeStore
     workspace_id: str
-    memory: MemoryStore
     growth: GrowthService
     domain_candidates: DomainCandidateStore
     world: PersonalWorldRouter
@@ -114,9 +107,6 @@ class SaiCore:
     world_reset: PersonalWorldResetService
     cognition_jobs: CognitionJobStore
     cognition_worker: CognitionWorker
-    excerpts: ExcerptStore
-    capture: CaptureStore
-    daily: DailyStore
     narratives: SelfNarrativeStore
     source_aliases: SourceAliasStore
     assembler: ContextAssembler
@@ -155,8 +145,6 @@ class SaiCore:
     _thread_service: ThreadService
     _post_turn: PostTurn
     _run_ledger: RunLedger
-    _daily_service: DailyService
-    _excerpt_service: ExcerptService
 
     def __init__(
         self,
@@ -170,8 +158,6 @@ class SaiCore:
         allow_fallback: bool = True,
         events: RuntimeEventPublisher | None = None,
         persist_events: bool = False,
-        memory: MemoryStore | None = None,
-        persist_memory: bool = False,
         outcomes: OutcomeStore | None = None,
         persist_outcomes: bool = False,
         conversations: ConversationStore | None = None,
@@ -201,12 +187,6 @@ class SaiCore:
         search_adapter: Any | None = None,
         search_config: dict[str, Any] | None = None,
         search_budget: "search_mod.SearchBudget" | None = None,
-        excerpts: ExcerptStore | None = None,
-        persist_excerpts: bool = False,
-        capture: CaptureStore | None = None,
-        persist_capture: bool = False,
-        daily: DailyStore | None = None,
-        persist_daily: bool = False,
         narratives: SelfNarrativeStore | None = None,
         persist_narratives: bool = False,
         about_you: AboutYouRepository | None = None,
@@ -224,8 +204,6 @@ class SaiCore:
         self._thread_service = ThreadService(self)
         self._post_turn = PostTurn(self)
         self._run_ledger = RunLedger(self)
-        self._daily_service = DailyService(self)
-        self._excerpt_service = ExcerptService(self)
         wire(self, **options)
         # FOUNDATION-CORR-001 §19: tells a reviewer which process answered when several run.
         self._pid = os.getpid()
@@ -483,51 +461,5 @@ class SaiCore:
     def delete_thread(self, thread_id: str) -> dict[str, Any]:
         return self._thread_service.delete_thread(thread_id)
 
-    def excerpt_view(self, exc: Any, labels: dict[str, str] | None = None) -> dict[str, Any]:
-        return self._excerpt_service.excerpt_view(exc, labels)
-
-    def create_excerpt(self, data: dict[str, Any], *, via_capture: bool = False) -> Any:
-        return self._excerpt_service.create_excerpt(data, via_capture=via_capture)
-
-    def update_excerpt(self, excerpt_id: str, data: dict[str, Any]) -> Any:
-        return self._excerpt_service.update_excerpt(excerpt_id, data)
-
-    def suggest_excerpt(self, data: dict[str, Any]) -> dict[str, Any]:
-        return self._excerpt_service.suggest_excerpt(data)
-
-    def daily_sources(self) -> dict[str, Any]:
-        return self._daily_service.daily_sources()
-
-    def daily_view(self, day: str) -> dict[str, Any]:
-        return self._daily_service.daily_view(day)
-
-    def daily_draft(self, day: str) -> dict[str, Any]:
-        return self._daily_service.daily_draft(day)
-
-    def save_daily_plan(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        return self._daily_service.save_daily_plan(day, data)
-
-    def set_daily_item_done(self, day: str, item_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        return self._daily_service.set_daily_item_done(day, item_id, data)
-
-    def record_review_outcome(self, review_id: str, learned: str) -> OutcomeRecord:
-        return self._daily_service.record_review_outcome(review_id, learned)
-
-    def save_daily_review(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        return self._daily_service.save_daily_review(day, data)
-
     def together(self, offset_minutes: int) -> dict[str, Any]:
-        return self._daily_service.together(offset_minutes)
-
-    def daily_review_case(self, day: str) -> dict[str, Any]:
-        return self._daily_service.daily_review_case(day)
-
-    @staticmethod
-    def _tz_offset(value: Any) -> int:
-        return DailyService._tz_offset(value)
-
-    def daily_recall(self, day: str, offset_minutes: Any = 0) -> dict[str, Any]:
-        return self._daily_service.daily_recall(day, offset_minutes)
-
-    def answer_daily_recall(self, day: str, data: dict[str, Any]) -> dict[str, Any]:
-        return self._daily_service.answer_daily_recall(day, data)
+        return self._thread_service.together(offset_minutes)

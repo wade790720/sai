@@ -103,9 +103,7 @@ class TurnService:
             run.knowledge_types_used = list(assembled.knowledge_types_used)
             run.knowledge_basis = list(assembled.knowledge_basis)
             run.citation_catalog = list(assembled.citation_catalog)
-            run.memory_used = list(assembled.memory_used)
             run.candidates_used = list(assembled.candidates_used)
-            run.excerpts_used = list(assembled.excerpts_used)
             run.about_you_used = assembled.about_you_used
             run.portrait_used = assembled.portrait_used
             if assembled.retrieval:
@@ -125,7 +123,6 @@ class TurnService:
                 knowledge_used=assembled.knowledge_used,
                 knowledge_sources_used=assembled.knowledge_sources_used,
                 knowledge_types_used=assembled.knowledge_types_used,
-                memory_used=assembled.memory_used,
                 query_rewrite=assembled.query_rewrite,
                 **({"retrieval": assembled.retrieval} if assembled.retrieval else {}),
                 read_sources=[

@@ -32,7 +32,7 @@ research_auto:
   controls_unchanged: "Query Gateway, privacy gate (planner sees only the question), ≤5 searches per run, the monthly ceiling, transient search results, SafeFetcher-only citations, deadline and budget of research_run"
   receipt: "the ResearchRun records trigger_origin AUTO_STANDING_CONSENT, search.decided_by MODEL and the standing receipt it used (granted_at, provider); replay never asks the model again and never re-searches"
   ui: "Settings and first run: one switch 'Let Sai search the web when needed' (default OFF; disabled with a reason when search is unavailable). An answer that used the web shows one line 'Read n web pages' with the hosts; web text can be highlighted (quote_origin stays SAI_REPLY for the answer text). The research-mode button stays for a full research: its hint says so, and that normal chat searches by itself when needed."
-  knowledge: "search results and fetched pages never enter Knowledge automatically (unchanged); only the person's highlight records anything"
+  knowledge: "search results and fetched pages never enter Knowledge automatically (unchanged)"
   answer: "a web answer is a ResearchRun: [S#] citations only to pages fetched in this turn (ADR-051) and an evidence ledger (ADR-056)"
   not_in_scope: "native model tool calling (the router does not pass tools), an evidence ledger for pasted-link Read-Now answers (separate ticket), background or scheduled research, search without a provider key"
 

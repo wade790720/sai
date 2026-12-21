@@ -1,11 +1,13 @@
 system:
   name: Sai
-  version: "0.76"
+  version: "0.78"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-12-21 (SAI-696, Owner decision): version 0.78. Highlights and the browser extension are deleted. The sections excerpt and capture_surface are retired; the chat prompt and the Librarian catalogue carry no highlights (answer_then_relate, hybrid_retrieval), and the concept page lists none (ui). Opening an answer from another page stays. No stored row is deleted: old rows in data/highlights and data/capture stay on disk and nothing reads them.
+    2026-12-21 (SAI-696, Owner decision): version 0.77. The daily plan, the evening review, the daily recall question, and the Outcome to Case to Pattern learning chain are deleted. The section daily_sync is retired; growth_loop keeps reply feedback only; the chat prompt carries no learned experience (answer_then_relate). No stored row is deleted: old rows in data/daily and data/memory stay on disk and nothing reads them.
     2026-12-19 (SAI-674): version 0.76. ADR-134 is in effect: Sai acts inside one standing setup and the person corrects. Sai asks only for what cannot be undone, a provider never approved, or a reached cap. SPEC sections stay as they are; later tickets update the sections they implement.
     2026-12-19 (SAI-650 to 659 landing batch, SAI-651): version 0.75. Skills are retired: the SPEC section skills is removed and listed under retired, and the chat prompt no longer carries a skill block (answer_then_relate.one_path; ADR-068 consequences, ADR-110 point 1 and ADR-127 point 5 amended). growth_loop keeps reply feedback (N2) and review Cases (N4); its header no longer names Skills. daily_sync drops GET /v1/activity/year with its activity and streak lines; a REST day only marks a rest day (ADR-065 point 3 amended). No stored row is deleted: old data/skills rows stay on disk and nothing reads them.
     2026-12-18 (SAI-642): version 0.74. The library home keeps the semantic-retrieval consent behind one status line. A same-source claim wording is not written again, and an existing repeat is folded on the page. No claim row is deleted. No model call decides the match (claims.equivalence, hybrid_retrieval.consent).

@@ -5,7 +5,7 @@ description: Launch an isolated copy of Sai (web UI on vite + Python runtime + f
 
 # verify
 
-Drives Sai's web UI (`ui/`, the zh-TW interface with the left sidebar: 今天, 對話, 檔案庫, 週回顧, 關於你, 星圖, 所有畫面, 設定) against a runtime this skill starts. The desktop app (`desktop/`) and the browser extension (`extension/`) wrap the same UI and runtime; they are out of scope here.
+Drives Sai's web UI (`ui/`, the zh-TW interface with the left sidebar: 今天, 對話, 檔案庫, 週回顧, 關於你, 星圖, 所有畫面, 設定) against a runtime this skill starts. The desktop app (`desktop/`) wraps the same UI and runtime; it is out of scope here.
 
 The launch reuses the e2e harness `ui/e2e/serve.mjs`, so a verify run sees what CI sees:
 
@@ -76,7 +76,7 @@ Load. Launch and drive set themselves to below-normal priority, and the runtime,
 
 To add a journey, add a function to `JOURNEYS` in `scripts/drive.mjs`. It receives `openPage()`'s result from `scripts/_page.mjs`:
 
-- `goto()`: open `/` and wait for the breadcrumb `Sai / 今天`.
+- `goto()`: open `/` and wait for the breadcrumb `今天`.
 - `side`: the sidebar navigation; `side.getByRole('button', { name: /^檔案庫/ })`.
 - `crumbs`: `getByRole('navigation', { name: '目前位置與導覽路徑' })`.
 - `proof(name, { themes })`: writes `NN-name.aria.txt` and `NN-name.png`; with `themes: true` also the other theme.

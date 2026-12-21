@@ -23,7 +23,6 @@ NAMESPACES = (
     "saiShell",
     "saiChat",
     "saiSetup",
-    "saiHighlight",
     "saiKnowledge",
     "saiSelf",
     "saiWorkspace",

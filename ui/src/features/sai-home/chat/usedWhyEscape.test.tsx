@@ -8,7 +8,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../components/Toast'
 import type { StreamMessage } from '../../home/types'
-import { HighlightProvider } from '../highlight/HighlightStore'
 import { UsedLine } from './UsedLine'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -18,9 +17,6 @@ MotionGlobalConfig.skipAnimations = true
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string) => k }) }))
 vi.mock('../../../lib/runtimeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/runtimeApi')>()),
-  runtimeHighlights: vi.fn(async () => []),
-  runtimeUniverse: vi.fn(async () => ({ domains: [], concepts: [] })),
-  runtimeWorldGraph: vi.fn(async () => null),
   runtimeRunOutcome: vi.fn(() => new Promise(() => undefined)),
   runtimeRunSummary: vi.fn(() => new Promise(() => undefined)),
 }))
@@ -33,10 +29,10 @@ it('Escape closes the detail panel of its own answer only', async () => {
   const root = createRoot(host)
   await act(async () => {
     root.render(
-      <MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}>
+      <MemoryRouter><ToastProvider>
         <UsedLine message={msg('a')} />
         <UsedLine message={msg('b')} />
-      </HighlightProvider></ToastProvider></MemoryRouter>,
+      </ToastProvider></MemoryRouter>,
     )
   })
   const toggles = () => [...host.querySelectorAll<HTMLElement>('[aria-expanded]')].filter((el) => el.textContent?.includes('used.'))
@@ -54,7 +50,7 @@ it('a mouse-opened panel takes focus, so Escape closes it even when the click le
   document.body.append(host)
   const root = createRoot(host)
   await act(async () => {
-    root.render(<MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}><UsedLine message={msg('a')} /></HighlightProvider></ToastProvider></MemoryRouter>)
+    root.render(<MemoryRouter><ToastProvider><UsedLine message={msg('a')} /></ToastProvider></MemoryRouter>)
   })
   const toggle = host.querySelector<HTMLElement>('[data-why-toggle]')!
   // Safari: the click opens the panel but leaves focus on body.

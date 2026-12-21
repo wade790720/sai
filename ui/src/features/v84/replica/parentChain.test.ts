@@ -12,7 +12,7 @@ import { zhText } from './zhText.testing'
 
 const emptyWeek: WeeklyReview = {
   week: { start: '2026-11-02', end: '2026-11-08' },
-  numbers: { changes: 0, changes_by_kind: {}, reviews: 0, plans_confirmed: 0, plan_items: 0, plan_items_done: 0, recall_answers: 0, observations: 0, empty: true },
+  numbers: { changes: 0, changes_by_kind: {}, empty: true },
   evidence: [],
   latest_ended_week: null,
   summary: null,

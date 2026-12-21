@@ -22,7 +22,6 @@ from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.history import load_runtime_history
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
-from sai.runtime.memory import MemoryRecord, MemoryStore
 from sai.runtime.personal_context import (
     DEFAULT_CHAR_BUDGET as PC_DEFAULT_CHAR_BUDGET,
 )
@@ -258,14 +257,6 @@ def test_personal_context_write_failure_surfaces(tmp_path: Path):
     _block_directory(d)
     with pytest.raises(PersistenceError):
         store.create(category="GOAL", title="x", content="y")
-
-
-def test_memory_record_write_failure_surfaces(tmp_path: Path):
-    d = tmp_path / "mem"
-    store = MemoryStore(persist=True, persist_dir=d)
-    _block_directory(d)
-    with pytest.raises(PersistenceError):
-        store.append(MemoryRecord(kind="CASE", title="x", content="y"))
 
 
 def test_runtime_event_persistence_failure_is_observable(tmp_path: Path):

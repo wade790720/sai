@@ -64,7 +64,6 @@ function emptyRoot(together: unknown = { since: null, today: '2026-11-09', conve
     if (url.includes('/v1/library/sources')) return json({ sources: [] })
     if (url.includes('/v1/providers')) return json({ providers: [] })
     if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
-    if (url.includes('/v1/daily')) return json({ plan: null, review: null })
     if (url.includes('/v1/conversations')) return json({ threads: [] })
     if (url.includes('gdrive')) return json({ connected: false, configured: false, picker_configured: false, imports: [] })
     if (url.endsWith('/__sai/volume')) return json({ volumes: [['empty', '空'], ['3y', '3 年']], current: 'empty' })

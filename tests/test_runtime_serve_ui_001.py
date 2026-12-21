@@ -123,12 +123,17 @@ def test_foreign_origin_mutation_refused(runtime, origin):
 
 @pytest.mark.parametrize("headers, allowed", [({}, False), ({"Sec-Fetch-Site": "cross-site"}, False), ({"Sec-Fetch-Site": "same-site"}, False), ({"Sec-Fetch-Site": "same-origin"}, True), ({"Origin": "http://evil.example", "Sec-Fetch-Site": "same-origin"}, False), ({"Origin": "http://localhost:5173"}, True)])
 def test_sensitive_get_requires_browser_provenance(runtime, headers, allowed):
-    status, _, _ = request(runtime, "/v1/capture/status", headers=headers)
+    status, _, _ = request(runtime, "/v1/world/graph", headers=headers)
     assert status == (200 if allowed else 403)
 
 
+def test_an_extension_cannot_read_the_runtime(runtime):
+    status, _, _ = request(runtime, "/v1/status", headers={"Origin": "chrome-extension://" + "a" * 32})
+    assert status == 403
+
+
 def test_own_origin_sensitive_get_and_cors(runtime):
-    status, headers, _ = request(runtime, "/v1/capture/status", headers={"Origin": runtime[2]})
+    status, headers, _ = request(runtime, "/v1/world/graph", headers={"Origin": runtime[2]})
     assert status == 200 and headers["Access-Control-Allow-Origin"] == runtime[2]
 
 

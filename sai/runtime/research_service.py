@@ -327,11 +327,6 @@ class ResearchService:
             _log.warning("personal context unreadable; no web search this run: %s", type(exc).__name__)
             return None
         try:
-            texts += [f"{m.title} {m.content}" for m in self.core.memory.list_recent(500, workspace_id=self.core.workspace_id)]
-        except Exception as exc:
-            _log.warning("memory unreadable; no web search this run: %s", type(exc).__name__)
-            return None
-        try:
             names = []
             for b in self.core.knowledge.list_bundles(strict=True):
                 stack = [b.model_dump()]
@@ -548,8 +543,6 @@ class ResearchService:
         by_hash = {s.get("content_hash"): s for s in rec["sources"] if s.get("content_hash")}
         included: dict[str, str] = {}
         for entry in catalog:
-            if entry.get("excerpt"):
-                continue  # ADR-064: a highlight is never a research source
             cite = entry["cite_id"]
             src = by_hash.get(entry.get("content_hash")) if entry.get("read_now") else None
             if src is None:

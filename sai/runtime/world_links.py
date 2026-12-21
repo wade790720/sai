@@ -54,7 +54,7 @@ def unknowns(core: Any) -> list[dict[str, Any]]:
             key = concept_key(q.content)
             if len(key) < MIN_QUESTION_KEY:
                 continue
-            if md.get("citations") or md.get("attachment_reads") or md.get("excerpts_used") or md.get("read_sources"):
+            if md.get("citations") or md.get("attachment_reads") or md.get("read_sources"):
                 grounded_at[key] = max(grounded_at.get(key, ""), a.created_at)
                 continue
             g = groups.setdefault(key, {"key": key, "question": q.content.strip(), "asked": 0, "last_at": ""})

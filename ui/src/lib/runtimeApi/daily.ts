@@ -46,7 +46,7 @@ export async function runtimeLetter(retry = false): Promise<DailyLetter> {
 
 export interface WeeklyEvidence {
   id: string
-  kind: 'change' | 'review' | 'recall' | 'observation'
+  kind: 'change'
   at: string
   text: string
   /** Present on a change row so the screen can open the same place the timeline would. */
@@ -60,8 +60,7 @@ export interface WeeklyEvidence {
 export interface WeeklyReview {
   week: { start: string; end: string }
   numbers: {
-    changes: number; changes_by_kind: Record<string, number>; reviews: number; plans_confirmed: number
-    plan_items: number; plan_items_done: number; recall_answers: number; observations: number; empty: boolean
+    changes: number; changes_by_kind: Record<string, number>; empty: boolean
   }
   evidence: WeeklyEvidence[]
   /** Monday of the newest finished week that holds a record; null until there is one. */

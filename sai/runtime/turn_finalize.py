@@ -232,7 +232,6 @@ class TurnFinalize:
                         "error_code": model_resp.error_code,
                         "personal_context_used": run.personal_context_used,
                         "knowledge_basis": run.knowledge_basis,
-                        "memory_used": run.memory_used,
                         "candidates_used": run.candidates_used,
                     }
                 ),
@@ -367,9 +366,7 @@ class TurnFinalize:
                     "development_fallback": development_fallback,
                     "personal_context_used": run.personal_context_used,
                     "knowledge_basis": run.knowledge_basis,
-                    "memory_used": run.memory_used,
                     "candidates_used": run.candidates_used,
-                    "excerpts_used": run.excerpts_used,
                     **_about_you_used(run.about_you_used),
                     **_portrait_used(run.portrait_used),
                     "citations": citations,

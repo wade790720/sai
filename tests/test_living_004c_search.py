@@ -246,10 +246,13 @@ def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
     core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(*bad, Q1)), growth=svc)
     core.personal_context.create(category="GOAL", title="Kaohsiung marathon", content="Training for Kaohsiung marathon",
                                  origin="DECLARED", workspace_id=WS)
-    from sai.runtime.memory import MemoryRecord
-
-    core.memory.append(MemoryRecord(kind="CASE", title="Heronfield clinic", content="Prefers Heronfield clinic",
-                                    workspace_id=WS))
+    core.personal_context.create(
+        category="PREFERENCE",
+        title="Heronfield clinic",
+        content="Prefers Heronfield clinic",
+        origin="DECLARED",
+        workspace_id=WS,
+    )
     core.research.store.save({"research_run_id": "rr_0000000000aa", "workspace_id": WS, "state": "COMPLETED",
                               "request": "Tainan dengue outbreak 2024", "sources": []})
     _go(core, key="k-srch-priv")

@@ -13,8 +13,8 @@ from sai.knowledge import archive_export
 from sai.models import model_catalog
 from sai.runtime.core import SaiCore
 from sai.runtime.routes import settings as settings_routes
+from tests.http_json import _call
 from tests.knowledge.test_archive_export import _open
-from tests.test_excerpts_m2 import _body, _call, _thread
 from tests.test_reset_context_workspace import _serve
 from tests.test_runtime_chat_003a import code_of, svc
 
@@ -63,14 +63,8 @@ def test_parallel_uploads_never_overshoot_the_blob_budget(tmp_path: Path) -> Non
 
 
 @pytest.fixture()
-def base(monkeypatch, tmp_path: Path):
-    from sai.runtime.excerpts import ExcerptStore
-
-    core = SaiCore(
-        prefer_mock=True,
-        development_mode=True,
-        excerpts=ExcerptStore(persist=True, persist_dir=tmp_path / "highlights"),
-    )
+def base(monkeypatch):
+    core = SaiCore(prefer_mock=True, development_mode=True)
     httpd, url = _serve(monkeypatch, core)
     try:
         yield url, core
@@ -84,21 +78,11 @@ def base(monkeypatch, tmp_path: Path):
     [
         (f"/v1/events?limit={HUGE}", "invalid_limit"),
         (f"/v1/events?limit=-{HUGE}", "invalid_limit"),
-        (f"/v1/highlights?limit={HUGE}", "invalid_limit"),
     ],
-    ids=["events", "events-negative", "highlights"],
+    ids=["events", "events-negative"],
 )
 def test_a_huge_number_in_the_query_is_a_400(base, path, error) -> None:
     assert _call("GET", base[0] + path) == (400, {"ok": False, "error": error})
-
-
-def test_a_huge_expected_revision_is_a_400(base) -> None:
-    url, core = base
-    thread_id, message_id, _ = _thread(core)
-    status, made = _call("POST", f"{url}/v1/highlights", _body(thread_id, message_id))
-    assert status == 201
-    status, body = _call("DELETE", f"{url}/v1/highlights/{made['excerpt']['id']}?expected_revision={HUGE}")
-    assert (status, body["error"]) == (400, "expected_revision_required")
 
 
 @pytest.mark.parametrize(

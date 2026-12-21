@@ -17,7 +17,7 @@ async function listOf(page: Page, trigger: Locator): Promise<Locator> {
 
 async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promise<Locator> {
   expect(await trigger.evaluate((el) => el.tagName)).not.toBe('SELECT')
-  expect(await trigger.evaluate((el) => (el.closest('.sai-picker, .sn-hl-pick') ?? el.parentElement!).querySelectorAll('select').length)).toBe(0)
+  expect(await trigger.evaluate((el) => (el.closest('.sai-picker') ?? el.parentElement!).querySelectorAll('select').length)).toBe(0)
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   const list = await listOf(page, trigger)

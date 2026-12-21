@@ -40,7 +40,6 @@ def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
     core = SaiCore(
         prefer_mock=True,
         persist_events=True,
-        persist_memory=True,
         persist_outcomes=True,
         persist_conversations=True,
         persist_personal_context=True,

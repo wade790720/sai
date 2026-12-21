@@ -41,7 +41,6 @@ function stub(letter: DailyLetter | 'down') {
     if (url.endsWith('/v1/library')) return json({ groups: [] })
     if (url.includes('/v1/library/sources')) return json({ sources: librarySources })
     if (url.includes('/v1/providers')) return json({ providers: [] })
-    if (url.includes('/v1/daily')) return json({ plan: null, review: null })
     if (url.includes('/v1/conversations')) return json({ threads: [] })
     return json({})
   }))

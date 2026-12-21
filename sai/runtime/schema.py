@@ -98,10 +98,7 @@ class SaiRun:
     knowledge_basis: list[dict[str, Any]] = field(default_factory=list)
     # RUNTIME-CHAT-001: [S1] catalog for this turn (presentation over retrieval).
     citation_catalog: list[dict[str, Any]] = field(default_factory=list)
-    # Learned Experience refs, {id, kind, status} only (MVP-004 §17).
-    memory_used: list[dict[str, Any]] = field(default_factory=list)
     candidates_used: list[dict[str, Any]] = field(default_factory=list)
-    excerpts_used: list[dict[str, Any]] = field(default_factory=list)
     #: ADR-119: {version_id, headings} when this turn's prompt read the person's own note.
     about_you_used: dict[str, Any] | None = None
     portrait_used: dict[str, Any] | None = None

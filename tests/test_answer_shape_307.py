@@ -31,12 +31,16 @@ def test_mix_without_citations_is_all_model():
 
 
 def test_mix_counts_distinct_cited_sources_by_kind():
-    mix = source_mix([
-        {"source_id": "a"}, {"source_id": "a"}, {"source_id": "b"},
-        {"source_id": "w", "read_now": True}, {"excerpt": True, "excerpt_id": "e"},
-    ])
-    assert mix["total"] == 4
-    assert [(p["kind"], p["count"]) for p in mix["parts"]] == [("library", 2), ("personal", 1), ("web", 1)]
+    mix = source_mix(
+        [
+            {"source_id": "a"},
+            {"source_id": "a"},
+            {"source_id": "b"},
+            {"source_id": "w", "read_now": True},
+        ]
+    )
+    assert mix["total"] == 3
+    assert [(p["kind"], p["count"]) for p in mix["parts"]] == [("library", 2), ("web", 1)]
 
 
 def test_turn_stores_mix_and_follow_ups_and_old_messages_still_load(tmp_path, monkeypatch):

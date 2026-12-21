@@ -25,7 +25,6 @@ from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.events import RuntimeEventType
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
@@ -258,7 +257,6 @@ def test_http_knowledge_activate_search(tmp_path: Path):
         prefer_mock=True,
         development_mode=True,
         knowledge=WorkspaceKnowledgeStore(persist_dir=tmp_path / "workspace"),
-        memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
         personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
     )
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
@@ -344,20 +342,3 @@ def test_personal_context_and_knowledge_coexist(tmp_path: Path):
     assert resp.run.personal_context_used
     assert resp.run.knowledge_used
     assert resp.run.personal_context_used != resp.run.knowledge_used
-
-
-def test_memory_store_remains_untouched(tmp_path: Path):
-    _, _, _, workspace = _ingest_and_promote(tmp_path)
-    memory = MemoryStore(persist=True, persist_dir=tmp_path / "memory")
-    core = SaiCore(
-        prefer_mock=True,
-        development_mode=True,
-        memory=memory,
-        knowledge=WorkspaceKnowledgeStore(persist_dir=workspace),
-    )
-    text = FIXTURE_TXT.read_text(encoding="utf-8")
-    word = text.split()[5]
-    core.handle(SaiRequest(input=f"what do you know about {word}"))
-    assert memory.count() == 0
-
-

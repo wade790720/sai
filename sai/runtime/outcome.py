@@ -1,12 +1,8 @@
 """Outcome Capture: what happened after a run, and how the user judged it (MVP-004).
 
-Runtime History (sai.runtime.history) records what execution did, a
-MemoryRecord (sai.runtime.memory) is what Sai chose to keep, and an
+Runtime History (sai.runtime.history) records what execution did, and an
 OutcomeRecord is what happened after the run and how the user judged it.
-
-An OutcomeRecord never enters RuntimeEvent history and never becomes a
-MemoryRecord by itself. Only sai.runtime.learning turns a trusted
-(Outcome, run) pair into a CASE.
+An OutcomeRecord never enters RuntimeEvent history.
 """
 
 from __future__ import annotations
@@ -43,12 +39,10 @@ class OutcomeType(str, Enum):
     REJECTED = "REJECTED"
     ACCEPTED = "ACCEPTED"
     CORRECTED = "CORRECTED"
-    REFLECTION = "REFLECTION"  # ADR-065: a Daily Review's learned sentence; no run
 
 
-#: ADR-065. Only RUN outcomes enter run-based learning; DAILY_REVIEW ones have no run.
+#: Rows from the deleted Daily Review carry DAILY_REVIEW and a review_id; they still load.
 ORIGIN_RUN = "RUN"
-ORIGIN_DAILY_REVIEW = "DAILY_REVIEW"
 
 
 @dataclass

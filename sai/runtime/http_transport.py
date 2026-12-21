@@ -20,7 +20,6 @@ from urllib.parse import urlparse
 from sai.models import provider_settings
 from sai.models.secrets import scrub_secrets
 from sai.runtime import http_input
-from sai.runtime.capture import EXTENSION_ORIGIN
 from sai.runtime.safe_source import outward
 from sai.runtime.ui_static import UiFiles, UiResponse
 
@@ -113,7 +112,6 @@ class RuntimeTransport(BaseHTTPRequestHandler):
     _LINGER_MAX_BYTES = 1024 * 1024
     _LINGER_DEADLINE_S = 2.0
     _LINGER_IDLE_S = 0.5
-    _capture_cors: bool  # set by the capture route, popped by _cors
 
     @property
     def srv(self) -> ModuleType:
@@ -156,8 +154,7 @@ class RuntimeTransport(BaseHTTPRequestHandler):
 
     def _cors(self) -> None:
         origin = self.headers.get("Origin")
-        capture_ok = self.__dict__.pop("_capture_cors", False)
-        if self._ui_origin_allowed(origin) or (origin and self._capture_cors_ok(origin, capture_ok)):
+        if self._ui_origin_allowed(origin):
             self.send_header("Access-Control-Allow-Origin", cast(str, origin))
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
@@ -165,23 +162,8 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         # forces a preflight.
         self.send_header(
             "Access-Control-Allow-Headers",
-            "Content-Type, X-Sai-Filename, X-Sai-Capture-Token, X-Sai-Collection, X-Sai-Path, X-Sai-Source",
+            "Content-Type, X-Sai-Filename, X-Sai-Collection, X-Sai-Path, X-Sai-Source",
         )
-
-    def _capture_cors_ok(self, origin: str, capture_ok: bool) -> bool:
-        """A preflight has no token: it may pass for the paired origin (or, for
-        pair/complete, any well-formed extension origin). A real response
-        passes only when the capture route set the flag."""
-        path = urlparse(self.path).path
-        if not path.startswith("/v1/capture/"):
-            return False
-        if self.command != "OPTIONS":
-            return capture_ok
-        if path == "/v1/capture/pair/complete":
-            return bool(EXTENSION_ORIGIN.fullmatch(origin))
-        core = self.srv.get_core()
-        pair = core.capture.pairing(core.workspace_id)
-        return pair is not None and origin == pair["extension_origin"]
 
     def log_error(self, format: str, *args: Any) -> None:
         return
@@ -453,7 +435,7 @@ class RuntimeTransport(BaseHTTPRequestHandler):
     def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary. A url or uri that is not an http(s) link leaves
         # as null, in records stored before the catalog stopped carrying paths too. scrub=False is only
-        # for the response that hands out a capture token (M5).
+        # for the response that hands the Google Drive picker its token.
         body = json.dumps(
             outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False, default=str
         ).encode("utf-8")
@@ -481,10 +463,6 @@ class RuntimeTransport(BaseHTTPRequestHandler):
             "/v1/research/cancel",
             "/v1/providers/chain",
             "/v1/settings/research-search",
-            "/v1/highlights",
-            "/v1/highlights/suggest",
-            "/v1/capture/pair/complete",
-            "/v1/capture/highlight",
             "/v1/about-you/note",
             "/v1/about-you/settings",
         }

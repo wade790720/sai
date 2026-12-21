@@ -9,7 +9,7 @@ import pytest
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.personal_context import PersonalContextStore
-from tests.test_excerpts_m2 import _call
+from tests.http_json import _call
 from tests.test_reset_context_workspace import _serve
 
 WS = "workspace.local-default"
@@ -34,7 +34,7 @@ def test_new_concept_is_one_candidate_placed_in_the_chosen_domain(served):
     assert status == 201, body
     cid = body["candidate"]["id"]
     assert body["existing"] is False and body["candidate"]["title"] == "Value ladder"
-    assert cid in core.growth.known_concepts()
+    assert cid in {c.id for c in core.growth.candidates.list(owner=core.growth.ref)}
     placements = core.domain_placements.list_all(workspace_id=WS)
     assert [(p.knowledge_ref, p.domain_ref) for p in placements] == [(cid, domain.id)]
 

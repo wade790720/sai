@@ -58,7 +58,7 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
 
   it(`search ${dev ? 'lists' : 'does not list'} the docs page`, async () => {
     stub()
-    vi.stubGlobal('fetch', vi.fn(async () => json({ ok: true, candidates: [], threads: [], excerpts: [] })))
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ok: true, candidates: [], threads: [] })))
     const { default: i18n } = await import('../i18n')
     const { GlobalSearchDialog } = await import('../features/search/GlobalSearchDialog')
     const { host, unmount } = await draw(<GlobalSearchDialog onClose={() => undefined} />)

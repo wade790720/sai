@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { runtimeHighlights, runtimeKnowledgeSearch, runtimeLibrary, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
+import { runtimeKnowledgeSearch, runtimeLibrary, runtimeListThreads, runtimeUniverse, type ConversationThread, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
-import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
+import { HOME_NEXT_PATH, threadHref } from '../sai-home/paths'
 import { proposalRoutes } from './proposalRoute'
 import { DialogShell } from '../../components/layout'
 import { Button } from '../../components/Button'
@@ -13,7 +13,7 @@ import { RowButton } from '../../components/RowButton'
 import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
-type Kind = 'page' | 'region' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
+type Kind = 'page' | 'region' | 'conversation' | 'concept' | 'claim' | 'candidate'
 type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
 
 const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null
@@ -31,15 +31,13 @@ const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept' }
 
 export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation('common')
-  const { t: th } = useTranslation('saiHighlight')
-  const kindLabel = (kind: Kind) => (kind === 'highlight' ? th('search.group') : t(`search.${kind}`))
+  const kindLabel = (kind: Kind) => t(`search.${kind}`)
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   // The picked row by key, so results that arrive later and shift the rows do not change what Enter opens.
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([])
   const [threads, setThreads] = useState<ConversationThread[]>([])
-  const [highlights, setHighlights] = useState<Excerpt[]>([])
   const [regions, setRegions] = useState<{ id: string; name: string }[]>([])
   const [knowledge, setKnowledge] = useState<{ q: string; hits: Hit[] }>({ q: '', hits: [] })
   const [docs, setDocs] = useState<{ hits: Hit[]; hint: string } | null>(null)
@@ -55,8 +53,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     }).catch(() => {})
     void runtimeLibrary().then((tree) => { if (mounted) setRegions(tree.regions.map((g) => g.region)) }).catch(() => {})
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => {})
-    // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
-    void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => {})
     if (loadDocsIndex) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => {})
     return () => {
       mounted = false
@@ -119,21 +115,16 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       kind: 'conversation',
       path: threadHref(thread.id),
     }))
-    const highlightHits: Hit[] = highlights
-      .filter((ex) => ex.quote.toLocaleLowerCase().includes(q) || ex.note.toLocaleLowerCase().includes(q))
-      .slice(0, 6)
-      .map((ex): Hit => ({ key: `highlight:${ex.id}`, label: `"${ex.quote}"`, kind: 'highlight', path: highlightHref(ex.id) }))
     return [
       ...pages.filter(matches),
       ...(docs?.hits.filter(matches).slice(0, 8) ?? []),
       ...regionHits.filter(matches).slice(0, 6),
       ...threadHits.filter(matches).slice(0, 6),
-      ...highlightHits,
       ...found.filter((hit) => hit.kind === 'concept'),
       ...found.filter((hit) => hit.kind === 'claim'),
       ...candidateHits.filter(matches).slice(0, 6),
     ]
-  }, [trimmed, candidates, regions, threads, highlights, knowledge, docs, i18n.language, t])
+  }, [trimmed, candidates, regions, threads, knowledge, docs, i18n.language, t])
   // Pin the row shown first too, so a result landing above it does not take Enter.
   if (activeKey === null && hits.length) setActiveKey(hits[0].key)
   const activeIndex = Math.max(0, hits.findIndex((hit) => hit.key === activeKey))

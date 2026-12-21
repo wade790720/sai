@@ -32,7 +32,7 @@ export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = 
   const goto = async () => {
     await page.goto(`http://127.0.0.1:${run.ports.ui}/`)
     // A cold vite transforms hundreds of modules on the first load.
-    if (!firstRun) await expect(crumbs.getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 120_000 })
+    if (!firstRun) await expect(crumbs.getByRole('button')).toHaveText(['今天'], { timeout: 120_000 })
   }
 
   let step = 0

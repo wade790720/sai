@@ -368,18 +368,6 @@ class GrowthService:
                 if c.status != REJECTED_STATUS and not (c.metadata or {}).get("merged_into")
                 and key in resolver.candidate_refs(c)]
 
-    def known_concepts(self) -> dict[str, str]:
-        """id -> label of every concept a highlight may be filed under:
-        unrejected CONCEPT candidates, then activated Knowledge concepts."""
-        out = {c.id: str(c.title) for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT,
-                                                                limit=100_000)
-               if c.status != REJECTED_STATUS}
-        if self.knowledge is not None:
-            for bundle in self.knowledge.list_bundles(scope_id=self.ref.workspace_id):
-                for concept in bundle.concepts:
-                    out.setdefault(concept.id, concept.canonical_name)
-        return out
-
     def recall(self, request_text: str) -> list[RecalledCandidate]:
         return retrieve_candidates(
             request_text=request_text, owner=self.ref, store=self.candidates

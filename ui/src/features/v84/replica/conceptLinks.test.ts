@@ -21,7 +21,6 @@ const ix = buildKnowledgeIndex({
     relation('r-gone', 'a', 'b', { status: 'REJECTED' }),
   ] } as never,
   graph: { domains: [domain('dom_1'), domain('dom_2')], placements: [placement('a', 'dom_1'), placement('b', 'dom_2'), placement('c', 'dom_1'), placement('c', 'dom_2')] } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements'>,
-  highlights: [],
   unplacedLabel: '未歸屬',
 })
 
@@ -57,7 +56,6 @@ describe('a concept with no placement of its own (SAI-554)', () => {
       domains: [domain('dom_1'), domain('dom_2')], placements: [placement('own', 'dom_2')],
       knowledge_nodes: [{ id: 'd', derived_region_ids: ['dom_1', 'dom_2'] }, { id: 'e', derived_region_ids: ['dom_2'] }, { id: 'own', derived_region_ids: [] }],
     } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements' | 'knowledge_nodes'>,
-    highlights: [],
     unplacedLabel: '未歸屬',
   })
 

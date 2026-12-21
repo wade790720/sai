@@ -273,26 +273,6 @@
     "kept": "你改過這些檔案。它們的來源換了位置或已撤下，所以 Sai 把檔案留在原處，沒有刪除：",
     "keptEmpty": "沒有留在舊位置的已修改檔案。"
   },
-  "extension": {
-    "title": "瀏覽器擴充功能",
-    "lead": "Sai 擴充功能讓你在 YouTube 和網頁上畫線。它只和這台電腦上的 Sai 溝通。",
-    "connected": "已連線",
-    "connectedTo": "已連線到 {{label}}",
-    "notConnected": "未連線",
-    "unknown": "讀不到擴充功能狀態。",
-    "connect": "連線",
-    "disconnect": "中斷連線",
-    "disconnected": "已中斷擴充功能連線",
-    "failed": "無法完成，請再試一次。",
-    "codeLabel": "配對碼",
-    "expiresIn": "{{time}} 後失效",
-    "expired": "這個配對碼已失效。",
-    "newCode": "取得新配對碼",
-    "steps1": "在瀏覽器打開 Sai 擴充功能。",
-    "steps2": "選「連線」，輸入這組配對碼。",
-    "steps3": "完成後，這裡會顯示「已連線」。",
-    "cancel": "取消"
-  },
   "drive": {
     "title": "Google Drive",
     "lead": "從你的 Drive 挑選檔案。Sai 只讀你挑的檔案（Google 文件、PDF、純文字）。匯入的檔案馬上加入你的知識。不想讓 Sai 用的檔案可以停用；再挑一次就會重新啟用。",
@@ -339,8 +319,6 @@
       "personal_context": "個人脈絡",
       "about_you": "你認識的你",
       "portrait": "Sai 認識的你",
-      "highlights": "劃線",
-      "memory": "記憶",
       "outcomes": "成果",
       "narratives": "Self 敘述",
       "regions": "區域",
@@ -352,8 +330,7 @@
       "growth_events": "成長紀錄",
       "source_aliases": "來源別名",
       "shelves": "檔案庫清單",
-      "provider_settings": "模型設定",
-      "extension_pairing": "擴充功能配對"
+      "provider_settings": "模型設定"
     }
   }
 }

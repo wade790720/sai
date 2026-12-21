@@ -1,4 +1,3 @@
-import type { Excerpt } from '../../lib/runtimeApi'
 import type { KnowledgeIndex } from '../sai-home/knowledge/model'
 
 /** A concept with no placement lists its sources' 區域 with no placement ids: nothing to detach there (SAI-554). */
@@ -29,13 +28,6 @@ export function attachTargets(ix: KnowledgeIndex, cid: string): { id: string; la
 
 export function mergeTargets(ix: KnowledgeIndex, cid: string): { id: string; label: string }[] {
   return [...ix.concept.values()].filter((c) => c.id !== cid).map((c) => ({ id: c.id, label: c.label })).sort((a, b) => a.label.localeCompare(b.label))
-}
-
-export function highlightsFor(items: readonly Excerpt[], canon: ReadonlyMap<string, string>, cid: string): Excerpt[] {
-  return items.filter((h) => {
-    const ref = h.filing.concept_ref
-    return !!ref && (canon.get(ref) ?? ref) === cid
-  })
 }
 
 export function conceptRoute(ix: KnowledgeIndex | null, onMap: ReadonlySet<string>, cid: string): string {

@@ -8,8 +8,7 @@ import type { Conversation } from '../../home/useConversation'
 import { ChatView } from './ChatView'
 
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'zh-TW' } }) }))
-vi.mock('../highlight/useHighlights', () => ({ useHighlights: () => ({ items: [], refresh: async () => undefined }) }))
-vi.mock('../highlight/useChatHighlights', () => ({ useChatHighlights: () => ({ handlers: {}, pinsOf: new Map(), pinHandlers: {}, layer: null }) }))
+vi.mock('./openAnswer', () => ({ useAnswerFocus: () => undefined }))
 vi.mock('./answerMix', () => ({ canAskFollowUp: () => false }))
 vi.mock('./ChatComposer', () => ({ ChatComposer: () => <textarea aria-label="composer" /> }))
 

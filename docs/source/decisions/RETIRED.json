@@ -49,5 +49,8 @@
   {"id": "ADR-099", "title": "A pay-per-use provider is not a fallback until the Owner allows it", "retired_on": "2026-11-06", "replaced_by": "ADR-102"},
   {"id": "ADR-106", "title": "How a turn gets its context today: answer first, then relate; the PERSONAL / WORLD split is to be removed by the retrieval ticket", "retired_on": "2026-11-07", "replaced_by": "ADR-110"},
   {"id": "ADR-117", "title": "A library shelf is its domain and topic; shelf numbers are gone", "retired_on": "2026-11-12", "replaced_by": "ADR-126"},
-  {"id": "ADR-032", "title": "Proposal != Execution: Self Review reasons only from trustworthy observable evidence and can only ever produce a PROPOSED, human-approvable AdjustmentProposal", "retired_on": "2026-12-11", "replaced_by": "nothing (SAI-601: SAI-459 deleted Self Review and Adjustment Proposals on 2026-12-11)"}
+  {"id": "ADR-032", "title": "Proposal != Execution: Self Review reasons only from trustworthy observable evidence and can only ever produce a PROPOSED, human-approvable AdjustmentProposal", "retired_on": "2026-12-11", "replaced_by": "nothing (SAI-601: SAI-459 deleted Self Review and Adjustment Proposals on 2026-12-11)"},
+  {"id": "ADR-065", "title": "Daily plan and evening review: at most three items, each tied to the person's own project or highlight; the person can edit and add", "retired_on": "2026-12-21", "replaced_by": "nothing (Owner decision 2026-12-21)"},
+  {"id": "ADR-031", "title": "Case, Pattern, and Procedure are distinct evidence tiers gated by run_history_is_trustworthy(); learning is workspace-scoped and never auto-confirmed", "retired_on": "2026-12-21", "replaced_by": "ADR-068 point N2 for outcome recording; the learning chain by nothing (Owner decision 2026-12-21)"},
+  {"id": "ADR-067", "title": "A paired, least-privilege browser extension captures highlights on YouTube transcripts and web pages", "retired_on": "2026-12-21", "replaced_by": "nothing (Owner decision 2026-12-21)"}
 ]

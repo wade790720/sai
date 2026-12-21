@@ -11,9 +11,8 @@ import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
 import type { Reveal } from '../../home/reveal'
 import type { StreamMessage } from '../../home/types'
-import { useChatHighlights, type ChatExcerpt } from '../highlight/useChatHighlights'
-import { HighlightPins, type PinHandlers } from './HighlightPins'
-import { useMessageIds } from '../highlight/useMessageIds'
+import { useAnswerFocus } from './openAnswer'
+import { useMessageIds } from './useMessageIds'
 import { useToast } from '../../../components/useToast'
 import { ThreadList } from './ThreadList'
 import { FollowUps, SourceMix } from './AnswerShape'
@@ -25,23 +24,18 @@ function stickToBottom(el: HTMLElement | null) {
   if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
 }
 
-const MessageRow = memo(function MessageRow({ m, sid, pins, pinHandlers, onAsk }: {
+const MessageRow = memo(function MessageRow({ m, sid, onAsk }: {
   m: StreamMessage
   sid: string | null
-  pins: readonly ChatExcerpt[] | undefined
-  pinHandlers: PinHandlers
   onAsk?: (q: string) => void
 }) {
-  const pinsEl = pins && <HighlightPins list={pins} on={pinHandlers} />
   return m.role === 'USER' ? (
-    <div className="sn-hl-msg is-user" data-message-id={sid ?? undefined}>
+    <div className="sn-chat-msg is-user" data-message-id={sid ?? undefined}>
       <UserMessage message={m} />
-      {pinsEl}
     </div>
   ) : (
-    <div className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
+    <div className="sn-chat-turn sn-chat-msg" data-message-id={sid ?? undefined}>
       <AssistantMessage message={m} />
-      {pinsEl}
       <SourceMix message={m} />
       <UsedLine message={m} />
       <FollowUps message={m} onAsk={onAsk} />
@@ -68,7 +62,7 @@ function RevealingTurn({ m, sid, live, reveal, scrollRef, children }: {
   useLayoutEffect(() => stickToBottom(scrollRef.current), [shown, scrollRef])
   if (shown === null) return children
   return (
-    <div className="sn-chat-turn sn-hl-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
+    <div className="sn-chat-turn sn-chat-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
       <div aria-hidden>
         <AssistantMessage message={{ ...m, content: chars.slice(0, shown).join('') }} />
       </div>
@@ -88,7 +82,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const composerRef = useRef<HTMLDivElement>(null)
   const { scrollRef, messages, reasoning, phase, error, attachments } = conv
   const idOf = useMessageIds(conv.threadId, messages, reasoning)
-  const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
+  useAnswerFocus(scrollRef, messages)
   const last = messages[messages.length - 1]
   const { reveal, revealing: revealOn, submit } = conv
   const ask = useCallback((q: string) => void submit(q), [submit])
@@ -154,7 +148,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
       <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')} {...drop}
         // On click, not mousedown: the press's own focus move comes first. A press on a control keeps the focus there.
         onClick={(e) => { if (!toggleRef.current?.contains(e.target as Node)) closeList(document.activeElement === document.body ? 'toggle' : null) }}>
-        <div className="sn-chat-scroll" ref={scrollRef} {...hl.handlers}>
+        <div className="sn-chat-scroll" ref={scrollRef}>
           <header className="sn-chat-head">
             <h2>{conv.threadTitle || t(messages.length ? 'untitled' : 'main.newTitle')}</h2>
             <Button ref={toggleRef} variant="text" className="sn-chat-listtoggle" aria-expanded={listOpen} aria-controls={listId} onClick={() => setListOpen(!listOpen)}>
@@ -166,8 +160,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
             {messages.map((m) => {
               const sid = idOf(m)
               const row = (
-                <MessageRow key={m.id} m={m} sid={sid} pins={sid ? hl.pinsOf.get(sid) : undefined} pinHandlers={hl.pinHandlers}
-                  onAsk={m === last && canAsk ? ask : undefined} />
+                <MessageRow key={m.id} m={m} sid={sid} onAsk={m === last && canAsk ? ask : undefined} />
               )
               return m.role === 'USER' ? row : (
                 <RevealingTurn key={m.id} m={m} sid={sid} live={m === last} reveal={reveal} scrollRef={scrollRef}>{row}</RevealingTurn>
@@ -190,7 +183,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
             </div>
           </AttachmentsProvider>
         </div>
-        {hl.layer}
         {dragging && (
           <div className="sn-chat-drop" aria-hidden>
             <span>{t('main.dropHint')}</span>

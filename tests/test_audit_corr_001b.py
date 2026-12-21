@@ -18,7 +18,6 @@ from sai.errors import PersistenceError
 from sai.models.routing import ModelRouter
 from sai.models.schema import CONFIGURATION_ERRORS, ModelRequest
 from sai.runtime.conversation import ConversationStore, MessageRole
-from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.outcome import OutcomeRecord, OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 
@@ -43,27 +42,6 @@ def _personal_context(d: Path):
 
     def visible(store: Any) -> bool:
         return any(i.title == "ghost" for i in store.list_active(workspace_id=DEFAULT_WORKSPACE_ID))
-
-    return build, write, visible
-
-
-def _memory(d: Path):
-    def build():
-        return MemoryStore(persist=True, persist_dir=d)
-
-    def write(store):
-        store.append(
-            MemoryRecord(
-                kind=MemoryRecordKind.CASE.value,
-                workspace_id=DEFAULT_WORKSPACE_ID,
-                title="ghost",
-                content="must not survive",
-                status="OBSERVED",
-            )
-        )
-
-    def visible(store):
-        return any(r.title == "ghost" for r in store.list_recent(100))
 
     return build, write, visible
 
@@ -132,7 +110,6 @@ def _conversation_message(d: Path):
 
 STORE_CASES: dict[str, Callable[[Path], tuple]] = {
     "personal_context": _personal_context,
-    "memory": _memory,
     "outcome": _outcome,
     "conversation_thread": _conversation_thread,
     "conversation_message": _conversation_message,

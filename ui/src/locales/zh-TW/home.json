@@ -63,8 +63,7 @@
     "devFallback": "開發後備",
     "group": {
       "you": "關於你",
-      "knowledge": "知識",
-      "experience": "過往經驗"
+      "knowledge": "知識"
     },
     "used": "用到"
   },

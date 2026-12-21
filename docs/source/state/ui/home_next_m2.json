@@ -1,11 +1,4 @@
 {
-  "task": "SAI-V4-PRODUCTION-M2 (ADR-064; Owner approved A, B, B2 on 2026-10-23)",
-  "status": "IMPLEMENTED + ENGINEERING VERIFIED; OWNER ACCEPTANCE PENDING; merged to main (PR #12, 40600f4)",
-  "backend": "sai/runtime/excerpts.py ExcerptStore (data/highlights/excerpts.jsonl, gitignored, append-only, revisions, tombstones); /v1/highlights list/suggest/create/patch/delete; quote_origin + quote_hash server-derived, quote must occur in the anchored message; thread delete marks SOURCE_DELETED; recall block + excerpt citations + metadata.excerpts_used; never growth material or research evidence",
-  "b2": "config growth.conversation (default false): conversation Knowledge growth off; activated-source growth, world/Self and domain phases unchanged; 13 legacy growth test files opt back in via the conversation_growth_on fixture",
-  "frontend": "ui/src/features/sai-home/highlight/: selection (mouse or Shift+arrows) -> sticky (note, intent, filing suggestion, Sai links dashed + removable) -> save -> amber flight + toast; marks via CSS Custom Highlight API + margin pins; inspector (note, filing, remove link, delete, open at source, source deleted); recall line 'Used n of your highlights' from excerpts_used; home Knowledge part shows the highlight count; Ctrl+K finds highlights",
-  "tests": "pytest full suite (see LOG); tests/test_excerpts_m2.py 14 passed; vitest 19 passed; Playwright e2e 3 passed (m1 + m2 capture/reload + recall) on isolated --mock runtime",
-  "browser_verified": "isolated :8795 + vite :5173: capture, flight, mark + pin after reload, inspector, delete chat -> highlights SOURCE_DELETED, recall line; evidence docs/reports/2026-10-23-m2-screens/01-05",
-  "not_in_scope": "Sai inference text (no model writes into an Excerpt), video/web/pdf anchors (M5), Excerpt -> Claim promotion",
-  "review": "fresh-context review: 1 P1 (data/highlights not gitignored) + 9 P2 fixed before this record; keyboard and focus a11y improved, touch selection not verified"
+  "task": "SAI-V4-PRODUCTION-M2 (ADR-064)",
+  "status": "REMOVED 2026-12-21 (SAI-696, Owner decision): highlights are deleted in the runtime and the UI. ADR-064 point B2 (conversation growth off by default) stays. Old rows in data/highlights stay on disk, unread."
 }

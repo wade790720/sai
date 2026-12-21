@@ -6,14 +6,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import '../../../i18n'
 import type { StreamMessage } from '../../home/types'
-import { HighlightProvider } from '../highlight/HighlightStore'
 import { UsedLine } from './UsedLine'
 
 const html = (metadata: Record<string, unknown>) => renderToStaticMarkup(
   <MemoryRouter>
-    <HighlightProvider openThread={async () => true}>
+    
       <UsedLine message={{ id: 'm', role: 'ASSISTANT', content: 'x', metadata } as StreamMessage} />
-    </HighlightProvider>
+    
   </MemoryRouter>,
 )
 

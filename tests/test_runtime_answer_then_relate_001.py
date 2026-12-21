@@ -95,15 +95,9 @@ def test_the_flag_reads_config_default_on(monkeypatch) -> None:
     assert librarian.answer_then_relate_from_config() is False
 
 
-def test_the_catalogue_is_ranked_by_score_with_two_highlight_slots() -> None:
+def test_the_catalogue_is_the_best_by_score() -> None:
     from sai.runtime.context import RELATE_K, rank_catalog
 
-    kn = [(float(s), {"cite_id": f"K{s}"}) for s in range(20, 10, -1)]
-    hl = [(30.0, {"cite_id": "H30"}), (2.0, {"cite_id": "H2"}), (1.0, {"cite_id": "H1"})]
-    ids = [e["cite_id"] for e in rank_catalog(kn, hl)]
+    ids = [e["cite_id"] for e in rank_catalog([(float(s), {"cite_id": f"K{s}"}) for s in range(11, 21)])]
     assert len(ids) == RELATE_K
-    assert ids[0] == "H30"
-    assert "H2" in ids and ids[-1] == "H2"
-    assert "H1" not in ids and ids[1:7] == ["K20", "K19", "K18", "K17", "K16", "K15"]
-    assert [e["cite_id"] for e in rank_catalog(kn, [])] == [f"K{s}" for s in range(20, 12, -1)]
-    assert [e["cite_id"] for e in rank_catalog(kn[:1], hl[2:])] == ["K20", "H1"]
+    assert ids == [f"K{s}" for s in range(20, 12, -1)]

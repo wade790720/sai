@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { highlightsFor } from './recalled'
 import { relateOf } from './relate'
 
 const item = { id: '1', display_id: '1', cite_id: 'S1', title: '深度工作', why: 'w' }
@@ -24,13 +23,5 @@ describe('relate layer', () => {
       ran: true, reason: null, none: true, related: [item],
     })
     expect(relateOf({ question_type: 'WORLD', ran: false, reason: 'world_not_strong', related: [] })!.related).toEqual([])
-  })
-  it('still counts highlights when a relate layer is present', () => {
-    expect(highlightsFor({
-      metadata: {
-        relate: { ran: true, related: [], none: true },
-        excerpts_used: [{ excerpt_id: 'e1' }],
-      },
-    })).toEqual([{ excerpt_id: 'e1', snippet: undefined }])
   })
 })

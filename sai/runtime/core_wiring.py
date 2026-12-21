@@ -16,21 +16,17 @@ from sai.runtime import librarian
 from sai.runtime import research as research_mod
 from sai.runtime import search as search_mod
 from sai.runtime.about_you import AboutYouRepository
-from sai.runtime.capture import CaptureStore
 from sai.runtime.cognition_job import CognitionJobStore
 from sai.runtime.cognition_worker import CognitionWorker, Workers
 from sai.runtime.context import ContextAssembler
 from sai.runtime.conversation import ConversationStore
-from sai.runtime.daily import DailyStore
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_signal import DomainSignalStore
-from sai.runtime.excerpts import ExcerptStore
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.hybrid_retriever import HybridRetriever
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from sai.runtime.memory import MemoryStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.query_rewrite import QueryRewriter
@@ -62,8 +58,6 @@ def wire(
     allow_fallback: bool = True,
     events: RuntimeEventPublisher | None = None,
     persist_events: bool = False,
-    memory: MemoryStore | None = None,
-    persist_memory: bool = False,
     outcomes: OutcomeStore | None = None,
     persist_outcomes: bool = False,
     conversations: ConversationStore | None = None,
@@ -93,12 +87,6 @@ def wire(
     search_adapter: Any | None = None,
     search_config: dict[str, Any] | None = None,
     search_budget: search_mod.SearchBudget | None = None,
-    excerpts: ExcerptStore | None = None,
-    persist_excerpts: bool = False,
-    capture: CaptureStore | None = None,
-    persist_capture: bool = False,
-    daily: DailyStore | None = None,
-    persist_daily: bool = False,
     narratives: SelfNarrativeStore | None = None,
     persist_narratives: bool = False,
     about_you: AboutYouRepository | None = None,
@@ -122,7 +110,6 @@ def wire(
     )
     core.knowledge = knowledge if knowledge is not None else WorkspaceKnowledgeStore(persist=persist_knowledge)
     core.workspace_id = workspace_id
-    core.memory = memory if memory is not None else MemoryStore(persist=persist_memory)
     # LIVING-003: growth borrows this runtime's router, so a growth pass follows the same routing rules.
     core.growth = (
         growth
@@ -198,19 +185,14 @@ def wire(
     core.cognition_worker = CognitionWorker(core=core)
     if core.growth.domain_formation is None:
         core.growth.domain_formation = core.domain_formation
-    core.excerpts = excerpts if excerpts is not None else ExcerptStore(persist=persist_excerpts)
-    core.capture = capture if capture is not None else CaptureStore(persist=persist_capture)
-    core.daily = daily if daily is not None else DailyStore(persist=persist_daily)
     core.narratives = narratives if narratives is not None else SelfNarrativeStore(persist=persist_narratives)
     # ADR-061: search and chat share one alias store. The write route sets the supplier, never the client.
     core.source_aliases = SourceAliasStore(persist=persist_knowledge)
     core.assembler = assembler or ContextAssembler(
         personal_context=core.personal_context,
         knowledge_retriever=KnowledgeRetriever(core.knowledge, aliases=core.source_aliases),
-        memory=core.memory,
         workspace_id=core.workspace_id,
         growth=core.growth,
-        excerpts=core.excerpts,
         query_rewriter=None if prefer_mock else QueryRewriter(core.router),
         about_you=core.about_you,
         portrait=core.portrait,

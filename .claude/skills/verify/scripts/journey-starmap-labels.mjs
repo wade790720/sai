@@ -50,7 +50,7 @@ export const STARMAP_LABELS = {
     const zh = async () => {
       await goto()
       await side.getByRole('button', { name: /^星圖/ }).click()
-      await expect(crumbs.getByRole('button')).toHaveText(['Sai', '星圖'], { timeout: 20_000 })
+      await expect(crumbs.getByRole('button')).toHaveText(['星圖'], { timeout: 20_000 })
     }
     // The 你 label is one character in zh-TW and a word in en, so en draws it differently.
     const en = async () => {

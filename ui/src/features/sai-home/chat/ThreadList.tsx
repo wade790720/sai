@@ -8,7 +8,6 @@ import { IconButton } from '../../../components/IconButton'
 import { Input } from '../../../components/Input'
 import { Menu } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
-import { useHighlights } from '../highlight/useHighlights'
 import { useToast } from '../../../components/useToast'
 import { filterThreads, groupThreads, threadDate } from './threadGroups'
 
@@ -19,7 +18,6 @@ import { filterThreads, groupThreads, threadDate } from './threadGroups'
 export function ThreadList({ conv, id, onPick, onClose, ref }: { conv: Conversation; id?: string; onPick?: (byKeyboard: boolean) => void; onClose?: () => void; ref?: Ref<HTMLElement> }) {
   const { t, i18n } = useTranslation('saiChat')
   const toast = useToast()
-  const highlights = useHighlights()
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -55,12 +53,10 @@ export function ThreadList({ conv, id, onPick, onClose, ref }: { conv: Conversat
 
   const remove = async (id: string) => {
     setConfirming(null)
-    const kept = highlights.items.filter((e) => e.anchor?.kind === 'chat' && e.anchor.thread_id === id).length
     if (!(await conv.removeThread(id))) return
     // 新對話 is never remounted by the list reload that follows, unlike the next row.
     newButton.current?.focus()
-    toast(kept ? t('list.deletedKeepsHighlights', { count: kept }) : t('list.deleted'))
-    if (kept) void highlights.refresh()
+    toast(t('list.deleted'))
   }
 
   return (

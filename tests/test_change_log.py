@@ -16,8 +16,8 @@ from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.versions import add_version
+from tests.http_json import _call
 from tests.knowledge.test_library_reorg import FILES, WS, _setup
-from tests.test_excerpts_m2 import _call
 from tests.test_reset_context_workspace import _serve
 
 

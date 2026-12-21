@@ -16,7 +16,6 @@ import yaml
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.lexical_bridge import tokenize
-from sai.runtime.memory import MemoryRecord, MemoryRecordKind, MemoryStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.text_fold import fold_script
 
@@ -99,27 +98,11 @@ def test_d_chinese_personal_context_is_selected(tmp_path: Path) -> None:
         f"Chinese personal context not selected: {[i.title for i in picked]}")
 
 
-def test_e_chinese_learned_experience_is_retrieved(tmp_path: Path) -> None:
-    from sai.runtime.learning import retrieve_learned_experience
-
-    memory = MemoryStore(persist=True, persist_dir=tmp_path / "mem")
-    memory.append(MemoryRecord(
-        kind=MemoryRecordKind.PATTERN.value, workspace_id="workspace.cjk",
-        title="重新設計介面時使用者多次否決",
-        content="過去三次大幅重繪介面都被否決，偏好小步局部調整。",
-        status="CANDIDATE", source_run_ids=["run_a", "run_b"],
-    ))
-    items = retrieve_learned_experience(
-        request_text="我想重新設計整個介面", workspace_id="workspace.cjk", memory=memory)
-    assert items, "Chinese learned experience was not retrieved"
-
-
 def test_f_every_selector_shares_one_tokenizer() -> None:
     import sai.runtime.knowledge_retriever as kr
-    import sai.runtime.learning as ln
     import sai.runtime.personal_context as pc
 
-    for module in (kr, ln, pc):
+    for module in (kr, pc):
         source = Path(module.__file__).read_text(encoding="utf-8")
         assert "from sai.runtime.lexical_bridge import" in source, (
             f"{module.__name__} must use the shared tokenizer")

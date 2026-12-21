@@ -273,26 +273,6 @@
     "kept": "You changed these files. Their source moved or was withdrawn, so Sai left them where they are and did not delete them:",
     "keptEmpty": "No changed files were left at an old location."
   },
-  "extension": {
-    "title": "Browser extension",
-    "lead": "The Sai extension lets you highlight on YouTube and on web pages. It talks only to Sai on this computer.",
-    "connected": "Connected",
-    "connectedTo": "Connected to {{label}}",
-    "notConnected": "Not connected",
-    "unknown": "Couldn't read the extension status.",
-    "connect": "Connect",
-    "disconnect": "Disconnect",
-    "disconnected": "Extension disconnected",
-    "failed": "Couldn't do that. Try again.",
-    "codeLabel": "Pairing code",
-    "expiresIn": "Expires in {{time}}",
-    "expired": "This code expired.",
-    "newCode": "Get a new code",
-    "steps1": "Open the Sai extension in your browser.",
-    "steps2": "Choose Connect and type this code.",
-    "steps3": "This page shows Connected when it is done.",
-    "cancel": "Cancel"
-  },
   "drive": {
     "title": "Google Drive",
     "lead": "Pick files from your Drive. Sai reads only the files you pick (Google Docs, PDF, plain text). An imported file is added to your knowledge right away. Turn off a file you do not want Sai to use; pick it again to turn it back on.",
@@ -339,8 +319,6 @@
       "personal_context": "Personal Context",
       "about_you": "As you know yourself",
       "portrait": "As Sai knows you",
-      "highlights": "Highlights",
-      "memory": "Memory",
       "outcomes": "Outcomes",
       "narratives": "Self narratives",
       "regions": "Regions",
@@ -352,8 +330,7 @@
       "growth_events": "Growth events",
       "source_aliases": "Source aliases",
       "shelves": "Archive list",
-      "provider_settings": "Model settings",
-      "extension_pairing": "Extension pairing"
+      "provider_settings": "Model settings"
     }
   }
 }

@@ -38,8 +38,6 @@ STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]]
     "portrait": (lambda c: {"portrait.jsonl": c.portrait.store.tenant_files(c.workspace_id)["portrait"],
                             "portrait+runs.jsonl": c.portrait.store.tenant_files(c.workspace_id)["portrait_runs"]},
                  lambda c: c.portrait.store.skipped_lines(c.workspace_id)),
-    "highlights": (lambda c: {"highlights.jsonl": c.excerpts.file_path()}, lambda c: _loaded(c.excerpts)),
-    "memory": (lambda c: {"memory.jsonl": c.memory._file()}, lambda c: _loaded(c.memory)),
     "outcomes": (lambda c: {"outcomes.jsonl": c.outcomes._file()}, lambda c: _loaded(c.outcomes)),
     "narratives": (lambda c: {"narratives.jsonl": c.narratives._file()}, lambda c: _loaded(c.narratives)),
     "regions": (lambda c: {"regions.jsonl": c.domain_candidates.file_path()},
@@ -60,8 +58,6 @@ STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]]
     "shelves": (lambda c: {"shelves.jsonl": c.library.file}, lambda c: c.library.skipped_lines()),
     "provider_settings": (lambda c: {"provider_settings.json": c.router.settings.path},
                           lambda c: int(c.router.settings.skipped_files)),
-    "extension_pairing": (lambda c: {"extension_pairing.json": c.capture._dir / "pairing.json"},
-                          lambda c: int(c.capture.stats()["skipped_files"])),
 }
 
 
@@ -74,7 +70,6 @@ def skipped(core: Any) -> dict[str, int]:
 #: Only whole-file stores keep a copy aside.
 _KEPT: dict[str, Callable[[Any], tuple[Path | None, Path | None]]] = {
     "provider_settings": lambda c: (c.router.settings.kept_aside, c.router.settings.path),
-    "extension_pairing": lambda c: (c.capture.kept_aside, c.capture._dir / "pairing.json"),
 }
 
 

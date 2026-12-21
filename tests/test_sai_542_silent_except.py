@@ -207,8 +207,7 @@ def test_a_claim_guard_helper_that_raises_is_logged(monkeypatch, caplog):
 
 # Personal context and knowledge bundles hide a failed load behind an in-memory index;
 # test_living_004c_search 9d and 9e drive them from a locked file instead.
-@pytest.mark.parametrize("store", ["memory", "knowledge candidates"])
-def test_a_private_store_that_cannot_be_read_is_logged_and_gives_no_terms(caplog, store):
+def test_a_private_store_that_cannot_be_read_is_logged_and_gives_no_terms(caplog):
     from sai.runtime.research_service import ResearchService
 
     def broken(*_a, **_k):
@@ -220,16 +219,14 @@ def test_a_private_store_that_cannot_be_read_is_logged_and_gives_no_terms(caplog
     core = SimpleNamespace(
         workspace_id="workspace.local-default",
         personal_context=SimpleNamespace(list_active=ok),
-        memory=SimpleNamespace(list_recent=broken if store == "memory" else ok),
         knowledge=SimpleNamespace(list_bundles=ok),
-        growth=SimpleNamespace(candidates=SimpleNamespace(list=broken if store == "knowledge candidates" else ok),
-                               ref="u"),
+        growth=SimpleNamespace(candidates=SimpleNamespace(list=broken), ref="u"),
         library=None,
         research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
     )
     with caplog.at_level(logging.WARNING, logger="sai.runtime.research_service"):
         assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) is None
-    assert _logged(caplog, store, "PermissionError"), caplog.text
+    assert _logged(caplog, "knowledge candidates", "PermissionError"), caplog.text
     assert "secret-body" not in caplog.text
 
 
@@ -238,11 +235,12 @@ def test_missing_private_store_files_are_no_data_not_a_refusal(tmp_path):
 
     core = SimpleNamespace(
         workspace_id="workspace.local-default",
-        personal_context=SimpleNamespace(list_active=lambda **_k: []),
-        memory=SimpleNamespace(list_recent=lambda *_a, **_k: [SimpleNamespace(title="kept", content="memo")]),
+        personal_context=SimpleNamespace(list_active=lambda **_k: [SimpleNamespace(title="kept", content="memo")]),
         knowledge=SimpleNamespace(list_bundles=lambda **_k: []),
         growth=None,
-        library=SimpleNamespace(file=str(tmp_path / "absent" / "library.jsonl"), workspace_id="workspace.local-default"),
+        library=SimpleNamespace(
+            file=str(tmp_path / "absent" / "library.jsonl"), workspace_id="workspace.local-default"
+        ),
         research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
     )
     assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) == ["kept memo"]

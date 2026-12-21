@@ -9,7 +9,7 @@ import pytest
 from sai.jsonl_store import read_jsonl_dir_safe, read_jsonl_safe
 from sai.knowledge.source_alias import HUMAN_SUPPLIED
 from sai.models.route_health import RouteHealth
-from sai.runtime.memory import MemoryStore
+from sai.runtime.outcome import OutcomeStore
 from sai.runtime.self_document import CATEGORIES
 
 pytestmark = pytest.mark.quick
@@ -43,11 +43,11 @@ def test_an_unreadable_file_raises_instead_of_reading_as_no_data(tmp_path, monke
 
 
 def test_a_store_on_an_unreadable_file_does_not_start_empty(tmp_path, monkeypatch):
-    path = tmp_path / "records.jsonl"
+    path = tmp_path / "outcomes.jsonl"
     path.write_text('{"id": "m1"}\n', encoding="utf-8")
     _unreadable(monkeypatch, path)
     with pytest.raises(PermissionError):
-        MemoryStore(persist=True, persist_dir=tmp_path)
+        OutcomeStore(persist=True, persist_dir=tmp_path)
 
 
 def test_one_corrupt_line_still_skips_only_that_line(tmp_path):
@@ -186,32 +186,17 @@ _ALIAS_ROW = {"alias_id": "a1", "workspace_id": "w", "source_id": "s1", "alias":
 CONVERTERS = [
     ("sai.runtime.conversation", "_row_to_thread", "ConversationThread", _AnyRow()),
     ("sai.runtime.conversation", "_row_to_message", "ConversationMessage", _AnyRow()),
-    ("sai.runtime.memory", "_row_to_record", "MemoryRecord", _AnyRow()),
     ("sai.runtime.history", "_row_to_event", "RuntimeEvent", _AnyRow()),
     ("sai.runtime.outcome", "_row_to_record", "OutcomeRecord", _AnyRow()),
     ("sai.runtime.personal_context", "_row_to_item", "PersonalContextItem", _AnyRow()),
     ("sai.runtime.domain_candidate", "_row_to_candidate", "DomainCandidate", _AnyRow()),
     ("sai.runtime.domain_signal", "_row_to_signal", "DomainSignal", _AnyRow()),
-    ("sai.runtime.excerpts", "_row_to_excerpt", "Excerpt", _AnyRow()),
     ("sai.runtime.self_document", "_row_to_narrative", "SelfNarrative", _AnyRow(CATEGORIES[0])),
     ("sai.runtime.integrity", "_row_to_record", "RunIntegrityRecord", _AnyRow()),
     ("sai.knowledge.source_alias", "_row_to_alias", "SourceAlias", _ALIAS_ROW),
     ("sai.runtime.cognition_job", "_row_to_job", "CognitionJob", _AnyRow()),
     ("sai.runtime.domain_placement", "_row_to_placement", "DomainPlacement", _AnyRow()),
 ]
-
-
-def test_a_bug_in_a_daily_row_is_raised_not_read_as_a_missing_row():
-    from sai.runtime.daily import _row_to
-
-    class Broken:
-        __dataclass_fields__ = {}
-
-        def __init__(self, **kwargs):
-            raise RuntimeError("bug")
-
-    with pytest.raises(RuntimeError):
-        _row_to(Broken, lambda rec: True, {})
 
 
 def test_a_failing_snapshot_protector_is_logged_and_keeps_every_snapshot(caplog):

@@ -24,7 +24,6 @@ from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import research as R
 from sai.runtime import search as S
 from sai.runtime.core import SaiCore
-from sai.runtime.memory import MemoryRecord
 from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore
 from sai.runtime.schema import SaiRequest
@@ -37,14 +36,27 @@ GRANT = {"granted": True, "provider": "brave", "egress_host": "api.search.brave.
 CFG = S.config_for("brave", enabled=True)
 SENTINELS = {
     "personal_context": "Zqpersonal 高雄馬拉松",
-    "memory": "Zqmemory Heronfield",
+    "preference": "Zqpreference Heronfield",
     "knowledge": "Zqknowledge Nightjar",
     "history": "Zqhistory Tainan",
     "conversation": "Zqconversation Lanyu",
     "attachment": "Zqattachment Zorblatt",
 }
-ALL_PRIVATE_WORDS = ["Zqpersonal", "Kaohsiung", "高雄", "Zqmemory", "Heronfield", "Zqknowledge", "Nightjar",
-                     "Zqhistory", "Tainan", "Zqconversation", "Lanyu", "Zqattachment", "Zorblatt"]
+ALL_PRIVATE_WORDS = [
+    "Zqpersonal",
+    "Kaohsiung",
+    "高雄",
+    "Zqpreference",
+    "Heronfield",
+    "Zqknowledge",
+    "Nightjar",
+    "Zqhistory",
+    "Tainan",
+    "Zqconversation",
+    "Lanyu",
+    "Zqattachment",
+    "Zorblatt",
+]
 
 
 class RecordingProvider(ModelProvider):
@@ -120,7 +132,9 @@ def _world(tmp_path: Path, monkeypatch, queries: list[dict], verdicts: Any = Non
     core.router.settings.update_research_search(workspace_id=WS, allowed=True)
     core.personal_context.create(category="GOAL", title="個人目標", content=SENTINELS["personal_context"],
                                  origin="DECLARED", workspace_id=WS)
-    core.memory.append(MemoryRecord(kind="CASE", title="Clinic", content=SENTINELS["memory"], workspace_id=WS))
+    core.personal_context.create(
+        category="PREFERENCE", title="Clinic", content=SENTINELS["preference"], origin="DECLARED", workspace_id=WS
+    )
     core.research.store.save({"research_run_id": "rr_0000000000aa", "workspace_id": WS, "state": "COMPLETED",
                               "request": SENTINELS["history"], "sources": []})
     _, thread = core.chat(SaiRequest(input=f"note {SENTINELS['conversation']}", metadata={"provider": "anthropic"}),

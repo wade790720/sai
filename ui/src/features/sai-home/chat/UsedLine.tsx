@@ -1,23 +1,21 @@
 import { AnimatePresence } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
 import type { Citation, ReadSourceSummary } from '../../../lib/runtimeApi'
 import { WhyPanel } from '../../home/WhyPanel'
 import type { StreamMessage } from '../../home/types'
-import { useHighlights } from '../highlight/useHighlights'
 import { Feedback } from './Feedback'
 import { useCitationTitle } from '../../home/citationTitle'
 import { RelatedBlock } from './RelatedBlock'
 import { retrievalFallback } from '../../../lib/retrievalFallback'
 import { relateOf } from './relate'
-import { highlightsFor } from './recalled'
 
 function knowledgeNotes(citations: readonly Citation[]): Citation[] {
   const seen = new Set<string>()
   return citations.filter((c) => {
-    if (c.read_now || c.attachment || c.excerpt) return false
+    if (c.read_now || c.attachment) return false
     const key = c.source_id || c.object_id || c.title
     if (seen.has(key)) return false
     seen.add(key)
@@ -27,15 +25,12 @@ function knowledgeNotes(citations: readonly Citation[]): Citation[] {
 
 export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
-  const { items, inspect, openSource } = useHighlights()
-  const byId = useMemo(() => new Map(items.map((e) => [e.id, e])), [items])
-  const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | null>(null)
+  const [open, setOpen] = useState<'notes' | 'web' | null>(null)
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
   const notes = knowledgeNotes(citations)
   const titleOf = useCitationTitle()
   const relate = relateOf(message.metadata?.relate)
-  const highlights = highlightsFor(message)
   const reads = Array.isArray(message.metadata?.read_sources) ? (message.metadata.read_sources as ReadSourceSummary[]) : []
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
   const aboutYou = message.metadata?.about_you_used as { headings?: string[] } | undefined
@@ -45,8 +40,8 @@ export function UsedLine({ message }: { message: StreamMessage }) {
     ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
     : []
   const fallback = retrievalFallback(message.metadata?.retrieval)
-  if (!highlights.length && !notes.length && !reads.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate && !fallback) return null
-  const toggle = (which: 'highlights' | 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
+  if (!notes.length && !reads.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate && !fallback) return null
+  const toggle = (which: 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
 
   return (
     // The detail panel closes on Escape from its own row, so one key press does not close every open panel.
@@ -69,38 +64,6 @@ export function UsedLine({ message }: { message: StreamMessage }) {
               <li key={item.source_id}>{item.title}{item.domain ? ` · ${item.domain}` : ''}</li>
             ))}
           </ul>
-        </div>
-      )}
-      {highlights.length > 0 && (
-        <div className="sn-chat-used-row">
-          <Button variant="text" className="is-hl" aria-expanded={open === 'highlights'} onClick={() => toggle('highlights')}>
-            <i className="sn-chat-used-mark is-hl" aria-hidden />
-            {t('used.highlights', { count: highlights.length })}
-          </Button>
-          {open === 'highlights' && (
-            <ul className="sn-chat-used-list is-hl">
-              {highlights.map((c) => {
-                const ex = byId.get(c.excerpt_id)
-                const quote = c.snippet || ex?.quote || ''
-                return (
-                <li key={c.excerpt_id}>
-                  {ex || (c.thread_id && c.message_id) ? (
-                    <Link
-                      onClick={() => {
-                        if (ex?.source_state === 'SOURCE_DELETED') inspect(ex.id)
-                        else openSource(ex ?? { thread_id: c.thread_id!, message_id: c.message_id!, excerpt_id: c.excerpt_id })
-                      }}
-                    >
-                      "{quote}"
-                    </Link>
-                  ) : (
-                    `"${quote}"`
-                  )}
-                </li>
-                )
-              })}
-            </ul>
-          )}
         </div>
       )}
       {notes.length > 0 && (

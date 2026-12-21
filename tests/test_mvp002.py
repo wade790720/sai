@@ -9,7 +9,6 @@ from sai.core.event_bus import EventBus
 from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.events import RuntimeEventType
-from sai.runtime.memory import MemoryStore
 from sai.runtime.personal_context import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_WORKSPACE_ID,
@@ -217,7 +216,6 @@ def test_http_context_crud(tmp_path: Path):
         prefer_mock=True,
         development_mode=True,
         personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path),
-        memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
     )
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
@@ -290,19 +288,6 @@ def test_conversation_session_remains_separate(tmp_path: Path):
     core.handle(SaiRequest(input="hello"))
     assert core.session.turn_count() > 0
     assert core.personal_context.list_active(workspace_id=core.workspace_id) == []
-
-
-def test_memory_store_remains_separate(tmp_path: Path):
-    core = SaiCore(
-        prefer_mock=True,
-        development_mode=True,
-        personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
-        memory=MemoryStore(persist=True, persist_dir=tmp_path / "memory"),
-    )
-    core.personal_context.create(category="GOAL", title="g", content="x")
-    core.handle(SaiRequest(input="hello"))
-    assert core.memory.count() == 0
-    assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == 1
 
 
 # SAI-321: a row persisted before confidence was removed still loads, and the

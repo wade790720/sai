@@ -211,14 +211,6 @@ export async function runtimeConfirmCandidate(id: string, expectedRevision: numb
   return data.candidate
 }
 
-/** KNOWLEDGE-FILE-PICKER: the person names a new concept, placed in `domainRef` when given. The same name again returns the one that exists. */
-export async function runtimeCreateConcept(name: string, domainRef?: string): Promise<{ candidate: KnowledgeCandidate; existing: boolean }> {
-  return fetchJson('/v1/growth/candidates', {
-    method: 'POST',
-    body: JSON.stringify({ kind: 'CONCEPT', canonical_name: name, ...(domainRef ? { domain_ref: domainRef } : {}) }),
-  })
-}
-
 export async function runtimeAttachPlacement(
   knowledgeRef: string,
   domainRef: string,
@@ -258,7 +250,7 @@ export async function runtimeKnowledgeSearch(q: string, limit = 20): Promise<Kno
   return (data.items || []).slice(0, limit)
 }
 
-/** An Outcome as GET /v1/runs/{id}/outcome returns it. DAILY_REVIEW outcomes are review reflections: no run, never learned from (ADR-065). */
+/** An Outcome as GET /v1/runs/{id}/outcome returns it. Rows of the deleted Daily Review carry DAILY_REVIEW and no run. */
 export type GrowthOutcome = {
   id: string
   run_id: string

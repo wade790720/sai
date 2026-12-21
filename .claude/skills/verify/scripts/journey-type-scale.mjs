@@ -54,7 +54,7 @@ export const TYPE_SCALE = {
     const open = async (name) => {
       await expect(async () => {
         await side.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-        await expect(crumbs.getByRole('button')).toHaveText(['Sai', name], { timeout: 2_000 })
+        await expect(crumbs.getByRole('button')).toHaveText([name], { timeout: 2_000 })
       }).toPass({ timeout: 20_000 })
     }
     const openMap = async (name) => {

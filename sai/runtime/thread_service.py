@@ -6,12 +6,14 @@ time, so a test that swaps a core attribute or `core.handle` still takes effect.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
 from sai.cognition.universe import universe_id_for_workspace
 from sai.errors import PersistenceError
 from sai.runtime import turns
 from sai.runtime.conversation import TITLE_MAX_CHARS, MessageRole, ThreadStatus, derive_title
+from sai.runtime.local_dates import local_date
 from sai.runtime.schema import SaiRequest, SaiResponse
 from sai.runtime.session import ConversationSession
 from sai.runtime.turn_finalize import _KEPT_WHEN_SET, _about_you_used, _portrait_used, _shown_retrieval
@@ -187,7 +189,6 @@ class ThreadService:
                     "truncated": bool(response.metadata.get("truncated")),
                     "citations": list(response.metadata.get("citations") or []),
                     "candidates_used": list(response.metadata.get("candidates_used") or []),
-                    "excerpts_used": list(response.metadata.get("excerpts_used") or []),
                     **_about_you_used(response.metadata.get("about_you_used")),
                     **_portrait_used(response.metadata.get("portrait_used")),
                     # RUNTIME-CHAT-002: the message keeps its read receipt after a reload.
@@ -293,7 +294,6 @@ class ThreadService:
             "truncated": bool(md.get("truncated")),
             "citations": list(md.get("citations") or []),
             "candidates_used": list(md.get("candidates_used") or []),
-            "excerpts_used": list(md.get("excerpts_used") or []),
             **_about_you_used(md.get("about_you_used")),
             **_portrait_used(md.get("portrait_used")),
             "read_sources": list(md.get("read_sources") or []),
@@ -329,6 +329,25 @@ class ThreadService:
         if assistant is not None and assistant.run_id:
             job = self.core.cognition_jobs.get_for_run(assistant.run_id, workspace_id=self.core.workspace_id)
         return turns.turn_view(user, assistant, job, replayed=False)
+
+    def together(self, offset_minutes: int) -> dict[str, Any]:
+        """`since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
+        from sai.knowledge.claims import _pc_chains
+
+        threads = self.core.list_threads(limit=1_000_000)
+        items = [
+            chain[0].created_at
+            for chain in _pc_chains(self.core.personal_context, self.core.workspace_id).values()
+            if chain[-1].status == "active"
+        ]
+        stamps = [t["created_at"] for t in threads] + items + [self.core.library.earliest_shelved_at()]
+        days = [d for d in (local_date(str(s), offset_minutes) for s in stamps if s) if d]
+        today = (datetime.now(timezone.utc) + timedelta(minutes=offset_minutes)).date()
+        return {
+            "since": min(days).isoformat() if days else None,
+            "today": today.isoformat(),
+            "conversations": len(threads),
+        }
 
     def list_threads(
         self, *, status: str | None = None, limit: int = 50, include_empty: bool = False
@@ -401,17 +420,13 @@ class ThreadService:
     def delete_thread(self, thread_id: str) -> dict[str, Any]:
         """Tombstone a thread so nothing can reach it again.
 
-        The rows stay on disk (append-only store, and learned memory may still
-        cite this thread's run_ids), but every read path treats a DELETED
+        The rows stay on disk (append-only store), but every read path treats a DELETED
         thread as absent. If it was the open thread, the bounded session is
         cleared too. The model must not keep talking about a conversation the
         user just deleted.
         """
         if self._visible_thread(thread_id) is None:
             raise KeyError(thread_id)
-        # ADR-064: the highlights stay, marked SOURCE_DELETED; the anchor is kept for the record.
-        # Marked first: if that write fails the thread is not gone yet, so nothing points at a missing source.
-        self.core.excerpts.mark_source_deleted(thread_id, workspace_id=self.core.workspace_id)
         updated = self.core.conversations.update_thread(thread_id, status=ThreadStatus.DELETED.value, touch=False)
         if self.core.active_thread_id == thread_id:
             self.core.session.clear()

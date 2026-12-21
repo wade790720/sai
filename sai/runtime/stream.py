@@ -327,7 +327,6 @@ class RuntimeEventPublisher:
         knowledge_used: list[str] = []
         knowledge_sources_used: list[str] = []
         knowledge_types_used: list[str] = []
-        memory_used: list[dict[str, Any]] = []
         query_rewrite: dict[str, Any] | None = None
         retrieval: dict[str, Any] | None = None
         answer_then_relate: dict[str, Any] | None = None
@@ -358,7 +357,6 @@ class RuntimeEventPublisher:
                 knowledge_used = list(m.get("knowledge_used") or [])
                 knowledge_sources_used = list(m.get("knowledge_sources_used") or [])
                 knowledge_types_used = list(m.get("knowledge_types_used") or [])
-                memory_used = list(m.get("memory_used") or [])
                 query_rewrite = m.get("query_rewrite")
                 retrieval = m.get("retrieval")
             if ev.event_type == RuntimeEventType.CORE_RUN_COMPLETED.value:
@@ -402,7 +400,6 @@ class RuntimeEventPublisher:
                 "knowledge_used": knowledge_used,
                 "knowledge_sources_used": knowledge_sources_used,
                 "knowledge_types_used": knowledge_types_used,
-                "memory_used": memory_used,
                 # ADR-071 C4: the rewrite is visible here and nowhere else.
                 "query_rewrite": query_rewrite,
                 **({"retrieval": retrieval} if retrieval else {}),

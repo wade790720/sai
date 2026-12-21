@@ -26,7 +26,6 @@ class Handler(Protocol):
     server: BaseServer
     close_connection: bool
     _force_close: bool
-    _capture_cors: bool
     _SIMPLE_CONTENT_TYPES: tuple[str, ...]
 
     @property
