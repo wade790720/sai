@@ -2,7 +2,7 @@
 
 | 路徑 | 用途 |
 |------|------|
-| `sai/runtime/` | SaiCore、事件、PC、learning、review、proposal |
+| `sai/runtime/` | SaiCore、事件、Personal Context、Outcome、每週回顧 |
 | `sai/models/` | ModelRouter、Providers、secrets |
 | `sai/knowledge/` | Knowledge 模型與 ingest |
 | `sai/core/` | 較舊核心元件，部分 **LEGACY** |

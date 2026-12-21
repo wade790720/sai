@@ -98,7 +98,6 @@ AI 推論不會因為反覆出現在摘要或回答裡，就變成本人已確�
 規則：
 
 - 從對話抽出的條目，全部條件成立時是 ADMITTED（ADR-134）：類別是 LANGUAGE、PREFERENCE、PROJECT、GOAL 或 INTEREST；原句是你這一輪打出的一整句，以「我」開頭，不在引號或貼上的段落裡；句子不是問句、假設或轉述；同一句沒被你拒絕過；敏感檢查沒有抓到。其他條目都是 CANDIDATE（ADR-060）。
-- 每日回顧算出的觀察是 INFERRED + CANDIDATE（ADR-065）。
 - 只有你按確認，條目才變 CONFIRMED。ADMITTED 永遠不會變成 CONFIRMED。
 - 關於你裡，ADMITTED 與猜測都有「不對」，按下就永久拒絕。猜測沒有通知，也不排隊。
 
@@ -110,7 +109,6 @@ flowchart LR
   CHAT[從對話抽出] --> CAND[CANDIDATE<br/>DECLARED 或 INFERRED]
   CHAT -->|你打的第一人稱句子，五類、不敏感| AD[ADMITTED]
   AD --> SEL
-  REV[每日回顧的觀察] --> CAND
   CAND -->|你確認| CF[CONFIRMED]
   CF -->|你改了已確認推測的內容| CAND
   CF -->|你更正：新條目 supersedes，舊條目退休| DC

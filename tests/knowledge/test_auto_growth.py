@@ -662,8 +662,10 @@ def test_a_run_cut_off_between_requests_goes_on_after_a_restart(server, newer, a
     assert states(base, sid) == (after, after)
 
 
-def test_two_workers_on_one_folder_send_each_request_once(server) -> None:
+def test_two_workers_on_one_folder_send_each_request_once(server, monkeypatch) -> None:
     core, base, router = server
+    # The fixture turns the organise run off on its own worker only.
+    monkeypatch.setattr(AutoGrowth, "_queue_organize", lambda _self: None)
     turn_on(base)
     ids = import_files(base, {"a.html": "甲", "b.html": "乙", "c.html": "丙"})
     router.providers["qwen"].before = lambda: time.sleep(0.01)

@@ -8,7 +8,7 @@
 
 | 舊模組 | 位置 | 現行替代 |
 |--------|------|----------|
-| `LearningEngine`、`MemoryManager` | `sai/core/` | `sai/runtime/outcome.py`、`learning.py`、`memory.py`（ADR-031） |
+| `LearningEngine`、`MemoryManager` | `sai/core/` | `sai/runtime/outcome.py`。學習鏈已由 SAI-696 刪掉 |
 | `UniverseRouter`、`DecisionOrchestrator`、`InterruptManager` | `sai/core/` | `ContextAssembler` + `ModelRouter`（ADR-023） |
 | v0.1 Universes（general、coding、lol、marketing） | `sai/universes/` | 無，runtime 不使用 |
 

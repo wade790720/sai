@@ -9,7 +9,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.18'
-last_updated: '2026-12-20'
+last_updated: '2026-12-21'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 scenarios:
   - id: S01
@@ -77,7 +77,7 @@ horizons:
 layers:
   - id: intake
     title: 入口與感知
-    summary: 對話、附件、Read-Now、連接器、擴充、Companion
+    summary: 對話、附件、Read-Now、連接器、Companion
   - id: reasoning
     title: 對話與推理
     summary: router、模型鏈、先答本質、Librarian、Reflex
@@ -86,10 +86,10 @@ layers:
     summary: ingestion、growth、候選、引用、查詢改寫、世界形成
   - id: self
     title: 自我與記憶
-    summary: Personal Context、自我文件、記憶、每日、想起
+    summary: Personal Context、自我文件、今天的信、週回顧
   - id: growth
     title: 成長與行動
-    summary: Outcome、CASE/PATTERN、提案、技能
+    summary: Outcome、成長視覺化、目標導向建議
   - id: platform
     title: 平台與 SaaS
     summary: ADR-059、workspace、安裝版、SaaS 前置
@@ -133,6 +133,7 @@ nodes:
       - {text: "回答的編號清單、來源比例條加標籤、回饋按鈕有反應、已停止與對話日期", state: done, ticket: SAI-656, version: "v2.5"}
       - {text: "在來源、提煉稿、區域或概念頁提問，問題以該頁為主題，對話串標出「關於」", state: done, ticket: SAI-660, version: "v2.5"}
       - {text: "同一份來源同一段落只用一個引用編號，相鄰段落併成一項", state: done, ticket: SAI-665, version: "v2.5"}
+      - {text: "對話、搜尋和概念頁的劃重點刪掉；從來源頁打開回答仍會標出那一則", state: done, ticket: SAI-696, version: "v2.5"}
       - {text: "回答的引用從 [1] 起，照第一次出現的順序編號；研究卡與相關列用回答的同一組號碼", state: done, ticket: SAI-670, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
@@ -213,10 +214,11 @@ nodes:
     scenarios:
       - S05
     why: 在你讀網頁與影片的當下畫線，是收集「你的碎片」成本最低的方式。
-    problem: 已出貨（Owner 2026-11-01 驗收）。YouTube 字幕側欄載入失敗是另一個缺陷（CAPTURE-YT-SIDEBAR-IMPORT-001，Backlog）。
+    problem: 已移除（SAI-696，Owner 2026-12-21 決定）。擴充功能、配對和擷取路由都刪掉了，舊檔案留在磁碟上。
     horizon: v1.1
     items:
       - {text: "逐字稿不再送進 Sai", state: done, ticket: SAI-449}
+      - {text: "移除瀏覽器擴充、配對與擷取路由", state: done, ticket: SAI-696, version: "v2.5"}
   - id: companion
     title: Companion 殼（暫停）
     layer: intake
@@ -630,7 +632,7 @@ nodes:
     scenarios:
       - S06
     why: 你在覆盤時寫下的預測，隔天回訪，是「漸漸更貼切的決策」唯一的校準資料。
-    problem: 預測只在每日想起與每週回顧裡順帶產生，不開新觸發，每週有上限；你標「重大決定」的才進帳本。
+    problem: 預測只在每週回顧裡順帶產生，不開新觸發，每週有上限；你標「重大決定」的才進帳本。
     horizon: v2.5
   - id: knowledge-merge
     title: 知識合併
@@ -672,7 +674,10 @@ nodes:
     scenarios:
       - S06
     why: CASE、PATTERN、PROCEDURE 是 Sai 可重用的經驗，與對話歷史分開存。
+    problem: 已移除（SAI-696，Owner 2026-12-21 決定）。這個存放處沒有任何一筆資料。
     horizon: v1
+    items:
+      - {text: "移除記憶紀錄（MemoryRecord）", state: done, ticket: SAI-696, version: "v2.5"}
   - id: conversation-memory
     title: 持久對話記憶
     layer: self
@@ -717,7 +722,10 @@ nodes:
     why: 早上計畫、晚上回顧、Sai 回問一則舊重點：這是 L3 迴圈的日常形狀。
     accepted_on: '2026-10-25'
     acceptance_note: test_daily_recall 9 項、相關 82 項；沙盒：卡片出現、USED 存下、重開不再問。
+    problem: 已移除（SAI-696，Owner 2026-12-21 決定）。沒有畫面在用，也沒有資料。
     horizon: v1
+    items:
+      - {text: "移除每日計畫、晚間回顧與每日想起", state: done, ticket: SAI-696, version: "v2.5"}
   - id: self-model
     title: 分層自我模型
     layer: self
@@ -758,8 +766,6 @@ nodes:
     tickets:
       - SAI-306
       - SAI-328
-    depends_on:
-      - daily
     scenarios:
       - S06
     why: 一週的回顧把 L3 從每天一則擴成趨勢：答了幾題、預測對了幾個、新增了哪些觀察。
@@ -783,8 +789,11 @@ nodes:
       - systems.learned-memory-runtime
     scenarios:
       - S06
-    why: 結果不是回答的一部分；只有可信的結果對才會變成案例與模式。
+    why: 結果不是回答的一部分，要另外存下來。
+    problem: 「有用／沒用」照常存下。從結果長出案例與模式的學習鏈已移除（SAI-696，Owner 2026-12-21 決定）。
     horizon: v1
+    items:
+      - {text: "移除成果到案例、模式的學習鏈，保留「有用／沒用」", state: done, ticket: SAI-696, version: "v2.5"}
   - id: skills
     title: 技能
     layer: growth
@@ -1315,7 +1324,6 @@ nodes:
     status: future
     horizon: v2.5
     depends_on:
-      - daily
       - knowledge-retrieval
     scenarios:
       - S01
@@ -1469,7 +1477,6 @@ nodes:
       - SAI-305
     depends_on:
       - change-log
-      - daily
       - personal-context
     scenarios:
       - S01

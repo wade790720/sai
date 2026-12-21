@@ -1,4 +1,4 @@
-最後對照程式碼：2026-10-25，基線 8807db6
+最後對照程式碼：2026-12-21（SAI-696）
 
 # 運作總覽
 
@@ -11,8 +11,8 @@ Sai 的能力分成七層，前六層是能力，第七層是介面。分層來�
 | 入口與感知 intake | 對話、附件、Read-Now、連接器 | 尚無專頁 |
 | 對話與推理 reasoning | 分類問題、組裝情境、選模型 | [認知迴圈](cognitive-loop.md)、[Model Router](model-router.md) |
 | 知識與治理 knowledge | 匯入、檢索、成長、引用 | [Knowledge](knowledge.md) |
-| 自我與記憶 self | Personal Context、自我文件、每日 | [Personal Context](personal-context.md) |
-| 成長與行動 growth | Outcome、CASE/PATTERN | [Memory / Learning](memory-learning.md) |
+| 自我與記憶 self | Personal Context、自我文件、今天的信、週回顧 | [Personal Context](personal-context.md) |
+| 成長與行動 growth | Outcome（你對回答的評價） | [Memory / Learning](memory-learning.md) |
 | 平台 platform | 事件、完整性、Workspace 邊界 | [資料邊界](../architecture/data-boundaries.md) |
 | 介面 surface | V4 殼 `/next`、地圖、設定、文件入口 | [Legacy 路徑](../architecture/legacy.md) |
 
@@ -36,7 +36,7 @@ flowchart LR
     PC[(Personal Context)] -->|PERSONAL 才帶入| CA
   end
   subgraph growth[成長與行動]
-    OUT[Outcome] --> CASE[CASE / PATTERN]
+    OUT[Outcome]
   end
   UI -->|POST /v1/chat| H
   MR -->|回答| UI

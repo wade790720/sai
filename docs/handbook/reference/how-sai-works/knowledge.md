@@ -27,7 +27,7 @@ flowchart LR
 - 新物件都是 Candidate，只有你能確認或拒絕。候選不排隊等你：今天頁沒有待確認清單，出現的地方有「不對」「對」，週回顧有「Sai 這週學到的」（ADR-134）。
 - 開著「讓 Sai 自動整理新資料」時，新來源在那份常設同意下提煉與成長，只送給它指定的服務，不再逐份問你。
 - 一般對話預設不長出 Knowledge，`growth.conversation` 預設是 false（ADR-064）。
-- `growth.conversation` 關閉時，成長只來自已啟用的資料。你的劃線（Excerpt）不是證據，也不是成長材料。
+- `growth.conversation` 關閉時，成長只來自已啟用的資料。
 - Candidate 在提示裡有自己的區塊，不混進 Workspace Knowledge。
 
 圖：成長只走一條路。模型提議，CognitivePlane 寫入，你確認。

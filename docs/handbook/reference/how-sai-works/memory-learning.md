@@ -1,67 +1,40 @@
-最後對照程式碼：2026-10-25，基線 8807db6
+最後對照程式碼：2026-12-21（SAI-696）
 
 # Memory / Learning（記憶與學習）
 
-## 三件不同的事（ADR-031、MVP-004）
+Sai 現在只記下你對回答的評價，不會從評價自動學出經驗。原本的 CASE → PATTERN → PROCEDURE 學習鏈由 SAI-696 刪掉了（2026-12-21，Owner 決定）。
+
+## 兩件不同的事（MVP-004）
 
 - **Runtime History。**這一輪發生過什麼事件。
-- **Outcome。**事後結果如何，例如你標記「有用」。
-- **MemoryRecord。**Sai 決定留下的經驗。
+- **Outcome。**事後結果如何，例如你標記「有用」或「沒用」。
 
-## CASE → PATTERN → PROCEDURE（ADR-031）
-
-| 層級 | 怎麼產生 | 狀態 |
-|------|----------|------|
-| CASE | 一個可信 run 的 Outcome，自動產生 | 永遠是 OBSERVED |
-| PATTERN | 至少 2 個獨立 run 的相似 CASE，自動產生 | CANDIDATE |
-| PROCEDURE | 舊資料才有，現在沒有路徑建立 | CANDIDATE |
-
-- 「相似」是同一 Workspace、同一結果類型、同一能力。不用 embeddings。
-- 「獨立」看來源 run，同一個 run 的兩筆 CASE 只算一次。
-- 只有 Runtime History 是 COMPLETE 時才學習。見[信任與完整性](../architecture/trust-integrity.md)。
-- PATTERN 和 PROCEDURE 停在 CANDIDATE。確認與拒絕的路由（`PATCH /v1/memory/{id}`）在 SAI-459 刪掉了，現在沒有路徑能改它們的狀態。
-
-圖：三條流怎麼變成經驗。只有可信的 run 才學習，自動產生的最多到 PATTERN 候選。
+圖：評價和事件分開存，評價只指回那一輪。
 
 ```mermaid
 flowchart LR
-  RH[(Runtime History<br/>發生了什麼)] -->|COMPLETE 才可信| G{信任閘門}
-  OC[(Outcome<br/>你的評價)] --> G
-  G -->|可信的 Outcome + run| CASE[CASE · OBSERVED]
-  CASE -->|至少 2 個獨立 run 相似| PAT[PATTERN · CANDIDATE]
-  REF[每日回顧的一句話<br/>REFLECTION Outcome，沒有 run] -. 不進學習 .-> G
-  CASE --> LE[Learned Experience 區塊<br/>最多 3 CASE · 2 PATTERN · 1 PROCEDURE]
-  PAT --> LE
+  RUN[一輪對話] --> RH[(Runtime History<br/>發生了什麼)]
+  YOU[你按「有用」或「沒用」] --> OC[(Outcome<br/>你的評價)]
+  OC -. 記下是哪一輪 .-> RH
 ```
 
-## 每日回顧與 CASE（ADR-065、ADR-068）
-
-- 回顧裡「學到的一句話」記成 REFLECTION Outcome，它沒有 run，不進學習。
-- 只有你明確要求，Sai 才從當天回顧建立一筆 CASE（`POST /v1/daily/{date}/review/case`）。獨立性看日期。
-
-## 每日想起（DAILY-RECALL-001，SPEC `daily_sync.recall`）
-
-Sai 每天最多拿一段舊劃線問你一次：你用上了嗎？
-
-- 只選這個 Workspace 的有效劃線。
-- 這段劃線上次被想起（或建立）至少是 14 天前。
-- 先選和今天計畫有關的，再選未歸檔的，最後選最舊的。
-- 你回答 USED、NOT_USED 或 NOT_NEEDED。
-- NOT_NEEDED 會刪除這段劃線。
-- 第一個回答算數，回答記在當天回顧裡。
-- 不呼叫模型。
-
-## 學到的經驗怎麼用
-
-PERSONAL 問題的提示有一個 Learned Experience 區塊，最多帶 3 筆 CASE、2 筆 PATTERN、1 筆 PROCEDURE，被拒絕的紀錄不會出現。這些只是候選證據，不是事實。
-
-## 記憶形成與動態更新
+## 記憶形成與動態更新（設計方向，還沒做）
 
 發生過什麼、結果如何，以及值得保留什麼經驗，應分開處理。一次經驗可以留下個案，多次獨立經驗才可能支持模式，候選模式仍需要確認，不能自動變成定論。
 
 人會改變，同一個人在工作、家庭與創作中，也可能有不同的優先順序。更新理解時，應保留先前的認識、改變的依據與時間，而不是悄悄覆寫歷史，或用過去的標籤限制現在的人。
 
 使用者應能知道 Sai 推測了什麼，並更正、拒絕或刪除可管理的內容。個人理解用來改善協作與建議，不用於未經同意的敏感特徵推斷或操控。
+
+## 已刪的學習鏈、每日回顧與每日想起
+
+SAI-696 刪掉了下面這些，畫面、路由和程式都不在了：
+
+- CASE、PATTERN、PROCEDURE，以及提示裡的 Learned Experience 區塊。
+- 每日計畫、晚間回顧、每日想起。
+- 劃線筆記，以及瀏覽器擴充功能。
+
+磁碟上的舊檔案沒有刪，但沒有程式讀它們。
 
 ## 已刪的 Self Review 與提案
 
@@ -73,5 +46,5 @@ Sai 曾經會檢視自己最近的結果，再提出調整提案。SAI-459（202
 
 ## 技術細節
 
-- `sai/runtime/outcome.py`、`learning.py`、`memory.py`、`daily.py`
-- 信任閘門：`run_history_is_trustworthy(run_id)`
+- `sai/runtime/outcome.py`，存放處 `data/outcomes/outcomes.jsonl`
+- 路由：`POST /v1/runs/{run_id}/outcome`、`GET /v1/runs/{run_id}/outcome`

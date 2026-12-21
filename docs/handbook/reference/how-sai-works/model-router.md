@@ -61,7 +61,7 @@ flowchart TB
 
 ## 換模型時什麼留下
 
-Personal Context、Knowledge、MemoryRecord 與 Runtime History 都在 Sai 自己的檔案裡（ADR-004），換模型不會帶走它們。
+Personal Context、Knowledge、Outcome 與 Runtime History 都在 Sai 自己的檔案裡（ADR-004），換模型不會帶走它們。
 
 ## 金鑰
 

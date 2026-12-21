@@ -169,14 +169,9 @@
 | **STAGING** | 匯入後、啟用前的暫存區，不會長出任何東西 |
 | **CognitivePlane** | 知識候選與治理的範疇 |
 | **Candidate** | Sai 提議的新知識，只有你能確認或拒絕。候選不排隊等你，出現的地方有「不對」「對」 |
-| **Excerpt（劃線）** | 你標記的段落，不是證據 |
 | **Runtime History** | 一輪實際發生的事件紀錄 |
 | **history_integrity** | 紀錄能不能當證據：COMPLETE / INCOMPLETE / UNKNOWN |
-| **Outcome** | 一輪之後的結果 |
-| **MemoryRecord** | Sai 留下的經驗：CASE / PATTERN / PROCEDURE |
-| **CASE** | 一個可信 run 的一次經驗 |
-| **PATTERN** | 至少兩個獨立 run 重複出現的模式，先是 CANDIDATE |
-| **PROCEDURE** | 可重複的做法，只有舊資料，現在沒有路徑建立 |
+| **Outcome** | 一輪之後的結果，例如你按的「有用」或「沒用」 |
 | **ModelRouter** | 依能力與隱私選供應商（Provider）與模型。不能越過授權限制 |
 | **模型鏈 model_chain** | 同一供應商內依序嘗試的模型 |
 | **SaiIdentity** | Sai 自己是誰，不是你的檔案 |

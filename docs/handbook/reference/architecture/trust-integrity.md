@@ -1,4 +1,4 @@
-最後對照程式碼：2026-10-25，基線 8807db6
+最後對照程式碼：2026-12-21（SAI-696）
 
 # 信任與歷史完整性
 
@@ -23,17 +23,17 @@
 
 規則：缺少證據不等於完整。
 
-## 學習閘門
+## 紀錄能不能當證據
 
 ```mermaid
 flowchart TD
   Run[Run 結束] --> Check{history_integrity}
-  Check -->|COMPLETE| Learn[允許生成 CASE 等]
-  Check -->|INCOMPLETE| Skip1[Outcome 可存；學習跳過]
-  Check -->|UNKNOWN| Skip2[Outcome 可存；學習跳過]
+  Check -->|COMPLETE| Yes[可以當證據]
+  Check -->|INCOMPLETE| No1[不能當證據；Outcome 照存]
+  Check -->|UNKNOWN| No2[不能當證據；Outcome 照存]
 ```
 
-- `run_history_is_trustworthy(run_id)` 是唯一的閘門（ADR-031）。
+- 判斷用 `run_history_is_trustworthy(run_id)`。原本用它把關的學習鏈由 SAI-696 刪掉了，現在 runtime 沒有功能呼叫它。
 - 不可信的 run 不會被當成負面證據。
 
 ## 寫入失敗要看得見（ADR-029）

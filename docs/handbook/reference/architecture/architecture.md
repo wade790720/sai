@@ -14,7 +14,7 @@ flowchart TB
   S --> C[SaiCore.chat<br/>runtime/core.py]
   C --> Q{question_type<br/>WORLD 或 PERSONAL}
   Q -->|WORLD| CA0[ContextAssembler<br/>不帶任何個人資料]
-  Q -->|PERSONAL| CA[ContextAssembler · runtime/context.py<br/>Personal Context · 知識檢索 · 候選回想 · 記憶]
+  Q -->|PERSONAL| CA[ContextAssembler · runtime/context.py<br/>Personal Context · 知識檢索 · 候選回想]
   CA0 --> R
   CA --> R[ModelRouter · models/routing.py<br/>隱私白名單 → 供應商 → 模型鏈]
   R --> P[(供應商<br/>Anthropic · Qwen · 本機 …)]
@@ -22,7 +22,7 @@ flowchart TB
   A --> L[Librarian · runtime/librarian.py<br/>答完才判斷「哪些資料有關」]
   L --> UI
   C -. 旁路，不改結果 .-> X[Reflex 影子 · runtime/reflex.py<br/>Jev 的決定 vs 規則的決定，只記錄比對]
-  A --> G[回合後認知<br/>growth_service · world_router · outcome<br/>候選 → 你確認 → 知識 / 區域 / 記憶]
+  A --> G[回合後認知<br/>growth_service · world_router · outcome<br/>候選 → 你確認 → 知識 / 區域]
   G --> WS[(Workspace 資料<br/>data/ · JSONL append-only)]
   WS --> CA
 ```
@@ -52,15 +52,12 @@ flowchart LR
   subgraph W[Workspace：你的資料，本機 data/]
     PC[Personal Context]
     KN[Knowledge<br/>概念 · 區域 · 引用]
-    CAND[候選<br/>知識 / 區域 / 記憶，未確認]
-    MEM[Memory<br/>CASE · PATTERN · PROCEDURE]
+    CAND[候選<br/>知識 / 區域，未確認]
     OUT[Outcome 與 Runtime History]
     DEC[治理旗標與紀錄<br/>B1 / B2 · Reflex 開關 · 決策]
   end
   K -->|讀| W
   CAND -->|你確認| KN
-  CAND -->|你確認| MEM
-  OUT -->|learning：刻意，不自動| MEM
   W -. 永不 .-> K
 ```
 
@@ -68,7 +65,7 @@ flowchart LR
 
 - **個人資料不得變成 Kernel 邏輯**（SPEC `kernel_workspace_boundary`），這條線決定了什麼能重用給下一個使用者。
 - **候選與確認分開**。每一句知識都要能回答「誰說的」，你沒確認的，Sai 只能當候選回想，不能當事實。錯了，你改候選，不改程式。
-- **Outcome、Memory、History 三者分開**（MVP-004）。發生了什麼、Sai 選擇留下什麼、你怎麼評價，是三件事，learning 把可信的（Outcome, run）刻意變成 CASE，不自動。
+- **Outcome 與 History 分開**（MVP-004）。發生了什麼、你怎麼評價，是兩件事。把評價變成經驗（CASE、PATTERN）的學習鏈由 SAI-696 刪掉了。
 - **現在用 append-only JSONL 是對的**，因為單人、本機、可 diff、可快照。2026-10-24 清掉那批簡體匯入，靠的就是先快照、再只刪一組。
 - **它的極限**是多 Workspace 與查詢，所以有 ADR-059（SQLite）與 ADR-062（Workspace 隔離）。
 

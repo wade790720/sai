@@ -1,4 +1,4 @@
-最後對照程式碼：2026-12-11，基線 a958b9d3
+最後對照程式碼：2026-12-21（SAI-696）
 
 # 認知迴圈
 
@@ -16,10 +16,9 @@ v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 ru
 2. **組裝。**`ContextAssembler.assemble` 依類型組裝提示。
 3. **選模型。**`ModelRouter.generate_request` 依能力與隱私選路線（ADR-077）。
 4. **再關聯。**Librarian 在回答後判斷哪些筆記與你有關（ADR-076）。
-5. **結果。**你給的回饋記成 Outcome（ADR-031）。
-6. **學習。**可信的 Outcome 產生 CASE，重複的 CASE 產生 PATTERN 候選。
+5. **結果。**你給的回饋記成 Outcome。Sai 不會從它自動學出經驗（SAI-696 刪掉了學習這一步）。
 
-圖：實際的六步，和 SPEC 九步的對應。decide 與 intervene 不在路徑上：Sai 不會自己改變系統，也沒有提案的路。
+圖：實際的五步，和 SPEC 九步的對應。evaluate、learn、decide 與 intervene 不在路徑上：Sai 不會自己改變系統，也沒有提案的路。
 
 ```mermaid
 flowchart LR
@@ -28,19 +27,17 @@ flowchart LR
   R --> ANS[回答]
   ANS --> L[4 再關聯<br/>Librarian]
   L --> O[5 結果<br/>Outcome]
-  O --> LE[6 學習<br/>CASE → PATTERN 候選]
-  LE -. 下一輪的 Learned Experience .-> A
   S1[SPEC：sense · understand · route] -.- C
   S2[SPEC：reason] -.- R
-  S3[SPEC：observe_outcome · evaluate · learn] -.- O
-  S4[SPEC：decide · intervene<br/>不在 runtime 路徑]
+  S3[SPEC：observe_outcome] -.- O
+  S4[SPEC：decide · intervene · evaluate · learn<br/>不在 runtime 路徑]
 ```
 
 ## 它對到哪幾層
 
 - 分類、組裝、選模型、再關聯：對話與推理層。
 - 帶入的資料：知識層與自我層。
-- Outcome 與 CASE/PATTERN：成長層。
+- Outcome：成長層。
 - 事件與完整性：平台層。
 
 每一層的詳細狀態看開發版文件入口的 Roadmap 地圖（`docs/source/ROADMAP.yaml`）。
