@@ -9,7 +9,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.18'
-last_updated: '2026-12-21'
+last_updated: '2026-12-22'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 scenarios:
   - id: S01
@@ -57,7 +57,7 @@ horizons:
     criterion: Private Beta Release Gate（SAI-315）：UI 沒有 data-mock；每個畫面在空、1 個月、3 個月、3 年、10 年五種資料量下檢查過；全新使用者走完第一次使用；Owner 用真資料驗過每個畫面；資料可匯出、可整個刪除；安裝、更新、備份還原可靠。
   - id: v2.5
     title: v2.5 變強
-    proves: 結果真的變成做法；連要搜尋什麼都不記得的時候，對的東西自己出現。
+    proves: 連要搜尋什麼都不記得的時候，對的東西自己出現。
     criterion: 每週至少三次「對，我忘了這個」，被喚回的六成以上有用。
   - id: v3
     title: v3 動手
