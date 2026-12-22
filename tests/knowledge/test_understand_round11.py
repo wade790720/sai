@@ -66,8 +66,11 @@ def test_concept_names_and_definitions_are_compared_separately():
 
 def _surrogate_library(tmp_path):
     segs = [{"id": "segment.0001", "text": "Old Moss is fed every 12 hours.", "page": 1, "heading": "H"}]
-    return SimpleNamespace(file=str(tmp_path / "shelves.jsonl"), head=lambda sid: {"title": "T", "content_hash": "h"},
-                           segments=lambda sid: segs)
+    return SimpleNamespace(
+        file=str(tmp_path / "shelves.jsonl"),
+        head=lambda sid: {"title": "T", "content_hash": "h"},
+        segments=lambda sid: segs,
+    )
 
 
 class SurrogateRouter:

@@ -43,9 +43,14 @@ def _retriever(
         )
         for n, sid in enumerate(sources)
     ]
-    return KnowledgeRetriever(SimpleNamespace(
-        stats=lambda: {"persistent": False}, generation=0, list_bundles=lambda scope_id: bundles,
-        get_segments=lambda source_id, scope_id, bundle_id: sources[source_id]))
+    return KnowledgeRetriever(
+        SimpleNamespace(
+            stats=lambda: {"persistent": False},
+            generation=0,
+            list_bundles=lambda scope_id: bundles,
+            get_segments=lambda source_id, scope_id, bundle_id: sources[source_id],
+        )
+    )
 
 
 def _ask(retriever: KnowledgeRetriever, question: str, **limits):

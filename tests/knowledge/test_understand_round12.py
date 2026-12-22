@@ -69,8 +69,11 @@ def test_unmapped_quote_is_saved_empty_and_insufficient():
 
 
 def _library(tmp_path, segs):
-    return SimpleNamespace(file=str(tmp_path / "shelves.jsonl"), head=lambda sid: {"title": "T", "content_hash": "h"},
-                           segments=lambda sid: segs)
+    return SimpleNamespace(
+        file=str(tmp_path / "shelves.jsonl"),
+        head=lambda sid: {"title": "T", "content_hash": "h"},
+        segments=lambda sid: segs,
+    )
 
 
 def _all_rows_encode(tmp_path):
