@@ -51,7 +51,13 @@ def _turn(user_text: str = "我正在做一個 AI 個人品牌課程", assistant
 def test_explicit_preference_becomes_self_item() -> None:
     payload = {
         "self_items": [
-            {"category": "PREFERENCE", "title": "極簡高級感", "content": "我喜歡極簡高級感", "origin": "USER_STATEMENT"}
+            {
+                "category": "PREFERENCE",
+                "title": "極簡高級感",
+                "content": "我喜歡極簡高級感",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            }
         ],
         "domain_signals": [],
     }
@@ -70,7 +76,13 @@ def test_explicit_preference_becomes_self_item() -> None:
 def test_explicit_goal_becomes_self_item() -> None:
     payload = {
         "self_items": [
-            {"category": "GOAL", "title": "SaaS化", "content": "我希望未來把產品做成 SaaS", "origin": "USER_STATEMENT"}
+            {
+                "category": "GOAL",
+                "title": "SaaS化",
+                "content": "我希望未來把產品做成 SaaS",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            }
         ],
         "domain_signals": [],
     }
@@ -85,7 +97,13 @@ def test_explicit_goal_becomes_self_item() -> None:
 def test_explicit_project_becomes_self_item() -> None:
     payload = {
         "self_items": [
-            {"category": "PROJECT", "title": "AI 個人品牌課程", "content": "我正在做一個 AI 個人品牌課程", "origin": "USER_STATEMENT"}
+            {
+                "category": "PROJECT",
+                "title": "AI 個人品牌課程",
+                "content": "我正在做一個 AI 個人品牌課程",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            }
         ],
         "domain_signals": [],
     }
@@ -126,8 +144,20 @@ def test_knowledge_path_is_a_separate_pipeline_world_router_never_touches(tmp_pa
 def test_mixed_turn_produces_self_and_domain_signal_together() -> None:
     payload = {
         "self_items": [
-            {"category": "PROJECT", "title": "AI 個人品牌課程", "content": "我正在做一個 AI 個人品牌課程", "origin": "USER_STATEMENT"},
-            {"category": "PREFERENCE", "title": "極簡高級感", "content": "我喜歡極簡高級感", "origin": "USER_STATEMENT"},
+            {
+                "category": "PROJECT",
+                "title": "AI 個人品牌課程",
+                "content": "我正在做一個 AI 個人品牌課程",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            },
+            {
+                "category": "PREFERENCE",
+                "title": "極簡高級感",
+                "content": "我喜歡極簡高級感",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            },
         ],
         "domain_signals": [
             {"label": "Branding", "reason": "個人品牌課程", "origin": "INFERRED"},
@@ -147,7 +177,12 @@ def test_transient_debug_turn_never_calls_the_model() -> None:
     debug_text = "Traceback (most recent call last):\n  File x.py line 1\nValueError: bad"
     assert looks_transient(debug_text)
 
-    payload = {"self_items": [{"category": "PROJECT", "title": "x", "content": "x", "origin": "USER_STATEMENT"}], "domain_signals": []}
+    payload = {
+        "self_items": [
+            {"category": "PROJECT", "title": "x", "content": "x", "origin": "USER_STATEMENT", "sensitive": False}
+        ],
+        "domain_signals": [],
+    }
     context, signals, world = _router(payload)
     router: FakeRouter = world.router
 
@@ -161,7 +196,15 @@ def test_transient_debug_turn_never_calls_the_model() -> None:
 
 def test_repeated_preference_reinforces_not_duplicates() -> None:
     payload = {
-        "self_items": [{"category": "PREFERENCE", "title": "極簡高級感", "content": "我喜歡極簡高級感", "origin": "USER_STATEMENT"}],
+        "self_items": [
+            {
+                "category": "PREFERENCE",
+                "title": "極簡高級感",
+                "content": "我喜歡極簡高級感",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            }
+        ],
         "domain_signals": [],
     }
     context, _signals, world = _router(payload)
@@ -186,7 +229,13 @@ def test_conflicting_self_statements_both_stay_visible() -> None:
 def test_assistant_inference_is_marked_and_excluded_from_default_selection() -> None:
     payload = {
         "self_items": [
-            {"category": "VALUE", "title": "重視自主", "content": "使用者似乎重視自主性", "origin": "ASSISTANT_INFERENCE"}
+            {
+                "category": "VALUE",
+                "title": "重視自主",
+                "content": "使用者似乎重視自主性",
+                "origin": "ASSISTANT_INFERENCE",
+                "sensitive": False,
+            }
         ],
         "domain_signals": [],
     }
@@ -208,8 +257,20 @@ def test_assistant_inference_is_marked_and_excluded_from_default_selection() -> 
 def test_declared_and_inferred_items_are_distinguishable() -> None:
     payload = {
         "self_items": [
-            {"category": "PREFERENCE", "title": "簡約", "content": "我喜歡簡約介面", "origin": "USER_STATEMENT"},
-            {"category": "VALUE", "title": "效率", "content": "使用者似乎重視效率", "origin": "ASSISTANT_INFERENCE"},
+            {
+                "category": "PREFERENCE",
+                "title": "簡約",
+                "content": "我喜歡簡約介面",
+                "origin": "USER_STATEMENT",
+                "sensitive": False,
+            },
+            {
+                "category": "VALUE",
+                "title": "效率",
+                "content": "使用者似乎重視效率",
+                "origin": "ASSISTANT_INFERENCE",
+                "sensitive": False,
+            },
         ],
         "domain_signals": [],
     }
@@ -290,7 +351,13 @@ def test_rejected_self_item_excluded_from_active_context() -> None:
 def test_no_sensitive_inference_recorded() -> None:
     payload = {
         "self_items": [
-            {"category": "VALUE", "title": "健康狀況推測", "content": "使用者可能有憂鬱症傾向", "origin": "ASSISTANT_INFERENCE"}
+            {
+                "category": "VALUE",
+                "title": "健康狀況推測",
+                "content": "使用者可能有憂鬱症傾向",
+                "origin": "ASSISTANT_INFERENCE",
+                "sensitive": True,
+            }
         ],
         "domain_signals": [],
     }
@@ -304,7 +371,13 @@ def test_no_sensitive_inference_recorded() -> None:
 def test_explicit_sensitive_statement_from_user_is_allowed_with_strong_provenance() -> None:
     payload = {
         "self_items": [
-            {"category": "VALUE", "title": "健康狀況", "content": "我有憂鬱症", "origin": "USER_STATEMENT"}
+            {
+                "category": "VALUE",
+                "title": "健康狀況",
+                "content": "我有憂鬱症",
+                "origin": "USER_STATEMENT",
+                "sensitive": True,
+            }
         ],
         "domain_signals": [],
     }

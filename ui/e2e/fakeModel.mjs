@@ -59,7 +59,7 @@ function answer(body) {
       ['PREFERENCE', '整理', '我同學說我很會整理。'],
     ]
     const self_items = said.filter(([, , content]) => prompt.includes(content))
-      .map(([category, title, content]) => ({ category, title, content, origin: 'USER_STATEMENT' }))
+      .map(([category, title, content]) => ({ category, title, content, origin: 'USER_STATEMENT', sensitive: false }))
     return JSON.stringify({ self_items, domain_signals: [] })
   }
   const grown = system.includes('worth remembering as durable knowledge') && /MOCK 長出 (\S+)/.exec(prompt)

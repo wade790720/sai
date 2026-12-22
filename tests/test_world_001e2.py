@@ -50,7 +50,13 @@ TURN_TEXT = "我正在測試這個回應優先的認知管線"
 
 WORLD_PAYLOAD = {
     "self_items": [
-        {"category": "PROJECT", "title": "e2e project", "content": "user is testing the pipeline", "origin": "USER_STATEMENT"}
+        {
+            "category": "PROJECT",
+            "title": "e2e project",
+            "content": "user is testing the pipeline",
+            "origin": "USER_STATEMENT",
+            "sensitive": False,
+        }
     ],
     "domain_signals": [{"label": "Testing", "origin": "USER_NAMED", "reason": "explicit test"}],
 }

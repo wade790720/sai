@@ -99,29 +99,20 @@ MAX_DOMAIN_SIGNALS = 3
 
 _VALID_CATEGORIES = {c.value for c in PersonalContextCategory}
 
-# WORLD-001A privacy: an inferred Self item never records a sensitive personal
-# attribute. A keyword list is the v0.1 scope; the ticket rules out a privacy platform.
+# The second check on a sensitive personal attribute. The first is the `sensitive` flag of the model that read the
+# sentence: no list can know every such subject. Only words that are sensitive on their own belong here.
 _SENSITIVE_KEYWORDS = (
     "疾病",
     "診斷",
     "病史",
-    "憂鬱",
+    "憂鬱症",
     "焦慮症",
     "精神病",
     "癌症",
     "糖尿病",
     "高血壓",
-    "血糖",
     "化療",
     "懷孕",
-    "心理醫師",
-    "心理師",
-    "心理諮商",
-    "安眠藥",
-    "胰島素",
-    "洗腎",
-    "透析",
-    "試管嬰兒",
     "墮胎",
     "戒毒",
     "戒酒",
@@ -137,7 +128,8 @@ _SENSITIVE_KEYWORDS = (
     "cancer",
     "信仰",
     "宗教",
-    "基督",
+    "基督徒",
+    "基督教",
     "耶穌",
     "天主教",
     "佛教",
@@ -152,12 +144,9 @@ _SENSITIVE_KEYWORDS = (
     "東正教",
     "摩門",
     "一貫道",
-    "教會",
     "皈依",
-    "道士",
     "無神論",
     "禱告",
-    "聖經",
     "做禮拜",
     "清真寺",
     "religion",
@@ -166,11 +155,6 @@ _SENSITIVE_KEYWORDS = (
     "mosque",
     "政黨",
     "黨員",
-    "民進黨",
-    "國民黨",
-    "民眾黨",
-    "藍營",
-    "綠營",
     "政治立場",
     "政治傾向",
     "political party",
@@ -180,8 +164,6 @@ _SENSITIVE_KEYWORDS = (
     "同性戀",
     "雙性戀",
     "跨性別",
-    "變性",
-    "同志",
     "sexual orientation",
     "sex life",
     "種族",
@@ -195,16 +177,15 @@ _SENSITIVE_KEYWORDS = (
 
 #: Words that are sensitive only in this position: 我信X教 is a faith, 我寫信教新人 and 我相信主廚 are not.
 _SENSITIVE_SHAPES = re.compile(
-    r"(?<![相自輕寄寫回簡微通電短])信(?![任用守心箱件號念賴義封])(?:\w{0,6}教(?!\w)|\w{0,3}[佛神主道祖公](?!\w)"
-    r"|\w{0,3}(?:菩薩|上帝|天主|阿拉|佛祖|佛陀|媽祖|觀音|王爺|法輪功|正宗))"
+    r"(?<![相自輕寄寫回簡微通電短到])信(?![任用守心箱件號念賴義封])\w{0,6}[教佛神主道祖公帝陀](?!\w)"
     r"|相信(?:神|主|上帝|天主|真主|佛祖?)(?!\w)|拜(?:媽祖|觀音|關公|土地公|濟公|王爺)"
-    r"|道教(?!\w)|道教[徒廟]|回教(?!\w)|回教徒|教徒(?![弟手])|(?<!接)受洗|[去上]教堂"
+    r"|道教(?!\w)|道教[徒廟]|回教(?!\w)|回教徒|教徒(?![弟手])|(?<!接)受洗|[去上]教堂|教會(?![了我你他她全]|同[事學])"
     r"|(?:喜歡|愛)(?:的是)?(?:同性|[男女][生人孩])(?!\w)|(?<![a-z])race(?![a-z])"
 )
 #: The Simplified characters of the words above, so each word is listed once.
 _TO_TRADITIONAL = str.maketrans(
-    "诊断忧郁虑爱稣兰犹东门贯会党倾种录纪级圣经礼无论国众压疗怀双恋别妈观关轮萨爷进员欢庙蓝绿营变岛肾药试婴儿",
-    "診斷憂鬱慮愛穌蘭猶東門貫會黨傾種錄紀級聖經禮無論國眾壓療懷雙戀別媽觀關輪薩爺進員歡廟藍綠營變島腎藥試嬰兒",
+    "诊断忧郁虑爱稣兰犹东门贯会党倾种录纪礼无论压疗怀双恋别妈观关爷员欢庙",
+    "診斷憂鬱慮愛穌蘭猶東門貫會黨傾種錄紀禮無論壓療懷雙戀別媽觀關爺員歡廟",
 )
 
 
@@ -244,14 +225,15 @@ ROUTING_SYSTEM_PROMPT = """You read one conversation turn and report two SEPARAT
 
 Return ONLY a JSON object:
 {
-  "self_items": [{"category": "", "title": "", "content": "", "origin": ""}],
+  "self_items": [{"category": "", "title": "", "content": "", "origin": "", "sensitive": false}],
   "domain_signals": [{"label": "", "reason": "", "origin": ""}]
 }
 
 SELF_ITEMS — durable facts ABOUT THE USER THEMSELVES (not external knowledge, not a fact about the world):
 - category is one of: PROFILE, PREFERENCE, VALUE, GOAL, PROJECT, CONSTRAINT, LANGUAGE, INTEREST.
 - origin is "USER_STATEMENT" only when the user directly said this about themselves; "ASSISTANT_INFERENCE" when you are inferring it from context rather than a direct statement.
-- Never invent a sensitive personal attribute (health/medical, religion, political ideology, sexual orientation, race/ethnicity, criminal history) as ASSISTANT_INFERENCE. Only record such a thing when the user stated it directly, with origin USER_STATEMENT.
+- sensitive is required on every self_item, a JSON boolean. It is true when the item says or lets a reader guess something about the user's own health/medical matters, religion, political ideology, sexual orientation, race/ethnicity or criminal history, also through a habit, a goal, a treatment, a place or a relationship. An interest in such a subject as work, study or entertainment is false. When you are not sure, it is true.
+- Never invent a sensitive personal attribute as ASSISTANT_INFERENCE. Only record such a thing when the user stated it directly, with origin USER_STATEMENT.
 - Do not record a durable fact about the outside world here — that belongs to Knowledge, not Self.
 - If EXISTING SELF ITEMS are shown below and one of them already captures this same idea (even worded differently), do NOT report it again as a new self_item — the point is durable facts, not a fresh restatement of something already on record every time it comes up.
 
@@ -489,7 +471,10 @@ class PersonalWorldRouter:
                 continue
 
             is_inference = declared_origin != "USER_STATEMENT"
-            sensitive = looks_sensitive(f"{title}\n{content}")
+            flag = item.get("sensitive")
+            sensitive = looks_sensitive(f"{title}\n{content}") or str(flag).lower() == "true"
+            if not isinstance(flag, bool):
+                outcome.skipped.append({"kind": "self_item", "reason": "sensitive_flag_missing"})
             # A model-extracted item starts CANDIDATE. ADMITTED is only for a
             # whole first-person sentence that meets ADR-134 point 9. confirm()
             # is still the only path to CONFIRMED.
@@ -529,7 +514,7 @@ class PersonalWorldRouter:
                 user_text=routed_input.user_text,
                 content=content,
                 declared=not is_inference,
-                sensitive=sensitive,
+                sensitive=sensitive or flag is not False,
                 rejected_before=False,
             ):
                 lifecycle = ADMITTED_STATUS

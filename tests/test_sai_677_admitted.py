@@ -26,14 +26,23 @@ from tests.test_living_003 import FakeRouter
 WORKSPACE = "workspace.local-default"
 
 
-def _route(user_text: str, content: str, category: str = "PREFERENCE", origin: str = "USER_STATEMENT"):
+def _route(user_text: str, content: str, category: str = "PREFERENCE", origin: str = "USER_STATEMENT", **extra: Any):
     store = PersonalContextStore(persist=False)
     world = PersonalWorldRouter(
         workspace_id=WORKSPACE,
         personal_context=store,
         router=FakeRouter(
             {
-                "self_items": [{"category": category, "title": content[:20], "content": content, "origin": origin}],
+                "self_items": [
+                    {
+                        "category": category,
+                        "title": content[:20],
+                        "content": content,
+                        "origin": origin,
+                        "sensitive": False,
+                        **extra,
+                    }
+                ],
                 "domain_signals": [],
             }
         ),
@@ -118,6 +127,7 @@ def test_rejected_statement_is_not_formed_again() -> None:
                         "title": "表格",
                         "content": "我比較喜歡用表格整理資料。",
                         "origin": "USER_STATEMENT",
+                        "sensitive": False,
                     }
                 ],
                 "domain_signals": [],
@@ -236,6 +246,7 @@ def test_repeat_of_a_guess_upgrades_to_admitted_never_confirmed() -> None:
                         "title": "表格",
                         "content": "我比較喜歡用表格整理資料。",
                         "origin": "USER_STATEMENT",
+                        "sensitive": False,
                     }
                 ],
                 "domain_signals": [],
@@ -357,6 +368,7 @@ def test_rejected_statement_stays_rejected_when_the_stop_is_dropped() -> None:
                         "title": "表格",
                         "content": "我比較喜歡用表格整理資料",
                         "origin": "USER_STATEMENT",
+                        "sensitive": False,
                     }
                 ],
                 "domain_signals": [],
@@ -397,6 +409,7 @@ def test_restating_a_guess_does_not_count_as_the_persons_confirmation() -> None:
                         "title": "表格",
                         "content": "我比較喜歡用表格整理資料。",
                         "origin": "USER_STATEMENT",
+                        "sensitive": False,
                     }
                 ],
                 "domain_signals": [],
@@ -510,6 +523,7 @@ def test_same_title_different_content_does_not_admit_the_guess() -> None:
                         "title": "表格",
                         "content": "我比較喜歡用表格整理資料。",
                         "origin": "USER_STATEMENT",
+                        "sensitive": False,
                     }
                 ],
                 "domain_signals": [],

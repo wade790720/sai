@@ -332,11 +332,23 @@ def test_placement_failure_does_not_fail_chat() -> None:
         domain_placements=_BoomPlacements(persist=False), enabled=True,
     )
     world = PersonalWorldRouter(
-        workspace_id=WORKSPACE, personal_context=context, domain_signals=signals,
-        router=FakeRouter({
-            "self_items": [{"category": "PROJECT", "title": "前端開發", "content": "我正在做前端開發", "origin": "USER_STATEMENT"}],
-            "domain_signals": [{"label": "Frontend Development", "origin": "USER_NAMED", "reason": "x"}],
-        }),
+        workspace_id=WORKSPACE,
+        personal_context=context,
+        domain_signals=signals,
+        router=FakeRouter(
+            {
+                "self_items": [
+                    {
+                        "category": "PROJECT",
+                        "title": "前端開發",
+                        "content": "我正在做前端開發",
+                        "origin": "USER_STATEMENT",
+                        "sensitive": False,
+                    }
+                ],
+                "domain_signals": [{"label": "Frontend Development", "origin": "USER_NAMED", "reason": "x"}],
+            }
+        ),
         enabled=True,
     )
     core = SaiCore(prefer_mock=True, development_mode=True, world=world, domain_formation=formation, personal_context=context)

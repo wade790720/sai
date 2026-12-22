@@ -607,8 +607,18 @@ def test_a10_worker_stop_timeout_keeps_the_thread_and_start_spawns_no_second(tmp
 
 # B1. world.require_verbatim_user_statement (default OFF)
 
-_SELF = {"self_items": [{"category": "PREFERENCE", "title": "極簡", "content": "我喜歡極簡高級感", "origin": "USER_STATEMENT"}],
-         "domain_signals": []}
+_SELF = {
+    "self_items": [
+        {
+            "category": "PREFERENCE",
+            "title": "極簡",
+            "content": "我喜歡極簡高級感",
+            "origin": "USER_STATEMENT",
+            "sensitive": False,
+        }
+    ],
+    "domain_signals": [],
+}
 
 
 def _route(user_text: str, **kw: Any):
@@ -653,7 +663,7 @@ def _route_items(items: list[dict[str, Any]], user_text: str, **kw: Any):
 
 
 def _stmt(title: str, content: str, category: str = "PREFERENCE") -> dict[str, Any]:
-    return {"category": category, "title": title, "content": content, "origin": "USER_STATEMENT"}
+    return {"category": category, "title": title, "content": content, "origin": "USER_STATEMENT", "sensitive": False}
 
 
 def test_b1_launder_one_char_content_with_sensitive_title_is_dropped() -> None:
