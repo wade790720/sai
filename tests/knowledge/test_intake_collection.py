@@ -147,6 +147,35 @@ def test_confirm_writes_personal_context_candidates_and_respects_moves(tmp_path:
     assert "Books/故事精華.html" not in everything
 
 
+def test_a_file_confirmed_as_personal_on_the_card_is_not_activated_later(tmp_path: Path):
+    svc, cid = build(tmp_path)
+    svc.inventory(cid, WS)
+    plan = "Evelyn_執行路線圖.html"
+    # Sai triaged it and nobody confirmed anything: active on arrival (ADR-134 point 10).
+    assert plan in {t["path"] for t in svc.knowledge_targets(cid, WS)}
+    svc.confirm(cid, WS, {}, PersonalContextStore(persist=False))
+    assert plan in {t["path"] for t in svc.activation_targets(cid, WS, None)}
+
+    # The card sent only the routes the person changed, and stored no record of who chose the rest.
+    state = svc._load(cid, WS)
+    for item in state["items"]:
+        item.pop("route_by", None)
+    svc._save(state)
+    old = by_path(svc.get(cid, WS))[plan]
+    assert old["route"] == old["route_proposed"] == "personal" and old["personal_context_id"]
+    for targets in (svc.activation_targets(cid, WS, None), svc.knowledge_targets(cid, WS)):
+        paths = {t["path"] for t in targets}
+        assert plan not in paths and "Course/01 intro.pdf" in paths
+
+
+def test_a_file_the_person_routes_to_personal_stays_out_even_when_sai_proposed_it(tmp_path: Path):
+    svc, cid = build(tmp_path)
+    svc.inventory(cid, WS)
+    plan = "Evelyn_執行路線圖.html"
+    svc.confirm(cid, WS, {plan: "personal"}, PersonalContextStore(persist=False))
+    assert plan not in {t["path"] for t in svc.activation_targets(cid, WS, None)}
+
+
 def test_zip_is_expanded_and_unsafe_members_dropped(tmp_path: Path):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:

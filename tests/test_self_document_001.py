@@ -114,7 +114,15 @@ def test_document_holds_only_this_workspace(cores, shared, http):
     assert status == 200
     doc = body["document"]
     assert [s["category"] for s in doc["sections"]] == [
-        "PROFILE", "PREFERENCE", "VALUE", "GOAL", "INTEREST", "CONSTRAINT", "LANGUAGE"]
+        "PROFILE",
+        "PREFERENCE",
+        "VALUE",
+        "GOAL",
+        "PROJECT",
+        "INTEREST",
+        "CONSTRAINT",
+        "LANGUAGE",
+    ]
     profile = _section(doc, "PROFILE")
     assert [i["id"] for i in profile["confirmed"]] == [mine.id]
     assert [i["id"] for i in profile["candidates"]] == [guess.id]

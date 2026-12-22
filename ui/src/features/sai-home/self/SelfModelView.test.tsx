@@ -41,7 +41,7 @@ const portraitState = (over: Partial<PortraitState> = {}): PortraitState => ({
 function runtime(rows: Row[], fail?: { status: number; error: string }, portrait: PortraitState = portraitState({ has_material: rows.length > 0 }),
   answer: (path: string, body: unknown) => unknown = () => ({ ok: true, portrait: portrait.portrait }), imageOk = false) {
   const doc = (): SelfDocument => ({
-    sections: ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE'].map((category) => ({
+    sections: ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'PROJECT', 'INTEREST', 'CONSTRAINT', 'LANGUAGE'].map((category) => ({
       category, narrative: null,
       confirmed: rows.filter((r) => r.item.category === category && r.claim.status === 'confirmed').map((r) => r.item),
       candidates: rows.filter((r) => r.item.category === category && r.claim.status === 'candidate').map((r) => r.item),
@@ -139,6 +139,16 @@ describe('SelfModelView', () => {
     expect(['確認', '更正'].every((l) => buttonIn('ctx_g', l))).toBe(true)
     expect(await menuItems('ctx_g')).toEqual(['不對', '收起來'])
     expect(buttonIn('ctx_g', '不對')).toBeTruthy()
+  })
+
+  it('lists an admitted project under 目標, with 已採用 and 不對', async () => {
+    const { posts } = runtime([row('ctx_p', 'PROJECT', '我正在做一個讀書會網站。', { origin: 'DECLARED', lifecycle: 'ADMITTED' })])
+    await draw()
+    expect(headings('h3')).toEqual(['專案'])
+    expect(text()).toContain('已採用')
+    await act(async () => { buttonIn('ctx_p', '不對')!.click() })
+    await settle()
+    expect(posts).toEqual([{ path: '/v1/claims/ctx_p/reject', body: { version: 1 } }])
   })
 
   it('crosses out with the version the person saw', async () => {

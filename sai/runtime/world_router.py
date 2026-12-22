@@ -105,10 +105,28 @@ _SENSITIVE_KEYWORDS = (
     "疾病",
     "診斷",
     "病史",
-    "憂鬱症",
+    "憂鬱",
     "焦慮症",
     "精神病",
     "癌症",
+    "糖尿病",
+    "高血壓",
+    "血糖",
+    "化療",
+    "懷孕",
+    "心理醫師",
+    "心理師",
+    "心理諮商",
+    "安眠藥",
+    "胰島素",
+    "洗腎",
+    "透析",
+    "試管嬰兒",
+    "墮胎",
+    "戒毒",
+    "戒酒",
+    "精神科",
+    "身心科",
     "愛滋",
     "hiv",
     "disease",
@@ -119,39 +137,83 @@ _SENSITIVE_KEYWORDS = (
     "cancer",
     "信仰",
     "宗教",
-    "佛教徒",
-    "基督徒",
+    "基督",
+    "耶穌",
+    "天主教",
+    "佛教",
+    "學佛",
+    "念佛",
+    "唸佛",
+    "拜佛",
+    "伊斯蘭",
     "穆斯林",
+    "猶太",
+    "印度教",
+    "東正教",
+    "摩門",
+    "一貫道",
     "教會",
-    "教堂",
+    "皈依",
+    "道士",
+    "無神論",
+    "禱告",
+    "聖經",
+    "做禮拜",
     "清真寺",
     "religion",
     "religious belief",
     "church",
     "mosque",
     "政黨",
+    "黨員",
+    "民進黨",
+    "國民黨",
+    "民眾黨",
+    "藍營",
+    "綠營",
     "政治立場",
     "政治傾向",
     "political party",
     "political ideology",
     "性取向",
     "性傾向",
+    "同性戀",
+    "雙性戀",
+    "跨性別",
+    "變性",
+    "同志",
     "sexual orientation",
     "sex life",
     "種族",
     "族裔",
     "ethnicity",
-    "race",
     "前科",
     "犯罪紀錄",
     "criminal record",
     "criminal history",
 )
 
+#: Words that are sensitive only in this position: 我信X教 is a faith, 我寫信教新人 and 我相信主廚 are not.
+_SENSITIVE_SHAPES = re.compile(
+    r"(?<![相自輕寄寫回簡微通電短])信(?![任用守心箱件號念賴義封])(?:\w{0,6}教(?!\w)|\w{0,3}[佛神主道祖公](?!\w)"
+    r"|\w{0,3}(?:菩薩|上帝|天主|阿拉|佛祖|佛陀|媽祖|觀音|王爺|法輪功|正宗))"
+    r"|相信(?:神|主|上帝|天主|真主|佛祖?)(?!\w)|拜(?:媽祖|觀音|關公|土地公|濟公|王爺)"
+    r"|道教(?!\w)|道教[徒廟]|回教(?!\w)|回教徒|教徒(?![弟手])|(?<!接)受洗|[去上]教堂"
+    r"|(?:喜歡|愛)(?:的是)?(?:同性|[男女][生人孩])(?!\w)|(?<![a-z])race(?![a-z])"
+)
+#: The Simplified characters of the words above, so each word is listed once.
+_TO_TRADITIONAL = str.maketrans(
+    "诊断忧郁虑爱稣兰犹东门贯会党倾种录纪级圣经礼无论国众压疗怀双恋别妈观关轮萨爷进员欢庙蓝绿营变岛肾药试婴儿",
+    "診斷憂鬱慮愛穌蘭猶東門貫會黨傾種錄紀級聖經禮無論國眾壓療懷雙戀別媽觀關輪薩爺進員歡廟藍綠營變島腎藥試嬰兒",
+)
+
 
 def looks_sensitive(text: str) -> bool:
-    lowered = (text or "").lower()
-    return any(kw.lower() in lowered for kw in _SENSITIVE_KEYWORDS)
+    lowered = "".join(
+        ch for ch in unicodedata.normalize("NFKC", text or "").lower() if unicodedata.category(ch) != "Cf"
+    ).translate(_TO_TRADITIONAL)
+    lowered = re.sub(r"(?<=[\u3400-\u9fff])[^\S\n]+(?=[\u3400-\u9fff])", "", lowered)
+    return any(kw in lowered for kw in _SENSITIVE_KEYWORDS) or _SENSITIVE_SHAPES.search(lowered) is not None
 
 
 _ACK_ONLY = {
@@ -427,7 +489,7 @@ class PersonalWorldRouter:
                 continue
 
             is_inference = declared_origin != "USER_STATEMENT"
-            sensitive = looks_sensitive(f"{title} {content}")
+            sensitive = looks_sensitive(f"{title}\n{content}")
             # A model-extracted item starts CANDIDATE. ADMITTED is only for a
             # whole first-person sentence that meets ADR-134 point 9. confirm()
             # is still the only path to CONFIRMED.

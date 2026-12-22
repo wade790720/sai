@@ -17,59 +17,41 @@ ADMITTED_STATUS = "ADMITTED"
 
 ADMIT_CATEGORIES = frozenset({"LANGUAGE", "PREFERENCE", "PROJECT", "GOAL", "INTEREST"})
 
-#: Whole-sentence match. A floor of 2 keeps 「我吃素。」; 1 would admit a lone 我.
-MIN_ADMIT_CHARS = 2
-
 _SENTENCE_END = frozenset("。！？!?")
 _QUOTE_OPEN = {"「": "」", "『": "』", "“": "”", "‘": "’", '"': '"', "'": "'"}
 _QUOTE_CLOSE = frozenset(_QUOTE_OPEN.values())
 
-#: Longer phrases first so 說明 and 小說 are not split into a marker.
-_MARKERS = (
-    "難道",
-    "是不是",
-    "會不會",
-    "為什麼",
-    "怎麼會",
-    "如果",
-    "假如",
-    "假使",
-    "倘若",
-    "要是",
-    "萬一",
-    "若是",
-    "假若",
-    "假設",
-    "若",
-    "聽說",
-    "據說",
-    "他說",
-    "她說",
-    "他們說",
-    "我媽說",
-    "我爸說",
-    "別人說",
-    "有人說",
-    "人家說",
-    "朋友說",
-    "同事說",
-    "寫道",
+_LANGUAGE = (
+    r"(?:一點|一些|流利的?)?(?:中文|[國華台臺客粵英日韓法德俄泰]語|[英日韓法德俄泰]文|閩南語|客家話|廣東話|普通話"
+    r"|(?:西班牙|葡萄牙|義大利|阿拉伯|越南|印尼)[文語])"
 )
-
-
-def _marker_pattern(marker: str) -> str:
-    # 要是 inside 主要是, and 若 inside 若干, are not the markers.
-    if marker == "要是":
-        return r"(?<!主)要是"
-    if marker == "若":
-        return r"若(?!干)"
-    return re.escape(marker)
-
-
-_MARKER_RE = re.compile("|".join(_marker_pattern(m) for m in sorted(_MARKERS, key=len, reverse=True)))
-_QUESTION_TAIL = re.compile(r"[嗎呢]$")
-#: 我 is the pronoun only when it is not the start of 我們 or 我的朋友.
-_FIRST_PERSON = re.compile(r"^我(?!們|的朋友)")
+_ACTION = (
+    r"(?:在?[今明]年|年底|下[週周個]月?)?"
+    r"(?:學|去|做|成為|當(?!然)|[存買寫讀養練減考開換跑]|每[天週周個年月]|改善|培養|建立|設計|準備|開始)"
+)
+#: ADR-134 point 9: a sentence is admitted only when it opens like this. Any other opening stays a guess.
+_OPENING = re.compile(
+    rf"""我(?:
+    (?:比較|最近?|很|真的|都|也|更|常常?|平[常時]|通常|每天|現在|目前|一[直向]|從小|主要|其實|還是|非常|特別|不太?){{0,3}}
+    (?:喜歡(?!的)|討厭|偏好|習慣|熱愛|愛[吃喝看聽玩讀寫]|對.{{1,12}}興趣
+      |(?:想要?|打算|計[畫劃]|希望){_ACTION}|希望(?:你|能|回答)|正?在(?:做|寫|學|開發|準備)|負責
+      |(?:在家|[跟和]家人)?(?:會[說講]?|[說講]){_LANGUAGE}(?:[和跟]{_LANGUAGE})*$)
+    |的?(?:目標|興趣|母語|專案|計[畫劃]|偏好|習慣|打算)(?:主要|目前)?是)""",
+    re.VERBOSE,
+)
+#: A question, a condition, a doubt or another speaker, anywhere in the sentence.
+_TAKEN_BACK = re.compile(
+    r"嗎|呢|嘛|(?<![酒網])吧|[吼齁]$|怎|何|[是與]否|什麼|啥|哪|誰|多少"
+    r"|如果|假(?![日期])|倘|(?<![主重])要是|萬一|的話|若(?!干)|一旦"
+    r"|可能|也許|或許|或者|大概|好像|似乎|應該|不一定|未定|確定|考慮|估計|懷疑|還沒|不知|再想|還是(?!喜歡)|猜(?!燈?謎)"
+    rf"|覺得|認為|大家|別人|人家|(?<![小傳演])說(?!明|故事|{_LANGUAGE})|[說講笑嫌叫]我"
+    r"|(\w{1,2})[不沒]\1|才怪|騙|算了|開玩笑|沒$|了$"
+)
+#: Another subject after the opening: 我喜歡喝茶是我媽說的, 我負責業務的先生很忙.
+_SECOND_SUBJECT = re.compile(r"(?<!要)是|的\w{3,}$")
+#: One short clause only: words after a mark, or a space between two Chinese characters, start a second one.
+_SECOND_CLAUSE = re.compile(r"[^\w\s]\s*\w|[\u3400-\u9fff]\s+[\u3400-\u9fff]")
+_MAX_REST = 15
 
 
 def shapes_answers(item: Any) -> bool:
@@ -151,33 +133,36 @@ def _sentences(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _has_marker(sentence: str) -> bool:
-    raw = sentence.strip()
-    # A trailing ？ or ? is a question. Stripping it first would hide that.
-    if raw.endswith(("？", "?")):
-        return True
-    body = raw.rstrip("。！？!?")
-    if _QUESTION_TAIL.search(body):
-        return True
-    return _MARKER_RE.search(body) is not None
+def _is_question_mark(ch: str) -> bool:
+    """Every form Unicode has (﹖ ⁇ ⁉ ؟ ❓ ‽), by name, so none has to be listed."""
+    name = unicodedata.name(ch, "")
+    return "QUESTION" in name or "INTERROBANG" in name
+
+
+def _states_self(sentence: str) -> bool:
+    """The person says it outright about themselves: the opening is a listed one and nothing takes it back."""
+    if not sentence.startswith("我") or any(map(_is_question_mark, sentence)):
+        return False
+    words = _fold(sentence)
+    try:
+        # Big5 has no Simplified forms, so a sentence typed in Simplified stays a guess and needs no second word list.
+        re.sub(r"[^\u3400-\u9fff]", "", words).encode("big5")
+    except UnicodeEncodeError:
+        return False
+    opening = _OPENING.match(words)
+    if opening is None or len(words) - opening.end() > _MAX_REST or _SECOND_CLAUSE.search(sentence):
+        return False
+    return not (_TAKEN_BACK.search(words) or _SECOND_SUBJECT.search(words, opening.end()))
 
 
 def _question_follows(text: str, end: int) -> bool:
-    # _sentences keeps 。！! on the span, so a following ？ or ? is the next span.
-    # Leftover marks such as ! in 。!? are not a new clause.
-    i = end
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        if ch.isspace():
-            i += 1
-            continue
-        if ch in "？?":
+    # _sentences keeps 。！! on the span, so a following ？ or ? is the next span. Only a letter or a number
+    # starts a new clause; leftover marks, spaces and invisible characters do not.
+    for ch in text[end:]:
+        if _is_question_mark(ch):
             return True
-        if unicodedata.category(ch)[0] in ("P", "S"):
-            i += 1
-            continue
-        break
+        if unicodedata.category(ch)[0] in ("L", "N"):
+            return False
     return False
 
 
@@ -185,17 +170,13 @@ def whole_sentence_quote(user_text: str, content: str) -> str | None:
     """The person's whole typed sentence when `content` is that sentence, else None."""
     raw = str(user_text or "")
     needle = _fold(content)
-    if len(needle) < MIN_ADMIT_CHARS:
-        return None
     blocked = _blocked_mask(raw)
     for start, end in _sentences(raw):
         piece = raw[start:end]
         if any(blocked[j] for j in range(start, end)):
             continue
         body = piece.strip()
-        if not _FIRST_PERSON.match(body):
-            continue
-        if _has_marker(body) or _question_follows(raw, end):
+        if not _states_self(body) or _question_follows(raw, end):
             continue
         if _fold(body) != needle:
             continue

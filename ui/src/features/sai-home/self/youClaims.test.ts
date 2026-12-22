@@ -56,7 +56,7 @@ describe('loadYouClaims', () => {
       { id: 'ctx_g', text: '跑完半馬', status: 'candidate', layer: 'goal', at: '2026-11-02T00:00:00Z' },
       { id: 'ctx_l', text: '用繁體中文', status: 'confirmed', layer: 'other', at: '2026-11-05T00:00:00Z' },
     ])
-    expect(urls.filter((u) => /\/v1\/claims\?scope=personal_context%3A[A-Z]+$/.test(u))).toHaveLength(7)
+    expect(urls.filter((u) => /\/v1\/claims\?scope=personal_context%3A[A-Z]+$/.test(u))).toHaveLength(8)
     expect(urls.some((u) => u.includes('/v1/self/document'))).toBe(true)
   })
 

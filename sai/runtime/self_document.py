@@ -28,8 +28,8 @@ from sai.runtime.personal_context import PersonalContextProvenance
 from sai.runtime.self_admission import shapes_answers
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID
 
-#: The seven sections of the document, in display order (spec §2).
-CATEGORIES = ("PROFILE", "PREFERENCE", "VALUE", "GOAL", "INTEREST", "CONSTRAINT", "LANGUAGE")
+#: The eight sections of the document, in display order (spec §2).
+CATEGORIES = ("PROFILE", "PREFERENCE", "VALUE", "GOAL", "PROJECT", "INTEREST", "CONSTRAINT", "LANGUAGE")
 MAX_NARRATIVE_CHARS = 600
 
 AUTHOR_SAI = "SAI"

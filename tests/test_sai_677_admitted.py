@@ -73,12 +73,12 @@ def test_conditional_reported_novel_and_church_stay_out() -> None:
 
 def test_xiaoshuo_shuoming_zhuyaoshi_are_not_markers() -> None:
     assert whole_sentence_quote("我在寫小說。", "我在寫小說。")
-    assert whole_sentence_quote("我來說明我的偏好。", "我來說明我的偏好。")
-    assert whole_sentence_quote("我主要是做設計。", "我主要是做設計。")
+    assert whole_sentence_quote("我習慣把說明寫在前面。", "我習慣把說明寫在前面。")
+    assert whole_sentence_quote("我的目標主要是做設計。", "我的目標主要是做設計。")
     assert may_admit(
         category="PREFERENCE",
-        user_text="我主要是做設計。",
-        content="我主要是做設計。",
+        user_text="我的目標主要是做設計。",
+        content="我的目標主要是做設計。",
         declared=True,
         sensitive=False,
         rejected_before=False,
@@ -324,7 +324,7 @@ def test_bare_ruo_is_conditional_and_ruogan_is_not() -> None:
     cond = _route("我若有空就用表格整理資料。", "我若有空就用表格整理資料。")
     assert cond[0].lifecycle == CANDIDATE_STATUS
     assert whole_sentence_quote("我若有空就用表格整理資料。", "我若有空就用表格整理資料。") is None
-    kept = _route("我有若干表格。", "我有若干表格。")
+    kept = _route("我想寫若干篇文章。", "我想寫若干篇文章。")
     assert kept[0].lifecycle == ADMITTED_STATUS
     assert kept[0].lifecycle != CONFIRMED_STATUS
 

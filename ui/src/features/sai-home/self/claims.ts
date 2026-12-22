@@ -7,7 +7,7 @@ import { styleYouDisplay } from './model'
 
 export const LAYERS = [
   { layer: 'self', categories: ['VALUE', 'PREFERENCE', 'INTEREST'] },
-  { layer: 'goal', categories: ['GOAL'] },
+  { layer: 'goal', categories: ['GOAL', 'PROJECT'] },
   { layer: 'other', categories: ['PROFILE', 'CONSTRAINT', 'LANGUAGE'] },
 ] as const
 export type Layer = (typeof LAYERS)[number]['layer']

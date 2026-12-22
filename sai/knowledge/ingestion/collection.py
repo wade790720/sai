@@ -839,7 +839,7 @@ class CollectionService:
                     continue
                 if want == PERSONAL and item.get("activated"):
                     item["activated"] = False
-                item["route"] = want
+                item.update(route=want, route_by="owner")
                 if want == PERSONAL and not item.get("category"):
                     item["category"] = "PREFERENCE"
                 if item["status"] == IMAGE and want == KNOWLEDGE:
@@ -862,6 +862,7 @@ class CollectionService:
                               "signals": item.get("signals", [])},
                 )
                 item["personal_context_id"] = created.id
+                item.setdefault("route_by", "sai")
             state.update(status=CONFIRMED, summary=_summary(state["items"]), confirmed_at=_now())
             self._save(state)
             return self.view(state)
@@ -888,7 +889,10 @@ class CollectionService:
 
 def _activates(item: dict[str, Any]) -> bool:
     """A staged document not yet active. A file Sai triaged as Personal is active too (ADR-134 point 10); one the
-    Owner moved to Personal stays out, and an Instagram export stays Personal Context only."""
+    Owner routed to Personal stays out, and an Instagram export stays Personal Context only.
+
+    A confirmed item without `route_by` was confirmed on the card that ADR-134 removed. The card sent only the
+    routes the person changed, so a proposal left as Personal was their choice too: it stays out."""
     if item["status"] != STAGED or item.get("activated"):
         return False
     if item.get("route") == KNOWLEDGE:
@@ -896,6 +900,7 @@ def _activates(item: dict[str, Any]) -> bool:
     return (
         item.get("route") == PERSONAL
         and item.get("route_proposed") == PERSONAL
+        and (not item.get("personal_context_id") or item.get("route_by") == "sai")
         and "instagram_export" not in item.get("signals", [])
     )
 

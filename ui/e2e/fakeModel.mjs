@@ -53,10 +53,13 @@ function answer(body) {
   if (system.includes("You read a small catalogue of the user's own sources")) return JSON.stringify(essence(prompt))
   if (system.includes('You join partial summaries')) return JSON.stringify({ summary: 'MOCK 合併後的摘要講**共同的重點**。\n\nMOCK 第二段講**各批的差別**。' })
   if (system.includes('You read one conversation turn')) {
-    const said = '我比較喜歡用表格整理資料。'
-    const self_items = prompt.includes(said)
-      ? [{ category: 'PREFERENCE', title: '表格', content: said, origin: 'USER_STATEMENT' }]
-      : []
+    const said = [
+      ['PREFERENCE', '表格', '我比較喜歡用表格整理資料。'],
+      ['PROJECT', '讀書會網站', '我正在做一個讀書會網站。'],
+      ['PREFERENCE', '整理', '我同學說我很會整理。'],
+    ]
+    const self_items = said.filter(([, , content]) => prompt.includes(content))
+      .map(([category, title, content]) => ({ category, title, content, origin: 'USER_STATEMENT' }))
     return JSON.stringify({ self_items, domain_signals: [] })
   }
   const grown = system.includes('worth remembering as durable knowledge') && /MOCK 長出 (\S+)/.exec(prompt)
