@@ -124,9 +124,15 @@
 .v84r .srcs li b{font-weight:500}
 .v84r .srcs li span{color:var(--t3);font-size:var(--sai-fs-12)}
 /* A row that opens something is one button that fills its li and lays out the row the way the li does. */
-.v84r :is(.srcs,.rec,#palList) li:has(>.erow){padding:0}
+.v84r :is(.srcs,.rec) li:has(>.erow){padding:0}
 .v84r .erow{display:flex;justify-content:space-between;align-items:center;gap:inherit;min-height:inherit;padding:0 var(--sai-space-4)}
-.v84r #palList .erow{padding:0 var(--sai-space-12);border-radius:inherit}
+/* 不對 and 對 share their columns down the list, also when a row has only one of them. */
+.v84r .wklearn{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--sai-space-12)}
+.v84r .wklearn li{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
+.v84r .wklearn [data-lrej]{grid-column:2}
+.v84r .wklearn [data-lok]{grid-column:3}
+/* A page heading, or the map panel, takes the focus only from code, so it draws no ring. */
+.v84r :is(h1,h2,#mapside)[tabindex="-1"]:focus{outline:none}
 .v84r .srcs li.muted{color:var(--t4);font-size:var(--sai-fs-12);border:0}
 .v84r .sh{font-size:var(--sai-fs-section);font-weight:var(--sai-fw-section);color:var(--t1);margin:var(--sai-space-30) 0 var(--sai-space-4);padding-bottom:var(--sai-space-8);border-bottom:1px solid var(--line)}
 .v84r .donegrp{border:1px solid var(--line);background:var(--surface);border-radius:var(--sai-radius-8);padding:var(--sai-space-9) var(--sai-space-12);margin:var(--sai-space-6) 0 var(--sai-space-6)}
@@ -182,16 +188,6 @@
 .v84r #etag{position:fixed;right:2px;z-index:46;font-size:var(--sai-fs-12);background:var(--surface);border:1px solid var(--line2);border-left:2px solid var(--accent);color:var(--t2);border-radius:var(--sai-radius-8);padding:var(--sai-space-8) var(--sai-space-12);opacity:0;transform:translateX(10px);transition:opacity .4s,transform .4s;pointer-events:none;line-height:1.6;width:256px;box-shadow:var(--shadow)}
 .v84r #etag b{font-weight:600;color:var(--t1)}
 .v84r #etag.on{opacity:1;transform:none}
-.v84r #pal{position:fixed;inset:0;background:var(--scrim);display:none;z-index:55;justify-content:center;align-items:flex-start;padding-top:var(--sai-space-120)}
-.v84r #pal.on{display:flex}
-.v84r .pbox{width:600px;background:var(--surface);border:1px solid var(--line2);border-radius:var(--sai-radius-12);box-shadow:var(--shadow);overflow:hidden}
-.v84r #palIn{all:unset;display:block;width:100%;box-sizing:border-box;padding:var(--sai-space-15) var(--sai-space-18);font-size:var(--sai-fs-15);border-bottom:1px solid var(--line)}
-.v84r #palIn::placeholder{color:var(--t4)}
-.v84r #palList{list-style:none;margin:0;padding:var(--sai-space-6);max-height:380px;overflow:auto}
-.v84r #palList li{display:flex;justify-content:space-between;align-items:center;gap:var(--sai-space-12);min-height:36px;padding:0 var(--sai-space-12);border-radius:var(--sai-radius-6);cursor:pointer;font-size:var(--sai-fs-14)}
-.v84r #palList li:first-child,.v84r #palList li:hover{background:var(--active)}
-.v84r #palList li span{font-size:var(--sai-fs-12);color:var(--t3)}
-.v84r #palList .empty{color:var(--t3);cursor:default;background:none!important}
 @keyframes v84r-ping{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
 .v84r .tk{display:flex;justify-content:space-between;font-size:var(--sai-fs-12);font-weight:500;color:var(--accent-2)}
 .v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link,.sai-row,[role=menuitem],[role=menuitemcheckbox])):focus-visible,.v84r .nav:focus-visible,.v84r #ladder button:focus-visible,.v84r .seg button:focus-visible,.v84r #zoom button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -548,7 +544,7 @@
 .v84r.rm *,.v84r.rm *::before,.v84r.rm *::after{animation:none!important;transition:none!important}
 .v84r #help{position:fixed;inset:0;z-index:58;display:none;background:transparent}
 .v84r #help.on{display:block}
-.v84r .hbox{position:absolute;top:58px;right:24px;width:min(380px,calc(100vw - 48px));max-height:calc(100vh - 90px);overflow:auto;padding:var(--sai-space-20) var(--sai-space-22);border-radius:var(--sai-radius-16);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.v84r .hbox{position:absolute;top:58px;right:24px;width:min(380px,calc(100vw - 48px));max-height:calc(100vh - 90px);overflow:auto;overscroll-behavior:contain;padding:var(--sai-space-20) var(--sai-space-22);border-radius:var(--sai-radius-16);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
 .v84r .hbox h3{font-size:var(--sai-fs-section);font-weight:var(--sai-fw-section);color:var(--t1);margin:var(--sai-space-18) 0 var(--sai-space-8)}
 .v84r .hbox h3:first-child{margin-top:0}
 .v84r .hbox .htour{margin:0 0 var(--sai-space-4)}
@@ -608,7 +604,7 @@
 .v84r .v84drawerHead h2{font-size:var(--sai-fs-panel-title);letter-spacing:-.03em;font-weight:600;margin:var(--sai-space-9) 0 var(--sai-space-3)}
 .v84r .v84drawerHead p{font-size:var(--sai-fs-13);color:var(--t3);margin:0}
 .v84r #v84close{font-size:var(--sai-fs-23)}
-.v84r .v84drawerScroll{overflow:auto;padding:var(--sai-space-12) var(--sai-space-22) var(--sai-space-34);scrollbar-width:thin}
+.v84r .v84drawerScroll{overflow:auto;overscroll-behavior:contain;padding:var(--sai-space-12) var(--sai-space-22) var(--sai-space-34);scrollbar-width:thin}
 .v84r .v84section{margin:var(--sai-space-20) 0 var(--sai-space-18)}
 .v84r .v84sectiontitle{display:flex;justify-content:space-between;align-items:center;margin:0 var(--sai-space-8) var(--sai-space-8);font-size:var(--sai-fs-meta);letter-spacing:.12em;color:var(--t4)}
 .v84r .v84sectiontitle em{font-style:normal;letter-spacing:0}

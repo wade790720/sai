@@ -311,6 +311,7 @@
   z-index: 10010;
   box-sizing: border-box;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--v-line2);
   border-radius: var(--sai-radius-9);
   background-color: var(--color-base-100);

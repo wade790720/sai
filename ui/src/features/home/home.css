@@ -716,6 +716,7 @@
   width: min(300px, 80vw);
   max-height: 60vh;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .sai-research__history header {

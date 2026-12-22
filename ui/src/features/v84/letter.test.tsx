@@ -178,9 +178,14 @@ describe('今天 letter on the page', () => {
 
   it('says the read failed when the runtime is down', async () => {
     vi.stubEnv('DEV', false)
-    stub('down')
+    const calls = stub('down')
     const { host, close } = await open()
     expect(host.querySelector('#v84r-letter')?.textContent).toContain('讀取失敗')
+    const before = calls.filter((url) => url.includes('/v1/letter/today')).length
+    await act(async () => { host.querySelector<HTMLElement>('[data-letter-retry]')!.click() })
+    const reads = calls.filter((url) => url.includes('/v1/letter/today'))
+    expect(reads.length).toBe(before + 1)
+    expect(reads.at(-1), 'a failed read is read again, not written again').not.toContain('retry=1')
     await close()
   }, 30_000)
 

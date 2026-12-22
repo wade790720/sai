@@ -36,8 +36,6 @@ export interface ReplicaLibrary {
   gone?(route: LibraryRoute): boolean
   /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id, a refined document's source key. Null while unknown. */
   around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null; source?: string | null; /** False until the Library has loaded. */ ready: boolean }
-  /** ⌘ K rows: `go` is a route such as `src:<key>`. */
-  palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */
   staged(): number
   /** Reorganise suggestions waiting in 「需要你」. While any wait, 未歸屬 does not offer 整理檔案庫 again. */

@@ -69,9 +69,10 @@
     "choose": "select",
     "open": "open",
     "placeholderAll": "Search pages, conversations or knowledge…",
-    "scopeAll": "Ctrl + K anywhere · Pages, regions, conversations, concepts, claims and current proposals",
+    "scopeAll": "Ctrl + K anywhere · Pages, regions, sources, conversations, concepts, claims and current proposals",
     "conversation": "Conversation",
-    "region": "Region"
+    "region": "Region",
+    "source": "Source"
   },
   "nav": {
     "docs": "DOCS",

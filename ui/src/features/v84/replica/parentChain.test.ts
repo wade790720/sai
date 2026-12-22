@@ -62,7 +62,6 @@ const library: ReplicaAdapter['library'] = {
     }
     return { shelf: null, first: null, refined: null, ready: loaded }
   },
-  palette: () => [],
   staged: () => 0,
   proposals: () => 0,
   reorgLabel: () => '整理檔案庫',

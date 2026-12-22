@@ -69,9 +69,10 @@
     "choose": "選擇",
     "open": "開啟",
     "placeholderAll": "搜尋頁面、對話或知識…",
-    "scopeAll": "Ctrl + K 隨時開啟 · 搜尋頁面、區域、對話、知識概念、主張與目前提案",
+    "scopeAll": "Ctrl + K 隨時開啟 · 搜尋頁面、區域、來源、對話、知識概念、主張與目前提案",
     "conversation": "對話",
-    "region": "區域"
+    "region": "區域",
+    "source": "來源"
   },
   "nav": {
     "docs": "文件",

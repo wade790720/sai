@@ -1114,6 +1114,7 @@ nodes:
       - {text: "手機寬度下檔案庫區域列整項換行，麵包屑完整顯示檔案庫", state: done, ticket: SAI-667, version: "v2.5"}
       - {text: "檔案庫：精華分段並標出重點、「有矛盾」可點到哪幾份互相矛盾、來源頁只留標題與主要動作、內部代號不再出現", state: done, ticket: SAI-694, version: "v2.5"}
       - {text: "介面審查的高嚴重度問題：編輯器打得出 g、週回顧留在同一週、列表可用鍵盤、淺色主題對比、送出鈕焦點框、減少動態", state: done, ticket: SAI-697, version: "v2.5"}
+      - {text: "介面審查的中、低嚴重度問題：面板焦點、分頁標題、讀取失敗可重試、按鈕名稱、搜尋合併成一個並找得到來源、週回顧按鈕對齊、減少動態記得住、面板捲動", state: done, ticket: SAI-699, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface

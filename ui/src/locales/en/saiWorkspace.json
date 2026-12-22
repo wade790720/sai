@@ -193,7 +193,7 @@
     "writeFailed": "The summary was not written. Try again later.",
     "thisWeek": "This week",
     "lastWeek": "Last week",
-    "failed": "Could not read it. Check that Sai is running, then open this page again.",
+    "failed": "Could not read it. Check that Sai is running, then try again.",
     "loading": "Reading…",
     "prev": "← Previous week",
     "next": "Next week →",
@@ -289,15 +289,6 @@
         "done": "New concepts are on the star map"
       }
     }
-  },
-  "pal": {
-    "originals": "All originals",
-    "doc": "Document",
-    "none": "Nothing found. Try other words.",
-    "source": "Source · {{where}}",
-    "placeholder": "Find regions, concepts, sources…",
-    "concept": "Concept · {{name}}",
-    "refined": "Refined document · {{name}}"
   },
   "crumb": {
     "selected": "{{name}} · selected",

@@ -193,7 +193,7 @@
     "writeFailed": "這次沒有寫成。請稍後再試。",
     "thisWeek": "這一週",
     "lastWeek": "上一週",
-    "failed": "讀不到。請確認 Sai 已啟動，再重新打開這一頁。",
+    "failed": "讀不到。請確認 Sai 已啟動，再試一次。",
     "loading": "正在讀…",
     "prev": "← 上一週",
     "next": "下一週 →",
@@ -289,15 +289,6 @@
         "done": "新長出的概念到星圖上了"
       }
     }
-  },
-  "pal": {
-    "originals": "所有原件",
-    "doc": "文件",
-    "none": "找不到。試試別的字。",
-    "source": "來源 · {{where}}",
-    "placeholder": "找區域、概念、來源…",
-    "concept": "概念 · {{name}}",
-    "refined": "提煉稿 · {{name}}"
   },
   "crumb": {
     "selected": "{{name}} · 已選取",

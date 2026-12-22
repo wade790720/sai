@@ -48,7 +48,7 @@ test('第一次使用走完', async ({ page }) => {
 test('送出一則對話並看到回答', async ({ page }) => {
   await open(page)
   await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill('E2E 測試的問題')
-  await page.getByRole('button', { name: '↑' }).click()
+  await page.getByRole('button', { name: '送出（Enter）' }).click()
   const thread = page.getByRole('region', { name: '對話內容' })
   await expect(thread.getByRole('heading', { name: 'E2E 測試的問題' })).toBeVisible({ timeout: 30_000 })
   await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 30_000 })

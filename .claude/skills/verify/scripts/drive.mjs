@@ -94,7 +94,7 @@ const JOURNEYS = {
     })
     await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(question)
     await proof('typed')
-    await page.getByRole('button', { name: '↑' }).click()
+    await page.getByRole('button', { name: '送出（Enter）' }).click()
     const thread = page.getByRole('region', { name: '對話內容' })
     await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
     await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 60_000 })
@@ -202,7 +202,7 @@ const JOURNEYS = {
     const ask = async (name, endings) => {
       await side.getByRole('button', { name: /^今天/ }).click()
       await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(`MOCK 長出 ${name}`)
-      await page.getByRole('button', { name: '↑' }).click()
+      await page.getByRole('button', { name: '送出（Enter）' }).click()
       await expect(page.getByRole('region', { name: '對話內容' }).getByText(MOCK_REPLY)).toBeVisible({ timeout: 60_000 })
       await page.waitForFunction((n) => window.grown.size >= n, endings, { timeout: 90_000 })
     }
@@ -597,7 +597,7 @@ const JOURNEYS = {
     const ask = async (question, reply) => {
       await goto()
       await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(question)
-      await page.getByRole('button', { name: '↑' }).click()
+      await page.getByRole('button', { name: '送出（Enter）' }).click()
       const thread = page.getByRole('region', { name: '對話內容' })
       await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
       await expect(thread.getByText(reply)).toBeVisible({ timeout: 60_000 })
@@ -647,7 +647,7 @@ const JOURNEYS = {
     const ask = async (question) => {
       await goto()
       await page.getByRole('textbox', { name: '跟 Sai 說說…' }).fill(question)
-      await page.getByRole('button', { name: '↑' }).click()
+      await page.getByRole('button', { name: '送出（Enter）' }).click()
       await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
       await expect(thread.getByText(MOCK_REPLY).last()).toBeVisible({ timeout: 60_000 })
     }

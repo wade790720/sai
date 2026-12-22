@@ -82,7 +82,7 @@ describe('GlobalSearchDialog 提案 results', () => {
 
   const open = async (search: Promise<unknown> = Promise.resolve({})) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
-      ok: true, status: 200, json: async () => (String(url).includes('/v1/universe') ? { candidates } : String(url).includes('/v1/knowledge/search') ? search : {}),
+      ok: true, status: 200, json: async () => (String(url).includes('/v1/universe') ? { candidates } : String(url).includes('/v1/knowledge/search') ? search : String(url).includes('/v1/library/sources') ? { sources: [{ id: 'src/1', title: '八角筆記' }] } : {}),
     })))
     const host = document.createElement('div')
     document.body.append(host)
@@ -108,6 +108,13 @@ describe('GlobalSearchDialog 提案 results', () => {
   it('lists only proposals a screen shows', async () => {
     const s = await open()
     expect(s.proposals()).toEqual(['提案 · 八角框架', '提案 · 八角延伸', '提案 · 八角框架與八角延伸的關聯'])
+    await s.done()
+  })
+
+  it('finds a source by its title and opens it', async () => {
+    const s = await open()
+    await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="來源 · 八角筆記"]')!.click() })
+    expect(new URLSearchParams(s.here.at.split('?')[1]).get('go')).toBe('src:src%2F1')
     await s.done()
   })
 

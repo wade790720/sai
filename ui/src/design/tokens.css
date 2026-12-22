@@ -445,7 +445,7 @@
   --red:var(--v-red);--red-soft:var(--v-red-soft);--red-line:var(--v-red-line);
   --green:var(--v-green);--green-soft:var(--v-green-soft);
   --blue:var(--v-blue);
-  --shadow:var(--v-shadow);--scrim:var(--v-scrim);--glow:var(--v-glow);
+  --shadow:var(--v-shadow);--glow:var(--v-glow);
 }
 .v84r{--ctr:rgba(255,255,255,.12);--ctr2:rgba(255,255,255,.24);--tstroke:rgba(4,6,10,.78)}
 .v84r[data-theme=light]{--ctr:rgba(60,40,150,.13);--ctr2:rgba(60,40,150,.26);--tstroke:rgba(255,255,255,.85)}

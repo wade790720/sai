@@ -160,22 +160,6 @@ describe('SaiWorkspace on a language switch', () => {
     expect(host.querySelector('#doc .greet')?.textContent).toMatch(/^(早安|午安|晚安)。$/)
   }, 30_000)
 
-  it('keeps an open search palette and its filter across a switch', async () => {
-    stubRuntime()
-    await open()
-    await openingTransition()
-    await act(async () => { host.querySelector('#app')?.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })) })
-    const input = host.querySelector<HTMLInputElement>('#palIn')!
-    await act(async () => { input.value = 'About'; input.dispatchEvent(new Event('input', { bubbles: true })) })
-
-    await switchTo('en')
-
-    expect(host.querySelector('#app'), 'the workspace is still drawn').not.toBeNull()
-    expect(host.querySelector('#pal')?.classList.contains('on'), 'palette still open').toBe(true)
-    expect(input.value).toBe('About')
-    expect([...host.querySelectorAll('#palList [data-id]')].map((row) => row.firstChild?.textContent)).toEqual(['About you'])
-  }, 30_000)
-
   it('repaints the today page while it is hidden behind the map, so the way back is in the new language', async () => {
     const calls = stubRuntime()
     await open()

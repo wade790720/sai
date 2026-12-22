@@ -23,7 +23,7 @@
     },
     {
       "file": "features/v84/replica/markup.ts",
-      "count": 16,
+      "count": 15,
       "reason": "kept as the 星圖 engine's own: navigation and map controls (.seg switches, ⌘ K field, index rows); the library controls use the shared classes"
     },
     {

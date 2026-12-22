@@ -11,7 +11,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
+  library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
   you: [],
   timeline: { resolve: () => [] },
@@ -25,7 +25,7 @@ const domains = (n: number): ReplicaAdapter['domains'] =>
 let root: HTMLElement
 let handle: ReplicaHandle | null = null
 const library = (staged: () => number, mount: ReplicaAdapter['library']['mount'] = () => undefined) =>
-  ({ mount, crumbs: () => [], palette: () => [], staged, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) })
+  ({ mount, crumbs: () => [], staged, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) })
 
 function start(over: Partial<ReplicaAdapter> = {}) {
   root = document.createElement('div')

@@ -169,7 +169,7 @@ function refocus(from: Element | null) {
 }
 
 const ESC_LAYERS = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"]'
-const ENGINE_LAYERS = '#help.on, #pal.on, #v84index.on, #map.csel, #mapside [data-kclose]'
+const ENGINE_LAYERS = '#help.on, #v84index.on, #map.csel, #mapside [data-kclose]'
 const ESC_FOCUS = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]), textarea, select, [contenteditable]:not([contenteditable="false"]), .v84r-panelwrap'
 const hintFocused = (a: Element) =>
   [...document.querySelectorAll('[role="tooltip"]')].some((t) => a.closest('.sai-tooltip-anchor')?.querySelector(`[aria-describedby~="${t.id}"]`))

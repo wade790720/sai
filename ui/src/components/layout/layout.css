@@ -79,6 +79,7 @@
   margin: 0;
   padding: var(--sai-space-10);
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   flex: 1;
 }

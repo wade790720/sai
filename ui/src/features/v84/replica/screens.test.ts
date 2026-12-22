@@ -40,7 +40,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   onView: () => undefined,
   onTheme: () => undefined,
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
-  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
+  library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
   you: [],
   timeline: { resolve: () => [] },
@@ -48,7 +48,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   ...over,
 })
 
-const OFF_SCREEN = '[hidden], #help, #pal, #v84index:not(.on), #terrain:not(.on), defs'
+const OFF_SCREEN = '[hidden], #help, #v84index:not(.on), #terrain:not(.on), defs'
 
 function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
   const out: string[] = []
@@ -714,7 +714,8 @@ describe('global shortcuts', () => {
   it('ignore keys typed in a textarea, and still fire elsewhere', async () => {
     const onTheme = vi.fn()
     const load = vi.fn(() => Promise.resolve(emptyWeek))
-    start({ onTheme, weekly: { load, write: () => Promise.reject(new Error('x')) } })
+    const search = vi.fn()
+    start({ onTheme, search, weekly: { load, write: () => Promise.reject(new Error('x')) } })
     await settle()
     onTheme.mockClear(); load.mockClear()
     const area = document.createElement('textarea')
@@ -723,9 +724,11 @@ describe('global shortcuts', () => {
     await settle()
     expect(onTheme).not.toHaveBeenCalled()
     expect(load).not.toHaveBeenCalled()
-    expect(root.querySelector('#pal')?.classList.contains('on')).toBe(false)
+    expect(search).not.toHaveBeenCalled()
     press(document.body, 't')
     expect(onTheme).toHaveBeenCalledTimes(1)
+    press(document.body, '/')
+    expect(search).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -737,15 +740,6 @@ describe('週回顧 appears after a finished week', () => {
     keys: Array.from(root.querySelectorAll<HTMLElement>('#help .keys')).at(-1)!,
   })
   const press = (key: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
-  const hasReview = async () => {
-    root.querySelector<HTMLElement>('#bFind')!.click()
-    const input = root.querySelector<HTMLInputElement>('#palIn')!
-    input.value = '週回顧'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    await settle()
-    return Array.from(root.querySelectorAll('#palList li')).some((li) => li.textContent?.startsWith('週回顧'))
-  }
-
   it('hides every entry in a production build until the runtime reports a finished week', async () => {
     start({ dev: false, weekly: loads(emptyWeek) })
     await settle()
@@ -756,7 +750,6 @@ describe('週回顧 appears after a finished week', () => {
     press('r')
     await settle()
     expect(root.querySelector('#doc')!.textContent).not.toContain('週回顧 ·')
-    expect(await hasReview()).toBe(false)
     expect(root.querySelector('#v84indexList')!.textContent).not.toContain('週回顧')
   })
 
@@ -772,7 +765,6 @@ describe('週回顧 appears after a finished week', () => {
     await new Promise((r) => setTimeout(r, 400))
     expect(loaded.at(-1)).toBe('2026-11-02')
     expect(side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(true)
-    expect(await hasReview()).toBe(true)
   })
 
   it('shows 週回顧 in the sidebar when the first read fails and a later one answers', async () => {
@@ -977,7 +969,7 @@ describe('keyboard', () => {
     for (const route of ['city', 'district:a', 'doc:letter', 'doc:review']) {
       await h.go(route)
       await settle()
-      const loose = [...root.querySelectorAll('[data-go], [data-t], [data-k], [data-b], [data-fr]')].filter((e) => e.closest('#mapside, #doc, #pal') && !e.matches('button'))
+      const loose = [...root.querySelectorAll('[data-go], [data-t], [data-k], [data-b], [data-fr]')].filter((e) => e.closest('#mapside, #doc') && !e.matches('button'))
       expect(loose.map((e) => e.outerHTML.slice(0, 80))).toEqual([])
     }
   })

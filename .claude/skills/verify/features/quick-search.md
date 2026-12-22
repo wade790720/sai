@@ -1,6 +1,6 @@
 # Quick search
 
-快速搜尋 opens with Ctrl+K (or ⌘K, or the sidebar `搜尋`) and finds pages, 區域, threads, concepts and claims. Picking a result opens it.
+快速搜尋 opens with Ctrl+K (or ⌘K, `/`, or the sidebar `搜尋`) and finds pages, 區域, sources, threads, concepts and claims. Picking a result opens it.
 
 ## Sub-features
 

@@ -517,9 +517,6 @@ function Frame() {
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
         gone: (route) => gone(route, libRef.current),
         around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources, failed: libRef.current.failed }),
-        palette: () => (libRef.current.sources ?? []).map((x) => ({
-          go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
-        })),
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
         proposals: () => libRef.current.proposals.length,
         reorgLabel: () => shellT('library.reorg'),
@@ -534,9 +531,9 @@ function Frame() {
     const handle = startReplica(root, adapter, trail.current)
     const onLetterClick = (e: Event) => {
       const target = e.target as HTMLElement
-      if (target.closest('[data-letter-retry]')) { loadLetter(true); return }
-      const sent = target.closest<HTMLElement>('.v84r-lsent')
       const state = letterRef.current
+      if (target.closest('[data-letter-retry]')) { loadLetter(state !== 'error'); return }
+      const sent = target.closest<HTMLElement>('.v84r-lsent')
       const answer = target.closest<HTMLButtonElement>('[data-letter-answer]')
       if (answer && typeof state !== 'string') { void submitAnswer(answer, state.date).then((next) => { if (next) setLetter(next) }); return }
       if (!sent || typeof state === 'string') return

@@ -51,7 +51,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   library: {
     mount: (_el, route) => { mounted = route.view === 'refined' ? { view: route.view, shelf: route.shelf, refined: route.refined } : { view: route.view, shelf: route.shelf } },
     crumbs: () => [],
-    palette: () => [],
     staged: () => 0,
     proposals: () => 0,
     reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }),
@@ -654,23 +653,5 @@ describe('concepts, refined documents and links on the star map', () => {
     await h.go('city')
     await settle()
     expect(root.querySelector('#map .dist[data-id="r_1"] .top')?.getAttribute('data-t')).toBe('rc_c1')
-  })
-
-  it('the map palette finds a concept past the drawn ones and opens its page', async () => {
-    const drawn = Array.from({ length: 6 }, (_, i) => ({ kind: 'concept' as const, id: `c${i}`, label: `概念${i}`, n: 1 }))
-    const h = start({
-      domains: [{ id: 'dom_a', label: '甲區', count: 7, concepts: drawn, more: [{ kind: 'concept', id: 'c7', label: '第七個概念', n: 1 }] }],
-      concept: () => ({ label: '第七個概念', description: '', confirmed: false, sources: [], shelves: [] }),
-    })
-    await h.go('city')
-    await settle()
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
-    expect(root.querySelector('#pal')?.classList.contains('on')).toBe(true)
-    const input = root.querySelector<HTMLInputElement>('#palIn')!
-    input.value = '第七'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    root.querySelector<HTMLElement>('#palList [data-id]')?.click()
-    await until(() => !!root.querySelector('#tdoc .ttl'))
-    expect(root.querySelector('#tdoc .ttl')?.textContent).toBe('第七個概念')
   })
 })

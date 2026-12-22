@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { runtimeKnowledgeSearch, runtimeLibrary, runtimeListThreads, runtimeUniverse, type ConversationThread, type KnowledgeCandidate } from '../../lib/runtimeApi'
+import { runtimeKnowledgeSearch, runtimeLibrary, runtimeLibrarySources, runtimeListThreads, runtimeUniverse, type ConversationThread, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, threadHref } from '../sai-home/paths'
+import { routeKey } from '../v84/library/model'
 import { proposalRoutes } from './proposalRoute'
 import { DialogShell } from '../../components/layout'
 import { Button } from '../../components/Button'
@@ -13,7 +14,7 @@ import { RowButton } from '../../components/RowButton'
 import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
-type Kind = 'page' | 'region' | 'conversation' | 'concept' | 'claim' | 'candidate'
+type Kind = 'page' | 'region' | 'source' | 'conversation' | 'concept' | 'claim' | 'candidate'
 type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
 
 const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null
@@ -39,6 +40,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([])
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [regions, setRegions] = useState<{ id: string; name: string }[]>([])
+  const [sources, setSources] = useState<{ id: string; title: string }[]>([])
   const [knowledge, setKnowledge] = useState<{ q: string; hits: Hit[] }>({ q: '', hits: [] })
   const [docs, setDocs] = useState<{ hits: Hit[]; hint: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -52,6 +54,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       if (mounted) setCandidates(view.candidates.filter((candidate) => candidate.governable !== false && candidate.status !== 'REJECTED'))
     }).catch(() => {})
     void runtimeLibrary().then((tree) => { if (mounted) setRegions(tree.regions.map((g) => g.region)) }).catch(() => {})
+    void runtimeLibrarySources().then(({ sources }) => { if (mounted) setSources(sources) }).catch(() => {})
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => {})
     if (loadDocsIndex) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => {})
     return () => {
@@ -109,6 +112,12 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       kind: 'region',
       path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`district:${r.id}`)}`,
     }))
+    const sourceHits: Hit[] = sources.map((s) => ({
+      key: `source:${s.id}`,
+      label: s.title,
+      kind: 'source',
+      path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`src:${routeKey(s.id)}`)}`,
+    }))
     const threadHits: Hit[] = threads.map((thread) => ({
       key: `conversation:${thread.id}`,
       label: thread.title,
@@ -119,12 +128,13 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       ...pages.filter(matches),
       ...(docs?.hits.filter(matches).slice(0, 8) ?? []),
       ...regionHits.filter(matches).slice(0, 6),
+      ...sourceHits.filter(matches).slice(0, 6),
       ...threadHits.filter(matches).slice(0, 6),
       ...found.filter((hit) => hit.kind === 'concept'),
       ...found.filter((hit) => hit.kind === 'claim'),
       ...candidateHits.filter(matches).slice(0, 6),
     ]
-  }, [trimmed, candidates, regions, threads, knowledge, docs, i18n.language, t])
+  }, [trimmed, candidates, regions, sources, threads, knowledge, docs, i18n.language, t])
   // Pin the row shown first too, so a result landing above it does not take Enter.
   if (activeKey === null && hits.length) setActiveKey(hits[0].key)
   const activeIndex = Math.max(0, hits.findIndex((hit) => hit.key === activeKey))

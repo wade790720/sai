@@ -17,6 +17,7 @@ const CHIPS: [string[], (n: number) => string][] = [
 ]
 
 const importNext = () => T('importNext')
+const retry = () => `<p><button class="d-btn d-btn-secondary" data-letter-retry>${T('retry')}</button></p>`
 
 const row = (spans: string[]) => (spans.length ? `<div class="props">${spans.join('')}</div>` : '')
 
@@ -86,7 +87,7 @@ export async function submitAnswer(button: HTMLButtonElement, date: string): Pro
 
 export function renderLetter(state: LetterState, drafts: LetterDrafts = new Map()): { props: string; html: string } {
   if (state === 'loading') return { props: '', html: `<p class="empty">${T('loading')}</p>` }
-  if (state === 'error') return { props: '', html: `<p class="empty">${T('failed')}</p>` }
+  if (state === 'error') return { props: '', html: `<p class="empty">${T('failed')}</p>${retry()}` }
   const letter = state
   if (letter.status === 'empty') {
     const found = storeChips(letter)
@@ -100,7 +101,7 @@ export function renderLetter(state: LetterState, drafts: LetterDrafts = new Map(
   if (letter.status === 'failed') {
     return {
       props: chips(letter),
-      html: `<p class="empty">${T('notReady')}</p><p><button class="d-btn d-btn-secondary" data-letter-retry>${T('retry')}</button></p>`,
+      html: `<p class="empty">${T('notReady')}</p>${retry()}`,
     }
   }
   const paragraphs = letter.paragraphs.map((p) => `<p class="para">${p.map((s) => sentence(s)).join('')}</p><div class="v84r-basis" hidden></div>`).join('')
