@@ -24,6 +24,7 @@ import { KeptScope, keepLeft, useKeptFlag, useKeptKey, useReturnToLeft } from '.
 import { monthDay, plainEssence, sourceRoute } from './model'
 import { modelName, providerName } from '../../../lib/engineName'
 import { EssenceProse } from './EssenceProse'
+import { useJobPoll } from './useJobPoll'
 
 export function SummaryVersions({ regionId, language, stamp }: { regionId: string | null; language: string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
@@ -320,22 +321,15 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     fetchState()
   }, [fetchState])
   useEffect(() => { fetchState() }, [fetchState])
-  useEffect(() => {
-    if (!job || job.state !== 'running') return
-    const timer = window.setTimeout(() => {
-      runtimeClaimCheckJob(job.id, kind).then((next) => {
-        setJob(next)
-        if (next.state === 'running') return
-        if (next.error && !next.check) setError('failed')
-        onChecked()
-        load()
-      }, (err) => {
-        if (!(err instanceof RuntimeHttpError)) setJob({ ...job })
-        else if (err.status === 404) { setJob(null); load() } else { setJob(null); setError('failed') }
-      })
-    }, POLL_MS)
-    return () => window.clearTimeout(timer)
-  }, [job, kind, onChecked, load])
+  useJobPoll(job, (jobId) => runtimeClaimCheckJob(jobId, kind), {
+    every: POLL_MS, running: (j) => j.state === 'running', setJob,
+    onDone: (j) => {
+      if (j.error && !j.check) setError('failed')
+      onChecked()
+      load()
+    },
+    onStop: (gone) => { if (gone) load(); else setError('failed') },
+  })
 
   const send = async () => {
     const shown = state?.preview

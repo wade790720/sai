@@ -50,5 +50,3 @@ A failed comparison writes the expected, actual and diff images to `test-results
 ```bat
 npm run build
 ```
-
-See `UI_IMPLEMENTATION.md` for architecture notes.

@@ -87,10 +87,8 @@ export interface LibrarySearchMeta {
 }
 
 type SourcesBody = { sources: LibrarySource[]; search: LibrarySearchMeta | null }
-// The workspace and its Library store both read the list on open; callers that overlap share one request.
-const sourcesInFlight = new Map<string, Promise<SourcesBody>>()
 
-export function runtimeLibrarySources(
+export async function runtimeLibrarySources(
   query: { q?: string; active?: boolean | 'shelf' } = {},
 ): Promise<SourcesBody> {
   const params = new URLSearchParams()
@@ -98,15 +96,8 @@ export function runtimeLibrarySources(
   if (query.active === true) params.set('active', '1')
   if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
   const qs = params.toString()
-  const path = `/v1/library/sources${qs ? `?${qs}` : ''}`
-  const url = getRuntimeApiBase() + path
-  const shared = sourcesInFlight.get(url)
-  if (shared) return shared
-  const request = fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(path)
-    .then((body) => ({ sources: body.sources.map(withPlace), search: body.search ?? null }))
-    .finally(() => sourcesInFlight.delete(url))
-  sourcesInFlight.set(url, request)
-  return request
+  const body = await fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(`/v1/library/sources${qs ? `?${qs}` : ''}`)
+  return { sources: body.sources.map(withPlace), search: body.search ?? null }
 }
 
 export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
@@ -295,14 +286,6 @@ export interface LibraryDeleteImpact {
 export async function runtimeLibraryDelete(id: string, confirm = false): Promise<LibraryDeleteImpact> {
   return fetchJson<LibraryDeleteImpact>(`/v1/library/sources/${encodeURIComponent(id)}/delete`,
     confirm ? { method: 'POST', body: JSON.stringify({ confirm: true }) } : undefined)
-}
-
-export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {
-  const body = await fetchJson<{ alias: { id: string; alias: string; source_id: string } }>(
-    `/v1/library/sources/${encodeURIComponent(id)}/aliases`,
-    { method: 'POST', body: JSON.stringify({ alias }) },
-  )
-  return body.alias
 }
 
 /** What one organize call would send, and to which provider (ADR-081). Sends nothing. */

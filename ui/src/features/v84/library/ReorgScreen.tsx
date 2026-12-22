@@ -13,6 +13,7 @@ import {
 import type { LibraryContext } from './LibraryScreens'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
 import { StandingPaused } from './Standing'
+import { useJobPoll } from './useJobPoll'
 import { useStanding } from './useStanding'
 
 export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
@@ -66,19 +67,17 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     if (!jobId || finished === 0) return
     runtimeLibraryProposals().then(setProposals).catch(() => undefined)
   }, [jobId, finished, setProposals])
-  useEffect(() => {
-    if (!job || !jobActive(job)) return
-    const id = window.setTimeout(() => {
-      runtimeLibraryJob(job.id).then(async (next) => {
-        setJob(next)
-        if (jobActive(next)) return
-        setProposals(await runtimeLibraryProposals())
+  useJobPoll(job, runtimeLibraryJob, {
+    every: 800, running: jobActive, setJob,
+    onDone: () => {
+      runtimeLibraryProposals().then((rows) => {
+        setProposals(rows)
         refresh()
-        await loadPreview()
+        return loadPreview()
       }).catch(() => setNote('failed'))
-    }, 800)
-    return () => window.clearTimeout(id)
-  }, [job, setProposals, refresh, loadPreview])
+    },
+    onStop: (gone) => { if (gone) void loadPreview(); else setNote('failed') },
+  })
 
   const reorganize = async () => {
     if (!agreed || !preview) { setNote('consent'); return }

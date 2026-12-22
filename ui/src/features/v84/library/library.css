@@ -33,10 +33,7 @@
 .v84r .lmove{display:inline-flex;align-items:center;gap:var(--sai-space-6);padding:0 var(--sai-space-4)}
 .v84r .lmove .sai-listbox{max-width:180px}
 .v84r .lmove .lerr{margin:0;font-size:var(--sai-fs-12)}
-.v84r .lplace{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sai-space-6) var(--sai-space-14);margin:var(--sai-space-10) 0 0;font-size:var(--sai-fs-14)}
-.v84r .lplace dt{color:var(--t3)}
 .v84r [data-n=lrev]>h4{margin:var(--sai-space-20) 0 var(--sai-space-6);font-size:var(--sai-fs-subsection);font-weight:var(--sai-fw-subsection);color:var(--t2)}
-.v84r .lplace dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-10)}
 .v84r .lmd{min-width:0}
 .v84r .lmd .sai-prose__table-scroll,.v84r .lmd .sai-code{max-width:100%}
 
@@ -108,7 +105,6 @@
 .v84r .opts--after{margin-top:var(--sai-space-16)}
 .v84r .opts--before{margin-bottom:var(--sai-space-14)}
 .v84r .opts--under-title{margin:calc(-1 * var(--sai-space-4)) 0 var(--sai-space-12)}
-.v84r .lpath{font:var(--sai-fs-12) var(--mono);color:var(--t4);margin:var(--sai-space-8) 0 0}
 .v84r .lchips{display:flex;flex-wrap:wrap;gap:var(--sai-space-6);align-items:center}
 .v84r .lrn{width:100%}
 .v84r .ttl .sai-tooltip-anchor{margin-left:var(--sai-space-8);vertical-align:middle}
@@ -130,14 +126,6 @@
 .v84r .lsent2{margin:0 0 var(--sai-space-6);font-size:var(--sai-fs-13);color:var(--t3)}
 .v84r .lsent2 summary{cursor:pointer}
 .v84r .lsent2 p{margin:var(--sai-space-8) 0 0;line-height:1.8}
-.v84r .prop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sai-space-16);align-items:center;padding:var(--sai-space-14) var(--sai-space-4);border-bottom:1px solid var(--line)}
-.v84r .prop b{font-weight:500;font-size:var(--sai-fs-15)}
-.v84r .prop .pmv{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-8);margin:var(--sai-space-4) 0 var(--sai-space-2);font-size:var(--sai-fs-13);color:var(--t3)}
-.v84r .prop .pmv i{font-style:normal;color:var(--t4)}
-.v84r .prop .pmv .to{color:var(--attn)}
-.v84r .prop small{font-size:var(--sai-fs-13);color:var(--t3)}
-.v84r .prop.done b,.v84r .prop.done .pmv{opacity:.55}
-.v84r .prop.done .pmv .to{color:var(--accent-2)}
 .v84r .srcs [data-go] b{color:var(--accent-2)}
 .v84r .lerr{margin:var(--sai-space-6) 0 var(--sai-space-10);font-size:var(--sai-fs-14);color:var(--red)}
 .v84r .lfig{display:block;max-width:100%;margin:var(--sai-space-10) 0 0;border-radius:var(--sai-radius-8)}

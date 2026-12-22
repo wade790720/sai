@@ -23,7 +23,7 @@ import { QuotedPassage } from './QuotedPassage'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
 import { StandingPaused } from './Standing'
-import { KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+import { KeepAsIs, Loading, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 import { useKeepAsIs } from './useKeepAsIs'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
 
@@ -334,6 +334,8 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
   const [result, setResult] = useState<RefinedDocument | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // What 提煉 had to read or send before it could show a panel failed; pressing it again is the retry.
+  const [openFailed, setOpenFailed] = useState(false)
   const [agree, setAgree] = useState(false)
   const [override, setOverride] = useState(false)
   const [stopped, setStopped] = useState<string | null>(null)
@@ -351,13 +353,13 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
   }, [id, revision])
 
   const flag: RefinedFlag = result ? { id: result.id, stale: Boolean(result.stale), as_is: result.mode === 'as_is' } : null
-  const send = (withOverride = override, covered = Boolean(standing)) => {
-    if (!id || !preview) return
+  const send = (withOverride = override, covered = Boolean(standing), shown = preview) => {
+    if (!id || !shown) return
     setBusy(true); setError(null); setStopped(null)
-    void runtimeLibraryRefine(id, preview, withOverride, covered).then((doc) => {
+    void runtimeLibraryRefine(id, shown, withOverride, covered).then((doc) => {
       setBusy(false)
       if (doc.mode === 'skipped') {
-        setPreview({ ...preview, mode: 'skipped', calls: 0, override_calls: preview.calls, rule: doc.rule, outline: doc.outline })
+        setPreview({ ...shown, mode: 'skipped', calls: 0, override_calls: shown.calls, rule: doc.rule, outline: doc.outline })
         setOverride(false)
         return
       }
@@ -378,23 +380,36 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
     })
   }
   const openPanel = async () => {
-    setAgree(false); setError(null); setOverride(false)
-    if (id && preview?.mode === 'skipped' && !(flag && !flag.stale)) {
+    if (!id) return
+    setAgree(false); setError(null); setOverride(false); setOpenFailed(false)
+    let shown = preview
+    let current = Boolean(flag && !flag.stale)
+    if (!shown) {
+      setBusy(true)
+      const body = await runtimeLibraryRefineGet(id).catch(() => null)
+      setBusy(false)
+      if (!body) { setOpenFailed(true); return }
+      shown = body.preview
+      current = Boolean(body.result && !body.result.stale)
+      setPreview(shown)
+      setResult(body.result)
+    }
+    if (shown.mode === 'skipped' && !current) {
       setOpen(true)
-      void runtimeLibraryRefine(id, preview).then(() => {
+      void runtimeLibraryRefine(id, shown).then(() => {
         window.dispatchEvent(new Event('sai:library'))
         reload()
-      }, () => undefined)
+      }, () => setOpenFailed(true))
       return
     }
     const now = active ? await runtimeStanding().catch(() => null) : null
     const covered = now?.on ? now : null
     setStanding(covered)
     setOpen(true)
-    if (covered && !covered.paused && preview?.mode !== 'skipped') send(false, true)
+    if (covered && !covered.paused && shown.mode !== 'skipped') send(false, true, shown)
   }
   return {
-    isOpen: open, close: () => setOpen(false), open: () => { void openPanel() }, preview, result, flag, busy, error, stopped, agree, setAgree, override, standing,
+    isOpen: open, close: () => { setOpen(false); setOpenFailed(false) }, open: () => { void openPanel() }, openFailed, preview, result, flag, busy, error, stopped, agree, setAgree, override, standing,
     startOverride: () => {
       setOverride(true); setAgree(false); setError(null)
       if (standing && !standing.paused) send(true)
@@ -408,6 +423,7 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
   const { t, i18n } = useTranslation('saiShell')
   const { preview, result, flag, override } = refine
   return <>
+    {refine.openFailed && <Loading failed onRetry={refine.open} />}
     {refine.isOpen && preview && preview.mode === 'skipped' && !override && (
       <section className="lconsent" data-testid="v85-refine-skip">
         <h4>{t('library.src.refineSkipTitle')}</h4>

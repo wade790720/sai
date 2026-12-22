@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type Together, type StandingState, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeChanges, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type PersonalUniverseView, type PersonalWorldGraph, type Together, type StandingState, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -29,6 +29,7 @@ import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { subjectContext } from './askSubject'
 import { around, crumbs, gone, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
+import type { LibrarySource } from '../sai-home/knowledge/library/model'
 import { LibrarySourceContext } from '../home/citationTitle'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
@@ -65,6 +66,18 @@ type Loaded = {
   libraryEmpty: boolean
   canon: Map<string, string>
   seq: number
+}
+
+/** The last answer of each read behind the map. */
+type Reads = {
+  universe: PersonalUniverseView | null
+  graph: PersonalWorldGraph | null
+  sources: LibrarySource[] | null
+} & Pick<Loaded, 'links' | 'unknowns' | 'districts' | 'together' | 'you' | 'claims'>
+const NO_READS: Reads = { universe: null, graph: null, sources: null, links: [], unknowns: [], districts: null, together: null, you: null, claims: null }
+
+function settled<T, U>(read: PromiseSettledResult<T>, before: U): T | U {
+  return read.status === 'fulfilled' ? read.value : before
 }
 
 const dateline = (now: Date) => now.toLocaleDateString(i18n.language, { month: 'long', day: 'numeric', weekday: 'long' })
@@ -141,6 +154,8 @@ function Frame() {
   const panelRef = useRef<HTMLElement | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
   const [reloadData, setReloadData] = useState(0)
+  // A re-read that fails leaves its part of the map as it was.
+  const reads = useRef<Reads>(NO_READS)
   // The first read of the knowledge failed: the map would be drawn from nothing, so the loading screen turns into an error.
   const [loadFailed, setLoadFailed] = useState(false)
   const [letter, setLetter] = useState<LetterState>('loading')
@@ -280,10 +295,18 @@ function Frame() {
     let alive = true
     void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, k, q, z, o, y, cl]) => {
       if (!alive) return
-      const universe = u.status === 'fulfilled' ? u.value : null
-      const graph = g.status === 'fulfilled' ? g.value : null
+      const last = reads.current
+      const got: Reads = {
+        universe: settled(u, last.universe), graph: settled(g, last.graph),
+        sources: s.status === 'fulfilled' ? s.value.sources : last.sources,
+        links: settled(k, last.links), unknowns: settled(q, last.unknowns), districts: settled(z, last.districts),
+        together: settled(o, last.together), you: settled(y, last.you),
+        claims: cl.status === 'rejected' ? last.claims : Array.isArray(cl.value.claims) ? cl.value.claims : null,
+      }
+      reads.current = got
       setLoadFailed(u.status === 'rejected')
-      const libSources = s.status === 'fulfilled' ? s.value.sources : []
+      const { universe, graph } = got
+      const libSources = got.sources ?? []
       const listed = new Set(universe?.candidates.map((c) => c.id))
       const wide = universe && graph ? { ...universe, candidates: [...universe.candidates, ...(graph.knowledge_nodes ?? []).filter((n) => !listed.has(n.id))] } : universe
       const ix = wide ? buildKnowledgeIndex({
@@ -292,22 +315,22 @@ function Frame() {
       }) : null
       const next: Loaded = {
         ix,
-        links: k.status === 'fulfilled' ? k.value : [],
-        unknowns: q.status === 'fulfilled' ? q.value : [],
-        districts: z.status === 'fulfilled' ? z.value : null,
-        together: o.status === 'fulfilled' ? o.value : null,
-        you: y.status === 'fulfilled' ? y.value : null,
-        claims: cl.status === 'fulfilled' && Array.isArray(cl.value.claims) ? cl.value.claims : null,
+        links: got.links,
+        unknowns: got.unknowns,
+        districts: got.districts,
+        together: got.together,
+        you: got.you,
+        claims: got.claims,
         refs: refIndex(libSources),
         graphNodes: graph && Array.isArray(graph.knowledge_nodes) ? graph.knowledge_nodes : null,
-        libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
+        libraryEmpty: got.sources?.length === 0,
         canon: new Map((wide?.candidates ?? []).filter((c) => c.kind === 'CONCEPT').flatMap((c) => {
           const pid = typeof c.payload?.id === 'string' ? c.payload.id : ''
           return pid ? [[c.id, c.id], [pid, c.id]] as [string, string][] : [[c.id, c.id]] as [string, string][]
         })),
         seq: reloadData,
       }
-      setData((prev) => (prev === null && u.status === 'rejected' ? null : next))
+      setData(universe ? next : null)
     })
     return () => { alive = false }
   }, [reloadData])
@@ -318,14 +341,12 @@ function Frame() {
       void runtimeLibraryClaims(true).then((body) => {
         if (!alive) return
         const next = Array.isArray(body.claims) ? body.claims : null
+        reads.current = { ...reads.current, claims: next }
         setData((prev) => {
           if (!prev || claimStamp(prev.claims) === claimStamp(next)) return prev
           return { ...prev, claims: next }
         })
-      }, () => {
-        if (!alive) return
-        setData((prev) => (prev && prev.claims !== null ? { ...prev, claims: null } : prev))
-      })
+      }, () => undefined)
     }
     const reread = () => setReloadData((n) => n + 1)
     window.addEventListener(CLAIMS_CHANGED_EVENT, refresh)
@@ -455,23 +476,23 @@ function Frame() {
       },
       rejectRegion: async (id) => {
         await runtimeRejectRegion(id, 'rejected on the star map')
-        setReloadData((n) => n + 1)
+        window.dispatchEvent(new Event('sai:library'))
       },
       decideLearned: async (item, action) => {
         if (item.kind === 'region') {
           if (action === 'reject') await runtimeRejectRegion(item.id, 'rejected on the weekly review')
         } else if (action === 'confirm') await runtimeConfirmCandidate(item.id, item.revision)
         else await runtimeRejectCandidate(item.id, 'rejected on the weekly review')
-        setReloadData((n) => n + 1)
+        window.dispatchEvent(new Event('sai:library'))
       },
       placements: {
         moveOut: async (placementId) => {
           await runtimeDetachPlacement(placementId, 'moved out on the weekly review')
-          setReloadData((n) => n + 1)
+          window.dispatchEvent(new Event('sai:library'))
         },
         acceptGroup: async (name) => {
           await runtimeLibraryAcceptGroup(name)
-          setReloadData((n) => n + 1)
+          window.dispatchEvent(new Event('sai:library'))
         },
       },
       links: data.links,

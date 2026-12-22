@@ -14,6 +14,7 @@ export interface LibraryData {
   proposals: LibraryProposal[]
   /** Saved essence by region id; null = none saved. Missing = not read yet. */
   essences: Map<string, EssenceResult | null>
+  /** The last read of the tree or the sources failed. What an earlier read brought stays. */
   failed: boolean
 }
 
@@ -42,9 +43,9 @@ export function useLibraryData(language: string): LibraryStore {
       if (!alive) return
       setData((prev) => ({
         ...prev,
-        tree: tree.status === 'fulfilled' ? tree.value : null,
-        sources: list.status === 'fulfilled' ? list.value.sources : null,
-        proposals: props.status === 'fulfilled' ? props.value : [],
+        tree: tree.status === 'fulfilled' ? tree.value : prev.tree,
+        sources: list.status === 'fulfilled' ? list.value.sources : prev.sources,
+        proposals: props.status === 'fulfilled' ? props.value : prev.proposals,
         failed: tree.status === 'rejected' || list.status === 'rejected',
       }))
     })
@@ -52,15 +53,23 @@ export function useLibraryData(language: string): LibraryStore {
   }, [revision])
 
   const tree = data.tree
+  const essenceLanguage = useRef(language)
   useEffect(() => {
     if (!tree) return
     let alive = true
     const ids = tree.regions.map((g) => g.region.id)
     void Promise.allSettled(ids.map((id) => runtimeEssenceSaved({ region_id: id, language }))).then((rows) => {
       if (!alive) return
-      const essences = new Map<string, EssenceResult | null>()
-      rows.forEach((row, i) => { if (row.status === 'fulfilled') essences.set(ids[i], row.value) })
-      setData((prev) => ({ ...prev, essences }))
+      const sameLanguage = essenceLanguage.current === language
+      essenceLanguage.current = language
+      setData((prev) => {
+        const essences = new Map<string, EssenceResult | null>()
+        rows.forEach((row, i) => {
+          const essence = row.status === 'fulfilled' ? row.value : sameLanguage ? prev.essences.get(ids[i]) : undefined
+          if (essence !== undefined) essences.set(ids[i], essence)
+        })
+        return { ...prev, essences }
+      })
     })
     return () => { alive = false }
   }, [tree, language])

@@ -86,3 +86,42 @@ it('a stopped job the next press resumes says the press handles only its sources
   expect(el.querySelector('[data-testid="v85-reorg-without"] p')?.textContent).toBe('有 2 份來源沒有取得建議。再按一次整理，只會處理這些來源。')
   expect(el.querySelector('[data-testid="v85-reorg-go"]')?.textContent).toBe('整理剩下的來源')
 })
+
+const running = { v: 2, id: 'ljob_run', state: 'RUNNING', batches: [{ source_ids: ['a'], status: 'pending' }] }
+const poll = () => act(async () => { await new Promise((r) => setTimeout(r, 900)) })
+const jobState = (el: HTMLElement) => el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-state')
+/** Answers each poll of the job with the next item: a thrown error, or a status and body. */
+function answerPolls(answers: (Error | [number, unknown])[]) {
+  const polls = { count: 0 }
+  const rest = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(input).endsWith(`/jobs/${running.id}`)) return rest(input, init)
+    const next = answers[Math.min(polls.count++, answers.length - 1)]
+    if (next instanceof Error) throw next
+    return { ok: next[0] < 400, status: next[0], json: async () => next[1] }
+  }))
+  return polls
+}
+
+it('a poll that cannot reach the runtime tries again, and the run ends when the runtime says so', async () => {
+  const el = await draw(0, {}, [running])
+  const polls = answerPolls([new TypeError('Failed to fetch'), [200, { job: { ...running, state: 'SUCCEEDED', batches: [{ source_ids: ['a'], status: 'done' }] } }]])
+  await poll()
+  expect(polls.count).toBe(1)
+  expect(jobState(el)).toBe('RUNNING')
+  expect(el.querySelector('[role="alert"]')).toBeNull()
+  await poll()
+  expect(jobState(el)).toBe('SUCCEEDED')
+  await poll()
+  expect(polls.count, 'a finished run is not polled').toBe(2)
+})
+
+it.each([[404, 0], [500, 1]])('a poll answered %i stops the polling and no longer shows a running job', async (status, alerts) => {
+  const el = await draw(0, {}, [running])
+  const polls = answerPolls([[status, { ok: false, error: 'x' }]])
+  await poll()
+  await poll()
+  expect(polls.count).toBe(1)
+  expect(jobState(el)).toBeUndefined()
+  expect(el.querySelectorAll('[role="alert"]')).toHaveLength(alerts)
+})
