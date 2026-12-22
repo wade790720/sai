@@ -187,4 +187,6 @@ def test_essence_region_one_lineage_no_self_conflict(tmp_path: Path):
     region = _region(library, "d")
     library.move_to_region(_sid(v2), region)
     essence.respond(core, {"region_id": region})
-    assert "9100" in seen[0] and "7300" not in seen[0]
+    # Only the text fields: the random ids in the prompt can hold any four digits.
+    texts = [json.loads(line)["text"] for line in seen[0].splitlines() if line.startswith("{")]
+    assert len(texts) == 1 and "9100" in texts[0] and "7300" not in texts[0]

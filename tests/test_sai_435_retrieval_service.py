@@ -365,19 +365,19 @@ def test_nothing_is_managed_for_a_hosted_server_or_no_engine() -> None:
 
 
 def test_the_server_exits_once_its_parent_is_gone() -> None:
-    # The watcher is the parent's own child, as the server is the runtime's. Both share the parent's stdout,
-    # so the pipe reaches EOF only once both have exited; the watcher says "gone" as it exits.
-    watcher = ("import os, sys; from sai.retrieval_server import _exit_with; real = os._exit; "
-               "os._exit = lambda code: (print('gone', flush=True), real(code)); _exit_with(os.getppid())")
-    parent = ("import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', sys.argv[1]], stdout=sys.stdout); "
-              "time.sleep(3); print('parent-done', flush=True)")
-    proc = subprocess.Popen([sys.executable, "-c", parent, watcher], cwd=ROOT, stdout=subprocess.PIPE, text=True)
-    try:
-        out, _ = proc.communicate(timeout=20)
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-    assert out.split() == ["parent-done", "gone"], "the server exits by itself once its parent is gone, not before"
+    # The parent passes its own PID, as the runtime does: a Windows venv launcher sits between the two.
+    server = (
+        "import os, socket, sys, time; from sai import retrieval_server as s; end = os._exit; "
+        "os._exit = lambda code: (print('gone', flush=True), end(code)); socket.create_server = lambda *a, **k: "
+        "(print('up', file=sys.stderr, flush=True), time.sleep(20), end(1)); s.main()"
+    )
+    parent = (
+        "import os, sys, time; from subprocess import PIPE, Popen; child = Popen([sys.executable, '-c', sys.argv[1], "
+        "*'--port 1 --embed-model e --rerank-model r --parent-pid'.split(), str(os.getpid())], stderr=PIPE, text=True); "
+        "print(child.stderr.readline().strip(), flush=True); time.sleep(1); print('parent-done', flush=True)"
+    )
+    out = subprocess.check_output([sys.executable, "-c", parent, server], cwd=ROOT, text=True, timeout=60)
+    assert out.split() == ["up", "parent-done", "gone"], "the server exits once its parent is gone, not before"
 
 
 def test_the_server_command_names_the_configured_models_and_loopback() -> None:

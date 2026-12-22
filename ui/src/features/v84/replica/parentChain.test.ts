@@ -323,6 +323,20 @@ describe('檔案庫 and other pages', () => {
   }, 30_000)
 })
 
+/** happy-dom moves no focus on Tab, so this presses Tab until focus comes round again and moves it as a browser does: to the next control the CSS shows. */
+function tabStops() {
+  const shown = (el: Element | null): boolean => !el || (getComputedStyle(el).display !== 'none' && shown(el.parentElement))
+  const stops = [...mapRoot.querySelectorAll<HTMLElement>('a[href], button, input, textarea, select, [tabindex]')]
+    .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled, [inert] *') && getComputedStyle(el).visibility !== 'hidden' && shown(el))
+  stops[0].focus()
+  for (const next of [...stops.slice(1), stops[0]]) {
+    const free = document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    if (free) next.focus()
+    expect(document.activeElement, `Tab reaches ${next.outerHTML.slice(0, 80)}`).toBe(next)
+  }
+  return stops.map((el) => el.id)
+}
+
 describe('sidebar pages', () => {
   const zoomShown = () => !mapRoot.querySelector('#zoom')?.hasAttribute('hidden')
   const PAGES: [string, string, string, boolean][] = [
@@ -348,13 +362,20 @@ describe('sidebar pages', () => {
   }, 30_000)
 
   it('Library, source and refined pages hide + and −, and Tab cannot land on them', async () => {
-    const tabbableZoom = () =>
-      [...mapRoot.querySelectorAll<HTMLElement>('#zin, #zout')].filter((el) => !el.closest('[hidden]'))
+    const style = document.createElement('style')
+    style.textContent = ['replica.css', '../workspace.css'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+    mapRoot.className = 'v84r'
+    mapRoot.append(style)
+    await open('city')
+    expect(tabStops()).toEqual(expect.arrayContaining(['zin', 'zout']))
     for (const route of ['doc:lib', 'src:s1', 'refined:rf1']) {
       await open(route)
       expect(mapRoot.querySelector('#stage')?.classList.contains('lv-doc')).toBe(true)
       expect(zoomShown()).toBe(false)
-      expect(tabbableZoom()).toEqual([])
+      const stops = tabStops()
+      expect(stops).toContain('bLib')
+      expect(stops).not.toContain('zin')
+      expect(stops).not.toContain('zout')
     }
   }, 30_000)
 
@@ -363,9 +384,14 @@ describe('sidebar pages', () => {
     expect(zoomShown()).toBe(true)
     await open('district:r_0')
     expect(zoomShown()).toBe(true)
+    handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, { ...adapter(), domains: [{ ...DOMAINS[0], concepts: [{ kind: 'concept', id: 'c_a', label: '概念', n: 1 }] }] })
+    await open('district:r_0')
     await plus()
-    await until(() => here().startsWith('topic:') || mounted?.view === 'refined')
-    if (here().startsWith('topic:')) expect(zoomShown()).toBe(true)
+    await until(() => here() === 'topic:rc_c_a')
+    expect(here()).toBe('topic:rc_c_a')
+    expect(zoomShown()).toBe(true)
   }, 30_000)
 
   it('the sidebar shows no R or G letter, and G still opens 所有畫面', async () => {
