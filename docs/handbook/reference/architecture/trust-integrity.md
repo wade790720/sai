@@ -33,7 +33,7 @@ flowchart TD
   Check -->|UNKNOWN| No2[不能當證據；Outcome 照存]
 ```
 
-- 判斷用 `run_history_is_trustworthy(run_id)`。原本用它把關的學習鏈由 SAI-696 刪掉了，現在 runtime 沒有功能呼叫它。
+- 判斷看 `history_integrity(run_id)` 的 `status`，`COMPLETE` 才可信。原本用它把關的學習鏈由 SAI-696 刪掉了。
 - 不可信的 run 不會被當成負面證據。
 
 ## 寫入失敗要看得見（ADR-029）

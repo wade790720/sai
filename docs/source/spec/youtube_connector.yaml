@@ -25,7 +25,7 @@ youtube_connector:
     methods:
       USER_PROVIDED: a file the person passed with --transcript (.txt/.md)
       LOCAL_SUBTITLE: a .vtt/.srt already on their disk
-      UNOFFICIAL_AUTO: yt-dlp, optional and import-guarded
+      UNOFFICIAL_AUTO: a label on stored rows only; the yt-dlp provider was deleted (SAI-706)
     authority:
       source_task: LIVING-002C-LIVE-001
       hard_rule: ACQUISITION_METHOD_IS_NOT_SOURCE_AUTHORITY
@@ -56,11 +56,6 @@ youtube_connector:
       no_dual_truth: >
         The ambiguous `official` field was removed rather than redefined.
         `platform_verified` is derived strictly from authority.
-    unofficial_policy: >
-      yt-dlp is NOT a declared dependency, the import is guarded, and its
-      absence degrades to a clear instruction. Every transcript it produces is
-      stamped UNOFFICIAL_AUTO with a warning. Sai Knowledge must not depend on
-      unofficial platform behaviour, so it structurally does not.
     forbidden: [browser automation, logged-in session scraping, cookie use]
   fidelity:
     rolling_duplicates: >
