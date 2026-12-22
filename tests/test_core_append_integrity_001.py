@@ -257,8 +257,8 @@ def _runtime_events(d: Path):
     def write(s: RuntimeEventStore, tag: str) -> None:
         s.append(RuntimeEvent(event_id=f"ev-{tag}", run_id=tag, event_type="core.request.received",
                               timestamp="2026-01-01T00:00:00+00:00", source="test", sequence=1))
-    return (lambda: RuntimeEventStore(persist=True, persist_dir=d), write,
-            lambda s: set(s.all_run_ids()))
+
+    return (lambda: RuntimeEventStore(persist=True, persist_dir=d), write, lambda s: set(s.list_run_ids(limit=None)))
 
 
 STORE_CASES: dict[str, Callable[[Path], tuple]] = {

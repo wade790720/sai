@@ -79,7 +79,8 @@ class RuntimeEventStore:
                 self._by_run[event.run_id].append(event)
             self._job_runs.update(dict.fromkeys(r for r in self._by_run if r.startswith("job:")))
             for run_id, run_events in self._by_run.items():
-                run_events.sort(key=lambda e: e.sequence)
+                # Older files restart the numbers at 1 after a restart, so the number alone is not the order.
+                run_events.sort(key=lambda e: (e.timestamp, e.sequence))
             self._recent = events[-self._max_recent :]
         self._load_stats = stats
 
@@ -145,9 +146,9 @@ class RuntimeEventStore:
         with self._lock:
             return list(self._by_run.get(run_id, []))
 
-    def all_run_ids(self) -> list[str]:
+    def last_sequence(self, run_id: str) -> int:
         with self._lock:
-            return list(self._by_run.keys())
+            return max((e.sequence for e in self._by_run.get(run_id, [])), default=0)
 
     def job_run_ids(self) -> list[str]:
         with self._lock:
@@ -187,7 +188,7 @@ class RuntimeEventPublisher:
 
     def _next_seq(self, run_id: str) -> int:
         with self._lock:
-            n = self._seq.get(run_id, 0) + 1
+            n = (self._seq.get(run_id) or self.store.last_sequence(run_id)) + 1
             self._seq[run_id] = n
             return n
 
@@ -264,22 +265,6 @@ class RuntimeEventPublisher:
                 and self.integrity_store.stats().get("persistent")
             ),
         )
-
-    def run_history_is_trustworthy(self, run_id: str) -> bool:
-        """True only when history is durably COMPLETE: never learn from a run that may be missing pieces."""
-        return self.history_integrity(run_id)["status"] == HistoryIntegrityStatus.COMPLETE.value
-
-    def integrity_summary(self) -> dict[str, Any]:
-        """Small aggregate for /v1/status; per-run detail is in run_summary()."""
-        incomplete = 0
-        unknown = 0
-        for run_id in self.store.all_run_ids():
-            status = self.history_integrity(run_id)["status"]
-            if status == HistoryIntegrityStatus.INCOMPLETE.value:
-                incomplete += 1
-            elif status == HistoryIntegrityStatus.UNKNOWN.value:
-                unknown += 1
-        return {"integrity_supported": True, "incomplete_runs": incomplete, "unknown_runs": unknown}
 
     def derive_core_status(self, *, run_id: str | None = None) -> dict[str, Any]:
         events = self.get_events_for_run(run_id) if run_id else self.recent(50)
@@ -411,37 +396,6 @@ class RuntimeEventPublisher:
                 "provenance_complete": integrity["status"] == HistoryIntegrityStatus.COMPLETE.value,
             }
         )
-
-
-def entity_is_active(
-    entity: EntityRef,
-    events: list[RuntimeEvent],
-    *,
-    lookback: int = 20,
-) -> bool:
-    window = events[-lookback:]
-    if not window:
-        return False
-    if window[-1].event_type in {
-        RuntimeEventType.CORE_RUN_COMPLETED.value,
-        RuntimeEventType.CORE_RUN_FAILED.value,
-    }:
-        return False
-    eid = entity.id
-    etype = entity.type
-    for ev in reversed(window):
-        ref = ev.entity_ref
-        if not (ref and ref.id == eid and ref.type == etype):
-            continue
-        if ev.event_type in {
-            RuntimeEventType.MODEL_REQUEST_STARTED.value,
-            RuntimeEventType.MODEL_PROVIDER_SELECTED.value,
-            RuntimeEventType.MODEL_ROUTING_STARTED.value,
-            RuntimeEventType.CORE_REQUEST_RECEIVED.value,
-            RuntimeEventType.CORE_RESPONSE_STARTED.value,
-        }:
-            return True
-    return False
 
 
 _default_publisher: RuntimeEventPublisher | None = None

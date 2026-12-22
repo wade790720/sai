@@ -254,13 +254,46 @@ def test_integrity_record_has_no_sensitive_payload(tmp_path: Path):
     assert "hello" not in blob
 
 
-def test_run_history_is_trustworthy_only_for_complete(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
-    assert pub.run_history_is_trustworthy(run_id) is True
+def test_a_run_id_used_again_after_a_restart_keeps_counting(tmp_path: Path):
+    dirs = tmp_path / "events", tmp_path / "integrity"
+    before = _reload(*dirs)
+    before.emit(run_id="job:refine:s1", event_type="job.finished", status="failed")
+    before.emit(run_id="job:refine:s1", event_type="job.finished", status="failed2")
 
-    all_seqs = {e.sequence for e in pub.get_events_for_run(run_id)}
-    _rewrite_events_keeping_sequences(events_dir, run_id, all_seqs - {2})
-    reloaded = _reload(events_dir, integrity_dir)
-    assert reloaded.run_history_is_trustworthy(run_id) is False
+    restarted = _reload(*dirs)
+    restarted.emit(run_id="job:refine:s1", event_type="job.finished", status="done")
+    restarted.emit(run_id="job:refine:s2", event_type="job.finished", status="first")
 
-    assert reloaded.run_history_is_trustworthy("no-such-run") is False
+    history = _reload(*dirs)
+    assert [(e.sequence, e.status) for e in history.get_events_for_run("job:refine:s1")] == [
+        (1, "failed"),
+        (2, "failed2"),
+        (3, "done"),
+    ]
+    assert [e.sequence for e in history.get_events_for_run("job:refine:s2")] == [1]
+
+
+def test_rows_with_repeated_numbers_load_in_time_order(tmp_path: Path):
+    events_dir = tmp_path / "events"
+    events_dir.mkdir()
+    written = [(1, "failed", "10:00:00"), (2, "failed2", "11:00:00"), (1, "done", "12:00:00")]
+    with (events_dir / "2026-12-01.jsonl").open("w", encoding="utf-8") as f:
+        for n, status, at in written:
+            f.write(
+                json.dumps(
+                    {
+                        "event_id": f"evt_{status}",
+                        "run_id": "job:refine:s1",
+                        "event_type": "job.finished",
+                        "timestamp": f"2026-12-01T{at}+00:00",
+                        "source": "sai.runtime",
+                        "sequence": n,
+                        "status": status,
+                    }
+                )
+                + "\n"
+            )
+
+    pub = _reload(events_dir, tmp_path / "integrity")
+    assert [e.status for e in pub.get_events_for_run("job:refine:s1")] == ["failed", "failed2", "done"]
+    assert pub.emit(run_id="job:refine:s1", event_type="job.finished").sequence == 3

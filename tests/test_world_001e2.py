@@ -11,12 +11,14 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from sai.cognition.candidates import KnowledgeCandidateStore
 from sai.cognition.growth import GrowthEventStore
+from sai.models.call_log import CallScope, current_scope
 from sai.models.schema import ModelResponse
 from sai.runtime.cognition_job import (
     JOB_FAILED,
@@ -393,3 +395,42 @@ def test_job_store_reload_from_disk(tmp_path: Path) -> None:
 def test_job_store_refuses_when_not_persistent() -> None:
     store = CognitionJobStore(persist=False)
     assert store.is_persistent is False
+
+
+class _ScopeRouter(FakeRouter):
+    def generate_request(self, request: Any, **kwargs: Any) -> ModelResponse:
+        self.scope = current_scope()
+        return super().generate_request(request, **kwargs)
+
+
+def test_the_model_calls_of_a_job_are_logged_under_its_turn(tmp_path: Path) -> None:
+    core, *_ = build_core(tmp_path)
+    core.growth.router, core.world.router = growth, world = _ScopeRouter(_growth_payload()), _ScopeRouter(WORLD_PAYLOAD)
+    response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
+    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    assert job is not None
+
+    assert CognitionWorker(core=core).process_job(job).status == JOB_SUCCEEDED
+
+    expected = CallScope(run_id=response.run_id, stage="post_turn")
+    assert (growth.scope, world.scope) == (expected, expected)
+    assert current_scope() == CallScope()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_job_shadow_places_its_new_concepts_and_survives_a_failure(tmp_path: Path, fails: bool) -> None:
+    core, *_ = build_core(tmp_path)
+    placed: list[tuple[str, str]] = []
+
+    def domain_placement(title: str, _summary: str, _domains: Any, _baseline: Any, *, run_id: str) -> None:
+        placed.append((title, run_id))
+        if fails:
+            raise RuntimeError("shadow down")
+
+    core.domain_formation.reflex = SimpleNamespace(domain_placement=domain_placement)
+    response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
+    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    assert job is not None
+
+    assert CognitionWorker(core=core).process_job(job).status == JOB_SUCCEEDED
+    assert placed == [("pipeline concept", response.run_id)]

@@ -358,7 +358,7 @@ def test_f13_non_persistent_run_is_not_durable(tmp_path: Path) -> None:
 
     integrity = core.events.history_integrity(response.run_id)
     assert integrity.get("durable") is False
-    assert core.events.run_history_is_trustworthy(response.run_id) is False
+    assert integrity["status"] == "UNKNOWN"
 
 
 def test_f13_persistent_run_remains_trusted(tmp_path: Path) -> None:
@@ -367,7 +367,6 @@ def test_f13_persistent_run_remains_trusted(tmp_path: Path) -> None:
     integrity = core.events.history_integrity(response.run_id)
     assert integrity["status"] == "COMPLETE"
     assert integrity.get("durable") is True
-    assert core.events.run_history_is_trustworthy(response.run_id) is True
 
 
 def test_f15_failed_segment_write_does_not_leave_an_active_ghost_source(

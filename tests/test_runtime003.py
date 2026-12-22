@@ -11,12 +11,11 @@ from sai.core.event_bus import EventBus, EventType
 from sai.models import AnthropicProvider, ModelRouter, OpenAIProvider, ProviderErrorCode
 from sai.models.providers.mock import MockProvider
 from sai.runtime.core import SaiCore
-from sai.runtime.events import EntityRef, RuntimeEventType
+from sai.runtime.events import RuntimeEventType
 from sai.runtime.schema import SaiRequest
 from sai.runtime.stream import (
     RuntimeEventPublisher,
     RuntimeEventStore,
-    entity_is_active,
 )
 
 
@@ -148,13 +147,6 @@ def test_run_summary_seam():
     assert summary["development_fallback"] is True
     assert summary["event_count"] >= 8
     assert "core.request.received" in summary["event_sequence"]
-
-
-def test_entity_activity_seam():
-    core = _core()
-    resp = core.handle(SaiRequest(input="Hello"))
-    events = core.events.get_events_for_run(resp.run_id)
-    assert entity_is_active(EntityRef(type="model_provider", id="provider.mock"), events) is False
 
 
 def test_http_events_endpoint_safe(tmp_path: Path):

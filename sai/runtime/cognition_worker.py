@@ -33,6 +33,8 @@ from sai.runtime.world_router import WorldRouterInput, WorldRouterOutcome
 
 log = logging.getLogger(__name__)
 
+MAX_BACKOFF_DOUBLINGS = 6
+
 
 def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -47,7 +49,6 @@ class CognitionWorker:
         self._poll_interval_s = poll_interval_s
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
-        self._started_at: str | None = None
 
     @property
     def is_running(self) -> bool:
@@ -62,8 +63,7 @@ class CognitionWorker:
             # with the stop flag set. Clear it so that loop keeps serving.
             self._stop_event.clear()
             return
-        self._started_at = _utcnow()
-        self._recover_stale_running()
+        self._requeue_running()
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._run_loop, name="cognition-worker", daemon=True)
         self._thread.start()
@@ -80,15 +80,25 @@ class CognitionWorker:
         self._thread = None
         return True
 
-    def _recover_stale_running(self) -> None:
-        assert self._started_at is not None
-        stale = self._core.cognition_jobs.list_stale_running(older_than=self._started_at)
-        for job in stale:
+    def _requeue_running(self) -> None:
+        """Call this only while no job runs here: every RUNNING job is then a leftover
+        of a process that died or of a failed write."""
+        for job in self._core.cognition_jobs.list_running():
             self._core.cognition_jobs.requeue_pending(job.id)
 
     def _run_loop(self) -> None:
+        failures = 0
         while not self._stop_event.is_set():
-            processed = self._process_next()
+            try:
+                if failures:
+                    self._requeue_running()
+                processed = self._process_next()
+            except Exception:
+                failures = min(failures + 1, MAX_BACKOFF_DOUBLINGS)
+                log.exception("cognition worker step failed")
+                self._stop_event.wait(self._poll_interval_s * 2**failures)
+                continue
+            failures = 0
             if not processed:
                 self._idle()
                 self._stop_event.wait(self._poll_interval_s)
@@ -241,6 +251,10 @@ class CognitionWorker:
             if formation_result.error:
                 # TRACK-A A4: a swallowed formation exception is not a success.
                 raise RuntimeError(f"domain formation failed: {formation_result.error}")
+            try:
+                core.domain_formation.shadow_place(created, formation_result, run_id=job.run_id)
+            except Exception as exc:  # an experiment's log must not fail the job
+                log.warning("shadow placement failed (%s)", type(exc).__name__)
             return formation_result.to_dict()
 
         raise ValueError(f"unknown phase: {phase}")

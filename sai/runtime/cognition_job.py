@@ -13,14 +13,15 @@ DomainCandidate or DomainPlacement rows.
 The job stores the turn's user_text and assistant_text instead of reading
 them back from ConversationStore: the messages store stamps run_id on the
 assistant half of a turn only, so pairing them back would mean matching by
-adjacency.
+adjacency. The turn is only in the job's first row; loading copies it to the
+later rows. Rows without `v` are from before that and each hold the whole turn.
 """
 
 from __future__ import annotations
 
 import json
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,9 @@ PHASE_DOMAIN_FORMATION = "domain_formation"
 PHASE_ORDER = (PHASE_GROWTH, PHASE_WORLD, PHASE_DOMAIN_FORMATION)
 
 MAX_ATTEMPTS = 3
+
+ROW_VERSION = 2
+TURN_FIELDS = ("user_text", "assistant_text", "knowledge_basis", "turn_id")
 
 
 def _utcnow() -> str:
@@ -99,12 +103,7 @@ class CognitionJob:
     def to_summary_dict(self) -> dict[str, Any]:
         """The UI and API view, without user_text, assistant_text or
         knowledge_basis, so job listings never carry full turn content."""
-        data = self.to_safe_dict()
-        data.pop("user_text", None)
-        data.pop("assistant_text", None)
-        data.pop("knowledge_basis", None)
-        data.pop("turn_id", None)
-        return data
+        return {k: v for k, v in self.to_safe_dict().items() if k not in TURN_FIELDS}
 
 
 _REQUIRED_FIELDS = ("id", "run_id", "workspace_id", "created_at", "updated_at", "status")
@@ -175,6 +174,13 @@ class CognitionJobStore:
         parse_skipped = 0
         with self._lock:
             for row in rows:
+                if row.get("v") == ROW_VERSION and "user_text" not in row:
+                    first = self._current.get(str(row.get("id")))
+                    if first is None:
+                        # Without its turn the job would run its phases on empty text.
+                        parse_skipped += 1
+                        continue
+                    row = {**row, **{k: getattr(first, k) for k in TURN_FIELDS}}
                 job = _row_to_job(row)
                 if job is None:
                     parse_skipped += 1
@@ -197,7 +203,8 @@ class CognitionJobStore:
     def _append_and_index(self, job: CognitionJob) -> CognitionJob:
         if self._persist:
             try:
-                line = json.dumps(job.to_safe_dict(), ensure_ascii=False, default=str)
+                data = job.to_safe_dict() if self.get(job.id) is None else job.to_summary_dict()
+                line = json.dumps({"v": ROW_VERSION, **data}, ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
             except Exception as exc:
                 raise PersistenceError(
@@ -279,28 +286,25 @@ class CognitionJobStore:
         jobs.sort(key=lambda j: j.created_at)
         return jobs
 
-    def list_stale_running(self, *, older_than: str) -> list[CognitionJob]:
-        """`older_than` is the worker's startup boundary: a process that died
-        mid-job leaves a RUNNING row older than it, while a job running in this
-        process keeps advancing its updated_at."""
+    def list_running(self) -> list[CognitionJob]:
         with self._lock:
-            jobs = [j for j in self._current.values() if j.status == JOB_RUNNING]
-        return [j for j in jobs if j.updated_at < older_than]
+            return [j for j in self._current.values() if j.status == JOB_RUNNING]
 
-    def _save(self, job: CognitionJob) -> CognitionJob:
-        job.updated_at = _utcnow()
-        return self._append_and_index(job)
+    def _save(self, job: CognitionJob, **changes: Any) -> CognitionJob:
+        """Changes a copy, so a failed append leaves the job as the file has it."""
+        return self._append_and_index(replace(job, updated_at=_utcnow(), **changes))
 
     def mark_running(self, job_id: str) -> CognitionJob | None:
         job = self.get(job_id)
         if job is None:
             return None
-        job.status = JOB_RUNNING
-        job.attempt_count += 1
-        job.not_before = None
-        if job.started_at is None:
-            job.started_at = _utcnow()
-        return self._save(job)
+        return self._save(
+            job,
+            status=JOB_RUNNING,
+            attempt_count=job.attempt_count + 1,
+            not_before=None,
+            started_at=job.started_at or _utcnow(),
+        )
 
     def requeue_pending(self, job_id: str, *, reset_attempts: bool = False) -> CognitionJob | None:
         """Crash recovery keeps attempt_count, so the retry bound holds across
@@ -310,11 +314,12 @@ class CognitionJobStore:
         job = self.get(job_id)
         if job is None:
             return None
-        job.status = JOB_PENDING
-        job.current_phase = None
-        if reset_attempts:
-            job.attempt_count = 0
-        return self._save(job)
+        return self._save(
+            job,
+            status=JOB_PENDING,
+            current_phase=None,
+            attempt_count=0 if reset_attempts else job.attempt_count,
+        )
 
     def update_phase(
         self,
@@ -328,25 +333,26 @@ class CognitionJobStore:
         job = self.get(job_id)
         if job is None:
             return None
-        job.current_phase = phase
-        job.phases = dict(job.phases)
-        job.phases[phase] = {"status": status, "summary": summary}
-        if elapsed_ms is not None:
-            job.elapsed_ms = dict(job.elapsed_ms)
-            job.elapsed_ms[phase] = elapsed_ms
-        return self._save(job)
+        return self._save(
+            job,
+            current_phase=phase,
+            phases={**job.phases, phase: {"status": status, "summary": summary}},
+            elapsed_ms=job.elapsed_ms if elapsed_ms is None else {**job.elapsed_ms, phase: elapsed_ms},
+        )
 
     def mark_succeeded(self, job_id: str) -> CognitionJob | None:
         job = self.get(job_id)
         if job is None:
             return None
-        job.status = JOB_SUCCEEDED
-        job.current_phase = None
-        job.completed_at = _utcnow()
-        job.error_class = None
-        job.error_message = None
-        job.not_before = None
-        return self._save(job)
+        return self._save(
+            job,
+            status=JOB_SUCCEEDED,
+            current_phase=None,
+            completed_at=_utcnow(),
+            error_class=None,
+            error_message=None,
+            not_before=None,
+        )
 
     def mark_failed(
         self,
@@ -360,17 +366,14 @@ class CognitionJobStore:
         job = self.get(job_id)
         if job is None:
             return None
-        job.status = JOB_FAILED if terminal else JOB_PENDING
-        job.error_class = error_class
-        job.error_message = error_message
-        if terminal:
-            job.completed_at = _utcnow()
-            job.not_before = None
-        elif not_before is not None:
-            job.not_before = not_before
-        else:
-            job.not_before = None
-        return self._save(job)
+        return self._save(
+            job,
+            status=JOB_FAILED if terminal else JOB_PENDING,
+            error_class=error_class,
+            error_message=error_message,
+            completed_at=_utcnow() if terminal else job.completed_at,
+            not_before=None if terminal else not_before,
+        )
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

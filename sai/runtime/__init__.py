@@ -15,7 +15,6 @@ from sai.runtime.session import ConversationSession
 from sai.runtime.stream import (
     RuntimeEventPublisher,
     RuntimeEventStore,
-    entity_is_active,
     get_default_publisher,
 )
 
@@ -36,6 +35,5 @@ __all__ = [
     "SelectedContext",
     "SessionTurn",
     "classify_capability",
-    "entity_is_active",
     "get_default_publisher",
 ]
