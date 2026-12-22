@@ -151,7 +151,7 @@ def test_1_the_switch_is_in_the_run_summary_and_on_the_message():
     summary = core.run_summary(response.run_id)
     assert summary["final_model"] == "qwen-b"
     assert summary["model_switches"] == [switch]
-    detail = core.open_thread(thread["id"])
+    detail = core.get_thread(thread["id"])
     assistant = [m for m in detail["messages"] if m["role"] == "ASSISTANT"][-1]
     assert assistant["metadata"]["model_switches"] == [switch]
 

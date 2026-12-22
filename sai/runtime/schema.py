@@ -61,7 +61,6 @@ class SaiRequest:
     created_at: str = field(default_factory=_utcnow)
     capability: str | None = None
     selected_context: SelectedContext | None = None
-    context_refs: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
     locale: str | None = None
     max_tokens: int | None = None

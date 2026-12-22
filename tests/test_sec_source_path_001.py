@@ -21,6 +21,7 @@ from sai.runtime.citations import build_citation_catalog
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.safe_source import outward, safe_title, safe_url
 from sai.runtime.schema import SaiRequest
+from sai.runtime.turn_stream import AnswerEvent, ErrorEvent, encode_event
 from tests.test_runtime_chat_003b import PAGES, make_pdf, up
 
 LOCAL = [
@@ -182,3 +183,14 @@ def test_http_old_knowledge_new_pdf_and_history_carry_no_paths(tmp_path: Path, m
         assert kinds
     finally:
         httpd.shutdown()
+
+
+WINDOWS_PATH = "C:\\Users\\me\\private.pdf"
+
+
+@pytest.mark.parametrize("event_type", [AnswerEvent, ErrorEvent])
+def test_streamed_answer_and_error_events_carry_no_paths(event_type) -> None:
+    body = {"response": {"metadata": {"citations": [{"url": WINDOWS_PATH}, {"url": "https://example.com/a"}]}}}
+    sent = encode_event(event_type(event_type.__name__[:-5].lower(), body)).decode()
+    assert "private.pdf" not in sent
+    assert "https://example.com/a" in sent

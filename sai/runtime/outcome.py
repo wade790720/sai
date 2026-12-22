@@ -12,7 +12,6 @@ import threading
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from enum import Enum
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -32,15 +31,6 @@ def new_outcome_id() -> str:
     return f"out_{uuid4().hex[:12]}"
 
 
-class OutcomeType(str, Enum):
-    SUCCESS = "SUCCESS"
-    FAILURE = "FAILURE"
-    PARTIAL = "PARTIAL"
-    REJECTED = "REJECTED"
-    ACCEPTED = "ACCEPTED"
-    CORRECTED = "CORRECTED"
-
-
 #: Rows from the deleted Daily Review carry DAILY_REVIEW and a review_id; they still load.
 ORIGIN_RUN = "RUN"
 
@@ -51,7 +41,7 @@ class OutcomeRecord:
     run_id: str = ""
     created_at: str = field(default_factory=_utcnow)
     workspace_id: str = DEFAULT_WORKSPACE_ID
-    outcome_type: str = OutcomeType.SUCCESS.value
+    outcome_type: str = "SUCCESS"
     result: str = ""
     feedback: str = ""
     rating: float | None = None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import socket
 import socketserver
 import threading
@@ -596,6 +597,32 @@ def test_openai_compatible_streams_stops_and_accepts_one_json_body() -> None:
         assert once.text == "整段"
         once_meta = once.metadata or {}
         assert once_meta.get("streamed") is not True
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("turn broke"), OSError("disk went away")])
+def test_an_unexpected_failure_is_logged_and_reaches_both_transports(tmp_path, caplog, failure) -> None:
+    from tests.test_audit_corr_001 import _serve
+
+    httpd, core, _url = _serve(tmp_path)
+    try:
+
+        def broken(*_args: Any, **_kwargs: Any) -> Any:
+            raise failure
+
+        core.chat = broken
+        port = httpd.server_address[1]
+        with caplog.at_level(logging.ERROR):
+            _status, _ctype, events = _read_events(port, {"input": "x", "stream": True})
+            plain = httpx.post(f"http://127.0.0.1:{port}/v1/chat", json={"input": "x"}, timeout=15)
+        kinds = [name for name, _ in events if name != "ping"]
+        assert kinds == ["error", "end"]
+        assert [body for name, body in events if name == "error"] == [{"ok": False, "error": "internal_error"}]
+        assert plain.status_code == 500
+        assert plain.json() == {"ok": False, "error": "internal_error"}
+        assert sum("chat turn failed" in record.getMessage() for record in caplog.records) == 2
     finally:
         httpd.shutdown()
         httpd.server_close()

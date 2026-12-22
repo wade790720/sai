@@ -148,7 +148,9 @@ def test_6_7_failure_before_answer_resumes_without_a_second_user_message(tmp_pat
     core, *_ = core_at(tmp_path)
     calls = spy_answers(core, monkeypatch)
     real = core.handle
-    monkeypatch.setattr(core, "handle", lambda request: (_ for _ in ()).throw(RuntimeError("provider exploded")))
+    monkeypatch.setattr(
+        core, "handle", lambda request, **_turn: (_ for _ in ()).throw(RuntimeError("provider exploded"))
+    )
     with pytest.raises(RuntimeError):
         send(core)
     status = core.turn_status(KEY)
@@ -161,7 +163,7 @@ def test_6_7_failure_before_answer_resumes_without_a_second_user_message(tmp_pat
 
 def test_12_restart_after_user_persisted_resumes_once(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
-    monkeypatch.setattr(core, "handle", lambda request: (_ for _ in ()).throw(RuntimeError("process died")))
+    monkeypatch.setattr(core, "handle", lambda request, **_turn: (_ for _ in ()).throw(RuntimeError("process died")))
     with pytest.raises(RuntimeError):
         send(core)
     restarted, *_ = core_at(tmp_path)
@@ -169,15 +171,14 @@ def test_12_restart_after_user_persisted_resumes_once(tmp_path, monkeypatch):
     resp, thread = send(restarted)
     assert counts(restarted, thread["id"]) == (1, 1) and len(calls) == 1
     assert calls[0].count(TURN_TEXT) == 1
-    assert [t.role for t in restarted.session.turns] == ["user", "assistant"]
 
 
 def test_error_answer_is_a_saved_answer(tmp_path, monkeypatch):
     core, *_ = core_at(tmp_path)
     real = core.handle
 
-    def failing(request):
-        resp = real(request)
+    def failing(request, session=None):
+        resp = real(request, session)
         resp.status = "error"
         return resp
 
@@ -277,9 +278,9 @@ def test_17_concurrent_duplicates_converge_on_one_turn(tmp_path, monkeypatch):
     calls = spy_answers(core, monkeypatch)
     real = core.handle
 
-    def slow(request):
+    def slow(request, session=None):
         time.sleep(0.3)
-        return real(request)
+        return real(request, session)
 
     monkeypatch.setattr(core, "handle", slow)
     out: list[Any] = []
@@ -335,7 +336,7 @@ def test_19_20_image_turn_replay_sends_nothing_and_keeps_its_receipts(tmp_path, 
 def test_attachments_are_referenced_once_the_user_message_is_saved(tmp_path, monkeypatch):
     core = isolated_core(tmp_path)
     rec = up(core.attachments, b"notes", "n.txt")
-    monkeypatch.setattr(core, "handle", lambda request: (_ for _ in ()).throw(RuntimeError("died")))
+    monkeypatch.setattr(core, "handle", lambda request, **_turn: (_ for _ in ()).throw(RuntimeError("died")))
     with pytest.raises(RuntimeError):
         core.chat(SaiRequest(input="看", metadata={"attachments": [rec.summary()]}), async_cognition=True,
                   client_turn_id=KEY, attachment_records=[rec])

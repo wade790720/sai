@@ -162,16 +162,12 @@ def _gdrive_callback(h: Handler, oauth: Any, qs: dict[str, list[str]]) -> None:
         f"<!doctype html><meta charset=utf-8><title>Sai</title>"
         f"<p style='font:16px system-ui;margin:3em auto;max-width:32em'>{line}</p>"
     ).encode()
-    try:
-        h.send_response(200 if ok else 400)
-        h.send_header("Content-Type", "text/html; charset=utf-8")
-        h.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
-        h.send_header("Cache-Control", "no-store")
-        h.send_header("Content-Length", str(len(body)))
-        h._send_connection_header()
-        h.end_headers()
-        h.wfile.write(body)
-        h._finish_response_lifecycle()
-    except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
-        h._force_close = True
-        h.close_connection = True
+    # A page the browser navigated to, so no CORS headers.
+    h._bytes(
+        200 if ok else 400,
+        "text/html; charset=utf-8",
+        body,
+        csp="default-src 'none'; style-src 'unsafe-inline'",
+        cache="no-store",
+        cors=False,
+    )

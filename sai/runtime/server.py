@@ -366,23 +366,6 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     retrieval = retrieval_service.on_boot(getattr(_CORE.assembler, "hybrid_retriever", None), _CORE.workspace_id)
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
-    print(
-        "Endpoints: GET /v1/status  GET|POST /v1/providers/keys  GET /v1/events  "
-        "GET /v1/runs/{id}/summary  POST /v1/chat  "
-        "POST /v1/context  PATCH|DELETE /v1/context/{id}  "
-        "GET /v1/knowledge/search  "
-        "POST /v1/growth/candidates  "
-        "POST /v1/knowledge/{run_id}/activate  "
-        "GET|POST /v1/runs/{run_id}/outcome  GET /v1/changes  "
-        "GET|POST /v1/reviews/weekly  "
-        "GET /v1/conversations  GET|PATCH /v1/conversations/{id}  "
-        "GET /v1/conversations/{id}/messages  POST /v1/conversations/{id}/open  "
-        "DELETE /v1/conversations/{id}  "
-        "GET /v1/world/domains  PATCH /v1/world/domains/{id}  POST /v1/world/domains/{id}/reject  "
-        "GET /v1/world/graph  GET /v1/world/districts  POST /v1/world/placements  PATCH /v1/world/placements/{id}  "
-        "GET|POST|DELETE /v1/data/erase  "
-        "GET /v1/cognition/jobs  GET /v1/cognition/jobs/{id}"
-    )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

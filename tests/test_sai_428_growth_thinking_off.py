@@ -75,8 +75,8 @@ def test_conversation_growth_turns_thinking_off_and_the_answer_does_not(tmp_path
     core.router.generate_request = record
     handle = core.handle
 
-    def answered_by_qwen(request: SaiRequest) -> Any:
-        response = handle(request)
+    def answered_by_qwen(request: SaiRequest, session: Any = None) -> Any:
+        response = handle(request, session)
         response.provider = "qwen"
         return response
 

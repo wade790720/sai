@@ -17,6 +17,7 @@ from sai.runtime.classify import classify_capability
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.knowledge_retriever import char_budget_for
 from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
+from sai.runtime.session import ConversationSession
 from sai.runtime.turn_stream import StageName, current_turn_stream
 
 if TYPE_CHECKING:
@@ -27,16 +28,14 @@ class TurnService:
     def __init__(self, core: SaiCore) -> None:
         self.core = core
 
-    def _handle_turn(self, request: SaiRequest) -> SaiResponse:
+    def _handle_turn(self, request: SaiRequest, session: ConversationSession) -> SaiResponse:
         run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
         with turn_scope(self.core.router, run_id=run.run_id, turn_id=request.metadata.get("_turn_id")):
-            response = self._run_turn(request, run)
+            response = self._run_turn(request, run, session)
             stage_ended_with(response)
             return response
 
-    def _run_turn(self, request: SaiRequest, run: SaiRun) -> SaiResponse:
-        # Ownership is captured up front, not resolved at completion time (F01).
-        owning_session = self.core.session
+    def _run_turn(self, request: SaiRequest, run: SaiRun, session: ConversationSession) -> SaiResponse:
         started = time.perf_counter()
         self.core.last_run = run
 
@@ -97,9 +96,7 @@ class TurnService:
             else:
                 read_sources = self.core._read_now(run, request)
                 file_reads = self.core._read_attachments(run, request)
-            assembled = self.core.assembler.assemble(
-                request, owning_session, read_sources=read_sources, file_reads=file_reads
-            )
+            assembled = self.core.assembler.assemble(request, session, read_sources=read_sources, file_reads=file_reads)
             run.read_sources = list(assembled.read_sources)
             run.attachment_reads = list(assembled.attachment_reads)
             run.personal_context_used = list(assembled.personal_context_ids)
@@ -300,7 +297,7 @@ class TurnService:
                 relate = (
                     None if research is not None else self._relate(run, request, assembled, model_resp, provider_hint)
                 )
-            response = self.core._finalize(request, run, model_resp, started, owning_session, relate=relate)
+            response = self.core._finalize(request, run, model_resp, started, session, relate=relate)
             if research is not None:
                 response.metadata["research"] = self.core.research_service._research_summary(research, response)
             return response

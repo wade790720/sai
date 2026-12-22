@@ -4,20 +4,17 @@ from __future__ import annotations
 
 import os
 from typing import Any
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from sai.errors import PersistenceError
 from sai.runtime.core import SaiCore
+from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.routes._handler import Body, Handler, Qs
 from sai.runtime.routes.library_jobs import _library_reorg_route
 
 _ORIGINAL_INLINE = {
     ".pdf": "application/pdf",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".gif": "image/gif",
-    ".webp": "image/webp",
+    **IMAGE_TYPES,
     ".txt": "text/plain; charset=utf-8",
     ".md": "text/plain; charset=utf-8",
     ".markdown": "text/plain; charset=utf-8",
@@ -52,21 +49,14 @@ def _library_original(h: Handler, core: Any, library: Any, source_id: str) -> No
     blob, name = found
     ext = os.path.splitext(name)[1].lower()
     ctype = _ORIGINAL_INLINE.get(ext)
-    disposition = "inline" if ctype else "attachment"
-    body = blob.read_bytes()
-    h.send_response(200)
-    h.send_header("Content-Type", ctype or "application/octet-stream")
-    h.send_header("Content-Disposition", f"{disposition}; filename*=UTF-8''{quote(name)}")
-    h.send_header("X-Content-Type-Options", "nosniff")
-    h.send_header("Cache-Control", "private, no-store")
-    h.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
-    h._cors()
-    h.send_header("Access-Control-Expose-Headers", "Content-Disposition")
-    h.send_header("Content-Length", str(len(body)))
-    h._send_connection_header()
-    h.end_headers()
-    h.wfile.write(body)
-    h._finish_response_lifecycle()
+    h._bytes(
+        200,
+        ctype or "application/octet-stream",
+        blob.read_bytes(),
+        filename=name,
+        inline=bool(ctype),
+        csp="default-src 'none'; sandbox",
+    )
 
 
 def _library_passage(h: Handler, library: Any, source_id: str, segment_id: str) -> None:
@@ -93,19 +83,7 @@ def _library_archive_zip(h: Handler, export: Any) -> None:
     if not h._ui_request_allowed():
         h._json(403, {"ok": False, "error": "forbidden_origin"})
         return
-    body = export.zip_bytes()
-    h.send_response(200)
-    h.send_header("Content-Type", "application/zip")
-    h.send_header("Content-Disposition", "attachment; filename*=UTF-8''Sai-archive.zip")
-    h.send_header("X-Content-Type-Options", "nosniff")
-    h.send_header("Cache-Control", "private, no-store")
-    h._cors()
-    h.send_header("Access-Control-Expose-Headers", "Content-Disposition")
-    h.send_header("Content-Length", str(len(body)))
-    h._send_connection_header()
-    h.end_headers()
-    h.wfile.write(body)
-    h._finish_response_lifecycle()
+    h._bytes(200, "application/zip", export.zip_bytes(), filename="Sai-archive.zip", csp="default-src 'none'; sandbox")
 
 
 def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any] | None = None) -> None:

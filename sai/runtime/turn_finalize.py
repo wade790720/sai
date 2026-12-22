@@ -17,26 +17,18 @@ from sai.runtime import librarian
 from sai.runtime.answer_shape import source_mix, split_follow_ups
 from sai.runtime.citations import finalize_citations
 from sai.runtime.events import EntityRef, RuntimeEventType
-from sai.runtime.hybrid_retriever import retrieval_notice
 from sai.runtime.knowledge_retriever import char_budget_for
 from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
 from sai.runtime.session import ConversationSession
+from sai.runtime.turn_record import kept_when_set
 
 if TYPE_CHECKING:
     from sai.runtime.core import SaiCore
 
 
-CLOUD_PROVIDERS = frozenset({"anthropic", "openai", "cloud_openai_compatible"})
+CLOUD_PROVIDERS = frozenset({"anthropic", "openai"})
 
 DEV_FALLBACK_PROVIDERS = frozenset({"mock"})
-
-
-def _about_you_used(value: dict[str, Any] | None) -> dict[str, Any]:
-    return {"about_you_used": value} if value else {}
-
-
-def _portrait_used(value: dict[str, Any] | None) -> dict[str, Any]:
-    return {"portrait_used": value} if value else {}
 
 
 def note_fewer_sources(
@@ -61,25 +53,6 @@ def note_fewer_sources(
     return out
 
 
-def _shown_retrieval(trace: Any) -> dict[str, Any]:
-    notice = retrieval_notice(trace)
-    return {"retrieval": notice} if notice else {}
-
-
-#: Turn metadata a saved message keeps only when set. LIVING-004B: research is the summary, no page text.
-#: SAI-581: error_code lets a reload explain a failed turn.
-_KEPT_WHEN_SET = (
-    "source_mix",
-    "follow_ups",
-    "relate",
-    "discovery",
-    "model_switches",
-    "research",
-    "error_code",
-    "stopped",
-)
-
-
 class TurnFinalize:
     def __init__(self, core: SaiCore) -> None:
         self.core = core
@@ -90,7 +63,7 @@ class TurnFinalize:
         run: SaiRun,
         model_resp: ModelResponse,
         started: float,
-        owning_session: ConversationSession | None = None,
+        session: ConversationSession,
         relate: dict[str, Any] | None = None,
     ) -> SaiResponse:
         meta = dict(model_resp.metadata or {})
@@ -285,8 +258,6 @@ class TurnFinalize:
             text, citations, rejected_cites = finalize_citations(text, list(run.citation_catalog or []))
             if rejected_cites:
                 warnings.append("dropped unknown citation marker(s): " + ", ".join(rejected_cites[:8]))
-        # F01: self.session may now be another thread's, which would leak this turn into it.
-        session = owning_session if owning_session is not None else self.core.session
         session.append("user", request.input, run_id=run.run_id)
         session.append("assistant", text, run_id=run.run_id)
 
@@ -371,27 +342,30 @@ class TurnFinalize:
                     "usage": model_resp.usage,
                     "finish_reason": model_resp.finish_reason,
                     "truncated": bool(model_resp.truncated),
-                    **({"stopped": True} if stopped else {}),
                     "max_tokens": request.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS,
                     "development_fallback": development_fallback,
                     "personal_context_used": run.personal_context_used,
                     "knowledge_basis": run.knowledge_basis,
                     "candidates_used": run.candidates_used,
-                    **_about_you_used(run.about_you_used),
-                    **_portrait_used(run.portrait_used),
                     "citations": citations,
-                    **({} if development_fallback else {"source_mix": source_mix(citations)}),
-                    **({"follow_ups": follow_ups} if follow_ups and not development_fallback else {}),
                     "read_sources": run.read_sources,
                     "attachment_reads": run.attachment_reads,
-                    # RUNTIME-ANSWER-THEN-RELATE-001: kept apart from `citations`, the model's own [S#].
-                    **({"relate": relate} if relate else {}),
-                    # TRIGGERED-DISCOVERY-001: at most two cross-domain hints. No model call.
-                    **({"discovery": _discovery} if _discovery else {}),
-                    **(
-                        {"model_switches": run.metadata["model_switches"]} if run.metadata.get("model_switches") else {}
+                    **kept_when_set(
+                        {
+                            "stopped": stopped,
+                            "about_you_used": run.about_you_used,
+                            "portrait_used": run.portrait_used,
+                            # A development mock answer shows neither.
+                            "source_mix": None if development_fallback else source_mix(citations),
+                            "follow_ups": None if development_fallback else follow_ups,
+                            # RUNTIME-ANSWER-THEN-RELATE-001: kept apart from `citations`, the model's own [S#].
+                            "relate": relate,
+                            # TRIGGERED-DISCOVERY-001: at most two cross-domain hints. No model call.
+                            "discovery": _discovery,
+                            "model_switches": run.metadata.get("model_switches"),
+                            "retrieval": run.metadata.get("retrieval"),
+                        }
                     ),
-                    **_shown_retrieval(run.metadata.get("retrieval")),
                 }
             ),
             run=run,

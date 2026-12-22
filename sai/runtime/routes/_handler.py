@@ -40,6 +40,19 @@ class Handler(Protocol):
 
     def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None: ...
 
+    def _bytes(
+        self,
+        status: int,
+        content_type: str,
+        body: bytes,
+        *,
+        filename: str | None = None,
+        inline: bool = False,
+        csp: str = "default-src 'none'",
+        cache: str = "private, no-store",
+        cors: bool = True,
+    ) -> None: ...
+
     def _read_json(self, path: str) -> dict[str, Any] | None: ...
 
     def _reject_body(self, exc: http_input.BodyError) -> None: ...

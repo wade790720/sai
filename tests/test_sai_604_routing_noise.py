@@ -161,5 +161,5 @@ def test_the_switch_reaches_the_stored_answer():
     row = {"provider": "qwen", "from": "qwen-a", "to": "l1", "reason": "PROVIDER_ERROR"}
     assert response.model == "l1" and response.metadata["model_switches"] == [row]
     assert core.run_summary(response.run_id)["model_switches"] == [row]
-    assistant = [m for m in core.open_thread(thread["id"])["messages"] if m["role"] == "ASSISTANT"][-1]
+    assistant = [m for m in core.get_thread(thread["id"])["messages"] if m["role"] == "ASSISTANT"][-1]
     assert assistant["metadata"]["model_switches"] == [row]

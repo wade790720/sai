@@ -39,17 +39,7 @@ def _attachment_preview(h: Handler, core: Any, attachment_id: str) -> None:
     except ValueError:
         h._json(422, {"ok": False, "error": "image_unreadable"})
         return
-    h.send_response(200)
-    h.send_header("Content-Type", image.mime)
-    h.send_header("X-Content-Type-Options", "nosniff")
-    h.send_header("Cache-Control", "private, no-store")
-    h.send_header("Content-Security-Policy", "default-src 'none'")
-    h._cors()
-    h.send_header("Content-Length", str(len(image.data)))
-    h._send_connection_header()
-    h.end_headers()
-    h.wfile.write(image.data)
-    h._finish_response_lifecycle()
+    h._bytes(200, image.mime, image.data)
 
 
 def _upload_attachment(h: Handler) -> None:

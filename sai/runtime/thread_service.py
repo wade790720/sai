@@ -1,4 +1,4 @@
-"""Chat threads: a turn inside a thread, its replay and status, and thread list, open, rename, delete.
+"""Chat threads: a turn inside a thread, its replay and status, and thread list, read, rename, delete.
 
 SaiCore forwards to this service (SAI-274). It reads core state through `self.core` at call
 time, so a test that swaps a core attribute or `core.handle` still takes effect.
@@ -18,7 +18,7 @@ from sai.runtime.conversation import TITLE_MAX_CHARS, MessageRole, ThreadStatus,
 from sai.runtime.local_dates import local_date
 from sai.runtime.schema import SaiRequest, SaiResponse
 from sai.runtime.session import ConversationSession
-from sai.runtime.turn_finalize import _KEPT_WHEN_SET, _about_you_used, _portrait_used, _shown_retrieval
+from sai.runtime.turn_record import replayed_response, saved_metadata
 
 if TYPE_CHECKING:
     from sai.runtime.core import SaiCore
@@ -36,26 +36,27 @@ class ThreadService:
             return None
         return thread
 
-    def _sync_session_to_thread(self, thread_id: str, *, exclude_message_id: str | None = None) -> None:
-        # RUNTIME-DURABILITY-001: a resumed turn rebuilds without its saved user message, which
-        # handle() adds back once.
-        if self.core.active_thread_id == thread_id and exclude_message_id is None:
-            return
-        session = self.core._sessions.get(thread_id)
-        if session is None:
-            session = ConversationSession(max_turns=self.core.session.max_turns)
-            self.core._sessions[thread_id] = session
-        session.clear()
-        recent = self.core.conversations.list_messages(
-            thread_id, workspace_id=self.core.workspace_id, limit=session.max_turns
-        )
-        for message in recent:
+    def _session_for(self, thread_id: str, *, exclude_message_id: str | None = None) -> ConversationSession:
+        """The recent turns of one thread, read from its transcript for one turn.
+
+        Nothing is kept between turns, so two requests never share a session. A resumed turn
+        leaves out its own saved question, which the turn adds back once.
+        """
+        kept: list[Any] = []
+        for message in self.core.conversations.list_messages(thread_id, workspace_id=self.core.workspace_id):
             if message.id == exclude_message_id:
                 continue
+            if message.role == MessageRole.ASSISTANT.value and message.metadata.get("status") == "error":
+                # A failed turn gave no answer, so its question leaves with it.
+                if kept and kept[-1].role == MessageRole.USER.value:
+                    kept.pop()
+                continue
+            kept.append(message)
+        session = ConversationSession(max_turns=self.core.session.max_turns)
+        for message in kept[-session.max_turns :]:
             role = "user" if message.role == MessageRole.USER.value else "assistant"
             session.append(role, message.content, run_id=message.run_id)
-        self.core.session = session
-        self.core.active_thread_id = thread_id
+        return session
 
     def chat(
         self,
@@ -69,7 +70,7 @@ class ThreadService:
         """Run one turn inside a persistent thread.
 
         Without `thread_id` a new thread is started. With one, the thread is
-        reopened: its recent tail rebuilds the session, then the turn is
+        continued: its recent tail is the turn's session, then the turn is
         appended. Raises KeyError for an unknown or foreign-workspace thread
         so the caller can 404 rather than silently starting a new one.
 
@@ -148,9 +149,9 @@ class ThreadService:
         if resume is not None:
             user = resume
             key = {k: user.metadata.get(k) for k in ("client_turn_id", "turn_id")}
-            self._sync_session_to_thread(thread.id, exclude_message_id=user.id)
+            session = self._session_for(thread.id, exclude_message_id=user.id)
         else:
-            self._sync_session_to_thread(thread.id)
+            session = self._session_for(thread.id)
             attachments = (request.metadata or {}).get("attachments") or []
             sc = request.selected_context
             user = self.core.conversations.append_message(
@@ -173,7 +174,7 @@ class ThreadService:
         if key:
             request.metadata["_client_turn_id"] = key.get("client_turn_id")
             request.metadata["_turn_id"] = key.get("turn_id")
-        response = self.core.handle(request)
+        response = self.core.handle(request, session=session)
 
         # LIVING-004D: research findings never flow into Knowledge on their own.
         # A research turn runs no post-turn growth; proposing is an explicit act.
@@ -188,36 +189,16 @@ class ThreadService:
                 content=response.text,
                 workspace_id=self.core.workspace_id,
                 run_id=response.run_id,
-                metadata={
-                    "status": response.status,
-                    "truncated": bool(response.metadata.get("truncated")),
-                    "citations": list(response.metadata.get("citations") or []),
-                    "candidates_used": list(response.metadata.get("candidates_used") or []),
-                    **_about_you_used(response.metadata.get("about_you_used")),
-                    **_portrait_used(response.metadata.get("portrait_used")),
-                    # RUNTIME-CHAT-002: the message keeps its read receipt after a reload.
-                    "read_sources": list(response.metadata.get("read_sources") or []),
-                    # RUNTIME-CHAT-003B: the attachment read receipt, kept on reload.
-                    "attachment_reads": list(response.metadata.get("attachment_reads") or []),
-                    **_shown_retrieval(response.metadata.get("retrieval")),
-                    **{k: response.metadata[k] for k in _KEPT_WHEN_SET if response.metadata.get(k)},
-                    # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
-                    # needs to enqueue a missing job with the same inputs (never served).
-                    **({"client_turn_id": key["client_turn_id"], "turn_id": key["turn_id"]} if key else {}),
-                    "post_turn": (
+                metadata=saved_metadata(
+                    response,
+                    key=key,
+                    post_turn=(
                         "skipped_stopped"
                         if stopped
                         else ("async" if async_post else ("skipped_research" if research_turn else "inline"))
                     ),
-                    **(
-                        {
-                            "post_turn_basis": list(response.metadata.get("knowledge_basis") or []),
-                            "post_turn_provider": response.provider,
-                        }
-                        if key and async_post
-                        else {}
-                    ),
-                },
+                    keep_job_inputs=bool(key and async_post),
+                ),
             )
         except PersistenceError:
             # TRACK-A A8: handle() already emitted core.run.completed, and another RuntimeEvent would
@@ -238,11 +219,9 @@ class ThreadService:
         else:
             if async_cognition:
                 try:
-                    job = self.core.cognition_jobs.enqueue(
+                    job = self._enqueue(
                         run_id=response.run_id,
                         thread_id=thread.id,
-                        workspace_id=self.core.workspace_id,
-                        universe_id=universe_id_for_workspace(self.core.workspace_id),
                         user_text=request.input,
                         assistant_text=response.text,
                         knowledge_basis=response.metadata.get("knowledge_basis") or [],
@@ -274,6 +253,14 @@ class ThreadService:
             )
         return response, thread.to_safe_dict()
 
+    def _enqueue(self, **turn: Any) -> Any:
+        """Queue the passes that run after a turn, for this Workspace."""
+        return self.core.cognition_jobs.enqueue(
+            workspace_id=self.core.workspace_id,
+            universe_id=universe_id_for_workspace(self.core.workspace_id),
+            **turn,
+        )
+
     def _replay_turn(
         self, user: Any, assistant: Any, *, async_cognition: bool, attachment_records: list[Any] | None = None
     ) -> tuple[SaiResponse, dict[str, Any]]:
@@ -290,11 +277,9 @@ class ThreadService:
             reused = job is not None
             if job is None and async_cognition:
                 try:
-                    job = self.core.cognition_jobs.enqueue(
+                    job = self._enqueue(
                         run_id=assistant.run_id,
                         thread_id=thread.id,
-                        workspace_id=self.core.workspace_id,
-                        universe_id=universe_id_for_workspace(self.core.workspace_id),
                         user_text=user.content,
                         assistant_text=assistant.content,
                         knowledge_basis=list(md.get("post_turn_basis") or []),
@@ -303,32 +288,15 @@ class ThreadService:
                     )
                 except PersistenceError:
                     enqueue_failed = True
-        metadata: dict[str, Any] = {
-            "truncated": bool(md.get("truncated")),
-            "citations": list(md.get("citations") or []),
-            "candidates_used": list(md.get("candidates_used") or []),
-            **_about_you_used(md.get("about_you_used")),
-            **_portrait_used(md.get("portrait_used")),
-            "read_sources": list(md.get("read_sources") or []),
-            "attachment_reads": list(md.get("attachment_reads") or []),
-            **_shown_retrieval(md.get("retrieval")),
-            **{k: md[k] for k in _KEPT_WHEN_SET if md.get(k)},
-            "turn": turns.turn_view(
-                user, assistant, job, replayed=True, job_reused=reused, enqueue_failed=enqueue_failed
-            ),
-        }
+        response = replayed_response(assistant)
+        response.metadata["turn"] = turns.turn_view(
+            user, assistant, job, replayed=True, job_reused=reused, enqueue_failed=enqueue_failed
+        )
         if tracked:
-            metadata["cognition"] = {
+            response.metadata["cognition"] = {
                 "job_id": job.id if job else None,
                 "status": job.status if job else "ENQUEUE_FAILED",
             }
-        response = SaiResponse(
-            run_id=assistant.run_id or "",
-            text=assistant.content,
-            status=str(md.get("status") or "ok"),
-            metadata=metadata,
-            degraded=md.get("status") in ("degraded", "error"),
-        )
         return response, thread.to_safe_dict()
 
     def turn_status(self, client_turn_id: str, thread_id: str | None = None) -> dict[str, Any] | None:
@@ -411,15 +379,6 @@ class ThreadService:
             for m in self.core.conversations.list_messages(thread_id, workspace_id=self.core.workspace_id, limit=limit)
         ]
 
-    def open_thread(self, thread_id: str) -> dict[str, Any] | None:
-        """Reopen a thread: rebuild the bounded session from its tail."""
-        thread = self._visible_thread(thread_id)
-        if thread is None:
-            return None
-        self.core.active_thread_id = None
-        self._sync_session_to_thread(thread_id)
-        return self.get_thread(thread_id)
-
     def update_thread(self, thread_id: str, *, title: str | None = None, status: str | None = None) -> dict[str, Any]:
         if self._visible_thread(thread_id) is None:
             raise KeyError(thread_id)
@@ -434,14 +393,9 @@ class ThreadService:
         """Tombstone a thread so nothing can reach it again.
 
         The rows stay on disk (append-only store), but every read path treats a DELETED
-        thread as absent. If it was the open thread, the bounded session is
-        cleared too. The model must not keep talking about a conversation the
-        user just deleted.
+        thread as absent, so no later turn can be given its text.
         """
         if self._visible_thread(thread_id) is None:
             raise KeyError(thread_id)
         updated = self.core.conversations.update_thread(thread_id, status=ThreadStatus.DELETED.value, touch=False)
-        if self.core.active_thread_id == thread_id:
-            self.core.session.clear()
-            self.core.active_thread_id = None
         return updated.to_safe_dict()

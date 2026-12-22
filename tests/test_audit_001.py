@@ -53,7 +53,7 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
 
     def switch_to_other_thread() -> None:
         try:
-            core.open_thread(thread_b["id"])
+            core.get_thread(thread_b["id"])
         except BaseException as exc:
             errors.append(exc)
         finally:
@@ -65,7 +65,7 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
     try:
         assert entered.wait(5), "turn never reached read_now.read"
         other.start()
-        assert switched.wait(5), "the other thread did not rebind the session"
+        assert switched.wait(5), "the other thread was never read"
     finally:
         release.set()
         owner.join(10)

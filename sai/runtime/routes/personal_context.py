@@ -5,22 +5,15 @@ from __future__ import annotations
 import posixpath
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 
 from sai.errors import PersistenceError
 from sai.knowledge.ingestion.collection import IMAGE_EXT, CollectionError, clean_path
 from sai.runtime import about_you, self_document, self_portrait
 from sai.runtime.core import SaiCore
+from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.personal_context import _CONFIRMATION_KEYS, PersonalContextProvenance
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
-
-_IMAGE_TYPE = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".gif": "image/gif",
-    ".webp": "image/webp",
-}
 
 
 def _about_you_view(core: Any) -> dict[str, Any]:
@@ -114,7 +107,7 @@ def _style_target(item: Any) -> tuple[str, str] | None:
     except CollectionError:
         return None
     ext = posixpath.splitext(path)[1].lower()
-    if ext not in IMAGE_EXT or ext not in _IMAGE_TYPE:
+    if ext not in IMAGE_EXT or ext not in IMAGE_TYPES:
         return None
     return collection_id, path
 
@@ -134,7 +127,7 @@ def _style_file(core: SaiCore, item: Any) -> tuple[str, Path | None, str]:
     if found is None:
         return "image_missing", None, ""
     blob, name = found
-    if posixpath.splitext(name)[1].lower() not in _IMAGE_TYPE or not blob.is_file():
+    if posixpath.splitext(name)[1].lower() not in IMAGE_TYPES or not blob.is_file():
         return "image_missing", None, ""
     return "", blob, name
 
@@ -146,18 +139,7 @@ def _send_image(h: Handler, blob: Path, name: str) -> None:
     except OSError:
         h._json(404, {"ok": False, "error": "image_missing"})
         return
-    h.send_response(200)
-    h.send_header("Content-Type", _IMAGE_TYPE[ext])
-    h.send_header("Content-Disposition", f"inline; filename*=UTF-8''{quote(name)}")
-    h.send_header("X-Content-Type-Options", "nosniff")
-    h.send_header("Cache-Control", "private, no-store")
-    h.send_header("Content-Security-Policy", "default-src 'none'")
-    h._cors()
-    h.send_header("Content-Length", str(len(body)))
-    h._send_connection_header()
-    h.end_headers()
-    h.wfile.write(body)
-    h._finish_response_lifecycle()
+    h._bytes(200, IMAGE_TYPES[ext], body, filename=name, inline=True)
 
 
 def _context_image(h: Handler, core: SaiCore, item_id: str, qs: Qs) -> None:

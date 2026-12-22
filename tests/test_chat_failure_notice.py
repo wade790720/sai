@@ -17,7 +17,7 @@ def test_a_failed_turn_saves_its_error_code_and_no_provider_text():
     response, thread = core.chat(SaiRequest(input="hello"), client_turn_id=key)
 
     assert (response.status, response.text, response.metadata["error_code"]) == ("error", "", "QUOTA_EXHAUSTED")
-    assistant = [m for m in core.open_thread(thread["id"])["messages"] if m["role"] == "ASSISTANT"][-1]
+    assistant = [m for m in core.get_thread(thread["id"])["messages"] if m["role"] == "ASSISTANT"][-1]
     assert assistant["content"] == ""
     assert (assistant["metadata"]["status"], assistant["metadata"]["error_code"]) == ("error", "QUOTA_EXHAUSTED")
     assert "from qwen" not in str(assistant["metadata"])

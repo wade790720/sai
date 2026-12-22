@@ -86,37 +86,6 @@ def _build_core(
     ), shared
 
 
-def test_f01_late_completion_cannot_contaminate_another_thread(tmp_path: Path) -> None:
-    """Contract: model context is owned by a thread."""
-    core, _ = _build_core(_dirs(tmp_path))
-
-    _, thread_a = core.chat(SaiRequest(input="ALPHA-SECRET topic about alpha"))
-    _, thread_b = core.chat(SaiRequest(input="BETA topic about beta"))
-
-    original_generate = core.router.generate_request
-
-    def generate_switching_threads(*args, **kwargs):
-        response = original_generate(*args, **kwargs)
-        core.open_thread(thread_b["id"])
-        return response
-
-    core.router.generate_request = generate_switching_threads
-    try:
-        core.chat(SaiRequest(input="ALPHA follow-up still about alpha"), thread_id=thread_a["id"])
-    finally:
-        core.router.generate_request = original_generate
-
-    assert core.active_thread_id == thread_b["id"], "the user is now in B"
-    context_text = " ".join(t.text for t in core.session.recent(limit=50))
-    assert "ALPHA-SECRET" not in context_text
-    assert "ALPHA follow-up" not in context_text
-
-    a_messages = core.list_thread_messages(thread_a["id"]) or []
-    assert any("ALPHA follow-up" in m["content"] for m in a_messages)
-    b_messages = core.list_thread_messages(thread_b["id"]) or []
-    assert all("ALPHA" not in m["content"] for m in b_messages)
-
-
 def test_f03_workspace_b_cannot_record_an_outcome_for_workspace_a_run(tmp_path: Path) -> None:
     """Contract: an id existing globally is not proof of ownership."""
     dirs = _dirs(tmp_path)

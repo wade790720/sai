@@ -20,7 +20,6 @@ PUBLIC = {
     "list_threads",
     "note_event",
     "note_job",
-    "open_thread",
     "recent_events",
     "record_outcome",
     "research_cancel",

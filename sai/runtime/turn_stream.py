@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Literal
 
+from sai.runtime.outward_json import encode_json
+
 
 class TurnPhase(Enum):
     OPEN = "open"
@@ -171,10 +173,9 @@ def encode_event(event: TurnEvent) -> bytes:
         name, data = "stage", body
     elif isinstance(event, ChunkEvent):
         name, data = "chunk", {"text": event.text}
-    elif isinstance(event, AnswerEvent):
-        name, data = "answer", event.body
-    elif isinstance(event, ErrorEvent):
-        name, data = "error", event.body
+    elif isinstance(event, (AnswerEvent, ErrorEvent)):
+        # The same bytes the JSON transport sends for this body, path filter included.
+        return f"event: {event.kind}\ndata: ".encode() + encode_json(event.body) + b"\n\n"
     else:
         name, data = "end", {}
     payload = json.dumps(data, ensure_ascii=False, default=str)

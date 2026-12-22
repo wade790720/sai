@@ -56,8 +56,8 @@ def core_answered_by_alpha(tmp_path: Path, spy: ChainSpy) -> Any:
     core.growth.conversation_enabled = True
     handle = core.handle
 
-    def answered_by_alpha(request: SaiRequest) -> Any:
-        response = handle(request)
+    def answered_by_alpha(request: SaiRequest, session: Any = None) -> Any:
+        response = handle(request, session)
         response.provider = "alpha"
         return response
 
@@ -106,8 +106,8 @@ def core_answered_by(tmp_path: Path, spy: ChainSpy, provider: str, *, prefer_moc
     core = core_answered_by_alpha(tmp_path, spy)
     handle = core.handle
 
-    def answered(request: SaiRequest) -> Any:
-        response = handle(request)
+    def answered(request: SaiRequest, session: Any = None) -> Any:
+        response = handle(request, session)
         response.provider = provider
         return response
 

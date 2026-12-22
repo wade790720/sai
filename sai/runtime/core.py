@@ -131,8 +131,6 @@ class SaiCore:
     research_service: ResearchService
     auto_growth: AutoGrowth
     workers: Workers
-    active_thread_id: str | None
-    _sessions: dict[str, ConversationSession]
     state: RuntimeState
     last_run: SaiRun | None
     _pid: int
@@ -237,9 +235,13 @@ class SaiCore:
     def watch_jobs(self, listener: Any) -> Any:
         return self._run_ledger.watch_jobs(listener)
 
-    def handle(self, request: SaiRequest) -> SaiResponse:
+    def handle(self, request: SaiRequest, session: ConversationSession | None = None) -> SaiResponse:
+        """`session` is the conversation this turn reads and extends. A chat turn passes its own;
+        a direct caller without one shares `self.session`."""
         # A copied context, so the run's model-call scope (call log) ends with the turn.
-        return contextvars.copy_context().run(self._turn_service._handle_turn, request)
+        return contextvars.copy_context().run(
+            self._turn_service._handle_turn, request, self.session if session is None else session
+        )
 
     def search_status(self) -> dict:
         return self.research_service.search_status()
@@ -275,10 +277,10 @@ class SaiCore:
         run: SaiRun,
         model_resp: ModelResponse,
         started: float,
-        owning_session: ConversationSession | None = None,
+        session: ConversationSession,
         relate: dict[str, Any] | None = None,
     ) -> SaiResponse:
-        return self._turn_finalize._finalize(request, run, model_resp, started, owning_session, relate)
+        return self._turn_finalize._finalize(request, run, model_resp, started, session, relate)
 
     def safe_status(self) -> dict[str, Any]:
         """Never waits on a provider probe: `available` is the router's last probe
@@ -451,9 +453,6 @@ class SaiCore:
 
     def list_thread_messages(self, thread_id: str, *, limit: int | None = None) -> list[dict[str, Any]] | None:
         return self._thread_service.list_thread_messages(thread_id, limit=limit)
-
-    def open_thread(self, thread_id: str) -> dict[str, Any] | None:
-        return self._thread_service.open_thread(thread_id)
 
     def update_thread(self, thread_id: str, *, title: str | None = None, status: str | None = None) -> dict[str, Any]:
         return self._thread_service.update_thread(thread_id, title=title, status=status)

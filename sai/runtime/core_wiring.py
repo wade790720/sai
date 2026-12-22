@@ -352,9 +352,5 @@ def wire(
         import logging
 
         logging.getLogger("sai.runtime.core").exception("library job recovery failed")
-    core.active_thread_id = None
-    # AUDIT-CORR-001 F01: one session per thread, so a late completion appends to the session
-    # it started with, even after the user opens another thread.
-    core._sessions = {}
     core.state = RuntimeState.IDLE
     core.last_run = None

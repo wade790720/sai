@@ -327,7 +327,6 @@ class ConversationStore:
         *,
         workspace_id: str | None = None,
         limit: int | None = None,
-        newest_first: bool = False,
     ) -> list[ConversationMessage]:
         with self._lock:
             ids = list(self._by_thread.get(thread_id, []))
@@ -336,8 +335,6 @@ class ConversationStore:
             messages = [m for m in messages if m.workspace_id == workspace_id]
         if limit is not None and limit >= 0:
             messages = messages[-limit:]
-        if newest_first:
-            messages = list(reversed(messages))
         return messages
 
     def get_message(self, message_id: str) -> ConversationMessage | None:

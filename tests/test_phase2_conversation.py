@@ -90,24 +90,27 @@ def test_workspace_isolation(tmp_path: Path):
         core_b.chat(SaiRequest(input="sneak in"), thread_id=thread_a["id"])
 
 
-def test_reopen_rebuilds_bounded_session(tmp_path: Path):
+def test_turn_after_restart_reads_a_bounded_tail_of_the_thread(tmp_path: Path, monkeypatch):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
     _, thread = core.chat(SaiRequest(input="turn 1"))
     for i in range(2, 10):
         core.chat(SaiRequest(input=f"turn {i}"), thread_id=thread["id"])
-
-    visible = core.get_thread(thread["id"])["message_count"]
-    assert visible == 18
+    assert core.get_thread(thread["id"])["message_count"] == 18
 
     reloaded = _build_core(dirs)
-    assert reloaded.session.turn_count() == 0
-    reloaded.open_thread(thread["id"])
+    given = []
+    assemble = reloaded.assembler.assemble
 
-    assert reloaded.get_thread(thread["id"])["message_count"] == visible
-    assert reloaded.session.turn_count() <= reloaded.session.max_turns
-    assert reloaded.session.turn_count() > 0
-    assert visible > reloaded.session.turn_count()
+    def recording(request, session, **kwargs):
+        given.append([turn.text for turn in session.recent(50)])
+        return assemble(request, session, **kwargs)
+
+    monkeypatch.setattr(reloaded.assembler, "assemble", recording)
+    reloaded.chat(SaiRequest(input="turn 10"), thread_id=thread["id"])
+
+    assert len(given[0]) == reloaded.session.max_turns
+    assert given[0][0] == "turn 4" and given[0][-2] == "turn 9"
 
 
 def test_restart_preserves_transcript_and_provenance(tmp_path: Path):
@@ -123,7 +126,6 @@ def test_restart_preserves_transcript_and_provenance(tmp_path: Path):
     assert len(run_ids) == 2
     for run_id in run_ids:
         assert reloaded.run_summary(run_id)["run_id"] == run_id
-    assert reloaded.session.turn_count() == 0
 
 
 def test_incomplete_history_surfaces_in_provenance(tmp_path: Path):
@@ -177,14 +179,13 @@ def test_archive_thread_hides_from_active_list(tmp_path: Path):
     assert core.get_thread(thread["id"])["message_count"] == 2
 
 
-def test_delete_thread_is_unreachable_and_clears_session(tmp_path: Path) -> None:
+def test_delete_thread_is_unreachable(tmp_path: Path) -> None:
     """Delete is a tombstone, but it must be indistinguishable from absent."""
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
     _, thread = core.chat(SaiRequest(input="keep this one"))
     _, doomed = core.chat(SaiRequest(input="delete this one"))
 
-    assert core.session.turn_count() > 0
     core.delete_thread(doomed["id"])
 
     listed = [t["id"] for t in core.list_threads()]
@@ -192,9 +193,7 @@ def test_delete_thread_is_unreachable_and_clears_session(tmp_path: Path) -> None
     assert thread["id"] in listed
 
     assert core.get_thread(doomed["id"]) is None
-    assert core.open_thread(doomed["id"]) is None
     assert core.list_thread_messages(doomed["id"]) is None
-    assert core.session.turn_count() == 0
     with pytest.raises(KeyError):
         core.chat(SaiRequest(input="still there?"), thread_id=doomed["id"])
     with pytest.raises(KeyError):

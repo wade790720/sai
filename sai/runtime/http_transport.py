@@ -15,13 +15,21 @@ from http.server import BaseHTTPRequestHandler
 from io import BufferedIOBase
 from types import ModuleType
 from typing import Any, cast
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from sai.models import provider_settings
-from sai.models.secrets import scrub_secrets
 from sai.runtime import http_input
-from sai.runtime.safe_source import outward
+from sai.runtime.outward_json import encode_json
 from sai.runtime.ui_static import UiFiles, UiResponse
+
+#: The image types a route may serve inline, by file extension.
+IMAGE_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
 
 _HEADER_BLOCK_DEFECTS = (
     email.errors.MissingHeaderBodySeparatorDefect,
@@ -433,12 +441,7 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         self._json(500, {"ok": False, "error": "settings_not_saved", "reason": reason})
 
     def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None:
-        # SEC-SOURCE-PATH-001: the one outward boundary. A url or uri that is not an http(s) link leaves
-        # as null, in records stored before the catalog stopped carrying paths too. scrub=False is only
-        # for the response that hands the Google Drive picker its token.
-        body = json.dumps(
-            outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False, default=str
-        ).encode("utf-8")
+        body = encode_json(payload, scrub=scrub)
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -451,6 +454,39 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             self._force_close = True
             self.close_connection = True
+
+    def _bytes(
+        self,
+        status: int,
+        content_type: str,
+        body: bytes,
+        *,
+        filename: str | None = None,
+        inline: bool = False,
+        csp: str = "default-src 'none'",
+        cache: str = "private, no-store",
+        cors: bool = True,
+    ) -> None:
+        """A body that is not JSON: a file, an image, a page. It may run nothing and load nothing unless
+        `csp` says so. `filename` names it for the browser, shown `inline` or saved as a download.
+        Length, then the connection header, go last: keep-alive depends on that order."""
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        if filename is not None:
+            shown = "inline" if inline else "attachment"
+            self.send_header("Content-Disposition", f"{shown}; filename*=UTF-8''{quote(filename)}")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", cache)
+        self.send_header("Content-Security-Policy", csp)
+        if cors:
+            self._cors()
+            if filename is not None:
+                self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+        self.send_header("Content-Length", str(len(body)))
+        self._send_connection_header()
+        self.end_headers()
+        self.wfile.write(body)
+        self._finish_response_lifecycle()
 
     # SEC-RUNTIME-INPUT-001: every request body goes through the bounded reader.
     _BODY_REQUIRED = frozenset(

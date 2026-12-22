@@ -283,7 +283,7 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         request = urllib.request.Request(f"{base}/v1/library/archive.zip", headers={"Origin": "http://localhost:5173"})
         with urllib.request.urlopen(request, timeout=30) as response:
             payload = response.read()
-            assert response.status == 200
+            assert response.status == 200 and "sandbox" in response.headers.get("Content-Security-Policy", "")
         assert payload[:2] == b"PK"
         assert json.loads((core.library.file.parent / "archive.json").read_text(encoding="utf-8"))["v"] == 1
     finally:

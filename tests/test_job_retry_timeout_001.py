@@ -88,8 +88,8 @@ def _run_timeout_next_round(tmp_path: Path, *, growth: bool) -> None:
         core.world.router = spy
     handle = core.handle
 
-    def answered(request: SaiRequest) -> Any:
-        response = handle(request)
+    def answered(request: SaiRequest, session: Any = None) -> Any:
+        response = handle(request, session)
         response.provider = "alpha"
         return response
 

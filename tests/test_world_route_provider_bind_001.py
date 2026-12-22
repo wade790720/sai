@@ -64,8 +64,8 @@ def core_answered_by(tmp_path: Path, spy: WorldSpy, provider: str | None, *, pre
     core.prefer_mock = prefer_mock
     handle = core.handle
 
-    def answered(request: SaiRequest) -> Any:
-        response = handle(request)
+    def answered(request: SaiRequest, session: Any = None) -> Any:
+        response = handle(request, session)
         response.provider = provider
         return response
 
