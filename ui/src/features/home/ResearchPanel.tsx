@@ -240,6 +240,7 @@ export function ResearchHistory({ onClose }: { onClose: () => void }) {
   const picked = useRef<string | null>(null)
   const open = (id: string) => {
     picked.current = id
+    setFailed(false)
     void runtimeResearchRun(id).then(
       (run) => { if (picked.current === id) setDetail(run) },
       () => { if (picked.current === id) setFailed(true) },

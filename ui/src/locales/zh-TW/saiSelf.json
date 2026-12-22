@@ -1,7 +1,5 @@
 {
   "title": "Sai 怎麼看你",
-  "subtitle": "這份文件由你的記憶組成。每一條都寫出來源。你更正一條，就是你對 Sai 的宣告。",
-  "crumb": "Sai 怎麼看你",
   "close": "關閉",
   "loading": "正在讀取…",
   "loadFailed": "讀不到這份文件。",
@@ -15,37 +13,6 @@
     "archived": "收起來",
     "rejected": "劃掉",
     "was": "原本：{{text}}"
-  },
-  "narrative": {
-    "label": "Sai 的理解",
-    "badge": {
-      "CANDIDATE": "候選",
-      "CONFIRMED": "你已確認",
-      "OWNER": "你寫的"
-    },
-    "update": "更新",
-    "write": "更新 Sai 的理解",
-    "confirm": "這樣對",
-    "rewrite": "改寫",
-    "writeOwn": "自己寫這段",
-    "save": "存下",
-    "cancel": "取消",
-    "route": "會用：{{route}}",
-    "routeExternal": "會用：{{route}}（外部服務）",
-    "routeNone": "目前沒有可用的模型",
-    "generating": "Sai 正在寫…",
-    "overwriteAsk": "這段是你自己寫的。要讓 Sai 的新版本取代它嗎？",
-    "overwrite": "取代",
-    "dropped_one": "丟掉了 {{count}} 句沒有標來源的句子。",
-    "dropped_other": "丟掉了 {{count}} 句沒有標來源的句子。",
-    "none": "這次沒有可用的理解。",
-    "noModel": "目前沒有可用的模型，Sai 這次不能寫。",
-    "failed": "Sai 這次沒有寫成。",
-    "saved": "已存下你寫的理解。",
-    "confirmed": "已確認這段理解。",
-    "citeTitle": "根據：{{title}}",
-    "citeGone": "這一條已不在文件裡",
-    "rule": "每一句都要標出根據的項目。沒有標的句子，Sai 不會存。"
   },
   "item": {
     "actions": "「{{title}}」的動作",
@@ -67,16 +34,11 @@
     "styleMissing": "這張圖找不到",
     "styleOpen": "看大圖：{{title}}",
     "styleClose": "關閉",
-    "quote": "原文摘錄",
-    "correct": "更正",
-    "archive": "收起來",
-    "titleField": "標題",
     "contentField": "內容",
     "save": "存下更正",
     "cancel": "取消",
     "corrected": "已更正。舊的一條保留在變更紀錄裡。",
     "archived": "已收起來。",
-    "failed": "這次沒有改成。",
     "evidence": {
       "said": "{{date}} 你說",
       "open": "看原對話",
@@ -84,24 +46,7 @@
       "missing": "原對話已不在了，看不到你當時說的話。"
     }
   },
-  "guesses": {
-    "title_one": "推測（{{count}}）",
-    "title_other": "推測（{{count}}）",
-    "what": "Sai 猜的，還沒有經過你確認。它們不會進入對話。",
-    "confirm": "確認",
-    "notTrue": "劃掉",
-    "failed": "這次沒有記下你的決定。"
-  },
   "empty": "這一段還沒有東西。跟 Sai 聊你的{{topic}}，或丟一份關於你的文件進來。",
-  "topic": {
-    "PROFILE": "背景",
-    "PREFERENCE": "偏好",
-    "VALUE": "在意的事",
-    "GOAL": "目標",
-    "INTEREST": "興趣",
-    "CONSTRAINT": "限制",
-    "LANGUAGE": "語言習慣"
-  },
   "review": {
     "empty": "沒有待審的推測。Sai 從對話或每日回顧推得新的，會出現在這裡。",
     "pickAll_one": "全選（{{count}}）",

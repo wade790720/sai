@@ -156,10 +156,6 @@ export function imageRoutes(chips: Chip[]): EgressRoute[] {
   return [...seen.values()]
 }
 
-export function imagesWithoutRoute(chips: Chip[]): number {
-  return chips.filter((c) => c.status === 'uploaded' && c.family === 'image' && c.receipt && !c.receipt.vision_egress).length
-}
-
 /** A failed send is DEFINITE when the runtime answered with a 4xx (nothing was
  *  recorded); AMBIGUOUS when there was no answer or a 5xx. The turn may or may
  *  not be persisted, so it must be reconciled, never blindly resent. */

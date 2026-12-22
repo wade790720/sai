@@ -371,18 +371,6 @@ export async function runtimeRunSummary(runId: string): Promise<RuntimeRunSummar
   return data.summary || {}
 }
 
-/** The most recent runtime events. Order is not guaranteed: sort by sequence within a run. */
-export async function runtimeEvents(limit = 80): Promise<RuntimeEvent[]> {
-  const data = await fetchJson<{ ok: boolean; events: RuntimeEvent[] }>(`/v1/events?limit=${limit}`)
-  return data.events || []
-}
-
-/** WORLD-UI-003: every recorded event of one run (durable across restarts). */
-export async function runtimeRunEvents(runId: string): Promise<RuntimeEvent[]> {
-  const data = await fetchJson<{ ok: boolean; events: RuntimeEvent[] }>(`/v1/events?run_id=${encodeURIComponent(runId)}`)
-  return data.events || []
-}
-
 const JOB_KINDS = ['refine', 'reorganise', 'research', 'import', 'grow'] as const
 
 /** SAI-474: a background job that ended. Its kind, its result, when it ended and the screen that shows it; never content. */
@@ -448,15 +436,6 @@ export type CognitionJobSummary = {
   updated_at: string
   completed_at?: string | null
   elapsed_ms?: Record<string, number> | null
-}
-
-/** WORLD-UI-003: the cognition job for one turn, or null (transient turn,
- *  failed answer, or a turn from before response-first cognition). */
-export async function runtimeCognitionJobForRun(runId: string): Promise<CognitionJobSummary | null> {
-  const data = await fetchJson<{ ok: boolean; jobs: CognitionJobSummary[] }>(
-    `/v1/cognition/jobs?run_id=${encodeURIComponent(runId)}`,
-  )
-  return data.jobs?.[0] ?? null
 }
 
 export async function runtimeCognitionJob(jobId: string): Promise<CognitionJobSummary> {

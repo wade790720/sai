@@ -41,3 +41,22 @@ it('shows the run picked last when an earlier pick answers later', async () => {
   await act(async () => { answer.r1(json({ ok: true, run: run('r1', '第一題') })) })
   expect(host.querySelector('.sai-research__request')?.textContent).toBe('第二題')
 })
+
+it('drops the error once a run opens again', async () => {
+  let up = false
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes('/v1/research?')) return json({ ok: true, runs: [run('r1', '第一題')] })
+    return up ? json({ ok: true, run: run('r1', '第一題') }) : ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response
+  }))
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () => { root?.render(<ResearchHistory onClose={() => undefined} />) })
+  const pick = () => act(async () => { host!.querySelector<HTMLElement>('.sai-research__run')!.click() })
+  await pick()
+  expect(host.textContent).toContain('無法讀取研究紀錄')
+  up = true
+  await pick()
+  expect(host.querySelector('.sai-research__request')?.textContent).toBe('第一題')
+  expect(host.textContent).not.toContain('無法讀取研究紀錄')
+})

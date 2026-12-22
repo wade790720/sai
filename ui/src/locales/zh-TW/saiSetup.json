@@ -1,10 +1,4 @@
 {
-  "startup": {
-    "starting": "Sai 正在啟動…",
-    "cantStart": "Sai 無法啟動",
-    "cantStartBody": "這台電腦上的 Sai 沒有回應。它可能還在啟動，也可能已經停止。",
-    "retry": "再試一次"
-  },
   "first": {
     "title": "開始使用 Sai",
     "steps": "第 {{n}} 步，共 {{total}} 步",
@@ -188,7 +182,6 @@
     }
   },
   "keys": {
-    "title": "模型金鑰",
     "lead": "Sai 至少需要一把金鑰才能對話。金鑰只會送到這台電腦上的 Sai。",
     "provider": "服務商",
     "placeholder": "貼上你的 {{provider}} API 金鑰",

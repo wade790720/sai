@@ -1,13 +1,5 @@
-import type { SelfDocItem } from '../../../lib/runtimeApi'
-
-export type SelfTarget = { category?: string; guesses?: boolean; review?: boolean }
-
-export function targetForOrbitItem(id: string): SelfTarget | null {
-  if (id === 'memory-guesses') return { guesses: true }
-  return id.startsWith('m-') ? { category: id.slice(2) } : null
-}
-
 import type { BadgeTone } from '../../../components/Badge'
+import type { SelfDocItem } from '../../../lib/runtimeApi'
 
 export const ITEM_BADGE: Record<'said' | 'confirmed' | 'admitted' | 'inferred', { tone: BadgeTone; dashed?: boolean }> = {
   said: { tone: 'warning' },
@@ -37,20 +29,6 @@ export function evidenceOf(src: SelfDocItem['source']): Evidence | null {
 export const localDate = (iso: string) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-export type NarrativePart = { text: string } | { cite: number; id: string }
-
-export function narrativeParts(text: string, items: { id: string }[]): NarrativePart[] {
-  const out: NarrativePart[] = []
-  let last = 0
-  for (const m of text.matchAll(/\[(ctx_[0-9a-f]+)\]/g)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) })
-    out.push({ cite: items.findIndex((i) => i.id === m[1]) + 1, id: m[1] })
-    last = m.index + m[0].length
-  }
-  if (last < text.length) out.push({ text: text.slice(last) })
-  return out
 }
 
 export function sourceLine(t: (key: string, opts?: Record<string, unknown>) => string, src: SelfDocItem['source']): string {

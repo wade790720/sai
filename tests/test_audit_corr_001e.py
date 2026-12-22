@@ -299,10 +299,15 @@ def test_f01_sai_home_delegates_the_lifecycle_to_the_tested_object() -> None:
     for legacy in ("requestSeqRef", "conversationEpochRef", "activeThreadRef"):
         assert legacy not in source, f"{legacy} duplicates state the lifecycle owns"
 
-    for handler in ("startNewThread", "openThread", "removeThread"):
-        start = source.index(f"const {handler}")
-        nxt = source.find("\n  const ", start + 1)
-        body = source[start: nxt if nxt != -1 else len(source)]
-        assert "lifecycle.switchTo(" in body, f"{handler} must invalidate ownership"
-        assert "setReasoning(false)" in body, (
-            f"{handler} must clear the spinner it just took ownership away from")
+    leave = source[source.index("const leave = useCallback") :]
+    leave = leave[: leave.index("\n  }, [")]
+    assert "lifecycle.switchTo(" in leave and "setReasoning(false)" in leave
+    for handler, detaches in (
+        ("showNewThread", "leave(null)"),
+        ("openThread", "leave(id)"),
+        ("startNewThread", "showNewThread()"),
+        ("removeThread", "showNewThread()"),
+    ):
+        start = source.index(f"const {handler} = ")
+        body = source[start : source.index("\n  const ", start + 1)]
+        assert detaches in body, f"{handler} must detach the conversation it takes off the screen"

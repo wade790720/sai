@@ -8,8 +8,8 @@ import './devDocsLocales'
 
 export type DocsHit = { key: string; label: string; path: string; source: string; editor: string }
 
-const VIEW_SOURCES: [string, string][] = [
-  ['architecture', 'docs/source/SPEC.yaml'],
+const VIEW_SOURCES: [view: string, source: string, nav?: string][] = [
+  ['roadmap', 'docs/source/ROADMAP.yaml', 'architecture'],
   ['spec', 'docs/source/SPEC.yaml'],
   ['decisions', 'docs/source/DECISIONS.json'],
   ['state', 'docs/source/CURRENT_STATE.json'],
@@ -22,9 +22,9 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 export function docsHits(bundle = docsBundle as DocsBundle): DocsHit[] {
   const t = i18n.getFixedT(null, 'docs')
-  const hits: DocsHit[] = VIEW_SOURCES.map(([view, source]) => ({
+  const hits: DocsHit[] = VIEW_SOURCES.map(([view, source, nav = view]) => ({
     key: `docs:${view}`,
-    label: `${t('nav.' + view)}`,
+    label: `${t('nav.' + nav)}`,
     path: v4DocsHref(`/docs/${view}`),
     source: fileName(source),
     editor: editorHref({ source_path: source, line: 1 }),

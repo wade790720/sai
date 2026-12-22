@@ -11,7 +11,7 @@ const src = path.resolve(import.meta.dirname, '../src/features/knowledge-univers
 fs.writeFileSync(path.join(out, 'candidateReview.js'), ts.transpileModule(fs.readFileSync(src, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)
-const { candidateLabel, candidateNames, groupReviewCandidates, needsReviewContext } =
+const { candidateLabel, candidateNames } =
   createRequire(import.meta.url)(path.join(out, 'candidateReview.js'))
 
 const concept = (id, name, origin = 'USER_STATEMENT') => ({
@@ -36,17 +36,11 @@ const rows = [
   concept('cand_222222222222', '微小進步'),
   relation('r1', 'cand_111111111111', 'cand_222222222222'),
   relation('r2', 'cand_111111111111', 'cand_333333333333'),
-  relation('r3', 'cand_111111111111', 'cand_444444444444'),
 ]
 const names = candidateNames(rows)
 assert.equal(names.get('cand_111111111111'), '核心路徑')
 assert.equal(candidateLabel(rows[2], names, false), '核心路徑與微小進步的關聯')
 assert.equal(candidateLabel(rows[3], names, false), '核心路徑與未命名概念的關聯')
-assert.equal(needsReviewContext(rows[2], names), true)
-assert.equal(needsReviewContext(rows[3], names), true)
-const groups = groupReviewCandidates(rows, false, names)
-assert.equal(groups.length, 4)
-assert.deepEqual(groups[3].candidates.map((item) => item.id), ['r2', 'r3'])
 assert.equal(rows[3].status, 'CANDIDATE')
 assert.equal(candidateLabel(relation('self', 'cand_111111111111', 'cand_111111111111'), names, false), '核心路徑：指向自身的關聯提案')
 console.log('Personal Universe review UX checks passed')

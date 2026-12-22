@@ -1,10 +1,4 @@
 {
-  "startup": {
-    "starting": "Sai is starting…",
-    "cantStart": "Sai can't start",
-    "cantStartBody": "Sai isn't answering on this computer. It may still be starting, or it may have stopped.",
-    "retry": "Try again"
-  },
   "first": {
     "title": "Getting started with Sai",
     "steps": "Step {{n}} of {{total}}",
@@ -188,7 +182,6 @@
     }
   },
   "keys": {
-    "title": "Model keys",
     "lead": "Sai needs at least one key to talk. Keys go only to Sai on this computer.",
     "provider": "Provider",
     "placeholder": "Paste your {{provider}} API key",

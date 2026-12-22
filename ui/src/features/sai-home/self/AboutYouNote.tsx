@@ -66,6 +66,8 @@ export function AboutYouNote() {
   const [picked, setPicked] = useState(0)
   const [offer, setOffer] = useState<Draft | null>(null)
   const live = useRef({ value: '', saved: '', base: null as string | null | undefined, status: 'saved' as Status, key: '', offer: null as Draft | null })
+  // Not the status: typing during a save sets that to dirty, and a second save would carry the old base version.
+  const saving = useRef(false)
   const timer = useRef<number | null>(null)
   const draftTimer = useRef<number | null>(null)
 
@@ -119,9 +121,10 @@ export function AboutYouNote() {
   const save = useCallback(async function saveNote(keepalive = false) {
     if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null }
     const l = live.current
-    if (l.status === 'conflict' || l.status === 'saving' || l.status === 'tooLong' || l.base === undefined) return
+    if (saving.current || l.status === 'conflict' || l.status === 'tooLong' || l.base === undefined) return
     if (l.value === l.saved) { if (l.status !== 'saved') show('saved'); return }
     const sent = l.value
+    saving.current = true
     show('saving')
     try {
       const res = await runtimeSaveAboutYou(sent, l.base, keepalive)
@@ -133,6 +136,8 @@ export function AboutYouNote() {
     } catch (e) {
       const code = e instanceof RuntimeHttpError ? e.status : 0
       show(code === 409 ? 'conflict' : code === 413 ? 'tooLong' : 'failed')
+    } finally {
+      saving.current = false
     }
   }, [remember])
 

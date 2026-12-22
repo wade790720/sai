@@ -119,16 +119,3 @@ describe('library jobs (LIBRARY-JOBS-001)', () => {
     expect(needsSettings('TIMEOUT')).toBe(false)
   })
 })
-
-
-describe('relation candidates (Owner 2026-10-28)', () => {
-  it('reads as words, not as concept ids', async () => {
-    const { grownLabel } = await import('./model')
-    const t = (key: string, o?: Record<string, unknown>) =>
-      key === 'library.relation.RELATED_TO' ? `${o?.from} 與 ${o?.to} 有關` : String(o?.defaultValue ?? key)
-    const rel = { id: 'r', title: 'concept.a RELATED_TO concept.b', kind: 'RELATION', status: 'PENDING', relation: { from: '三步驟週期', to: '漏斗', type: 'RELATED_TO' } }
-    expect(grownLabel(rel, t)).toBe('三步驟週期 與 漏斗 有關')
-    expect(grownLabel({ ...rel, relation: { ...rel.relation, type: 'NEW_KIND' } }, t)).toBe('三步驟週期 與 漏斗 有關')
-    expect(grownLabel({ id: 'e', title: '一則證據', kind: 'EVIDENCE', status: 'PENDING' }, t)).toBe('一則證據')
-  })
-})

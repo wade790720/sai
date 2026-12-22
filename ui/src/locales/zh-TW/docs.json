@@ -1,7 +1,5 @@
 {
   "title": "Sai 知識",
-  "subtitle": "活文件系統 · 結構化來源 + 視覺入口",
-  "implementationState": "實作狀態",
   "nav": {
     "overview": "總覽",
     "handbook": "手冊",
@@ -13,7 +11,6 @@
     "state": "目前狀態",
     "packages": "套件"
   },
-  "semanticZoom": "語意縮放 →",
   "reading": {
     "areas": "閱讀面向",
     "know": "認識 Sai",

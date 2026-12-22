@@ -5,15 +5,6 @@
     "afternoon": "Good afternoon.",
     "evening": "Good evening."
   },
-  "idle": {
-    "invitation": "Give your thoughts some room.",
-    "line": "Start with a question, a thought, or a decision to clarify.",
-    "quote": "I'm here when you need me."
-  },
-  "presence": { "answered": "Answered", "error": "Check delivery status", "unknown": "Execution records not confirmed", "failed": "This request did not complete" },
-  "reasoning": {
-    "title": "Thinking…"
-  },
   "phase": {
     "understanding": "Understanding your request",
     "routing": "Choosing how to answer",
@@ -27,7 +18,6 @@
     "stop": "Stop",
     "tools": "Add files and tools",
     "rejected": "Sai refused this request. Check the message and try again",
-    "sending": "Sending. Waiting for execution records…",
     "keyboardHint": "Enter to send · Shift + Enter for a new line",
     "touchHint": "Keep writing. Tap the arrow to send."
   },
@@ -40,17 +30,6 @@
     "knowledge": "Knowledge",
     "docs": "Docs",
     "settings": "Settings"
-  },
-  "history": {
-    "title": "Conversations",
-    "toggle": "Toggle conversations",
-    "new": "New conversation",
-    "empty": "No conversations yet.",
-    "rename": "Rename",
-    "delete": "Delete",
-    "confirm": "Delete?",
-    "cancel": "Cancel",
-    "untitled": "Untitled conversation"
   },
   "why": {
     "loading": "Loading…",
@@ -66,19 +45,6 @@
       "knowledge": "Knowledge"
     },
     "used": "Used"
-  },
-  "state": {
-    "idle": "Idle",
-    "reasoning": "Reasoning",
-    "using_context": "Using context",
-    "outcome": "Outcome",
-    "needs_approval": "Needs approval"
-  },
-  "mode": {
-    "expand": "Expand",
-    "collapse": "Collapse",
-    "full": "Full view",
-    "backToWorkspace": "Back to workspace"
   },
   "actions": {
     "copy": "Copy",
@@ -275,7 +241,6 @@
     },
     "progress": "{{done}} of {{total}} sources handled",
     "noSources": "No sources were read in this research.",
-    "claimsTitle": "Quote checks",
     "confirmed": "You adopted this (not external verification)",
     "recalled": "Remembered knowledge, not evidence for this run",
     "limit": {

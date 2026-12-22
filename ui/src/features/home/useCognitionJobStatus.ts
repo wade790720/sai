@@ -1,66 +1,57 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { runtimeCognitionJob, type CognitionJobStatus, type CognitionJobSummary } from '../../lib/runtimeApi'
+import { runtimeCognitionJob, RuntimeHttpError, type CognitionJobStatus } from '../../lib/runtimeApi'
 
 const POLL_INTERVAL_MS = 2500
+const MAX_INTERVAL_MS = 60_000
 
 /**
  * WORLD-001E.2: polling, no websocket, because /v1/chat already returns the
  * job_id and its PENDING status.
- * WORLD-UI-003: one shared poll loop per job, because the turn's message and
- * Home's runtime circuit watch the same job.
+ * What was read is kept per job, so a message shown again starts from it.
  */
 
-interface Snap {
-  job?: CognitionJobSummary
-  status?: CognitionJobStatus
-  unavailable?: boolean
-}
-
 interface Entry {
-  snap: Snap
+  status?: CognitionJobStatus | 'GONE'
+  failures: number
   listeners: Set<() => void>
   timer?: ReturnType<typeof setTimeout>
 }
 
 const entries = new Map<string, Entry>()
-const EMPTY: Snap = {}
 
-const terminal = (s?: CognitionJobStatus) => s === 'SUCCEEDED' || s === 'FAILED'
+const terminal = (s?: CognitionJobStatus | 'GONE') => s === 'SUCCEEDED' || s === 'FAILED' || s === 'GONE'
 
 function entryFor(jobId: string): Entry {
   let e = entries.get(jobId)
   if (!e) {
-    e = { snap: {}, listeners: new Set() }
+    e = { failures: 0, listeners: new Set() }
     entries.set(jobId, e)
   }
   return e
 }
 
-function publish(e: Entry, snap: Snap) {
-  e.snap = snap
-  e.listeners.forEach((fn) => fn())
-}
-
 function schedule(jobId: string, delay = POLL_INTERVAL_MS) {
   const e = entries.get(jobId)
   if (!e || e.timer || e.listeners.size === 0) return
-  if (terminal(e.snap.status) && e.snap.job) return
+  if (terminal(e.status)) return
   e.timer = setTimeout(async () => {
     e.timer = undefined
     try {
-      const job = await runtimeCognitionJob(jobId)
-      publish(e, { job, status: job.status })
-    } catch {
-      if (!e.snap.unavailable) publish(e, { ...e.snap, unavailable: true })
+      e.status = (await runtimeCognitionJob(jobId)).status
+      e.failures = 0
+    } catch (err) {
+      if (err instanceof RuntimeHttpError && err.status === 404) e.status = 'GONE'
+      else e.failures += 1
     }
-    schedule(jobId)
+    e.listeners.forEach((fn) => fn())
+    schedule(jobId, Math.min(POLL_INTERVAL_MS * 2 ** e.failures, MAX_INTERVAL_MS))
   }, delay)
 }
 
 function subscribe(jobId: string, fn: () => void): () => void {
   const e = entryFor(jobId)
   e.listeners.add(fn)
-  schedule(jobId, e.snap.job ? POLL_INTERVAL_MS : 0)
+  schedule(jobId, e.status ? POLL_INTERVAL_MS : 0)
   return () => {
     e.listeners.delete(fn)
     if (e.listeners.size === 0 && e.timer) {
@@ -70,24 +61,14 @@ function subscribe(jobId: string, fn: () => void): () => void {
   }
 }
 
-/** Seed what is already known (the chat response's status, or a job fetched
- *  by run_id) so watchers render it before the first poll lands. */
-export function primeCognitionJob(jobId: string, known: { status?: CognitionJobStatus; job?: CognitionJobSummary }) {
-  const e = entryFor(jobId)
-  if (known.job) publish(e, { job: known.job, status: known.job.status })
-  else if (!e.snap.status && known.status) publish(e, { ...e.snap, status: known.status })
-}
-
-export function useCognitionJob(jobId: string | undefined, initialStatus?: CognitionJobStatus): Snap {
-  const sub = useCallback((fn: () => void) => (jobId ? subscribe(jobId, fn) : () => {}), [jobId])
-  const get = useCallback(() => (jobId ? entryFor(jobId).snap : EMPTY), [jobId])
-  const snap = useSyncExternalStore(sub, get, get)
-  return snap.status || !initialStatus ? snap : { ...snap, status: initialStatus }
-}
-
 export function useCognitionJobStatus(
   jobId: string | undefined,
   initialStatus: CognitionJobStatus | undefined,
 ): CognitionJobStatus | undefined {
-  return useCognitionJob(jobId, initialStatus).status ?? initialStatus
+  const sub = useCallback((fn: () => void) => (jobId ? subscribe(jobId, fn) : () => {}), [jobId])
+  const get = useCallback(() => (jobId ? entryFor(jobId).status : undefined), [jobId])
+  const read = useSyncExternalStore(sub, get, get)
+  // A job the runtime no longer has cannot still be pending.
+  if (read === 'GONE') return terminal(initialStatus) ? initialStatus : undefined
+  return read ?? initialStatus
 }

@@ -160,17 +160,12 @@ def test_http_toggle_persists_and_the_live_runtime_observes_it(monkeypatch, tmp_
     assert restarted.read_now.model_transcript is False
 
 
-def test_bilingual_copy_says_what_the_setting_costs_and_means() -> None:
-    for loc in ("zh-TW", "en"):
-        copy = json.loads((ROOT / "ui" / "src" / "locales" / loc / "common.json").read_text(encoding="utf-8"))
-        yt = copy["settings"]["youtubeTranscript"]
-        text = " ".join(str(v) for v in yt.values())
-        assert {"title", "on", "off", "hint", "onDetail", "offDetail"} <= set(yt)
-        assert ("1–3" in text) and ("MODEL_DERIVED" not in text)
-        assert "youtube_model_transcript" not in text
-    zh = json.loads((ROOT / "ui" / "src" / "locales" / "zh-TW" / "common.json").read_text(encoding="utf-8"))
-    joined = " ".join(zh["settings"]["youtubeTranscript"].values())
-    assert "額度" in joined and "模型" in joined and "不是官方" in joined and "標題" in joined
+def test_bilingual_copy_says_what_the_setting_sends_and_costs() -> None:
+    for loc, words in (("zh-TW", ("模型", "聲音", "費用")), ("en", ("model", "audio", "cost money"))):
+        setup = json.loads((ROOT / "ui" / "src" / "locales" / loc / "saiSetup.json").read_text(encoding="utf-8"))
+        lead = setup["outbound"]["ytLead"]
+        assert all(word in lead for word in words), lead
+        assert "youtube_model_transcript" not in lead
     page = (ROOT / "ui" / "src" / "features" / "sai-home" / "settings" / "OutboundSwitches.tsx").read_text(encoding="utf-8")
     assert "<Switch checked={on}" in page
     switch = (ROOT / "ui" / "src" / "components" / "Switch.tsx").read_text(encoding="utf-8")

@@ -113,6 +113,29 @@ describe('AboutYouNote', () => {
     expect(puts).toHaveLength(1)
   })
 
+  it('waits for the open save before it sends what was typed meanwhile, on the new version', async () => {
+    const { puts } = runtime({ markdown: 'a', version_id: 'v0' })
+    const answer = globalThis.fetch
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const reply = await answer(url, init)
+      if (init?.method === 'PUT' && puts.length === 1) await held
+      return reply
+    }))
+    const blur = () => act(async () => { area().dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    await draw()
+    await type('ab')
+    await blur()
+    await type('abc')
+    await blur()
+    expect(puts.map((p) => p.body)).toEqual([{ markdown: 'ab', base_version_id: 'v0' }])
+    await act(async () => { release() })
+    await wait(SAVE_PAUSE_MS)
+    expect(puts.map((p) => p.body)).toEqual([{ markdown: 'ab', base_version_id: 'v0' }, { markdown: 'abc', base_version_id: 'v1' }])
+    expect(text()).toContain('已儲存')
+  })
+
   it('on 409 keeps my text, tells me, stops saving, and can load the other version', async () => {
     const { puts, setServer } = runtime({ markdown: 'old', version_id: 'v0' },
       () => ({ status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } }))

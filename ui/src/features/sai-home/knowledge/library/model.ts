@@ -83,13 +83,6 @@ export interface LibraryGrown {
   relation?: { from: string; to: string; type: string }
 }
 
-/** Owner 2026-10-28: a relation reads as words, not as "concept.x RELATED_TO concept.y". */
-export function grownLabel(item: LibraryGrown, t: (key: string, options?: Record<string, unknown>) => string): string {
-  if (!item.relation) return item.title
-  const { from, to, type } = item.relation
-  return t(`library.relation.${type}`, { from, to, defaultValue: t('library.relation.RELATED_TO', { from, to }) })
-}
-
 export interface LibraryFigure {
   src: string | null
   path: string | null

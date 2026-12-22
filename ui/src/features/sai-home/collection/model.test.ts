@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busyPhase, pickedPath } from './model'
+import { pickedPath } from './model'
 
 describe('collection model', () => {
   it('keeps the path inside the drop', () => {
@@ -10,8 +10,4 @@ describe('collection model', () => {
     expect(pickedPath(f)).toBe('drop/Books/a.html')
   })
 
-  it('shows work on the orb only while busy', () => {
-    expect(['uploading', 'inventory', 'confirming', 'activating'].every((p) => busyPhase(p as never))).toBe(true)
-    expect(busyPhase('ready') || busyPhase('idle') || busyPhase('failed')).toBe(false)
-  })
 })

@@ -1,4 +1,4 @@
-import { Editor, type Range } from '@tiptap/core'
+import type { Editor, Range } from '@tiptap/core'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Markdown } from '@tiptap/markdown'
@@ -24,13 +24,6 @@ export const noteExtensions = (todoLabel: (text: string) => string = (text) => t
   TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => todoLabel(node.textContent) } }),
   Markdown,
 ]
-
-export function markdownRoundTrip(markdown: string): string {
-  const editor = new Editor({ extensions: noteExtensions(), content: markdown, contentType: 'markdown' })
-  const out = editor.getMarkdown()
-  editor.destroy()
-  return out
-}
 
 export type Block = { id: string; run: (editor: Editor, range: Range) => void }
 

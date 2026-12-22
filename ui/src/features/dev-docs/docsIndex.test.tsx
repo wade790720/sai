@@ -1,7 +1,16 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { documentOutline } from '../docs/headingIds'
 import type { DocsBundle } from '../docs/types'
+import { DevDocsView } from './DevDocsView'
 import { docsHits } from './docsIndex'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const body = '# Page\n\n## Same\n\ntext\n\n## Same\n\n### Deep `one`\n\n#### Too deep\n'
 const bundle = {
@@ -25,7 +34,7 @@ describe('Ctrl+K docs index', () => {
 
   it('lists the reference views, each page and its level 2-3 headings with the source file', () => {
     expect(hits.map((h) => h.key)).toEqual([
-      'docs:architecture', 'docs:spec', 'docs:decisions', 'docs:state', 'docs:development', 'docs:learning', 'docs:packages',
+      'docs:roadmap', 'docs:spec', 'docs:decisions', 'docs:state', 'docs:development', 'docs:learning', 'docs:packages',
       'docs:p1', 'docs:p1:3', 'docs:p1:7', 'docs:p1:9',
     ])
     expect(hits.find((h) => h.key === 'docs:p1:9')).toMatchObject({ label: 'Page › Deep one', source: 'p1.md:9' })
@@ -41,5 +50,13 @@ describe('Ctrl+K docs index', () => {
 
   it('gives Ctrl+Enter an editor link at the heading line', () => {
     expect(hits.find((h) => h.key === 'docs:p1:7')?.editor).toMatch(/^cursor:\/\/file\/.*docs\/handbook\/x\/p1\.md:7$/)
+  })
+
+  it.each(hits.filter((h) => !h.key.startsWith('docs:p1')))('$key opens a page of the portal', async ({ path }) => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter initialEntries={[path]}><DevDocsView /></MemoryRouter>) })
+    expect(host.querySelector('nav [aria-current="page"]')).not.toBeNull()
+    act(() => root.unmount())
   })
 })

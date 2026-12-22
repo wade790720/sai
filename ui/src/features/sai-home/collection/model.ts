@@ -78,6 +78,3 @@ export function pickedPath(file: File, entryPath?: string): string {
 }
 
 export type Phase = 'idle' | 'uploading' | 'inventory' | 'ready' | 'confirming' | 'activating' | 'failed'
-
-/** The orb shows work while the drop is busy (the home's existing reasoning state). */
-export const busyPhase = (p: Phase) => p === 'uploading' || p === 'inventory' || p === 'confirming' || p === 'activating'

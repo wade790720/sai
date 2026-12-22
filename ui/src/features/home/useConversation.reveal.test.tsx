@@ -28,7 +28,6 @@ vi.mock('../../lib/runtimeApi', async (importOriginal) => {
     runtimeListThreads: vi.fn(async () => []),
     runtimeOpenThread: vi.fn(async (id: string) => ({ id, title: 'MOCK', messages: [] })),
     runtimeSearchStatus: vi.fn(async () => ({ available: false })),
-    runtimeEvents: vi.fn(async () => []),
   }
 })
 

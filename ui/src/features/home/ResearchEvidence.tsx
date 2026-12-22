@@ -131,6 +131,7 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
   const [failed, setFailed] = useState(false)
   const [draft, setDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState<'new' | 'existing' | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -145,12 +146,16 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
   const wording = () => (draft ?? '').trim() || undefined
   const update = () => {
     setSaved(null)
+    setFailed(false)
     runtimeResearchClaimPreview(run.research_run_id, index, wording()).then(setP).catch(() => setFailed(true))
   }
   const save = () => {
+    setFailed(false)
+    setSaving(true)
     runtimeResearchClaimPropose(run.research_run_id, index, wording())
       .then((r) => setSaved(r.existing ? 'existing' : 'new'))
       .catch(() => setFailed(true))
+      .finally(() => setSaving(false))
   }
   const already = saved ?? (p?.proposed_candidate_id ? 'existing' : null)
   const origin = p?.provenance.origin
@@ -188,7 +193,7 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
             <p role="status">{t(already === 'new' ? 'research.proposal.saved' : 'research.proposal.savedExisting')}</p>
           ) : (
             p.can_save && (
-              <Button variant="primary" className="sai-research__propose" onClick={save}>
+              <Button variant="primary" className="sai-research__propose" disabled={saving} onClick={save}>
                 {t('research.proposal.save')}
               </Button>
             )

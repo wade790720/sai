@@ -62,7 +62,6 @@ const imgs = [img('i1', { vision_egress: route('qwen', 'dash'), vision_fallbacks
   img('i2', { vision_egress: route('qwen', 'dash'), vision_fallbacks: [route('groq', 'groq')] }),
   img('i3', { vision_egress: null, vision_fallbacks: [] })]
 assert.deepEqual(m.imageRoutes(imgs).map(m.routeKey), ['qwen|m|dash', 'groq|m|groq'])
-assert.equal(m.imagesWithoutRoute(imgs), 1)
 assert.notEqual(m.routeKey(route('qwen', 'dash')), m.routeKey(route('qwen', 'evil')))
 
 assert.equal(m.classifySendFailure({ status: 410 }), 'definite')

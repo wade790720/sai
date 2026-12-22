@@ -1,7 +1,5 @@
 {
   "title": "Sai Knowledge",
-  "subtitle": "Living Documentation · structured source + visual portal",
-  "implementationState": "IMPLEMENTATION STATE",
   "nav": {
     "overview": "Overview",
     "handbook": "Handbook",
@@ -13,7 +11,6 @@
     "state": "Current State",
     "packages": "Packages"
   },
-  "semanticZoom": "Semantic Zoom →",
   "reading": {
     "areas": "Reading paths",
     "know": "Understand Sai",

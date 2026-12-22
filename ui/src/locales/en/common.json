@@ -1,60 +1,14 @@
 {
   "app": {
-    "name": "SAI",
     "loading": "Loading…",
-    "initializing": "Initializing Sai map… · Demo",
     "language": "Language",
     "langZh": "CN",
     "langEn": "EN",
-    "skipMain": "Skip to main content",
     "crashed": "This page could not be shown. Reload to try again.",
     "reload": "Reload"
   },
   "settings": {
-    "title": "Settings",
-    "lead": "Manage interface language, runtime and AI engines.",
-    "back": "Back to home",
-    "categories": "Settings categories",
-    "personal": "Personalization",
-    "system": "AI and system",
-    "general": "General",
-    "engines": "AI Engines",
-    "runtime": "Runtime",
-    "generalLead": "Adjust how Sai looks and feels for you.",
-    "enginesLead": "See the active model and manage AI engines.",
-    "runtimeLead": "Check Sai's process and connection status.",
-    "languageHint": "Choose the interface language. This preference stays on this device.",
-    "youtubeTranscript": {
-      "title": "YouTube auto-transcript",
-      "hint": "When you ask Sai to look at a YouTube video that has no transcript, let an AI model turn the video into text.",
-      "onDetail": "On: the first transcription takes about 1–3 minutes and uses your Gemini quota. The text is a model's hearing of the video, not an official or verified transcript; Sai reuses it for the same video later.",
-      "offDetail": "Off: no new model transcription. Transcripts already imported or made stay usable; for other videos Sai only knows the title and channel and won't guess what the video says.",
-      "on": "On",
-      "off": "Off",
-      "unavailable": "Can't reach Sai right now, so this setting can't be read.",
-      "saveFailed": "That didn't save. Please try again."
-    },
-    "webSearch": {
-      "title": "Web search",
-      "hint": "Let this workspace use web search during research. This is permission only: every research run still needs you to choose \"Allow web search this run\", results are only leads, and Sai cites a page only after reading it itself.",
-      "terms": "Service: {{provider}}. Up to {{n}} searches per research run; monthly limit {{budget}} {{unit}} (counted locally, not a guarantee on the service's side); used this month {{spent}} {{unit}}.",
-      "notEnabled": "Web search is not enabled in the config file (config/sai.yaml research.search.enabled).",
-      "noKey": "There is no key for this service on the server ({{keyEnv}}, in .env.local), so search can't run.",
-      "noReading": "Link reading is off; without it found pages can't be read, so Sai won't search.",
-      "on": "Allowed",
-      "off": "Not allowed",
-      "unavailable": "Can't reach Sai right now, so this setting can't be read.",
-      "saveFailed": "That didn't save. Please try again.",
-      "retentionTavily": "Note: Tavily's terms let it keep and use queries to improve its models (Terms §6.5).",
-      "unit": {
-        "credits": "credits",
-        "usd": "USD"
-      },
-      "providerName": {
-        "tavily": "Tavily",
-        "brave": "Brave Search"
-      }
-    }
+    "title": "Settings"
   },
   "search": {
     "title": "Quick search",
@@ -90,31 +44,9 @@
     "architectureZoom": "Architecture Zoom",
     "main": "Sai navigation"
   },
-  "hud": {
-    "online": "ONLINE",
-    "offline": "OFFLINE",
-    "demo": "DEMO",
-    "view": "View",
-    "viewMap": "map",
-    "viewActivity": "activity",
-    "viewMemory": "memory",
-    "soon": "soon",
-    "notOpen": "Not available yet",
-    "activeUniverse": "Active star map",
-    "status": "Status",
-    "model": "Model",
-    "modelDemo": "{{name}} · Demo",
-    "pause": "Pause",
-    "resume": "Resume"
-  },
   "actions": {
-    "back": "Back",
-    "enter": "Enter",
     "close": "Close",
-    "closeNotice": "Close notice",
-    "viewSource": "VIEW SOURCE",
-    "play": "Play",
-    "pause": "Pause"
+    "closeNotice": "Close notice"
   },
   "status": {
     "VERIFIED": "Verified",
@@ -153,18 +85,6 @@
     "forbidden": "Sai refused this request. Open this page again from Sai's address.",
     "notFound": "This item was not found. It may have been deleted.",
     "failed": "Sai did not finish this request. Try again."
-  },
-  "scope": {
-    "workspace": "Workspace",
-    "knowledge_pack": "Knowledge Pack",
-    "staging": "Staging"
-  },
-  "runtime": {
-    "ready": "Ready",
-    "degraded": "Degraded",
-    "devFallback": "Development fallback (Mock), not a real cloud model answer",
-    "cloudUnavailable": "Configured cloud providers are currently unavailable",
-    "sessionCleared": "Conversation session cleared"
   },
   "showcase": {
     "title": "Component showcase",

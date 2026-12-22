@@ -579,6 +579,3 @@ def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
     assert 'role="radiogroup"' in panel and "searchStatus?.available" in panel
     home = (root / "features" / "home" / "useConversation.ts").read_text("utf-8")
     assert "search_consent: sent.search" in home and "setSearchChoice('existing')" in home
-    common = [json.loads((root / "locales" / loc / "common.json").read_text("utf-8"))["settings"]["webSearch"]
-              for loc in ("zh-TW", "en")]
-    assert set(common[0]) == set(common[1])

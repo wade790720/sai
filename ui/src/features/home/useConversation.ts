@@ -13,22 +13,19 @@ import {
   runtimeTurn,
   RuntimeHttpError,
   failureKey,
-  type CognitionJobStatus,
   type TurnStage,
   type ConversationThread,
+  type ConversationThreadDetail,
   type RuntimeSelectedContext,
   type SearchStatus,
 } from '../../lib/runtimeApi'
 import { retrievalFallback } from '../../lib/retrievalFallback'
-import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
-import { useAttachmentsState } from './attachments/useAttachments'
-import { ConversationLifecycle } from './conversationOwnership'
-import { PHASES, phaseIndexFor } from './phases'
+import { useAttachmentsState, type DeliveryState } from './attachments/useAttachments'
+import { ConversationLifecycle, type ConversationOwnership } from './conversationOwnership'
+import { PHASES } from './phases'
 import { createReveal } from './reveal'
 import type { StreamMessage } from './types'
-
-const PHASE_POLL_MS = 450
 
 const LAST_THREAD_KEY = 'sai.lastThreadId'
 
@@ -112,10 +109,11 @@ export function useConversation() {
   // submit reads the draft at call time; a dependency would rebuild it on every keystroke.
   const inputRef = useRef(input)
   useEffect(() => { inputRef.current = input }, [input])
-  const carried = useRef<RuntimeSelectedContext | null>(null)
+  const carried = useRef<{ context: RuntimeSelectedContext; draft: string } | null>(null)
   const [contextStaged, setContextStaged] = useState(false)
   const [reasoning, setReasoning] = useState(false)
   const [phase, setPhase] = useState(-1)
+  const [researchKey, setResearchKey] = useState<string | null>(null)
   const [streamStage, setStreamStage] = useState<TurnStage | null>(null)
   const [liveDraft, setLiveDraft] = useState(false)
   // What a turn wrote before it broke off. The runtime stores none of it, so it stays only on this screen.
@@ -129,30 +127,17 @@ export function useConversation() {
   const [reveal] = useState(() => createReveal())
   const revealing = useSyncExternalStore(reveal.subscribe, reveal.active)
   useEffect(() => () => reveal.finish(), [reveal])
-  const circuit = useRuntimeCircuit()
-  const { begin: beginCircuit, tick: circuitTick, complete: completeCircuit, load: loadCircuit, clear: clearCircuit } = circuit
 
-  // A ref, not state: two Enters in one tick both see reasoning === false.
-  const inFlight = useRef(false)
   // RUNTIME-DURABILITY-001: a retry of exactly this send reuses its
   // client_turn_id, so the runtime returns the saved turn instead of saving a second.
   const lastSend = useRef<PendingSend | null>(null)
   const submitRef = useRef<() => void>(() => undefined)
-  const reconcileRef = useRef<() => void>(() => undefined)
+  const reconcileRef = useRef<(sent?: PendingSend, owned?: ConversationOwnership) => void>(() => undefined)
   const announce = useCallback((key: string, vars?: Record<string, unknown>) => t(key, vars ?? {}), [t])
   const onFirstAttach = useCallback(() => setInput((prev) => (prev.trim() ? prev : t('attachments.defaultPrompt'))), [t])
   const onReconcile = useCallback(() => reconcileRef.current(), [])
   const onResend = useCallback(() => submitRef.current(), [])
   const attachments = useAttachmentsState({ announce, onFirstAttach, onReconcile, onResend })
-
-  const restoreLatestTurn = useCallback(
-    (msgs: StreamMessage[]) => {
-      const last = [...msgs].reverse().find((m) => m.role === 'ASSISTANT' && m.run_id)
-      if (last?.run_id) void loadCircuit(last.run_id, 'restored')
-      else clearCircuit()
-    },
-    [loadCircuit, clearCircuit],
-  )
 
   const loadThreads = useCallback(
     () =>
@@ -169,6 +154,44 @@ export function useConversation() {
     void loadThreads()
   }, [loadThreads])
 
+  const showThread = useCallback((detail: ConversationThreadDetail) => {
+    setThreadId(detail.id)
+    setThreadTitle(detail.title ?? '')
+    rememberThreadId(detail.id)
+    setMessages(detail.messages ?? [])
+  }, [])
+
+  const { setDelivery, markSent } = attachments
+  /** The runtime has the send: its files, its context and its retry id are done. */
+  const clearSent = useCallback(() => {
+    markSent()
+    lastSend.current = null
+    carried.current = null
+    setContextStaged(false)
+  }, [markSent])
+
+  /** Detach the screen from the conversation it shows. The runtime finishes a pending turn on its own.
+   *  Text the person typed and files they added stay in the composer. */
+  const leave = useCallback((next: string | null) => {
+    // The files of a pending send went out with it; left in the composer, they would go out again with the next one.
+    if (lifecycle.isReasoning()) markSent()
+    lifecycle.switchTo(next)
+    reveal.finish()
+    stopRef.current = null
+    lastSend.current = null
+    const staged = carried.current
+    carried.current = null
+    if (staged) setInput((prev) => (prev === staged.draft ? '' : prev))
+    setContextStaged(false)
+    setReasoning(false)
+    setPhase(-1)
+    setStreamStage(null)
+    setLiveDraft(false)
+    setResearchKey(null)
+    setDelivery(null)
+    setError(null)
+  }, [lifecycle, reveal, markSent, setDelivery])
+
   useEffect(() => {
     const last = readLastThreadId()
     if (!last) return
@@ -176,37 +199,16 @@ export function useConversation() {
     void (async () => {
       try {
         const detail = await runtimeOpenThread(last)
-        const now = lifecycle.current()
-        if (now.conversationEpoch !== before.conversationEpoch || now.requestSeq !== before.requestSeq) return
+        if (!lifecycle.owns(before)) return
         lifecycle.switchTo(detail.id)
-        reveal.finish()
-        setThreadId(detail.id)
-        setThreadTitle(detail.title ?? '')
-        setMessages(detail.messages ?? [])
-        restoreLatestTurn(detail.messages ?? [])
+        showThread(detail)
       } catch {
-        rememberThreadId(null)
+        if (lifecycle.owns(before)) rememberThreadId(null)
       }
     })()
-  }, [lifecycle, reveal, restoreLatestTurn])
-
-  // WORLD-UI-003: phases come from this run's own events; /v1/status probes
-  // providers and took seconds.
-  useEffect(() => {
-    if (!reasoning) return
-    let cancelled = false
-    const id = setInterval(async () => {
-      const runtimeState = await circuitTick()
-      if (!cancelled && runtimeState) setPhase(phaseIndexFor(runtimeState))
-    }, PHASE_POLL_MS)
-    return () => {
-      cancelled = true
-      clearInterval(id)
-    }
-  }, [reasoning, circuitTick])
+  }, [lifecycle, showThread])
 
   const [researchArmed, setResearchArmed] = useState(false)
-  const [researchKey, setResearchKey] = useState<string | null>(null)
   const [searchChoice, setSearchChoice] = useState<'existing' | 'web'>('existing')
   const [searchStatus, setSearchStatus] = useState<SearchStatus | null>(null)
   useEffect(() => {
@@ -222,10 +224,10 @@ export function useConversation() {
 
   const submit = useCallback(async (textOverride?: string): Promise<boolean> => {
     let text = (textOverride ?? inputRef.current).trim()
-    if (reasoning || attachments.busy || inFlight.current) return false
+    // The lifecycle, not `reasoning`: two Enters in one tick both see reasoning === false.
+    if (attachments.busy || lifecycle.isReasoning()) return false
     if (!text && attachments.ids.length) text = t('attachments.defaultPrompt')
     if (!text) return false
-    inFlight.current = true
     const attachmentIds = attachments.ids
     const consent = attachments.consentPayload()
     const prev = lastSend.current
@@ -237,7 +239,7 @@ export function useConversation() {
         : !researchArmed && prev?.search && prev.text === text && prev.threadId === threadId
           ? prev.search
           : null
-    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research, search, selectedContext: carried.current })
+    const sent = pendingSend(lastSend.current, { text, threadId, attachmentIds, consent, research, search, selectedContext: carried.current?.context ?? null })
     lastSend.current = sent
     setResearchKey(sent.key)
     // LIVING-004B.1: the switch shows OFF at once; a retry keeps the flag
@@ -253,8 +255,6 @@ export function useConversation() {
     setBrokenAnswer(null)
     setPhase(-1)
     setReasoning(true)
-    // code points, like the runtime's own len(request.input)
-    beginCircuit([...text].length)
     reveal.finish()
     let owned = lifecycle.beginRequest()
     const optimisticId = `pending-${Date.now()}`
@@ -315,12 +315,10 @@ export function useConversation() {
           setMessages((prev) => prev.map((m) => (m.id === draftId ? { ...m, content: m.content + piece } : m)))
         },
         answer: (result) => {
-          attachments.markSent()
-          lastSend.current = null
-          carried.current = null
-          setContextStaged(false)
           if (result.turn?.reconciliation_needed && result.turn.assistant_message_id) finishPostTurn(sent)
+          void loadThreads()
           if (!lifecycle.owns(owned)) return
+          clearSent()
           const response = result.response
           const thread = result.thread
           if (thread?.id) {
@@ -329,11 +327,6 @@ export function useConversation() {
             setThreadTitle(thread.title ?? '')
             rememberThreadId(thread.id)
           }
-          completeCircuit(
-            response.run_id,
-            result.events,
-            response.metadata?.cognition as { job_id?: string; status?: CognitionJobStatus } | undefined,
-          )
           // SAI-581: a failed turn has no reply; AssistantMessage explains it from error_code.
           const failed = response.status === 'error'
           const replyText = failed ? '' : response.text || response.warnings?.join('; ') || ''
@@ -351,26 +344,24 @@ export function useConversation() {
             ...prev.filter((m) => m.id !== draftId).map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)),
             assistant,
           ])
-          void loadThreads()
         },
       })
     } catch (err) {
       const stopped = controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')
+      let reloaded = false
       if (stopped) {
         // The runtime keeps the partial answer. Reload it; do not put the draft back in the box.
         void runtimeStopTurn(sent.key).catch(() => undefined)
-        attachments.markSent()
-        lastSend.current = null
-        for (let i = 0; i < 20; i += 1) {
+        for (let i = 0; i < 20 && lifecycle.owns(owned); i += 1) {
           try {
             const turn = await runtimeTurn(sent.key, sent.threadId)
             if (turn.assistant_message_id) {
               const detail = await runtimeGetThread(turn.thread_id)
               if (lifecycle.owns(owned)) {
-                setThreadId(detail.id)
-                setThreadTitle(detail.title ?? '')
-                rememberThreadId(detail.id)
-                setMessages((detail.messages ?? []) as StreamMessage[])
+                owned = lifecycle.adopt(owned, detail.id)
+                showThread(detail)
+                clearSent()
+                reloaded = true
               }
               break
             }
@@ -379,156 +370,147 @@ export function useConversation() {
           }
           await new Promise((resolve) => setTimeout(resolve, 50))
         }
-      } else {
-      // RUNTIME-CHAT-003D: a 4xx is a definite refusal and nothing was recorded.
-      // Anything else may already be saved, so RUNTIME-DURABILITY-001 asks the
-      // runtime by client_turn_id and never resends on its own.
-      setInput((prev) => prev || text)
-      setMessages((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== draftId))
-      if (draftText) setBrokenAnswer({ threadId, text: draftText })
-      if (classifySendFailure(err) === 'definite') {
-        attachments.setDelivery({ kind: 'failed', code: err instanceof RuntimeHttpError ? err.code : null })
-        lastSend.current = null
-      } else {
-        if (!(err instanceof RuntimeHttpError)) setError(t('error.unreachable'))
-        attachments.setDelivery({ kind: 'unknown' })
-        void reconcileRef.current()
       }
-      if (lifecycle.owns(owned)) clearCircuit()
+      if (reloaded) {
+        void loadThreads()
+      } else if (!lifecycle.owns(owned)) {
+        if (classifySendFailure(err) === 'ambiguous') reconcileRef.current(sent, owned)
+      } else {
+        // RUNTIME-CHAT-003D: a 4xx is a definite refusal and nothing was recorded.
+        // Anything else may already be saved, so RUNTIME-DURABILITY-001 asks the
+        // runtime by client_turn_id and never resends on its own.
+        setInput((prev) => prev || text)
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== draftId))
+        if (!stopped && draftText) setBrokenAnswer({ threadId, text: draftText })
+        if (classifySendFailure(err) === 'definite') {
+          attachments.setDelivery({ kind: 'failed', code: err instanceof RuntimeHttpError ? err.code : null })
+          lastSend.current = null
+        } else {
+          if (!stopped && !(err instanceof RuntimeHttpError)) setError(t('error.unreachable'))
+          attachments.setDelivery({ kind: 'unknown' })
+          reconcileRef.current(sent, owned)
+        }
+        setPhase(-2)
       }
     } finally {
-      stopRef.current = null
-      setStreamStage(null)
-      setLiveDraft(false)
-      inFlight.current = false
-      // LIVING-004B (I3): one-shot, so the switch goes OFF however this send
-      // settles; a retry reuses the send's own flag.
-      setResearchArmed(false)
-      setResearchKey(null)
-      if (lifecycle.settle(owned)) setReasoning(false)
+      // A request whose conversation was left must not reset the screen of the next one.
+      if (lifecycle.settle(owned)) {
+        stopRef.current = null
+        setStreamStage(null)
+        setLiveDraft(false)
+        // LIVING-004B (I3): one-shot, so the switch goes OFF however this send
+        // settles; a retry reuses the send's own flag.
+        setResearchArmed(false)
+        setResearchKey(null)
+        setReasoning(false)
+      }
     }
     return true
-  }, [reasoning, threadId, loadThreads, lifecycle, reveal, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
+  }, [threadId, loadThreads, showThread, clearSent, lifecycle, reveal, t, attachments, researchArmed, searchChoice, searchStatus])
   useEffect(() => {
     submitRef.current = () => void submit()
   }, [submit])
 
-  const reconcile = useCallback(async () => {
-    const sent = lastSend.current
+  /** `owned` names the conversation the send belongs to. Once it is left, only the thread list still changes. */
+  const reconcile = useCallback(async (sent = lastSend.current, owned = lifecycle.current()) => {
     if (!sent) return
-    attachments.setDelivery({ kind: 'checking' })
+    const show = (delivery: DeliveryState) => { if (lifecycle.owns(owned)) setDelivery(delivery) }
+    show({ kind: 'checking' })
     try {
       const turn = await runtimeTurn(sent.key, sent.threadId)
+      void loadThreads()
       if (turn.state === 'USER_PERSISTED') {
-        attachments.setDelivery({ kind: 'unanswered' })
+        show({ kind: 'unanswered' })
         return
       }
+      if (turn.reconciliation_needed) finishPostTurn(sent)
+      if (!lifecycle.owns(owned)) return
       const detail = await runtimeGetThread(turn.thread_id)
-      setThreadId(detail.id)
-      setThreadTitle(detail.title ?? '')
-      rememberThreadId(detail.id)
-      setMessages((detail.messages ?? []) as StreamMessage[])
+      if (!lifecycle.owns(owned)) return
+      lifecycle.switchTo(detail.id)
+      showThread(detail)
       setInput((prev) => (prev === sent.text ? '' : prev))
       setError(null)
-      attachments.markSent()
-      attachments.setDelivery(null)
-      lastSend.current = null
-      if (turn.reconciliation_needed) finishPostTurn(sent)
-      void loadThreads()
+      clearSent()
+      setDelivery(null)
     } catch (err) {
       const notFound = err instanceof RuntimeHttpError && err.status === 404
-      attachments.setDelivery({ kind: notFound ? 'not_delivered' : 'unknown' })
+      show({ kind: notFound ? 'not_delivered' : 'unknown' })
     }
-  }, [attachments, loadThreads])
+  }, [lifecycle, clearSent, setDelivery, showThread, loadThreads])
   useEffect(() => {
-    reconcileRef.current = () => void reconcile()
+    reconcileRef.current = (sent, owned) => void reconcile(sent, owned)
   }, [reconcile])
 
   const openThread = useCallback(
     async (id: string): Promise<boolean> => {
-      setError(null)
-      lifecycle.switchTo(id)
-      reveal.finish()
-      setReasoning(false)
+      leave(id)
+      const at = lifecycle.current()
       try {
         const detail = await runtimeOpenThread(id)
-        setThreadId(detail.id)
-        setThreadTitle(detail.title ?? '')
-        rememberThreadId(detail.id)
-        setMessages(detail.messages ?? [])
-        restoreLatestTurn(detail.messages ?? [])
+        if (!lifecycle.owns(at)) return false
+        showThread(detail)
         requestAnimationFrame(() => {
           const el = scrollRef.current
           if (el) el.scrollTop = el.scrollHeight
         })
         return true
       } catch (err) {
-        setError(failureCopy(err, t))
+        if (lifecycle.owns(at)) setError(failureCopy(err, t))
         return false
       }
     },
-    [lifecycle, reveal, t, restoreLatestTurn],
+    [lifecycle, leave, showThread, t],
   )
 
-  const askAbout = useCallback((ctx: RuntimeSelectedContext, draft: string) => {
-    carried.current = ctx
+  const askAbout = useCallback((context: RuntimeSelectedContext, draft: string) => {
+    carried.current = { context, draft }
     setContextStaged(true)
     setInput(draft)
   }, [])
 
-  const startNewThread = useCallback(() => {
-    carried.current = null
-    setContextStaged(false)
-    setError(null)
-    lifecycle.switchTo(null)
-    reveal.finish()
-    setReasoning(false)
+  const showNewThread = useCallback(() => {
+    leave(null)
     setThreadId(null)
     setThreadTitle('')
-    rememberThreadId(null)
     setMessages([])
-    clearCircuit()
+    rememberThreadId(null)
+  }, [leave])
+
+  const startNewThread = useCallback(() => {
+    showNewThread()
     void loadThreads()
-  }, [lifecycle, reveal, loadThreads, clearCircuit])
+  }, [showNewThread, loadThreads])
 
   const renameThread = useCallback(async (id: string, rawTitle: string): Promise<boolean> => {
     const title = rawTitle.trim()
     if (!title) return false
+    const { conversationEpoch } = lifecycle.current()
     try {
       const updated = await runtimeRenameThread(id, title)
-      if (id === threadId) setThreadTitle(updated.title)
+      if (id === threadId && lifecycle.current().conversationEpoch === conversationEpoch) setThreadTitle(updated.title)
       await loadThreads()
       return true
     } catch (err) {
       setError(failureCopy(err, t))
       return false
     }
-  }, [threadId, loadThreads, t])
+  }, [threadId, loadThreads, lifecycle, t])
 
   const removeThread = useCallback(
     async (id: string): Promise<boolean> => {
+      const { conversationEpoch } = lifecycle.current()
       try {
         await runtimeDeleteThread(id)
       } catch (err) {
         setError(failureCopy(err, t))
         return false
       }
-      if (id === threadId) {
-        // AUDIT-CORR-001-E: clear `reasoning` here too, or the deleted
-        // conversation's request cannot clear it and the composer stays disabled.
-        lifecycle.switchTo(null)
-        reveal.finish()
-        setReasoning(false)
-        setThreadId(null)
-        setThreadTitle('')
-        setMessages([])
-        clearCircuit()
-        rememberThreadId(null)
-      }
+      if (id === threadId && lifecycle.current().conversationEpoch === conversationEpoch) showNewThread()
       await loadThreads()
       return true
     },
-    [threadId, loadThreads, lifecycle, reveal, t, clearCircuit],
+    [threadId, loadThreads, lifecycle, showNewThread, t],
   )
 
   const research = useMemo(
@@ -554,7 +536,6 @@ export function useConversation() {
     revealing,
     error,
     scrollRef,
-    circuit,
     attachments,
     research,
     submit,

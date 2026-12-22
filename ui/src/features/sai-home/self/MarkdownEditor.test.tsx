@@ -7,9 +7,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
-import type { Editor } from '@tiptap/core'
+import { Editor } from '@tiptap/core'
 import { MarkdownEditor } from './MarkdownEditor'
-import { BLOCKS, markdownRoundTrip } from './noteMarkdown'
+import { BLOCKS, noteExtensions } from './noteMarkdown'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -27,6 +27,13 @@ function sourceFiles(dir: string): string[] {
     if (statSync(path).isDirectory()) return name === 'generated' ? [] : sourceFiles(path)
     return /\.(ts|tsx|js|jsx)$/.test(name) ? [path] : []
   })
+}
+
+function markdownRoundTrip(markdown: string): string {
+  const editor = new Editor({ extensions: noteExtensions(), content: markdown, contentType: 'markdown' })
+  const out = editor.getMarkdown()
+  editor.destroy()
+  return out
 }
 
 describe('MarkdownEditor', () => {
