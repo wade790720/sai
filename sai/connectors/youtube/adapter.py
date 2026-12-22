@@ -113,7 +113,7 @@ class YouTubeAdapter:
     ) -> None:
         self.client = client if client is not None else YouTubeClient()
         self.owner = owner or UniverseRef.default()
-        self.cache = ConnectorCache("youtube", cache_dir=cache_dir)
+        self.cache = ConnectorCache("youtube", cache_dir=cache_dir, workspace_id=self.owner.workspace_id)
         self.staging_root = Path(staging_root) if staging_root else None
 
     def to_envelope(

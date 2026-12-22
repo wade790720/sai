@@ -177,6 +177,8 @@ class CognitivePlane:
         self._run_id = run_id
         self._delta = GrowthDelta()
         self._created_ids: list[str] = []
+        #: Rows this plane added. `_created_ids` also names known rows it met again.
+        self.added_ids: set[str] = set()
         self._relation_keys: set[tuple[str, str, str]] = set()
         # TRACK-A A3: how the episode ended ({"partial": True, "error": ...}).
         # Plane state, never a model input, so record_growth keeps its signature.
@@ -304,6 +306,14 @@ class CognitivePlane:
                 "a relation or evidence may not reference an object that is not there"
             )
 
+    def _counted(self, stored_id: str) -> bool:
+        """A retry of a failed pass meets rows the failed pass's event already counted."""
+        return stored_id in self._created_ids or any(
+            stored_id in event.candidate_ids
+            for event in self._growth.list(owner=self._ref, limit=10_000)
+            if self._run_id and event.run_id == self._run_id
+        )
+
     def _record(
         self,
         kind: CandidateKind,
@@ -311,6 +321,7 @@ class CognitivePlane:
         title: str,
         payload: dict[str, Any],
         provenance: CognitiveProvenance,
+        delta: GrowthDelta,
         confidence: float | None = None,
         galaxy_id: str | None = None,
         metadata: dict[str, Any] | None = None,
@@ -330,7 +341,17 @@ class CognitivePlane:
             metadata=dict(metadata or {}),
         )
         stored = self._candidates.append(candidate)
-        self._created_ids.append(stored.id)
+        added = stored.id == candidate.id
+        if not added and not self._counted(stored.id):
+            # A row of this run that no event counted: the process ended before its event was written.
+            added = bool(candidate.run_id) and stored.run_id == candidate.run_id
+            if not added and kind is CandidateKind.CONCEPT:
+                self._delta = self._delta + GrowthDelta(concepts_strengthened=1)
+        if added:
+            self.added_ids.add(stored.id)
+            self._delta = self._delta + delta
+        if stored.id not in self._created_ids:
+            self._created_ids.append(stored.id)
         return stored
 
     def propose_concept(
@@ -358,18 +379,17 @@ class CognitivePlane:
             domains=list(domains or []),
             status="CANDIDATE",
         )
-        cand = self._record(
+        return self._record(
             CandidateKind.CONCEPT,
             title=name,
             payload=concept.model_dump(mode="json"),
             provenance=prov,
+            delta=GrowthDelta(concepts_added=1),
             confidence=confidence,
             galaxy_id=galaxy_id,
             # LIVING-004R: a capability's aliases come from the model; say so.
             metadata={"aliases_origin": "MODEL_DERIVED"} if concept.aliases else None,
         )
-        self._delta = self._delta + GrowthDelta(concepts_added=1)
-        return cand
 
     def propose_relation(
         self,
@@ -413,10 +433,10 @@ class CognitivePlane:
             title=f"{source_ref} {rtype.value} {target_ref}",
             payload=relation.model_dump(mode="json"),
             provenance=prov,
+            delta=GrowthDelta(relations_added=1),
             confidence=confidence,
         )
         self._relation_keys.add(key)
-        self._delta = self._delta + GrowthDelta(relations_added=1)
         return cand
 
     def add_evidence(
@@ -445,7 +465,8 @@ class CognitivePlane:
                 f"unknown stance {stance!r} — "
                 f"one of: {', '.join(sorted(s.value for s in EvidenceStance))}"
             ) from exc
-        cand = self._record(
+        challenged = int(ev_stance == EvidenceStance.CHALLENGES)
+        return self._record(
             CandidateKind.EVIDENCE,
             title=text[:80],
             payload={
@@ -455,12 +476,8 @@ class CognitivePlane:
                 "summary": text,
             },
             provenance=prov,
+            delta=GrowthDelta(evidence_added=1, concepts_challenged=challenged),
         )
-        delta = GrowthDelta(evidence_added=1)
-        if ev_stance == EvidenceStance.CHALLENGES:
-            delta = delta + GrowthDelta(concepts_challenged=1)
-        self._delta = self._delta + delta
-        return cand
 
     def strengthen(self, *, target_ref: str, note: str | None = None, provenance: Any = None) -> KnowledgeCandidate:
         """Record that an existing concept held up again.
@@ -475,9 +492,9 @@ class CognitivePlane:
             title=f"reinforced: {target_ref}",
             payload={"target_ref": str(target_ref), "note": note or ""},
             provenance=prov,
+            delta=GrowthDelta(concepts_strengthened=1),
         )
         self.cite_existing(target_ref, prov)
-        self._delta = self._delta + GrowthDelta(concepts_strengthened=1)
         return cand
 
     def propose_galaxy_promotion(
@@ -502,7 +519,7 @@ class CognitivePlane:
         known = self._known_object_ids()
         for ref in refs:
             self._require_known("galaxy concept", ref, known)
-        cand = self._record(
+        return self._record(
             CandidateKind.GALAXY_PROMOTION,
             title=name,
             payload={
@@ -512,9 +529,8 @@ class CognitivePlane:
                 "concept_refs": refs,
             },
             provenance=prov,
+            delta=GrowthDelta(galaxies_proposed=1),
         )
-        self._delta = self._delta + GrowthDelta(galaxies_proposed=1)
-        return cand
 
     def record_growth(self, *, summary: str = "") -> GrowthEvent:
         """Close the episode: persist what this plane actually changed.
@@ -530,11 +546,15 @@ class CognitivePlane:
         return self._growth.append(event)
 
 
+#: C, C++ and C# need three ids, and a raw + or # is not safe in a URL.
+_SYMBOL_NAMES = str.maketrans({"+": "plus", "＋": "plus", "#": "sharp", "＃": "sharp"})
+
+
 def _slug(text: str) -> str:
     """Stable id fragment. str.isalnum is Unicode-aware, so a Chinese name
     keeps its characters."""
     out = []
-    for ch in str(text).strip().lower():
+    for ch in str(text).strip().lower().translate(_SYMBOL_NAMES):
         out.append(ch if (ch.isalnum() or ch in "._-") else "_")
     slug = "".join(out).strip("_")
     return slug or "unnamed"

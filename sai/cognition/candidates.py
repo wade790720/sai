@@ -503,7 +503,9 @@ class KnowledgeCandidateStore:
         return None
 
     def _find_same_run_candidate(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
+        concept = candidate.kind is CandidateKind.CONCEPT
         key = claim_text_key(candidate.title)
+        name = concept_key(candidate.title) if concept else ""
         with self._lock:
             if candidate.id in self._by_id:
                 return None
@@ -514,6 +516,8 @@ class KnowledgeCandidateStore:
                     and other.owner.matches(candidate.owner)
                     and other.status != REJECTED_STATUS
                     and claim_text_key(other.title) == key
+                    # The claim key drops symbols, so C, C++ and C# share one.
+                    and (not concept or concept_key(other.title) == name)
                     and other.payload.get("target_ref") == candidate.payload.get("target_ref")
                     and other.payload.get("source_ref") == candidate.payload.get("source_ref")
                 ):

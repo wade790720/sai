@@ -20,7 +20,7 @@ from typing import Any
 
 from sai.cognition.source import SourceEnvelope, SourceProvider
 from sai.cognition.universe import UniverseRef
-from sai.connectors.cache import ConnectorCache, connector_cache_dir
+from sai.connectors.cache import ConnectorCache
 from sai.connectors.gdrive.client import FILE_ID_RE, DriveClient
 from sai.connectors.gdrive.oauth import DriveError
 from sai.knowledge.ingestion.models import IngestionSourceType
@@ -86,7 +86,7 @@ class DriveAdapter:
     ) -> None:
         self.client = client
         self.owner = owner or UniverseRef.default()
-        self._cache = ConnectorCache("gdrive", cache_dir=Path(cache_dir) if cache_dir else connector_cache_dir("gdrive"))
+        self._cache = ConnectorCache("gdrive", cache_dir=cache_dir, workspace_id=self.owner.workspace_id)
         self.staging_root = Path(staging_root) if staging_root else None
 
     def fetch(self, file_id: str) -> FetchedFile:
@@ -168,7 +168,6 @@ class DriveAdapter:
                 "staged_at": run.created_at,
                 "title": fetched.title,
                 "mime_type": fetched.mime_type,
-                "workspace_id": self.owner.workspace_id,
             },
         )
         return {**summary, "status": run.status.value, "run_id": run.run_id,
@@ -177,9 +176,6 @@ class DriveAdapter:
 
     def imports(self) -> list[dict[str, Any]]:
         """The latest import of each file, this Workspace's only (ADR-062), newest first."""
-        out = []
-        for ledger in self._cache.dir.glob("*.import.json"):
-            record = self._cache.previous(ledger.name[: -len(".import.json")])
-            if record and record.get("workspace_id", "workspace.local-default") == self.owner.workspace_id:
-                out.append({k: record.get(k) for k in ("external_id", "title", "mime_type", "run_id", "staged_at")})
+        keys = ("external_id", "title", "mime_type", "run_id", "staged_at")
+        out = [{k: record.get(k) for k in keys} for record in self._cache.latest()]
         return sorted(out, key=lambda r: str(r.get("staged_at") or ""), reverse=True)

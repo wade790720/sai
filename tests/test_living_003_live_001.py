@@ -7,6 +7,7 @@ Storage and CognitivePlane are unchanged. Projection is the boundary.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,14 +16,12 @@ from sai.cognition.candidates import CandidateKind
 from sai.cognition.projection import (
     display_title,
     humanize_ref,
-    is_growth_event_record,
     is_knowledge_node,
     project_knowledge_nodes,
     project_receipt_created,
-    title_leaks_internal_ref,
 )
 from tests.growth_rows import candidate_rows
-from tests.test_living_003 import concept, conversation, engine_for, proposal, service
+from tests.test_living_003 import FakeRouter, concept, conversation, engine_for, proposal, service
 
 
 def _grow_value_loop(tmp_path: Path):
@@ -60,7 +59,6 @@ def test_emerging_count_excludes_reinforcement(tmp_path: Path) -> None:
 def test_reinforcement_is_not_a_knowledge_node(tmp_path: Path) -> None:
     outcome = _grow_value_loop(tmp_path)
     reinforce = next(c for c in outcome.created if c.kind is CandidateKind.REINFORCEMENT)
-    assert is_growth_event_record(reinforce)
     assert not is_knowledge_node(reinforce)
     assert reinforce.title.startswith("reinforced:")
 
@@ -68,12 +66,11 @@ def test_reinforcement_is_not_a_knowledge_node(tmp_path: Path) -> None:
 def test_internal_reinforced_string_never_in_projection(tmp_path: Path) -> None:
     outcome = _grow_value_loop(tmp_path)
     for node in project_knowledge_nodes(list(outcome.created)):
-        assert not title_leaks_internal_ref(node["title"])
         assert "reinforced:" not in node["title"].lower()
         assert not node["title"].startswith("concept.")
     for item in project_receipt_created(list(outcome.created)):
-        assert not title_leaks_internal_ref(item["title"])
         assert "reinforced:" not in item["title"].lower()
+        assert not item["title"].startswith("concept.")
 
 
 def test_target_inspector_shows_reinforcement_history(tmp_path: Path) -> None:
@@ -89,35 +86,14 @@ def test_target_inspector_shows_reinforcement_history(tmp_path: Path) -> None:
 
 
 def test_multiple_reinforcements_still_one_concept_node(tmp_path: Path) -> None:
-    engine, plane = engine_for(
-        tmp_path,
-        proposal(
-            concepts=[concept("Scarcity")],
-            strengthen=[
-                {
-                    "target": "Scarcity",
-                    "note": "first",
-                    "origin": "USER_STATEMENT",
-                    "rationale": "seen once",
-                },
-                {
-                    "target": "Scarcity",
-                    "note": "second",
-                    "origin": "USER_STATEMENT",
-                    "rationale": "seen twice",
-                },
-                {
-                    "target": "Scarcity",
-                    "note": "third",
-                    "origin": "USER_STATEMENT",
-                    "rationale": "seen thrice",
-                },
-            ],
-        ),
-    )
-    outcome = engine.grow(conversation("scarcity again"))
-    assert outcome.delta.concepts_strengthened == 3
-    nodes = project_knowledge_nodes(list(outcome.created))
+    seen = {"target": "Scarcity", "note": "again", "origin": "USER_STATEMENT", "rationale": "seen again"}
+    svc = service(tmp_path, proposal(concepts=[concept("Scarcity")], strengthen=[seen, seen]))
+    first = svc.run(conversation("scarcity again"))
+    assert first.delta.concepts_strengthened == 1, "one run stores one reinforcement of a concept"
+    svc.router = FakeRouter(proposal(strengthen=[{**seen, "target": "concept.scarcity"}]))
+    for run_id in ("run_2", "run_3"):
+        assert svc.run(replace(conversation("scarcity again"), run_id=run_id)).delta.concepts_strengthened == 1
+    nodes = svc.list_knowledge_nodes()
     assert len(nodes) == 1
     assert nodes[0]["title"] == "Scarcity"
     assert len(nodes[0]["growth_history"]) == 3
@@ -149,10 +125,7 @@ def test_challenge_does_not_create_extra_knowledge_node(tmp_path: Path) -> None:
     assert len(hist) == 1
     assert hist[0]["kind"] == "challenged"
     assert not any(n["kind"] == "EVIDENCE" for n in nodes)
-    assert not any(
-        title_leaks_internal_ref(n["title"]) or n["title"].lower().startswith("challenged:")
-        for n in nodes
-    )
+    assert not any(n["title"].lower().startswith("challenged:") for n in nodes)
 
 
 def test_recent_growth_delta_unchanged(tmp_path: Path) -> None:
@@ -252,7 +225,6 @@ def test_universe_api_projection_via_service(tmp_path: Path) -> None:
     assert len(nodes) == 2
     titles = {n["title"] for n in nodes}
     assert titles == {"價值閉環", "假性完備"}
-    assert all(not title_leaks_internal_ref(n["title"]) for n in nodes)
     totals = svc.totals()
     assert totals["concepts_added"] == 2
     assert totals["concepts_strengthened"] == 1

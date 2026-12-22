@@ -335,13 +335,6 @@ def test_provider_probes_that_cannot_run_report_unavailable(monkeypatch):
         assert p.available() is False
 
 
-def test_a_missing_transcript_tool_reads_as_unavailable(monkeypatch):
-    from sai.connectors.youtube.transcript import YtDlpTranscriptProvider
-
-    monkeypatch.setitem(sys.modules, "yt_dlp", None)
-    assert YtDlpTranscriptProvider.available() is False
-
-
 @pytest.mark.skipif(sys.platform != "win32", reason="Job Objects are Windows only")
 def test_a_job_object_that_cannot_be_made_is_logged(monkeypatch, caplog):
     import pywintypes

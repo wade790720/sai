@@ -524,3 +524,53 @@ def test_aj_candidate_store_survives_a_corrupt_line(tmp_path: Path) -> None:
     store = KnowledgeCandidateStore(persist=True, persist_dir=path)
     assert store.stats()["candidates"] == 1
     assert store.stats()["skipped_lines"] == 1
+
+
+def test_names_that_differ_only_in_symbols_are_separate_concepts(plane: CognitivePlane) -> None:
+    c, cpp, sharp = (plane.propose_concept(canonical_name=name, provenance=PROV) for name in ("C", "C++", "C#"))
+    assert len({c.id, cpp.id, sharp.id}) == 3
+    assert [row.payload["id"] for row in (c, cpp, sharp)] == ["concept.c", "concept.cplusplus", "concept.csharp"]
+    relation = plane.propose_relation(source_ref=cpp.id, target_ref=c.id, provenance=PROV)
+    assert relation.payload["target_ref"] == c.id
+    assert plane.propose_concept(canonical_name="c++", provenance=PROV).id == cpp.id
+
+
+def test_a_full_width_symbol_gets_the_same_id_as_a_half_width_one(tmp_path: Path) -> None:
+    ids = []
+    for folder, name in (("a", "C＋＋"), ("b", "C++")):
+        store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / folder)
+        growth = GrowthEventStore(persist=True, persist_dir=tmp_path / folder)
+        plane = CognitivePlane(UniverseRef.default(), candidates=store, growth=growth)
+        ids.append(plane.propose_concept(canonical_name=name, provenance=PROV).payload["id"])
+    assert ids[0] == ids[1] == "concept.cplusplus"
+
+
+def test_a_name_with_a_symbol_in_a_later_run_can_link_to_the_plain_one(tmp_path: Path) -> None:
+    store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
+    growth = GrowthEventStore(persist=True, persist_dir=tmp_path / "g")
+
+    def run(run_id: str) -> tuple[CognitivePlane, CognitiveProvenance]:
+        plane = CognitivePlane(UniverseRef.default(), candidates=store, growth=growth, run_id=run_id)
+        return plane, CognitiveProvenance(origin=ProvenanceOrigin.CONVERSATION, run_id=run_id)
+
+    plane, prov = run("run_one")
+    plain = plane.propose_concept(canonical_name="C", provenance=prov)
+    plane, prov = run("run_two")
+    sharp = plane.propose_concept(canonical_name="C#", provenance=prov)
+    assert plane.propose_relation(source_ref=sharp.id, target_ref=plain.id, provenance=prov).id
+
+
+def test_a_stored_concept_keeps_the_id_it_was_written_with(tmp_path: Path) -> None:
+    old = KnowledgeCandidate(
+        kind=CandidateKind.CONCEPT,
+        owner=UniverseRef.default(),
+        title="C++",
+        run_id="run_old",
+        payload={"id": "concept.c", "canonical_name": "C++", "aliases": []},
+        provenance={"origin": "CONVERSATION", "run_id": "run_old"},
+    )
+    KnowledgeCandidateStore(persist=True, persist_dir=tmp_path).append(old)
+    store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path)
+    plane = CognitivePlane(UniverseRef.default(), candidates=store, growth=GrowthEventStore(persist=False))
+    again = plane.propose_concept(canonical_name="C++", provenance=PROV)
+    assert (again.id, again.payload["id"]) == (old.id, "concept.c")

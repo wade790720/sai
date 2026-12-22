@@ -22,11 +22,11 @@ from sai.connectors.youtube import (
     TranscriptError,
     TranscriptMethod,
     TranscriptRequired,
+    TranscriptResult,
     VideoMetadata,
     YouTubeAdapter,
     YouTubeClient,
     YouTubeInputError,
-    YtDlpTranscriptProvider,
     canonical_url,
     parse_video_ref,
 )
@@ -178,31 +178,6 @@ def test_e_metadata_and_transcript_provenance_stay_separate(
     assert meta["transcript_method"] == "USER_PROVIDED"
     assert meta["transcript_authority"] == "USER_SUPPLIED"
     assert meta["transcript_platform_verified"] is False
-
-
-def test_f_the_unofficial_provider_is_labelled_as_such(tmp_path: Path) -> None:
-    subtitle = write(
-        tmp_path,
-        "auto.vtt",
-        "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nautomatic caption text\n",
-    )
-
-    provider = YtDlpTranscriptProvider(runner=lambda vid, langs: (subtitle, "en"))
-    result = provider.fetch(VIDEO_ID)
-
-    assert result.method == TranscriptMethod.UNOFFICIAL_AUTO
-    assert result.authority is TranscriptAuthority.UNOFFICIAL
-    assert result.platform_verified is False
-    assert any("unofficial" in w.lower() for w in result.warnings)
-    assert provider.authority is TranscriptAuthority.UNOFFICIAL
-
-
-def test_g_without_a_runner_the_unofficial_path_degrades_to_an_instruction() -> None:
-    """Sai Knowledge must not structurally depend on unofficial behaviour."""
-    with pytest.raises(TranscriptError) as exc:
-        YtDlpTranscriptProvider().fetch(VIDEO_ID)
-    assert "--transcript" in exc.value.hint
-    assert "does not officially support" in exc.value.hint
 
 
 def test_h_metadata_failure_does_not_fail_the_import(tmp_path: Path) -> None:
@@ -565,9 +540,8 @@ def test_au_a_local_subtitle_is_not_automatically_verified(
     assert result.transcript.platform_verified is False
 
 
-def test_av_the_unofficial_path_is_unofficial_authority(tmp_path: Path) -> None:
-    subtitle = write(tmp_path, "a.vtt", "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nauto\n")
-    result = YtDlpTranscriptProvider(runner=lambda v, l: (subtitle, "en")).fetch(VIDEO_ID)
+def test_av_a_stored_unofficial_transcript_keeps_unofficial_authority() -> None:
+    result = TranscriptResult(text="auto", method=TranscriptMethod("UNOFFICIAL_AUTO"))
 
     assert result.authority is TranscriptAuthority.UNOFFICIAL
     assert result.platform_verified is False
@@ -1350,6 +1324,7 @@ def test_cy_variantless_callers_keep_the_flat_layout(tmp_path: Path) -> None:
     assert cache.previous("page-1") == {
         "provider": "GDRIVE",
         "external_id": "page-1",
+        "workspace_id": "workspace.local-default",
         "run_id": "r1",
         "content_hash": "abc",
     }

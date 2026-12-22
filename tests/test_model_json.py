@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from sai.attachments import vision
 from sai.cognition.growth_engine import parse_proposal
 from sai.model_json import first_object, without_reasoning
 from sai.models.schema import ModelResponse
@@ -135,3 +136,37 @@ def test_a_proposal_with_a_second_object_after_it_is_unreadable() -> None:
     with pytest.raises(GrowthError):
         parse_proposal('{"concepts": [{"name": "draft"}]}\n{"concepts": [{"name": "final"}]}')
     assert parse_proposal('{"concepts": []}\nNo new concepts {none}.') == {"concepts": []}
+
+
+def test_a_code_fence_inside_a_proposal_string_is_its_own_text() -> None:
+    proposal = {"concepts": [{"canonical_name": "print", "description": 'Use:\n```python\nprint({"a": 1})\n```\nso.'}]}
+    assert parse_proposal(json.dumps(proposal)) == proposal
+    assert parse_proposal(f"```json\n{json.dumps(proposal)}\n```") == proposal
+
+
+def test_a_fenced_proposal_is_read_past_the_prose_before_it() -> None:
+    assert parse_proposal('EXISTING {id} is reused.\n```json\n{"concepts": []}\n```') == {"concepts": []}
+    assert parse_proposal('Draft {"concepts": [1]}\n```json\n{"concepts": []}\n```') == {"concepts": []}
+
+
+def test_two_fenced_proposals_are_unreadable() -> None:
+    import pytest
+
+    from sai.cognition.growth_engine import GrowthError
+
+    with pytest.raises(GrowthError):
+        parse_proposal('```json\n{"concepts": [1]}\n```\nCorrected:\n```json\n{"concepts": []}\n```')
+
+
+IMAGE = '{"image_kind": "photo", "visible_text": "{EXIT}", "description": "a door", "uncertain": ""}'
+IMAGE_FIELDS = {"image_kind": "photo", "visible_text": "{EXIT}", "description": "a door", "uncertain": ""}
+
+
+def test_an_image_reading_survives_text_and_reasoning_around_it() -> None:
+    for raw in (IMAGE, f"```json\n{IMAGE}\n```", f"{IMAGE} Note: {{done}}", f"<think>{{sign}}?</think>{IMAGE}"):
+        assert vision.parse(raw) == IMAGE_FIELDS
+
+
+def test_an_image_reading_that_is_not_one_object_is_refused() -> None:
+    for raw in ("", "no json", "[1, 2]", '{"visible_text": "cut', f"{IMAGE}\n{IMAGE}", '{"a":' * 3000):
+        assert vision.parse(raw) is None

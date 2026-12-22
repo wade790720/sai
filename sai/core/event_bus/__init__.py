@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import threading
 from collections import defaultdict
@@ -14,16 +13,6 @@ logger = logging.getLogger("sai.event_bus")
 
 
 class EventType(str, Enum):
-    APP_CHANGED = "APP_CHANGED"
-    WORLD_STATE_UPDATED = "WORLD_STATE_UPDATED"
-    UNIVERSE_CHANGED = "UNIVERSE_CHANGED"
-    DECISION_CREATED = "DECISION_CREATED"
-    INTERRUPTION_APPROVED = "INTERRUPTION_APPROVED"
-    INTERRUPTION_DENIED = "INTERRUPTION_DENIED"
-    MEMORY_WRITTEN = "MEMORY_WRITTEN"
-    SYSTEM_STARTED = "SYSTEM_STARTED"
-    SYSTEM_STOPPED = "SYSTEM_STOPPED"
-    ERROR = "ERROR"
     # RUNTIME-003: the payload carries RuntimeEvent fields.
     RUNTIME_EVENT = "RUNTIME_EVENT"
 
@@ -48,7 +37,6 @@ class EventBus:
         self._history: List[Event] = []
         self._lock = threading.Lock()
         self._max_history = 500
-        self._queue: asyncio.Queue | None = None
 
     def subscribe(self, event_type: EventType, listener: Listener) -> None:
         with self._lock:

@@ -63,8 +63,9 @@ class GrowthDelta(BaseModel):
 class GrowthEvent(BaseModel):
     """One recorded episode of growth, owned by a universe.
 
-    `candidate_ids` names the rows the delta counts, in an append-only store,
-    so the event can be checked.
+    `candidate_ids` names the rows the run added or met again, in an
+    append-only store, so the event can be checked. Domain placement reads
+    them after a lost checkpoint, so a known concept is listed too.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -152,8 +153,8 @@ class GrowthEventStore:
         """The newest event for this run, the durable "already grown" marker
         `GrowthService` checks (LIVING-003-LIVE-003B).
 
-        `KnowledgeGrowthEngine.grow()` records an event only for a non-empty
-        delta, so no event means the run never wrote anything. A store from before this
+        `KnowledgeGrowthEngine.grow()` records an event for a non-empty delta
+        and for a retry that found every row already counted. A store from before this
         method can hold several events for one run_id; the newest wins.
         """
         if not run_id:

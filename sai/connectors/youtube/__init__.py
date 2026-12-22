@@ -37,7 +37,6 @@ from sai.connectors.youtube.transcript import (
     TranscriptMethod,
     TranscriptProvider,
     TranscriptResult,
-    YtDlpTranscriptProvider,
     collapse_ideographic_spacing,
     ideographic_spacing_ratio,
     split_long_run,
@@ -68,7 +67,6 @@ __all__ = [
     "YouTubeImportResult",
     "YouTubeInputError",
     "YouTubeMetadataError",
-    "YtDlpTranscriptProvider",
     "canonical_url",
     "parse_video_ref",
 ]

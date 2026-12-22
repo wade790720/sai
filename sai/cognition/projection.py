@@ -25,10 +25,6 @@ KNOWLEDGE_NODE_KINDS = frozenset(
     }
 )
 
-#: Append-only change records about an existing Knowledge object. Visible in
-#: Recent Growth / inspector history, never as Emerging nodes.
-GROWTH_EVENT_RECORD_KINDS = frozenset({CandidateKind.REINFORCEMENT})
-
 _REF_PREFIXES = ("concept.", "relation.", "evidence.", "galaxy.", "cand_")
 
 
@@ -73,16 +69,6 @@ def is_knowledge_node(candidate: CandidateLike) -> bool:
         if stance == "CHALLENGES":
             return False
     return True
-
-
-def is_growth_event_record(candidate: CandidateLike) -> bool:
-    kind = _kind_of(candidate)
-    if kind is CandidateKind.REINFORCEMENT:
-        return True
-    if kind is CandidateKind.EVIDENCE:
-        stance = str(_payload_of(candidate).get("stance") or "").upper()
-        return stance == "CHALLENGES"
-    return False
 
 
 def humanize_ref(ref: str) -> str:
@@ -314,25 +300,12 @@ def project_receipt_created(
     return out
 
 
-def title_leaks_internal_ref(title: str) -> bool:
-    """Regression helper: default UI must never show these shapes."""
-    text = str(title or "")
-    lower = text.lower()
-    if lower.startswith("reinforced:") or lower.startswith("challenged:"):
-        return True
-    if text.startswith(("concept.", "relation.", "evidence.")):
-        return True
-    return False
-
-
 __all__ = [
     "KNOWLEDGE_NODE_KINDS",
-    "GROWTH_EVENT_RECORD_KINDS",
     "LIFECYCLE_PROVISIONAL",
     "LIFECYCLE_CONFIRMED",
     "is_knowledge_node",
     "is_visible_universe_node",
-    "is_growth_event_record",
     "lifecycle_of",
     "humanize_ref",
     "display_title",
@@ -342,5 +315,4 @@ __all__ = [
     "project_knowledge_node",
     "project_knowledge_nodes",
     "project_receipt_created",
-    "title_leaks_internal_ref",
 ]

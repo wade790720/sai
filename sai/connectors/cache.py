@@ -19,6 +19,11 @@ names its version:
     youtube/<video_id>/<variant>.import.json   the latest import of that variant
 
 Callers with one text per item pass no variant and keep the flat layout.
+
+The default Workspace uses the provider folder itself. Any other Workspace has
+its own folder, `workspaces/<workspace_id>/`, inside it. A ledger names its
+Workspace and is read for that Workspace only; one without a name belongs to
+the default Workspace.
 """
 
 from __future__ import annotations
@@ -29,7 +34,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+from sai.knowledge.workspace_store import safe_scope_dir
 from sai.paths import get_sai_root
+from sai.vocabulary import DEFAULT_WORKSPACE_ID, WorkspaceScope
 
 #: Hex characters of the content hash in an artifact filename.
 HASH_PREFIX_CHARS = 12
@@ -51,11 +58,19 @@ def variant_key(*parts: str | None) -> str:
 
 
 class ConnectorCache:
-    """Materialized source text plus a per-item, per-variant import ledger."""
+    """Materialized source text plus a per-item, per-variant import ledger of one Workspace."""
 
-    def __init__(self, provider: str, *, cache_dir: Path | None = None) -> None:
+    def __init__(
+        self, provider: str, *, cache_dir: Path | None = None, workspace_id: str = DEFAULT_WORKSPACE_ID
+    ) -> None:
         self.provider = str(provider).upper()
-        self.dir = Path(cache_dir) if cache_dir else connector_cache_dir(provider)
+        self.scope = WorkspaceScope(workspace_id)
+        self.root = Path(cache_dir) if cache_dir else connector_cache_dir(provider)
+        self.dir = (
+            self.root
+            if workspace_id == DEFAULT_WORKSPACE_ID
+            else safe_scope_dir(self.root / "workspaces", workspace_id)
+        )
 
     def item_dir(self, external_id: str, *, variant: str | None = None) -> Path:
         return self.dir / _safe(external_id) if variant else self.dir
@@ -118,21 +133,51 @@ class ConnectorCache:
         """
         if not external_id:
             return None
-        record = _read_json(self.ledger_path(external_id, variant=variant))
+        record = self._owned(self.ledger_path(external_id, variant=variant))
         if record is not None or not variant:
             return record
         # Items cached before variants existed use the flat layout. Read that
         # ledger only when it names this variant, so an older transcript is
         # recognized instead of staged again.
-        legacy = _read_json(self.ledger_path(external_id))
+        legacy = self._owned(self.ledger_path(external_id))
         if legacy and _safe(str(legacy.get("variant") or legacy.get("transcript_method") or "")) in variant:
             return legacy
         return None
 
+    def _owned(self, path: Path) -> dict[str, Any] | None:
+        """This Workspace's ledger at `path`, else the one in the provider folder,
+        where every Workspace wrote before each had its own."""
+        for place in dict.fromkeys((path, self.root / path.relative_to(self.dir))):
+            record = _read_json(place)
+            if record is not None and self.scope.owns(record):
+                return record
+        return None
+
+    def latest(self) -> list[dict[str, Any]]:
+        """The last import of each item that has no variants."""
+        names = {p.name[: -len(".import.json")] for d in (self.dir, self.root) for p in d.glob("*.import.json")}
+        return [record for name in sorted(names) if (record := self.previous(name))]
+
+    def _hand_over(self, path: Path) -> None:
+        """Move another Workspace's ledger out of the provider folder before this one is written there."""
+        other = _read_json(path)
+        if other is None or self.scope.owns(other):
+            return
+        owner = ConnectorCache(self.provider, cache_dir=self.root, workspace_id=str(other["workspace_id"]).strip())
+        target = owner.dir / path.relative_to(self.dir)
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(target)
+
     def record(self, external_id: str, entry: dict[str, Any], *, variant: str | None = None) -> Path:
         path = self.ledger_path(external_id, variant=variant)
         path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"provider": self.provider, "external_id": external_id}
+        self._hand_over(path)
+        payload = {
+            "provider": self.provider,
+            "external_id": external_id,
+            "workspace_id": self.scope.workspace_id,
+        }
         if variant:
             payload["variant"] = variant
         payload.update(entry)

@@ -10,9 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import math
-import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -21,6 +19,7 @@ from typing import Any
 from PIL import Image, ImageOps
 
 from sai.attachments.extract import EXTRACTOR, FAILED, READY, Snapshot, _finish, normalize
+from sai.model_json import only_object
 from sai.models.schema import ImageInput, ModelRequest
 
 VISION_VERSION = "003c.1"
@@ -103,14 +102,8 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
 
 
 def parse(text: str) -> dict[str, str] | None:
-    m = re.search(r"\{.*\}", text or "", re.S)
-    if not m:
-        return None
-    try:
-        data = json.loads(m.group(0))
-    except ValueError:
-        return None
-    if not isinstance(data, dict):
+    data = only_object(text)
+    if data is None:
         return None
     return {k: str(data.get(k) or "").strip() for k in ("image_kind", "visible_text", "description", "uncertain")}
 

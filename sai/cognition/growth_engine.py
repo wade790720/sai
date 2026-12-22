@@ -105,7 +105,10 @@ class GrowthOutcome:
     ran: bool = False
     delta: GrowthDelta = field(default_factory=GrowthDelta)
     event: GrowthEvent | None = None
+    #: Every row the pass wrote or met again; domain placement reads all of them.
     created: list[KnowledgeCandidate] = field(default_factory=list)
+    #: The ids in `created` that this pass did not add. The receipt leaves them out.
+    known_ids: set[str] = field(default_factory=set)
     no_change_reason: str | None = None
     rejected: list[dict[str, Any]] = field(default_factory=list)
     #: KNOWLEDGE-TRUST-002: SOURCE_GROUNDED items whose support is not in the
@@ -134,10 +137,11 @@ class GrowthOutcome:
         a receipt for an empty delta would claim growth that did not occur."""
         if not self.changed:
             return None
+        added = {c.id: c for c in self.created if c.id not in self.known_ids}
         return {
             "delta": self.delta.model_dump(mode="json"),
             "event_id": self.event.id if self.event else None,
-            "created": project_receipt_created(list(self.created)),
+            "created": project_receipt_created(list(added.values())),
             "provider": self.provider,
             "model": self.model,
         }
@@ -292,7 +296,10 @@ class KnowledgeGrowthEngine:
                 datetime.now(timezone.utc) - started
             ).total_seconds() * 1000.0
             outcome.delta = self.plane.delta
-            if not outcome.delta.is_empty():
+            outcome.known_ids = {c.id for c in outcome.created} - self.plane.added_ids
+            # A retry that finds every row already counted still records its event:
+            # the partial one alone would make each later pass call the model again.
+            if not outcome.delta.is_empty() or (outcome.ok and outcome.created):
                 # TRACK-A A3: a pass that wrote rows and then raised is marked
                 # partial, so GrowthService lets a retry re-run it.
                 if not outcome.ok:
@@ -679,10 +686,10 @@ def parse_proposal(raw: str) -> dict[str, Any]:
     A malformed proposal raises, so it reports a failure instead of passing
     for an ordinary no-change turn.
     """
-    text = without_reasoning(raw).strip()
-    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
-    if fenced:
-        text = fenced.group(1).strip()
+    text = without_reasoning(raw)
+    # A JSON string cannot hold a raw newline, so a fence that starts a line is never inside the answer.
+    if fence := re.search(r"^\s*```(?:json)?\s*(?=\{)", text, re.M):
+        text = text[fence.end() :]
     data = only_object(text)
     if data is None:
         raise GrowthError("extractor did not return one usable JSON object")
