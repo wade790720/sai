@@ -12,6 +12,7 @@
 - `library-claims`: `確認` on a proposed claim; it stays confirmed after reload.
 - `library-proposals`: `送出並取得提議`; Sai places a 未歸屬 source in an existing region, 檔案庫 shows it there, 週回顧 lists it, and `移出` takes it out (SAI-681).
 - `library-layout`: 檔案庫 shows a source row inside the first 1440x900 screen, every 需要你 item has a link, at most 3 claims show before `看全部 N 條`; a region page lists its sources before the essence, and an empty essence is one line. Opened by its name, the region page starts at the top; the journey then extracts the essence (the fake model answers with one sentence), moves a source out so the essence goes stale, and checks that 去重新萃取 on 檔案庫 opens the region page with the essence in view.
+- `essence-fallback`: launch with `VERIFY_CODEX=1 VERIFY_CODEX_FAIL=1`. With the local model first, a region's 精華 has no model line. With the failing subscription first, `ChatGPT 訂閱 額度用完，改用 <local model>` stands under the character count, `。這次讀的檔案庫內容比平常少` follows once the subscription cools down, and the line is the same after a reload.
 
 ## How to get to it (user POV)
 

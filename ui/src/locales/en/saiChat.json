@@ -83,6 +83,7 @@
   },
   "switch": {
     "line": "{{from}}: {{reason}}. Switched to {{to}}",
+    "ANSWERED_LAST": "not tried first, because a later model answered last time",
     "QUOTA_EXHAUSTED": "quota used up",
     "BILLING_REQUIRED": "payment required",
     "INVALID_MODEL": "model not available",
@@ -90,7 +91,7 @@
     "AUTH_FAILED": "key refused",
     "EMPTY_ANSWER": "empty reply",
     "other": "not answering now",
-    "fewerSources": ". This answer read less of the Archive than usual",
+    "fewerSources": ". Sai read less of the Archive than usual this time",
     "subscription": "ChatGPT subscription"
   },
   "failure": {

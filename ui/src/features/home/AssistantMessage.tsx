@@ -12,24 +12,7 @@ import { copyText } from './copyText'
 import { useCognitionJobStatus } from './useCognitionJobStatus'
 import type { AttachmentRead, Citation, CognitionJobStatus, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
-import { switchReasonKey, switchesOf } from '../sai-home/chat/modelSwitch'
-import { modelName, providerName } from '../../lib/engineName'
-
-function ModelSwitchLines({ raw }: { raw: unknown }) {
-  const { t } = useTranslation('saiChat')
-  const switches = switchesOf(raw)
-  if (!switches.length) return null
-  return (
-    <>
-      {switches.map((s, i) => (
-        <p key={i} className="sai-msg__switch" role="note">
-          {t('switch.line', { from: s.provider === 'local_openai_compatible' ? providerName(s.provider, undefined, s.from) : (modelName(s.from) || providerName(s.provider)), to: modelName(s.to) || t('switch.subscription'), reason: t(`switch.${switchReasonKey(s.reason)}`) })}
-          {s.fewerSources && t('switch.fewerSources')}
-        </p>
-      ))}
-    </>
-  )
-}
+import { ModelSwitchLines } from '../sai-home/chat/ModelSwitchLines'
 
 const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED', 'EMPTY_ANSWER'])
 
@@ -112,7 +95,7 @@ export const AssistantMessage = memo(function AssistantMessage({ message }: { me
       {Boolean(message.metadata?.truncated) && (
         <p className="sai-msg__truncated">{t('response.truncated')}</p>
       )}
-      <ModelSwitchLines raw={message.metadata?.model_switches} />
+      <ModelSwitchLines raw={message.metadata?.model_switches} className="sai-msg__switch" />
 
       {/* LIVING-003: the runtime omits growth_receipt when nothing durable changed. */}
       {message.metadata?.growth_receipt ? (

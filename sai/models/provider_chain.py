@@ -430,7 +430,63 @@ def order_models_for_library_walk(router: Any, provider: str, models: list[str])
     return available + unknown + rest
 
 
-def library_call(router: Any, request: Any, *, task_type: str) -> Any:
+#: Not a failure: a later model of the provider answered last time, so the walk tries that one first.
+ANSWERED_LAST = "ANSWERED_LAST"
+#: Why each (provider, model) of the route did not answer in this run, in route order; None for no reason.
+Refusals = dict[tuple[str, str], str | None]
+
+
+def note_refusals(router: Any, request: Any, task_type: str, refusals: Refusals) -> None:
+    """Read before each call: a refused model may recover while another one writes."""
+    if hasattr(router, "route_refusals"):
+        for key, reason in router.route_refusals(routing_task_type(task_type), request.capability).items():
+            if reason != ANSWERED_LAST or not refusals.get(key):
+                refusals[key] = reason or refusals.get(key)
+
+
+def note_failures(attempts: list[dict[str, Any]], provider: str, refusals: Refusals) -> None:
+    """The failed calls of one walk of `provider`."""
+    for attempt in attempts:
+        if not attempt["ok"]:
+            key = (provider, attempt["model"] or "")
+            if key not in refusals:
+                # The subscription's default model is "" in the route, and a failed call reports another name for it.
+                key = next((k for k in refusals if k[0] == key[0]), key)
+            refusals[key] = attempt["error_code"]
+
+
+def passed_over(refusals: Refusals, provider: str, model: str) -> list[dict[str, Any]]:
+    """The models before (provider, model) in the route that did not answer, in order: {provider, from, reason}.
+
+    ANSWERED_LAST counts only when no model was refused or failed, and only inside the provider that answered.
+    """
+    answered = (provider, model)
+    out: list[dict[str, Any]] = []
+    for (name, m), reason in refusals.items():
+        if (name, m) == answered or (name == provider and answered not in refusals):
+            break
+        if reason:
+            out.append({"provider": name, "from": m, "reason": reason})
+    refused = [miss for miss in out if miss["reason"] != ANSWERED_LAST]
+    return refused or [miss for miss in out if miss["provider"] == provider]
+
+
+def bound_call(
+    router: Any, request: Any, *, provider: str, models: list[str], task_type: str, refusals: Refusals
+) -> Any:
+    """One request to `provider` only (ADR-087), with the metadata and `refusals` of library_call."""
+    note_refusals(router, request, task_type, refusals)
+    response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=task_type)
+    note_failures(attempts, provider, refusals)
+    meta = dict(getattr(response, "metadata", None) or {})
+    meta["chain_attempts"] = attempts
+    if used_up(response, attempts):
+        meta["chain_used_up"] = True
+    response.metadata = meta
+    return response
+
+
+def library_call(router: Any, request: Any, *, task_type: str, refusals: Refusals | None = None) -> Any:
     """Essence, unbound to a grant: the Settings order, provider by provider, never mock (ADR-132).
 
     Each provider walks its own chain. When that provider refused before answering (every model
@@ -439,18 +495,20 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
     next provider, unless the output limit cut it: the caller asks the same provider again with more room.
     A router that is `bound` to a grant ends on an empty answer (ADR-087). An outcome-unknown error ends the call.
     The response's metadata carries "chain_attempts" (each provider and model tried) and, when the
-    last provider's whole chain refused, "chain_used_up". A router without active_answer_route
-    (a test double) is called directly.
+    last provider's whole chain refused, "chain_used_up". `refusals` collects why models of the route
+    did not answer. A router without active_answer_route (a test double) is called directly.
     """
     if not hasattr(router, "active_answer_route"):
         return router.generate_request(request, task_type=task_type)
     from sai.models.schema import ModelResponse
 
+    refusals = {} if refusals is None else refusals
     attempts: list[dict[str, Any]] = []
     tried: set[str] = set()
     response: Any = None
     walked: list[dict[str, Any]] = []
     while True:
+        note_refusals(router, request, task_type, refusals)
         provider, _model = answer_route(
             router,
             task_type=task_type,
@@ -473,6 +531,7 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
             task_type=task_type,
             past_empty=not getattr(router, "bound", False),
         )
+        note_failures(walked, provider, refusals)
         attempts.extend({"provider": provider, **a} for a in walked)
         code = getattr(response, "error_code", None)
         if code not in PROVIDER_REFUSED and (code != _EMPTY or response.truncated):
@@ -496,6 +555,7 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
 
 
 __all__ = [
+    "ANSWERED_LAST",
     "CHAIN_SWITCH",
     "CHAIN_USED_UP",
     "JSON_ONLY_HINT",
@@ -504,12 +564,15 @@ __all__ = [
     "MAY_HAVE_BEEN_SERVED",
     "NOT_JSON",
     "PROVIDER_REFUSED",
+    "Refusals",
     "answer_route",
+    "bound_call",
     "library_call",
     "may_have_been_served",
     "next_round_not_before",
     "next_round_wait_s",
     "order_models_for_library_walk",
+    "passed_over",
     "provider_chain",
     "routing_task_type",
     "served_error_code",

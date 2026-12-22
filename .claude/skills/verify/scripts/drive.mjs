@@ -11,6 +11,7 @@ import { TYPE_SCALE } from './journey-type-scale.mjs'
 import { NARROW_SCREENS } from './journey-narrow-screens.mjs'
 import { SEARCH_PROPOSALS } from './journey-search-proposals.mjs'
 import { ABOUT_YOU } from './journey-about-you.mjs'
+import { ESSENCE_FALLBACK } from './journey-essence-fallback.mjs'
 
 const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'
 const MOCK_IMAGE_TEXT = 'MOCK 圖上文字：總額 NT$ 1,280'
@@ -883,6 +884,7 @@ const JOURNEYS = {
 
   ...STARMAP_LABELS,
   ...REGION_LABELS,
+  ...ESSENCE_FALLBACK,
   ...TYPE_SCALE,
   ...NARROW_SCREENS,
   ...SEARCH_PROPOSALS,
@@ -955,12 +957,13 @@ const JOURNEYS = {
   },
 }
 
-const NEEDS_CODEX = ['subscription-order', 'route-fallback']
+const NEEDS_CODEX_FAIL = ['route-fallback', 'essence-fallback']
+const NEEDS_CODEX = ['subscription-order', ...NEEDS_CODEX_FAIL]
 const NEEDS_GROW = ['grow-note']
-const NEEDS_DATA = ['library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'starmap-labels', 'quick-search', 'search-proposals', 'type-scale', 'narrow-screens']
+const NEEDS_DATA = ['essence-fallback', 'library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'starmap-labels', 'quick-search', 'search-proposals', 'type-scale', 'narrow-screens']
 
 const { scenario, codex, codexFails, grow } = loadRun()
-const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : n !== 'route-fallback'))
+const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : !NEEDS_CODEX_FAIL.includes(n)))
 const all = scenario === 'empty' ? ['screens', ...known.filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : known
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all
 const unknown = names.filter((n) => !JOURNEYS[n])

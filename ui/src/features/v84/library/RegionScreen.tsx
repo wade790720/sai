@@ -6,6 +6,7 @@ import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { runtimeEssence, runtimeEssenceSaved, runtimeStanding, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
 import { arrivedAtEssence } from './arrival'
+import { ModelSwitchLines } from '../../sai-home/chat/ModelSwitchLines'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
 import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf, routeKey } from './model'
 import { EssenceProse } from './EssenceProse'
@@ -181,6 +182,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
       ))}
       {essence.summary && <EssenceProse text={essence.summary} dim={stale} />}
       {coverage}
+      <ModelSwitchLines raw={essence.model_switches} className="why" />
       {unreadNote}
       <h4 className="lpoints">{t('library.ess.points')}</h4>
       <div className="llogic">

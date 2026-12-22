@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import Any, cast
 
+from sai.models.provider_chain import ANSWERED_LAST
 from sai.models.route_health import check_reason
 from sai.models.routing_select import CAPABILITY_ROUTES
 from sai.models.routing_state import RouterState
@@ -118,6 +120,39 @@ class RouterStatus(RouterState):
             }
         return None
 
+    def _answering_providers(self, task_type: str | None) -> Iterator[str]:
+        """The providers a call of this task type may reach, in order: never mock, and none that is off or has no key."""
+        rules = (self.config.get("routing_rules", {}) or {}) if task_type else {}
+        order = list(rules.get(task_type) or rules.get("default") or CAPABILITY_ROUTES[Capability.GENERAL.value])
+        for name in self._seed_with_subscription(order):
+            p = self.providers.get(name)
+            if name == "mock" or p is None or (hasattr(p, "configured") and not p.configured()):
+                continue
+            if not self.route_disabled(name):
+                yield name
+
+    def route_refusals(self, task_type: str, capability: str) -> dict[tuple[str, str], str | None]:
+        """Each (provider, model) a call of this task type may reach, in order, with why it gets no call now, or None.
+
+        ANSWERED_LAST: nothing refuses the model, but order_models_for_library_walk puts a later one of its provider first.
+        """
+        out: dict[tuple[str, str], str | None] = {}
+        for name in self._answering_providers(task_type):
+            chain = self.model_chain(name, capability)
+            # active_answer_route also passes over a provider whose every tried model last failed.
+            depleted = self.provider_chain_depleted(name, chain)
+            for m in chain:
+                state = self.health.get(name, m) if depleted else None
+                out[(name, m)] = self.route_refusal(name, m) or (state.last_error_code if state else None)
+            later_answered = False
+            for m in reversed(chain):
+                if out[(name, m)] is None:
+                    if self.route_available(name, m):
+                        later_answered = True
+                    elif later_answered:
+                        out[(name, m)] = ANSWERED_LAST
+        return out
+
     def active_answer_route(
         self,
         *,
@@ -147,13 +182,6 @@ class RouterStatus(RouterState):
         def usable(name: str, model: str | None) -> bool:
             return self.route_refusal(name, model) is None
 
-        if task_type:
-            rules = self.config.get("routing_rules", {}) or {}
-            order = list(rules.get(task_type) or rules.get("default") or CAPABILITY_ROUTES[Capability.GENERAL.value])
-        else:
-            order = list(CAPABILITY_ROUTES[Capability.GENERAL.value])
-        order = self._seed_with_subscription(order)
-
         def make_entry(name: str, models: list[Any], found: list[Any], avail: list[Any]) -> dict[str, Any]:
             p = self.providers[name]
             base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
@@ -167,15 +195,10 @@ class RouterStatus(RouterState):
             }
 
         depleted_fallback: dict[str, Any] | None = None
-        for name in order:
-            p = self.providers.get(name)
-            if name == "mock" or p is None or name in exclude:
+        for name in self._answering_providers(task_type):
+            if name in exclude:
                 continue
-            if hasattr(p, "configured") and not p.configured():
-                continue
-            if self.route_disabled(name):
-                continue
-            models = self.model_chain(name, capability) if chain else [getattr(p, "model", None)]
+            models = self.model_chain(name, capability) if chain else [getattr(self.providers[name], "model", None)]
             found = [m for m in models if usable(name, m)]
             if not found:
                 continue

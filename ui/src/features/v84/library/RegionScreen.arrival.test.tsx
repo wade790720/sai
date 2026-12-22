@@ -76,3 +76,20 @@ describe('a region page reached from 需要你', () => {
     expect(scrolled, 'a second visit opens at the top').toHaveBeenCalledTimes(1)
   })
 })
+
+describe('which model wrote the essence', () => {
+  const row = { provider: 'codex_subscription', from: '', to: 'llama', reason: 'QUOTA_EXHAUSTED' }
+  it.each([
+    ['another model, and fewer sources', [{ ...row, fewer_sources: true }], 'ChatGPT 訂閱 額度用完，改用 llama。這次讀的檔案庫內容比平常少'],
+    ['another model of the same size', [row], 'ChatGPT 訂閱 額度用完，改用 llama'],
+    ['a later model of the same service that answered last', [{ provider: 'qwen', from: 'qwen-a', to: 'qwen-b', reason: 'ANSWERED_LAST' }], 'qwen-a 這次沒有先試，因為後面的模型上次有回答，改用 qwen-b'],
+    ['the first model', [], undefined],
+    ['unknown, saved before this was kept', undefined, undefined],
+  ])('%s', async (_case, model_switches, line) => {
+    const saved = essence({ model_switches })
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => json(String(input).includes('/v1/essence') ? { essence: saved } : { claims: [], count: 0 })))
+    const page = await show({ view: 'shelf', shelf: KEY }, saved)
+    expect(page.querySelector('[data-testid="v85-essence-prose"]')).not.toBeNull()
+    expect(page.querySelector('[data-testid="v85-essence"] [role="note"]')?.textContent).toBe(line)
+  })
+})

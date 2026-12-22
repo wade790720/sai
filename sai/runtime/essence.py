@@ -19,6 +19,7 @@ from typing import Any
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.model_json import first_object
+from sai.models.provider_chain import Refusals
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.lexical_bridge import scoring_tokens, tokenize
@@ -380,24 +381,20 @@ def _call_essence(
     *,
     provider: str | None = None,
     models: list[str] | None = None,
+    refusals: Refusals,
 ) -> Any:
-    """A bound `provider` walks its own chain only (ADR-087); unbound, library_call follows the Settings order (ADR-132)."""
-    from sai.models.provider_chain import library_call, provider_chain, used_up, walk
+    """A bound `provider` walks its own chain only (ADR-087); unbound, library_call follows the Settings order (ADR-132).
+
+    `refusals` belongs to the whole run: a bound call goes past the first model for the reason an earlier call met.
+    """
+    from sai.models.provider_chain import bound_call, library_call, provider_chain
 
     if not hasattr(router, "active_answer_route"):
         return router.generate_request(request, task_type="essence")
     if provider:
         chain = list(models or provider_chain(router, provider, request.capability))
-        response, attempts, _stop = walk(
-            router, request, provider=provider, models=chain, task_type="essence",
-        )
-        meta = dict(getattr(response, "metadata", None) or {})
-        meta["chain_attempts"] = attempts
-        if used_up(response, attempts):
-            meta["chain_used_up"] = True
-        response.metadata = meta
-        return response
-    return library_call(router, request, task_type="essence")
+        return bound_call(router, request, provider=provider, models=chain, task_type="essence", refusals=refusals)
+    return library_call(router, request, task_type="essence", refusals=refusals)
 
 
 def _truncated_empty(response: Any) -> bool:
@@ -417,6 +414,43 @@ def _stamp(
     return result
 
 
+def switch_rows(
+    router: Any,
+    response: Any,
+    refusals: Refusals,
+    *,
+    rows: list[dict[str, str]] | None = None,
+    offered: int = 0,
+    limit: int = 0,
+) -> list[dict[str, Any]]:
+    """Which model answered when an earlier one of the route did not: one `model_switches` row, as on a chat answer.
+
+    `fewer_sources` is set when a passed-over model would have been sent more of these sources than the
+    `limit` characters each of `rows` had. The row then names the one with the most room.
+    """
+    from sai.models.provider_chain import passed_over, provider_chain
+
+    if not refusals:
+        return []
+    fast = Capability.FAST.value
+    # The last attempt holds the model's name in the chain; a service may report another one.
+    hop = ((getattr(response, "metadata", None) or {}).get("attempts") or [{}])[-1]
+    model = str(hop.get("model", response.model) or "")
+    missed = passed_over(refusals, str(response.provider), model)
+    if not missed:
+        return []
+
+    def room(miss: dict[str, Any]) -> int:
+        name = miss["provider"]
+        return window_limit(offered, context_window(router, name, provider_chain(router, name, fast))) or 0
+
+    widest = max(missed, key=room)
+    cut = len(rows or []) < offered or any(row["shown"] != "whole" for row in rows or [])
+    if cut and room(widest) > limit:
+        return [{**widest, "to": model, "fewer_sources": True}]
+    return [{**missed[0], "to": model}]
+
+
 def synthesize(
     router: Any,
     sources: list[dict[str, Any]],
@@ -427,6 +461,7 @@ def synthesize(
     models: list[str] | None = None,
     call_cap: int | None = None,
     region_name: str = "",
+    refusals: Refusals | None = None,
 ) -> dict[str, Any]:
     """One batch. Bound model calls; shrink the catalogue on the same provider when TPM is tight.
 
@@ -434,6 +469,7 @@ def synthesize(
     (ADR-132; packs are sized for the likely lead) is fixed for every later pack and truncate retry; its chain failing returns rate_limited /
     no_model. `provider` continues a previous batch on that same provider. `call_cap` is the calls this batch may still spend.
     `region_name` stands in for an empty question; it may come from a document, so it is fenced.
+    `refusals` carries what earlier batches of the run met.
     """
     from sai.models.provider_chain import CHAIN_USED_UP, answer_route, provider_chain
     from sai.models.schema import ProviderErrorCode
@@ -452,6 +488,7 @@ def synthesize(
     bound_provider = provider
     bound_models = list(models or [])
     calls = 0
+    refusals = {} if refusals is None else refusals
 
     def finish(result: dict[str, Any], *, chars_read: int = 0) -> dict[str, Any]:
         return _stamp(result, calls=calls, chars_read=chars_read, provider=bound_provider, models=bound_models)
@@ -482,7 +519,11 @@ def synthesize(
             )
             try:
                 response = _call_essence(
-                    router, request, provider=bound_provider, models=bound_models or None,
+                    router,
+                    request,
+                    provider=bound_provider,
+                    models=bound_models or None,
+                    refusals=refusals,
                 )
             except Exception:
                 return finish(_empty("no_model", used))
@@ -510,14 +551,26 @@ def synthesize(
                 materials = materials_for(rows)
                 labels = [evidence(item.pop("_raw"), item, materials) for item in logic]
                 conflicts, conflicts_dropped = check_conflicts(getattr(response, "text", "") or "", materials)
-                return finish({
-                    "ok": True, "error": None,
-                    "summary": summary_of(getattr(response, "text", "") or ""),
-                    "logic": logic, "stances": stances,
-                    "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
-                    "evidence": labels, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
-                    "truncated": len(used) < offered,
-                }, chars_read=sum(len(row.get("text") or "") for row in rows))
+                return finish(
+                    {
+                        "ok": True,
+                        "error": None,
+                        "summary": summary_of(getattr(response, "text", "") or ""),
+                        "logic": logic,
+                        "stances": stances,
+                        "dropped": dropped,
+                        "logic_dropped": logic_dropped,
+                        "used": used,
+                        "evidence": labels,
+                        "conflicts": conflicts,
+                        "conflicts_dropped": conflicts_dropped,
+                        "truncated": len(used) < offered,
+                        "model_switches": switch_rows(
+                            router, response, refusals, rows=rows, offered=offered, limit=limit
+                        ),
+                    },
+                    chars_read=sum(len(row.get("text") or "") for row in rows),
+                )
             last_error = "no_logic"
             if index + 1 < len(budgets) and _truncated_empty(response) and calls < cap:
                 continue
@@ -804,9 +857,22 @@ def _quietly(fn: Any, *args: Any) -> Any:
 
 _SAVE_LOCK = threading.Lock()
 _KEPT = (
-    "summary", "logic", "stances", "used", "dropped", "logic_dropped", "truncated",
-    "evidence", "conflicts", "conflicts_dropped",
-    "chars_read", "chars_total", "unread", "partial", "calls",
+    "summary",
+    "logic",
+    "stances",
+    "used",
+    "dropped",
+    "logic_dropped",
+    "truncated",
+    "evidence",
+    "conflicts",
+    "conflicts_dropped",
+    "chars_read",
+    "chars_total",
+    "unread",
+    "partial",
+    "calls",
+    "model_switches",
 )
 
 

@@ -36,7 +36,7 @@ PowerShell: `$env:VERIFY_RUN_ID='my-check'; node .claude/skills/verify/scripts/l
 | `VERIFY_PORT_BASE` | `18850` | UI = base, runtime = base+1, fake model = base+2 |
 | `VERIFY_CODEX` | off | `1` stands `scripts/fake-codex.mjs` in for the Codex CLI, so the ChatGPT subscription is on and signed in; needed by `subscription-order` |
 | `VERIFY_GROW` | off | `1` turns conversation growth on in the run's `config/sai.yaml`; needed by `grow-note` |
-| `VERIFY_CODEX_FAIL` | off | With `VERIFY_CODEX=1`: the fake Codex CLI lists one model with a 400,000-token window and every answer hits the usage limit; needed by `route-fallback`, and `subscription-order` is left out |
+| `VERIFY_CODEX_FAIL` | off | With `VERIFY_CODEX=1`: the fake Codex CLI lists one model with a 400,000-token window and every answer hits the usage limit; needed by `route-fallback` and `essence-fallback`, and `subscription-order` is left out |
 
 What it does: refuses Owner ports and busy ports, puts `scripts/vision-models.yaml` (two providers that read images, local and Groq, both on the fake model) in the run's `config/`, makes `%TEMP%\sai-verify-<id>\` (`root\` = `SAI_ROOT`, `vite-cache\`, `serve.log`, `run.json`), starts `node ui/e2e/serve.mjs` detached, writes `artifacts/.current`.
 
@@ -64,9 +64,9 @@ Run every journey in one go (one browser, a fresh context per journey, in the or
 VERIFY_RUN_ID=my-check node .claude/skills/verify/scripts/drive.mjs
 ```
 
-Or only some: `drive.mjs chat library-import`. Journey names: `first-run`, `chat`, `chat-stream`, `chat-image`, `library-import`, `library-reimport`, `library-image`, `library-scan`, `library-refine`, `library-proposals`, `library-claims`, `library-layout`, `settings-keys`, `subscription-order`, `route-fallback`, `grow-note`, `theme`, `navigation`, `about-you`, `style-image`, `starmap-concept`, `starmap-labels`, `region-labels`, `quick-search`, `search-proposals`, `screens`, `no-clutter`, `type-scale`, `narrow-screens`. Each prints `PASS` or `FAIL` with its time; the run exits 1 if any failed and writes `summary.json`. A failed journey leaves a `NN-FAILED` screenshot, and a rerun of a journey in the same run replaces its folder. The steps are ported from `ui/e2e`: `smoke.spec.ts`, the first test of `concept.spec.ts`, `orb.spec.ts` (in `chat`), `settings-engines.spec.ts` (in `settings-keys`), the quick search of `dropdowns.spec.ts`, and `screens.spec.ts` without its pixel baselines. Those specs stay in CI.
+Or only some: `drive.mjs chat library-import`. Journey names: `first-run`, `chat`, `chat-stream`, `chat-image`, `library-import`, `library-reimport`, `library-image`, `library-scan`, `library-refine`, `library-proposals`, `library-claims`, `library-layout`, `settings-keys`, `subscription-order`, `route-fallback`, `essence-fallback`, `grow-note`, `theme`, `navigation`, `about-you`, `style-image`, `starmap-concept`, `starmap-labels`, `region-labels`, `quick-search`, `search-proposals`, `screens`, `no-clutter`, `type-scale`, `narrow-screens`. Each prints `PASS` or `FAIL` with its time; the run exits 1 if any failed and writes `summary.json`. A failed journey leaves a `NN-FAILED` screenshot, and a rerun of a journey in the same run replaces its folder. The steps are ported from `ui/e2e`: `smoke.spec.ts`, the first test of `concept.spec.ts`, `orb.spec.ts` (in `chat`), `settings-engines.spec.ts` (in `settings-keys`), the quick search of `dropdowns.spec.ts`, and `screens.spec.ts` without its pixel baselines. Those specs stay in CI.
 
-Scenarios. With `VERIFY_SCENARIO=empty`, a run without names skips the journeys that need seeded data (`library-refine`, `library-proposals`, `library-claims`, `starmap-concept`, `starmap-labels`, `quick-search`, `search-proposals`, `type-scale`, `narrow-screens`) and runs `screens` first, so it sees the real empty states. Check every screen in the three data amounts the Owner asked for: launch `empty` and run all, launch `1m` and run all, launch `3m` and run `drive.mjs screens starmap-concept starmap-labels region-labels quick-search`. Clean up between launches.
+Scenarios. With `VERIFY_SCENARIO=empty`, a run without names skips the journeys that need seeded data (`essence-fallback`, `library-refine`, `library-proposals`, `library-claims`, `starmap-concept`, `starmap-labels`, `quick-search`, `search-proposals`, `type-scale`, `narrow-screens`) and runs `screens` first, so it sees the real empty states. Check every screen in the three data amounts the Owner asked for: launch `empty` and run all, launch `1m` and run all, launch `3m` and run `drive.mjs screens starmap-concept starmap-labels region-labels quick-search`. Clean up between launches.
 
 Measured on 2026-12-10 (Windows, warm caches): `1m` all thirteen journeys 3 minutes 1 second; `empty` launch, eight journeys and cleanup 78 seconds; `3m` launch, three journeys and cleanup 2 minutes 52 seconds. All three about 8 minutes; a cold start adds about 2.5 minutes.
 
@@ -113,6 +113,7 @@ Kills the PID tree recorded in `run.json` (`serve.mjs` → fake model + vite →
 | `scripts/drive.mjs` | Every journey, or the ones named; PASS/FAIL per journey |
 | `scripts/journey-starmap-labels.mjs` | The `starmap-labels` journey, kept apart so `drive.mjs` stays under the line limit |
 | `scripts/journey-region-labels.mjs` | The `region-labels` journey, kept apart for the same reason |
+| `scripts/journey-essence-fallback.mjs` | The `essence-fallback` journey, kept apart for the same reason |
 | `scripts/journey-type-scale.mjs` | The `type-scale` journey, kept apart for the same reason |
 | `scripts/journey-narrow-screens.mjs` | The `narrow-screens` journey, kept apart for the same reason |
 | `scripts/journey-search-proposals.mjs` | The `search-proposals` journey, kept apart for the same reason |

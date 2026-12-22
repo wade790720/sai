@@ -83,6 +83,7 @@
   },
   "switch": {
     "line": "{{from}} {{reason}}，改用 {{to}}",
+    "ANSWERED_LAST": "這次沒有先試，因為後面的模型上次有回答",
     "QUOTA_EXHAUSTED": "額度用完",
     "BILLING_REQUIRED": "需要付費",
     "INVALID_MODEL": "無法使用",

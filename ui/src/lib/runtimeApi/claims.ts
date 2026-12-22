@@ -34,6 +34,8 @@ export interface EssenceResult {
   unread?: { id: string; title?: string; reason?: string }[]
   partial?: boolean
   calls?: number
+  /** As on a chat answer (`switchesOf`). Empty: the first model wrote it. Missing: saved before this was kept. */
+  model_switches?: unknown
 }
 
 /** An essence target: chosen sources, or a region by id (SAI-383). */

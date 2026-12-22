@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sai.models.provider_chain import Refusals
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.essence import (
     ESSENCE_MAX_CALLS,
@@ -17,6 +18,7 @@ from sai.runtime.essence import (
     _unread,
     language_rule,
     summary_of,
+    switch_rows,
     synthesize,
 )
 from sai.runtime.fence import FENCE_RULE, fence
@@ -32,6 +34,7 @@ def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
     conflicts: list[dict[str, Any]] = []
     summaries: list[str] = []
     used: list[str] = []
+    switches: list[dict[str, Any]] = []
     dropped = logic_dropped = conflicts_dropped = 0
     for part in parts:
         logic.extend(part.get("logic") or [])
@@ -48,6 +51,7 @@ def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
         for sid in part.get("used") or []:
             if sid not in used:
                 used.append(sid)
+        switches.extend(part.get("model_switches") or [])
         dropped += int(part.get("dropped") or 0)
         logic_dropped += int(part.get("logic_dropped") or 0)
         conflicts_dropped += int(part.get("conflicts_dropped") or 0)
@@ -63,7 +67,17 @@ def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
         "evidence": evidence_rows,
         "conflicts": conflicts,
         "conflicts_dropped": conflicts_dropped,
+        "model_switches": switches,
     }
+
+
+def _one_per_model(switches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row for each model that wrote a part; a row about fewer sources wins."""
+    out: dict[str, dict[str, Any]] = {}
+    for row in switches:
+        if row["to"] not in out or row.get("fewer_sources"):
+            out[row["to"]] = row
+    return list(out.values())
 
 
 MERGE_SYSTEM = (
@@ -81,8 +95,10 @@ def merge_summaries(
     *,
     provider: str | None,
     models: list[str] | None,
-) -> str:
-    """One call that turns the batches' summaries into one. Empty when the call fails; the caller then joins them."""
+    refusals: Refusals,
+) -> tuple[str, list[dict[str, Any]]]:
+    """One call that turns the batches' summaries into one, and its model switches. Empty when the call fails;
+    the caller then joins them."""
     request = ModelRequest(
         prompt="PARTS:\n" + fence("PARTS", "\n\n---\n\n".join(summaries)),
         system=MERGE_SYSTEM + language_rule(language),
@@ -92,13 +108,13 @@ def merge_summaries(
         metadata={"purpose": "essence"},
     )
     try:
-        response = _call_essence(router, request, provider=provider, models=models)
+        response = _call_essence(router, request, provider=provider, models=models, refusals=refusals)
     except Exception:
         _log.warning("essence: the summary join call failed; the batch summaries stay", exc_info=True)
-        return ""
+        return "", []
     if getattr(response, "status", "ok") != "ok":
-        return ""
-    return summary_of(getattr(response, "text", "") or "")
+        return "", []
+    return summary_of(getattr(response, "text", "") or ""), switch_rows(router, response, refusals)
 
 
 def read_in_batches(
@@ -118,6 +134,7 @@ def read_in_batches(
     remaining = RUN_MAX_CALLS
     provider: str | None = None
     models: list[str] | None = None
+    refusals: Refusals = {}
     done: list[dict[str, Any]] = []
     unread: list[dict[str, str]] = []
     stopped = "failed"
@@ -134,6 +151,7 @@ def read_in_batches(
             provider=provider,
             models=models,
             call_cap=min(ESSENCE_MAX_CALLS, remaining),
+            refusals=refusals,
         )
         remaining = max(0, remaining - int(out.get("calls") or 0))
         if provider is None and out.get("provider"):
@@ -157,11 +175,13 @@ def read_in_batches(
     merged = _merge(done)
     parts = [str(part.get("summary") or "").strip() for part in done if str(part.get("summary") or "").strip()]
     if len(parts) > 1 and remaining >= 1:
-        joined = merge_summaries(router, parts, language, provider=provider, models=models)
+        joined, switches = merge_summaries(router, parts, language, provider=provider, models=models, refusals=refusals)
         remaining -= 1
         calls = RUN_MAX_CALLS - remaining
         if joined:
             merged["summary"] = joined
+            merged["model_switches"] += switches
+    merged["model_switches"] = _one_per_model(merged["model_switches"])
     merged["calls"] = calls
     merged["chars_read"] = chars_read
     merged["unread"] = unread
