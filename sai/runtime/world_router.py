@@ -169,6 +169,9 @@ _SENSITIVE_KEYWORDS = (
     "種族",
     "族裔",
     "ethnicity",
+    # Not the bare word: "race detector" and "race condition" are not about a person.
+    "my race",
+    "racial",
     "前科",
     "犯罪紀錄",
     "criminal record",
@@ -180,7 +183,7 @@ _SENSITIVE_SHAPES = re.compile(
     r"(?<![相自輕寄寫回簡微通電短到])信(?![任用守心箱件號念賴義封])\w{0,6}[教佛神主道祖公帝陀](?!\w)"
     r"|相信(?:神|主|上帝|天主|真主|佛祖?)(?!\w)|拜(?:媽祖|觀音|關公|土地公|濟公|王爺)"
     r"|道教(?!\w)|道教[徒廟]|回教(?!\w)|回教徒|教徒(?![弟手])|(?<!接)受洗|[去上]教堂|教會(?![了我你他她全]|同[事學])"
-    r"|(?:喜歡|愛)(?:的是)?(?:同性|[男女][生人孩])(?!\w)|(?<![a-z])race(?![a-z])"
+    r"|(?:喜歡|愛)(?:的是)?(?:同性|[男女][生人孩])(?!\w)"
 )
 #: The Simplified characters of the words above, so each word is listed once.
 _TO_TRADITIONAL = str.maketrans(
