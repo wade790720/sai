@@ -42,7 +42,7 @@ const library: ReplicaAdapter['library'] = {
   crumbs: (route) => {
     if (route.view === 'shelf' && route.shelf) return [{ label: NAMES[route.shelf] ?? '?', route: `shelf:${route.shelf}` }]
     if (route.view === 'src' && route.source) {
-      const s = SOURCES[route.source]
+      const s = SOURCES[route.source.split('?')[0]]
       return [{ label: NAMES[s.shelf], route: `shelf:${s.shelf}` }, { label: s.title, route: `src:${route.source}` }]
     }
     if (route.view === 'refined' && route.refined) return [{ label: '提煉稿', route: `refined:${route.refined}` }]
@@ -53,7 +53,7 @@ const library: ReplicaAdapter['library'] = {
     if (failed) return { shelf: null, first: null, refined: null, ready: true }
     if (route.view === 'shelf' && route.shelf) return { shelf: route.shelf, first: FIRST[route.shelf] ?? null, refined: null, ready: loaded }
     if (route.view === 'src' && route.source) {
-      const s = SOURCES[route.source]
+      const s = SOURCES[route.source.split('?')[0]]
       return { shelf: s.shelf, first: null, refined: s.refined, ready: loaded }
     }
     if (route.view === 'refined' && route.refined) {
@@ -441,6 +441,18 @@ describe('sidebar pages', () => {
   const recentButtons = () => [...mapRoot.querySelectorAll<HTMLElement>('#v84recent button.v84recent')]
   const routeOf: Record<string, string> = { 今天: 'doc:letter', 對話: 'doc:chats', 關於你: 'doc:self', 設定: 'doc:settings', 星圖: 'city' }
 
+  it('最近造訪 lists a source once, however many of its passages were opened, and never the source showing', async () => {
+    await open('src:s1?segment.0004')
+    await open('doc:chats')
+    await open('src:s1?segment.0057')
+    expect(recentButtons().map((b) => b.textContent)).toEqual(['對話', '今天'])
+    await open('doc:self')
+    expect(recentButtons().map((b) => b.textContent)).toEqual(['第一份', '對話', '今天'])
+    recentButtons()[0].click()
+    await until(() => here() === 'src:s1?segment.0057')
+    expect(here()).toBe('src:s1?segment.0057')
+  }, 30_000)
+
   it('a 最近造訪 button clicked within the sync delay opens the page it names', async () => {
     await open('doc:chats')
     await open('doc:settings')
@@ -538,6 +550,26 @@ describe('a restart with other regions and sources', () => {
     await press('#v84forward', 'doc:chats')
     await press('#v84forward', 'doc:self')
     expect(disabled('#v84forward')).toBe(true)
+  }, 30_000)
+
+  it.each([['src:s1', 'src:s1'], ['district:dom_a', 'district:r_0']])('what a page kept on its history entry is there after a restart and a reload, and not on the next page (%s)', async (route, expected) => {
+    // The stand-in above merges the new state into the old one, which is the behaviour under test here.
+    kept.mockRestore()
+    await open(route, expected)
+    const saiKept = { 'claim:1': true }
+    history.replaceState({ ...history.state, saiKept }, '', location.hash)
+    restart(DOMAINS)
+    await settle()
+    expect(history.state).toMatchObject({ saiV84: true, saiKept })
+    handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, adapter())
+    await until(() => here() === expected)
+    await settle()
+    expect(here()).toBe(expected)
+    expect(history.state).toMatchObject({ saiV84: true, saiKept })
+    await open('doc:chats')
+    expect(history.state).not.toHaveProperty('saiKept')
   }, 30_000)
 
   it('the page showing goes away: the star map takes its place once', async () => {

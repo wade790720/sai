@@ -75,6 +75,7 @@ afterEach(() => {
   root = null
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  history.replaceState(null, '')
 })
 
 async function draw(node: React.ReactNode) {
@@ -91,7 +92,7 @@ const click = async (el: Element | null | undefined) => {
   expect(el).toBeTruthy()
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
-const title = (id: string) => (id === 'a' ? 'SPEC.yaml' : id)
+const title = (id: string) => ({ a: 'SPEC.yaml', b: '去年的報告.md' }[id] ?? id)
 const openMenu = async (card: Element | null | undefined) => {
   await click(card?.querySelector('[data-testid="v85-claim-menu"]'))
   return [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)
@@ -491,7 +492,7 @@ describe('contradictions', () => {
     expect(rows[0].textContent).toContain('成立條件：如果流程標準化')
     const quotes = [...rows[0].querySelectorAll('[data-testid="v85-claim-evidence"]')].map((q) => q.textContent)
     expect(quotes[0]).toContain('SPEC.yaml · 來源版本 abcdef12「成本降低 30%」')
-    expect(quotes[1]).toContain('b「成本增加 10%」')
+    expect(quotes[1]).toContain('去年的報告.md「成本增加 10%」')
     expect(quotes[1]).toContain('反例')
     expect(rows[0].querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：數字不同')
     expect(rows[0].querySelector('[data-testid="v85-contradiction-context"]')?.textContent).toBe('原文：去年的報告說：成本增加 10%。')

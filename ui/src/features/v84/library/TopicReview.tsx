@@ -14,12 +14,14 @@ import {
 import { MoreHorizontal } from 'lucide-react'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
+import { Link } from '../../../components/Link'
 import { Menu } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
 import { Textarea } from '../../../components/Textarea'
 import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/engine'
-import { monthDay, plainEssence } from './model'
+import { KeptScope, keepLeft, useKeptFlag, useKeptKey, useReturnToLeft } from './kept'
+import { monthDay, plainEssence, sourceRoute } from './model'
 import { modelName, providerName } from '../../../lib/engineName'
 import { EssenceProse } from './EssenceProse'
 
@@ -112,12 +114,26 @@ function CounterBy({ e, testId }: { e: ClaimEvidenceView; testId: string }) {
   return e.set_by && COUNTER_BY.has(e.set_by) ? <small data-testid={testId}>{t(`library.claim.counterBy.${e.set_by}`)}</small> : null
 }
 
+/** Opens the source at the quoted passage. */
+function EvidenceSource({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {
+  const { t } = useTranslation('saiShell')
+  const key = useKeptKey(e.id)
+  const found = title(e.ref.source_id)
+  // Research evidence names a web page, not a source of the Library.
+  if (e.ref.origin === 'research') return found
+  const listed = found !== e.ref.source_id
+  const name = listed ? found : t('library.crumb.source')
+  // Without a recorded version the runtime cannot say that a source is gone, so only a listed one is a link.
+  if (e.source_check?.reason === 'source_missing' || (e.source_check?.state === 'unknown' && !listed)) return name
+  return <Link data-go={sourceRoute(e.ref.source_id, e.ref.segment_id)} data-kept={key} onClick={(event) => keepLeft(key, event.currentTarget)}>{name}</Link>
+}
+
 function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {
   const { t } = useTranslation('saiShell')
   const freshness = freshnessText(e, t)
   return (
     <blockquote data-testid="v85-claim-evidence" data-counted={e.counted ?? ''}>
-      <b>{title(e.ref.source_id)}{DEV_MODE && e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
+      <b><EvidenceSource e={e} title={title} />{DEV_MODE && e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
       {freshness && <span data-testid="v85-claim-freshness">{freshness}</span>}
       {e.ref.quote && t('library.quote', { text: e.ref.quote })}
       <em>{evidenceNote(e, t)}{modelName(e.model) && ` · ${t('library.claim.checkedBy', { model: modelName(e.model) })}`}</em>
@@ -170,7 +186,7 @@ function useClaimAct({ c, onDone, onStale }: CardProps) {
 function ClaimCard(props: CardProps) {
   const { t } = useTranslation('saiShell')
   const { c, title } = props
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useKeptFlag(`claim:${c.id}`)
   const [editing, setEditing] = useState<null | 'correct' | 'edit'>(null)
   const [text, setText] = useState(c.text)
   const { busy, error, act: send } = useClaimAct(props)
@@ -460,8 +476,8 @@ function Contradictions({ regionId, claims, title, onDone, onStale }: {
 
 type ClaimRows = { claims: TopicClaim[]; integrity: ClaimIntegrity }
 
-function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, stamp?: string) {
-  const [all, setAll] = useState(false)
+function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, list: string, stamp?: string) {
+  const [all, setAll] = useKeptFlag(`all:${list}`)
   const [data, setData] = useState<ClaimRows | null | undefined>(undefined)
   const latest = useRef(0)
   const load = useCallback(() => {
@@ -470,6 +486,7 @@ function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, stam
     fetch(all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
   }, [fetch, all])
   useEffect(() => { load() }, [load, stamp])
+  useReturnToLeft(Boolean(data))
   const replace = useCallback((next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) }), [])
   return { all, setAll, data, load, replace }
 }
@@ -495,8 +512,8 @@ function ClaimGroup({ group, title, onDone, onStale }: {
   onStale: () => void
 }) {
   const { t } = useTranslation('saiShell')
-  const [open, setOpen] = useState(false)
   const { head, rest } = group
+  const [open, setOpen] = useKeptFlag(`wordings:${head.id}`)
   return (
     <div data-testid="v85-claim-group">
       <ClaimCard c={head} title={title} onDone={onDone} onStale={onStale} />
@@ -522,7 +539,7 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
   children?: ReactNode
 }) {
   const { t } = useTranslation('saiShell')
-  const [more, setMore] = useState(false)
+  const [more, setMore] = useKeptFlag('more')
   const { all, setAll, data, load, replace } = list
   const head = <h3>{heading}</h3>
   if (data === undefined) return <section className="sec" data-n={n} data-testid={testId}>{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
@@ -565,20 +582,20 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
 export function TopicClaims({ regionId, title, stamp }: { regionId: string | null; title: (id: string) => string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
   const fetch = useMemo(() => (regionId ? (all: boolean) => runtimeRegionClaims(regionId, all) : null), [regionId])
-  const list = useClaimList(fetch, stamp)
+  const list = useClaimList(fetch, regionId ?? '', stamp)
   const { data, load, replace } = list
   if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims"><h3>{t('library.claim.heading')}</h3><p className="lnone">{t('library.claim.noneYet')}</p></section>
-  return (<>
-    {data && <Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} />}
+  return (<KeptScope value={regionId}>
+    {data && <KeptScope value={`${regionId}/contradictions`}><Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} /></KeptScope>}
     <ClaimList list={list} n="lclaims" testId="v85-claims" heading={t('library.claim.heading')} note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
       {data && data.claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={load} />}
     </ClaimList>
-  </>)
+  </KeptScope>)
 }
 
 /** File-library claim list so every claim, research saves included, can be confirmed or rejected (SAI-320). */
 export function LibraryClaims({ title, stamp, limit }: { title: (id: string) => string; stamp?: string; limit?: number }) {
   const { t } = useTranslation('saiShell')
-  const list = useClaimList(runtimeLibraryClaims, stamp)
+  const list = useClaimList(runtimeLibraryClaims, 'library', stamp)
   return <ClaimList list={list} n="llibclaims" testId="v85-library-claims" heading={t('library.claim.libraryHeading')} note={t('library.claim.libraryNote')} allTestId="v85-library-claims-all" title={title} limit={limit} />
 }

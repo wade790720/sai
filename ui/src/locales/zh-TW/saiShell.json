@@ -301,6 +301,8 @@
       "deleteFailed": "刪除失敗，請再試一次。",
       "backToLibrary": "回到檔案庫",
       "importedOn": "{{day}} 匯入",
+      "passage": "引文所在的段落",
+      "passageFailed": "讀不到引文所在的段落。",
       "notFound": "找不到這份來源。",
       "loading": "正在讀取來源…",
       "whereWeb": "網路上",

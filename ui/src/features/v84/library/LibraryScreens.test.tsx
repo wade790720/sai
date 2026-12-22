@@ -41,7 +41,7 @@ const saved: EssenceResult = {
     { label: 'INSUFFICIENT', kind: 'stated', basis: 'quote_in_shown_passage', checks: [{ source_id: 'a', quote: null, ok: false, reason: 'no supporting quote given' }] },
   ],
   conflicts: [{ about: '能不能用真實資料？', status: 'CONFLICTED', basis: 'quote_in_shown_passage', sides: [
-    { source_id: 'a', quote: 'scratch directory', ok: true, reason: null, position: '不行' },
+    { source_id: 'a', quote: 'scratch directory', ok: true, reason: null, position: '不行', segment_id: 'segment.7' },
     { source_id: 'source.ingest.run1', quote: '可以直接用', ok: true, reason: null, position: '可以' },
   ] }],
 }
@@ -483,7 +483,7 @@ describe('region essence', () => {
     expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[2].textContent).toContain('沒有提供引文')
     expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')[1].textContent).toContain('來源裡沒有一段含有這句引文')
     const conflict = el.querySelector('[data-testid="v85-essence-conflict"]')
-    expect([conflict?.querySelector('[data-testid="v85-essence-prose"], [data-testid="v85-essence-sentence"]'), conflict?.querySelector('.lside [data-go]')?.getAttribute('data-go')]).toEqual([null, 'src:a'])
+    expect([conflict?.querySelector('[data-testid="v85-essence-prose"], [data-testid="v85-essence-sentence"]'), ...[...conflict!.querySelectorAll('.lside [data-go]')].map((b) => b.getAttribute('data-go'))]).toEqual([null, 'src:a?segment.7', 'src:source.ingest.run1'])
     expect(conflict?.compareDocumentPosition(el.querySelector('[data-testid="v85-essence-sentence"]')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(conflict?.textContent).toContain('來源之間的矛盾：能不能用真實資料？')
     expect(conflict?.textContent).toContain('新筆記.md · 可以')

@@ -114,6 +114,14 @@ export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
   return withPlace(body.source)
 }
 
+export interface PassageSegment { id: string; text: string; page: number | null }
+
+/** One stored segment of a source with the ones around it, in reading order. */
+export async function runtimeLibraryPassage(id: string, segmentId: string): Promise<PassageSegment[]> {
+  const path = `/v1/library/sources/${encodeURIComponent(id)}/passage?segment_id=${encodeURIComponent(segmentId)}`
+  return (await fetchJson<{ segments: PassageSegment[] }>(path)).segments
+}
+
 export interface RefinePreview {
   ok: boolean
   error?: string | null

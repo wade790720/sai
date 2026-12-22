@@ -18,7 +18,8 @@ import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
 import { type LibraryCitedBy, type LibraryPage, type RegionRef } from '../../sai-home/knowledge/library/model'
 import { EssenceProse } from './EssenceProse'
 import { OriginalBody } from './OriginalMarkdown'
-import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, stagedRunId } from './model'
+import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeSegment, stagedRunId } from './model'
+import { QuotedPassage } from './QuotedPassage'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
 import { StandingPaused } from './Standing'
@@ -88,6 +89,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
   const id = key ? routeId(key) : null
+  const segment = key ? routeSegment(key) : null
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState<LibraryPage | null>(null)
   const loadKey = `${id}|${revision}|${i18n.language}`
@@ -191,6 +193,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       <RefinePanel refine={refine} page={page} onKept={reload} />
       {!page.active && <ActivateSection page={page} onActivated={reload} />}
+      {segment && <QuotedPassage id={page.id} segmentId={segment} markdown={page.original.markdown} />}
       {summary && (
         <section className="sec" data-n="lsum">
           <h3>{t('library.summary')}</h3>

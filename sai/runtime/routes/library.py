@@ -22,6 +22,7 @@ _ORIGINAL_INLINE = {
     ".md": "text/plain; charset=utf-8",
     ".markdown": "text/plain; charset=utf-8",
 }
+PASSAGE_NEIGHBOURS = 2
 
 
 def _library_original_file(core: Any, source_id: str) -> Any:
@@ -66,6 +67,26 @@ def _library_original(h: Handler, core: Any, library: Any, source_id: str) -> No
     h.end_headers()
     h.wfile.write(body)
     h._finish_response_lifecycle()
+
+
+def _library_passage(h: Handler, library: Any, source_id: str, segment_id: str) -> None:
+    """GET /v1/library/sources/{id}/passage?segment_id=: that stored segment between its neighbours, as text.
+    A source can hold thousands of segments, so the rest is not sent. Source text goes to the allowed UI origin only."""
+    if not h._ui_request_allowed():
+        h._json(403, {"ok": False, "error": "forbidden_origin"})
+        return
+    if not library._visible(source_id):
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    rows = {str(row["id"]): row for row in (s if isinstance(s, dict) else vars(s) for s in library.segments(source_id))}
+    if segment_id not in rows:
+        h._json(404, {"ok": False, "error": "segment_not_found"})
+        return
+    ids = list(rows)
+    at = ids.index(segment_id)
+    near = ids[max(0, at - PASSAGE_NEIGHBOURS) : at + PASSAGE_NEIGHBOURS + 1]
+    segments = [{"id": i, "text": rows[i]["text"], "page": rows[i].get("page")} for i in near]
+    h._json(200, {"ok": True, "segments": segments})
 
 
 def _library_archive_zip(h: Handler, export: Any) -> None:
@@ -333,6 +354,10 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         return
     if method == "GET" and rest.endswith("/original"):
         _library_original(h, core, library, rest[: -len("/original")].strip("/"))
+        return
+    if method == "GET" and rest.endswith("/passage"):
+        segment_id = (qs.get("segment_id") or [""])[0]
+        _library_passage(h, library, rest[: -len("/passage")].strip("/"), segment_id)
         return
     if method == "GET" and "/" not in rest:
         detail = library.page(rest)

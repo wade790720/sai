@@ -2,6 +2,7 @@ import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent
 import { CONTOUR_LEVELS, contourPath, declutterTerrain, terrainCanvas, terrainField } from './terrain.ts'
 import { weekPlace, weekRange } from '../weekLabel.ts'
 import { weekChangeRows, weekPlacementsHTML } from '../weekActions.ts'
+import { leavePage, returnFrom } from '../library/kept.ts'
 
 export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
@@ -778,7 +779,7 @@ $('#bTour').onclick=()=>{toggleHelp(false);ADAPT.startTour()};
 
 const V84ENG=TRAIL?.eng||Math.random().toString(36).slice(2);
 const V84={ready:false,restoring:false,queue:null,items:[],index:-1,recent:[],nativeHistory:false};
-const v84Match=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const v84Match=(a,b)=>JSON.stringify(a)===JSON.stringify(b),v84Page=s=>s.ls?{...s,ls:s.ls.split('?')[0]}:s,v84SamePage=(a,b)=>v84Match(v84Page(a),v84Page(b)); // 最近造訪 lists pages: two passages of one source are one
 function v84Snapshot(){
  if(LV==='city')return{kind:'city',d:FD,selected:CSEL||null,mode:VIEWMODE};
  if(LV==='district')return{kind:'district',d:FD,mode:VIEWMODE};
@@ -849,7 +850,7 @@ function v84RenderNav(){
  $$('#side .navs .nav').forEach(b=>{b.classList.toggle('on',b.id===target);if(b.id===target)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  $('#v84back').disabled=V84.index<=0;
  $('#v84forward').disabled=V84.index<0||V84.index>=V84.items.length-1;
- const rec=V84.recent.filter(x=>!v84Match(x,s)).slice(0,3);
+ const rec=V84.recent.filter(x=>!v84SamePage(x,s)).slice(0,3);
  $('#v84recent').dataset.syncPending='false';
  $('#v84recent').innerHTML=rec.length?rec.map(r=>`<button class="v84recent" data-recent="${esc(JSON.stringify(r))}" title="${esc(v84RouteLabel(r))}">${iconOf(r.kind==='doc'?'doc:'+r.doc:r.kind)}${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
  if($('#v84index').classList.contains('on'))v84DrawIndex();
@@ -861,12 +862,11 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
  v84RenderNav();
 }
 const v84State=()=>({saiV84:true,eng:V84ENG,at:V84.items[V84.index].at});
-function v84Push(s){const old=V84.items[V84.index];
- V84.items=[...V84.items.slice(0,V84.index+1),{s,at:old.at+1}];V84.index++;
- V84.recent=v84Uniq([old.s,...V84.recent]).slice(0,8);
+function v84Push(s){const old=V84.items[V84.index];V84.items=[...V84.items.slice(0,V84.index+1),{s,at:old.at+1}];V84.index++;
+ V84.recent=v84Uniq([old.s,...V84.recent]).slice(0,8);leavePage('src:'+s.ls,v84Url(s));
  try{history.pushState(v84State(),'',v84Url(s));V84.nativeHistory=true}catch{V84.nativeHistory=false}
 }
-const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84Match(y,x))===i);
+const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84SamePage(y,x))===i);
 function v84Trail(){const out=s=>({...s,d:v84Sid(s.d),selected:v84Sid(s.selected)});
  return{eng:V84ENG,index:V84.index,nativeHistory:V84.nativeHistory,items:V84.items.map(x=>({...x,s:out(x.s)})),recent:V84.recent.map(out),week:WK.week,page:LOST||ROOT.contains(document.activeElement)?'':PAGE}}
 function v84Known(s){
@@ -878,7 +878,7 @@ function v84Known(s){
 function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
  const items=[];for(const x of V84.items){const y={s:x===cur?s:as(x.s),at:x.at},last=items.at(-1);if(!last||!v84Match(last.s,y.s))items.push(y);else if(x===cur)items[items.length-1]=y}
  V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
- try{history.replaceState(v84State(),'',v84Url(s))}catch{}
+ try{history.replaceState({...history.state,...v84State()},'',v84Url(s))}catch{}
  v84RenderNav()}
 async function v84WaitIdle(){let x=0;while(busy&&!__dead&&x++<70)await new Promise(r=>setTimeout(r,30))}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
@@ -952,7 +952,7 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
-__on(window,'popstate',e=>{const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
+__on(window,'popstate',e=>{returnFrom(v84Url(v84Snapshot()));const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
  if(at!==null&&i<0)V84.items=[...V84.items,{s:s.kind==='doc'?{kind:s.kind,doc:s.doc,lt:s.lt||null,ls:s.ls||null,lr:s.lr||null}:s,at}].sort((a,b)=>a.at-b.at);
  V84.index=Math.max(0,V84.items.findIndex(x=>at===null?v84Match(x.s,s):x.at===at));v84Restore(s)});
 

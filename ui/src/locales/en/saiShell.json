@@ -301,6 +301,8 @@
       "deleteFailed": "Deleting failed. Try again.",
       "backToLibrary": "Back to the archive",
       "importedOn": "imported {{day}}",
+      "passage": "The quoted passage",
+      "passageFailed": "The quoted passage could not be read.",
       "notFound": "This source was not found.",
       "loading": "Loading the source…",
       "whereWeb": "On the web",

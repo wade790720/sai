@@ -27,8 +27,20 @@ export function routeKey(id: string): string {
   return encodeURIComponent(id)
 }
 
+/** The id in a page key. A source key may name a quoted passage after a `?`, which is not part of the id. */
 export function routeId(key: string): string {
-  try { return decodeURIComponent(key) } catch { return key }
+  const id = key.split('?')[0]
+  try { return decodeURIComponent(id) } catch { return id }
+}
+
+/** The page of a source, opened at one stored segment when it is given. */
+export function sourceRoute(id: string, segmentId?: string | null): string {
+  return `src:${routeKey(id)}${segmentId ? `?${routeKey(segmentId)}` : ''}`
+}
+
+export function routeSegment(key: string): string | null {
+  const segment = key.split('?')[1]
+  return segment ? routeId(segment) : null
 }
 
 /** A node inside a star-map region: a concept, or a refined document (提煉稿) of a source whose primary region it is. */

@@ -63,7 +63,7 @@
 .v84r .lsent.open .lwhy{display:block}
 .v84r .lwhy small{font-size:var(--sai-fs-12);color:var(--t3)}
 .v84r .lwhy blockquote{margin:var(--sai-space-6) 0;font-size:var(--sai-fs-14);line-height:1.7;color:var(--t1)}
-.v84r .lwhy blockquote b{display:block;font-weight:500;font-size:var(--sai-fs-12);color:var(--blue)}
+.v84r .lwhy blockquote b{display:block;font-weight:500;font-size:var(--sai-fs-12);color:var(--t2)}
 .v84r .lwhy p{margin:var(--sai-space-6) 0;font-size:var(--sai-fs-14);color:var(--t2)}
 .v84r .lwhy em{display:block;font-style:normal;font-size:var(--sai-fs-12);color:var(--t3);margin-top:var(--sai-space-6)}
 .v84r .lconf{margin:var(--sai-space-10) 0 var(--sai-space-16);padding:var(--sai-space-16) var(--sai-space-18);border-radius:var(--sai-radius-14);background:var(--red-soft)}
@@ -175,6 +175,7 @@
 .v84r .limport ul{list-style:none;margin:var(--sai-space-4) 0 var(--sai-space-12);padding:0;font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .limport li{margin:0 0 var(--sai-space-4)}
 .v84r .locr{white-space:pre-wrap;margin:var(--sai-space-8) 0;color:var(--t1)}
+.v84r .lquoted{padding:var(--sai-space-4) var(--sai-space-14);border-left:3px solid var(--accent);border-radius:var(--sai-radius-4);background:var(--accent-soft)}
 .v84r .limport .limages{margin:var(--sai-space-4) 0 var(--sai-space-12);font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .limport .limages p{margin:0 0 var(--sai-space-6)}
 .v84r .limport .limages label{display:flex;align-items:center;gap:var(--sai-space-8);margin:0 0 var(--sai-space-6)}

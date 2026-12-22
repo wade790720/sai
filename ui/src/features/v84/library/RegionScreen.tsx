@@ -8,7 +8,7 @@ import { runtimeEssence, runtimeEssenceSaved, runtimeStanding, type EssenceResul
 import { arrivedAtEssence } from './arrival'
 import { ModelSwitchLines } from '../../sai-home/chat/ModelSwitchLines'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
-import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf, routeKey } from './model'
+import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf, sourceRoute } from './model'
 import { EssenceProse } from './EssenceProse'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 import type { LibraryContext } from './LibraryScreens'
@@ -172,7 +172,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
           <h4><i />{t('library.ess.conflictHead', { kind: c.status === 'CONFLICTED' ? t('library.evidence.conflicts') : t('library.evidence.UNCONFIRMED'), about: c.about })}</h4>
           {c.sides.map((side, j) => (
             <div key={`${side.source_id}:${j}`} className="lside">
-              <b><Link data-go={`src:${routeKey(side.source_id)}`}>{title(side.source_id)}</Link> · {side.position}</b>
+              <b><Link data-go={sourceRoute(side.source_id, side.segment_id)}>{title(side.source_id)}</Link> · {side.position}</b>
               {side.quote && <blockquote>{t('library.quote', { text: side.quote })}</blockquote>}
               {!side.ok && <p className="why">{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</p>}
             </div>
