@@ -183,4 +183,4 @@ def test_a_workspace_reads_only_its_own_imported_transcript() -> None:
     other.record(VIDEO, {"transcript_method": "MANUAL_IMPORT", "run_id": "r1"})
 
     assert cached_transcript(VIDEO) is None
-    assert cached_transcript(VIDEO, workspace_id="workspace.other")["path"] == path
+    assert (cached_transcript(VIDEO, workspace_id="workspace.other") or {}).get("path") == path

@@ -164,7 +164,12 @@ class RouterSelect(RouterState):
         return self.providers["mock"]
 
     def _rule_order(
-        self, task_type: str, latency_requirement: str, privacy_requirement: str, complexity: str, capability: str | None
+        self,
+        task_type: str,
+        latency_requirement: str,
+        privacy_requirement: str,
+        complexity: str,
+        capability: str | None,
     ) -> list[str]:
         """The providers the routing rules name for this call, in rule order. Asks no provider anything."""
         rules = self.config.get("routing_rules", {})
@@ -270,7 +275,9 @@ class RouterSelect(RouterState):
         ruled = self._rule_order(task_type, latency_requirement, privacy_requirement, complexity, capability)
         order = self.settings.get_chain()["order"] or _ORDER
         # Providers with no place in the Settings order keep the order they are added in, so the first one matters.
-        loose = {n for n in (*_ORDER, "mock", *ruled) if n in self.providers and n not in (*order, "codex_subscription")}
+        loose = {
+            n for n in (*_ORDER, "mock", *ruled) if n in self.providers and n not in (*order, "codex_subscription")
+        }
         chain: list[str] = []
         if (provider and provider in self.providers) or len(loose) > 1:
             primary = self.route_model(

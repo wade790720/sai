@@ -138,10 +138,19 @@ def test_building_the_chain_asks_no_provider_whether_it_is_up(monkeypatch) -> No
     """Every provider the rules name has its place in the Settings order, so no answer could change the chain."""
     router = ModelRouter()
     asked: list[str] = []
-    monkeypatch.setattr(router, "provider_available", lambda name: asked.append(name) or True)
+
+    def available(name: str) -> bool:
+        asked.append(name)
+        return True
+
+    monkeypatch.setattr(router, "provider_available", available)
     chain = router._fallback_chain(
-        provider=None, task_type="default", capability=Capability.GENERAL.value,
-        latency_requirement="medium", privacy_requirement="balanced", complexity="low",
+        provider=None,
+        task_type="default",
+        capability=Capability.GENERAL.value,
+        latency_requirement="medium",
+        privacy_requirement="balanced",
+        complexity="low",
     )
     assert asked == []
     assert chain[0] == router._owner_sorted(chain)[0]

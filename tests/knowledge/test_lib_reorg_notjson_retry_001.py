@@ -154,8 +154,13 @@ def test_a_model_known_to_refuse_gets_no_call_and_no_charge():
         route_refusal=lambda provider, model: "QUOTA_EXHAUSTED" if model == "qwen-a" else None,
     )
     response, attempts, stop, parsed = walk_json(
-        router, ModelRequest(prompt="x"), provider="qwen", models=["qwen-a", "qwen-b"], task_type="library_reorg",
-        parse_fn=json.loads, charge=lambda: charged.append(1),
+        router,
+        ModelRequest(prompt="x"),
+        provider="qwen",
+        models=["qwen-a", "qwen-b"],
+        task_type="library_reorg",
+        parse_fn=json.loads,
+        charge=lambda: charged.append(1),
     )
     assert (called, charged, stop, parsed) == (["qwen-b"], [], None, {})
     assert attempts[0] == {"model": "qwen-a", "ok": False, "error_code": "QUOTA_EXHAUSTED", "skipped_known": True}

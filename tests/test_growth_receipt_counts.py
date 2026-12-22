@@ -118,7 +118,12 @@ def test_a_retry_reads_the_growth_events_no_more_often_for_more_rows_met_again(
             patch.setattr(svc.growth, "append", lambda event: event)
             _turn(svc, "run_one")
         real, seen = svc.growth.list, []
-        monkeypatch.setattr(svc.growth, "list", lambda **kw: (seen.append(kw), real(**kw))[1])
+
+        def counted(**kw: Any) -> Any:
+            seen.append(kw)
+            return real(**kw)
+
+        monkeypatch.setattr(svc.growth, "list", counted)
         assert _turn(svc, "run_one").delta.concepts_added == len(names)
         return len(seen)
 

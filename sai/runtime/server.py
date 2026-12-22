@@ -367,7 +367,9 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     retrieval = retrieval_service.on_boot(getattr(_CORE.assembler, "hybrid_retriever", None), _CORE.workspace_id)
     lexical = getattr(_CORE.assembler, "knowledge_retriever", None)
     if lexical is not None:  # tokenizing the Library takes seconds: do it now, not inside the first question
-        threading.Thread(target=lexical._indexed, args=(_CORE.workspace_id,), name="retrieval-warm", daemon=True).start()
+        threading.Thread(
+            target=lexical._indexed, args=(_CORE.workspace_id,), name="retrieval-warm", daemon=True
+        ).start()
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     try:

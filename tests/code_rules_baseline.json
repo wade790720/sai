@@ -5,7 +5,7 @@
   "mypy:arg-type sai/knowledge/claims.py": 11,
   "mypy:arg-type sai/knowledge/ingestion/collection.py": 1,
   "mypy:arg-type sai/knowledge/library_jobs.py": 2,
-  "mypy:arg-type sai/models/provider_chain.py": 4,
+  "mypy:arg-type sai/models/provider_chain.py": 3,
   "mypy:arg-type sai/runtime/context.py": 1,
   "mypy:arg-type sai/runtime/discovery.py": 1,
   "mypy:arg-type sai/runtime/growth_service.py": 4,

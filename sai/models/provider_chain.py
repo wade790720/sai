@@ -250,7 +250,9 @@ def _known_refusal(router: Any, provider: str, model: str | None) -> Any:
         provider=provider,
         model=model,
         status="error",
-        error=f"{provider}:{model} skipped ({refuse})" if switch else f"{provider}:{model} is cooling down after {refuse}",
+        error=f"{provider}:{model} skipped ({refuse})"
+        if switch
+        else f"{provider}:{model} is cooling down after {refuse}",
         error_code=refuse,
         metadata={"skipped_known": True} if switch else {"cooldown": True, "skipped_known": True},
     )
