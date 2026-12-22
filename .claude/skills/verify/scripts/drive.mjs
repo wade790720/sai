@@ -525,11 +525,10 @@ const JOURNEYS = {
     await essence.getByTestId('v85-essence-ask').click()
     // With the standing grant on the run starts at once; off, it asks for this run's consent.
     const agree = region.getByTestId('v85-essence-agree')
-    if (await agree.count()) {
-      await agree.check()
-      await region.getByTestId('v85-essence-go').click()
-    }
-    await expect(region.getByTestId('v85-essence-sentence').first()).toBeVisible({ timeout: 60_000 })
+    const sentence = region.getByTestId('v85-essence-sentence').first()
+    await expect(agree.or(sentence)).toBeVisible({ timeout: 60_000 })
+    if (await agree.count()) await agree.check().then(() => region.getByTestId('v85-essence-go').click())
+    await expect(sentence).toBeVisible({ timeout: 60_000 })
     await region.getByTestId('v85-row-actions').first().click()
     await page.locator('[role="menuitem"][data-action="move"]').click()
     const dialog = page.getByRole('dialog')
@@ -766,6 +765,9 @@ const JOURNEYS = {
     await expect(crumbs.getByRole('button', { name: '對話' })).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('region', { name: '對話內容' })).toContainText(thread.title, { timeout: 20_000 })
     await proof('opened')
+    await expect(page.locator('#v84recent[data-sync-pending="false"]'), 'the page is in the browser history').toHaveCount(1)
+    await page.goBack()
+    await expect(crumbs.getByRole('button'), 'one Back leaves the conversation').toHaveText(['今天'], { timeout: 10_000 })
     meta({ query: thread.title, thread_id: thread.id })
   },
 
