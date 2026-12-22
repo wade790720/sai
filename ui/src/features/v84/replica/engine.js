@@ -42,11 +42,11 @@ function __applyReal(DIST,mk){
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics,more}))})}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
-<section class="sec" data-n="srcs"><h3>${T('topic.basis')}</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">'+T('topic.noSources')+'</li>'}</ul></section>
+<section class="sec" data-n="srcs"><h3>${T('topic.basis')}</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li><button type="button" class="sai-row erow" data-go="${esc(s.go)}"><b>${esc(s.label)}</b></button></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">'+T('topic.noSources')+'</li>'}</ul></section>
 ${__realTopicShelves(c)}
 <div id="v84concept"></div>`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
-function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
+function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li><button type="button" class="sai-row erow" data-go="${esc(s.go)}"><b>${esc(s.label)}</b></button></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
 const LIBDOCS=new Set(['lib','shelf','src','intake','reorg','refined']);
 const LIB={T:null,S:null,D:null,R:null};
 function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R})}
@@ -96,7 +96,7 @@ let LSEL=null;
 const kLive=()=>KALL.filter(k=>!k.gone);
 const linkType=k=>T('link.type.'+k.type,{defaultValue:k.type});
 const linkStatus=k=>k.confirmed?T('link.status.CONFIRMED'):T('link.status.'+k.status,{defaultValue:k.status});
-const linkRow=k=>`<li data-k="${esc(k.id)}"><span class="bl${k.confirmed?'':' hyp'}"><i></i>${esc(k.fromLabel)} → ${esc(k.toLabel)}</span><span>${esc(linkType(k))} · ${esc(linkStatus(k))}</span></li>`;
+const linkRow=k=>`<li><button type="button" class="sai-row erow" data-k="${esc(k.id)}"><span class="bl${k.confirmed?'':' hyp'}"><i></i>${esc(k.fromLabel)} → ${esc(k.toLabel)}</span><span>${esc(linkType(k))} · ${esc(linkStatus(k))}</span></button></li>`;
 const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
 
@@ -114,7 +114,7 @@ const wkNew=()=>{const e=wkEnded(),seen=wkStore.get(WKSEEN);return wkShown()&&!!
 function wkSide(){const on=wkShown(),n=wkNew(),b=$('#bReview');$$('[data-weekly]').forEach(x=>{x.hidden=!on});
  b.querySelector('.v84r-newchip').hidden=!n;
  if(n&&wkStore.get(WKANIM)!==wkEnded()){wkStore.set(WKANIM,wkEnded());b.classList.add('v84r-reveal')}else if(!n)b.classList.remove('v84r-reveal')}
-const WK={week:undefined,cur:null,data:null,state:'idle',writing:false,msg:'',err:false};
+const WK={week:TRAIL?.week,cur:null,data:null,state:'idle',writing:false,msg:'',err:false};
 const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
 
@@ -143,7 +143,7 @@ function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';rende
 function wkMoves(d){const items=ADAPT.timeline.resolve(weekChangeRows(d.evidence)).filter(it=>tlGo(it.go));
  if(!items.length)return '';
  return `<ul class="srcs">${items.map(it=>{const go=tlGo(it.go),text=esc(wkind(it.kind))+(it.name?T('timeline.named',{name:esc(it.name)}):'');
-  return `<li data-go="${esc(go)}"><b>${text}</b></li>`}).join('')}</ul>`}
+  return `<li><button type="button" class="sai-row erow" data-go="${esc(go)}"><b>${text}</b></button></li>`}).join('')}</ul>`}
 function wkHTML(){const d=WK.data;
  if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('docName.review')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>`;
  const n=d.numbers,w=d.week,place=weekPlace(localDay(new Date()),w.start),range=weekRange(w.start,w.end);
@@ -154,7 +154,7 @@ function wkHTML(){const d=WK.data;
  const learned=(d.learned||[]);
  const learn=learned.length?`<h3 class="sh">${T('wk.learned')}</h3>${WK.err?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}<ul class="srcs">${learned.map(x=>`<li><b>${esc(x.title)}</b>${x.kind!=='region'||x.rejectable?`<button class="d-btn d-btn-secondary" data-lrej="${esc(x.id)}" data-lkind="${esc(x.kind)}">${T('wk.wrong')}</button>`:''}${x.kind!=='region'?`<button class="d-btn d-btn-primary" data-lok="${esc(x.id)}" data-lrev="${x.revision||0}">${T('wk.right')}</button>`:''}</li>`).join('')}</ul>`:'';
  const placing=weekPlacementsHTML(d,T,esc),placeErr=placing&&WK.err&&!learned.length?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:'';
- if(n.empty&&!learned.length&&!placing)return head+`<p class="empty">${empty}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
+ if(n.empty&&!learned.length&&!placing)return head+`<p class="empty">${empty}</p><p class="empty"><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</button></p>`;
  const obs=d.evidence.filter(e=>e.kind==='observation');
  const s=d.summary;
  const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">'+T('wk.staleNote')+'</p>':''}`:'';
@@ -174,7 +174,7 @@ function align(a,m){const top=el=>{let y=0,e=el;while(e&&e!==a){y+=e.offsetTop;e
 function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();if(DOC==='self')ADAPT.self.mount($('#v84self'));renderNotes();markTL()}
 
 function topicHTML(){const t=TOP[FT],d=D(t.d);if(t.cid){const c=ADAPT.concept(t.cid);if(c)return __realTopic(c,d)}
- return `<div class="over">${T('topic.overEmpty')}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
+ return `<div class="over">${T('topic.overEmpty')}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('topic.areaImport')}</button></p>`}
 function renderTopic(){$('#tdoc').innerHTML=topicHTML();const m=$('#v84concept');ADAPT.mountConcept?.(m,m?TOP[FT].cid:null);markTL()}
 
 const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
@@ -327,10 +327,10 @@ function districtMeta(d,P){return [T('map.concepts',{count:d.src}),d.nsrc!=null?
 function districtBlocks(P,links){
  return `${P.goals.length?`<h4>${T('district.helping')}</h4><div class="chips">${P.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
 ${links}
-${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">${T('district.moreOpen',{count:P.opens_more})}</li>`:''}</ul>`:''}
+${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.opens.map(o=>{const line=`<span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span>`;return `<li>${o.ref&&TOP['rc_'+o.ref]?`<button type="button" class="sai-row erow" data-go="topic:rc_${esc(o.ref)}">${line}</button>`:line}</li>`}).join('')}${P.opens_more>0?`<li class="expl">${T('district.moreOpen',{count:P.opens_more})}</li>`:''}</ul>`:''}
 `}
 function topicBlocks(d){
- const row=t=>`<li data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></li>`;
+ const row=t=>`<li><button type="button" class="sai-row erow" data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></button></li>`;
  const cs=d.topics.filter(t=>!t[3]),rs=d.topics.filter(t=>t[3]),more=d.more||[],all=!more.length||KOPEN.has('c:'+d.rid);
  return `<h4>${T('map.conceptsHeading')}</h4>${cs.length?`<ul class="rec">${(all?cs.concat(more):cs).map(row).join('')}</ul>${all?'':`<button type="button" class="d-btn d-btn-ghost" data-kmore="c:${esc(d.rid)}">${T('map.conceptsAll',{count:cs.length+more.length})}</button>`}`:`<p class="empty">${T('map.noConcepts')}</p>`}${rs.length?`<h4>${T('map.refinedHeading')}</h4><ul class="rec">${rs.map(row).join('')}</ul>`:''}`}
 function linkSide(k){const end=(id,label,region)=>{const c=ADAPT.concept(id),r=D(RID[region]);return `<li><b>${esc(label)}</b><span>${r?esc(r.l):''}</span></li>${c&&c.description?`<li class="expl">${esc(c.description)}</li>`:''}`};
@@ -338,7 +338,7 @@ function linkSide(k){const end=(id,label,region)=>{const c=ADAPT.concept(id),r=D
 <p class="meta">${esc(linkType(k))} · ${esc(linkStatus(k))}${k.cross?' · '+T('link.cross'):''}</p>
 ${k.confirmed?'':`<p class="expl">${T('link.hypNote')}</p>`}
 <h4>${T('link.basis')}</h4><p class="expl">${k.notes?esc(k.notes):T('link.noNotes')}</p><ul class="rec">${end(k.from,k.fromLabel,k.fromRegion)}${end(k.to,k.toLabel,k.toRegion)}</ul>
-${k.sources.length?`<h4>${T('link.sources')}</h4><ul class="rec">${k.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join('')}</ul>`:''}
+${k.sources.length?`<h4>${T('link.sources')}</h4><ul class="rec">${k.sources.map(s=>s.go?`<li><button type="button" class="sai-row erow" data-go="${esc(s.go)}"><b>${esc(s.label)}</b></button></li>`:`<li><b>${esc(s.label)}</b></li>`).join('')}</ul>`:''}
 ${k.err?`<p class="empty" role="alert">${T('link.rejectFailed')}</p>`:''}
 <div class="zrow">${k.confirmed?'':`<button class="d-btn d-btn-secondary" data-kreject${k.busy?' disabled':''}>${T('link.reject')}</button><button class="d-btn d-btn-primary" data-kconfirm${k.busy?' disabled':''}>${T('link.confirm')}</button>`}<button class="d-btn d-btn-ghost" data-kclose>${T('link.close')}</button></div>`}
 function selLink(id){if(!KALL.some(k=>k.id===id&&!k.gone))return;LSEL=id;starMode();updateUI()}
@@ -355,18 +355,18 @@ function renderSide(){const s=$('#mapside');if(FSEL&&LV==='city'){s.innerHTML=fr
  if(LSEL){const k=KALL.find(x=>x.id===LSEL&&!x.gone);if(k){s.innerHTML=linkSide(k);return}LSEL=null}
  if(LV==='city'&&!CSEL){const list=DIST;
   s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?T('map.terrain'):T('map.starMap')}</small><h2>${T('map.now')}</h2><p class="meta">${T('map.areas',{count:list.length})}${__claimTotal()}</p>
-${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>`:''}
+${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</button></p>`:''}
 <p class="lead">${T('map.lead')}</p>
 <h4>${T('map.style')}</h4><div class="seg" id="vmode"><button type="button" data-vm="star" aria-pressed="${VIEWMODE==='star'}">${T('map.starMap')}</button><button type="button" data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">${T('map.terrain')}</button></div>
 <p class="expl">${VIEWMODE==='terrain'?T('map.terrainExpl'):T('map.starExpl')}</p>
-${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cross),12)}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
+${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cross),12)}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li><button type="button" class="sai-row erow" data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></button></li>${bridgeNames(b)}`).join('')}</ul>`:''}
 <p class="expl" style="margin-top:26px">${T('map.helpHint')}</p>`;return}
  const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=ADAPT.districts?ADAPT.districts[d.rid]:null,
-  realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
+  realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li><button type="button" class="sai-row erow" data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></button></li>${bridgeNames(b)}`).join('')}</ul>`:'';
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="d-btn d-btn-primary" data-zin>${T('map.enter')}</button><button class="d-btn d-btn-ghost" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${P?esc(districtMeta(d,P)):[T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',esc(__stockText(d))].filter(Boolean).join(' · ')}</p>
 ${P?districtBlocks(P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)}
-${P&&P.rejectable?`<div class="zrow"><button class="d-btn d-btn-secondary" data-dreject>${T('district.reject')}</button></div>${DERR?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}`:''}${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li>${d.unp&&!ADAPT.library.proposals()?`<li data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
+${P&&P.rejectable?`<div class="zrow"><button class="d-btn d-btn-secondary" data-dreject>${T('district.reject')}</button></div>${DERR?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}`:''}${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li><button type="button" class="sai-row erow" data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></button></li>${d.unp&&!ADAPT.library.proposals()?`<li><button type="button" class="sai-row erow" data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></button></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
@@ -504,14 +504,14 @@ function buildFrontier(){
 function placeFrontier(f,x,y){if(x===f.x&&y===f.y)return;f.x=x;f.y=y;const n=NEAR(f);
  f.g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);f.path.setAttribute('d',`M${n.x.toFixed(1)} ${n.y.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`)}
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length)return '';
- return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${T('frontier.asked',{count:f.asked})}</span></li>`).join('')}</ul>`}
+ return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li><button type="button" class="sai-row erow" data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${T('frontier.asked',{count:f.asked})}</span></button></li>`).join('')}</ul>`}
 function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);if(!f||f.state==='hidden')return '';
  const act=`<div class="opts" style="margin-top:22px" data-testid="v84-frontier-acts"><button type="button" class="d-btn d-btn-primary" data-fx="go">${T('frontier.go')}</button><button type="button" class="d-btn d-btn-secondary" data-fx="add">${T('frontier.add')}</button></div>`;
  return `<small class="over">${T('frontier.over')}</small><h2>${esc(f.l)}</h2><p class="meta">${f.near?T('frontier.near',{name:esc(NEAR(f).l)}):''}${T('frontier.youAsked',{count:f.asked})}</p>
 <p class="lead">${T('frontier.lead')}</p>
 <h4>${T('frontier.asked2')}</h4><p class="qline2">${T('frontier.question',{q:esc(f.q)})}</p>
 <h4>${T('frontier.whyHeading')}</h4><p class="expl">${esc(T('frontier.why',{count:f.asked}))}</p>
-<h4>${T('frontier.forward')}</h4><ul class="rec"><li><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('frontier.import')}</a></li></ul>
+<h4>${T('frontier.forward')}</h4><ul class="rec"><li><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('frontier.import')}</button></li></ul>
 ${act}<div class="opts" style="margin-top:20px"><button type="button" class="d-btn d-btn-ghost" data-fx="close">${T('map.back')}</button></div>`}
 function selFrontier(id){CSEL=null;starMode();FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
  const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
@@ -764,12 +764,12 @@ $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();
 function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics.concat(d.more||[]))out.push({k:'t',id:t[0],l:t[1],m:T(t[3]?'pal.refined':'pal.concept',{name:d.l})})}
  out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:T('docName.lib'),m:T('pal.originals')},...(wkShown()?[{k:'g',id:'doc:review',l:T('docName.review'),m:T('pal.doc')}]:[]),{k:'g',id:'doc:self',l:T('docName.self'),m:T('pal.doc')});return out}
 function renderPal(q){const it=palItems().filter(x=>!q||x.l.includes(q)||x.m.includes(q)).slice(0,9);
- $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):`<li class="empty">${T('pal.none')}</li>`}
+ $('#palList').innerHTML=it.length?it.map(x=>`<li><button type="button" class="sai-row erow" data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></button></li>`).join(''):`<li class="empty">${T('pal.none')}</li>`}
 function openPal(){$('#pal').classList.add('on');const i=$('#palIn');i.value='';renderPal('');setTimeout(()=>i.focus(),20)}
 function closePal(){$('#pal').classList.remove('on')}
 $('#palIn').addEventListener('input',e=>renderPal(e.target.value.trim()));
-$('#palIn').addEventListener('keydown',e=>{if(e.key==='Enter'){const f=$('#palList li[data-id]');if(f)f.click()}});
-$('#pal').addEventListener('click',async e=>{const li=e.target.closest('li[data-id]');if(!li){if(e.target.id==='pal')closePal();return}closePal();const{k,id}=li.dataset;
+$('#palIn').addEventListener('keydown',e=>{if(e.key==='Enter'){const f=$('#palList [data-id]');if(f)f.click()}});
+$('#pal').addEventListener('click',async e=>{const li=e.target.closest('[data-id]');if(!li){if(e.target.id==='pal')closePal();return}closePal();const{k,id}=li.dataset;
  if(k==='g')return goTo(id);if(k==='t')return goTo('topic:'+id);
  setFD(id);if(LV==='city')go('district');else if(LV==='district'){updateUI();tween(camDist(D(FD)),900)}else go('district')});
 $('#bFind').onclick=()=>ADAPT.search();
@@ -867,7 +867,7 @@ function v84Push(s){const old=V84.items[V84.index];
 }
 const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84Match(y,x))===i);
 function v84Trail(){const out=s=>({...s,d:v84Sid(s.d),selected:v84Sid(s.selected)});
- return{eng:V84ENG,index:V84.index,nativeHistory:V84.nativeHistory,items:V84.items.map(x=>({...x,s:out(x.s)})),recent:V84.recent.map(out)}}
+ return{eng:V84ENG,index:V84.index,nativeHistory:V84.nativeHistory,items:V84.items.map(x=>({...x,s:out(x.s)})),recent:V84.recent.map(out),week:WK.week}}
 function v84Known(s){
  if(s.kind==='city')return{...s,d:FD,selected:RID[s.selected]||null};
  if(s.kind==='district')return RID[s.d]?{...s,d:RID[s.d]}:null;
@@ -950,7 +950,7 @@ const v84Flush=e=>{if(busy||!V84.queue||e.type==='keydown'&&(e.key==='Enter'||e.
 __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains('on')){e.stopImmediatePropagation();e.preventDefault();v84CloseIndex();return}
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
- if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
+ if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
 __on(window,'popstate',e=>{const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
  if(at!==null&&i<0)V84.items=[...V84.items,{s:s.kind==='doc'?{kind:s.kind,doc:s.doc,lt:s.lt||null,ls:s.ls||null,lr:s.lr||null}:s,at}].sort((a,b)=>a.at-b.at);
  V84.index=Math.max(0,V84.items.findIndex(x=>at===null?v84Match(x.s,s):x.at===at));v84Restore(s)});

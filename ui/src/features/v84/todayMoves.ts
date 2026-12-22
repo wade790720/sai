@@ -33,6 +33,9 @@ function moveLabel(it: TimelineItem): string {
   return esc(kind + name)
 }
 
+export const importFirstHTML = (): string =>
+  `<p class="empty"><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</button></p>`
+
 /**
  * 「本週動態」 from the letter. `linked` is null until the same change window has been read.
  * Quiet letters say the week is empty. A letter that already counts something never says that,
@@ -46,7 +49,7 @@ export function weekBlock(letter: LetterState, linked: readonly TimelineItem[] |
   if (!linked) return ''
   const shown = rowsToShow(letter.counts, linked)
   if (!shown.length) return ''
-  const lis = shown.map((it) => `<li data-go="${esc(it.go!)}"><b>${moveLabel(it)}</b></li>`).join('')
+  const lis = shown.map((it) => `<li><button type="button" class="sai-row erow" data-go="${esc(it.go!)}"><b>${moveLabel(it)}</b></button></li>`).join('')
   return `<h3 class="sh">${T('today.thisWeek')}</h3><ul class="srcs">${lis}</ul>`
 }
 

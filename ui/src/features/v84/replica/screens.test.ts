@@ -25,7 +25,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   dev: true,
   text: zhText, dateline: '11 月 8 日 星期日',
   greeting: '早安。',
-  todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">到檔案庫匯入第一份來源 →</a></p></div>',
+  todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">到檔案庫匯入第一份來源 →</button></p></div>',
   letter: () => ({ props: '', html: '<p class="empty">Sai 還沒有記到任何變化。</p>' }),
   domains: [],
   links: [],
@@ -567,6 +567,23 @@ describe('週回顧 reads the runtime', () => {
     expect(loaded).toEqual([undefined, undefined, '2026-10-26'])
   })
 
+  it('stays on the chosen week when the engine starts again', async () => {
+    const weekly = {
+      load: (w?: string) => Promise.resolve({ ...emptyWeek, week: w ? { start: w, end: w } : { start: '2026-12-14', end: '2026-12-20' } }), write: never,
+    }
+    const h = start({ weekly })
+    await h.go('doc:review')
+    await settle()
+    root.querySelector<HTMLElement>('[data-wk="-1"]')!.click()
+    await settle()
+    const trail = h.destroy()
+    root.innerHTML = MARKUP
+    handle = startReplica(root, adapter({ weekly }), trail)
+    await handle.go('doc:review')
+    await settle()
+    expect(root.querySelector('#doc .dateline')!.textContent).toContain('12/7')
+  })
+
   it('calls the current week 這一週 and the previous week 上一週 with its dates', async () => {
     const shown = async (startDay: string, endDay: string) => {
       handle?.destroy()
@@ -937,5 +954,31 @@ describe('developer information', () => {
     const drawer = root.querySelector('#v84index')?.textContent ?? ''
     expect(drawer).not.toMatch(/v8\.|V8\.4|SAI INTELLIGENCE|真資料/)
     expect(root.querySelector('#v84index [data-v84nav="doc:settings"]')?.textContent).toContain('設定')
+  })
+})
+
+describe('keyboard', () => {
+  it('leaves the letter g to a text editor, and opens 所有畫面 with it elsewhere', () => {
+    start()
+    const drawer = root.querySelector('#v84index')!
+    const editor = document.createElement('div')
+    editor.setAttribute('contenteditable', 'true')
+    editor.innerHTML = '<p></p>'
+    root.append(editor)
+    const press = (el: Element) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }))
+    press(editor)
+    expect(drawer.classList.contains('on')).toBe(false)
+    press(root)
+    expect(drawer.classList.contains('on')).toBe(true)
+  })
+
+  it('makes everything that opens a screen a button', async () => {
+    const h = start()
+    for (const route of ['city', 'district:a', 'doc:letter', 'doc:review']) {
+      await h.go(route)
+      await settle()
+      const loose = [...root.querySelectorAll('[data-go], [data-t], [data-k], [data-b], [data-fr]')].filter((e) => e.closest('#mapside, #doc, #pal') && !e.matches('button'))
+      expect(loose.map((e) => e.outerHTML.slice(0, 80))).toEqual([])
+    }
   })
 })

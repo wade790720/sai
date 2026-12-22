@@ -165,6 +165,13 @@
   --d-size: var(--sai-space-32);
 }
 
+.d-input::placeholder,
+.d-input input::placeholder,
+.d-textarea::placeholder {
+  color: var(--v-t3);
+  opacity: 1;
+}
+
 .d-textarea {
   padding: var(--sai-space-8) var(--sai-space-12);
   line-height: 1.5;
@@ -280,6 +287,10 @@
 .d-tab {
   font-family: inherit;
   font-size: var(--sai-fs-13);
+}
+
+.d-tab:not([aria-selected='true'], :hover) {
+  color: var(--v-t3);
 }
 
 .sai-card {

@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-22 (SAI-697)",
+  "what": "The letter g types in every editor and opens 所有畫面 elsewhere. 週回顧 stays on its week after 對 or 不對. Rows and links that open a screen in the star map panel, 今天, 週回顧 and the / search are buttons, so Tab reaches them and Enter opens them. In the light theme an unselected tab is 6.19 to 1, a search placeholder 6.59, added text 5.10 and a quote title 5.38. The send button shows a focus ring. The details under an answer open without motion when the system asks for reduced motion.",
+  "not_done": "Regions and dots on the map itself open only by pointer; the panel, search and 在星圖上 open the same places by keyboard. At 768px wide the star map is 160px wide between the sidebar and the panel. The review's medium and low findings are open. Phone widths get no further work (Owner, 2026-12-22).",
+  "evidence": "ui/src/features/v84/replica/screens.test.ts (keyboard, and the week kept across a restart); isolated runs of 2026-12-22 in Edge, light and dark."
+}

@@ -138,9 +138,7 @@
 .v84r .prop small{font-size:var(--sai-fs-13);color:var(--t3)}
 .v84r .prop.done b,.v84r .prop.done .pmv{opacity:.55}
 .v84r .prop.done .pmv .to{color:var(--accent-2)}
-.v84r .srcs li[data-go]{cursor:pointer}
-.v84r .srcs li[data-go]:hover{background:var(--hover)}
-.v84r .srcs li[data-go] b{color:var(--accent-2)}
+.v84r .srcs [data-go] b{color:var(--accent-2)}
 .v84r .lerr{margin:var(--sai-space-6) 0 var(--sai-space-10);font-size:var(--sai-fs-14);color:var(--red)}
 .v84r .lfig{display:block;max-width:100%;margin:var(--sai-space-10) 0 0;border-radius:var(--sai-radius-8)}
 .v84r .ljob .lphase{display:inline-flex;align-items:center;gap:var(--sai-space-10)}

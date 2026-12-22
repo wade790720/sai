@@ -1113,6 +1113,7 @@ nodes:
       - {text: "麵包屑拿掉「− / + 縮放層級」，側欄拿掉 R、G 字母，留白", state: done, ticket: SAI-672, version: "v2.5"}
       - {text: "手機寬度下檔案庫區域列整項換行，麵包屑完整顯示檔案庫", state: done, ticket: SAI-667, version: "v2.5"}
       - {text: "檔案庫：精華分段並標出重點、「有矛盾」可點到哪幾份互相矛盾、來源頁只留標題與主要動作、內部代號不再出現", state: done, ticket: SAI-694, version: "v2.5"}
+      - {text: "介面審查的高嚴重度問題：編輯器打得出 g、週回顧留在同一週、列表可用鍵盤、淺色主題對比、送出鈕焦點框、減少動態", state: done, ticket: SAI-697, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface

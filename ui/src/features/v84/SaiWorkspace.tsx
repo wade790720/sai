@@ -35,7 +35,7 @@ import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
-import { pausedBlock, weekBlock } from './todayMoves'
+import { importFirstHTML, pausedBlock, weekBlock } from './todayMoves'
 import { useStanding } from './library/useStanding'
 import { canOpen, markSeen, onJobScreen, orbGo, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
@@ -103,7 +103,7 @@ function moveLookup(data: Loaded, topics: Set<string>, lib: LibraryStore) {
 
 function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore, standing: StandingState | null) {
   const linked = moves ? resolveChanges(moves, moveLookup(data, topics, lib)) : null
-  const importFirst = data.libraryEmpty ? `<p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
+  const importFirst = data.libraryEmpty ? importFirstHTML() : ''
   return `<div id="v84r-today" class="v84r-real">${pausedBlock(standing)}${weekBlock(letter, linked)}${importFirst}</div>`
 }
 

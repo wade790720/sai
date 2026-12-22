@@ -810,8 +810,8 @@ describe('concepts live on the star map', () => {
 
     const crumb = [...host.querySelectorAll<HTMLButtonElement>('#ladder button')].find((b) => b.textContent?.includes('定價') && !b.textContent.includes('模型'))!
     await act(async () => { crumb.click() })
-    await waitFor(() => !(host.querySelector('#ladder')?.textContent ?? '').includes('定價模型') && host.querySelector('li[data-t="rc_c1"]') !== null)
-    await act(async () => { host.querySelector<HTMLElement>('li[data-t="rc_c1"]')!.click() })
+    await waitFor(() => !(host.querySelector('#ladder')?.textContent ?? '').includes('定價模型') && host.querySelector('button[data-t="rc_c1"]') !== null)
+    await act(async () => { host.querySelector<HTMLElement>('button[data-t="rc_c1"]')!.click() })
     await waitFor(() => (host.querySelector('[data-testid="v84-concept-regions"]')?.textContent ?? '').includes('招募'))
     expect(host.querySelector('[data-testid="v84-concept-done"]')).toBeNull()
     await done()
@@ -883,7 +883,7 @@ describe('concepts live on the star map', () => {
     const media = window.matchMedia.bind(window)
     vi.stubGlobal('matchMedia', (q: string) => (q.includes('reduced-motion') ? { ...media(q), matches: true } : media(q)))
     const { host, waitFor, done } = await mountAt('/#/atlas/d2')
-    const rows = () => [...host.querySelectorAll<HTMLElement>('#mapside li[data-t^="rc_m"]')]
+    const rows = () => [...host.querySelectorAll<HTMLElement>('#mapside button[data-t^="rc_m"]')]
     await waitFor(() => rows().length > 0)
     expect(rows().length).toBe(6)
     const all = host.querySelector<HTMLElement>('#mapside [data-kmore="c:d2"]')
@@ -912,7 +912,7 @@ describe('concepts live on the star map', () => {
       return base(input, init)
     }))
     const { host, waitFor, done } = await mountAt('/#/atlas/d2')
-    await waitFor(() => host.querySelectorAll('#mapside li[data-t^="rc_f"]').length === few.length)
+    await waitFor(() => host.querySelectorAll('#mapside button[data-t^="rc_f"]').length === few.length)
     expect(host.querySelector('#mapside [data-kmore^="c:"]')).toBeNull()
     await done()
   }, 30_000)

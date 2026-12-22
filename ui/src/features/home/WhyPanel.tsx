@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeRunSummary } from '../../lib/runtimeApi'
@@ -16,6 +16,7 @@ export function WhyPanel({ runId }: { runId: string }) {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
 
   useEffect(() => { root.current?.focus({ preventScroll: true }) }, [])
 
@@ -41,7 +42,7 @@ export function WhyPanel({ runId }: { runId: string }) {
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       className="sai-why__body"
       ref={root}
       tabIndex={-1}

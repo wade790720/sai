@@ -173,7 +173,7 @@ describe('SaiWorkspace on a language switch', () => {
     expect(host.querySelector('#app'), 'the workspace is still drawn').not.toBeNull()
     expect(host.querySelector('#pal')?.classList.contains('on'), 'palette still open').toBe(true)
     expect(input.value).toBe('About')
-    expect([...host.querySelectorAll('#palList li')].map((li) => li.firstChild?.textContent)).toEqual(['About you'])
+    expect([...host.querySelectorAll('#palList [data-id]')].map((row) => row.firstChild?.textContent)).toEqual(['About you'])
   }, 30_000)
 
   it('repaints the today page while it is hidden behind the map, so the way back is in the new language', async () => {

@@ -393,9 +393,9 @@
   --v-red: #b9403a;
   --v-red-soft: rgba(185, 64, 58, 0.08);
   --v-red-line: rgba(185, 64, 58, 0.5);
-  --v-green: #237a52;
+  --v-green: #1e6c48;
   --v-green-soft: rgba(35, 122, 82, 0.12);
-  --v-blue: #3f74d8;
+  --v-blue: #3867c4;
   --sai-switch-knob: #ffffff;
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 70%, transparent);
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
