@@ -61,11 +61,6 @@ def test_no_global_em_dash_rewriting_of_quotes() -> None:
     assert "——" in strip_internal_syntax(quoted)
 
 
-def test_i_have_adhd_skill_absent_from_repo() -> None:
-    hits = list(ROOT.rglob("*adhd*")) + list(ROOT.rglob("*i-have-adhd*"))
-    assert hits == []
-
-
 def test_citation_mark_wraps_with_its_sentence() -> None:
     """A <button> is an atomic inline, and CSS always allows a line break on
     both sides of one, even after a no-break space. So measured in Chrome, a

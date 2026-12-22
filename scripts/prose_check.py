@@ -11,7 +11,8 @@ read, so an em dash as an empty-value marker ('—') is fine.
     python scripts/prose_check.py --hook          # Claude Code PostToolUse
 
 A line that must keep a flagged character carries `unslop: ignore` in a
-comment. Exit 1 (2 for --hook) when anything is found.
+comment. Exit 1 (2 for --hook) when anything is found. When git fails, the
+check fails too, except in --hook, which lets the edit pass.
 """
 from __future__ import annotations
 
@@ -245,7 +246,9 @@ def check_file(rel: str, src: str, only_rows: set[int] | None = None) -> list[Fi
 
 
 def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+    return subprocess.run(
+        ["git", *args], cwd=ROOT, stdout=subprocess.PIPE, text=True, encoding="utf-8", check=True
+    ).stdout
 
 
 def tracked_files() -> list[str]:
@@ -304,8 +307,11 @@ def main(argv: list[str] | None = None) -> int:
             rel = Path(path).resolve().relative_to(ROOT).as_posix()
         except ValueError:
             return 0
-        tracked = bool(_git("ls-files", "--", rel).strip())
-        found = run(changed_rows("HEAD", [rel]) if tracked else {rel: None})
+        try:
+            tracked = bool(_git("ls-files", "--", rel).strip())
+            found = run(changed_rows("HEAD", [rel]) if tracked else {rel: None})
+        except (OSError, subprocess.CalledProcessError):
+            return 0  # a git failure must not block the edit
         if found:
             print("Writing rules (AGENTS.md rule 7, .claude/skills/unslop) flag lines you just wrote:", file=sys.stderr)
             print("\n".join(map(str, found)), file=sys.stderr)

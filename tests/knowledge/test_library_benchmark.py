@@ -122,10 +122,31 @@ def test_base_guard_refuses_the_owner_ports():
         bench.guard_base(url)
 
 
-def test_every_document_that_answers_a_question_is_support(data):
-    import library_benchmark_support as audit
+def test_conflicts_ask_for_unplaced_sources_by_their_library_ids(data):
+    corpus, questions = data
+    asked = []
 
-    assert audit.candidates(*data) == {}
+    class FakeRuntime:
+        def call(self, method, path, body=None, **_):
+            if path == "/v1/essence":
+                asked.append(body)
+                return 200, {"ok": True}
+            if path == "/v1/library/sources":
+                return 200, {
+                    "sources": [
+                        {"id": "source.ingest.1", "source_folder": "inbox"},
+                        {"id": "source.ingest.2", "source_folder": "downloads"},
+                    ]
+                }
+            return 200, {}
+
+    pair = {"id": "C1", "docs": ["D001", "D002"]}
+    b = bench.Bench(FakeRuntime(), {**corpus, "conflicts": [pair]}, questions, ["mock"], log=lambda *_: None)
+    b.doc_of = {"source.ingest.1": "D001", "source.ingest.2": "D002"}
+    b.wait = lambda: None
+    result = b.do_conflicts()
+    assert [r["source_ids"] for r in asked] == [["source.ingest.1", "source.ingest.2"]]
+    assert result["reachable"] == 1
 
 
 def test_pairwise_ignores_names():

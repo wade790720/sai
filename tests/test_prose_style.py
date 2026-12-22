@@ -5,6 +5,9 @@ locale strings), so these tests pin both directions: slop in prose fails, and
 code that happens to hold the same characters passes.
 """
 import importlib.util
+import io
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -51,6 +54,28 @@ def test_markdown_rules():
     assert rules("a.md", "```\nx — y\n```\n> quoted — model text\n") == []
     assert rules("a.md", "He said “hi”.\n") == ["19", "19"]
     assert rules("a.md", "Strip `“”` from titles.\n") == []
+
+
+def test_diff_against_an_unknown_base_fails():
+    out = subprocess.run(
+        [sys.executable, "scripts/prose_check.py", "--diff", "no-such-ref"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert out.returncode != 0
+    assert "no-such-ref" in out.stderr
+
+
+def test_the_edit_hook_passes_when_git_fails(monkeypatch, tmp_path):
+    monkeypatch.setattr(pc, "ROOT", tmp_path.resolve())
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve().parent))
+    note = tmp_path / "a.py"
+    note.write_text("x = 1  # cached — never refetched\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_input": {"file_path": str(note)}})))
+    assert pc.main(["--hook"]) == 0
 
 
 def test_ignore_marker():

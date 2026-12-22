@@ -5,12 +5,6 @@
 ## 怎麼跑
 
 ```bash
-python scripts/library_benchmark_support.py
-```
-
-找出「也回答得了某題，卻不在它支持清單裡」的文件：和支持文件同主題（或是它的副本、翻譯），而且含有該題 `expect` 的字串。加上 `--write` 會寫進 `questions.yaml`，寫完要人工看過差異。人工判定不算的配對記在腳本的 `REJECTED`。測試會檢查這個腳本找不到任何新候選。
-
-```bash
 python scripts/library_benchmark.py --check
 ```
 

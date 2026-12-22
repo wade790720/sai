@@ -43,11 +43,25 @@ def test_removing_a_thread_removes_its_message_annotations_only(tmp_path: Path) 
 
     left = _rows(notes)
     assert {(r["message_id"], r["workspace_id"]) for r in left} == {(b.id, WS), (a.id, "workspace.other")}
-    assert (conv / "message_annotations.jsonl.purge-backup").exists()
+    assert len(list(conv.glob("message_annotations.jsonl.*.purge-backup"))) == 1
     reloaded = ConversationStore(persist=True, persist_dir=conv)
     assert reloaded.get_thread(gone.id) is None
     assert reloaded.list_messages(kept.id, workspace_id=WS)[0].metadata["relate"]["related_ids"] == ["S2"]
     assert reloaded.stats()["skipped_lines"] == 0
+
+
+def test_a_second_purge_keeps_the_backup_of_the_first(tmp_path: Path) -> None:
+    store = tmp_path / "data" / "outcomes" / "outcomes.jsonl"
+    store.parent.mkdir(parents=True)
+    store.write_text('{"id": "a"}\n{"id": "b"}\n{"id": "c"}\n', encoding="utf-8")
+
+    purge = _purge_module()
+    purge.purge(tmp_path, {"outcomes": ["a"]}, apply=True)
+    purge.purge(tmp_path, {"outcomes": ["b"]}, apply=True)
+
+    assert [r["id"] for r in _rows(store)] == ["c"]
+    backups = sorted(store.parent.glob("*.purge-backup"))
+    assert [[r["id"] for r in _rows(b)] for b in backups] == [["a", "b", "c"], ["b", "c"]]
 
 
 def test_a_plan_cannot_name_annotations_directly(tmp_path: Path, monkeypatch, capsys) -> None:

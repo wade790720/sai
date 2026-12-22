@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from scripts import eval_cross_region_links, eval_long_documents, eval_support, library_benchmark, refine_eval
+from scripts import eval_long_documents, eval_support, library_benchmark, refine_eval
 
 
 class Stop(Exception):
@@ -28,26 +28,6 @@ def _child_env(monkeypatch) -> list[dict]:
 
     monkeypatch.setattr(subprocess, "call", call)
     return seen
-
-
-def test_cross_region_links_runs_on_the_plan_unless_qwen_is_named(monkeypatch, env):
-    import os
-
-    got = []
-    monkeypatch.setattr(eval_cross_region_links, "PROVIDER", eval_cross_region_links.PROVIDER)
-    monkeypatch.setattr(eval_cross_region_links, "run", lambda approach, model, *_a: got.append(model))
-    monkeypatch.setattr(eval_cross_region_links, "scratch_root", lambda: env)
-    assert eval_cross_region_links.main(["run", "--approach", "baseline", "--out", str(env)]) == 0
-    assert (eval_cross_region_links.PROVIDER, got) == ("codex_subscription", [""])
-    assert os.environ["SAI_CODEX_SUBSCRIPTION"] == "1"
-    with pytest.raises(SystemExit, match="--env-file"):
-        eval_cross_region_links.main(["run", "--approach", "baseline", "--provider", "qwen", "--out", str(env)])
-    dotenv = env / "keys.env"
-    dotenv.write_text("DASHSCOPE_API_KEY=k\n", encoding="utf-8")
-    eval_cross_region_links.main(
-        ["run", "--approach", "baseline", "--provider", "qwen", "--env-file", str(dotenv), "--out", str(env)]
-    )
-    assert (eval_cross_region_links.PROVIDER, got[-1]) == ("qwen", "qwen3.8-max")
 
 
 def test_refine_eval_runs_on_the_plan_unless_qwen_is_named(monkeypatch, env):

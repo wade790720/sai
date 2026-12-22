@@ -5,34 +5,12 @@ project:
   name: Sai
   version: "0.1.0"
 
-paths:
-  data: "data"
-  logs: "data/logs"
-  events: "data/events"
-  outcomes: "data/outcomes"
-  cache: "data/cache"
-
 runtime:
   mode: guardian  # assistant | guardian
-  guardian_mode: true
   guardian_restricted: true
   # After an answer, a Librarian fills a second layer, 跟你有關, from this turn's
   # catalogue (one more model call when the catalogue is not empty). false = no second layer.
   answer_then_relate: true
-
-logging:
-  system_log: "data/logs/system.log"
-  events_log: "data/logs/events.jsonl"
-  decisions_log: "data/logs/decisions.jsonl"
-  errors_log: "data/logs/errors.log"
-  redact_keys:
-    - password
-    - api_key
-    - api_secret
-    - token
-    - secret
-    - credit_card
-    - authorization
 
 # Live Knowledge Growth (LIVING-003)
 # Sai proposes Knowledge Candidates from completed conversations and from

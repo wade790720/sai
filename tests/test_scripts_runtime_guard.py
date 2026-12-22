@@ -94,6 +94,18 @@ def test_purge_records_dry_run_is_read_only_and_not_blocked(purge_root, busy_por
     assert _tree(root) == before
 
 
+def test_purge_records_writes_the_real_data_only_with_its_flag(purge_root, free_port, monkeypatch):
+    root, plan = purge_root
+    monkeypatch.setenv("SAI_REAL_ROOT", str(root))
+    monkeypatch.delenv("SAI_REQUIRE_ISOLATED_ROOT", raising=False)
+    before = _tree(root)
+    args = ["--plan", str(plan), "--root", str(root), "--confirm", "--port", str(free_port)]
+    with pytest.raises(SystemExit, match="--allow-real-root"):
+        _script("purge_records").main(args)
+    assert _tree(root) == before
+    assert _script("purge_records").main([*args, "--allow-real-root"]) == 0
+
+
 def test_claims_backfill_stops_while_its_sai_listens(tmp_path, busy_port):
     root = tmp_path / "root"
     with pytest.raises(SystemExit) as exc:

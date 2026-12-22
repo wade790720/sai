@@ -1,6 +1,6 @@
 """RUNTIME-NET-001, loopback transport: HTTP/1.1 keep-alive + EOF lifecycle.
 
-Evidence (scripts/diag_runtime_net_001.py on this Windows host):
+Evidence (measured on this Windows host):
   - HTTP/1.0 / Connection: close servers (Python + Node): ~20–75% WinError 10054
   - HTTP/1.1 keep-alive + Content-Length: 0 resets (new-conn and session)
 """

@@ -1011,12 +1011,12 @@ class Bench:
 
     def do_conflicts(self) -> dict[str, Any]:
         targets: dict[str, dict[str, Any]] = {}
-        for sid, s in sorted(self._shelves().items()):
+        for _, s in sorted(self._shelves().items()):
             region = s.get("primary_region") or {}
             if region.get("id"):
                 targets[region.get("name") or region["id"]] = {"region_id": region["id"]}
             else:
-                targets.setdefault("未歸屬", {"source_ids": []})["source_ids"].append(sid)
+                targets.setdefault("未歸屬", {"source_ids": []})["source_ids"].append(s["id"])
         found, calls, labels = {}, [], Counter()
         for name, target in sorted(targets.items()):
             self.wait()
@@ -1032,8 +1032,8 @@ class Bench:
                 if len(docs) == 2:
                     found[tuple(docs)] = c.get("status")
         gold = {tuple(sorted(c["docs"])): c for c in self.corpus["conflicts"]}
-        place = {d: f"{s.get('domain')}›{s.get('topic')}" for d, s in self._shelves().items()}
-        reachable = [p for p in gold if place.get(p[0]) and place.get(p[0]) == place.get(p[1])]
+        region_of = {d: s["domain"] for d, s in self._shelves().items()}
+        reachable = [p for p in gold if p[0] in region_of and region_of[p[0]] == region_of.get(p[1])]
         hits = [p for p in found if p in gold]
         claims = self.claim_conflicts(gold)
         return {"claims": claims,

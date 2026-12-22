@@ -11,13 +11,14 @@ matching, no date range and no "looks like a test" heuristic. An id not in
 the list is not touched, and an id in the list that does not exist is
 reported.
 
-Each file is copied to <name>.purge-backup before it is rewritten, and the
-rewrite goes through a .tmp + rename so an interruption cannot leave a
-half-written store.
+Each file is copied to <name>.<date-time>.purge-backup before it is rewritten.
+A run never overwrites the backup of an earlier run. The rewrite goes through
+a .tmp + rename so an interruption cannot leave a half-written store.
 
 Usage:
     python scripts/purge_records.py --plan plan.json            # dry run
     python scripts/purge_records.py --plan plan.json --confirm  # apply
+Add --allow-real-root to apply it to the person's real Sai data.
 
 The plan is {"outcomes": [...], "memory": [...], "threads": [...]}; removing a
 thread also removes its messages, since a message whose thread is gone is
@@ -34,8 +35,8 @@ from __future__ import annotations
 import argparse
 import io
 import json
-import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -43,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sai.backup import require_runtime_stopped
 from sai.paths import get_sai_root
+from scripts.cleanup_test_data import guard_write_root
 
 TARGETS: dict[str, tuple[str, Callable[[dict[str, Any]], str | None]]] = {
     "outcomes": ("data/outcomes/outcomes.jsonl", lambda r: r.get("id")),
@@ -106,8 +108,9 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
         total_removed += removed
 
         if apply and removed:
-            backup = path.with_suffix(path.suffix + ".purge-backup")
-            shutil.copy2(path, backup)
+            backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
+            with backup.open("xb") as f:
+                f.write(path.read_bytes())
             tmp = path.with_suffix(path.suffix + ".tmp")
             tmp.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
             tmp.replace(path)
@@ -124,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--plan", required=True, help="JSON file of explicit ids to remove")
     ap.add_argument("--confirm", action="store_true", help="actually rewrite the stores")
     ap.add_argument("--root", default=None, help="Sai root (defaults to the configured one)")
+    ap.add_argument("--allow-real-root", action="store_true", help="let --confirm write the person's real Sai data")
     ap.add_argument("--port", type=int, default=8787,
                     help="port of the Sai that owns this data; writing stops while it listens")
     args = ap.parse_args(argv)
@@ -136,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     if args.confirm:
+        guard_write_root(root, args.allow_real_root)
         require_runtime_stopped(args.port)
     print(f"root: {root}")
     print(f"mode: {'APPLY' if args.confirm else 'DRY RUN'}\n")
