@@ -9,6 +9,7 @@ import yaml
 from sai.knowledge import (
     KnowledgeLoadError,
     load_knowledge_bundle,
+    loader,
 )
 from sai.knowledge.loader import dump_knowledge_bundle, parse_knowledge_dict
 from sai.knowledge.models import (
@@ -124,3 +125,23 @@ def test_analogous_to_same_as_notes_rejected():
             break
     with pytest.raises(KnowledgeLoadError, match="SAME_AS"):
         parse_knowledge_dict(data)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        EXAMPLE.read_text(encoding="utf-8"),
+        (get_sai_root() / "ui" / "fixtures" / "knowledge_universe_v01.yaml").read_text(encoding="utf-8"),
+        "\ufeffa: 2026-12-01\nb: |\n  第一行 😀\n  第二行\nc: [1, 1.5, yes, null, '01', 0o7]\nd: \"tab\\tand \\u4e2d\"\n",
+    ],
+)
+def test_the_bundle_loader_reads_the_same_values_as_safe_load(text: str):
+    assert loader._SafeLoader(text).get_single_data() == yaml.safe_load(text)
+
+
+@pytest.mark.parametrize("text", ["a: [1, 2", "a: !!python/object/apply:os.getcwd []", "a: \x01"])
+def test_a_file_the_loader_cannot_parse_is_a_load_error(tmp_path: Path, text: str):
+    path = tmp_path / "bundle.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(KnowledgeLoadError, match="invalid YAML"):
+        load_knowledge_bundle(path)

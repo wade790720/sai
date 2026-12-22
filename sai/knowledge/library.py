@@ -9,7 +9,6 @@ no matter what `by: sai` writes afterwards. Originals are not modified.
 from __future__ import annotations
 
 import json
-import logging
 import posixpath
 import threading
 from collections import Counter
@@ -21,20 +20,18 @@ from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
+from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
+from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.text_fold import fold_script
-from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
+from sai.vocabulary import REJECTED_STATUS
 
 #: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
 #: `domain` and `topic` are no longer read by the library.
 SHELF_VERSION = 2
 CITED_BY_LIMIT = 20
-_SOURCE_PREFIX = "source.ingest."
-
-
-_WITHDRAWN_ROOT = "withdrawn:"
 
 
 def _now() -> str:
@@ -49,16 +46,6 @@ def _refs(source_id: str, source: Any) -> list[str]:
     """A stored folder key is never a lookup key (LIB-IDEAL-004)."""
     meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
     return [k for k in dict.fromkeys([source_id, source_independence_key(meta, source_id)]) if k]
-
-
-
-def _run_id(source_id: str) -> str | None:
-    if not isinstance(source_id, str) or not source_id.startswith(_SOURCE_PREFIX):
-        return None
-    run_id = source_id[len(_SOURCE_PREFIX):]
-    if not run_id or "/" in run_id or "\\" in run_id or ".." in run_id:
-        return None
-    return run_id
 
 
 def _declared_workspace(source: Any) -> str | None:
@@ -145,28 +132,28 @@ class Library:
         self.candidates = candidates
         self.conversations = conversations
         self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
+        self._staged = StagedSources(workspace_id, self.staging_root)
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
-        self._owners: dict[str, str | None] = {}
         self.aliases: Any = None
         self.archive_export: Any = None
-        self._archive_local = threading.local()
 
     def _publish_archive(self) -> None:
-        export = self.archive_export
-        if export is None:
-            return
-        try:
-            export.sync()
-        except Exception:
-            logging.getLogger(__name__).exception("archive export")
+        """Ask for the folder copy soon, so an import of many files plans the folder once."""
+        if self.archive_export is not None:
+            self.archive_export.request_sync(library_changed=True)
+
+    def _unpublish_archive(self) -> None:
+        """Bring the folder in line before returning: the copy of a withdrawn source must not outlive the call."""
+        if self.archive_export is not None:
+            self.archive_export.sync()
 
     def on_staged(self, run: Any, *, workspace_id: str) -> dict[str, Any] | None:
         """Record a collection item that just staged. Called before activation."""
         if workspace_id != self.workspace_id:
             return None
         art = Path(str(getattr(run, "artifact_dir", "") or ""))
-        source = self._read_bundle_file(art / "staged_bundle.yaml")
+        source = read_bundle_source(art / "staged_bundle.yaml")
         if source is None:
             return None
         return self.add(source, reason="intake")
@@ -198,8 +185,7 @@ class Library:
             if current is not None:
                 return current
             row = self._append(record.id, by="sai", reason=reason)
-        if not getattr(self._archive_local, "defer", False):
-            self._publish_archive()
+        self._publish_archive()
         return row
 
     def withdraw(self, source_id: str, *, reason: str) -> dict[str, Any] | None:
@@ -209,7 +195,7 @@ class Library:
             if current is None or current.get("withdrawn"):
                 return current
             row = self._append(source_id, by="owner", reason=reason, withdrawn=True)
-        self._publish_archive()
+        self._unpublish_archive()
         return row
 
     def restore(self, source_id: str, *, withdrawn_for: str, reason: str) -> dict[str, Any] | None:
@@ -232,7 +218,7 @@ class Library:
         def root_of(sid: str, source: Any) -> str:
             if sid in index["roots"]:
                 return index["roots"][sid]
-            return self._root(sid, getattr(source, "metadata", None) or {}, rows)
+            return root_key(sid, getattr(source, "metadata", None) or {}, rows, self._find_source)
 
         given = next((s for s in unshelved if s.id == source_id), None)
         root = root_of(source_id, given if given is not None else self._find_source(source_id))
@@ -280,7 +266,7 @@ class Library:
                 return impact
             for sid in impact["ids"]:
                 self._append(sid, by="owner", reason="deleted", withdrawn=True)
-        self._publish_archive()
+        self._unpublish_archive()
         return {**impact, "deleted": impact["ids"]}
 
     def withdrawn_ids(self, workspace_id: str) -> set[str]:
@@ -384,24 +370,18 @@ class Library:
             raise ValueError("title_required")
         if len(label) > MAX_TITLE:
             raise ValueError("title_too_long")
-        self._archive_local.defer = True
-        try:
-            with self._lock:
-                if not self._visible(source_id):
-                    return None
-                old = self.display_title(source_id)
-                row = self._current(source_id) or self.add(source_id, reason="rename")
-                if row is None:
-                    return None
-                if label == old:
-                    result: dict[str, Any] | None = {"shelf": row, "old_title": None}
-                else:
-                    new = self._append(source_id, by="owner", reason="rename", title=label)
-                    result = {"shelf": new, "old_title": old}
-        finally:
-            self._archive_local.defer = False
+        with self._lock:
+            if not self._visible(source_id):
+                return None
+            old = self.display_title(source_id)
+            row = self._current(source_id) or self.add(source_id, reason="rename")
+            if row is None:
+                return None
+            if label == old:
+                return {"shelf": row, "old_title": None}
+            new = self._append(source_id, by="owner", reason="rename", title=label)
         self._publish_archive()
-        return result
+        return {"shelf": new, "old_title": old}
 
     def display_title(self, source_id: str, source: Any = None, titles: dict[str, Any] | None = None) -> str:
         """The last Owner-approved display name, else the source title. Later moves keep it."""
@@ -519,6 +499,18 @@ class Library:
         source = self._find_source(source_id)
         return ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("content_hash")
 
+    def head(self, source_id: str) -> dict[str, Any] | None:
+        """The id, display name and content hash of a source `page` would show, without building its page."""
+        if not self._visible(source_id):
+            return None
+        source = self._find_source(source_id)
+        meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
+        return {
+            "id": source_id,
+            "title": self.display_title(source_id, source),
+            "content_hash": meta.get("content_hash"),
+        }
+
     def page(self, source_id: str) -> dict[str, Any] | None:
         if not self._visible(source_id):
             return None
@@ -541,12 +533,17 @@ class Library:
             "original_title": source.title if source is not None else source_id,
             "refs": _refs(source_id, source),
             "content_hash": meta.get("content_hash"),
-            "same_bytes_as": meta.get("same_bytes_as") if meta.get("same_bytes_as") and self._visible(str(meta["same_bytes_as"])) else None,
+            "same_bytes_as": meta.get("same_bytes_as")
+            if meta.get("same_bytes_as") and self._visible(str(meta["same_bytes_as"]))
+            else None,
             "revisions": self.revisions(source_id, meta),
             "restored_from": meta.get("restored_from"),
             "same_content": [
-                {"id": sid, "title": self.display_title(sid),
-                 "path": str((getattr(self._find_source(sid), "metadata", None) or {}).get("collection_path") or "")}
+                {
+                    "id": sid,
+                    "title": self.display_title(sid),
+                    "path": str((getattr(self._find_source(sid), "metadata", None) or {}).get("collection_path") or ""),
+                }
                 for sid in self._lineage_index()["copies_of"].get(source_id, [])
             ],
             "source_kind": _kind_value(source),
@@ -559,11 +556,13 @@ class Library:
             "candidates": candidates,
             "citation_count": len(citing),
             "cited_by": self._cited_rows(citing[:CITED_BY_LIMIT]),
-            "figures": _public_figures((getattr(source, "metadata", None) or {}).get("figures") if source is not None else None),
+            "figures": _public_figures(
+                (getattr(source, "metadata", None) or {}).get("figures") if source is not None else None
+            ),
             **_regions(regions, source_id),
             "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),
-            "imported_at": _imported_at(source, row),
+            "imported_at": imported_at(source, row),
             "text_quality": _text_quality(source),
             "unread_chars": int(meta.get("unread_chars") or 0),
         }
@@ -600,7 +599,7 @@ class Library:
 
     def document_root(self, source_id: str) -> str:
         """The first version of the document this id is a version or a same-bytes copy of."""
-        return self._lineage_index()["roots"].get(source_id, source_id).removeprefix(_WITHDRAWN_ROOT)
+        return self._lineage_index()["roots"].get(source_id, source_id).removeprefix(WITHDRAWN_ROOT)
 
     def _lineage_index(self) -> dict[str, Any]:
         try:
@@ -611,58 +610,9 @@ class Library:
         cached = getattr(self, "_lineage_cache", None)
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
-        chains: dict[str, list[dict[str, Any]]] = {}
-        copies: dict[str, list[tuple[bool, int, str]]] = {}
-        firsts: dict[str, str] = {}
-        lineage_of: dict[str, str] = {}
-        revision_of: dict[str, int] = {}
-        current = self._current_map()
-        shelves = {sid: row for sid, row in current.items() if not row.get("withdrawn")}
-        metas: dict[str, dict[str, Any]] = {}
-        for order, sid in enumerate(shelves):
-            source = self._find_source(sid)
-            if source is None:
-                continue
-            meta = metas[sid] = getattr(source, "metadata", None) or {}
-            first = str(meta.get("same_bytes_as") or sid)
-            firsts[sid] = first
-            lineage_of[sid] = str(meta.get("lineage") or sid)
-            revision_of[sid] = int(meta.get("revision") or 1)
-            copies.setdefault(first, []).append((first != sid, order, sid))
-            chains.setdefault(lineage_of[sid], []).append({
-                "id": sid, "revision": revision_of[sid], "content_hash": meta.get("content_hash"),
-                "imported_at": _imported_at(source, None),
-                **({"restored_from": str(meta["restored_from"])} if meta.get("restored_from") else {})})
-        superseded: set[str] = set()
-        for rows in chains.values():
-            rows.sort(key=lambda row: (row["revision"], row["id"]))
-            superseded.update(row["id"] for row in rows[:-1])
-        hidden = set(superseded)
-        for members in copies.values():
-            hidden.update(sid for _copy, _at, sid in sorted(members)[1:])
-        roots: dict[str, str] = {}
-        rank: dict[str, int] = {}
-        copies_of: dict[str, list[str]] = {}
-        for sid, first in firsts.items():
-            roots[sid] = self._root(sid, metas[sid], current, lineage_of)
-            rank[sid] = revision_of.get(first, 1)
-            if first != sid:
-                copies_of.setdefault(first, []).append(sid)
-        index = {"chains": chains, "hidden": hidden, "superseded": superseded, "roots": roots, "rank": rank,
-                 "copies_of": copies_of}
+        index = build_lineage_index(self._current_map(), self._find_source)
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
-
-    def _root(
-        self, sid: str, meta: dict[str, Any], rows: dict[str, dict[str, Any]], lineage_of: dict[str, str] | None = None
-    ) -> str:
-        first = str(meta.get("same_bytes_as") or sid)
-        if (rows.get(first) or {}).get("withdrawn"):
-            return _WITHDRAWN_ROOT + first
-        if lineage_of and first in lineage_of:
-            return lineage_of[first]
-        first_meta = meta if first == sid else (getattr(self._find_source(first), "metadata", None) or {})
-        return str(first_meta.get("lineage") or first)
 
     def segments(self, source_id: str) -> list[Any]:
         """The source's segments: active ones, else the staged segments.jsonl (same checks as _text)."""
@@ -670,12 +620,9 @@ class Library:
             active = list(self.knowledge.get_segments(source_id, scope_id=self.workspace_id))
             if active:
                 return active
-        run_id = _run_id(source_id)
-        if run_id is None or not self._staging_visible(run_id):
-            return []
-        path = self._inside(self.staging_root, run_id, "segments.jsonl")
+        path = self._staged.file(source_id, "segments.jsonl")
         source = self._find_source(source_id)
-        if path is None or not path.is_file() or source is None or not self._belongs(source):
+        if path is None or source is None or not self._belongs(source):
             return []
         rows, _stats = read_jsonl_safe(path)
         return [row for row in rows if isinstance(row, dict)]
@@ -815,55 +762,11 @@ class Library:
                 if source.id == source_id and self._belongs(source):
                     self._cache[source_id] = source
                     return source
-        staged = self._read_staged(source_id)
+        staged = self._staged.source(source_id)
         if staged is not None and self._belongs(staged):
             self._cache[source_id] = staged
             return staged
         return None
-
-    def _staging_owner(self, run_id: str) -> str | None:
-        if run_id in self._owners:
-            return self._owners[run_id]
-        path = self._inside(self.staging_root, run_id, "manifest.json")
-        if path is None or not path.is_file():
-            return None
-        try:
-            manifest = json.loads(path.read_text(encoding="utf-8"))
-            scope = manifest.get("requested_destination_scope") or {}
-        except (OSError, ValueError, AttributeError):
-            return None
-        owner = str(scope["id"]) if isinstance(scope, dict) and scope.get("kind") == "workspace" and scope.get("id")             else None
-        self._owners[run_id] = owner
-        return owner
-
-    def _staging_visible(self, run_id: str) -> bool:
-        return (self._staging_owner(run_id) or DEFAULT_WORKSPACE_ID) == self.workspace_id
-
-    def _read_staged(self, source_id: str) -> Source | None:
-        run_id = _run_id(source_id)
-        if run_id is None or not self._staging_visible(run_id):
-            return None
-        path = self._inside(self.staging_root, run_id, "staged_bundle.yaml")
-        if path is None:
-            return None
-        return self._read_bundle_file(path)
-
-    def _read_bundle_file(self, path: Path) -> Source | None:
-        if not path.is_file():
-            return None
-        import yaml
-
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError):
-            return None
-        sources = data.get("sources") if isinstance(data, dict) else None
-        if not sources:
-            return None
-        try:
-            return Source.model_validate(sources[0])
-        except (TypeError, ValueError):
-            return None
 
     def _text(self, source_id: str) -> str:
         if self.knowledge is not None:
@@ -874,11 +777,8 @@ class Library:
             ]
             if any(part.strip() for part in parts):
                 return "\n".join(parts)
-        run_id = _run_id(source_id)
-        if run_id is None or not self._staging_visible(run_id):
-            return ""
-        path = self._inside(self.staging_root, run_id, "normalized.txt")
-        if path is None or not path.is_file():
+        path = self._staged.file(source_id, "normalized.txt")
+        if path is None:
             return ""
         source = self._find_source(source_id)
         if source is None or not self._belongs(source):
@@ -887,16 +787,6 @@ class Library:
             return path.read_text(encoding="utf-8")
         except OSError:
             return ""
-
-    def _inside(self, root: Path, *parts: str) -> Path | None:
-        try:
-            base = root.resolve()
-            path = base.joinpath(*parts).resolve()
-        except OSError:
-            return None
-        if path != base and base not in path.parents:
-            return None
-        return path
 
     def _active_ids(self) -> set[str]:
         if self.knowledge is None:
@@ -960,7 +850,7 @@ class Library:
             "original_title": source.title if source is not None else source_id,
             "refs": _refs(source_id, source),
             "source_kind": _kind_value(source),
-            "imported_at": _imported_at(source, row),
+            "imported_at": imported_at(source, row),
             "active": source_id in active,
             "citation_count": shared["citations"][source_id],
             **_regions(shared["regions"], source_id),
@@ -986,13 +876,6 @@ def _kind_value(source: Any) -> str | None:
         return None
     kind = getattr(source, "source_kind", None)
     return kind.value if isinstance(kind, SourceKind) else (str(kind) if kind else None)
-
-
-def _imported_at(source: Any, row: dict[str, Any] | None) -> str | None:
-    retrieved = getattr(source, "retrieved_at", None) if source is not None else None
-    if retrieved:
-        return str(retrieved)
-    return None if row is None else row.get("at")
 
 
 __all__ = ["Library", "SHELF_VERSION", "source_folder"]

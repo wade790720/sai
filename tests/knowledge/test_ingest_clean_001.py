@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from sai.cognition.grounding import SourceMaterial, check_support
-from sai.knowledge.concept_key import same_concept
+from sai.knowledge.concept_key import concept_key
 from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.ingestion.normalize import strip_boilerplate
 from sai.knowledge.ingestion.quality import is_low_quality, text_quality
@@ -37,8 +37,8 @@ def test_fold_is_many_to_one_and_leaves_simplified_alone() -> None:
 
 
 def test_concept_key_folds_traditional_and_simplified() -> None:
-    assert same_concept("定价", "定價")
-    assert same_concept("應收帳款周轉", "应收帐款周转")
+    assert concept_key("定价") == concept_key("定價")
+    assert concept_key("應收帳款周轉") == concept_key("应收帐款周转")
 
 
 def _workspace(root: Path, sources: dict[str, tuple[str, str]]) -> Path:

@@ -2,7 +2,7 @@
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
-from sai.knowledge.concept_key import concept_key, same_concept
+from sai.knowledge.concept_key import concept_key
 
 
 def test_key_folds_case_width_punctuation_and_traditional():
@@ -11,9 +11,8 @@ def test_key_folds_case_width_punctuation_and_traditional():
     assert concept_key("ＡＩ") == concept_key("ai")
     assert concept_key("定價") != concept_key("成本")
     assert concept_key("---") == ""
-    assert same_concept("AI", "人工智慧")
-    assert same_concept("人工智能", "人工智慧")
-    assert not same_concept("---", "---")
+    assert concept_key("AI") == concept_key("人工智慧")
+    assert concept_key("人工智能") == concept_key("人工智慧")
 
 
 def _concept(title: str, *, refs: list[str] | None = None) -> KnowledgeCandidate:
@@ -77,12 +76,12 @@ def test_a_different_universe_stays_separate():
 
 def test_symbols_that_carry_meaning_stay_in_the_key():
     """Acceptance 2026-10-29: C++ and C were one key."""
-    assert not same_concept("C++", "C")
-    assert not same_concept("C#", "C")
-    assert not same_concept("F#", "F")
-    assert not same_concept("C++", "C#")
-    assert same_concept("Ｃ＋＋", "c++")
-    assert same_concept("c#", "Ｃ＃")
-    assert same_concept("「定價」", "定价")
-    assert same_concept("#定價", "定价")
-    assert same_concept("Machine-Learning!", "machine learning")
+    assert concept_key("C++") != concept_key("C")
+    assert concept_key("C#") != concept_key("C")
+    assert concept_key("F#") != concept_key("F")
+    assert concept_key("C++") != concept_key("C#")
+    assert concept_key("Ｃ＋＋") == concept_key("c++")
+    assert concept_key("c#") == concept_key("Ｃ＃")
+    assert concept_key("「定價」") == concept_key("定价")
+    assert concept_key("#定價") == concept_key("定价")
+    assert concept_key("Machine-Learning!") == concept_key("machine learning")

@@ -52,9 +52,3 @@ def concept_key(text: str) -> str:
     if not base:
         return ""
     return _SYNONYMS.get(base, base)
-
-
-def same_concept(left: str, right: str) -> bool:
-    """True only when both wordings survive normalization and share a key."""
-    key = concept_key(left)
-    return bool(key) and key == concept_key(right)

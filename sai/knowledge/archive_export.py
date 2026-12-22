@@ -29,6 +29,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable
 
+from sai.knowledge.library_lineage import imported_at
 from sai.knowledge.primary_region import UNPLACED
 
 log = logging.getLogger(__name__)
@@ -245,6 +246,8 @@ class ArchiveExport:
         self._requests = threading.Lock()
         self._wanted = 0
         self._covered = 0
+        #: A source was added, renamed or restored since the last plan, which `_regions_changed` cannot see.
+        self._library_changed = False
         self._worker: threading.Thread | None = None
         self._regions_planned: tuple | None = None
         self._regions_used: tuple | None = None
@@ -294,6 +297,7 @@ class ArchiveExport:
             with self._lock:
                 with self._requests:
                     wanted = self._wanted
+                    self._library_changed = False
                 try:
                     self._sync_locked()
                 finally:
@@ -303,25 +307,31 @@ class ArchiveExport:
             log.exception("archive export")
             self._note_error("檔案庫資料夾沒有寫入")
 
-    def request_sync(self) -> None:
+    def request_sync(self, *, library_changed: bool = False) -> None:
         """Ask for a sync soon, on one background thread. Returns at once and never raises."""
         if not self.ledger_path.is_file():
             return
         with self._requests:
             self._wanted += 1
+            self._library_changed = self._library_changed or library_changed
             if self._worker is None:
                 self._worker = threading.Thread(target=self._drain, name="archive-export-sync", daemon=True)
                 self._worker.start()
 
     def _drain(self) -> None:
         while True:
+            with self._requests:
+                asked = self._wanted
             time.sleep(self.debounce)
             with self._requests:
                 if self._covered >= self._wanted:
                     self._worker = None
                     return
+                if self._wanted != asked:
+                    continue  # More writes came in, as in an import: plan once, after they pause.
                 wanted = self._wanted
-            if self._regions_used is not None and not self._regions_changed():
+                library_changed = self._library_changed
+            if not library_changed and self._regions_used is not None and not self._regions_changed():
                 with self._requests:
                     self._covered = max(self._covered, wanted)
                 continue
@@ -798,12 +808,10 @@ def _original_for(
     if uploaded is not None:
         name, content = uploaded
         return sanitize_filename(name), _Original.of(content)
-    from sai.knowledge.library import _imported_at
-
     url = _http_url(str(getattr(source, "uri", "") or ""))
     title = str(library.display_title(source.id, source, titles) or source.id)
     filename = title if title.lower().endswith(".md") else f"{title}.md"
-    when = str(_imported_at(source, row) or "")
+    when = str(imported_at(source, row) or "")
     return sanitize_filename(filename), _Original.of(stand_in(url, when))
 
 

@@ -8,7 +8,6 @@ import unicodedata
 from collections import Counter
 from typing import Any
 
-from sai.knowledge.ingestion.models import NORMALIZATION_VERSION
 from sai.text_fold import fold_script
 
 _MULTI_BLANK = re.compile(r"\n{3,}")
@@ -27,10 +26,6 @@ def normalize_text(raw: str) -> str:
 
 def content_sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def normalization_meta() -> dict[str, str]:
-    return {"normalization_version": NORMALIZATION_VERSION}
 
 
 BOILERPLATE_VERSION = "boilerplate.v1"

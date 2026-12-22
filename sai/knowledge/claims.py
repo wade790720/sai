@@ -10,21 +10,33 @@ Reading rebuilds the state from the file under the store lock; so does every wri
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import os
 import threading
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, Optional
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import Field
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claim_meaning import proposal_sources, same_claim_meaning
+from sai.knowledge.claim_models import (
+    ClaimModel,
+    ClaimStatus,
+    ClaimSupport,
+    ClaimTopic,
+    ClaimVersion,
+    SourceCheck,
+    SupportLabel,
+    claim_keys,
+    sha,
+)
+from sai.knowledge.claim_state import ClaimState, apply_op, check_op
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 from sai.runtime.self_admission import ADMITTED_STATUS
@@ -36,11 +48,6 @@ FILE_NAME = "claim_ops.jsonl"
 MAX_TEXT = 400
 MAX_QUOTE = 300
 CANDIDATE, CONFIRMED, REJECTED, RETIRED, ARCHIVED = "candidate", "confirmed", "rejected", "retired", "archived"
-ClaimStatus = Literal["candidate", "confirmed", "rejected", "retired", "archived"]
-ClaimEvent = Literal[
-    "proposed", "confirmed", "corrected", "edited", "rejected", "retired", "archived", "restored", "reviewed"
-]
-SupportLabel = Literal["ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"]
 ACTIONS = ("confirm", "correct", "edit", "reject", "retire", "archive", "restore")
 REVIEW_EVENTS = frozenset({"confirmed", "reviewed", "corrected", "rejected", "retired"})
 SUPPORTED, FAILED = "SUPPORTED", "FAILED"
@@ -62,25 +69,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _sha(*parts: Any) -> str:
-    return hashlib.sha256("|".join("" if p is None else str(p) for p in parts).encode("utf-8")).hexdigest()
-
-
-class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class ClaimGuard(_Model):
-    quantities: list[tuple[str, Optional[str]]]
-    negated: bool
-    directions: dict[str, list[str]]
-    conditions: list[str]
-    hedged: bool
-    times: list[str]
-    ok: bool
-
-
-class ResearchBlock(_Model):
+class ResearchBlock(ClaimModel):
     """Optional research provenance on an EvidenceRef (SAI-320 / ADR-124).
 
     The ResearchStore row stays the full snapshot; this block is the durable pointer
@@ -92,14 +81,14 @@ class ResearchBlock(_Model):
     cite_id: Optional[str] = None
     evidence_status: Optional[str] = None
     evidence_scope: Optional[Literal["CURRENT_WORDING", "ORIGINAL_CLAIM_ONLY"]] = None
-    limitations: list[str] = []
-    unresolved: list[str] = []
+    limitations: list[str] = Field(default_factory=list)
+    unresolved: list[str] = Field(default_factory=list)
     actor_basis: Optional[str] = None
     by: Optional[Literal["user"]] = None
     at: Optional[str] = None
 
 
-class EvidenceRef(_Model):
+class EvidenceRef(ClaimModel):
     source_id: str
     segment_id: Optional[str] = None
     quote: str
@@ -110,22 +99,7 @@ class EvidenceRef(_Model):
     research: Optional[ResearchBlock] = None
 
 
-class ClaimVersion(_Model):
-    id: str
-    tenant_id: str
-    version: int
-    text: str
-    text_key: str
-    guard: ClaimGuard
-    guard_key: str
-    status: ClaimStatus
-    prior_status: Optional[ClaimStatus] = None
-    event: ClaimEvent
-    by: Literal["sai", "owner"]
-    at: str
-
-
-class ClaimEvidence(_Model):
+class ClaimEvidence(ClaimModel):
     id: str
     tenant_id: str
     claim_id: str
@@ -137,52 +111,20 @@ class ClaimEvidence(_Model):
     at: str
 
 
-class ClaimSupport(_Model):
-    evidence_id: str
-    tenant_id: str
-    checks: list[dict[str, Any]]
-    model_label: Optional[SupportLabel] = None
-    model: Optional[str] = None
-    support_version: str
-    at: str
-
-
-class ClaimTopic(_Model):
-    """A retired topic link (before SAI-383). Old rows still load; nothing reads or writes them."""
-
-    tenant_id: str
-    claim_id: str
-    topic_id: str
-    basis: Literal["evidence"]
-    evidence_id: str
-    at: str
-
-
-class ClaimOp(_Model):
+class ClaimOp(ClaimModel):
     format: Literal[1] = 1
     op_id: str
     tenant_id: str
     kind: Literal["propose", "add_evidence", "set_support", "owner_event"]
-    claims: list[ClaimVersion] = []
-    claim_evidence: list[ClaimEvidence] = []
-    claim_support: list[ClaimSupport] = []
+    claims: list[ClaimVersion] = Field(default_factory=list)
+    claim_evidence: list[ClaimEvidence] = Field(default_factory=list)
+    claim_support: list[ClaimSupport] = Field(default_factory=list)
     #: Always empty since SAI-383; kept so that older ops still load.
-    claim_topics: list[ClaimTopic] = []
+    claim_topics: list[ClaimTopic] = Field(default_factory=list)
     at: str
 
 
-class SourceCheck(_Model):
-    state: Literal["current", "needs_review", "unknown"]
-    reason: Optional[Literal["not_latest", "hash_mismatch", "source_missing"]] = None
-
-    @model_validator(mode="after")
-    def _reason_only_when_review(self) -> "SourceCheck":
-        if (self.state == "needs_review") != (self.reason is not None):
-            raise ValueError("source_check")
-        return self
-
-
-class EvidenceView(_Model):
+class EvidenceView(ClaimModel):
     id: str
     side: Literal["support", "counter"]
     ref: EvidenceRef
@@ -224,7 +166,7 @@ def derive_source_check(
     return SourceCheck(state="current")
 
 
-class Claim(_Model):
+class Claim(ClaimModel):
     id: str
     tenant_id: str
     version: int
@@ -253,19 +195,6 @@ class ClaimError(Exception):
         return {"ok": False, "error": self.code, **self.extra}
 
 
-def claim_keys(text: str) -> tuple[str, ClaimGuard, str]:
-    """(text_key, guard, guard_key). Two wordings are one claim when both keys match (§7)."""
-    from sai.cognition.candidates import claim_text_key
-
-    guard = ClaimGuard.model_validate(support.claim_guard(text))
-    if guard.ok:
-        body = guard.model_dump(mode="json", exclude={"ok"})
-        key = _sha(json.dumps(body, sort_keys=True, ensure_ascii=False))[:16]
-    else:
-        key = "raw:" + _sha(text)
-    return claim_text_key(text), guard, key
-
-
 def _clean_text(text: Any) -> str:
     plain = " ".join(str(text or "").split())
     if not plain:
@@ -273,36 +202,6 @@ def _clean_text(text: Any) -> str:
     if len(plain) > MAX_TEXT:
         raise ClaimError("text_too_long", 400)
     return plain
-
-
-class _State:
-    def __init__(self) -> None:
-        self.versions: dict[str, list[ClaimVersion]] = {}
-        self.version_op: dict[tuple[str, int], int] = {}
-        self.evidence: dict[str, ClaimEvidence] = {}
-        self.evidence_op: dict[str, int] = {}
-        self.evidence_of: dict[str, list[ClaimEvidence]] = {}
-        self.support: dict[str, list[tuple[int, ClaimSupport]]] = {}
-        self.op_ids: set[str] = set()
-        self.invalid: list[dict[str, str]] = []
-        self.integrity = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
-        self.count = 0
-        self._fresh: dict[str, tuple[str, str]] = {}
-
-    def keys_of(self, v: ClaimVersion) -> set[tuple[str, str]]:
-        fresh = self._fresh.get(v.text)
-        if fresh is None:
-            text_key, _, guard_key = claim_keys(v.text)
-            fresh = self._fresh[v.text] = (text_key, guard_key)
-        return {(v.text_key, v.guard_key), fresh}
-
-    def current(self, claim_id: str) -> Optional[ClaimVersion]:
-        rows = self.versions.get(claim_id)
-        return rows[-1] if rows else None
-
-    def latest_support(self, evidence_id: str, upto: Optional[int] = None) -> Optional[ClaimSupport]:
-        rows = [row for idx, row in self.support.get(evidence_id, []) if upto is None or idx <= upto]
-        return rows[-1] if rows else None
 
 
 def awaits_model(checks: list[dict[str, Any]], model_label: Optional[str]) -> bool:
@@ -333,8 +232,8 @@ class ClaimStore:
         build = getattr(self.library, "region_index", None)
         return _Shelves(build(shelves) if build is not None else RegionIndex(), shelves)
 
-    def _load(self) -> _State:
-        state = _State()
+    def _load(self) -> ClaimState:
+        state = ClaimState()
         raw, stats = read_jsonl_safe(self.file)
         state.integrity["skipped_lines"] = stats["skipped_lines"]
         for row in raw:
@@ -347,65 +246,30 @@ class ClaimStore:
             if op.op_id in state.op_ids:
                 state.integrity["duplicate_ops"] += 1
                 continue
-            reason = self._check(op, state)
+            reason = check_op(op, state, self.tenant_id)
             if reason:
                 state.integrity["invalid_ops"] += 1
                 state.invalid.append({"op_id": op.op_id, "reason": reason})
                 continue
-            self._apply(op, state)
+            apply_op(op, state)
         return state
 
-    def _check(self, op: ClaimOp, state: _State) -> Optional[str]:
-        rows = [*op.claims, *op.claim_evidence, *op.claim_support]
-        if op.tenant_id != self.tenant_id or any(r.tenant_id != self.tenant_id for r in rows):
-            return "tenant_id mismatch"
-        seen_versions: dict[str, int] = {}
-        for cv in op.claims:
-            expected = len(state.versions.get(cv.id, [])) + seen_versions.get(cv.id, 0) + 1
-            if cv.version != expected:
-                return f"claim {cv.id} version {cv.version}, expected {expected}"
-            seen_versions[cv.id] = seen_versions.get(cv.id, 0) + 1
-        claim_ids = set(state.versions) | set(seen_versions)
-        evidence_ids = set(state.evidence) | {e.id for e in op.claim_evidence}
-        for ev in op.claim_evidence:
-            if ev.claim_id not in claim_ids:
-                return f"evidence {ev.id} names unknown claim {ev.claim_id}"
-            if ev.id in state.evidence:
-                return f"evidence {ev.id} already exists"
-        for sup in op.claim_support:
-            if sup.evidence_id not in evidence_ids:
-                return f"support names unknown evidence {sup.evidence_id}"
-        return None
-
-    @staticmethod
-    def _apply(op: ClaimOp, state: _State) -> None:
-        idx = state.count
-        state.count += 1
-        state.op_ids.add(op.op_id)
-        for cv in op.claims:
-            state.versions.setdefault(cv.id, []).append(cv)
-            state.version_op[(cv.id, cv.version)] = idx
-        for ev in op.claim_evidence:
-            state.evidence[ev.id] = ev
-            state.evidence_op[ev.id] = idx
-            state.evidence_of.setdefault(ev.claim_id, []).append(ev)
-        for sup in op.claim_support:
-            state.support.setdefault(sup.evidence_id, []).append((idx, sup))
-
-    def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> list[dict[str, Any]]:
+    def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState) -> list[dict[str, Any]]:
         checks = list(sup.checks) if sup else []
         if sup and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
         return checks
 
-    def _label(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> tuple[str, Optional[str], bool]:
+    def _label(
+        self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState
+    ) -> tuple[str, Optional[str], bool]:
         checks = self._checks(ev, sup, state)
         model_label = sup.model_label if sup else None
         label, by = support.combine(checks, model_label)
         return label, by, awaits_model(checks, model_label)
 
     @staticmethod
-    def _local_checks(ev: ClaimEvidence, state: _State) -> Optional[list[dict[str, Any]]]:
+    def _local_checks(ev: ClaimEvidence, state: ClaimState) -> Optional[list[dict[str, Any]]]:
         wording = next((v.text for v in state.versions.get(ev.claim_id, [])
                         if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
         return None if wording is None else support.local_checks(wording, ev.ref.quote, ev.ref.context)
@@ -423,7 +287,7 @@ class ClaimStore:
             return "quote_only"
         return "mismatch"
 
-    def _counter_ids(self, claim_id: str, state: _State, keys: tuple[str, str], upto: Optional[int]) -> set[str]:
+    def _counter_ids(self, claim_id: str, state: ClaimState, keys: tuple[str, str], upto: Optional[int]) -> set[str]:
         out = set()
         for ev in state.evidence_of.get(claim_id, []):
             if (ev.text_key, ev.guard_key) != keys:
@@ -435,7 +299,7 @@ class ClaimStore:
                 out.add(ev.id)
         return out
 
-    def _review(self, claim_id: str, state: _State) -> str:
+    def _review(self, claim_id: str, state: ClaimState) -> str:
         cur = state.current(claim_id)
         if cur is None or cur.status != CONFIRMED:
             return "none"
@@ -449,11 +313,11 @@ class ClaimStore:
         return "disputed" if now - then else "none"
 
     @staticmethod
-    def _region_ids(claim_id: str, state: _State, regions: RegionIndex) -> list[str]:
+    def _region_ids(claim_id: str, state: ClaimState, regions: RegionIndex) -> list[str]:
         found = {regions.primary.get(ev.ref.source_id) for ev in state.evidence_of.get(claim_id, [])}
         return [dom_id for dom_id in regions.names if dom_id in found]
 
-    def _view(self, claim_id: str, state: _State, read: _Shelves) -> Claim:
+    def _view(self, claim_id: str, state: ClaimState, read: _Shelves) -> Claim:
         cur = state.current(claim_id)
         if cur is None:
             raise ClaimError("not_found", 404)
@@ -578,7 +442,7 @@ class ClaimStore:
                       refs=[op_id], tenant_id=self.tenant_id)
 
     @staticmethod
-    def _support_sources(state: _State, claim_id: str) -> frozenset[str]:
+    def _support_sources(state: ClaimState, claim_id: str) -> frozenset[str]:
         """Source ids of support evidence on the current wording."""
         cur = state.current(claim_id)
         if cur is None:
@@ -591,7 +455,7 @@ class ClaimStore:
         )
 
     def _meaning_match(
-        self, state: _State, text: str, sources: frozenset[str], *, exclude: str | None = None
+        self, state: ClaimState, text: str, sources: frozenset[str], *, exclude: str | None = None
     ) -> str | None:
         """Oldest live claim with the same sources and the same wording. None when unsure."""
         if not sources:
@@ -608,7 +472,9 @@ class ClaimStore:
                 return cur.id
         return None
 
-    def _match(self, state: _State, text_key: str, guard_key: str, *, exclude: Optional[str] = None) -> Optional[str]:
+    def _match(
+        self, state: ClaimState, text_key: str, guard_key: str, *, exclude: Optional[str] = None
+    ) -> Optional[str]:
         for cid, rows in state.versions.items():
             cur = rows[-1]
             if (cid != exclude and cur.status != REJECTED and cur.text_key == text_key
@@ -617,16 +483,24 @@ class ClaimStore:
         return None
 
     @staticmethod
-    def _rejected_keys(state: _State, text_key: str) -> set[tuple[str, str]]:
+    def _rejected_keys(state: ClaimState, text_key: str) -> set[tuple[str, str]]:
         return {k for rows in state.versions.values() for v in rows
                 if v.status == REJECTED and v.text_key == text_key for k in state.keys_of(v)}
 
     def _evidence_id(self, claim_id: str, side: str, keys: tuple[str, str], ref: EvidenceRef) -> str:
-        return _sha(claim_id, side, keys[0], keys[1], ref.source_id, ref.segment_id or "", ref.quote)[:16]
+        return sha(claim_id, side, keys[0], keys[1], ref.source_id, ref.segment_id or "", ref.quote)[:16]
 
-    def _evidence_rows(self, state: _State, claim_id: str, claim_text: str, keys: tuple[str, str], side: str,
-                       refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], at: str,
-                       ) -> tuple[list[ClaimEvidence], list[ClaimSupport]]:
+    def _evidence_rows(
+        self,
+        state: ClaimState,
+        claim_id: str,
+        claim_text: str,
+        keys: tuple[str, str],
+        side: str,
+        refs: Iterable[EvidenceRef],
+        quote_checks: Iterable[dict[str, Any]],
+        at: str,
+    ) -> tuple[list[ClaimEvidence], list[ClaimSupport]]:
         evidence, supports = [], []
         for ref, check in zip(refs, quote_checks):
             ev_id = self._evidence_id(claim_id, side, keys, ref)
@@ -682,7 +556,7 @@ class ClaimStore:
                 cur = state.current(claim_id)
                 keys, claim_text, ref_key = (cur.text_key, cur.guard_key), cur.text, claim_id
             ev_ids = sorted(self._evidence_id(claim_id, side, keys, r) for side, r in zip(side_list, refs))
-            op_id = _sha(self.tenant_id, "propose", ref_key, *ev_ids)[:24]
+            op_id = sha(self.tenant_id, "propose", ref_key, *ev_ids)[:24]
             if op_id in state.op_ids:
                 return self._view(claim_id, state, self._read_shelves())
             evidence, supports = [], []
@@ -759,7 +633,7 @@ class ClaimStore:
                     if all(e.id != x.id for x in evidence):
                         evidence.append(e)
                         supports.append(s)
-            op_id = _sha(self.tenant_id, "add_evidence", *ids)[:24]
+            op_id = sha(self.tenant_id, "add_evidence", *ids)[:24]
             if op_id in state.op_ids or not evidence:
                 return []
             self._commit("add_evidence", op_id, evidence=evidence, supports=supports)
@@ -778,8 +652,10 @@ class ClaimStore:
             cur = state.latest_support(evidence_id)
             if cur is not None and (cur.model_label, cur.model, cur.support_version) == (model_label, model, support_version):
                 return self._view(ev.claim_id, state, self._read_shelves())
-            current_hash = _sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
-            op_id = _sha(self.tenant_id, "set_support", evidence_id, model_label, model, support_version, current_hash)[:24]
+            current_hash = sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
+            op_id = sha(self.tenant_id, "set_support", evidence_id, model_label, model, support_version, current_hash)[
+                :24
+            ]
             if op_id in state.op_ids:
                 return self._view(ev.claim_id, state, self._read_shelves())
             checks = list(cur.checks) if cur else []
@@ -801,7 +677,7 @@ class ClaimStore:
             cur = state.current(claim_id)
             if cur is None:
                 raise ClaimError("not_found", 404)
-            op_id = _sha(self.tenant_id, "owner_event", claim_id, version, action, new_text or "")[:24]
+            op_id = sha(self.tenant_id, "owner_event", claim_id, version, action, new_text or "")[:24]
             if op_id in state.op_ids:
                 return self._view(claim_id, state, self._read_shelves())
             if version != cur.version:
@@ -914,13 +790,25 @@ def _pc_status(head: Any) -> str:
 
 def _pc_claim(root_id: str, chain: list[Any], tenant_id: str) -> Claim:
     head = chain[-1]
-    refs = [EvidenceView(
-        id=_sha(root_id, run)[:16], side="support",
-        ref=EvidenceRef(source_id=str(run), quote="", independence_key=str(run), origin="conversation"),
-        quote_check={"label": support.UNCHECKED, "basis": "conversation"}, support_label=support.UNCHECKED, set_by=None,
-        model_label=None, model=None, support_version=support.SUPPORT_VERSION, source_rev=None, current=True,
-        counted=None, at=head.updated_at,
-        source_check=derive_source_check(None, str(run), None)) for run in head.source_run_ids]
+    refs = [
+        EvidenceView(
+            id=sha(root_id, run)[:16],
+            side="support",
+            ref=EvidenceRef(source_id=str(run), quote="", independence_key=str(run), origin="conversation"),
+            quote_check={"label": support.UNCHECKED, "basis": "conversation"},
+            support_label=support.UNCHECKED,
+            set_by=None,
+            model_label=None,
+            model=None,
+            support_version=support.SUPPORT_VERSION,
+            source_rev=None,
+            current=True,
+            counted=None,
+            at=head.updated_at,
+            source_check=derive_source_check(None, str(run), None),
+        )
+        for run in head.source_run_ids
+    ]
     return Claim(id=root_id, tenant_id=tenant_id, version=len(chain), text=head.content, status=_pc_status(head),
                  review="none", region_ids=[], conditions=[], support=refs, counter=[], support_count=0,
                  quote_only_count=0, mismatch_count=0, counter_count=0, at=head.updated_at,
@@ -980,7 +868,21 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
     return personal_context_get(store, workspace_id, claim_id)
 
 
-__all__ = ["ACTIONS", "awaits_model", "Claim", "ClaimError", "ClaimEvidence", "ClaimGuard", "ClaimOp", "ClaimStore", "ClaimSupport",
-           "ClaimTopic", "ClaimVersion", "EvidenceRef", "EvidenceView", "FILE_NAME", "PERSONAL_SCOPE", "claim_keys",
-           "counter_quote_check",
-           "personal_context_act", "personal_context_claim_ids", "personal_context_claims", "personal_context_get"]
+__all__ = [
+    "ACTIONS",
+    "awaits_model",
+    "Claim",
+    "ClaimError",
+    "ClaimEvidence",
+    "ClaimOp",
+    "ClaimStore",
+    "EvidenceRef",
+    "EvidenceView",
+    "FILE_NAME",
+    "PERSONAL_SCOPE",
+    "counter_quote_check",
+    "personal_context_act",
+    "personal_context_claim_ids",
+    "personal_context_claims",
+    "personal_context_get",
+]

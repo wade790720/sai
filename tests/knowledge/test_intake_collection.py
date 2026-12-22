@@ -435,3 +435,25 @@ def test_a_collection_that_is_not_a_library_import_still_waits_for_release(serve
     put(base, cid, "筆記.txt", "定價的三個原則寫給後來的人。\n".encode())
     status, body = post(base, f"/v1/collections/{cid}/inventory", {})
     assert status == 200 and not by_path(body["collection"])["筆記.txt"].get("activated")
+
+
+def test_a_confirm_that_fails_part_way_creates_no_second_note_on_the_retry(tmp_path: Path, monkeypatch):
+    svc, cid = build(tmp_path)
+    svc.inventory(cid, WS)
+    pc = PersonalContextStore(persist=False)
+    real, calls = pc.create, []
+
+    def second_fails(**kw):
+        calls.append(kw["metadata"]["collection_path"])
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real(**kw)
+
+    monkeypatch.setattr(pc, "create", second_fails)
+    with pytest.raises(OSError):
+        svc.confirm(cid, WS, {}, pc)
+    view = svc.confirm(cid, WS, {}, pc)
+    made = pc.list_all(workspace_id=WS)
+    assert sorted(i.metadata["collection_path"] for i in made) == sorted(view["summary"]["personal"])
+    ids = {p: i["personal_context_id"] for p, i in by_path(view).items() if i.get("route") == "personal"}
+    assert ids == {i.metadata["collection_path"]: i.id for i in made}

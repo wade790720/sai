@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import random
 from types import SimpleNamespace
 
 import pytest
@@ -257,3 +258,56 @@ def test_http_contradiction_check_routes(tmp_path, monkeypatch):
         assert status == 200 and all(c["counter"][0]["ref"]["origin"] == "contradiction" for c in body["claims"])
     finally:
         httpd.shutdown()
+
+
+def test_the_pair_search_finds_what_comparing_every_two_claims_finds():
+    words = ["starter", "water", "flour", "oven", "price", "margin", "酵種餵養", "冷藏時間", "定價策略"]
+    rng = random.Random(7)
+
+    def evidence(n: int, k: int) -> SimpleNamespace:
+        ref = SimpleNamespace(
+            source_id=f"s{n}", segment_id=None, quote=f"quote {n} {k}", independence_key=f"k{rng.randrange(9)}"
+        )
+        return SimpleNamespace(
+            ref=ref, current=rng.random() < 0.9, quote_check={"label": "SUPPORTED" if rng.random() < 0.8 else "FAILED"}
+        )
+
+    claims = [
+        SimpleNamespace(
+            id=f"c{n}",
+            text=" ".join(rng.sample(words, rng.randrange(1, 6))) if n else "",
+            support=[evidence(n, k) for k in range(2)],
+            counter=[],
+            region_ids=rng.sample(["r1", "r2"], n % 3),
+        )
+        for n in range(40)
+    ]
+    claims[5].counter = [claims[6].support[0]]
+
+    def every_two(region_id: str | None) -> list[tuple]:
+        out = []
+        for a in claims:
+            for b in claims:
+                wa, wb = support._content(a.text), support._content(b.text)
+                shared = len(wa & wb)
+                if (
+                    a is b
+                    or shared < contradictions.MIN_SHARED
+                    or shared / min(len(wa), len(wb)) < contradictions.ASK
+                    or (region_id and region_id not in [*a.region_ids, *b.region_ids])
+                ):
+                    continue
+                own = {e.ref.independence_key for e in a.support}
+                out += [
+                    (shared / min(len(wa), len(wb)), a.id, b.id, ev.ref.quote)
+                    for ev in b.support
+                    if ev.current
+                    and ev.quote_check["label"] == "SUPPORTED"
+                    and ev.ref.independence_key not in own
+                    and ev not in a.counter
+                ]
+        return sorted(out, key=lambda row: -row[0])
+
+    for region_id in (None, "r1"):
+        got = [(near, a.id, b.id, ev.ref.quote) for near, a, b, ev in contradictions._pairs(claims, region_id)]
+        assert got == every_two(region_id) and len(got) > 20

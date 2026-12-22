@@ -9,6 +9,12 @@ from pydantic import ValidationError
 from sai.knowledge.models import KnowledgeBundle
 from sai.knowledge.validator import KnowledgeValidationError, validate_all
 
+try:
+    # libyaml, when PyYAML was built with it, parses several times faster than the Python loader.
+    from yaml import CSafeLoader as _SafeLoader
+except ImportError:
+    from yaml import SafeLoader as _SafeLoader
+
 
 class KnowledgeLoadError(ValueError):
     pass
@@ -31,7 +37,7 @@ def load_knowledge_bundle(
         raise KnowledgeLoadError(f"knowledge bundle not found: {file_path}")
 
     try:
-        raw = yaml.safe_load(file_path.read_text(encoding="utf-8"))
+        raw = yaml.load(file_path.read_text(encoding="utf-8"), Loader=_SafeLoader)
     except yaml.YAMLError as exc:
         raise KnowledgeLoadError(f"invalid YAML in {file_path}: {exc}") from exc
 

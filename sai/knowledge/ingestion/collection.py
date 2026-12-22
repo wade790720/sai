@@ -36,7 +36,6 @@ import sys
 import tempfile
 import threading
 import unicodedata
-import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -45,6 +44,7 @@ from urllib.parse import unquote, urlsplit
 from sai.attachments.store import AttachmentStore, replace_when_free
 from sai.knowledge.independence import is_folder_key
 from sai.knowledge.ingestion import instagram
+from sai.knowledge.ingestion.collection_zip import expand_zip
 from sai.knowledge.ingestion.intake import (
     IMAGE_NO_TEXT,
     PDF_NO_TEXT_LAYER,
@@ -73,6 +73,7 @@ from sai.knowledge.ingestion.stored import (
     stored_collections,
     summarize,
 )
+from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
 _log = logging.getLogger(__name__)
@@ -94,14 +95,6 @@ ZIP_EXT = ".zip"
 
 
 _ID = re.compile(r"col_[0-9a-f]{20}")
-_SKIP_NAMES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
-
-_PLAN = re.compile(r"路線圖|執行計畫|計畫|計劃|roadmap|(?<![a-z])plans?(?![a-z])", re.I)
-_GOAL = re.compile(r"目標|願景|(?<![a-z])(goals?|okrs?)(?![a-z])", re.I)
-_METHOD = re.compile(r"萃取|拆解|心得|筆記|我的|(?<![a-z])(my|method|notes|breakdown)(?![a-z])", re.I)
-_STYLE = re.compile(r"風格|喜歡|參考|(?<![a-z])(style|mood|inspiration|reference|liked?)(?![a-z])", re.I)
-_EN_FIRST = re.compile(r"\b(I|I'm|I've|my|me|mine)\b")
-_EN_WORD = re.compile(r"[A-Za-z]+")
 
 
 class CollectionError(Exception):
@@ -134,45 +127,6 @@ def clean_path(raw: str) -> str:
 
 def _ext(path: str) -> str:
     return posixpath.splitext(path)[1].lower()
-
-
-def _first_person(text: str) -> bool:
-    zh = text.count("我") - text.count("我們")
-    if zh >= 5 and 1000 * zh / max(len(text), 1) >= 8:
-        return True
-    words = len(_EN_WORD.findall(text))
-    hits = len(_EN_FIRST.findall(text))
-    return hits >= 5 and hits / max(words, 1) >= 0.05
-
-
-def triage_document(path: str, text: str) -> tuple[str, str | None, list[str]]:
-    name = path.lower()
-    signals: list[str] = []
-    category = None
-    if _PLAN.search(name):
-        signals.append("name_plan")
-        category = "PROJECT"
-    if _GOAL.search(name):
-        signals.append("name_goal")
-        category = category or "GOAL"
-    if _METHOD.search(name):
-        signals.append("name_method")
-        category = category or "PREFERENCE"
-    if _first_person(text):
-        signals.append("first_person")
-        category = category or "PREFERENCE"
-    return (PERSONAL if category else KNOWLEDGE), category, signals
-
-
-def triage_image(path: str, folder_has_documents: bool) -> tuple[bool, list[str]]:
-    """An image no HTML page references: a style or reference image of the
-    Owner's (Personal Context) only on a signal; otherwise it is not Knowledge."""
-    signals = []
-    if _STYLE.search(path):
-        signals.append("name_style")
-    if not folder_has_documents:
-        signals.append("images_without_text")
-    return bool(signals), signals
 
 
 def _folder(path: str) -> str:
@@ -353,7 +307,7 @@ class CollectionService:
         limit = ZIP_BYTES if ext == ZIP_EXT else FILE_BYTES
         sha, size = self._store(stream, limit)
         if ext == ZIP_EXT:
-            entries = self._expand_zip(self.blobs.blob_path(sha), posixpath.dirname(path))
+            entries = expand_zip(self.blobs.blob_path(sha), posixpath.dirname(path), self._store)
             self._record(collection_id, workspace_id, entries)
             return {"path": path, "archive": True, "files": len(entries)}
         entry = {"sha": sha, "size": size, **({"loose": True} if loose else {})}
@@ -430,58 +384,6 @@ class CollectionService:
             return sha, seen[0]
         finally:
             self.blobs.discard_temp(temp)
-
-    def _expand_zip(self, blob: Path, base: str) -> dict[str, dict[str, Any]]:
-        try:
-            archive = zipfile.ZipFile(blob)
-        except (zipfile.BadZipFile, OSError):
-            raise CollectionError(400, "archive_invalid", "the zip file is damaged") from None
-        out: dict[str, dict[str, Any]] = {}
-        total = 0
-        with archive:
-            members = [m for m in archive.infolist() if not m.is_dir()]
-            if len(members) > MAX_FILES:
-                raise CollectionError(413, "collection_too_many_files", f"a collection holds at most {MAX_FILES} files")
-            for member in members:
-                name = member.filename
-                if not member.flag_bits & 0x800:  # no UTF-8 flag: zipfile decoded cp437
-                    try:
-                        name = name.encode("cp437").decode("utf-8")
-                    except (UnicodeEncodeError, UnicodeDecodeError):
-                        pass
-                if name.startswith("__MACOSX/") or posixpath.basename(name).lower() in _SKIP_NAMES:
-                    continue
-                try:
-                    path = clean_path(posixpath.join(base, name) if base else name)
-                except CollectionError:
-                    continue
-                ext = _ext(path)
-                if ext not in DOC_TYPES and ext not in IMAGE_EXT:
-                    out[path] = {"sha": None, "size": member.file_size, "reason": "type_unsupported"}
-                    continue
-                if member.file_size > FILE_BYTES:
-                    out[path] = {"sha": None, "size": member.file_size, "reason": "file_too_large"}
-                    continue
-                total += member.file_size
-                if total > ZIP_EXPANDED_BYTES:
-                    raise CollectionError(413, "archive_too_large", "the zip expands to more than Sai accepts")
-
-                def stream(sink: Callable[[bytes], None], member: zipfile.ZipInfo = member) -> int:
-                    n = 0
-                    with archive.open(member) as fh:
-                        while chunk := fh.read(256 * 1024):
-                            n += len(chunk)
-                            sink(chunk)
-                    return n
-
-                try:
-                    sha, size = self._store(stream, FILE_BYTES)
-                    out[path] = {"sha": sha, "size": size}
-                except CollectionError as exc:
-                    out[path] = {"sha": None, "size": member.file_size, "reason": exc.code}
-                except (zipfile.BadZipFile, OSError, EOFError, RuntimeError):
-                    out[path] = {"sha": None, "size": member.file_size, "reason": "archive_member_unreadable"}
-        return out
 
     def inventory(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         """Stage every readable document; report the rest. Runs once."""
@@ -868,8 +770,17 @@ class CollectionService:
                     item["category"] = "PREFERENCE"
                 if item["status"] == IMAGE and want == KNOWLEDGE:
                     item.update(status=UNSUPPORTED, reason="image_not_knowledge", route=None)
+            # A confirm that failed part way saved no ids, so the notes it did create are found by their file.
+            made = {
+                note.metadata.get("collection_path"): note.id
+                for note in personal_context.list_all(workspace_id=workspace_id)
+                if note.metadata.get("collection_id") == collection_id
+            }
             for item in state["items"]:
                 if item.get("route") != PERSONAL:
+                    continue
+                if item["path"] in made:
+                    item["personal_context_id"] = made[item["path"]]
                     continue
                 if item["status"] == IMAGE:
                     title = posixpath.basename(item["path"])
@@ -991,5 +902,4 @@ def _strip_common_root(files: dict[str, Any]) -> dict[str, Any]:
     return dict(files)
 
 
-__all__ = ["CollectionError", "CollectionService", "clean_path", "triage_document",
-           "triage_image"]
+__all__ = ["CollectionError", "CollectionService", "clean_path"]

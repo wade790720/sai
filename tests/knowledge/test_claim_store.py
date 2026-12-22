@@ -12,7 +12,8 @@ import pytest
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import claims as claims_mod
-from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, ResearchBlock, claim_keys
+from sai.knowledge.claim_models import claim_keys
+from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, ResearchBlock
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 

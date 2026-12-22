@@ -706,3 +706,17 @@ def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp
     assert len(full) == page["citation_count"]
     assert full[-1] == {"thread_id": gone.id, "message_id": full[-1]["message_id"], "title": "",
                         "created_at": "2026-11-01T00:00:00+00:00", "deleted": True}
+
+
+def test_head_names_the_sources_the_page_shows_with_the_same_title_and_hash(tmp_path: Path):
+    library, _service, _cid, staged = _stage(tmp_path)
+    ids = first, second = [f"source.ingest.{item['run_id']}" for item in staged.values()]
+    library.rename(first, "新名字")
+    for sid in ids:
+        page = library.page(sid) or {}
+        assert library.head(sid) == {"id": sid, "title": page["title"], "content_hash": page["content_hash"]}
+    renamed = library.head(first) or {}
+    assert renamed["title"] == "新名字" and renamed["content_hash"]
+    library.withdraw(second, reason="removed")
+    assert library.head(second) is None and library.page(second) is None
+    assert library.head("source.ingest.unknown") is None

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from sai.knowledge.ingestion.models import SEGMENTATION_VERSION, SourceSegment
+from sai.knowledge.ingestion.models import SourceSegment
 from sai.knowledge.ingestion.normalize import content_sha256
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
@@ -114,7 +114,3 @@ def _page_of(offset: int, pages: list[list[int]] | None) -> int | None:
         if start <= offset < end:
             return number
     return None
-
-
-def segmentation_meta() -> dict[str, str]:
-    return {"segmentation_version": SEGMENTATION_VERSION}

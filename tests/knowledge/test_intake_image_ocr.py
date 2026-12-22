@@ -176,6 +176,9 @@ def test_an_image_confirmed_as_personal_during_its_reading_stays_out_of_knowledg
     made: list[dict] = []
 
     class Personal:
+        def list_all(self, *, workspace_id):
+            return []
+
         def create(self, **kw):
             made.append(kw)
             return SimpleNamespace(id=f"pc-{len(made)}")

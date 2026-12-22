@@ -20,7 +20,7 @@ from sai.runtime.domain_placement import PlacementObservation
 from sai.runtime.weekly import weekly_view
 from sai.vocabulary import REJECTED_STATUS
 from tests.knowledge import test_auto_growth as ag
-from tests.knowledge.test_archive_export import _files, _in
+from tests.knowledge.test_archive_export import _files, _in, _settle
 from tests.knowledge.test_archive_export import _open as _open_archive
 from tests.knowledge.test_archive_export import _region as _archive_region
 from tests.knowledge.test_library_reorg import FILES, WS, _groups, _html, _placing, _region
@@ -131,6 +131,7 @@ def test_the_archive_folder_moves_from_unplaced_to_the_region(tmp_path: Path) ->
     reorg._write([{"source_id": "s-a", "region_id": health}], reorg.catalogue(["s-a"]), model="m")
 
     reorg.place_unplaced()
+    _settle(export)
 
     assert _files(root) == {"健康/note.pdf": b"same-bytes"}
 

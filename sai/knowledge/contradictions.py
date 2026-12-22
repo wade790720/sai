@@ -17,9 +17,12 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections import Counter
+from itertools import chain
 from typing import Any
 
-from sai.knowledge.claims import MAX_QUOTE, SUPPORTED, Claim, ClaimStore, EvidenceView, claim_keys, counter_quote_check
+from sai.knowledge.claim_models import claim_keys
+from sai.knowledge.claims import MAX_QUOTE, SUPPORTED, Claim, ClaimStore, EvidenceView, counter_quote_check
 from sai.runtime import support
 
 ASK = 0.3
@@ -30,11 +33,6 @@ _PERIODS = re.compile(
     r"(?:週|周|星期|禮拜)[一二三四五六日天]|"
     r"\b(?:spring|summer|autumn|fall|winter|morning|afternoon|evening|night|weekdays?|weekends?|"
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b", re.I)
-
-
-def _overlap(ca: set[str], cb: set[str]) -> float:
-    shared = len(ca & cb)
-    return shared / min(len(ca), len(cb)) if shared >= MIN_SHARED else 0.0
 
 
 def differs(a: str, b: str) -> str | None:
@@ -55,14 +53,20 @@ def _has(claim: Claim, ev: EvidenceView) -> bool:
 
 def _pairs(claims: list[Claim], region_id: str | None = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
     out = []
-    words = {c.id: support._content(c.text) for c in claims}
-    for a in claims:
+    words = [support._content(c.text) for c in claims]
+    holders: dict[str, list[int]] = {}
+    for n, own_words in enumerate(words):
+        for word in own_words:
+            holders.setdefault(word, []).append(n)
+    for n, a in enumerate(claims):
         own = {e.ref.independence_key for e in a.support}
-        for b in claims:
-            if a.id == b.id or (region_id and region_id not in a.region_ids and region_id not in b.region_ids):
+        shared = Counter(chain.from_iterable(holders[word] for word in words[n]))
+        for m in sorted(shared):
+            b = claims[m]
+            if n == m or (region_id and region_id not in a.region_ids and region_id not in b.region_ids):
                 continue
-            near = _overlap(words[a.id], words[b.id])
-            if near < ASK:
+            near = shared[m] / min(len(words[n]), len(words[m]))
+            if shared[m] < MIN_SHARED or near < ASK:
                 continue
             for ev in b.support:
                 if (ev.current and ev.quote_check.get("label") == SUPPORTED and ev.ref.independence_key not in own
