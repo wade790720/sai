@@ -297,9 +297,11 @@ def _chat_stream(
         status, body = _run_chat(core, req, thread_id=thread_id, client_turn_id=client_turn_id, attachments=attachments)
         if status == 200:
             stream.answer(body)
+        elif body.get("error") == "internal_error":
+            stream.abort()  # no `end` event: that is how the client knows that the answer broke off
         else:
             stream.fail(body)
-        if stream.phase != TurnPhase.ENDED:
+        if stream.phase not in (TurnPhase.ENDED, TurnPhase.ABORTED):
             stream.end()
         stop_ping.set()  # before the last chunk: the next request must not reach _watch_client
         ended = write(b"", last=True)

@@ -617,9 +617,7 @@ def test_an_unexpected_failure_is_logged_and_reaches_both_transports(tmp_path, c
         with caplog.at_level(logging.ERROR):
             _status, _ctype, events = _read_events(port, {"input": "x", "stream": True})
             plain = httpx.post(f"http://127.0.0.1:{port}/v1/chat", json={"input": "x"}, timeout=15)
-        kinds = [name for name, _ in events if name != "ping"]
-        assert kinds == ["error", "end"]
-        assert [body for name, body in events if name == "error"] == [{"ok": False, "error": "internal_error"}]
+        assert [name for name, _ in events if name != "ping"] == []
         assert plain.status_code == 500
         assert plain.json() == {"ok": False, "error": "internal_error"}
         assert sum("chat turn failed" in record.getMessage() for record in caplog.records) == 2

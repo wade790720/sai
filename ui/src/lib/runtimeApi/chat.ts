@@ -165,7 +165,7 @@ export function takeSseBlocks(buffer: string, incoming: string): { blocks: strin
 function streamErrorStatus(body: { error: string; durable?: boolean }): number {
   if (body.error === 'thread_not_found' || body.error === 'turn_not_found') return 404
   if (body.error === 'turn_idempotency_conflict') return 409
-  if (body.durable === false || body.error === 'internal_error') return 500
+  if (body.durable === false) return 500
   return 400
 }
 
