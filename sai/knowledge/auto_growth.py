@@ -13,7 +13,9 @@ The queue is append-only; the latest row per item wins:
 - item  {id: "growth:<source id>" | "refine:<source id>", step, source_id, state, reason, origin}
         or {id: "organize:<run>", step: organize, source_id: ""}: once the queue drains, one organise run for the
         未歸屬 sources no model was asked about yet (ADR-134 point 8). It sends on the refine models.
-- send  {id, item, grant_id, tokens}: written before a request leaves. It counts the tokens and marks the item as sent.
+- send  {id, item, grant_id, tokens, source_ids?}: written before a request leaves. It counts the tokens and marks
+        the item as sent. An organise send names its batch in `source_ids`, so a restart knows which sources a lost
+        request asked about.
 - settle {id, tokens}: what the request used. A send without one keeps its estimate.
 
 A settle row is written only after the caller stored the answer. So an item cut off after a send without one has no
@@ -30,12 +32,15 @@ import json
 import logging
 import threading
 import time
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
 from sai.file_lock import file_lock, try_lock
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.auto_growth_guard import Stopped, _Guard
+from sai.knowledge.auto_growth_queue import DONE, FAILED, PENDING, SENT, SKIPPED, UNCERTAIN, _Queue
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.library_reorg import ReorgError
 from sai.models.provider_chain import CHAIN_SWITCH
@@ -52,22 +57,13 @@ CODEX_OVERHEAD = 12_000
 
 GROWTH, REFINE, ORGANIZE = "growth", "refine", "organize"
 NEW, WAITING, ALL = "new", "waiting", "all"
-PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
 
-REFUSED = frozenset(
-    {"QUOTA_EXHAUSTED", "RATE_LIMITED", "INVALID_MODEL", "AUTH_FAILED", "BILLING_REQUIRED", "NOT_CONFIGURED"}
-)
-ANSWERED_BADLY = frozenset({"MALFORMED", "EMPTY_ANSWER", "INVALID_REQUEST", "VISION_UNSUPPORTED"})
 SOURCE_GONE = frozenset({"source_deleted", "source_replaced", "source_not_active", "same_content"})
 REFUSED_WAIT_S = 300
 LOST_WAIT_S, LOST_WAIT_CAP_S = 300, 6 * 3600
 BUSY_WAIT_S = 30
 
 _log = logging.getLogger(__name__)
-
-
-class Stopped(RuntimeError):
-    """The guard let no request out."""
 
 
 def _now() -> datetime:
@@ -110,39 +106,6 @@ def _over(grant: dict[str, Any], tokens: int) -> str | None:
     ):
         return "cost_budget"
     return None
-
-
-class _Queue:
-    def __init__(self, rows: list[dict[str, Any]]) -> None:
-        self.items: dict[str, dict[str, Any]] = {}
-        self.used: dict[str, int] = {}
-        self.open: dict[str, set[str]] = {}
-        self.queued_at: dict[str, str] = {}
-        self.sent_under: dict[str, set[str]] = {}
-        sends: dict[str, dict[str, Any]] = {}
-        for row in rows:
-            kind, key = row.get("type"), str(row.get("id") or "")
-            if kind == "item":
-                self.queued_at.setdefault(key, str(row.get("at") or ""))
-                self.items[key] = row
-                self.open.pop(key, None)
-            elif kind == "send":
-                sends[key] = row
-                self.used[row["grant_id"]] = self.used.get(row["grant_id"], 0) + int(row["tokens"])
-                self.sent_under.setdefault(row["grant_id"], set()).add(row["item"])
-                if row["item"] not in self.items:
-                    continue
-                self.open.setdefault(row["item"], set()).add(key)
-                self.items[row["item"]] = {**self.items[row["item"]], "state": SENT, "grant_id": row["grant_id"]}
-            elif kind == "settle" and key in sends:
-                sent = sends.pop(key)
-                self.used[sent["grant_id"]] += int(row["tokens"]) - int(sent["tokens"])
-                self.open.get(sent["item"], set()).discard(key)
-
-    def pending(self) -> list[dict[str, Any]]:
-        return sorted(
-            (i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill"
-        )
 
 
 class AutoGrowth:
@@ -617,7 +580,12 @@ class AutoGrowth:
         return out
 
     def reserve(
-        self, item: dict[str, Any], grant_id: str, model: str | None, request: Any
+        self,
+        item: dict[str, Any],
+        grant_id: str,
+        model: str | None,
+        request: Any,
+        batch: Sequence[str] = (),
     ) -> tuple[str | None, int, str | None]:
         """(send id, counted tokens, None) when this request may leave now, else (None, 0, reason)."""
         from sai.knowledge.library_jobs import estimate_tokens
@@ -644,7 +612,8 @@ class AutoGrowth:
             if reason:
                 return None, 0, reason
             send_id = f"send_{uuid4().hex[:12]}"
-            self._write("send", {"id": send_id, "item": item["id"], "grant_id": grant["id"], "tokens": tokens})
+            row = {"id": send_id, "item": item["id"], "grant_id": grant["id"], "tokens": tokens}
+            self._write("send", {**row, "source_ids": list(batch)} if batch else row)
             return send_id, tokens, None
 
     def settle(self, send_id: str, tokens: int) -> None:
@@ -696,7 +665,8 @@ class AutoGrowth:
             with self._locked():
                 queue = self.queue()
                 for item in [i for i in queue.items.values() if i["state"] == SENT]:
-                    if queue.open.get(item["id"]):
+                    if sends := queue.open.get(item["id"]):
+                        self.core.library_reorg.mark_asked([sid for ids in sends.values() for sid in ids])
                         self._set(item, UNCERTAIN, "interrupted")
                     else:
                         self._back_in_line(item["id"])
@@ -798,6 +768,7 @@ class AutoGrowth:
         for ids in reorg.batches(list(by_id)):
             batch = [by_id[sid] for sid in ids]
             guard.answered = False
+            guard.batch = ids
             try:
                 response, _attempts, _stop, parsed = walk_json(
                     guard,
@@ -849,7 +820,7 @@ class AutoGrowth:
             self.core.note_job("grow", True, self._grown, {"view": "city"})
             self._grown = None
 
-    def _pause(self, item: dict[str, Any], state: str, reason: str | None, guard: "_Guard") -> None:
+    def _pause(self, item: dict[str, Any], state: str, reason: str | None, guard: _Guard) -> None:
         grant_id = guard.grant["id"]
         if guard.answered:
             self._lost_in_a_row = 0
@@ -870,7 +841,7 @@ class AutoGrowth:
     def _text(segments: list[Any]) -> str:
         return "\n\n".join(s.text for s in segments if (getattr(s, "text", "") or "").strip())
 
-    def _grow(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, str | None]:
+    def _grow(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
         sid = item["source_id"]
         source = self.library._find_source(sid)
         metadata = getattr(source, "metadata", None) or {}
@@ -898,7 +869,7 @@ class AutoGrowth:
             return PENDING, guard.stopped or guard.refused
         return (SKIPPED, "no_text") if outcome.ok else (FAILED, outcome.error)
 
-    def _refine(self, item: dict[str, Any], guard: "_Guard") -> tuple[str, str | None]:
+    def _refine(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
         from sai.runtime import refine
         from sai.runtime.standing_runs import refine_outcome
 
@@ -915,71 +886,5 @@ class AutoGrowth:
         return refine_outcome(result, guard)
 
 
-class _Guard:
-    def __init__(self, auto: AutoGrowth, item: dict[str, Any], grant: dict[str, Any]) -> None:
-        self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
-        self._settle: tuple[str, int] | None = None
-        self.answered = False
-        self.stopped: str | None = None
-        self.refused: str | None = None
-        self.lost: str | None = None
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._router, name)
-
-    def route_refusal(self, provider: str, model: str | None) -> str | None:
-        state = self._auto.cooling(provider, model, self._item["step"])
-        if state is None:
-            return None
-        self.refused = state.last_error_code or "PROVIDER_ERROR"
-        return self.refused
-
-    def close(self) -> None:
-        if self._settle is not None:
-            self._auto.settle(*self._settle)
-            self._settle = None
-
-    def generate_request(self, request: Any, *, provider: str, model: str | None = None, **kwargs: Any) -> Any:
-        from sai.models.schema import ModelResponse
-        from sai.models.usage import normalize_total_tokens, normalize_usage
-
-        code = self.route_refusal(provider, model)
-        if code:
-            return ModelResponse(
-                text="",
-                provider=provider,
-                model=model,
-                status="error",
-                error_code=code,
-                error=f"{provider}:{model} is cooling down after {code}",
-                metadata={"cooldown": True},
-            )
-        try:
-            self.close()
-            send_id, counted, self.stopped = self._auto.reserve(self._item, self.grant["id"], model, request)
-        except TimeoutError:
-            send_id, counted, self.stopped = None, 0, "queue_busy"
-        if send_id is None:
-            raise Stopped(self.stopped)
-        try:
-            response = self._router.generate_request(
-                request,
-                provider=provider,
-                **({"model": model} if model else {}),
-                **{**kwargs, "allow_fallback": False, "only_providers": frozenset({provider})},
-            )
-        except BaseException as exc:
-            self.lost = type(exc).__name__
-            raise
-        usage = getattr(response, "usage", None)
-        reported = normalize_total_tokens(usage) or sum(normalize_usage(usage)[:2])
-        code = getattr(response, "error_code", None)
-        if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None) or code in ANSWERED_BADLY:
-            self.answered = True
-            self._settle = (send_id, reported or counted)
-        elif code in REFUSED or not (response.metadata or {}).get("attempted_providers", True):
-            self.refused = str(code or "no_model")
-            self._settle = (send_id, reported)
-        else:
-            self.lost = str(code or "UNKNOWN")
-        return response
+# sai/runtime/standing_runs.py imports the states and the guard from here.
+__all__ = ["DONE", "FAILED", "PENDING", "SKIPPED", "UNCERTAIN", "AutoGrowth", "Stopped", "_Guard"]

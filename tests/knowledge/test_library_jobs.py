@@ -621,12 +621,13 @@ def test_the_worker_runs_pending_jobs_and_stops_when_idle(tmp_path):
     router.reply = _reply(ids)
     _grant, job = _job(jobs, reorg)
     jobs.start()
+    worker = jobs._thread
     deadline = time.time() + 20
     while jobs.get(job["id"])["state"] != SUCCEEDED and time.time() < deadline:
         time.sleep(0.05)
     assert jobs.get(job["id"])["state"] == SUCCEEDED
-    jobs._thread.join(timeout=10)
-    assert not jobs._thread.is_alive()
+    worker.join(timeout=10)
+    assert not worker.is_alive()
 
 
 def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):

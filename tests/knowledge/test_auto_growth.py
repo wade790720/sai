@@ -441,9 +441,10 @@ def test_one_window_without_a_usable_answer_is_sent_once(server, monkeypatch, co
     assert gpt.steps.count("refine") == (5 if code != "MALFORMED" else 4) and states(base, sid) == ("done", "done")
 
 
-def test_a_damaged_item_row_hides_no_page_and_its_tokens_still_count() -> None:
-    queue = auto_growth._Queue([{"type": "send", "id": "s", "item": "growth:x", "grant_id": "g", "tokens": 5}])
-    assert queue.items == {} and queue.used == {"g": 5}
+def test_a_damaged_item_row_hides_no_page_and_its_tokens_still_count(server) -> None:
+    auto = server[0].auto_growth
+    auto._write("send", {"id": "s", "item": "growth:x", "grant_id": "g", "tokens": 5})
+    assert auto.queue().items == {} and auto.used_tokens({"id": "g"}) == 5
 
 
 def test_a_revoke_during_a_run_stops_the_next_request(server, monkeypatch) -> None:

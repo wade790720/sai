@@ -39,6 +39,7 @@ from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.library import _one_label
+from sai.knowledge.primary_region import RegionIndex
 from sai.vocabulary import REJECTED_STATUS
 
 PROPOSAL_VERSION = 2
@@ -338,9 +339,6 @@ class LibraryReorg:
 
         return answer_route(self.router, task_type=PURPOSE, capability=Capability.FAST.value)
 
-    def _provider(self) -> str | None:
-        return self.route()[0]
-
     def chain(self, provider: str | None) -> list[str]:
         """ADR-087: the models of this provider a library request may use, in order."""
         from sai.models.provider_chain import provider_chain
@@ -538,8 +536,6 @@ class LibraryReorg:
         converges: forming the same region again and moving the source to the region it is already in write no
         new row.
         """
-        from sai.runtime.domain_candidate import normalize_label
-
         with self._lock:
             proposal = self._current().get(proposal_id)
             if proposal is None:
@@ -548,35 +544,41 @@ class LibraryReorg:
                 raise ReorgError("not_pending", 409)
             if proposal.get("v") != PROPOSAL_VERSION:
                 raise ReorgError("outdated", 409)
-            sid, to = proposal["source_id"], proposal["to"]
-            index = self.library.region_index()
-            target = to.get("region_id")
-            if target and target not in index.names:
+            return self._accept(proposal, self.library.region_index())
+
+    def _accept(self, proposal: dict[str, Any], index: RegionIndex) -> dict[str, Any]:
+        from sai.runtime.domain_candidate import normalize_label
+
+        sid, to = proposal["source_id"], proposal["to"]
+        target = to.get("region_id")
+        if target and target not in index.names:
+            self._supersede(proposal, "region_gone")
+        if to.get("new_region"):
+            target, refusal = self._names(index.names).resolve(normalize_label(to["new_region"]))
+            if refusal:
+                self._supersede(proposal, "region_gone" if refusal == "region_rejected" else refusal)
+        primary = index.primary.get(sid)
+        owner_elsewhere = sid in index.owner_placement and (
+            primary != target
+            if target
+            else normalize_label(index.names.get(primary or "", "")) != normalize_label(to["new_region"])
+        )
+        if not self.library._visible(sid) or owner_elsewhere:
+            self._supersede(proposal, "source_changed")
+        region_id = target or (self._form(to["new_region"], proposal["id"]) if to.get("new_region") else None)
+        if to.get("new_region") and region_id is None:
+            self._supersede(proposal, "region_gone")
+        moved = None
+        if region_id:
+            try:
+                moved = self.library.move_to_region(sid, region_id)
+            except ValueError as exc:
+                if str(exc) != "region_not_found":
+                    raise ReorgError(str(exc), 409) from exc
                 self._supersede(proposal, "region_gone")
-            if to.get("new_region"):
-                target, refusal = self._names(index.names).resolve(normalize_label(to["new_region"]))
-                if refusal:
-                    self._supersede(proposal, "region_gone" if refusal == "region_rejected" else refusal)
-            primary = index.primary.get(sid)
-            owner_elsewhere = sid in index.owner_placement and (
-                primary != target if target
-                else normalize_label(index.names.get(primary or "", "")) != normalize_label(to["new_region"]))
-            if not self.library._visible(sid) or owner_elsewhere:
-                self._supersede(proposal, "source_changed")
-            region_id = target or (self._form(to["new_region"], proposal_id) if to.get("new_region") else None)
-            if to.get("new_region") and region_id is None:
-                self._supersede(proposal, "region_gone")
-            moved = None
-            if region_id:
-                try:
-                    moved = self.library.move_to_region(sid, region_id)
-                except ValueError as exc:
-                    if str(exc) != "region_not_found":
-                        raise ReorgError(str(exc), 409) from exc
-                    self._supersede(proposal, "region_gone")
-            done = {**proposal, "status": ACCEPTED, "at": _now(), **({"region_id": region_id} if region_id else {})}
-            self._append(done)
-            return {"proposal": done, "region_id": region_id, "placement": (moved or {}).get("placement")}
+        done = {**proposal, "status": ACCEPTED, "at": _now(), **({"region_id": region_id} if region_id else {})}
+        self._append(done)
+        return {"proposal": done, "region_id": region_id, "placement": (moved or {}).get("placement")}
 
     def _supersede(self, proposal: dict[str, Any], note: str) -> None:
         self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": note})
@@ -733,25 +735,29 @@ class LibraryReorg:
         from sai.runtime.domain_candidate import normalize_label
 
         key = normalize_label(name)
-        rows = [p for p in self.pending() if normalize_label((p.get("to") or {}).get("new_region") or "") == key]
-        if not key or not rows:
-            raise ReorgError("no_group", 404)
         placed, stale, region_id = [], [], None
-        primary = self.library.region_index().primary
-        for proposal in rows:
-            if proposal["source_id"] in primary:  # placed since: the weekly review did not show it
-                self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "source_placed"})
-                stale.append(proposal["source_id"])
-                continue
-            try:
-                done = self.accept(proposal["id"])
-            except ReorgError as exc:
-                if exc.code == REGION_FULL:
-                    raise
-                stale.append(proposal["source_id"])
-                continue
-            region_id = done["region_id"] or region_id
-            placed.append(proposal["source_id"])
+        with self._lock:
+            rows = [p for p in self.pending() if normalize_label((p.get("to") or {}).get("new_region") or "") == key]
+            if not key or not rows:
+                raise ReorgError("no_group", 404)
+            index = self.library.region_index()
+            primary = index.primary
+            for proposal in rows:
+                if proposal["source_id"] in primary:  # placed since: the weekly review did not show it
+                    self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "source_placed"})
+                    stale.append(proposal["source_id"])
+                    continue
+                try:
+                    done = self._accept(proposal, index)
+                except ReorgError as exc:
+                    if exc.code == REGION_FULL:
+                        raise
+                    stale.append(proposal["source_id"])
+                    continue
+                region_id = done["region_id"] or region_id
+                placed.append(proposal["source_id"])
+                if region_id not in index.names:  # the first accept formed the region
+                    index = self.library.region_index()
         return {"name": name, "region_id": region_id, "placed": placed, "stale": stale}
 
     def _append(self, row: dict[str, Any]) -> None:

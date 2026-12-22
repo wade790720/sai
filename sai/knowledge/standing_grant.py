@@ -24,7 +24,6 @@ ASK = frozenset(
         "provider_changed",
     }
 )
-TEMPORARY = frozenset({"RATE_LIMITED", "QUOTA_EXHAUSTED"})
 
 
 def fold_rows(rows: list[Any]) -> dict[str, dict[str, Any]]:

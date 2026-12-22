@@ -72,10 +72,6 @@ BATCH_PENDING, BATCH_DONE, BATCH_FAILED = "pending", "done", "failed"
 REORG_JOB_VERSION = 2
 TIMED_OUT, NO_FREE_QUOTA = "timed_out", "no_free_quota"
 
-RETRIEVAL = "library_retrieval"
-RETRIEVAL_MAX_TTL_HOURS = 24 * 30
-RETRIEVAL_DEFAULT_TOKENS = 20_000_000
-RETRIEVAL_GRANT_VERSION = 2
 ROW_PATCH_VERSION = 1
 
 MAX_TTL_HOURS = 24
@@ -232,9 +228,15 @@ class LibraryJobs:
         Called only from the Owner route. It never widens: one purpose, one source set, one provider and its listed
         model chain (ADR-087), at most 24 hours.
         """
-        if isinstance(consent, dict) and consent.get("purpose") == RETRIEVAL:
-            return self._grant_retrieval(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
-                                         max_cost_usd=max_cost_usd, price_per_mtok_usd=price_per_mtok_usd)
+        if isinstance(consent, dict) and consent.get("purpose") == retrieval_grant.RETRIEVAL:
+            return retrieval_grant.give(
+                self,
+                consent,
+                max_tokens=max_tokens,
+                ttl_hours=ttl_hours,
+                max_cost_usd=max_cost_usd,
+                price_per_mtok_usd=price_per_mtok_usd,
+            )
         if isinstance(consent, dict) and consent.get("purpose") == auto_growth.PURPOSE and self.auto_growth is not None:
             return self.auto_growth.turn_on(consent, max_tokens=max_tokens, ttl_hours=ttl_hours,
                                             max_cost_usd=max_cost_usd, price_per_mtok_usd=price_per_mtok_usd)
@@ -257,10 +259,7 @@ class LibraryJobs:
             raise ReorgError("price_required")
         router = self.reorg.router
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
-        sources = []
-        for sid in preview["source_ids"]:
-            page = self.library.page(sid) or {}
-            sources.append({"id": sid, "content_hash": page.get("content_hash")})
+        sources = [{"id": sid, "content_hash": self.library.content_hash(sid)} for sid in preview["source_ids"]]
         plan_calls = int(preview["max_calls"])
         if max_tokens is None:
             titles = self.reorg.run_titles(preview["source_ids"])
@@ -320,146 +319,13 @@ class LibraryJobs:
             }
 
     def retrieval_preview(self) -> dict[str, Any]:
-        """What a retrieval grant would allow: which service gets the library's passages
-        (for embedding) and each question with its candidate passages (for ranking)."""
-        embedder = getattr(self.retrieval, "embedder", None)
-        if embedder is None:
-            raise ReorgError("not_available", 404)
-        scope = self.retrieval.status(self.library.workspace_id)
-        grant = self._retrieval_grant()
-        service = getattr(self.retrieval, "service", None)
-        setup = service.setup() if grant and service is not None else None
-        problem = self._retrieval_problem(grant)
-        if problem is None and setup and setup["state"] == "absent" and not self.retrieval_may_install():
-            problem = "download"
-        return {"purpose": RETRIEVAL, "provider": embedder.name,
-                "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
-                "scope": {"passages": scope["passages"], "chars": scope["chars"]},
-                "index": {"rows": scope["rows"], "pending": scope["pending"]},
-                "grant": grant, "fallback": self._retrieval_fallback(),
-                "download": service.download if service is not None else None, "setup": setup, "problem": problem}
+        return retrieval_grant.preview(self)
 
     def retrieval_may_install(self) -> bool:
-        """The consent text of the current grant named what an install downloads now. Older grants have no `download`."""
-        grant, service = self._retrieval_grant(), getattr(self.retrieval, "service", None)
-        return grant is not None and service is not None and grant.get("download") == service.download
-
-    def _retrieval_fallback(self) -> str | None:
-        notice = getattr(self.retrieval, "fallback_notice", None)
-        found = notice() if callable(notice) else None
-        return found if isinstance(found, str) else None
-
-    def _retrieval_problem(self, grant: dict[str, Any] | None) -> str | None:
-        if grant is None:
-            row = self._retrieval_row
-            return self.grant_problem(row, paid=True) if row is not None else None
-        problem = self._retrieval_usable(grant)
-        if problem:
-            return problem
-        used = int(grant.get("used_tokens_est") or 0)
-        if used >= int(grant["max_tokens"]):
-            return "token_budget"
-        if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd")                 and used / 1_000_000 * float(grant["price_per_mtok_usd"]) >= float(grant["max_cost_usd"]):
-            return "cost_budget"
-        return None
-
-    def _retrieval_usable(self, grant: dict[str, Any]) -> str | None:
-        problem = self.grant_problem(grant, paid=True)
-        if problem:
-            return problem
-        embedder = getattr(self.retrieval, "embedder", None)
-        if (embedder is None or embedder.name != grant["provider"] or embedder.host != grant["egress_host"]
-                or [embedder.embedding_model, embedder.rerank_model] != grant["models"]):
-            return "weights" if retrieval_grant.loopback(self, grant) else "engine_changed"
-        return None
-
-    def _retrieval_grant(self) -> dict[str, Any] | None:
-        with self._lock:
-            seen = _stat(self.grants_file)
-            if seen != self._retrieval_seen:
-                mine = [
-                    g
-                    for g in self._latest(self.grants_file).values()
-                    if self._mine(g) and g.get("purpose") == RETRIEVAL and not g.get("revoked_at")
-                ]
-                self._retrieval_row = max(mine, key=lambda g: g["authorization"]["at"], default=None)
-                self._retrieval_seen = seen
-            self._retrieval_row = retrieval_grant.refresh(self, self._retrieval_row)
-            grant = self._retrieval_row
-            if grant is None or self.grant_problem(grant, paid=True):
-                return None
-            used = self._retrieval_used
-            if used is None or used.get("grant_id") != grant["id"]:
-                try:
-                    used = json.loads(self.retrieval_use_file.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    used = None
-                if not (isinstance(used, dict) and used.get("v") == 1 and used.get("grant_id") == grant["id"]):
-                    used = {
-                        "v": 1,
-                        "grant_id": grant["id"],
-                        "used_calls": int(grant.get("used_calls") or 0),
-                        "used_tokens_est": int(grant.get("used_tokens_est") or 0),
-                    }
-                self._retrieval_used = used
-            return {**grant, "used_calls": used["used_calls"], "used_tokens_est": used["used_tokens_est"]}
-
-    def _grant_retrieval(
-        self,
-        consent: dict[str, Any],
-        *,
-        max_tokens: int | None,
-        ttl_hours: float | None,
-        max_cost_usd: float | None,
-        price_per_mtok_usd: float | None,
-    ) -> dict[str, Any]:
-        self._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
-        preview = self.retrieval_preview()
-        if (any(consent.get(k) != preview[k] for k in ("provider", "models", "egress_host"))
-                or consent.get("download") not in (None, preview["download"])):
-            raise ReorgError("consent_mismatch", 409)
-        if max_cost_usd is not None and not price_per_mtok_usd:
-            raise ReorgError("price_required")
-        hours = min(max(float(ttl_hours or RETRIEVAL_MAX_TTL_HOURS), 0.01), RETRIEVAL_MAX_TTL_HOURS)
-        row = {
-            "id": f"grant_{uuid4().hex[:12]}", "v": RETRIEVAL_GRANT_VERSION, "purpose": RETRIEVAL,
-            "workspace_id": self.library.workspace_id,
-            "provider": preview["provider"], "models": preview["models"], "egress_host": preview["egress_host"],
-            "download": consent.get("download"),
-            "max_tokens": max(int(max_tokens or RETRIEVAL_DEFAULT_TOKENS), 1),
-            "max_cost_usd": max_cost_usd, "price_per_mtok_usd": price_per_mtok_usd,
-            "expires_at": _iso(_now() + timedelta(hours=hours)), "revoked_at": None,
-            "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
-                              "preview": preview["scope"]},
-            "at": _iso(),
-        }
-        with self._lock:
-            for old in self._latest(self.grants_file).values():
-                if self._mine(old) and old.get("purpose") == RETRIEVAL and not old.get("revoked_at"):
-                    self._append(self.grants_file, {**old, "revoked_at": _iso(), "at": _iso()})
-            return self._append(self.grants_file, row)
+        return retrieval_grant.may_install(self)
 
     def retrieval_permit(self, tokens: int) -> str | None:
-        """None when retrieval may send `tokens` (an estimate: one per character) now, else why not.
-        The use is written before the request, like every other grant: to retrieval_use.json,
-        which is replaced each time, so the grant file does not grow with use. With 0 tokens it
-        is a check only: nothing is sent, so nothing is written."""
-        with self._lock:
-            grant = self._retrieval_grant()
-            if grant is None:
-                return "no_grant"
-            problem = self._retrieval_usable(grant)
-            if problem or not tokens:
-                return problem
-            used = int(grant.get("used_tokens_est") or 0) + int(tokens)
-            if used > int(grant["max_tokens"]):
-                return "token_budget"
-            if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
-                if used / 1_000_000 * float(grant["price_per_mtok_usd"]) > float(grant["max_cost_usd"]):
-                    return "cost_budget"
-            row = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant["used_calls"]) + 1}
-            retrieval_grant.write_use(self, {**row, "used_tokens_est": used, "at": _iso()})
-            return None
+        return retrieval_grant.permit(self, tokens)
 
     def get_grant(self, grant_id: str) -> dict[str, Any] | None:
         row = self._mine(self._latest(self.grants_file).get(grant_id))
@@ -767,8 +633,7 @@ class LibraryJobs:
 
     def _covered_rows(self, job: dict[str, Any], ids: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
         granted = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}
-        rows = [r for r in self.reorg.catalogue(ids)
-                if (self.library.page(r["id"]) or {}).get("content_hash") == granted.get(r["id"])]
+        rows = [r for r in self.reorg.catalogue(ids) if self.library.content_hash(r["id"]) == granted.get(r["id"])]
         sent = {r["id"] for r in rows}
         return rows, [sid for sid in ids if sid not in sent]
 
@@ -980,12 +845,17 @@ class LibraryJobs:
 
     def _loop(self) -> None:
         while True:
+            # Cleared before the read, so a start() after the read is still seen.
+            self._wake.clear()
             pending = [j for j in self._jobs() if j["state"] == PENDING]
             if not pending:
-                self._wake.clear()
-                if not self._wake.wait(5):
+                if self._wake.wait(5):
+                    continue
+                with self._lock:
+                    if self._wake.is_set():
+                        continue
+                    self._thread = None
                     return
-                continue
             for job in reversed(pending):
                 try:
                     self.process(job["id"])

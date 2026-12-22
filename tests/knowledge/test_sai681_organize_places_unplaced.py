@@ -9,7 +9,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from sai.changes import SOURCE_PLACED, ChangeLogStore
+from sai.knowledge.auto_growth import AutoGrowth
 from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime.domain_candidate import SupportKind
@@ -204,6 +207,50 @@ def test_an_organize_answer_that_is_lost_is_not_sent_again(server) -> None:
     ag.drain(core)
     assert asked == [sid]
     assert core.auto_growth.status()["uncertain"] == [], "an organise run is not a source to retry"
+
+
+def _organize_cut_off(core: Any, base: str, router: Any) -> tuple[list[str], str]:
+    """The process ends while the organise request is out; a new worker then opens the same folder."""
+    del core.auto_growth._queue_organize
+    _region(core, "健康")
+    ag.turn_on(base)
+
+    def die(_rows: list[dict[str, Any]]) -> Any:
+        raise SystemExit
+
+    asked = _answer_organize(router, die)
+    [sid] = ag.import_files(base, {"a.html": "甲"})
+    with pytest.raises(SystemExit):
+        ag.drain(core)
+    core.auto_growth.release()
+    core.auto_growth = core.library_jobs.auto_growth = AutoGrowth(core)
+    return asked, sid
+
+
+def test_an_organize_request_cut_off_by_a_restart_is_not_sent_again(server) -> None:
+    core, base, router = server
+    asked, sid = _organize_cut_off(core, base, router)
+
+    ag.drain(core)
+
+    assert asked == [sid]
+    items = [i for i in core.auto_growth.queue().items.values() if i["step"] == "organize"]
+    assert [(i["state"], i["reason"]) for i in items] == [("uncertain", "interrupted")]
+    assert sid in core.library_reorg.asked()
+
+
+def test_a_cut_off_organize_send_row_without_its_sources_still_loads(server) -> None:
+    core, base, router = server
+    _organize_cut_off(core, base, router)
+    file = core.auto_growth.file
+    rows = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
+    assert any(row.pop("source_ids", None) for row in rows), "a new send row names its sources"
+    file.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+
+    assert core.auto_growth._take_queue()
+
+    items = [i for i in core.auto_growth.queue().items.values() if i["step"] == "organize"]
+    assert [i["state"] for i in items] == ["uncertain"]
 
 
 def _stage_only(base: str, files: dict[str, str]) -> None:

@@ -1,0 +1,38 @@
+"""The automatic growth queue, read from the rows of auto_growth.jsonl (row kinds: auto_growth.py)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
+
+
+class _Queue:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.items: dict[str, dict[str, Any]] = {}
+        #: The sends of each item without a settle row, each with the sources it names (organise runs only).
+        self.open: dict[str, dict[str, list[str]]] = {}
+        self.queued_at: dict[str, str] = {}
+        self.sent_under: dict[str, set[str]] = {}
+        sends: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            kind, key = row.get("type"), str(row.get("id") or "")
+            if kind == "item":
+                self.queued_at.setdefault(key, str(row.get("at") or ""))
+                self.items[key] = row
+                self.open.pop(key, None)
+            elif kind == "send":
+                sends[key] = row
+                self.sent_under.setdefault(row["grant_id"], set()).add(row["item"])
+                if row["item"] not in self.items:
+                    continue
+                self.open.setdefault(row["item"], {})[key] = list(row.get("source_ids") or [])
+                self.items[row["item"]] = {**self.items[row["item"]], "state": SENT, "grant_id": row["grant_id"]}
+            elif kind == "settle" and key in sends:
+                sent = sends.pop(key)
+                self.open.get(sent["item"], {}).pop(key, None)
+
+    def pending(self) -> list[dict[str, Any]]:
+        return sorted(
+            (i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill"
+        )
