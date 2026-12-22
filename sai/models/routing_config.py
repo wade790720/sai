@@ -6,16 +6,16 @@ import os
 from collections.abc import Iterable
 from typing import Any
 
+from sai.models.provider_keys import slot_for
 from sai.models.providers import (
     AnthropicProvider,
     CodexCliProvider,
-    HermesProvider,
     MockProvider,
     OpenAICompatibleProvider,
     OpenAIProvider,
 )
 from sai.models.routing_state import RouterState
-from sai.models.secrets import get_api_key, get_api_keys
+from sai.models.secrets import get_api_keys
 
 
 class RouterConfig(RouterState):
@@ -123,20 +123,6 @@ class RouterConfig(RouterState):
                 enabled=True,
             )
 
-        cloud = providers_cfg.get("cloud_openai_compatible", {})
-        if cloud.get("enabled", False):
-            key_env = cloud.get("api_key_env", "OPENAI_API_KEY")
-            api_key = get_api_key(key_env) or ""
-            if api_key:
-                providers["cloud_openai_compatible"] = OpenAICompatibleProvider(
-                    name="cloud_openai_compatible",
-                    base_url=cloud.get("base_url", "https://api.openai.com/v1"),
-                    model=cloud.get("model", "gpt-4o-mini"),
-                    api_key=api_key,
-                    timeout=float(cloud.get("timeout_seconds", 60)),
-                    enabled=True,
-                )
-
         codex_cfg = providers_cfg.get("codex_subscription") or {}
         codex_flag = (os.environ.get("SAI_CODEX_SUBSCRIPTION") or "").strip().lower()
         if codex_flag not in ("0", "false", "off"):
@@ -150,10 +136,6 @@ class RouterConfig(RouterState):
                 self._forced["codex_subscription"] = True
             elif not codex_cfg.get("default_on", False):
                 self._default_off.add("codex_subscription")
-
-        hermes_cfg = providers_cfg.get("hermes", {})
-        if hermes_cfg.get("enabled", False):
-            providers["hermes"] = HermesProvider(enabled=True)
 
         anthropic_cfg = providers_cfg.get("anthropic", {})
         if anthropic_cfg.get("enabled", True):
@@ -194,10 +176,9 @@ class RouterConfig(RouterState):
             key_env = str(cfg.get("api_key_env") or "")
             # PROVIDERS-FREE-TIER-001: the adapter moves to the next key when one is refused.
             api_keys = get_api_keys(key_env) if key_env else []
-            if name == "kimi" and not api_keys:
-                api_keys = get_api_keys("KIMI_API_KEY")
-            if name == "qwen" and not api_keys:
-                api_keys = get_api_keys("QWEN_API_KEY")
+            slot = slot_for(name)
+            for alias in slot.aliases if slot else ():
+                api_keys = api_keys or get_api_keys(alias)
             defaults = {
                 "kimi": ("https://api.moonshot.ai/v1", "kimi-k3"),
                 # RUNTIME-SETTINGS-GROQ-001: the slot is the provider, not a model;

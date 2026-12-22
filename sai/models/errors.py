@@ -128,6 +128,10 @@ def _native(r: httpx.Response) -> tuple[str, str]:
         payload = r.json()
     except Exception:
         return "", redact(r.text)[:300]
+    return _native_of(payload, r.text)
+
+
+def _native_of(payload: Any, raw: str) -> tuple[str, str]:
     err: Any = payload.get("error") if isinstance(payload, dict) else None
     if isinstance(err, str):
         return "", redact(err)[:300]
@@ -135,7 +139,7 @@ def _native(r: httpx.Response) -> tuple[str, str]:
         err = payload if isinstance(payload, dict) else {}
     parts = [str(err.get(k) or "") for k in ("code", "type")]
     native = next((p for p in parts if p), "")
-    message = str(err.get("message") or r.text)
+    message = str(err.get("message") or raw)
     return native, redact(message)[:300]
 
 
@@ -174,4 +178,24 @@ def http_error_response(
         error_code=code.value,
         latency_ms=latency_ms,
         metadata=meta,
+    )
+
+
+def stream_error_response(event: dict[str, Any], *, provider: str, model: str, latency_ms: float) -> ModelResponse:
+    """The normalized failure for an error event inside a stream whose HTTP status was 200. Some
+    providers put the status they would have answered in the event."""
+    native, message = _native_of(event, str(event.get("error")))
+    err = event.get("error")
+    fields = err if isinstance(err, dict) else event
+    stated = [fields.get(k) for k in ("status_code", "status", "code")]
+    status = next((v for v in stated if isinstance(v, int) and 400 <= v < 600), 0)
+    return ModelResponse(
+        text="",
+        provider=provider,
+        model=model,
+        status="error",
+        error=message or "the stream reported an error",
+        error_code=classify(status, native, message).value,
+        latency_ms=latency_ms,
+        metadata={"http_status": status or None, "native_code": native or None},
     )

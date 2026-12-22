@@ -6,6 +6,7 @@ import threading
 import time
 from typing import Any, cast
 
+from sai.models.base import configured_now
 from sai.models.provider_keys import _ORDER, billing
 from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
@@ -135,7 +136,7 @@ class RouterSelect(RouterState):
         p = self.providers.get(name)
         if p is None or name == "mock" or self.route_disabled(name):
             return False
-        return not hasattr(p, "configured") or bool(p.configured())
+        return configured_now(p)
 
     def _drop_no_fallback(self, names: list[str]) -> list[str]:
         lead = next((i for i, n in enumerate(names) if self._can_lead(n)), len(names))

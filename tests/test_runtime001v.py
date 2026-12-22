@@ -67,16 +67,11 @@ def test_health_model_used_for_smoke_not_main():
 
 
 def test_error_classification_sets():
-    from sai.models.schema import CONFIGURATION_ERRORS, TRANSIENT_ERRORS
+    from sai.models.schema import CONFIGURATION_ERRORS
 
     assert ProviderErrorCode.NOT_CONFIGURED in CONFIGURATION_ERRORS
     assert ProviderErrorCode.AUTH_FAILED in CONFIGURATION_ERRORS
     assert ProviderErrorCode.INVALID_MODEL in CONFIGURATION_ERRORS
-    assert ProviderErrorCode.NOT_CONFIGURED not in TRANSIENT_ERRORS
-    assert ProviderErrorCode.TIMEOUT in TRANSIENT_ERRORS
-    assert ProviderErrorCode.NETWORK in TRANSIENT_ERRORS
-    assert ProviderErrorCode.RATE_LIMITED in TRANSIENT_ERRORS
-    assert ProviderErrorCode.PROVIDER_ERROR in TRANSIENT_ERRORS
 
 
 def test_not_configured_fallback_is_degraded_not_silent():
@@ -98,7 +93,6 @@ def test_not_configured_fallback_is_degraded_not_silent():
                 "anthropic": {"enabled": True, "model": "claude-sonnet-5"},
                 "openai": {"enabled": True, "model": "gpt-5.6-terra"},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},
@@ -124,7 +118,7 @@ def test_not_configured_fallback_is_degraded_not_silent():
     assert result.metadata.get("preferred_provider") == "anthropic"
     assert result.metadata.get("failed_provider") == "anthropic"
     assert result.metadata.get("final_provider") == "openai"
-    statuses = router.provider_statuses(live=False)["providers"]
+    statuses = {n: p.status_snapshot().to_safe_dict() for n, p in router.providers.items()}
     assert statuses["anthropic"]["configured"] is False
     assert statuses["anthropic"]["available"] is False
     assert statuses["anthropic"].get("error_code") == ProviderErrorCode.NOT_CONFIGURED.value
@@ -156,7 +150,6 @@ def test_invalid_model_fallback_is_degraded_not_silent():
                 "anthropic": {"enabled": True, "model": "bad-model"},
                 "openai": {"enabled": True, "model": "gpt-5.6-terra"},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},
@@ -207,7 +200,6 @@ def test_malformed_does_not_fallback():
                 "anthropic": {"enabled": True},
                 "openai": {"enabled": True},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},

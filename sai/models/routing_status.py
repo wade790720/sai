@@ -1,11 +1,11 @@
-"""ModelRouter status: route checks, the predicted and active answer route, provider status maps."""
+"""ModelRouter status: route checks, the predicted and active answer route."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import datetime, timezone
 from typing import Any, cast
 
+from sai.models.base import configured_now
 from sai.models.provider_chain import ANSWERED_LAST
 from sai.models.route_health import check_reason
 from sai.models.routing_select import CAPABILITY_ROUTES
@@ -15,9 +15,7 @@ from sai.models.schema import (
     ModelRequest,
     ModelResponse,
     ProviderErrorCode,
-    ProviderStatus,
 )
-from sai.models.secrets import scrub_secrets
 from sai.models.usage import normalize_total_tokens, normalize_usage
 
 
@@ -42,7 +40,7 @@ class RouterStatus(RouterState):
             raise KeyError(name)
         model_name = cast(str, model or getattr(p, "model", name))
         result_base = {"provider": name, "model": model_name}
-        if hasattr(p, "configured") and not p.configured():
+        if not configured_now(p):
             return {
                 **result_base,
                 "ok": False,
@@ -105,7 +103,7 @@ class RouterStatus(RouterState):
             p = self.providers.get(name)
             if name == "mock" or p is None:
                 continue
-            if hasattr(p, "configured") and not p.configured():
+            if not configured_now(p):
                 continue
             model = getattr(p, "model", None)
             if self.route_disabled(name) or all(self.route_refusal(name, m) for m in self.model_chain(name)):
@@ -126,7 +124,7 @@ class RouterStatus(RouterState):
         order = list(rules.get(task_type) or rules.get("default") or CAPABILITY_ROUTES[Capability.GENERAL.value])
         for name in self._seed_with_subscription(order):
             p = self.providers.get(name)
-            if name == "mock" or p is None or (hasattr(p, "configured") and not p.configured()):
+            if name == "mock" or p is None or not configured_now(p):
                 continue
             if not self.route_disabled(name):
                 yield name
@@ -211,47 +209,3 @@ class RouterStatus(RouterState):
             if depleted_fallback is None:
                 depleted_fallback = entry
         return depleted_fallback
-
-    def provider_statuses(self, *, live: bool = False) -> dict[str, Any]:
-        """Status map for the CLI and Settings. Never includes keys."""
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        out: dict[str, Any] = {}
-        for name, provider in self.providers.items():
-            model = getattr(provider, "model", None)
-            if live and hasattr(provider, "smoke_check") and provider.configured():
-                smoke = provider.smoke_check()
-                status = ProviderStatus(
-                    provider=name,
-                    enabled=provider.enabled() if hasattr(provider, "enabled") else True,
-                    configured=provider.configured(),
-                    available=smoke.status == "ok",
-                    model=smoke.model or model,
-                    last_check=now,
-                    latency_ms=smoke.latency_ms,
-                    error_code=smoke.error_code,
-                    safe_message=smoke.error,
-                    capabilities=provider.declared_capabilities() if hasattr(provider, "declared_capabilities") else [],
-                )
-            else:
-                status = provider.status_snapshot(model=model)
-                status.last_check = now
-            out[name] = status.to_safe_dict()
-        return cast(dict[str, Any], scrub_secrets({"providers": out, "active": self.route_model().name}))
-
-    def status(self) -> dict[str, Any]:
-        """Backward-compatible status used by doctor / orchestrator."""
-        providers: dict[str, Any] = {}
-        for name, provider in self.providers.items():
-            try:
-                providers[name] = {
-                    "available": provider.available(),
-                    "configured": provider.configured() if hasattr(provider, "configured") else provider.available(),
-                    "enabled": provider.enabled() if hasattr(provider, "enabled") else True,
-                    "model": getattr(provider, "model", None),
-                }
-            except Exception as exc:
-                from sai.models.secrets import redact
-
-                providers[name] = {"available": False, "error": redact(str(exc))}
-        active = self.route_model()
-        return cast(dict[str, Any], scrub_secrets({"providers": providers, "active": active.name}))

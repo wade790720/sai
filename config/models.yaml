@@ -68,11 +68,6 @@ providers:
     vision_models: [""]  # SAI-586: images through `codex exec --image`, probed 2026-12-10
     timeout_seconds: 180
 
-  hermes:
-    type: hermes
-    enabled: false  # out of scope / ignored
-    command: "hermes"
-
   # First-class cloud providers (keys via env / .env.local only)
   anthropic:
     type: anthropic
@@ -165,15 +160,6 @@ providers:
     model: "gpt-oss-120b"
     known_models: ["gpt-oss-120b", "llama-3.3-70b"]
     api_key_env: "CEREBRAS_API_KEY"
-    timeout_seconds: 60
-
-  # Legacy Chat Completions cloud path (optional compatibility)
-  cloud_openai_compatible:
-    type: openai_compatible
-    enabled: false
-    base_url: "https://api.openai.com/v1"
-    model: "gpt-5.6-terra"
-    api_key_env: "OPENAI_API_KEY"
     timeout_seconds: 60
 
 # RUNTIME-CHAT-003C, who may see an attached image. Every provider with
@@ -289,8 +275,8 @@ latency_preference:
 
 privacy_preference:
   local_only:
-    allow: [mock, local_openai_compatible, hermes]
+    allow: [mock, local_openai_compatible]
   balanced:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, nvidia, cerebras, cloud_openai_compatible, codex_subscription]
+    allow: [mock, local_openai_compatible, anthropic, openai, kimi, groq, qwen, nvidia, cerebras, codex_subscription]
   any:
-    allow: [mock, local_openai_compatible, hermes, anthropic, openai, kimi, groq, qwen, nvidia, cerebras, cloud_openai_compatible, codex_subscription]
+    allow: [mock, local_openai_compatible, anthropic, openai, kimi, groq, qwen, nvidia, cerebras, codex_subscription]

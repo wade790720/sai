@@ -54,14 +54,6 @@ def error_category(code: str | None) -> str | None:
     return ERROR_CATEGORY.get(code or "", code) if code else None
 
 
-TRANSIENT_ERRORS = {
-    ProviderErrorCode.TIMEOUT,
-    ProviderErrorCode.NETWORK,
-    ProviderErrorCode.RATE_LIMITED,
-    ProviderErrorCode.PROVIDER_ERROR,
-    ProviderErrorCode.INVALID_REQUEST,
-}
-
 CONFIGURATION_ERRORS = {
     ProviderErrorCode.NOT_CONFIGURED,
     ProviderErrorCode.AUTH_FAILED,

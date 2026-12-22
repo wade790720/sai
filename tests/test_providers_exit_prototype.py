@@ -154,7 +154,6 @@ def _router(monkeypatch: pytest.MonkeyPatch, provider: str, case: str) -> tuple[
         "kimi": {"enabled": False},
         "groq": {"enabled": False},
         "qwen": {"enabled": False},
-        "hermes": {"enabled": False},
         "local_openai_compatible": {"enabled": False},
     }
     providers[provider] = {

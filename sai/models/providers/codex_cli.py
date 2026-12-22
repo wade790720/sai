@@ -24,11 +24,14 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from contextlib import suppress
 from typing import Any
 
 from sai.models.base import ModelProvider
@@ -125,6 +128,72 @@ def _child_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.upper().endswith(drop) and k.upper() != "OPENAI_BASE_URL"}
 
 
+def _end_tree(proc: subprocess.Popen[bytes]) -> None:
+    """The CLI may be an npm launcher whose node child does the work, and killing the launcher leaves that child running."""
+    if sys.platform == "win32":
+        taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
+        with suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(
+                [taskkill, "/PID", str(proc.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+    else:
+        with suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    proc.kill()
+    proc.wait()
+
+
+def _run_cli(
+    args: list[str],
+    timeout: float,
+    *,
+    stdin_text: str = "",
+    should_stop: Callable[[], bool] | None = None,
+    cwd: str | None = None,
+) -> tuple[str, str, int | None, str | None]:
+    """(stdout, stderr, exit code, None | "timeout" | "stopped"). Files, not pipes: a pipe is read until
+    every grandchild lets go of it, which can outlast the timeout."""
+    with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        given.write(stdin_text.encode("utf-8", errors="replace"))
+        given.seek(0)
+        deadline = time.monotonic() + timeout
+        cut: str | None = None
+        proc = subprocess.Popen(
+            args,
+            stdin=given,
+            stdout=out,
+            stderr=err,
+            env=_child_env(),
+            cwd=cwd,
+            start_new_session=sys.platform != "win32",
+        )
+        try:
+            while cut is None:
+                try:
+                    proc.wait(timeout=0.1)
+                    break
+                except subprocess.TimeoutExpired:
+                    if should_stop is not None and should_stop():
+                        cut = "stopped"
+                    elif time.monotonic() >= deadline:
+                        cut = "timeout"
+        finally:
+            if proc.poll() is None:
+                _end_tree(proc)
+        out.seek(0)
+        err.seek(0)
+        return (
+            out.read().decode("utf-8", errors="replace"),
+            err.read().decode("utf-8", errors="replace"),
+            proc.returncode,
+            cut,
+        )
+
+
 class LoginState(str, enum.Enum):
     SIGNED_IN = "SIGNED_IN"
     SIGNED_OUT = "SIGNED_OUT"
@@ -151,6 +220,7 @@ class CodexCliProvider(ModelProvider):
         Capability.KNOWLEDGE_EXTRACTION.value,
     }
     supports_images = True
+    supports_stop = True
     base_url = "https://chatgpt.com/backend-api/codex"
 
     LOGIN_CHECK_TTL_S = 60.0
@@ -172,6 +242,8 @@ class CodexCliProvider(ModelProvider):
         self.timeout = timeout
         self._enabled = enabled
         self._login: tuple[float, LoginState] | None = None
+        self._login_lock = threading.Lock()
+        self._refreshing = threading.Lock()
         self._rows: tuple[float, list[dict] | None] | None = None
         self._login_proc: subprocess.Popen | None = None
 
@@ -184,19 +256,26 @@ class CodexCliProvider(ModelProvider):
                 return shutil.which(cand) or cand
         return shutil.which("codex") or _desktop_app_codex()
 
+    def _fresh_login(self) -> LoginState | None:
+        cached = self._login
+        if cached is None or self._login_proc is not None:
+            return None
+        ttl = self.NOT_FOUND_TTL_S if cached[1] is LoginState.NOT_FOUND else self.LOGIN_CHECK_TTL_S
+        return cached[1] if time.monotonic() - cached[0] < ttl else None
+
     def login_state(self, *, refresh: bool = False) -> LoginState:
-        """Usable only when Codex is signed in with ChatGPT."""
+        """Usable only when Codex is signed in with ChatGPT. Asks the CLI when the last answer is old."""
+        fresh = None if refresh else self._fresh_login()
+        if fresh is not None:
+            return fresh
+        with self._login_lock:
+            # A caller that waited here takes the answer the other one just got.
+            fresh = None if refresh else self._fresh_login()
+            return fresh if fresh is not None else self._check_login()
+
+    def _check_login(self) -> LoginState:
         now = time.monotonic()
         login_proc = self._login_proc
-        cached = self._login
-        if (
-            not refresh
-            and login_proc is None
-            and cached
-            and now - cached[0]
-            < (self.NOT_FOUND_TTL_S if cached[1] is LoginState.NOT_FOUND else self.LOGIN_CHECK_TTL_S)
-        ):
-            return cached[1]
         if login_proc is not None and login_proc.poll() is not None:
             self._login_proc = None
         cmd = self.resolve_command()
@@ -204,14 +283,12 @@ class CodexCliProvider(ModelProvider):
             state = LoginState.NOT_FOUND
         else:
             try:
-                proc = subprocess.run(
-                    [cmd, "login", "status"], capture_output=True, text=True,
-                    encoding="utf-8", errors="replace", timeout=20, env=_child_env(),
-                )
-                out = (proc.stdout + proc.stderr).strip()
-                if proc.returncode == 0 and "chatgpt" in out.lower():
+                out, err, returncode, cut = _run_cli([cmd, "login", "status"], 20)
+                if cut:
+                    state = LoginState.CHECK_FAILED
+                elif returncode == 0 and "chatgpt" in (out + err).lower():
                     state = LoginState.SIGNED_IN
-                elif proc.returncode == 0:
+                elif returncode == 0:
                     state = LoginState.NOT_CHATGPT
                 else:
                     state = LoginState.SIGNED_OUT
@@ -239,15 +316,21 @@ class CodexCliProvider(ModelProvider):
 
     def logout(self) -> None:
         cmd = self.resolve_command()
-        if cmd:
-            try:
-                subprocess.run(
-                    [cmd, "logout"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL, timeout=20, env=_child_env(),
-                )
-            except (OSError, subprocess.SubprocessError):
-                pass
-        self._login = None
+        # A check that started before the logout must not write its old answer after it.
+        with self._login_lock:
+            if cmd:
+                try:
+                    subprocess.run(
+                        [cmd, "logout"],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=20,
+                        env=_child_env(),
+                    )
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            self._login = None
 
     def list_models(self) -> list[str]:
         """The models the Codex app offers, in its order."""
@@ -302,10 +385,25 @@ class CodexCliProvider(ModelProvider):
         return listed
 
     def configured(self) -> bool:
+        """The last known login, False before the first check. A status read must not wait for the CLI, so
+        an old answer is refreshed in the background. Routing asks signed_in()."""
+        if self._fresh_login() is None and self._refreshing.acquire(blocking=False):
+
+            def run() -> None:
+                try:
+                    self.login_state()
+                finally:
+                    self._refreshing.release()
+
+            threading.Thread(target=run, name="sai-codex-login", daemon=True).start()
+        cached = self._login
+        return cached is not None and cached[1] is LoginState.SIGNED_IN
+
+    def signed_in(self) -> bool:
         return self.login_state() is LoginState.SIGNED_IN
 
     def available(self) -> bool:
-        return self._enabled and self.configured()
+        return self._enabled and self.signed_in()
 
     def _error(self, code: E, message: str, model: str, started: float, **meta: Any) -> ModelResponse:
         return ModelResponse(
@@ -346,7 +444,6 @@ class CodexCliProvider(ModelProvider):
             f"<instructions>\n{system}\n</instructions>\n\n{prompt}" if system else prompt
         ) + "\n\nAnswer directly in text. Do not run commands, read files, or browse."
         timeout = float(kwargs.get("timeout") or self.timeout)
-        cancel: threading.Event | None = kwargs.get("cancel_event")
 
         workdir = tempfile.mkdtemp(prefix="sai-codex-")
         try:
@@ -357,47 +454,30 @@ class CodexCliProvider(ModelProvider):
                     fh.write(image.data)
                 images.append(path)
             try:
-                proc = subprocess.Popen(
+                out, err, returncode, cut = _run_cli(
                     self.build_command(cmd, workdir, model, images),
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    env=_child_env(),
+                    timeout,
+                    stdin_text=full_prompt,
+                    should_stop=kwargs.get("should_stop"),
                     cwd=workdir,
                 )
             except OSError as exc:
                 return self._error(E.NOT_CONFIGURED, f"cannot start codex: {exc}", shown_model, started)
-            out, err, stopped = self._wait(proc, full_prompt, timeout, cancel)
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
 
-        if stopped == "timeout":
+        if cut == "timeout":
             return self._error(E.TIMEOUT, f"codex did not answer in {timeout:.0f}s", shown_model, started)
-        if stopped == "cancelled":
-            return self._error(E.UNKNOWN, "cancelled", shown_model, started, cancelled=True)
-        return self.parse(out, err, proc.returncode, shown_model, started)
-
-    @staticmethod
-    def _wait(
-        proc: subprocess.Popen, stdin_text: str, timeout: float, cancel: threading.Event | None
-    ) -> tuple[str, str, str | None]:
-        deadline = time.monotonic() + timeout
-        pending: str | None = stdin_text
-        while True:
-            try:
-                out, err = proc.communicate(pending, timeout=0.5)
-                return out or "", err or "", None
-            except subprocess.TimeoutExpired:
-                pending = None  # input is sent once; retries only collect output
-                stopped = "cancelled" if cancel is not None and cancel.is_set() else (
-                    "timeout" if time.monotonic() >= deadline else None)
-                if stopped:
-                    proc.kill()
-                    out, err = proc.communicate()
-                    return out or "", err or "", stopped
+        if cut == "stopped":
+            return ModelResponse(
+                text="",
+                provider=self.name,
+                model=shown_model,
+                status="ok",
+                latency_ms=(time.perf_counter() - started) * 1000,
+                metadata={"backend": "codex_cli_agent", "stopped": True},
+            )
+        return self.parse(out, err, returncode, shown_model, started)
 
     def parse(self, stdout: str, stderr: str, returncode: int | None, model: str, started: float) -> ModelResponse:
         """Turn the `codex exec --json` event stream into one ModelResponse."""

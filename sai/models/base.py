@@ -6,6 +6,13 @@ from typing import Any
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderStatus
 
 
+def configured_now(provider: Any) -> bool:
+    """Whether a routing decision may use this provider. A provider with a login answers configured() from its
+    last check, which can be missing or old, so routing asks signed_in(), which waits."""
+    check = getattr(provider, "signed_in", None) or getattr(provider, "configured", None)
+    return check is None or bool(check())
+
+
 class ModelProvider(ABC):
     name: str = "base"
     capabilities: set[str] = {Capability.GENERAL.value}
@@ -32,6 +39,8 @@ class ModelProvider(ABC):
     supports_images: bool = False
     #: Chat turns pass on_chunk only when this is true. Others return one block.
     supports_stream: bool = False
+    #: True when generate() takes should_stop and ends a running call that does not stream.
+    supports_stop: bool = False
 
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
         """Preferred entry. Adapters may override for system/max_tokens mapping."""

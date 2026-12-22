@@ -5,7 +5,6 @@ from __future__ import annotations
 from sai.models.base import ModelProvider
 from sai.models.providers import (
     AnthropicProvider,
-    HermesProvider,
     MockProvider,
     OpenAICompatibleProvider,
     OpenAIProvider,
@@ -14,7 +13,6 @@ from sai.models.routing import CAPABILITY_ROUTES, ModelRouter
 from sai.models.schema import (
     CONFIGURATION_ERRORS,
     NO_FALLBACK_ERRORS,
-    TRANSIENT_ERRORS,
     Capability,
     ModelRequest,
     ModelResponse,
@@ -28,7 +26,6 @@ __all__ = [
     "CAPABILITY_ROUTES",
     "CONFIGURATION_ERRORS",
     "Capability",
-    "HermesProvider",
     "ModelProvider",
     "ModelRequest",
     "ModelResponse",
@@ -39,7 +36,6 @@ __all__ = [
     "OpenAIProvider",
     "ProviderErrorCode",
     "ProviderStatus",
-    "TRANSIENT_ERRORS",
     "get_api_key",
     "load_dotenv_once",
     "redact",

@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sai.models.secrets import get_api_key, is_configured, remove_env_local, upsert_env_local
+from sai.models.base import configured_now
+from sai.models.secrets import get_api_key, remove_env_local, rotated_names, upsert_env_local
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,10 @@ class ProviderKeySlot:
     provider: str
     docs_url: str
     note: str = ""
+    #: Older names for the same key, read only while `env` has none.
+    aliases: tuple[str, ...] = ()
+    #: The adapter also reads NAME_2 to NAME_9.
+    rotates: bool = False
 
 
 PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
@@ -50,6 +55,8 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         provider="kimi",
         docs_url="https://platform.kimi.ai/",
         note="Moonshot OpenAI-compatible · model kimi-k3",
+        aliases=("KIMI_API_KEY",),
+        rotates=True,
     ),
     ProviderKeySlot(
         id="groq",
@@ -59,6 +66,7 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         provider="groq",
         docs_url="https://console.groq.com/keys",
         note="Groq free tier · open models (gpt-oss, Qwen …)",
+        rotates=True,
     ),
     ProviderKeySlot(
         id="qwen",
@@ -68,6 +76,8 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         provider="qwen",
         docs_url="https://home.qwencloud.com/",
         note="DashScope intl OpenAI-compatible (CN: set QWEN_BASE_URL)",
+        aliases=("QWEN_API_KEY",),
+        rotates=True,
     ),
     ProviderKeySlot(
         id="nvidia",
@@ -77,6 +87,7 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         provider="nvidia",
         docs_url="https://build.nvidia.com/",
         note="Trial credits · data goes to NVIDIA (integrate.api.nvidia.com)",
+        rotates=True,
     ),
     ProviderKeySlot(
         id="cerebras",
@@ -86,6 +97,7 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         provider="cerebras",
         docs_url="https://cloud.cerebras.ai/",
         note="Free daily tokens · data goes to Cerebras (api.cerebras.ai)",
+        rotates=True,
     ),
     ProviderKeySlot(
         id="tavily",
@@ -106,9 +118,18 @@ def slot_for(id_or_env: str) -> ProviderKeySlot | None:
     return _SLOT_BY_ID.get(id_or_env) or _SLOT_BY_ENV.get(id_or_env)
 
 
-def key_hint(env_name: str) -> str | None:
+def slot_env_names(slot: ProviderKeySlot) -> list[str]:
+    """Every variable Sai reads a key of this slot from, in the order the adapter tries them."""
+    return [name for base in (slot.env, *slot.aliases) for name in (rotated_names(base) if slot.rotates else [base])]
+
+
+def _first_key(slot: ProviderKeySlot) -> str | None:
+    return next((key for name in slot_env_names(slot) if (key := get_api_key(name))), None)
+
+
+def key_hint(slot: ProviderKeySlot) -> str | None:
     """Return a non-secret hint like ···abcd (last 4), or None."""
-    key = get_api_key(env_name)
+    key = _first_key(slot)
     if not key or len(key) < 4:
         return None
     return f"···{key[-4:]}"
@@ -126,8 +147,8 @@ def list_key_status() -> list[dict[str, Any]]:
                 "provider": slot.provider,
                 "docs_url": slot.docs_url,
                 "note": slot.note,
-                "configured": is_configured(slot.env),
-                "hint": key_hint(slot.env),
+                "configured": _first_key(slot) is not None,
+                "hint": key_hint(slot),
             }
         )
     return out
@@ -238,7 +259,7 @@ def control_view(router: Any) -> dict[str, Any]:
         model = getattr(p, "model", None)
         src = router.model_sources.get(name) or {}
         source = router.model_source(name)
-        configured = bool(p.configured()) if hasattr(p, "configured") else True
+        configured = configured_now(p)
         current = next((r for r in routes if r["provider"] == name and r["model"] == model), None)
         health = current["health"] if current else "UNKNOWN"
         if not configured:
@@ -262,10 +283,14 @@ def control_view(router: Any) -> dict[str, Any]:
                     else None
                 ),
                 "credential": (
-                    {"env": slot.env, "hint": key_hint(slot.env), "docs_url": slot.docs_url,
-                     # PROVIDERS-FREE-TIER-001: how many keys rotate (NAME, NAME_2 …); never the keys.
-                     "key_count": getattr(p, "key_count", 1 if configured else 0),
-                     "note": slot.note}
+                    {
+                        "env": slot.env,
+                        "hint": key_hint(slot),
+                        "docs_url": slot.docs_url,
+                        # PROVIDERS-FREE-TIER-001: how many keys rotate (NAME, NAME_2 …); never the keys.
+                        "key_count": getattr(p, "key_count", 1 if configured else 0),
+                        "note": slot.note,
+                    }
                     if slot
                     else None
                 ),
@@ -274,16 +299,12 @@ def control_view(router: Any) -> dict[str, Any]:
                 "env_var": src.get("env_var"),
                 "env_model": src.get("env_model"),
                 "config_model": src.get("config_model"),
-                "env_overridden": source == "settings"
-                and bool(src.get("env_model"))
-                and src.get("env_model") != model,
+                "env_overridden": source == "settings" and bool(src.get("env_model")) and src.get("env_model") != model,
                 "endpoint": getattr(p, "base_url", None),
                 "known_models": list((cfg.get(name) or {}).get("known_models") or []),
                 "health": health,
                 "route": current,
-                "other_routes": [
-                    r for r in routes if r["provider"] == name and r["model"] != model
-                ],
+                "other_routes": [r for r in routes if r["provider"] == name and r["model"] != model],
                 "usage_observed": [u for u in usage if u["provider"] == name],
                 "usage_provider_reported": None,
                 "usage_capability": _USAGE_CAPABILITY.get(name, "No usage API integrated."),
@@ -357,7 +378,7 @@ def save_keys(updates: dict[str, str]) -> dict[str, Any]:
 
 
 def remove_keys(ids: list[str]) -> list[str]:
-    """Drop allowlisted keys from `.env.local` (the person's 移除). Returns the slot ids removed.
+    """Drop every key of the slots from `.env.local` (the person's 移除). Returns the slot ids removed.
 
     A key set in the system environment or in `.env` stays; the status read after
     this call says so instead of claiming it is gone.
@@ -367,6 +388,8 @@ def remove_keys(ids: list[str]) -> list[str]:
         slot = slot_for(str(raw))
         if slot is None:
             raise ValueError(f"unknown key slot: {raw}")
-        remove_env_local(slot.env)
+        for name in slot_env_names(slot):
+            if name == slot.env or get_api_key(name):
+                remove_env_local(name)
         removed.append(slot.id)
     return removed

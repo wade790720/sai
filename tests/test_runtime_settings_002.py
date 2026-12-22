@@ -145,7 +145,6 @@ def _router(
                     "known_models": ["qwen-plus-latest", "qwen-plus"],
                 },
                 "local_openai_compatible": {"enabled": True, "model": "qwen2.5:7b"},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["anthropic", "openai", "kimi", "qwen", "mock"]},
         },

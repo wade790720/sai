@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 from sai.models.base import ModelProvider
-from sai.models.errors import http_error_response
+from sai.models.errors import http_error_response, stream_error_response
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
 
@@ -272,15 +272,19 @@ class OpenAICompatibleProvider(ModelProvider):
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         url = f"{self.base_url}/chat/completions"
 
-        def fail(status: str, error: str, code: str, text: str = "") -> ModelResponse:
+        parts: list[str] = []
+
+        def fail(error: str, code: ProviderErrorCode) -> ModelResponse:
+            # streamed tells the router the person already saw text, so no other model may answer after it.
             return ModelResponse(
-                text=text,
+                text="".join(parts),
                 provider=self.name,
                 model=model,
-                status=status,
-                error=error or None,
-                error_code=code,
+                status="error",
+                error=error,
+                error_code=code.value,
                 latency_ms=(time.perf_counter() - started) * 1000,
+                metadata={"api": "chat.completions", "streamed": bool(parts)},
             )
 
         try:
@@ -311,7 +315,7 @@ class OpenAICompatibleProvider(ModelProvider):
                         response.read()
                         return self._from_completion(response.json(), model, (time.perf_counter() - started) * 1000)
                     else:
-                        return self._read_deltas(response, model, started, on_chunk, should_stop)
+                        return self._read_deltas(response, model, started, on_chunk, should_stop, parts)
                 if retry_thinking:
                     return self._generate_stream(
                         payload, api_key, model, timeout, client_factory, started, on_chunk, should_stop
@@ -323,13 +327,13 @@ class OpenAICompatibleProvider(ModelProvider):
                     if fallen.status_code >= 400:
                         return http_error_response(fallen, provider=self.name, model=model, latency_ms=latency)
                     return self._from_completion(fallen.json(), model, latency)
-                return fail("error", "empty stream", ProviderErrorCode.UNKNOWN.value)
+                return fail("empty stream", ProviderErrorCode.UNKNOWN)
         except httpx.TimeoutException:
-            return fail("error", "request timed out", ProviderErrorCode.TIMEOUT.value)
+            return fail("request timed out", ProviderErrorCode.TIMEOUT)
         except httpx.HTTPError as exc:
-            return fail("error", redact(str(exc)), ProviderErrorCode.NETWORK.value)
+            return fail(redact(str(exc)), ProviderErrorCode.NETWORK)
         except Exception as exc:
-            return fail("error", redact(str(exc)), ProviderErrorCode.UNKNOWN.value)
+            return fail(redact(str(exc)), ProviderErrorCode.UNKNOWN)
 
     def _from_completion(self, data: dict[str, Any], model: str, latency: float) -> ModelResponse:
         choice = (data.get("choices") or [{}])[0]
@@ -347,13 +351,16 @@ class OpenAICompatibleProvider(ModelProvider):
             metadata={"api": "chat.completions"},
         )
 
-    def _read_deltas(self, response: Any, model: str, started: float, on_chunk: Any, should_stop: Any) -> ModelResponse:
+    def _read_deltas(
+        self, response: Any, model: str, started: float, on_chunk: Any, should_stop: Any, parts: list[str]
+    ) -> ModelResponse:
+        """`parts` belongs to the caller, which reports it when this raises after text was sent."""
         import threading
         import time
 
-        parts: list[str] = []
         usage = None
         finish = None
+        ended = False
         stopped = False
         done = threading.Event()
 
@@ -378,11 +385,26 @@ class OpenAICompatibleProvider(ModelProvider):
                     continue
                 data = line[5:].strip()
                 if data == "[DONE]":
+                    ended = True
                     break
                 try:
                     obj = json.loads(data)
                 except json.JSONDecodeError:
                     continue
+                if not isinstance(obj, dict):
+                    continue
+                if obj.get("error"):
+                    failed = stream_error_response(
+                        obj, provider=self.name, model=model, latency_ms=(time.perf_counter() - started) * 1000
+                    )
+                    failed.text = "".join(parts)
+                    failed.usage = usage
+                    failed.metadata = {
+                        **(failed.metadata or {}),
+                        "api": "chat.completions",
+                        "streamed": bool(parts),
+                    }
+                    return failed
                 if isinstance(obj.get("usage"), dict):
                     usage = obj["usage"]
                 choices = obj.get("choices") or []
@@ -400,22 +422,15 @@ class OpenAICompatibleProvider(ModelProvider):
             # Closing the response is how a stop cuts the provider call.
             if should_stop is not None and should_stop():
                 stopped = True
-            elif parts:
-                return ModelResponse(
-                    text="".join(parts),
-                    provider=self.name,
-                    model=model,
-                    status="error",
-                    error="stream ended early",
-                    error_code=ProviderErrorCode.NETWORK.value,
-                    latency_ms=(time.perf_counter() - started) * 1000,
-                    usage=usage,
-                    metadata={"api": "chat.completions", "streamed": True},
-                )
-            else:
+            elif not parts:
                 raise
         finally:
             done.set()
+        if not (stopped or ended or finish):
+            if should_stop is not None and should_stop():
+                stopped = True
+            else:
+                raise httpx.RemoteProtocolError("stream ended early")
         meta: dict[str, Any] = {"api": "chat.completions", "streamed": bool(parts) or stopped}
         if stopped:
             meta["stopped"] = True

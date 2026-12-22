@@ -144,18 +144,18 @@ def get_api_key(env_name: str) -> str | None:
 MAX_EXTRA_KEYS = 9
 
 
+def rotated_names(env_name: str) -> list[str]:
+    return [env_name] + [f"{env_name}_{i}" for i in range(2, MAX_EXTRA_KEYS + 1)]
+
+
 def get_api_keys(env_name: str) -> list[str]:
     """Every key of one provider, in order: NAME, NAME_2, … NAME_9 (gaps skipped, duplicates dropped)."""
     out: list[str] = []
-    for name in [env_name] + [f"{env_name}_{i}" for i in range(2, MAX_EXTRA_KEYS + 1)]:
+    for name in rotated_names(env_name):
         key = get_api_key(name)
         if key and key not in out:
             out.append(key)
     return out
-
-
-def is_configured(env_name: str) -> bool:
-    return get_api_key(env_name) is not None
 
 
 def upsert_env_local(env_name: str, value: str) -> Path:
@@ -227,7 +227,7 @@ def _upsert_env_local(env_name: str, value: str | None) -> Path:
 def _live_keys() -> list[str]:
     keys = []
     for base in _REDACT_ENV_NAMES:
-        for env_name in [base] + [f"{base}_{i}" for i in range(2, MAX_EXTRA_KEYS + 1)]:
+        for env_name in rotated_names(base):
             key = os.environ.get(env_name, "").strip()
             if key and len(key) >= 8:
                 keys.append(key)

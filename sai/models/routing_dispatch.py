@@ -8,6 +8,7 @@ import time
 from typing import Any, cast
 
 from sai.model_json import AnswerStart, has_answer
+from sai.models.base import configured_now
 from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
 from sai.models.schema import (
@@ -359,10 +360,11 @@ class RouterDispatch(RouterState):
                         gen_kwargs["timeout"] = call_timeout
                     # Chunks only from an adapter that streams. A later hop must not
                     # continue after the client has already seen tokens.
-                    if on_chunk is not None and getattr(p, "supports_stream", False):
+                    streams = on_chunk is not None and getattr(p, "supports_stream", False)
+                    if streams:
                         gen_kwargs["on_chunk"] = chunks = _AnswerChunks(on_chunk)
-                        if should_stop is not None:
-                            gen_kwargs["should_stop"] = should_stop
+                    if should_stop is not None and (streams or getattr(p, "supports_stop", False)):
+                        gen_kwargs["should_stop"] = should_stop
                     if hasattr(p, "generate_request"):
                         result = p.generate_request(request, **gen_kwargs)
                     else:
@@ -393,7 +395,10 @@ class RouterDispatch(RouterState):
                     wall_ms=(time.perf_counter() - call_started) * 1000,
                 )
                 lost_calls = (request.metadata or {}).get("lost_calls")
-                if ok:
+                if ok and rmeta.get("stopped") and not result.text:
+                    # Stopped before any answer: the route neither worked nor failed.
+                    attempts.append({**hop, "outcome": "STOPPED", "latency_ms": result.latency_ms})
+                elif ok:
                     self._record_success(name, model_name, result)
                     if lost_calls is not None:
                         lost_calls.answered(model_name)
@@ -550,7 +555,7 @@ class RouterDispatch(RouterState):
             model = str(self.vision_models(name)[0] or "")
             p = self.providers[name]
             reason: str | None = None
-            if hasattr(p, "configured") and not p.configured():
+            if not configured_now(p):
                 reason = ProviderErrorCode.NOT_CONFIGURED.value
             elif not self.can_see(name, model):
                 reason = ProviderErrorCode.VISION_UNSUPPORTED.value

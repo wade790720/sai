@@ -104,6 +104,46 @@ def test_login_runs_once_and_the_result_shows_at_once(fake_cli):
     assert p._login_proc is None
 
 
+def _slow_cli(monkeypatch):
+    """`codex login status` that answers only when the test lets it."""
+    go, asked = threading.Event(), []
+
+    def run(args, timeout, **_kw):
+        asked.append(args[1:])
+        assert go.wait(20)
+        return "Logged in using ChatGPT", "", 0, None
+
+    monkeypatch.setattr(codex_cli, "_run_cli", run)
+    monkeypatch.setattr(CodexCliProvider, "resolve_command", lambda self: "codex")
+    return go, asked
+
+
+def test_configured_answers_at_once_and_learns_the_login_in_the_background(monkeypatch):
+    go, asked = _slow_cli(monkeypatch)
+    p = CodexCliProvider()
+    assert [p.configured() for _ in range(3)] == [False] * 3
+    assert wait_until(lambda: asked) and len(asked) == 1
+    go.set()
+    assert wait_until(p.configured)
+
+    go.clear()
+    checked_at, state = p._login
+    p._login = (checked_at - p.LOGIN_CHECK_TTL_S - 1, state)
+    assert p.configured(), "an old answer is served while the new check runs"
+    go.set()
+    assert wait_until(lambda: len(asked) == 2 and not p._refreshing.locked())
+
+
+def test_routing_waits_for_the_first_login_check(monkeypatch):
+    go, asked = _slow_cli(monkeypatch)
+    router = make_router(monkeypatch, "1")
+    codex = router.providers["codex_subscription"]
+    assert not codex.configured()
+    threading.Timer(0.3, go.set).start()
+    assert router.predicted_answer_route()["provider"] == "codex_subscription"
+    assert len(asked) == 1, "routing takes the answer of the check that is already running"
+
+
 def test_start_login_without_cli_says_not_found(monkeypatch):
     monkeypatch.setattr(CodexCliProvider, "resolve_command", lambda self: None)
     p = CodexCliProvider()

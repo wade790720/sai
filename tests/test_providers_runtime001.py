@@ -150,7 +150,6 @@ def test_router_can_select_anthropic():
                 "anthropic": {"enabled": True, "model": "claude-test"},
                 "openai": {"enabled": False},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["anthropic", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "mock"]}},
@@ -177,7 +176,6 @@ def test_router_can_select_openai():
                 "openai": {"enabled": True, "model": "gpt-test"},
                 "anthropic": {"enabled": False},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["openai", "mock"]}},
@@ -205,7 +203,6 @@ def test_fallback_records_final_provider():
                 "anthropic": {"enabled": True, "model": "claude-test"},
                 "openai": {"enabled": True, "model": "gpt-test"},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {
@@ -239,7 +236,6 @@ def test_provider_status_contains_no_credential_value():
                 "anthropic": {"enabled": True, "model": "claude-test"},
                 "openai": {"enabled": True, "model": "gpt-test"},
                 "local_openai_compatible": {"enabled": False},
-                "hermes": {"enabled": False},
             },
             "routing_rules": {"default": ["mock"]},
             "privacy_preference": {"balanced": {"allow": ["mock", "anthropic", "openai"]}},
@@ -250,8 +246,7 @@ def test_provider_status_contains_no_credential_value():
         api_key="sk-ant-test-key-aaaaaaaa",
         transport=httpx.MockTransport(_anthropic_ok_handler),
     )
-    status = router.provider_statuses(live=False)
-    blob = json.dumps(status)
+    blob = json.dumps([p.status_snapshot().to_safe_dict() for p in router.providers.values()])
     assert "sk-ant" not in blob
     assert "api_key" not in blob.lower() or "api_key_env" in blob.lower()
     assert "aaaaaaaa" not in blob

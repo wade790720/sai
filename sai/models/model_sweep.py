@@ -17,6 +17,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
+from sai.models.base import configured_now
+
 LOCAL = "local_openai_compatible"
 
 #: A model that answered within this window is not checked again.
@@ -72,7 +74,7 @@ class ModelSweep:
             p = r.providers[name]
             if name == "mock" or r.route_disabled(name):
                 continue
-            if hasattr(p, "configured") and not p.configured():
+            if not configured_now(p):
                 continue
             if name == LOCAL and not r.health.ever_succeeded(name):
                 try:

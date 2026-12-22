@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from sai.models import provider_keys, secrets
-from sai.models.provider_keys import list_key_status, save_keys
+from sai.models.provider_keys import control_view, list_key_status, remove_keys, save_keys
 from sai.models.secrets import get_api_key, scrub_secrets, upsert_env_local
 
 
@@ -33,6 +34,9 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     ):
         monkeypatch.delenv(env, raising=False)
     yield tmp_path
+    for env in list(os.environ):
+        if "_API_KEY" in env:
+            os.environ.pop(env)
     secrets.reset_dotenv_cache_for_tests()
 
 
@@ -83,6 +87,43 @@ def test_router_loads_kimi_groq_qwen(isolated_env: Path, monkeypatch: pytest.Mon
     assert router.providers["qwen"].configured() is True
     assert router.providers["kimi"].model == "kimi-k3"
     assert router.providers["qwen"].model == "qwen3.8-max"
+
+
+@pytest.mark.parametrize(
+    "slot, names",
+    [
+        ("groq", ["GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEY_9"]),
+        ("qwen", ["DASHSCOPE_API_KEY", "QWEN_API_KEY", "QWEN_API_KEY_3"]),
+        ("kimi", ["KIMI_API_KEY"]),
+    ],
+)
+def test_removing_a_provider_removes_every_key_it_would_use(isolated_env: Path, slot: str, names: list[str]):
+    from sai.models.routing import ModelRouter
+
+    for i, name in enumerate(names):
+        upsert_env_local(name, f"k-synthetic-{slot}-{i}000{i}")
+    upsert_env_local("OPENAI_API_KEY", "sk-test-openai-abcdefgh")
+    router = ModelRouter()
+    before = {p["id"]: p for p in list_key_status()}[slot]
+    card = next(c for c in control_view(router)["providers"] if c["id"] == slot)
+    assert (
+        (before["configured"], before["hint"]) == (True, "···0000") == (card["configured"], card["credential"]["hint"])
+    )
+
+    assert remove_keys([slot]) == [slot]
+    router.reload_keys()
+    assert {p["id"]: p["configured"] for p in list_key_status()}[slot] is False
+    assert router.providers[slot].configured() is False
+    text = (isolated_env / ".env.local").read_text(encoding="utf-8")
+    assert f"k-synthetic-{slot}" not in text and "sk-test-openai-abcdefgh" in text
+
+
+def test_a_numbered_key_of_a_provider_that_reads_one_key_is_not_configured(isolated_env: Path):
+    from sai.models.routing import ModelRouter
+
+    upsert_env_local("OPENAI_API_KEY_2", "sk-test-openai-abcdefgh")
+    assert {p["id"]: p["configured"] for p in list_key_status()}["openai"] is False
+    assert ModelRouter().providers["openai"].configured() is False
 
 
 @pytest.mark.parametrize("lang", ["zh-TW", "en"])

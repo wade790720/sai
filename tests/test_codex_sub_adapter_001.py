@@ -4,11 +4,11 @@ import json
 import os
 import sys
 import textwrap
-import threading
 import time
 
 import pytest
 
+from sai.models.providers import codex_cli
 from sai.models.providers.codex_cli import CodexCliProvider, LoginState
 from sai.models.routing import ModelRouter
 from sai.models.schema import ImageInput, ModelRequest, ModelResponse
@@ -100,12 +100,55 @@ def test_timeout_kills_the_process(tmp_path):
     assert r.error_code == "TIMEOUT" and time.monotonic() - t0 < 10
 
 
-def test_cancel_stops_the_call(tmp_path):
-    cancel = threading.Event()
-    threading.Timer(0.5, cancel.set).start()
+def _npm_style_codex(tmp_path, monkeypatch):
+    """A launcher script whose child does the work, as an npm codex.cmd does. The child writes a beat every 50 ms."""
+    beat, child = tmp_path / "beat", tmp_path / "child.py"
+    child.write_text(
+        "import sys, time\n"
+        "if sys.argv[1:2] == ['login']: print('Logged in using ChatGPT'); sys.exit(0)\n"
+        "for _ in range(400):\n"
+        f"    open({str(beat)!r}, 'a').write('.')\n"
+        "    time.sleep(0.05)\n",
+        encoding="utf-8",
+    )
+    if os.name == "nt":
+        exe = tmp_path / "codex.cmd"
+        exe.write_text(f'@"{sys.executable}" "{child}" %*\r\n', encoding="utf-8")
+    else:
+        exe = tmp_path / "codex"
+        exe.write_text(f'#!/bin/sh\n"{sys.executable}" "{child}" "$@"\ntrue\n', encoding="utf-8")
+        exe.chmod(0o755)
+    monkeypatch.setenv("SAI_CODEX_BIN", str(exe))
+    return beat
+
+
+def _has_ended(beat) -> bool:
+    size = beat.stat().st_size
+    time.sleep(0.5)
+    return beat.stat().st_size == size
+
+
+def test_a_timeout_holds_and_ends_the_launchers_child(tmp_path, monkeypatch):
+    beat = _npm_style_codex(tmp_path, monkeypatch)
+    p = CodexCliProvider()
+    assert p.login_state() is LoginState.SIGNED_IN
     t0 = time.monotonic()
-    r = FakeCodex(tmp_path, "slow").generate("x", cancel_event=cancel, timeout=60)
-    assert r.status == "error" and r.metadata.get("cancelled") is True and time.monotonic() - t0 < 10
+    r = p.generate("x", timeout=3)
+    assert r.error_code == "TIMEOUT" and time.monotonic() - t0 < 12
+    assert _has_ended(beat)
+
+
+def test_stop_ends_a_routed_call_without_blaming_the_route(tmp_path, monkeypatch):
+    beat = _npm_style_codex(tmp_path, monkeypatch)
+    router = _router(monkeypatch, "1")
+    other = Adapter("anthropic")
+    router.providers["anthropic"] = other
+    t0 = time.monotonic()
+    r = router.generate_request(ModelRequest(prompt="x"), on_chunk=lambda _t: None, should_stop=beat.exists)
+    assert r.status == "ok" and r.text == "" and r.metadata["stopped"] is True and time.monotonic() - t0 < 15
+    assert _has_ended(beat)
+    assert r.provider == "codex_subscription" and other.calls == 0
+    assert router.health.get("codex_subscription", "") is None and router.last_success is None
 
 
 def test_signed_out_codex_is_not_started(tmp_path):
@@ -117,14 +160,16 @@ def test_signed_out_codex_is_not_started(tmp_path):
 
 def test_api_key_login_is_refused(monkeypatch):
     """A Codex signed in with an API key would bill the API: never use it here."""
-    import subprocess
+
+    def says(text, code=0):
+        monkeypatch.setattr(codex_cli, "_run_cli", lambda *a, **k: (text, "", code, None))
 
     p = CodexCliProvider(command=sys.executable)
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "Logged in using an API key - sk-***", ""))
+    says("Logged in using an API key - sk-***")
     assert p.login_state(refresh=True) is LoginState.NOT_CHATGPT and not p.configured()
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "Not logged in", ""))
+    says("Not logged in", 1)
     assert p.login_state(refresh=True) is LoginState.SIGNED_OUT
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "Logged in using ChatGPT", ""))
+    says("Logged in using ChatGPT")
     assert p.login_state(refresh=True) is LoginState.SIGNED_IN
 
 
