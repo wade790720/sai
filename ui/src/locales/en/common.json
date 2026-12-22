@@ -6,7 +6,9 @@
     "language": "Language",
     "langZh": "CN",
     "langEn": "EN",
-    "skipMain": "Skip to main content"
+    "skipMain": "Skip to main content",
+    "crashed": "This page could not be shown. Reload to try again.",
+    "reload": "Reload"
   },
   "settings": {
     "title": "Settings",

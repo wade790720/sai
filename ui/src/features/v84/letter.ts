@@ -1,11 +1,10 @@
 import i18n from '../../i18n'
 import { runtimeLetterAnswer, type DailyLetter, type LetterEvidence, type LetterSentence } from '../../lib/runtimeApi'
+import { esc } from './replica/html'
 
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:letter.${key}`, vars ?? {}) as string
 
 export type LetterState = 'loading' | 'error' | DailyLetter
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
 const CHIPS: [string[], (n: number) => string][] = [
   [['source_imported'], (n) => T('read', { count: n })],

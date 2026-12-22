@@ -3,9 +3,9 @@ import type { StandingState } from '../../lib/runtimeApi'
 import { autoGrowthReason } from '../sai-home/knowledge/library/autoGrowth'
 import type { TimelineItem } from './timeline'
 import { letterReportsActivity, type LetterState } from './letter'
+import { esc } from './replica/html'
 
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
 /**
  * Kinds whose row count equals the letter's count, and every row opens a screen.

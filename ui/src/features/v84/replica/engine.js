@@ -2,17 +2,17 @@ import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent
 import { CONTOUR_LEVELS, contourPath, declutterTerrain, terrainCanvas, terrainField } from './terrain.ts'
 import { weekPlace, weekRange } from '../weekLabel.ts'
 import { weekChangeRows, weekPlacementsHTML } from '../weekActions.ts'
-import { leavePage, returnFrom } from '../library/kept.ts'
+import { returnFrom } from '../library/kept.ts'
+import { esc } from './html.ts'
+import { ICON, iconOf } from './icons.ts'
+import { createOrb, orbHTML } from './orb.ts'
+import { el } from './svg.ts'
+import { LIBDOCS, createRoutes, libRoute, part, routeOf } from './routes.ts'
+import { createTrail, samePage } from './history.ts'
+import { createCamera } from './camera.ts'
+import { createTransition } from './transition.ts'
 
-export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));a=[...a];b=[...b];const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Int16Array(m+1));
- for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
- const raw=[];let i=0,j=0;const push=(t,c)=>{const l=raw[raw.length-1];if(l&&l.t===t)l.s+=c;else raw.push({t,s:c})};
- while(i<n&&j<m){if(a[i]===b[j]){push('=',a[i]);i++;j++}else if(dp[i+1][j]>=dp[i][j+1])push('-',a[i++]);else push('+',b[j++])}
- while(i<n)push('-',a[i++]);while(j<m)push('+',b[j++]);
- const r=[];raw.forEach((s,k)=>{if(s.t==='='&&[...s.s].length<=1&&k>0&&k<raw.length-1)r.push({t:'-',s:s.s},{t:'+',s:s.s});else r.push(s)});
- const o=[];let del='',ins='';const fl=()=>{if(del)o.push({t:'-',s:del});if(ins)o.push({t:'+',s:ins});del=ins=''};
- for(const s of r){if(s.t==='='){fl();o.push(s)}else if(s.t==='-')del+=s.s;else ins+=s.s}fl();
- return o.map(s=>s.t==='='?esc(s.s):s.t==='-'?`<del>${esc(s.s)}</del>`:`<ins>${esc(s.s)}</ins>`).join('')}
+export { diff } from './diff.ts'
 
 export function storedTheme(){let t=null;try{t=localStorage.getItem('sai-theme')}catch{}return t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
 export function startReplica(ROOT, ADAPT, TRAIL) {
@@ -48,17 +48,12 @@ ${__realTopicShelves(c)}
 <div id="v84concept"></div>`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
 function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li><button type="button" class="sai-row erow" data-go="${esc(s.go)}"><b>${esc(s.label)}</b></button></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
-const LIBDOCS=new Set(['lib','shelf','src','intake','reorg','refined']);
 const LIB={T:null,S:null,D:null,R:null};
 function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R})}
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;LIB.R=null;await openDoc('shelf')}else if(k==='src'){LIB.S=id;LIB.R=null;await openDoc('src')}else if(k==='refined'){LIB.R=id;await openDoc('refined')}else{LIB.D=id||null;LIB.R=null;await openDoc('lib')}}
 
-const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>", "today": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"2\"/><path d=\"M2.5 9h3l1 1.5h3l1-1.5h3\"/></svg>", "chats": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H7l-3 2.5v-2.5h0a2 2 0 0 1-1.5-2z\"/></svg>", "lib": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M3 2.5h2.6v11H3zM6.8 2.5h2.6v11H6.8zM10.6 3.3l2.4-.6 1.9 10.3-2.4.5z\"/></svg>", "review": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2.5\" y=\"3.5\" width=\"11\" height=\"10\" rx=\"2\"/><path d=\"M2.5 6.5h11M5.5 2v3M10.5 2v3M6 10l1.4 1.4 2.6-2.6\"/></svg>", "self": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"5.5\" r=\"2.5\"/><path d=\"M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5\"/></svg>", "index": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"2\" y=\"9\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"9\" y=\"9\" width=\"5\" height=\"5\" rx=\"1\"/></svg>", "settings": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"2.2\"/><path d=\"M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4\"/></svg>"};
-const PAGEICON={'doc:letter':'today','doc:chats':'chats','doc:lib':'lib','doc:review':'review','doc:self':'self','doc:settings':'settings',city:'city'};
-const iconOf=r=>ICON[PAGEICON[r]||r.split(':')[0]]||ICON.doc;
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
 const sleep=ms=>new Promise(r=>setTimeout(()=>{if(!__dead)r()},ms));
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rng(s){s=s%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
 
 const SAI={x:0,y:0},YOU={x:-440,y:0};
@@ -88,7 +83,7 @@ const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
 const TOP={};for(const d of ALL){for(const t of d.topics.concat(d.more||[]))TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||'',lx:0,ly:0}}
 function topicSat(t){return [t[1],t[3]?T('map.refinedNode'):t[2],t[5]].filter(x=>x!=='').join(' · ')}
-function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.rf)return libOpen('refined',top.rf);return enter?enter():go('topic')}
+function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.rf)return libOpen('refined',top.rf);return enter?enter():NAV.go('topic')}
 const LINK_CAP=150,NODE={};for(const d of DIST)for(const t of d.topics)if(t[4]){NODE[d.rid+'|'+t[4]]=t[0];if(!NODE['*|'+t[4]])NODE['*|'+t[4]]=t[0]}
 const KALL=(ADAPT.conceptLinks||[]).map(l=>({...l,a:NODE[l.fromRegion+'|'+l.from]||NODE['*|'+l.from],b:NODE[l.toRegion+'|'+l.to]||NODE['*|'+l.to]}));
 const KLINKS=KALL.filter(k=>k.a&&k.b&&k.a!==k.b).slice(0,LINK_CAP);
@@ -98,11 +93,9 @@ const kLive=()=>KALL.filter(k=>!k.gone);
 const linkType=k=>T('link.type.'+k.type,{defaultValue:k.type});
 const linkStatus=k=>k.confirmed?T('link.status.CONFIRMED'):T('link.status.'+k.status,{defaultValue:k.status});
 const linkRow=k=>`<li><button type="button" class="sai-row erow" data-k="${esc(k.id)}"><span class="bl${k.confirmed?'':' hyp'}"><i></i>${esc(k.fromLabel)} → ${esc(k.toLabel)}</span><span>${esc(linkType(k))} · ${esc(linkStatus(k))}</span></button></li>`;
-const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
 
-const ORDER=['doc','topic','district','city'];
-let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
+let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null;
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
 const wkStore={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const WKFORCE=ADAPT.dev?new URLSearchParams(location.search).get('weekly'):null;
@@ -125,7 +118,7 @@ const DOCS={
  lib:()=>'<div id="v85lib" class="v85lib"></div>',shelf:()=>'<div id="v85lib" class="v85lib"></div>',src:()=>'<div id="v85lib" class="v85lib"></div>',intake:()=>'<div id="v85lib" class="v85lib"></div>',reorg:()=>'<div id="v85lib" class="v85lib"></div>',refined:()=>'<div id="v85lib" class="v85lib"></div>',
  letter:()=>`<div class="ghead">${orbHTML('m')}<div><div class="dateline">${esc(ADAPT.dateline)}</div>
 <h1 class="greet">${esc(ADAPT.greeting)}</h1></div></div>
-<p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
+<p class="hstat" id="hstat" data-s="${orb.state()}">${esc($('#pstat').textContent)}</p>
 ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  chats:()=>'',settings:()=>'',
  review:()=>{if(WK.state==='idle'){WK.state='loading';queueMicrotask(wkOpen)}return wkHTML()},
@@ -178,9 +171,8 @@ function topicHTML(){const t=TOP[FT],d=D(t.d);if(t.cid){const c=ADAPT.concept(t.
  return `<div class="over">${T('topic.overEmpty')}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('topic.areaImport')}</button></p>`}
 function renderTopic(){$('#tdoc').innerHTML=topicHTML();const m=$('#v84concept');ADAPT.mountConcept?.(m,m?TOP[FT].cid:null);markTL()}
 
-const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
+const SV=$('#map'),WORLD=$('#world');
 let INTAKE=null;
-function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(par)par.appendChild(e);return e}
 const ORBITS=[[300,'近 · 關係深'],[430,'中 · 有往來'],[565,'遠 · 關係淺']];
 let ORBL=[];
 function arcPath(r,a0,a1){const p=a=>[(Math.cos(a*Math.PI/180)*r).toFixed(1),(Math.sin(a*Math.PI/180)*r*.92).toFixed(1)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${(r*.92).toFixed(1)} 0 0 1 ${x1} ${y1}`}
@@ -234,7 +226,8 @@ function layout(){
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
  declutter(true)}
-let cam={x:0,y:0,k:1},raf=0,moving=false,__size='';
+let __size='';
+const CAMERA=createCamera({reducedMotion:()=>RM,frame:f=>__raf(f),dead:()=>__dead,apply:()=>applyCam(),settled:()=>refit()}),cam=CAMERA.at;
 /* The 你 label keeps its 13px on screen at every zoom; a word wider than the orb (You) moves under it instead of shrinking. */
 function fitYou(){const y=$('.youl');if(y)y.classList.toggle('out',y.getComputedTextLength()>48-4/cam.k)}
 function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);fitYou();declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
@@ -303,8 +296,6 @@ function declutter(force){const key=`${cam.k} ${LV} ${FD}`;if(!force&&key===DCK)
    placeFrontier(f,...(p||[c*o,s*o]))}
   taken.push([f.x,f.y]);f.g.classList.toggle('quiet',!sel&&names.some(b=>near(b,f,FRONTIER_GLOW*1.12)))}
  DCK=key}
-function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);moving=true;return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
- const step=now=>{if(__dead)return;const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else{moving=false;res();refit()}};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=ALL;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
  for(const d of list){const lw=d.side==='you'?40:24+Math.min(9,nameW(d.l))*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
@@ -369,7 +360,7 @@ ${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cr
 ${P?districtBlocks(P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)}
 ${P&&P.rejectable?`<div class="zrow"><button class="d-btn d-btn-secondary" data-dreject>${T('district.reject')}</button></div>${DERR?`<p class="empty" role="alert">${T('concept.decideFailed')}</p>`:''}`:''}${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li><button type="button" class="sai-row erow" data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></button></li>${d.unp&&!ADAPT.library.proposals()?`<li><button type="button" class="sai-row erow" data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></button></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
 $('#mapside').addEventListener('click',e=>{
- if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
+ if(e.target.closest('[data-zin]')){CSEL=null;NAV.go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
  const vm=e.target.closest('[data-vm]');if(vm){setMode(vm.dataset.vm);return}
  const b=e.target.closest('[data-b]');if(b){hlBridge(b.dataset.b);return}
@@ -377,7 +368,7 @@ $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-kclose]')){LSEL=null;updateUI();return}
  if(e.target.closest('[data-kreject]')){const k=KALL.find(x=>x.id===LSEL);if(k&&!k.busy)rejectLink(k);return}
  if(e.target.closest('[data-kconfirm]')){const k=KALL.find(x=>x.id===LSEL);if(k&&!k.busy)confirmLink(k);return}
- if(e.target.closest('[data-dreject]')){const d=D(FD);if(d&&ADAPT.rejectRegion)Promise.resolve().then(()=>ADAPT.rejectRegion(d.rid)).then(()=>{DERR=false;go('city')},()=>{DERR=true;renderSide()});return}
+ if(e.target.closest('[data-dreject]')){const d=D(FD);if(d&&ADAPT.rejectRegion)Promise.resolve().then(()=>ADAPT.rejectRegion(d.rid)).then(()=>{DERR=false;NAV.go('city')},()=>{DERR=true;renderSide()});return}
  const kr=e.target.closest('[data-k]');if(kr){selLink(kr.dataset.k);return}
  const t=e.target.closest('[data-t]');if(t)openMapped(t.dataset.t)});
 
@@ -386,7 +377,7 @@ function setFD(id){if(FD!==id)DERR=false;FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=nul
 function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}declutter(true)}
-function ctxName(){const h=here(),p=parentOf(h);return crumbOf(part(h)[0]==='refined'&&p?.startsWith('src:')?p:h)[0]}
+function ctxName(){const h=here(),p=parentOf(h);return ROUTES.label(part(h)[0]==='refined'&&p?.startsWith('src:')?p:h)}
 function ctxText(){return T('ctx.about',{name:ctxName()})}
 /* The object a question typed here is about: a source, a Library region or a concept. 今天, 檔案庫, 星圖 and the other page-level pages have none. */
 function askSubject(){const h=here(),[k,id]=part(h),label=ctxName(),of=r=>r?{route:r,label}:null;
@@ -401,48 +392,15 @@ function updateUI(){
  $('#stage').className='lv-'+LV;SV.classList.toggle('lv-city',LV==='city');SV.classList.toggle('lv-district',LV!=='city');
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
  $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();if(ADAPT.onView)ADAPT.onView(LV==='doc'?DOC:LV)}
-$('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)go(b.dataset.l)});
-function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.getBoundingClientRect();/* a layout read, so the transition starts from `from` */v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto';v.inert=false}
-function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.transform=to||'none';v.style.opacity=0;v.style.pointerEvents='none';v.inert=true}
-function originOf(e,v){if(!e)return '50% 40%';const r=e.getBoundingClientRect(),q=v.getBoundingClientRect();return `${r.left+r.width/2-q.left}px ${r.top+Math.min(r.height,40)/2-q.top}px`}
-async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#mapView'),T=fast?.6:1;
- if(a==='doc'&&b==='topic'){FD=TOP[FT].d;const s=$('#doc .s.focus')||$(`#doc [data-topic="${FT}"]`),o=originOf(s,dv);leave(dv,'scale(.9)',o);renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin=o;enter(tv,'scale(1.06)');LV='topic';updateUI();await sleep(650*T)}
- else if(a==='topic'&&b==='district'){const t=TOP[FT];if(t)FD=t.d;leave(tv,'scale(.5)');Object.assign(cam,t?camTopic(t):camDist(D(FD)));LV='district';updateUI();applyCam();enter(mv,'none');await tween(camDist(D(FD)),1150*T)}
- else if(a==='district'&&b==='city'){LV='city';updateUI();await tween(camCity(),950*T)}
- else if(a==='city'&&b==='district'){LV='district';updateUI();await tween(camDist(D(FD)),950*T)}
- else if(a==='district'&&b==='topic'){const p=tween(camTopic(TOP[FT]),800*T);await sleep(430*T);leave(mv,'none');renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin='50% 45%';enter(tv,'scale(.86)');LV='topic';updateUI();await p}
- else if(a==='topic'&&b==='doc'){leave(tv,'scale(1.06)');enter(dv,'scale(.92)');LV='doc';updateUI();await sleep(620*T)}}
-async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district'&&!D(FD))lv='city';
- if(busy||lv===LV)return;
- if(LV==='doc'&&v84Restart(lv==='city'?{kind:'city'}:lv==='district'?{kind:'district',d:v84Sid(FD)}:{kind:'topic',t:FT}))return;
- busy=true;
- if(lv==='district'){const d=D(FD);if(d&&d.rid)recordDepthEvent(d.rid,'openDistrict')}
- try{const a=ORDER.indexOf(LV),b=ORDER.indexOf(lv);
-  if(a>=2&&b===0){leave($('#mapView'),'scale(1.04)');enter($('#docView'),'scale(.92)');LV='doc';updateUI();await sleep(620)}
-  else if(b-a>=2){leave(a===0?$('#docView'):$('#topicView'),'scale(.94)');LV=lv;updateUI();Object.assign(cam,lv==='city'?camCity():camDist(D(FD)));applyCam();enter($('#mapView'),'scale(1.04)');await sleep(650)}
-  else{const st=b>a?1:-1;for(let i=a;i!==b;i+=st)await trans(ORDER[i],ORDER[i+st],Math.abs(b-a)>1)}}
- finally{busy=false;refit()}}
-const part=r=>{const i=r.indexOf(':');return i<0?[r,'']:[r.slice(0,i),r.slice(i+1)]};
-function here(){return LV==='city'?'city':LV==='district'?'district:'+FD:LV==='topic'?'topic:'+FT:DOC==='shelf'?'shelf:'+LIB.T:DOC==='src'?'src:'+LIB.S:DOC==='refined'?'refined:'+LIB.R:'doc:'+DOC}
-const libRoute=(k,id)=>({view:k,shelf:k==='shelf'?id:null,source:k==='src'?id:null,domain:null,refined:k==='refined'?id:null});
+$('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)NAV.go(b.dataset.l)});
+const NAV=createTransition({level:()=>LV,setLevel:lv=>{LV=lv},views:{doc:$('#docView'),topic:$('#topicView'),map:$('#mapView')},camera:CAMERA,
+ fitCity:()=>camCity(),fitRegion:()=>camDist(D(FD)),fitTopic:()=>TOP[FT]?camTopic(TOP[FT]):null,hasTopic:()=>!!TOP[FT],hasRegion:()=>!!D(FD),focusTopicRegion(){const t=TOP[FT];if(t)FD=t.d},
+ topicAnchor:()=>$('#doc .s.focus')||$(`#doc [data-topic="${FT}"]`),restart:lv=>v84Restart(lv==='city'?{kind:'city'}:lv==='district'?{kind:'district',d:ROUTES.sid(FD)}:{kind:'topic',t:FT}),
+ enteringRegion(){const d=D(FD);if(d&&d.rid)recordDepthEvent(d.rid,'openDistrict')},draw:()=>updateUI(),drawTopic(){renderTopic();$('#topicView .grid').scrollTop=0},applyCamera:()=>applyCam(),settled:()=>refit(),sleep,dead:()=>__dead});
+const here=()=>routeOf(v84Snapshot());
 const around=(k,id)=>ADAPT.library.around(libRoute(k,id));
-const drawnRefined=id=>Object.values(TOP).find(t=>t.rf&&t.rf===id);
-const UP={
- city:()=>null,
- doc:id=>id==='intake'||id==='reorg'?'doc:lib':null,
- district:()=>'city',
- topic:id=>TOP[id]?'district:'+TOP[id].d:'city',
- shelf:()=>'doc:lib',
- src:id=>{const a=around('src',id);return !a.ready?null:a.shelf?'shelf:'+a.shelf:'doc:lib'},
- refined:id=>{const a=around('refined',id);return !a.ready?null:a.source?'src:'+a.source:a.shelf?'shelf:'+a.shelf:'doc:lib'}};
-function districtDown(id){const d=D(id);if(!d)return null;const ts=d.topics,t=TOP[FT]&&TOP[FT].d===id?FT:ts.length===1?ts[0][0]:null;return t?'topic:'+t:!ts.length&&d.lkey?'shelf:'+d.lkey:null}
-const DOWN={
- city:()=>CSEL?'district:'+CSEL:null,
- district:districtDown,
- shelf:id=>{const f=around('shelf',id).first;return f?'src:'+f:null},
- src:id=>{const r=around('src',id).refined;return r?'refined:'+r:null}};
-function parentOf(r){const[k,id]=part(r);return UP[k]?UP[k](id):'city'}
-function childOf(r){const[k,id]=part(r);return DOWN[k]?DOWN[k](id):null}
+const ROUTES=createRoutes({text:T,node:D,mapId:RID,topics:TOP,get library(){return ADAPT.library},focus:()=>({d:FD,t:FT,selected:CSEL})});
+const {parentOf,childOf}=ROUTES;
 const zoomable=()=>LV!=='doc'||LIBDOCS.has(DOC);
 function zoomOut(){if(!zoomable())return;if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
 function zoomIn(){if(!zoomable())return;const r=childOf(here());if(r)v84Go(r)}
@@ -452,9 +410,9 @@ function syncZoom(){$('#zoom').hidden=LV==='doc'||!zoomable();$('#composer').hid
 function drawLadder(){$('#ladder').innerHTML=v84Breadcrumb();syncZoom()}
 $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;
 let wheelT=0,drag=null,dragMoved=false;
-SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||busy)return;wheelT=now;
+SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||NAV.busy())return;wheelT=now;
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
- if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);go('district')}
+ if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);NAV.go('district')}
  else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
@@ -462,15 +420,15 @@ __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clien
 __on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
 /* Region names ignore the pointer (replica.css). On the city map a click inside a shown name opens that region. In a region view a click inside the centre name stays, even when a document or concept hit circle sits on the name. */
 const labelAt=e=>ALL.find(d=>{if(!d.lab.textContent||d.g.matches('.lhide:not(.foc)'))return false;const r=d.lab.getBoundingClientRect();return r.width>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
-SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}if(LV==='district'){const lab=D(FD)&&D(FD).lab,r=lab&&lab.textContent?lab.getBoundingClientRect():null,sw=r?(parseFloat(getComputedStyle(lab).strokeWidth)||0)+1:0;if(r&&r.width>0&&e.clientX>=r.left-sw&&e.clientX<=r.right+sw&&e.clientY>=r.top-sw&&e.clientY<=r.bottom+sw)return}const hit=LV==='city'&&!e.target.closest('.top,.dist,.neb')?labelAt(e):null,kl=!hit&&e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=hit?null:e.target.closest('.top'),d=hit?hit.g:e.target.closest('.dist');
+SV.addEventListener('click',e=>{if(dragMoved||NAV.busy())return;if(e.target.closest('.intake')){v84Go('doc:intake');return}if(LV==='district'){const lab=D(FD)&&D(FD).lab,r=lab&&lab.textContent?lab.getBoundingClientRect():null,sw=r?(parseFloat(getComputedStyle(lab).strokeWidth)||0)+1:0;if(r&&r.width>0&&e.clientX>=r.left-sw&&e.clientX<=r.right+sw&&e.clientY>=r.top-sw&&e.clientY<=r.bottom+sw)return}const hit=LV==='city'&&!e.target.closest('.top,.dist,.neb')?labelAt(e):null,kl=!hit&&e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=hit?null:e.target.closest('.top'),d=hit?hit.g:e.target.closest('.dist');
  if(LSEL){LSEL=null;if(!t&&!d){updateUI();return}}
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
  if(e.target.closest('[data-ystart]')){ADAPT.startTour();return}
  if(d&&D(d.dataset.id).side==='you'){openYou(D(d.dataset.id));return}
- if(d&&LV==='district'&&d.dataset.id===FD&&D(FD).lkey){goTo('shelf:'+D(FD).lkey);return}
- if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
+ if(d&&LV==='district'&&d.dataset.id===FD&&D(FD).lkey){v84Go('shelf:'+D(FD).lkey);return}
+ if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();return}setFD(d.dataset.id);updateUI();CAMERA.tween(camDist(D(FD)),800);return}
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
-SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||busy)return;const dd=D(d.dataset.id);if(dd.side==='you')return;CSEL=null;setFD(dd.id);if(LV==='city')go('district');else{updateUI();tween(camDist(dd),800)}});
+SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||NAV.busy())return;const dd=D(d.dataset.id);if(dd.side==='you')return;CSEL=null;setFD(dd.id);if(LV==='city')NAV.go('district');else{updateUI();CAMERA.tween(camDist(dd),800)}});
 
 let FSEL=null;
 const NEAR=f=>D(f.near)||{x:0,y:0,l:'Sai'};
@@ -514,45 +472,23 @@ function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);if(!f||f.state==='
 <h4>${T('frontier.whyHeading')}</h4><p class="expl">${esc(T('frontier.why',{count:f.asked}))}</p>
 <h4>${T('frontier.forward')}</h4><ul class="rec"><li><button type="button" class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('frontier.import')}</button></li></ul>
 ${act}<div class="opts" style="margin-top:20px"><button type="button" class="d-btn d-btn-ghost" data-fx="close">${T('map.back')}</button></div>`}
-function selFrontier(id){CSEL=null;starMode();FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
+function selFrontier(id){NAV.whenIdle(()=>{CSEL=null;starMode();FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
  const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
  const W=SV.clientWidth,H=SV.clientHeight,x0=Math.min(0,n.x,f.x)-140,x1=Math.max(n.x,f.x)+260,y0=Math.min(0,n.y,f.y)-130,y1=Math.max(0,n.y,f.y)+130,k=Math.min(1.25,(W-80)/(x1-x0),(H-220)/(y1-y0));
- tween({x:(x0+x1)/2,y:(y0+y1)/2+40/k,k},900)}
-function frClose(){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(x=>x.path.classList.remove('on'));updateUI();tween(camCity(),900)}
-function frAct(a){const f=FRONTIER.find(x=>x.id===FSEL);if(!f)return;
+ CAMERA.tween({x:(x0+x1)/2,y:(y0+y1)/2+40/k,k},900)})}
+function frClose(){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(x=>x.path.classList.remove('on'));updateUI();CAMERA.tween(camCity(),900)}
+function frAct(a){NAV.whenIdle(()=>{const f=FRONTIER.find(x=>x.id===FSEL);if(!f)return;
  if(a==='close'){frClose();return}
  if(a==='go'){markFrontierDone(f,'explored');ADAPT.send(T('frontier.researchCue',{q:f.q}));frClose();return}
- if(a==='add'){markFrontierDone(f,'importing');frClose();goTo('doc:lib');return}
- renderSide()}
+ if(a==='add'){markFrontierDone(f,'importing');frClose();v84Go('doc:lib');return}
+ renderSide()})}
 SV.addEventListener('click',e=>{const n=e.target.closest('.neb');if(n&&!dragMoved){const f=FRONTIER.find(x=>x.id===n.dataset.fr);if(f&&f.state==='hidden')return;selFrontier(n.dataset.fr)}});
 $('#mapside').addEventListener('click',e=>{
  const fr=e.target.closest('[data-fr]');if(fr){selFrontier(fr.dataset.fr);return}
  const fx=e.target.closest('[data-fx]');if(fx)frAct(fx.dataset.fx)});
 
 const rad=a=>a*Math.PI/180;
-let ORB='idle',ORBTXT='',ORBGO='',MORB=null;
-
-function orbHTML(c){return `<span class="orbx ${c}"><i class="core"></i><i class="ring"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="adot"></i></span>`}
-function setOrb(s,text,go){ORB=s;ORBTXT=text||'';ORBGO=go||'';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='answer');
- const t=text||T('orb.'+s),p=$('#pstat');if(p.textContent!==t||(p.querySelector('[data-go]')?.dataset.go||'')!==ORBGO)p.innerHTML=ORBGO?`<button type="button" class="d-link d-link-hover sai-link-plain" data-go="${esc(ORBGO)}">${esc(t)}</button>`:esc(t);const h=$('#hstat');if(h){if(h.textContent!==t)h.textContent=t;h.dataset.s=s}updateMapOrb()}
-function ambient(){setOrb('idle')}
-function initMapOrb(){const og=$('.orb');if(!og)return;
- SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="ogc" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e2edff"/><stop offset=".3" stop-color="#86b4ff"/><stop offset=".75" stop-color="#3a66d4"/><stop offset="1" stop-color="#1c2e78"/></radialGradient><radialGradient id="oga" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#fff1d6"/><stop offset=".3" stop-color="#f6c06a"/><stop offset=".75" stop-color="#c27a1e"/><stop offset="1" stop-color="#6b3c0c"/></radialGradient>`);
- const cg=el('g',{class:'octxg'});WORLD.insertBefore(cg,$('#gdist'));
- MORB={g:og,core:og.querySelector('.ocore'),cg,ell:el('ellipse',{rx:120,ry:36,transform:'rotate(-18)',class:'othink'},og),tp:[0,1,2,3].map(()=>el('circle',{r:4.5,class:'otp'},og)),
-  askr:el('circle',{r:100,class:'oaskr'},og),ad:el('circle',{r:6.5,class:'oad'},og)};
- og.appendChild(MORB.core);updateMapOrb()}
-function updateMapOrb(){if(!MORB)return;const s=ORB;MORB.core.setAttribute('fill',s==='answer'?'url(#ogc)':s==='new'?'url(#oga)':'url(#og)');
- ['idle','think','answer','new'].forEach(x=>MORB.g.classList.toggle('st-'+x,x===s));
- MORB.cg.innerHTML=''}
-function orbLoop(now){const T=RM?0:now/1000,rot=-18*Math.PI/180,cr=Math.cos(rot),sr=Math.sin(rot);
- if(ORB==='think'||ORB==='new')for(const o of $$('.orbx')){const w=o.clientWidth;if(w<20)continue;
-  o.querySelectorAll('.dot').forEach((d,i)=>{const a=T*(1.15+i*.22)+i*2.1,x=Math.cos(a)*w*.95,y=Math.sin(a)*w*.31;d.style.transform=`translate(${(x*cr-y*sr).toFixed(1)}px,${(x*sr+y*cr).toFixed(1)}px)`;d.style.zIndex=Math.sin(a)>0?2:0});
-  const ad=o.querySelector('.adot'),a=T*.7;ad.style.transform=`translate(${(Math.cos(a)*w*.85).toFixed(1)}px,${(Math.sin(a)*w*.85).toFixed(1)}px)`}
- if(MORB&&(ORB==='think'||ORB==='new')){MORB.tp.forEach((c,i)=>{const a=T*(1.1+i*.18)+i*1.6,x=Math.cos(a)*120,y=Math.sin(a)*36;c.setAttribute('cx',(x*cr-y*sr).toFixed(1));c.setAttribute('cy',(x*sr+y*cr).toFixed(1))});
-  const a=T*.55;MORB.ad.setAttribute('cx',(Math.cos(a)*100).toFixed(1));MORB.ad.setAttribute('cy',(Math.sin(a)*100).toFixed(1))}
- __raf(orbLoop)}
-__raf(orbLoop);
+const orb=createOrb({root:ROOT,stateText:s=>T('orb.'+s),reducedMotion:()=>RM,mapShown:()=>LV==='city'||LV==='district',frame:f=>__raf(f)});
 
 
 
@@ -597,125 +533,6 @@ $('#terrain').addEventListener('click',e=>{if(tMoved)return;const p=e.target.clo
  const f=e.target.closest('[data-fr]');if(f){starMode();selFrontier(f.dataset.fr)}});
 __on(window,'resize',()=>{const t=$('#terrain');if(t){t.dataset.ok='';syncTerrain()}});
 
-const CORE={
- idle:{energy:.16,turb:.1,breath:.1,rim:.38,inner:.24,spec:.4,halo:.16,orbit:0,deep:'#14122a',light:'#b9aaff'},
- think:{energy:.55,turb:.34,breath:.24,rim:.7,inner:.52,spec:.5,halo:.32,orbit:.5,deep:'#1a1440',light:'#cbb8ff'},
- answer:{energy:.42,turb:.22,breath:.18,rim:.8,inner:.44,spec:.45,halo:.52,orbit:.45,deep:'#101a33',light:'#8fb4ff'},
- new:{energy:.5,turb:.18,breath:.2,rim:.9,inner:.48,spec:.48,halo:.6,orbit:.6,deep:'#241a0e',light:'#ffc47a'}};
-const hex3=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const GLO={gl:null,cv:null,u:{},P:null,deep:null,light:null,el:0,last:0};
-const ORINGS=[{tilt:[Math.PI/2.15,0,.42],r:1.52,pts:[0,2.3]},{tilt:[Math.PI/1.72,.5,-.3],r:1.78,pts:[1.1]}];
-function initGLOrb(){const S=320,cv=document.createElement('canvas');cv.width=cv.height=S;
- const gl=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:false});if(!gl)return;
- const VS='attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}';
- const FS=`precision highp float;varying vec2 v;
-uniform float uTime,uBreathSpeed,uTurb,uEnergy,uRim,uInner,uSpec,uHalo,uScale;uniform vec3 uDeep,uLight,uIrid;
-
-  vec3 mod289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec4 mod289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec4 permute(vec4 x){ return mod289(((x * 34.0) + 1.0) * x); }
-  vec4 taylorInvSqrt(vec4 r){ return 1.79284291400159 - 0.85373472095314 * r; }
-
-  float snoise(vec3 v){
-    const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
-    const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
-    vec3 i  = floor(v + dot(v, C.yyy));
-    vec3 x0 = v - i + dot(i, C.xxx);
-    vec3 g = step(x0.yzx, x0.xyz);
-    vec3 l = 1.0 - g;
-    vec3 i1 = min(g.xyz, l.zxy);
-    vec3 i2 = max(g.xyz, l.zxy);
-    vec3 x1 = x0 - i1 + C.xxx;
-    vec3 x2 = x0 - i2 + C.yyy;
-    vec3 x3 = x0 - D.yyy;
-    i = mod289(i);
-    vec4 p = permute(permute(permute(
-              i.z + vec4(0.0, i1.z, i2.z, 1.0))
-            + i.y + vec4(0.0, i1.y, i2.y, 1.0))
-            + i.x + vec4(0.0, i1.x, i2.x, 1.0));
-    float n_ = 0.142857142857;
-    vec3 ns = n_ * D.wyz - D.xzx;
-    vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
-    vec4 x_ = floor(j * ns.z);
-    vec4 y_ = floor(j - 7.0 * x_);
-    vec4 x = x_ * ns.x + ns.yyyy;
-    vec4 y = y_ * ns.x + ns.yyyy;
-    vec4 h = 1.0 - abs(x) - abs(y);
-    vec4 b0 = vec4(x.xy, y.xy);
-    vec4 b1 = vec4(x.zw, y.zw);
-    vec4 s0 = floor(b0) * 2.0 + 1.0;
-    vec4 s1 = floor(b1) * 2.0 + 1.0;
-    vec4 sh = -step(h, vec4(0.0));
-    vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
-    vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-    vec3 p0 = vec3(a0.xy, h.x);
-    vec3 p1 = vec3(a0.zw, h.y);
-    vec3 p2 = vec3(a1.xy, h.z);
-    vec3 p3 = vec3(a1.zw, h.w);
-    vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
-    p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
-    vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
-    m = m * m;
-    return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
-  }
-
-void main(){
- vec2 q=v*2.1;float r=length(q);
- float outside=max(r-1.02*uScale,0.);
- float rim=exp(-pow(outside/0.085,1.7)),bloom=exp(-pow(outside/0.34,1.5)),wash=exp(-pow(outside/1.15,1.35));
- float glow=(rim*.42+bloom*.38+wash*.2)*smoothstep(2.1,1.26,r);
- vec3 hc=mix(uLight,uLight*1.15,rim*.8)*glow*uHalo;float ha=clamp(glow*uHalo,0.,1.);
- vec4 o=vec4(hc,ha);
- float R=1.05*uScale;
- if(r<R){
-  vec2 s=q/R;vec3 n=vec3(s,sqrt(max(0.,1.-dot(s,s))));vec3 vd=vec3(0.,0.,1.);vec3 kd=normalize(vec3(-.40,.52,.76));
-  float fres=1.-max(dot(n,vd),0.);float rb=pow(fres,2.1);float re=pow(fres,5.5);
-  float wr=max((dot(n,kd)+.5)/1.5,0.);
-  float t=uTime*uBreathSpeed;vec3 inner=n*1.05-vd*.42;
-  float mist=snoise(inner*1.25+vec3(0.,t*.5,t*.25))*.72+snoise(inner*2.4-vec3(t*.3,0.,0.))*.28;mist=mist*.5+.5;
-  vec3 c=uDeep*(.5+.5*mist);
-  c+=uLight*uInner*mist*.3*(.4+.6*wr);
-  c+=uLight*(mist-.5)*uTurb*.3;
-  c+=uLight*rb*uRim*1.55;
-  c+=mix(uLight,uIrid,.4)*re*uRim*1.8;
-  c+=uLight*pow(wr,2.2)*.1;
-  vec3 hk=normalize(kd+vd);c+=vec3(1.)*pow(max(dot(n,hk),0.),62.)*uSpec*.3;
-  c+=uLight*uEnergy*.07;
-  float sa=clamp(.26+rb*.9+uEnergy*.12,0.,1.)*smoothstep(R,R-.025,r);
-  o=vec4(min(c,vec3(1.))*sa+hc*(1.-sa),sa+ha*(1.-sa));
- }
- gl_FragColor=o;}`;
- const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(x));return null}return x};
- const vs=sh(gl.VERTEX_SHADER,VS),fs=sh(gl.FRAGMENT_SHADER,FS);if(!vs||!fs)return;
- const pr=gl.createProgram();gl.attachShader(pr,vs);gl.attachShader(pr,fs);gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;gl.useProgram(pr);
- const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
- const lp=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
- for(const n of ['uTime','uBreathSpeed','uTurb','uEnergy','uRim','uInner','uSpec','uHalo','uScale','uDeep','uLight','uIrid'])GLO.u[n]=gl.getUniformLocation(pr,n);
- gl.uniform3fv(GLO.u.uIrid,hex3('#8ed0ff'));
- Object.assign(GLO,{gl,cv,S,P:{...CORE.idle},deep:hex3(CORE.idle.deep),light:hex3(CORE.idle.light)});
- const og=$('.orb');if(og){const fo=el('foreignObject',{x:-114,y:-114,width:228,height:228,class:'orbfo'},og);const c=document.createElementNS('http://www.w3.org/1999/xhtml','canvas');c.id='morbcv';c.width=c.height=456;c.style.cssText='width:228px;height:228px;display:block';fo.appendChild(c)}
- ROOT.classList.add('gl');__raf(glLoop)}
-function rot3(v,a){let[x,y,z]=v,c=Math.cos(a[2]),s=Math.sin(a[2]);[x,y]=[x*c-y*s,x*s+y*c];c=Math.cos(a[1]);s=Math.sin(a[1]);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(a[0]);s=Math.sin(a[0]);[y,z]=[y*c-z*s,y*s+z*c];return[x,y,z]}
-function drawOrbits(x,px,P,el,sc){const k=px/4.2,cx=px/2,spin=[0,el*.18,Math.sin(el*.12)*.08],L=GLO.light.map(v=>Math.round(Math.min(1,v)*255)).join(',');
- for(const R of ORINGS){const P3=a=>rot3(rot3([Math.cos(a)*R.r*sc,Math.sin(a)*R.r*sc,0],R.tilt),spin);x.lineWidth=Math.max(.8,k*.008);let prev=P3(0);
-  for(let i=1;i<=120;i++){const cur=P3(i/120*Math.PI*2),mx=(prev[0]+cur[0])/2,my=(prev[1]+cur[1])/2,mz=(prev[2]+cur[2])/2,hid=mz<0&&Math.hypot(mx,my)<1.05*sc;
-   x.strokeStyle=`rgba(${L},${(P.orbit*.34*(hid?.12:1)).toFixed(3)})`;x.beginPath();x.moveTo(cx+prev[0]*k,cx-prev[1]*k);x.lineTo(cx+cur[0]*k,cx-cur[1]*k);x.stroke();prev=cur}
-  for(const a of R.pts){const p=P3(a),hid=p[2]<0&&Math.hypot(p[0],p[1])<1.05*sc,r=Math.max(1.3,k*.034);
-   x.fillStyle=`rgba(${L},${(P.orbit*(hid?.15:1)).toFixed(3)})`;x.shadowColor=`rgba(${L},${P.orbit.toFixed(3)})`;x.shadowBlur=r*4;x.beginPath();x.arc(cx+p[0]*k,cx-p[1]*k,r,0,7);x.fill();x.shadowBlur=0}}}
-function glTarget(c,px,P,el,sc){const x=c.getContext('2d');x.clearRect(0,0,px,px);x.drawImage(GLO.cv,0,0,px,px);if(P.orbit>.01)drawOrbits(x,px,P,el,sc)}
-function glLoop(now){__raf(glLoop);if(document.hidden)return;
- const dt=Math.min(.05,(now-(GLO.last||now))/1000);GLO.last=now;const T=CORE[ORB]||CORE.idle,P=GLO.P,damp=RM?1:1-Math.exp(-dt*5);
- for(const k in P)if(typeof P[k]==='number')P[k]+=(T[k]-P[k])*damp;
- const td=hex3(T.deep),tl=hex3(T.light);for(let i=0;i<3;i++){GLO.deep[i]+=(td[i]-GLO.deep[i])*damp;GLO.light[i]+=(tl[i]-GLO.light[i])*damp}
- GLO.el+=RM?0:dt*(ORB==='idle'?.5:1);const el=GLO.el,sc=1+Math.sin(el*(.9+P.energy*1.6))*(.008+P.energy*.012);
- const gl=GLO.gl,u=GLO.u;gl.viewport(0,0,GLO.S,GLO.S);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
- gl.uniform1f(u.uTime,el);gl.uniform1f(u.uBreathSpeed,P.breath);gl.uniform1f(u.uTurb,P.turb);gl.uniform1f(u.uEnergy,P.energy);gl.uniform1f(u.uRim,P.rim);
- gl.uniform1f(u.uInner,P.inner);gl.uniform1f(u.uSpec,P.spec);gl.uniform1f(u.uHalo,P.halo);gl.uniform1f(u.uScale,sc);gl.uniform3fv(u.uDeep,GLO.deep);gl.uniform3fv(u.uLight,GLO.light);
- gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
- const dpr=Math.min(2,devicePixelRatio||1);
- for(const o of document.querySelectorAll('.orbx')){const d=o.clientWidth;if(!d)continue;let c=o.querySelector('canvas.orbcv');if(!c){c=document.createElement('canvas');c.className='orbcv';o.appendChild(c)}
-  const px=Math.round(d*2*dpr);if(c.width!==px){c.width=c.height=px}glTarget(c,px,P,el,sc)}
- const mc=document.getElementById('morbcv');if(mc&&(LV==='city'||LV==='district'))glTarget(mc,mc.width,P,el,sc)}
 
 let CSEL=null,RM=wkStore.get('sai-reduce-motion')?wkStore.get('sai-reduce-motion')==='1':matchMedia('(prefers-reduced-motion: reduce)').matches;
 function setRM(v){RM=v;ROOT.classList.toggle('rm',v);const t=$('#rmTg');if(t)t.checked=v}
@@ -733,33 +550,26 @@ $('#terrain').addEventListener('wheel',e=>{e.preventDefault();const r=$('#terrai
 $('#terrain').addEventListener('mousedown',e=>{tDrag={x:e.clientX,y:e.clientY,tx:TZ.x,ty:TZ.y};tMoved=false});
 __on(window,'mousemove',e=>{if(!tDrag)return;const dx=e.clientX-tDrag.x,dy=e.clientY-tDrag.y;if(Math.abs(dx)+Math.abs(dy)>4)tMoved=true;if(tMoved){TZ.x=tDrag.tx+dx;TZ.y=tDrag.ty+dy;applyTZ()}});
 __on(window,'mouseup',()=>{tDrag=null;setTimeout(()=>tMoved=false,0)});
-$('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);go('district')}});
-$('#bChats').onclick=()=>{ADAPT.newChat();openDoc('chats')};
+$('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);NAV.go('district')}});
+$('#bChats').onclick=()=>{ADAPT.newChat();v84Go('doc:chats')};
 function wireArticle(a){a.addEventListener('click',e=>{
  const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}if(e.target.id==='wkwrite'){wkWrite();return}if(e.target.closest('[data-wkretry]')){wkLoad(WK.week);return}
  const lr=e.target.closest('[data-lrej],[data-lok]');if(lr&&ADAPT.decideLearned){const row=(WK.data.learned||[]).find(x=>x.id===(lr.dataset.lrej||lr.dataset.lok));if(row)Promise.resolve().then(()=>ADAPT.decideLearned(row,lr.dataset.lok?'confirm':'reject')).then(()=>{WK.err=false;wkLoad(WK.week)},()=>{WK.err=true;if(DOC==='review'&&LV==='doc')renderDoc()})}
  const pl=e.target.closest('[data-pdet],[data-gacc]');if(pl&&ADAPT.placements)Promise.resolve().then(()=>pl.dataset.pdet?ADAPT.placements.moveOut(pl.dataset.pdet):ADAPT.placements.acceptGroup(pl.dataset.gacc)).then(()=>{WK.err=false;wkLoad(WK.week)},()=>{WK.err=true;if(DOC==='review'&&LV==='doc')renderDoc()})})}
 wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
- const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)goTo(g.dataset.go)});
-async function goTo(spec){const[k,id]=spec.split(':');
- if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
- if(k==='district'||k==='link'){await v84Go(spec);return}
- if(k==='chat'){ADAPT.openChat(id);return}
- if(k==='concept'){ADAPT.openConcept?.(id);return}
- if(k==='doc')return openDoc(id);
- if(k!=='topic'||!TOP[id])return;
- await openMapped(id,async()=>{
+ const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)v84Go(g.dataset.go)});
+function openTopic(id){return openMapped(id,async()=>{
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
- else if(LV==='doc')go('topic');else{if(LV==='city')await go('district');else{updateUI();await tween(camDist(D(FD)),600)}go('topic')}})}
+ else if(LV==='doc')NAV.go('topic');else{if(LV==='city')await NAV.go('district');else{updateUI();await CAMERA.tween(camDist(D(FD)),600)}NAV.go('topic')}})}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review'&&wkHidden())kind='letter';if(kind==='review')WK.state='idle';if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
-const openReview=()=>{if(wkShown())openDoc('review')};
-$('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
+async function openDoc(kind){if(kind==='review'&&wkHidden())kind='letter';if(kind==='review')WK.state='idle';if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await NAV.go('doc')}}
+const openReview=()=>{if(wkShown())v84Go('doc:review')};
+$('#bReview').onclick=openReview;$('#bLib').onclick=()=>v84Go('lib');$('#bMap').onclick=()=>v84Go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch{}if(ADAPT.onTheme)ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
-$('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');$('#bSettings').onclick=()=>openDoc('settings');
+$('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>v84Go('doc:self');$('#bSettings').onclick=()=>v84Go('doc:settings');
 
 async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.value='';i.blur();ADAPT.send(q,askSubject())}
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAsk()}});$('#csend').onclick=submitAsk;
@@ -767,7 +577,8 @@ $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();
 $('#bFind').onclick=()=>ADAPT.search();
 
 __on(window,'keydown',e=>{
- if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')return;
+ /* A key held with Ctrl, ⌘ or Alt is the browser's shortcut (zoom, reload, search), not ours. */
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if(LSEL){LSEL=null;return updateUI()}if(CSEL)return clearCsel()}
  if(e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.key==='-'||e.key==='_')zoomOut();else if(e.key==='='||e.key==='+')zoomIn();
@@ -777,69 +588,29 @@ __on(window,'resize',()=>{applyCam();renderNotes()});
 $('#bTour').onclick=()=>{toggleHelp(false);ADAPT.startTour()};
 
 
-const V84ENG=TRAIL?.eng||Math.random().toString(36).slice(2);
-const V84={ready:false,restoring:false,queue:null,items:[],index:-1,recent:[],nativeHistory:false};
-const v84Match=(a,b)=>JSON.stringify(a)===JSON.stringify(b),v84Page=s=>s.ls?{...s,ls:s.ls.split('?')[0]}:s,v84SamePage=(a,b)=>v84Match(v84Page(a),v84Page(b)); // 最近造訪 lists pages: two passages of one source are one
+const V84={ready:false,restoring:false,queue:null};
+const TR=createTrail(TRAIL?.eng||Math.random().toString(36).slice(2),s=>ROUTES.url(s));
 function v84Snapshot(){
  if(LV==='city')return{kind:'city',d:FD,selected:CSEL||null,mode:VIEWMODE};
  if(LV==='district')return{kind:'district',d:FD,mode:VIEWMODE};
  if(LV==='topic')return{kind:'topic',t:FT};
  return{kind:'doc',doc:DOC,lt:DOC==='shelf'?LIB.T:null,ls:DOC==='src'?LIB.S:null,lr:DOC==='refined'?LIB.R:null};
 }
-const v84Sid=id=>D(id)?.rid||id;
-function v84Url(s){
- if(s.kind==='city')return '#/atlas'+(s.selected?'?selected='+encodeURIComponent(v84Sid(s.selected)):'');
- if(s.kind==='district')return '#/atlas/'+encodeURIComponent(v84Sid(s.d));
- if(s.kind==='topic')return '#/atlas/'+encodeURIComponent(v84Sid(TOP[s.t]?.d||''))+'/'+encodeURIComponent(s.t);
- if(s.doc==='letter')return '#/today';
- if(s.doc==='chats')return '#/conversations';
- if(s.doc==='review')return '#/review';
- if(s.doc==='lib')return '#/library';if(s.doc==='shelf')return '#/library/shelf/'+encodeURIComponent(s.lt);if(s.doc==='src')return '#/library/source/'+encodeURIComponent(s.ls);if(s.doc==='intake')return '#/library/intake';if(s.doc==='reorg')return '#/library/reorg';if(s.doc==='refined')return '#/library/refined/'+encodeURIComponent(s.lr);
- if(s.doc==='self')return '#/self';
- if(s.doc==='settings')return '#/settings';
- return '#/today';
-}
-function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
- if(!v.startsWith('/'))return null;
- if(v==='/today')return{kind:'doc',doc:'letter'};
- if(v==='/review')return{kind:'doc',doc:'review'};
- if(v==='/library')return{kind:'doc',doc:'lib'};if(v==='/library/intake')return{kind:'doc',doc:'intake'};if(v==='/library/reorg')return{kind:'doc',doc:'reorg'};if(v.startsWith('/library/shelf/')&&v.split('/')[3])return{kind:'doc',doc:'shelf',lt:v.split('/')[3]};if(v.startsWith('/library/source/')&&v.split('/')[3])return{kind:'doc',doc:'src',ls:v.split('/')[3]};if(v.startsWith('/library/refined/')&&v.split('/')[3])return{kind:'doc',doc:'refined',lr:v.split('/')[3]};
- if(v==='/self')return{kind:'doc',doc:'self'};
- if(v==='/settings')return{kind:'doc',doc:'settings'};
- if(v==='/conversations')return{kind:'doc',doc:'chats'};
- if(v.startsWith('/conversations/'))return{kind:'doc',doc:'chats'};
- if(v.startsWith('/atlas')){const p=v.split('?')[0].split('/').filter(Boolean);const q=new URLSearchParams(v.split('?')[1]||'');const sel=q.get('selected');if(p.length===1)return{kind:'city',d:FD,selected:sel&&(RID[sel]||sel),mode:'star'};const d=RID[p[1]]||p[1];if(p.length===2&&D(d))return{kind:'district',d};if(p.length===3&&TOP[p[2]])return{kind:'topic',t:p[2]};return{kind:'city',d:FD,selected:null,mode:'star'}}
- return null;
-}
 function v84Crumb(label,route,icon,current){return `<button type="button" class="v84crumb${current?' current':''}" data-v84route="${esc(route)}" title="${esc(label)}" ${current?'aria-current="page"':''}>${icon||''}<span>${esc(label)}</span></button>`}
 function v84Breadcrumb(){
  const b=[];
  const add=(label,route,icon,current)=>{if(b.length)b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
  const chain=[],sel=LV==='city'&&CSEL&&D(CSEL);for(let r=here();r&&chain.length<9;r=parentOf(r))chain.unshift(r);
- chain.forEach((r,i)=>{const[l,ic]=crumbOf(r);add(l,r,ic,i===chain.length-1&&!sel)});
+ chain.forEach((r,i)=>add(ROUTES.label(r),r,iconOf(r),i===chain.length-1&&!sel));
  if(sel)add(T('crumb.selected',{name:sel.l}),'district:'+CSEL,ICON.district,true);
  return b.join('');
-}
-function crumbOf(r){const[k,id]=part(r),ic=iconOf(r);
- if(k==='city')return[T('map.starMap'),ic];
- if(k==='district')return[D(id)?.l||T('map.area'),ic];
- if(k==='topic')return[TOP[id]?.l||T('crumb.topic'),ic];
- if(k==='doc'&&id==='lib')return[T('docName.lib'),ic];
- if(k==='doc'&&!LIBDOCS.has(id))return[docName(id),ic];
- const c=ADAPT.library.crumbs(libRoute(k==='doc'?id:k,id));return[c.length?c[c.length-1].label:T('docName.lib'),ic]}
-function v84RouteLabel(s){
- if(s.kind==='city')return s.selected?T('map.starMap')+' · '+(D(s.selected)?.l||T('crumb.select')):T('map.starMap');
- if(s.kind==='district')return D(s.d)?.l||T('map.area');
- if(s.kind==='topic')return TOP[s.t]?.l||T('crumb.topic');
- if(s.doc==='refined'&&drawnRefined(s.lr))return drawnRefined(s.lr).l;
- return crumbOf(s.doc==='shelf'?'shelf:'+s.lt:s.doc==='src'?'src:'+s.ls:s.doc==='refined'?'refined:'+s.lr:'doc:'+s.doc)[0];
 }
 /* The tab names the page, and the page's heading (on the map, the panel) takes a focus lost on the way. One tick later,
    because React undoes a focus moved during its own update. An engine that starts over gets the lost focus as page ''. */
 let PAGE=TRAIL?.page??null,LOST=false;
-function v84Arrive(s){document.title=v84RouteLabel(s)+' · Sai';
- const at=v84Url(s).split('?')[0];if(PAGE!==null&&at!==PAGE)LOST=true;PAGE=at;if(LOST)setTimeout(v84Land)}
-function v84Land(){if(__dead||!LOST||V84.restoring||busy)return;
+function v84Arrive(s){document.title=ROUTES.title(s)+' · Sai';
+ const at=ROUTES.url(s).split('?')[0];if(PAGE!==null&&at!==PAGE)LOST=true;PAGE=at;if(LOST)setTimeout(v84Land)}
+function v84Land(){if(__dead||!LOST||V84.restoring||NAV.busy())return;
  const a=document.activeElement;if(a&&a!==document.body&&a.isConnected&&!a.matches(':disabled')){LOST=false;return}
  const h=$(LV==='topic'?'#tdoc h1':LV!=='doc'?'#mapside':$('#v84r-panel').hidden?'#doc h1':'#v84r-panel :is(h1,h2)');if(!h)return;
  LOST=false;h.tabIndex=-1;h.focus({preventScroll:true})}
@@ -848,77 +619,58 @@ function v84RenderNav(){
  const s=v84Snapshot();
  const target=LV==='city'||LV==='district'||LV==='topic'?'bMap':DOC==='review'?'bReview':DOC==='self'?'bSelf':DOC==='chats'?'bChats':DOC==='settings'?'bSettings':LIBDOCS.has(DOC)?'bLib':'bToday';
  $$('#side .navs .nav').forEach(b=>{b.classList.toggle('on',b.id===target);if(b.id===target)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- $('#v84back').disabled=V84.index<=0;
- $('#v84forward').disabled=V84.index<0||V84.index>=V84.items.length-1;
- const rec=V84.recent.filter(x=>!v84SamePage(x,s)).slice(0,3);
+ $('#v84back').disabled=!TR.canBack();
+ $('#v84forward').disabled=!TR.canForward();
+ const rec=TR.recentBut(s);
  $('#v84recent').dataset.syncPending='false';
- $('#v84recent').innerHTML=rec.length?rec.map(r=>`<button class="v84recent" data-recent="${esc(JSON.stringify(r))}" title="${esc(v84RouteLabel(r))}">${iconOf(r.kind==='doc'?'doc:'+r.doc:r.kind)}${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
+ $('#v84recent').innerHTML=rec.length?rec.map(r=>`<button class="v84recent" data-recent="${esc(JSON.stringify(r))}" title="${esc(ROUTES.title(r))}">${iconOf(r.kind==='doc'?'doc:'+r.doc:r.kind)}${esc(ROUTES.title(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
  if($('#v84index').classList.contains('on'))v84DrawIndex();
  v84Arrive(s);
 }
-function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);$('#v84recent').dataset.syncPending='true';V84.queue=setTimeout(()=>{V84.queue=null;if(__dead)return;if(busy){v84QueueSync();return}v84Commit()},280)}
-function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapshot();
- if(!v84Match(s,V84.items[V84.index].s))v84Push(s);
+function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);$('#v84recent').dataset.syncPending='true';V84.queue=setTimeout(()=>{V84.queue=null;if(__dead)return;if(NAV.busy()){v84QueueSync();return}v84Commit()},280)}
+function v84Commit(){if(!V84.ready||V84.restoring||NAV.busy())return;const s=v84Snapshot();
+ if(!samePage(s,TR.current()))TR.push(s);
  v84RenderNav();
 }
-const v84State=()=>({saiV84:true,eng:V84ENG,at:V84.items[V84.index].at});
-function v84Push(s){const old=V84.items[V84.index];V84.items=[...V84.items.slice(0,V84.index+1),{s,at:old.at+1}];V84.index++;
- V84.recent=v84Uniq([old.s,...V84.recent]).slice(0,8);leavePage('src:'+s.ls,v84Url(s));
- try{history.pushState(v84State(),'',v84Url(s));V84.nativeHistory=true}catch{V84.nativeHistory=false}
-}
-const v84Uniq=list=>list.filter((x,i)=>list.findIndex(y=>v84SamePage(y,x))===i);
-function v84Trail(){const out=s=>({...s,d:v84Sid(s.d),selected:v84Sid(s.selected)});
- return{eng:V84ENG,index:V84.index,nativeHistory:V84.nativeHistory,items:V84.items.map(x=>({...x,s:out(x.s)})),recent:V84.recent.map(out),week:WK.week,page:LOST||ROOT.contains(document.activeElement)?'':PAGE}}
-function v84Known(s){
- if(s.kind==='city')return{...s,d:FD,selected:RID[s.selected]||null};
- if(s.kind==='district')return RID[s.d]?{...s,d:RID[s.d]}:null;
- if(s.kind==='topic'){const t=[s.t,String(s.t).split('~')[0]].find(k=>TOP[k]);return t?{...s,t}:null}
- return LIBDOCS.has(s.doc)&&ADAPT.library.gone?.({view:s.doc,shelf:s.lt,source:s.ls,domain:null,refined:s.lr})?null:s;
-}
-function v84Settle(s=v84Snapshot()){const cur=V84.items[V84.index],as=x=>v84Url(x)===v84Url(s)&&x.mode===s.mode?s:x;
- const items=[];for(const x of V84.items){const y={s:x===cur?s:as(x.s),at:x.at},last=items.at(-1);if(!last||!v84Match(last.s,y.s))items.push(y);else if(x===cur)items[items.length-1]=y}
- V84.items=items;V84.index=items.findIndex(x=>x.at===cur.at);V84.recent=v84Uniq(V84.recent.map(as));
- try{history.replaceState({...history.state,...v84State()},'',v84Url(s))}catch{}
- v84RenderNav()}
-async function v84WaitIdle(){let x=0;while(busy&&!__dead&&x++<70)await new Promise(r=>setTimeout(r,30))}
+function v84Trail(){return{...TR.save(ROUTES.portable),week:WK.week,page:LOST||ROOT.contains(document.activeElement)?'':PAGE}}
+function v84Settle(s=v84Snapshot()){TR.settle(s);v84RenderNav()}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
- const path=x=>v84Url(x).split('?')[0];if(!V84.restoring||path(V84.items[V84.index].s)!==path(s))v84Push(s);
+ const path=x=>ROUTES.url(x).split('?')[0];if(!V84.restoring||path(TR.current())!==path(s))TR.push(s);
  ADAPT.restart();return true}
 async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);
  try{
-  await v84WaitIdle();
+  await NAV.idle();
   if(__dead)return;
   if(s.kind==='doc'){if(s.lt)LIB.T=s.lt;if(s.ls)LIB.S=s.ls;if(s.lr)LIB.R=s.lr;LIB.D=null;
-   await openDoc(s.doc||'letter');await v84WaitIdle()
+   await openDoc(s.doc||'letter');await NAV.idle()
   } else {
    if(s.mode&&s.mode!==VIEWMODE)setMode(s.mode);
    const d=s.kind==='topic'?TOP[s.t]?.d:s.d;
    if(d&&D(d))setFD(d);
    if(s.kind==='topic'){if(TOP[s.t]){await openMapped(s.t);if(TOP[s.t].rf)return}}
-   else if(s.kind==='district')await go('district');
-   else if(s.kind==='city'){await go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
+   else if(s.kind==='district')await NAV.go('district');
+   else if(s.kind==='city'){await NAV.go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
   }
   if(!__dead)updateUI();
  }finally{V84.restoring=false;if(!__dead)v84RenderNav()}
 }
-function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.length)return;
- if(V84.nativeHistory){history.go(V84.items[i].at-V84.items[V84.index].at);return}
- V84.index=i;const{s}=V84.items[i];try{history.replaceState(v84State(),'',v84Url(s))}catch{}v84Restore(s)}
+function v84Move(direction){const s=TR.step(direction);if(s)v84Restore(s)}
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
- await v84WaitIdle();if(__dead)return;
+ if(NAV.busy()){await NAV.idle();if(__dead)return}
  const [kind,rid]=route.split(':'),id=kind==='district'&&RID[rid]?RID[rid]:rid;
- if(kind==='city'){await go('city');return}
- if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await tween(camDist(D(FD)),600)}else await go('district');return}
- if(kind==='topic'&&TOP[id]){await goTo('topic:'+id);return}
- if(kind==='link'){await go('city');selLink(id);return}
+ if(kind==='city'){await NAV.go('city');return}
+ if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await CAMERA.tween(camDist(D(FD)),600)}else await NAV.go('district');return}
+ if(kind==='topic'&&TOP[id]){await openTopic(id);return}
+ if(kind==='link'){await NAV.go('city');selLink(id);return}
  if(kind==='doc'){await openDoc(id||'letter');return}
  if(kind==='shelf'||kind==='src'||kind==='lib'||kind==='refined'){await libOpen(kind,id);return}
  if(kind==='chat'){ADAPT.openChat(id);return}
+ if(kind==='concept'){ADAPT.openConcept?.(id);return}
  if(kind==='tour'){ADAPT.startTour();return}
  if(kind==='district'&&v84Restart({kind:'district',d:rid}))return;
- if(kind==='district'||kind==='topic')await go('city');
+ if(kind==='district'||kind==='topic')await NAV.go('city');
 }
 const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:review'||wkShown())}));
 const V84PAGES=[
@@ -931,36 +683,31 @@ function v84OpenIndex(){if($('#v84index').classList.contains('on'))return;toggle
 function v84CloseIndex(){if(!$('#v84index').classList.contains('on'))return;$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true');$('#app').inert=false;focusBack()}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
  $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key])=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}">${iconOf(route)}<span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small></span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
-function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot(),cur={s:initial,at:TRAIL?TRAIL.items[TRAIL.index].at:0};
- V84.items=TRAIL?TRAIL.items.map((x,i)=>i===TRAIL.index?cur:{...x,s:v84Known(x.s)}).filter(x=>x.s):[cur];V84.index=V84.items.indexOf(cur);
- if(TRAIL){V84.recent=TRAIL.recent.map(v84Known).filter(Boolean);V84.nativeHistory=TRAIL.nativeHistory}
- if(!first||v84Url(first)===v84Url(initial))v84Settle();
- else{try{history.replaceState(v84State(),'',v84Url(initial))}catch{}v84RenderNav();setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
+function v84Init(){V84.ready=true;const first=ROUTES.fromUrl(location.hash),initial=v84Snapshot();TR.start(initial,TRAIL,ROUTES.known);
+ if(!first||ROUTES.url(first)===ROUTES.url(initial))v84Settle();
+ else{TR.replaceUrl(initial);v84RenderNav();setTimeout(()=>{if(__dead||!samePage(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
-function v84NoReview(){const is=s=>s.doc==='review',to=s=>is(s)?{...s,doc:'letter'}:s,listed=V84.items.some(x=>is(x.s))||V84.recent.some(is);
- V84.items=V84.items.map(x=>({...x,s:to(x.s)}));V84.recent=v84Uniq(V84.recent.map(to));
+function v84NoReview(){const is=s=>s.doc==='review',listed=TR.lists(is);TR.rewrite(s=>is(s)?{...s,doc:'letter'}:s);
  if(LV==='doc'&&DOC==='review'){DOC='letter';renderDoc();updateUI()}
- if(listed)v84Settle(V84.items[V84.index].s)}
+ if(listed)v84Settle(TR.current())}
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
 $('#v84indexOpen').onclick=()=>v84OpenIndex();$('#v84close').onclick=v84CloseIndex;
 $('#v84index').addEventListener('click',e=>{if(e.target.closest('[data-v84close]')){v84CloseIndex();return}const t=e.target.closest('[data-v84nav]');if(t)v84Go(t.dataset.v84nav)});
 $('#v84recent').addEventListener('click',e=>{const t=e.target.closest('[data-recent]');if(t)v84Restore(JSON.parse(t.dataset.recent)).then(v84QueueSync)});
 /* Enter or Space on a button becomes a click: flushing on the key would redraw 最近造訪 and drop the focused button. */
-const v84Flush=e=>{if(busy||!V84.queue||e.type==='keydown'&&(e.key==='Enter'||e.key===' ')&&e.target.closest?.('button'))return;clearTimeout(V84.queue);V84.queue=null;v84Commit()};__on(window,'click',v84Flush,true);__on(window,'keydown',v84Flush,true);
+const v84Flush=e=>{if(NAV.busy()||!V84.queue||e.type==='keydown'&&(e.key==='Enter'||e.key===' ')&&e.target.closest?.('button'))return;clearTimeout(V84.queue);V84.queue=null;v84Commit()};__on(window,'click',v84Flush,true);__on(window,'keydown',v84Flush,true);
 __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains('on')){e.stopImmediatePropagation();e.preventDefault();v84CloseIndex();return}
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
-__on(window,'popstate',e=>{returnFrom(v84Url(v84Snapshot()));const at=e.state?.saiV84&&e.state.eng===V84ENG?e.state.at:null,i=at===null?-1:V84.items.findIndex(x=>x.at===at),s=i<0?v84FromUrl():V84.items[i].s;if(!s)return;
- if(at!==null&&i<0)V84.items=[...V84.items,{s:s.kind==='doc'?{kind:s.kind,doc:s.doc,lt:s.lt||null,ls:s.ls||null,lr:s.lr||null}:s,at}].sort((a,b)=>a.at-b.at);
- V84.index=Math.max(0,V84.items.findIndex(x=>at===null?v84Match(x.s,s):x.at===at));v84Restore(s)});
+__on(window,'popstate',e=>{returnFrom(ROUTES.url(v84Snapshot()));const s=TR.popped(e.state,()=>ROUTES.fromUrl(location.hash));if(s)v84Restore(s)});
 
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
  ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));fitYou()}
-function relabel(){applyText();for(const c of YCAPS.concat(SECS))c.lb=null;for(const t of Object.values(TOP))if(t.tl)t.tl.lb=null;setOrb(ORB,ORBTXT,ORBGO);drawSince();
+function relabel(){applyText();for(const c of YCAPS.concat(SECS))c.lb=null;for(const t of Object.values(TOP))if(t.tl)t.tl.lb=null;orb.redraw();drawSince();
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
@@ -974,12 +721,12 @@ setTheme(storedTheme());
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
 applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildFrontier();drawYou();applyText();
-const __first=v84FromUrl();
+const __first=ROUTES.fromUrl(location.hash);
 if(__first?.kind==='doc'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
 else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}
 else if(__first?.kind==='district'){LV='district';setFD(__first.d)}
 else if(__first?.kind==='topic'&&!TOP[__first.t].rf){LV='topic';FT=__first.t;FD=TOP[FT].d}
-renderDoc();if(LV==='topic')renderTopic();initMapOrb();initGLOrb();ambient();
+renderDoc();if(LV==='topic')renderTopic();orb.initMap();orb.initGL();orb.set('idle');
 {const shown=LV==='doc'?'#docView':LV==='topic'?'#topicView':'#mapView';['#docView','#topicView','#mapView'].forEach(s=>{if(s===shown)return;const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true})}
 updateUI();Object.assign(cam,LV==='district'?camDist(D(FD)):LV==='topic'?camTopic(TOP[FT]):camCity());applyCam();
 if(document.fonts)document.fonts.ready.then(()=>renderNotes());
@@ -988,13 +735,13 @@ const WKBOOT=ADAPT.weekly.load().then(d=>{if(!__dead)wkKnow(d)},()=>{});
 v84Init();
 
 /* The camera was fitted to the map's old size, so a narrower or wider window fits the map again.
-   A resize during a transition or a tween waits for it to end, because cancelling the tween would leave its awaited promise pending. */
+   A resize during a transition or a tween waits for it to end: both call this again when they finish. */
 function refit(){if(__dead||!SV.clientWidth)return;const size=`${SV.clientWidth}x${SV.clientHeight}`;if(!__size)__size=size;
- if(size===__size||busy||moving||FSEL||(LV!=='city'&&LV!=='district'))return;
+ if(size===__size||NAV.busy()||CAMERA.moving()||FSEL||(LV!=='city'&&LV!=='district'))return;
  __size=size;Object.assign(cam,LV==='city'?camCity():camDist(D(FD)));applyCam()}
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(__dead||!SV.clientWidth)return;refit();declutter(true)}):null;
 if(__ro)for(const e of [SV,$('#composer .cbox')])if(e)__ro.observe(e);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS,SECS,Object.values(TOP).map(t=>t.tl),ALL.map(d=>d.sl)))if(d)d.lb=null;declutter(true)});
 
-return { go: v84Go, idle: v84WaitIdle, setOrb(s,text,go) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT||(go||'')!==ORBGO)) setOrb(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.cut=false; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"]`); if (peak) { peak.querySelector('title').textContent=label; peak.querySelector('.tpk').textContent='▲ '+cutName(label,9); declutterTerrain(peak.closest('svg')) } if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
+return { go: v84Go, idle: NAV.idle, setOrb(s,text,go) { if (!__dead && !orb.shows(s,text,go)) orb.set(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.cut=false; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"]`); if (peak) { peak.querySelector('title').textContent=label; peak.querySelector('.tpk').textContent='▲ '+cutName(label,9); declutterTerrain(peak.closest('svg')) } if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !NAV.busy()) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
 }

@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { AppErrorBoundary } from './AppErrorBoundary'
 import { EraseGate } from './features/sai-home/settings/EraseGate'
 import { SearchShortcut } from './features/search/SearchShortcut'
 import { DEV_MODE } from './lib/devMode'
@@ -28,7 +29,7 @@ function HomeEntry() {
   if (StandaloneDevDocs && view === 'docs') return <DevDocs />
   if (ComponentShowcase && view === 'components') return <ComponentShowcase />
   if (GONE_PARAMS.some((p) => params.has(p)) || (view !== null && !WORKSPACE_VIEWS.includes(view))) return <Navigate to="/" replace />
-  return <SaiWorkspace />
+  return <AppErrorBoundary><SaiWorkspace /></AppErrorBoundary>
 }
 
 function RouteFallback() {
