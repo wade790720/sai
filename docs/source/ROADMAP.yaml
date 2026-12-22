@@ -980,6 +980,7 @@ nodes:
       - {text: "修好偶發失敗的測試，補上從沒執行過的檢查", state: done, ticket: SAI-690, version: "v2.5"}
       - {text: "兩個隔離驗證流程跟上目前的畫面", state: done, ticket: SAI-709, version: "v2.5"}
       - {text: "全專案審查後重構：檢索、提煉稿、整理佇列、背景認知、模型呼叫和星圖引擎的錯誤與慢路徑，刪掉沒人用的程式", state: done, ticket: SAI-706, version: "v2.5"}
+      - {text: "全專案審查第二輪：已知會拒絕的模型不再呼叫、建立供應者順序不再探測、重啟後先建好檢索索引", state: done, ticket: SAI-713, version: "v2.5"}
       - {text: "七個隔離驗證流程在 main 上失敗，逐一分清楚是腳本過期還是產品問題", state: todo, ticket: SAI-710, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
