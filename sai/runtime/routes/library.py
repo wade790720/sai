@@ -39,7 +39,7 @@ def _library_original(h: Handler, core: Any, library: Any, source_id: str) -> No
     if not h._ui_request_allowed():
         h._json(403, {"ok": False, "error": "forbidden_origin"})
         return
-    if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None:
+    if not source_id or "/" in source_id or "\\" in source_id or library.head(source_id) is None:
         h._json(404, {"ok": False, "error": "not_found"})
         return
     found = _library_original_file(core, source_id)
@@ -283,7 +283,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
 
         source_id = rest[: -len("/refine")].strip("/")
         reorg = getattr(core, "library_reorg", None)
-        if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None or reorg is None:
+        if not source_id or "/" in source_id or "\\" in source_id or library.head(source_id) is None or reorg is None:
             h._json(404, {"ok": False, "error": "not_found"})
             return
         reorg.router = getattr(core, "router", None)

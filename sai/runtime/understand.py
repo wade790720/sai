@@ -733,7 +733,7 @@ def _extract(
     force: bool,
     support_check: bool = False,
 ) -> dict[str, Any]:
-    page = library.page(source_id)
+    page = library.head(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
     segments = list(library.segments(source_id))
@@ -892,7 +892,7 @@ def saved(library: Any, source_id: str) -> dict[str, Any] | None:
                 newer_failed = {"at": row["result"].get("at"), "error": row["result"].get("error")}
     if latest is None:
         return None
-    page = library.page(source_id) or {}
+    page = library.head(source_id) or {}
     reason = None
     if latest.get("pipeline") != PIPELINE_VERSION:
         reason = "pipeline_changed"
@@ -922,7 +922,7 @@ def support_models(router: Any, provider: str) -> list[str]:
 
 def preview(library: Any, route: tuple[str | None, str | None], source_id: str) -> dict[str, Any]:
     """What a run would send and to whom. Sends nothing (ADR-081)."""
-    page = library.page(source_id)
+    page = library.head(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
     parts = windows(list(library.segments(source_id)))

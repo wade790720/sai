@@ -154,7 +154,7 @@ SEGMENTS = [
 
 def ask(tmp_path, quote, body, kind="stated"):
     library = Library("w", root=tmp_path)
-    library.page = lambda sid: {"id": sid, "title": sid}
+    library.head = lambda sid: {"id": sid, "title": sid}
     library.segments = lambda sid: SEGMENTS
     library.list_sources = lambda **_kwargs: [{"id": "s0"}, {"id": "s1"}]
     library.one_per_document = lambda ids: ids

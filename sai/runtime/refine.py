@@ -156,7 +156,7 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
             source_id: str, *, override: bool = False) -> dict[str, Any]:
     """What a refine would do. On a gate hit without override: mode skipped, calls 0, the rule and the outline;
     `override_calls` is the call count 「仍要提煉」 would make."""
-    page = library.page(source_id)
+    page = library.head(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
     segments = list(library.segments(source_id))
@@ -216,7 +216,7 @@ def extract(library: Any, router: Any, source_id: str, *, provider: str,
             models: list[str], force: bool = False, override: bool = False,
             window_chars: Optional[int] = None, extra_calls: int = MAX_EXTRA_CALLS_PER_RUN) -> dict[str, Any]:
     if not override:
-        page = library.page(source_id)
+        page = library.head(source_id)
         if page is None:
             return {"ok": False, "error": "not_found"}
         gate = structure.skipped(list(library.segments(source_id)))
@@ -263,7 +263,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     from sai.models.provider_chain import NOT_JSON
     from sai.models.route_health import PASSING_FAILURES, LostCalls
 
-    page = library.page(source_id)
+    page = library.head(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
     segments = list(library.segments(source_id))
@@ -442,7 +442,7 @@ def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
 
 
 def _mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
-    page = library.page(source_id)
+    page = library.head(source_id)
     if page is None:
         return {"ok": False, "error": "not_found", "source_id": source_id}
     current = saved(library, source_id)

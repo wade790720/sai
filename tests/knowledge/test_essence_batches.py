@@ -99,6 +99,8 @@ class _Shelf:
             return None
         return {"id": source_id, "title": f"標題{source_id}", "content_hash": "h", "source_folder": "血壓"}
 
+    head = page
+
     def list_sources(self, *, region_id: str = "", q: str = ""):
         return [{"id": sid, "title": f"標題{sid}", "source_folder": "血壓"} for sid in self.texts]
 
@@ -266,7 +268,7 @@ def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
 def test_a_saved_row_without_the_new_fields_still_loads(tmp_path):
     library = SimpleNamespace(file=tmp_path / "shelves.jsonl")
     library.file.write_text("", encoding="utf-8")
-    library.page = lambda sid: {"content_hash": "present"} if sid == "a" else None
+    library.head = lambda sid: {"content_hash": "present"} if sid == "a" else None
     row = {
         "key": "sources:a", "language": "", "question": "",
         "deps": {"members": ["a"], "hashes": {"a": "present"}, "pipeline": essence.PIPELINE_VERSION},

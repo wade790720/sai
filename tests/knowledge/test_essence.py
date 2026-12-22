@@ -31,6 +31,8 @@ class _Library:
     def page(self, source_id: str):
         return self.pages.get(source_id)
 
+    head = page
+
     def list_sources(self, *, region_id: str = "", q: str = ""):
         return [p for p in self.pages.values() if not region_id or p.get("region_id") == region_id]
 

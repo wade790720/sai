@@ -282,7 +282,7 @@ def _alias_route(h: Handler, core: Any, library: Any, rest: str, data: dict[str,
         return
     # ADR-061: the client does not choose the supplier or the actor.
     known = source_id not in library.withdrawn_ids(core.workspace_id) and (
-        library.page(source_id) is not None
+        library.head(source_id) is not None
         or any(s.id == source_id for s in core.knowledge.list_sources(scope_id=core.workspace_id))
     )
     if not known:

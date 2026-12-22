@@ -765,9 +765,9 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
     sources: list[dict[str, Any]] = []
     not_read: list[dict[str, str]] = []
     for sid in wanted:
-        if library is None or library.page(sid) is None:
+        page = library.head(sid) if library is not None else None
+        if page is None:
             continue
-        page = library.page(sid)
         full = _full_text(core, sid)
         source = {"id": sid, "title": str(page.get("title") or sid)}
         if full is None or (only is not None and sid not in only):
@@ -827,7 +827,7 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
                 continue
             sid = str(check["source_id"])
             source = library._find_source(sid)
-            page = library.page(sid) or {}
+            page = library.head(sid) or {}
             quote = str(check["quote"])
             refs.append(EvidenceRef(
                 source_id=sid, segment_id=check.get("segment_id"), quote=quote,
@@ -918,7 +918,7 @@ def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         ids = key[len("sources:"):].split(",") if key else []
     hashes = {}
     for sid in ids:
-        page = library.page(sid) if sid else None
+        page = library.head(sid) if sid else None
         hashes[sid] = (page or {}).get("content_hash") or ("present" if page else None)
     return {"members": ids, "hashes": hashes, "pipeline": PIPELINE_VERSION}
 
