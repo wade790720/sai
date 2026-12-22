@@ -132,3 +132,16 @@ def test_chat_tries_providers_in_the_order_settings_shows(monkeypatch, keys: tup
     assert (router.predicted_answer_route() or {}).get("provider") == shown[0]
     assert view["next_route"]["provider"] == shown[0]
     assert shown[0] != "qwen"
+
+
+def test_building_the_chain_asks_no_provider_whether_it_is_up(monkeypatch) -> None:
+    """Every provider the rules name has its place in the Settings order, so no answer could change the chain."""
+    router = ModelRouter()
+    asked: list[str] = []
+    monkeypatch.setattr(router, "provider_available", lambda name: asked.append(name) or True)
+    chain = router._fallback_chain(
+        provider=None, task_type="default", capability=Capability.GENERAL.value,
+        latency_requirement="medium", privacy_requirement="balanced", complexity="low",
+    )
+    assert asked == []
+    assert chain[0] == router._owner_sorted(chain)[0]

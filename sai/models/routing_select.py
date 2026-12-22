@@ -156,7 +156,17 @@ class RouterSelect(RouterState):
             p = self.providers.get(provider)
             if p is not None:
                 return p
+        # AUDIT-CORR-001-D: the same availability check as the fallback chain. F09
+        # survived because one path checked it and the other did not.
+        for name in self._rule_order(task_type, latency_requirement, privacy_requirement, complexity, capability):
+            if self.provider_available(name):
+                return self.providers[name]
+        return self.providers["mock"]
 
+    def _rule_order(
+        self, task_type: str, latency_requirement: str, privacy_requirement: str, complexity: str, capability: str | None
+    ) -> list[str]:
+        """The providers the routing rules name for this call, in rule order. Asks no provider anything."""
         rules = self.config.get("routing_rules", {})
         order = list(rules.get(task_type) or rules.get("default") or ["mock"])
 
@@ -178,19 +188,7 @@ class RouterSelect(RouterState):
         # AUDIT-CORR-001 F09: privacy is a hard constraint. Appending the unfiltered
         # order back let local_only select a cloud provider.
         candidates = [p for p in prefer + order if p in allow]
-        seen: set[str] = set()
-        ordered: list[str] = []
-        for c in candidates:
-            if c not in seen:
-                seen.add(c)
-                ordered.append(c)
-
-        # AUDIT-CORR-001-D: the same availability check as the fallback chain. F09
-        # survived because one path checked it and the other did not.
-        for name in ordered:
-            if self.provider_available(name):
-                return self.providers[name]
-        return self.providers["mock"]
+        return list(dict.fromkeys(candidates))
 
     def privacy_allowed(self, privacy_requirement: str) -> set[str] | None:
         """Providers permitted under a privacy requirement, or None when the
@@ -269,15 +267,23 @@ class RouterSelect(RouterState):
         complexity: str,
         fallback_rule: bool = True,
     ) -> list[str]:
-        primary = self.route_model(
-            task_type=task_type,
-            latency_requirement=latency_requirement,
-            privacy_requirement=privacy_requirement,
-            complexity=complexity,
-            capability=capability,
-            provider=provider,
-        )
-        chain = [primary.name]
+        ruled = self._rule_order(task_type, latency_requirement, privacy_requirement, complexity, capability)
+        order = self.settings.get_chain()["order"] or _ORDER
+        # Providers with no place in the Settings order keep the order they are added in, so the first one matters.
+        loose = {n for n in (*_ORDER, "mock", *ruled) if n in self.providers and n not in (*order, "codex_subscription")}
+        chain: list[str] = []
+        if (provider and provider in self.providers) or len(loose) > 1:
+            primary = self.route_model(
+                task_type=task_type,
+                latency_requirement=latency_requirement,
+                privacy_requirement=privacy_requirement,
+                complexity=complexity,
+                capability=capability,
+                provider=provider,
+            )
+            chain = [primary.name]
+        # Otherwise the Settings order alone decides the chain: asking which provider is up (a network probe)
+        # would change nothing.
         subscription = self.subscription_on("codex_subscription")
         for name in (*_ORDER, "mock"):
             if name not in chain and name in self.providers and (subscription or name != "codex_subscription"):
