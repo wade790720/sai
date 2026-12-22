@@ -457,7 +457,6 @@
   "ruff:F401 sai/runtime/cognition_worker.py": 1,
   "ruff:F401 sai/runtime/core.py": 1,
   "ruff:F401 sai/runtime/events.py": 1,
-  "ruff:F401 sai/runtime/knowledge_retriever.py": 1,
   "ruff:F401 sai/runtime/personal_context.py": 1,
   "ruff:F401 sai/runtime/research_service.py": 1,
   "ruff:F401 sai/runtime/stream.py": 1,

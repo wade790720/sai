@@ -29,7 +29,9 @@ from sai.runtime.knowledge_retriever import (
     Ranked,
     RetrievedKnowledgeItem,
     lead,
+    question_tokens,
     to_passages,
+    unasked_layout,
 )
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
@@ -270,7 +272,9 @@ class HybridRetriever:
         if reason:
             return reason
         asked = self.embedder.embed([question])
-        hits = index.search(asked.vectors[0], VECTOR_TOP_N, asked.fingerprint)
+        asked_for = question_tokens(question)
+        layout = {key for key, c in candidates.items() if unasked_layout(c, asked_for)}
+        hits = index.search(asked.vectors[0], VECTOR_TOP_N + len(layout), asked.fingerprint)
         pending = len(index.missing(items))
         # Other model files emptied the index (the server repaired itself): embed the library again as a start
         # would. Only with no build running, since a running build listed its passages before the rows went.
@@ -282,12 +286,20 @@ class HybridRetriever:
 
         fused: dict[tuple, float] = {}
         lexical_by_key = {(r.candidate.bundle_id, r.candidate.object_id): r for r in ranked}
-        for rank, key in enumerate(list(lexical_by_key)[:LEXICAL_TOP_N]):
-            fused[key] = fused.get(key, 0.0) + 1.0 / (RRF_K + rank + 1)
-        for rank, (key, _cosine) in enumerate(hits):
-            if key in candidates:
-                fused[key] = fused.get(key, 0.0) + 1.0 / (RRF_K + rank + 1)
-        pool = sorted(fused, key=lambda k: -fused[k])[:RERANK_TOP_N]
+
+        def split(keys: list[tuple], n: int) -> tuple[list[tuple], list[tuple]]:
+            """The first n of the text and the first n of page layout, so neither takes a place of the other."""
+            return [k for k in keys if k not in layout][:n], [k for k in keys if k in layout][:n]
+
+        # Page layout joins only from the nearest VECTOR_TOP_N, so a question with none there gets none.
+        nearest = [key for n, (key, _cosine) in enumerate(hits) if n < VECTOR_TOP_N or key not in layout]
+        for keys, n in ((list(lexical_by_key), LEXICAL_TOP_N), (nearest, VECTOR_TOP_N)):
+            for group in split(keys, n):
+                for rank, key in enumerate(group):
+                    if key in candidates:
+                        fused[key] = fused.get(key, 0.0) + 1.0 / (RRF_K + rank + 1)
+        text, labels = split(sorted(fused, key=lambda k: -fused[k]), RERANK_TOP_N)
+        pool = text + labels
         if not pool:
             return [], pending
         passages = [passage(candidates[k]) for k in pool]
@@ -297,6 +309,11 @@ class HybridRetriever:
         out: list[Ranked] = []
         for i, score in self.embedder.rerank(question, passages).scores:
             found = lexical_by_key.get(pool[i])
-            out.append(Ranked(candidates[pool[i]], score, alias_only=bool(found and found.alias_only),
-                              semantic_only=found is None))
-        return out, pending
+            if pool[i] in layout:  # the reranker scores the heading: keep page layout, after all real text
+                score = min(score, RELEVANCE_MIN)
+            out.append(
+                Ranked(
+                    candidates[pool[i]], score, alias_only=bool(found and found.alias_only), semantic_only=found is None
+                )
+            )
+        return sorted(out, key=lambda r: -r.score), pending

@@ -12,12 +12,15 @@ object_id), and an explicit bare id that is ambiguous in the scope is rejected.
 from __future__ import annotations
 
 import re
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
-from itertools import combinations
+from itertools import combinations, groupby
 from typing import Any, Callable
 
 from sai.connectors.web.script_data import page_heading
 from sai.errors import AmbiguousReferenceError
+from sai.knowledge.independence import document_root
+from sai.knowledge.ingestion.models import IngestionSourceType
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
@@ -42,6 +45,13 @@ _SINGLE_TERM_COVERAGE = 0.5
 _PASSAGE_MIN_CHARS = 200
 #: At the same score, a passage shorter than this that shares no word with the question ranks last.
 _THIN_CHARS = 10
+#: Text that stands word for word on this many web pages, under as many headings, is page layout ("得分 0 / 10").
+_LAYOUT_REPEATS = 5
+#: Puts a section that is only page layout below every other match (the lowest scores 1) and keeps the order among such sections.
+_LAYOUT_WEIGHT = 0.01
+#: A counter at zero ("0 / 10"). Any other digit in repeated text states a fact: opening hours, a price. Chinese
+#: numerals are not looked for, because ordinary words and labels hold them too ("下一題").
+_ZERO_COUNTER = re.compile(r"(?<!\d)0\s*/\s*\d+")
 #: LIVING-004R.2: Chinese function words and bigrams, dropped for this
 #: retriever's scoring only. Without them "我們的預算" matched any text with 我們 or 們的.
 _CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
@@ -54,6 +64,10 @@ _CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
 
 def _retrieval_tokens(text: str) -> set[str]:
     return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS - straddle_bigrams(text)
+
+
+def question_tokens(request_text: str) -> set[str]:
+    return expand_tokens(_retrieval_tokens(request_text or ""), request_text or "")
 
 
 @dataclass
@@ -105,6 +119,8 @@ class _Candidate:
     #: Place of a segment in its Source. None without a heading of its own.
     position: int | None = None
     segments: tuple[dict[str, Any], ...] = ()
+    #: The text of its whole section when that section is page layout (_mark_layout), else empty.
+    layout: str = ""
 
 
 @dataclass
@@ -181,6 +197,32 @@ def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
     return matched == 1 and content_count > 0 and 1 / content_count >= _SINGLE_TERM_COVERAGE
 
 
+def _mark_layout(pages: list[tuple[str | None, list[_Candidate]]]) -> None:
+    """Mark the sections of these web pages, each with its document root, whose every segment is page layout.
+    One segment of their own keeps a list or a note out. So does a section of one segment, because a short
+    fact (a password) can repeat too."""
+    repeats = Counter(c.text for _, page in pages for c in page)
+    places = defaultdict(set)
+    for document, c in ((document, c) for document, page in pages for c in page):
+        if repeats[c.text] >= _LAYOUT_REPEATS and not re.search(r"\d", _ZERO_COUNTER.sub("", c.text)):
+            places[c.text].add((document, c.title))
+    layout = {text for text, found in places.items() if min(map(len, map(set, zip(*found)))) >= _LAYOUT_REPEATS}
+    for _, page in pages:
+        for _, group in groupby(page, key=lambda c: c.title):
+            section = list(group)
+            if len(section) > 1 and all(c.text in layout for c in section):
+                text = "\n".join(c.text for c in section)
+                for c in section:
+                    c.layout = text
+
+
+def unasked_layout(c: _Candidate, request_tokens: set[str]) -> bool:
+    """True for page layout that shares no word with the question: only its heading matched. The whole section
+    is compared, so a question that names one line keeps the list whole. A bare number is not a word, so
+    "10 分鐘" does not ask for "得分 0 / 10"."""
+    return bool(c.layout) and not {t for t in request_tokens if not t.isdigit()} & _retrieval_tokens(c.layout)
+
+
 def _thin(c: _Candidate, request_tokens: set[str]) -> bool:
     """True for a heading match with almost no text under it. The few characters
     can still be the answer (a password), so this only breaks a tie."""
@@ -212,7 +254,7 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
     one. Records of a page's script data stay apart by a blank line. Explicit
     selections, alias-only matches, text without a heading and Knowledge objects
     stay as they are."""
-    request_tokens = expand_tokens(_retrieval_tokens(request_text or ""), request_text or "")
+    request_tokens = question_tokens(request_text)
     order = {id(r): i for i, r in enumerate(ranked)}
     keyed, segments = [], []
     for r in ranked:
@@ -428,12 +470,14 @@ class KnowledgeRetriever:
         """Everything retrievable in one Workspace: each Source segment and each
         text-bearing Knowledge object. `base_tokens` marks human-alias hits."""
         candidates: list[_Candidate] = []
+        pages: list[tuple[str | None, list[_Candidate]]] = []
         gone = self.withdrawn(workspace_id) if self.withdrawn is not None else set()
         for bundle in self.store.list_bundles(scope_id=workspace_id):
             for source in bundle.sources:
                 if source.id in gone:
                     continue
                 alias_hit = bool(base_tokens) and self._alias_hit(workspace_id, source.id, set(base_tokens))
+                first = len(candidates)
                 # AUDIT-CORR-001 F08: fetch by bundle too. Fetching by (scope,
                 # source) alone labelled another bundle's text with this bundle's id.
                 for position, seg in enumerate(self.store.get_segments(
@@ -452,6 +496,9 @@ class KnowledgeRetriever:
                             position=position if seg.heading else None,
                         )
                     )
+                if source.metadata.get("source_type") == IngestionSourceType.HTML.value:
+                    sections = [c for c in candidates[first:] if c.position is not None]
+                    pages.append((document_root(source.metadata, source.id), sections))
             for obj in bundle.all_objects():
                 if isinstance(obj, Source):
                     continue
@@ -461,6 +508,7 @@ class KnowledgeRetriever:
                 cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
                     candidates.append(cand)
+        _mark_layout(pages)
         return candidates
 
     def retrieve(
@@ -584,6 +632,8 @@ class KnowledgeRetriever:
             if c.alias_hit:
                 alias_only = not (relevant or is_explicit)
                 s, relevant = s + 2.0, True
+            if unasked_layout(c, request_tokens):
+                s *= _LAYOUT_WEIGHT
             if is_explicit or relevant:
                 ranked.append(Ranked(c, s, explicit=is_explicit, alias_only=alias_only))
 

@@ -94,6 +94,29 @@ workspace_knowledge_retrieval:
     a quote that spans two list lines is refused, as before the join. knowledge_used and
     /v1/knowledge/search keep the first id, because their readers use the Source or open a Concept. Triggered
     Discovery counts the segments matched before the join (retrieval.matched_sources).
+  page_layout: >
+    SAI-610. Imported web pages of one kind carry the same page labels (a quiz block "自我測驗", "點選答案，立即看解析。", "得分
+    0 / 10") under a heading that names the page's subject, so the labels scored on the heading alone and came
+    before real text. A section is page layout when its Source is an HTML import, it has two or more segments,
+    and the text of every one of them stands word for word in at least five web documents under at least five
+    different headings and has no digit in it (a counter at zero, "0 / 10", does not count). Versions and
+    same-bytes copies of one document count once. When no line of such a section shares a word with the question
+    (a bare number is not a word), its segments keep 1 % of their score in rank, so they come after every other
+    match. In hybrid retrieval they use no place of the 20 lexical matches, the 20 vector matches or the 20
+    passages of the rerank pool. Up to 20 of them are added to each, from the vector search only those among its
+    20 nearest passages. Text and labels are ranked apart in both lists. So the reranker scores up to 40 passages instead of 20, and a question that finds such
+    labels takes longer, most of all on a computer without a graphics card. Their rerank score counts as at most
+    RELEVANCE_MIN, because the reranker scores the heading too. The rule changes the order only. A marked
+    section stays a match and takes a place that is left after the other matches. The passages of the page the
+    question was asked on (lead_sources) still come first, page layout included. Stored segments are not
+    changed. Not page layout: one segment alone (a short fact such as a password can repeat), a section with any
+    text of its own, repeated text with a digit in it ("9:00–18:00" for every branch), notes, PDF and Markdown.
+    Known limits: (a) with fewer than five such documents in the Library the labels keep their old rank. (b)
+    Real text without a digit that stands word for word in five or more web documents, such as the same safety
+    warnings for every product, is marked too. Numbers written in Chinese characters ("上午九點到下午六點") are not
+    digits, so the same hours or prices written that way are marked. When the question shares only the heading,
+    the other matches can use up the prompt limits (5 sources, 8 objects, the character budget), and then this
+    text is missing from the prompt, not only lower in it.
   chat_budget: >
     SAI-444 (Owner 2026-11-13: the window size comes from the model's capability). A chat turn's
     character limit is 2 % of the expected answering model's window (tokens, counted as characters),
