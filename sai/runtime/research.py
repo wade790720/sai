@@ -307,8 +307,7 @@ class ResearchStore:
         return None
 
     def request_cancel(self, research_run_id: str) -> dict[str, Any] | None:
-        """Idempotent: the first request's timestamp stands; a terminal run is
-        left exactly as it is."""
+        """Idempotent: the first request's timestamp stands; a terminal run is left exactly as it is."""
         with self._lock:  # the worker may finish the run at any moment; a stale row must not land after its last one
             run = self.get(research_run_id)
             if run is None or run.get("state") in TERMINAL or run.get("cancellation_requested_at"):
