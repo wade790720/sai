@@ -412,8 +412,8 @@ def test_the_model_calls_of_a_job_are_logged_under_its_turn(tmp_path: Path) -> N
 
     assert CognitionWorker(core=core).process_job(job).status == JOB_SUCCEEDED
 
-    expected = CallScope(run_id=response.run_id, stage="post_turn")
-    assert (growth.scope, world.scope) == (expected, expected)
+    expected = (response.run_id, "post_turn")
+    assert [(s.run_id, s.stage) for s in (growth.scope, world.scope)] == [expected, expected]
     assert current_scope() == CallScope()
 
 
