@@ -657,7 +657,8 @@ function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (
     params.delete('go')
     if (knowledge) params.delete('view')
     const rest = params.toString()
-    history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
+    const back = history.state?.usr?.back as { state: unknown; url: string } | undefined
+    history.replaceState(back ? back.state : history.state, '', back?.url ?? window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
     if (thread) openThreadLink(thread)
     if (go) goLink(go)
     else if (knowledge) goLink('city')

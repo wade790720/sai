@@ -352,13 +352,13 @@ describe('the star map reads the Library regions', () => {
     await act(async () => { root.render(<BrowserRouter><SearchShortcut /><SaiWorkspace /></BrowserRouter>) })
     const waitFor = (pred: () => boolean) => until(pred)
     const rows = () => [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')]
-    const search = async (text: string) => {
+    const search = async (text: string, kind = '區域') => {
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })) })
       await waitFor(() => !!document.querySelector('.sai-search input'))
       const input = document.querySelector<HTMLInputElement>('.sai-search input')!
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
       await act(async () => { set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
-      await waitFor(() => rows().some((b) => b.getAttribute('aria-label')?.startsWith('區域 · ')))
+      await waitFor(() => rows().some((b) => b.getAttribute('aria-label')?.startsWith(`${kind} · `)))
       return rows()
     }
     const unmount = async () => { await act(async () => { root.unmount() }); host.remove(); history.replaceState(null, '', '/') }
@@ -408,6 +408,34 @@ describe('the star map reads the Library regions', () => {
     const labels = (await search('區')).map((b) => b.getAttribute('aria-label'))
     expect(labels).toContain('區域 · 乙區')
     expect(labels).not.toContain('區域 · 甲區')
+    await unmount()
+  }, 30_000)
+
+  it.each<[string, 'engine' | 'reload' | null]>([['', 'engine'], [' right after a reload, before the engine runs,', 'reload'], [' on an entry the engine did not write', null]])('one Back after ⌘ K%s returns to that page, the same page adds no entry, and 首頁 opens 今天', async (_name, from) => {
+    vi.stubEnv('DEV', false)
+    libraryRoot(() => [librarySource('a', '檢索筆記甲')])
+    let start = () => {}
+    const [answer, held] = [fetch, new Promise<void>((done) => { start = done })]
+    if (from === 'reload') vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => { if (String(args[0]).includes('/v1/world/graph')) await held; return answer(...args) })
+    history.replaceState(from === 'reload' ? { saiV84: true, eng: 'before', at: 3 } : null, '', '/#/library/shelf/dom_sai')
+    const { host, waitFor, search, unmount } = await mountWithSearch()
+    if (from !== 'reload') await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲') && mapState(host) === 'current' && !!history.state?.saiV84)
+    if (!from) await act(async () => { history.replaceState(null, '') })
+    const pick = async (kind: string, name: string) => {
+      const row = (await search(name, kind)).find((b) => b.getAttribute('aria-label') === `${kind} · ${name}`)
+      await act(async () => { row!.click() })
+      start()
+    }
+    const entries = history.length
+    await pick('來源', '檢索筆記甲')
+    await waitFor(() => location.hash === '#/library/source/a' && !!history.state?.saiV84)
+    await pick('來源', '檢索筆記甲')
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
+    expect([location.hash, location.search, history.length]).toEqual(['#/library/source/a', '', entries + 1])
+    await act(async () => { history.back() })
+    await waitFor(() => location.hash === '#/library/shelf/dom_sai' && !!host.querySelector('[data-testid="v85-lib-region-page"]'))
+    await pick('頁面', '首頁')
+    await waitFor(() => location.hash === '#/today')
     await unmount()
   }, 30_000)
 

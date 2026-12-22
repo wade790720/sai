@@ -86,7 +86,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
 
   const hits = useMemo(() => {
     const pages: Hit[] = [
-      { key: 'home', label: t('saiShell:nav.home'), kind: 'page', path: '/' },
+      { key: 'home', label: t('saiShell:nav.home'), kind: 'page', path: `${HOME_NEXT_PATH}?go=doc:letter` },
       ...(DEV_MODE ? [{ key: 'docs', label: t('saiShell:nav.docs'), kind: 'page' as const, path: '/docs' }] : []),
     ]
     const q = trimmed.toLocaleLowerCase()
@@ -140,7 +140,9 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const activeIndex = Math.max(0, hits.findIndex((hit) => hit.key === activeKey))
 
   const openHit = (hit: Hit) => {
-    navigate(hit.path)
+    // On a workspace page the engine adds the history entry itself, so this one only carries the request and DeepLinks puts the page back. The hash keeps the page when the engine starts in between.
+    const request = (history.state?.saiV84 || document.querySelector('.v84-workspace:not(.sai-showcase)')) && hit.path.startsWith(`${HOME_NEXT_PATH}?`)
+    navigate(request ? hit.path + location.hash : hit.path, request ? { replace: true, state: { back: { state: history.state, url: location.pathname + location.search + location.hash } } } : undefined)
     onClose()
   }
 
