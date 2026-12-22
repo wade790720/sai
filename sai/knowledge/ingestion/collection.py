@@ -69,6 +69,7 @@ from sai.knowledge.ingestion.stored import (
     UNSUPPORTED,
     instant,
     read_choices,
+    sha_of,
     stored_collections,
     summarize,
 )
@@ -822,14 +823,31 @@ class CollectionService:
             raise CollectionError(409, "inventory_required", "build the inventory first")
         return self._targets(state)
 
-    def runs_leaving_for_personal(self, collection_id: str, workspace_id: str,
-                                  routes: dict[str, str]) -> list[str]:
-        """Knowledge the Owner is moving to Personal that is active, or whose earlier version can be. The route
-        withdraws every version from the Library and archives the promoted bundles."""
-        state = self._load(collection_id, workspace_id)
-        return [str(i["run_id"]) for i in state["items"]
-                if routes.get(i["path"]) == PERSONAL and (i.get("activated") or i.get("revision_of")) and i.get("run_id")
-                and i.get("route") != PERSONAL and i.get("status") == STAGED]
+    def take_out_personal(self, collection_id: str, workspace_id: str, routes: dict[str, str]) -> set[str]:
+        """The runs that leave after a confirm with these routes, no longer `activated` in any collection file: every
+        stored run with the bytes of a file named Personal, and the Library's versions and copies of that file, except
+        bytes the person called Knowledge. The route withdraws them and archives the promoted bundles."""
+        with self._lock:
+            choices = read_choices(self.root, workspace_id)
+            state = self._load(collection_id, workspace_id)
+            runs: set[str] = set()
+            for item in state["items"]:
+                sha = sha_of(item, state["files"])
+                if routes.get(item["path"]) != PERSONAL or choices.routes.get(str(sha)) != PERSONAL:
+                    continue
+                runs.update(run for run, other in choices.held.items() if other == sha)
+                if self.library is not None and item.get("run_id"):
+                    ids = self.library.document_ids(f"source.ingest.{item['run_id']}")
+                    runs.update(sid.removeprefix("source.ingest.") for sid in ids)
+            runs = {run for run in runs if choices.route(run) != KNOWLEDGE}
+            for state in stored_collections(self.root, workspace_id):
+                left = [i for i in state["items"] if i.get("activated") and i.get("run_id") in runs]
+                for item in left:
+                    item["activated"] = False
+                if left:
+                    state["summary"] = summarize(state["items"])
+                    self._save(state)
+            return runs
 
     def confirm(self, collection_id: str, workspace_id: str, routes: dict[str, str],
                 personal_context: Any) -> dict[str, Any]:
@@ -845,8 +863,6 @@ class CollectionService:
                 want = routes.get(item["path"])
                 if want not in (KNOWLEDGE, PERSONAL) or item["status"] not in (STAGED, IMAGE):
                     continue
-                if want == PERSONAL and item.get("activated"):
-                    item["activated"] = False
                 item.update(route=want, route_by="owner")
                 if want == PERSONAL and not item.get("category"):
                     item["category"] = "PREFERENCE"
@@ -889,10 +905,15 @@ class CollectionService:
         return [i for i in items if i["run_id"] not in out]
 
     def kept_out(self, workspace_id: str, run_ids: list[str]) -> set[str]:
-        """Runs that hold Personal bytes. It reads the choices on every call, because the person may have made one
-        since the inventory."""
+        """Runs that may not be active now: Personal bytes, and a withdrawn run unless the person called its bytes
+        Knowledge. It reads the choices on every call, because the person may have made one since the inventory."""
         choices = read_choices(self.root, workspace_id)
-        return {run for run in run_ids if choices.route(run) == PERSONAL}
+        gone: set[str] = self.library.withdrawn_ids(workspace_id) if self.library is not None else set()
+        return {
+            run
+            for run in run_ids
+            if choices.route(run) == PERSONAL or (choices.route(run) != KNOWLEDGE and f"source.ingest.{run}" in gone)
+        }
 
     def mark_activated(self, collection_id: str, workspace_id: str, run_ids: list[str]) -> dict[str, Any]:
         with self._lock:

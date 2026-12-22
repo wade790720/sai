@@ -69,11 +69,36 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
             bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
         except WorkspaceKnowledgeError as exc:
             failed.append({"path": item["path"], "error": str(exc)})
+    # A Personal choice made during the loop has either saved, and is read here, or waits for this lock to withdraw.
     with _PROMOTE_LOCK:
+        out = core.collections.kept_out(core.workspace_id, [r for r, _ in bundles]) if bundles else set()
+        for run_id in out:
+            archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+        bundles = [(run_id, bundle) for run_id, bundle in bundles if run_id not in out]
         core.knowledge.reload()
-    _shelve_activated(core, *(bundle for _run, bundle in bundles))
-    collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
+        if getattr(core, "library", None) is not None:
+            for run_id, _bundle in bundles:
+                core.library.restore(
+                    f"source.ingest.{run_id}", withdrawn_for="reclassified_personal", reason="knowledge_chosen"
+                )
+        _shelve_activated(core, *(bundle for _run, bundle in bundles))
+        collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
     return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "held": held}
+
+
+def _withdraw_personal(core: Any, collection_id: str, routes: dict[str, str]) -> None:
+    """Takes the files that a saved split calls Personal out of the Library and out of retrieval."""
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    with _PROMOTE_LOCK:
+        leaving = core.collections.take_out_personal(collection_id, core.workspace_id, routes)
+        # All leave the Library first, so an archive that fails leaves none of them in use.
+        for run_id in leaving:
+            if getattr(core, "library", None) is not None:
+                core.library.withdraw(f"source.ingest.{run_id}", reason="reclassified_personal")
+        for run_id in leaving:
+            archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+        if leaving:
+            core.knowledge.reload()
 
 
 def _imported(core: Any, collection_id: str, targets: Any) -> dict[str, Any]:
@@ -205,20 +230,9 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
             routes = got if isinstance(got := data.get("routes"), dict) else {}
             normalized = {str(k): str(v) for k, v in routes.items()}
             with core.collections.release_lock(parts[0]):
-                leaving = core.collections.runs_leaving_for_personal(parts[0], core.workspace_id, normalized)
-                view = core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
-            library = getattr(core, "library", None)
-            if library is not None:
-                ids = [sid for run_id in leaving for sid in library.document_ids(f"source.ingest.{run_id}")]
-                for sid in ids:
-                    library.withdraw(sid, reason="reclassified_personal")
-                leaving = [sid.removeprefix("source.ingest.") for sid in ids]
-            if leaving:
-                scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
-                with _PROMOTE_LOCK:
-                    for run_id in leaving:
-                        archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
-                    core.knowledge.reload()
+                core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
+                _withdraw_personal(core, parts[0], normalized)
+                view = core.collections.get(parts[0], core.workspace_id)
             h._json(200, {"ok": True, "collection": view})
         elif len(parts) == 2 and parts[1] == "reread":
             h._json(200, {"ok": True, **core.collections.reread(parts[0], core.workspace_id)})

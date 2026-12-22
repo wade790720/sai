@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ import pytest
 from sai.knowledge.ingestion import collection
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.routes import collections as routes
 from tests.knowledge.test_intake_collection import WS, build, by_path, feed, page, post, put
 from tests.knowledge.test_intake_image_ocr import png, snap
 from tests.test_audit_corr_001 import _serve
@@ -240,3 +242,228 @@ def test_a_reread_leaves_a_kept_copy_off_the_shelf(server: Any) -> None:
     before = _shelf(base)
     status, body = post(base, f"/v1/collections/{second}/reread", {})
     assert status == 200 and body["failed"] == [] and _shelf(base) == before
+
+
+#: Sai proposes Knowledge for the first name and Personal for the second.
+NAMES = ["定價.txt", "我的目標.txt"]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_waiting_copy_said_knowledge_after_a_personal_one_is_in_use_again(server: Any, name: str) -> None:
+    _, base = server
+    waiting, items = _bring(base, {name: NOTE}, waits=True)
+    other, _ = _bring(base, {name: NOTE})
+    _confirm(base, other, {name: "personal"})
+    assert _in_use(server, items[name]) == [False]
+    _confirm(base, waiting, {name: "knowledge"})
+    assert _activate(base, waiting) == [items[name]["run_id"]]
+    assert f"source.ingest.{items[name]['run_id']}" in _shelf(base)
+
+
+def test_an_active_file_sai_proposed_as_personal_leaves_when_the_person_says_personal(base: str) -> None:
+    """Sai's proposal alone keeps a file active (ADR-134 point 10); the person's word takes it out."""
+    cid = post(base, "/v1/collections", {"name": "", "loose_is_new": True})[1]["collection"]["id"]
+    for name in ("我的目標.txt", "我的計畫.txt"):
+        assert put(base, cid, name, f"{name}：今年要完成的事。\n".encode())[0] == 201
+    items = by_path(post(base, f"/v1/collections/{cid}/inventory", {})[1]["collection"])
+    assert {(i["route_proposed"], i["activated"]) for i in items.values()} == {("personal", True)}
+
+    assert post(base, f"/v1/collections/{cid}/confirm", {"routes": {"我的目標.txt": "personal"}})[0] == 200
+    shelf = {row["id"] for row in http("GET", f"{base}/v1/library/sources")[1]["sources"]}
+    ids = {name: f"source.ingest.{i['run_id']}" for name, i in items.items()}
+    assert ids["我的目標.txt"] not in shelf and ids["我的計畫.txt"] in shelf
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_file_that_waits_leaves_when_the_person_says_personal(server: Any, name: str) -> None:
+    _, base = server
+    cid, items = _bring(base, {name: NOTE}, waits=True)
+    _confirm(base, cid, {name: "personal"})
+    assert _in_use(server, items[name]) == [False]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_active_copy_leaves_when_the_person_says_personal_on_a_waiting_copy(server: Any, name: str) -> None:
+    _, base = server
+    _, active = _bring(base, {name: NOTE})
+    cid, waiting = _bring(base, {name: NOTE}, waits=True)
+    assert _in_use(server, active[name]) == [True]
+    _confirm(base, cid, {name: "personal"})
+    assert _in_use(server, active[name], waiting[name]) == [False, False]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_active_version_leaves_when_the_person_says_personal_on_a_waiting_one(server: Any, name: str) -> None:
+    _, base = server
+    _, old = _bring(base, {f"f/{name}": NOTE, "f/其他.txt": OTHER})
+    cid, new = _bring(base, {f"f/{name}": GOAL, "f/其他.txt": OTHER}, waits=True)
+    assert new[name]["revision_of"] == f"source.ingest.{old[name]['run_id']}"
+    _confirm(base, cid, {name: "personal"})
+    assert _in_use(server, old[name], new[name], old["其他.txt"]) == [False, False, True]
+
+
+def test_a_copy_moved_back_leaves_when_the_person_says_personal_on_another_kept_copy(server: Any) -> None:
+    _, base = server
+    first, _ = _bring(base, {"定價.txt": NOTE})
+    _confirm(base, first, {"定價.txt": "personal"})
+    second, back = _bring(base, {"定價.txt": NOTE})
+    third, kept = _bring(base, {"定價.txt": NOTE})
+    _confirm(base, second, {"定價.txt": "knowledge"})
+    _activate(base, second)
+    assert _in_use(server, back["定價.txt"]) == [True]
+    _confirm(base, third, {"定價.txt": "personal"})
+    assert _in_use(server, back["定價.txt"], kept["定價.txt"]) == [False, False]
+
+
+def test_personal_and_knowledge_for_the_same_bytes_in_one_split_take_both_out(server: Any) -> None:
+    _, base = server
+    cid, items = _bring(base, {"我的目標.txt": GOAL, "我的計畫.txt": GOAL})
+    _confirm(base, cid, {"我的目標.txt": "personal", "我的計畫.txt": "knowledge"})
+    assert _in_use(server, *items.values()) == [False, False]
+    assert _activate(base, cid) == []
+    later, again = _bring(base, {"我的計畫.txt": GOAL})
+    _confirm(base, later, {"我的計畫.txt": "knowledge"})
+    _activate(base, later)
+    assert _in_use(server, again["我的計畫.txt"]) == [True]
+
+
+def test_every_copy_leaves_when_the_last_choice_is_personal(server: Any) -> None:
+    """The third copy was staged while the others were out, so the Library does not link it to them."""
+    _, base = server
+    first, one = _bring(base, {"定價.txt": NOTE}, waits=True)
+    second, two = _bring(base, {"定價.txt": NOTE})
+    _confirm(base, second, {"定價.txt": "personal"})
+    third, three = _bring(base, {"定價.txt": NOTE})
+    _confirm(base, first, {"定價.txt": "knowledge"})
+    _activate(base, first)
+    assert _in_use(server, one["定價.txt"]) == [True]
+    _confirm(base, third, {"定價.txt": "personal"})
+    assert _in_use(server, one["定價.txt"], two["定價.txt"], three["定價.txt"]) == [False] * 3
+    assert _item(base, first, "定價.txt")["activated"] is False
+
+
+def test_an_earlier_text_the_person_called_knowledge_stays_active(server: Any) -> None:
+    _, base = server
+    _bring(base, {"f/定價.txt": GOAL, "f/其他.txt": OTHER})
+    second, _ = _bring(base, {"f/定價.txt": NOTE, "f/其他.txt": OTHER})
+    _confirm(base, second, {"定價.txt": "personal"})
+    third, _ = _bring(base, {"甲.txt": NOTE})
+    fourth, own = _bring(base, {"乙.txt": GOAL})
+    _confirm(base, fourth, {"乙.txt": "knowledge"})
+    _confirm(base, third, {"甲.txt": "personal"})
+    assert _in_use(server, own["乙.txt"]) == [True]
+
+
+def test_a_version_the_person_called_knowledge_stays_when_a_later_version_is_personal(server: Any) -> None:
+    _, base = server
+    first, old = _bring(base, {"f/定價.txt": GOAL, "f/其他.txt": OTHER})
+    _confirm(base, first, {"定價.txt": "knowledge"})
+    second, new = _bring(base, {"f/定價.txt": NOTE, "f/其他.txt": OTHER})
+    _confirm(base, second, {"定價.txt": "personal"})
+    assert _in_use(server, old["定價.txt"], new["定價.txt"]) == [True, False]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_knowledge_on_the_copy_that_was_active_brings_it_back(server: Any, name: str) -> None:
+    _, base = server
+    first, one = _bring(base, {name: NOTE})
+    second, two = _bring(base, {name: NOTE})
+    _confirm(base, second, {name: "personal"})
+    assert _in_use(server, one[name], two[name]) == [False, False]
+    view = http("GET", f"{base}/v1/collections/{first}")[1]["collection"]
+    assert view["summary"]["activated"] == 0 and by_path(view)[name]["activated"] is False
+    _confirm(base, first, {name: "knowledge"})
+    assert _activate(base, first) == [one[name]["run_id"]]
+    assert _in_use(server, one[name]) == [True] and f"source.ingest.{one[name]['run_id']}" in _shelf(base)
+
+
+def test_a_later_release_does_not_bring_back_what_a_personal_choice_took_out(server: Any) -> None:
+    _, base = server
+    first, old = _bring(base, {"f/定價.txt": GOAL, "f/其他.txt": OTHER})
+    second, _ = _bring(base, {"f/定價.txt": NOTE, "f/其他.txt": OTHER})
+    _confirm(base, second, {"定價.txt": "personal"})
+    assert _in_use(server, old["定價.txt"]) == [False]
+    assert _item(base, first, "定價.txt")["activated"] is False
+    status, body = post(base, f"/v1/collections/{first}/release", {})
+    assert status == 200 and body["activated"] == [] and _in_use(server, old["定價.txt"]) == [False]
+
+
+def test_the_text_before_a_waiting_reread_leaves_too(server: Any) -> None:
+    core, base = server
+    html = {"定價.html": page("定價", "三個原則")}
+    first, one = _bring(base, html)
+    second, _ = _bring(base, html)
+    _confirm(base, second, {"定價.html": "personal"})
+    third, _ = _bring(base, html)
+    _confirm(base, first, {"定價.html": "knowledge"})
+    _activate(base, first)
+    _older_reader(core, one["定價.html"])
+    assert post(base, f"/v1/collections/{first}/reread", {})[1]["reread"] != []
+    assert _in_use(server, one["定價.html"]) == [True]
+    _confirm(base, third, {"定價.html": "personal"})
+    assert _in_use(server, one["定價.html"], _item(base, first, "定價.html")) == [False, False]
+
+
+def test_one_failed_archive_keeps_no_other_file_on_the_shelf(base: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    cid, items = _bring(base, {f"{n}.txt": f"第 {n} 份\n".encode() for n in "abc"})
+
+    def broken(*_: Any, **__: Any) -> None:
+        raise OSError("injected")
+
+    monkeypatch.setattr(routes, "archive_promoted_bundle", broken)
+    status, _body = post(base, f"/v1/collections/{cid}/confirm", {"routes": dict.fromkeys(items, "personal")})
+    assert status == 500
+    assert not _shelf(base) & {f"source.ingest.{i['run_id']}" for i in items.values()}
+
+
+def test_personal_said_while_a_release_promotes_wins(server: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, base = server
+    first, one = _bring(base, {"定價.txt": NOTE, "說明.txt": GOAL}, waits=True)
+    second, two = _bring(base, {"定價.txt": NOTE})
+    real = routes._promote
+    said: list[str] = []
+
+    def promote(core: Any, run_id: str, scope: Any) -> Any:
+        if not said:
+            said.append(run_id)
+            _confirm(base, second, {"定價.txt": "personal"})
+        return real(core, run_id, scope)
+
+    monkeypatch.setattr(routes, "_promote", promote)
+    status, body = post(base, f"/v1/collections/{first}/release", {})
+    assert status == 200 and said and body["activated"] == [one["說明.txt"]["run_id"]]
+    assert _in_use(server, one["定價.txt"], two["定價.txt"], one["說明.txt"]) == [False, False, True]
+    assert not _item(base, first, "定價.txt").get("activated")
+
+
+def test_personal_said_while_a_release_restores_the_file_wins(server: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The choice is saved after the release read the choices, so only the shared lock can order the two."""
+    core, base = server
+    first, one = _bring(base, {"定價.txt": NOTE}, waits=True)
+    second, _ = _bring(base, {"定價.txt": NOTE})
+    _confirm(base, second, {"定價.txt": "personal"})
+    third, _ = _bring(base, {"定價.txt": NOTE})
+    _confirm(base, first, {"定價.txt": "knowledge"})
+    real_restore, real_confirm = core.library.restore, core.collections.confirm
+    saved = threading.Event()
+    threads: list[threading.Thread] = []
+
+    def confirm(*args: Any) -> Any:
+        view = real_confirm(*args)
+        saved.set()
+        return view
+
+    def restore(*args: Any, **kwargs: Any) -> Any:
+        if not threads:
+            threads.append(threading.Thread(target=_confirm, args=(base, third, {"定價.txt": "personal"})))
+            threads[0].start()
+            assert saved.wait(30)
+            threads[0].join(0.5)
+        return real_restore(*args, **kwargs)
+
+    monkeypatch.setattr(core.collections, "confirm", confirm)
+    monkeypatch.setattr(core.library, "restore", restore)
+    _activate(base, first)
+    threads[0].join(30)
+    assert not threads[0].is_alive() and _in_use(server, one["定價.txt"]) == [False]
+    assert _item(base, first, "定價.txt")["activated"] is False
