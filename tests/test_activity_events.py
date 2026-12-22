@@ -22,7 +22,9 @@ def test_growth_pass_reports_counts_only() -> None:
     core = _core()
     worker = CognitionWorker(core=core)
     job = SimpleNamespace(id="cj_test", run_id="run_test")
-    worker._note_growth(job, PHASE_GROWTH, {"created_ids": ["a", "b"]})
+    # "c" is a known concept the pass met again: it is listed, and it is not counted as created.
+    summary = {"created_ids": ["a", "b", "c"], "delta": {"concepts_added": 1, "evidence_added": 1}}
+    worker._note_growth(job, PHASE_GROWTH, summary)
     worker._note_growth(job, PHASE_GROWTH, {"created_ids": []})
     worker._note_growth(job, PHASE_WORLD, {"self_items_written": [{"id": "x"}]})
     worker._note_growth(job, PHASE_DOMAIN_FORMATION, {"formed": [{"id": "d1", "label": "Money"}]})

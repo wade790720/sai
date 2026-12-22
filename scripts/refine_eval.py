@@ -209,7 +209,6 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
         **_calls(result),
         "units": counts_r.get("units", counts_r.get("paragraphs")),
         "key_point_count": counts_r.get("key_points"),
-        "carried": counts_r.get("carried"),
         "insufficient": counts_r.get("insufficient"),
         "omitted": counts_r.get("omitted"),
         "R1_structure_kept": structure_kept(counts, result),

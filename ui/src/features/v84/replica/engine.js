@@ -12,8 +12,6 @@ import { createTrail, samePage } from './history.ts'
 import { createCamera } from './camera.ts'
 import { createTransition } from './transition.ts'
 
-export { diff } from './diff.ts'
-
 export function storedTheme(){let t=null;try{t=localStorage.getItem('sai-theme')}catch{}return t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
 export function startReplica(ROOT, ADAPT, TRAIL) {
 

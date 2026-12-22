@@ -135,6 +135,3 @@ export interface ReplicaHandle {
 /** The saved theme ('sai-theme'), else the system preference. */
 export function storedTheme(): string
 export function startReplica(root: HTMLElement, adapter: ReplicaAdapter, trail?: ReplicaTrail): ReplicaHandle
-
-/** Character diff of two texts as escaped HTML with `<del>` and `<ins>`. */
-export function diff(a: string, b: string): string

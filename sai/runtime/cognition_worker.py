@@ -191,15 +191,18 @@ class CognitionWorker:
         job id is the run id: the chat run already ended with its terminal event. A growth that created
         something also ends a `grow` job for the page, as the inline path does (SAI-567)."""
         if phase == PHASE_GROWTH:
-            kind, n = RuntimeEventType.GROWTH_CANDIDATES_CREATED, len(summary.get("created_ids") or [])
+            # `created_ids` also names known rows the pass met again; the feed counts what it added.
+            delta = summary.get("delta") or {}
+            added = ("concepts_added", "relations_added", "evidence_added", "galaxies_proposed")
+            kind, n = RuntimeEventType.GROWTH_CANDIDATES_CREATED, sum(int(delta.get(k) or 0) for k in added)
         elif phase == PHASE_DOMAIN_FORMATION:
             kind, n = RuntimeEventType.GROWTH_DOMAIN_FORMED, len(summary.get("formed") or [])
         else:
             return
         if n:
             self._core.note_event(job.id, kind, count=n)
-            if phase == PHASE_GROWTH:
-                self._core.note_job("grow", True, job.run_id, {"view": "city"})
+        if phase == PHASE_GROWTH and summary.get("created_ids"):
+            self._core.note_job("grow", True, job.run_id, {"view": "city"})
 
     def _run_phase(self, job: CognitionJob, phase: str) -> dict[str, Any]:
         core = self._core
