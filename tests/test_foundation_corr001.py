@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from sai.core.event_bus import EventBus
-from sai.errors import AmbiguousReferenceError, PersistenceError
+from sai.errors import PersistenceError
 from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, promote_bundle
@@ -197,39 +197,11 @@ def test_same_object_id_across_bundles_is_unambiguous(tmp_path: Path):
     assert "segment.0001" in ids_per_bundle[0]
     assert "segment.0001" in ids_per_bundle[1]
 
-    retriever = KnowledgeRetriever(store)
-    with pytest.raises(AmbiguousReferenceError):
-        retriever.retrieve(request_text="anything", explicit_ids=["segment.0001"])
-
-    target_bundle_id = bundles[0].id
-    items = retriever.retrieve(
-        request_text="completely unrelated banana spaceship",
-        explicit_refs=[{"bundle_id": target_bundle_id, "object_id": "segment.0001"}],
-    )
-    assert any(i.object_id == "segment.0001" and i.bundle_id == target_bundle_id for i in items)
-    assert all(i.bundle_id == target_bundle_id or i.object_id != "segment.0001" for i in items)
-
-
-def test_explicit_selections_still_obey_budget(tmp_path: Path):
-    dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
-    staging = tmp_path / "staging"
-    workspace = tmp_path / "workspace"
-    run_ingestion(
-        IngestionRequest(source_path=str(FIXTURE_TXT), requested_destination_scope=dest, run_id="budget-run"),
-        staging_root=staging,
-    )
-    promote_bundle("budget-run", destination_scope=dest, staging_root=staging, workspace_root=workspace)
-    store = WorkspaceKnowledgeStore(persist_dir=workspace)
-    bundle = store.list_bundles(scope_id=DEFAULT_WORKSPACE_ID)[0]
-    segs = store.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
-
-    retriever = KnowledgeRetriever(store)
-    explicit_refs = [{"bundle_id": bundle.id, "object_id": s.id} for s in segs] * 3
-    items = retriever.retrieve(
-        request_text="irrelevant", explicit_refs=explicit_refs[:8], char_budget=1500
-    )
-    total = sum(len(i.title) + len(i.excerpt) for i in items)
-    assert total <= 1500
+    word = FIXTURE_TXT.read_text(encoding="utf-8").split()[5]
+    found = [(r.candidate.bundle_id, r.candidate.object_id) for r in KnowledgeRetriever(store).rank(request_text=word)]
+    assert len(found) == len(set(found))
+    for bundle in bundles:
+        assert {oid for bid, oid in found if bid == bundle.id} == {oid for _, oid in found}
 
 
 def test_runtime_provenance_is_scope_safe(tmp_path: Path):

@@ -16,6 +16,7 @@ from sai.cognition.universe import UniverseRef
 from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source, SourceKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.vocabulary import CONFIRMED_STATUS
+from tests.merged_concepts import live_concept
 
 
 def _write_bundle(root: Path, scope_id: str) -> None:
@@ -62,7 +63,7 @@ def test_failed_bundle_write_leaves_the_live_yaml_intact(tmp_path: Path, monkeyp
     assert reloaded.stats()["bundles"] == 1
     titles = sorted(source.title for source in reloaded.list_sources(scope_id=scope))
     assert titles == ["ALPHA", "BETA"]
-    assert reloaded.get_concept("concept.keep", scope_id=scope) is not None
+    assert live_concept(reloaded, "concept.keep", scope_id=scope) is not None
 
 
 def test_reload_reader_never_sees_a_cleared_dict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

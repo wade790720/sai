@@ -170,8 +170,6 @@ def test_two_transcript_variants_of_same_video_stay_one_independence_group() -> 
 
 
 def test_two_genuinely_independent_source_runs_are_eligible() -> None:
-    from sai.runtime.domain_signal import is_growth_candidate
-
     _context, signals, domains, formation = _service()
     concept = _fake_concept("法規縫隙創業")
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
@@ -181,7 +179,7 @@ def test_two_genuinely_independent_source_runs_are_eligible() -> None:
 
     assert result.formed == []
     signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
-    assert is_growth_candidate(signal)
+    assert signal is not None and signal.metadata["origin"] == "growth"
     assert set(signal.independence_keys) == {"youtube:vidA", "youtube:vidB"}
     formed = formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "法規縫隙創業"}])).formed
     assert formed
@@ -241,7 +239,7 @@ def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
     third = formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_3"))
     assert third.formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == []
-    assert domains.was_rejected(workspace_id=WORKSPACE, label="Astrology")
+    assert [d.lifecycle for d in domains.list_all(workspace_id=WORKSPACE)] == ["REJECTED"]
 
 
 def test_formed_candidates_never_auto_confirm() -> None:

@@ -19,6 +19,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, archive_promo
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.growth_service import GrowthService
 from tests.knowledge.test_merge_durability import DEST, SCOPE, _merged_pair, _promote, _stage
+from tests.merged_concepts import live_concept, live_concepts
 
 OWNER = UniverseRef.for_workspace(SCOPE)
 
@@ -109,12 +110,12 @@ def test_a_candidate_merge_whose_placement_copy_fails_changes_no_row_and_a_retry
 
 
 def _answers_as_itself(store: WorkspaceKnowledgeStore) -> None:
-    assert store.get_concept("concept.keep", scope_id=SCOPE) is None
-    drop = store.get_concept("concept.drop", scope_id=SCOPE)
+    assert live_concept(store, "concept.keep", scope_id=SCOPE) is None
+    drop = live_concept(store, "concept.drop", scope_id=SCOPE)
     assert drop is not None and drop.id == "concept.drop" and drop.source_refs == ["s2"]
     assert store.resolve_id(SCOPE, "concept.drop") == "concept.drop"
     assert drop.status is None and "merged_into" not in drop.metadata
-    assert [c.id for c in store._live_concepts(SCOPE)] == ["concept.other", "concept.drop"]
+    assert [c.id for c in live_concepts(store, SCOPE)] == ["concept.other", "concept.drop"]
 
 
 def test_a_dropped_concept_answers_again_when_a_reread_source_no_longer_has_the_keep(tmp_path: Path):
@@ -137,7 +138,7 @@ def test_the_merge_holds_again_when_the_keep_comes_back(tmp_path: Path):
     _promote(tmp_path, "c")
     store.reload()
 
-    keep = store.get_concept("concept.drop", scope_id=SCOPE)
+    keep = live_concept(store, "concept.drop", scope_id=SCOPE)
     assert keep is not None and keep.id == "concept.keep"
 
 
@@ -146,7 +147,7 @@ def test_a_dropped_concept_answers_again_when_the_keep_bundle_is_archived(tmp_pa
     assert archive_promoted_bundle("a", destination_scope=DEST, workspace_root=tmp_path / "ws")
     store.reload()
 
-    drop = store.get_concept("concept.drop", scope_id=SCOPE)
+    drop = live_concept(store, "concept.drop", scope_id=SCOPE)
     assert drop is not None and drop.id == "concept.drop"
 
 
@@ -185,7 +186,7 @@ def test_a_merge_made_while_a_keep_is_gone_leaves_the_earlier_merge_in_the_file(
     store.merge_concepts(scope_id=SCOPE, keep="concept.y", drop=["concept.x"])
 
     for loaded in (store, WorkspaceKnowledgeStore(persist_dir=tmp_path / "ws")):
-        drop = loaded.get_concept("concept.drop", scope_id=SCOPE)
+        drop = live_concept(loaded, "concept.drop", scope_id=SCOPE)
         assert drop is not None and drop.id == "concept.drop"
         assert _marked_live(loaded) == ["concept.other", "concept.drop", "concept.y"]
     stored = _stored_concepts(tmp_path)["concept.drop"]
@@ -194,7 +195,7 @@ def test_a_merge_made_while_a_keep_is_gone_leaves_the_earlier_merge_in_the_file(
     _stage(tmp_path, "c", "s3", Concept(id="concept.keep", canonical_name="定價", source_refs=["s3"]))
     _promote(tmp_path, "c")
     back = WorkspaceKnowledgeStore(persist_dir=tmp_path / "ws")
-    answer = back.get_concept("concept.drop", scope_id=SCOPE)
+    answer = live_concept(back, "concept.drop", scope_id=SCOPE)
     assert answer is not None and answer.id == "concept.keep"
     assert _marked_live(back) == ["concept.other", "concept.y", "concept.keep"]
 

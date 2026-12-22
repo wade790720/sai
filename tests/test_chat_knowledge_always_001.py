@@ -144,17 +144,6 @@ def test_an_unrelated_question_has_no_knowledge_block(tmp_path: Path, question: 
     assert "檔案庫裡沒有找到相關內容" in got.system and "圖書館" not in got.system
 
 
-def test_ask_this_source_puts_that_source_in_the_prompt(tmp_path: Path) -> None:
-    got = _assembler(tmp_path).assemble(
-        SaiRequest(
-            input="這份在說什麼？",
-            metadata={"selected_knowledge_refs": [{"bundle_id": "bundle.eval", "object_id": "segment.0000"}]},
-        ),
-        ConversationSession(),
-    )
-    assert "故事行銷先找一個人物" in got.prompt
-
-
 class _CiteIfListed(ModelProvider):
     name = "groq"
 

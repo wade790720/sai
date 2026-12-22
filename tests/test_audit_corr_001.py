@@ -225,8 +225,14 @@ def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path)
         if claimed == "alpha":
             assert "BETAUNIQUE" not in text, "beta text labelled as alpha"
 
-    alpha_segments = store.get_segments_for_bundle(bundles["alpha"].id, scope_id=scope.id)
-    beta_segments = store.get_segments_for_bundle(bundles["beta"].id, scope_id=scope.id)
+    alpha_segments, beta_segments = (
+        [
+            s
+            for source in bundles[name].sources
+            for s in store.get_segments(source.id, scope_id=scope.id, bundle_id=bundles[name].id)
+        ]
+        for name in ("alpha", "beta")
+    )
     assert alpha_segments and beta_segments
     assert "ALPHAUNIQUE" in " ".join(s.text for s in alpha_segments)
     assert "BETAUNIQUE" in " ".join(s.text for s in beta_segments)

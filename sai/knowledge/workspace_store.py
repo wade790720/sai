@@ -24,7 +24,6 @@ from pydantic import ValidationError
 
 from sai.changes import CONCEPTS_MERGED, SOURCE_ACTIVATED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.concept_key import concept_key
 from sai.knowledge.ingestion.models import SourceSegment
 from sai.knowledge.ingestion.pipeline import default_staging_root
 from sai.knowledge.loader import (
@@ -306,6 +305,7 @@ class WorkspaceKnowledgeStore:
         self._segments_by_key: dict[tuple[str, str, str], list[SourceSegment]] = {}
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
         self._unreadable_files = 0
+        self._generation = 0
         if self._persist:
             with _BUNDLE_LOCK:
                 self._load_existing()
@@ -386,6 +386,7 @@ class WorkspaceKnowledgeStore:
             self._load_stats = {"files_scanned": scanned, "bundles_loaded": loaded, "skipped_files": skipped}
             self._unreadable_files = unreadable
             self._bundles = bundles
+            self._generation += 1
 
     def _read_merges(
         self,
@@ -411,6 +412,12 @@ class WorkspaceKnowledgeStore:
     @property
     def root(self) -> Path:
         return self._root
+
+    @property
+    def generation(self) -> int:
+        """Rises on every load and merge. What a reader derived from the bundles and
+        segments at one generation is still right while the number is the same."""
+        return self._generation
 
     def list_bundles(self, *, scope_id: str | None = None, strict: bool = False) -> list[KnowledgeBundle]:
         """strict=True raises when the last load could not read a bundle file,
@@ -444,14 +451,6 @@ class WorkspaceKnowledgeStore:
         merged.sort(key=lambda s: s.ordinal)
         return merged
 
-    def get_segments_for_bundle(self, bundle_id: str, *, scope_id: str) -> list[SourceSegment]:
-        out: list[SourceSegment] = []
-        for (sid, bid, _src), segs in self._segments_by_key.items():
-            if sid == scope_id and bid == bundle_id:
-                out.extend(segs)
-        out.sort(key=lambda s: s.ordinal)
-        return out
-
     def reload(self) -> None:
         """Re-scan disk, so a running process sees bundles that promote_bundle()
         just activated. The previous maps stay visible until the new ones are
@@ -480,25 +479,6 @@ class WorkspaceKnowledgeStore:
                 return current
             current = nxt
         return current
-
-    def get_concept(self, concept_id: str, *, scope_id: str) -> Concept | None:
-        target = self.resolve_id(scope_id, concept_id)
-        for (sid, _bid), bundle in self._bundles.items():
-            if sid != scope_id:
-                continue
-            for concept in bundle.concepts:
-                if concept.id == target and not (concept.metadata or {}).get("merged_into"):
-                    return concept
-        return None
-
-    def suggest_merges(self, *, scope_id: str) -> list[dict[str, Any]]:
-        """Concepts that already share a key. A suggestion only, nothing is merged."""
-        groups: dict[str, list[str]] = {}
-        for concept in self._live_concepts(scope_id):
-            key = concept_key(concept.canonical_name)
-            if key:
-                groups.setdefault(key, []).append(concept.id)
-        return [{"key": key, "ids": ids} for key, ids in groups.items() if len(ids) > 1]
 
     def merge_concepts(
         self,
@@ -605,6 +585,7 @@ class WorkspaceKnowledgeStore:
                     self._bundles[(scope_id, bundle.id)] = bundle
                 for drop_id in drop:
                     self._redirect[(scope_id, drop_id)] = keep_id
+                self._generation += 1
             if self._persist:
                 record_change(
                     CONCEPTS_MERGED,
@@ -622,19 +603,6 @@ class WorkspaceKnowledgeStore:
                 "source_refs": refs,
                 "placement_ids": copied,
             }
-
-    def _live_concepts(self, scope_id: str) -> list[Concept]:
-        out: list[Concept] = []
-        for (sid, _bid), bundle in self._bundles.items():
-            if sid != scope_id:
-                continue
-            for concept in bundle.concepts:
-                if (concept.metadata or {}).get("merged_into"):
-                    continue
-                if self._redirect.get((scope_id, concept.id)):
-                    continue
-                out.append(concept)
-        return out
 
     def _locate(self, scope_id: str, concept_id: str) -> tuple[KnowledgeBundle, int, Concept] | None:
         for (sid, _bid), bundle in self._bundles.items():

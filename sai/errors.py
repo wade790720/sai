@@ -8,12 +8,6 @@ raised. Carries safe, structural metadata only: no paths, no content, no secrets
 from __future__ import annotations
 
 
-class AmbiguousReferenceError(ValueError):
-    """A caller supplied a bare/unscoped identifier that matches more than one
-    candidate. The contract is: never silently widen to "all matches". The
-    caller must either disambiguate (a scoped ref) or accept the error."""
-
-
 class PersistenceError(RuntimeError):
     def __init__(self, *, subsystem: str, operation: str, path_category: str, cause: BaseException) -> None:
         self.subsystem = subsystem

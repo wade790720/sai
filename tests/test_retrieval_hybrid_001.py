@@ -278,9 +278,6 @@ def test_quota_missing_key_timeout_and_a_stopped_server_are_named_and_a_hybrid_t
     hybrid = _hybrid(tmp_path, embedder=embedder)
     found = hybrid.retrieve(request_text="running shoes", workspace_id=WS)
     assert found.trace["mode"] == "hybrid" and retrieval_notice(found.trace) is None and hybrid.fallback_notice() is None
-    picked = hybrid.retrieve(
-        request_text=ZH_COMPOST, workspace_id=WS, explicit_refs=[{"bundle_id": "bundle.eval", "object_id": "segment.0001"}])
-    assert picked.trace["reason"] == "explicit_selection" and retrieval_notice(picked.trace) is None
 
 
 def test_while_the_provider_rests_the_notice_keeps_the_quota_reason(tmp_path: Path) -> None:
@@ -319,14 +316,6 @@ def test_after_a_provider_error_the_next_turns_do_not_wait_on_it(tmp_path: Path,
     embedder.fail = False
     monkeypatch.setattr(hybrid, "_resting_until", 0.0)
     assert hybrid.retrieve(request_text="running shoes", workspace_id=WS).trace["mode"] == "hybrid"
-
-
-def test_an_explicit_selection_stays_lexical(tmp_path: Path) -> None:
-    embedder = MockEmbedding()
-    found = _hybrid(tmp_path, embedder=embedder).retrieve(
-        request_text=ZH_COMPOST, workspace_id=WS, explicit_refs=[{"bundle_id": "bundle.eval", "object_id": "segment.0001"}])
-    assert _sources(found) == ["source.shoes"] and found.trace["reason"] == "explicit_selection"
-    assert embedder.sent == []
 
 
 def test_every_charge_is_made_before_the_text_goes_out(tmp_path: Path) -> None:
@@ -432,10 +421,6 @@ def test_a_hybrid_turn_adds_no_retrieval_notice(tmp_path: Path) -> None:
     saved = core.conversations.list_messages(thread["id"], workspace_id=WS)[-1]
     assert "retrieval" not in saved.metadata
     assert core.library_jobs.retrieval_preview()["fallback"] is None
-    picked = core.handle(SaiRequest(
-        input=ZH_COMPOST, metadata={"selected_knowledge_refs": [{"bundle_id": "bundle.eval", "object_id": "segment.0001"}]}))
-    assert "retrieval" not in picked.metadata
-    assert core.run_summary(picked.run_id)["retrieval"]["reason"] == "explicit_selection"
 
 
 def test_a_turn_under_a_grant_uses_hybrid_retrieval(tmp_path: Path) -> None:

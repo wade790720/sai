@@ -11,7 +11,6 @@ import pytest
 
 from sai.runtime.citations import (
     build_citation_catalog,
-    contains_internal_syntax,
     finalize_citations,
     format_knowledge_for_prompt,
     strip_internal_syntax,
@@ -68,7 +67,6 @@ def test_raw_source_pipe_stripped_from_answer() -> None:
         "認知流程的連續性應優先於視覺 polish。[S1]"
     )
     text, citations, rejected = finalize_citations(raw, catalog)
-    assert not contains_internal_syntax(text)
     assert "[SOURCE |" not in text
     assert "依據：" not in text or "SOURCE" not in text
     assert "[1]" in text
@@ -176,7 +174,7 @@ def test_assembler_prompt_bilingual_titles(tmp_path=None) -> None:
     block = format_knowledge_for_prompt(catalog)
     assert "幸運的習慣" in block
     assert "Working Agreement" in block
-    assert contains_internal_syntax(block) is False
+    assert "[SOURCE |" not in block
 
 
 def test_context_assembler_emits_catalog_not_source_pipe() -> None:

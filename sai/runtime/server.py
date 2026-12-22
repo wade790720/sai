@@ -8,7 +8,7 @@ import sys
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from sai import erase
@@ -313,7 +313,8 @@ def _alias_names(core: Any, source_id: str) -> list[str]:
 
 
 def _knowledge_retriever(core: Any) -> KnowledgeRetriever:
-    return KnowledgeRetriever(core.knowledge, aliases=core.source_aliases)
+    """The retriever chat turns use, so a search reads the tokens that one already holds."""
+    return cast(KnowledgeRetriever, core.assembler.knowledge_retriever)
 
 
 class _ExclusiveHTTPServer(ThreadingHTTPServer):

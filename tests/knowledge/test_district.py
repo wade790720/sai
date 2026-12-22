@@ -181,7 +181,7 @@ def test_http_districts_are_private_and_patch_rejects_automation(monkeypatch):
         label="木工",
         observation=DomainObservation(
             observation_ref="o1",
-            support_kind=SupportKind.DURABLE_KNOWLEDGE_SUPPORT,
+            support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
             knowledge_ref="k1",
             independence_key="s1",
         ),
@@ -206,3 +206,17 @@ def test_http_districts_are_private_and_patch_rejects_automation(monkeypatch):
         assert core.domain_candidates.get(dom.id, workspace_id=core.workspace_id).display_name == "木作"
     finally:
         httpd.shutdown()
+
+
+def test_districts_build_the_graph_once_with_an_unanswered_question(tmp_path):
+    core = _core(tmp_path)
+    t = core.conversations.create_thread(workspace_id="ws1").id
+    core.conversations.append_message(thread_id=t, role="USER", content="長距離的配速要怎麼抓", workspace_id="ws1")
+    core.conversations.append_message(
+        thread_id=t, role="ASSISTANT", content="a", workspace_id="ws1", metadata={"status": "ok", "citations": []}
+    )
+    builds = []
+    core.world_graph = SimpleNamespace(build=lambda: builds.append(1) or GRAPH)
+
+    assert [o["title"] for o in districts(core)["d1"]["opens"]][-1] == "長距離的配速要怎麼抓"
+    assert len(builds) == 1

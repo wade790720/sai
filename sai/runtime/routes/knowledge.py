@@ -5,7 +5,7 @@ from __future__ import annotations
 from urllib.parse import parse_qs, urlparse
 
 from sai.cognition.candidates import ALLOWED_TRANSITIONS, RevisionConflict
-from sai.errors import AmbiguousReferenceError, PersistenceError
+from sai.errors import PersistenceError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
@@ -36,8 +36,9 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             return
         from sai.runtime.versions import ensure_today_snapshot
 
-        ensure_today_snapshot(core)
-        h._json(200, {"ok": True, "graph": core.world_graph.build()})
+        graph = core.world_graph.build()
+        ensure_today_snapshot(core, graph)
+        h._json(200, {"ok": True, "graph": graph})
         return
 
     if path in ("/v1/world/links", "/v1/world/unknowns"):
@@ -94,13 +95,7 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
 
     if path == "/v1/knowledge/search":
         q = (qs.get("q") or [""])[0]
-        retriever = h.srv._knowledge_retriever(core)
-        retriever.withdrawn = core.library.withdrawn_refs
-        try:
-            items = retriever.retrieve(request_text=q, workspace_id=core.workspace_id)
-        except AmbiguousReferenceError as exc:
-            h._json(400, {"ok": False, "error": str(exc)})
-            return
+        items = h.srv._knowledge_retriever(core).retrieve(request_text=q, workspace_id=core.workspace_id)
         h._json(
             200,
             {
@@ -172,9 +167,7 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         if domain is None:
             h._json(404, {"ok": False, "error": "not_found"})
             return
-        live = [
-            p for p in core.domain_placements.list_all(workspace_id=ws, limit=10**7) if p.lifecycle != REJECTED_STATUS
-        ]
+        live = [p for p in core.domain_placements.list_all(workspace_id=ws) if p.lifecycle != REJECTED_STATUS]
         if not region_one_tap_rejectable(domain, live):
             h._json(409, {"ok": False, "error": "region_kept"})
             return

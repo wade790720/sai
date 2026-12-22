@@ -88,3 +88,31 @@ def test_a_broken_version_file_never_loses_the_answer(tmp_path, monkeypatch):
     monkeypatch.setattr(versions, "_rows", lambda path: (_ for _ in ()).throw(ValueError("torn")))
     assert essence.respond(core, {"region_id": "t"})["ok"] is True
 
+
+def test_the_snapshot_uses_the_graph_its_caller_built(tmp_path):
+    builds = []
+    graph = {"domains": [{"id": "d1"}], "placements": []}
+    core = _core(tmp_path)
+    core.world_graph = SimpleNamespace(build=lambda: builds.append(1) or graph)
+
+    ensure_today_snapshot(core, graph)
+
+    assert builds == [] and [d["id"] for d in history(core)[0]["domains"]] == ["d1"]
+
+
+def test_the_first_graph_read_of_a_day_builds_the_graph_once(monkeypatch):
+    from sai.runtime.core import SaiCore
+    from tests.http_json import _call
+    from tests.test_reset_context_workspace import _serve
+
+    core = SaiCore(prefer_mock=True, development_mode=True)
+    builds = []
+    build = core.world_graph.build
+    monkeypatch.setattr(core.world_graph, "build", lambda: builds.append(1) or build())
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        status, body = _call("GET", f"{base}/v1/world/graph")
+    finally:
+        httpd.shutdown()
+    assert status == 200 and "domains" in body["graph"]
+    assert len(builds) == 1 and len(history(core)) == 1

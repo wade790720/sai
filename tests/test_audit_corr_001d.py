@@ -164,8 +164,10 @@ def _live(workspace_root: Path) -> tuple[list[str], str]:
     store = WorkspaceKnowledgeStore(persist=True, persist_dir=workspace_root)
     bundles = store.list_bundles(scope_id=SCOPE.id)
     text = " ".join(
-        s.text for b in bundles
-        for s in store.get_segments_for_bundle(b.id, scope_id=SCOPE.id)
+        s.text
+        for b in bundles
+        for source in b.sources
+        for s in store.get_segments(source.id, scope_id=SCOPE.id, bundle_id=b.id)
     )
     return [b.title for b in bundles], text
 

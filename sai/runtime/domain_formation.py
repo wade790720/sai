@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.growth_engine import GrowthOutcome, independence_key
@@ -51,9 +51,6 @@ from sai.runtime.domain_candidate import (
 )
 from sai.runtime.domain_placement import DomainPlacement, DomainPlacementStore, PlacementObservation
 from sai.runtime.domain_signal import (
-    CANDIDATE_STATUS_NEEDS_SHELF as _SIGNAL_NEEDS_SHELF,
-)
-from sai.runtime.domain_signal import (
     CANDIDATE_STATUS_OPEN as _SIGNAL_OPEN,
 )
 from sai.runtime.domain_signal import (
@@ -64,8 +61,9 @@ from sai.runtime.domain_signal import (
     is_archived,
 )
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
-from sai.runtime.lexical_bridge import core_overlap, core_tokens, tokenize
+from sai.runtime.lexical_bridge import core_overlap, core_tokens, scoring_tokens
 from sai.runtime.personal_context import PersonalContextStore
+from sai.runtime.self_admission import shapes_answers
 from sai.runtime.world_router import WorldRouterOutcome
 from sai.vocabulary import REJECTED_STATUS
 
@@ -83,7 +81,6 @@ MAX_DOMAINS = 8
 #: LIB-GROWTH-DOMAIN-CANDIDATES-001: re-exported for tests and library_reorg.
 CANDIDATE_KIND = GROWTH_CANDIDATE_KIND
 CANDIDATE_STATUS_OPEN = _SIGNAL_OPEN
-CANDIDATE_STATUS_NEEDS_SHELF = _SIGNAL_NEEDS_SHELF
 
 
 def regions_full(store: DomainCandidateStore, workspace_id: str, label: str) -> bool:
@@ -187,17 +184,24 @@ class DomainFormationService:
                     result.skipped.append({"label": label, "reason": "does not yet qualify or was rejected"})
 
             if run_id and result.formed and self.domain_placements is not None:
-                concepts = [c for c in (knowledge_created or []) if c.kind == CandidateKind.CONCEPT]
-                result.placements.extend(
-                    self._place_shared(
-                        concepts,
-                        result.formed,
-                        observation_ref=run_id,
-                        explicit=False,
-                        support_kind=SupportKind.INFERRED_CONVERSATION_SIGNAL,
-                        reason=f"Knowledge and Domain support both observed in conversation run {run_id}",
-                    )
+                observation = PlacementObservation(
+                    support_kind=SupportKind.INFERRED_CONVERSATION_SIGNAL,
+                    observation_ref=run_id,
+                    reason=f"Knowledge and Domain support both observed in conversation run {run_id}",
+                    explicit=False,
                 )
+                for concept in knowledge_created or []:
+                    if concept.kind != CandidateKind.CONCEPT:
+                        continue
+                    for domain in result.formed:
+                        result.placements.append(
+                            self.domain_placements.record_or_reinforce(
+                                workspace_id=self.workspace_id,
+                                knowledge_ref=concept.id,
+                                domain_ref=domain.id,
+                                observation=observation,
+                            )
+                        )
         except Exception as exc:
             result.error = f"{type(exc).__name__}: {exc}"
             result.skipped.append({"reason": f"formation error: {result.error}"})
@@ -274,51 +278,6 @@ class DomainFormationService:
             self.reflex.domain_placement(concept.title, str(concept.payload.get("summary") or ""), domains,
                                          baseline, run_id=run_id or "")
 
-    def _place_shared(
-        self,
-        concepts: list[KnowledgeCandidate],
-        domains: list[DomainCandidate],
-        *,
-        observation_ref: str,
-        explicit: bool,
-        support_kind: SupportKind,
-        reason: str,
-        independence_keys: list[str] | None = None,
-    ) -> list[DomainPlacement]:
-        if self.domain_placements is None:
-            return []
-        written: list[DomainPlacement] = []
-        for concept in concepts:
-            for domain in domains:
-                placement: DomainPlacement | None = None
-                for key in independence_keys or []:
-                    placement = self.domain_placements.record_or_reinforce(
-                        workspace_id=self.workspace_id,
-                        knowledge_ref=concept.id,
-                        domain_ref=domain.id,
-                        observation=PlacementObservation(
-                            support_kind=support_kind,
-                            observation_ref=f"source:{key}",
-                            reason=reason,
-                            explicit=explicit,
-                            independence_key=key,
-                        ),
-                    )
-                if placement is None:
-                    placement = self.domain_placements.record_or_reinforce(
-                        workspace_id=self.workspace_id,
-                        knowledge_ref=concept.id,
-                        domain_ref=domain.id,
-                        observation=PlacementObservation(
-                            support_kind=support_kind,
-                            observation_ref=observation_ref,
-                            reason=reason,
-                            explicit=explicit,
-                        ),
-                    )
-                written.append(placement)
-        return written
-
     def _evaluate_signal(
         self,
         signal: DomainSignal,
@@ -338,7 +297,7 @@ class DomainFormationService:
                 independence_keys=self._resolve(signal.independence_keys),
             )
 
-        self_ref = self._matching_self_ref(signal.label)
+        self_ref = self._matching_self_ref(signal)
         knowledge_ref = self._matching_knowledge_ref(signal.label)
         has_extra_support = bool(self_ref or knowledge_ref)
 
@@ -485,28 +444,34 @@ class DomainFormationService:
         found = (self.knowledge_candidates.get(ref) for ref in domain.supporting_knowledge_refs)
         return [str(c.title or "") for c in found if c is not None and c.status != REJECTED_STATUS]
 
-    def _matching_self_ref(self, label: str) -> str | None:
-        label_tokens = tokenize(label)
-        if not label_tokens:
-            return None
-        for item in self.personal_context.list_active(workspace_id=self.workspace_id):
-            item_tokens = tokenize(f"{item.title} {item.content}")
-            if label_tokens & item_tokens:
-                return item.id
-        return None
+    def _matching_self_ref(self, signal: DomainSignal) -> str | None:
+        """A Self item the person stands behind that names the label and has another origin than
+        the signal's conversations. An item written from the same turn is the same observation."""
+        seen = set(signal.source_run_ids)
+        return _names_label(
+            signal.label,
+            (
+                (item.id, f"{item.title} {item.content}")
+                for item in self.personal_context.list_active(workspace_id=self.workspace_id)
+                if shapes_answers(item) and not (item.source_run_ids and set(item.source_run_ids) <= seen)
+            ),
+        )
 
     def _matching_knowledge_ref(self, label: str) -> str | None:
         if self.knowledge_candidates is None:
             return None
-        label_tokens = tokenize(label)
-        if not label_tokens:
-            return None
         ref = UniverseRef.for_workspace(self.workspace_id)
-        for candidate in self.knowledge_candidates.list(owner=ref, kind=CandidateKind.CONCEPT, limit=MAX_KNOWLEDGE_SCAN):
-            title_tokens = tokenize(str(candidate.title or ""))
-            if label_tokens & title_tokens:
-                return candidate.id
+        concepts = self.knowledge_candidates.list(owner=ref, kind=CandidateKind.CONCEPT, limit=MAX_KNOWLEDGE_SCAN)
+        return _names_label(label, ((c.id, str(c.title or "")) for c in concepts))
+
+
+def _names_label(label: str, texts: Iterable[tuple[str, str]]) -> str | None:
+    """The id of the first text that holds every subject token of the label. One shared word is
+    no support: stopwords and generic head words are in most texts."""
+    wanted = core_tokens(label)
+    if not wanted:
         return None
+    return next((ref for ref, text in texts if wanted <= scoring_tokens(text)), None)
 
 
 __all__ = [
@@ -516,5 +481,4 @@ __all__ = [
     "STRONG_SELF_CATEGORIES",
     "CANDIDATE_KIND",
     "CANDIDATE_STATUS_OPEN",
-    "CANDIDATE_STATUS_NEEDS_SHELF",
 ]

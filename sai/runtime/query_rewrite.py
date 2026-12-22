@@ -13,7 +13,7 @@ from typing import Any, Iterable
 
 from sai.models.call_log import call_scope, stage_ended_with
 from sai.models.schema import Capability, ModelRequest
-from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, scoring_tokens
+from sai.runtime.lexical_bridge import is_spaceless, scoring_tokens, words
 
 MAX_TERMS = 8
 MAX_TERM_CHARS = 40
@@ -35,7 +35,7 @@ def dominant_script(texts: Iterable[str]) -> str | None:
     cjk = latin = 0
     for text in texts:
         for ch in text or "":
-            if _SPACELESS_SCRIPT.match(ch):
+            if is_spaceless(ch):
                 cjk += 1
             elif ch.isascii() and ch.isalpha():
                 latin += 1
@@ -66,7 +66,7 @@ def bound_terms(text: str) -> list[str]:
     as its words only, and a term with no scoring token is dropped."""
     out: list[str] = []
     for raw in re.split(r"[\n;，、；]+", text or ""):
-        term = " ".join(_WORD_RE.findall(raw))
+        term = " ".join(words(raw))
         if not term or len(term) > MAX_TERM_CHARS or not scoring_tokens(term) or term in out:
             continue
         out.append(term)

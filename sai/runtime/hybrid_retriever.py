@@ -188,15 +188,12 @@ class HybridRetriever:
         *,
         request_text: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: list[str] | None = None,
-        explicit_refs: list[dict[str, Any]] | None = None,
         lead_sources: frozenset[str] = frozenset(),
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
         char_budget: int = DEFAULT_CHAR_BUDGET,
     ) -> Retrieved:
-        ranked = self.lexical.rank(request_text=request_text, workspace_id=workspace_id,
-                                   explicit_ids=explicit_ids, explicit_refs=explicit_refs)
+        ranked = self.lexical.rank(request_text=request_text, workspace_id=workspace_id)
         limits: dict[str, Any] = {"max_objects": max_objects, "max_sources": max_sources, "char_budget": char_budget}
 
         def passages(found: list[Ranked]) -> list[Ranked]:
@@ -212,8 +209,6 @@ class HybridRetriever:
                 [i.source_id for i in self.lexical.select(ranked, **limits, join=False) if i.source_id],
             )
 
-        if explicit_ids or explicit_refs:
-            return lexical("explicit_selection")
         if time.monotonic() < self._resting_until:
             return lexical("provider_resting")
         try:

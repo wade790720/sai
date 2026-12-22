@@ -576,17 +576,6 @@ def finalize_citations(
     return cleaned, citations, rejected
 
 
-def contains_internal_syntax(text: str) -> bool:
-    if not text:
-        return False
-    if INTERNAL_BRACKET_RE.search(text) or BARE_TYPE_RE.search(text):
-        return True
-    if LEGACY_ATTRIBUTION_RE.search(text):
-        return True
-    lower = text.lower()
-    return "[source |" in lower or "[evidence |" in lower
-
-
 __all__ = [
     "HUMAN_SOURCE_TYPES",
     "build_citation_catalog",
@@ -594,5 +583,4 @@ __all__ = [
     "strip_internal_syntax",
     "humanize_read_labels",
     "finalize_citations",
-    "contains_internal_syntax",
 ]

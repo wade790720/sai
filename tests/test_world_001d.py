@@ -305,3 +305,17 @@ def test_governance_never_touches_knowledge_authority() -> None:
 
     after = dict(knowledge.get(concept.id).provenance)
     assert before == after, "attach/detach never touches the Knowledge row's own provenance"
+
+
+def test_confirm_does_not_revive_a_rejected_domain() -> None:
+    domains = DomainCandidateStore(persist=False)
+    obs = DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True
+    )
+    candidate = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Astrology", observation=obs)
+    assert candidate is not None
+    domains.reject(candidate.id, workspace_id=WORKSPACE)
+
+    again = domains.confirm(candidate.id, workspace_id=WORKSPACE)
+    assert again is not None and again.lifecycle == "REJECTED"
+    assert domains.list_active(workspace_id=WORKSPACE) == []

@@ -36,7 +36,8 @@ def _near_domain(key: str, domain_keys: dict[str, set[str]]) -> str:
     return scored[0][1] if scored and scored[0][0] else ""
 
 
-def unknowns(core: Any) -> list[dict[str, Any]]:
+def unknowns(core: Any, graph: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Questions asked with no source behind the answer. `graph` is a world graph the caller already built."""
     live = {t.id for t in core.conversations.list_threads(workspace_id=core.workspace_id, limit=100000)}
     by_thread: dict[str, list[Any]] = {}
     for m in sorted(core.conversations.all_messages(core.workspace_id), key=lambda m: m.created_at):
@@ -63,7 +64,8 @@ def unknowns(core: Any) -> list[dict[str, Any]]:
     groups = {k: g for k, g in groups.items() if grounded_at.get(k, "") < g["last_at"]}
     if not groups:
         return []
-    graph = core.world_graph.build()
+    if graph is None:
+        graph = core.world_graph.build()
     names = {str(n["id"]): concept_key(str(n.get("title") or "")) for n in graph.get("knowledge_nodes", [])}
     domain_keys: dict[str, set[str]] = {}
     for know, doms in concept_regions(graph).items():

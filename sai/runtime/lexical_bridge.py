@@ -34,35 +34,49 @@ _KNOWLEDGE_SEEKING_PATTERN = r"專案知識|知識庫|project\s*knowledge|worksp
 
 # Korean is absent: Hangul is written with spaces between words, so
 # whole-word tokens already work for it.
-_SPACELESS_SCRIPT = re.compile(r"[぀-ヿ一-鿿㐀-䶿]")
+_SPACELESS = "぀-ヿ一-鿿㐀-䶿"
+_SPACELESS_SCRIPT = re.compile(f"[{_SPACELESS}]")
+_RUN_RE = re.compile(f"[{_SPACELESS}]+|[^{_SPACELESS}]+")
 _WORD_RE = re.compile(r"[\w一-鿿]+")
 
 
+def is_spaceless(ch: str) -> bool:
+    """True for a character of a script written without spaces between words."""
+    return bool(_SPACELESS_SCRIPT.match(ch))
+
+
+def words(text: str) -> list[str]:
+    """The runs of word characters in `text`, in order."""
+    return _WORD_RE.findall(text)
+
+
 def _split_runs(word: str) -> list[tuple[str, bool]]:
-    runs: list[tuple[str, bool]] = []
-    for ch in word:
-        cjk = bool(_SPACELESS_SCRIPT.match(ch))
-        if runs and runs[-1][1] == cjk:
-            runs[-1] = (runs[-1][0] + ch, cjk)
-        else:
-            runs.append((ch, cjk))
-    return runs
+    return [(run, is_spaceless(run[0])) for run in _RUN_RE.findall(word)]
 
 
-_QUESTION_PARTICLES = ("要不要", "怎麼", "什麼", "如何")
+def spaceless_runs(text: str) -> list[str]:
+    """Each stretch of spaceless script inside the words of `text`, in order."""
+    return [run for word in words(text) for run, spaceless in _split_runs(word) if spaceless]
+
+
+_QUESTION_PARTICLES = tuple(sorted({fold_script(p) for p in ("要不要", "怎麼", "什麼", "如何")}, key=len, reverse=True))
+_PARTICLE_RE = re.compile("|".join(_QUESTION_PARTICLES))
 
 
 def straddle_bigrams(text: str) -> set[str]:
-    particles = tuple(sorted({fold_script(p) for p in _QUESTION_PARTICLES}, key=len, reverse=True))
     out: set[str] = set()
-    for word in _WORD_RE.findall(fold_script(text or "")):
-        for run, is_spaceless in _split_runs(word):
-            if not is_spaceless or len(run) < 3:
+    folded = fold_script(text or "")
+    # Most text holds no question particle, and then no bigram straddles one.
+    if not _PARTICLE_RE.search(folded):
+        return out
+    for word in words(folded):
+        for run, spaceless in _split_runs(word):
+            if not spaceless or len(run) < 3:
                 continue
             edges: set[int] = set()
             i = 0
             while i < len(run):
-                hit = next((p for p in particles if run.startswith(p, i)), "")
+                hit = next((p for p in _QUESTION_PARTICLES if run.startswith(p, i)), "")
                 if not hit:
                     i += 1
                     continue
@@ -86,9 +100,9 @@ def tokenize(text: str) -> set[str]:
     scripts give whole words, lowercased.
     """
     out: set[str] = set()
-    for word in _WORD_RE.findall(fold_script(text)):
-        for run, is_spaceless in _split_runs(word):
-            if not is_spaceless:
+    for word in words(fold_script(text)):
+        for run, spaceless in _split_runs(word):
+            if not spaceless:
                 out.add(run.lower())
             elif len(run) == 1:
                 out.add(run)

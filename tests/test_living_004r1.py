@@ -150,13 +150,6 @@ def test_catalog_and_authority_unchanged(tmp_path: Path) -> None:
     assert {p: p.read_bytes() for p in (tmp_path / "ws").rglob("*") if p.is_file()} == before
 
 
-def test_explicit_selection_still_wins(tmp_path: Path) -> None:
-    retriever = _retriever(tmp_path)
-    got = retriever.retrieve(request_text="is it on the list", workspace_id=WS,
-                             explicit_refs=[{"bundle_id": "bundle.eval", "object_id": "segment.0003"}])
-    assert [i.object_id for i in got] == ["segment.0003"]
-
-
 def test_a_real_turn_uses_only_relevant_workspace_sources(tmp_path: Path) -> None:
     from sai.runtime.core import SaiCore
     from sai.runtime.schema import SaiRequest

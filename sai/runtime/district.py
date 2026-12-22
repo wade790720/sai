@@ -53,7 +53,7 @@ def _opens(node_by_domain: list[dict[str, Any]], asked: list[dict[str, Any]]) ->
 def districts(core: Any) -> dict[str, dict[str, Any]]:
     graph = core.world_graph.build()
     current = {d["id"]: d for d in _shape(graph)[0]}
-    unknowns = world_links.unknowns(core)
+    unknowns = world_links.unknowns(core, graph)
 
     placed: dict[str, set[str]] = {}
     for know, doms in concept_regions(graph).items():
@@ -63,9 +63,7 @@ def districts(core: Any) -> dict[str, dict[str, Any]]:
 
     goals = [i for i in confirmed_context(core.personal_context, core.workspace_id) if i.category in GOAL_CATEGORIES]
     live = [
-        p
-        for p in core.domain_placements.list_all(workspace_id=core.workspace_id, limit=10**7)
-        if p.lifecycle != REJECTED_STATUS
+        p for p in core.domain_placements.list_all(workspace_id=core.workspace_id) if p.lifecycle != REJECTED_STATUS
     ]
 
     out: dict[str, dict[str, Any]] = {}

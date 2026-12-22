@@ -174,20 +174,19 @@ def test_two_independent_shared_terms_still_recall(tmp_path: Path, case: str) ->
 
 def _main_rule(question: str, shared: set[str]) -> int:
     """Main's chain count before SAI-455, kept here to prove the new rule only tightens."""
-    from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, _split_runs
+    from sai.runtime.lexical_bridge import is_spaceless, spaceless_runs
     from sai.text_fold import fold_script
 
-    bigrams = {t for t in shared if len(t) == 2 and all(_SPACELESS_SCRIPT.match(c) for c in t)}
+    bigrams = {t for t in shared if len(t) == 2 and all(is_spaceless(c) for c in t)}
     counted: set[str] = set()
-    for word in _WORD_RE.findall(fold_script(question)):
-        for run, spaceless in _split_runs(word):
-            i = 0
-            while spaceless and i < len(run) - 1:
-                if run[i : i + 2] in bigrams:
-                    counted.add(run[i : i + 2])
-                    i += 2
-                else:
-                    i += 1
+    for run in spaceless_runs(fold_script(question)):
+        i = 0
+        while i < len(run) - 1:
+            if run[i : i + 2] in bigrams:
+                counted.add(run[i : i + 2])
+                i += 2
+            else:
+                i += 1
     return len(shared - bigrams) + len(counted)
 
 
@@ -230,9 +229,9 @@ def test_a_name_with_a_non_word_character_does_not_break_recall(tmp_path: Path, 
 
 def test_any_spaceless_character_at_any_position_never_raises() -> None:
     from sai.runtime.candidate_recall import _shared_terms
-    from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, scoring_tokens
+    from sai.runtime.lexical_bridge import is_spaceless, scoring_tokens
 
-    chars = [chr(c) for c in range(0x3000, 0xA000) if _SPACELESS_SCRIPT.match(chr(c))]
+    chars = [chr(c) for c in range(0x3000, 0xA000) if is_spaceless(chr(c))]
     assert "・" in chars and "゠" in chars
     for ch in chars:
         for i in range(4):

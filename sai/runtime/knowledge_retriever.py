@@ -6,19 +6,19 @@ scoring and no knowledge of any model provider.
 Scope-safe identity (FOUNDATION-CORR-001 §5/§6/§7): K-003A restarts segment
 numbering per ingestion run, so an object_id such as "segment.0001" recurs
 across bundles and scopes. Every candidate carries (scope_id, bundle_id,
-object_id), and an explicit bare id that is ambiguous in the scope is rejected.
+object_id).
 """
 
 from __future__ import annotations
 
 import re
+import threading
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from itertools import combinations, groupby
 from typing import Any, Callable
 
 from sai.connectors.web.script_data import page_heading
-from sai.errors import AmbiguousReferenceError
 from sai.knowledge.independence import document_root
 from sai.knowledge.ingestion.models import IngestionSourceType
 from sai.knowledge.models import KnowledgeBase, Source
@@ -113,14 +113,26 @@ class _Candidate:
     title: str
     text: str
     names: str = ""
-    #: LIVING-004R.2: every content token of one human alias of this Source is in
-    #: the request. It makes the Source a candidate, not each segment support.
-    alias_hit: bool = False
     #: Place of a segment in its Source. None without a heading of its own.
     position: int | None = None
     segments: tuple[dict[str, Any], ...] = ()
     #: The text of its whole section when that section is page layout (_mark_layout), else empty.
     layout: str = ""
+
+
+@dataclass(frozen=True)
+class _Indexed:
+    """One candidate with what scoring reads from it."""
+
+    candidate: _Candidate
+    #: Scoring tokens of the heading and the text.
+    tokens: frozenset[str]
+    #: Scoring tokens of the heading and the other names of the item.
+    name_tokens: frozenset[str]
+    #: The text folded and lowercased, for the whole-question match.
+    folded: str
+    #: The Sources this text came from. It leaves retrieval when all of them are withdrawn.
+    refs: frozenset[str]
 
 
 @dataclass
@@ -129,7 +141,6 @@ class Ranked:
 
     candidate: _Candidate
     score: float
-    explicit: bool = False
     alias_only: bool = False
     semantic_only: bool = False
 
@@ -160,32 +171,17 @@ def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str
     )
 
 
-def _score(
-    candidate_text: str,
-    candidate_title: str,
-    request_text: str,
-    request_tokens: set[str],
-    names: str = "",
-    content_count: int = 0,
-) -> tuple[float, bool]:
-    """Return (score, relevant). Stopwords leave the scoring tokens only
-    (LIVING-004R); stored text, quotes and ids keep them."""
-    candidate_title = page_heading(candidate_title)
-    cand_tokens = _retrieval_tokens(f"{candidate_title} {candidate_text}")
-    matched = request_tokens & cand_tokens
-    score = float(len(matched))
-
-    req_norm = fold_script(request_text).strip().lower()
-    cand_norm = fold_script(candidate_text).lower()
-    phrase = bool(req_norm and len(req_norm) >= _MIN_PHRASE_LEN and req_norm in cand_norm)
-    if phrase:
+def _score(entry: _Indexed, phrase: str, request_tokens: set[str], content_count: int) -> tuple[float, bool]:
+    """Return (score, relevant). `phrase` is the folded, lowercased question."""
+    matched = len(request_tokens & entry.tokens)
+    score = float(matched)
+    whole = len(phrase) >= _MIN_PHRASE_LEN and phrase in entry.folded
+    if whole:
         score += 5.0
-
-    title_hit = bool(request_tokens & _retrieval_tokens(f"{candidate_title} {names}"))
+    title_hit = not request_tokens.isdisjoint(entry.name_tokens)
     if title_hit:
         score += 2.0
-
-    return score, _relevant(len(matched), title_hit or phrase, content_count)
+    return score, _relevant(matched, title_hit or whole, content_count)
 
 
 def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
@@ -251,15 +247,14 @@ def _group_short(run: list[Ranked]) -> list[list[Ranked]]:
 def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
     """Matches as prompt passages, best first. Neighbouring segments
     under one heading are joined while they are short, and rank as their best
-    one. Records of a page's script data stay apart by a blank line. Explicit
-    selections, alias-only matches, text without a heading and Knowledge objects
-    stay as they are."""
+    one. Records of a page's script data stay apart by a blank line. Alias-only
+    matches, text without a heading and Knowledge objects stay as they are."""
     request_tokens = question_tokens(request_text)
     order = {id(r): i for i, r in enumerate(ranked)}
     keyed, segments = [], []
     for r in ranked:
-        if r.explicit or r.alias_only or r.candidate.position is None:
-            keyed.append(((not r.explicit, -r.score, False, order[id(r)]), r))
+        if r.alias_only or r.candidate.position is None:
+            keyed.append(((-r.score, False, order[id(r)]), r))
         else:
             segments.append(r)
     segments.sort(key=lambda r: (r.candidate.bundle_id or "", r.candidate.source_id or "", r.candidate.position))
@@ -285,8 +280,12 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
                 parts.append({"id": r.candidate.object_id, "start": len(text)})
                 text += r.candidate.text
             c = replace(group[0].candidate, text=text, segments=tuple(parts))
-        keyed.append(((True, -best.score, _thin(c, request_tokens), order[id(best)]),
-                      replace(best, candidate=c, semantic_only=any(r.semantic_only for r in group))))
+        keyed.append(
+            (
+                (-best.score, _thin(c, request_tokens), order[id(best)]),
+                replace(best, candidate=c, semantic_only=any(r.semantic_only for r in group)),
+            )
+        )
     return [r for _, r in sorted(keyed, key=lambda pair: pair[0])]
 
 
@@ -450,6 +449,8 @@ class KnowledgeRetriever:
             aliases = SourceAliasStore(persist=same_root)
         self.aliases = aliases
         self.withdrawn: Callable[[str], set[str]] | None = None
+        self._index: dict[str, tuple[int, list[_Indexed]]] = {}
+        self._index_lock = threading.Lock()
 
     def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:
         """LIVING-004R.2: True when the request holds every content token of one
@@ -465,66 +466,93 @@ class KnowledgeRetriever:
                 return True
         return False
 
-    def candidates(self, workspace_id: str = DEFAULT_WORKSPACE_ID,
-                   base_tokens: frozenset[str] | set[str] = frozenset()) -> list[_Candidate]:
-        """Everything retrievable in one Workspace: each Source segment and each
-        text-bearing Knowledge object. `base_tokens` marks human-alias hits."""
-        candidates: list[_Candidate] = []
+    def _indexed(self, workspace_id: str) -> list[_Indexed]:
+        """Every candidate of one Workspace with its scoring tokens. Built once per store
+        generation: tokenizing the Library takes seconds, and its text changes only on a load or a merge."""
+        with self._index_lock:
+            # Read before the bundles: a load during the build leaves an older number here, so the next call rebuilds.
+            generation = self.store.generation
+            held = self._index.get(workspace_id)
+            if held is None or held[0] != generation:
+                held = (generation, self._build_index(workspace_id))
+                self._index[workspace_id] = held
+            return held[1]
+
+    def _build_index(self, workspace_id: str) -> list[_Indexed]:
+        shared: dict[str, str] = {}
+
+        def tokens(text: str) -> frozenset[str]:
+            # One string object per distinct token: passages repeat the same bigrams.
+            return frozenset(shared.setdefault(t, t) for t in _retrieval_tokens(text))
+
+        def indexed(c: _Candidate, refs: frozenset[str]) -> _Indexed:
+            heading = page_heading(c.title)
+            return _Indexed(
+                c, tokens(f"{heading} {c.text}"), tokens(f"{heading} {c.names}"), fold_script(c.text).lower(), refs
+            )
+
+        entries: list[_Indexed] = []
+        # Withdrawn pages count too: a withdrawal does not rebuild the index, and their layout text is still layout.
         pages: list[tuple[str | None, list[_Candidate]]] = []
-        gone = self.withdrawn(workspace_id) if self.withdrawn is not None else set()
         for bundle in self.store.list_bundles(scope_id=workspace_id):
             for source in bundle.sources:
-                if source.id in gone:
-                    continue
-                alias_hit = bool(base_tokens) and self._alias_hit(workspace_id, source.id, set(base_tokens))
-                first = len(candidates)
+                first = len(entries)
                 # AUDIT-CORR-001 F08: fetch by bundle too. Fetching by (scope,
                 # source) alone labelled another bundle's text with this bundle's id.
                 for position, seg in enumerate(self.store.get_segments(
                     source.id, scope_id=workspace_id, bundle_id=bundle.id
                 )):
-                    candidates.append(
-                        _Candidate(
-                            scope_id=workspace_id,
-                            bundle_id=bundle.id,
-                            object_id=seg.id,
-                            source_id=source.id,
-                            type="SOURCE",
-                            title=seg.heading or source.title,
-                            text=seg.text,
-                            alias_hit=alias_hit,
-                            position=position if seg.heading else None,
+                    entries.append(
+                        indexed(
+                            _Candidate(
+                                scope_id=workspace_id,
+                                bundle_id=bundle.id,
+                                object_id=seg.id,
+                                source_id=source.id,
+                                type="SOURCE",
+                                title=seg.heading or source.title,
+                                text=seg.text,
+                                position=position if seg.heading else None,
+                            ),
+                            frozenset((source.id,)),
                         )
                     )
                 if source.metadata.get("source_type") == IngestionSourceType.HTML.value:
-                    sections = [c for c in candidates[first:] if c.position is not None]
+                    sections = [e.candidate for e in entries[first:] if e.candidate.position is not None]
                     pages.append((document_root(source.metadata, source.id), sections))
             for obj in bundle.all_objects():
                 if isinstance(obj, Source):
                     continue
-                refs = getattr(obj, "source_refs", None) or []
-                if gone and refs and set(refs) <= gone:
-                    continue
                 cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
-                    candidates.append(cand)
+                    entries.append(indexed(cand, frozenset(getattr(obj, "source_refs", None) or ())))
         _mark_layout(pages)
-        return candidates
+        return entries
+
+    def _live(self, workspace_id: str) -> list[_Indexed]:
+        """The indexed candidates minus withdrawn text. A withdrawal changes without a store load, so it is read per call."""
+        entries = self._indexed(workspace_id)
+        gone = self.withdrawn(workspace_id) if self.withdrawn is not None else set()
+        if not gone:
+            return entries
+        return [e for e in entries if not (e.refs and e.refs <= gone)]
+
+    def candidates(self, workspace_id: str = DEFAULT_WORKSPACE_ID) -> list[_Candidate]:
+        """Everything retrievable in one Workspace: each Source segment and each
+        text-bearing Knowledge object. The candidates are shared between calls: copy one to change it."""
+        return [e.candidate for e in self._live(workspace_id)]
 
     def retrieve(
         self,
         *,
         request_text: str,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: list[str] | None = None,
-        explicit_refs: list[dict[str, Any]] | None = None,
         lead_sources: frozenset[str] = frozenset(),
         max_objects: int = DEFAULT_MAX_OBJECTS,
         max_sources: int = DEFAULT_MAX_SOURCES,
         char_budget: int = DEFAULT_CHAR_BUDGET,
     ) -> list[RetrievedKnowledgeItem]:
-        ranked = self.rank(request_text=request_text, workspace_id=workspace_id,
-                           explicit_ids=explicit_ids, explicit_refs=explicit_refs)
+        ranked = self.rank(request_text=request_text, workspace_id=workspace_id)
         passages = lead(
             to_passages(ranked, request_text),
             lead_sources,
@@ -561,7 +589,7 @@ class KnowledgeRetriever:
         ]
 
         def page(objects: int, chars: int) -> list[RetrievedKnowledgeItem]:
-            return [i for i in self.select(pool, max_objects=objects, max_sources=1, char_budget=chars) if i.excerpt]
+            return self.select(pool, max_objects=objects, max_sources=1, char_budget=chars)
 
         def used(selected: list[RetrievedKnowledgeItem]) -> int:
             return sum(len(i.title) + len(i.excerpt) for i in selected)
@@ -582,71 +610,41 @@ class KnowledgeRetriever:
             )
         return subject + rest if subject else items
 
-    def rank(
-        self,
-        *,
-        request_text: str,
-        workspace_id: str = DEFAULT_WORKSPACE_ID,
-        explicit_ids: list[str] | None = None,
-        explicit_refs: list[dict[str, Any]] | None = None,
-    ) -> list[Ranked]:
-        """Every explicit or lexically relevant candidate, best first, before any budget."""
+    def rank(self, *, request_text: str, workspace_id: str = DEFAULT_WORKSPACE_ID) -> list[Ranked]:
+        """Every lexically relevant candidate, best first, before any budget."""
         base_tokens = _retrieval_tokens(request_text or "")
         request_tokens = expand_tokens(base_tokens, request_text or "")
-        candidates = self.candidates(workspace_id, base_tokens)
-
-        # FOUNDATION-CORR-001 §7: an ambiguous selection is rejected, never widened to all matches.
-        explicit_keys: set[tuple[str | None, str]] = set()
-
-        for ref in explicit_refs or []:
-            oid = ref.get("object_id")
-            bid = ref.get("bundle_id")
-            sid = ref.get("scope_id")
-            if sid is not None and sid != workspace_id:
-                continue
-            if bid is not None:
-                matches = [c for c in candidates if c.object_id == oid and c.bundle_id == bid]
-            else:
-                matches = [c for c in candidates if c.object_id == oid]
-                if len(matches) > 1:
-                    raise AmbiguousReferenceError(
-                        f"ambiguous knowledge ref object_id={oid!r} (no bundle_id given) matched "
-                        f"{len(matches)} candidates in scope {workspace_id!r} — supply bundle_id"
-                    )
-            explicit_keys.update((m.bundle_id, m.object_id) for m in matches)
-
-        for oid in explicit_ids or []:
-            matches = [c for c in candidates if c.object_id == oid]
-            if len(matches) > 1:
-                raise AmbiguousReferenceError(
-                    f"ambiguous bare knowledge id {oid!r} matched {len(matches)} candidates in "
-                    f"scope {workspace_id!r} — use a scoped ref {{bundle_id, object_id}} instead"
-                )
-            explicit_keys.update((m.bundle_id, m.object_id) for m in matches)
+        phrase = fold_script(request_text).strip().lower()
+        entries = self._live(workspace_id)
+        # An alias changes without a store load, so its hit is read per call, once per Source.
+        alias_hits: dict[str | None, bool] = {}
 
         ranked: list[Ranked] = []
-        for c in candidates:
-            is_explicit = (c.bundle_id, c.object_id) in explicit_keys
-            s, relevant = _score(c.text, c.title, request_text, request_tokens, c.names, len(base_tokens))
+        for entry in entries:
+            c = entry.candidate
+            s, relevant = _score(entry, phrase, request_tokens, len(base_tokens))
             alias_only = False
-            if c.alias_hit:
-                alias_only = not (relevant or is_explicit)
-                s, relevant = s + 2.0, True
+            if base_tokens and c.type == "SOURCE":
+                if c.source_id not in alias_hits:
+                    alias_hits[c.source_id] = self._alias_hit(workspace_id, c.source_id or "", base_tokens)
+                if alias_hits[c.source_id]:
+                    alias_only = not relevant
+                    s, relevant = s + 2.0, True
             if unasked_layout(c, request_tokens):
                 s *= _LAYOUT_WEIGHT
-            if is_explicit or relevant:
-                ranked.append(Ranked(c, s, explicit=is_explicit, alias_only=alias_only))
+            if relevant:
+                ranked.append(Ranked(c, s, alias_only=alias_only))
 
-        ranked.sort(key=lambda r: (r.explicit, r.score), reverse=True)
+        ranked.sort(key=lambda r: r.score, reverse=True)
 
-        if not ranked and has_knowledge_seeking_intent(request_text) and candidates:
+        if not ranked and has_knowledge_seeking_intent(request_text) and entries:
             # FOUNDATION-CORR-001 §14: a request about workspace knowledge in
             # general that shares no token with it gets the newest bundle's
             # first candidates instead of nothing.
             bundles = self.store.list_bundles(scope_id=workspace_id)
             newest_bundle = max(bundles, key=lambda b: b.created_at or "", default=None)
             if newest_bundle is not None:
-                fallback = [c for c in candidates if c.bundle_id == newest_bundle.id][
+                fallback = [e.candidate for e in entries if e.candidate.bundle_id == newest_bundle.id][
                     :_KNOWLEDGE_SEEKING_FALLBACK_COUNT
                 ]
                 ranked = [Ranked(c, 0.0) for c in fallback]
@@ -674,12 +672,14 @@ class KnowledgeRetriever:
                 break
             if c.source_id and c.source_id not in used_sources and len(used_sources) >= max_sources:
                 continue
+            if not c.text.strip():
+                continue
             remaining = char_budget - used_chars
-            if remaining <= 0:
+            # With room for the heading at most, the item would be a numbered source the model saw no text of.
+            if len(c.title) + len(c.text) > remaining and remaining <= len(c.title) + len(_TRUNCATION_MARKER):
                 break
-            title = c.title if len(c.title) <= remaining else c.title[:remaining]
-            excerpt = _truncate_to_budget(title, c.text, remaining)
-            item_len = len(title) + len(excerpt)
+            excerpt = _truncate_to_budget(c.title, c.text, remaining)
+            item_len = len(c.title) + len(excerpt)
             sent = len(excerpt) if excerpt == c.text else len(excerpt) - len(_TRUNCATION_MARKER)
             item = RetrievedKnowledgeItem(
                 scope_id=c.scope_id,
@@ -687,7 +687,7 @@ class KnowledgeRetriever:
                 object_id=c.object_id,
                 source_id=c.source_id,
                 type=c.type,
-                title=title,
+                title=c.title,
                 excerpt=excerpt,
                 score=r.score,
                 alias_only=r.alias_only,
@@ -695,7 +695,7 @@ class KnowledgeRetriever:
                 segments=tuple(s for s in c.segments if s["start"] < sent),
             )
             span = None
-            if join and sent > 0 and c.position is not None and not (r.explicit or r.alias_only):
+            if join and sent > 0 and c.position is not None and not r.alias_only:
                 whole = excerpt == c.text and not c.text.endswith(_TRUNCATION_MARKER)
                 end = c.position + max(1, len(c.segments))
                 span = _Span((c.bundle_id, c.source_id, c.title), c.position, end, whole)

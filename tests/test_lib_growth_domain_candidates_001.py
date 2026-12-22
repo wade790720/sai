@@ -10,7 +10,6 @@ from sai.cognition.growth import GrowthDelta
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.domain_formation import CANDIDATE_KIND, CANDIDATE_STATUS_OPEN, MAX_DOMAINS
-from sai.runtime.domain_signal import candidate_status, is_growth_candidate
 from tests.test_lib_growth_domain_cap_001 import _grow, _labels
 from tests.test_world_001b import WORKSPACE, _fake_concept, _service
 
@@ -23,8 +22,8 @@ def test_growth_builds_candidates_not_formal_domains():
     assert len(domains.list_active(workspace_id=WORKSPACE)) == 0
     bread = signals.find_by_label(workspace_id=WORKSPACE, label="酸種麵包")
     tomato = signals.find_by_label(workspace_id=WORKSPACE, label="番茄栽培")
-    assert is_growth_candidate(bread) and is_growth_candidate(tomato)
-    assert candidate_status(bread) == CANDIDATE_STATUS_OPEN
+    assert bread.metadata["origin"] == tomato.metadata["origin"] == "growth"
+    assert bread.metadata["status"] == CANDIDATE_STATUS_OPEN
     assert {"doc:a", "doc:b"} <= set(bread.independence_keys)
     assert bread.metadata.get("kind") == CANDIDATE_KIND
 
@@ -48,8 +47,7 @@ def test_growth_accumulates_candidates_past_max_domains_without_taking_slots():
     assert result.formed == [] and result.placements == []
     assert any(c["label"] == "睡眠衛生" for c in result.candidates)
     waiting = signals.find_by_label(workspace_id=WORKSPACE, label="睡眠衛生")
-    assert is_growth_candidate(waiting)
-    assert candidate_status(waiting) == CANDIDATE_STATUS_OPEN
+    assert waiting.metadata["origin"] == "growth" and waiting.metadata["status"] == CANDIDATE_STATUS_OPEN
     assert {"doc:z1", "doc:z2"} <= set(waiting.independence_keys)
 
 

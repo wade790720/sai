@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import threading
+import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -101,23 +102,15 @@ def is_archived(signal: DomainSignal) -> bool:
 GROWTH_CANDIDATE_KIND = "candidate"
 GROWTH_CANDIDATE_ORIGIN = "growth"
 CANDIDATE_STATUS_OPEN = "open"
-CANDIDATE_STATUS_NEEDS_SHELF = "needs_shelf"
 
 
-def is_growth_candidate(signal: DomainSignal) -> bool:
-    """True when this signal is growth material for reorg, not a formal domain."""
-    meta = signal.metadata or {}
-    return meta.get("kind") == GROWTH_CANDIDATE_KIND or meta.get("origin") == GROWTH_CANDIDATE_ORIGIN
-
-
-def candidate_status(signal: DomainSignal) -> str:
-    """open | needs_shelf. Needs_shelf does not consume a MAX_DOMAINS slot."""
-    status = str((signal.metadata or {}).get("status") or CANDIDATE_STATUS_OPEN)
-    return status if status else CANDIDATE_STATUS_OPEN
-
-
-def _normalize_label(label: str) -> str:
-    return " ".join(str(label or "").strip().lower().split())
+def normalize_label(label: str) -> str:
+    """Unicode NFKC, lowercase, whitespace collapsed. Exact match only, no
+    fuzzy or semantic merge: "Software Development" and "Development" stay two
+    labels; only an alias may treat them as one candidate. Signals and regions
+    share it, so a label that is one region is also one signal."""
+    text = unicodedata.normalize("NFKC", str(label or ""))
+    return " ".join(text.strip().lower().split())
 
 
 class DomainSignalStore:
@@ -203,8 +196,11 @@ class DomainSignalStore:
     def _find(self, *, workspace_id: str, normalized_label: str) -> DomainSignal | None:
         with self._lock:
             for signal in self._current.values():
-                if (signal.workspace_id == workspace_id and _normalize_label(signal.label) == normalized_label
-                        and not is_archived(signal)):
+                if (
+                    signal.workspace_id == workspace_id
+                    and normalize_label(signal.label) == normalized_label
+                    and not is_archived(signal)
+                ):
                     return signal
         return None
 
@@ -215,7 +211,7 @@ class DomainSignalStore:
     def find_by_label(self, *, workspace_id: str, label: str) -> DomainSignal | None:
         """WORLD-001B: the signal's current state by label, so formation reads
         the updated observed_count and source_run_ids."""
-        return self._find(workspace_id=workspace_id, normalized_label=_normalize_label(label))
+        return self._find(workspace_id=workspace_id, normalized_label=normalize_label(label))
 
     def record(
         self,
@@ -241,7 +237,7 @@ class DomainSignalStore:
         growth candidates set kind, origin and status without creating a Domain."""
         with self._write:  # Track A R7: one write lock with reset/restore
             label = str(label or "").strip()
-            norm = _normalize_label(label)
+            norm = normalize_label(label)
             patch = dict(metadata or {})
             existing = self._find(workspace_id=workspace_id, normalized_label=norm) if norm else None
             if existing is not None:
@@ -297,6 +293,7 @@ class DomainSignalStore:
 __all__ = [
     "DomainSignal",
     "DomainSignalStore",
+    "normalize_label",
     "USER_NAMED",
     "INFERRED",
     "new_signal_id",
@@ -304,7 +301,4 @@ __all__ = [
     "GROWTH_CANDIDATE_KIND",
     "GROWTH_CANDIDATE_ORIGIN",
     "CANDIDATE_STATUS_OPEN",
-    "CANDIDATE_STATUS_NEEDS_SHELF",
-    "is_growth_candidate",
-    "candidate_status",
 ]

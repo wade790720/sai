@@ -306,17 +306,21 @@ class DomainPlacementStore:
             formation_reason=observation.reason or placement.formation_reason,
         )
 
-    def list_all(self, *, workspace_id: str, limit: int = 2000) -> list[DomainPlacement]:
+    def list_all(self, *, workspace_id: str, limit: int | None = None) -> list[DomainPlacement]:
+        """Every placement of the Workspace, most recently updated first. A reader that
+        got a cut list lost the older placements from the star map and from merges."""
         with self._lock:
             items = [p for p in self._current.values() if p.workspace_id == workspace_id]
         items.sort(key=lambda p: p.updated_at, reverse=True)
         return items[:limit]
 
     def for_knowledge(self, *, workspace_id: str, knowledge_ref: str) -> list[DomainPlacement]:
-        return [p for p in self.list_all(workspace_id=workspace_id) if p.knowledge_ref == knowledge_ref]
-
-    def for_domain(self, *, workspace_id: str, domain_ref: str) -> list[DomainPlacement]:
-        return [p for p in self.list_all(workspace_id=workspace_id) if p.domain_ref == domain_ref]
+        with self._lock:
+            items = [
+                p for p in self._current.values() if p.workspace_id == workspace_id and p.knowledge_ref == knowledge_ref
+            ]
+        items.sort(key=lambda p: p.updated_at, reverse=True)
+        return items
 
     def stats(self) -> dict[str, Any]:
         with self._lock:

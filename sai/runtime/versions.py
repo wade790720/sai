@@ -136,8 +136,8 @@ def _shape(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, 
     return domains, links
 
 
-def ensure_today_snapshot(core: Any) -> None:
-    """Add today's snapshot when none exists. Called on a world-graph read."""
+def ensure_today_snapshot(core: Any, graph: dict[str, Any] | None = None) -> None:
+    """Add today's snapshot when none exists. Called on a world-graph read, with the graph that read built."""
     path = _dir(core)
     if path is None:
         return
@@ -147,7 +147,7 @@ def ensure_today_snapshot(core: Any) -> None:
         with _LOCK:
             if any(r.get("date") == today and r.get("tenant_id") == core.workspace_id for r in _rows(file)):
                 return
-            domains, links = _shape(core.world_graph.build())
+            domains, links = _shape(graph if graph is not None else core.world_graph.build())
             _append(file, {"id": "snap." + today, "tenant_id": core.workspace_id, "version": FORMAT_VERSION,
                            "date": today, "domains": domains, "links": links,
                            "at": _now().isoformat(timespec="seconds")})

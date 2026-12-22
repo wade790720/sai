@@ -21,7 +21,7 @@ from sai.cognition.candidates import (
 from sai.cognition.universe import UniverseRef
 from sai.runtime.epistemics import candidate_status_note
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
-from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, _split_runs, scoring_tokens
+from sai.runtime.lexical_bridge import is_spaceless, scoring_tokens, spaceless_runs
 from sai.text_fold import fold_script
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 
@@ -82,7 +82,6 @@ def retrieve_candidates(
         return []
 
     picked: list[RecalledCandidate] = []
-    seen_titles: set[str] = set()
     rows = store.list(owner=owner, limit=2000)
     challenges = _challenges_by_target(rows)
 
@@ -113,11 +112,6 @@ def retrieve_candidates(
             continue
         score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
 
-        key = str(candidate.title).strip().lower()
-        if key in seen_titles:
-            continue
-        seen_titles.add(key)
-
         excerpt = str(payload.get("description") or candidate.title)[:CANDIDATE_EXCERPT_CHARS]
         linked = challenges.get(str(payload.get("id") or ""), {}) if candidate.kind is CandidateKind.CONCEPT else {}
         picked.append(
@@ -138,11 +132,15 @@ def retrieve_candidates(
         )
 
     picked.sort(key=lambda c: c.score, reverse=True)
-    return picked[:limit]
+    # One per title, after the sort: the accepted item of a title outscores a newer proposal with the same words.
+    by_title: dict[str, RecalledCandidate] = {}
+    for c in picked:
+        by_title.setdefault(str(c.title).strip().lower(), c)
+    return list(by_title.values())[:limit]
 
 
 def _shared_terms(question: str, body: str, names: list[str], shared: set[str]) -> int:
-    bigrams = {t for t in shared if len(t) == 2 and all(_SPACELESS_SCRIPT.match(c) for c in t)}
+    bigrams = {t for t in shared if len(t) == 2 and all(is_spaceless(c) for c in t)}
     parent = {g: g for g in bigrams}
 
     def root(g: str) -> str:
@@ -152,15 +150,16 @@ def _shared_terms(question: str, body: str, names: list[str], shared: set[str]) 
 
     folded_question = fold_script(question)
     for text in (folded_question, fold_script(body)):
-        for run in _spaceless_runs(text):
+        for run in spaceless_runs(text):
             for i in range(len(run) - 2):
                 left, right = run[i : i + 2], run[i + 1 : i + 3]
                 if left in bigrams and right in bigrams:
                     parent[root(left)] = root(right)
 
     whole_names = [
-        n for n in (fold_script(name) for name in names)
-        if len(n) >= 4 and _spaceless_runs(n) == [n] and n in folded_question
+        n
+        for n in (fold_script(name) for name in names)
+        if len(n) >= 4 and spaceless_runs(n) == [n] and n in folded_question
     ]
     chained = [_chain_bigrams(t, bigrams) for t in (folded_question, fold_script(body))]
     words: dict[str, int] = {}
@@ -175,7 +174,7 @@ def _shared_terms(question: str, body: str, names: list[str], shared: set[str]) 
 
 def _chain_bigrams(text: str, bigrams: set[str]) -> set[str]:
     counted: set[str] = set()
-    for run in _spaceless_runs(text):
+    for run in spaceless_runs(text):
         i = 0
         while i < len(run) - 1:
             if run[i : i + 2] in bigrams:
@@ -184,10 +183,6 @@ def _chain_bigrams(text: str, bigrams: set[str]) -> set[str]:
             else:
                 i += 1
     return counted
-
-
-def _spaceless_runs(text: str) -> list[str]:
-    return [run for word in _WORD_RE.findall(text) for run, spaceless in _split_runs(word) if spaceless]
 
 
 def _challenges_by_target(rows: list) -> dict[str, dict]:

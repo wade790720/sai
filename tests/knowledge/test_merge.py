@@ -18,6 +18,7 @@ from sai.knowledge.models import (
 )
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_placement import DomainPlacementStore
+from tests.merged_concepts import live_concept
 
 
 def _bundle(root: Path, scope_id: str) -> None:
@@ -53,8 +54,7 @@ def test_workspace_merge_keeps_citations_placements_and_the_log(tmp_path: Path):
     scope = "workspace.local-default"
     _bundle(tmp_path, scope)
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
-    assert store.suggest_merges(scope_id=scope) == [{"key": "定价", "ids": ["concept.keep", "concept.drop"]}]
-    assert len(store.get_concept("concept.keep", scope_id=scope).source_refs) == 1
+    assert len(live_concept(store, "concept.keep", scope_id=scope).source_refs) == 1
 
     placements = DomainPlacementStore(persist=False)
     placements.attach(workspace_id=scope, knowledge_ref="concept.drop", domain_ref="domain.books")
@@ -64,11 +64,10 @@ def test_workspace_merge_keeps_citations_placements_and_the_log(tmp_path: Path):
 
     assert result["citation_count"] == 5
     assert result["source_refs"] == ["s1", "s2"]
-    keep = store.get_concept("concept.drop", scope_id=scope)
+    keep = live_concept(store, "concept.drop", scope_id=scope)
     assert keep is not None and keep.id == "concept.keep"
     assert keep.metadata["citation_count"] == 5
     assert "丙" in keep.aliases and "定价" in keep.aliases
-    assert store.suggest_merges(scope_id=scope) == []
     domains = [p.domain_ref for p in placements.for_knowledge(workspace_id=scope, knowledge_ref="concept.keep")]
     assert domains == ["domain.books"]
 
@@ -79,7 +78,7 @@ def test_workspace_merge_keeps_citations_placements_and_the_log(tmp_path: Path):
 
     reloaded = WorkspaceKnowledgeStore(persist_dir=tmp_path)
     assert reloaded.resolve_id(scope, "concept.drop") == "concept.keep"
-    again = reloaded.get_concept("concept.drop", scope_id=scope)
+    again = live_concept(reloaded, "concept.drop", scope_id=scope)
     assert again is not None and again.id == "concept.keep"
 
 
@@ -120,8 +119,8 @@ def test_workspace_merge_refuses_a_bad_drop_list_and_changes_nothing(tmp_path: P
         with pytest.raises(WorkspaceKnowledgeError):
             store.merge_concepts(scope_id=scope, keep="concept.keep", drop=drop)
         assert {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()} == files
-        assert store.get_concept("concept.drop", scope_id=scope).id == "concept.drop"
-        assert "定价" not in store.get_concept("concept.keep", scope_id=scope).aliases
+        assert live_concept(store, "concept.drop", scope_id=scope).id == "concept.drop"
+        assert "定价" not in live_concept(store, "concept.keep", scope_id=scope).aliases
 
 
 def _write(root: Path, scope_id: str, bundle_id: str, sources: list[str], concepts: list[Concept]) -> Path:
@@ -146,7 +145,7 @@ def _two_bundles(root: Path, scope_id: str, keep_refs: list[str]) -> Path:
 
 
 def _keep_refs(store: WorkspaceKnowledgeStore, scope_id: str) -> list[str]:
-    keep = store.get_concept("concept.keep", scope_id=scope_id)
+    keep = live_concept(store, "concept.keep", scope_id=scope_id)
     assert keep is not None
     return keep.source_refs
 
@@ -163,7 +162,7 @@ def test_a_merge_across_bundles_keeps_every_bundle_loadable(tmp_path: Path):
     reloaded = WorkspaceKnowledgeStore(persist_dir=tmp_path)
     assert reloaded.stats()["skipped_files"] == 0
     assert {b.id for b in reloaded.list_bundles(scope_id=scope)} == {"bundle.a", "bundle.b"}
-    keep = reloaded.get_concept("concept.drop", scope_id=scope)
+    keep = live_concept(reloaded, "concept.drop", scope_id=scope)
     assert keep is not None and keep.id == "concept.keep" and keep.source_refs == ["s1", "s2"]
 
     _write(
@@ -198,7 +197,7 @@ def test_a_source_ref_no_merge_explains_still_skips_the_bundle(tmp_path: Path):
     _two_bundles(tmp_path, scope, ["s1", "s2"])
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
     assert store.stats()["skipped_files"] == 1
-    assert store.get_concept("concept.keep", scope_id=scope) is None
+    assert live_concept(store, "concept.keep", scope_id=scope) is None
 
 
 def test_a_merged_source_ref_no_merge_gave_is_dropped_on_load(tmp_path: Path, caplog):

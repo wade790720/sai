@@ -189,12 +189,23 @@ _TO_TRADITIONAL = str.maketrans(
 )
 
 
+def _sensitive_pattern() -> re.Pattern[str]:
+    # An English keyword counts as a whole word, with a plural ending allowed: "hiv" is inside
+    # "archive". Chinese has no word breaks, so those keywords match anywhere.
+    latin = sorted((re.escape(k) for k in _SENSITIVE_KEYWORDS if k.isascii()), key=len, reverse=True)
+    other = [re.escape(k) for k in _SENSITIVE_KEYWORDS if not k.isascii()]
+    return re.compile(rf"(?<![a-z])(?:{'|'.join(latin)})(?:e?s)?(?![a-z])|{'|'.join(other)}")
+
+
+_SENSITIVE_RE = _sensitive_pattern()
+
+
 def looks_sensitive(text: str) -> bool:
     lowered = "".join(
         ch for ch in unicodedata.normalize("NFKC", text or "").lower() if unicodedata.category(ch) != "Cf"
     ).translate(_TO_TRADITIONAL)
     lowered = re.sub(r"(?<=[\u3400-\u9fff])[^\S\n]+(?=[\u3400-\u9fff])", "", lowered)
-    return any(kw in lowered for kw in _SENSITIVE_KEYWORDS) or _SENSITIVE_SHAPES.search(lowered) is not None
+    return _SENSITIVE_RE.search(lowered) is not None or _SENSITIVE_SHAPES.search(lowered) is not None
 
 
 _ACK_ONLY = {

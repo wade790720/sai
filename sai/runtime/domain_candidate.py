@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import logging
 import threading
-import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -33,6 +32,7 @@ from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
+from sai.runtime.domain_signal import normalize_label
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 
 
@@ -44,20 +44,10 @@ def new_domain_id() -> str:
     return f"dom_{uuid4().hex[:12]}"
 
 
-def normalize_label(label: str) -> str:
-    """Unicode NFKC, lowercase, whitespace collapsed. Exact match only, no
-    fuzzy or semantic merge: "Software Development" and "Development" stay two
-    labels; only an alias may treat them as one candidate."""
-    text = unicodedata.normalize("NFKC", str(label or ""))
-    return " ".join(text.strip().lower().split())
-
-
 class SupportKind(str, Enum):
     """Interpretable signal-strength classes: never collapsed into a score."""
 
     EXPLICIT_USER_NAMED = "EXPLICIT_USER_NAMED"
-    DURABLE_SELF_SUPPORT = "DURABLE_SELF_SUPPORT"
-    DURABLE_KNOWLEDGE_SUPPORT = "DURABLE_KNOWLEDGE_SUPPORT"
     INFERRED_CONVERSATION_SIGNAL = "INFERRED_CONVERSATION_SIGNAL"
     SOURCE_GROUNDED_SIGNAL = "SOURCE_GROUNDED_SIGNAL"
     #: Sai placed a source the person had left under 未歸屬 into an existing region (ADR-134 point 8).
@@ -287,9 +277,7 @@ class DomainCandidateStore:
         items.sort(key=lambda c: c.updated_at, reverse=True)
         return items[:limit]
 
-    def _find_by_normalized_label(
-        self, *, workspace_id: str, normalized_label: str, include_rejected: bool = True
-    ) -> DomainCandidate | None:
+    def _find_by_normalized_label(self, *, workspace_id: str, normalized_label: str) -> DomainCandidate | None:
         """WORLD-001E: matches the normalized label or any normalized alias.
         rename() appends the old label to `aliases`, so a signal under a
         pre-rename label reinforces the renamed domain instead of forming a
@@ -304,15 +292,7 @@ class DomainCandidateStore:
                     or any(normalize_label(a) == normalized_label for a in c.aliases)
                 )
             ]
-        if not include_rejected:
-            candidates = [c for c in candidates if c.lifecycle != REJECTED_STATUS]
         return candidates[0] if candidates else None
-
-    def was_rejected(self, *, workspace_id: str, label: str) -> bool:
-        existing = self._find_by_normalized_label(
-            workspace_id=workspace_id, normalized_label=normalize_label(label)
-        )
-        return existing is not None and existing.lifecycle == REJECTED_STATUS
 
     def form_or_reinforce(
         self, *, workspace_id: str, label: str, observation: DomainObservation
@@ -419,12 +399,12 @@ class DomainCandidateStore:
     def confirm(self, candidate_id: str, *, workspace_id: str, by: str = "user") -> DomainCandidate | None:
         """WORLD-001D. Changes the lifecycle only: the same id survives, never
         becomes a knowledge.bundle Galaxy, and every DomainPlacement on this id
-        keeps working."""
+        keeps working. A rejected domain stays rejected: rejection is permanent."""
         with self._write:  # Track A R7: one write lock with reset/restore
             old = self.get(candidate_id, workspace_id=workspace_id)
             if old is None:
                 return None
-            if old.lifecycle == CONFIRMED_STATUS:
+            if old.lifecycle in (CONFIRMED_STATUS, REJECTED_STATUS):
                 return old
             meta = dict(old.metadata)
             meta["confirmed_by"] = by

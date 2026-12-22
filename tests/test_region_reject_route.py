@@ -38,7 +38,7 @@ def _region(core: SaiCore, label: str, *, named: bool = False):
         label=label,
         observation=DomainObservation(
             observation_ref="o1",
-            support_kind=SupportKind.DURABLE_KNOWLEDGE_SUPPORT,
+            support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
             knowledge_ref="k1",
             independence_key="s1",
             explicit_user_named=named,
@@ -58,13 +58,15 @@ def test_reject_takes_a_sai_grown_region_off_and_the_same_label_does_not_return(
         label="半馬訓練",
         observation=DomainObservation(
             observation_ref="o2",
-            support_kind=SupportKind.DURABLE_KNOWLEDGE_SUPPORT,
+            support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
             knowledge_ref="k2",
             independence_key="s2",
         ),
     )
     assert again is None
-    assert core.domain_candidates.was_rejected(workspace_id=WS, label="半馬訓練")
+    assert [d.lifecycle for d in core.domain_candidates.list_all(workspace_id=WS) if d.label == "半馬訓練"] == [
+        "REJECTED"
+    ]
 
 
 def test_a_region_with_an_owner_placement_cannot_be_rejected(served):

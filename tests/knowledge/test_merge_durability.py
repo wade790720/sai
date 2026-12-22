@@ -15,6 +15,7 @@ from sai.knowledge.workspace_store import (
 )
 from sai.runtime.domain_placement import DomainPlacementStore
 from tests.knowledge.test_merge import _bundle, _two_bundles
+from tests.merged_concepts import live_concept
 
 SCOPE = "workspace.local-default"
 DEST = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=SCOPE)
@@ -25,10 +26,10 @@ def _files(root: Path) -> dict[str, str]:
 
 
 def _assert_unmerged(store: WorkspaceKnowledgeStore, placements: DomainPlacementStore) -> None:
-    drop = store.get_concept("concept.drop", scope_id=SCOPE)
+    drop = live_concept(store, "concept.drop", scope_id=SCOPE)
     assert drop is not None and drop.id == "concept.drop"
     assert store.resolve_id(SCOPE, "concept.drop") == "concept.drop"
-    keep = store.get_concept("concept.keep", scope_id=SCOPE)
+    keep = live_concept(store, "concept.keep", scope_id=SCOPE)
     assert keep is not None and "定价" not in keep.aliases
     assert placements.for_knowledge(workspace_id=SCOPE, knowledge_ref="concept.keep") == []
 
@@ -86,7 +87,7 @@ def test_a_merge_that_fails_on_its_second_bundle_puts_the_first_back(tmp_path: P
     store.merge_concepts(scope_id=SCOPE, keep="concept.keep", drop=["concept.drop"])
     again = WorkspaceKnowledgeStore(persist_dir=tmp_path)
     assert again.stats()["skipped_files"] == 0
-    keep = again.get_concept("concept.drop", scope_id=SCOPE)
+    keep = live_concept(again, "concept.drop", scope_id=SCOPE)
     assert keep is not None and keep.source_refs == ["s1", "s2"]
 
 
@@ -127,7 +128,7 @@ def test_activating_a_merged_bundle_again_keeps_the_merge(tmp_path: Path):
     for loaded in (store, WorkspaceKnowledgeStore(persist_dir=tmp_path / "ws")):
         loaded.reload()
         assert loaded.stats()["skipped_files"] == 0
-        keep = loaded.get_concept("concept.drop", scope_id=SCOPE)
+        keep = live_concept(loaded, "concept.drop", scope_id=SCOPE)
         assert keep is not None and keep.id == "concept.keep"
         assert keep.aliases == ["甲", "定价"]
         assert keep.source_refs == ["s1", "s2"]
@@ -183,8 +184,8 @@ def test_a_merge_before_the_reload_that_follows_a_repeat_activation_keeps_the_ne
 
     for loaded in (store, WorkspaceKnowledgeStore(persist_dir=tmp_path / "ws")):
         loaded.reload()
-        assert loaded.get_concept("concept.added", scope_id=SCOPE) is not None
-        keep = loaded.get_concept("concept.drop", scope_id=SCOPE)
+        assert live_concept(loaded, "concept.added", scope_id=SCOPE) is not None
+        keep = live_concept(loaded, "concept.drop", scope_id=SCOPE)
         assert keep is not None and keep.id == "concept.keep" and keep.source_refs == ["s1", "s2"]
 
 
@@ -229,7 +230,7 @@ def test_a_merge_an_activation_or_an_archive_waits_for_a_reload_in_progress(tmp_
 
     assert not finished_beside_the_reload
     if writer == "merge":
-        keep = store.get_concept("concept.drop", scope_id=SCOPE)
+        keep = live_concept(store, "concept.drop", scope_id=SCOPE)
         assert keep is not None and keep.id == "concept.keep" and "定价" in keep.aliases
         on_disk = json.dumps(yaml.safe_load((tmp_path / "ws" / SCOPE / "bundle.workspace.a.yaml").read_text("utf-8")))
         assert "\\u5b9a\\u4ef7" in on_disk

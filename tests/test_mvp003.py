@@ -151,17 +151,6 @@ def test_retrieval_obeys_bounds(tmp_path: Path):
     assert total <= 20
 
 
-def test_explicit_selection_gets_priority(tmp_path: Path):
-    _, bundle, _, workspace = _ingest_and_promote(tmp_path)
-    store = WorkspaceKnowledgeStore(persist_dir=workspace)
-    segs = store.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
-    assert segs
-    target = segs[-1]
-    retriever = KnowledgeRetriever(store)
-    items = retriever.retrieve(request_text="completely unrelated banana spaceship", explicit_ids=[target.id])
-    assert any(i.object_id == target.id for i in items)
-
-
 def test_context_assembler_separates_knowledge_and_personal_context(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)

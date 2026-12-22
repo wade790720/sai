@@ -522,8 +522,6 @@ class ContextAssembler:
         retrieval: dict | None = None
         found_by_rewrite = False
         if self.knowledge_retriever is not None:
-            explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
-            explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
             lead = subject_sources(request.selected_context)
             retriever = self.hybrid_retriever or self.knowledge_retriever
             budget = self.retrieval_budget(request) if self.retrieval_budget else {"char_budget": DEFAULT_CHAR_BUDGET}
@@ -531,18 +529,20 @@ class ContextAssembler:
                 kn_items = retriever.retrieve(
                     request_text=request.input,
                     workspace_id=self.workspace_id,
-                    explicit_ids=explicit_ids,
-                    explicit_refs=explicit_refs,
                     lead_sources=lead,
                     char_budget=budget["char_budget"],
                 )
             # ADR-071 C1: the rewrite lives here, never in the retriever, and runs
             # only after an empty first pass under the C2 precondition. An empty
             # hybrid answer stands, because hybrid already searched across languages.
-            if (not kn_items and self.query_rewriter is not None and not explicit_ids and not explicit_refs
-                    and (getattr(kn_items, "trace", None) or {}).get("mode") != "hybrid"
-                    and precondition_holds(request.input, self.knowledge_retriever.store.list_bundles(
-                        scope_id=self.workspace_id))):
+            if (
+                not kn_items
+                and self.query_rewriter is not None
+                and (getattr(kn_items, "trace", None) or {}).get("mode") != "hybrid"
+                and precondition_holds(
+                    request.input, self.knowledge_retriever.store.list_bundles(scope_id=self.workspace_id)
+                )
+            ):
                 terms = self.query_rewriter.rewrite(request.input)
                 query_rewrite = {"rewritten": bool(terms), "terms": terms}
                 if terms:
@@ -561,8 +561,6 @@ class ContextAssembler:
                 request.selected_context is not None
                 and request.selected_context.type == "source"
                 and len(lead) == 1
-                and not explicit_ids
-                and not explicit_refs
             ):
                 kn_items[:] = self.knowledge_retriever.with_subject(
                     kn_items, self.workspace_id, next(iter(lead)), char_budget=budget["char_budget"]

@@ -17,7 +17,6 @@ from sai.runtime.candidate_recall import (
 )
 from sai.runtime.citations import (
     build_citation_catalog,
-    contains_internal_syntax,
     finalize_citations,
     format_knowledge_for_prompt,
 )
@@ -310,13 +309,12 @@ def test_no_source_pipe_leakage_with_epistemic_fields_present() -> None:
         metadata_by_source={"source.mvp": {}},
     )
     block = format_knowledge_for_prompt(catalog)
-    assert contains_internal_syntax(block) is False
     assert "[SOURCE |" not in block
 
     text, citations, rejected = finalize_citations(
         "根據 [SOURCE | Sai MVP Working Agreement] 的原則。[S1]", catalog
     )
-    assert not contains_internal_syntax(text)
+    assert "[SOURCE |" not in text
     assert "[1]" in text
     assert citations[0]["label"] == "來源"
     assert "authority" in citations[0]
