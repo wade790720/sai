@@ -236,6 +236,26 @@ def stricter_json_request(request: Any, *, provider: str, router: Any) -> Any:
     )
 
 
+def _known_refusal(router: Any, provider: str, model: str | None) -> Any:
+    """The answer for a model that route health already refuses, with no network call, or None.
+    A CHAIN_SWITCH code (quota, billing, auth, invalid model) lets a walk move on; any other is a cooldown."""
+    from sai.models.schema import ModelResponse
+
+    refuse = router.route_refusal(provider, model) if model and hasattr(router, "route_refusal") else None
+    if not refuse:
+        return None
+    switch = refuse in CHAIN_SWITCH
+    return ModelResponse(
+        text="",
+        provider=provider,
+        model=model,
+        status="error",
+        error=f"{provider}:{model} skipped ({refuse})" if switch else f"{provider}:{model} is cooling down after {refuse}",
+        error_code=refuse,
+        metadata={"skipped_known": True} if switch else {"cooldown": True, "skipped_known": True},
+    )
+
+
 def walk(
     router: Any,
     request: Any,
@@ -258,8 +278,6 @@ def walk(
     CHAIN_SWITCH code, so the walk can reach an open model of the same house. Live TIMEOUT /
     NETWORK / PROVIDER_ERROR after a real call still stop the walk (JOB-RETRY-TIMEOUT-001).
     """
-    from sai.models.schema import ModelResponse
-
     response: Any = None
     attempts: list[dict[str, Any]] = []
     chain = list(models) if models else [None]
@@ -270,32 +288,12 @@ def walk(
             stop = before(model)
             if stop:
                 return response, attempts, stop
-        refuse = None
-        if model and hasattr(router, "route_refusal"):
-            refuse = router.route_refusal(provider, model)
-        if refuse and refuse in CHAIN_SWITCH:
-            response = ModelResponse(
-                text="",
-                provider=provider,
-                model=model,
-                status="error",
-                error=f"{provider}:{model} skipped ({refuse})",
-                error_code=refuse,
-                metadata={"skipped_known": True},
-            )
-            attempts.append({"model": model, "ok": False, "error_code": refuse, "skipped_known": True})
-            continue
-        if refuse and refuse not in CHAIN_SWITCH:
-            response = ModelResponse(
-                text="",
-                provider=provider,
-                model=model,
-                status="error",
-                error=f"{provider}:{model} is cooling down after {refuse}",
-                error_code=refuse,
-                metadata={"cooldown": True, "skipped_known": True},
-            )
-            attempts.append({"model": model, "ok": False, "error_code": refuse, "skipped_known": True})
+        known = _known_refusal(router, provider, model)
+        if known is not None:
+            response = known
+            attempts.append({"model": model, "ok": False, "error_code": known.error_code, "skipped_known": True})
+            if known.error_code in CHAIN_SWITCH:
+                continue
             return response, attempts, None
         response = router.generate_request(
             request, task_type=task_type, provider=provider, allow_fallback=False,
@@ -336,6 +334,7 @@ def walk_json(
     `charge()` runs before every billable call after the first (same-model not_json retry and
     the first call of a model reached after not_json). Quota switches do not charge again.
     timeout / 5xx / disconnect end the walk with no model switch (ADR-087). An empty answer is not_json.
+    A model that route health already refuses gets no call, as in walk.
     """
     response: Any = None
     attempts: list[dict[str, Any]] = []
@@ -348,6 +347,14 @@ def walk_json(
             stop = before(model)
             if stop:
                 return response, attempts, stop, None
+        known = _known_refusal(router, provider, model)
+        if known is not None:  # as in walk: no call and no charge for a model known to refuse
+            response = known
+            attempts.append({"model": model, "ok": False, "error_code": known.error_code, "skipped_known": True})
+            if known.error_code in CHAIN_SWITCH:
+                i += 1
+                continue
+            return response, attempts, None, None
         if next_billable and charge is not None:
             stop = charge()
             if stop:
