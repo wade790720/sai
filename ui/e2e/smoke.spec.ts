@@ -97,6 +97,8 @@ test('自動整理開著時，提煉一份原件不問同意', async ({ page }) 
 })
 
 test('匯入的來源由 Sai 放進已有區域，週回顧可以移出', async ({ page }) => {
+  // 週回顧 opens on the newest ended week until it has been seen. The import is in this week.
+  await page.addInitScript(() => localStorage.setItem('sai-weekly-seen', '9999-12-31'))
   await open(page)
   const { api, headers } = await standingOn(page)
   const name = 'e2e 讓 Sai 整理的筆記'
