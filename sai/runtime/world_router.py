@@ -19,7 +19,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-from sai.models.schema import Capability, ModelRequest
+from sai.models.schema import Capability, ModelRequest, ProviderErrorCode
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.runtime.domain_signal import INFERRED as SIGNAL_INFERRED
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
@@ -376,7 +376,9 @@ class PersonalWorldRouter:
             )
             response = self._generate(request, routed_input.provider)
             latency_ms = (time.perf_counter() - started) * 1000
-            data = parse_routing_response(getattr(response, "text", "") or "")
+            # An empty reply is no signal, and what is left of it is reasoning, not something the person said.
+            empty = getattr(response, "error_code", None) == ProviderErrorCode.EMPTY_ANSWER.value
+            data = {} if empty else parse_routing_response(getattr(response, "text", "") or "")
         except Exception as exc:
             return WorldRouterOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
 
@@ -404,7 +406,8 @@ class PersonalWorldRouter:
         models = provider_chain(self.router, provider, request.capability)
         response, attempts, _stop = walk(self.router, request, provider=provider, models=models,
                                          task_type="personal_world_routing")
-        if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None):
+        failed = getattr(response, "status", "ok") != "ok" or getattr(response, "error", None)
+        if failed and getattr(response, "error_code", None) != ProviderErrorCode.EMPTY_ANSWER.value:
             reason = CHAIN_USED_UP if used_up(response, attempts) else getattr(response, "error_code", None) or "no_model"
             raise RuntimeError(f"{reason} at {provider}: {getattr(response, 'error', '') or ''}".strip())
         return response

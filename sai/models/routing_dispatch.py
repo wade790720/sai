@@ -7,6 +7,7 @@ import logging
 import time
 from typing import Any, cast
 
+from sai.model_json import AnswerStart, has_answer
 from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
 from sai.models.schema import (
@@ -22,6 +23,11 @@ from sai.models.schema import (
 # the rest of that provider's chain.
 _SKIP_PROVIDER = {ProviderErrorCode.AUTH_FAILED.value, ProviderErrorCode.NOT_CONFIGURED.value}
 
+# Under a deadline a call gets less than the provider's timeout: availability checks and earlier models use some
+# of it. Silence this long still means the provider hangs, so it starts the cooldown. It is above the 20 s and 60 s
+# of the helper calls: a slow provider that only misses those still answers the person, who may have no other one.
+_TELLING_TIMEOUT_S = 90.0
+
 
 def _accepts_kwarg(fn: Any, name: str) -> bool:
     if fn is None:
@@ -31,6 +37,40 @@ def _accepts_kwarg(fn: Any, name: str) -> bool:
     except (TypeError, ValueError):
         return False
     return any(p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
+
+
+def _fail_if_blank(result: ModelResponse, should_stop: Any | None) -> bool:
+    """Turn an ok reply without an answer (nothing, whitespace or only reasoning) into an EMPTY_ANSWER failure.
+
+    A turn the person stopped stays ok and is marked stopped, so no other model is asked."""
+    if result.status != "ok" or result.error or has_answer(result.text, truncated=result.truncated):
+        return False
+    if should_stop is not None and should_stop():
+        result.metadata = {**(result.metadata or {}), "stopped": True}
+    if (result.metadata or {}).get("stopped"):
+        return False
+    result.status = "error"
+    result.error = "the model returned an empty answer"
+    result.error_code = ProviderErrorCode.EMPTY_ANSWER.value
+    return True
+
+
+class _AnswerChunks:
+    """Passes a stream on from its first answer text. Whitespace and reasoning wait for it, so a reply
+    without an answer shows the person nothing and the next model may still answer."""
+
+    def __init__(self, send: Any) -> None:
+        self._send, self.shown = send, False
+        self._held: list[str] = []
+        self._start = AnswerStart()
+
+    def __call__(self, piece: str) -> None:
+        if not self.shown:
+            self._held.append(piece)
+            if not self._start.feed(piece):
+                return
+            self.shown, piece = True, "".join(self._held)
+        self._send(piece)
 
 
 class RouterDispatch(RouterState):
@@ -301,6 +341,7 @@ class RouterDispatch(RouterState):
                         )
                 call_started = time.perf_counter()
                 cut_short = False
+                chunks: _AnswerChunks | None = None
                 try:
                     gen_kwargs: dict[str, Any] = {}
                     if model:
@@ -313,13 +354,13 @@ class RouterDispatch(RouterState):
                     if remaining is not None:
                         full = call_timeout if call_timeout is not None else getattr(p, "timeout", None)
                         if full is None or remaining < float(full):
-                            call_timeout, cut_short = remaining, True
+                            call_timeout, cut_short = remaining, remaining < _TELLING_TIMEOUT_S
                     if call_timeout is not None and _accepts_kwarg(getattr(p, "generate_request", None), "timeout"):
                         gen_kwargs["timeout"] = call_timeout
                     # Chunks only from an adapter that streams. A later hop must not
                     # continue after the client has already seen tokens.
                     if on_chunk is not None and getattr(p, "supports_stream", False):
-                        gen_kwargs["on_chunk"] = on_chunk
+                        gen_kwargs["on_chunk"] = chunks = _AnswerChunks(on_chunk)
                         if should_stop is not None:
                             gen_kwargs["should_stop"] = should_stop
                     if hasattr(p, "generate_request"):
@@ -338,6 +379,7 @@ class RouterDispatch(RouterState):
                         error_code=ProviderErrorCode.UNKNOWN.value,
                     )
 
+                blank = _fail_if_blank(result, should_stop)
                 code = result.error_code
                 ok = result.status == "ok" and not result.error
                 rmeta = result.metadata or {}
@@ -363,6 +405,8 @@ class RouterDispatch(RouterState):
                     }
                     attempts.append({**hop, "outcome": "SUCCESS", "latency_ms": result.latency_ms})
                 else:
+                    if blank:  # The provider served it, so its tokens count.
+                        self.usage.record(name, model_name, result.usage)
                     # The naming call is far heavier than the batches after it: its passing failure must not cool
                     # down the model they need.
                     spared = code in PASSING_FAILURES and (
@@ -412,10 +456,8 @@ class RouterDispatch(RouterState):
                             "attempt listener failed (%s)", type(exc).__name__
                         )
 
-                if rmeta.get("streamed"):
+                if ok or (chunks is not None and chunks.shown):
                     return finish(result, ok=ok)
-                if ok:
-                    return finish(result, ok=True)
                 last = result
                 if not allow_fallback:
                     return finish(result, ok=False)

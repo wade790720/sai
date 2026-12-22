@@ -33,5 +33,12 @@
     "ADR-087 point 6, its first sentence: essence no longer walks only the provider answering now",
     "LIB-GRANT-CHAIN-001's pick rule in active_answer_route(chain=True), stated in no ADR, that a provider whose last call succeeded wins over an earlier one in the order"
   ],
-  "acceptance_note": "Owner decision of 2026-12-17 recorded in the SAI-562 to SAI-609 run's owner decisions; the executor of SAI-583 wrote this ADR. Read against ADR-085 (consent and grants stay on one provider; essence has no grant), ADR-102 (points 12 and 14 already allow the next provider after a refusal before answering; point 16 is about bound work and is unchanged), ADR-130 (a lasting refusal keeps the refused provider out of the next pick), ADR-122 and ADR-104 (the order is the person's), ADR-097 and ADR-101 (unchanged), ADR-129 and ADR-131 (their own grants and routes are unchanged): no contradiction."
+  "acceptance_note": "Owner decision of 2026-12-17 recorded in the SAI-562 to SAI-609 run's owner decisions; the executor of SAI-583 wrote this ADR. Read against ADR-085 (consent and grants stay on one provider; essence has no grant), ADR-102 (points 12 and 14 already allow the next provider after a refusal before answering; point 16 is about bound work and is unchanged), ADR-130 (a lasting refusal keeps the refused provider out of the next pick), ADR-122 and ADR-104 (the order is the person's), ADR-097 and ADR-101 (unchanged), ADR-129 and ADR-131 (their own grants and routes are unchanged): no contradiction.",
+  "amended": [
+    {
+      "on": "2026-12-22",
+      "by": "SAI-635",
+      "change": "Point (2): an EMPTY_ANSWER (status ok, no answer text) also moves an unbound Library call on in the same call: to the next model of the provider, then to the next provider. The provider answered, so nothing is unknown, and there is no answer to stay with. An empty answer the output limit cut stays with the provider and is asked again with more room (point 4). Calls bound to a consent or grant are unchanged. Read against ADR-085 (the standing grant still reaches one provider), ADR-087 point (2) (a bound walk ends on it), ADR-102 (points 12 and 13 do not name this case) and ADR-130 (it is not a lasting refusal): no contradiction."
+    }
+  ]
 }

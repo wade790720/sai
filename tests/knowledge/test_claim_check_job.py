@@ -82,6 +82,25 @@ def test_a_check_is_sent_in_batches_and_counts_its_calls(tmp_path, monkeypatch):
     assert {r["claim_id"] for r in out["results"]} == {c.id for c in store.list(region_id=region_id)}
 
 
+def test_an_empty_reply_labels_nothing_and_the_next_batch_is_still_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(claim_check, "BATCH", 1)
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+
+    class EmptyFirst(FakeRouter):
+        def generate_request(self, request, task_type=None, **kw):
+            answer = super().generate_request(request, task_type=task_type, **kw)
+            if len(self.requests) > 1:
+                return answer
+            return SimpleNamespace(
+                status="error", text="", error="empty", error_code="EMPTY_ANSWER", model="m", provider="fakeprov"
+            )
+
+    router = EmptyFirst(_labels("NEUTRAL"))
+    view, asked = claim_check._plan(store, router, ROUTE, region_id)
+    out = claim_check._execute(store, router, ROUTE, region_id, view, asked, "support")
+    assert (out["calls"], out["labelled"], out["error"]) == (2, 1, None)
+
+
 def test_a_finished_check_is_kept_and_read_back_after_a_reload(tmp_path):
     library, store, region_id = _region_with_claim(tmp_path)
     router = FakeRouter(_labels("ENTAILED"))

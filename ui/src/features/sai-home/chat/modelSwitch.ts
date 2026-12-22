@@ -3,7 +3,7 @@
 export interface ModelSwitch { provider: string; from: string; to: string; reason: string; fewerSources: boolean }
 
 /** Reasons with their own words; any other reason reads as "not answering now". */
-export const SWITCH_REASONS = ['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'INVALID_MODEL', 'RATE_LIMITED', 'AUTH_FAILED']
+export const SWITCH_REASONS = ['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'INVALID_MODEL', 'RATE_LIMITED', 'AUTH_FAILED', 'EMPTY_ANSWER']
 
 /** The switches stored on an assistant message (`metadata.model_switches`); malformed rows are dropped. */
 export function switchesOf(raw: unknown): ModelSwitch[] {

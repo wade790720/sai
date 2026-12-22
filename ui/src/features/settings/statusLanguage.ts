@@ -29,6 +29,7 @@ const BY_CODE: Record<string, string> = {
   PROVIDER_UNAVAILABLE: '服務異常',
   INVALID_REQUEST: '請求無效',
   MALFORMED: '回應異常',
+  EMPTY_ANSWER: '回覆是空的',
 }
 
 export function humanStatus(
@@ -81,6 +82,7 @@ const SENTENCE_REASON: Record<string, string> = {
   BILLING_REQUIRED: '需要儲值',
   AUTH_FAILED: '金鑰無效',
   NOT_CONFIGURED: '未設定金鑰',
+  EMPTY_ANSWER: '回覆是空的',
 }
 
 const CHECK_BUCKET: Record<string, string> = {

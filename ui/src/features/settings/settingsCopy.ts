@@ -63,6 +63,7 @@ const EN: Record<string, string> = {
   "服務異常": "Provider error",
   "請求無效": "Invalid request",
   "回應異常": "Invalid response",
+  "回覆是空的": "Empty reply",
   "已不提供": "No longer served",
   "無法使用": "Unavailable",
   "選擇模型": "Choose a model",

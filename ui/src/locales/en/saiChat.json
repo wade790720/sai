@@ -88,6 +88,7 @@
     "INVALID_MODEL": "model not available",
     "RATE_LIMITED": "too many requests",
     "AUTH_FAILED": "key refused",
+    "EMPTY_ANSWER": "empty reply",
     "other": "not answering now",
     "fewerSources": ". This answer read less of the Archive than usual",
     "subscription": "ChatGPT subscription"
@@ -98,6 +99,7 @@
     "AUTH_FAILED": "No model answered this question. The model service does not accept the current key. Enter the key again in Settings.",
     "NOT_CONFIGURED": "No model answered this question. No model is available right now. Turn on a model or add a key in Settings.",
     "RATE_LIMITED": "No model answered this question. The model service is getting too many requests. Wait a moment and ask again. If it keeps happening, switch to another model in Settings.",
+    "EMPTY_ANSWER": "No model answered this question. The model replied, but the reply was empty. Ask again. If it keeps happening, switch to another model in Settings.",
     "other": "No model answered this question. The model service is not responding right now. Ask again later. If it keeps happening, check the model status in Settings.",
     "settings": "Open Settings",
     "detail": "The provider's own message"

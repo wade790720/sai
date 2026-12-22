@@ -23,4 +23,5 @@ it('has words for every reason in both languages', () => {
   }
   expect(switchReasonKey('TIMEOUT')).toBe('other')
   expect(switchReasonKey('QUOTA_EXHAUSTED')).toBe('QUOTA_EXHAUSTED')
+  expect(switchReasonKey('EMPTY_ANSWER')).toBe('EMPTY_ANSWER')
 })

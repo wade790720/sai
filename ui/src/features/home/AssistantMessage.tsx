@@ -31,7 +31,7 @@ function ModelSwitchLines({ raw }: { raw: unknown }) {
   )
 }
 
-const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED'])
+const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED', 'EMPTY_ANSWER'])
 
 function TurnFailure({ code, errors }: { code: unknown; errors: unknown }) {
   const { t } = useTranslation('saiChat')

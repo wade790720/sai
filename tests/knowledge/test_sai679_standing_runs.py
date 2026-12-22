@@ -148,6 +148,20 @@ def test_an_essence_the_grants_provider_refuses_goes_to_no_other_provider(server
     ag._others_untouched(router)
 
 
+def test_an_empty_essence_under_the_grant_is_asked_of_no_other_model_or_provider(server) -> None:
+    _core, base, router = server
+    ag.turn_on(base)
+    [sid] = ag.import_files(base, {"a.html": "甲"})
+    router.providers["qwen"].grown = ""
+
+    body = post(base, "/v1/essence", {"source_ids": [sid], "standing": True})[1]
+
+    assert (body["ok"], body["error"]) == (False, "no_logic")
+    assert router.providers["qwen"].calls == [ag.CHAIN[0]]
+    ag._others_untouched(router)
+    assert ag.shown(base)["grant"]["used_tokens"] == 1000
+
+
 def _deactivate(core: Any, monkeypatch: Any, sid: str) -> None:
     real = core.library._active_ids
     monkeypatch.setattr(core.library, "_active_ids", lambda: real() - {sid})

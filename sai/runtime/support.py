@@ -552,7 +552,7 @@ def model_check(
 ) -> tuple[dict[str, str], dict[str, Any]]:
     """One call on `provider`, walking `models` (ADR-087). Returns ({id: label}, call record without text)."""
     from sai.models.provider_chain import used_up, walk
-    from sai.models.schema import Capability, ModelRequest
+    from sai.models.schema import Capability, ModelRequest, ProviderErrorCode
 
     asked = to_ask(claims)
     if not asked:
@@ -567,6 +567,9 @@ def model_check(
     record: dict[str, Any] = {"phase": "support", "sent": True, "asked": len(asked), "attempts": attempts,
                               "answered_model": getattr(response, "model", None),
                               "usage": getattr(response, "usage", None)}
+    if getattr(response, "error_code", None) == ProviderErrorCode.EMPTY_ANSWER.value:
+        # No label in this batch. An error would stop the batches after it.
+        return {}, {**record, "labelled": 0}
     if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None) \
             or getattr(response, "provider", provider) != provider:
         record["error"] = "model_chain_used_up" if used_up(response, attempts) else \

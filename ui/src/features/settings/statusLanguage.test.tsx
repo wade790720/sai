@@ -1,9 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { checkReport, clockHm, routeSentence, type SentenceRoute } from './statusLanguage'
+import i18n from '../../i18n'
+import type { RouteState } from '../../lib/runtimeApi'
+import { useSettingsCopy } from './settingsCopy'
+import { checkReport, clockHm, humanStatus, routeSentence, type SentenceRoute } from './statusLanguage'
 
 function Line({ route }: { route: SentenceRoute }) {
   return <p>{routeSentence(route)}</p>
+}
+
+function Translated({ text }: { text: string }) {
+  return <p>{useSettingsCopy()(text)}</p>
 }
 
 const checked = '2026-10-31T06:02:00+00:00'
@@ -29,6 +36,15 @@ describe('route status sentence', () => {
     )
     expect(html).toContain(`上次 ${clockHm(checked)} 檢查：限速，${clockHm(until)} 後再試`)
     expect(html).not.toContain('RATE_LIMITED')
+  })
+
+  it('says that a model replied with nothing, in both languages', async () => {
+    const empty = route({ health: 'DEGRADED', last_error_code: 'EMPTY_ANSWER' })
+    expect(routeSentence(empty)).toBe(`上次 ${clockHm(checked)} 檢查：回覆是空的`)
+    expect(humanStatus('DEGRADED', empty as RouteState)).toBe('回覆是空的')
+    await i18n.changeLanguage('en')
+    expect(renderToStaticMarkup(<Translated text="回覆是空的" />)).toContain('Empty reply')
+    await i18n.changeLanguage('zh-TW')
   })
 
   it('renders a blocked auth failure', () => {

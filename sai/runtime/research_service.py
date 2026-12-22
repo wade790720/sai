@@ -20,6 +20,9 @@ from sai.runtime.schema import SaiRequest, SaiResponse, SaiRun
 
 _log = logging.getLogger(__name__)
 
+#: The answer waits for the web decision, so the whole model chain gets this long.
+WEB_DECISION_DEADLINE_S = 20.0
+
 
 class ResearchService:
     """Research runs, web search and standing consent. SaiCore forwards its public
@@ -97,7 +100,12 @@ class ResearchService:
                            max_tokens=40, metadata={"research_stage": "web_decision",
                                                     "extra_body": {"response_format": {"type": "json_object"}}})
         try:
-            resp = self.core.router.generate_request(req, provider=hint, allow_fallback=self.core.allow_fallback)
+            resp = self.core.router.generate_request(
+                req,
+                provider=hint,
+                allow_fallback=self.core.allow_fallback,
+                deadline_s=WEB_DECISION_DEADLINE_S,
+            )
         except Exception as exc:
             _log.warning("web decision failed: %s", exc)
             return False

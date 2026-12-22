@@ -10,7 +10,8 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from sai.attachments import reading as file_reading
-from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
+from sai.model_json import has_answer
+from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse, ProviderErrorCode
 from sai.models.secrets import scrub_secrets
 from sai.runtime import librarian
 from sai.runtime.answer_shape import source_mix, split_follow_ups
@@ -200,6 +201,15 @@ class TurnFinalize:
                 **({"retrieval": retrieval_trace} if retrieval_trace else {}),
             }
         )
+
+        if model_resp.status == "ok" and not meta.get("stopped"):
+            # The citation step can drop everything, for example an answer that was one made-up source.
+            answer = split_follow_ups(model_resp.text or "")[0]
+            shown = finalize_citations(answer, list(run.citation_catalog or []))[0]
+            if not has_answer(shown, truncated=model_resp.truncated):
+                model_resp.status = "error"
+                model_resp.error = "the model returned an empty answer"
+                model_resp.error_code = ProviderErrorCode.EMPTY_ANSWER.value
 
         if model_resp.status != "ok" and not development_fallback:
             run.status = RuntimeState.ERROR.value

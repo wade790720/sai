@@ -42,6 +42,12 @@ class _Once(_Guard):
     """The grant's guard. It sends to the grant's provider only, and nothing more after a request whose outcome is
     unknown."""
 
+    bound = True
+
+    def active_answer_route(self, *, exclude: frozenset[str] = frozenset(), **kwargs: Any) -> Any:
+        """None once the grant's provider was tried: its own refusal or empty answer is then the outcome."""
+        return None if exclude else self._router.active_answer_route(exclude=exclude, **kwargs)
+
     def generate_request(self, request: Any, *, provider: str, **kwargs: Any) -> Any:
         if provider != self.grant["provider"]:
             self.stopped = "provider_changed"

@@ -12,7 +12,7 @@ import re
 from typing import Any, Iterable
 
 from sai.models.call_log import call_scope
-from sai.models.schema import Capability
+from sai.models.schema import Capability, ModelRequest
 from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, scoring_tokens
 
 MAX_TERMS = 8
@@ -24,6 +24,10 @@ REWRITE_SYSTEM = (
     "original English title of a translated book), one per line. Keywords only: no sentences, "
     "no numbering, no explanation."
 )
+
+#: The answer waits for the terms, so the whole model chain is bounded. Without them the answer has no source,
+#: so a slow model still gets the usual provider timeout (60 s).
+REWRITE_DEADLINE_S = 60.0
 
 
 def dominant_script(texts: Iterable[str]) -> str | None:
@@ -88,9 +92,16 @@ class QueryRewriter:
         if self.local_only():
             return []
         with call_scope(stage="query_rewrite"):
-            resp = self.router.generate(
-                question, system=REWRITE_SYSTEM, capability=Capability.FAST.value,
-                privacy_requirement=self.privacy_requirement, max_tokens=120, temperature=0,
+            resp = self.router.generate_request(
+                ModelRequest(
+                    prompt=question,
+                    system=REWRITE_SYSTEM,
+                    capability=Capability.FAST.value,
+                    max_tokens=120,
+                    temperature=0,
+                ),
+                privacy_requirement=self.privacy_requirement,
+                deadline_s=REWRITE_DEADLINE_S,
             )
         if resp.status != "ok" or resp.mock:
             return []

@@ -257,7 +257,9 @@ class RouteHealth:
             s.last_provider_error_code = native_code
             s.last_safe_error_message = message
             s.key_refused = refuses_the_key(code, http_status, native_code)
-            s.consecutive_failures += 1
+            # The provider answered, so an empty answer must not lengthen the wait after a later real failure.
+            if code != E.EMPTY_ANSWER.value:
+                s.consecutive_failures += 1
             s.unverified_since = None
             wait: float | None = None
             if code in _BLOCKING:

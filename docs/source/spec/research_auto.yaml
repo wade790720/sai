@@ -21,7 +21,8 @@ research_auto:
   web_decision: >
     Implemented (sai/runtime/research_service.py _model_wants_web). One call
     through the model router, research_stage web_decision, max_tokens 40,
-    JSON mode where the provider accepts it. The prompt is this turn's
+    JSON mode where the provider accepts it, 20 seconds for the whole model
+    chain (WEB_DECISION_DEADLINE_S). The prompt is this turn's
     question only (no memory, knowledge, Personal Context or attachments);
     the system text is research.WEB_DECISION_SYSTEM. Only {"web": true}
     starts the run; an error, a non-JSON answer or any other value means

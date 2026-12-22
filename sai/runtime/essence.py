@@ -492,10 +492,11 @@ def synthesize(
                 if name:
                     bound_provider = str(name)
                     bound_models = provider_chain(router, bound_provider, request.capability)
-            if getattr(response, "status", "ok") != "ok":
+            code = getattr(response, "error_code", None)
+            # An empty answer is read below like any answer without logic: more room, or a smaller catalogue.
+            if getattr(response, "status", "ok") != "ok" and code != ProviderErrorCode.EMPTY_ANSWER.value:
                 if (getattr(response, "metadata", None) or {}).get("chain_used_up"):
                     return finish(_empty(CHAIN_USED_UP, used))
-                code = getattr(response, "error_code", None)
                 if code in {
                     ProviderErrorCode.RATE_LIMITED.value,
                     ProviderErrorCode.TIMEOUT.value,

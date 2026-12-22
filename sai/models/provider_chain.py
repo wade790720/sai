@@ -38,6 +38,7 @@ PROVIDER_REFUSED = CHAIN_SWITCH | {
 CHAIN_USED_UP = "model_chain_used_up"
 #: LIB-REORG-NOTJSON-RETRY-001: answer arrived but was not usable JSON.
 NOT_JSON = "not_json"
+_EMPTY = ProviderErrorCode.EMPTY_ANSWER.value
 #: Same-model not_json retry when the provider has no JSON-object mode.
 JSON_ONLY_HINT = "只回 JSON"
 
@@ -243,12 +244,14 @@ def walk(
     models: list[str],
     task_type: str,
     before: Callable[[str | None], str | None] | None = None,
+    past_empty: bool = False,
 ) -> tuple[Any, list[dict[str, Any]], str | None]:
     """Try each model of `provider` in order. Returns (last response, attempts, stop reason).
 
     `before(model)` runs before every model; a non-empty answer stops the walk with that
     reason and sends nothing more. The response is None only when the first check stopped it.
     An exception from the router is raised to the caller: the request may have been served.
+    `past_empty` also moves on after an empty answer that the output limit did not cut (unbound calls only).
 
     A model already refused by route health (lasting quota / billing / auth / invalid model,
     or still cooling) is recorded and skipped with no network call when that refusal is a
@@ -301,7 +304,8 @@ def walk(
         ok = getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None)
         attempts.append({"model": getattr(response, "model", None) or model, "ok": ok,
                          **({} if ok else {"error_code": getattr(response, "error_code", None)})})
-        if ok or not switches(response):
+        empty = past_empty and getattr(response, "error_code", None) == _EMPTY and not response.truncated
+        if ok or not (empty or switches(response)):
             return response, attempts, None
     return response, attempts, None
 
@@ -331,7 +335,7 @@ def walk_json(
     `before(model)` runs before the first call to each model (grant revoke/expiry, ADR-087).
     `charge()` runs before every billable call after the first (same-model not_json retry and
     the first call of a model reached after not_json). Quota switches do not charge again.
-    timeout / 5xx / disconnect end the walk with no model switch (ADR-087).
+    timeout / 5xx / disconnect end the walk with no model switch (ADR-087). An empty answer is not_json.
     """
     response: Any = None
     attempts: list[dict[str, Any]] = []
@@ -356,7 +360,7 @@ def walk_json(
         ok = getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None)
         attempts.append({"model": getattr(response, "model", None) or model, "ok": ok,
                          **({} if ok else {"error_code": getattr(response, "error_code", None)})})
-        if not ok:
+        if not ok and getattr(response, "error_code", None) != _EMPTY:
             if switches(response):
                 i += 1  # quota: next model unpaid (ADR-087)
                 continue
@@ -378,7 +382,7 @@ def walk_json(
         ok = getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None)
         attempts.append({"model": getattr(response, "model", None) or model, "ok": ok,
                          **({} if ok else {"error_code": getattr(response, "error_code", None)})})
-        if not ok:
+        if not ok and getattr(response, "error_code", None) != _EMPTY:
             if switches(response):
                 i += 1
                 continue
@@ -431,7 +435,9 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
 
     Each provider walks its own chain. When that provider refused before answering (every model
     used up, rate limited or unavailable, or billing or the key refused), the call moves to the
-    next provider the order allows, in the same call. An outcome-unknown error ends the call.
+    next provider the order allows, in the same call. An empty answer moves to the next model and then the
+    next provider, unless the output limit cut it: the caller asks the same provider again with more room.
+    A router that is `bound` to a grant ends on an empty answer (ADR-087). An outcome-unknown error ends the call.
     The response's metadata carries "chain_attempts" (each provider and model tried) and, when the
     last provider's whole chain refused, "chain_used_up". A router without active_answer_route
     (a test double) is called directly.
@@ -459,9 +465,17 @@ def library_call(router: Any, request: Any, *, task_type: str) -> Any:
             provider,
             provider_chain(router, provider, request.capability),
         )
-        response, walked, _stop = walk(router, request, provider=provider, models=models, task_type=task_type)
+        response, walked, _stop = walk(
+            router,
+            request,
+            provider=provider,
+            models=models,
+            task_type=task_type,
+            past_empty=not getattr(router, "bound", False),
+        )
         attempts.extend({"provider": provider, **a} for a in walked)
-        if getattr(response, "error_code", None) not in PROVIDER_REFUSED:
+        code = getattr(response, "error_code", None)
+        if code not in PROVIDER_REFUSED and (code != _EMPTY or response.truncated):
             break
     if response is None:
         return ModelResponse(

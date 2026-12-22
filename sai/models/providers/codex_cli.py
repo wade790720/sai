@@ -443,7 +443,7 @@ class CodexCliProvider(ModelProvider):
             calm = "" if failure else _without_retirement_warnings(stderr)[-400:]
             return self._error(_classify(message, calm), message, model, started, **meta)
         if not answer:
-            return self._error(E.MALFORMED, "codex returned no answer", model, started, **meta)
+            return self._error(E.EMPTY_ANSWER, "codex returned no answer", model, started, **meta)
         return ModelResponse(
             text=answer, provider=self.name, model=model, status="ok",
             latency_ms=(time.perf_counter() - started) * 1000, usage=usage,

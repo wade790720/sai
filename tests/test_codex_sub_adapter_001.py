@@ -80,12 +80,15 @@ def test_answer_usage_and_backend_label(tmp_path):
     assert "tool_items" not in r.metadata
 
 
-@pytest.mark.parametrize("mode, code", [
-    ("usage_limit", "QUOTA_EXHAUSTED"),
-    ("rate_limit", "RATE_LIMITED"),
-    ("logged_out", "AUTH_FAILED"),
-    ("empty", "MALFORMED"),
-])
+@pytest.mark.parametrize(
+    "mode, code",
+    [
+        ("usage_limit", "QUOTA_EXHAUSTED"),
+        ("rate_limit", "RATE_LIMITED"),
+        ("logged_out", "AUTH_FAILED"),
+        ("empty", "EMPTY_ANSWER"),
+    ],
+)
 def test_failures_have_their_own_code(tmp_path, mode, code):
     r = FakeCodex(tmp_path, mode).generate("x")
     assert r.status == "error" and r.error_code == code and r.text == ""

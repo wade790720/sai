@@ -28,6 +28,8 @@ class ProviderErrorCode(str, Enum):
     RATE_LIMITED = "RATE_LIMITED"
     PROVIDER_ERROR = "PROVIDER_ERROR"
     MALFORMED = "MALFORMED"
+    # The provider said ok and sent no answer text.
+    EMPTY_ANSWER = "EMPTY_ANSWER"
     UNKNOWN = "UNKNOWN"
     # RUNTIME-SETTINGS-002: an account out of quota or money is neither a bad key
     # nor a network fault. Reporting it as AUTH_FAILED sent people to rotate a good key.
