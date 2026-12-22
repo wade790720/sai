@@ -19,6 +19,7 @@ commercial services. Keep this provider local and single-user.
 
 from __future__ import annotations
 
+import ctypes
 import enum
 import json
 import os
@@ -131,7 +132,10 @@ def _child_env() -> dict[str, str]:
 def _end_tree(proc: subprocess.Popen[bytes]) -> None:
     """The CLI may be an npm launcher whose node child does the work, and killing the launcher leaves that child running."""
     if sys.platform == "win32":
-        taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
+        # The system folder from Windows itself, never from the environment or PATH.
+        folder = ctypes.create_unicode_buffer(260)
+        ctypes.windll.kernel32.GetSystemDirectoryW(folder, len(folder))
+        taskkill = os.path.join(folder.value, "taskkill.exe")
         with suppress(OSError, subprocess.SubprocessError):
             subprocess.run(
                 [taskkill, "/PID", str(proc.pid), "/T", "/F"],
