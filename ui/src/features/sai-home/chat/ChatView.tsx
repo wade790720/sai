@@ -5,6 +5,7 @@ import { Button } from '../../../components/Button'
 import { EmptyState } from '../../../components/EmptyState'
 import { AssistantMessage } from '../../home/AssistantMessage'
 import { ChatComposer } from './ChatComposer'
+import { MarkdownMessage } from '../../home/MarkdownMessage'
 import { UserMessage } from '../../home/UserMessage'
 import { AttachmentsProvider } from '../../home/attachments/attachmentsContext'
 import { PHASES } from '../../home/phases'
@@ -218,22 +219,34 @@ function UnsentMessage({ conv }: { conv: Conversation }) {
   if (!d) return null
   const canRetry = d.kind === 'failed' || d.kind === 'unanswered' || d.kind === 'not_delivered'
   const busy = conv.reasoning || conv.attachments.busy
-  return (
-    <div className="sai-msg sai-msg--user sn-chat-unsent">
-      {conv.input.trim() && <div className="sai-msg__body">{conv.input}</div>}
-      <div className="sn-chat-unsent-state" role="status">
-        <Badge tone={UNSENT_TONE[d.kind] ?? 'warning'}>{t(`unsent.${d.kind}`)}</Badge>
-        {canRetry && (
-          <Button onClick={() => void conv.submit()} disabled={busy}>
-            {t('unsent.retry')}
-          </Button>
-        )}
-        {d.kind === 'unknown' && (
-          <Button onClick={() => void conv.reconcile()} disabled={busy}>
-            {t('unsent.check')}
-          </Button>
-        )}
-      </div>
+  const partial = conv.brokenAnswer
+  const state = (
+    <div className="sn-chat-unsent-state" role="status">
+      <Badge tone={UNSENT_TONE[d.kind] ?? 'warning'}>{t(partial && d.kind === 'unanswered' ? 'phase.failed' : `unsent.${d.kind}`)}</Badge>
+      {canRetry && (
+        <Button onClick={() => void conv.submit()} disabled={busy}>
+          {t('unsent.retry')}
+        </Button>
+      )}
+      {d.kind === 'unknown' && (
+        <Button onClick={() => void conv.reconcile()} disabled={busy}>
+          {t('unsent.check')}
+        </Button>
+      )}
     </div>
+  )
+  return (
+    <>
+      <div className="sai-msg sai-msg--user sn-chat-unsent">
+        {conv.input.trim() && <div className="sai-msg__body">{conv.input}</div>}
+        {!partial && state}
+      </div>
+      {partial && (
+        <div className="sn-chat-turn sn-chat-msg">
+          <div className="sai-msg sai-msg--sai"><MarkdownMessage content={partial} /></div>
+          {state}
+        </div>
+      )}
+    </>
   )
 }

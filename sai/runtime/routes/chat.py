@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import select
 import socket
 import threading
@@ -19,6 +20,8 @@ from sai.runtime.schema import SaiRequest, SaiResponse, SelectedContext
 from sai.runtime.turn_stream import PING, TurnEvent, TurnPhase, TurnStream, current_turn_stream, encode_event
 
 JOB_STREAM_PING_S = 15.0
+#: (workspace, client_turn_id, stream) of each turn being streamed, for the stop request.
+_LIVE: set[tuple[str, str | None, TurnStream]] = set()
 
 
 def _job_stream(h: Handler, core: Any) -> None:
@@ -185,14 +188,14 @@ def _chat_body(core: SaiCore, resp: SaiResponse, thread_payload: dict[str, Any])
 
 
 def _watch_client(conn: Any, stream: TurnStream, stop: threading.Event) -> None:
-    """A closed socket is how a stop arrives. The 15s ping is only a keepalive."""
+    """A client that has gone stops the turn. The 15s ping is only a keepalive."""
     while not stop.is_set():
         try:
             ready, _, _ = select.select([conn], [], [], 0.05)
         except (OSError, ValueError):
             stream.abort()
             return
-        if not ready:
+        if not ready or stop.is_set():
             continue
         try:
             peeked = conn.recv(1, socket.MSG_PEEK)
@@ -213,18 +216,22 @@ def _chat_stream(
     client_turn_id: Any,
     attachments: list[Any],
 ) -> None:
-    dead = False
+    # On Windows a connection that the server ends first can be reset (ADR-052). Chunks mark the end of the
+    # answer, so the client ends the connection or uses it again. HTTP/1.0 has no chunks.
+    chunked = h.request_version >= "HTTP/1.1"
+    dead = ended = False
     io = threading.Lock()
     holder: dict[str, TurnStream] = {}
 
-    def write(raw: bytes) -> bool:
+    def write(raw: bytes, *, last: bool = False) -> bool:
         nonlocal dead
         with io:
             if dead:
                 return False
             try:
-                h.wfile.write(raw)
+                h.wfile.write(b"%x\r\n%b\r\n" % (len(raw), raw) if chunked else raw)
                 h.wfile.flush()
+                dead = last  # a ping after the last chunk would start the next response
                 return True
             except (OSError, ValueError):
                 dead = True
@@ -240,6 +247,8 @@ def _chat_stream(
     holder["stream"] = stream
     token = current_turn_stream.set(stream)
     stop_ping = threading.Event()
+    live = (core.workspace_id, client_turn_id, stream)
+    _LIVE.add(live)
 
     def pinger() -> None:
         while not stop_ping.wait(JOB_STREAM_PING_S):
@@ -251,37 +260,49 @@ def _chat_stream(
         h.send_header("Content-Type", "text/event-stream; charset=utf-8")
         h.send_header("Cache-Control", "no-store")
         h._cors()
-        h.send_header("Connection", "close")
+        if chunked:
+            h.send_header("Transfer-Encoding", "chunked")
+        else:
+            h._force_close = True
+        h._send_connection_header()
         h.end_headers()
         threading.Thread(target=pinger, name="sai-turn-ping", daemon=True).start()
         threading.Thread(
             target=_watch_client, args=(h.connection, stream, stop_ping), name="sai-turn-stop", daemon=True
         ).start()
         try:
-            resp, thread_payload = core.chat(
-                req,
-                thread_id=str(thread_id) if thread_id else None,
-                async_cognition=True,
-                client_turn_id=client_turn_id,
-                attachment_records=attachments or None,
-            )
-        except KeyError:
-            stream.fail({"ok": False, "error": "thread_not_found"})
-        except turns.TurnConflict as exc:
-            stream.fail(exc.payload())
-        except PersistenceError as exc:
-            stream.fail({"ok": False, "error": str(exc), "durable": False})
-        else:
-            stream.answer(_chat_body(core, resp, thread_payload))
-        if stream.phase != TurnPhase.ENDED:
-            stream.end()
+            try:
+                resp, thread_payload = core.chat(
+                    req,
+                    thread_id=str(thread_id) if thread_id else None,
+                    async_cognition=True,
+                    client_turn_id=client_turn_id,
+                    attachment_records=attachments or None,
+                )
+            except KeyError:
+                stream.fail({"ok": False, "error": "thread_not_found"})
+            except turns.TurnConflict as exc:
+                stream.fail(exc.payload())
+            except PersistenceError as exc:
+                stream.fail({"ok": False, "error": str(exc), "durable": False})
+            else:
+                stream.answer(_chat_body(core, resp, thread_payload))
+            if stream.phase != TurnPhase.ENDED:
+                stream.end()
+        except Exception:  # no `end` event: that is how the client knows that the answer broke off
+            logging.getLogger("sai.runtime.server").exception("a chat turn failed after its stream started")
+            stream.abort()
+        stop_ping.set()  # before the last chunk: the next request must not reach _watch_client
+        ended = write(b"", last=True)
     except OSError:
         stream.abort()
     finally:
         stop_ping.set()
+        _LIVE.discard(live)
         current_turn_stream.reset(token)
-        h._force_close = True
-        h.close_connection = True
+        if not ended:
+            h._force_close = True
+            h.close_connection = True
 
 
 def _not_an_object(h: Handler, value: Any, field: str) -> bool:
@@ -300,6 +321,15 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             h._json(404, {"ok": False, "error": "not_found"})
         else:
             h._json(200, {"ok": True, "thread": detail})
+        return
+
+    if path.startswith("/v1/turns/") and path.endswith("/stop"):
+        # A local filter can lose the close of a client that has gone, so the stop button also asks.
+        key = path[len("/v1/turns/") : -len("/stop")]
+        found = [s for workspace, turn, s in list(_LIVE) if (workspace, turn) == (core.workspace_id, key)]
+        for stream in found:
+            stream.abort()
+        h._json(200, {"ok": True, "stopping": bool(found)})
         return
 
     if path == "/v1/chat":

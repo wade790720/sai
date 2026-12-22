@@ -26,6 +26,9 @@ SECRET = "sk-TESTKEY12345678"
 
 
 class _Stub(BaseHTTPRequestHandler):
+    # Close-per-request resets loopback connections on Windows (ADR-052).
+    protocol_version = "HTTP/1.1"
+
     def _reply(self, payload: object) -> None:
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(200)

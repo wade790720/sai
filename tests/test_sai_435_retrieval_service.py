@@ -33,7 +33,7 @@ EMBED, RERANK = "Qwen/Qwen3-Embedding-0.6B", "Qwen/Qwen3-Reranker-0.6B"
 ROOT = Path(__file__).resolve().parents[1]
 READ_CARD = retrieval_install.accelerator  # the `clean` fixture replaces it
 
-STUB = '''
+STUB = """
 import argparse, json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 p = argparse.ArgumentParser()
@@ -42,14 +42,13 @@ for flag in ("--host", "--port", "--embed-model", "--rerank-model"):
 p.add_argument("--parent-pid", type=int)
 a = p.parse_args()
 class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # close-per-request resets loopback connections on Windows (ADR-052)
     def do_GET(self):
         body = json.dumps({"models": {"embed": a.embed_model, "rerank": a.rerank_model}, "state": "ready"}).encode()
-        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers()
-        self.wfile.write(body)
-    def log_message(self, *args):
-        pass
+        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *args): pass
 ThreadingHTTPServer((a.host, int(a.port)), H).serve_forever()
-'''
+"""
 
 
 def _free_port() -> int:
@@ -241,6 +240,7 @@ def test_when_the_runtime_that_started_it_exits_the_other_runtime_starts_it_on_i
 
 
 class _Health(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # close-per-request resets loopback connections on Windows (ADR-052)
     status, body = 503, {}
 
     def do_GET(self) -> None:

@@ -5,19 +5,26 @@ import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const mock = vi.hoisted(() => ({ reply: null as null | Record<string, unknown> }))
+const mock = vi.hoisted(() => ({ reply: null as null | Record<string, unknown>, breaks: false, stopped: [] as string[] }))
 vi.mock('../../lib/runtimeApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/runtimeApi')>()
   let n = 0
   return {
     ...real,
     runtimeChat: vi.fn(async () => ({ response: { run_id: 'unused', text: '', metadata: {} }, events: [] })),
-    runtimeChatStream: vi.fn(async (_input: string, _opts: unknown, on: { chunk?: (text: string) => void; answer: (body: unknown) => void }) => {
+    runtimeChatStream: vi.fn(async (input: string, opts: { signal?: AbortSignal }, on: { chunk?: (text: string) => void; answer: (body: unknown) => void }) => {
       n += 1
       const response = { run_id: `run-${n}`, text: 'x'.repeat(120), metadata: {}, status: 'ok', ...mock.reply }
       if (response.status !== 'error' && response.text) on.chunk?.(String(response.text))
+      if (input === 'MOCK stop me') {
+        await new Promise((resolve) => opts.signal!.addEventListener('abort', resolve))
+        throw new DOMException('stopped', 'AbortError')
+      }
+      if (mock.breaks) throw new real.RuntimeHttpError(0, null)
       on.answer({ response, events: [], thread: { id: 't1', title: 'MOCK' } })
     }),
+    runtimeStopTurn: vi.fn(async (key: string) => { mock.stopped.push(key) }),
+    runtimeTurn: vi.fn(async () => ({ state: 'USER_PERSISTED' })),
     runtimeListThreads: vi.fn(async () => []),
     runtimeOpenThread: vi.fn(async (id: string) => ({ id, title: 'MOCK', messages: [] })),
     runtimeSearchStatus: vi.fn(async () => ({ available: false })),
@@ -27,7 +34,7 @@ vi.mock('../../lib/runtimeApi', async (importOriginal) => {
 
 const { useConversation } = await import('./useConversation')
 
-afterEach(() => { localStorage.clear(); mock.reply = null })
+afterEach(() => { localStorage.clear(); mock.reply = null; mock.breaks = false })
 
 type Conv = ReturnType<typeof useConversation>
 function renderHook() {
@@ -48,6 +55,37 @@ async function answered() {
   await act(async () => { await hook.result.current.submit('MOCK question') })
   return hook
 }
+
+describe('the stop button', () => {
+  it('asks the runtime to stop this turn, because a closed socket can go unheard', async () => {
+    const { result, unmount } = renderHook()
+    let sent!: Promise<boolean>
+    act(() => { sent = result.current.submit('MOCK stop me') })
+    await act(async () => { result.current.stop(); await sent })
+    expect(mock.stopped).toHaveLength(1)
+    expect(mock.stopped[0]).toMatch(/^[\w-]{8,64}$/)
+    unmount()
+  })
+})
+
+describe('an answer that breaks off', () => {
+  it('keeps its text on the screen, never says Sai is unreachable, and a retry replaces it', async () => {
+    mock.breaks = true
+    const { result, unmount } = await answered()
+    expect(result.current.brokenAnswer).toBe('x'.repeat(120))
+    expect(result.current.error).toBeNull()
+    expect(result.current.attachments.delivery).toEqual({ kind: 'unanswered' })
+    expect(result.current.input).toBe('MOCK question')
+    await act(async () => { await result.current.openThread('t2') })
+    expect(result.current.brokenAnswer).toBe('')
+    act(() => { result.current.startNewThread() })
+    mock.breaks = false
+    await act(async () => { await result.current.submit() })
+    expect(result.current.brokenAnswer).toBe('')
+    expect(result.current.messages.map((m) => m.role)).toEqual(['USER', 'ASSISTANT'])
+    unmount()
+  })
+})
 
 describe('the reveal follows the conversation', () => {
   it('a streamed answer is on the message at once', async () => {

@@ -9,6 +9,7 @@ import {
   runtimeOpenThread,
   runtimeRenameThread,
   runtimeSearchStatus,
+  runtimeStopTurn,
   runtimeTurn,
   RuntimeHttpError,
   failureKey,
@@ -117,6 +118,8 @@ export function useConversation() {
   const [phase, setPhase] = useState(-1)
   const [streamStage, setStreamStage] = useState<TurnStage | null>(null)
   const [liveDraft, setLiveDraft] = useState(false)
+  // What a turn wrote before it broke off. The runtime stores none of it, so it stays only on this screen.
+  const [brokenAnswer, setBrokenAnswer] = useState<{ threadId: string | null; text: string } | null>(null)
   const stopRef = useRef<AbortController | null>(null)
   const [error, setError] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -247,6 +250,7 @@ export function useConversation() {
     attachments.setDelivery(null)
     setInput('')
     setError(null)
+    setBrokenAnswer(null)
     setPhase(-1)
     setReasoning(true)
     // code points, like the runtime's own len(request.input)
@@ -277,7 +281,7 @@ export function useConversation() {
     const draftId = `draft-${sent.key}`
     const controller = new AbortController()
     stopRef.current = controller
-    let sawChunk = false
+    let draftText = ''
     let draftCiteIds: string[] = []
     try {
       await runtimeChatStream(text, { ...chatOpts(sent), signal: controller.signal }, {
@@ -288,8 +292,9 @@ export function useConversation() {
         },
         chunk: (piece) => {
           if (!lifecycle.owns(owned)) return
-          if (!sawChunk) {
-            sawChunk = true
+          const first = !draftText
+          draftText += piece
+          if (first) {
             setLiveDraft(true)
             setStreamStage(null)
             setPhase(PHASES.findIndex((p) => p.key === 'responding'))
@@ -353,6 +358,7 @@ export function useConversation() {
       const stopped = controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')
       if (stopped) {
         // The runtime keeps the partial answer. Reload it; do not put the draft back in the box.
+        void runtimeStopTurn(sent.key).catch(() => undefined)
         attachments.markSent()
         lastSend.current = null
         for (let i = 0; i < 20; i += 1) {
@@ -379,6 +385,7 @@ export function useConversation() {
       // runtime by client_turn_id and never resends on its own.
       setInput((prev) => prev || text)
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== draftId))
+      if (draftText) setBrokenAnswer({ threadId, text: draftText })
       if (classifySendFailure(err) === 'definite') {
         attachments.setDelivery({ kind: 'failed', code: err instanceof RuntimeHttpError ? err.code : null })
         lastSend.current = null
@@ -541,6 +548,7 @@ export function useConversation() {
     phase,
     streamStage,
     liveDraft,
+    brokenAnswer: brokenAnswer?.threadId === threadId ? brokenAnswer.text : '',
     stop: () => stopRef.current?.abort(),
     reveal,
     revealing,

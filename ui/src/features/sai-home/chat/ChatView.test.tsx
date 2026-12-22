@@ -21,7 +21,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function draw() {
+function draw(over: Record<string, unknown> = {}) {
   const conv = {
     scrollRef: createRef(),
     messages: [],
@@ -41,6 +41,7 @@ function draw() {
     stop: vi.fn(),
     openThread: vi.fn(),
     startNewThread: vi.fn(),
+    ...over,
   } as unknown as Conversation
   const host = document.createElement('div')
   document.body.append(host)
@@ -57,6 +58,16 @@ function openList() {
   act(() => toggle().click())
   expect(isOpen()).toBe(true)
 }
+
+describe('an answer that broke off', () => {
+  it('shows its text under the question, says it did not finish, and offers a retry', () => {
+    const submit = vi.fn()
+    draw({ input: 'MOCK question', brokenAnswer: 'MOCK half', attachments: { delivery: { kind: 'unanswered' } }, submit })
+    expect(document.querySelector('.sn-chat-stream')!.textContent).toBe('MOCK questionMOCK halfphase.failedunsent.retry')
+    act(() => document.querySelector<HTMLElement>('.sn-chat-unsent-state button')!.click())
+    expect(submit).toHaveBeenCalledOnce()
+  })
+})
 
 describe('the chat list over a narrow conversation', () => {
   it('a press outside on plain text closes it and gives the focus to the toggle', () => {

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import socket
+import socketserver
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +16,7 @@ import pytest
 from sai.models.base import ModelProvider
 from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 from sai.models.schema import ModelResponse
-from sai.runtime.turn_stream import StageName, TurnStream, TurnStreamOrder
+from sai.runtime.turn_stream import StageName, TurnStream, TurnStreamOrder, current_turn_stream
 
 pytestmark = pytest.mark.quick
 
@@ -96,9 +98,7 @@ def _install(core: Any, provider: ModelProvider) -> None:
     core.router.providers[provider.name] = provider
 
 
-def _read_events(
-    port: int, body: dict[str, Any], *, stop_on: str | None = None
-) -> tuple[int, str, list[tuple[str, Any]]]:
+def _read_events(port: int, body: dict[str, Any]) -> tuple[int, str, list[tuple[str, Any]]]:
     import http.client
 
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
@@ -129,9 +129,6 @@ def _read_events(
                     data = line.split(":", 1)[1].strip()
             payload = json.loads(data) if data else {}
             found.append((name, payload))
-            if stop_on and name == "chunk" and payload.get("text") == stop_on:
-                conn.close()
-                return status, ctype, found
     conn.close()
     return status, ctype, found
 
@@ -204,7 +201,7 @@ def test_a_provider_that_does_not_stream_sends_one_block(tmp_path) -> None:
 
 
 class _Holds(ModelProvider):
-    """Sends one piece, then waits until the client has gone."""
+    """Sends one piece, then waits until it is told to stop."""
 
     name = "local_openai_compatible"
     supports_stream = True
@@ -237,29 +234,28 @@ class _Holds(ModelProvider):
         return ModelResponse(text="onetwo", provider=self.name, model="scripted", mock=False, status="ok")
 
 
-def test_stopping_mid_stream_keeps_the_partial_answer_and_its_usage(tmp_path) -> None:
+def test_a_stop_request_keeps_the_partial_answer_when_the_closed_socket_is_not_heard(tmp_path) -> None:
+    import http.client
+
     from tests.test_audit_corr_001 import _serve
 
-    httpd, core, _url = _serve(tmp_path)
+    httpd, core, url = _serve(tmp_path)
     try:
         provider = _Holds()
         _install(core, provider)
-        _read_events(
-            httpd.server_address[1],
-            {"input": "停", "provider": "local_openai_compatible", "stream": True},
-            stop_on="one",
-        )
-        assistant = None
-        for _ in range(50):
-            threads = core.list_threads()
-            if threads:
-                detail = core.get_thread(threads[0]["id"])
-                found = [m for m in detail["messages"] if m["role"] == "ASSISTANT"]
-                if found:
-                    assistant = found[-1]
-                    break
-            time.sleep(0.05)
-        assert assistant is not None
+        key = "stop-turn-0001"
+        body = {"input": "停", "provider": "local_openai_compatible", "stream": True, "client_turn_id": key}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=15)
+        conn.request("POST", "/v1/chat", body=json.dumps(body), headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        while b'"one"' not in resp.readline():
+            pass
+        # The socket stays open: a local filter can lose the close of a client that has gone.
+        assert httpx.post(f"{url}/v1/turns/other-turn-0001/stop", timeout=15).json() == {"ok": True, "stopping": False}
+        assert httpx.post(f"{url}/v1/turns/{key}/stop", timeout=15).json() == {"ok": True, "stopping": True}
+        assert b"event: end" in resp.read()
+        conn.close()
+        assistant = _assistant(core)
         assert assistant["content"] == "one"
         assert assistant["metadata"]["stopped"] is True
         assert assistant["metadata"]["post_turn"] == "skipped_stopped"
@@ -271,6 +267,44 @@ def test_stopping_mid_stream_keeps_the_partial_answer_and_its_usage(tmp_path) ->
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_every_stream_is_watched_for_a_client_that_has_gone(tmp_path, monkeypatch) -> None:
+    """A closed tab sends no stop request, so the watcher is its only stop."""
+    from sai.runtime.routes import chat as chat_route
+    from tests.test_audit_corr_001 import _serve
+
+    def gone(conn: Any, stream: TurnStream, stop: threading.Event) -> None:
+        while not stream.chunk_count and not stop.is_set():
+            time.sleep(0.01)
+        stream.abort()
+
+    monkeypatch.setattr(chat_route, "_watch_client", gone)
+    httpd, core, _ = _serve(tmp_path)
+    try:
+        _install(core, _Holds())
+        _read_events(httpd.server_address[1], {"input": "x", "provider": "local_openai_compatible", "stream": True})
+        assert _assistant(core)["content"] == "one"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_a_client_that_has_gone_aborts_the_turn(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from sai.runtime.routes import chat as chat_route
+
+    monkeypatch.setattr(chat_route, "select", SimpleNamespace(select=lambda *_: ([1], [], [])))
+    stream = TurnStream(lambda event: None)
+    stop = threading.Event()
+
+    def recv(*_: Any) -> bytes:
+        stop.set()  # one look is enough, so a watcher that ignores it cannot loop for ever
+        return b""
+
+    chat_route._watch_client(SimpleNamespace(recv=recv), stream, stop)
+    assert stream.aborted
 
 
 def test_the_turn_stream_sends_the_jobs_ping(tmp_path, monkeypatch) -> None:
@@ -320,10 +354,169 @@ def test_stream_errors_use_the_same_codes(tmp_path) -> None:
         httpd.server_close()
 
 
+def test_a_finished_stream_leaves_the_connection_for_the_next_request(tmp_path) -> None:
+    import http.client
+
+    from tests.test_audit_corr_001 import _serve
+
+    httpd, core, _url = _serve(tmp_path)
+    conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=15)
+    try:
+        _install(core, _Scripted(pieces=["A"], stream=True, usage=None))
+        body = json.dumps({"input": "x", "provider": "local_openai_compatible", "stream": True})
+        sockets = []
+        for _ in range(2):
+            conn.request("POST", "/v1/chat", body=body, headers={"Content-Type": "application/json"})
+            sockets.append(conn.sock)
+            assert b"event: end" in conn.getresponse().read()
+        assert conn.sock is not None and sockets == [conn.sock] * 2, "the server ended the connection first"
+    finally:
+        conn.close()
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_a_late_ping_never_lands_in_the_next_response(tmp_path, monkeypatch) -> None:
+    import http.client
+    from types import SimpleNamespace
+
+    from sai.runtime.routes import chat as chat_route
+    from tests.test_audit_corr_001 import _serve
+
+    pinged = threading.Event()
+
+    class PassedItsWait(threading.Event):
+        """The ping came due just before the stream ended, so it is written just after."""
+
+        def wait(self, timeout: float | None = None) -> bool:
+            if super().wait() and not pinged.is_set():
+                time.sleep(0.05)
+                threading.Timer(0.05, pinged.set).start()
+                return False
+            return True
+
+    shim = SimpleNamespace(Event=PassedItsWait, Lock=threading.Lock, Thread=threading.Thread)
+    monkeypatch.setattr(chat_route, "threading", shim)
+    httpd, _core, _url = _serve(tmp_path)
+    conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=15)
+    try:
+        body = json.dumps({"input": "x", "stream": True, "thread_id": "thread_missing"})
+        conn.request("POST", "/v1/chat", body=body, headers={"Content-Type": "application/json"})
+        assert b"event: end" in conn.getresponse().read()
+        assert pinged.wait(5)
+        conn.request("GET", "/v1/events?limit=1")
+        assert json.loads(conn.getresponse().read())["ok"]
+    finally:
+        conn.close()
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def _fails_after_one_chunk(exc: Exception) -> Any:
+    def chat(*_args: Any, **_kwargs: Any) -> Any:
+        stream = current_turn_stream.get()
+        assert stream is not None
+        stream.stage(StageName.RETRIEVING)
+        stream.stage(StageName.PREPARING)
+        stream.chunk("half")
+        raise exc
+
+    return chat
+
+
+@pytest.mark.parametrize("exc", [OSError("disk"), RuntimeError("bug")])
+def test_a_turn_that_fails_mid_answer_ends_the_body_without_an_end_event(tmp_path, monkeypatch, caplog, exc) -> None:
+    import http.client
+
+    from tests.test_audit_corr_001 import _serve
+
+    httpd, core, _url = _serve(tmp_path)
+    monkeypatch.setattr(core, "chat", _fails_after_one_chunk(exc))
+    conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=5)
+    try:
+        body = json.dumps({"input": "x", "stream": True})
+        conn.request("POST", "/v1/chat", body=body, headers={"Content-Type": "application/json"})
+        sock = conn.sock
+        events = conn.getresponse().read()
+        assert b"half" in events
+        assert not any(name in events for name in (b"event: end", b"event: answer", b"event: error"))
+        conn.request("GET", "/v1/events?limit=1")
+        assert json.loads(conn.getresponse().read())["ok"]
+        assert conn.sock is sock, "the reply promised to keep the connection"
+        assert any(r.exc_info and r.exc_info[1] is exc for r in caplog.records)
+    finally:
+        conn.close()
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_a_failed_write_closes_the_connection(tmp_path, monkeypatch) -> None:
+    import http.client
+
+    from tests.test_audit_corr_001 import _serve
+
+    httpd, core, _url = _serve(tmp_path)
+    monkeypatch.setattr(core, "chat", _fails_after_one_chunk(OSError("disk")))
+    # Seen from the server: on Windows a client can miss the end of a connection that the server ends first.
+    closed = threading.Event()
+    end = httpd.shutdown_request
+
+    def shutdown_request(request: Any) -> None:
+        end(request)
+        closed.set()
+
+    monkeypatch.setattr(httpd, "shutdown_request", shutdown_request)
+    writer = vars(socketserver)["_SocketWriter"]
+    real = writer.write
+
+    def write(self: Any, raw: bytes) -> int:
+        if b"half" in raw:
+            raise TimeoutError("timed out")
+        return real(self, raw)
+
+    monkeypatch.setattr(writer, "write", write)
+    conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=5)
+    try:
+        body = json.dumps({"input": "x", "stream": True})
+        conn.request("POST", "/v1/chat", body=body, headers={"Content-Type": "application/json"})
+        assert closed.wait(5), "the client would wait for the rest of the answer"
+    finally:
+        conn.close()
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_an_http_1_0_client_gets_the_stream_without_chunks(tmp_path) -> None:
+    from tests.test_audit_corr_001 import _serve
+
+    httpd, _core, _url = _serve(tmp_path)
+    try:
+        body = json.dumps({"input": "x", "stream": True, "thread_id": "thread_missing"}).encode()
+        with socket.create_connection(httpd.server_address, timeout=15) as sock:
+            sock.sendall(
+                b"POST /v1/chat HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%b"
+                % (len(body), body)
+            )
+            data = b""
+            while b"event: end\n" not in data:
+                part = sock.recv(65536)
+                assert part, data
+                data += part
+        head, events = data.split(b"\r\n\r\n", 1)
+        assert b"Transfer-Encoding" not in head and b"Connection: close" in head
+        assert events.startswith((b"event: ", b": ping"))
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
 _COMPLETION_MODE = {"value": "sse"}
 
 
 class _FakeCompletions(BaseHTTPRequestHandler):
+    # Close-per-request resets loopback connections on Windows (ADR-052).
+    protocol_version = "HTTP/1.1"
+
     def do_POST(self) -> None:
         n = int(self.headers.get("Content-Length") or 0)
         json.loads(self.rfile.read(n) or b"{}")
@@ -341,23 +534,25 @@ class _FakeCompletions(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
             return
+        frames = [
+            f"data: {json.dumps(event)}\n\n".encode()
+            for event in (
+                {"choices": [{"delta": {"content": "A"}}]},
+                {"choices": [{"delta": {"content": "B"}}]},
+                {"choices": [], "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3}},
+            )
+        ] + [b"data: [DONE]\n\n"]
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Content-Length", str(sum(map(len, frames))))
         self.end_headers()
-        for piece in ("A", "B"):
-            if mode == "slow" and piece == "B":
-                time.sleep(0.4)
-            line = json.dumps({"choices": [{"delta": {"content": piece}}]})
-            try:
-                self.wfile.write(f"data: {line}\n\n".encode())
-                self.wfile.flush()
-            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
-                return
-        usage = json.dumps({"choices": [], "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3}})
         try:
-            self.wfile.write(f"data: {usage}\n\ndata: [DONE]\n\n".encode())
-        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
-            return
+            for i, frame in enumerate(frames):
+                if mode == "slow" and i == 1:
+                    time.sleep(0.4)
+                self.wfile.write(frame)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):  # the client stopped reading
+            self.close_connection = True
 
     def log_message(self, fmt: str, *args: Any) -> None:
         return

@@ -226,6 +226,11 @@ export async function runtimeTurn(clientTurnId: string, threadId?: string | null
   return (await fetchJson<{ turn: TurnState }>(`/v1/turns/${encodeURIComponent(clientTurnId)}${q}`)).turn
 }
 
+/** Stops a turn that is still being written. Closing the stream alone can go unheard when a local filter sits between. */
+export async function runtimeStopTurn(clientTurnId: string): Promise<void> {
+  await fetchJson(`/v1/turns/${encodeURIComponent(clientTurnId)}/stop`, { method: 'POST' })
+}
+
 export type ConversationThread = {
   id: string
   workspace_id: string

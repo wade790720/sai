@@ -19,6 +19,7 @@ Body = dict[str, Any]
 class Handler(Protocol):
     path: str
     command: str
+    request_version: str
     headers: Message[str, str]
     rfile: BufferedIOBase
     wfile: BufferedIOBase
