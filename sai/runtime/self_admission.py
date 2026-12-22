@@ -6,6 +6,7 @@ CONFIRMED and never lives in sai.vocabulary, which Knowledge Candidates share.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from typing import Any
@@ -14,6 +15,9 @@ from sai.vocabulary import CONFIRMED_STATUS
 
 #: Self-only. Not a Knowledge Candidate status.
 ADMITTED_STATUS = "ADMITTED"
+
+#: Item metadata: the sentence_key of each sentence a model called sensitive. Older rows have none.
+SENSITIVE_KEYS = "sensitive_sentences"
 
 ADMIT_CATEGORIES = frozenset({"LANGUAGE", "PREFERENCE", "PROJECT", "GOAL", "INTEREST"})
 
@@ -72,6 +76,17 @@ def statement_was_rejected(store: Any, *, workspace_id: str, content: str) -> bo
         if item.lifecycle == "REJECTED" and _fold(item.content) == needle:
             return True
     return False
+
+
+def sentence_key(content: str) -> str:
+    """Names a sentence without holding its words."""
+    return hashlib.sha256(_fold(content).encode("utf-8")).hexdigest()
+
+
+def was_called_sensitive(store: Any, *, workspace_id: str, content: str) -> bool:
+    """A model said so once. A later `false` for the same sentence does not undo it."""
+    key = sentence_key(content)
+    return any(key in (item.metadata.get(SENSITIVE_KEYS) or ()) for item in store.list_all(workspace_id=workspace_id))
 
 
 def _fold(text: str) -> str:

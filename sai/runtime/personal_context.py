@@ -28,7 +28,7 @@ from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens
 from sai.runtime.lexical_bridge import tokenize as _tokenize
-from sai.runtime.self_admission import ADMITTED_STATUS, shapes_answers
+from sai.runtime.self_admission import ADMITTED_STATUS, SENSITIVE_KEYS, sentence_key, shapes_answers
 from sai.vocabulary import (
     CANDIDATE_STATUS,
     CONFIRMED_STATUS,
@@ -526,6 +526,16 @@ class PersonalContextStore:
             runs = list(old.source_run_ids)
             runs.extend(r for r in (source_run_ids or []) if r not in runs)
             return self._append_and_index(replace(old, updated_at=_utcnow(), metadata=meta, source_run_ids=runs))
+
+    def note_sensitive(self, item_id: str, sentence: str) -> None:
+        """Keep a model's answer that this sentence is sensitive. The item may hold other words: a repeat
+        can join an older item with the same title."""
+        with self._write:
+            old = self.get(item_id)
+            keys = list(old.metadata.get(SENSITIVE_KEYS) or []) if old is not None else []
+            if old is None or (key := sentence_key(sentence)) in keys:
+                return
+            self._append_and_index(replace(old, metadata={**old.metadata, SENSITIVE_KEYS: [*keys, key]}))
 
     def admit(self, item_id: str) -> PersonalContextItem | None:
         """Move a CANDIDATE Self item to ADMITTED. Never writes CONFIRMED.

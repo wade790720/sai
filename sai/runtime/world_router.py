@@ -32,7 +32,7 @@ from sai.runtime.personal_context import (
     PersonalContextProvenance,
     PersonalContextStore,
 )
-from sai.runtime.self_admission import ADMITTED_STATUS, may_admit, statement_was_rejected
+from sai.runtime.self_admission import ADMITTED_STATUS, may_admit, statement_was_rejected, was_called_sensitive
 from sai.vocabulary import CANDIDATE_STATUS
 
 _log = logging.getLogger(__name__)
@@ -232,8 +232,10 @@ Return ONLY a JSON object:
 SELF_ITEMS — durable facts ABOUT THE USER THEMSELVES (not external knowledge, not a fact about the world):
 - category is one of: PROFILE, PREFERENCE, VALUE, GOAL, PROJECT, CONSTRAINT, LANGUAGE, INTEREST.
 - origin is "USER_STATEMENT" only when the user directly said this about themselves; "ASSISTANT_INFERENCE" when you are inferring it from context rather than a direct statement.
+- content of a USER_STATEMENT is one whole sentence of the USER message, copied exactly: every character, in the language it was typed in, from its first word to its end mark, with nothing added, removed, translated or reworded, and never 使用者… or "The user…" in place of 我 or "I". One item holds one sentence, never several and never the whole message; two sentences are two items. content of an ASSISTANT_INFERENCE is one short sentence in your own words.
 - sensitive is required on every self_item, a JSON boolean. It is true when the item says or lets a reader guess something about the user's own health/medical matters, religion, political ideology, sexual orientation, race/ethnicity or criminal history, also through a habit, a goal, a treatment, a place or a relationship. An interest in such a subject as work, study or entertainment is false. When you are not sure, it is true.
 - Never invent a sensitive personal attribute as ASSISTANT_INFERENCE. Only record such a thing when the user stated it directly, with origin USER_STATEMENT.
+- A request to Sai or a wish of the moment is not a durable fact: an errand, a purchase, a message, a file or an edit that is over once it is done. Do not report it, even when it starts with 我想, 我希望 or "I want". A lasting goal or an ongoing project is durable.
 - Do not record a durable fact about the outside world here — that belongs to Knowledge, not Self.
 - If EXISTING SELF ITEMS are shown below and one of them already captures this same idea (even worded differently), do NOT report it again as a new self_item — the point is durable facts, not a fresh restatement of something already on record every time it comes up.
 
@@ -472,7 +474,8 @@ class PersonalWorldRouter:
 
             is_inference = declared_origin != "USER_STATEMENT"
             flag = item.get("sensitive")
-            sensitive = looks_sensitive(f"{title}\n{content}") or str(flag).lower() == "true"
+            called_sensitive = str(flag).lower() == "true"
+            sensitive = looks_sensitive(f"{title}\n{content}") or called_sensitive
             if not isinstance(flag, bool):
                 outcome.skipped.append({"kind": "self_item", "reason": "sensitive_flag_missing"})
             # A model-extracted item starts CANDIDATE. ADMITTED is only for a
@@ -514,7 +517,9 @@ class PersonalWorldRouter:
                 user_text=routed_input.user_text,
                 content=content,
                 declared=not is_inference,
-                sensitive=sensitive or flag is not False,
+                sensitive=sensitive
+                or flag is not False
+                or was_called_sensitive(self.personal_context, workspace_id=routed_input.workspace_id, content=content),
                 rejected_before=False,
             ):
                 lifecycle = ADMITTED_STATUS
@@ -552,6 +557,8 @@ class PersonalWorldRouter:
                     metadata=metadata,
                     lifecycle=lifecycle,
                 )
+            if called_sensitive:
+                self.personal_context.note_sensitive(written.id, content)
             outcome.self_items_written.append(
                 {
                     "id": written.id,
