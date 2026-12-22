@@ -108,9 +108,14 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
         total_removed += removed
 
         if apply and removed:
-            backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
-            with backup.open("xb") as f:
-                f.write(path.read_bytes())
+            while True:  # the Windows clock can give two runs the same microsecond
+                backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
+                try:
+                    with backup.open("xb") as f:
+                        f.write(path.read_bytes())
+                    break
+                except FileExistsError:
+                    continue
             tmp = path.with_suffix(path.suffix + ".tmp")
             tmp.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
             tmp.replace(path)
