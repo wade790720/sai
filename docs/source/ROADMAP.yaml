@@ -326,7 +326,7 @@ nodes:
     horizon: v1
     items:
       - {text: "分流拿掉，每一題都查（#84）", state: done, ticket: SAI-296}
-      - {text: "混合檢索的同意畫面", state: half, ticket: SAI-292, version: "v1.5"}
+      - {text: "混合檢索的同意畫面", state: done, ticket: SAI-292, version: "v1.5"}
       - {text: "分流拿掉（#84）", state: done, ticket: SAI-296}
       - {text: "繁中寫作規則只有一份（zh_tw_style.py），加上 Owner 的標點規則；對話、今天的信、週回顧、個人脈絡、Sai 認識的你、精華都用它（#297）", state: done, ticket: SAI-25, version: "v2"}
       - {text: "SAI-25 在正式預設模型（ChatGPT 訂閱）上的驗收還沒跑", state: todo, ticket: SAI-25, version: "v2"}
@@ -485,14 +485,14 @@ nodes:
     horizon: v1
     items:
       - {text: "混合檢索（#77、#84）", state: done, ticket: SAI-296}
-      - {text: "混合檢索的同意畫面", state: half, ticket: SAI-292, version: "v1.5"}
+      - {text: "混合檢索的同意畫面", state: done, ticket: SAI-292, version: "v1.5"}
       - {text: "每一題都查圖書館（#84）", state: done, ticket: SAI-296}
       - {text: "真資料上三題引對來源", state: done, ticket: SAI-182, version: "v1.5"}
       - {text: "依 token 切段並重疊：現在每段只取前 1,200 字，後半段用語意找不到", state: todo}
       - {text: "完整檢索紀錄（SearchTrace）：每段在兩份清單的名次、RRF 與 rerank 分數", state: todo}
       - {text: "MMR 多樣性：避免同一來源相似的段落一起進來", state: todo}
       - {text: "近似向量索引（HNSW 或 sqlite-vec）：約兩萬段時需要", state: todo, version: "later"}
-      - {text: "主張進入對話檢索：設計與基準", state: todo, ticket: SAI-384}
+      - {text: "主張進入對話檢索：設計與基準（量測沒過門檻，先不放進對話）", state: done, ticket: SAI-384}
       - {text: "對話檢索的字數上限跟著回答模型的視窗：視窗的 2%，最少 1,500、最多 8,000 字（#298）", state: done, ticket: SAI-444, version: "v2"}
       - {text: "只有 ChatGPT 訂閱回報視窗；其他供應商維持 1,500", state: todo, ticket: SAI-444, version: "v2"}
       - {text: "對話檢索的量尺：走對話路徑、分組 recall@k 與 MRR、一個指令重跑；字面 25/34、混合 33/34", state: done, ticket: SAI-271, version: "v2"}
@@ -582,7 +582,7 @@ nodes:
     why: 引用標記要說清楚它證明的是「在場」還是「支持」。回答下方的來源比例與「接著問」由這一輪真的引用和回答算出（SAI-307）。
     horizon: v1
     items:
-      - {text: "矛盾辨識：混合 5／6，要等同意畫面", state: half, ticket: SAI-292, version: "v1.5"}
+      - {text: "矛盾辨識：混合檢索 6 題過 5 題", state: half, ticket: SAI-292, version: "v1.5"}
   - id: personal-world
     title: 個人世界形成
     layer: knowledge
@@ -769,12 +769,12 @@ nodes:
     scenarios:
       - S06
     why: 一週的回顧把 L3 從每天一則擴成趨勢：答了幾題、預測對了幾個、新增了哪些觀察。
-    problem: 回顧已是真資料；SAI-328（滿一週才出現、NEW 提示與動畫）的動畫錄影還沒產出，停在 Review。
+    problem: 回顧已是真資料，滿一週才出現，並有 NEW 提示與動畫（SAI-328）。還沒做：週回顧的資料表。
     horizon: v2
     items:
       - {text: "舊版介面的晚間回顧畫面刪掉", state: done, ticket: SAI-449}
       - {text: "v8.4 週回顧接上真資料", state: done, ticket: SAI-306}
-      - {text: "滿一週才出現、NEW 提示與動畫", state: half, ticket: SAI-328}
+      - {text: "滿一週才出現、NEW 提示與動畫", state: done, ticket: SAI-328}
       - {text: "週回顧整理（Weekly Review）", state: done, ticket: SAI-306}
       - {text: "週回顧（weekly_reviews）：建立這張表", state: todo}
   - id: outcome-learning
@@ -835,11 +835,11 @@ nodes:
       - {text: "書架領域與還沒提煉的主題", state: done, ticket: SAI-350}
       - {text: "區域很多時標籤不重疊", state: done, ticket: SAI-344}
       - {text: "你這一側", state: done, ticket: SAI-337}
-      - {text: "軌道距離", state: todo, ticket: SAI-334}
-      - {text: "地形畫法", state: todo, ticket: SAI-336}
+      - {text: "軌道距離", state: done, ticket: SAI-334}
+      - {text: "地形畫法", state: done, ticket: SAI-336}
       - {text: "星圖上同名的主題與概念分開", state: done, ticket: SAI-376}
       - {text: "存量與成熟度接上主張的真實計數", state: done, ticket: SAI-377}
-      - {text: "+ 縮放照節點身分導航", state: todo, ticket: SAI-381}
+      - {text: "+ 縮放照節點身分導航", state: done, ticket: SAI-381}
       - {text: "檔案庫的畫面顯示時，星圖等到換頁才重建（#284）", state: done, ticket: SAI-473, version: "v2"}
       - {text: "星圖引擎的控制項改用共用類別（#291）", state: done, ticket: SAI-462, version: "v2"}
       - {text: "概念接上真資料（#86）", state: done}
@@ -1091,14 +1091,14 @@ nodes:
       - {text: "共用元件庫 ui/src/components（daisyUI 5.8.1 加 Sai 色票）與開發模式的展示頁 /?view=components（#277）", state: done, ticket: SAI-462, version: "v2"}
       - {text: "設定、檔案庫、關於你、對話、星圖引擎改用共用元件（#279、#283、#285、#286、#291）", state: done, ticket: SAI-462, version: "v2"}
       - {text: "設計規則頁 design-rules.md 與原生控制項檢查 nativeControls.lint.test.ts（#290）", state: done, ticket: SAI-462, version: "v2"}
-      - {text: "允許清單 native-controls.allowlist.json：23 個檔、61 個原生控制項標籤、16 個 CSS 檔 99 條規則（劃重點、⌘K、第一次使用已換成共用元件，#311、#313、#312）。其中 16 個元件檔、7 個 CSS 檔還沒轉換，5 個 CSS 檔待清理；其餘留給星圖引擎、受保護的路徑或是永久例外。數字只能往下", state: half, ticket: SAI-462, version: "v2"}
+      - {text: "允許清單 native-controls.allowlist.json：20 個檔、51 個原生控制項標籤、15 個 CSS 檔 90 條規則（劃重點、⌘K、第一次使用已換成共用元件，#311、#313、#312）。其中 13 個元件檔、6 個 CSS 檔還沒轉換，5 個 CSS 檔待清理；其餘留給星圖引擎、受保護的路徑或是永久例外。數字只能往下", state: half, ticket: SAI-462, version: "v2"}
       - {text: "共用 Toast 可以關閉、放在上方置中；Tooltip 暖身（#288）", state: done, ticket: SAI-472, version: "v2"}
       - {text: "球依真實事件顯示待命、思考、回答中、新內容（#274）", state: done, ticket: SAI-465, version: "v2"}
       - {text: "背景工作完成或失敗時，執行環境從 /v1/events 推出事件，球顯示有新東西（提煉、整理、研究、匯入）", state: done, ticket: SAI-474, version: "v2"}
       - {text: "間距與淺色主題全面檢查（#271、#292）：對比不足 24 → 14", state: half, ticket: SAI-464, version: "v2"}
       - {text: "深色主題的主要按鈕改深色字：7.10 比 1，之前 2.86 比 1（#296）", state: done, ticket: SAI-464, version: "v2"}
       - {text: "淺色主題的開關「開」改成品牌紫，白色圓鈕 4.87 比 1（#296）", state: done, ticket: SAI-464, version: "v2"}
-      - {text: "深色主題的開關「開」仍是青綠色，圓鈕對軌道 1.51 比 1，等 Owner 決定", state: todo, ticket: SAI-464, version: "v2"}
+      - {text: "深色主題的開關「開」改用主按鈕的顏色", state: done, ticket: SAI-464, version: "v2"}
       - {text: "共用 Toast 在開發模式（StrictMode）下也會自己消失（#304）", state: done, ticket: SAI-476, version: "v2"}
       - {text: "星球提醒的三個邊緣狀況（重啟後的整理、沒有內容的匯入、對話被刪的研究）（#319）", state: done, ticket: SAI-491, version: "v2"}
       - {text: "共用元件轉換的小收尾（預覽卡被切、⌘K 的 Esc 名稱、鍵盤測試缺口）（#322）", state: done, ticket: SAI-494, version: "v2"}
@@ -1140,8 +1140,8 @@ nodes:
       - {text: "知識地圖面板（#86）", state: done, ticket: SAI-295}
       - {text: "領域報告", state: done}
       - {text: "知識地圖面板刪掉（#299）：區域的加入與移出、合併、重點搬到星圖的概念頁；區域報告、區域改名與名稱建議刪掉", state: done, ticket: SAI-470, version: "v2"}
-      - {text: "候選概念改名（鉛筆）在面板刪掉後沒有入口，等 Owner 決定", state: todo, ticket: SAI-470, version: "v2"}
-      - {text: "沒有畫面呼叫的後端端點還在（區域報告、名稱建議、候選概念改名），刪不刪等 Owner 決定", state: todo, ticket: SAI-470, version: "v2"}
+      - {text: "候選概念改名（鉛筆）：入口與後端都已刪除（SAI-459）", state: done, ticket: SAI-470, version: "v2"}
+      - {text: "沒有畫面呼叫的後端端點已刪除：區域報告（SAI-513）、名稱建議與候選概念改名（SAI-459）", state: done, ticket: SAI-470, version: "v2"}
       - {text: "「最近造訪」快速連點時記得到每次造訪，截圖放回這一塊（#321）", state: done, ticket: SAI-492, version: "v2"}
       - {text: "「最近造訪」的按鈕帶自己的頁面，目前頁在清單裡時不再開錯頁（#321）", state: done, ticket: SAI-495, version: "v2"}
       - {text: "「減少動態」下星圖名稱用錯字級量、互相重疊：改成不轉場（#334）", state: done, ticket: SAI-503, version: "v2"}
@@ -1185,7 +1185,7 @@ nodes:
     why: 繁中優先，英文同步。
     horizon: v1
     items:
-      - {text: "名詞統一與自動檢查", state: todo, ticket: SAI-390}
+      - {text: "名詞統一與自動檢查", state: done, ticket: SAI-390}
   - id: docs-portal
     title: 文件入口（/docs）
     layer: surface
@@ -1265,18 +1265,18 @@ nodes:
     items:
       - {text: "v1.5 真資料驗收", state: done, ticket: SAI-182, version: "v1.5"}
       - {text: "檔案庫與星圖合成一套分類：設計", state: done, ticket: SAI-391}
-      - {text: "單一分類的 ADR 與規格", state: todo, ticket: SAI-393}
-      - {text: "量測區域形成的準確率", state: todo, ticket: SAI-394}
-      - {text: "後端：主區域推導與單一分類", state: todo, ticket: SAI-395}
-      - {text: "刪除整理提案流程（等 SAI-394）", state: todo, ticket: SAI-396}
+      - {text: "單一分類的 ADR 與規格", state: done, ticket: SAI-393}
+      - {text: "量測區域形成的準確率（單獨執行 0.0%，沒過 86.5% 的門檻）", state: done, ticket: SAI-394}
+      - {text: "後端：主區域推導與單一分類", state: done, ticket: SAI-395}
+      - {text: "整理提案改成每份來源建議一筆區域歸屬", state: done, ticket: SAI-396}
       - {text: "圖書館頁面", state: done}
       - {text: "來源頁讀 Markdown 原檔、書架拖曳排序", state: done, ticket: SAI-356}
       - {text: "移除書架編號", state: done, ticket: SAI-357}
       - {text: "單向輸出、下載 zip、改名檔案庫", state: done, ticket: SAI-354}
-      - {text: "檢索同意區塊", state: half, ticket: SAI-292}
-      - {text: "檔案庫改成區域分組的原件清單", state: todo, ticket: SAI-397}
-      - {text: "匯出改成 區域／來源資料夾／檔名", state: todo, ticket: SAI-398}
-      - {text: "檔案庫可以刪除來源", state: todo, ticket: SAI-399}
+      - {text: "檢索同意區塊", state: done, ticket: SAI-292}
+      - {text: "檔案庫改成區域分組的原件清單", state: done, ticket: SAI-397}
+      - {text: "匯出改成 區域／來源資料夾／檔名", state: done, ticket: SAI-415}
+      - {text: "檔案庫可以刪除來源", state: done, ticket: SAI-399}
       - {text: "來源頁「引用過它的回答」列出真的回答", state: done, ticket: SAI-448}
       - {text: "「匯入檔案」入口：標題下的按鈕、空狀態、拖進這一頁（#287）", state: done, ticket: SAI-469, version: "v2"}
       - {text: "接受提議後「已接受」留著，資料變動不再卸載檔案庫畫面（#284）", state: done, ticket: SAI-473, version: "v2"}
@@ -1320,22 +1320,27 @@ nodes:
       - {text: "結構清楚、不需提煉的來源算已提煉", state: done, ticket: SAI-427}
       - {text: "刪一次提煉稿，不露出更舊的過時稿", state: done, ticket: SAI-437}
       - {text: "提煉稿（refined_drafts）：建立這張表", state: done}
+      - {text: "把同一主題的 2 到 10 份來源整理成一本好讀的手冊，點開看得到程式核對過的出處；通過 Owner 的遮名比較後取代區域頁的精華", state: todo, ticket: SAI-700, version: "v2.5"}
   - id: contextual-recall
     title: 情境喚回
     layer: self
-    status: future
+    status: planned
     horizon: v2.5
     depends_on:
       - knowledge-retrieval
+      - essence-synthesis
     scenarios:
       - S01
     why: 連要搜尋什麼都不記得的時候，新任務一進來，過去的經驗要自己出現，並由你一鍵回答用上了沒。
+    problem: 還沒開工，排在手冊（SAI-700）之後。現有的「也許有關」在 78 份來源裡只有 14 份能觸發，也沒量過好不好用；先量現況，再改。
+    items:
+      - {text: "對話時主動帶出你忘了的知識，說明為什麼相關，附引文，並記下有沒有用", state: todo, ticket: SAI-701, version: "v2.5"}
   - id: hypothesis-contract
     title: 假說共用契約
     layer: self
     status: in_progress
     acceptance: live_pending
-    acceptance_note: 語意支持檢查還沒送給真實模型試過；跨文件矛盾與相反證據（LIB-IDEAL-006 / SAI-200）還沒做。
+    acceptance_note: 語意支持檢查還沒送給真實模型試過；跨文件矛盾與相反證據（SAI-200）已做，2026-11-08 量到的衝突分數是 0/13。
     state_key:
       - systems.claim-store
     tickets:
@@ -1354,7 +1359,7 @@ nodes:
       - S08
       - S03
     why: 本人陳述的推論、經驗裡的模式、領域候選，今天是三套欄位。它們都是「候選 → 確認 → 更正」的假說，應該只學一次。
-    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。版本已有（主題摘要每版、星圖每日快照，SAI-303）。v2 的審查畫面是主題頁，已能看摘要版本、審查主張、由你啟動語意檢查；跨文件找出的矛盾與相反證據（LIB-IDEAL-006）還沒做。
+    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。版本已有（主題摘要每版、星圖每日快照，SAI-303）。v2 的審查畫面是主題頁，已能看摘要版本、審查主張、由你啟動語意檢查；跨文件找出的矛盾與相反證據已能寫成反證（SAI-200），2026-11-08 量到的衝突分數是 0/13。
     items:
       - {text: "示範畫面（#86）", state: done}
       - {text: "摘要版本、主張、原始來源接上真資料", state: done, ticket: SAI-308}
@@ -1366,11 +1371,11 @@ nodes:
       - {text: "Claim 資料模型（knowledge/models.py）", state: done}
       - {text: "主張層級的證據評估（ADR-056）", state: done}
       - {text: "主張 Store 與主題頁、個人脈絡共用", state: done, ticket: SAI-304}
-      - {text: "研究報告的 CLAIM 候選併入", state: todo, ticket: SAI-320}
-      - {text: "confidence 欄位稽核", state: half, ticket: SAI-321}
+      - {text: "研究報告的 CLAIM 候選併入", state: done, ticket: SAI-320}
+      - {text: "confidence 欄位稽核", state: done, ticket: SAI-321}
       - {text: "刪掉從 universe 建主張的舊路徑", state: done, ticket: SAI-386}
       - {text: "來源改版後舊證據標示待複核", state: done, ticket: SAI-388}
-      - {text: "主張、精華、提煉計數改讀區域", state: todo, ticket: SAI-383}
+      - {text: "主張、精華、提煉計數改讀區域", state: done, ticket: SAI-383}
       - {text: "主張檢查有最新一筆的小索引，last() 不整檔讀；檢查可以取消（#320）", state: done, ticket: SAI-490, version: "v2"}
       - {text: "主張版本（claim_versions）：建立這張表", state: todo}
   - id: task-continuity
@@ -1466,7 +1471,7 @@ nodes:
       - {text: "變更紀錄（Change Log）", state: done, ticket: SAI-302}
       - {text: "提出、採納、拒絕分開", state: done, ticket: SAI-318}
       - {text: "版本與快照紀錄（Versions · Snapshots）", state: done, ticket: SAI-303}
-      - {text: "過時規則整理與重新提煉流程設計", state: half, ticket: SAI-385}
+      - {text: "過時規則整理與重新提煉流程設計", state: done, ticket: SAI-385}
       - {text: "變更紀錄（change_log）：建立這張表", state: done}
   - id: daily-letter
     title: 今天的信
@@ -1614,10 +1619,10 @@ nodes:
     scenarios:
       - S05
     why: 檔案庫、星圖、主張與對話要說得出彼此的關係。一個東西只有一個身分，一套分類只存一份。
-    problem: 已合併：星圖上同名的主題與概念分開（SAI-376、378）；存量與成熟度接上主張的真實計數，爭議只算有支持的主張（SAI-377、379、380）；刪掉從 universe 建主張的舊路徑（SAI-386）；來源改版後舊證據標示待複核（SAI-388）；單一分類的設計（SAI-391）；提煉稿有重點、標題、清單與表格，已有清楚結構的來源預設不提煉、可按「仍要提煉」（SAI-418、419）。Owner 2026-11-12 決定：分類只有區域與歸屬，檔案庫不再存領域與主題，來源的主區域在讀取時推導，星群不做。進行中：刪掉 Galaxy（SAI-387）。待開工：ADR 與規格（SAI-393）；量測區域形成的準確率（SAI-394），達標才刪整理提案（SAI-396）；後端主區域與單一分類（SAI-395）；主張、精華、提煉計數改讀區域（SAI-383）；檔案庫介面（SAI-397）；星圖改讀單一分類並畫出連結（SAI-389）；匯出新結構（SAI-398）；刪除來源（SAI-399）；名詞統一（SAI-390）。已取消：書架穩定 ID（SAI-382）。已合併（SAI-432）：− 和 + 照一張上層表走，麵包屑顯示同一條鏈，區域點得進去；主張檢查改成工作，有進度、結果框和「上次檢查」，計數和清單用同一個條件；「不需提煉」讓來源原樣成為提煉稿；過時的提煉稿可以重新提煉或刪除（加標記，不改寫舊列）；檔案庫首頁看得出區域是上一層。已合併（SAI-436）：同步檢查和工作共用一個「正在檢查」鎖，上次檢查只讀檔尾，矛盾配對不再限 60 組，輪詢遇到錯誤會停並恢復按鈕。待開工：提煉稿收尾（SAI-437）、星圖導航小修（SAI-438）。還沒做：主張進入對話檢索（SAI-384）、重新提煉的流程（SAI-385）、+ 縮放的導航（SAI-381）。
+    problem: 已合併：星圖上同名的主題與概念分開（SAI-376、378）；存量與成熟度接上主張的真實計數，爭議只算有支持的主張（SAI-377、379、380）；刪掉從 universe 建主張的舊路徑（SAI-386）；來源改版後舊證據標示待複核（SAI-388）；單一分類的設計（SAI-391）；提煉稿有重點、標題、清單與表格，已有清楚結構的來源預設不提煉、可按「仍要提煉」（SAI-418、419）。Owner 2026-11-12 決定：分類只有區域與歸屬，檔案庫不再存領域與主題，來源的主區域在讀取時推導，星群不做。已完成：刪掉 Galaxy（SAI-387）；ADR 與規格（SAI-393）；區域形成的準確率單獨執行是 0.0%（SAI-394），所以整理提案沒有刪，改成每份來源建議一筆區域歸屬（SAI-396）；後端主區域與單一分類（SAI-395）；主張、精華、提煉計數改讀區域（SAI-383）；檔案庫介面（SAI-397）；星圖改讀單一分類並畫出連結（SAI-389）；匯出新結構（SAI-415，取代 SAI-398）；刪除來源（SAI-399）；名詞統一（SAI-390）。已取消：書架穩定 ID（SAI-382）。已合併（SAI-432）：− 和 + 照一張上層表走，麵包屑顯示同一條鏈，區域點得進去；主張檢查改成工作，有進度、結果框和「上次檢查」，計數和清單用同一個條件；「不需提煉」讓來源原樣成為提煉稿；過時的提煉稿可以重新提煉或刪除（加標記，不改寫舊列）；檔案庫首頁看得出區域是上一層。已合併（SAI-436）：同步檢查和工作共用一個「正在檢查」鎖，上次檢查只讀檔尾，矛盾配對不再限 60 組，輪詢遇到錯誤會停並恢復按鈕。已完成：提煉稿收尾（SAI-437）、星圖導航小修（SAI-438）、重新提煉的流程設計（SAI-385）、+ 縮放的導航（SAI-381）。還沒做：主張進入對話檢索，SAI-384 量過沒過門檻。
     items:
-      - {text: "刪掉舊的 Galaxy 區域歸屬", state: half, ticket: SAI-387}
-      - {text: "星圖改讀單一分類，畫出概念之間的連結", state: todo, ticket: SAI-389}
+      - {text: "刪掉舊的 Galaxy 區域歸屬", state: done, ticket: SAI-387}
+      - {text: "星圖改讀單一分類，畫出概念之間的連結", state: done, ticket: SAI-389}
   - id: knowledge-links
     title: 知識自己長大：概念之間的連結
     layer: knowledge
@@ -1639,11 +1644,11 @@ nodes:
     scenarios:
       - S05
     why: 知識不是分類，是會長出連結的概念網。一份來源是樹苗，它長出概念，概念再和別的區域的概念相連。研究下棋時，Sai 要能連到心理學、博弈與心態，而不是只回答怎麼贏（Owner 2026-11-12）。
-    problem: 已有：關係有八種類型與狀態；成長的指示要求保留跨領域連結；歸屬是多對多。還沒做：新來源成長時最多只看到 24 個既有概念，對話時最多帶 4 個候選並用字面比對，所以跨區域的連結很少，回答也不沿連結走。先做實驗（SAI-392）：用隔離語料量現況，再比較全網比對的候選做法。每條連結要有兩端的原文依據，沒有依據的只算假設。真正的驗收要用 Owner 的真實資料（SAI-301）。星群這一層不做。
+    problem: 已有：關係有八種類型與狀態；成長的指示要求保留跨領域連結；歸屬是多對多。還沒做：新來源成長時最多只看到 24 個既有概念，對話時最多帶 4 個候選並用字面比對，所以跨區域的連結很少，回答也不沿連結走。實驗（SAI-392、403）沒過門檻，正式做法沒有改。每條連結要有兩端的原文依據，沒有依據的只算假設。真正的驗收要用 Owner 的真實資料（SAI-301）。星群這一層不做。
     items:
       - {text: "星圖的連結與邊界（Graph Links · Boundaries）", state: done, ticket: SAI-310}
-      - {text: "一起去探索", state: todo, ticket: SAI-338}
-      - {text: "跨區域連結實驗：量測連結與回答", state: todo, ticket: SAI-392}
+      - {text: "一起去探索", state: done, ticket: SAI-338}
+      - {text: "跨區域連結實驗：量測連結與回答（沒過門檻，不改正式做法）", state: done, ticket: SAI-392}
   - id: life-events
     title: 社群官方 API 與生活事件流
     layer: intake
@@ -1664,12 +1669,12 @@ nodes:
   - id: mcp-server
     title: 本機 MCP 供應
     layer: platform
-    status: planned
+    status: in_progress
     state_key: systems.mcp-server
     scenarios:
       - S01
     why: 你在別的工具裡也能問 Sai、把東西存回 Sai；對外的每一次讀寫都要經過你的同意。
-    problem: 外部 AI 工具查不到 Sai 的知識；先做本機唯讀（SAI-625），外部來讀要經你同意，寫入候選等唯讀版之後（SAI-631）。
+    problem: 外部 AI 工具查不到 Sai 的知識；本機唯讀版已完成，由設定裡的一個開關控制（SAI-625）；同意類型與三級分級等 Owner 決定 ADR-133，寫入候選還沒做（SAI-631）。
     horizon: v2.5
     items:
       - {text: "知識搜尋、圖書館來源、個人脈絡的 API", state: done}
@@ -1677,12 +1682,12 @@ nodes:
       - {text: "架構決策：對外連線", state: todo}
       - {text: "遠端通道", state: todo}
       - {text: "Sai 主動送出的同意", state: done}
-      - {text: "對方來拉的同意類型與三級分級", state: todo, ticket: SAI-625, version: "v2.5"}
+      - {text: "對方來拉的同意類型與三級分級（開關已有，分級等 Owner 決定 ADR-133）", state: half, ticket: SAI-625, version: "v2.5"}
       - {text: "搜尋與讀取的程式", state: done}
       - {text: "包成 MCP 工具", state: done, ticket: SAI-625, version: "v2.5"}
       - {text: "候選與確認的機制", state: done}
       - {text: "從 MCP 寫入候選的入口", state: todo, ticket: SAI-631}
-      - {text: "混合檢索的同意畫面", state: half, ticket: SAI-292, version: "v1.5"}
+      - {text: "混合檢索的同意畫面", state: done, ticket: SAI-292, version: "v1.5"}
   - id: cloud-launch
     title: 雲端上線前
     layer: platform
@@ -1692,14 +1697,14 @@ nodes:
     why: 正式 release 前要有部署、監看、備份演練、隱私法規、計費、額度、租戶隔離與金鑰管理；MVP 用不到，版本之後再排。
     horizon: later
     items:
-      - {text: "部署環境與 CI/CD（Deploy Pipeline）", state: todo, ticket: SAI-626}
+      - {text: "部署環境與 CI/CD（Deploy Pipeline）", state: todo}
       - {text: "監看與告警（Observability）", state: todo}
       - {text: "備份還原演練（Disaster Recovery）", state: todo}
       - {text: "隱私與法規（Privacy · Compliance）", state: todo}
       - {text: "匯出與刪除帳號（Export · Account Deletion）", state: todo}
       - {text: "方案與計費（Plans · Billing）", state: todo}
       - {text: "額度與速率限制（Quotas · Rate Limits）", state: todo}
-      - {text: "租戶隔離測試（Tenant Isolation Tests）", state: todo}
+      - {text: "租戶隔離測試（Tenant Isolation Tests）", state: todo, ticket: SAI-632}
       - {text: "金鑰管理（KMS · BYOK）", state: todo}
       - {text: "租戶（tenants）：建立這張表", state: todo}
       - {text: "使用者（users）：建立這張表", state: todo}
