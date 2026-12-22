@@ -330,6 +330,22 @@ def test_a_truncated_or_failed_reply_keeps_the_previous_version(stores):
         "written", "invalid_reply", "model_failed", "invalid_reply", "all_dropped"]
 
 
+@pytest.mark.parametrize(
+    "around, outcome",
+    [
+        ("Here is the JSON:\n%s", "written"),
+        ("<think>{draft}</think>%s\nNote: {done}.", "written"),
+        ("```json\n%s\n```", "written"),
+        ('%s\nCorrection: {"title": "t", "sections": []}', "invalid_reply"),
+    ],
+)
+def test_a_reply_is_read_past_notes_and_reasoning_but_not_past_a_second_answer(stores, around, outcome):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    core, _ = make_core(stores, lambda prompt: around % reply_citing("沉澱")(prompt))
+    run(core)
+    assert [r.outcome for r in core.portrait.store.runs(WS)] == [outcome]
+
+
 def test_a_model_call_that_raises_is_model_failed(stores):
     item(stores, "沉澱", "決策前需要時間沉澱")
 

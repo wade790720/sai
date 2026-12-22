@@ -163,6 +163,17 @@ def test_only_confirmed_context_reaches_the_prompt(tmp_path):
     assert mine.id in got and candidate.id not in got and len(got) == 1
 
 
+def test_newer_guesses_do_not_hide_confirmed_context():
+    store = PersonalContextStore(persist=False)
+    for n in range(letter_mod.MAX_CONTEXT):  # the store lists items of the same second in creation order
+        store.create(category="GOAL", title=f"guess {n}", content="z", workspace_id=WS, origin="INFERRED")
+    goal = store.create(category="GOAL", title="跑半馬", content="年底前跑完", workspace_id=WS)
+    assert [i.id for i in confirmed_context(store, WS)] == [goal.id]
+    for n in range(letter_mod.MAX_CONTEXT):
+        store.create(category="GOAL", title=f"declared {n}", content="z", workspace_id=WS)
+    assert len(confirmed_context(store, WS)) == letter_mod.MAX_CONTEXT
+
+
 def _pc_change(subject_id, summary):
     return ChangeLogStore().append({"id": f"chg_{subject_id}", "tenant_id": WS, "version": 1,
                                     "at": (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(timespec="seconds"),
@@ -459,3 +470,16 @@ def test_a_stuck_model_fails_the_letter_at_the_deadline_and_a_retry_still_writes
     assert (status, got["status"], got["error"], got["paragraphs"]) == (200, "failed", "TIMEOUT", [])
     assert stuck.kwargs[0]["deadline_s"] == 0.2 and stuck.kwargs[0]["task_type"] == "daily_letter"
     assert _letter(Writer(_answer(row)), retry=True)["status"] == "written"
+
+
+@pytest.mark.parametrize(
+    "around, status",
+    [
+        ("%s\nNote: {done}.", "written"),
+        ("<think>{draft}</think>%s", "written"),
+        ('%s\nCorrection: {"paragraphs": []}', "failed"),
+    ],
+)
+def test_a_letter_is_read_past_notes_and_reasoning_but_not_past_a_second_answer(around, status):
+    row = _change()
+    assert _letter(Writer(around % _answer(row)))["status"] == status

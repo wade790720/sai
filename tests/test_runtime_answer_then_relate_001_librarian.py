@@ -49,6 +49,20 @@ class LibrarianFake(ModelProvider):
         return ModelResponse(text=self.answer, provider=self.name, model=self.model)
 
 
+@pytest.mark.parametrize(
+    "reply, readable",
+    [
+        ('{"related": [], "none": true}\nNote: {none} fits.', True),
+        ('<think>{"related": "draft"}</think>{"related": [], "none": true}', True),
+        ('```json\n{"related": [], "none": true}\n```', True),
+        ('{"related": [], "none": true}\nCorrection: {"related": [{"id": "S1"}]}', False),
+        ('{"related": [', False),
+    ],
+)
+def test_a_reply_is_read_past_notes_and_reasoning_but_not_past_a_second_answer(reply, readable):
+    assert librarian.parse(reply, {"S1"}) == (([], 0) if readable else None)
+
+
 def make_core(tmp_path: Path, fake: LibrarianFake, sources=SOURCES, **kw) -> SaiCore:
     router = ModelRouter()
     router.providers = {"mock": router.providers["mock"], "groq": fake}

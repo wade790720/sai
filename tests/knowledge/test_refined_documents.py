@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import re
 import time
@@ -11,7 +12,7 @@ import pytest
 
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
-from sai.runtime import refine
+from sai.runtime import refine, refine_body
 from tests.knowledge.test_long_document_understanding import DOC as LONG
 from tests.knowledge.test_source_revisions import _drop, _setup, _sid
 
@@ -112,6 +113,85 @@ def test_partial_rerun_skips_answered_windows(tmp_path: Path):
     assert second["ok"] and not second.get("partial")
     assert len(again.calls) == before + len(first["windows_failed"])
     assert all(phase.startswith("window:") for phase in answered)
+
+
+@pytest.fixture
+def ticking(monkeypatch):
+    """A draft id holds the second it was made in, so two runs of one test need two moments."""
+    seconds = itertools.count()
+    for module in (refine, refine_body):
+        monkeypatch.setattr(module, "_now", lambda: f"2026-11-12T08:{next(seconds):04d}")
+
+
+def _forced(library, router, sid: str) -> dict:
+    return refine.respond(library, router, ("mock", "mock-a"), sid, {**_consent(library, router, sid), "force": True})
+
+
+def _saved(library, sid: str) -> dict:
+    return refine.saved(library, sid) or {}
+
+
+def _flag(library, sid: str) -> dict:
+    return refine.source_flags(library, [sid])[sid] or {}
+
+
+def test_a_forced_rerun_that_loses_a_part_leaves_the_whole_draft_in_place(tmp_path: Path, ticking):
+    library, _service, sid = _source(tmp_path, LONG)
+    whole = _forced(library, Router(), sid)
+    part = _forced(library, Router(fail_part=0), sid)
+    assert not whole["partial"] and part["partial"] and part["id"] != whole["id"]
+    shown = _saved(library, sid)
+    assert shown["id"] == whole["id"] == _flag(library, sid)["id"]
+    assert shown["newer_failed"] == {"at": part["at"], "error": "windows_failed"}
+    assert (refine.by_id(library, part["id"]) or {})["partial"]
+    refine.delete(library, whole["id"])
+    assert refine.saved(library, sid) is None and refine.by_id(library, part["id"]) is None
+
+
+def test_a_caller_that_changes_what_it_read_changes_no_later_read(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    made = _forced(library, Router(), sid)
+    first = _saved(library, sid)
+    want = json.dumps(first)
+    for got in (first, refine.by_id(library, made["id"]) or {}):
+        got["body"]["sections"].clear()
+        got["key_points"].append("changed")
+    _flag(library, sid)["status"] = "changed"
+    assert json.dumps(_saved(library, sid)) == want
+    assert _flag(library, sid)["status"] == "SUCCEEDED"
+
+
+def test_a_row_written_by_someone_else_and_a_torn_line_are_seen_on_the_next_read(tmp_path: Path, ticking):
+    library, _service, sid = _source(tmp_path, SHORT)
+    made = _forced(library, Router(), sid)
+    assert _saved(library, sid)["id"] == made["id"]
+    path = refine.store_file(library)
+    row = json.dumps({"type": "result", "source_id": sid, "result": {**made, "id": "ref_restored"}}, ensure_ascii=False)
+    with path.open("ab") as file:
+        file.write(b'\n{"type": "result", "source\n\r\n[1]\n' + row.encode("utf-8"))
+    shown = _saved(library, sid)
+    assert shown["id"] == "ref_restored" and shown["body"] == made["body"]
+    path.unlink()
+    assert refine.saved(library, sid) is None and refine.source_flags(library, [sid]) == {sid: None}
+
+
+def test_a_later_whole_draft_replaces_the_one_a_part_run_left_in_place(tmp_path: Path, ticking):
+    library, _service, sid = _source(tmp_path, LONG)
+    for router in (Router(), Router(fail_part=0)):
+        _forced(library, router, sid)
+    last = _forced(library, Router(points=1), sid)
+    assert _saved(library, sid)["id"] == last["id"] and _saved(library, sid)["newer_failed"] is None
+
+
+@pytest.mark.parametrize("before", [{"mode": "as_is"}, {"content_hash": "an earlier text"}, {"partial": True}])
+def test_a_part_run_replaces_an_as_is_draft_an_older_text_and_another_part_run(tmp_path: Path, ticking, before: dict):
+    library, _service, sid = _source(tmp_path, LONG)
+    whole = _forced(library, Router(), sid)
+    refine.delete(library, whole["id"])
+    earlier = {**whole, "id": "ref_earlier", **before}
+    refine._append(library, {"type": "result", "source_id": sid, "result": earlier})
+    part = _forced(library, Router(fail_part=0), sid)
+    assert _saved(library, sid)["id"] == part["id"]
 
 
 def test_source_change_marks_stale_without_rewrite(tmp_path: Path):
@@ -318,9 +398,9 @@ def test_override_consent_must_state_the_call_count(tmp_path: Path):
 
 def test_key_points_are_spread_over_the_whole_document():
     windows = [[{"text": str(n), "label": "SUPPORTED"}] for n in range(17)]
-    assert [p["text"] for p in refine._pick_points_across_windows(windows)] == ["0", "4", "8", "12", "16"]
+    assert [p["text"] for p in refine_body.pick_points_across_windows(windows)] == ["0", "4", "8", "12", "16"]
     windows[4][0]["label"] = "INSUFFICIENT"
-    assert [p["text"] for p in refine._pick_points_across_windows(windows)] == ["0", "5", "9", "12", "16"]
+    assert [p["text"] for p in refine_body.pick_points_across_windows(windows)] == ["0", "5", "9", "12", "16"]
 
 
 def test_the_prompt_asks_for_source_sentences_and_for_the_shape_of_each_kind_of_source():
@@ -337,12 +417,16 @@ def _draft(segs: list[dict], sections: list[dict], points: tuple[str, ...] = ())
     by_id = {s["id"]: s for s in segs}
     window = {"index": 0, "segment_ids": list(by_id)}
     parsed = refine.parse_window(json.dumps({"key_points": [{"text": p} for p in points], "sections": sections}), window, by_id)
-    out = (refine._source_sections if refine._has_headings(segs) else refine._line_sections)(segs, parsed["sections"])
+    out = (refine_body.source_sections if refine_body.has_headings(segs) else refine_body.line_sections)(
+        segs, parsed["sections"]
+    )
     return out, [p["text"] for p in parsed["key_points"]]
 
 
 def _outline(sections: list[dict]) -> list[tuple[str | None, list[str]]]:
-    return [(s["heading"], [refine._shown(u) for b in s["blocks"] for u in refine._units(b)]) for s in sections]
+    return [
+        (s["heading"], [refine_body._shown(u) for b in s["blocks"] for u in refine_body.units(b)]) for s in sections
+    ]
 
 
 def test_a_source_with_headings_is_shown_whole_and_in_its_own_order():
@@ -392,10 +476,16 @@ def test_a_lost_part_of_a_source_without_headings_still_shows_its_text(tmp_path:
 def test_the_list_and_table_lines_the_import_cut_apart_are_one_block_again():
     segs = _segs(*(("稅率", t) for t in ("- 自用", "- 非自用", "| 種類 | 稅率 |", "|---|---|", "| 非自用 | 1.5% |", "說明。", "1. 查詢", "2. 申請", "1. 另一份")))
     blocks = _draft(segs, [])[0][0]["blocks"]
-    assert [(b["kind"], [refine._shown(u) for u in refine._units(b)]) for b in blocks] == [
-        ("list", ["自用", "非自用"]), ("table", ["種類 | 稅率", "非自用 | 1.5%"]), ("paragraph", ["說明。"]), ("list", ["查詢", "申請"]),
-        ("list", ["另一份"])]
-    assert [refine._cited(u) for b in blocks for u in refine._units(b)] == [{f"s{n}"} for n in (0, 1, 2, 4, 5, 6, 7, 8)]
+    assert [(b["kind"], [refine_body._shown(u) for u in refine_body.units(b)]) for b in blocks] == [
+        ("list", ["自用", "非自用"]),
+        ("table", ["種類 | 稅率", "非自用 | 1.5%"]),
+        ("paragraph", ["說明。"]),
+        ("list", ["查詢", "申請"]),
+        ("list", ["另一份"]),
+    ]
+    assert [refine_body._cited(u) for b in blocks for u in refine_body.units(b)] == [
+        {f"s{n}"} for n in (0, 1, 2, 4, 5, 6, 7, 8)
+    ]
 
 
 CARDS = _segs(*[("卡片", t) for t in ("會員忠誠。", "每天回訪。", "電子郵件。")], ("網頁互動內容 2", "用戶留存。"), ("結語", "完課率。"))
@@ -611,7 +701,7 @@ def test_text_equal_to_its_chapter_heading_stays_where_it_is_a_label(tmp_path: P
     segs = _segs(("租屋", "買房"), ("租屋", "好處是穩定"), ("租屋", "租屋"), ("租屋", "好處是彈性"), ("空章", "空章"))
     want = [("租屋", ["買房", "好處是穩定", "租屋", "好處是彈性"]), ("空章", [])]
     assert _outline(_draft(segs, [])[0]) == want
-    assert _outline(refine.as_is_sections(segs)) == want
+    assert _outline(refine_body.as_is_sections(segs)) == want
 
 
 @pytest.mark.parametrize("heading, texts, point, shown", [
@@ -654,7 +744,7 @@ def test_a_key_point_takes_no_label_from_another_chapter_of_the_same_name():
     ("art", "How to start.", None),
 ])
 def test_a_model_heading_is_made_of_phrases_of_its_text(name, text, shown):
-    assert refine._grounded(name, text) == shown
+    assert refine_body._grounded(name, text) == shown
 
 
 def test_a_heading_the_text_does_not_hold_gives_way_to_the_label_below_it():
@@ -692,7 +782,7 @@ def test_a_page_that_goes_on_with_the_prompt_before_it_is_no_new_topic():
 def test_table_cells_with_an_escaped_bar_or_no_text_keep_their_column():
     segs = _segs(("表", "| a \\| b | c |\n|---|---|\n|| 1 |\n| 2 ||"))
     want = [["a | b", "c"], ["", "1"], ["2", ""]]
-    for sections in (_draft(segs, [])[0], refine.as_is_sections(segs)):
+    for sections in (_draft(segs, [])[0], refine_body.as_is_sections(segs)):
         assert [r["cells"] for r in sections[0]["blocks"][0]["rows"]] == want
 
 

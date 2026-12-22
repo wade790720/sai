@@ -222,6 +222,37 @@ def test_8_historical_ids_are_never_current_evidence(tmp_path: Path) -> None:
     assert resp.metadata["citations"] == []
 
 
+def test_a_search_request_without_an_adapter_is_refused_and_the_run_goes_on(tmp_path: Path) -> None:
+    core = _core(tmp_path)
+    core.search_adapter = None
+    resp, _ = _go(core, key="k-srch-none")
+    assert resp.status == "ok" and _run(core)["search"]["refused"] == "NOT_CONFIGURED"
+
+
+@pytest.mark.parametrize(
+    "broken, reason",
+    [
+        (("enabled", "permit", "reading", "adapter"), "SEARCH_DISABLED"),
+        (("permit", "reading", "adapter"), "WORKSPACE_NOT_PERMITTED"),
+        (("reading", "adapter"), "READING_DISABLED"),
+        (("adapter",), "NOT_CONFIGURED"),
+    ],
+)
+def test_the_first_failing_check_is_the_reason_for_the_grant_and_for_the_run(tmp_path: Path, broken, reason) -> None:
+    core = _core(
+        tmp_path,
+        permit="permit" not in broken,
+        reading="reading" not in broken,
+        config={**CFG, "enabled": "enabled" not in broken},
+    )
+    if "adapter" in broken:
+        core.search_adapter = None
+    why, status = core.set_standing_consent(True)
+    assert why == reason and status["available"] is False
+    _go(core, key="k-srch-why")
+    assert _run(core)["search"]["refused"] == reason
+
+
 def test_9_private_or_sensitive_terms_never_leave(tmp_path: Path) -> None:
     from sai.cognition.candidates import KnowledgeCandidateStore
     from sai.cognition.capabilities import CognitivePlane

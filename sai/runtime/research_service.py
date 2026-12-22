@@ -225,21 +225,41 @@ class ResearchService:
         coord.save()
         return out
 
+    def _search_checks(self) -> dict[str, bool]:
+        """{refusal reason: this check passes}. The person sees the first reason that fails, so the order is kept."""
+        settings, adapter = getattr(self.core.router, "settings", None), self.core.search_adapter
+        return {
+            "SEARCH_DISABLED": bool(self.core.search_config.get("enabled")),
+            "WORKSPACE_NOT_PERMITTED": bool(
+                settings is not None
+                and hasattr(settings, "research_search_allowed")
+                and settings.research_search_allowed(self.core.workspace_id)
+            ),
+            "READING_DISABLED": bool(getattr(self.core.read_now, "enabled", False)),
+            "NOT_CONFIGURED": bool(adapter is not None and adapter.configured()),
+        }
+
+    def _search_refusal(self) -> str | None:
+        """Why no text may leave this machine for a web search, or None."""
+        return next((why for why, passes in self._search_checks().items() if not passes), None)
+
     def search_status(self) -> dict:
         """What Settings and the consent card show. Never the key itself."""
         cfg = self.core.search_config
-        settings = getattr(self.core.router, "settings", None)
-        allowed = bool(settings is not None and hasattr(settings, "research_search_allowed")
-                       and settings.research_search_allowed(self.core.workspace_id))
-        configured = bool(self.core.search_adapter is not None and self.core.search_adapter.configured())
-        reading = bool(getattr(self.core.read_now, "enabled", False))
+        checks = self._search_checks()
         return {
-            "available": bool(cfg.get("enabled")) and allowed and configured and reading,
-            "enabled": bool(cfg.get("enabled")), "workspace_allowed": allowed, "key_configured": configured,
-            "reading_enabled": reading, "provider": cfg["provider"], "egress_host": cfg["egress_host"],
+            "available": all(checks.values()),
+            "enabled": checks["SEARCH_DISABLED"],
+            "workspace_allowed": checks["WORKSPACE_NOT_PERMITTED"],
+            "key_configured": checks["NOT_CONFIGURED"],
+            "reading_enabled": checks["READING_DISABLED"],
+            "provider": cfg["provider"],
+            "egress_host": cfg["egress_host"],
             "max_searches_per_run": int(cfg["max_searches_per_run"]),
-            "budget_unit": str(cfg["budget_unit"]), "cost_per_search": float(cfg["cost_per_search"]),
-            "monthly_budget": float(cfg["monthly_budget"]), "spent_this_month": self.core.search_budget.spent(),
+            "budget_unit": str(cfg["budget_unit"]),
+            "cost_per_search": float(cfg["cost_per_search"]),
+            "monthly_budget": float(cfg["monthly_budget"]),
+            "spent_this_month": self.core.search_budget.spent(),
             "key_env": str(cfg["key_env"]),
             "standing_consent": self._standing_view(),
         }
@@ -272,17 +292,10 @@ class ResearchService:
         """The Workspace's standing web-search receipt, only while search is
         available on the exact route it was granted for; otherwise None."""
         rec = self._stored_receipt()
-        if rec is None or not self._search_available():
+        if rec is None or self._search_refusal():
             return None
         cap = int(self.core.search_config.get("max_searches_per_run") or 0)
         return {**rec, "max_searches_per_run": min(int(rec.get("max_searches_per_run") or 0), cap)}
-
-    def _search_available(self) -> bool:
-        settings = getattr(self.core.router, "settings", None)
-        allowed = bool(settings is not None and hasattr(settings, "research_search_allowed")
-                       and settings.research_search_allowed(self.core.workspace_id))
-        return (bool(self.core.search_config.get("enabled")) and allowed and bool(getattr(self.core.read_now, "enabled", False))
-                and self.core.search_adapter is not None and self.core.search_adapter.configured())
 
     def set_standing_consent(self, grant: Any) -> tuple[str | None, dict]:
         """The person's explicit Settings action only. (error_code or None, status view)."""
@@ -292,10 +305,8 @@ class ResearchService:
         if not grant:
             settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt=None)
             return None, self.search_status()
-        st = self.search_status()
-        if not st["available"]:
-            why = ("SEARCH_DISABLED" if not st["enabled"] else "WORKSPACE_NOT_PERMITTED" if not st["workspace_allowed"]
-                   else "READING_DISABLED" if not st["reading_enabled"] else "NOT_CONFIGURED")
+        why, st = self._search_refusal(), self.search_status()
+        if why:
             return why, st
         settings.set_standing_consent(workspace_id=self.core.workspace_id, receipt={
             "granted_at": search_mod._now().isoformat(timespec="seconds"), "provider": st["provider"],
@@ -307,18 +318,17 @@ class ResearchService:
         if raw is None:
             return
         s["requested"] = True
-        st = self.search_status()
-        why = ("SEARCH_DISABLED" if not st["enabled"] else "WORKSPACE_NOT_PERMITTED" if not st["workspace_allowed"]
-               else "READING_DISABLED" if not st["reading_enabled"] else "NOT_CONFIGURED" if not st["key_configured"]
-               else None)
+        why = self._search_refusal()
         consent = None if why else search_mod.consent_from_request(
             raw, config=self.core.search_config, research_run_id=coord.run["research_run_id"],
             client_turn_id=str(coord.run.get("client_turn_id") or ""), scope=request.input or "")
         if why is None and consent is None:
             why = "CONSENT_INVALID"
-        if (self.core.search_adapter.provider, self.core.search_adapter.egress_host) != (
-                self.core.search_config["provider"], self.core.search_config["egress_host"]):
-            consent, why = None, why or "CONSENT_INVALID"
+        if why is None and (self.core.search_adapter.provider, self.core.search_adapter.egress_host) != (
+            self.core.search_config["provider"],
+            self.core.search_config["egress_host"],
+        ):
+            consent, why = None, "CONSENT_INVALID"
         s["refused"] = why
         if consent is not None:
             from dataclasses import asdict

@@ -249,7 +249,7 @@ class ResearchStore:
     source bodies (they live content-addressed in the Read-Now store)."""
 
     def __init__(self, *, persist: bool = False, persist_dir: Path | None = None) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._persist = persist
         self._dir = persist_dir
         self._by_id: dict[str, dict[str, Any]] = {}
@@ -309,11 +309,12 @@ class ResearchStore:
     def request_cancel(self, research_run_id: str) -> dict[str, Any] | None:
         """Idempotent: the first request's timestamp stands; a terminal run is
         left exactly as it is."""
-        run = self.get(research_run_id)
-        if run is None or run.get("state") in TERMINAL or run.get("cancellation_requested_at"):
-            return run
-        run["cancellation_requested_at"] = _now()
-        return self.save(run)
+        with self._lock:  # the worker may finish the run at any moment; a stale row must not land after its last one
+            run = self.get(research_run_id)
+            if run is None or run.get("state") in TERMINAL or run.get("cancellation_requested_at"):
+                return run
+            run["cancellation_requested_at"] = _now()
+            return self.save(run)
 
     def cancel_requested(self, research_run_id: str) -> bool:
         run = self.get(research_run_id)

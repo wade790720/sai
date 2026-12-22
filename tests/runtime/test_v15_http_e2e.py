@@ -33,7 +33,7 @@ QUOTE_CHARS = 20
 SOURCES = {
     "定價筆記": ("定價", "定價要看顧客願意付多少，而不是成本加成。", ["定價"]),
     "Pricing memo": ("pricing", "Pricing follows the value a customer sees, not the cost.", ["pricing"]),
-    "行銷筆記": ("行銷", "行銷的定價實驗要先定一個對照組，再看轉換率。", ["定價", "通路"]),
+    "行銷筆記": ("行銷", "行銷的實驗要先定一個對照組，再看轉換率。", ["定價", "通路"]),
 }
 
 
@@ -245,7 +245,8 @@ def test_a_personal_question_hints_at_the_other_domain(world):
     status, chat = _call(f"{base}/v1/chat", {"input": "我的定價該怎麼看"})
     assert status == 200, chat
     metadata = chat["response"]["metadata"]
-    assert any(item["source_id"] == ids["定價筆記"] for item in metadata["knowledge_basis"])
+    used = {item["source_id"] for item in metadata["knowledge_basis"]}
+    assert ids["定價筆記"] in used and ids["行銷筆記"] not in used
     assert [item["source_id"] for item in metadata.get("discovery", [])] == [ids["行銷筆記"]]
 
 

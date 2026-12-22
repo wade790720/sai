@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from typing import Any
 
 from sai import paths
+from sai.model_json import only_object
 from sai.models.call_log import call_scope, stage_ended_with
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.citations import HUMAN_SOURCE_TYPES
@@ -62,20 +62,11 @@ def build_prompt(question: str, answer: str, rows: list[dict[str, Any]]) -> str:
     )
 
 
-_JSON_OBJECT = re.compile(r"\{.*\}", re.S)
-
-
 def parse(text: str, ids: set[str]) -> tuple[list[dict[str, str]], int] | None:
     """(kept, dropped) or None when the reply is not the schema. An entry whose id
     is not in `ids`, a repeat, or one past MAX_RELATED is dropped."""
-    m = _JSON_OBJECT.search(text or "")
-    if not m:
-        return None
-    try:
-        data = json.loads(m.group(0))
-    except ValueError:
-        return None
-    related = data.get("related") if isinstance(data, dict) else None
+    data = only_object(text) or {}
+    related = data.get("related")
     if not isinstance(related, list) or not isinstance(data.get("none", False), bool):
         return None
     kept: list[dict[str, str]] = []

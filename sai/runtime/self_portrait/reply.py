@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, replace
 from typing import Any
 
+from sai.model_json import only_object
 from sai.runtime.self_portrait.inputs import Checker, Inputs
 from sai.runtime.self_portrait.schema import (
     ARTICLE_CHARS,
@@ -44,22 +44,12 @@ class ReplyShapeError(ValueError):
     """The reply is JSON, but a field has the wrong type."""
 
 
-_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
 _CODE = r"[cgmps]\d+"
 _MARKER = re.compile(rf"[\[(（【]\s*{_CODE}(?:\s*[,，、;；/]\s*{_CODE})*\s*[\])）】]")
 
 
 def strip_markers(text: str) -> str:
     return " ".join(_MARKER.sub("", text).split())
-
-
-def _parse_json(text: str) -> dict[str, Any] | None:
-    m = _FENCE.match(text or "")
-    try:
-        data = json.loads(m.group(1) if m else (text or ""))
-    except (TypeError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
 
 
 def _list(value: Any, what: str) -> list[Any]:
@@ -89,7 +79,7 @@ def check_reply(text: str, inputs: Inputs) -> tuple[Draft | None, int]:
     """(draft, dropped sentences). None: not JSON of the asked shape. Codes not shown in this prompt are dropped,
     and a sentence left with no cite is dropped. A sentence that cites the person's page gets the 「你寫到」 lead here.
     Raises ReplyShapeError when a field has the wrong type."""
-    data = _parse_json(text)
+    data = only_object(text)
     if data is None or not isinstance(data.get("sections"), list):
         return None, 0
     you_wrote = LOCALES[locale_of(inputs.locale)]["you_wrote"]

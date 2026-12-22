@@ -38,9 +38,10 @@ def hints(hits: list[dict[str, Any]], catalog: list[dict[str, Any]]) -> list[dic
             winner_keys.update(str(key) for key in (hit.get("keys") or []) if key)
     if not winner_keys:
         return []
+    read = {hit.get("source_id") for hit in hits}
     scored: list[tuple[int, float, dict[str, Any], str]] = []
     for row in catalog:
-        if str(row.get("domain") or "") == winner:
+        if row.get("domain") in (None, "", winner) or row.get("source_id") in read:
             continue
         shared = winner_keys.intersection(str(key) for key in (row.get("keys") or []) if key)
         if not shared:
@@ -141,7 +142,7 @@ def _read_concept_candidates(
 
 def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[str, str]]:
     library = getattr(core, "library", None)
-    if library is None:
+    if library is None or not basis:
         return []
     keys = _keys_by_source(core)
     shelves = {
@@ -150,7 +151,7 @@ def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[
         if item.get("id")
     }
     hits: list[dict[str, Any]] = []
-    for item in basis or []:
+    for item in basis:
         sid = str(item.get("source_id") or "")
         shelf = shelves.get(sid)
         if shelf is None:

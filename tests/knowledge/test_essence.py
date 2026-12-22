@@ -191,6 +191,31 @@ def test_a_truncated_empty_answer_is_retried_with_a_larger_budget():
     assert [call.max_tokens for call in router.calls] == [ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS]
 
 
+def test_a_source_left_out_of_the_smaller_retry_is_named_as_unread():
+    ids = [f"source.{n}" for n in range(5)]
+
+    class Router(_Router):
+        def generate_request(self, request, **kwargs):
+            self.text = (
+                "no JSON"
+                if not self.calls
+                else json.dumps(
+                    {"logic": [{"text": "The list price is published.", "source_ids": ["source.0"]}], "stances": []}
+                )
+            )
+            return super().generate_request(request, **kwargs)
+
+    core = type("Core", (), {})()
+    core.workspace_id = "workspace.local-default"
+    core.knowledge = _Knowledge({sid: "The list price is published." for sid in ids})
+    core.library = _Library({sid: {"id": sid, "title": sid} for sid in ids})
+    core.router = Router("")
+    result = respond(core, {"source_ids": ids})
+    assert result["ok"] and result["used"] == ids[:3]
+    assert result["unread"] == [{"id": sid, "title": sid, "reason": "not_sent"} for sid in ids[3:]]
+    assert result["partial"] is True
+
+
 def test_a_logic_sentence_without_a_citation_is_dropped():
     payload = {
         "logic": [

@@ -30,6 +30,7 @@ from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHAN
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claims import CANDIDATE, ClaimStore
 from sai.knowledge.library_jobs import SUCCEEDED
+from sai.model_json import only_object
 from sai.models.call_log import call_scope
 from sai.models.schema import Capability, ModelRequest
 from sai.models.secrets import scrub_secrets
@@ -101,11 +102,8 @@ class LetterStore:
 
 
 def _parse(text: str) -> dict[str, Any]:
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        raise ValueError("no_json")
-    data = json.loads(text[start:end + 1])
-    if not isinstance(data, dict):
+    data = only_object(text)
+    if data is None:
         raise ValueError("no_json")
     return data
 
@@ -161,7 +159,8 @@ def confirmed_context(store: Any, workspace_id: str) -> list[Any]:
     A guess is not theirs yet. ADMITTED is never counted as confirmation."""
     from sai.runtime.self_admission import shapes_answers
 
-    return [i for i in store.list_active(workspace_id=workspace_id, limit=MAX_CONTEXT) if shapes_answers(i)]
+    active = store.list_active(workspace_id=workspace_id, limit=10**9)
+    return [i for i in active if shapes_answers(i)][:MAX_CONTEXT]
 
 
 def public(row: dict[str, Any]) -> dict[str, Any]:

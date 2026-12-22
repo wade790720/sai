@@ -310,6 +310,12 @@ def test_h_failed_read_is_not_citable() -> None:
     assert "[NOT READ]" in format_read_block([s], []) and "reason: slow" in format_read_block([s], [])
 
 
+def test_h_a_link_with_an_invalid_port_is_a_failed_read_that_still_names_the_site() -> None:
+    s = ReadNowService().read("https://example.com:99999/a?token=abc")
+    assert (s.status, s.failure_code, s.host) == (FAILED, "INVALID_URL", "example.com")
+    assert s.url == "https://example.com/a?token=REDACTED"
+
+
 def _core(fetcher: FakeFetcher) -> SaiCore:
     return SaiCore(prefer_mock=True, read_now=ReadNowService(fetcher=fetcher))
 

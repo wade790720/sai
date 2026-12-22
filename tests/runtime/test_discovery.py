@@ -187,3 +187,22 @@ def test_at_most_two_hints_and_the_higher_score_wins():
         {"source_id": "d", "domain": "渠道", "title": "丁", "keys": {"定价"}, "score": 2},
     ]
     assert [item["source_id"] for item in hints(hits, catalog)] == ["c", "d"]
+
+
+def test_a_source_the_answer_used_or_without_a_region_is_no_hint():
+    core = _core(
+        [_Concept("定價", [], ["source.price", "source.price-b", "source.market", "source.loose", "source.cost"])],
+        PRICE_ROWS
+        + [
+            {"id": "source.loose", "title": "未歸屬筆記", "primary_region": None},
+            {"id": "source.cost", "title": "成本筆記", "primary_region": {"id": "dom_c", "name": "成本"}},
+        ],
+    )
+    used = [{"source_id": sid} for sid in ("source.price", "source.price-b", "source.market")]
+    assert [item["source_id"] for item in collect(core, "定價", used)] == ["source.cost"]
+
+
+def test_an_answer_without_sources_reads_no_shelf():
+    core = _core([], ROWS)
+    core.library.list_sources = core.knowledge.list_bundles = None
+    assert collect(core, "我的定價該怎麼看", []) == []

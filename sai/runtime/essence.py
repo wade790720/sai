@@ -509,7 +509,6 @@ def synthesize(
         prompt = f"QUESTION:\n{asked}\n\nCATALOGUE:\n" + fence("CATALOGUE", "\n".join(
             json.dumps(row, ensure_ascii=False) for row in rows
         ))
-        pack_refused = False
         for index, budget in enumerate(budgets):
             if calls >= cap:
                 return finish(_empty("failed", used))
@@ -574,9 +573,6 @@ def synthesize(
             last_error = "no_logic"
             if index + 1 < len(budgets) and _truncated_empty(response) and calls < cap:
                 continue
-            pack_refused = True
-            break
-        if not pack_refused:
             break
 
     return finish(_empty(last_error, used))
@@ -585,6 +581,12 @@ def synthesize(
 def _unread(source: dict[str, Any], reason: str) -> dict[str, str]:
     sid = str(source.get("id") or "")
     return {"id": sid, "title": str(source.get("title") or sid), "reason": reason}
+
+
+def not_sent(sources: list[dict[str, Any]], result: dict[str, Any]) -> list[dict[str, str]]:
+    """The sources an answer was not given: a tight model gets a smaller pack on the retry."""
+    used = set(result.get("used") or [])
+    return [_unread(src, "not_sent") for src in sources if str(src.get("id") or "") not in used]
 
 
 SUPPORTED, INFERRED, INSUFFICIENT = "SUPPORTED", "INFERRED", "INSUFFICIENT"
@@ -776,8 +778,8 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question, body.get("language"), region_name=name)
         result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
-        result.setdefault("unread", [])
-        result.setdefault("partial", False)
+        result["unread"] = not_sent(sources, result) if result.get("ok") else []
+        result["partial"] = bool(result["unread"])
     else:
         from sai.runtime.essence_batches import read_in_batches
 

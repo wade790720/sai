@@ -19,45 +19,46 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import math
-import re
 import threading
-from itertools import groupby, takewhile
-from pathlib import Path
 from typing import Any, Callable, Optional
 
-from sai.cognition.grounding import normalize
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.jsonl_store import json_safe as _clean
 from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
 from sai.model_json import first_object
 from sai.models.schema import Capability, ModelRequest
-from sai.runtime import essence
+from sai.runtime import essence, understand
 from sai.runtime import refine_structure as structure
-from sai.runtime import understand
-from sai.runtime.understand import _digest, _field, _now, scope
-from sai.runtime import understand_numbers as numbers
-from sai.runtime.essence import INSUFFICIENT, SUPPORTED
 from sai.runtime.fence import FENCE_RULE, fence
+from sai.runtime.refine_body import (
+    MAX_KEY_POINTS,
+    as_is_sections,
+    assemble,
+    flat,
+    has_headings,
+    key_point,
+    line_sections,
+    new_result,
+    numbered,
+    pick_points_across_windows,
+    place_points,
+    source_sections,
+)
+from sai.runtime.refine_store import AS_IS, Draft, Index, _append, _rows, index_of, read, store_file
+from sai.runtime.understand import _digest, _field, _now, scope
 
 PURPOSE = "library_refine"
 PIPELINE_VERSION = "refine/6"
 #: An as-is draft holds no model text, so a new prompt does not make it stale. Raise this when the as-is text changes:
 #: the next Library count builds the stored ones again, without a call.
 AS_IS_PIPELINE = "as_is/3"
-AS_IS = "as_is"
-MAX_KEY_POINTS = 5
 MIN_KEY_POINTS = 3
 MAX_OUTPUT_TOKENS = 8000
 MAX_SOURCES = 1
 #: Calls a run may add to one per window: a retry after an answer that is not JSON, or a window whose call was lost.
 MAX_EXTRA_CALLS_PER_RUN = 2
 
-_MARKER = re.compile(r"\[\d+\]")
-_ITEM_MARK = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+")
 
 def system_prompt(max_points: int, headed: bool) -> str:
     rest = (
@@ -94,7 +95,6 @@ def system_prompt(max_points: int, headed: bool) -> str:
 
 
 _log = logging.getLogger(__name__)
-_LOCK = threading.Lock()
 _RUNNING: set[tuple[str, str]] = set()
 _RUNNING_LOCK = threading.Lock()
 _MARK_LOCK = threading.RLock()
@@ -109,24 +109,6 @@ def _encodable(text: str) -> bool:
         return False
 
 
-def store_file(library: Any) -> Path:
-    return Path(library.file).parent / "refined.jsonl"
-
-
-def _rows(library: Any) -> list[dict[str, Any]]:
-    with _LOCK:
-        rows, _stats = read_jsonl_safe(store_file(library))
-    return [r for r in rows if isinstance(r, dict)]
-
-
-def _append(library: Any, row: dict[str, Any]) -> None:
-    path = store_file(library)
-    line = json.dumps(_clean(row), ensure_ascii=False)
-    with _LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        append_jsonl_line(path, line)
-
-
 def _dicts(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(v, dict) for v in value)
 
@@ -136,371 +118,22 @@ def answer_ok(text: str) -> bool:
     return data is not None and _dicts(data.get("sections")) and _dicts(data.get("key_points") or [])
 
 
-def _flat(value: Any, limit: int = 800) -> str:
-    return _MARKER.sub("", " ".join(str(value or "").split())).strip()[:limit]
-
-
-def _shown(unit: dict[str, Any]) -> str:
-    return unit["text"] if "text" in unit else " | ".join(unit["cells"])
-
-
-#: A sentence that starts or points like this says nothing alone.
-_LEANS = re.compile(
-    r"^\W*(?:但|而|所以|因此|不過|然而|也|又|另|其|它|他|她|並|否則|反之|接著|然後|同時|此外|還|例|比如|舉例|反例|假設|假如"
-    r"|(?:but|and|so|it|they|he|she|however|therefore|thus|then|also|otherwise|suppose|for example|e\.g)\b)"
-    r"|這|(?<![因如彼從])此(?!外)|上述|前述|下列|以下|上面|下面|前者|後者|\b(?:this|these|those|above|below|following)\b", re.I)
-#: An example, a quiz or a claim to be argued against, named by a heading or by the label in front of the text.
-_NO_CLAIM = re.compile(
-    r"(?<![比慣條])(?:測驗|練習|(?:範|案|反|算|示|舉)?例子?|情境|假設|假如|迷思|誤解|誤區|錯誤|陷阱|試算|答案"
-    r"|quiz|exercise|example|scenario|case study|myth|mistake|misconception|trap|answer)(?![外行會])", re.I)
-#: A short line that names the text below it.
-_LABEL_LINE = re.compile(r"(?=.*[^\W\d_]{2})(?![-*+•|>“\"「（(\[→])[^。！!；;]{2,30}(?<![，,、：:.])")
-#: A field of a script entry that is only a number or a page.
-_NUMBER_FIELD = re.compile(r"(?:^|(?<=／))(?:p\.\s*)?[\d.,–-]+／")
-_JOINED = re.compile(r"[、，,；;·・／/&＋+]")
-_AND = re.compile(r"以及|[與和及跟]|\s(?:and|or)\s", re.I)
-_NEGATED = re.compile(r"(?:[不沒無未非別勿莫]|不[用要會能必可該是]|沒有|\b(?:not|no|never)\s)$", re.I)
-
-
-def _words(text: str) -> str:
-    return re.sub(r"[\W_]", "", normalize(text))
-
-
-def _label_line(text: str) -> str:
-    """`text` when it is one short line that names what stands below it, else ""."""
-    return text.strip() if _LABEL_LINE.fullmatch(text.strip()) else ""
-
-
-def _one_line(text: str, heading: str) -> str:
-    text = re.sub(r"(?<=[^\x00-\xff])\n|\n(?=[^\x00-\xff])", "", text).replace("\n", " ")
-    return text if structure.page_heading(heading) == heading else _NUMBER_FIELD.sub("", text)
-
-
-def _key_point(point: str, segments: list[Any], ids: list[str], headed: bool) -> Optional[dict[str, Any]]:
-    """The source sentence a key point copies, with the heading and label it stands under, or None. Only the first
-    sentence of a segment names its own subject; where a segment is a page, the first of a line. A figure is left out:
-    what it was worked out from stands elsewhere."""
-    for at, seg in enumerate(segments):
-        if str(_field(seg, "id")) not in ids:
-            continue
-        text, heading = str(_field(seg, "text") or ""), str(_field(seg, "heading") or "")
-        chapter_above = [str(_field(s, "text")) for s in takewhile(lambda s: (_field(s, "heading") or "") == heading, segments[:at][::-1])]
-        for start, end in structure.sentences(text):
-            sentence = _ITEM_MARK.sub("", text[start:end], count=1).strip()
-            # The HTML import joins the fields of one script entry with ／, and the model may copy only the last ones.
-            fields = sentence.split("／")
-            if _words(point) not in [_words("".join(fields[n:])) for n in range(len(fields))]:
-                continue
-            top = 0 if headed else text.rfind("\n", 0, start) + 1
-            over = [line for line in text[:start].split("\n") if line.strip()]
-            before = (over[-1:] or chapter_above or [""])[0].strip().split("\n")[-1]
-            label = next(filter(None, map(_label_line, over[:1] or chapter_above if headed else [before])), "")
-            names = [heading, label, _label_line(before), *fields[:-1], *re.split("[：:]", sentence)[:-1]]
-            if (re.search(r"[。！!]|\.\s", text[top:start]) or not re.search(r"[。！!.]$", sentence) or len(sentence) > 160
-                    or len(_words(fields[-1])) < 6 or re.search(r"\d", fields[-1]) or re.search(r"[？?]", before + label + sentence)
-                    or re.search(r"[：:]$", before) or any(_LEANS.search(t) for t in (sentence, fields[-1]))
-                    or any(_NO_CLAIM.search(name) for name in names)):
-                continue
-            cite = {"segment_id": str(_field(seg, "id")), "quote": _safe_text(sentence), "ok": True, "reason": None}
-            place = [structure.page_heading(heading), _one_line(label, heading)]
-            return {"text": _one_line(sentence, heading), "place": [p for p in dict.fromkeys(place) if p],
-                    "label": SUPPORTED, "reason": None, "citations": [cite]}
-    return None
-
-
 def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Optional[dict[str, Any]]:
     """{"sections", "key_points"} of one answer, or None when it is not the asked shape."""
     if not answer_ok(text):
         return None
     data = first_object(text) or {}
     segments = list(by_id.values())
-    headed = _has_headings(segments)
-    sections = [{"heading": _flat(raw.get("heading"), 120), "start": raw.get("segment" if headed else "line")} for raw in data["sections"]]
-    points = [_key_point(_flat(raw.get("text"), 400), segments, window["segment_ids"], headed) for raw in data.get("key_points") or []]
+    headed = has_headings(segments)
+    sections = [
+        {"heading": flat(raw.get("heading"), 120), "start": raw.get("segment" if headed else "line")}
+        for raw in data["sections"]
+    ]
+    points = [
+        key_point(flat(raw.get("text"), 400), segments, window["segment_ids"], headed)
+        for raw in data.get("key_points") or []
+    ]
     return {"sections": sections, "key_points": [p for p in points if p]}
-
-
-def _units(block: dict[str, Any]) -> list[dict[str, Any]]:
-    return block.get("items") or block.get("rows") or ([block] if block.get("kind") == "paragraph" else [])
-
-
-def _cited(block: dict[str, Any]) -> set[str]:
-    return {str(c.get("segment_id")) for u in _units(block) or [block] for c in u.get("citations") or [] if c.get("segment_id")}
-
-
-def draft_counts(sections: list[dict[str, Any]]) -> dict[str, int]:
-    """Headings, lists and tables of a draft, counted on its blocks."""
-    headings, last = 0, None
-    for section in sections:
-        if section.get("heading") and section["heading"] != last:
-            headings += 1
-        last = section.get("heading")
-    blocks = [b for s in sections for b in s.get("blocks") or []]
-    lists = [b for b in blocks if b.get("kind") == "list" and b.get("items")]
-    tables = [b for b in blocks if b.get("kind") == "table" and b.get("rows")]
-    return {"headings": headings, "lists": len(lists), "list_items": sum(len(b["items"]) for b in lists),
-            "tables": len(tables), "table_rows": sum(len(b["rows"]) for b in tables)}
-
-
-def _has_headings(segments: Any) -> bool:
-    return any(_field(s, "heading") for s in segments)
-
-
-def _numbered(segments: list[Any]) -> list[tuple[str, int, str]]:
-    """(segment id, place in the segment, text) of every line with text. Line n of the prompt is the n-th of them."""
-    return [(str(_field(s, "id")), at, line) for s in segments if _field(s, "id")
-            for at, line in enumerate(str(_field(s, "text") or "").split("\n")) if line.strip()]
-
-
-def _in_text(phrase: str, text: str) -> bool:
-    """The phrase stands in the text, not inside a longer word or number and not right after a negation."""
-    chars = [c for c in phrase if not c.isspace()]
-    if len(chars) < 2:
-        return False
-    figures = [[first, *(k for k in range(first, last + 1) if numbers.is_numeral(text[k]) or text[k] in "%‰°％")]
-               for first, last, _span in numbers._analyse(text)[0]]
-    for m in re.finditer(r"[ \t]*".join(map(re.escape, chars)), text, re.I):
-        inside = range(*m.span())
-        if (not _NEGATED.search(text[max(m.start() - 8, 0):m.start()]) and not re.search(r"[A-Za-z]{2}", text[max(m.start() - 1, 0):m.start() + 1])
-                and not re.search(r"[A-Za-z]{2}", text[m.end() - 1:m.end() + 1])
-                and not any(any(k in inside for k in at[1:]) and not all(k in inside for k in at) for at in figures)):
-            return True
-    return False
-
-
-def _grounded(name: str, text: str) -> Optional[str]:
-    """A model heading made only of phrases of the text below it, joined by 、 or 與. A part the text lacks is dropped."""
-    parts = [p.strip() for chunk in _JOINED.split(name) for p in ([chunk] if _in_text(chunk, text) else _AND.split(chunk)) if p.strip()]
-    kept = [p for p in parts if _in_text(p, text)]
-    return name if _in_text(name, text) or kept and kept == parts else "、".join(kept) or None
-
-
-def _topic_starts(segments: list[Any]) -> dict[tuple[str, int], str]:
-    """{(segment id, line in it): the line if it is a title, else ""} for the lines where a topic may start. That is never
-    inside a table, code, a list or a sentence, nor below a line that ends in ：. A PDF page breaks lines and prompts
-    anywhere, so inside a page, and at the top of one, a topic starts only with a title or a time (a chat log)."""
-    text, rows = "", []
-    for before, seg in zip([None, *segments], segments):
-        body = str(_field(seg, "text") or "")
-        if before is not None:
-            text += "\n" if isinstance(_field(seg, "page"), int) or _line_kind(seg) and _line_kind(seg) == _line_kind(before) else "\n\n"
-        line_no, offset = text.count("\n"), len(text)
-        lines = body.split("\n")
-        for at, line in enumerate(lines):
-            if line.strip():
-                rows.append((str(_field(seg, "id")), at, line, line_no + at, offset + len(line) - len(line.lstrip()),
-                             (at == 0 or not lines[at - 1].strip()) and not isinstance(_field(seg, "page"), int)))
-            offset += len(line) + 1
-        text += body
-    sentence_starts = {start for start, _end in structure.sentences(text)}
-    runs = structure.run_spans(text)
-    inside = {n for _kind, first, end in runs for n in range(first + 1, end)}
-    untitled = {first for kind, first, end in runs if kind != "list" or end - first > 1} | inside
-    out: dict[tuple[str, int], str] = {}
-    lead = ""
-    for sid, at, line, n, offset, paragraph in rows:
-        timed = re.match(r"\W*\d{1,4}[:/.年-]\d", line)
-        title = "" if n in untitled or timed else _label_line(line)
-        if offset in sentence_starts and n not in inside and not re.search(r"[：:]\s*$", lead) and (title or timed or paragraph):
-            out[sid, at] = title
-        lead = line
-    return out
-
-
-def _line_sections(segments: list[Any], written: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The text of a source without headings, every line once and in order, cut where the model starts a topic. A title
-    line is the heading of its topic; another topic has the name the model gave it, or is no topic of its own."""
-    numbered, allowed = _numbered(segments), _topic_starts(segments)
-    names = {numbered[s["start"] - 1][:2]: s["heading"] for s in reversed(written)
-             if type(s["start"]) is int and 0 < s["start"] <= len(numbered)}
-    names = {place: name for place, name in names.items() if place in allowed}
-    parts: list[tuple[Optional[tuple[str, int]], list[tuple[Any, int, str]]]] = [(None, [])]
-    for seg in segments:
-        for at, line in enumerate(str(_field(seg, "text") or "").split("\n")):
-            place = (str(_field(seg, "id")), at)
-            if place in names:
-                parts.append((place, []))
-            parts[-1][1].append((seg, at, line))
-    out: list[dict[str, Any]] = []
-    for place, lines in parts:
-        title = allowed[place] if place else ""
-        name = title or (_grounded(names[place], "\n".join(line for _seg, _at, line in lines)) if place else None)
-        lines = lines[1:] if title else lines
-        if name or not out:
-            out.append({"heading": name, "heading_from": "source" if title else "editor" if name else None, "blocks": []})
-        for _sid, group in groupby(lines, key=lambda row: str(_field(row[0], "id"))):
-            rows = list(group)
-            if any(line.strip() for _seg, _at, line in rows):
-                out[-1]["blocks"] += _source_blocks([{"id": _sid, "text": "\n".join(line for _seg, _at, line in rows),
-                                                      "page": _field(rows[0][0], "page")}])
-    return [s for s in out if s["heading"] or s["blocks"]]
-
-
-def _body(heading: Any, members: list[Any]) -> list[Any]:
-    """The segments of a chapter. One without a body is stored as a segment that repeats its heading."""
-    return [] if len(members) == 1 and str(_field(members[0], "text") or "").strip() == heading else members
-
-
-def _source_sections(segments: list[Any], written: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The text of the source, every segment once and in order, under its own headings. A name of the model holds from
-    its segment to the next name or the end of the chapter. One name over a whole chapter helps only where the import
-    made up the chapter's."""
-    runs = structure.heading_runs(segments)
-    titles = {normalize(_flat(heading, 120)) for heading, _members in runs}
-    allowed = _topic_starts(segments)
-    names = {s["start"]: s["heading"] for s in reversed(written) if isinstance(s["start"], str) and (s["start"], 0) in allowed}
-    out: list[dict[str, Any]] = []
-    for heading, members in runs:
-        groups: list[tuple[Optional[str], list[Any]]] = [(None, [])]
-        for seg in _body(heading, members):
-            if heading and str(_field(seg, "id")) in names:
-                groups.append((names[str(_field(seg, "id"))], []))
-            groups[-1][1].append(seg)
-        groups = [(name, group) for name, group in groups if group]
-        if len(groups) == 1 and structure.page_heading(str(heading)) == heading:
-            groups = [(None, groups[0][1])]
-        shown = []
-        for name, group in groups:
-            text = "\n".join(str(_field(s, "text")) for s in group)
-            name = name and (_grounded(name, text) or _label_line(re.split("[\n／：:]", text)[0]))
-            shown.append((None if normalize(name or "") in titles | {normalize(structure.page_heading(str(heading)))} else name or None, group))
-        if heading and (not shown or shown[0][0]):
-            out.append({"heading": heading, "heading_from": "source", "blocks": []})
-        for name, group in shown:
-            out.append({"heading": name or heading, "heading_from": "editor" if name else "source" if heading else None,
-                        "under": heading if name else None, "blocks": _source_blocks(group)})
-    return out
-
-
-def _place_points(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any]) -> list[dict[str, Any]]:
-    """Where the source gives a key point no heading of its own, the heading of the draft it stands under."""
-    out = []
-    for point in points:
-        cite = point["citations"][0]
-        if not structure.page_heading(str(_field(by_id[cite["segment_id"]], "heading") or "")):
-            over = next((s["heading"] for s in sections for b in s["blocks"] if cite["segment_id"] in _cited(b)
-                         and _words(cite["quote"]) in _words("\n".join(map(_shown, _units(b))))), None)
-            if _NO_CLAIM.search(over or ""):
-                continue
-            point["place"].insert(0, structure.page_heading(over or ""))
-        place = [p for p in dict.fromkeys(point["place"]) if p and not _words(point["text"]).startswith(_words(p))]
-        out.append({**point, "place": place})
-    return out
-
-
-def _line_kind(seg: Any) -> Optional[str]:
-    text = str(_field(seg, "text") or "").strip("\n")
-    if "\n" in text:
-        return None
-    return "table" if structure.TABLE_LINE.match(text) else "list" if structure.LIST_ITEM.match(text) else None
-
-
-def _source_blocks(segments: list[Any]) -> list[dict[str, Any]]:
-    """The blocks of these segments, word for word. The import cuts an HTML list or table into one segment a line: those
-    lines are one block again."""
-    groups: list[list[Any]] = []
-    for seg in segments:
-        kind = _line_kind(seg)
-        mark = _ITEM_MARK.match(str(_field(seg, "text")))
-        if groups and kind and kind == _line_kind(groups[-1][-1]) and not (mark and mark[1] == "1"):
-            groups[-1].append(seg)
-        else:
-            groups.append([seg])
-    out: list[dict[str, Any]] = []
-    for group in groups:
-        joined = {"text": "\n".join(str(_field(s, "text")) for s in group),
-                  **{k: _field(group[0], k) for k in ("id", "heading", "page")}}
-        blocks = _as_is_blocks(joined)
-        lines = [s for s in group if not structure.TABLE_SEP.match(str(_field(s, "text")))]
-        if len(group) > 1 and len(blocks) == 1 and len(_units(blocks[0])) == len(lines):
-            for unit, seg in zip(_units(blocks[0]), lines):
-                unit["citations"][0]["segment_id"] = str(_field(seg, "id"))
-        elif len(group) > 1:
-            blocks = [b for s in group for b in _as_is_blocks(s)]
-        out += blocks
-    return out
-
-
-def _pick_points_across_windows(per_window: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """One supported point per window per round. With more windows than room, evenly spaced ones, first to last."""
-    picked: list[dict[str, Any]] = []
-    first = {p["text"]: p for points in reversed(per_window) for p in reversed(points) if p["label"] == SUPPORTED}
-    queues = [[p for p in points if p is first.get(p["text"])] for points in per_window]
-    while (room := MAX_KEY_POINTS - len(picked)) and (left := [q for q in queues if q]):
-        if len(left) > room:
-            left = [left[round(i * (len(left) - 1) / max(room - 1, 1))] for i in range(room)]
-        picked += [queue.pop(0) for queue in left]
-    return picked
-
-
-def _assemble(points: list[dict[str, Any]], sections: list[dict[str, Any]], by_id: dict[str, Any],
-              source_id: str) -> dict[str, Any]:
-    refs: list[dict[str, Any]] = []
-    key_to_n: dict[tuple[str, str], int] = {}
-    cited: set[str] = set()
-
-    def unit(raw: dict[str, Any], fields: dict[str, Any]) -> dict[str, Any]:
-        nums: list[int] = []
-        for cite in raw.get("citations") or []:
-            sid = str(cite.get("segment_id") or "")
-            quote = str(cite.get("quote") or "")
-            if not sid:
-                continue
-            key = (sid, quote)
-            if key not in key_to_n:
-                key_to_n[key] = len(refs) + 1
-                seg = by_id.get(sid)
-                refs.append({
-                    "n": key_to_n[key],
-                    "source_id": source_id,
-                    "segment_id": sid,
-                    "text": _safe_text(_field(seg, "text") if seg is not None else quote)[:800],
-                    "page": _field(seg, "page") if seg is not None else cite.get("page"),
-                    "heading": _safe_text(_field(seg, "heading")) or None if seg is not None else cite.get("chapter"),
-                    "quote": quote or None,
-                    "ok": bool(cite.get("ok")),
-                    "reason": cite.get("reason"),
-                })
-            if key_to_n[key] not in nums:
-                nums.append(key_to_n[key])
-            cited.add(sid)
-        bad = raw.get("label") == INSUFFICIENT or not nums
-        return {**fields, "citations": nums, "label": "INSUFFICIENT" if bad else "ok",
-                "reason": (raw.get("reason") or "no supporting quote given") if bad else None}
-
-    key_points = [unit(p, {"text": p["text"], "place": p["place"]}) for p in points]
-    out_sections = []
-    for section in sections:
-        blocks = []
-        for block in section["blocks"]:
-            if block["kind"] == "list":
-                blocks.append({"kind": "list", "ordered": block["ordered"],
-                               "items": [unit(i, {"text": i["text"]}) for i in block["items"]]})
-            elif block["kind"] == "table":
-                blocks.append({"kind": "table", "header_rows": block["header_rows"],
-                               "rows": [unit(r, {"cells": r["cells"]}) for r in block["rows"]]})
-            else:
-                done = unit(block, {"kind": "paragraph"})
-                marks = "".join(f"[{n}]" for n in done["citations"]) or "[?]"
-                blocks.append({"kind": "paragraph", "text": f"{block['text']} {marks}", **done})
-        out = {"heading": section.get("heading"), "heading_from": section.get("heading_from"), "blocks": blocks}
-        if section.get("under"):
-            out["under"] = section["under"]
-        out_sections.append(out)
-
-    omitted = []
-    titles = {normalize(str(section.get("heading") or "")) for section in sections}
-    for sid, seg in by_id.items():
-        text = _safe_text(_field(seg, "text") or "").strip()
-        if sid in cited or not text or normalize(text) in titles or structure.TABLE_SEP.match(text):
-            continue
-        omitted.append({
-            "segment_id": sid,
-            "text": text[:800],
-            "page": _field(seg, "page") if isinstance(_field(seg, "page"), int) else None,
-            "heading": _safe_text(_field(seg, "heading")) or None,
-        })
-    return {"key_points": key_points, "sections": out_sections, "references": refs, "omitted": omitted}
 
 
 def chain_for(router: Any, provider: Optional[str]) -> list[str]:
@@ -652,9 +285,9 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     lost: list[dict[str, Any]] = []
     answered_model: Optional[str] = None
     max_points = max(MIN_KEY_POINTS, math.ceil(MAX_KEY_POINTS / len(parts)))
-    headed = _has_headings(segments)
+    headed = has_headings(segments)
     system = system_prompt(max_points, headed)
-    numbered = list(enumerate(_numbered(segments), start=1))
+    lines = list(enumerate(numbered(segments), start=1))
     spare = extra_calls
     lost_calls = LostCalls()
 
@@ -678,8 +311,14 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
             prompt = (
                 f"PART {part['index'] + 1} OF {len(parts)}\n"
                 "Choose the key points of the following part.\n\n"
-                + fence("DOCUMENT", part["text"] if headed else "\n".join(
-                    f"[{n}] {_safe_text(line)}" for n, (sid, _at, line) in numbered if sid in part["segment_ids"]))
+                + fence(
+                    "DOCUMENT",
+                    part["text"]
+                    if headed
+                    else "\n".join(
+                        f"[{n}] {_safe_text(line)}" for n, (sid, _at, line) in lines if sid in part["segment_ids"]
+                    ),
+                )
             )
             try:
                 response, attempts, stop = _call(router, system, prompt, provider, models, charge, lost_calls)
@@ -720,55 +359,25 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     points = [answers[i]["key_points"][:max_points] for i in sorted(answers)]
 
     written = [section for i in sorted(answers) for section in answers[i]["sections"]]
-    sections = [] if not answers else (_source_sections if headed else _line_sections)(segments, written)
-    points = [_place_points(own, sections, by_id) for own in points]
-    assembled = _assemble(_pick_points_across_windows(points), sections, by_id, source_id)
-    src = structure.structure_counts(segments)
-    units = [p for p in assembled["key_points"]] + [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
-    status = "SUCCEEDED" if not failed else ("PARTIAL" if sections else "FAILED")
-    result = {
-        "v": 2,
-        "id": _new_id(source_id, content_hash),
-        "sources": [{"id": source_id, "content_hash": content_hash}],
-        "source_id": source_id,
-        "content_hash": content_hash,
-        "pipeline": PIPELINE_VERSION,
-        "provider": provider,
-        "model": answered_model or (models[0] if models else None),
-        "chain": list(models),
-        "at": _now(),
-        "status": status,
-        "ok": status != "FAILED",
-        "error": None if not failed else "windows_failed",
-        "partial": bool(failed),
-        "windows_failed": failed,
-        "mode": "rebuild",
-        "override": override,
-        "structure": {
-            "source": {**src, "sections_per_1k": structure.sections_per_1k(src),
-                       "clear_structure": structure.has_clear_structure(segments)},
-            "draft": draft_counts(assembled["sections"]),
-        },
-        "carried": [],
-        "key_points": assembled["key_points"],
-        "body": {"sections": assembled["sections"]},
-        "editor_notes": {"status": "empty"},
-        "references": assembled["references"],
-        "omitted": assembled["omitted"],
-        "counts": {
-            "windows": len(parts),
-            "windows_failed": len(failed),
-            "sections": len(assembled["sections"]),
-            "blocks": sum(len(s["blocks"]) for s in assembled["sections"]),
-            "units": len(units),
-            "key_points": len(assembled["key_points"]),
-            "references": len(assembled["references"]),
-            "omitted": len(assembled["omitted"]),
-            "carried": 0,
-            "insufficient": sum(1 for u in units if u.get("label") == "INSUFFICIENT"),
-        },
-        "calls": calls,
-    }
+    sections = [] if not answers else (source_sections if headed else line_sections)(segments, written)
+    points = [place_points(own, sections, by_id) for own in points]
+    assembled = assemble(pick_points_across_windows(points), sections, by_id, source_id)
+    result = new_result(
+        _new_id(source_id, content_hash),
+        source_id,
+        content_hash,
+        segments,
+        assembled,
+        pipeline=PIPELINE_VERSION,
+        mode="rebuild",
+        provider=provider,
+        model=answered_model or (models[0] if models else None),
+        chain=list(models),
+        override=override,
+        windows=len(parts),
+        failed=failed,
+        calls=calls,
+    )
     with _MARK_LOCK:
         _append(library, {"type": "result", "source_id": source_id, "content_hash": content_hash,
                           "pipeline": PIPELINE_VERSION, "provider": provider, "at": result["at"],
@@ -776,154 +385,51 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     return {**result, "stale": False, "stale_reason": None}
 
 
-def _has_body(result: dict[str, Any]) -> bool:
-    body = result.get("body") or {}
-    return bool(body.get("sections") or body.get("paragraphs"))
-
-
-def _results(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    out: list[tuple[str, dict[str, Any]]] = []
-    for row in rows:
-        if row.get("type") == "tombstone" and row.get("refined_id"):
-            gone = str(row.get("source_id") or "")
-            hit = max((i for i, (_, r) in enumerate(out) if r.get("id") == row["refined_id"]), default=-1)
-            out = [(sid, r) for i, (sid, r) in enumerate(out)
-                   if r.get("id") != row["refined_id"] and not (gone and sid == gone and i < hit)]
-        elif row.get("type") == "result" and isinstance(row.get("result"), dict):
-            out.append((str(row.get("source_id") or ""), row["result"]))
-    return [{"source_id": sid, "result": r} for sid, r in out]
-
-
-def _stale_reason(library: Any, source_id: str, result: dict[str, Any]) -> Optional[str]:
-    if result.get("pipeline") != (AS_IS_PIPELINE if result.get("mode") == AS_IS else PIPELINE_VERSION):
+def _stale_reason(library: Any, source_id: str, draft: Draft) -> Optional[str]:
+    if draft.pipeline != (AS_IS_PIPELINE if draft.mode == AS_IS else PIPELINE_VERSION):
         return "pipeline_changed"
-    return "source_changed" if result.get("content_hash") != library.content_hash(source_id) else None
+    return "source_changed" if draft.content_hash != library.content_hash(source_id) else None
 
 
 def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
-    return _saved(library, source_id, _results(_rows(library)))
-
-
-def _saved(library: Any, source_id: str, results: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
-    latest = None
-    newer_failed = None
-    for row in results:
-        if row["source_id"] != source_id:
-            continue
-        result = row["result"]
-        if _has_body(result):
-            latest, newer_failed = result, None
-        else:
-            newer_failed = {"at": result.get("at"), "error": result.get("error")}
-    if latest is None:
+    shown = index_of(library).shown.get(source_id)
+    if shown is None:
         return None
-    reason = _stale_reason(library, source_id, latest)
-    return {**latest, "stale": reason is not None, "stale_reason": reason, "newer_failed": newer_failed}
+    reason = _stale_reason(library, source_id, shown.draft)
+    return {
+        **read(library, shown.draft),
+        "stale": reason is not None,
+        "stale_reason": reason,
+        "newer_failed": shown.newer_failed and dict(shown.newer_failed),
+    }
 
 
 def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
-    found = None
-    for row in _results(_rows(library)):
-        if row["result"].get("id") == refined_id:
-            found = row["result"]
-    if found is None:
+    draft = index_of(library).by_id.get(refined_id)
+    if draft is None:
         return None
+    found = read(library, draft)
     source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
-    reason = _stale_reason(library, source_id, found)
+    reason = _stale_reason(library, source_id, draft)
     return {**found, "stale": reason is not None, "stale_reason": reason}
 
 
 def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict[str, Any]]]:
-    return _flags(library, source_ids, _results(_rows(library)))
-
-
-def _flags(library: Any, source_ids: list[str], results: list[dict[str, Any]]) -> dict[str, Optional[dict[str, Any]]]:
+    index = index_of(library)
     out: dict[str, Optional[dict[str, Any]]] = {}
     for sid in source_ids:
-        got = _saved(library, sid, results)
-        if got is None:
-            out[sid] = None
-        else:
-            out[sid] = {"id": got.get("id"), "stale": bool(got.get("stale")), "status": got.get("status"),
-                        "as_is": got.get("mode") == AS_IS}
+        shown = index.shown.get(sid)
+        out[sid] = (
+            None
+            if shown is None
+            else {
+                "id": shown.draft.id,
+                "stale": _stale_reason(library, sid, shown.draft) is not None,
+                "status": shown.draft.status,
+                "as_is": shown.draft.mode == AS_IS,
+            }
+        )
     return out
-
-
-def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
-    """The blocks of one segment, word for word, with its line breaks and indentation."""
-    sid = str(_field(seg, "id"))
-    text = str(_field(seg, "text") or "")
-    heading = _field(seg, "heading")
-    page = _field(seg, "page")
-    cite_base = {"segment_id": sid, "page": page if isinstance(page, int) else None,
-                 "chapter": _safe_text(heading) or None, "ok": True, "reason": None, "verbatim": True}
-
-    def unit(body: str) -> dict[str, Any]:
-        return {"citations": [{**cite_base, "quote": _safe_text(body)[:400]}], "label": SUPPORTED, "reason": None}
-
-    lines = text.split("\n")
-    blocks: list[dict[str, Any]] = []
-    para: list[str] = []
-
-    def flush() -> None:
-        body = "\n".join(ln.rstrip() for ln in para)
-        if body:
-            blocks.append({"kind": "paragraph", "text": body, **unit(body)})
-        para.clear()
-
-    def prose(chunk: list[str]) -> None:
-        for line in chunk:
-            if line.strip():
-                para.append(line)
-            else:
-                flush()
-        flush()
-
-    def is_text(first: int, end: int) -> bool:
-        """The list belongs to the text around it (YAML), or the page, which numbers from 1, would change its numbers."""
-        base = structure._indent(lines[first])
-        marks = [m[1] for ln in lines[first:end] if structure._indent(ln) <= base and (m := _ITEM_MARK.match(ln))]
-        after = lines[end] if end < len(lines) else ""
-        return bool(base and first and lines[first - 1].strip() or after.strip() and structure._indent(after)
-                    or marks[0] and set(marks) != {"1"} and marks != [str(n) for n in range(1, len(marks) + 1)])
-
-    at = 0
-    for kind, first, end in structure.run_spans(text):
-        if kind == "list" and is_text(first, end):
-            continue
-        prose(lines[at:first])
-        if kind == "code":
-            body = "\n".join(lines[first:end]).strip()
-            blocks.append({"kind": "paragraph", "text": body, **unit(body)})
-            at = end
-            continue
-        run = [ln for ln in lines[first:end] if ln.strip()]
-        if kind == "list":
-            items: list[dict[str, Any]] = []
-            base = structure._indent(run[0])
-            for line in run:
-                if items and structure._indent(line) > base:
-                    body = items[-1]["text"] + "\n" + line[base:].rstrip()
-                else:
-                    body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
-                    items.append({})
-                items[-1] = {"text": body, **unit(body)}
-            blocks.append({"kind": "list", "ordered": bool((_ITEM_MARK.match(run[0]) or [None, None])[1]),
-                           "items": items})
-        else:
-            cells_of = [[" ".join(c.replace("\\|", "|").split()) for c in re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", ln.strip()))]
-                        for ln in run if not structure.TABLE_SEP.match(ln)]
-            blocks.append({"kind": "table",
-                           "header_rows": 1 if len(run) > 1 and structure.TABLE_SEP.match(run[1]) else 0,
-                           "rows": [{"cells": cells, **unit(" | ".join(cells))} for cells in cells_of]})
-        at = end
-    prose(lines[at:])
-    return blocks
-
-
-def as_is_sections(segments: list[Any]) -> list[dict[str, Any]]:
-    """The source as it is: the body of a model draft without the names a model gives."""
-    return _source_sections(segments, [])
 
 
 def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
@@ -960,44 +466,18 @@ def _append_as_is(library: Any, result: dict[str, Any]) -> dict[str, Any]:
 
 def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dict[str, Any]:
     by_seg = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
-    assembled = _assemble([], as_is_sections(segments), by_seg, source_id)
+    assembled = assemble([], as_is_sections(segments), by_seg, source_id)
     if not any(s["blocks"] for s in assembled["sections"]):
         return {"ok": False, "error": "no_text", "source_id": source_id}
-    src = structure.structure_counts(segments)
-    units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
-    return {
-        "v": 2,
-        "id": _new_id(source_id, f"{content_hash}\n{AS_IS}"),
-        "sources": [{"id": source_id, "content_hash": content_hash}],
-        "source_id": source_id,
-        "content_hash": content_hash,
-        "pipeline": AS_IS_PIPELINE,
-        "provider": None,
-        "model": None,
-        "chain": [],
-        "at": _now(),
-        "status": "SUCCEEDED",
-        "ok": True,
-        "error": None,
-        "partial": False,
-        "windows_failed": [],
-        "mode": AS_IS,
-        "override": False,
-        "structure": {"source": {**src, "sections_per_1k": structure.sections_per_1k(src),
-                                 "clear_structure": structure.has_clear_structure(segments)},
-                      "draft": draft_counts(assembled["sections"])},
-        "carried": [],
-        "key_points": [],
-        "body": {"sections": assembled["sections"]},
-        "editor_notes": {"status": "empty"},
-        "references": assembled["references"],
-        "omitted": assembled["omitted"],
-        "counts": {"windows": 0, "windows_failed": 0, "sections": len(assembled["sections"]),
-                   "blocks": sum(len(s["blocks"]) for s in assembled["sections"]), "units": len(units),
-                   "key_points": 0, "references": len(assembled["references"]),
-                   "omitted": len(assembled["omitted"]), "carried": 0, "insufficient": 0},
-        "calls": [],
-    }
+    return new_result(
+        _new_id(source_id, f"{content_hash}\n{AS_IS}"),
+        source_id,
+        content_hash,
+        segments,
+        assembled,
+        pipeline=AS_IS_PIPELINE,
+        mode=AS_IS,
+    )
 
 
 def mark_many(library: Any, source_ids: list[str]) -> dict[str, Any]:
@@ -1019,30 +499,44 @@ def delete(library: Any, refined_id: str) -> dict[str, Any]:
     if found is None:
         return {"ok": False, "error": "not_found", "refined_id": refined_id}
     source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
-    _append(library, {"type": "tombstone", "v": 1, "refined_id": refined_id, "source_id": source_id,
-                      "as_is": found.get("mode") == AS_IS, "at": _now()})
+    shown = index_of(library).shown.get(source_id)
+    behind = [d.id for d in reversed(shown.behind)] if shown and shown.draft.id == refined_id else []
+    # Newest first: that one row already hides every earlier draft, so a crash after it brings none back.
+    for gone in [*behind, refined_id]:
+        _append(
+            library,
+            {
+                "type": "tombstone",
+                "v": 1,
+                "refined_id": gone,
+                "source_id": source_id,
+                "as_is": found.get("mode") == AS_IS,
+                "at": _now(),
+            },
+        )
     return {"ok": True, "refined_id": refined_id, "source_id": source_id, "refined": saved(library, source_id)}
 
 
-def _older_as_is(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _older_as_is(index: Index) -> dict[str, Draft]:
     """{source id: its draft} where that is an as-is draft of an earlier version that nobody wrote notes on."""
-    latest = {row["source_id"]: row["result"] for row in _results(rows) if _has_body(row["result"])}
-    return {sid: r for sid, r in latest.items() if r.get("mode") == AS_IS and r.get("pipeline") != AS_IS_PIPELINE
-            and (r.get("editor_notes") or {}).get("status", "empty") == "empty"}
+    return {
+        sid: shown.draft
+        for sid, shown in index.shown.items()
+        if shown.draft.mode == AS_IS and shown.draft.pipeline != AS_IS_PIPELINE and not shown.draft.has_notes
+    }
 
 
-def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, Any]]:
+def _keep_clear_sources(library: Any, source_ids: list[str]) -> None:
     """Saves the as-is draft of each clear source that has no row yet, and builds older as-is drafts again."""
     store = str(store_file(library))
-    rows = _rows(library)
-    touched = {str(r.get("source_id") or "") for r in rows}
-    older = _older_as_is(rows)
+    index = index_of(library)
+    older = _older_as_is(index)
     drafts: list[dict[str, Any]] = []
     for sid in dict.fromkeys(source_ids):
-        if sid in touched and sid not in older:
+        if sid in index.touched and sid not in older:
             continue
         content_hash = library.content_hash(sid)
-        if sid in older and older[sid].get("content_hash") != content_hash:
+        if sid in older and older[sid].content_hash != content_hash:
             continue
         key = (store, sid, str(content_hash))
         if key in _GATE_CHECKED:
@@ -1055,14 +549,13 @@ def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, A
         else:
             _GATE_CHECKED.add(key)
     if not drafts:
-        return rows
+        return
     with _MARK_LOCK:
-        rows = _rows(library)
-        touched = {str(r.get("source_id") or "") for r in rows} - set(_older_as_is(rows))
+        index = index_of(library)
+        touched = index.touched - set(_older_as_is(index))
         for draft in drafts:
             if draft["source_id"] not in touched:
                 _append_as_is(library, draft)
-        return _rows(library)
 
 
 def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
@@ -1073,11 +566,10 @@ def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     ids = [[item["id"] for item in group["sources"] if item["id"] not in superseded] for group in groups]
     all_ids = [sid for group_ids in ids for sid in group_ids]
     try:
-        rows = _keep_clear_sources(library, all_ids)
+        _keep_clear_sources(library, all_ids)
     except Exception:
         _log.exception("automatic 不需提煉 save failed; counting without it")
-        rows = _rows(library)
-    flags = _flags(library, all_ids, _results(rows))
+    flags = source_flags(library, all_ids)
     for group, group_ids in zip(groups, ids):
         done = sum(1 for sid in group_ids if flags[sid] and not flags[sid]["stale"])
         group["refined"] = {"done": done, "total": len(group_ids)}
@@ -1122,7 +614,21 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
 
 
 __all__ = [
-    "AS_IS", "PIPELINE_VERSION", "PURPOSE", "add_region_counts", "answer_ok", "as_is_sections", "by_id", "delete",
-    "draft_counts", "extract", "mark_as_is", "mark_many", "parse_window", "preview", "respond",
-    "saved", "source_flags", "store_file", "system_prompt",
+    "AS_IS",
+    "PIPELINE_VERSION",
+    "PURPOSE",
+    "add_region_counts",
+    "answer_ok",
+    "by_id",
+    "delete",
+    "extract",
+    "mark_as_is",
+    "mark_many",
+    "parse_window",
+    "preview",
+    "respond",
+    "saved",
+    "source_flags",
+    "store_file",
+    "system_prompt",
 ]

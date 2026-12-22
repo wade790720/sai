@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sai.runtime import refine
+from sai.runtime import refine, refine_body, refine_store
 from sai.runtime import refine_structure as structure
 from tests.knowledge.test_library_delete import _call, _serve
 from tests.knowledge.test_refined_documents import SHORT, NoCallRouter, Router, _consent, _fixture, _source
@@ -171,25 +171,26 @@ def test_a_delete_leaves_other_sources_alone(tmp_path: Path):
 
 def test_as_is_keeps_a_code_block_as_one_block():
     text = "intro\n```\n- not an item\n| a | b |\n|---|---|\n\n1. not numbered\n```\nend"
-    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
     assert [b["kind"] for b in blocks] == ["paragraph", "paragraph", "paragraph"]
     assert blocks[1]["text"] == "```\n- not an item\n| a | b |\n|---|---|\n\n1. not numbered\n```"
     assert _block_text(blocks) == "".join(text.split()).replace("|", "")
-    open_end = refine._as_is_blocks({"id": "s", "text": "x\n~~~\n- a\n~~~\n- b\n```\ncode\n- c", "heading": None,
-                                     "page": None})
+    open_end = refine_body.as_is_blocks(
+        {"id": "s", "text": "x\n~~~\n- a\n~~~\n- b\n```\ncode\n- c", "heading": None, "page": None}
+    )
     assert [b["kind"] for b in open_end] == ["paragraph", "paragraph", "list", "paragraph"]
     assert open_end[3]["text"] == "```\ncode\n- c"
 
 
 def test_as_is_keeps_numbered_and_bulleted_lists_apart():
     text = "- a\n- b\n\n1. one\n\n2. two\n\n- c"
-    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
     assert [(b["kind"], b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [
         ("list", False, ["a", "b"]), ("list", True, ["one", "two"]), ("list", False, ["c"])]
 
 
 def test_as_is_keeps_a_nested_bullet_inside_its_numbered_item():
-    blocks = refine._as_is_blocks({"id": "s", "text": "1. a\n   - x\n2. b\n- c", "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "s", "text": "1. a\n   - x\n2. b\n- c", "heading": None, "page": None})
     assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [
         (True, ["a\n   - x", "b"]), (False, ["c"])]
 
@@ -197,7 +198,7 @@ def test_as_is_keeps_a_nested_bullet_inside_its_numbered_item():
 def test_a_code_fence_closes_only_on_a_fence_as_long():
     text = "````\na\n```\nb\n````\n- c"
     assert structure.run_spans(text) == [("code", 0, 5), ("list", 5, 6)]
-    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
     assert blocks[0]["text"] == "````\na\n```\nb\n````" and blocks[1]["kind"] == "list"
 
 
@@ -205,7 +206,7 @@ def test_structure_counts_reads_lists_and_tables_as_the_as_is_blocks_do():
     text = "```\n- not an item\n| a | b |\n|---|---|\n```\n- a\n- b\n\n1. one\n\n- c\n\n| x |\n|---|\n| 1 |"
     seg = {"id": "s", "text": text, "heading": None, "page": None}
     got = structure.structure_counts([seg])
-    blocks = refine._as_is_blocks(seg)
+    blocks = refine_body.as_is_blocks(seg)
     lists = [b for b in blocks if b["kind"] == "list"]
     assert (got["lists"], got["list_items"], got["tables"], got["table_rows"]) == (3, 4, 1, 2)
     assert got["lists"] == len(lists) and got["list_items"] == sum(len(b["items"]) for b in lists)
@@ -226,14 +227,14 @@ def test_structure_counts_carries_a_loose_list_across_segments_by_the_same_rule(
 def test_a_kind_change_at_a_deeper_indent_stays_in_the_parent_list():
     text = "1. a\n   - x\n   1. y\n2. b"
     assert structure.run_spans(text) == [("list", 0, 4)]
-    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
     assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [(True, ["a\n   - x\n   1. y", "b"])]
 
 
 def test_a_line_opening_with_an_inline_triple_backtick_span_is_no_fence():
     text = "```x``` here\n- a"
     assert structure.run_spans(text) == [("list", 1, 2)]
-    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
     assert [b["kind"] for b in blocks] == ["paragraph", "list"]
     assert structure.run_spans("```py\n- a\n```") == [("code", 0, 3)]
 
@@ -241,7 +242,7 @@ def test_a_line_opening_with_an_inline_triple_backtick_span_is_no_fence():
 def test_a_less_indented_item_of_the_other_kind_starts_a_new_list():
     text = "  1. a\n- b"
     assert structure.run_spans(text) == [("list", 0, 1), ("list", 1, 2)]
-    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
     assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks if b["kind"] == "list"] == [
         (True, ["a"]), (False, ["b"])]
 
@@ -314,12 +315,12 @@ def test_a_new_draft_with_a_tombstoned_id_shows_again(tmp_path: Path, monkeypatc
 
 def test_as_is_blocks_keep_the_source_text_when_a_list_item_repeats():
     text = "intro\n- a\n- b\n- a\nend"
-    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
     assert [b["kind"] for b in blocks] == ["paragraph", "list", "paragraph"]
     assert [i["text"] for i in blocks[1]["items"]] == ["a", "b", "a"]
     assert [blocks[0]["text"], blocks[2]["text"]] == ["intro", "end"]
     table = "| k | v |\n|---|---|\n| x | 1 |\n| k | v |\nafter"
-    got = refine._as_is_blocks({"id": "segment.0002", "text": table, "heading": None, "page": None})
+    got = refine_body.as_is_blocks({"id": "segment.0002", "text": table, "heading": None, "page": None})
     assert [r["cells"] for r in got[0]["rows"]] == [["k", "v"], ["x", "1"], ["k", "v"]]
     assert got[1] == {**got[1], "kind": "paragraph", "text": "after"}
 
@@ -327,7 +328,7 @@ def test_as_is_blocks_keep_the_source_text_when_a_list_item_repeats():
 def _plain(text: str) -> str:
     from sai.runtime import refine_structure as structure
 
-    kept = [refine._ITEM_MARK.sub("", ln, count=1) for ln in text.split("\n") if not structure.TABLE_SEP.match(ln)]
+    kept = [refine_body._ITEM_MARK.sub("", ln, count=1) for ln in text.split("\n") if not structure.TABLE_SEP.match(ln)]
     return "".join("".join(kept).replace("|", "").split())
 
 
@@ -350,7 +351,7 @@ def _block_text(blocks: list[dict]) -> str:
     "- a\n\n- b\nafter\n\n| h |\n|---|\n| h |\n| h |\ntail",
 ])
 def test_as_is_blocks_round_trip_pipe_lines_and_repeats(text: str):
-    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    blocks = refine_body.as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
     assert _block_text(blocks) == _plain(text)
 
 
@@ -363,7 +364,7 @@ def test_as_is_blocks_round_trip_every_refine_fixture(tmp_path: Path):
             text = str(seg["text"] or "")
             if not text.strip() or text.strip() == seg.get("heading"):
                 continue
-            assert _block_text(refine._as_is_blocks(seg)) == _plain(text), (path.name, seg["id"])
+            assert _block_text(refine_body.as_is_blocks(seg)) == _plain(text), (path.name, seg["id"])
 
 
 def _counts(library, sids: list[str]) -> dict:
@@ -559,10 +560,12 @@ def test_region_counts_read_refined_documents_once_for_every_group(tmp_path: Pat
     library, _service, sid = _source(tmp_path, SHORT)
     refine.mark_as_is(library, sid)
     calls = []
-    real = refine._rows
-    monkeypatch.setattr(refine, "_rows", lambda lib: calls.append(1) or real(lib))
+    real = refine_store._build
+    monkeypatch.setattr(refine_store, "_build", lambda raw: (calls.append(1), real(raw))[1])
     groups = [{"sources": [{"id": sid}]}, {"sources": []}, {"sources": [{"id": "source.missing"}]}, {"sources": []}]
-    refine.add_region_counts(library, groups)
+    for _ in range(2):
+        refine.add_region_counts(library, groups)
+    assert refine.saved(library, sid) and refine.source_flags(library, [sid])[sid]
     assert len(calls) == 1
     assert [g["refined"] for g in groups] == [{"done": 1, "total": 1}, {"done": 0, "total": 0},
                                               {"done": 0, "total": 1}, {"done": 0, "total": 0}]

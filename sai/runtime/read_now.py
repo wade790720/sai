@@ -268,8 +268,12 @@ def redact_url(url: str) -> str:
     except ValueError:
         return ""
     host = parts.hostname or ""
-    if parts.port:
-        host = f"{host}:{parts.port}"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port:
+        host = f"{host}:{port}"
     query = urlencode(
         [(k, REDACTED if _SECRET_KEY.search(k) else v) for k, v in parse_qsl(parts.query, keep_blank_values=True)],
         safe="/:%",

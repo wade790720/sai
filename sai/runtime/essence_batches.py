@@ -17,6 +17,7 @@ from sai.runtime.essence import (
     _empty,
     _unread,
     language_rule,
+    not_sent,
     summary_of,
     switch_rows,
     synthesize,
@@ -161,10 +162,7 @@ def read_in_batches(
             stopped = str(out.get("error") or "failed")
             unread.extend(_unread(src, "failed") for later in groups[index:] for src in later)
             break
-        used = set(out.get("used") or [])
-        for src in group:
-            if str(src.get("id") or "") not in used:
-                unread.append(_unread(src, "not_sent"))
+        unread.extend(not_sent(group, out))
         done.append(out)
     calls = RUN_MAX_CALLS - remaining
     chars_read = sum(int(part.get("chars_read") or 0) for part in done)

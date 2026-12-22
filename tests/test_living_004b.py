@@ -411,3 +411,36 @@ def test_ui_has_a_one_shot_research_switch_cancel_and_history() -> None:
     # TRIGGERED-DISCOVERY-001: replyMetadata(meta) copies the run into the live reply,
     # so its card renders without a reload.
     assert "research: meta?.research" in sai_home
+
+
+def test_a_cancel_never_overwrites_a_run_that_finishes_at_the_same_time(tmp_path: Path, monkeypatch) -> None:
+    store = ResearchStore(persist=True, persist_dir=tmp_path)
+    run = store.save(
+        {
+            **R.new_run(
+                workspace_id="w",
+                thread_id=None,
+                client_turn_id=None,
+                sai_run_id="r",
+                trigger_origin="t",
+                ui_mode=False,
+                request_text="q",
+            ),
+            "state": "FETCHING",
+        }
+    )
+    real = R._now
+    workers: list[threading.Thread] = []
+
+    def finish_first() -> str:
+        if not workers:
+            workers.append(threading.Thread(target=lambda: store.save({**run, "state": "COMPLETED"})))
+            workers[0].start()
+            workers[0].join(0.5)
+        return real()
+
+    monkeypatch.setattr(R, "_now", finish_first)
+    store.request_cancel(run["research_run_id"])
+    workers[0].join(10)
+    for seen in (store, ResearchStore(persist=True, persist_dir=tmp_path)):
+        assert (seen.get(run["research_run_id"]) or {})["state"] == "COMPLETED"
