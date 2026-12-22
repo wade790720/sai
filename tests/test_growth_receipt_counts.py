@@ -107,3 +107,19 @@ def test_rows_no_event_counted_are_counted_by_the_retry(tmp_path: Path, monkeypa
 
     assert _turn(svc, "run_one").delta.concepts_added == 1
     assert svc.totals()["concepts_added"] == 1
+
+
+def test_a_retry_reads_the_growth_events_no_more_often_for_more_rows_met_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reads(names: tuple[str, ...]) -> int:
+        svc = service(tmp_path / str(len(names)), proposal(concepts=[concept(n) for n in names]))
+        with monkeypatch.context() as patch:
+            patch.setattr(svc.growth, "append", lambda event: event)
+            _turn(svc, "run_one")
+        real, seen = svc.growth.list, []
+        monkeypatch.setattr(svc.growth, "list", lambda **kw: (seen.append(kw), real(**kw))[1])
+        assert _turn(svc, "run_one").delta.concepts_added == len(names)
+        return len(seen)
+
+    assert reads(("Alpha", "Beta", "Gamma")) == reads(("Alpha",))

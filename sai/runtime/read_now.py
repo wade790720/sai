@@ -47,6 +47,7 @@ from sai.connectors.web.fetch import FetchError, SafeFetcher, check_url
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.research import _QUOTED
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 MAX_URLS = 2
 PROMPT_CHARS = 12_000
@@ -417,8 +418,8 @@ class ReadNowStore:
             old.unlink(missing_ok=True)
 
 
-def cached_transcript(video_id: str) -> dict[str, Any] | None:
-    """A transcript the person already imported for this video (any variant),
+def cached_transcript(video_id: str, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> dict[str, Any] | None:
+    """A transcript this Workspace already imported for this video (any variant),
     strongest authority first by the published AUTHORITY_TRUST_ORDER. Read
     only. Read-Now never writes into the import cache, so a later
     `sai youtube import` still sees its own history."""
@@ -430,7 +431,7 @@ def cached_transcript(video_id: str) -> dict[str, Any] | None:
         TranscriptMethod,
     )
 
-    cache = ConnectorCache("youtube")
+    cache = ConnectorCache("youtube", workspace_id=workspace_id)
     found: list[dict[str, Any]] = []
 
     def add(ledger: dict[str, Any] | None, path: Path, variant: str | None) -> None:

@@ -6,6 +6,7 @@ SaiCore declares each attribute's type; this module only assigns them.
 from __future__ import annotations
 
 import os
+from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
 from sai.attachments import AttachmentService
@@ -30,7 +31,7 @@ from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.query_rewrite import QueryRewriter
-from sai.runtime.read_now import ReadNowService, read_now_config, youtube_transcript_setting
+from sai.runtime.read_now import ReadNowService, cached_transcript, read_now_config, youtube_transcript_setting
 from sai.runtime.research_service import ResearchService
 from sai.runtime.schema import RuntimeState
 from sai.runtime.self_document import SelfNarrativeStore
@@ -207,6 +208,7 @@ def wire(
             enabled=bool(cfg.get("enabled", True)) and not prefer_mock,
             model_transcript=youtube_transcript_setting(getattr(core.router, "settings", None), cfg)[0],
             persist=persist_read_now,
+            transcript_lookup=partial(cached_transcript, workspace_id=core.workspace_id),
         )
     core.read_now = read_now
     # ADR-073: the Reflex shadow logs a provider's decision beside ours and never changes behavior.

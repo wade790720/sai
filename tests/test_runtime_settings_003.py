@@ -170,3 +170,17 @@ def test_bilingual_copy_says_what_the_setting_sends_and_costs() -> None:
     assert "<Switch checked={on}" in page
     switch = (ROOT / "ui" / "src" / "components" / "Switch.tsx").read_text(encoding="utf-8")
     assert 'role="switch"' in switch and "aria-checked" in switch
+
+
+def test_a_workspace_reads_only_its_own_imported_transcript() -> None:
+    from sai.connectors.cache import ConnectorCache
+    from sai.runtime.read_now import cached_transcript
+
+    other = ConnectorCache("youtube", workspace_id="workspace.other")
+    path = other.content_path(VIDEO)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("their transcript", encoding="utf-8")
+    other.record(VIDEO, {"transcript_method": "MANUAL_IMPORT", "run_id": "r1"})
+
+    assert cached_transcript(VIDEO) is None
+    assert cached_transcript(VIDEO, workspace_id="workspace.other")["path"] == path

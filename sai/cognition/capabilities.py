@@ -177,6 +177,7 @@ class CognitivePlane:
         self._run_id = run_id
         self._delta = GrowthDelta()
         self._created_ids: list[str] = []
+        self._counted_before: set[str] | None = None
         #: Rows this plane added. `_created_ids` also names known rows it met again.
         self.added_ids: set[str] = set()
         self._relation_keys: set[tuple[str, str, str]] = set()
@@ -308,11 +309,14 @@ class CognitivePlane:
 
     def _counted(self, stored_id: str) -> bool:
         """A retry of a failed pass meets rows the failed pass's event already counted."""
-        return stored_id in self._created_ids or any(
-            stored_id in event.candidate_ids
-            for event in self._growth.list(owner=self._ref, limit=10_000)
-            if self._run_id and event.run_id == self._run_id
-        )
+        if self._counted_before is None:  # this plane writes its own event last, so one read holds
+            self._counted_before = {
+                cid
+                for event in (self._growth.list(owner=self._ref, limit=10_000) if self._run_id else ())
+                if event.run_id == self._run_id
+                for cid in event.candidate_ids
+            }
+        return stored_id in self._created_ids or stored_id in self._counted_before
 
     def _record(
         self,
