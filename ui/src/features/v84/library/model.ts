@@ -330,7 +330,8 @@ export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'figure' | 'pers
  * What one 「匯入檔案」 batch did, one row per file. Upload failures come first; then each inventoried
  * file. Same bytes as an earlier import is a hidden copy, so it is shown as already in the library. A path imported
  * before with other bytes is 'revised': a new version of that original, not another original.
- * An image a page uses is saved with that page. One confirmed as a personal reference is 'personal'. Any other
+ * An image a page uses is saved with that page. One confirmed as a personal reference is 'personal', and
+ * so is a file whose bytes the person had moved to Personal before. Any other
  * image is an original once a vision route read its text; until then it is 'image', and one with no text is
  * 'image_no_text'. A PDF with no text layer is 'scanned' until its pages are read the same way, and 'scan_no_text'
  * when no page had text. More text than one reading returns is 'image_over_cap' or 'scan_over_cap'. A failed reading,
@@ -340,6 +341,7 @@ export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'figure' | 'pers
 export function importOutcomes(
   items: readonly Pick<
     CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'revision_of' | 'reason' | 'run_id' | 'personal_context_id'
+    | 'kept_personal'
   >[],
   failedUploads: readonly { path: string; code: string }[],
 ): { path: string; outcome: ImportOutcome; code?: string; sourceId?: string }[] {
@@ -348,6 +350,7 @@ export function importOutcomes(
       : code === 'network' ? { path, outcome: 'offline' as const }
         : { path, outcome: 'failed' as const, code }))
   const outcome = (i: (typeof items)[number]): ImportOutcome => {
+    if (i.kept_personal) return 'personal'
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : i.revision_of ? 'revised' : 'added'
     if (i.status === 'FIGURE') return 'figure'
     if (i.personal_context_id) return 'personal'

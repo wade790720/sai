@@ -41,6 +41,7 @@
   "sai/knowledge/ingestion/models.py",
   "sai/knowledge/ingestion/quality.py",
   "sai/knowledge/ingestion/segment.py",
+  "sai/knowledge/ingestion/stored.py",
   "sai/knowledge/library_reorg.py",
   "sai/knowledge/library_search.py",
   "sai/knowledge/loader.py",

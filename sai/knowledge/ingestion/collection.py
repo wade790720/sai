@@ -37,7 +37,7 @@ import tempfile
 import threading
 import unicodedata
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
@@ -56,6 +56,22 @@ from sai.knowledge.ingestion.intake import (
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
+from sai.knowledge.ingestion.stored import (
+    CONFIRMED,
+    FIGURE,
+    IMAGE,
+    INVENTORIED,
+    KNOWLEDGE,
+    OPEN,
+    PERSONAL,
+    STAGED,
+    UNREADABLE,
+    UNSUPPORTED,
+    instant,
+    read_choices,
+    stored_collections,
+    summarize,
+)
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
 _log = logging.getLogger(__name__)
@@ -75,9 +91,6 @@ DOC_TYPES = {
 IMAGE_EXT = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 ZIP_EXT = ".zip"
 
-OPEN, INVENTORIED, CONFIRMED = "OPEN", "INVENTORIED", "CONFIRMED"
-STAGED, UNREADABLE, FIGURE, IMAGE, UNSUPPORTED = "STAGED", "UNREADABLE", "FIGURE", "IMAGE", "UNSUPPORTED"
-KNOWLEDGE, PERSONAL = "knowledge", "personal"
 
 _ID = re.compile(r"col_[0-9a-f]{20}")
 _SKIP_NAMES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
@@ -101,15 +114,6 @@ class CollectionError(Exception):
 
 def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def _instant(stamp: Any) -> datetime:
-    """A stored stamp as a point in time: stamps carry the local UTC offset of the machine that
-    wrote them, so their text does not sort by time. No stamp, or one that does not parse, sorts first."""
-    try:
-        return datetime.fromisoformat(str(stamp or "")).astimezone(timezone.utc)
-    except ValueError:
-        return datetime.min.replace(tzinfo=timezone.utc)
 
 
 def clean_path(raw: str) -> str:
@@ -539,7 +543,7 @@ class CollectionService:
                     state["items"] = items
                     self._save(state)
 
-            state.update(status=INVENTORIED, items=items, summary=_summary(items), inventoried_at=_now())
+            state.update(status=INVENTORIED, items=items, summary=summarize(items), inventoried_at=_now())
             self._save(state)
             return self.view(state)
 
@@ -548,7 +552,8 @@ class CollectionService:
 
         LIB-IDEAL-002: also maps "path:<uploaded path>" to the latest revision staged at that
         path ({run_id, independence_key, revision, lineage, path}). The uploaded path is
-        a source's identity across re-imports.
+        a source's identity across re-imports. "personal:<sha>" marks bytes the person last routed to Personal.
+        A copy or revision that is withdrawn is not in the map.
         """
         found: list[tuple[datetime, str, dict[str, str]]] = []
         revisions: list[tuple[int, datetime, str, dict[str, Any]]] = []
@@ -558,14 +563,8 @@ class CollectionService:
                 gone = self.library.withdrawn_ids(workspace_id)
             except Exception:
                 _log.exception("library read before stage failed")
-        for path in sorted((self.root / "state").glob("*.json")):
-            try:
-                state = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            if not isinstance(state, dict) or state.get("workspace_id") != workspace_id or state.get("id") == collection_id:
-                continue
-            if state.get("status") == OPEN:
+        for state in stored_collections(self.root, workspace_id):
+            if state.get("id") == collection_id or state.get("status") == OPEN:
                 continue  # AUDIT-004: an interrupted inventory's saved items may still be restaged
             files = state.get("files") or {}
             for item in state.get("items") or []:
@@ -577,7 +576,7 @@ class CollectionService:
                     continue
                 uploaded = str(item.get("original_path") or item.get("path") or "")
                 sha = (files.get(uploaded) or {}).get("sha")
-                at = _instant(state.get("inventoried_at"))
+                at = instant(state.get("inventoried_at"))
                 if sha and not item.get("restored_from"):
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
@@ -589,7 +588,8 @@ class CollectionService:
                         "revision": number, "path": _identity_path(str(state.get("id") or ""), uploaded, files.get(uploaded)),
                         "sha": sha,
                         "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
-        prior: dict[str, dict[str, Any]] = {}
+        chosen = read_choices(self.root, workspace_id).routes
+        prior: dict[str, dict[str, Any]] = {f"personal:{sha}": {} for sha, to in chosen.items() if to == PERSONAL}
         for _at, sha, copy in sorted(found, key=lambda row: row[0]):
             prior.setdefault(sha, copy)
         for _n, _at, _rid, latest in sorted(revisions, key=lambda row: row[:3]):
@@ -634,7 +634,9 @@ class CollectionService:
                 for key in ("reason", "message", "route", "route_proposed", "category", "signals"):
                     item.pop(key, None)
                 item.update(new)
-                state["summary"] = _summary(state["items"])
+                if item.get("route_by") == "owner" and item["status"] == STAGED:
+                    item["route"] = KNOWLEDGE  # an image the person called Personal is not read
+                state["summary"] = summarize(state["items"])
                 self._save(state)
         with self._lock:
             return self.view(self._load(collection_id, workspace_id))
@@ -730,7 +732,10 @@ class CollectionService:
                     "run_id": run.run_id, "independence_key": key, "revision": int(same.get("revision") or 1),
                     "path": uploaded, "sha": sha, "lineage": same.get("lineage") or f"source.ingest.{run.run_id}",
                     "shas": shas | ({} if sha in shas else {sha: run.run_id})}
-        if self.library is not None:
+        if f"personal:{sha}" in (prior or {}):
+            # The person moved these bytes out of the Library, so a new copy does not go on the shelf by itself.
+            same = {**same, "kept_personal": True}
+        elif self.library is not None:
             try:
                 self.library.on_staged(run, workspace_id=scope.id)
             except Exception:
@@ -760,6 +765,8 @@ class CollectionService:
             gone = self.library.withdrawn_ids(workspace_id) if self.library is not None else set()
             done, failed = [], []
             for n, item in enumerate(state["items"]):
+                if item.get("kept_personal"):
+                    continue
                 path, entry = item["path"], files.get(item["path"]) or {}
                 old_run = str(item.get("run_id") or "")
                 old_id = f"source.ingest.{old_run}"
@@ -794,7 +801,7 @@ class CollectionService:
                 item.update({k: v for k, v in new.items() if k not in ("route", "route_proposed", "category", "signals")},
                             activated=False)
                 item.pop("restored_from", None)
-                state["summary"] = _summary(state["items"])
+                state["summary"] = summarize(state["items"])
                 self._save(state)
                 done.append(run_id)
             return {"collection": self.view(state), "reread": done, "failed": failed}
@@ -808,11 +815,12 @@ class CollectionService:
         return bool(self._load(collection_id, workspace_id).get("loose_is_new"))
 
     def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
-        """Staged documents not yet activated, Personal ones too (ADR-134 point 10). Inventory first."""
+        """Staged documents not yet activated, Personal ones too (ADR-134 point 10), except those
+        in `kept_out`. Inventory first."""
         state = self._load(collection_id, workspace_id)
         if state["status"] == OPEN:
             raise CollectionError(409, "inventory_required", "build the inventory first")
-        return [i for i in state["items"] if _activates(i)]
+        return self._targets(state)
 
     def runs_leaving_for_personal(self, collection_id: str, workspace_id: str,
                                   routes: dict[str, str]) -> list[str]:
@@ -863,7 +871,7 @@ class CollectionService:
                 )
                 item["personal_context_id"] = created.id
                 item.setdefault("route_by", "sai")
-            state.update(status=CONFIRMED, summary=_summary(state["items"]), confirmed_at=_now())
+            state.update(status=CONFIRMED, summary=summarize(state["items"]), confirmed_at=_now())
             self._save(state)
             return self.view(state)
 
@@ -873,7 +881,18 @@ class CollectionService:
             raise CollectionError(409, "triage_not_confirmed", "confirm the Knowledge / Personal Context split first")
         if folder is not None and folder not in {i["folder"] for i in state["items"]}:
             raise CollectionError(400, "folder_not_found", "no such folder in this collection")
-        return [i for i in state["items"] if _activates(i) and (folder is None or i["folder"] == folder)]
+        return [i for i in self._targets(state) if folder is None or i["folder"] == folder]
+
+    def _targets(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+        items = [i for i in state["items"] if _activates(i)]
+        out = self.kept_out(state["workspace_id"], [i["run_id"] for i in items])
+        return [i for i in items if i["run_id"] not in out]
+
+    def kept_out(self, workspace_id: str, run_ids: list[str]) -> set[str]:
+        """Runs that hold Personal bytes. It reads the choices on every call, because the person may have made one
+        since the inventory."""
+        choices = read_choices(self.root, workspace_id)
+        return {run for run in run_ids if choices.route(run) == PERSONAL}
 
     def mark_activated(self, collection_id: str, workspace_id: str, run_ids: list[str]) -> dict[str, Any]:
         with self._lock:
@@ -882,7 +901,8 @@ class CollectionService:
             for item in state["items"]:
                 if item.get("run_id") in done:
                     item["activated"] = True
-            state["summary"] = _summary(state["items"])
+                    item.pop("kept_personal", None)
+            state["summary"] = summarize(state["items"])
             self._save(state)
             return self.view(state)
 
@@ -948,44 +968,6 @@ def _strip_common_root(files: dict[str, Any]) -> dict[str, Any]:
     if len(heads) == 1 and all("/" in p for p in files):
         return {p.split("/", 1)[1]: e | {"original_path": p} for p, e in files.items()}
     return dict(files)
-
-
-def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
-    def count(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
-        out: dict[str, int] = {}
-        for r in rows:
-            out[r[key]] = out.get(r[key], 0) + 1
-        return dict(sorted(out.items()))
-
-    folders = []
-    for name in sorted({i["folder"] for i in items}):
-        rows = [i for i in items if i["folder"] == name]
-        staged = [i for i in rows if i["status"] == STAGED]
-        topics = list(dict.fromkeys(
-            ([name] if name else [])
-            + [str(i.get("title") or "").split("｜")[0].strip() for i in staged][:6]
-            + [i["headings"][0] for i in staged if i.get("headings")][:6]
-        ))
-        topics = [t for t in topics if t][:10]
-        folders.append({
-            "name": name, "files": len(rows), "readable": len(staged),
-            "knowledge": sum(1 for i in staged if i.get("route") == KNOWLEDGE),
-            "activated": sum(1 for i in staged if i.get("activated")),
-            "unreadable": sum(1 for i in rows if i["status"] == UNREADABLE),
-            "figures": sum(1 for i in rows if i["status"] == FIGURE), "topics": topics,
-        })
-    problems = [i for i in items if i["status"] in (UNREADABLE, UNSUPPORTED)]
-    return {
-        "files": len(items),
-        "readable": sum(1 for i in items if i["status"] == STAGED),
-        "unreadable": count([i for i in items if i["status"] == UNREADABLE], "reason"),
-        "unsupported": count([i for i in items if i["status"] == UNSUPPORTED], "reason"),
-        "figures": sum(1 for i in items if i["status"] == FIGURE),
-        "personal": [i["path"] for i in items if i.get("route") == PERSONAL],
-        "problems": [{"path": i["path"], "reason": i["reason"]} for i in problems],
-        "activated": sum(1 for i in items if i.get("activated")),
-        "folders": folders,
-    }
 
 
 __all__ = ["CollectionError", "CollectionService", "clean_path", "triage_document",

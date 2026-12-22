@@ -33,6 +33,8 @@ export type CollectionItem = {
   figure_of?: string[]
   /** Set once the Owner confirmed the file as Personal Context. */
   personal_context_id?: string
+  /** Set when the Owner had moved these bytes to Personal before: the file is not activated and not on the shelf. */
+  kept_personal?: boolean
 }
 
 export type CollectionFolder = {

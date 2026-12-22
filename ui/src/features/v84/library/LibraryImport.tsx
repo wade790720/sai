@@ -116,7 +116,7 @@ export function ImportReport() {
   const added = count('added')
   const revised = count('revised')
   const already = count('duplicate')
-  const failed = rows.length - added - revised - already - count('figure')
+  const failed = rows.length - added - revised - already - count('figure') - count('personal')
   const routes = imp.collection?.vision_routes ?? []
   const unread = rows.filter((r) => UNREAD.has(r.outcome)).length
   const waiting = (o: ImportOutcome) => UNREAD.has(o) && routes.length > 0

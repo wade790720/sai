@@ -328,6 +328,13 @@ describe('importOutcomes', () => {
     ])
   })
 
+  it('a file the person had moved to Personal is not called added or already in the library', () => {
+    expect(importOutcomes([
+      { path: 'a.md', status: 'STAGED', run_id: 'col_4-0000', kept_personal: true },
+      { path: 'b.md', status: 'STAGED', run_id: 'col_4-0001', same_bytes_as: 'source.ingest.col_3-0000', kept_personal: true },
+    ], [])).toEqual([{ path: 'a.md', outcome: 'personal' }, { path: 'b.md', outcome: 'personal' }])
+  })
+
   it('an image with no text, or one a vision route failed to read, says so', () => {
     expect(importOutcomes([
       { path: 'blank.png', status: 'UNREADABLE', reason: 'image_no_text' },
