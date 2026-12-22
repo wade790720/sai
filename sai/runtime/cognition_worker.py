@@ -14,8 +14,10 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+from sai.models.call_log import post_turn_scope, stage_failed
 from sai.models.provider_chain import may_have_been_served, next_round_not_before, served_error_code
 from sai.runtime.cognition_job import (
+    JOB_SUCCEEDED,
     MAX_ATTEMPTS,
     PHASE_DOMAIN_FORMATION,
     PHASE_FAILED,
@@ -133,7 +135,15 @@ class CognitionWorker:
             return terminal_job or job
 
         job = store.mark_running(job.id) or job
+        router = getattr(self._core, "router", None)
+        with post_turn_scope(router, run_id=job.run_id, turn_id=job.turn_id):
+            job = self._run_phases(job)
+            if job.status != JOB_SUCCEEDED:
+                stage_failed(job.error_class)
+        return job
 
+    def _run_phases(self, job: CognitionJob) -> CognitionJob:
+        store = self._core.cognition_jobs
         for phase in PHASE_ORDER:
             if job.phases.get(phase, {}).get("status") == PHASE_SUCCEEDED:
                 continue

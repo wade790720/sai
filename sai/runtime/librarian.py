@@ -15,7 +15,7 @@ import re
 from typing import Any
 
 from sai import paths
-from sai.models.call_log import call_scope
+from sai.models.call_log import call_scope, stage_ended_with
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.citations import HUMAN_SOURCE_TYPES
 from sai.runtime.fence import FENCE_RULE, fence
@@ -114,6 +114,7 @@ def judge(
         with call_scope(stage="librarian"):
             bound = {"deadline_s": deadline_s} if deadline_s is not None else {}
             resp = router.generate_request(req, provider=provider, allow_fallback=allow_fallback, **bound)
+            stage_ended_with(resp)
     except Exception:
         return skipped("no_model", len(rows))
     if resp.status != "ok":

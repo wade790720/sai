@@ -11,7 +11,9 @@ from typing import TYPE_CHECKING, Any
 
 from sai.cognition.universe import universe_id_for_workspace
 from sai.errors import PersistenceError
+from sai.models.call_log import post_turn_scope, skip_post_turn, stage_failed
 from sai.runtime import turns
+from sai.runtime.cognition_job import PHASE_ORDER
 from sai.runtime.conversation import TITLE_MAX_CHARS, MessageRole, ThreadStatus, derive_title
 from sai.runtime.local_dates import local_date
 from sai.runtime.schema import SaiRequest, SaiResponse
@@ -170,12 +172,14 @@ class ThreadService:
         request.metadata["_thread_id"] = thread.id
         if key:
             request.metadata["_client_turn_id"] = key.get("client_turn_id")
+            request.metadata["_turn_id"] = key.get("turn_id")
         response = self.core.handle(request)
 
         # LIVING-004D: research findings never flow into Knowledge on their own.
         # A research turn runs no post-turn growth; proposing is an explicit act.
         research_turn = bool(response.metadata.get("research"))
         stopped = bool(response.metadata.get("stopped"))
+        turn_id = key.get("turn_id") if key else None
         async_post = async_cognition and response.status != "error" and not research_turn and not stopped
         try:
             assistant = self.core.conversations.append_message(
@@ -219,6 +223,7 @@ class ThreadService:
             # TRACK-A A8: handle() already emitted core.run.completed, and another RuntimeEvent would
             # break the integrity counts, so the integrity record is annotated instead.
             self.core.events.integrity_store.annotate(response.run_id, transcript_persisted=False)
+            skip_post_turn(self.core.router, run_id=response.run_id, turn_id=turn_id)
             raise
         # Audit H5: the answer is durable now, and nothing below may report the send as failed.
         try:
@@ -228,7 +233,9 @@ class ThreadService:
 
         job = None
         enqueue_failed = False
-        if response.status != "error" and not research_turn and not stopped:
+        if response.status == "error" or research_turn or stopped:
+            skip_post_turn(self.core.router, run_id=response.run_id, turn_id=turn_id)
+        else:
             if async_cognition:
                 try:
                     job = self.core.cognition_jobs.enqueue(
@@ -240,20 +247,25 @@ class ThreadService:
                         assistant_text=response.text,
                         knowledge_basis=response.metadata.get("knowledge_basis") or [],
                         provider=response.provider,
+                        turn_id=turn_id,
                     )
                     response.metadata["cognition"] = {"job_id": job.id, "status": job.status}
                 except PersistenceError:
                     enqueue_failed = True
+                    skip_post_turn(self.core.router, run_id=response.run_id, turn_id=turn_id)
                     response.metadata["cognition"] = {"job_id": None, "status": "ENQUEUE_FAILED"}
             else:
-                cognition = self.core.run_post_turn_cognition(
-                    thread_id=thread.id,
-                    run_id=response.run_id,
-                    user_text=request.input,
-                    assistant_text=response.text,
-                    knowledge_basis=response.metadata.get("knowledge_basis") or [],
-                    provider=response.provider,
-                )
+                with post_turn_scope(self.core.router, run_id=response.run_id, turn_id=turn_id):
+                    cognition = self.core.run_post_turn_cognition(
+                        thread_id=thread.id,
+                        run_id=response.run_id,
+                        user_text=request.input,
+                        assistant_text=response.text,
+                        knowledge_basis=response.metadata.get("knowledge_basis") or [],
+                        provider=response.provider,
+                    )
+                    if any((cognition.get(phase) or {}).get("error") for phase in PHASE_ORDER):
+                        stage_failed(None)
                 response.metadata.update(cognition)
 
         if key:
@@ -287,6 +299,7 @@ class ThreadService:
                         assistant_text=assistant.content,
                         knowledge_basis=list(md.get("post_turn_basis") or []),
                         provider=md.get("post_turn_provider"),
+                        turn_id=md.get("turn_id"),
                     )
                 except PersistenceError:
                     enqueue_failed = True

@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
-from sai.models.call_log import bind_call_scope
+from sai.models.call_log import call_scope, stage_ended_with, turn_scope
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.runtime import librarian
 from sai.runtime.answer_shape import split_follow_ups
@@ -28,10 +28,15 @@ class TurnService:
         self.core = core
 
     def _handle_turn(self, request: SaiRequest) -> SaiResponse:
+        run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
+        with turn_scope(self.core.router, run_id=run.run_id, turn_id=request.metadata.get("_turn_id")):
+            response = self._run_turn(request, run)
+            stage_ended_with(response)
+            return response
+
+    def _run_turn(self, request: SaiRequest, run: SaiRun) -> SaiResponse:
         # Ownership is captured up front, not resolved at completion time (F01).
         owning_session = self.core.session
-        run = SaiRun(request_id=request.request_id, status=RuntimeState.RECEIVING.value)
-        bind_call_scope(run_id=run.run_id, stage="answer")
         started = time.perf_counter()
         self.core.last_run = run
 
@@ -234,43 +239,45 @@ class TurnService:
             call_kwargs: dict[str, Any] = {}
             if turn_stream is not None and not turn_stream.aborted:
                 call_kwargs = {"on_chunk": turn_stream.chunk, "should_stop": turn_stream.stopping}
-            if turn_stream is not None and turn_stream.aborted:
-                # The client left during retrieval. Do not start a provider call.
-                model_resp = ModelResponse(
-                    text="",
-                    provider=provider_hint or "",
-                    model="",
-                    status="ok",
-                    metadata={"stopped": True},
-                )
-            elif research is not None:
-                # LIVING-004B.1: synthesis is inside the research deadline too.
-                def live_attempt(info: dict[str, Any]) -> None:
-                    if not research.abandoned:
-                        on_attempt(info)
+            with call_scope(stage="answer"):
+                if turn_stream is not None and turn_stream.aborted:
+                    # The client left during retrieval. Do not start a provider call.
+                    model_resp = ModelResponse(
+                        text="",
+                        provider=provider_hint or "",
+                        model="",
+                        status="ok",
+                        metadata={"stopped": True},
+                    )
+                elif research is not None:
+                    # LIVING-004B.1: synthesis is inside the research deadline too.
+                    def live_attempt(info: dict[str, Any]) -> None:
+                        if not research.abandoned:
+                            on_attempt(info)
 
-                model_resp = self.core.research_service._research_answer(
-                    research,
-                    request,
-                    lambda: self.core.router.generate_request(
+                    model_resp = self.core.research_service._research_answer(
+                        research,
+                        request,
+                        lambda: self.core.router.generate_request(
+                            model_req,
+                            provider=provider_hint,
+                            allow_fallback=self.core.allow_fallback,
+                            on_attempt=live_attempt,
+                            **call_kwargs,
+                        ),
+                    )
+                    self.core.research_service._research_finish(research, request, model_resp)
+                else:
+                    deadline = getattr(self.core.router, "chat_deadline_seconds", None)
+                    model_resp = self.core.router.generate_request(
                         model_req,
                         provider=provider_hint,
                         allow_fallback=self.core.allow_fallback,
-                        on_attempt=live_attempt,
+                        on_attempt=on_attempt,
                         **call_kwargs,
-                    ),
-                )
-                self.core.research_service._research_finish(research, request, model_resp)
-            else:
-                deadline = getattr(self.core.router, "chat_deadline_seconds", None)
-                model_resp = self.core.router.generate_request(
-                    model_req,
-                    provider=provider_hint,
-                    allow_fallback=self.core.allow_fallback,
-                    on_attempt=on_attempt,
-                    **call_kwargs,
-                    **({"deadline_s": deadline()} if deadline else {}),
-                )
+                        **({"deadline_s": deadline()} if deadline else {}),
+                    )
+                stage_ended_with(model_resp)
             # A provider that does not stream returns the whole answer. Send it as one chunk,
             # unless the client already left or the provider itself stopped mid-answer.
             if (

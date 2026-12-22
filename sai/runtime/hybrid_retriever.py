@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
+from sai.models.call_log import call_scope
 from sai.models.embedding import Embedded
 from sai.runtime import retrieval_service
 from sai.runtime.knowledge_retriever import (
@@ -306,8 +307,10 @@ class HybridRetriever:
         reason = self.permit(len(question) + sum(len(p) for p in passages))
         if reason:
             return reason
+        with call_scope(stage="rerank"):
+            scores = self.embedder.rerank(question, passages).scores
         out: list[Ranked] = []
-        for i, score in self.embedder.rerank(question, passages).scores:
+        for i, score in scores:
             found = lexical_by_key.get(pool[i])
             if pool[i] in layout:  # the reranker scores the heading: keep page layout, after all real text
                 score = min(score, RELEVANCE_MIN)

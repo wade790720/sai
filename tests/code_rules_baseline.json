@@ -683,7 +683,6 @@
   "ruff:RUF022 sai/knowledge/library_reorg.py": 1,
   "ruff:RUF022 sai/knowledge/primary_region.py": 1,
   "ruff:RUF022 sai/models/__init__.py": 1,
-  "ruff:RUF022 sai/models/call_log.py": 1,
   "ruff:RUF022 sai/models/model_sweep.py": 1,
   "ruff:RUF022 sai/runtime/candidate_recall.py": 1,
   "ruff:RUF022 sai/runtime/citations.py": 1,

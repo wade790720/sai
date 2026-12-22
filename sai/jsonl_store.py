@@ -31,9 +31,14 @@ def _append_lock(path: Path) -> threading.Lock:
 
 
 def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
-    """Append one JSONL record to `path` (CORE-APPEND-INTEGRITY-001).
+    """`append_jsonl_lines` for one record."""
+    return append_jsonl_lines(path, [line])
 
-    `line` is one serialized JSON value (str or UTF-8 bytes); a trailing
+
+def append_jsonl_lines(path: Path, lines: list[str | bytes]) -> bool:
+    """Append JSONL records to `path` in one write (CORE-APPEND-INTEGRITY-001).
+
+    Each line is one serialized JSON value (str or UTF-8 bytes); a trailing
     newline is optional and added when missing. Returns True when the file
     ended in a torn (unterminated) last line, which is then terminated with
     a single b"\\n" so this record cannot join it and be lost on reload.
@@ -54,11 +59,14 @@ def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
       power loss may not (Owner decision F1 "no fsync" is still open).
     - Multi-process writers on one file are not supported.
     """
-    data = line.encode("utf-8") if isinstance(line, str) else bytes(line)
-    if not data.endswith(b"\n"):
-        data += b"\n"
-    if b"\n" in data[:-1] or b"\r" in data:
-        raise ValueError("a JSONL record must be a single line")
+    data = b""
+    for line in lines:
+        record = line.encode("utf-8") if isinstance(line, str) else bytes(line)
+        if not record.endswith(b"\n"):
+            record += b"\n"
+        if b"\n" in record[:-1] or b"\r" in record:
+            raise ValueError("a JSONL record must be a single line")
+        data += record
     repaired = False
     with _append_lock(path):
         # Unbuffered: no bytes wait in a Python buffer that a later close() could

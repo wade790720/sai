@@ -4,6 +4,7 @@
   python scripts/turn_cost.py                  # every logged call
   python scripts/turn_cost.py --since 2026-11-02
   python scripts/turn_cost.py --run RUN_ID     # one turn, stage by stage
+  python scripts/turn_cost.py --turn TURN_ID   # one chat turn as a tree: every stage and model call
   python scripts/turn_cost.py --file PATH      # another log (e.g. from a backup)
 
 Reads only. Prints per-turn averages, a stage table, a provider table and the
@@ -16,6 +17,7 @@ import argparse
 import json
 import sys
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 from sai.models.call_log import default_path, summarize
 
 
-def load(path: Path) -> list[dict]:
+def load(path: Path, kinds: tuple[str, ...] = ("model_call/",)) -> list[dict]:
     rows = []
     if not path.exists():
         return rows
@@ -33,7 +35,7 @@ def load(path: Path) -> list[dict]:
             row = json.loads(line)
         except ValueError:
             continue
-        if isinstance(row, dict) and row.get("schema", "").startswith("model_call/"):
+        if isinstance(row, dict) and row.get("schema", "").startswith(kinds):
             rows.append(row)
     return rows
 
@@ -93,14 +95,46 @@ def report(rows: list[dict], out=print) -> dict:
     return result
 
 
+def _started(row: dict) -> float:
+    return datetime.fromisoformat(row["at"]).timestamp() - float(row.get("latency_ms") or 0) / 1000
+
+
+def tree(rows: list[dict], out=print) -> None:
+    """One turn's rows, each under its parent, in the order they started. A row whose parent is missing is a root."""
+    known = {r["span_id"] for r in rows}
+    under = defaultdict(list)
+    for r in sorted(rows, key=_started):
+        under[r["parent_id"] if r["parent_id"] in known else None].append(r)
+
+    def show(parent: str | None, depth: int) -> None:
+        for r in under[parent]:
+            call = "provider" in r
+            name = f"{r['stage']} {r['provider']}:{r['model']}" if call else r["stage"]
+            how = r.get("outcome") or ("ok" if r["ok"] else "failed")
+            tokens = summarize([r])["tokens"] if call else r["total_tokens"]
+            code = f" {r['error_code']}" if r["error_code"] else ""
+            out(f"{'  ' * depth + name:52s} {float(r['latency_ms'] or 0):>10,.1f} ms {tokens:>8,d} tokens  {how}{code}")
+            show(r["span_id"], depth + 1)
+
+    show(None, 0)
+
+
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--file", type=Path)
     parser.add_argument("--since", help="ISO date or time; rows at or after it")
     parser.add_argument("--run", help="one run id")
+    parser.add_argument("--turn", help="one turn id (or the run id of a turn), shown as a tree")
     args = parser.parse_args(argv)
     path = args.file or default_path()
+    if args.turn:
+        both = load(path, ("model_call/", "turn_span/"))
+        rows = [r for r in both if r.get("turn_id") and args.turn in (r["turn_id"], r["run_id"])]
+        if not rows:
+            print(f"no turn {args.turn} in {path}")
+        tree(rows)
+        return 0
     rows = load(path)
     if args.since:
         rows = [r for r in rows if str(r.get("at", "")) >= args.since]

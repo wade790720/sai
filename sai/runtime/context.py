@@ -7,6 +7,7 @@ from typing import Any
 
 from sai.attachments import reading as file_reading
 from sai.core.identity import SaiIdentity
+from sai.models.call_log import call_scope
 from sai.runtime import about_you as about_you_mod
 from sai.runtime import self_portrait
 from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
@@ -526,14 +527,15 @@ class ContextAssembler:
             lead = subject_sources(request.selected_context)
             retriever = self.hybrid_retriever or self.knowledge_retriever
             budget = self.retrieval_budget(request) if self.retrieval_budget else {"char_budget": DEFAULT_CHAR_BUDGET}
-            kn_items = retriever.retrieve(
-                request_text=request.input,
-                workspace_id=self.workspace_id,
-                explicit_ids=explicit_ids,
-                explicit_refs=explicit_refs,
-                lead_sources=lead,
-                char_budget=budget["char_budget"],
-            )
+            with call_scope(stage="retrieval"):
+                kn_items = retriever.retrieve(
+                    request_text=request.input,
+                    workspace_id=self.workspace_id,
+                    explicit_ids=explicit_ids,
+                    explicit_refs=explicit_refs,
+                    lead_sources=lead,
+                    char_budget=budget["char_budget"],
+                )
             # ADR-071 C1: the rewrite lives here, never in the retriever, and runs
             # only after an empty first pass under the C2 precondition. An empty
             # hybrid answer stands, because hybrid already searched across languages.
@@ -545,12 +547,13 @@ class ContextAssembler:
                 query_rewrite = {"rewritten": bool(terms), "terms": terms}
                 if terms:
                     # C4: the terms reach the retriever only, never request.input or the prompt.
-                    kn_items = retriever.retrieve(
-                        request_text=f"{request.input} {' '.join(terms)}",
-                        workspace_id=self.workspace_id,
-                        lead_sources=lead,
-                        char_budget=budget["char_budget"],
-                    )
+                    with call_scope(stage="retrieval"):
+                        kn_items = retriever.retrieve(
+                            request_text=f"{request.input} {' '.join(terms)}",
+                            workspace_id=self.workspace_id,
+                            lead_sources=lead,
+                            char_budget=budget["char_budget"],
+                        )
                     found_by_rewrite = bool(kn_items)
             # A question asked on a source page is about that page even when it names nothing in it.
             # Its passages join after the rewrite decision, so they never stop a rewrite.

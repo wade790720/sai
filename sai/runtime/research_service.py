@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from sai.cognition.universe import UniverseRef
 from sai.model_json import only_object
+from sai.models.call_log import call_scope, stage_ended_with
 from sai.models.schema import ModelResponse
 from sai.runtime import research as research_mod
 from sai.runtime import search as search_mod
@@ -100,12 +101,14 @@ class ResearchService:
                            max_tokens=40, metadata={"research_stage": "web_decision",
                                                     "extra_body": {"response_format": {"type": "json_object"}}})
         try:
-            resp = self.core.router.generate_request(
-                req,
-                provider=hint,
-                allow_fallback=self.core.allow_fallback,
-                deadline_s=WEB_DECISION_DEADLINE_S,
-            )
+            with call_scope(stage="web_decision"):
+                resp = self.core.router.generate_request(
+                    req,
+                    provider=hint,
+                    allow_fallback=self.core.allow_fallback,
+                    deadline_s=WEB_DECISION_DEADLINE_S,
+                )
+                stage_ended_with(resp)
         except Exception as exc:
             _log.warning("web decision failed: %s", exc)
             return False

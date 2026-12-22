@@ -6,12 +6,10 @@ time, so a test that swaps a core attribute or `core.handle` still takes effect.
 
 from __future__ import annotations
 
-import contextvars
 import logging
 from typing import TYPE_CHECKING, Any
 
 from sai.cognition.growth_engine import GrowthOutcome
-from sai.models.call_log import bind_call_scope
 from sai.runtime.turn_finalize import DEV_FALLBACK_PROVIDERS
 from sai.runtime.world_router import WorldRouterInput, WorldRouterOutcome
 
@@ -48,31 +46,6 @@ class PostTurn:
         return None
 
     def run_post_turn_cognition(
-        self,
-        *,
-        thread_id: str,
-        run_id: str,
-        user_text: str,
-        assistant_text: str,
-        knowledge_basis: list[dict[str, Any]] | None = None,
-        provider: str | None = None,
-    ) -> dict[str, Any]:
-        """Post-turn cognition for one run, with its model calls logged under that run."""
-
-        def scoped() -> dict[str, Any]:
-            bind_call_scope(run_id=run_id, stage="post_turn")
-            return self._run_post_turn_cognition(
-                thread_id=thread_id,
-                run_id=run_id,
-                user_text=user_text,
-                assistant_text=assistant_text,
-                knowledge_basis=knowledge_basis,
-                provider=provider,
-            )
-
-        return contextvars.copy_context().run(scoped)
-
-    def _run_post_turn_cognition(
         self,
         *,
         thread_id: str,

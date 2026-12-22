@@ -26,5 +26,15 @@ runtime_turn_durability:
   diagnostics: "the turn block and the status endpoint; no runtime events are emitted or replayed for a replay. The event stream is run-scoped and a run is finalized at its terminal event, so events on an old run would corrupt its integrity record"
   retention: "a key lives exactly as long as its transcript messages (no separate store, nothing to expire or clean); the in-memory index is O(messages). Bound: a replay needs the turn's attachments to still resolve, REFERENCED attachments live 30 days"
   uploads: "NOT idempotent (v0.1 decision B): a POST /v1/attachments whose response is lost and is retried makes a second record; bounded, one content-addressed blob, quota counted once, the unsent record expires after 24 h, its expiry never removes bytes a sent record uses. client_turn_id does not change this"
+  trace:
+    task: SAI-627
+    file: "data/usage/calls.jsonl, append-only. model_call/1 is one provider attempt; turn_span/1 is one stage of a turn. Rows from before SAI-627 load as they are and are never rewritten"
+    fields: "both kinds carry run_id, turn_id, span_id, parent_id, stage, latency_ms and tokens; a stage also has outcome (ok|failed|stopped|skipped) and error_code. A call outside a chat turn has turn_id and parent_id null"
+    ids: "turn_id is the durable turn of the send; a send without client_turn_id uses its run_id. A resumed send is a second root under the same turn_id. The root span id is the run_id, so post-turn work joins from another thread or after a restart"
+    tree: "turn -> retrieval (-> rerank), query_rewrite, answer, post_turn, and any other named stage. The first four have a row in every run that ended; one that did not run is skipped. post_turn gets a row when its job has run, one per attempt, or a skipped row when the turn has no post-turn work. While the job waits there is none, and nothing is lost"
+    tokens: "a stage counts the model calls under it up to its end; the root does not count post_turn, which runs later"
+    write: "the stage rows of a run are written in one append when the root ends. A process that dies mid-turn loses them; the model call rows are already on disk. A fault in the tracing or in this write is logged and costs rows, never the answer"
+    readers: "CallLog.rows, for_run, summarize and scripts/turn_cost.py count model_call rows only; scripts/turn_cost.py --turn ID prints the tree"
+    privacy: "ids, stage names, codes, times and token counts only; never prompt, answer, source text, file name or key"
   not_in_scope: "loopback transport resets (RUNTIME-NET-001), upload idempotency keys, event sourcing"
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable
 
-from sai.models.call_log import call_scope
+from sai.models.call_log import call_scope, stage_ended_with
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, scoring_tokens
 
@@ -103,6 +103,7 @@ class QueryRewriter:
                 privacy_requirement=self.privacy_requirement,
                 deadline_s=REWRITE_DEADLINE_S,
             )
+            stage_ended_with(resp)
         if resp.status != "ok" or resp.mock:
             return []
         return bound_terms(resp.text)

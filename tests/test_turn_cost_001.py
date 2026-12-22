@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from sai.models.base import ModelProvider
-from sai.models.call_log import CallLog, bind_call_scope, call_scope, current_scope, stage_for, summarize
+from sai.models.call_log import CallLog, call_scope, current_scope, stage_for, summarize
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 
@@ -104,8 +104,8 @@ def test_a_copied_context_carries_the_run_into_a_worker_thread():
     seen: dict[str, Any] = {}
 
     def turn() -> None:
-        bind_call_scope(run_id="run_3", stage="answer")
-        ctx = contextvars.copy_context()
+        with call_scope(run_id="run_3", stage="answer"):
+            ctx = contextvars.copy_context()
 
         def work() -> None:
             with call_scope(stage="research_plan"):
@@ -115,7 +115,7 @@ def test_a_copied_context_carries_the_run_into_a_worker_thread():
         t.start()
         t.join()
 
-    contextvars.copy_context().run(turn)
+    turn()
     assert seen["scope"].run_id == "run_3" and seen["scope"].stage == "research_plan"
     assert current_scope().run_id is None, "the turn's scope does not leak out"
 

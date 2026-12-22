@@ -90,6 +90,8 @@ class CognitionJob:
     user_text: str = ""
     assistant_text: str = ""
     knowledge_basis: list[dict[str, Any]] = field(default_factory=list)
+    #: The turn this job belongs to, for the call log; None on jobs saved before it was kept.
+    turn_id: str | None = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         return scrub_secrets(asdict(self))
@@ -101,6 +103,7 @@ class CognitionJob:
         data.pop("user_text", None)
         data.pop("assistant_text", None)
         data.pop("knowledge_basis", None)
+        data.pop("turn_id", None)
         return data
 
 
@@ -134,6 +137,7 @@ def _row_to_job(row: dict[str, Any]) -> CognitionJob | None:
             user_text=str(row.get("user_text") or ""),
             assistant_text=str(row.get("assistant_text") or ""),
             knowledge_basis=list(row.get("knowledge_basis") or []),
+            turn_id=row.get("turn_id"),
         )
     except (TypeError, ValueError, OverflowError):
         return None
@@ -234,6 +238,7 @@ class CognitionJobStore:
         assistant_text: str,
         knowledge_basis: list[dict[str, Any]] | None = None,
         provider: str | None = None,
+        turn_id: str | None = None,
     ) -> CognitionJob:
         """The check and the append are one step (RUNTIME-DURABILITY-001): two
         concurrent retries of one turn cannot both see "no job" and write two."""
@@ -250,6 +255,7 @@ class CognitionJobStore:
                 assistant_text=assistant_text,
                 knowledge_basis=list(knowledge_basis or []),
                 provider=provider,
+                turn_id=turn_id,
             )
             return self._append_and_index(job)
 

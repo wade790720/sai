@@ -930,13 +930,15 @@ class ResearchCoordinator:
         self.run["usage"]["model_calls"] += 1
         import contextvars
 
-        from sai.models.call_log import call_scope
+        from sai.models.call_log import call_scope, stage_ended_with
 
         ctx = contextvars.copy_context()  # a new thread starts with an empty context (PEP 567)
 
         def scoped() -> Any:
             with call_scope(stage=f"research_{stage}"):
-                return fn()
+                resp = fn()
+                stage_ended_with(resp)
+                return resp
 
         try:
             resp = self.bounded(stage, lambda: ctx.run(scoped))
