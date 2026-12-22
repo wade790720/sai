@@ -20,6 +20,7 @@ vi.mock('../../lib/runtimeApi', async (importOriginal) => ({
   runtimeOpenThread: h.open,
   runtimeGetThread: h.get,
   runtimeTurn: h.turn,
+  runtimeStopTurn: vi.fn(async () => undefined),
   runtimeListThreads: h.list,
   runtimeRenameThread: h.rename,
   runtimeDeleteThread: h.remove,
