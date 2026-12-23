@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-24 (SAI-723)",
+  "what": "The page area beside the main menu (#stage) clips what is outside it (overflow: clip in ui/src/features/v84/workspace.css) and cannot be scrolled, so 對話 always starts at the right edge of the menu and under the top bar. Before, the star map stayed enlarged by 4% behind an open page, and an element brought into view could scroll the area by that much (32px at 1863 wide) until the next reload.",
+  "evidence": "ui/e2e/chat-panel.spec.ts at 768, 1024, 1440 and 1863 wide, from 今天, 檔案庫, 星圖, 關於你 and 設定 and after a reload; it fails on 6f0b5035."
+}

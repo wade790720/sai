@@ -1,5 +1,7 @@
 .v84r { position: fixed; inset: 0; }
 .v84r #app { inset: 0; border-radius: 0; }
+/* Clipped, not hidden: the star map stays enlarged behind an open page, and a box with hidden overflow can still be scrolled by that much. */
+.v84r #stage { overflow: clip; }
 
 .v84r [hidden] { display: none !important; }
 
