@@ -38,9 +38,9 @@
 .v84r .lmd .sai-prose__table-scroll,.v84r .lmd .sai-code{max-width:100%}
 
 .v84r .lmd.sai-prose{max-width:720px;margin:0 auto}
-.v84r .lmd.sai-prose h1{font-size:var(--sai-fs-reading-title);font-weight:700}
-.v84r .lmd.sai-prose h2{font-size:var(--sai-fs-reading-section)}
-.v84r .lmd.sai-prose h3{font-size:var(--sai-fs-section);font-weight:600;color:var(--sai-text);margin:var(--sai-space-22) 0 var(--sai-space-8);padding-bottom:0;border-bottom:none}
+.v84r .lmd.sai-prose h1,.v84r .hbtext .lmd.sai-prose h4{font-size:var(--sai-fs-reading-title);font-weight:700}
+.v84r .lmd.sai-prose h2,.v84r .hbtext .lmd.sai-prose h5{font-size:var(--sai-fs-reading-section)}
+.v84r .lmd.sai-prose h3,.v84r .hbtext .lmd.sai-prose h6{font-size:var(--sai-fs-section);font-weight:600;color:var(--sai-text);margin:var(--sai-space-22) 0 var(--sai-space-8);padding-bottom:0;border-bottom:none}
 .v84r .lrows{border-top:1px solid var(--line)}
 .v84r .lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sai-space-12);min-height:52px;padding:var(--sai-space-6) var(--sai-space-4);border-bottom:1px solid var(--line)}
 .v84r .lrow .lt b{display:block;font-weight:500;font-size:var(--sai-fs-14);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -173,3 +173,34 @@
 /* 從這份學到的: names on one line each, cut with an ellipsis; the full name is in the title tooltip. */
 .lconcepts{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sai-space-4) var(--sai-space-16);margin:0}
 .lconcepts .lconcept{max-width:min(100%,22em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A handbook (手冊). The button of each passage stands in a gutter beside the text, never in it. */
+.v84r [data-n=lbook] .lstale{margin-top:var(--sai-space-12)}
+.v84r .hb{margin-top:var(--sai-space-20)}
+.v84r .hb>[role=tabpanel]{padding-top:var(--sai-space-10)}
+.v84r .hbtext{max-width:calc(720px + var(--sai-space-44));margin:var(--sai-space-18) auto 0}
+.v84r .hbp{position:relative;padding-right:var(--sai-space-44)}
+.v84r .hbtext>*+*{margin-top:var(--sai-space-14)}
+.v84r .hbtext>*+.hbhead{margin-top:var(--sai-space-28)}
+.v84r .hbtext .lmd{font-size:var(--sai-fs-reading)}
+.v84r .hbtext .lmd :is(h4,h5){color:var(--sai-text)}
+.v84r .hbwhy{position:absolute;right:0;color:var(--t3)}
+.v84r .hbcell .hbwhy{position:static}
+.v84r .hbtext .lmd table{width:100%;font-size:var(--sai-fs-body)}
+.v84r .hbtext .lmd :is(th,td){white-space:normal;min-width:5em;vertical-align:top}
+.v84r .hbtext .lmd :is(.hbcell,th:last-child){min-width:0;width:var(--sai-space-44);padding:var(--sai-space-4)}
+.v84r .hbgone{font-size:var(--sai-fs-13);color:var(--t3)}
+.v84r .hb .lwhy{display:block;font-size:var(--sai-fs-14)}
+.v84r .hb .lwhy mark{background:var(--accent-soft);color:inherit;font-weight:600}
+.v84r .hb .lwhy blockquote{padding:0 0 0 var(--sai-space-14);border-left:2px solid var(--line2)}
+.v84r .hbquote+.hbquote{margin-top:var(--sai-space-12);padding-top:var(--sai-space-12);border-top:1px solid var(--line)}
+.v84r .hbquote>b{font-weight:500;font-size:var(--sai-fs-13);color:var(--t2)}
+.v84r .hbwhys{list-style:disc;margin:var(--sai-space-6) 0 var(--sai-space-12);padding-left:var(--sai-space-20);font-size:var(--sai-fs-13);line-height:1.7;color:var(--t2)}
+.v84r .lconsent .opts+p{margin-top:var(--sai-space-18)}
+.v84r .hbrows{list-style:none;margin:var(--sai-space-10) 0;padding:0}
+.v84r .hbrows li{padding:var(--sai-space-8) var(--sai-space-4);border-bottom:1px solid var(--line);font-size:var(--sai-fs-14)}
+.v84r .hbrows b{display:block;font-weight:500}
+.v84r .hbrows span{font-size:var(--sai-fs-13);color:var(--t3)}
+.v84r .hbask{margin:var(--sai-space-18) 0}
+.v84r .hbask>p{margin:0 0 var(--sai-space-6);font-size:var(--sai-fs-14)}
+.v84r .hbask>.hbsaid{font-size:var(--sai-fs-13);color:var(--t3)}
+.v84r .hbask .d-textarea{display:block;width:100%}

@@ -260,7 +260,7 @@ def _resumable(job: dict[str, Any]) -> bool:
 def job_view(job: dict[str, Any]) -> dict[str, Any]:
     cut_off = job["state"] == RUNNING and job["id"] not in _LIVE
     out = {k: job.get(k) for k in ("id", "key", "language", "subject", "state", "step", "done", "total", "error",
-                                   "handbook_id", "status", "provider", "created_at", "at")}  # fmt: skip
+                                   "handbook_id", "status", "provider", "scope", "created_at", "at")}  # fmt: skip
     calls = job.get("calls") or []
     return {
         **out,
@@ -508,7 +508,7 @@ class _Run:
                     _log.exception("handbook %s: its end was not written", self.job["id"])
                 finally:
                     _LIVE.discard(self.job["id"])
-        place = {"view": "handbook", "id": self.job.get("handbook_id") or self.job["key"]}
+        place = {"view": "handbook", "id": self.job["key"]}
         self.core.note_job("handbook", ended["state"] == DONE, self.job["id"], place)
 
     def _make(self) -> dict[str, Any]:

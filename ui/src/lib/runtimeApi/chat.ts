@@ -371,7 +371,7 @@ export async function runtimeRunSummary(runId: string): Promise<RuntimeRunSummar
   return data.summary || {}
 }
 
-const JOB_KINDS = ['refine', 'reorganise', 'research', 'import', 'grow'] as const
+const JOB_KINDS = ['refine', 'reorganise', 'research', 'import', 'grow', 'handbook'] as const
 
 /** SAI-474: a background job that ended. Its kind, its result, when it ended and the screen that shows it; never content. */
 export type JobEnded = {

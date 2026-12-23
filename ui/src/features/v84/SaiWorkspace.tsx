@@ -50,7 +50,7 @@ const shellT = i18n.getFixedT(null, 'saiShell')
 const TOPICS_PER_DOMAIN = 6
 const SEEN_AFTER_MS = 1000
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
-const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise'])
+const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise', 'handbook'])
 const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
 
 type Loaded = {
@@ -222,7 +222,7 @@ function Frame() {
   const [onToday, setOnToday] = useState(false)
   // Job endings the runtime pushed (SAI-474). The stream replays its latest ones on each connect, so ids repeat.
   const [ended, setEnded] = useState<JobEnded[]>([])
-  const place: Place = { page, source: page === 'src' && libRoute?.source ? routeId(libRoute.source) : null, thread: threadId ?? null }
+  const place: Place = { page, source: page === 'src' && libRoute?.source ? routeId(libRoute.source) : null, region: page === 'shelf' && libRoute?.shelf ? routeId(libRoute.shelf) : null, thread: threadId ?? null }
   const placeRef = useRef(place)
   useLayoutEffect(() => { placeRef.current = place })
   useEffect(() => {

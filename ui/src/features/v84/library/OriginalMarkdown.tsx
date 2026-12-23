@@ -48,11 +48,12 @@ const PLUGINS = [remarkGfm, remarkCjkFriendly]
 
 /**
  * A stored Markdown upload, rendered. Raw HTML is left as text (no rehype-raw).
+ * `components` adds to the ones here; pass a constant, a new object draws everything again.
  */
-export const OriginalMarkdown = memo(function OriginalMarkdown({ content }: { content: string }) {
+export const OriginalMarkdown = memo(function OriginalMarkdown({ content, components }: { content: string; components?: Components }) {
   return (
     <div className="lmd sai-prose" data-testid="lib-markdown">
-      <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS}>{content}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={PLUGINS} components={components ? { ...COMPONENTS, ...components } : COMPONENTS}>{content}</ReactMarkdown>
     </div>
   )
 })

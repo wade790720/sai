@@ -287,6 +287,10 @@
       },
       "grow": {
         "done": "New concepts are on the star map"
+      },
+      "handbook": {
+        "done": "A handbook is ready to read",
+        "failed": "A handbook did not finish"
       }
     }
   },

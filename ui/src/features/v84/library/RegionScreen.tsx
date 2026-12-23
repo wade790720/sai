@@ -10,6 +10,7 @@ import { ModelSwitchLines } from '../../sai-home/chat/ModelSwitchLines'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
 import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf, sourceRoute } from './model'
 import { EssenceProse } from './EssenceProse'
+import { Handbook } from './Handbook'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 import type { LibraryContext } from './LibraryScreens'
 import { KeepPlaceAsIs, Loading, SourceRows } from './rows'
@@ -18,6 +19,7 @@ import { StandingPaused } from './Standing'
 export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib, atlas } = ctx
+  const [made, setMade] = useState(0)
   if (!lib.tree || !lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
   const place = findPlace(lib.tree, placeKey)
   if (!place) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.region.notFound')}</p><Link data-go="doc:lib">{t('library.region.back')}</Link></>
@@ -47,15 +49,18 @@ export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: 
             </div>
           ))}
       </section>
+      {place.region && <Handbook regionId={place.region.id} ctx={ctx} onMade={() => setMade((n) => n + 1)} />}
       {place.region && <Essence regionId={place.region.id} placeKey={place.key} count={list.length} ctx={ctx} />}
-      {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
+      {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} made={made} />}
     </div>
   )
 }
 
-function RegionRecord({ regionId, ctx }: { regionId: string; ctx: LibraryContext }) {
+/** `made`: handbook runs that ended on this page. Each may have written claims, so the lists are read again. */
+function RegionRecord({ regionId, ctx, made }: { regionId: string; ctx: LibraryContext; made: number }) {
   const { i18n } = useTranslation('saiShell')
-  const stamp = ctx.lib.essences.get(regionId)?.at ?? undefined
+  const at = ctx.lib.essences.get(regionId)?.at ?? undefined
+  const stamp = made ? `${at ?? ''}#${made}` : at
   return <>
     <SummaryVersions regionId={regionId} language={i18n.language} stamp={stamp} />
     <TopicClaims regionId={regionId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />

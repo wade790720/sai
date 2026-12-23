@@ -33,11 +33,17 @@ export function orbLine(state: OrbState, unseen: Unseen): [string, Record<string
   return ['newLetter']
 }
 
+/** The region whose handbook a job ended on, from the key of the run's target; null for a set of picked sources. */
+const handbookRegion = (open: JobEnded['open']): string | null =>
+  open.view === 'handbook' && open.id?.startsWith('region:') ? open.id.slice('region:'.length) : null
+
 /** The route the orb line opens when it names a job ending, or null when the line is plain text. */
 export function orbGo(state: OrbState, unseen: Unseen): string | null {
   const open = state === 'new' ? unseen.jobs.at(-1)?.open : undefined
   if (open?.view === 'reorg' || open?.view === 'lib') return `doc:${open.view}`
   if (open?.view === 'src' && open.id) return `src:${encodeURIComponent(open.id)}`
+  const region = open && handbookRegion(open)
+  if (region) return `shelf:${encodeURIComponent(region)}`
   if (open?.view === 'chats') return open.id ? `chat:${open.id}` : 'doc:chats'
   return null
 }
@@ -74,28 +80,30 @@ export function unseenOf(letter: LetterState, seen: Seen, jobs: JobEnded[] = [])
   }
 }
 
-/** Where the person is: the page the engine shows, the Library source open on it, the chat thread open. */
-export interface Place { page: string | null; source: string | null; thread: string | null }
+/** Where the person is: the page the engine shows, the Library source or region open on it, the chat thread open. */
+export interface Place { page: string | null; source: string | null; region: string | null; thread: string | null }
 
 /** True when the screen that shows this job's result is the one on screen. */
 export function onJobScreen(open: JobEnded['open'], at: Place): boolean {
+  if (open.view === 'handbook') return at.page === 'shelf' && at.region !== null && handbookRegion(open) === at.region
   if (open.view !== at.page) return false
   if (open.view === 'src') return open.id === at.source
   if (open.view === 'chats') return !open.id || open.id === at.thread
   return true
 }
 
-/** False when the screen that shows this ending has nothing of it left: its source or its conversation was deleted, or
- * an organise run's proposals were all decided. Such an ending can never be seen, so it does not keep the orb on
+/** False when the screen that shows this ending has nothing of it left: its source or its conversation was deleted, a
+ * handbook's region has no source left, or an organise run's proposals were all decided. Such an ending can never be seen, so it does not keep the orb on
  * 有新東西. A list is null until it has loaded; then every ending counts. `proposals` is passed only for a run that
  * ended done, so a failed run still shows.
  * shortcut: `threads` is the conversation list, the latest 50; an ending on an older one counts as gone. Ask the
  * runtime for the one thread if that happens. */
 export function canOpen(
-  open: JobEnded['open'], sources: { id: string }[] | null, threads: { id: string }[] | null = null, proposals: unknown[] | null = null,
+  open: JobEnded['open'], sources: { id: string; primary_region?: { id: string } | null }[] | null, threads: { id: string }[] | null = null, proposals: unknown[] | null = null,
 ): boolean {
   const among = (list: { id: string }[] | null) => !list || list.some((x) => x.id === open.id)
   if (open.view === 'src') return among(sources)
+  if (open.view === 'handbook') return handbookRegion(open) !== null && (!sources || sources.some((s) => s.primary_region?.id === handbookRegion(open)))
   if (open.view === 'chats' && open.id) return among(threads)
   if (open.view === 'reorg') return !proposals || proposals.length > 0
   return true

@@ -788,5 +788,152 @@
     },
     "pausedWhy": ": {{reason}}",
     "toSettings": "Resume in Settings"
+  },
+  "handbook": {
+    "heading": "Handbook",
+    "loading": "Reading the handbook…",
+    "loadFailed": "The handbook could not be read.",
+    "refreshFailed": "This page could not be refreshed. What it shows may be out of date.",
+    "intro": "Sai can turn the sources of this region into one document that reads well. Sentences it quotes are checked word for word, and each opens in its source.",
+    "make": "Make a handbook",
+    "again": "Make it again",
+    "continue": "Continue",
+    "restart": "Start over",
+    "read": "Read the handbook",
+    "close": "Close the handbook",
+    "toSettings": "Open Settings",
+    "version": "Version {{version}}",
+    "hint": "Press the icon at the right of a passage to see what it quotes. Headings and table headers are written by Sai.",
+    "passage": "See what this passage quotes",
+    "blocked": {
+      "too_few_sources": "A handbook needs at least {{min}} sources. This region has {{count}} that can be used.",
+      "too_many_sources": "A handbook takes at most {{max}} sources. This region has {{count}}, so it cannot be made yet.",
+      "no_model": "No model service is available, so a handbook cannot be made yet.",
+      "other": "A handbook cannot be made right now."
+    },
+    "plan": {
+      "engine": "Goes to {{engine}}. At most {{calls}} calls.",
+      "sources": "The text of these {{count}} sources is sent:",
+      "partly": "A source is too long and is read in part, so the handbook will be marked as not complete.",
+      "answers_one": "Your {{count}} answer is sent too.",
+      "answers_other": "Your {{count}} answers are sent too.",
+      "other": "This service is the one set in \"Let Sai organize new material automatically\". It decides how much is read, which can differ from the list above.",
+      "standing": "\"Let Sai organize new material automatically\" is on, so this run needs no new consent.",
+      "agree": "I agree to send the content above this time",
+      "local": "Goes to the local model",
+      "changed": "This is different from what was shown before. Read the new content, then decide.",
+      "go": "Start"
+    },
+    "chars": {
+      "whole": "full text, {{total}} characters",
+      "part": "reads {{read}} of {{total}} characters"
+    },
+    "running": "Making the handbook",
+    "runUnread": "The latest progress could not be read. The line above is the last one Sai read. Sai keeps trying.",
+    "runningNote": "Writing the text can take several minutes. You can leave this page; Sai tells you when it is ready.",
+    "progress": "step {{done}} of {{total}}",
+    "doing": {
+      "write": "Writing the text",
+      "match": "Checking the quotes of each passage",
+      "review": "Looking for what is missing",
+      "claims": "Collecting claims"
+    },
+    "step": {
+      "write": "Writing the text",
+      "match": "Checking the quotes",
+      "again": "Checking the quotes again",
+      "review": "Looking for what is missing",
+      "claims": "Collecting claims",
+      "other": "One step"
+    },
+    "lost": "{{step}} did not finish: {{why}}",
+    "why": {
+      "not_json": "The model's answer could not be used.",
+      "left_out": "The model left out some passages.",
+      "cut_off": "The answer was too long and was cut off.",
+      "empty_answer": "The model's answer was empty.",
+      "no_answer": "No answer arrived.",
+      "calls_used_up": "The calls of this run are used up.",
+      "provider_mismatch": "Another service answered than the one you agreed to, so it was not used.",
+      "source_deleted": "A source was deleted during the run.",
+      "source_changed": "A source or an answer changed during the run.",
+      "internal_error": "Sai itself failed.",
+      "QUOTA_EXHAUSTED": "The quota of the model service is used up.",
+      "window_smaller": "The model now reads less text at a time.",
+      "other": "The model service did not answer normally."
+    },
+    "ended": {
+      "FAILED": "The last run did not finish. No new handbook was saved.",
+      "INTERRUPTED": "The last run stopped halfway. No new handbook was saved.",
+      "partial": "The last run left some steps unfinished.",
+      "claims": "The handbook is written. Only collecting claims did not finish."
+    },
+    "uncertain": "One request got no answer last time and may have been charged. Pressing again sends it again.",
+    "continueNote": "Continue does only the unfinished steps.",
+    "continueAsNew": "The service, a source or an answer is different from last time, so Continue makes a new version. The text, quotes and questions are made again, at most {{calls}} calls. Only a step with exactly the same content is used again.",
+    "againNote": "Make it again also makes a new version, and does not use the text written last time. At most {{calls}} calls.",
+    "restartNote": "Starting over leaves the unfinished handbook behind, including any text already written and paid for. The text, quotes and questions are made again and use your quota again, at most {{calls}} calls. To save quota, choose Continue.",
+    "startError": {
+      "consent_mismatch": "The service, the sources, the answers or the number of calls changed, so nothing started. Read the new content and press again.",
+      "no_contact": "Sai did not answer, so it is not certain whether the run started.",
+      "no_model": "No model service is available.",
+      "failed": "It did not start. Try again."
+    },
+    "partial": "This is not a complete handbook.",
+    "newerPartial": "Version {{version}} is newer but not complete, so the latest complete one is shown.",
+    "reason": {
+      "partly_read": "Read in part: {{titles}}",
+      "not_read": "No text was read: {{titles}}",
+      "passages_not_checked": "Some passages are not checked for quotes yet.",
+      "other": "One part did not finish."
+    },
+    "stale": {
+      "source_removed": "A source was removed. Make the handbook again.",
+      "source_changed": "A source changed. You can make the handbook again."
+    },
+    "tab": {
+      "body": "Text",
+      "sources": "Sources ({{count}})",
+      "questions": "Only you know ({{count}})"
+    },
+    "mark": {
+      "quotes_source": "Quotes a source",
+      "quotes_person": "You added this",
+      "sai": "Written by Sai, no quote",
+      "saiAlso": "Also has Sai's own words",
+      "unchecked": "Quotes not checked yet",
+      "removed": "Source removed"
+    },
+    "quoteNote": "Checked word for word: the source has this sentence. Read it in context to judge whether it supports this passage.",
+    "leadIn": "Lines that introduce it in the source",
+    "context": "Around it in the source",
+    "contextTwice": "This sentence stands here more than once. The first place is marked.",
+    "openSource": "Open this passage in the source",
+    "sourceRemoved": "Source removed",
+    "quoteCheck": "{{total}} quotes were checked for this version. {{verbatim}} match the source word for word; the others are not used.",
+    "cited_one": "quoted by {{count}} passage",
+    "cited_other": "quoted by {{count}} passages",
+    "notUsed": "Sources not used",
+    "allUsed": "Every source is quoted by a passage.",
+    "unused": {
+      "no_passage": "No passage quotes it.",
+      "no_text": "It has no readable text.",
+      "not_read": "Its content could not be read.",
+      "not_checked": "Some passages are not checked yet, so it is not certain whether it was used.",
+      "same_document": "It is the same document as another source.",
+      "other": "It was not used."
+    },
+    "unusedDetail": "Sai's note: {{detail}}",
+    "ask": {
+      "lead": "Only you know these. Answer, then make the handbook again: Sai writes the answers into it and marks them \"You added this\".",
+      "none": "This version has no question for you.",
+      "waiting": "Some answers are not in the handbook yet. Make it again to add them.",
+      "sent": "This version was made with this answer.",
+      "notSent": "Not in the handbook yet.",
+      "questionRemoved": "This question names a removed source, so it is not shown.",
+      "answerTo": "Answer: {{question}}",
+      "save": "Save answers",
+      "failed": "The answers were not saved. Try again."
+    }
   }
 }

@@ -378,7 +378,7 @@ def _seed_handbook(library: Any) -> None:
     call = {"step": "write", "model": "x", "error": None, "input": 1, "output": 1, "ms": 1}
     store.append(library, store.JOBS, {
         **target, "id": HANDBOOK_JOB, "state": "DONE", "step": None, "done": 4, "total": 4, "error": None,
-        "handbook_id": HANDBOOK_ID, "status": "PARTIAL", "provider": "x", "created_at": "x", "sent": None,
+        "handbook_id": HANDBOOK_ID, "status": "PARTIAL", "provider": "x", "scope": "x", "created_at": "x", "sent": None,
         "lost": {"review": "TIMEOUT"}, "calls": [call],
     })  # fmt: skip
     store.append(library, store.BOOKS, {

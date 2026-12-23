@@ -3,7 +3,7 @@ import i18n from '../i18n'
 /** Model names the runtime fills in when the service picks the model itself. */
 const PLACEHOLDER_MODELS = new Set(['codex-default'])
 
-const LOCAL = 'local_openai_compatible'
+export const LOCAL = 'local_openai_compatible'
 
 export const modelName = (model: string | null | undefined): string =>
   model && !PLACEHOLDER_MODELS.has(model) ? model : ''

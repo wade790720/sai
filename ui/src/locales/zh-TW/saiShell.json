@@ -788,5 +788,152 @@
     },
     "pausedWhy": "：{{reason}}",
     "toSettings": "到設定繼續"
+  },
+  "handbook": {
+    "heading": "手冊",
+    "loading": "正在讀手冊…",
+    "loadFailed": "讀不到手冊。",
+    "refreshFailed": "這一頁沒有更新成功，看到的可能不是最新的。",
+    "intro": "Sai 可以把這個區域的來源整理成一份好讀的文件。引用來源的句子都會逐字核對，也能打開原文。",
+    "make": "做成手冊",
+    "again": "再做一次",
+    "continue": "接著做",
+    "restart": "重新開始",
+    "read": "讀手冊",
+    "close": "收起手冊",
+    "toSettings": "到設定看看",
+    "version": "第 {{version}} 版",
+    "hint": "按段落右邊的圖示，看這一段引用了什麼。標題和表頭是 Sai 寫的。",
+    "passage": "看這一段引用了什麼",
+    "blocked": {
+      "too_few_sources": "做手冊至少要 {{min}} 份來源。這個區域能用的有 {{count}} 份。",
+      "too_many_sources": "一本手冊最多用 {{max}} 份來源。這個區域有 {{count}} 份，所以還不能做。",
+      "no_model": "目前沒有可用的模型服務，所以還不能做手冊。",
+      "other": "現在還不能做手冊。"
+    },
+    "plan": {
+      "engine": "送給 {{engine}}。最多 {{calls}} 次呼叫。",
+      "sources": "會送出這 {{count}} 份來源的文字：",
+      "partly": "有來源太長，只會讀一部分，所以做出來的手冊會標成不完整。",
+      "answers_one": "也會送出你補充的 {{count}} 則回答。",
+      "answers_other": "也會送出你補充的 {{count}} 則回答。",
+      "other": "這個服務寫在「讓 Sai 自動整理新資料」的設定裡。實際讀多少字由它決定，可能和上面不同。",
+      "standing": "你開啟了「讓 Sai 自動整理新資料」，所以這次不用再同意。",
+      "agree": "我同意這一次送出上面的內容",
+      "local": "要交給本機的模型",
+      "changed": "內容和剛才顯示的不同了。請看過新的內容再決定。",
+      "go": "開始做"
+    },
+    "chars": {
+      "whole": "全文 {{total}} 字",
+      "part": "讀 {{read}} / {{total}} 字"
+    },
+    "running": "正在做手冊",
+    "runUnread": "讀不到最新的進度，上面是最後一次讀到的。Sai 會繼續試。",
+    "runningNote": "寫正文可能要好幾分鐘。你可以離開這一頁，做好時 Sai 會告訴你。",
+    "progress": "第 {{done}} 步，共 {{total}} 步",
+    "doing": {
+      "write": "正在寫正文",
+      "match": "正在核對每一段的引用",
+      "review": "正在找還缺什麼",
+      "claims": "正在整理主張"
+    },
+    "step": {
+      "write": "寫正文",
+      "match": "核對引用",
+      "again": "再核對一次引用",
+      "review": "找還缺什麼",
+      "claims": "整理主張",
+      "other": "其中一步"
+    },
+    "lost": "{{step}}沒有做完：{{why}}",
+    "why": {
+      "not_json": "模型的回答不能用。",
+      "left_out": "模型漏掉了幾段。",
+      "cut_off": "回答太長，被切斷了。",
+      "empty_answer": "模型的回答是空的。",
+      "no_answer": "沒有收到回答。",
+      "calls_used_up": "這一次的呼叫次數用完了。",
+      "provider_mismatch": "回答的不是你同意的服務，所以沒有採用。",
+      "source_deleted": "途中有來源刪除了。",
+      "source_changed": "途中有來源或回答變了。",
+      "internal_error": "Sai 自己出錯了。",
+      "QUOTA_EXHAUSTED": "模型服務的額度用完了。",
+      "window_smaller": "模型一次能讀的字數變少了。",
+      "other": "模型服務沒有正常回應。"
+    },
+    "ended": {
+      "FAILED": "上次沒有做完，沒有存成新的手冊。",
+      "INTERRUPTED": "上次做到一半停了，沒有存成新的手冊。",
+      "partial": "上次有步驟沒有做完。",
+      "claims": "手冊寫好了，只有整理主張沒有做完。"
+    },
+    "uncertain": "上次有一個請求沒有收到結果，可能已經計費。再按一次會重送。",
+    "continueNote": "「接著做」只補沒做完的步驟。",
+    "continueAsNew": "服務、來源或回答和上次不同了，所以「接著做」會做新的一版。正文、引用和問題都會重做，最多 {{calls}} 次呼叫。內容完全相同的步驟才會沿用。",
+    "againNote": "「再做一次」也是新的一版，而且不沿用上次寫好的正文，最多 {{calls}} 次呼叫。",
+    "restartNote": "重新開始會丟下上次沒做完的那一份，包括已經付費寫好的正文。正文、引用和問題都會重做，再花一次額度，最多 {{calls}} 次呼叫。想省額度，請按「接著做」。",
+    "startError": {
+      "consent_mismatch": "服務、來源、回答或次數和剛才顯示的不同，所以沒有開始。請看過新的內容再按一次。",
+      "no_contact": "沒有收到 Sai 的回應，不確定有沒有開始。",
+      "no_model": "目前沒有可用的模型服務。",
+      "failed": "沒有開始。請再試一次。"
+    },
+    "partial": "這不是完整的手冊。",
+    "newerPartial": "第 {{version}} 版比較新，但不完整，所以這裡顯示最近一份完整的。",
+    "reason": {
+      "partly_read": "只讀了一部分：{{titles}}",
+      "not_read": "沒有讀到文字：{{titles}}",
+      "passages_not_checked": "有幾段還沒核對引用。",
+      "other": "有一部分沒有做完。"
+    },
+    "stale": {
+      "source_removed": "有來源已移除，請再做一次。",
+      "source_changed": "來源有變動，可以再做一次。"
+    },
+    "tab": {
+      "body": "內文",
+      "sources": "來源（{{count}}）",
+      "questions": "只有你知道的事（{{count}}）"
+    },
+    "mark": {
+      "quotes_source": "引用來源的句子",
+      "quotes_person": "你補充的",
+      "sai": "Sai 寫的，沒有引用",
+      "saiAlso": "也有 Sai 自己的話",
+      "unchecked": "還沒核對引用",
+      "removed": "來源已移除"
+    },
+    "quoteNote": "已逐字核對：原文有這句話。它是否支持這一段，請看上下文判斷。",
+    "leadIn": "原文裡帶出這句話的幾行",
+    "context": "原文的上下文",
+    "contextTwice": "這句話在上面出現不只一次，標出的是第一處。",
+    "openSource": "看原文這一段",
+    "sourceRemoved": "來源已移除",
+    "quoteCheck": "做這一版時核對了 {{total}} 句引用。{{verbatim}} 句和原文逐字相符，其他的沒有採用。",
+    "cited_one": "{{count}} 段引用了它",
+    "cited_other": "{{count}} 段引用了它",
+    "notUsed": "沒有用到的來源",
+    "allUsed": "每一份來源都有段落引用。",
+    "unused": {
+      "no_passage": "沒有段落引用它。",
+      "no_text": "它沒有可讀的文字。",
+      "not_read": "讀不到它的內容。",
+      "not_checked": "還有段落沒核對，所以不確定有沒有用到。",
+      "same_document": "和另一份來源是同一份文件。",
+      "other": "沒有用到。"
+    },
+    "unusedDetail": "Sai 的說明：{{detail}}",
+    "ask": {
+      "lead": "這些事只有你知道。回答之後再做一次，Sai 會把回答寫進手冊，標成「你補充的」。",
+      "none": "這一版沒有要問你的事。",
+      "waiting": "有回答還沒寫進手冊。再做一次才會寫進去。",
+      "sent": "做這一版時已經有這則回答。",
+      "notSent": "還沒寫進手冊。",
+      "questionRemoved": "這個問題提到已移除的來源，所以不顯示。",
+      "answerTo": "回答：{{question}}",
+      "save": "存下回答",
+      "failed": "回答沒有存成功。請再試一次。"
+    }
   }
 }

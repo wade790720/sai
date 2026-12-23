@@ -106,6 +106,17 @@ describe('orb state from real events', () => {
     expect(canOpen({ view: 'reorg' }, [])).toBe(true)
   })
 
+  it('a handbook ending counts while its region has a source, and is seen on that region page only', () => {
+    const open = { view: 'handbook', id: 'region:dom_a' }
+    expect(canOpen(open, null)).toBe(true)
+    expect(canOpen(open, [{ id: 's1', primary_region: { id: 'dom_a' } }])).toBe(true)
+    expect(canOpen(open, [{ id: 's1', primary_region: null }])).toBe(false)
+    expect(canOpen({ view: 'handbook', id: 'sources:s1,s2' }, [{ id: 's1' }])).toBe(false)
+    expect(onJobScreen(open, { page: 'shelf', source: null, region: 'dom_a', thread: null })).toBe(true)
+    expect(onJobScreen(open, { page: 'shelf', source: null, region: 'dom_b', thread: null })).toBe(false)
+    expect(onJobScreen(open, { page: 'lib', source: null, region: null, thread: null })).toBe(false)
+  })
+
   it('an ending whose conversation is gone does not count, once the conversations have loaded', () => {
     expect(canOpen({ view: 'chats', id: 't1' }, [], null)).toBe(true)
     expect(canOpen({ view: 'chats', id: 't1' }, [], [{ id: 't1' }])).toBe(true)
@@ -128,17 +139,19 @@ describe('orb state from real events', () => {
     expect(orbGo('new', unseenWith({ view: 'chats', id: 't1' }))).toBe('chat:t1')
     expect(orbGo('new', unseenWith({ view: 'chats' }))).toBe('doc:chats')
     expect(orbGo('new', unseenWith({ view: 'city' }))).toBeNull()
+    expect(orbGo('new', unseenWith({ view: 'handbook', id: 'region:dom_a' }))).toBe('shelf:dom_a')
+    expect(orbGo('new', unseenWith({ view: 'handbook', id: 'sources:a,b' }))).toBeNull()
     expect(orbGo('think', unseenWith({ view: 'reorg' }))).toBeNull()
     expect(orbGo('new', { letter: true, jobs: [] })).toBeNull()
   })
 
   it('knows when the screen that shows a job is the one on screen', () => {
-    const at = { page: 'src', source: 's1', thread: null }
+    const at = { page: 'src', source: 's1', region: null, thread: null }
     expect(onJobScreen({ view: 'src', id: 's1' }, at)).toBe(true)
     expect(onJobScreen({ view: 'src', id: 's2' }, at)).toBe(false)
     expect(onJobScreen({ view: 'reorg' }, at)).toBe(false)
     expect(onJobScreen({ view: 'reorg' }, { ...at, page: 'reorg' })).toBe(true)
-    expect(onJobScreen({ view: 'chats', id: 't1' }, { page: 'chats', source: null, thread: 't1' })).toBe(true)
-    expect(onJobScreen({ view: 'chats', id: 't1' }, { page: 'chats', source: null, thread: 't2' })).toBe(false)
+    expect(onJobScreen({ view: 'chats', id: 't1' }, { page: 'chats', source: null, region: null, thread: 't1' })).toBe(true)
+    expect(onJobScreen({ view: 'chats', id: 't1' }, { page: 'chats', source: null, region: null, thread: 't2' })).toBe(false)
   })
 })

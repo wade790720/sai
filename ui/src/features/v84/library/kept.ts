@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 type Kept = Record<string, unknown>
 
@@ -32,6 +32,7 @@ export function leavePage(route: string, to: string): void {
   const left = keptLeft()
   if (left) keep('left', pressed === route ? { ...left, to } : undefined)
   pressed = ''
+  cameFrom = ''
 }
 
 /** The engine says so on Back and Forward, with the address of the page that was showing. A link pressed just before was not followed. */
@@ -40,7 +41,8 @@ export function returnFrom(address: string): void {
   pressed = ''
 }
 
-/** When the page's links are drawn after a return from the page a kept link opened, puts that link where it was, with the focus. */
+/** When the page's links are drawn after a return from the page a kept link opened, puts that link where it was, with the focus.
+ * A page can have two lists that draw at different times: the one that holds the link ends the return. */
 export function useReturnToLeft(drawn: boolean): void {
   const done = useRef(false)
   useEffect(() => {
@@ -48,9 +50,9 @@ export function useReturnToLeft(drawn: boolean): void {
     done.current = true
     const left = keptLeft()
     const returned = left?.to !== undefined && left.to === cameFrom
-    cameFrom = ''
     const link = returned && [...document.querySelectorAll<HTMLElement>('[data-kept]')].find((el) => el.dataset.kept === left.key)
     if (!link) return
+    cameFrom = ''
     const page = link.closest('.grid')
     // In a shorter window the old height can be off the screen or behind the message box.
     if (innerHeight < left.windowHeight) link.scrollIntoView({ block: 'center' })
@@ -63,4 +65,10 @@ export function useKeptFlag(name: string): [boolean, (on: boolean) => void] {
   const key = useKeptKey(name)
   const [on, setOn] = useState(() => kept(key) === true)
   return [on, (next) => { keep(key, next); setOn(next) }]
+}
+
+export function useKeptText(name: string, first = ''): [string, (text: string) => void] {
+  const key = useKeptKey(name)
+  const [text, setText] = useState(() => String(kept(key) ?? first))
+  return [text, useCallback((next: string) => { keep(key, next); setText(next) }, [key])]
 }

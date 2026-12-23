@@ -290,6 +290,37 @@ def test_a_run_without_a_body_stores_no_handbook_and_the_next_press_goes_on(shop
     assert overview(base, sids)["handbook"]["version"] == 1
 
 
+def test_a_stopped_run_says_whether_the_next_press_goes_on_with_it(shop) -> None:
+    """The interface compares the scope of the job with that of the plan, and says before the press what it would do."""
+    _core, base, writer, sids = shop
+    first = made(base, sids)
+    writer.errors["review"] = "TIMEOUT"
+    stopped = wait(base, press(base, sids))
+    shown = overview(base, sids)
+    assert shown["job"]["resumable"] is True and shown["job"]["scope"] == shown["preview"]["scope"]
+
+    answer = {"question_id": first["questions"][0]["id"], "text": "兩個月。"}
+    assert post(base, f"{HANDBOOK}/{first['id']}/answers", {"answers": [answer]})[0] == 200
+    shown = overview(base, sids)
+    assert shown["job"]["resumable"] is True and shown["job"]["scope"] != shown["preview"]["scope"]
+    assert wait(base, press(base, sids))["id"] != stopped["id"]
+
+
+def test_the_end_of_a_run_names_its_target_whether_or_not_a_handbook_was_stored(shop) -> None:
+    """The interface opens the region page from this id; an id of a stored handbook says nothing about the region."""
+    core, base, writer, sids = shop
+    writer.errors["write"] = "TIMEOUT"
+    wait(base, press(base, sids))
+    writer.errors = {}
+    wait(base, press(base, sids))
+    until = time.time() + 20
+    while len(ends := [e["safe_metadata"] for e in core.job_events() if e["safe_metadata"]["job"] == "handbook"]) < 2:
+        assert time.time() < until
+        time.sleep(0.02)
+    assert [e["result"] for e in ends] == ["failed", "done"]
+    assert [e["open"] for e in ends] == [{"view": "handbook", "id": f"sources:{','.join(sorted(sids))}"}] * 2
+
+
 def test_a_cut_off_answer_is_no_handbook(shop, monkeypatch) -> None:
     core, base, writer, sids = shop
     whole = writer.generate_request
