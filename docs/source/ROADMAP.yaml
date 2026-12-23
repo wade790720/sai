@@ -248,6 +248,7 @@ nodes:
       - {text: "沒存順序時 ChatGPT 訂閱、免費額度、按量計費，Qwen 排最後；對話照設定頁的順序試", state: done, ticket: SAI-584, version: "v2"}
       - {text: "對話略過持續拒絕的路線；被拒的金鑰標記整個服務商，存新金鑰就解除", state: done, ticket: SAI-582, version: "v2"}
       - {text: "每次呼叫記下所屬回合與階段，一個回合的改寫、檢索、生成串得起來", state: done, ticket: SAI-627}
+      - {text: "設定頁的順序是決定供應者順序的唯一規則，拿掉沒有作用的路由規則", state: done, ticket: SAI-715, version: "v2.5"}
   - id: providers
     title: 模型供應商
     layer: reasoning
@@ -457,6 +458,7 @@ nodes:
       - {text: "檔案庫讀圖片：文字辨識成可引用的來源", state: done, ticket: SAI-588}
       - {text: "改為個人的檔案重新匯入後仍然不啟用", state: done, ticket: SAI-705, version: "v2.5"}
       - {text: "檔案改為個人後就離開檔案庫，回答時不再使用", state: done, ticket: SAI-707, version: "v2.5"}
+      - {text: "選「個人」的結果每個檔案都存下來，而且一定做完；正在離開的檔案不會被任何讀取用到", state: done, ticket: SAI-712, version: "v2.5"}
   - id: semantic-extraction
     title: 語意抽取（K-003B）
     layer: knowledge
@@ -570,6 +572,7 @@ nodes:
       - JOB-RETRY-TIMEOUT-001
     horizon: v1
     items:
+      - {text: "召回讀過每一個候選，不再只看最新的 2,000 筆", state: done, ticket: SAI-692, version: "v2.5"}
       - {text: "從生活紀錄產生發現", state: todo}
       - {text: "「轉貼不等於本人的信念」寫進程式", state: todo}
       - {text: "知識候選與確認", state: done}
@@ -981,7 +984,9 @@ nodes:
       - {text: "兩個隔離驗證流程跟上目前的畫面", state: done, ticket: SAI-709, version: "v2.5"}
       - {text: "全專案審查後重構：檢索、提煉稿、整理佇列、背景認知、模型呼叫和星圖引擎的錯誤與慢路徑，刪掉沒人用的程式", state: done, ticket: SAI-706, version: "v2.5"}
       - {text: "全專案審查第二輪：已知會拒絕的模型不再呼叫、建立供應者順序不再探測、重啟後先建好檢索索引", state: done, ticket: SAI-713, version: "v2.5"}
-      - {text: "七個隔離驗證流程在 main 上失敗，逐一分清楚是腳本過期還是產品問題", state: todo, ticket: SAI-710, version: "v2.5"}
+      - {text: "隔離驗證流程每個都從乾淨資料開始，整份清單每週自動跑一次；清理只停自己啟動的行程，不開視窗", state: done, ticket: SAI-710, version: "v2.5"}
+      - {text: "vite 自動啟動的測試改問 vite 啟動了哪些行程，平行執行時不再偶發失敗", state: done, ticket: SAI-714, version: "v2.5"}
+      - {text: "七張小修單合併處理：重試可能再計費時先提醒、被拒絕的連結只擋被拒的方向、按量計費的同意要有上限", state: done, ticket: SAI-683, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1130,7 +1135,7 @@ nodes:
       - {text: "介面審查的高嚴重度問題：編輯器打得出 g、週回顧留在同一週、列表可用鍵盤、淺色主題對比、送出鈕焦點框、減少動態", state: done, ticket: SAI-697, version: "v2.5"}
       - {text: "介面審查的中、低嚴重度問題：面板焦點、分頁標題、讀取失敗可重試、按鈕名稱、搜尋合併成一個並找得到來源、週回顧按鈕對齊、減少動態記得住、面板捲動", state: done, ticket: SAI-699, version: "v2.5"}
       - {text: "用 ⌘ K 開啟頁面後，按一次返回就回到原本的頁面", state: done, ticket: SAI-708, version: "v2.5"}
-      - {text: "重新載入後返回再開同一個來源，網址和歷史要跟著更新", state: todo, ticket: SAI-711, version: "v2.5"}
+      - {text: "重新載入後返回再開同一個來源，網址和歷史要跟著更新", state: done, ticket: SAI-711, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface
@@ -1336,7 +1341,7 @@ nodes:
       - {text: "結構清楚、不需提煉的來源算已提煉", state: done, ticket: SAI-427}
       - {text: "刪一次提煉稿，不露出更舊的過時稿", state: done, ticket: SAI-437}
       - {text: "提煉稿（refined_drafts）：建立這張表", state: done}
-      - {text: "把同一主題的 2 到 10 份來源整理成一本好讀的手冊，點開看得到程式核對過的出處；通過 Owner 的遮名比較後取代區域頁的精華", state: todo, ticket: SAI-700, version: "v2.5"}
+      - {text: "把同一主題的 2 到 10 份來源整理成一本好讀的手冊，點開看得到程式核對過的出處；通過 Owner 的遮名比較後取代區域頁的精華", state: half, ticket: SAI-700, version: "v2.5"}
       - {text: "區域精華寫明由哪個模型回答、為什麼換模型、為什麼來源變少", state: done, ticket: SAI-616, version: "v2.5"}
   - id: contextual-recall
     title: 情境喚回
@@ -1349,9 +1354,9 @@ nodes:
     scenarios:
       - S01
     why: 連要搜尋什麼都不記得的時候，新任務一進來，過去的經驗要自己出現，並由你一鍵回答用上了沒。
-    problem: 還沒開工，排在手冊（SAI-700）之後。現有的「也許有關」在 78 份來源裡只有 14 份能觸發，也沒量過好不好用；先量現況，再改。
+    problem: 已做好（SAI-701），一次最多帶出兩段，要開啟「用語意找資料」才會出現；還沒經過 Owner 兩週的實際使用。
     items:
-      - {text: "對話時主動帶出你忘了的知識，說明為什麼相關，附引文，並記下有沒有用", state: todo, ticket: SAI-701, version: "v2.5"}
+      - {text: "對話時主動帶出你忘了的知識，說明為什麼相關，附引文，並記下有沒有用", state: half, ticket: SAI-701, version: "v2.5"}
   - id: hypothesis-contract
     title: 假說共用契約
     layer: self
