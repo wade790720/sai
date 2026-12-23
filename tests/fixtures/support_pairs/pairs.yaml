@@ -351,3 +351,147 @@ pairs:
   - {id: P102, source: D013, lang: zh, kind: multi-clause, gold: ENTAILED,
      claim: "紅曦七號每天最少要 6 小時日照，日照不夠就會徒長。",
      quote: "紅曦七號每天至少需要 6 小時日照，日照不足會徒長。"}
+
+  # -- SAI-231: weak negation (無, 非) against 加, 含, 有 or the plain noun --------------------------------------
+  # Labels were set from the rules above. Two products that can both exist (P108, P109) are NEUTRAL, not opposed.
+  # `context` is the source sentence around the quote. P103, P105 and P141 give it: their quote is that whole sentence.
+  - {id: P103, source: SAI-231 written, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這份配方使用無鹽奶油。",
+     quote: "這份配方使用加鹽奶油。",
+     context: "這份配方使用加鹽奶油。"}
+  - {id: P104, source: SAI-231 written, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這款飲料含糖。",
+     quote: "這款飲料是無糖的。"}
+  - {id: P105, source: SAI-231 written, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "協會是營利組織。",
+     quote: "協會是非營利組織。",
+     context: "協會是非營利組織。"}
+  - {id: P106, source: SAI-231 written, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料不含糖。"}
+  - {id: P107, source: SAI-231 written, lang: en, kind: weak-negation, gold: ENTAILED,
+     claim: "The drink is made without sugar.",
+     quote: "The drink is made with no sugar."}
+  - {id: P108, source: SAI-231 written, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "無鹽奶油適合烘焙。",
+     quote: "加鹽奶油適合烘焙。"}
+  - {id: P109, source: SAI-231 written, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "小店賣無糖豆漿。",
+     quote: "小店賣含糖豆漿。"}
+
+  # -- SAI-231: quantifiers ---------------------------------------------------------------------------------
+  - {id: P110, source: SAI-231 written, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "A fifth of the members renewed early.",
+     quote: "20% of the members renewed early."}
+  - {id: P111, source: SAI-231 written, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "20% of the members renewed early.",
+     quote: "A fifth of the members renewed early, and 30% of the staff did."}
+  - {id: P112, source: SAI-231 written, lang: en, kind: quantifier, gold: NEUTRAL,
+     claim: "Members renew early.",
+     quote: "Most members renew early."}
+  - {id: P113, source: SAI-231 written, lang: zh, kind: quantifier, gold: NEUTRAL,
+     claim: "會員會提早續約。",
+     quote: "大多數會員會提早續約。"}
+  - {id: P114, source: SAI-231 written, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "The key step is weighing the flour.",
+     quote: "The most important step, the key step, is weighing the flour."}
+
+  # -- SAI-231: 一 inside a word -----------------------------------------------------------------------------
+  - {id: P115, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: ENTAILED,
+     claim: "大家一起討論配方。",
+     quote: "大家共同討論配方。"}
+  - {id: P116, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: ENTAILED,
+     claim: "麵團一定要冷藏。",
+     quote: "麵團必須冷藏。"}
+  - {id: P117, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: CONTRADICTED,
+     claim: "老苔每天餵一次。",
+     quote: "老苔每天餵三次。"}
+  - {id: P118, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: NEUTRAL,
+     claim: "去年發生一起事故。",
+     quote: "去年發生兩起事故。"}
+
+  # -- SAI-231 review: the same rules just outside their exact shapes ------------------------------------------
+  - {id: P119, source: SAI-231 written, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "專案今天非得交。",
+     quote: "專案今天得交。"}
+  - {id: P120, source: SAI-231 written, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "他非要去。",
+     quote: "他要去。"}
+  - {id: P121, source: SAI-231 written, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "會員無須付費。",
+     quote: "會員不必付費。"}
+  - {id: P122, source: SAI-231 written, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "有些飲料無糖。",
+     quote: "有些飲料含糖。"}
+  - {id: P123, source: SAI-231 written, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "三家公司是非營利組織。",
+     quote: "三家公司是營利組織。"}
+  - {id: P124, source: SAI-231 written, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "有人用無鹽奶油。",
+     quote: "有人用加鹽奶油。"}
+  - {id: P125, source: SAI-231 written, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "這款飲料有時無糖。",
+     quote: "這款飲料有時含糖。"}
+  - {id: P126, source: SAI-231 written, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "A fifth of users renewed early.",
+     quote: "Of 500 users, 20% renewed early."}
+  - {id: P127, source: SAI-231 written, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "20% of users renewed early.",
+     quote: "Of 500 users, 20% renewed early."}
+  - {id: P128, source: SAI-231 written, lang: en, kind: quantifier, gold: NEUTRAL,
+     claim: "50% of the budget was spent.",
+     quote: "The second half of the budget was spent."}
+  - {id: P129, source: SAI-231 written, lang: en, kind: quantifier, gold: NEUTRAL,
+     claim: "A fifth of users left.",
+     quote: "20% of staff left."}
+  - {id: P130, source: SAI-231 written, lang: en, kind: quantifier, gold: NEUTRAL,
+     claim: "Women prefer tea.",
+     quote: "Most women prefer tea."}
+  - {id: P131, source: SAI-231 written, lang: en, kind: quantifier, gold: NEUTRAL,
+     claim: "New users prefer tea.",
+     quote: "Most new users prefer tea."}
+  - {id: P132, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: NEUTRAL,
+     claim: "警方偵破一起搶案。",
+     quote: "警方偵破 3 件搶案。"}
+  - {id: P133, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: NEUTRAL,
+     claim: "本月通報一起詐騙。",
+     quote: "本月通報 5 件詐騙。"}
+  - {id: P134, source: SAI-231 written, lang: zh, kind: one-in-a-word, gold: ENTAILED,
+     claim: "大家一起討論 3 件事。",
+     quote: "大家共同討論 3 件事。"}
+  # -- SAI-231 review: a percentage beside a period or a share word, two subjects, most after a verb or an
+  # ordinal, 一起 against another measure word. Labels were set before the checker ran on them.
+  - {id: P135, source: SAI-231 review, lang: en, kind: quantifier, gold: CONTRADICTED,
+     claim: "Revenue rose 15% in the third quarter.",
+     quote: "Revenue rose 12% in the third quarter."}
+  - {id: P136, source: SAI-231 review, lang: zh, kind: quantifier, gold: CONTRADICTED,
+     claim: "使用者增加 30%，進入第一成長階段。",
+     quote: "使用者增加 40%，進入第一成長階段。"}
+  - {id: P137, source: SAI-231 review, lang: zh, kind: quantifier, gold: CONTRADICTED,
+     claim: "退貨率是 5%。",
+     quote: "退貨率是 8%，其中兩成是尺寸問題。"}
+  - {id: P138, source: SAI-231 review, lang: zh, kind: quantifier, gold: ENTAILED,
+     claim: "20% 的會員續約。",
+     quote: "兩成會員續約，30% 的員工離職。"}
+  - {id: P139, source: SAI-231 review, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "本公司是非營利組織。",
+     quote: "該公司是營利組織。"}
+  - {id: P140, source: SAI-231 review, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "這杯咖啡無糖。",
+     quote: "這瓶咖啡含糖。"}
+  - {id: P141, source: SAI-231 review, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這杯咖啡無糖。",
+     quote: "這杯咖啡含糖。",
+     context: "這杯咖啡含糖。"}
+  - {id: P142, source: SAI-231 review, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "What matters is sleep.",
+     quote: "What matters most is sleep."}
+  - {id: P143, source: SAI-231 review, lang: en, kind: quantifier, gold: ENTAILED,
+     claim: "Taichung is the second city of Taiwan by population.",
+     quote: "Taichung is the second most populous city of Taiwan."}
+  - {id: P144, source: SAI-231 review, lang: zh, kind: one-in-a-word, gold: CONTRADICTED,
+     claim: "昨晚有一起爆炸。",
+     quote: "昨晚有兩次爆炸。"}
+  - {id: P145, source: SAI-231 review, lang: zh, kind: one-in-a-word, gold: NEUTRAL,
+     claim: "計畫一直接通過。",
+     quote: "計畫二通過。"}

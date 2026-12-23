@@ -19,6 +19,11 @@ A numeral that is no number where it stands makes no span (see _NOT_A_NUMBER): �
 (參與) and the 一 of 一併. Digits right after an ASCII word and a dash are one code span with that word
 (living-002a, gpt-5); after pre, post, mid, top, over or under they are a plain number (post-2008).
 
+The support check alone (support.py, `words`) reads the 一 of 一直, 一定, 一些 and 一致 as part of a word, and only
+to leave a pair to a model. Both rules below read it as a numeral, like the 一 of 一起: a label written another way
+would pass (選項一直接採用 against 第二個選項直接採用), 一起 counts cases as often as it means together (一起爆炸 against
+爆炸了兩次), and no model stands behind these rules.
+
 A soft span is a code span whose digits are no year, 兩者, or 一 before 件 段 種 遍 with no 第, 只, 僅, 只有, 僅有 or 唯有
 before it (一件事 means "a thing", 只有一種 means "only one"). A claim's soft span is forgiven when the text it is
 checked against gives no reason to compare it (see forgiven): LIVING-002A against a text with no living code and no
@@ -81,6 +86,15 @@ conceptual scorecard latency""".split())
 _NOT_NUMERALS = frozenset("什")
 _NUM = "".join(sorted(_EXTRA_NUMERALS))
 _NOT_A_NUMBER = re.compile(rf"(?<![{_NUM}])參(?![{_NUM}])|(?<![{_NUM}])一(?=併)")
+#: The 一 of 一直, 一定, 一些, 一致, for the support check (`words`). After 第, a weekday or a label it stays a numeral.
+#: 一般 is left out on purpose. Lists of number-free words hid real counts (第五週, 每週兩次), so the reader once dropped
+#: every such list, 一般 included. 一般 stays a span because it limits what is said (一般成人, 一般為 12 小時): a claim
+#: that adds it says something else than its source. 一起 is left out too: no guard told its count from its adverb.
+_ONE_IN_A_WORD = re.compile(
+    rf"(?<![{_NUM}第唯單同統專])(?<!星期)(?<!禮拜)(?<!分之)(?<!方案)(?<!階段)(?<!步驟)(?<!版本)(?<!類型)"
+    r"(?<![從自由][大高國初小])(?:(?<![週周])|(?=一(?:定(?![期時於案])|直(?![接達播到])|些)))"
+    r"一(?=([直定些致]))"
+)
 _HYPHEN_PREFIXES = frozenset({"pre", "post", "mid", "top", "over", "under"})
 _CODE = re.compile(r"([a-z]+)-([0-9]+)")
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
@@ -268,7 +282,12 @@ def _number_stem(word: str) -> bool:
 
 
 @lru_cache(maxsize=16384)
-def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...], tuple[str, ...]]:
+def _analyse(
+    text: str, words: bool = False
+) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...], tuple[str, ...]]:
+    """(spans, stray items, soft spans). With `words` the 一 of 一直, 一定, 一些 and 一致 is no numeral where it reads as
+    part of the word (_ONE_IN_A_WORD). Only the support check asks for that, for the rules support._settle lets
+    through."""
     chars: list[str] = []
     origin: list[int] = []
     source = text or ""
@@ -277,7 +296,8 @@ def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ..
         for c in roman.get(index) or _char(ch, source[index - 1] if index else ""):
             chars.append(c)
             origin.append(index)
-    raw = _NOT_A_NUMBER.sub(lambda m: _MASK * len(m.group()), "".join(chars))
+    raw = _NOT_A_NUMBER.sub(_MASK, "".join(chars))
+    raw = _ONE_IN_A_WORD.sub(_MASK, raw) if words else raw
     found = _scan(raw)
     covered = bytearray(len(raw) + 1)
     for start, end, _span in found:
@@ -329,21 +349,37 @@ def absent(claim: str, held: list[str], other: str) -> list[str]:
     return out + [f"unread numeral {ch}" for ch in stray(claim)]
 
 
-def forgiven(claim: str, other: str, held: list[str] | None = None) -> Counter:
+def uncounted(claim: str, other: str) -> list[str]:
+    """For the support check: the claim's 一直, 一定, 一些 or 一致 that hold no number there (`words`) while `other`,
+    without the same word, counts with its second character, or writes another numeral where the claim has the 一
+    (計畫一直接 / 計畫二): the 一 may be a label after all, so it is not supported."""
+    plain, mine = _normalize(other), _normalize(claim)
+    counted = {_key(s) for s in tokens(other, True)}
+    words = [(f"一{m.group(1)}", mine[max(0, m.start() - 1) : m.start()]) for m in _ONE_IN_A_WORD.finditer(mine)]
+    return sorted(
+        {
+            w
+            for w, before in words
+            if w not in plain and (w[1] in counted or (before and re.search(rf"{re.escape(before)}[{_NUM}]", plain)))
+        }
+    )
+
+
+def forgiven(claim: str, other: str, held: list[str] | None = None, words: bool = False) -> Counter:
     """The claim's soft spans that `other` gives no reason to compare. A code is compared when `other` writes its
     word before a number (gpt-4, gpt 4, gpt4) or holds a number value the claim does not (type-2 against 第一型).
     A 19xx or 20xx year and a number before 年, 月 or 日 hold no such value, and 第二型 holds type-2's 2. A measure
     word is compared when `other` has it in a span or after 幾, 多 or 數 (好幾遍)."""
-    held = tokens(other) if held is None else held
+    held = tokens(other, words) if held is None else held
     plain = unicodedata.normalize("NFKC", other or "").lower()
     keys = {_key(s) for s in held} | set(_CODE_WORD.findall(plain)) | set(_VAGUE_COUNT.findall(plain))
-    mine = {v for s in tokens(claim) for v, _after in _values(s)}
+    mine = {v for s in tokens(claim, words) for v, _after in _values(s)}
     extra = any(
         v not in mine and not _YEAR.fullmatch(v) and not (after and after in "年月日")
         for s in held
         for v, after in _values(s)
     )
-    return Counter(s for s in _analyse(claim or "")[2] if _key(s) not in keys and not (extra and _CODE.match(s)))
+    return Counter(s for s in _analyse(claim or "", words)[2] if _key(s) not in keys and not (extra and _CODE.match(s)))
 
 
 _DIGIT = {**{c: i for i, c in enumerate("〇一二三四五六七八九")}, "零": 0, "兩": 2, "两": 2}
@@ -378,15 +414,15 @@ def _values(span: str) -> list[tuple[str, str]]:
     return runs or [(span, "")]
 
 
-def tokens(text: str) -> list[str]:
+def tokens(text: str, words: bool = False) -> list[str]:
     """Every number span in `text`, in reading order."""
-    return [span for _first, _last, span in _analyse(text or "")[0]]
+    return [span for _first, _last, span in _analyse(text or "", words)[0]]
 
 
-def stray(text: str) -> list[str]:
+def stray(text: str, words: bool = False) -> list[str]:
     """What no span covers but carries a number: a character with a Unicode numeric value (Ⅲ, whose NFKC form is the
     letters iii) or an ASCII word built on a number word (tenths). Fail closed: such an item is never supported."""
-    return list(_analyse(text or "")[1])
+    return list(_analyse(text or "", words)[1])
 
 
 def spans_in(text: str, start: int, end: int) -> list[str]:

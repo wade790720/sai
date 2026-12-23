@@ -255,8 +255,11 @@ class ClaimStore:
         return state
 
     def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState) -> list[dict[str, Any]]:
+        """The stored checks, or today's when an older version stored them. A row a model has answered keeps the checks it
+        was judged with: only a new check (set_support) may change its label, never a read."""
         checks = list(sup.checks) if sup else []
-        if sup and sup.support_version != support.SUPPORT_VERSION:
+        unread = sup and sup.model_label in (None, support.UNCHECKED)
+        if sup and unread and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
         return checks
 
@@ -272,7 +275,13 @@ class ClaimStore:
     def _local_checks(ev: ClaimEvidence, state: ClaimState) -> Optional[list[dict[str, Any]]]:
         wording = next((v.text for v in state.versions.get(ev.claim_id, [])
                         if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
-        return None if wording is None else support.local_checks(wording, ev.ref.quote, ev.ref.context)
+        return None if wording is None else ClaimStore._checks_of(wording, ev.ref)
+
+    @staticmethod
+    def _checks_of(wording: str, ref: EvidenceRef) -> list[dict[str, Any]]:
+        """Today's local checks of one quote. A quote of another source set against the claim (contradictions.py) is
+        read without the rules support/7 added, as that pass read the pair."""
+        return support.local_checks(wording, ref.quote, ref.context, new=ref.origin != "contradiction")
 
     def _bucket(self, ev: ClaimEvidence, label: str, open_: bool) -> Optional[str]:
         if str(ev.quote_check.get("label")) != SUPPORTED:
@@ -509,9 +518,15 @@ class ClaimStore:
             ref = ref.model_copy(update={"quote": ref.quote[:MAX_QUOTE]})
             evidence.append(ClaimEvidence(id=ev_id, tenant_id=self.tenant_id, claim_id=claim_id, side=side,
                                           text_key=keys[0], guard_key=keys[1], ref=ref, quote_check=dict(check), at=at))
-            supports.append(ClaimSupport(evidence_id=ev_id, tenant_id=self.tenant_id,
-                                         checks=support.local_checks(claim_text, ref.quote, ref.context),
-                                         support_version=support.SUPPORT_VERSION, at=at))
+            supports.append(
+                ClaimSupport(
+                    evidence_id=ev_id,
+                    tenant_id=self.tenant_id,
+                    checks=self._checks_of(claim_text, ref),
+                    support_version=support.SUPPORT_VERSION,
+                    at=at,
+                )
+            )
         return evidence, supports
 
     def propose(self, text: str, refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], *,

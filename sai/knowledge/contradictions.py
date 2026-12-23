@@ -11,6 +11,8 @@ counts as a counter only when support.combine says CONTRADICTED. There is no sep
 - `to_ask` lists the related pairs that local checks leave open and that name the same times and conditions, for
   the Owner-started model check (claim_check). The model's answer on each pair is written, so a checked pair is
   not sent again.
+- Both read a pair by the checks as they were before support/7 (`new=False`), and the claim store keeps those
+  checks on the counter row: the same pairs are listed and the same rows written as before.
 """
 
 from __future__ import annotations
@@ -98,7 +100,7 @@ def record_local(library: Any) -> dict[str, int]:
     out = {"written": 0, "time": 0, "condition": 0, "wording": 0}
     items = []
     for _near, a, b, ev in _pairs(store.list()):
-        label, _by = support.combine(support.local_checks(a.text, ev.ref.quote, ev.ref.context))
+        label, _by = support.combine(support.local_checks(a.text, ev.ref.quote, ev.ref.context, new=False))
         if label != support.CONTRADICTED:
             continue
         why = differs(a.text, b.text) or (None if support._content(a.text) == support._content(b.text) else "wording")
@@ -125,7 +127,7 @@ def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
     for _near, a, b, ev in _pairs(store.list(), region_id):
         if differs(a.text, b.text):
             continue
-        checks = support.local_checks(a.text, ev.ref.quote, ev.ref.context)
+        checks = support.local_checks(a.text, ev.ref.quote, ev.ref.context, new=False)
         rows.append({"id": _pair_id(a, ev.id), "text": a.text, "citations": [{"quote": ev.ref.quote}],
                      "support": {"checks": checks}, "pair": (a.id, ev)})
     return [r for r in rows if support.to_ask([r])]

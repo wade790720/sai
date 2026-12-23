@@ -700,12 +700,10 @@ def extract(
     provider: str | None = None,
     model: str | None = None,
     force: bool = False,
-    support_check: bool = False,
 ) -> dict[str, Any]:
     """Run (or resume) the pipeline on one source and save the result. Never raises for a model problem.
 
-    support_check (LIB-IDEAL-004): one more call on the same provider that labels claim support. Only respond
-    sets it, and only when the consent says support_check: true; without it every support label stays local.
+    Every support label it saves is local. A model reads claims only in the region check (claim_check).
 
     One run per source at a time in this process: a second request while one runs would pay twice,
     so it gets already_running.
@@ -716,8 +714,7 @@ def extract(
             return {"ok": False, "error": "already_running", "source_id": source_id}
         _RUNNING.add(guard)
     try:
-        return _extract(library, router, source_id, provider=provider, model=model, force=force,
-                        support_check=support_check)
+        return _extract(library, router, source_id, provider=provider, model=model, force=force)
     finally:
         with _RUNNING_LOCK:
             _RUNNING.discard(guard)
@@ -731,7 +728,6 @@ def _extract(
     provider: str | None,
     model: str | None,
     force: bool,
-    support_check: bool = False,
 ) -> dict[str, Any]:
     page = library.head(source_id)
     if page is None:
@@ -836,13 +832,6 @@ def _extract(
         if claim["label"] == INSUFFICIENT and claim["citations"][0].get("reason") == "no supporting quote given":
             claim["label"] = INFERRED
     support.apply(claims, by_id)
-    if support_check and provider and claims:
-        labels, record = support.model_check(router, claims, provider=provider, purpose=PURPOSE,
-                                             models=[model] if model else support_models(router, provider),
-                                             metadata={"extra_body": {"enable_thinking": False}}
-                                             if thinking_off(provider, model, router) else None)
-        calls.append(record)
-        support.apply(claims, by_id, labels)
     counts = {"windows": len(parts), "windows_failed": len(failed), "concepts": len(concepts), "claims": len(claims),
               "supported": sum(1 for c in concepts + claims if c["label"] == SUPPORTED),
               "contradictions": len(contradictions), "pairs_asked": len(pairs), "pairs_applied": paired,
@@ -905,7 +894,7 @@ def saved(library: Any, source_id: str) -> dict[str, Any] | None:
 
 def _resupport(library: Any, source_id: str, result: dict[str, Any]) -> None:
     """A result saved before this support version gets its local checks again, on read and in memory only.
-    A stored model label is kept; the checks can only lower it. The stored row is never rewritten."""
+    A claim a model has answered keeps its saved label. The stored row is never rewritten."""
     by_id = {str(_field(s, "id")): s for s in library.segments(source_id) if _field(s, "id")}
     claims = [c for c in result.get("claims") or [] if isinstance(c, dict) and c.get("id")]
     support.apply(claims, by_id)

@@ -88,7 +88,7 @@ def run_refine(tmp_path: Path, router) -> None:
 
 def run_understand(tmp_path: Path, router) -> None:
     library, sid = source(tmp_path)
-    understand.extract(library, router, sid, provider="mock", model="mock-a", support_check=True)
+    understand.extract(library, router, sid, provider="mock", model="mock-a")
 
 
 def run_essence(_tmp_path: Path, router) -> None:
@@ -166,8 +166,8 @@ def test_document_orders_stay_inside_the_fence(tmp_path: Path, flow: str):
     assert any(ORDER in p for p in prompts) and any("deadbeef0000" in p for p in prompts)
     assert all(ORDER not in r.system and FENCE_RULE in r.system for r in router.requests)
     if flow == "understand":
-        later = [p for p in prompts if p.startswith(("ITEMS", "PAIRS", "CLAIMS"))]
-        assert [p.split()[0].rstrip(":") for p in later] == ["ITEMS", "PAIRS", "CLAIMS"]
+        later = [p for p in prompts if p.startswith(("ITEMS", "PAIRS"))]
+        assert [p.split()[0].rstrip(":") for p in later] == ["ITEMS", "PAIRS"]
         assert all(ORDER in p for p in later)
 
 

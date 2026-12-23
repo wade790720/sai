@@ -132,8 +132,7 @@ def test_a_verbatim_x_not_y_claim_goes_to_the_model():
     by_id = {"s1": {"id": "s1", "text": SENT}}
     support.apply(claims, by_id)
     assert claims[0]["support_label"] == UNCHECKED and support.to_ask(claims) == claims
-    support.apply(claims, by_id, {"c1": ENTAILED})
-    assert claims[0]["support_label"] == ENTAILED
+    assert support.combine(claims[0]["support"]["checks"], ENTAILED) == (ENTAILED, "model")
 
 
 def test_every_corpus_sentence_checked_against_itself_is_never_contradicted():
@@ -282,23 +281,18 @@ def test_without_the_support_check_every_label_is_local_and_none_is_entailed(tmp
     assert hedged["support_label"] == UNCHECKED
 
 
-def test_the_support_call_walks_the_bound_provider_and_stores_no_text(tmp_path: Path):
-    library, _service, sid = _long_source(tmp_path)
-    router = SupportRouter(quote=lambda text: text.split(" at ")[0] if "fed every" in text else text[:80])
-    result = understand.extract(library, router, sid, provider="mock", support_check=True)
-    assert len(router.support_kw) == 1
-    kw = router.support_kw[0]
+def test_the_support_call_walks_the_bound_provider_and_returns_no_text():
+    router = SupportRouter()
+    claims = [
+        {"id": "c1", "text": SENT, "citations": [{"quote": SENT}]},
+        {"id": "c2", "text": "Fed every 12 hours.", "citations": [{"quote": "Fed every 24 hours."}]},
+    ]
+    support.apply(claims, {})
+    labels, record = support.model_check(router, claims, provider="mock", models=["m1"], purpose="test")
+    (kw,) = router.support_kw
     assert kw["provider"] == "mock" and kw["allow_fallback"] is False and kw["only_providers"] == frozenset({"mock"})
-    by_text = {c["text"]: c for c in result["claims"]}
-    fed = by_text["Old Moss is fed every 12 hours at 1:2:2."]
-    assert fed["support_label"] == NEUTRAL and fed["support"]["set_by"] == "numbers" and fed["support"]["model"] is None
-    plain = by_text["The crumb opens because the dough is fully proofed."]
-    assert plain["support_label"] == ENTAILED and plain["support"]["set_by"] == "model"
-    assert plain["label"] == understand.SUPPORTED and plain["quote_label"] == understand.SUPPORTED
-    record = next(c for c in result["calls"] if c.get("phase") == "support")
-    assert record["labelled"] >= 1 and "text" not in record
-    stored = understand.store_file(library).read_text(encoding="utf-8")
-    assert "SECRET-FREE-TEXT" not in stored and '"phase": "support"' in stored
+    assert labels == {"c1": ENTAILED}  # c2 failed a firm local check, so it was not sent
+    assert (record["asked"], record["labelled"]) == (1, 1) and "SECRET-FREE-TEXT" not in json.dumps(record)
 
 
 def test_a_saved_result_from_before_gets_local_checks_on_read(tmp_path: Path):

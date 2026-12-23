@@ -255,7 +255,7 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
     before = store.file.read_text(encoding="utf-8")
     monkeypatch.setattr(support, "SUPPORT_VERSION", "support/999")
     again = store.get(c.id)[0]
-    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/6"
+    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/7"
     assert store.file.read_text(encoding="utf-8") == before
 
 
@@ -263,7 +263,7 @@ def test_a_mismatch_saved_under_support_5_is_rechecked_with_the_sai_605_number_r
     store = _store(tmp_path)
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/5")
-        old.setattr(support.numbers, "forgiven", lambda claim, other: Counter())
+        old.setattr(support.numbers, "forgiven", lambda *_: Counter())
         c = store.propose("先做好一件事。", [_ref("s1", "先把這件事做好。", context="先把這件事做好。")], [OK])
         assert c.mismatch_count == 1 and c.support[0].support_label == "NEUTRAL"
     before = store.file.read_text(encoding="utf-8")

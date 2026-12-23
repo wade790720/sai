@@ -235,7 +235,7 @@ def run(
         run_row: dict[str, Any] = {"provider": provider, "model": model, "tried": tried, "docs": {}}
         for doc_id, sid in ids.items():
             start = time.perf_counter()
-            pin = {"provider": None if mock else provider, "model": None if mock else model or None}
+            pin: dict[str, Any] = {"provider": None if mock else provider, "model": None if mock else model or None}
             result = understand.extract(library, router, sid, force=True, **pin)
             spent = list(result.get("calls") or [])
             attempts = 1
