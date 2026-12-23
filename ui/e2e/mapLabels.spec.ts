@@ -40,3 +40,23 @@ test('沒有個人脈絡時，「你」這一側的兩行字在任何縮放都�
   })
   for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(0)
 })
+
+test('視窗 768 寬時，星圖看得到，輸入框可以打字並送出', async ({ page }) => {
+  await skipFirstRun(page)
+  await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.goto('/?view=knowledge')
+  const map = page.locator('#map'), box = page.locator('#composer .cbox'), panel = page.locator('#mapside')
+  await expect(map.locator('.dist .dl').first()).toBeAttached({ timeout: 30_000 })
+  const [m, b, p] = [await map.boundingBox(), await box.boundingBox(), await panel.boundingBox()]
+  expect(m!.width).toBeGreaterThanOrEqual(300)
+  expect(m!.height).toBeGreaterThanOrEqual(300)
+  expect(p!.width).toBeGreaterThanOrEqual(300)
+  // The composer lies on the map, not on the panel under it.
+  expect(b!.y + b!.height).toBeLessThanOrEqual(p!.y)
+  const field = await page.locator('#cin').boundingBox()
+  await page.mouse.click(field!.x + field!.width / 2, field!.y + field!.height / 2)
+  await page.keyboard.type('從星圖問一句')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: '對話內容' }).getByRole('heading', { name: '從星圖問一句' })).toBeVisible({ timeout: 30_000 })
+})

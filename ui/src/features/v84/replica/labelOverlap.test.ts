@@ -89,7 +89,8 @@ function regions() {
     const label = g.querySelector<SVGGraphicsElement>('.dl')!
     const b = label.getBBox()
     const x = (+m[1] + b.x) * k
-    const y = (+m[2] + b.y) * k
+    // replica.css draws a region name 8px above its y, at every zoom. happy-dom applies no CSS, so the lift is added here.
+    const y = (+m[2] + b.y) * k + (g.matches('.you') ? 0 : 4 * k - 8)
     const body = { x: +m[1] * k, y: +m[2] * k, r: +g.querySelector('.body')!.getAttribute('r')! * k }
     return { g, name: label.textContent, shown: !g.classList.contains('lhide'), body, l: x, t: y, r: x + b.width * k, b: y + b.height * k }
   })
@@ -133,6 +134,21 @@ function unknowns() {
 
 const hits = (a: DOMRect, b: { l: number; t: number; r: number; b: number }) => a.left < b.r && b.l < a.right && a.top < b.b && b.t < a.bottom
 
+// The stage and the controls that lie over the map, in window pixels. The map view is still 4% larger than its place, as while a level change ends.
+function overMap(composer: [number, number, number, number]) {
+  const rect = (sel: string, r: () => DOMRect) => { root.querySelector(sel)!.getBoundingClientRect = r }
+  Object.defineProperty(root.querySelector('#map')!, 'clientHeight', { configurable: true, get: () => 700 })
+  rect('#stage', () => new DOMRect(268, 52, width, 700))
+  rect('#map', () => new DOMRect(268 - width * .02, 52 - 700 * .018, width * 1.04, 700 * 1.04))
+  rect('.cbox', () => new DOMRect(268 + composer[0], 52 + composer[1], composer[2] - composer[0], composer[3] - composer[1]))
+  for (const cb of resized) cb()
+}
+// A region's name box in the map's own pixels.
+function onMap(a: { l: number; t: number; r: number; b: number }) {
+  const { half, halfY, k, camX, camY } = camera()
+  return { l: a.l + half - camX * k, t: a.t + halfY - camY * k, r: a.r + half - camX * k, b: a.b + halfY - camY * k }
+}
+
 describe('星圖區域名稱', () => {
   it.each([25, 60])('shows no name on top of another name or region with %i regions', async (n) => {
     await start(n)
@@ -168,6 +184,31 @@ describe('星圖區域名稱', () => {
   it.each([3, 5])('keeps every name when %i regions have room', async (n) => {
     await start(n)
     expect(regions().filter((x) => !x.shown).map((x) => x.name)).toEqual([])
+  })
+
+  it.each([[8, 12, 416], [8, 8, 416], [3, 7, 416], [8, 12, 500]])('shows the name of each of %i regions among %i unknowns in a %ipx map, clear of every ? and its glow', async (n, u, w) => {
+    width = w
+    await start(n, [], ask(u).map((x, i) => ({ ...x, near: `d${i % n}` })))
+    expect(regions().filter((x) => !x.shown).map((x) => x.name)).toEqual([])
+    expect(overlaps()).toEqual([])
+    const nebs = unknowns()
+    expect(nebs).toHaveLength(u)
+    expect(nebs.filter((x) => x.hidden || x.ring || !x.inFrame)).toEqual([])
+    expect(nebs.filter((x) => x.glow && !x.quiet)).toEqual([])
+  })
+
+  it.each(['city', 'district:d0'])('shows no name under the composer on %s, also while the map view is still scaled', async (route) => {
+    await start(8)
+    await handle!.go(route)
+    const names = regions().filter((x) => x.shown && !x.g.matches('.foc')).map((x) => ({ name: x.name, ...onMap(x) })).filter((x) => x.t > 60 && x.t < 640)
+    expect(names.length).toBeGreaterThan(0)
+    // The composer's top edge covers the lower 3px of the name, then its bottom edge the upper 3px.
+    for (const [a, top] of names.flatMap((x) => [[x, x.b - 3], [x, x.t - 47]] as const)) {
+      const box: [number, number, number, number] = [a.l - 20, top, a.r + 20, top + 50]
+      overMap(box)
+      const under = regions().filter((x) => x.shown && !x.g.matches('.foc')).map((x) => ({ name: x.name, ...onMap(x) })).filter((x) => hits(new DOMRect(box[0], box[1], box[2] - box[0], box[3] - box[1]), x))
+      expect(under.map((x) => x.name)).toEqual([])
+    }
   })
 
   it('keeps a hidden name whole, and selecting its region shows its name', async () => {

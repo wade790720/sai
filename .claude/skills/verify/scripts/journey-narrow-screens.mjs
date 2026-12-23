@@ -35,9 +35,17 @@ export const measure = async (page) => {
     const chatMain = document.querySelector('.sn-chat-main')
     const edge = [...new Set([570, 590, 610].flatMap((y) => document.elementsFromPoint(vw - 3, y)).filter((e) => e !== document.documentElement && e !== document.body).map(label))].slice(0, 8)
     const overlays = [...document.querySelectorAll('#composer .cbox, .sai-composer, #zoom')].filter(seen)
+    // A row scrolled out of its own scroller is not on screen, so nothing covers it there.
+    const scrolledOut = (e, y) => {
+      for (let p = e.parentElement; p; p = p.parentElement) {
+        const r = p.getBoundingClientRect()
+        if (/auto|scroll/.test(getComputedStyle(p).overflowY) && (y < r.top || y > r.bottom)) return true
+      }
+      return false
+    }
     const covered = [...document.querySelectorAll('button, a[href], input, select')].filter((b) => seen(b) && !overlays.some((o) => o.contains(b)) && !b.closest('#side, #top')).filter((b) => {
       const r = b.getBoundingClientRect()
-      if (!(r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0)) return false
+      if (!(r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0) || scrolledOut(b, r.top + r.height / 2)) return false
       const top = document.elementFromPoint(r.left + r.width / 2, Math.min(r.top + r.height / 2, innerHeight - 1))
       return top && overlays.some((o) => o.contains(top))
     }).map((b) => `${label(b)} "${(b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 16)}"`)
@@ -65,8 +73,9 @@ export const measure = async (page) => {
       const r = e.getBoundingClientRect()
       return r.width > 0 && (r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5)
     }).map((e) => `${label(e.parentElement)} ${label(e)}`) : []
-    // The part of the map the side panel leaves free, and the labels its left or right edge cuts through.
-    const free = m && { left: m.left, right: side && seen(side) ? Math.min(m.right, side.getBoundingClientRect().left) : m.right }
+    // The part of the map the side panel leaves free, and the labels its left or right edge cuts through. Under 1024 the panel is below the map.
+    const beside = m && side && seen(side) && side.getBoundingClientRect().top < m.bottom - 1
+    const free = m && { left: m.left, right: beside ? Math.min(m.right, side.getBoundingClientRect().left) : m.right }
     const mapCut = free ? [...document.querySelectorAll('#map text')].filter((e) => {
       const r = e.getBoundingClientRect()
       return seen(e) && r.right > free.left && r.left < free.right && (r.left < free.left - 0.5 || r.right > free.right + 0.5)
@@ -79,7 +88,7 @@ export const measure = async (page) => {
       composer_field: field ? Math.round(field.getBoundingClientRect().width) : null,
       column: column ? Math.round(column.getBoundingClientRect().width) : null,
       thread_name: names.length ? Math.round(Math.min(...names)) : null, map_side: side && seen(side) ? Math.round(side.getBoundingClientRect().width) : null,
-      chat_short: chatMain && seen(chatMain) ? Math.round(chat.getBoundingClientRect().height - chatMain.getBoundingClientRect().height) : 0, edge, covered, side_past: side && seen(side) ? Math.max(0, Math.round(side.getBoundingClientRect().right - vw)) : 0, map_width: free && Math.round(free.right - free.left), map_cut: mapCut, map_out: mapOut, crumbs_over: crumbsOver, region,
+      chat_short: chatMain && seen(chatMain) ? Math.round(chat.getBoundingClientRect().height - chatMain.getBoundingClientRect().height) : 0, edge, covered, side_past: side && seen(side) ? Math.max(0, Math.round(side.getBoundingClientRect().right - vw)) : 0, map_width: free && Math.round(free.right - free.left), map_height: m && Math.round(m.height), map_cut: mapCut, map_out: mapOut, crumbs_over: crumbsOver, region,
       crumb: here ? { text: here.textContent, cut: here.scrollWidth > here.clientWidth } : null,
     }
   })
@@ -221,6 +230,18 @@ export const NARROW_SCREENS = {
         await look('星圖-視窗縮窄後')
         await page.setViewportSize({ width: size.width, height: size.height })
       }
+      if (size.name === '768') {
+        // A real click on the middle of the field and real keys: a field that something covers takes neither.
+        const field = await page.locator('#cin').boundingBox()
+        const question = '從星圖問一句'
+        await page.mouse.click(field.x + field.width / 2, field.y + field.height / 2)
+        await page.keyboard.type(question)
+        await expect(page.locator('#cin')).toHaveValue(question)
+        await proof('768-星圖-輸入')
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('region', { name: '對話內容' }).getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
+        await proof('768-星圖-送出後')
+      }
       await page.goto(`http://127.0.0.1:${run.ports.ui}/?go=${encodeURIComponent(`concept:${concept.id}`)}`)
       await expect(page.locator('#tdoc h1')).toBeVisible({ timeout: 30_000 })
       await look('概念頁')
@@ -242,6 +263,7 @@ export const NARROW_SCREENS = {
       // The stage clips the panel, so `over` leaves it out.
       ...(f.side_past ? [`${where} side panel ends ${f.side_past}px past the right edge`] : []),
       ...(f.map_width !== null && f.map_width < 300 ? [`${where} star map ${f.map_width}px wide beside the side panel`] : []),
+      ...(f.map_height !== null && f.map_height < 300 ? [`${where} star map ${f.map_height}px high`] : []),
       ...f.map_cut.map((x) => ({ ...x, fault: `${where} label cut by the star map's edge: ${x.fault}` })),
       ...f.map_out.map((x) => `${where} outside the star map: ${x}`),
       ...f.crumbs_over.map((x) => `${where} breadcrumb under the top-right buttons: ${x}`),

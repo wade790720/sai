@@ -64,7 +64,7 @@ export const STARMAP_LABELS = {
     }
     for (const [lang, openMap] of [['', zh], ['en-', en]]) {
       if (lang) await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'en'))
-      for (const [w, h, label] of [[1440, 900, ''], [1024, 900, ''], [1024, 700, '-700'], [1024, 900, '-long']]) {
+      for (const [w, h, label] of [[1440, 900, ''], [1024, 900, ''], [1024, 700, '-700'], [768, 1024, ''], [1024, 900, '-long'], [768, 1024, '-long']]) {
         const at = `${lang}${w}${label}`
         if (label === '-long') await rename(long)
         await page.setViewportSize({ width: w, height: h })
@@ -103,8 +103,13 @@ export const STARMAP_LABELS = {
     await page.waitForTimeout(1_500)
     const crowded = await measure()
     await proof('en-1024-graph-crowded')
-    meta({ found, crowded, renamed: target.id })
-    console.log(JSON.stringify({ found, crowded }, null, 1))
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await en()
+    await page.waitForTimeout(1_500)
+    const crowded768 = await measure()
+    await proof('en-768-graph-crowded')
+    meta({ found, crowded, crowded768, renamed: target.id })
+    console.log(JSON.stringify({ found, crowded, crowded768 }, null, 1))
     const faults = (all) => Object.entries(all).flatMap(([where, f]) => [
       ...f.overlaps.map((x) => ({ ...x, fault: `${where} overlap ${x.fault}` })),
       ...f.namesUnderGlow.map((x) => ({ ...x, fault: `${where} ${x.fault}` })),
@@ -117,6 +122,6 @@ export const STARMAP_LABELS = {
       ...(f.names.length ? [] : [`${where} no region name shown`]),
     ])
     if (crowded.unknowns < 6) throw new Error(`the questions left ${crowded.unknowns} unknowns on the map, expected at least 6`)
-    report.push(...faults({ ...found, crowded }))
+    report.push(...faults({ ...found, crowded, crowded768 }))
   },
 }

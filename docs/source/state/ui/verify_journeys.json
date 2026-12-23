@@ -1,8 +1,6 @@
 {
-  "status": "VERIFIED 2026-12-23 (SAI-710): 46 passed, 4 passed with a known fault, 0 failed",
+  "status": "VERIFIED 2026-12-23 (SAI-716): 50 passed, 0 passed with a known fault, 0 failed",
   "what": "The verify skill drives 30 journeys in an isolated Sai with a MOCK model. Before each journey ui/e2e/resetServer.mjs puts SAI_ROOT back to the launch files and starts a new runtime, so no journey sees what another left. scripts/verify-all.mjs runs 50 journey runs on six kinds of launch (1m, 3m, empty, codex, codex-fail, grow) and prints one summary with the known faults at the top. A stopped run cleans up after itself.",
   "schedule": ".github/workflows/verify.yml runs verify-all.mjs every Tuesday 04:00 Taipei on sai-wsl, about 18 minutes. The same command passed by hand under the runner's account; the workflow itself has not run on GitHub yet.",
-  "known_faults": [
-    "Three star-map faults are open under SAI-716: region names under a ? or hidden on a crowded map, the 768 wide star map with no room for the composer, and names under the composer in a region on 3m data. .claude/skills/verify/scripts/known-faults.mjs lists each one word for word, with the most percent of a partly hidden label. Any other fault, a worse state of a listed one, and an entry whose fault is gone, fails the run."
-  ]
+  "known_faults": "None. .claude/skills/verify/scripts/known-faults.mjs is empty since SAI-716. An open product fault with a ticket goes there word for word, with the most percent of a partly hidden label. Any other fault, a worse state of a listed one, and an entry whose fault is gone, fails the run."
 }

@@ -340,9 +340,11 @@ const JOURNEYS = {
     if (after !== before + 2) throw new Error(`library count ${before} -> ${after}, expected +2: a new version is not another original`)
   },
 
-  async 'library-image'({ page, side, goto, proof, api, meta }) {
+  async 'library-image'({ page, side, goto, proof, api, meta, run }) {
     const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
     await goto()
+    // The fake Codex answers one fixed line, so the local model, which quotes the image, goes first.
+    if (run.codex) expect(await page.evaluate(async (url) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: ['local_openai_compatible', 'codex_subscription'], fallback: {} }) })).status, `http://127.0.0.1:${run.ports.api}/v1/providers/chain`), 'setting the order').toBe(200)
     await side.getByRole('button', { name: '檔案庫' }).click()
     const name = `verify-image-${Date.now()}`
     await importFile(page, { name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.concat([PNG_8PX, Buffer.from(name)]) })
@@ -508,15 +510,16 @@ const JOURNEYS = {
     meta(facts)
   },
 
-  async 'settings-keys'({ page, side, goto, proof, api, meta }) {
+  async 'settings-keys'({ page, side, goto, proof, api, meta, run }) {
     await goto()
     await side.getByRole('button', { name: '設定' }).click()
     const providers = ((await api('/v1/providers')).body?.providers ?? []).filter((p) => p.id !== 'mock' && ['cloud', 'local', 'subscription'].includes(p.kind))
     const rows = page.locator('.sai-chain__row')
     await expect(rows).toHaveCount(providers.length, { timeout: 20_000 })
     const pills = rows.locator('[data-testid="provider-status"]')
-    await expect(pills.filter({ hasText: /^可用$/ })).toHaveCount(1)
-    await expect(pills.filter({ hasText: /未設定金鑰|停用|尚未檢查/ })).toHaveCount(providers.length - 1)
+    const usable = run.codex ? 2 : 1 // the fake local model, and the fake Codex
+    await expect(pills.filter({ hasText: /^可用$/ })).toHaveCount(usable)
+    await expect(pills.filter({ hasText: /未設定金鑰|停用|尚未檢查/ })).toHaveCount(providers.length - usable)
     await scrollTo(rows.first())
     await proof('engines')
     const add = page.getByRole('dialog', { name: '新增供應商' })

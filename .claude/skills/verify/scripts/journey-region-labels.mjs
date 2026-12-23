@@ -44,7 +44,7 @@ export const REGION_LABELS = {
     for (const lang of ['zh-TW', 'en']) {
       await page.evaluate((l) => localStorage.setItem('sai.ui.locale', l), lang).catch(() => {})
       await page.addInitScript((l) => localStorage.setItem('sai.ui.locale', l), lang)
-      for (const [w, h] of [[1440, 900], [1024, 768]]) {
+      for (const [w, h] of [[1440, 900], [1024, 768], [768, 1024]]) {
         await page.setViewportSize({ width: w, height: h })
         for (const r of regions) {
           await page.goto(`${ui}/?go=${encodeURIComponent(`district:${r.id}`)}`)

@@ -225,7 +225,7 @@ function layout(){
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
  declutter(true)}
 let __size='';
-const CAMERA=createCamera({reducedMotion:()=>RM,frame:f=>__raf(f),dead:()=>__dead,apply:()=>applyCam(),settled:()=>refit()}),cam=CAMERA.at;
+const CAMERA=createCamera({reducedMotion:()=>RM,frame:f=>__raf(f),dead:()=>__dead,apply:()=>applyCam(),settled:()=>{refit();declutter(true)}}),cam=CAMERA.at;
 /* The 你 label keeps its 13px on screen at every zoom; a word wider than the orb (You) moves under it instead of shrinking. */
 function fitYou(){const y=$('.youl');if(y)y.classList.toggle('out',y.getComputedTextLength()>48-4/cam.k)}
 function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);fitYou();declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
@@ -253,25 +253,34 @@ function placeCaps(at,k){const boxes=[];
    c.lab.setAttribute('x',c.la[0].toFixed(1));c.lab.setAttribute('y',c.la[1].toFixed(1))}
   boxes.push(b)}
  return boxes}
-/* In a region the side panel, the zoom buttons and the composer lie over the map: labels stay off them and left of the panel. The stage may still be scaling in, so page boxes are taken back to the map's own pixels. */
-function mapRoom(k){const f=SV.getBoundingClientRect(),W=SV.clientWidth,H=SV.clientHeight;if(!f.width||!W)return null;const sx=f.width/W,sy=f.height/H,
-  box=r=>[(r.left-f.left)/sx+cam.x*k-W/2,(r.top-f.top)/sy+cam.y*k-H/2,(r.right-f.left)/sx+cam.x*k-W/2,(r.bottom-f.top)/sy+cam.y*k-H/2],p=box($('#mapside').getBoundingClientRect()),right=p[2]>p[0]&&p[0]<cam.x*k+W/2?p[0]:cam.x*k+W/2;return{box:[cam.x*k-W/2+6,cam.y*k-H/2+6,right-6,cam.y*k+H/2-6],blocks:[p,...$$('#zoom button,#composer .cbox').map(e=>box(e.getBoundingClientRect()))].filter(b=>b[2]>b[0])}}
+/* The zoom buttons and the composer lie over the map: labels stay off them. They are read against #stage, because a level change scales the map view and never the stage. */
+function mapRoom(k){const f=$('#stage').getBoundingClientRect(),W=SV.clientWidth,H=SV.clientHeight,x=cam.x*k-W/2,y=cam.y*k-H/2;if(!f.width||!W)return null;
+ return{box:[x+6,y+6,x+W-6,y+H-6],blocks:$$('#zoom button,#composer .cbox').map(e=>{const r=e.getBoundingClientRect();return[r.left-f.left+x,r.top-f.top+y,r.right-f.left+x,r.bottom-f.top+y]}).filter(b=>b[2]>b[0])}}
 function declutter(force){const key=`${cam.k} ${LV} ${FD}`;if(!force&&key===DCK)return;
  const on=ALL.filter(d=>d.g.style.display!=='none'),dv=LV==='district',
   tops=dv?Object.values(TOP).filter(t=>t.tl&&(t.d===FD||t.el.classList.contains('far'))&&D(t.d).g.style.display!=='none').sort((a,b)=>(b.d===FD)-(a.d===FD)||b.n-a.n):[];
  for(const d of on.concat(YCAPS,SECS,tops.map(t=>t.tl),dv?on.filter(d=>d.sl).map(d=>d.sl):[]))if(!d.lb){if(d.cut){d.lab.textContent=d.l;d.cut=false}if(!(SV.clientWidth&&measureLabel(d))){DCK=0;return}d.fw=d.lb[2]-d.lb[0]}
- const k=cam.k,at=(c,x,y)=>[x*k+c.lb[0],y*k+c.lb[1],x*k+c.lb[2],y*k+c.lb[3]],room=dv?mapRoom(k):null,shown=room?room.blocks:[],hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
-  circ=on.concat([{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}]),edge=(SV.clientWidth/2-6)/k,right=room?room.box[2]/k:cam.x+edge,names=[],
+ const k=cam.k,at=(c,x,y)=>[x*k+c.lb[0],y*k+c.lb[1],x*k+c.lb[2],y*k+c.lb[3]],room=mapRoom(k),shown=room?room.blocks:[],hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
+  circ=on.concat([{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}]),edge=(SV.clientWidth/2-6)/k,right=cam.x+edge,names=[],
   near=(b,c,r)=>Math.hypot(c.x*k-Math.max(b[0],Math.min(c.x*k,b[2])),c.y*k-Math.max(b[1],Math.min(c.y*k,b[3])))<r*k,
-  /* replica.css lifts a region name to 8px above its dot. In a region the names sit among concept names, so their boxes follow it; the star map keeps the boxes SAI-653 tuned. */
-  ny=dv?4-8/k:0,out=b=>!!room&&(b[0]<room.box[0]||b[1]<room.box[1]||b[2]>room.box[2]||b[3]>room.box[3]),
+  /* replica.css lifts a region name to 8px above its dot, so its box follows. */
+  ny=4-8/k,out=b=>dv&&!!room&&(b[0]<room.box[0]||b[1]<room.box[1]||b[2]>room.box[2]||b[3]>room.box[3]),
   over=b=>out(b)||shown.some(s=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3]);
+ {const y=$('.youl.out');if(y){const w=y.getComputedTextLength()*k/2;shown.push([YOU.x*k-w,YOU.y*k+24*k+4,YOU.x*k+w,YOU.y*k+24*k+21])}}
  placeCaps(at,k).forEach((b,i)=>{const off=over(b);YCAPS[i].lab.classList.toggle('lhide',off);if(!off)shown.push(b)});
  /* A name flipped left of a region right of Sai stops short of the orb when it shares a row with it. */
- const put=d=>{
-  if(d.side!=='you'){const y=d.y+d.la[1];fitName(d,d.x>SAI.x&&y+d.lb[1]/k<SAI.y+SAI_R&&y+d.lb[3]/k>SAI.y-SAI_R?Math.max(cam.x-edge,SAI.x+SAI_R+12):cam.x-edge,right)}
-  const b=at(d,d.x+d.la[0],d.y+d.la[1]+(d.side==='you'?0:ny));
-  if(!sel(d)&&(over(b)||circ.some(c=>c!==d&&near(b,c,c.r))))hide.add(d);else{shown.push(b);if(d.side!=='you')names.push(b)}};
+ const left=(d,y)=>d.x>SAI.x&&y+d.lb[1]/k<SAI.y+SAI_R&&y+d.lb[3]/k>SAI.y-SAI_R?Math.max(cam.x-edge,SAI.x+SAI_R+12):cam.x-edge,
+  bare=(d,b)=>!over(b)&&!circ.some(c=>c!==d&&near(b,c,c.r)),
+  lift=(d,s)=>{for(const[o,y]of[[d,s/k-4],[d.sl,s/k+13]])if(o&&o.la[1]!==y){o.la[1]=y;o.lab.setAttribute('y',y.toFixed(1))}},
+  fit=(d,s,side)=>{const you=d.side==='you';if(!you){lift(d,s);fitName(d,left(d,d.y+d.la[1]+ny),right,side)}
+   const b=at(d,d.x+d.la[0],d.y+d.la[1]+(you?0:ny));return sel(d)||bare(d,b)?b:null},
+  /* The first of NAME_PLACES where a name w px wide lies clear, worked out without touching the drawing. */
+  place=(d,w)=>NAME_PLACES.find(([side,s])=>{const y=d.y+ny-4+s/k,x=(d.x+(side?-1:1)*(d.r+12))*k,b=[side?x-w:x,y*k+d.lb[1],side?x:x+w,y*k+d.lb[3]];return b[0]>=left(d,y)*k&&b[2]<=right*k&&bare(d,b)});
+ /* On the star map a name takes the first clear place beside its dot. With no clear place it is cut to fit at its own place, and it hides when that is taken too. */
+ const put=d=>{const free=!dv&&d.side!=='you'&&!sel(d);let p=free&&nameW(d.l)<=NAME_MAX&&place(d,d.fw),b=p?null:fit(d,0);
+  if(!b&&!p&&free)p=place(d,d.lb[2]-d.lb[0]);
+  if(p)b=fit(d,p[1],p[0])||fit(d,0);
+  if(!b)hide.add(d);else{shown.push(b);if(d.side!=='you')names.push(b)}};
  const list=on.sort((a,b)=>sel(b)-sel(a)||(b.src||0)-(a.src||0));list.filter(sel).forEach(put);
  /* In a region its concept and refined-document names come next, the larger first, then the names of the other regions. A name that lands on another one tries the other side of its dot and hides if that is taken too; its <title> and the side panel keep it. */
  const dots=[D(FD),{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}].filter(Boolean).concat(tops.map(t=>({x:t.x,y:t.y,r:t.tl.tr,t})));
@@ -441,6 +450,8 @@ const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>{
  return{id:'u'+i,key:frKey(u),l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:650,near:RID[u.near]||null,asked:u.asked,q:u.question,state:done?'hidden':undefined};
 });
 const FRONTIER_GLOW=80,FRONTIER_RING=28,NAME_MAX=9,SAI_R=80;
+/* Where a region name may stand on the star map: right of its dot, then left (1), each level with it or 8 or 16px down or up. */
+const NAME_PLACES=[0,1].flatMap(side=>[0,8,-8,16,-16].map(s=>[side,s]));
 /* Name widths count a CJK character as 1 and an ASCII one as about half. A cut name keeps its <title> and the side panel whole. */
 const charW=c=>c<'\u0080'?.5:1,nameW=s=>[...s].reduce((n,c)=>n+charW(c),0);
 function cutName(s,room){if(nameW(s)<=room)return s;let out='',n=1;for(const c of s){if(n+charW(c)>room)break;out+=c;n+=charW(c)}return (out||[...s][0])+'…'}

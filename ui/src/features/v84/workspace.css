@@ -54,6 +54,14 @@
   .v84r .sn-chat-head h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .v84r .sn-chat-listtoggle, .v84r .sn-chat-listclose { display: inline-flex; flex: none; }
 }
+/* Beside the 340px side panel the star map has no room for its names or the composer under 1024, so the panel goes under the map. */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .v84r .mgrid { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); }
+  .v84r #mapside { min-height: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .v84r #terrain { right: 0; bottom: 40%; }
+  .v84r #stage:is(.lv-city, .lv-district) #composer { right: 0; bottom: calc(40% + var(--sai-space-18)); }
+  .v84r #stage:is(.lv-city, .lv-district) #zoom { right: var(--sai-space-16); bottom: calc(40% + var(--sai-space-24)); }
+}
 @media (max-width: 760px) {
   .v84r .grid, .v84r .mgrid { grid-template-columns: minmax(0, 1fr); }
   .v84r .margin { display: none; }
