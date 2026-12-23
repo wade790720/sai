@@ -16,7 +16,7 @@ from sai.cognition.universe import UniverseRef
 from sai.knowledge.claims import derive_source_check
 from sai.knowledge.ingestion.collection import CollectionError
 from sai.knowledge.library import Library
-from sai.runtime import discovery, essence, refine
+from sai.runtime import essence, hints, refine
 from sai.runtime.routes import collections as routes
 from tests.isolation import FakeVision, use_vision
 from tests.knowledge.test_claim_store_library import regions
@@ -96,7 +96,7 @@ def _served(core: Any, base: str, sid: str, other: str) -> dict[str, bool]:
         "hybrid pool": any(c.source_id == sid for c in core.assembler.knowledge_retriever.candidates(ws)),
         "knowledge search": shows("GET", "/v1/knowledge/search?q=%E5%AE%9A%E5%83%B9%E5%8E%9F%E5%89%87"),
         "candidate recall": bool(core.growth.recall("定價原則是什麼？")),
-        "discovery": sid in discovery._keys_by_source(core),
+        "hints": sid in hints._titles(core) or any(source == sid for source, _ in hints._sections(core)),
         "active sources": any(s.id == sid for s in core.knowledge.list_sources(scope_id=ws)),
         "library tree": shows("GET", "/v1/library"),
         "library list": shows("GET", "/v1/library/sources"),
