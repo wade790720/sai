@@ -1,0 +1,31 @@
+{
+  "id": "ADR-136",
+  "title": "Under an answer stand one source list, copy, the useful buttons and the next questions; everything about how the answer was made is inside 詳細",
+  "status": "accepted",
+  "date": "2026-12-24",
+  "spec_version": "0.78",
+  "area": "runtime",
+  "context": "SAI-733. On 2026-12-23 the Owner saw one answer followed by about ten blocks: the source list, the model that answered, the reading notice, the sources again as 跟你有關, the hints, 「用了你 N 個筆記」, what was read about the person, the background job and the questions. The same source stood there up to three times. Each block came from its own ticket and ADR, and no rule said how much may stand under an answer.",
+  "decision": "(1) By default an answer is followed by: one list of the sources it cites, 複製, 有用, 沒用, 詳細, and the follow-up questions. A state of the answer itself stays visible too: stopped, cut off, failed, and what became of an attachment. (2) A source stands once in that list, with all its [n], and opens the original; an image's transcription and the model's description of it are two rows, each with its own label. (3) 詳細 holds everything about how the answer was made: a model switch, a turn that searched by words only, the source mix, 跟你有關 (only sources the answer does not cite), the hints, the pages read, 「你認識的你」 and 「Sai 認識的你」, what grew, the background job, and the run's steps. (4) A later feature that has something to say about an answer puts it inside 詳細, unless the person must act on it before trusting the answer. The words-only notice of ADR-108 is an exception: it names something the person can do, and it is still inside 詳細, because the Owner's ticket SAI-733 lists it among the lines to move. (5) What is recorded does not change: every item stays on the stored message or in the run summary.",
+  "consequences": [
+    "A person sees that another model answered, or that a turn searched by words only, after opening 詳細. Settings and the Library still show the state of the models and of semantic search",
+    "The hints of SPEC answer_then_relate are looked up when 詳細 opens, so the weekly count counts hints that a person could see",
+    "SPEC answer_then_relate, citation_scope and model_chain updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-051",
+    "ADR-102",
+    "ADR-108",
+    "ADR-110",
+    "ADR-119",
+    "ADR-120",
+    "ADR-132",
+    "ADR-134"
+  ],
+  "replaces": [
+    "ADR-102 point (18), only its place: the switch is a line inside 詳細, no longer always visible under the answer. The run's record and the run summary are unchanged",
+    "ADR-119 point (5) and ADR-120 point (6), only the place of the used line: it is inside 詳細",
+    "ADR-108 as amended by SAI-435 (2026-11-22): only the place of the fallback reason of a chat turn: it is inside 詳細, no longer always visible on the turn. The Library status still shows the reason"
+  ],
+  "acceptance_note": "Written by the executor of SAI-733 from the ticket's done conditions. The ticket names the default items; that a state of the answer itself stays visible is the executor's reading, and the Owner may revise it."
+}

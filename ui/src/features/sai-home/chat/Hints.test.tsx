@@ -1,6 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
+import { MotionGlobalConfig } from 'framer-motion'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
@@ -9,13 +10,16 @@ import i18n from '../../../i18n'
 import { ToastProvider } from '../../../components/Toast'
 import { runtimeRateHint, runtimeRunHints, type Hint } from '../../../lib/runtimeApi'
 import type { StreamMessage } from '../../home/types'
-import { UsedLine } from './UsedLine'
+import { AnswerDetail } from './AnswerDetail'
 
+// happy-dom rejects a cancelled animation as an unhandled error.
+MotionGlobalConfig.skipAnimations = true
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 vi.mock('../../../lib/runtimeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/runtimeApi')>()),
   runtimeRunOutcome: vi.fn(async () => null),
   runtimeRunHints: vi.fn(),
+  runtimeRunSummary: vi.fn(() => new Promise(() => undefined)),
   runtimeRateHint: vi.fn(async () => undefined),
 }))
 
@@ -30,7 +34,7 @@ let root: ReturnType<typeof createRoot>
 const show = async (hints: Hint[], metadata: Record<string, unknown> = {}) => {
   vi.mocked(runtimeRunHints).mockResolvedValue(hints)
   const message = { id: 'm', role: 'ASSISTANT', content: 'x', run_id: 'run_1', metadata } as unknown as StreamMessage
-  await act(async () => { root.render(<MemoryRouter><ToastProvider><UsedLine message={message} /></ToastProvider></MemoryRouter>) })
+  await act(async () => { root.render(<MemoryRouter><ToastProvider><AnswerDetail message={message} runId="run_1" /></ToastProvider></MemoryRouter>) })
 }
 const button = (name: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="hints"] button[aria-pressed]')].find((b) => b.textContent === name)!
 
@@ -80,7 +84,7 @@ it('沒用 under one answer takes the same passage away under the others', async
   vi.mocked(runtimeRateHint).mockImplementation(async (_id, useful) => { rejected = !useful })
   vi.mocked(runtimeRunHints).mockImplementation(async (run) =>
     run === 'run_a' ? [hint({ id: 'a', useful: rejected ? false : null })] : rejected ? [] : [hint({ id: 'b' })])
-  const line = (run: string) => <UsedLine message={{ id: run, role: 'ASSISTANT', content: 'x', run_id: run, metadata: {} } as unknown as StreamMessage} />
+  const line = (run: string) => <AnswerDetail runId={run} message={{ id: run, role: 'ASSISTANT', content: 'x', run_id: run, metadata: {} } as unknown as StreamMessage} />
   await act(async () => { root.render(<MemoryRouter><ToastProvider>{line('run_a')}{line('run_b')}</ToastProvider></MemoryRouter>) })
   expect(host.querySelectorAll('[data-testid="hints"]')).toHaveLength(2)
   await act(async () => { button('沒用').click() })

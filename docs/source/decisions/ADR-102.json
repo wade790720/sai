@@ -92,6 +92,11 @@
       "on": "2026-12-17",
       "by": "SAI-620 item S16 (Owner 2026-12-17: fix the Should fix items of the whole-repo audit)",
       "change": "Points (12) and (14). A provider with several keys now also moves to its next key when the first is refused (AUTH_FAILED) or its account needs payment (BILLING_REQUIRED). Before, only a used-up quota or a rate limit moved to the next key, so a revoked first key left a working second key unused and switched the whole provider off. Both refusals come before any answer, so nothing was done and nothing was billed, as point (12) requires. The provider is skipped only after every key was refused. Read against ADR-130 (the refusal recorded is the last key's, and an answer from the second key records none) and ADR-132 (unchanged): no contradiction."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-733 (ADR-136)",
+      "change": "Point (18): the line stands inside 詳細 under the answer, not always visible. What is recorded is unchanged."
     }
   ]
 }

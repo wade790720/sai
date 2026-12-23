@@ -16,7 +16,7 @@ import { useAnswerFocus } from './openAnswer'
 import { useMessageIds } from './useMessageIds'
 import { useToast } from '../../../components/useToast'
 import { ThreadList } from './ThreadList'
-import { FollowUps, SourceMix } from './AnswerShape'
+import { FollowUps, StoppedMark } from './AnswerShape'
 import { canAskFollowUp } from './answerMix'
 import { UsedLine } from './UsedLine'
 import './chat.css'
@@ -37,7 +37,7 @@ const MessageRow = memo(function MessageRow({ m, sid, onAsk }: {
   ) : (
     <div className="sn-chat-turn sn-chat-msg" data-message-id={sid ?? undefined}>
       <AssistantMessage message={m} />
-      <SourceMix message={m} />
+      <StoppedMark message={m} />
       <UsedLine message={m} />
       <FollowUps message={m} onAsk={onAsk} />
     </div>
@@ -167,7 +167,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 <RevealingTurn key={m.id} m={m} sid={sid} live={m === last} reveal={reveal} scrollRef={scrollRef}>{row}</RevealingTurn>
               )
             })}
-            {reasoning && !conv.liveDraft && <PhaseLine phase={phase} stage={conv.streamStage} />}
+            {reasoning && !conv.liveDraft && <PhaseLine phase={phase} stage={conv.streamStage} found={conv.streamFound} since={last?.created_at} />}
             <UnsentMessage conv={conv} />
           </div>
           <AttachmentsProvider value={composerAttachments}>
@@ -194,10 +194,18 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   )
 }
 
-export function PhaseLine({ phase, stage }: { phase: number; stage?: 'retrieving' | 'preparing' | null }) {
+/** `since` is when the question was sent, so the seconds go on after the person looked at another screen. */
+export function PhaseLine({ phase, stage, found = 0, since }: { phase: number; stage?: 'retrieving' | 'preparing' | null; found?: number; since?: string }) {
   const { t } = useTranslation('saiChat')
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const seconds = since ? Math.floor((now - Date.parse(since)) / 1000) : 0
+  // `preparing` arrives when the material is ready, so what the person waits for from then on is the writing.
   const label = stage
-    ? t(`phase.${stage}`)
+    ? stage === 'preparing' && found > 0 ? t('phase.preparingFound', { count: found }) : t(`phase.${stage}`)
     : phase === -2
       ? t('phase.failed')
       : phase < 0
@@ -207,6 +215,8 @@ export function PhaseLine({ phase, stage }: { phase: number; stage?: 'retrieving
     <div className="sai-msg sai-msg--sai sn-chat-phase" role="status">
       <span className="sn-chat-phase-dot" aria-hidden />
       {label}
+      {/* Hidden from screen readers: a status that changes every second would be read every second. */}
+      {phase !== -2 && seconds > 0 && <span className="sn-chat-phase-time" aria-hidden>{t('phase.elapsed', { count: seconds })}</span>}
     </div>
   )
 }

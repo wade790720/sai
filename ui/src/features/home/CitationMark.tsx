@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from '../../components/Link'
 import type { Citation } from '../../lib/runtimeApi'
-import { useCitationTitle } from './citationTitle'
+import { sourceRoute } from '../v84/library/model'
+import { LibrarySourceContext, useCitationTitle } from './citationTitle'
 
 /** RUNTIME-CHAT-001 / 001.1: on the text line, not a superscript, and never raw SOURCE | syntax. */
 export function CitationMark({
@@ -66,6 +68,8 @@ export function CitationMark({
   const titleOf = useCitationTitle()
   const title = (citation && titleOf(citation)) || t('citation.unknownSource', '來源')
   const snippet = citation?.snippet || ''
+  const inLibrary = use(LibrarySourceContext)
+  const sourceId = citation?.source_type === 'SOURCE' && citation.source_id && inLibrary(citation.source_id) ? citation.source_id : null
   const url = citation?.url
   const origin = [
     citation?.provider ||
@@ -93,7 +97,7 @@ export function CitationMark({
         className={`sai-cite__mark${open ? ' is-open' : ''}`}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={n ? t('citation.markLabel', { n, title, defaultValue: `來源 ${n}：${title}` }) : title}
+        aria-label={n ? t('citation.markLabel', { n, title, defaultValue: `來源 ${n}：${title}` }) : face || title}
         onClick={toggle}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -115,9 +119,6 @@ export function CitationMark({
           tabIndex={-1}
         >
           <span className="sai-cite__title">{title}</span>
-          {citation?.attachment && citation.page && !title.includes(`第 ${citation.page} 頁`) ? (
-            <span className="sai-cite__meta">{t('citation.page', { page: citation.page })}</span>
-          ) : null}
           {snippet ? <span className="sai-cite__snippet">「{snippet}」</span> : null}
           <span className="sai-cite__meta">
             {t('citation.origin', '來源')}：{origin}
@@ -131,6 +132,8 @@ export function CitationMark({
             >
               {t('citation.openSource', '查看來源')} ↗
             </a>
+          ) : sourceId ? (
+            <Link data-go={sourceRoute(sourceId, citation?.object_id)}>{t('citation.openSource', '查看來源')}</Link>
           ) : null}
         </span>
       )}

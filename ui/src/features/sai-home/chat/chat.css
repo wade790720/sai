@@ -84,11 +84,10 @@
 
 .sn-chat-used { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-14); margin-top: var(--sai-space-6); }
 .sn-chat-retrieval-fallback { flex-basis: 100%; margin: 0; font-size: var(--sai-fs-12); line-height: 1.45; color: var(--sai-text-secondary); }
-.sn-chat-used-row { display: contents; }
-.sn-chat-used-mark { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: var(--sai-sem-knowledge); transform: rotate(45deg); }
-.sn-chat-used-mark.is-web { background: var(--sai-text-secondary); }
-.sn-chat-used-row .d-btn.is-web { color: var(--sai-text-secondary); }
-.sn-chat-used-note { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; color: var(--sai-text-secondary); }
+.sn-chat-detail { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--sai-space-10); font-size: var(--sai-fs-12-5); }
+.sn-chat-detail:focus { outline: none; }
+.sn-chat-detail p { margin: 0; }
+.sn-chat-used-note { display: flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; color: var(--sai-text-secondary); }
 .sn-chat-used-note i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; }
 .sn-chat-used-list {
   flex-basis: 100%;
@@ -116,7 +115,6 @@
 .sn-chat-asks { margin-top: var(--sai-space-14); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-10); font-size: var(--sai-fs-12-5); }
 .sn-chat-asks span { color: var(--sai-muted); }
 .sn-chat-used-list .is-failed { color: var(--sai-muted); }
-.sn-chat-used .sai-why__body { flex-basis: 100%; }
 /* RUNTIME-ANSWER-THEN-RELATE-001: the lower layer, apart from the answer; amber. */
 .sn-chat-related { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--sai-space-2); }
 .sn-chat-related-head { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; margin: 0; font-size: var(--sai-fs-12); color: var(--sai-amber, var(--sai-sem-knowledge)); }
@@ -139,7 +137,7 @@
 .sn-chat-fb { display: inline-flex; align-items: center; gap: var(--sai-space-6); font-size: var(--sai-fs-12-5); }
 .sn-chat-fb > [aria-hidden] { margin-right: var(--sai-space-4); color: var(--sai-muted); }
 
-.sn-chat-phase { display: flex; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-13); color: var(--sai-muted); }
+.sai-msg.sn-chat-phase { display: flex; flex-flow: row wrap; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-13); color: var(--sai-muted); }
 .sn-chat-phase-dot {
   width: 6px;
   height: 6px;
@@ -147,6 +145,7 @@
   background: var(--sai-sem-cognition);
   animation: sn-chat-pulse 1.2s ease-in-out infinite;
 }
+.sn-chat-phase-time { font-variant-numeric: tabular-nums; }
 @keyframes sn-chat-pulse { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .sn-chat-phase-dot { animation: none; } }
 
@@ -192,8 +191,7 @@
   .sn-chat { inset: 72px 0 76px 0; }
 }
 
-.sai-msg__actions > .d-btn:first-child,
-.sn-chat-used > .sn-chat-used-row:first-child > .d-btn {
+.sai-msg__actions > .d-btn:first-child {
   padding-inline-start: 0;
 }
 

@@ -39,8 +39,6 @@
 }
 
 /* Focused only so Escape reaches its row; it is not a control. */
-.sai-why__body:focus { outline: none; }
-
 .sai-why__body {
   overflow: hidden;
   display: flex;
@@ -493,10 +491,15 @@
 }
 
 .sai-cite-summary li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sai-space-6);
   margin: var(--sai-space-2) 0;
 }
 
 .sai-cite-summary__n {
+  flex: none;
+  max-width: 40%;
   font-family: var(--sai-mono);
   font-size: max(var(--sai-fs-meta), 0.92em);
   color: var(--sai-muted);

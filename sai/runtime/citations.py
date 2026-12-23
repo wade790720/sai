@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from sai.connectors.web.script_data import page_heading, record_places
 from sai.runtime.epistemics import group_independence, profile_for_source
 from sai.runtime.fence import fence, new_nonce
 from sai.runtime.safe_source import safe_title, safe_url
@@ -316,15 +317,31 @@ HUMAN_SOURCE_TYPES = {
 }
 
 
+def _own_heading(title: str, excerpt: str, segments: Any) -> str:
+    """`title` as the source wrote it. A heading that the HTML reader made up gives way to the chapter and page
+    that the record itself states, or to ""."""
+    own = page_heading(title)
+    if own or own == title:
+        return own
+    starts = [s["start"] for s in segments or [{"start": 0}]]
+    return "，".join(record_places(excerpt[a:b] for a, b in zip(starts, [*starts[1:], None])))
+
+
 def build_citation_catalog(
     items: list[Any],
     *,
     uri_by_source: dict[str, str | None] | None = None,
     kind_by_source: dict[str, str | None] | None = None,
     metadata_by_source: dict[str, dict[str, Any] | None] | None = None,
+    title_by_source: dict[str, str] | None = None,
+    pages: dict[tuple[str, str], int] | None = None,
     start: int = 1,
 ) -> list[dict[str, Any]]:
     """Stable [S1]… catalog from retrieved Knowledge items for one turn.
+
+    `title` is the place in the source (its own heading, or chapter and page), else the
+    source's title, which `document` holds. `pages` is the page of each PDF segment, by
+    (source id, segment id).
 
     `start` lets Read-Now sources (RUNTIME-CHAT-002) take [S1]… first.
 
@@ -352,6 +369,11 @@ def build_citation_catalog(
         excerpt = getattr(item, "excerpt", None) or (
             item.get("excerpt") if isinstance(item, dict) else ""
         )
+        segments = getattr(item, "segments", None)
+        object_id = getattr(item, "object_id", None) or (item.get("object_id") if isinstance(item, dict) else None)
+        document = safe_title((title_by_source or {}).get(str(source_id)))
+        page = (pages or {}).get((str(source_id), str(object_id)))
+        place = _own_heading(str(title or ""), str(excerpt or ""), segments)
         source_kind = kind_by_source.get(str(source_id)) if source_id else None
         profile = profile_for_source(
             metadata=metadata_by_source.get(str(source_id)) if source_id else None,
@@ -362,16 +384,16 @@ def build_citation_catalog(
             "cite_id": f"S{index}",
             "display_id": str(index),
             "id": str(index),
-            "scope_id": getattr(item, "scope_id", None)
-            or (item.get("scope_id") if isinstance(item, dict) else None),
+            "scope_id": getattr(item, "scope_id", None) or (item.get("scope_id") if isinstance(item, dict) else None),
             "bundle_id": getattr(item, "bundle_id", None)
             or (item.get("bundle_id") if isinstance(item, dict) else None),
-            "object_id": getattr(item, "object_id", None)
-            or (item.get("object_id") if isinstance(item, dict) else None),
+            "object_id": object_id,
             "source_ref": source_id,
             "source_id": source_id,
             "source_type": str(obj_type or "SOURCE"),
-            "title": safe_title(title) or f"Source {index}",
+            "title": safe_title(place) or document or f"Source {index}",
+            **({"document": document} if document else {}),
+            **({"page": page} if page else {}),
             "snippet": str(excerpt or "").strip(),
             # SEC-SOURCE-PATH-001: a locally ingested Source's uri is its
             # absolute path, provenance, kept on the Source; never a link.
@@ -384,7 +406,6 @@ def build_citation_catalog(
             "independence_key": profile.independence_key,
             "source_label": profile.source_label,
         }
-        segments = getattr(item, "segments", None)
         if segments:
             entry["segments"] = list(segments)
         catalog.append(entry)
@@ -443,7 +464,8 @@ def format_knowledge_for_prompt(catalog: list[dict[str, Any]]) -> str:
     group_ids = {key: f"G{i}" for i, key in enumerate(groups, start=1)}
     for entry in catalog:
         cite = entry["cite_id"]
-        shown = "\n".join(filter(None, (entry["title"], entry.get("snippet"))))
+        where = " › ".join(dict.fromkeys(filter(None, (entry.get("document"), entry["title"]))))
+        shown = "\n".join(filter(None, (where, entry.get("snippet"))))
         tag = f"{{authority={entry.get('authority')}, verification={entry.get('verification_state')}"
         group_key = cite_to_group.get(cite)
         if group_key:

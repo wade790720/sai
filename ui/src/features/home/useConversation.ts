@@ -114,6 +114,7 @@ export function useConversation() {
   const [phase, setPhase] = useState(-1)
   const [researchKey, setResearchKey] = useState<string | null>(null)
   const [streamStage, setStreamStage] = useState<TurnStage | null>(null)
+  const [streamFound, setStreamFound] = useState(0)
   const [liveDraft, setLiveDraft] = useState(false)
   // What a turn wrote before it broke off. The runtime stores none of it, so it stays only on this screen.
   const [brokenAnswer, setBrokenAnswer] = useState<{ threadId: string | null; text: string } | null>(null)
@@ -287,6 +288,7 @@ export function useConversation() {
         stage: (stage, citeIds) => {
           if (!lifecycle.owns(owned)) return
           setStreamStage(stage)
+          setStreamFound(citeIds?.length ?? 0)
           if (citeIds) draftCiteIds = citeIds
         },
         chunk: (piece) => {
@@ -528,6 +530,7 @@ export function useConversation() {
     reasoning,
     phase,
     streamStage,
+    streamFound,
     liveDraft,
     brokenAnswer: brokenAnswer?.threadId === threadId ? brokenAnswer.text : '',
     stop: () => stopRef.current?.abort(),

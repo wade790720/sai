@@ -128,7 +128,7 @@ const JOURNEYS = {
     await box.fill('資料庫裡有什麼')
     await proof('typed')
     await send()
-    await expect(thread.getByRole('status').filter({ hasText: /檢索中|整理來源中/ })).toBeVisible({ timeout: 20_000 })
+    await expect(thread.getByRole('status').filter({ hasText: /正在檔案庫裡找相關的內容|正在寫回答/ })).toBeVisible({ timeout: 20_000 })
     await proof('stage')
     await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
@@ -149,7 +149,15 @@ const JOURNEYS = {
     await expect(page.getByRole('button', { name: '送出' })).toBeVisible({ timeout: 20_000 })
     await expect(thread.getByText('這則回覆沒有完成')).toHaveCount(0)
     await expect(thread.getByTestId('stopped')).toHaveText('已停止')
-    await expect(thread.getByText('模型自己的知識，沒有引用來源')).toHaveCount(1)
+    // The first answer names the model's own knowledge in its 詳細; the stopped one does not.
+    for (const [n, own] of [[0, 1], [1, 0]]) {
+      await thread.getByRole('button', { name: '詳細' }).nth(n).click()
+      const detail = thread.getByTestId('answer-detail')
+      await expect(detail).toBeVisible()
+      await expect(detail.getByText('模型自己的知識，沒有引用來源')).toHaveCount(own)
+      await detail.press('Escape')
+      await expect(detail).toHaveCount(0)
+    }
     await proof('stopped')
 
     await box.fill('停下之後還能問')
@@ -614,12 +622,15 @@ const JOURNEYS = {
       await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
       await expect(thread.getByText(MOCK_REPLY).last()).toBeVisible({ timeout: 60_000 })
     }
-    const notes = thread.getByRole('note').filter({ hasText: '改用' })
+    const notes = thread.getByTestId('answer-detail').getByRole('note').filter({ hasText: '改用' })
+    const openDetail = () => thread.getByRole('button', { name: '詳細' }).last().click()
     await ask(`行銷 retention 是什麼 ${Date.now()}`)
+    await openDetail()
     await expect(notes.first()).toContainText('ChatGPT 訂閱 額度用完，改用')
     await proof('fallback-while-the-subscription-fails')
     const second = `再說一次 retention ${Date.now()}`
     await ask(second)
+    await openDetail()
     await expect(notes.first()).toContainText('ChatGPT 訂閱 額度用完，改用')
     await expect(notes.first()).toContainText('這次讀的檔案庫內容比平常少')
     await proof('fallback-while-the-subscription-cools-down', { themes: true })

@@ -56,7 +56,7 @@ it('a mouse-opened panel takes focus, so Escape closes it even when the click le
   const toggle = host.querySelector<HTMLElement>('[data-why-toggle]')!
   // Safari: the click opens the panel but leaves focus on body.
   await act(async () => { toggle.click(); toggle.blur() })
-  const panel = host.querySelector<HTMLElement>('.sai-why__body')!
+  const panel = host.querySelector<HTMLElement>('[data-testid="answer-detail"]')!
   expect(document.activeElement).toBe(panel)
 
   await act(async () => { panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })

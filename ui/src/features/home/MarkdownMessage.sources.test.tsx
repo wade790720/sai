@@ -61,7 +61,7 @@ it('a stored answer keeps catalog-gap numbers that match its source list', () =>
   ])
 })
 
-it('a Library passage shows its document before its section, a web page keeps its title', () => {
+it('a Library passage stored with a made-up heading shows its document, a web page keeps its title', () => {
   const cites = [
     { id: '1', title: '網頁互動內容 5', source_type: 'SOURCE', source_id: 's1' },
     { id: '2', title: '一份文件', source_type: 'SOURCE', source_id: 's2' },
@@ -73,6 +73,17 @@ it('a Library passage shows its document before its section, a web page keeps it
       <MarkdownMessage content="答案 [1]" citations={cites as never} />
     </LibrarySourceContext>)
   expect(page.match(/<li>.*?<\/li>/g)?.map((li) => li.replace(/<[^>]+>/g, ''))).toEqual(
-    ['[1] 一人公司精華 › 網頁互動內容 5', '[2] 一份文件', '[3] 一個網頁'])
-  expect(page).toContain('來源 1：一人公司精華 › 網頁互動內容 5')
+    ['[1] 一人公司精華', '[2] 一份文件', '[3] 一個網頁'])
+  expect(page).toContain('來源 1：一人公司精華"')
+})
+
+it('an image read as text and as a description keeps one row for each, so a description never reads as transcribed text', () => {
+  const read = (id: string, representation: string, label: string) =>
+    ({ id, display_id: id, title: `圖.png · ${label}`, source_type: 'SOURCE', source_id: 'ref.1', attachment: true, representation })
+  const cites = [
+    read('1', 'ocr', '模型文字辨識'), read('2', 'vision_description', '模型視覺解析'), read('3', 'ocr', '模型文字辨識'),
+  ]
+  const page = renderToStaticMarkup(<MarkdownMessage content="答案 [1][2][3]" citations={cites as never} />)
+  expect(page.match(/<li>.*?<\/li>/g)?.map((li) => li.replace(/<[^>]+>/g, ''))).toEqual(
+    ['[1] [3] 圖.png · 模型文字辨識', '[2] 圖.png · 模型視覺解析'])
 })

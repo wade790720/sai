@@ -246,7 +246,10 @@ export type Citation = {
   id: string
   display_id?: string
   cite_id?: string
+  /** The place in the source: its heading, or its chapter and page. The source's title when it has none. */
   title: string
+  /** The title of the Library source. */
+  document?: string
   snippet?: string
   source_type?: string
   source_ref?: string | null
@@ -259,8 +262,8 @@ export type Citation = {
   source_label?: string
   /** RUNTIME-CHAT-002: a link Sai read in this turn. */
   read_now?: boolean
-  /** RUNTIME-CHAT-003B/C: an attached file's entry, page (PDFs only, real), and
-   *  for an image which model-derived representation this is. */
+  /** RUNTIME-CHAT-003B/C: an attached file's entry, and for an image which
+   *  model-derived representation this is. `page` is a real page of a PDF. */
   attachment?: boolean
   page?: number | null
   representation?: 'text' | 'ocr' | 'vision_description' | null

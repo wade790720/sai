@@ -1,14 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { StreamMessage } from '../../home/types'
-import { FollowUps, SourceMix } from './AnswerShape'
+import { FollowUps, SourceMix, StoppedMark } from './AnswerShape'
 import { canAskFollowUp, followUpsOf, mixOf } from './answerMix'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, o?: { count?: number }) => (o?.count === undefined ? k : `${k}:${o.count}`) }) }))
 
 const msg = (metadata: Record<string, unknown>) => ({ id: 'm', role: 'ASSISTANT', content: 'x', metadata }) as unknown as StreamMessage
 const html = (metadata: Record<string, unknown>, onAsk?: (q: string) => void) =>
-  renderToStaticMarkup(<><SourceMix message={msg(metadata)} /><FollowUps message={msg(metadata)} onAsk={onAsk} /></>)
+  renderToStaticMarkup(<><StoppedMark message={msg(metadata)} /><SourceMix message={msg(metadata)} /><FollowUps message={msg(metadata)} onAsk={onAsk} /></>)
 
 describe('answer shape', () => {
   it('reads nothing from a message saved before the fields existed', () => {

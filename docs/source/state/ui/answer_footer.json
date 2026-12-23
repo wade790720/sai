@@ -1,0 +1,7 @@
+{
+  "task": "SAI-733 less under a chat answer, readable citation places",
+  "status": "IMPLEMENTED; waits for Owner review",
+  "behavior": "Default under an answer: one source list (a source once, opens the original), copy, useful / not useful, 詳細, follow-up questions (ADR-136). The other blocks are in AnswerDetail. A citation names the source's own heading, chapter or page, else its title. The waiting line says what Sai is doing and counts seconds.",
+  "measured": "One real question of 2026-12-23 (48.9 s): context about 5 s, model request under 1 s, generation 35.3 s, 跟你有關 8.2 s. The generation is the slowest stage; only measured, not changed.",
+  "open": "Whether a model follows the rule on unsourced items in a table is a prompt rule, not checked by code."
+}

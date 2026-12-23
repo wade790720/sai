@@ -74,6 +74,11 @@
       "on": "2026-12-23",
       "by": "SAI-701",
       "change": "Point (8): the hints under an answer (SPEC answer_then_relate, hints) send more to the retrieval host, only when that host is this computer. When the screen asks for the hints of an answer, the question is embedded once more with an instruction, ranked with at most 30 Library sections of 900 characters, and ranked with the sentences of at most 2 of them. These sends count in the use of the same grant. A host outside this computer gets nothing for hints, because its consent text does not name them and a grant may be older than this change. Nothing else about the point changes: no answer text, no Personal Context, no conversation. Read against ADR-015, ADR-068, ADR-071 (point 3), ADR-110 and ADR-134 (point 6): a hint is triggered by a real question, is shown to the person only, and is never evidence, so no contradiction."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-733 (ADR-136)",
+      "change": "The fallback reason of a chat turn (amendment of 2026-11-22) stands inside 詳細 under the answer, not always visible. The Library status still shows it, and what is recorded is unchanged."
     }
   ]
 }

@@ -6,12 +6,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import '../../../i18n'
 import type { StreamMessage } from '../../home/types'
-import { UsedLine } from './UsedLine'
+import { AnswerDetail } from './AnswerDetail'
 
 const html = (metadata: Record<string, unknown>) => renderToStaticMarkup(
   <MemoryRouter>
     
-      <UsedLine message={{ id: 'm', role: 'ASSISTANT', content: 'x', metadata } as StreamMessage} />
+      <AnswerDetail runId="run_1" message={{ id: 'm', role: 'ASSISTANT', content: 'x', metadata } as StreamMessage} />
     
   </MemoryRouter>,
 )

@@ -4,10 +4,15 @@ import { Button } from '../../../components/Button'
 import type { StreamMessage } from '../../home/types'
 import { followUpsOf, mixOf } from './answerMix'
 
+export function StoppedMark({ message }: { message: StreamMessage }) {
+  const { t } = useTranslation('saiChat')
+  return message.metadata?.stopped ? <p className="sn-chat-stopped" data-testid="stopped"><Badge>{t('mix.stopped')}</Badge></p> : null
+}
+
 export function SourceMix({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
   // A stopped turn skips the citation step, so its saved mix would say the model alone answered.
-  if (message.metadata?.stopped) return <p className="sn-chat-stopped" data-testid="stopped"><Badge>{t('mix.stopped')}</Badge></p>
+  if (message.metadata?.stopped) return null
   const mix = mixOf(message.metadata?.source_mix)
   if (!mix) return null
   const cited = mix.parts.filter((p) => p.kind !== 'model')

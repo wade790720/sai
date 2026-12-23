@@ -49,6 +49,11 @@
       "on": "2026-12-11",
       "by": "SAI-601",
       "change": "point 7: SAI-459 deleted the reset routes on 2026-12-11. The reset rule stays for the service and the test-data cleanup script; no person can start a reset."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-733 (ADR-136)",
+      "change": "Point (5): the line stands inside 詳細 under the answer, not always visible. What is recorded is unchanged."
     }
   ]
 }

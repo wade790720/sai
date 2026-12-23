@@ -388,17 +388,24 @@ class ContextAssembler:
         # transcript_authority, NotebookLM's synthesis flag and the independence
         # ref already live (LIVING-002C, LIVING-001 §3). Nothing new is persisted.
         metadata_by_source: dict[str, dict | None] = {}
+        title_by_source: dict[str, str] = {}
+        pages: dict[tuple[str, str], int] = {}
         store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
         if store is not None and items:
             try:
                 for bundle in store.list_bundles(scope_id=self.workspace_id):
                     for source in bundle.sources:
+                        title_by_source[source.id] = getattr(source, "title", "")
                         uri_by_source[source.id] = getattr(source, "uri", None)
                         kind = getattr(source, "source_kind", None)
                         kind_by_source[source.id] = (
                             kind.value if hasattr(kind, "value") else str(kind) if kind else None
                         )
                         metadata_by_source[source.id] = getattr(source, "metadata", None)
+                for item in items:
+                    for seg in store.get_segments(item.source_id, scope_id=self.workspace_id, bundle_id=item.bundle_id):
+                        if seg.id == item.object_id and seg.page:
+                            pages[str(item.source_id), seg.id] = seg.page
             except Exception as exc:
                 _log.warning("citation catalog has no source details (%s)", type(exc).__name__)
         return build_citation_catalog(
@@ -406,6 +413,8 @@ class ContextAssembler:
             uri_by_source=uri_by_source,
             kind_by_source=kind_by_source,
             metadata_by_source=metadata_by_source,
+            title_by_source=title_by_source,
+            pages=pages,
             start=start,
         )
 

@@ -6,13 +6,10 @@ import { Link } from '../../components/Link'
 import { AttachmentReadReceipt } from './attachments/MessageAttachments'
 import { ResearchCard } from './ResearchPanel'
 import type { ResearchSummary } from '../../lib/runtimeApi'
-import { GrowthReceipt } from './GrowthReceipt'
 import { MarkdownMessage } from './MarkdownMessage'
 import { copyText } from './copyText'
-import { useCognitionJobStatus } from './useCognitionJobStatus'
-import type { AttachmentRead, Citation, CognitionJobStatus, GrowthReceipt as Receipt } from '../../lib/runtimeApi'
+import type { AttachmentRead, Citation } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
-import { ModelSwitchLines } from '../sai-home/chat/ModelSwitchLines'
 
 const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED', 'EMPTY_ANSWER'])
 
@@ -39,12 +36,6 @@ function TurnFailure({ code, errors }: { code: unknown; errors: unknown }) {
 export const AssistantMessage = memo(function AssistantMessage({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('home')
   const [copied, setCopied] = useState(false)
-
-  // WORLD-001E.2: cognition is absent when the answer errored (chat() enqueues no job) or the message predates this ticket.
-  const cognition = message.metadata?.cognition as
-    | { job_id?: string; status?: CognitionJobStatus }
-    | undefined
-  const cognitionStatus = useCognitionJobStatus(cognition?.job_id, cognition?.status)
 
   useEffect(() => {
     if (!copied) return
@@ -95,25 +86,6 @@ export const AssistantMessage = memo(function AssistantMessage({ message }: { me
       {Boolean(message.metadata?.truncated) && (
         <p className="sai-msg__truncated">{t('response.truncated')}</p>
       )}
-      <ModelSwitchLines raw={message.metadata?.model_switches} className="sai-msg__switch" />
-
-      {/* LIVING-003: the runtime omits growth_receipt when nothing durable changed. */}
-      {message.metadata?.growth_receipt ? (
-        <GrowthReceipt receipt={message.metadata.growth_receipt as Receipt} />
-      ) : null}
-
-      {/* WORLD-001E.2: a quiet status line, never a percentage or anything that reads as a failed answer; SUCCEEDED renders nothing. */}
-      {cognitionStatus === 'PENDING' || cognitionStatus === 'RUNNING' ? (
-        <p className="sai-msg__cognition-status">{t('cognition.updating')}</p>
-      ) : (cognitionStatus as string) === 'ENQUEUE_FAILED' ? (
-        // RUNTIME-DURABILITY-001: the answer is saved; only its background
-        // job is not queued yet (a same-id retry adds it).
-        <p className="sai-msg__cognition-status">{t('cognition.notQueued')}</p>
-      ) : cognitionStatus === 'FAILED' ? (
-        <p className="sai-msg__cognition-status sai-msg__cognition-status--failed">
-          {t('cognition.failed')}
-        </p>
-      ) : null}
 
       {!failed && <div className="sai-msg__actions">
         <Button variant="text" onClick={() => void copy()} aria-label={t('actions.copyResponse')}>

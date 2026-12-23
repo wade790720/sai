@@ -53,6 +53,11 @@
       "on": "2026-12-19",
       "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
       "change": "Points (2) and (6): a digest sentence resting on an ADMITTED item enters the digest and is not labelled Sai 推測; guesses stay out (ADR-134 point 9)."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-733 (ADR-136)",
+      "change": "Point (6): the line stands inside 詳細 under the answer, not always visible. What is recorded is unchanged."
     }
   ]
 }

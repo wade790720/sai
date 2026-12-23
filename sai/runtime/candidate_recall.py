@@ -263,7 +263,10 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
         "reminder of what you may have already noticed. CONFIRMED means the user "
         "explicitly accepted it into "
         "their own personal working model — treat it as the user's adopted view, but it "
-        "is still not externally verified or scientifically proven. Do not paste these "
+        "is still not externally verified or scientifically proven. These items name no "
+        "source, so one is never a row or an item in a table or list of books, notes or sources, "
+        "and never gets a note such as 「尚未確認出處」. If you use one, use it outside such a table "
+        "and say that it is your own suggestion (「這是我的建議」). Do not paste these "
         f"brackets into your answer. {FENCE_RULE}"
     ]
     nonce = new_nonce()

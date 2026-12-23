@@ -25,6 +25,13 @@ MIN_SENTENCE_SHARE = 0.05
 HEADING = "網頁互動內容"
 QUIZ = "測驗"
 _MADE_UP = re.compile(rf"^((?:#+ )?){HEADING} \d+(?:：(?:{QUIZ}$)?|$)")
+#: A field of a record that is only the page or the chapter it comes from. A sentence that starts with one is not.
+_PLACE = re.compile(
+    r"(?:pp?\.|頁)\s?\d+(?:\s?[–-]\s?\d+)?"
+    r"|第\s?[\d一二三四五六七八九十百–-]+\s?[章篇部課節講][^。！？!?，,；;]{0,40}"
+    r"|(?:chapter|ch|part)\.?\s?(?:\d+|[ivx]+)\b[^。！？!?；;]{0,60}",
+    re.IGNORECASE,
+)
 #: Script text read per page. Hostile code takes up to 9 s per million characters and an import reads a page
 #: up to 3 times under the collection lock.
 #: shortcut: scripts are read in page order, so a bundle this large hides the data after it; the page then counts
@@ -765,6 +772,12 @@ def page_heading(heading: str) -> str:
     return _MADE_UP.sub(r"\1", heading, count=1) if HEADING in heading else heading
 
 
+def record_places(records: Iterable[str]) -> list[str]:
+    """The chapter and page fields that every one of these script records states, in the order of the first."""
+    stated = [[f.strip() for f in r.split("\n", 1)[0].split("／") if _PLACE.fullmatch(f.strip())] for r in records]
+    return [f for f in stated[0] if all(f in other for other in stated)] if stated else []
+
+
 def _pieces(texts: Iterable[str]) -> Iterator[str]:
     for text in texts:
         for line in text.split("\n"):
@@ -823,4 +836,4 @@ def read_scripts(scripts: Iterable[tuple[str, str]], page_blocks: Iterable[str],
     return result
 
 
-__all__ = ["ScriptText", "page_heading", "read_scripts"]
+__all__ = ["ScriptText", "page_heading", "read_scripts", "record_places"]
