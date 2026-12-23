@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
 import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
@@ -143,6 +143,7 @@ beforeEach(() => {
 afterEach(() => {
   handle?.destroy()
   handle = null
+  vi.unstubAllGlobals()
   mapRoot?.remove()
 })
 
@@ -570,6 +571,137 @@ describe('a restart with other regions and sources', () => {
     expect(history.state).toMatchObject({ saiV84: true, saiKept })
     await open('doc:chats')
     expect(history.state).not.toHaveProperty('saiKept')
+  }, 30_000)
+
+  /** A page load. The browser keeps the history and this tab's storage, and the engine gets no trail. */
+  async function reload(expected: string, stored: 'kept' | 'lost' | Record<string, unknown> = 'kept') {
+    window.dispatchEvent(new Event('pagehide'))
+    if (stored === 'lost') sessionStorage.clear()
+    if (typeof stored === 'object') sessionStorage.setItem('sai.trail', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('sai.trail')!), ...stored }))
+    handle?.destroy()
+    mapRoot.innerHTML = MARKUP
+    handle = startReplica(mapRoot, adapter())
+    await until(() => here() === expected)
+    await settle()
+    expect(here()).toBe(expected)
+  }
+  async function browserBack(expected: string) {
+    history.back()
+    await until(() => here() === expected)
+    expect(here()).toBe(expected)
+    await settle()
+  }
+
+  /** happy-dom has no Navigation API. `hashes` are the addresses the browser holds, `index` the one showing. */
+  const browserHolds = (hashes: string[], index: number) =>
+    vi.stubGlobal('navigation', { currentEntry: { index }, entries: () => hashes.map((hash) => ({ url: new URL(hash, location.href).href })) })
+  const TODAY = '#/today', S1 = '#/library/source/s1', REGION_B = '#/atlas/dom_b', CHATS = '#/conversations'
+  /** Today, a source, a region, 對話, then ← twice: the source shows with two pages ahead. */
+  async function twoAhead() {
+    await open('src:s1')
+    await open('district:dom_b', 'district:r_1')
+    await open('doc:chats')
+    await press('#v84back', 'district:r_1')
+    await press('#v84back', 'src:s1')
+  }
+
+  it.each<[string, string[]]>([
+    ['dropped both', [TODAY, S1]],
+    ['has another page in their place', [TODAY, S1, 'http://127.0.0.1:1/other']],
+  ])('pages ahead that the browser %s are gone after a page load', async (_, hashes) => {
+    await twoAhead()
+    browserHolds(hashes, 1)
+    await reload('src:s1')
+    expect(disabled('#v84forward')).toBe(true)
+    await press('#v84back', 'doc:letter')
+  }, 30_000)
+
+  it('pages ahead that the browser still holds stay after a page load', async () => {
+    await twoAhead()
+    browserHolds(['http://127.0.0.1:1/before', TODAY, S1, REGION_B, CHATS], 2)
+    await reload('src:s1')
+    expect(disabled('#v84forward')).toBe(false)
+  }, 30_000)
+
+  it('pages ahead that the browser dropped are gone when it shows the page again without a load', async () => {
+    await twoAhead()
+    browserHolds([TODAY, S1], 1)
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    expect(disabled('#v84forward')).toBe(true)
+    expect(sessionStorage.getItem('sai.trail')).toBeNull()
+    await press('#v84back', 'doc:letter')
+  }, 30_000)
+
+  it.each<[Record<string, unknown>]>([
+    [{ items: undefined, recent: undefined }], [{ items: {} }], [{ items: [null] }], [{ items: [{ at: 0 }] }], [{ items: [{ at: '0', s: { kind: 'city' } }] }],
+    [{ items: [{ at: 0, s: { kind: 'doc', doc: 'src', ls: 1 } }] }], [{ recent: [null] }], [{ recent: [{ kind: 'other' }] }],
+  ])('a stored trail of another shape is dropped: %j', async (wrong) => {
+    await open('src:s1')
+    await open('src:s2')
+    await reload('src:s2', wrong)
+    expect(sessionStorage.getItem('sai.trail')).toBeNull()
+    expect(disabled('#v84back')).toBe(true)
+    await browserBack('src:s1')
+    await reload('src:s1')
+  }, 30_000)
+
+  it.each<['kept' | 'lost' | Record<string, unknown>, string, string]>([
+    ['kept', 'src:s1', 'src:s1'], ['lost', 'src:s1', 'src:s1'], [{ version: 0 }, 'src:s1', 'src:s1'],
+    ['kept', 'district:dom_a', 'district:r_0'], ['lost', 'district:dom_a', 'district:r_0'],
+  ])('a page opened again after a reload and Back adds one entry, and one Back leaves it (trail %j, from %s)', async (stored, route, from) => {
+    await open(route, from)
+    const address = location.hash
+    await open('src:s2')
+    await reload('src:s2', stored)
+    await browserBack(from)
+    const entries = history.length
+    await open('src:s2')
+    expect(location.hash).toBe('#/library/source/s2')
+    // happy-dom, like a browser, drops the reloaded page ahead before it adds this one.
+    expect(history.length).toBe(entries)
+    await browserBack(from)
+    expect(location.hash).toBe(address)
+  }, 30_000)
+
+  it('after a reload ← and → go through the pages from before it, in order', async () => {
+    await open('src:s1')
+    await open('district:dom_b', 'district:r_1')
+    await open('doc:chats')
+    await reload('doc:chats')
+    expect(disabled('#v84forward')).toBe(true)
+    await press('#v84back', 'district:r_1')
+    await press('#v84back', 'src:s1')
+    await press('#v84back', 'doc:letter')
+    expect(disabled('#v84back')).toBe(true)
+    await press('#v84forward', 'src:s1')
+    await press('#v84forward', 'district:r_1')
+    await open('doc:self')
+    expect(disabled('#v84forward')).toBe(true)
+    await press('#v84back', 'district:r_1')
+  }, 30_000)
+
+  it('Back to an entry of another trail goes on from that entry', async () => {
+    await open('src:s1')
+    await open('src:s2')
+    history.replaceState(null, '', location.hash)
+    await reload('src:s2')
+    await browserBack('src:s1')
+    await open('src:s2')
+    expect(location.hash).toBe('#/library/source/s2')
+    await press('#v84back', 'src:s1')
+  }, 30_000)
+
+  it('an address the person types is the next page of the history', async () => {
+    await open('src:s1')
+    await open('doc:chats')
+    history.pushState(null, '', '#/library/source/s1')
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    await until(() => here() === 'src:s1')
+    await settle()
+    await press('#v84back', 'doc:chats')
+    await press('#v84back', 'src:s1')
+    await press('#v84back', 'doc:letter')
   }, 30_000)
 
   it('the page showing goes away: the star map takes its place once', async () => {

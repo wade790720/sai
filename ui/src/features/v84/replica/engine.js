@@ -587,7 +587,8 @@ $('#bTour').onclick=()=>{toggleHelp(false);ADAPT.startTour()};
 
 
 const V84={ready:false,restoring:false,queue:null};
-const TR=createTrail(TRAIL?.eng||Math.random().toString(36).slice(2),s=>ROUTES.url(s));
+const TR=createTrail(ROUTES,TRAIL);__on(window,'pagehide',TR.store);
+__on(window,'pageshow',e=>{if(e.persisted&&V84.ready){TR.shownAgain();$('#v84forward').disabled=!TR.canForward()}});
 function v84Snapshot(){
  if(LV==='city')return{kind:'city',d:FD,selected:CSEL||null,mode:VIEWMODE};
  if(LV==='district')return{kind:'district',d:FD,mode:VIEWMODE};
@@ -630,7 +631,7 @@ function v84Commit(){if(!V84.ready||V84.restoring||NAV.busy())return;const s=v84
  if(!samePage(s,TR.current()))TR.push(s);
  v84RenderNav();
 }
-function v84Trail(){return{...TR.save(ROUTES.portable),week:WK.week,page:LOST||ROOT.contains(document.activeElement)?'':PAGE}}
+function v84Trail(){return{...TR.save(),week:WK.week,page:LOST||ROOT.contains(document.activeElement)?'':PAGE}}
 function v84Settle(s=v84Snapshot()){TR.settle(s);v84RenderNav()}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
  const path=x=>ROUTES.url(x).split('?')[0];if(!V84.restoring||path(TR.current())!==path(s))TR.push(s);
@@ -681,7 +682,7 @@ function v84OpenIndex(){if($('#v84index').classList.contains('on'))return;toggle
 function v84CloseIndex(){if(!$('#v84index').classList.contains('on'))return;$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true');$('#app').inert=false;focusBack()}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
  $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key])=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}">${iconOf(route)}<span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small></span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
-function v84Init(){V84.ready=true;const first=ROUTES.fromUrl(location.hash),initial=v84Snapshot();TR.start(initial,TRAIL,ROUTES.known);
+function v84Init(){V84.ready=true;const first=ROUTES.fromUrl(location.hash),initial=v84Snapshot();TR.start(initial);
  if(!first||ROUTES.url(first)===ROUTES.url(initial))v84Settle();
  else{TR.replaceUrl(initial);v84RenderNav();setTimeout(()=>{if(__dead||!samePage(v84Snapshot(),initial))return;v84Restore(first).then(()=>{if(!__dead)v84Settle()})},80)}
 }
