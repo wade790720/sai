@@ -54,8 +54,9 @@
   .v84r .sn-chat-head h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .v84r .sn-chat-listtoggle, .v84r .sn-chat-listclose { display: inline-flex; flex: none; }
 }
-/* Beside the 340px side panel the star map has no room for its names or the composer under 1024, so the panel goes under the map. */
-@media (min-width: 761px) and (max-width: 1023px) {
+/* Beside the 340px side panel the star map has no room for its names or the composer, so in a tall window the panel goes under the map.
+   In a lower window that leaves the map too low, and it shows fewer names than beside the panel. Both limits are measured on 3m, over every region. */
+@media (min-width: 761px) and (max-width: 800px) and (min-height: 600px), (min-width: 761px) and (max-width: 1023px) and (max-aspect-ratio: 24/25) {
   .v84r .mgrid { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); }
   .v84r #mapside { min-height: 0; border-left: 0; border-top: 1px solid var(--line); }
   .v84r #terrain { right: 0; bottom: 40%; }

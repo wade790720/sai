@@ -60,3 +60,19 @@ test('視窗 768 寬時，星圖看得到，輸入框可以打字並送出', asy
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: '對話內容' }).getByRole('heading', { name: '從星圖問一句' })).toBeVisible({ timeout: 30_000 })
 })
+
+// A side panel under the map leaves it 293px high here, and a region then shows 1 or 2 of its concept names.
+test('視窗 960×540 時，每個區域頁都至少看得到 4 個概念名稱', async ({ page }) => {
+  await skipFirstRun(page)
+  await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
+  await page.setViewportSize({ width: 960, height: 540 })
+  await page.goto('/?view=knowledge')
+  const regions = page.locator('#map .dist:not(.you)')
+  await expect(regions.first()).toBeAttached({ timeout: 30_000 })
+  for (const id of await regions.evaluateAll((all) => all.map((e) => (e as SVGElement).dataset.id))) {
+    await page.goto(`/?go=${encodeURIComponent(`district:${id}`)}`)
+    await expect(page.locator('#stage.lv-district #map .dist.foc .top').first()).toBeAttached({ timeout: 30_000 })
+    await expect.poll(() => page.locator('#map .dist.foc .top .tlb').evaluateAll((names) =>
+      names.filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length), { message: id }).toBeGreaterThanOrEqual(4)
+  }
+})

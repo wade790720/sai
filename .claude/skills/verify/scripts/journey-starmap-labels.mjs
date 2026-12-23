@@ -24,6 +24,9 @@ export const STARMAP_LABELS = {
       const deep = (a, g) => 100 * (1 - Math.hypot(g.x - Math.max(a.l, Math.min(g.x, a.r)), g.y - Math.max(a.t, Math.min(g.y, a.b))) / g.r)
       const covered = labels.filter((a) => a.name).flatMap((a) => glows.filter((g) => deep(a, g) > 0)
         .map((g) => ({ fault: `${a.text} under ${g.sai ? 'Sai' : '?'}`, pct: Math.round(deep(a, g)) })))
+      // On 地形 the peaks keep their place, so only the star map keeps its labels off the composer.
+      const composer = box(document.querySelector('#composer .cbox').getBoundingClientRect())
+      const underComposer = terrain ? [] : labels.filter((a) => a.l < composer.r - 1 && composer.l < a.r - 1 && a.t < composer.b - 1 && composer.t < a.b - 1).map((a) => ({ fault: `${a.text} under composer`, pct: pct(a, composer) }))
       const unknowns = [...svg.querySelectorAll(terrain ? '.tfogg' : '.neb:not(.hidden)')]
       const inside = (x) => x.l >= frame.left && x.r <= frame.right && x.t >= frame.top && x.b <= frame.bottom
       const unknownsVisible = unknowns.map((g) => g.querySelector(terrain ? '.tfog' : '.nring')).filter((c) => seen(c) && inside(box(c.getBoundingClientRect()))).length
@@ -36,7 +39,7 @@ export const STARMAP_LABELS = {
         clippedNames: labels.filter((x) => x.name && !inside(x)).map((x) => x.text),
         clippedCaptions: terrain ? [] : [...svg.querySelectorAll('.ycap')].filter((t) => !inside(box(t.getBoundingClientRect()))).map((t) => t.textContent),
         mode: terrain ? 'terrain' : 'graph', labels: labels.length, names: labels.filter((x) => x.name).map((x) => x.text),
-        overlaps: pairs, namesUnderGlow: covered, unknowns: unknowns.length, unknownsVisible,
+        overlaps: pairs, namesUnderGlow: covered, underComposer, unknowns: unknowns.length, unknownsVisible,
         panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, scrollLeft: panel.scrollLeft, wide: [...new Set(wide)] },
       }
     })
@@ -108,11 +111,27 @@ export const STARMAP_LABELS = {
     await page.waitForTimeout(1_500)
     const crowded768 = await measure()
     await proof('en-768-graph-crowded')
-    meta({ found, crowded, crowded768, renamed: target.id })
+    // At the fitted zoom no name comes near the composer, so the lowest name is dragged onto it.
+    const drag = await page.evaluate(() => {
+      const mid = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
+      const svg = document.querySelector('#map'), frame = svg.getBoundingClientRect(), to = mid(document.querySelector('#composer .cbox'))
+      const name = [...svg.querySelectorAll('.dist:not(.you):not(.lhide) > .dl')].map(mid).sort((a, c) => c.y - a.y)[0]
+      for (let y = frame.top + 20; y < to.y; y += 20) for (let x = frame.left + 20; x < frame.right; x += 20) if (document.elementFromPoint(x, y) === svg) return { x, y, dx: to.x - name.x, dy: to.y - name.y }
+    })
+    await page.mouse.move(drag.x, drag.y)
+    await page.mouse.down()
+    await page.mouse.move(drag.x + drag.dx, drag.y + drag.dy, { steps: 5 })
+    await page.mouse.up()
+    await page.waitForTimeout(600)
+    const dragged = (await measure()).underComposer.filter((x) => x.fault.includes(' (dl) '))
+    await proof('en-768-graph-dragged')
+    report.push(...dragged.map((x) => ({ ...x, fault: `en-768 after a drag ${x.fault}` })))
+    meta({ found, crowded, crowded768, dragged, renamed: target.id })
     console.log(JSON.stringify({ found, crowded, crowded768 }, null, 1))
     const faults = (all) => Object.entries(all).flatMap(([where, f]) => [
       ...f.overlaps.map((x) => ({ ...x, fault: `${where} overlap ${x.fault}` })),
       ...f.namesUnderGlow.map((x) => ({ ...x, fault: `${where} ${x.fault}` })),
+      ...f.underComposer.map((x) => ({ ...x, fault: `${where} ${x.fault}` })),
       ...(f.unknownsVisible < f.unknowns ? [`${where} ${f.unknowns - f.unknownsVisible} of ${f.unknowns} unknowns hidden or outside the map`] : []),
       ...(f.panel.scrollWidth > f.panel.clientWidth ? [`${where} panel scrollWidth ${f.panel.scrollWidth} > ${f.panel.clientWidth}`] : []),
       ...(f.panel.scrollLeft ? [`${where} panel scrollLeft ${f.panel.scrollLeft}`] : []),

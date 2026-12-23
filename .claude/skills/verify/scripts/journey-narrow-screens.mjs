@@ -73,7 +73,7 @@ export const measure = async (page) => {
       const r = e.getBoundingClientRect()
       return r.width > 0 && (r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5)
     }).map((e) => `${label(e.parentElement)} ${label(e)}`) : []
-    // The part of the map the side panel leaves free, and the labels its left or right edge cuts through. Under 1024 the panel is below the map.
+    // The part of the map the side panel leaves free, and the labels its left or right edge cuts through. At 768 the panel is below the map.
     const beside = m && side && seen(side) && side.getBoundingClientRect().top < m.bottom - 1
     const free = m && { left: m.left, right: beside ? Math.min(m.right, side.getBoundingClientRect().left) : m.right }
     const mapCut = free ? [...document.querySelectorAll('#map text')].filter((e) => {

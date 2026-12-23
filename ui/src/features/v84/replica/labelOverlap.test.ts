@@ -211,6 +211,18 @@ describe('星圖區域名稱', () => {
     }
   })
 
+  it.each(['city', 'district:d0'])('never draws the map mirrored or as a dot in a very low window on %s', async (route) => {
+    await start(8)
+    Object.defineProperty(root.querySelector('#map')!, 'clientHeight', { configurable: true, get: () => 200 })
+    for (const cb of resized) cb()
+    await handle!.go(route)
+    // The camera only records the first size it sees, and fits the map to the next one.
+    width = 1400
+    for (const cb of resized) cb()
+    expect(camera().halfY).toBe(100)
+    expect(camera().k).toBeGreaterThan(0.01)
+  })
+
   it('keeps a hidden name whole, and selecting its region shows its name', async () => {
     await start(60)
     await handle!.go('city')

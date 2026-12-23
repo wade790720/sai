@@ -96,10 +96,10 @@ export const REGION_LABELS = {
       ...(where.includes('-1440-') && f.shownNames < 0.8 * f.nodes ? [`${where} shows ${f.shownNames} of ${f.nodes} names, under 80%`] : []),
     ]))
     faults.push(...Object.entries(dragged).flatMap(([where, d]) => d.covered.map((x) => ({ ...x, fault: `${where} after a drag ${x.fault}` }))))
-    for (const lang of ['zh-TW', 'en']) {
-      const narrow = Object.entries(found).filter(([where]) => where.startsWith(`${lang}-1024-`)).map(([, f]) => f)
+    for (const [at, floor] of [['zh-TW-1024', 60], ['zh-TW-768', 70], ['en-1024', 60], ['en-768', 70]]) {
+      const narrow = Object.entries(found).filter(([where]) => where.startsWith(`${at}-`)).map(([, f]) => f)
       const shown = narrow.reduce((n, f) => n + f.shownNames, 0), nodes = narrow.reduce((n, f) => n + f.nodes, 0)
-      if (shown < 0.6 * nodes) faults.push(`${lang}-1024 shows ${shown} of ${nodes} names, under 60%`)
+      if (shown < floor / 100 * nodes) faults.push(`${at} shows ${shown} of ${nodes} names, under ${floor}%`)
     }
   },
 }

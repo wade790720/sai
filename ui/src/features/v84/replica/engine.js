@@ -303,11 +303,13 @@ function declutter(force){const key=`${cam.k} ${LV} ${FD}`;if(!force&&key===DCK)
    placeFrontier(f,...(p||[c*o,s*o]))}
   taken.push([f.x,f.y]);f.g.classList.toggle('quiet',!sel&&names.some(b=>near(b,f,FRONTIER_GLOW*1.12)))}
  DCK=key}
+/* What the margins leave of a map side, and never under a quarter of it: a scale of zero or less draws the map as a dot or mirrored. */
+const fitRoom=(side,margin)=>Math.max(side-margin,side/4);
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=ALL;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
  for(const d of list){const lw=d.side==='you'?40:24+Math.min(9,nameW(d.l))*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
- const k=Math.min((W-90)/(x1-x0),(H-210)/(y1-y0));return{x:(x0+x1)/2,y:(y0+y1)/2+40/k,k}}
-function camDist(d){const W=SV.clientWidth||1000,H=SV.clientHeight||700,R=d.r+82+90,k=Math.min(2.6,Math.min(W-100,H-210)/(R*2.1)),a=d.ang*Math.PI/180;
+ const k=Math.min(fitRoom(W,90)/(x1-x0),fitRoom(H,210)/(y1-y0));return{x:(x0+x1)/2,y:(y0+y1)/2+40/k,k}}
+function camDist(d){const W=SV.clientWidth||1000,H=SV.clientHeight||700,R=d.r+82+90,k=Math.min(2.6,Math.min(fitRoom(W,100),fitRoom(H,210))/(R*2.1)),a=d.ang*Math.PI/180;
  return{x:d.x+Math.cos(a)*R*.3,y:d.y+Math.sin(a)*R*.3+30/k,k}}
 function camTopic(t){return{x:t.x,y:t.y,k:9}}
 function ripple(id){if(RM)return;const d=D(id);if(!d)return;const c=el('circle',{cx:d.x.toFixed(1),cy:d.y.toFixed(1),r:(d.r+6).toFixed(1),class:'ripple'},$('#fx'));setTimeout(()=>c.remove(),2000)}
