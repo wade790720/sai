@@ -287,6 +287,7 @@ def wire(
         staging_root=default_staging_root(),
     )
     cast(Any, core.collections).library = core.library
+    core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
     core.library.aliases = core.source_aliases
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
         cast(Any, core.assembler.knowledge_retriever).withdrawn = core.library.withdrawn_refs
@@ -312,6 +313,7 @@ def wire(
     core.world_graph.region_index = core.library.region_index
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver
+        core.growth.withdrawn = core.library.withdrawn_refs
     from sai.knowledge.library_reorg import LibraryReorg
 
     # LIBRARY-REORG-001 (ADR-126 point 12): placement suggestions only; the Owner accepts.

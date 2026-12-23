@@ -38,7 +38,8 @@ import threading
 import unicodedata
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from types import SimpleNamespace
+from typing import Any, Callable, Iterable
 from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore, replace_when_free
@@ -67,8 +68,14 @@ from sai.knowledge.ingestion.stored import (
     STAGED,
     UNREADABLE,
     UNSUPPORTED,
+    CollectionBusy,
+    CollectionError,
+    KeptFiles,
+    choices_in,
     instant,
-    read_choices,
+    leaving_runs,
+    personal_among,
+    read_leaving,
     sha_of,
     stored_collections,
     summarize,
@@ -97,13 +104,8 @@ ZIP_EXT = ".zip"
 _ID = re.compile(r"col_[0-9a-f]{20}")
 
 
-class CollectionError(Exception):
-    def __init__(self, status: int, code: str, message: str) -> None:
-        super().__init__(message)
-        self.status, self.code, self.message = status, code, message
-
-    def payload(self) -> dict[str, Any]:
-        return {"ok": False, "error": self.code, "message": self.message}
+class _CalledPersonal(Exception):
+    """The person called these bytes Personal, so no reader gets them."""
 
 
 def _now() -> str:
@@ -191,6 +193,7 @@ class CollectionService:
         self._lock = threading.RLock()
         self._releases: dict[str, threading.Lock] = {}
         self.library = None
+        self._kept = KeptFiles(self.root)
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     @property
@@ -206,7 +209,11 @@ class CollectionService:
         path = self._state_path(collection_id)
         try:
             state = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (FileNotFoundError, ValueError):
+            state = None
+        except OSError as exc:
+            if not self._kept.elsewhere(collection_id, workspace_id):
+                raise CollectionBusy from exc
             state = None
         # OQ-030: another workspace's collection answers like a missing one.
         if not isinstance(state, dict) or state.get("workspace_id") != workspace_id:
@@ -266,6 +273,7 @@ class CollectionService:
         tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
         replace_when_free(tmp, path)
+        self._kept.saved(state)
 
     def create(self, workspace_id: str, name: str = "", *, loose_is_new: bool = False) -> dict[str, Any]:
         state = {"id": f"col_{secrets.token_hex(10)}", "workspace_id": workspace_id,
@@ -440,6 +448,8 @@ class CollectionService:
                     if entry.get("source") == "instagram" and item.get("status") == STAGED:
                         item.update(route_proposed=PERSONAL, route=PERSONAL, category=item.get("category") or "PREFERENCE",
                                     signals=[*item.get("signals", []), "instagram_export"])
+                if f"personal:{entry.get('sha')}" in prior and item["status"] != FIGURE:
+                    item["kept_personal"] = True  # an unread one too, so the import asks no consent for it
                 items.append(item)
                 if item.get("status") == STAGED:
                     # AUDIT-004: a kill loses at most the file in progress. The status stays OPEN.
@@ -491,7 +501,7 @@ class CollectionService:
                         "revision": number, "path": _identity_path(str(state.get("id") or ""), uploaded, files.get(uploaded)),
                         "sha": sha,
                         "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
-        chosen = read_choices(self.root, workspace_id).routes
+        chosen = self._kept.choices(workspace_id).routes
         prior: dict[str, dict[str, Any]] = {f"personal:{sha}": {} for sha, to in chosen.items() if to == PERSONAL}
         for _at, sha, copy in sorted(found, key=lambda row: row[0]):
             prior.setdefault(sha, copy)
@@ -505,7 +515,8 @@ class CollectionService:
         """Stage each image no page uses, and each scanned PDF page by page, their text read by `ocr`.
 
         An image without text, or a scan none of whose pages had text, stays out for good. A file the route could
-        not read stays out with the reason until a later run reads it.
+        not read stays out with the reason until a later run reads it. Bytes the person called Personal, in any
+        import, are not sent: the choice is read again before each call of `ocr`.
         """
         with self._lock:
             state = self._load(collection_id, workspace_id)
@@ -526,21 +537,41 @@ class CollectionService:
         # shortcut: the request waits for the whole batch, every page of every scan read in turn, and reports no
         # progress; move it to a job when a batch takes minutes (a 200-page scan takes about 12 minutes).
         for n, path, folder in todo:
-            new = self._stage(
-                collection_id, n, path, folder, files[path]["sha"], scope, None, files, root=root, prior=prior, ocr=ocr
-            )
+            sha = files[path]["sha"]
+
+            def read(page: Path, sha: str = sha) -> Any:
+                with self._lock:
+                    if self._kept.choices(workspace_id).routes.get(sha) == PERSONAL:
+                        raise _CalledPersonal
+                return ocr(page)
+
+            try:
+                new = self._stage(
+                    collection_id, n, path, folder, sha, scope, None, files, root=root, prior=prior, ocr=read
+                )
+            except _CalledPersonal:
+                new = {}
             with self._lock:
                 state = self._load(collection_id, workspace_id)
                 item = state["items"][n]
                 if not _needs_vision(item, files.get(path) or {}):
                     continue
-                for key in ("reason", "message", "route", "route_proposed", "category", "signals"):
+                for key in ("reason", "message", "route", "route_proposed", "category", "signals") if new else ():
                     item.pop(key, None)
                 item.update(new)
                 if item.get("route_by") == "owner" and item["status"] == STAGED:
                     item["route"] = KNOWLEDGE  # an image the person called Personal is not read
+                # This step owns the result. A Personal choice made elsewhere during the reading is saved by now and
+                # read here, or it waits for this lock and then finds the run in the saved item.
+                item.pop("kept_personal", None)
+                kept = self._kept.choices(workspace_id).routes.get(sha) == PERSONAL
+                if kept:
+                    item["kept_personal"] = True
                 state["summary"] = summarize(state["items"])
                 self._save(state)
+                # Shelved after the save: a stop between the two leaves no shelf row without an item to withdraw it by.
+                if item["status"] == STAGED and not kept:
+                    self._shelve(item["run_id"], workspace_id)
         with self._lock:
             return self.view(self._load(collection_id, workspace_id))
 
@@ -638,11 +669,8 @@ class CollectionService:
         if f"personal:{sha}" in (prior or {}):
             # The person moved these bytes out of the Library, so a new copy does not go on the shelf by itself.
             same = {**same, "kept_personal": True}
-        elif self.library is not None:
-            try:
-                self.library.on_staged(run, workspace_id=scope.id)
-            except Exception:
-                _log.exception("library shelve after stage failed")
+        elif ocr is None:  # read_images shelves what it read itself, once the item is saved
+            self._shelve(run.run_id, scope.id)
         route, category, signals = triage_document(path, text)
         headings = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")][:3]
         return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings, **same,
@@ -650,6 +678,14 @@ class CollectionService:
                 "category": category, "signals": signals, "warnings": run.warnings,
                 # INGEST-CLEAN-001: a garbled source is held out of bulk activation.
                 "text_quality": run.text_quality}
+
+    def _shelve(self, run_id: str, workspace_id: str) -> None:
+        if self.library is None:
+            return
+        try:
+            self.library.on_staged(SimpleNamespace(artifact_dir=self.staging_root / run_id), workspace_id=workspace_id)
+        except Exception:
+            _log.exception("library shelve after stage failed")
 
     def reread(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         """Read the stored HTML originals again with today's reader.
@@ -725,49 +761,100 @@ class CollectionService:
             raise CollectionError(409, "inventory_required", "build the inventory first")
         return self._targets(state)
 
-    def take_out_personal(self, collection_id: str, workspace_id: str, routes: dict[str, str]) -> set[str]:
-        """The runs that leave after a confirm with these routes, no longer `activated` in any collection file: every
-        stored run with the bytes of a file named Personal, and the Library's versions and copies of that file, except
-        bytes the person called Knowledge. The route withdraws them and archives the promoted bundles."""
+    def _marks(self, state: dict[str, Any], paths: Iterable[str]) -> dict[str, list[str]]:
+        """The collection's `leaving` mark with these paths added: for each file called Personal, every stored run with
+        its bytes, and the Library's versions and copies of it. It only grows: a source that already left is no longer
+        linked to its document, so a second look would miss it."""
+        held = choices_in(self._kept.of(state["workspace_id"])[0]).held
+        marks = {path: set(runs) for path, runs in (state.get("leaving") or {}).items()}
+        for item in state["items"]:
+            if item["path"] not in marks and item["path"] not in paths:
+                continue
+            sha, runs = sha_of(item, state["files"]), marks.setdefault(item["path"], set())
+            runs.update(run for run, other in held.items() if other == sha)
+            if self.library is not None and item.get("run_id"):
+                ids = self.library.document_ids(f"source.ingest.{item['run_id']}")
+                runs.update(sid.removeprefix("source.ingest.") for sid in ids)
+        return {path: sorted(runs) for path, runs in marks.items()}
+
+    def take_out_personal(self, collection_id: str, workspace_id: str) -> dict[str, set[str]]:
+        """The runs that leave for each marked path of this collection, no longer `activated` in any collection file.
+        Bytes the person last called Knowledge stay. The route withdraws them and archives the promoted bundles."""
         with self._lock:
-            choices = read_choices(self.root, workspace_id)
             state = self._load(collection_id, workspace_id)
-            runs: set[str] = set()
-            for item in state["items"]:
-                sha = sha_of(item, state["files"])
-                if routes.get(item["path"]) != PERSONAL or choices.routes.get(str(sha)) != PERSONAL:
-                    continue
-                runs.update(run for run, other in choices.held.items() if other == sha)
-                if self.library is not None and item.get("run_id"):
-                    ids = self.library.document_ids(f"source.ingest.{item['run_id']}")
-                    runs.update(sid.removeprefix("source.ingest.") for sid in ids)
-            runs = {run for run in runs if choices.route(run) != KNOWLEDGE}
+            if not state.get("leaving"):
+                return {}
+            state["leaving"] = self._marks(state, ())
+            self._save(state)
+            gone = leaving_runs(self._kept.of(workspace_id)[0])
+            taken = {path: gone.intersection(runs) for path, runs in state["leaving"].items()}
             for state in stored_collections(self.root, workspace_id):
-                left = [i for i in state["items"] if i.get("activated") and i.get("run_id") in runs]
+                left = [i for i in state["items"] if i.get("activated") and i.get("run_id") in gone]
                 for item in left:
                     item["activated"] = False
                 if left:
                     state["summary"] = summarize(state["items"])
                     self._save(state)
-            return runs
+            return taken
+
+    def leaving(self, workspace_id: str) -> dict[str, dict[str, list[str]]]:
+        return read_leaving(self.root, workspace_id)
+
+    def leaving_ids(self, workspace_id: str) -> frozenset[str]:
+        """The sources every reader leaves out although their withdrawal has not finished."""
+        return self._kept.leaving_ids(workspace_id, self.staging_root)
+
+    def mark_left(self, collection_id: str, workspace_id: str, paths: Iterable[str]) -> None:
+        """Ends the mark of these paths, whose runs have all been withdrawn."""
+        with self._lock:
+            state = self._load(collection_id, workspace_id)
+            left = {path: runs for path, runs in state.pop("leaving", {}).items() if path not in paths}
+            self._save(state | ({"leaving": left} if left else {}))
+
+    def mark_still_active(self, workspace_id: str, active: set[str]) -> None:
+        """Marks each file called Personal whose run is `active`: its withdrawal stopped before the mark existed."""
+        with self._lock:
+            choices = choices_in(self._kept.of(workspace_id)[0])
+            for state, paths in list(personal_among(self.root, workspace_id, choices, active)):
+                self._save(state | {"leaving": self._marks(state, paths)})
 
     def confirm(self, collection_id: str, workspace_id: str, routes: dict[str, str],
                 personal_context: Any) -> dict[str, Any]:
         """The Owner's split. Personal items become Personal Context CANDIDATEs
-        (never confirmed here); everything else stays Knowledge staging."""
+        (never confirmed here); everything else stays Knowledge staging. The same split sent again
+        changes nothing, so a caller whose withdrawal failed can repeat the whole request. The save that stores
+        a Personal choice also marks its file as `leaving`, until the route has withdrawn it."""
         with self._lock:
             state = self._load(collection_id, workspace_id)
             if state["status"] == OPEN:
                 raise CollectionError(409, "inventory_required", "build the inventory first")
+            if fixed := [i["path"] for i in state["items"] if i["status"] == FIGURE and i["path"] in routes]:
+                raise CollectionError(
+                    400, "figure_follows_page", f"a figure goes with its page, choose for the page: {fixed[0]}"
+                )
+            # A file no reader could read has bytes too, so the person can choose for it.
+            named = [
+                (item, want)
+                for item in state["items"]
+                if (want := routes.get(item["path"])) in (KNOWLEDGE, PERSONAL) and sha_of(item, state["files"])
+            ]
+            paths = [i["path"] for i, want in named if want == PERSONAL]
+            leaving = {"leaving": self._marks(state, paths)} if paths else {}
             if state["status"] == CONFIRMED:
+                if named and all(
+                    i.get("route_by") == "owner" and (i.get("route") == PERSONAL) == (want == PERSONAL)
+                    for i, want in named
+                ):
+                    if leaving:
+                        self._save(state | leaving)
+                    return self.view(state)
                 raise CollectionError(409, "triage_confirmed", "the split was already confirmed")
-            for item in state["items"]:
-                want = routes.get(item["path"])
-                if want not in (KNOWLEDGE, PERSONAL) or item["status"] not in (STAGED, IMAGE):
-                    continue
+            for item, want in named:
                 item.update(route=want, route_by="owner")
                 if want == PERSONAL and not item.get("category"):
                     item["category"] = "PREFERENCE"
+                if want == KNOWLEDGE and item["status"] != STAGED:
+                    item.pop("kept_personal", None)
                 if item["status"] == IMAGE and want == KNOWLEDGE:
                     item.update(status=UNSUPPORTED, reason="image_not_knowledge", route=None)
             # A confirm that failed part way saved no ids, so the notes it did create are found by their file.
@@ -782,9 +869,11 @@ class CollectionService:
                 if item["path"] in made:
                     item["personal_context_id"] = made[item["path"]]
                     continue
-                if item["status"] == IMAGE:
+                if item["status"] != STAGED:
                     title = posixpath.basename(item["path"])
-                    content = f"風格參考圖（style reference image）：{item['path']}"
+                    image = _ext(item["path"]) in IMAGE_EXT
+                    label = "風格參考圖（style reference image）" if image else "沒有讀出文字的檔案"
+                    content = f"{label}：{item['path']}"
                 else:
                     title = item.get("title") or posixpath.basename(item["path"])
                     text = (self.staging_root / item["run_id"] / "normalized.txt").read_text(encoding="utf-8")
@@ -798,7 +887,7 @@ class CollectionService:
                 )
                 item["personal_context_id"] = created.id
                 item.setdefault("route_by", "sai")
-            state.update(status=CONFIRMED, summary=summarize(state["items"]), confirmed_at=_now())
+            state.update(status=CONFIRMED, summary=summarize(state["items"]), confirmed_at=_now(), **leaving)
             self._save(state)
             return self.view(state)
 
@@ -818,7 +907,7 @@ class CollectionService:
     def kept_out(self, workspace_id: str, run_ids: list[str]) -> set[str]:
         """Runs that may not be active now: Personal bytes, and a withdrawn run unless the person called its bytes
         Knowledge. It reads the choices on every call, because the person may have made one since the inventory."""
-        choices = read_choices(self.root, workspace_id)
+        choices = self._kept.choices(workspace_id)
         gone: set[str] = self.library.withdrawn_ids(workspace_id) if self.library is not None else set()
         return {
             run
@@ -858,12 +947,12 @@ def _activates(item: dict[str, Any]) -> bool:
 
 
 def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:
-    """An uploaded image no page uses, not yet staged and not confirmed as a style reference, or a scanned PDF.
+    """An uploaded image no page uses, or a scanned PDF, not yet staged and not confirmed as Personal.
 
     No text, or more text than the output cap returns, is final: a second reading costs the same and ends the same.
     """
     reason = str(item.get("reason") or "")
-    if reason in (IMAGE_NO_TEXT, "vision_output_truncated") or not entry.get("sha"):
+    if reason in (IMAGE_NO_TEXT, "vision_output_truncated") or not entry.get("sha") or item.get("personal_context_id"):
         return False
     if _ext(item["path"]) == ".pdf":
         # A page render that timed out or crashed is tried again; a missing renderer (pdf_renderer_unavailable) is not.
@@ -873,7 +962,6 @@ def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:
         _ext(item["path"]) in IMAGE_EXT
         and not entry.get("reason")
         and item["status"] in (IMAGE, UNSUPPORTED, UNREADABLE)
-        and not item.get("personal_context_id")
     )
 
 

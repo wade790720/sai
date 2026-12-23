@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable, Mapping
 from typing import Any, cast
@@ -41,8 +42,6 @@ def _shelve_activated(core: Any, *bundles: Any) -> None:
         try:
             added += [row["source_id"] for row in library.on_promoted(bundle)]
         except Exception:
-            import logging
-
             logging.getLogger("sai.runtime.server").exception("library record after promote failed")
     if added and getattr(core, "auto_growth", None) is not None:
         core.auto_growth.on_activated(added)
@@ -86,11 +85,12 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "held": held}
 
 
-def _withdraw_personal(core: Any, collection_id: str, routes: dict[str, str]) -> None:
-    """Takes the files that a saved split calls Personal out of the Library and out of retrieval."""
+def _withdraw_personal(core: Any, collection_id: str) -> None:
+    """Takes every file this collection has marked as leaving out of the Library and out of retrieval."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     with _PROMOTE_LOCK:
-        leaving = core.collections.take_out_personal(collection_id, core.workspace_id, routes)
+        taken = core.collections.take_out_personal(collection_id, core.workspace_id)
+        leaving = {run_id for runs in taken.values() for run_id in runs}
         # All leave the Library first, so an archive that fails leaves none of them in use.
         for run_id in leaving:
             if getattr(core, "library", None) is not None:
@@ -99,6 +99,23 @@ def _withdraw_personal(core: Any, collection_id: str, routes: dict[str, str]) ->
             archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
         if leaving:
             core.knowledge.reload()
+        if taken:
+            core.collections.mark_left(collection_id, core.workspace_id, taken)
+
+
+def finish_withdrawals(core: Any) -> None:
+    """Withdraws what a stop, or a failure nobody repeated, left in use after its Personal choice was saved."""
+    log = logging.getLogger("sai.runtime.server")
+    try:
+        active = {source.id for source in core.knowledge.list_sources(scope_id=core.workspace_id)}
+        core.collections.mark_still_active(core.workspace_id, active)
+    except Exception:
+        log.exception("files called Personal before the mark existed were not checked")
+    for collection_id in core.collections.leaving(core.workspace_id):
+        try:
+            _withdraw_personal(core, collection_id)
+        except Exception:  # the mark stays: readers leave the file out, and the next start tries again
+            log.exception("withdrawal of %s not finished", collection_id)
 
 
 def _imported(core: Any, collection_id: str, targets: Any) -> dict[str, Any]:
@@ -202,7 +219,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
     """INTAKE-COLLECTION-001. Upload never activates; inventory activates only a Library import (ADR-134 point 10).
     release (INTAKE-ONEFLOW-001) activates Knowledge through the same
     activate path. activate itself still requires a confirmed split."""
-    from sai.knowledge.ingestion.collection import CollectionError
+    from sai.knowledge.ingestion.stored import CollectionBusy, CollectionError
 
     parts = path[len("/v1/collections") :].strip("/").split("/")
     try:
@@ -231,7 +248,14 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
             normalized = {str(k): str(v) for k, v in routes.items()}
             with core.collections.release_lock(parts[0]):
                 core.collections.confirm(parts[0], core.workspace_id, normalized, core.personal_context)
-                _withdraw_personal(core, parts[0], normalized)
+                try:
+                    _withdraw_personal(core, parts[0])
+                except Exception as exc:
+                    # Readers follow the mark. The folder copy is a file, so it needs a sync to leave.
+                    core.library.archive_export.request_sync(library_changed=True)
+                    if isinstance(exc, PermissionError):
+                        raise CollectionBusy from exc
+                    raise
                 view = core.collections.get(parts[0], core.workspace_id)
             h._json(200, {"ok": True, "collection": view})
         elif len(parts) == 2 and parts[1] == "reread":

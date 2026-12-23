@@ -494,7 +494,7 @@ class KnowledgeRetriever:
         entries: list[_Indexed] = []
         # Withdrawn pages count too: a withdrawal does not rebuild the index, and their layout text is still layout.
         pages: list[tuple[str | None, list[_Candidate]]] = []
-        for bundle in self.store.list_bundles(scope_id=workspace_id):
+        for bundle in self.store.list_bundles(scope_id=workspace_id, include_leaving=True):
             for source in bundle.sources:
                 first = len(entries)
                 # AUDIT-CORR-001 F08: fetch by bundle too. Fetching by (scope,

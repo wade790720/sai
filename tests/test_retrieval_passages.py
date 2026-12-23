@@ -47,7 +47,7 @@ def _retriever(
         SimpleNamespace(
             stats=lambda: {"persistent": False},
             generation=0,
-            list_bundles=lambda scope_id: bundles,
+            list_bundles=lambda scope_id, include_leaving: bundles,
             get_segments=lambda source_id, scope_id, bundle_id: sources[source_id],
         )
     )

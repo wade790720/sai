@@ -3,14 +3,33 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+import logging
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
+_log = logging.getLogger(__name__)
+
 OPEN, INVENTORIED, CONFIRMED = "OPEN", "INVENTORIED", "CONFIRMED"
 STAGED, UNREADABLE, FIGURE, IMAGE, UNSUPPORTED = "STAGED", "UNREADABLE", "FIGURE", "IMAGE", "UNSUPPORTED"
 KNOWLEDGE, PERSONAL = "knowledge", "personal"
+
+
+class CollectionError(Exception):
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+    def payload(self) -> dict[str, Any]:
+        return {"ok": False, "error": self.code, "message": self.message}
+
+
+class CollectionBusy(CollectionError):
+    """Another program holds a collection file, so the same request can succeed later."""
+
+    def __init__(self) -> None:
+        super().__init__(503, "collection_busy", "another program is using a file of this import, try again")
 
 
 def instant(stamp: Any) -> datetime:
@@ -48,18 +67,151 @@ class Choices(NamedTuple):
         return self.routes.get(self.held.get(run_id, ""))
 
 
-def read_choices(root: Path, workspace_id: str) -> Choices:
+class Kept(NamedTuple):
+    """What one collection file says about the person's choices and the files that are still to leave."""
+
+    workspace_id: str
+    chosen: list[tuple[datetime, bool, str]]
+    held: dict[str, str]
+    leaving: list[tuple[str, list[str]]]
+
+
+def kept_of(state: dict[str, Any]) -> Kept:
+    """`leaving` pairs the SHA-256 of each marked file with the runs that leave with it."""
+    chosen: list[tuple[datetime, bool, str]] = []
+    held: dict[str, str] = {}
+    leaving: list[tuple[str, list[str]]] = []
+    marks = state.get("leaving") or {}
+    for item in state.get("items") or []:
+        if not isinstance(item, dict) or not (sha := sha_of(item, state.get("files") or {})):
+            continue
+        held.update(dict.fromkeys(_runs(item), sha))
+        if state.get("status") == CONFIRMED and _person_chose(item):
+            chosen.append((instant(state.get("confirmed_at")), item.get("route") == PERSONAL, sha))
+        if item.get("path") in marks:
+            leaving.append((sha, marks[item["path"]]))
+    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving)
+
+
+def choices_in(kept: Iterable[Kept]) -> Choices:
     """Stamps hold whole seconds, and Personal wins a tie."""
     chosen: list[tuple[datetime, bool, str]] = []
     held: dict[str, str] = {}
-    for state in stored_collections(root, workspace_id):
-        for item in state.get("items") or []:
-            if not isinstance(item, dict) or not (sha := sha_of(item, state.get("files") or {})):
-                continue
-            held.update(dict.fromkeys(_runs(item), sha))
-            if state.get("status") == CONFIRMED and _person_chose(item):
-                chosen.append((instant(state.get("confirmed_at")), item.get("route") == PERSONAL, sha))
+    for one in kept:
+        chosen.extend(one.chosen)
+        held.update(one.held)
     return Choices({sha: PERSONAL if personal else KNOWLEDGE for _at, personal, sha in sorted(chosen)}, held)
+
+
+def read_leaving(root: Path, workspace_id: str) -> dict[str, dict[str, list[str]]]:
+    """Per collection, the files called Personal that are not withdrawn yet, and the runs that leave with each."""
+    return {s["id"]: s["leaving"] for s in stored_collections(root, workspace_id) if s.get("leaving")}
+
+
+def leaving_runs(kept: list[Kept]) -> set[str]:
+    """Every run that is still to leave. A file the person called Knowledge later stays with all its versions, and so
+    does a version whose own bytes they called Knowledge."""
+    marks = [mark for one in kept for mark in one.leaving]
+    if not marks:
+        return set()
+    choices = choices_in(kept)
+    return {
+        run
+        for sha, runs in marks
+        if choices.routes.get(sha) == PERSONAL
+        for run in runs
+        if choices.route(run) != KNOWLEDGE
+    }
+
+
+class KeptFiles:
+    """What every collection file says, in memory. Each file is read once, and after that `saved` keeps it current, so
+    a file another program holds loses nothing. It takes no lock: the Library asks while it holds its own."""
+
+    def __init__(self, root: Path) -> None:
+        self._folder = root / "state"
+        self._ids: set[str] | None = None
+        self._kept: dict[str, Kept] = {}
+        self._saves = 0
+        self._leaving: dict[str, tuple[int, frozenset[str]]] = {}
+        self._warned: set[str] = set()
+
+    def saved(self, state: dict[str, Any]) -> None:
+        self._kept[state["id"]] = kept_of(state)
+        self._saves += 1
+
+    def of(self, workspace_id: str) -> tuple[list[Kept], set[str]]:
+        """What the collections of this Workspace say, and the ids of the files that no read has got through yet."""
+        if self._ids is None:
+            try:
+                self._ids = {path.stem for path in self._folder.iterdir() if path.suffix == ".json"}
+            except FileNotFoundError:
+                self._ids = set()
+        unread = set()
+        for cid in self._ids.difference(self._kept):
+            try:
+                state = json.loads((self._folder / f"{cid}.json").read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                state = {}
+            except (OSError, ValueError) as exc:
+                unread.add(cid)
+                if cid not in self._warned:
+                    self._warned.add(cid)
+                    _log.warning(
+                        "collection file %s.json: its documents are hidden until it can be read (%s)", cid, exc
+                    )
+                continue
+            self._kept.setdefault(cid, kept_of(state if isinstance(state, dict) else {}))
+        return [one for one in list(self._kept.values()) if one.workspace_id == workspace_id], unread
+
+    def choices(self, workspace_id: str) -> Choices:
+        """The choices on disk now. A file that cannot be read counts with what memory has of it. One that another
+        program holds before any read got through is CollectionBusy, because a choice in it would be missed."""
+        found = []
+        for path in sorted(self._folder.glob("*.json")):
+            try:
+                state = json.loads(path.read_text(encoding="utf-8"))
+                one = kept_of(state if isinstance(state, dict) else {})
+                self._kept.setdefault(path.stem, one)
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as exc:
+                if path.stem not in self._kept:
+                    if isinstance(exc, OSError):
+                        raise CollectionBusy from exc
+                    continue
+                one = self._kept[path.stem]
+            found.append(one)
+        return choices_in(one for one in found if one.workspace_id == workspace_id)
+
+    def elsewhere(self, collection_id: str, workspace_id: str) -> bool:
+        """Whether this collection is known to belong to another Workspace."""
+        one = self._kept.get(collection_id)
+        return one is not None and one.workspace_id != workspace_id
+
+    def leaving_ids(self, workspace_id: str, staging_root: Path) -> frozenset[str]:
+        """Each read asks, so the answer is kept until a collection is saved. While a collection file cannot be read,
+        its own runs count as leaving, and the next read tries the file again."""
+        saves, known = self._saves, self._leaving.get(workspace_id, (-1, frozenset()))
+        if known[0] != saves:
+            kept, unread = self.of(workspace_id)
+            runs = leaving_runs(kept).union(art.name for cid in unread for art in staging_root.glob(f"{cid}-*"))
+            known = (saves, frozenset(f"source.ingest.{run}" for run in runs))
+            if not unread:
+                self._leaving[workspace_id] = known
+        return known[1]
+
+
+def personal_among(
+    root: Path, workspace_id: str, choices: Choices, source_ids: set[str]
+) -> Iterator[tuple[dict[str, Any], list[str]]]:
+    """Each collection with files the person called Personal whose bytes one of these sources holds, and their paths."""
+    shas = {choices.held.get(sid.removeprefix("source.ingest."), "") for sid in source_ids}
+    shas = {sha for sha in shas if choices.routes.get(sha) == PERSONAL}
+    for state in stored_collections(root, workspace_id):
+        paths = [i["path"] for i in state["items"] if i.get("route") == PERSONAL and sha_of(i, state["files"]) in shas]
+        if paths:
+            yield state, paths
 
 
 def _runs(item: dict[str, Any]) -> list[str]:

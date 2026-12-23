@@ -37,7 +37,7 @@ from sai.runtime.routes import (
     system,
 )
 from sai.runtime.routes._handler import Body, Handler, Qs, RouteFn
-from sai.runtime.routes.collections import _activate_collection, _shelve_activated
+from sai.runtime.routes.collections import _activate_collection, _shelve_activated, finish_withdrawals
 from sai.runtime.routes.settings import _model_sweep
 from sai.runtime.stream import get_default_publisher
 from sai.runtime.ui_static import UiFiles
@@ -90,7 +90,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
         calls=call_log.CallLog(call_log.default_path(), workspace_id=workspace_id),
     )
-    return SaiCore(
+    core = SaiCore(
         router=router,
         prefer_mock=prefer_mock,
         development_mode=False,
@@ -113,6 +113,9 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_portrait=True,
         workspace_id=_active_workspace_id(),
     )
+    # A withdrawal that fails again does not stop the start: every reader leaves out a file with the mark.
+    finish_withdrawals(core)
+    return core
 
 
 def get_core() -> SaiCore:

@@ -109,6 +109,7 @@ class GrowthService:
         self.router = router
         # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
         self.key_resolver: Callable[[], KeyResolver] | None = None
+        self.withdrawn: Callable[[str], set[str]] = lambda _workspace_id: set()
         self.model = model
         self.domain_formation = domain_formation
         # KNOWLEDGE-TRUST-002: maps a content_hash to the text a turn read (Read-Now store).
@@ -369,9 +370,15 @@ class GrowthService:
                 and key in resolver.candidate_refs(c)]
 
     def recall(self, request_text: str) -> list[RecalledCandidate]:
-        return retrieve_candidates(
-            request_text=request_text, owner=self.ref, store=self.candidates
-        )
+        """What the chat prompt gets. A candidate grown only from withdrawn sources stays out, as in retrieval."""
+        gone = self.withdrawn(self.ref.workspace_id)
+        resolver = self._resolver() if gone else None
+
+        def left(candidate: Any) -> bool:
+            refs = set(resolver.candidate_refs(candidate)) if resolver is not None else set()
+            return bool(refs) and refs <= gone
+
+        return retrieve_candidates(request_text=request_text, owner=self.ref, store=self.candidates, leave_out=left)
 
     def universe(self) -> PersonalUniverse:
         return PersonalUniverse.resolve(self.ref)

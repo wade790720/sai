@@ -12,6 +12,7 @@ import json
 import posixpath
 import threading
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -136,6 +137,8 @@ class Library:
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
         self.aliases: Any = None
+        #: The sources called Personal whose withdrawal has not finished. Every read takes them as withdrawn.
+        self.leaving: Callable[[str], frozenset[str]] = lambda _workspace_id: frozenset()
         self.archive_export: Any = None
 
     def _publish_archive(self) -> None:
@@ -191,7 +194,7 @@ class Library:
     def withdraw(self, source_id: str, *, reason: str) -> dict[str, Any] | None:
         """The Owner took a source off the library. Append-only: a later row hides it."""
         with self._lock:
-            current = self._current(source_id)
+            current = self._current(source_id, self._stored_rows())
             if current is None or current.get("withdrawn"):
                 return current
             row = self._append(source_id, by="owner", reason=reason, withdrawn=True)
@@ -278,7 +281,8 @@ class Library:
         """Withdrawn ids plus every key (independence key, stored folder key) that only withdrawn sources carry.
 
         Chat retrieval leaves out a source with one of these ids, and a Knowledge object whose
-        source_refs are all in this set. A key a visible source still carries is not in it.
+        source_refs are all in this set. A key a visible source still carries is not in it, except the id of a
+        source that is leaving: its text is still indexed, and a later version can carry that id as its key.
         """
         if workspace_id != self.workspace_id:
             return set()
@@ -298,7 +302,7 @@ class Library:
             for source in self.knowledge.list_sources(scope_id=self.workspace_id):
                 if source.id not in rows:
                     kept.update(keys(source.id, source))
-        return gone - kept
+        return (gone - kept) | self.leaving(workspace_id)
 
     def move_to_region(self, source_id: str, region_id: str) -> dict[str, Any] | None:
         """The Owner moves a source: one Owner placement on the region.
@@ -604,7 +608,7 @@ class Library:
     def _lineage_index(self) -> dict[str, Any]:
         try:
             stat = self.file.stat()
-            key: Any = (stat.st_mtime_ns, stat.st_size)
+            key: Any = (stat.st_mtime_ns, stat.st_size, self.leaving(self.workspace_id))
         except OSError:
             key = None
         cached = getattr(self, "_lineage_cache", None)
@@ -794,16 +798,21 @@ class Library:
         return {source.id for source in self.knowledge.list_sources(scope_id=self.workspace_id)}
 
     def _rows(self) -> list[dict[str, Any]]:
+        """The stored rows, then the row that the withdrawal of each leaving source has still to write."""
+        left = [{"source_id": sid, "by": "owner", "withdrawn": True} for sid in sorted(self.leaving(self.workspace_id))]
+        return self._stored_rows() + left
+
+    def _stored_rows(self) -> list[dict[str, Any]]:
         rows, _stats = read_jsonl_safe(self.file)
         return [row for row in rows if isinstance(row, dict) and row.get("source_id")]
 
     def skipped_lines(self) -> int:
-        """shelves.jsonl rows `_rows()` leaves out: not JSON, or without a source_id."""
+        """shelves.jsonl rows `_stored_rows()` leaves out: not JSON, or without a source_id."""
         rows, stats = read_jsonl_safe(self.file)
         return stats["skipped_lines"] + sum(not row.get("source_id") for row in rows)
 
-    def _current(self, source_id: str) -> dict[str, Any] | None:
-        rows = [row for row in self._rows() if row.get("source_id") == source_id]
+    def _current(self, source_id: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+        rows = [row for row in (self._rows() if rows is None else rows) if row.get("source_id") == source_id]
         owners = [row for row in rows if row.get("by") == "owner"]
         if owners:
             return owners[-1]

@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import threading
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Union
@@ -306,6 +307,8 @@ class WorkspaceKnowledgeStore:
         self._load_stats = {"files_scanned": 0, "bundles_loaded": 0, "skipped_files": 0}
         self._unreadable_files = 0
         self._generation = 0
+        #: The sources of a scope whose withdrawal has not finished. Their bundles are read as archived.
+        self.leaving: Callable[[str], frozenset[str]] = lambda _scope_id: frozenset()
         if self._persist:
             with _BUNDLE_LOCK:
                 self._load_existing()
@@ -419,13 +422,18 @@ class WorkspaceKnowledgeStore:
         segments at one generation is still right while the number is the same."""
         return self._generation
 
-    def list_bundles(self, *, scope_id: str | None = None, strict: bool = False) -> list[KnowledgeBundle]:
+    def list_bundles(
+        self, *, scope_id: str | None = None, strict: bool = False, include_leaving: bool = False
+    ) -> list[KnowledgeBundle]:
         """strict=True raises when the last load could not read a bundle file,
-        for a caller that must not act on a partial list."""
+        for a caller that must not act on a partial list. include_leaving is for a caller that
+        leaves out withdrawn sources itself, or that needs their names to keep them private."""
         with self._lock:
             if strict and self._unreadable_files:
                 raise OSError(f"{self._unreadable_files} knowledge bundle file(s) or folder(s) could not be read")
-            return [b for (sid, _bid), b in self._bundles.items() if not scope_id or sid == scope_id]
+            found = [(sid, b) for (sid, _bid), b in self._bundles.items() if not scope_id or sid == scope_id]
+        gone = {} if include_leaving else {sid: self.leaving(sid) for sid in {sid for sid, _b in found}}
+        return [b for sid, b in found if not any(s.id in gone.get(sid, ()) for s in b.sources)]
 
     def list_sources(self, *, scope_id: str | None = None) -> list[Source]:
         out: list[Source] = []

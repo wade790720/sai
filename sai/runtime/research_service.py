@@ -349,7 +349,7 @@ class ResearchService:
             return None
         try:
             names = []
-            for b in self.core.knowledge.list_bundles(strict=True):
+            for b in self.core.knowledge.list_bundles(strict=True, include_leaving=True):
                 stack = [b.model_dump()]
                 while stack:
                     cur = stack.pop()

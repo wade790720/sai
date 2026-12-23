@@ -332,7 +332,9 @@ describe('importOutcomes', () => {
     expect(importOutcomes([
       { path: 'a.md', status: 'STAGED', run_id: 'col_4-0000', kept_personal: true },
       { path: 'b.md', status: 'STAGED', run_id: 'col_4-0001', same_bytes_as: 'source.ingest.col_3-0000', kept_personal: true },
-    ], [])).toEqual([{ path: 'a.md', outcome: 'personal' }, { path: 'b.md', outcome: 'personal' }])
+      { path: 'c.png', status: 'IMAGE', kept_personal: true },
+      { path: 'd.pdf', status: 'UNREADABLE', reason: 'pdf_no_text_layer', kept_personal: true },
+    ], []).map((r) => r.outcome)).toEqual(['personal', 'personal', 'personal', 'personal'])
   })
 
   it('an image with no text, or one a vision route failed to read, says so', () => {

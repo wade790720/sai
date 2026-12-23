@@ -12,12 +12,14 @@ back as support for the idea they rejected.
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import islice
 from math import ceil
 
 from sai.cognition.candidates import (
     CandidateKind,
+    KnowledgeCandidate,
     KnowledgeCandidateStore,
     grounding_status,
 )
@@ -74,6 +76,7 @@ def retrieve_candidates(
     store: KnowledgeCandidateStore,
     limit: int = MAX_CANDIDATES,
     min_score: float = MIN_SCORE,
+    leave_out: Callable[[KnowledgeCandidate], bool] = lambda _candidate: False,
 ) -> list[RecalledCandidate]:
     """Lexically relevant, unrejected candidates for this universe.
 
@@ -117,7 +120,7 @@ def retrieve_candidates(
         shared = query & scoring_tokens(body)
         names = (candidate.title, payload.get("canonical_name"), *(payload.get("aliases") or []))
         relevance = float(_shared_terms(question, folded, [n for n in names if isinstance(n, str)], shared))
-        if relevance < min_score:
+        if relevance < min_score or leave_out(candidate):
             continue
         score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
 
