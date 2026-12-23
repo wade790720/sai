@@ -26,9 +26,13 @@ export async function runtimeUploadCollectionFile(collectionId: string, path: st
 const collectionPost = async (id: string, action: string, body: object): Promise<Collection> =>
   (await fetchJson<{ collection: Collection }>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).collection
 
-export const runtimeCollectionInventory = (id: string) => collectionPost(id, 'inventory', {})
+/** `activation_error`: the files are stored, and some or all are not active. The inventory sent again tries once more. */
+export interface CollectionRead { collection: Collection; activation_error?: { error: string; failed: { path: string; error: string }[] } }
+const collectionRead = (id: string, action: string, body: object) =>
+  fetchJson<CollectionRead>(`/v1/collections/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })
+export const runtimeCollectionInventory = (id: string) => collectionRead(id, 'inventory', {})
 /** Read the text of this collection's images, sent only to the routes the person ticked. */
-export const runtimeReadCollectionImages = (id: string, consent: EgressRoute[]) => collectionPost(id, 'read-images', { vision_consent: consent })
+export const runtimeReadCollectionImages = (id: string, consent: EgressRoute[]) => collectionRead(id, 'read-images', { vision_consent: consent })
 /** Inventory if still open, then activate every Knowledge file. Personal files stay unconfirmed. */
 export async function runtimeReleaseCollection(id: string): Promise<{ collection: Collection; failed: { path: string; error: string }[] }> {
   return fetchJson(`/v1/collections/${encodeURIComponent(id)}/release`, { method: 'POST', body: '{}' })
@@ -73,7 +77,8 @@ export interface AutoGrowth {
   } | null
   paused?: boolean
   paused_line?: string | null
-  uncertain?: { source_id: string; step: string; reason: string | null }[]
+  /** Sends with an unknown outcome. `step: 'essence'` names a region and has no source. */
+  uncertain?: { source_id: string; step: string; reason: string | null; region_id?: string; region_name?: string }[]
   preview: AutoGrowthPreview
 }
 

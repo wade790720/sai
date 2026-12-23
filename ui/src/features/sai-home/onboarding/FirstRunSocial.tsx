@@ -28,7 +28,7 @@ export function FirstRunSocial({ onNext, imp, imported, busy }: { onNext: () => 
       {busy && <p role="status">{t(imp.phase === 'confirming' ? 'first.social.saving' : 'first.social.reading')}</p>}
       {failed && !busy && (
         <p role="alert" data-testid="first-social-error">
-          {code ? t(KNOWN.includes(code) ? `first.social.error.${code}` : 'first.social.error.other', { code }) : t('first.social.error.empty')}
+          {imp.busyFile !== null ? t('common:errors.collectionBusy', { file: imp.busyFile }) : code ? t(KNOWN.includes(code) ? `first.social.error.${code}` : 'first.social.error.other', { code }) : t('first.social.error.empty')}
         </p>
       )}
       {canConfirm && !failed && <p role="status">{t('first.social.found', { count: months })}</p>}

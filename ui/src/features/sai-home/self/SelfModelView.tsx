@@ -103,7 +103,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
             {(candidates.length > 0 || pendingOnly) && (
               <label className="sn-rv-check">
                 <Switch checked={pendingOnly} data-pending-only onChange={(on) => { setPendingOnly(on); setPicked(new Set()) }} />
-                {t('model.pendingOnly', { count: candidates.length })}
+                {t('model.pendingOnly')}
               </label>
             )}
             <Button aria-expanded={showChanges} onClick={() => setShowChanges((s) => !s)}>{t('model.changes')}</Button>

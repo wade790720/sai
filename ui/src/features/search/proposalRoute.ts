@@ -5,7 +5,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 /**
  * The route each undecided proposal opens, by candidate id: a concept's own page, or a link selected on the star map.
- * Search and 今天 list exactly these. A decided one, or one no screen shows (a link whose ends are not both concepts,
+ * The quick search lists exactly these. A decided one, or one no screen shows (a link whose ends are not both concepts,
  * another kind), gets no route and is left out.
  */
 export function proposalRoutes(candidates: readonly KnowledgeCandidate[]): Map<string, string> {

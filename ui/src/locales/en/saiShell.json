@@ -190,12 +190,16 @@
         "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again."
       },
+      "callLimit": "Limit of billed calls (at most {{max}})",
+      "retry": "Retry",
+      "retryHeld": "Retry organize job {{job}}",
+      "retryRefused": "Another organize job is working on these sources, so nothing was retried.",
       "joined": "This press joined the organize run already in progress; it is not billed twice.",
       "cancel": "Cancel",
       "progress": "{{done}} of {{total}} batches done",
       "rest": "Organize the remaining sources",
       "without": "{{count}} sources got no suggestion. Organize again to cover only these sources.",
-      "withoutHeld": "{{count}} sources got no suggestion. They stay with this job, and the next organise press leaves them out and sends only the other sources in the consent below. Once those sources all have a suggestion, the press after that continues this job.",
+      "withoutHeld": "{{count}} sources got no suggestion. They stay with this job, and the next organise press leaves them out and sends only the other sources in the consent below. Once those sources were all asked once, the press after that continues this job.",
       "why": {
         "timed_out": "the model timed out",
         "calls_used_up": "no calls left",
@@ -429,8 +433,8 @@
       "failedSome_other": "{{count}} sources were not activated.",
       "ask_one": "Sai asks you · {{count}} source",
       "ask_other": "Sai asks you · {{count}} sources",
-      "done": "Activated. When automatic growth is on, these sources grow and are refined by themselves.",
-      "askLead": "Activating sends nothing off this computer. Only when automatic growth is on does Sai send the text to the model, as you agreed in Settings.",
+      "done": "Activated. When \"Let Sai organize new material automatically\" is on, Sai organizes these sources by itself.",
+      "askLead": "Activating sends nothing off this computer. Only when \"Let Sai organize new material automatically\" is on does Sai send the text to the model, as you agreed in Settings.",
       "activate": "Activate all"
     },
     "rp": {
@@ -658,11 +662,12 @@
       "noSources": "No source here."
     },
     "reorgNaming": "This count includes 1 call at the start that reads the title and opening text of every source and names the new regions.",
-    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more.",
+    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization never covers more calls than this.",
     "reorgResend": "Batches that may already be paid for and will be sent again: {{count}}. They were sent before and counted against the call limit, but left no result.",
     "reorgHeld": "{{count}} more sources belong to another organise job. This run leaves them out, and the batches and calls above do not include them:",
     "reorgHeldBy": "handled by organise job {{job}} ({{state}})",
-    "reorgHeldLater": "A stopped job continues on the next organise press after every source of this run has a suggestion.",
+    "reorgAskedBefore": "A model was asked about these sources before and gave no suggestion: {{count}}. Sending them again is billed again.",
+    "reorgHeldLater": "A stopped job continues on the next organise press after every source of this run was asked once.",
     "import": {
       "pick": "Import files",
       "dropHint": "You can also drop files on this page.",
@@ -673,6 +678,8 @@
       "summaryRevised": "Import finished: {{added}} new originals, {{revised}} originals updated, {{already}} already in the archive, {{failed}} not imported.",
       "batchFailed": "The import did not finish ({{code}}). Import again.",
       "busy": "The last batch is still importing. Wait until it finishes, then drop the files again.",
+      "inactive": "The files are stored, but some are not active yet. Try again, or activate them on the import screen.",
+      "toIntake": "Go to the import screen",
       "dropUnreadable": "Sai could not read the dropped files. Use Import files to pick them.",
       "open": "Open",
       "images": {
@@ -703,6 +710,7 @@
         "scannedUnread": "The scanned PDF is not read yet. Tick a service below to read its text page by page and add it to the archive.",
         "unreadable": "Sai could not read text from it. Check that the file is not damaged, or save it as PDF or plain text and import again.",
         "offline": "The runtime did not respond. Check that Sai is running, then import again.",
+        "busy": "Not imported, because another program is using the import record.",
         "failed": "Not imported ({{code}}). Import again."
       }
     },
@@ -710,15 +718,16 @@
   },
   "autoGrowth": {
     "title": "Let Sai organize new material automatically",
-    "lead": "When this is on, Sai sends the full text of the sources you activate to the service named on this line, finds concepts in them and makes refined documents. A concept counts only after you confirm it. Off: nothing is sent.",
+    "lead": "When this is on, Sai sends the full text of the sources you activate to the service named on this line, finds concepts in them and makes refined documents. Press Wrong on a concept to remove it. Off: nothing is sent.",
     "route": "{{provider}} ({{host}}) · limit {{cap}} tokens per 30 days",
-    "planDefault": "plan default model",
     "unread": "Couldn't read this setting.",
     "askTitle": "Turn on automatic organizing",
     "sent": "The full text of your sources goes to {{provider}} ({{host}}).",
     "paused": "Automatic organizing is paused",
     "resume": "Continue",
     "uncertain": "The send result of this source is unknown: {{id}}",
+    "uncertainRegion": "The send result of this region's essence is unknown: {{name}}",
+    "toRegion": "Extract again on the region page",
     "terms": "Valid for {{days}} days. You can turn it off at any time. Sai checks again before every send.",
     "newOnly": "Only sources I activate from now on",
     "waiting_one": "Go on with the {{count}} source in the queue, and sources I activate from now on (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
@@ -730,7 +739,6 @@
     "money": "Money limit (USD, optional; a money limit needs a price)",
     "price": "Price per million tokens (USD, optional)",
     "turnOn": "Turn on",
-    "renew": "Turn on again",
     "on": "{{provider}} ({{host}}) · {{used}} of {{max}} tokens used · until {{date}}",
     "onMoney": " · money limit {{money}} USD",
     "counts": "Queued {{pending}} · done {{done}} · skipped {{skipped}} · not finished {{stuck}}",

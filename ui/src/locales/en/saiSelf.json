@@ -142,8 +142,7 @@
       "earlier": "You before"
     },
     "start": "Write your first personal context",
-    "pendingOnly_one": "Only to confirm ({{count}})",
-    "pendingOnly_other": "Only to confirm ({{count}})"
+    "pendingOnly": "Only to confirm"
   },
   "claim": {
     "rejected": "Crossed out. Sai no longer uses this sentence. It stays in the change list for 30 days.",

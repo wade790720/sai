@@ -225,6 +225,13 @@ export function jobReasonKey(reason: string | null | undefined): string {
   return JOB_REASONS.find((key) => text === key || text.startsWith(`${key}:`)) ?? 'other'
 }
 
+/** Reasons for which the job's own grant cannot pay for a call any more: only a new consent goes on with it. */
+const GRANT_SPENT = ['grant_revoked', 'grant_expired', 'calls_used_up', 'token_budget', 'cost_budget', 'egress_host_changed', 'outdated_job']
+
+export function jobRetryable(job: Pick<LibraryJob, 'state' | 'reason'>): boolean {
+  return ['FAILED', 'PARTIAL', 'WAITING_APPROVAL'].includes(job.state) && !GRANT_SPENT.includes(jobReasonKey(job.reason))
+}
+
 export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string; code?: string }[] {
   const out: { id: string; reason: string; code?: string }[] = []
   for (const b of job.batches ?? []) {

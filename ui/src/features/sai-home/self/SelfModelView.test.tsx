@@ -189,7 +189,7 @@ describe('只看待確認', () => {
       row('ctx_b', 'GOAL', '你想跑半馬', instagram, 'candidate'),
     ])
     await draw()
-    expect(text()).toContain('只看待確認（2）')
+    expect(document.querySelector('[data-pending-only]')!.closest('label')!.textContent).toBe('只看待確認')
     await pendingOnly()
     expect(document.querySelector('[data-claim-id="ctx_v"]')).toBeNull()
     expect([...document.querySelectorAll('[data-review-row]')].map((r) => r.getAttribute('data-claim-id'))).toEqual(['ctx_a', 'ctx_b'])

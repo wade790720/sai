@@ -476,6 +476,15 @@ describe('semantic support check', () => {
   })
 })
 
+it('names a local engine by its name in the check consent', async () => {
+  stub([], { claims: [claim({})], preview: preview({ provider: 'local_openai_compatible', models: ['qwen2.5:7b'] }) })
+  const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+  await click(el.querySelector('[data-testid="v85-support-ask"]'))
+  const box = el.querySelector('[data-testid="v85-support-consent"]')
+  expect(box?.querySelector('p')?.textContent).toContain('qwen2.5:7b（本機）')
+  expect(box?.querySelector('label')?.textContent).toContain('我同意把上面寫的內容送給 qwen2.5:7b（本機）')
+})
+
 describe('contradictions', () => {
   const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'numbers',
     ref: { source_id: 'b', segment_id: null, quote: '成本增加 10%', independence_key: 'b', source_rev: null, context: '去年的報告說：成本增加 10%。', origin: 'contradiction' } })

@@ -83,6 +83,7 @@ describe('which model wrote the essence', () => {
     ['another model, and fewer sources', [{ ...row, fewer_sources: true }], 'ChatGPT 訂閱 額度用完，改用 llama。這次讀的檔案庫內容比平常少'],
     ['another model of the same size', [row], 'ChatGPT 訂閱 額度用完，改用 llama'],
     ['a later model of the same service that answered last', [{ provider: 'qwen', from: 'qwen-a', to: 'qwen-b', reason: 'ANSWERED_LAST' }], 'qwen-a 這次沒有先試，因為後面的模型上次有回答，改用 qwen-b'],
+    ['a local engine, by its name', [{ ...row, to: 'qwen2.5:7b', to_provider: 'local_openai_compatible' }], 'ChatGPT 訂閱 額度用完，改用 qwen2.5:7b（本機）'],
     ['the first model', [], undefined],
     ['unknown, saved before this was kept', undefined, undefined],
   ])('%s', async (_case, model_switches, line) => {

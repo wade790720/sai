@@ -69,11 +69,11 @@ const ctx: LibraryContext = { lib, atlas: new Set(), onAsk: vi.fn(), onOpenAnswe
 let root: Root | null = null
 const host = document.createElement('div')
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-async function show(route: Partial<LibraryRoute>) {
+async function show(route: Partial<LibraryRoute>, shown = ctx) {
   await setAppLocale('zh-TW')
   document.body.appendChild(host)
-  root = createRoot(document.createElement('div'))
-  await act(async () => { root?.render(<LibraryHost host={host} route={{ view: 'src', shelf: null, source: null, domain: null, ...route } as LibraryRoute} ctx={ctx} onDrawn={() => undefined} />) })
+  root ??= createRoot(document.createElement('div'))
+  await act(async () => { root?.render(<LibraryHost host={host} route={{ view: 'src', shelf: null, source: null, domain: null, ...route } as LibraryRoute} ctx={shown} onDrawn={() => undefined} />) })
   await settle()
   await settle()
 }
@@ -180,6 +180,21 @@ describe('a grant that does not cover the run when it is sent', () => {
     await show({ view: 'reorg' })
     await click('[data-testid="v85-reorg-go"]')
     expect(host.querySelector('[data-testid="v85-reorg-agree"]')).toBeTruthy()
+  })
+
+  it('整理 runs under the grant again once the source is active again, on the same screen', async () => {
+    const calls: Call[] = []
+    stub(calls, ON, false, { '/v1/library/grants': [409, { ok: false, error: 'standing_uncovered' }] })
+    const withSource = (active: boolean): LibraryContext => ({ ...ctx, lib: { ...lib, sources: lib.sources!.map((s) => ({ ...s, active })) } })
+    const agree = () => host.querySelector('[data-testid="v85-reorg-agree"]')
+    await show({ view: 'reorg' }, withSource(true))
+    expect(agree()).toBeNull()
+    await click('[data-testid="v85-reorg-go"]')
+    expect(agree()).toBeTruthy()
+    await show({ view: 'reorg' }, withSource(false))
+    expect(agree()).toBeTruthy()
+    await show({ view: 'reorg' }, withSource(true))
+    expect(agree()).toBeNull()
   })
 
   it('萃取 falls back to the consent for this run', async () => {

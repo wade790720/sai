@@ -559,6 +559,37 @@ describe('concepts, refined documents and links on the star map', () => {
     expect(root.querySelector('#stage')?.classList.contains('lv-topic')).toBe(true)
   })
 
+  it('the wheel over the centre name opens nothing, and beside it opens the document under the pointer', async () => {
+    const h = start({ domains: two })
+    await h.go('district:dom_a')
+    await settle()
+    const label = Array.from(root.querySelectorAll<SVGTextElement>('#map .dist.foc .dl')).find((el) => el.textContent === '甲區')!
+    label.getBoundingClientRect = () => new DOMRect(100, 40, 60, 20)
+    const docHit = root.querySelector<SVGElement>('#map .dist.foc .top[data-t="rf_ref_1"] .hit')!
+    const wheel = (el: Element, clientX: number) => el.dispatchEvent(Object.assign(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 }), { clientX, clientY: 50 }))
+    wheel(docHit, 130)
+    wheel(root.querySelector('#map')!, 130)
+    for (let i = 0; i < 20 && !mounted; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toBeNull()
+    expect(root.querySelector('#stage')?.classList.contains('lv-district')).toBe(true)
+    wheel(docHit, 300)
+    await until(() => mounted?.view === 'refined')
+    expect(mounted?.refined).toBe('ref_1')
+  })
+
+  it.each([[3, 10, true], [0.5, 4, false]])('the outline of the centre name is measured in screen pixels: at scale %s a click %s px beside it stays: %s', async (scale, beside, stays) => {
+    const h = start({ domains: two })
+    await h.go('district:dom_a')
+    await settle()
+    const label = Array.from(root.querySelectorAll<SVGTextElement>('#map .dist.foc .dl')).find((el) => el.textContent === '甲區')!
+    label.getBoundingClientRect = () => new DOMRect(100, 40, 60, 20)
+    label.style.strokeWidth = '4px'
+    label.getScreenCTM = () => ({ a: scale }) as DOMMatrix
+    root.querySelector('#map .dist.foc .top[data-t="rf_ref_1"] .hit')!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 160 + beside, clientY: 50 }))
+    for (let i = 0; i < 20 && !mounted; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted === null).toBe(stays)
+  })
+
   it('opens a link by its route from another page, selected with its rejection', async () => {
     const h = start({ domains: two, conceptLinks: links })
     await h.go('doc:letter')

@@ -1,7 +1,7 @@
 
 .sn-chat {
   position: fixed;
-  inset: var(--sn-top-h, 72px) 0 0 var(--sn-dock-w, 72px);
+  inset: 72px 0 0 72px;
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   color: var(--sai-text);
@@ -189,7 +189,7 @@
 }
 
 @media (max-width: 640px) {
-  .sn-chat { inset: var(--sn-top-h, 72px) 0 76px 0; }
+  .sn-chat { inset: 72px 0 76px 0; }
 }
 
 .sai-msg__actions > .d-btn:first-child,

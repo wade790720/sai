@@ -1097,7 +1097,7 @@ describe('intake', () => {
     const el = await draw({ view: 'intake' }, store())
     expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
     expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
-    expect(el.querySelector('[data-testid="v85-intake-activate"]')?.textContent).toBe('全部啟用')
+    expect(el.querySelector('[data-testid="v85-intake-consent"]')?.textContent).toMatch(/「讓 Sai 自動整理新資料」開啟時.*全部啟用$/)
     expect(el.querySelector('[data-testid="v85-intake-mock"], [data-mock]')).toBeNull()
   })
 })

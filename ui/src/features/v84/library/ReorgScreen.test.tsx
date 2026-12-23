@@ -1,6 +1,8 @@
 /**
  * @vitest-environment happy-dom
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -60,7 +62,7 @@ it('names the sources another job holds, and the counts above cover only this ru
   const rows = Array.from(box?.querySelectorAll('li') ?? [])
   expect(rows.map((li) => li.getAttribute('data-job-id'))).toEqual(['ljob_old', 'ljob_run'])
   expect(rows[0].textContent).toBe('h1：由整理工作 ljob_old 處理（等你決定）')
-  expect(box?.textContent).toContain('下一次按整理時接著跑')
+  expect(box?.textContent).toContain('停下的工作會在這次的來源都問過一次之後，下一次按整理時接著跑')
 })
 
 it('shows no held list when nothing is held, and no resume line when every holder still runs', async () => {
@@ -77,7 +79,7 @@ it('a stopped job whose sources the next press leaves out says it waits for the 
   const held = ['h1', 'h2'].map((source_id) => ({ source_id, job_id: 'ljob_old', job_state: 'WAITING_APPROVAL' }))
   const el = await draw(0, { held }, [stopped])
   const text = el.querySelector('[data-testid="v85-reorg-without"] p')?.textContent
-  expect(text).toBe('有 2 份來源沒有取得建議。它們留在這個工作裡，下一次按整理不送它們，只送下方同意卡片上的其他來源。那些來源都有建議之後，再按一次整理，這個工作就接著跑。')
+  expect(text).toBe('有 2 份來源沒有取得建議。它們留在這個工作裡，下一次按整理不送它們，只送下方同意卡片上的其他來源。那些來源都問過一次之後，再按一次整理，這個工作就接著跑。')
   expect(el.querySelector('[data-testid="v85-reorg-go"]')?.textContent).toBe('送出並取得提議')
 })
 
@@ -124,4 +126,88 @@ it.each([[404, 0], [500, 1]])('a poll answered %i stops the polling and no longe
   expect(polls.count).toBe(1)
   expect(jobState(el)).toBeUndefined()
   expect(el.querySelectorAll('[role="alert"]')).toHaveLength(alerts)
+})
+
+it('says before the consent that every source was asked before and would be paid for again', async () => {
+  expect((await draw(0, { asked_before: 1 })).querySelector('[data-testid="v85-reorg-asked"]')?.textContent).toBe('這 1 份來源之前問過，模型沒有給建議。再送一次會再計費。')
+  act(() => root?.unmount())
+  root = null
+  expect((await draw(0, { count: 2, source_ids: ['a', 'b'], asked_before: 1 })).querySelector('[data-testid="v85-reorg-asked"]')).toBeNull()
+})
+
+/** Records each POST and answers the ones whose path ends with a key of `replies`. */
+function answerPosts(replies: Record<string, [number, unknown]>) {
+  const sent: { path: string; body: unknown }[] = []
+  const rest = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== 'POST') return rest(input, init)
+    const path = new URL(String(input), 'http://sai.test').pathname
+    sent.push({ path, body: JSON.parse(String(init.body)) })
+    const [status, body] = Object.entries(replies).find(([end]) => path.endsWith(end))?.[1] ?? [404, {}]
+    return { ok: status < 400, status, json: async () => body }
+  }))
+  return sent
+}
+const click = (node: Element | null) => act(async () => { (node as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
+const retryButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-retry"]')
+
+it.each([['PARTIAL', 'request_sent_no_answer: it may have been charged; not resent'], ['FAILED', 'batches_failed'], ['WAITING_APPROVAL', 'provider_unavailable']])('a job that stopped as %s (%s) can be retried', async (state, reason) => {
+  const el = await draw(0, {}, [{ ...stopped, state, reason }])
+  const sent = answerPosts({ '/v1/library/jobs/ljob_old/retry': [200, { job: { ...stopped, state: 'PENDING', reason: null } }] })
+  await click(retryButton(el))
+  expect(sent).toEqual([{ path: '/v1/library/jobs/ljob_old/retry', body: {} }])
+  expect(jobState(el)).toBe('PENDING')
+  expect(retryButton(el)).toBeNull()
+})
+
+it.each(['calls_used_up', 'grant_expired', 'token_budget'])('a job whose authorization is spent (%s) has no retry, because only a new consent can pay for it', async (reason) => {
+  const el = await draw(0, { held: [] }, [{ ...stopped, reason }])
+  expect(retryButton(el)).toBeNull()
+  expect(el.querySelector('[data-testid="v85-reorg-go"]')?.textContent).toBe('整理剩下的來源')
+})
+
+it('an older stopped job in the held list is retried from there, once per job', async () => {
+  const held = ['h1', 'h2'].map((source_id) => ({ source_id, job_id: 'ljob_old', job_state: 'PARTIAL' }))
+  const el = await draw(0, { held: [...held, { source_id: 'h3', job_id: 'ljob_run', job_state: 'RUNNING' }] })
+  const buttons = el.querySelectorAll('[data-testid="v85-reorg-held-retry"]')
+  expect(buttons).toHaveLength(1)
+  const sent = answerPosts({ '/v1/library/jobs/ljob_old/retry': [200, { job: { ...stopped, state: 'RUNNING', reason: null } }] })
+  await click(buttons[0])
+  expect(sent.map((s) => s.path)).toEqual(['/v1/library/jobs/ljob_old/retry'])
+  expect(jobState(el)).toBe('RUNNING')
+})
+
+it('a retry refused because another job has the sources says so', async () => {
+  const el = await draw(0, {}, [{ ...stopped, state: 'FAILED', reason: 'batches_failed' }])
+  answerPosts({ '/retry': [409, { ok: false, error: 'sources_held' }] })
+  await click(retryButton(el))
+  expect(el.querySelector('[role="alert"]')?.textContent).toBe('另一個整理工作正在處理這些來源，所以沒有重試。')
+  expect(jobState(el)).toBe('FAILED')
+})
+
+it('the consent can allow fewer calls than the preview, never more and never none', async () => {
+  const el = await draw(0)
+  const input = el.querySelector<HTMLInputElement>('input[data-testid="v85-reorg-calls"], [data-testid="v85-reorg-calls"] input')!
+  const go = el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')!
+  const type = (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(input.value).toBe('3')
+  await click(el.querySelector('input[data-testid="v85-reorg-agree"], [data-testid="v85-reorg-agree"] input'))
+  for (const wrong of ['4', '0', '', '1.5']) {
+    await type(wrong)
+    expect(go.disabled, wrong).toBe(true)
+  }
+  await type('1')
+  expect(go.disabled).toBe(false)
+  const sent = answerPosts({ '/v1/library/grants': [201, { grant: { id: 'grant_1' } }], '/v1/library/jobs': [201, { job: { ...running, grant_id: 'grant_1' } }] })
+  await click(go)
+  expect(sent[0]).toMatchObject({ path: '/v1/library/grants', body: { max_calls: 1 } })
+})
+
+it('the paragraph rule of the consent card leaves error and note lines their own colour', () => {
+  const css = readFileSync(join(__dirname, 'library.css'), 'utf8')
+  const selectors = [...css.matchAll(/(?:^|})\s*([^{}]+)\{[^{}]*color:var\(--t2\)[^{}]*\}/g)].flatMap((m) => m[1].split(/,(?=\.v84r)/)).filter((s) => s.includes('.lconsent p'))
+  expect(selectors).toEqual(['.v84r .lconsent p:where(:not(.lerr,.why))'])
 })

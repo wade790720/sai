@@ -16,7 +16,7 @@ import { emptyContextDraft, type ContextDraft } from './contextDraft'
 import { FirstRunSocial } from './FirstRunSocial'
 import { FirstRunChatGPT } from './FirstRunChatGPT'
 import { useCollectionImport } from '../collection/useCollectionImport'
-import { providerName } from '../../../lib/engineName'
+import { grantEngine, providerName } from '../../../lib/engineName'
 import '../settings/sai-setup.css'
 
 const STEPS = ['tour', 'social', 'context', 'key'] as const
@@ -36,6 +36,8 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [busy, setBusy] = useState(false)
   const [method, setMethod] = useState<'chatgpt' | 'key'>('chatgpt')
   const [autoOn, setAutoOn] = useState(true)
+  // The switch stays live during a key save, so what that save started reads it from here, not from its own render.
+  const autoNow = useRef(true)
   const [preview, setPreview] = useState<AutoGrowthPreview | null>(null)
   const [previewFailed, setPreviewFailed] = useState(false)
   const finishing = useRef(false)
@@ -86,7 +88,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     if (finishing.current || (waiting && !line)) return
     if (paidAsk && !confirmPaid) return
     const shown = line ?? preview
-    const on = autoOn && !!shown?.provider
+    const on = autoNow.current && !!shown?.provider
     const tokens = Number(cap)
     if (on && shown?.pay_per_use && !(tokens > 0)) return
     finishing.current = true
@@ -103,7 +105,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
       return
     }
     onDone((imported ?? 0) > 0)
-  }, [autoOn, cap, imported, onDone, paidAsk, preview, price, t, toast, waiting])
+  }, [cap, imported, onDone, paidAsk, preview, price, t, toast, waiting])
 
   const save = async () => {
     setBusy(true)
@@ -127,7 +129,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     applyPreview(fresh)
     runtimeProviders().then((cardsView) => setCards(cardsView.providers)).catch(() => {})
     // A route the person has not seen yet, or a paid one, stays on screen until they press 完成.
-    if (autoOn && fresh.provider && (fresh.pay_per_use || fresh.provider !== shownBefore?.provider || fresh.egress_host !== shownBefore?.egress_host)) {
+    if (autoNow.current && fresh.provider && (fresh.pay_per_use || fresh.provider !== shownBefore?.provider || fresh.egress_host !== shownBefore?.egress_host)) {
       setPaidAsk(true)
       return
     }
@@ -175,7 +177,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
               {TOUR_POINTS.map((id) => <li key={id}><b>{t(`first.tour.${id}`)}</b> {t(`first.tour.${id}Body`)}</li>)}
             </ul>
             <div className="sn-set-actions">
-              <Button disabled={waiting} onClick={() => void finish()}>{t('first.skipAll')}</Button>
+              {!paidAsk && <Button disabled={waiting} onClick={() => void finish()}>{t('first.skipAll')}</Button>}
               <Button variant="primary" onClick={next}>{t('first.next')}</Button>
             </div>
           </form>
@@ -186,7 +188,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
           <div>
             <b>{t('first.auto.title')}</b>
             {preview?.provider && <span data-testid="first-run-auto-route">{t('first.auto.route', {
-              provider: providerName(preview.provider), host: preview.egress_host, cap: Number(cap || preview.default_tokens).toLocaleString(),
+              provider: grantEngine(preview), host: preview.egress_host, cap: Number(cap || preview.default_tokens).toLocaleString(),
             })}</span>}
             {waiting && <span role="status" data-testid="first-run-auto-loading">{t('common:app.loading')}</span>}
             {noRoute && <span className="sn-set-reason">{tShell(previewFailed ? 'autoGrowth.unread' : 'autoGrowth.reason.no_model')}</span>}
@@ -195,7 +197,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
               <label>{t('first.auto.price')} <Input variant="number" min={0} step="any" data-testid="first-run-auto-price" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             </>}
           </div>
-          <Switch checked={autoOn && !noRoute} disabled={noRoute} label={t('first.auto.title')} onChange={setAutoOn} />
+          <Switch checked={autoOn && !noRoute} disabled={noRoute} label={t('first.auto.title')} onChange={(on) => { autoNow.current = on; setAutoOn(on) }} />
         </div>
         {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (paidAsk) void finish(true); else if (!viaChatgpt && value.trim()) void save() }}>

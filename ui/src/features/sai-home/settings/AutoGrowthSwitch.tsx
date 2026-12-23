@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Dialog } from '../../../components/Dialog'
 import { Input } from '../../../components/Input'
+import { Link } from '../../../components/Link'
 import { Radio } from '../../../components/Radio'
 import { Switch } from '../../../components/Switch'
 import {
   runtimeAutoGrowth, runtimeAutoGrowthOn, runtimeAutoGrowthRetry, runtimeLibraryGrantRevoke,
   type AutoGrowth, type AutoGrowthInclude,
 } from '../../../lib/runtimeApi'
+import { routeKey } from '../../v84/library/model'
 import { autoGrowthReason } from '../knowledge/library/autoGrowth'
-import { providerName } from '../../../lib/engineName'
+import { grantEngine } from '../../../lib/engineName'
 
 const positive = (text: string) => Number(text) > 0 && Number.isFinite(Number(text))
 
@@ -85,11 +87,11 @@ export function AutoGrowthSwitch() {
           <b>{t('autoGrowth.title')}</b>
           <span>{t('autoGrowth.lead')}</span>
           {preview?.provider && <span data-testid="auto-growth-route">{t('autoGrowth.route', {
-            provider: providerName(preview.provider), host: preview.egress_host, cap: n(preview.default_tokens),
+            provider: grantEngine(preview), host: preview.egress_host, cap: n(preview.default_tokens),
           })}</span>}
           {on && state?.grant && <>
             <span data-testid="auto-growth-grant">{t('autoGrowth.on', {
-              provider: providerName(state.grant.provider), host: state.grant.egress_host,
+              provider: grantEngine(state.grant), host: state.grant.egress_host,
               used: n(state.grant.used_tokens), max: n(state.grant.max_tokens),
               date: new Date(state.grant.expires_at).toLocaleDateString(i18n.language),
             })}{state.grant.max_cost_usd != null && t('autoGrowth.onMoney', { money: state.grant.max_cost_usd })}</span>
@@ -104,15 +106,20 @@ export function AutoGrowthSwitch() {
           {problem && <span className="sn-set-reason" role="status" data-testid="auto-growth-problem">{autoGrowthReason(t, i18n.language, problem)}</span>}
           {note && !asking && <span className="sn-set-reason" role="alert">{t(`autoGrowth.${note}`)}</span>}
           {(state?.uncertain ?? []).map((item) => (
-            <span key={`${item.step}:${item.source_id}`} data-testid="auto-growth-uncertain">
-              {t('autoGrowth.uncertain', { id: item.source_id })}
-              <Button data-testid="auto-growth-retry" disabled={busy} onClick={() => void retry(item.source_id)}>{t('autoGrowth.retry')}</Button>
+            <span key={`${item.step}:${item.region_id || item.source_id}`} data-testid="auto-growth-uncertain">
+              {item.region_id ? <>
+                {t('autoGrowth.uncertainRegion', { name: item.region_name || item.region_id })}{' '}
+                <Link data-go={`shelf:${routeKey(item.region_id)}`}>{t('autoGrowth.toRegion')}</Link>
+              </> : <>
+                {t('autoGrowth.uncertain', { id: item.source_id })}
+                <Button data-testid="auto-growth-retry" disabled={busy} onClick={() => void retry(item.source_id)}>{t('autoGrowth.retry')}</Button>
+              </>}
             </span>
           ))}
         </div>
         {paused && <Button data-testid="auto-growth-resume" disabled={busy || noModel} onClick={ask}>{t('autoGrowth.resume')}</Button>}
-        <Switch checked={on && !paused} label={t('autoGrowth.title')} disabled={!state || busy || (!on && noModel)}
-          onChange={() => { if (on && !paused) void turnOff(); else ask() }} />
+        <Switch checked={on} label={t('autoGrowth.title')} disabled={!state || busy || (!on && noModel)}
+          onChange={() => { if (on) void turnOff(); else ask() }} />
       </div>
       <Dialog open={asking} onClose={() => setAsking(false)} closeLabel={t('library.cancel')} title={t('autoGrowth.askTitle')}
         footer={<>
@@ -120,7 +127,7 @@ export function AutoGrowthSwitch() {
           <Button variant="primary" data-testid="auto-growth-send" disabled={busy || noModel || !valid} onClick={() => void turnOn()}>{paused ? t('autoGrowth.resume') : t('autoGrowth.turnOn')}</Button>
         </>}>
         {preview && <div className="sn-set-ask" data-testid="auto-growth-ask">
-          <p data-testid="auto-growth-sent">{t('autoGrowth.sent', { provider: providerName(preview.provider), host: preview.egress_host })}</p>
+          <p data-testid="auto-growth-sent">{t('autoGrowth.sent', { provider: grantEngine(preview), host: preview.egress_host })}</p>
           {preview.waiting.sources > 0 && <label><Radio name="auto-growth-scope" data-testid="auto-growth-waiting" checked={include === 'waiting'} onChange={() => setChoice('waiting')} /> {t('autoGrowth.waiting', {
             count: preview.waiting.sources, calls: n(preview.waiting.calls), tokens: n(preview.waiting.tokens),
           })}</label>}

@@ -623,6 +623,29 @@ describe('a restart with other regions and sources', () => {
     expect(disabled('#v84forward')).toBe(false)
   }, 30_000)
 
+  it('a browser history that cannot be read leaves the page working, with no page ahead', async () => {
+    await twoAhead()
+    vi.stubGlobal('navigation', { currentEntry: { index: 1 }, entries: () => { throw new Error('blocked') } })
+    await reload('src:s1')
+    expect(disabled('#v84forward')).toBe(true)
+    await press('#v84back', 'doc:letter')
+  }, 30_000)
+
+  it('a typed address that names no page goes back to the page showing, and the next ← leaves it', async () => {
+    await open('src:s1')
+    await open('src:s2')
+    await press('#v84back', 'src:s1')
+    location.hash = '#/nowhere'
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    await until(() => location.hash === S1)
+    await settle()
+    expect(location.hash).toBe(S1)
+    expect(here()).toBe('src:s1')
+    expect(disabled('#v84forward')).toBe(true)
+    await press('#v84back', 'doc:letter')
+    expect(location.hash).toBe(TODAY)
+  }, 30_000)
+
   it('pages ahead that the browser dropped are gone when it shows the page again without a load', async () => {
     await twoAhead()
     browserHolds([TODAY, S1], 1)

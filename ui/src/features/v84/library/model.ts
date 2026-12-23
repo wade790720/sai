@@ -336,7 +336,7 @@ const RETRY_RENDER: ReadonlySet<string> = new Set(['pdf_render_timeout', 'pdf_re
 
 export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
   | 'scanned' | 'scan_no_text' | 'scan_over_cap' | 'read_failed' | 'renderer_missing' | 'too_large' | 'unsupported'
-  | 'unreadable' | 'offline' | 'failed'
+  | 'unreadable' | 'offline' | 'busy' | 'failed'
 
 /**
  * What one 「匯入檔案」 batch did, one row per file. Upload failures come first; then each inventoried
@@ -360,7 +360,8 @@ export function importOutcomes(
   const failed = failedUploads.map(({ path, code }) => (
     code === 'file_too_large' ? { path, outcome: 'too_large' as const }
       : code === 'network' ? { path, outcome: 'offline' as const }
-        : { path, outcome: 'failed' as const, code }))
+        : code === 'collection_busy' ? { path, outcome: 'busy' as const }
+          : { path, outcome: 'failed' as const, code }))
   const outcome = (i: (typeof items)[number]): ImportOutcome => {
     if (i.kept_personal) return 'personal'
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : i.revision_of ? 'revised' : 'added'

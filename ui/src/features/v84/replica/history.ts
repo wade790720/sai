@@ -49,8 +49,13 @@ export function createTrail({ url, known, portable }: Pick<Routes, 'url' | 'know
   }
   /** Drops the pages ahead that the browser no longer holds. An address opened over this page drops them while no engine runs to see it, and neither the navigation type nor history.length tells. A browser without the Navigation API keeps none; each comes back when the person goes to it. */
   const dropGone = () => {
-    const nav = window.navigation as Navigation | undefined, here = nav?.currentEntry?.index ?? -1, { at } = items[index]
-    const held = here < 0 ? [] : nav!.entries()
+    const { at } = items[index]
+    let here = -1, held: NavigationHistoryEntry[] = []
+    try {
+      const nav = window.navigation as Navigation | undefined
+      here = nav?.currentEntry?.index ?? -1
+      if (here >= 0) held = nav!.entries()
+    } catch { /* a browser may refuse to show its history; no page ahead is kept then */ }
     items = items.filter((x) => x.at <= at || held[here + x.at - at]?.url === new URL(url(x.s), location.href).href)
   }
   const save = (): SavedTrail => ({ eng, at: items[index].at, nativeHistory: native, items: items.map((x) => ({ ...x, s: portable(x.s) })), recent: recent.map(portable) })
@@ -120,10 +125,14 @@ export function createTrail({ url, known, portable }: Pick<Routes, 'url' | 'know
       const own = state?.saiV84 ? state : null
       const listed = own?.eng === eng ? items.find((x) => x.at === own.at) : undefined
       const s = listed?.s ?? fromUrl()
-      if (!s) return null
       // An entry without a state is new: the person typed an address, which drops the pages ahead.
       if (!own) items = items.slice(0, index + 1)
-      else if (own.eng !== eng) { eng = own.eng; items = [] }
+      if (!s) {
+        // The address names no page. The browser leaves that entry, so each later Back is one page.
+        if (!own) history.back()
+        return null
+      }
+      if (own && own.eng !== eng) { eng = own.eng; items = [] }
       const cur = listed ?? { s: s.kind === 'doc' ? { kind: s.kind, doc: s.doc, lt: s.lt || null, ls: s.ls || null, lr: s.lr || null } : s, at: own?.at ?? items[index].at + 1 }
       if (!listed) items = [...items, cur].sort(byPlace)
       index = items.indexOf(cur)

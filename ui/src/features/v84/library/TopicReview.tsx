@@ -361,6 +361,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   }
 
   const shown = state?.preview
+  const to = providerName(shown?.provider, undefined, shown?.models[0])
   const running = job?.state === 'running' ? job : null
   const nothing = shown?.error === 'nothing_to_check'
   const last = state?.last ?? null
@@ -393,9 +394,9 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     if (shown.error === 'no_model') return <p className="why" data-testid={`${id}-nomodel`}>{t('library.check.noModel')}</p>
     if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
-      <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to: providerName(shown.provider) })}</p>
-      <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.map(modelName).filter(Boolean).join(' → ') || t('library.check.defaultModel', { provider: providerName(shown.provider) }), tokens: shown.tokens_est.toLocaleString() })}</p>
-      <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: providerName(shown.provider) })}</label>
+      <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to })}</p>
+      <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.map(modelName).filter(Boolean).join(' → ') || t('library.check.defaultModel', { provider: to }), tokens: shown.tokens_est.toLocaleString() })}</p>
+      <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: to })}</label>
     </>
   }
   const ready = Boolean(shown && shown.ok && agree && !busy)

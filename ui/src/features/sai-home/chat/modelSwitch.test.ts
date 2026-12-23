@@ -10,8 +10,8 @@ it('reads the switches on a message and drops malformed rows', () => {
     { from: 1 }, null, 'x',
   ]
   expect(switchesOf(raw)).toEqual([
-    { provider: 'qwen', from: 'a', to: 'b', reason: 'QUOTA_EXHAUSTED', fewerSources: false },
-    { provider: 'codex_subscription', from: 'gpt', to: 'llama', reason: 'PROVIDER_ERROR', fewerSources: true },
+    { provider: 'qwen', from: 'a', to: 'b', toProvider: '', reason: 'QUOTA_EXHAUSTED', fewerSources: false },
+    { provider: 'codex_subscription', from: 'gpt', to: 'llama', toProvider: '', reason: 'PROVIDER_ERROR', fewerSources: true },
   ])
   expect(switchesOf(undefined)).toEqual([])
 })

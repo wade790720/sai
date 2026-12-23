@@ -85,7 +85,8 @@
 .v84r .lconsent small{font-size:var(--sai-fs-12);font-weight:500;color:var(--attn)}
 .v84r .lconsent.done small{color:var(--green)}
 .v84r .lconsent h4{margin:var(--sai-space-4) 0 var(--sai-space-6);font-size:var(--sai-fs-section);font-weight:var(--sai-fw-section)}
-.v84r .lconsent p{margin:var(--sai-space-6) 0 var(--sai-space-12);font-size:var(--sai-fs-14);line-height:1.8;color:var(--t2)}
+.v84r .lconsent p{margin:var(--sai-space-6) 0 var(--sai-space-12)}
+.v84r .lconsent p:where(:not(.lerr,.why)){font-size:var(--sai-fs-14);line-height:1.8;color:var(--t2)}
 .v84r .lconsent .tg{margin-bottom:var(--sai-space-12)}
 .v84r .rread{margin:var(--sai-space-8) 0 var(--sai-space-16)}
 .v84r .rsec + .rsec{margin-top:var(--sai-space-20)}

@@ -130,12 +130,17 @@ export function ImportReport() {
           <p className="lsum" data-testid="v85-lib-import-summary">
             {imp.phase === 'uploading' && t('library.import.uploading', { done: imp.done, total: imp.total })}
             {imp.phase === 'inventory' && t('library.import.reading')}
-            {finished && (batchError
+            {finished && (imp.busyFile !== null ? t('common:errors.collectionBusy', { file: imp.busyFile }) : batchError
               ? t(batchError === 'network' ? 'library.import.outcome.offline' : 'library.import.batchFailed', { code: batchError })
               : t(revised ? 'library.import.summaryRevised' : 'library.import.summary', { added, revised, already, failed }))}
           </p>
         )}
         {dropNote && (dropNote !== 'busy' || busy) && <p className="lerr" data-testid="v85-lib-import-drop-note">{t(`library.import.${dropNote}`)}</p>}
+        {finished && imp.inactive && (
+          <p className="lerr" data-testid="v85-lib-import-inactive">
+            {t('library.import.inactive')} <Button onClick={imp.retryActivation}>{t('library.retry')}</Button> <Link data-go="doc:intake">{t('library.import.toIntake')}</Link>
+          </p>
+        )}
         {rows.length > 0 && (
           <ul data-testid="v85-lib-import-rows">
             {rows.map((r) => (

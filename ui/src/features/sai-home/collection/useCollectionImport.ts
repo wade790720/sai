@@ -8,13 +8,12 @@ import {
   runtimeCreateCollection,
   runtimeReadCollectionImages,
   runtimeUploadCollectionFile,
+  type CollectionRead,
 } from '../../../lib/runtimeApi'
 import type { EgressRoute } from '../../home/attachments/model'
 import { pickedPath, type Collection, type Phase, type Picked, type Route } from './model'
 
 const PARALLEL = 3
-
-const codeOf = (err: unknown) => (err instanceof RuntimeHttpError ? err.code || `http_${err.status}` : 'network')
 
 export type CollectionImport = {
   phase: Phase
@@ -24,6 +23,10 @@ export type CollectionImport = {
   activateFailures: { path: string; error: string }[]
   collection: Collection | null
   error: string | null
+  /** The import record another program holds (`collection_busy`), or null. */
+  busyFile: string | null
+  /** The files are stored, and some or all are not active. */
+  inactive: boolean
   /** `source: 'instagram'` marks one zip as an Instagram export; the runtime then reads its posts. */
   start: (files: Picked[], source?: 'instagram') => void
   /** Release Knowledge, then confirm Personal routes. */
@@ -31,6 +34,7 @@ export type CollectionImport = {
   activate: (folder?: string) => void
   /** Read the text of the batch's images through the routes the person ticked. */
   readImages: (consent: EgressRoute[]) => void
+  retryActivation: () => void
   close: () => void
 }
 
@@ -46,14 +50,23 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   const [activateFailures, setActivateFailures] = useState<{ path: string; error: string }[]>([])
   const [collection, setCollection] = useState<Collection | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [busyFile, setBusyFile] = useState<string | null>(null)
+  const [inactive, setInactive] = useState(false)
   const abort = useRef<AbortController | null>(null)
+
+  const codeOf = useCallback((err: unknown) => {
+    if (!(err instanceof RuntimeHttpError)) return 'network'
+    if (err.code === 'collection_busy') setBusyFile(err.file ?? '')
+    return err.code || `http_${err.status}`
+  }, [])
+  const take = useCallback((read: CollectionRead) => { setCollection(read.collection); setInactive(Boolean(read.activation_error)) }, [])
 
   const start = useCallback((files: Picked[], source?: 'instagram') => {
     if (!files.length) return
     abort.current?.abort()
     const ctl = new AbortController()
     abort.current = ctl
-    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null)
+    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null); setBusyFile(null); setInactive(false)
     const name = files[0].path.includes('/') ? files[0].path.split('/')[0] : ''
     void (async () => {
       try {
@@ -74,8 +87,7 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
         await Promise.all(Array.from({ length: PARALLEL }, worker))
         if (ctl.signal.aborted) return
         setPhase('inventory')
-        const inventoried = await runtimeCollectionInventory(created.id)
-        setCollection(inventoried)
+        take(await runtimeCollectionInventory(created.id))
         setPhase('ready')
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return
@@ -83,13 +95,13 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
         setPhase('failed')
       }
     })()
-  }, [looseIsNew])
+  }, [looseIsNew, codeOf, take])
 
-  const run = useCallback((busy: Phase, fn: () => Promise<Collection>) => {
+  const run = useCallback((busy: Phase, fn: () => Promise<CollectionRead>) => {
     setPhase(busy)
-    setError(null)
-    fn().then((c) => { setCollection(c); setPhase('ready') }).catch((err: unknown) => { setError(codeOf(err)); setPhase('ready') })
-  }, [])
+    setError(null); setBusyFile(null)
+    fn().then((read) => { take(read); setPhase('ready') }).catch((err: unknown) => { setError(codeOf(err)); setPhase('ready') })
+  }, [codeOf, take])
 
   const confirm = useCallback((routes: Record<string, Route>) => {
     if (!collection) return
@@ -97,24 +109,28 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
       const released = await runtimeReleaseCollection(collection.id)
       setActivateFailures(released.failed ?? [])
       // INTAKE-ONEFLOW: Personal routes are confirmed only after Knowledge is on the shelf.
-      return runtimeConfirmCollection(collection.id, routes)
+      return { collection: await runtimeConfirmCollection(collection.id, routes) }
     })
   }, [collection, run])
   const activate = useCallback((folder?: string) => {
     if (!collection) return
-    run('activating', async () => (await runtimeActivateCollection(collection.id, folder)).collection)
+    run('activating', () => runtimeActivateCollection(collection.id, folder))
   }, [collection, run])
   const readImages = useCallback((consent: EgressRoute[]) => {
     if (!collection) return
     run('inventory', () => runtimeReadCollectionImages(collection.id, consent))
   }, [collection, run])
+  const retryActivation = useCallback(() => {
+    if (!collection) return
+    run('inventory', () => runtimeCollectionInventory(collection.id))
+  }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()
-    setPhase('idle'); setCollection(null); setError(null); setFailed([]); setActivateFailures([])
+    setPhase('idle'); setCollection(null); setError(null); setBusyFile(null); setInactive(false); setFailed([]); setActivateFailures([])
   }, [])
 
-  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, readImages, close }),
-    [phase, done, total, failedUploads, activateFailures, collection, error, start, confirm, activate, readImages, close])
+  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, error, busyFile, inactive, start, confirm, activate, readImages, retryActivation, close }),
+    [phase, done, total, failedUploads, activateFailures, collection, error, busyFile, inactive, start, confirm, activate, readImages, retryActivation, close])
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */

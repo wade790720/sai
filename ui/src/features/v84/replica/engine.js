@@ -402,7 +402,7 @@ const {parentOf,childOf}=ROUTES;
 const zoomable=()=>LV!=='doc'||LIBDOCS.has(DOC);
 function zoomOut(){if(!zoomable())return;if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
 function zoomIn(){if(!zoomable())return;const r=childOf(here());if(r)v84Go(r)}
-function syncZoom(){$('#zoom').hidden=LV==='doc'||!zoomable();$('#composer').hidden=LV==='doc'&&DOC==='chats';const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h),zi=$('#zin'),zo=$('#zout');
+function syncZoom(){$('#zoom').hidden=LV==='doc';$('#composer').hidden=LV==='doc'&&DOC==='chats';const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h),zi=$('#zin'),zo=$('#zout');
  zo.setAttribute('aria-disabled',String(o));zi.setAttribute('aria-disabled',String(i));
  zi.dataset.i18nTitle=i&&LV==='city'?'zoom.pickRegion':'zoom.in';zi.title=T(zi.dataset.i18nTitle)}
 function drawLadder(){$('#ladder').innerHTML=v84Breadcrumb();syncZoom()}
@@ -411,14 +411,16 @@ let wheelT=0,drag=null,dragMoved=false;
 SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||NAV.busy())return;wheelT=now;
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);NAV.go('district')}
- else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
+ else if(LV==='district'&&!onCentreName(e)){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
 /* Region names ignore the pointer (replica.css). On the city map a click inside a shown name opens that region. In a region view a click inside the centre name stays, even when a document or concept hit circle sits on the name. */
 const labelAt=e=>ALL.find(d=>{if(!d.lab.textContent||d.g.matches('.lhide:not(.foc)'))return false;const r=d.lab.getBoundingClientRect();return r.width>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
-SV.addEventListener('click',e=>{if(dragMoved||NAV.busy())return;if(e.target.closest('.intake')){v84Go('doc:intake');return}if(LV==='district'){const lab=D(FD)&&D(FD).lab,r=lab&&lab.textContent?lab.getBoundingClientRect():null,sw=r?(parseFloat(getComputedStyle(lab).strokeWidth)||0)+1:0;if(r&&r.width>0&&e.clientX>=r.left-sw&&e.clientX<=r.right+sw&&e.clientY>=r.top-sw&&e.clientY<=r.bottom+sw)return}const hit=LV==='city'&&!e.target.closest('.top,.dist,.neb')?labelAt(e):null,kl=!hit&&e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=hit?null:e.target.closest('.top'),d=hit?hit.g:e.target.closest('.dist');
+/* The name's outline is in map units; the pointer and the box are in screen pixels. */
+function onCentreName(e){const lab=LV==='district'&&D(FD)?.lab;if(!lab||!lab.textContent)return false;const r=lab.getBoundingClientRect(),pad=(parseFloat(getComputedStyle(lab).strokeWidth)||0)*(lab.getScreenCTM?.()?.a??1)+1;return r.width>0&&e.clientX>=r.left-pad&&e.clientX<=r.right+pad&&e.clientY>=r.top-pad&&e.clientY<=r.bottom+pad}
+SV.addEventListener('click',e=>{if(dragMoved||NAV.busy())return;if(e.target.closest('.intake')){v84Go('doc:intake');return}if(onCentreName(e))return;const hit=LV==='city'&&!e.target.closest('.top,.dist,.neb')?labelAt(e):null,kl=!hit&&e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=hit?null:e.target.closest('.top'),d=hit?hit.g:e.target.closest('.dist');
  if(LSEL){LSEL=null;if(!t&&!d){updateUI();return}}
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
  if(e.target.closest('[data-ystart]')){ADAPT.startTour();return}

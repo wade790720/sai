@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
+import { Input } from '../../../components/Input'
 import {
   RuntimeHttpError, runtimeLibraryAskAgain, runtimeLibraryGrant,
-  runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs, runtimeLibraryGrantRevoke, runtimeLibraryJobStart,
+  runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs, runtimeLibraryGrantRevoke, runtimeLibraryJobStart,
   runtimeLibraryProposals, runtimeLibraryReorgPreview, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import {
-  batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
+  batchProgress, jobActive, jobReasonKey, jobRetryable, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
@@ -22,15 +23,20 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const { setProposals, refresh } = lib
   const [preview, setPreview] = useState<ReorgPreview | null>(null)
   const [consent, setConsent] = useState(false)
+  const [calls, setCalls] = useState('')
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<'failed' | 'consent' | 'changed' | 'nomodel' | null>(null)
+  const [note, setNote] = useState<'failed' | 'consent' | 'changed' | 'nomodel' | 'held' | null>(null)
   const [job, setJob] = useState<LibraryJob | null>(null)
   const [joined, setJoined] = useState(false)
   const standing = useStanding()
-  // Set when the runtime said the grant does not cover this run (an inactive source in it, or the grant went off).
+  // Set when the runtime said the grant does not cover this run, before this screen read why.
   const [uncovered, setUncovered] = useState(false)
-  // The standing grant covers this run only when it names the provider the preview would send to.
-  const covered = !uncovered && Boolean(standing?.on && preview?.provider && standing.provider === preview.provider)
+  // The standing grant covers active sources only, and only a run to the provider it names.
+  const coverable = Boolean(standing?.on && preview?.provider && standing.provider === preview.provider
+    && !lib.sources?.some((s) => !s.active && preview.source_ids.includes(s.id)))
+  // What the screen read now says so too, and it is read again when that changes.
+  if (uncovered && !coverable) setUncovered(false)
+  const covered = coverable && !uncovered
   const agreed = consent || covered
 
   const fetchPreview = useCallback(
@@ -38,6 +44,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       runtimeLibraryReorgPreview()
         .then((next) => {
           setPreview(next)
+          setCalls(String(next.max_calls))
           if (!next.provider && next.count > 0) setNote('nomodel')
         })
         .catch(() => {
@@ -83,7 +90,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     if (!agreed || !preview) { setNote('consent'); return }
     setBusy(true); setNote(null); setJoined(false)
     try {
-      const grant = await runtimeLibraryGrant(preview, covered)
+      const grant = await runtimeLibraryGrant(preview, covered ? preview.max_calls : Number(calls), covered)
       const started = await runtimeLibraryJobStart(grant.id)
       const join = started.grant_id !== grant.id
       setJoined(join)
@@ -103,6 +110,12 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     if (!job) return
     try { setJob(await runtimeLibraryJobCancel(job.id)) } catch { setNote('failed') }
   }
+  const retry = async (id: string) => {
+    setBusy(true); setNote(null); setJoined(false)
+    try { setJob(await runtimeLibraryJobRetry(id)) } catch (err) {
+      setNote(err instanceof RuntimeHttpError && err.code === 'sources_held' ? 'held' : 'failed')
+    } finally { setBusy(false) }
+  }
   const engine = preview?.provider
     ? preview.chain?.length ? t('library.reorgChain', { provider: providerName(preview.provider), chain: preview.chain.map(modelName).filter(Boolean).join(' → ') })
       : engineName(preview.provider, preview.model)
@@ -118,6 +131,8 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const without = job && !active ? sourcesWithoutSuggestion(job) : []
   const excluded = preview?.excluded_ids ?? []
   const held = preview?.held ?? []
+  const heldStopped = [...new Set(held.filter((h) => !jobActive({ state: h.job_state }) && h.job_id !== job?.id).map((h) => h.job_id))]
+  const callsValid = Number.isInteger(Number(calls)) && Number(calls) >= 1 && Number(calls) <= (preview?.max_calls ?? 0)
   const waits = job !== null && held.some((h) => h.job_id === job.id)
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
@@ -136,15 +151,21 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
             ))}
           </ul>
           {held.some((h) => !jobActive({ state: h.job_state })) && <p>{t('library.reorgHeldLater')}</p>}
+          {heldStopped.map((id) => (
+            <Button key={id} data-testid="v85-reorg-held-retry" disabled={busy || active} onClick={() => void retry(id)}>{t('library.job.retryHeld', { job: id })}</Button>
+          ))}
         </div>
       )}
       {plan && (preview?.resend_batches ?? 0) > 0 && <p data-testid="v85-reorg-resend" data-count={preview?.resend_batches}>{t('library.reorgResend', { count: preview?.resend_batches })}</p>}
+      {preview && preview.count > 0 && preview.asked_before === preview.count && <p data-testid="v85-reorg-asked">{t('library.reorgAskedBefore', { count: preview.count })}</p>}
       {covered && standing?.paused && <StandingPaused problem={standing.problem} />}
       {!covered && <label className="tg"><Checkbox data-testid="v85-reorg-agree" checked={consent} disabled={!preview?.provider || !preview.count}
         onChange={(on) => { setConsent(on); setNote(null) }} /> {t('library.reorgConsent')}</label>}
-      {preview && preview.count > 0 && !active && !covered && <p className="why">{t('library.job.grantNote', { calls: preview.max_calls })}</p>}
+      {plan && !covered && <label className="tg">{t('library.job.callLimit', { max: preview?.max_calls })} <Input variant="number" min={1} max={preview?.max_calls} step={1} required
+        data-testid="v85-reorg-calls" value={calls} invalid={!callsValid} onChange={(e) => setCalls(e.target.value)} /></label>}
+      {preview && preview.count > 0 && !active && !covered && callsValid && <p className="why">{t('library.job.grantNote', { calls: Number(calls) })}</p>}
       <div className="opts">
-        <Button variant="primary" data-testid="v85-reorg-go" disabled={busy || active || !agreed || Boolean(covered && standing?.paused) || !preview?.provider || !preview.count}
+        <Button variant="primary" data-testid="v85-reorg-go" disabled={busy || active || !agreed || (!covered && !callsValid) || Boolean(covered && standing?.paused) || !preview?.provider || !preview.count}
           onClick={() => void reorganize()}>{busy ? t('library.reorgRunning') : without.length && !waits ? t('library.job.rest') : t('library.reorgStart')}</Button>
       </div>
     </div>
@@ -166,6 +187,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {job && !active && job.state !== 'SUCCEEDED' && (
         <p className={job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
       )}
+      {job && jobRetryable(job) && <div className="opts opts--before"><Button data-testid="v85-reorg-retry" disabled={busy} onClick={() => void retry(job.id)}>{t('library.job.retry')}</Button></div>}
       {without.length > 0 && (
         <div className="lerr" data-testid="v85-reorg-without">
           <p>{t(waits ? 'library.job.withoutHeld' : 'library.job.without', { count: without.length })}</p>
@@ -187,6 +209,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {note === 'failed' && <p className="lerr" role="alert">{t('library.reorgFailed')}</p>}
       {note === 'consent' && <p className="lerr" role="alert">{t('library.reorgConsentNeeded')}</p>}
       {note === 'changed' && <p className="lerr" role="alert">{t('library.reorgChanged')}</p>}
+      {note === 'held' && <p className="lerr" role="alert">{t('library.job.retryRefused')}</p>}
       {note === 'nomodel' && <p className="lerr" role="alert">{t('library.reorgNoModel')}</p>}
       {start}
       {excluded.length > 0 && (

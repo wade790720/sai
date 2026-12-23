@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../../i18n'
 import type { AutoGrowth } from '../../../lib/runtimeApi'
+import { routeKey } from '../../v84/library/model'
 import { AutoGrowthSwitch } from './AutoGrowthSwitch'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -109,6 +110,7 @@ describe('讓 Sai 自動整理新資料', () => {
     }
     await mount([state])
     expect(at('auto-growth-paused')?.textContent).toBe('自動整理已暫停')
+    expect(toggle().getAttribute('aria-checked')).toBe('true')
     await click(at('auto-growth-resume'))
     expect(at('auto-growth-ask')?.textContent).toContain('繼續排隊中的 3 份來源，也處理之後啟用的（最多 5 次呼叫，估計最多 90,000 token）')
     await click(at('auto-growth-send'))
@@ -125,11 +127,44 @@ describe('讓 Sai 自動整理新資料', () => {
     expect(sent).toEqual([{ url: expect.stringContaining('/v1/library/auto-growth/retry'), body: { source_id: 'source.ingest.a' } }])
   })
 
+  it('lists a region essence whose send is uncertain, with the way to the region and no source retry', async () => {
+    await mount([{ ...on, uncertain: [
+      { source_id: '', step: 'essence', reason: 'uncertain', region_id: 'dom_a', region_name: '甲區' },
+      { source_id: '', step: 'essence', reason: 'uncertain', region_id: 'dom_b', region_name: '乙區' },
+    ] }])
+    const rows = [...document.querySelectorAll('[data-testid="auto-growth-uncertain"]')]
+    expect(rows.map((r) => r.textContent)).toEqual(['這個區域的精華送出結果不確定：甲區 到區域頁再萃取一次', '這個區域的精華送出結果不確定：乙區 到區域頁再萃取一次'])
+    expect(rows.map((r) => r.querySelector('[data-go]')?.getAttribute('data-go'))).toEqual(['dom_a', 'dom_b'].map((id) => `shelf:${routeKey(id)}`))
+    expect(at('auto-growth-retry')).toBeNull()
+  })
+
   it('turns off by revoking the grant', async () => {
     await mount([on, off])
     await click(toggle())
     expect(sent.map((s) => s.url)).toEqual([expect.stringContaining('/v1/library/grants/grant_1/revoke')])
     expect(toggle().getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('turns off while paused, by revoking the grant', async () => {
+    await mount([{ ...on, paused: true, problem: { reason: 'token_budget', until: null } }, off])
+    await click(toggle())
+    expect(sent.map((s) => s.url)).toEqual([expect.stringContaining('/v1/library/grants/grant_1/revoke')])
+    expect(toggle().getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('names a local engine the way the engine list does, on every line', async () => {
+    const local = { provider: 'local_openai_compatible', chains: { growth: ['qwen2.5:7b'], refine: ['qwen2.5:7b'] }, egress_host: '127.0.0.1' }
+    await mount([{ ...on, grant: { ...on.grant!, ...local }, paused: true, preview: { ...preview, ...local } }])
+    expect(at('auto-growth-route')?.textContent).toContain('qwen2.5:7b（本機）（127.0.0.1）')
+    expect(at('auto-growth-grant')?.textContent).toContain('qwen2.5:7b（本機）（127.0.0.1）')
+    await click(at('auto-growth-resume'))
+    expect(at('auto-growth-sent')?.textContent).toBe('來源全文會送給 qwen2.5:7b（本機）（127.0.0.1）。')
+  })
+
+  it('does not say that a concept counts only after a confirmation', async () => {
+    await mount([off])
+    expect(at('auto-growth')?.textContent).not.toContain('確認才算數')
+    expect(at('auto-growth')?.textContent).toContain('不對的概念可以按「不對」拿掉')
   })
 
   it('cannot be turned on with no model', async () => {

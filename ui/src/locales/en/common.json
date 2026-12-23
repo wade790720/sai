@@ -32,16 +32,9 @@
   },
   "nav": {
     "docs": "DOCS",
-    "docsTitle": "Living Documentation",
     "zoom": "ZOOM",
-    "zoomTitle": "Semantic zoom architecture explorer",
     "know": "KNOW",
-    "knowTitle": "Star map",
-    "liveShell": "Live shell",
     "map": "Map",
-    "backToMap": "← Map",
-    "backToSai": "← SAI",
-    "architectureZoom": "Architecture Zoom",
     "main": "Sai navigation"
   },
   "actions": {
@@ -81,6 +74,7 @@
     "non-negotiable": "Non-negotiable"
   },
   "errors": {
+    "collectionBusy": "Another program is using Sai's import record {{file}}, so this import stopped. Close that program, or wait and import again.",
     "unreachable": "Can't reach Sai. Check that Sai is running, then try again.",
     "forbidden": "Sai refused this request. Open this page again from Sai's address.",
     "notFound": "This item was not found. It may have been deleted.",

@@ -32,16 +32,9 @@
   },
   "nav": {
     "docs": "文件",
-    "docsTitle": "活文件系統",
     "zoom": "架構",
-    "zoomTitle": "語意縮放架構探索",
     "know": "知識",
-    "knowTitle": "星圖",
-    "liveShell": "即時介面",
     "map": "地圖",
-    "backToMap": "← 地圖",
-    "backToSai": "← SAI",
-    "architectureZoom": "架構視角",
     "main": "Sai 導覽"
   },
   "actions": {
@@ -81,6 +74,7 @@
     "non-negotiable": "不可妥協"
   },
   "errors": {
+    "collectionBusy": "另一個程式正在使用 Sai 的匯入紀錄檔 {{file}}，所以這次匯入先停下。關掉那個程式，或等一下再匯入一次。",
     "unreachable": "連不上 Sai。請確認 Sai 已啟動，再試一次。",
     "forbidden": "Sai 拒絕了這個請求。請從 Sai 的網址重新開啟這個頁面。",
     "notFound": "找不到這個項目。它可能已被刪除。",

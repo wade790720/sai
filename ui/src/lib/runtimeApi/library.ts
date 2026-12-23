@@ -308,10 +308,12 @@ export interface ReorgPreview {
   retries_per_batch: number
   /** 1 when the run starts with one call that names its new regions, else 0. */
   naming_calls?: number
-  /** The most model calls this run may make: naming_calls + batches x (1 + retries_per_batch). The grant is made for exactly this. */
+  /** The most model calls this run may make: naming_calls + batches x (1 + retries_per_batch). The grant is for this many, or fewer when the person says so. */
   max_calls: number
   /** Batches of a stopped run that this press sends again although their request may already be charged. */
   resend_batches?: number
+  /** How many of source_ids a model was asked about before without giving a suggestion. */
+  asked_before?: number
   /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */
   held?: { source_id: string; job_id: string; job_state: LibraryJob['state'] }[]
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
@@ -333,12 +335,12 @@ function libraryConsent(preview: ReorgPreview) {
   return { purpose: preview.purpose, provider: preview.provider, ...engine, scope: preview.scope }
 }
 
-/** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw: exactly the calls it named.
+/** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw, for at most `maxCalls` calls.
  * `standing`: the standing grant gives it, so no consent for this run is sent. */
-export async function runtimeLibraryGrant(preview: ReorgPreview, standing = false): Promise<{ id: string }> {
+export async function runtimeLibraryGrant(preview: ReorgPreview, maxCalls: number, standing = false): Promise<{ id: string }> {
   const consent = standing ? { standing: true, scope: preview.scope } : libraryConsent(preview)
   const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
-    method: 'POST', body: JSON.stringify({ consent, max_calls: preview.max_calls, ttl_hours: 24 }),
+    method: 'POST', body: JSON.stringify({ consent, max_calls: maxCalls, ttl_hours: 24 }),
   })
   return body.grant
 }
@@ -360,6 +362,12 @@ export async function runtimeLibraryJobs(): Promise<LibraryJob[]> {
 
 export async function runtimeLibraryJobCancel(id: string): Promise<LibraryJob> {
   const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' })
+  return body.job
+}
+
+/** Goes on with a stopped job under its own grant. A batch whose outcome is unknown is sent, and charged, again. */
+export async function runtimeLibraryJobRetry(id: string): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: '{}' })
   return body.job
 }
 

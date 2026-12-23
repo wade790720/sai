@@ -1,0 +1,70 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, expect, it, vi } from 'vitest'
+import '../../../i18n'
+import { ImportReport, ImportZone } from '../../v84/library/LibraryImport'
+import { useCollectionImport } from './useCollectionImport'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const collection = {
+  id: 'col_1', name: '', status: 'INVENTORIED', file_count: 1, summary: null,
+  items: [{ path: 'a.md', folder: '', kind: 'md', status: 'STAGED', run_id: 'run_a' }],
+}
+let root: Root | null = null
+let answers: Record<string, [number, unknown][]>
+let sent: string[]
+
+const Screen = () => <ImportZone imp={useCollectionImport()}><ImportReport /></ImportZone>
+
+/** Each request takes the next answer of its path; the last one repeats. */
+async function importOne(replies: typeof answers) {
+  answers = { '/v1/collections': [[201, { collection }]], '/v1/attachments': [[201, {}]], ...replies }
+  sent = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), 'http://sai.test').pathname
+    sent.push(path)
+    const list = answers[path]
+    const [status, body] = list.length > 1 ? list.shift()! : list[0]
+    return { ok: status < 400, status, json: async () => body }
+  }))
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await act(async () => { root!.render(<Screen />) })
+  const input = host.querySelector('input[type="file"]')!
+  Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.md')], configurable: true })
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 20)) })
+  return host
+}
+
+afterEach(() => {
+  act(() => root?.unmount())
+  document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+})
+
+it('says when the files are stored but not active, and tries the activation again', async () => {
+  const failed = { error: 'activation_failed', failed: [] }
+  const host = await importOne({ '/v1/collections/col_1/inventory': [[200, { collection, activation_error: failed }], [200, { collection }]] })
+  const line = () => host.querySelector('[data-testid="v85-lib-import-inactive"]')
+  expect(host.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent).toContain('新增 1 份原件')
+  expect(line()?.textContent).toContain('檔案已經存好，但有些還沒啟用。再試一次，或到匯入畫面啟用。')
+  expect(line()?.querySelector('[data-go="doc:intake"]')).toBeTruthy()
+  await act(async () => { line()!.querySelector('button')!.click(); await new Promise((r) => setTimeout(r, 20)) })
+  expect(sent.filter((p) => p.endsWith('/inventory'))).toHaveLength(2)
+  expect(line()).toBeNull()
+})
+
+const busy: [number, unknown] = [503, { ok: false, error: 'collection_busy', file: 'col_0123.json' }]
+it.each<[string, typeof answers]>([
+  ['the inventory', { '/v1/collections/col_1/inventory': [busy] }],
+  ['one file', { '/v1/attachments': [busy], '/v1/collections/col_1/inventory': [[409, { ok: false, error: 'collection_empty' }]] }],
+])('names the import record another program holds when %s is refused', async (_, replies) => {
+  const host = await importOne(replies)
+  const text = host.querySelector('[data-testid="v85-lib-import-report"]')?.textContent ?? ''
+  expect(text).toContain('另一個程式正在使用 Sai 的匯入紀錄檔 col_0123.json，所以這次匯入先停下。關掉那個程式，或等一下再匯入一次。')
+  expect(text).not.toContain('collection_busy')
+})

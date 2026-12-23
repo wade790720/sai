@@ -19,6 +19,10 @@ export const providerName = (provider: string | null | undefined, fallback?: str
   return i18n.t(`common:engine.${provider}`, { defaultValue: fallback || provider })
 }
 
+/** The service a standing grant, or its preview, sends to. */
+export const grantEngine = (grant: { provider: string | null; chains: { growth: string[]; refine: string[] } | null }): string =>
+  providerName(grant.provider, undefined, grant.chains?.growth[0] || grant.chains?.refine[0])
+
 export const engineName = (provider: string | null | undefined, model: string | null | undefined, sep = ' · '): string =>
   provider === LOCAL
     ? providerName(provider, undefined, model)

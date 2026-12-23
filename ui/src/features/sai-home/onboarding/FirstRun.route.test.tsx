@@ -148,9 +148,9 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     expect(done).toHaveBeenCalledTimes(1)
   })
 
-  const preview = (provider: string | null, egress: string | null) => json({
+  const preview = (provider: string | null, egress: string | null, chain: string[] = []) => json({
     on: false, problem: null, counts: { pending: 0, done: 0, skipped: 0, uncertain: 0, failed: 0 }, grant: null,
-    preview: { purpose: 'library_auto_growth', provider, chains: { growth: [], refine: [] }, egress_host: egress, window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: false,
+    preview: { purpose: 'library_auto_growth', provider, chains: { growth: chain, refine: chain }, egress_host: egress, window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: false,
       waiting: { sources: 0, calls: 0, tokens: 0, scope: 'none' }, backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' } },
   })
   const typeKey = async (v: string) => {
@@ -222,5 +222,46 @@ describe('first run: the route line is the consent (ADR-134)', () => {
       { auto_organize: true, max_tokens: 8000000, provider: 'qwen', egress_host: 'dashscope.aliyuncs.com' },
     ])
     expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides 全部略過 while the dialog waits for 完成', async () => {
+    keySaved.on = false
+    stub(saving(() => preview(null, null)))
+    await draw()
+    await settle()
+    await toKeyStep()
+    await typeKey('sk-test')
+    await click('儲存')
+    await settle()
+    for (let i = 0; i < 3; i++) await click('上一步')
+    expect(document.getElementById('sn-set-first-title')?.textContent).toBe('Sai 是什麼')
+    expect(button('全部略過')).toBeUndefined()
+    expect(button('下一步')).toBeTruthy()
+  })
+
+  it('sends the switch as it stands when the key save ends, not as it stood when 儲存 was pressed', async () => {
+    keySaved.on = false
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const answer = saving(() => preview('qwen', 'dashscope.aliyuncs.com'))
+    stub((url, method) => keySaved.on && url.endsWith('/v1/library/auto-growth') ? gate.then(() => answer(url, method)) : answer(url, method))
+    const done = vi.fn()
+    await draw(done)
+    await settle()
+    await toKeyStep()
+    await typeKey('sk-test')
+    await click('儲存')
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="first-run-auto"] [role="switch"]')!.click() })
+    await act(async () => { release() })
+    await settle()
+    expect(calls.filter(firstRunPost).map((c) => c.body)).toEqual([{ auto_organize: false }])
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('names a local engine by its name on the switch line', async () => {
+    stub((url) => url.endsWith('/v1/library/auto-growth') ? preview('local_openai_compatible', '127.0.0.1', ['qwen2.5:7b']) : undefined)
+    await draw()
+    await settle()
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('qwen2.5:7b（本機）')
   })
 })

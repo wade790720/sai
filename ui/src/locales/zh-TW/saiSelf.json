@@ -142,8 +142,7 @@
       "earlier": "以前的你"
     },
     "start": "寫下第一條個人脈絡",
-    "pendingOnly_one": "只看待確認（{{count}}）",
-    "pendingOnly_other": "只看待確認（{{count}}）"
+    "pendingOnly": "只看待確認"
   },
   "claim": {
     "rejected": "已劃掉。Sai 不再用這一句。它在變更紀錄裡留 30 天。",
