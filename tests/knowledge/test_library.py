@@ -196,6 +196,16 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     assert rel[0]["relation"] == {"from": "三步驟週期", "to": "定價概念", "type": "RELATED_TO"}
     candidates.append(
         KnowledgeCandidate(
+            kind=CandidateKind.CONCEPT,
+            owner=UniverseRef.for_workspace(WS),
+            title="Three-step cycle (Hopkins)",
+            payload={"id": "concept.三步驟週期", "canonical_name": "三步驟週期 (Hopkins)"},
+        )
+    )
+    rel = [item for item in (library.page(via.id) or {})["candidates"] if "relation" in item]
+    assert rel[0]["relation"]["from"] == "三步驟週期 (Hopkins)", "the concept's name, not the slug in its id"
+    candidates.append(
+        KnowledgeCandidate(
             kind=CandidateKind.REINFORCEMENT,
             owner=UniverseRef.for_workspace(WS),
             source_refs=[via.id],

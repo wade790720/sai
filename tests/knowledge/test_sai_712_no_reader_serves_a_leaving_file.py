@@ -30,7 +30,11 @@ from tests.test_runtime_chat_003a import http
 NAME, QUESTION = "私人筆記", "定價的三個原則是什麼？"
 TEXT = NOTE.decode().strip()
 SPLIT = {f"{NAME}.txt": "personal"}
-BUSY = {"ok": False, "error": "collection_busy", "message": "another program is using a file of this import, try again"}
+
+
+def _busy(cid: str) -> dict[str, Any]:
+    message = f"another program is using Sai's file {cid}.json; try again"
+    return {"ok": False, "error": "collection_busy", "message": message, "file": f"{cid}.json"}
 
 
 def _injected(*_args: Any, **_kwargs: Any) -> None:
@@ -171,7 +175,7 @@ def test_a_collection_file_held_right_after_a_save_loses_no_mark(
                 _held_by_another_program(held, svc._state_path(cid))
 
         held.setattr(svc, "_save", saved)
-        assert post(base, f"/v1/collections/{cid}/confirm", {"routes": SPLIT}) == (503, BUSY)
+        assert post(base, f"/v1/collections/{cid}/confirm", {"routes": SPLIT}) == (503, _busy(cid))
         during = _served(core, base, sid, other)
     assert [reader for reader, serves in during.items() if serves] == []
     assert list(svc.leaving(core.workspace_id)) == [cid]
@@ -381,7 +385,7 @@ def test_nothing_is_read_or_imported_while_a_choice_may_be_in_a_file_no_read_got
         core = _start()
         with pytest.raises(CollectionError) as refused:
             _active(core, NOTE)
-    assert (refused.value.status, refused.value.payload()) == (503, BUSY)
+    assert (refused.value.status, refused.value.payload()) == (503, _busy(cid))
     _again, run = _active(core, NOTE)
     assert not _found(core) and run
 
@@ -421,7 +425,7 @@ def test_a_withdrawal_stopped_by_a_locked_file_asks_for_a_retry(server: Any, mon
 
     with monkeypatch.context() as patch:
         patch.setattr(core.collections, "take_out_personal", locked)
-        assert post(base, f"/v1/collections/{cid}/confirm", {"routes": SPLIT}) == (503, BUSY)
+        assert post(base, f"/v1/collections/{cid}/confirm", {"routes": SPLIT}) == (503, _busy(cid))
     assert list(core.collections.leaving(core.workspace_id)) == [cid]
     assert post(base, f"/v1/collections/{cid}/confirm", {"routes": SPLIT})[0] == 200
     assert not _left_on_disk(core, sid.removeprefix("source.ingest."))

@@ -133,7 +133,9 @@ def test_1_allocation_quota_moves_to_the_next_model_of_the_same_provider():
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
     assert r.providers["local_openai_compatible"].calls == []
     meta = res.metadata
-    assert meta["model_switches"] == [{"provider": "qwen", "from": "qwen-a", "to": "qwen-b", "reason": "QUOTA_EXHAUSTED"}]
+    assert meta["model_switches"] == [
+        {"provider": "qwen", "from": "qwen-a", "to": "qwen-b", "to_provider": "qwen", "reason": "QUOTA_EXHAUSTED"}
+    ]
     assert [(a["model"], a["outcome"]) for a in meta["attempts"]] == [("qwen-a", "FAILED"), ("qwen-b", "SUCCESS")]
     assert meta["attempted_providers"] == ["qwen"] and meta["degraded"] is False
 
@@ -145,7 +147,7 @@ def test_1_the_switch_is_in_the_run_summary_and_on_the_message():
     r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}})
     core = SaiCore(router=r, prefer_mock=False, development_mode=True, growth_enabled=False)
     response, thread = core.chat(SaiRequest(input="hello"))
-    switch = {"provider": "qwen", "from": "qwen-a", "to": "qwen-b", "reason": "QUOTA_EXHAUSTED"}
+    switch = {"provider": "qwen", "from": "qwen-a", "to": "qwen-b", "to_provider": "qwen", "reason": "QUOTA_EXHAUSTED"}
     assert response.model == "qwen-b" and response.metadata["model_switches"] == [switch]
     summary = core.run_summary(response.run_id)
     assert summary["final_model"] == "qwen-b"
@@ -207,7 +209,13 @@ def test_3_auth_failure_skips_the_rest_of_the_chain():
     assert r.providers["qwen"].calls == ["qwen-a"]
     assert (res.provider, res.model) == ("local_openai_compatible", "l1")
     assert res.metadata["model_switches"] == [
-        {"provider": "qwen", "from": "qwen-a", "to": "l1", "reason": "AUTH_FAILED"}
+        {
+            "provider": "qwen",
+            "from": "qwen-a",
+            "to": "l1",
+            "to_provider": "local_openai_compatible",
+            "reason": "AUTH_FAILED",
+        }
     ]
 
 
@@ -289,3 +297,9 @@ def test_an_explicit_model_is_one_model():
     r = router({"qwen": {"qwen-b": "QUOTA_EXHAUSTED"}})
     res = ask(r, provider="qwen", model="qwen-b")
     assert r.providers["qwen"].calls == ["qwen-b"] and res.provider == "local_openai_compatible"
+
+
+def test_a_switch_to_the_local_model_names_its_provider():
+    r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}}, chain={})
+    (switch,) = ask(r).metadata["model_switches"]
+    assert (switch["to"], switch["to_provider"]) == ("l1", "local_openai_compatible")

@@ -95,7 +95,6 @@ def test_lone_surrogates_in_usage_and_source_never_raise(tmp_path):
                                    usage=json.loads('{"prompt_tokens": 5, "note": "\\ud800"}'))
 
     library = _library(tmp_path, segs)
-    understand.preview(library, ("mock", None), "src")
     result = understand.extract(library, Router(), "src", provider="mock", force=True)
     json.dumps(result, ensure_ascii=False).encode("utf-8")
     assert result["claims"]

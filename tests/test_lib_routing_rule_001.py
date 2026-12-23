@@ -134,6 +134,7 @@ def test_only_a_library_route_passes_over_what_the_config_leaves_out(monkeypatch
     router = _router_with(monkeypatch, (LOCAL, "qwen"))
     assert router.config["library_leaves_out"] == [LOCAL]
     router.settings.update_chain(order=[LOCAL, "qwen"], fallback={})
+    router.health.record_success(LOCAL, "seen", 1.0)
     assert (router.active_answer_route() or {}).get("provider") == LOCAL
     for purpose in LIBRARY_USES:
         assert answer_route(router, task_type=purpose, capability="GENERAL")[0] == "qwen", purpose
@@ -170,6 +171,7 @@ def test_an_install_that_keeps_its_old_models_file_and_settings_file_gets_the_sa
         monkeypatch.setattr(router.providers[name], "configured", lambda: True, raising=False)
         monkeypatch.setattr(router.providers[name], "available", lambda: True, raising=False)
     assert router._fallback_chain(provider=None, privacy_requirement="balanced")[:2] == ["groq", "qwen"]
+    router.health.record_success(LOCAL, "seen", 1.0)
     assert (router.active_answer_route() or {}).get("provider") == LOCAL
     for purpose in LIBRARY_USES:
         assert answer_route(router, task_type=purpose, capability="GENERAL")[0] == "groq", purpose

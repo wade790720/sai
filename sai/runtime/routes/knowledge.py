@@ -324,7 +324,7 @@ def _patch(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     if path.startswith("/v1/world/domains/"):
         prefix = "/v1/world/domains/"
         domain_id, domains, ws = path[len(prefix) :], core.domain_candidates, core.workspace_id
-        if "display_name" in data:
+        if set(data) == {"display_name"}:
             # ADR-035 point 11: the person sets a plain name; label and placements stay.
             try:
                 domain = domains.set_display_name(domain_id, workspace_id=ws, name=data.get("display_name"))

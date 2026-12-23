@@ -264,4 +264,4 @@ def test_an_essence_whose_outcome_is_unknown_is_recorded_and_not_sent_again(serv
     rows = [i for i in core.auto_growth.queue().items.values() if i["step"] == "essence"]
     assert [(i["state"], i["reason"]) for i in rows] == [("uncertain", "TIMEOUT")]
     assert not [i for i in core.auto_growth.queue().pending() if i["step"] == "essence"], "never queued to send again"
-    assert all(row["source_id"] for row in ag.shown(base)["uncertain"])
+    assert ag.shown(base)["uncertain"] == [], "an essence of named sources has no region to show"

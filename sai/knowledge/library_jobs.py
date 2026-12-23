@@ -300,22 +300,28 @@ class LibraryJobs:
         """The organise preview the consent is made from, sized to the run a press starts. On a partial overlap
         that run covers only the sources no unfinished organise job holds, so the preview, its batches and its
         max_calls cover those alone and `held` names each other source with its job. When every source is held
-        the press resumes the holder instead, so the preview stays whole and `held` is empty. A stopped holder
-        therefore resumes on the first press after every other source has left the preview (it has a suggestion,
-        or was placed, withdrawn or excluded), or on its retry."""
+        the press resumes the holder instead, so the preview stays whole and `held` is empty.
+
+        A source a model was already asked about, with no suggestion, waits until nothing else is left: a press
+        takes the sources never asked first, then a stopped holder, and only then those (`asked_before` counts
+        them). So such a source is not paid for again on every press, and it never keeps a holder waiting."""
         with self._lock:
             view = self.reorg.preview()
-            held, holders = self._held(set(view["source_ids"]))
-            if not held or not set(view["source_ids"]) - set(held):
-                return {**view, "held": []}
+            ids = set(view["source_ids"])
+            held, holders = self._held(ids)
+            again = (ids & self.reorg.unanswered()).difference(held)
             state = {job["id"]: job["state"] for job in holders}
+            waiting: list[str] = []
+            skip: set[str] = set()
+            if ids - again - held.keys():
+                skip = again | held.keys()
+                waiting = [sid for sid in view["source_ids"] if sid in held]
+            elif held:
+                skip = again
             return {
-                **self.reorg.preview(skip=held),
-                "held": [
-                    {"source_id": sid, "job_id": held[sid], "job_state": state[held[sid]]}
-                    for sid in view["source_ids"]
-                    if sid in held
-                ],
+                **(self.reorg.preview(skip=skip) if skip else view),
+                "held": [{"source_id": sid, "job_id": held[sid], "job_state": state[held[sid]]} for sid in waiting],
+                "asked_before": len(again - skip),
             }
 
     def retrieval_preview(self) -> dict[str, Any]:

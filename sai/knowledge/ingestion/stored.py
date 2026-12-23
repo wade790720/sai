@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -28,8 +28,12 @@ class CollectionError(Exception):
 class CollectionBusy(CollectionError):
     """Another program holds a collection file, so the same request can succeed later."""
 
-    def __init__(self) -> None:
-        super().__init__(503, "collection_busy", "another program is using a file of this import, try again")
+    def __init__(self, file: str) -> None:
+        super().__init__(503, "collection_busy", f"another program is using Sai's file {file}; try again")
+        self.file = file
+
+    def payload(self) -> dict[str, Any]:
+        return {**super().payload(), "file": self.file}
 
 
 def instant(stamp: Any) -> datetime:
@@ -128,8 +132,8 @@ class KeptFiles:
     """What every collection file says, in memory. Each file is read once, and after that `saved` keeps it current, so
     a file another program holds loses nothing. It takes no lock: the Library asks while it holds its own."""
 
-    def __init__(self, root: Path) -> None:
-        self._folder = root / "state"
+    def __init__(self, root: Path, staging_root: Callable[[], Path]) -> None:
+        self._folder, self._staging_root = root / "state", staging_root
         self._ids: set[str] | None = None
         self._kept: dict[str, Kept] = {}
         self._saves = 0
@@ -166,7 +170,8 @@ class KeptFiles:
 
     def choices(self, workspace_id: str) -> Choices:
         """The choices on disk now. A file that cannot be read counts with what memory has of it. One that another
-        program holds before any read got through is CollectionBusy, because a choice in it would be missed."""
+        program holds before any read got through is CollectionBusy, because a choice in it would be missed, unless
+        it is known to belong to another Workspace."""
         found = []
         for path in sorted(self._folder.glob("*.json")):
             try:
@@ -177,25 +182,34 @@ class KeptFiles:
                 continue
             except (OSError, ValueError) as exc:
                 if path.stem not in self._kept:
-                    if isinstance(exc, OSError):
-                        raise CollectionBusy from exc
+                    if isinstance(exc, OSError) and not self.elsewhere(path.stem, workspace_id):
+                        raise CollectionBusy(path.name) from exc
                     continue
                 one = self._kept[path.stem]
             found.append(one)
         return choices_in(one for one in found if one.workspace_id == workspace_id)
 
     def elsewhere(self, collection_id: str, workspace_id: str) -> bool:
-        """Whether this collection is known to belong to another Workspace."""
-        one = self._kept.get(collection_id)
-        return one is not None and one.workspace_id != workspace_id
+        """Whether this collection is known to belong to another Workspace: from its file, else from a document it
+        staged. One that was never read and staged nothing could be anyone's."""
+        if collection_id in self._kept:
+            return self._kept[collection_id].workspace_id != workspace_id
+        for path in self._staging_root().glob(f"{collection_id}-*/manifest.json"):
+            try:
+                scope = json.loads(path.read_text(encoding="utf-8"))["requested_destination_scope"]
+                if scope["kind"] == "workspace" and scope["id"]:
+                    return bool(scope["id"] != workspace_id)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        return False
 
-    def leaving_ids(self, workspace_id: str, staging_root: Path) -> frozenset[str]:
+    def leaving_ids(self, workspace_id: str) -> frozenset[str]:
         """Each read asks, so the answer is kept until a collection is saved. While a collection file cannot be read,
         its own runs count as leaving, and the next read tries the file again."""
         saves, known = self._saves, self._leaving.get(workspace_id, (-1, frozenset()))
         if known[0] != saves:
             kept, unread = self.of(workspace_id)
-            runs = leaving_runs(kept).union(art.name for cid in unread for art in staging_root.glob(f"{cid}-*"))
+            runs = leaving_runs(kept).union(art.name for cid in unread for art in self._staging_root().glob(f"{cid}-*"))
             known = (saves, frozenset(f"source.ingest.{run}" for run in runs))
             if not unread:
                 self._leaving[workspace_id] = known

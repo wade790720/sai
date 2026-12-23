@@ -16,8 +16,8 @@ domain_reflex: >
   went with them; a settings file that still holds it loads and the key is ignored. PATCH /v1/world/domains/{id}
   {display_name: str|null} writes DomainCandidate.display_name (max 40 characters); id,
   label, normalized_label, lifecycle and placements are unchanged (WORLD-001D: never
-  auto-confirmed). A body without display_name, including automation alone, is 400.
-  Other keys beside display_name are ignored.
+  auto-confirmed). A body with any other key, or without display_name, is 400 and
+  writes nothing (SAI-683).
   No screen sets display_name: SAI-470 (Owner 2026-11-17) deleted it
   with the knowledge map. A display_name already set is still the name the map shows.
   GET /v1/world/districts returns sources, since, last_seen, goals, opens, opens_more

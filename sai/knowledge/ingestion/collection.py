@@ -193,7 +193,7 @@ class CollectionService:
         self._lock = threading.RLock()
         self._releases: dict[str, threading.Lock] = {}
         self.library = None
-        self._kept = KeptFiles(self.root)
+        self._kept = KeptFiles(self.root, lambda: self.staging_root)
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     @property
@@ -213,7 +213,7 @@ class CollectionService:
             state = None
         except OSError as exc:
             if not self._kept.elsewhere(collection_id, workspace_id):
-                raise CollectionBusy from exc
+                raise CollectionBusy(path.name) from exc
             state = None
         # OQ-030: another workspace's collection answers like a missing one.
         if not isinstance(state, dict) or state.get("workspace_id") != workspace_id:
@@ -802,7 +802,7 @@ class CollectionService:
 
     def leaving_ids(self, workspace_id: str) -> frozenset[str]:
         """The sources every reader leaves out although their withdrawal has not finished."""
-        return self._kept.leaving_ids(workspace_id, self.staging_root)
+        return self._kept.leaving_ids(workspace_id)
 
     def mark_left(self, collection_id: str, workspace_id: str, paths: Iterable[str]) -> None:
         """Ends the mark of these paths, whose runs have all been withdrawn."""
@@ -820,7 +820,8 @@ class CollectionService:
 
     def confirm(self, collection_id: str, workspace_id: str, routes: dict[str, str],
                 personal_context: Any) -> dict[str, Any]:
-        """The Owner's split. Personal items become Personal Context CANDIDATEs
+        """The Owner's split, sent by the first run's Instagram import (its files become Personal Context only here)
+        and by a correction that names files. Personal items become Personal Context CANDIDATEs
         (never confirmed here); everything else stays Knowledge staging. The same split sent again
         changes nothing, so a caller whose withdrawal failed can repeat the whole request. The save that stores
         a Personal choice also marks its file as `leaving`, until the route has withdrawn it."""

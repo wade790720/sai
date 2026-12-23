@@ -208,3 +208,38 @@ def test_an_expired_grant_whose_engine_needs_new_weights_says_weights(tmp_path: 
     _at(monkeypatch, library_jobs._now() + timedelta(days=2))
     assert jobs.retrieval_permit(1) == "weights"
     assert jobs.retrieval_preview()["problem"] == "weights"
+
+
+def test_weights_deleted_after_the_consent_are_downloaded_only_after_a_new_one(tmp_path: Path) -> None:
+    core, jobs, retriever = _local(tmp_path)
+    _grant(core)
+    assert jobs.retrieval_permit(1) is None
+    retriever.service.weights = False
+    assert jobs.retrieval_permit(1) == "weights" and retriever.consented() is False
+    assert jobs.retrieval_preview()["problem"] == "weights"
+    _grant(core)
+    assert jobs.retrieval_permit(1) is None and jobs.retrieval_preview()["problem"] is None
+    retriever.service.weights = True
+    assert jobs.retrieval_permit(1) is None
+    retriever.service.weights = False
+    assert jobs.retrieval_permit(1) == "weights", "that consent covered one download"
+
+
+def test_a_grant_stored_before_the_mark_loads_and_gets_it_once(tmp_path: Path) -> None:
+    core, jobs, _retriever = _local(tmp_path)
+    _grant(core)
+    assert not any("weights_seen" in row for row in _rows(jobs))
+    for _ in range(3):
+        assert jobs.retrieval_permit(1) is None
+    assert [row["weights_seen"] for row in _rows(jobs) if "weights_seen" in row] == [True]
+
+
+def test_a_snapshot_folder_that_cannot_be_listed_counts_as_not_on_disk(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))
+    _snapshot(tmp_path, [*WHOLE, "model.safetensors"])
+
+    def held(self: Path):
+        raise PermissionError(13, "held by another program", str(self))
+
+    monkeypatch.setattr(Path, "iterdir", held)
+    assert retrieval_service.weights_cached("Org/Model") is False

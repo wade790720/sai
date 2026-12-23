@@ -2986,6 +2986,7 @@
   },
   {
    "body": {
+    "asked_before": "number",
     "batch_size": "number",
     "batches": "number",
     "chain": [

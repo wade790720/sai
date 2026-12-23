@@ -90,6 +90,7 @@ def _router(*, qwen_script: dict[str, str] | None = None, qwen_chain: list[str] 
         },
     }
     r.apply_settings()
+    r.health.record_success("local_openai_compatible", "other-1", 1.0)  # a local model counts once it has answered
     return r
 
 

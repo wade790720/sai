@@ -112,13 +112,6 @@ def test_consolidate_never_merges_concepts_with_different_numbers():
     assert ok and [c["id"] for c in kept] == ["w0.k1", "w1.k1"]
 
 
-def test_preview_counts_every_call_a_run_can_send(tmp_path):
-    library, _s, sid = _long_source(tmp_path)
-    shown = understand.preview(library, ("mock", None), sid)
-    result = understand.extract(library, Router(pairs=lambda p: {"pairs": []}), sid, provider="mock")
-    assert shown["calls"] == len([c for c in result["calls"] if not c.get("cached")])
-
-
 def test_consolidate_keeps_no_model_text(tmp_path):
     library, _s, sid = _long_source(tmp_path)
 
@@ -178,10 +171,7 @@ def test_a_second_run_on_the_same_source_is_refused_while_one_runs(tmp_path):
     worker.start()
     assert slow.entered.wait(10)
     second = Router()
-    route = ("mock", None)
-    consent = {"purpose": understand.PURPOSE, "provider": "mock",
-               "scope": understand.preview(library, route, sid)["scope"]}
-    refused = understand.respond(library, second, route, sid, {"consent": consent})
+    refused = understand.extract(library, second, sid)
     slow.release.set()
     worker.join(10)
     assert refused["error"] == "already_running" and second.calls == []

@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from sai.attachments import reading as file_reading
 from sai.models.call_log import call_scope, stage_ended_with, turn_scope
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.runtime import librarian
@@ -143,7 +144,7 @@ class TurnService:
             )
 
             if turn_stream is not None:
-                cite_ids = [str(e["cite_id"]) for e in (run.citation_catalog or []) if e.get("cite_id")]
+                cite_ids = file_reading.draft_cite_ids(run.citation_catalog or [])
                 turn_stream.stage(StageName.PREPARING, cite_ids=cite_ids)
             self.core._emit_state(
                 RuntimeState.ROUTING,

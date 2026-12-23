@@ -920,46 +920,4 @@ def support_models(router: Any, provider: str) -> list[str]:
     return provider_chain(router, provider, Capability.FAST.value)
 
 
-def preview(library: Any, route: tuple[str | None, str | None], source_id: str) -> dict[str, Any]:
-    """What a run would send and to whom. Sends nothing (ADR-081)."""
-    page = library.head(source_id)
-    if page is None:
-        return {"ok": False, "error": "not_found"}
-    parts = windows(list(library.segments(source_id)))
-    provider, model = route
-    return {"ok": provider is not None and bool(parts), "error": None if provider else "no_model",
-            "purpose": PURPOSE, "provider": provider, "model": model, "source_id": source_id,
-            "windows": len(parts), "chars": sum(len(p["text"]) for p in parts),
-            "calls": len(parts) + 2,
-            "support_calls": 1,  # LIB-IDEAL-004: only with consent {support_check: true}
-            "scope": scope(source_id, page.get("content_hash"))}
-
-
-def respond(
-    library: Any, router: Any, route: tuple[str | None, str | None], source_id: str, body: dict[str, Any]
-) -> dict[str, Any]:
-    """Runs only under a consent for this document version and provider."""
-    consent = body.get("consent")
-    if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
-        return {"ok": False, "error": "consent_required"}
-    shown = preview(library, route, source_id)
-    if shown.get("error") == "not_found":
-        return shown
-    if not shown.get("provider"):
-        return {"ok": False, "error": "no_model"}
-    if consent.get("provider") != shown["provider"] or consent.get("scope") != shown["scope"] or \
-            ("model" in consent and consent.get("model") != shown["model"]):
-        return {"ok": False, "error": "consent_mismatch"}
-    for field in ("windows", "calls"):
-        if field in consent and consent.get(field) != shown[field]:
-            return {"ok": False, "error": "consent_mismatch", "reason": f"{field}_changed",
-                    "consented": consent.get(field), "now": shown[field]}
-    if "support_calls" in consent and consent.get("support_calls") != shown["support_calls"]:
-        return {"ok": False, "error": "consent_mismatch", "reason": "support_calls_changed",
-                "consented": consent.get("support_calls"), "now": shown["support_calls"]}
-    return extract(library, router, source_id, provider=shown["provider"], model=shown["model"],
-                   force=bool(body.get("force")), support_check=consent.get("support_check") is True)
-
-
-__all__ = ["PIPELINE_VERSION", "PURPOSE", "apply_consolidation", "extract", "parse_window", "preview",
-           "respond", "saved", "windows"]
+__all__ = ["PIPELINE_VERSION", "PURPOSE", "apply_consolidation", "extract", "parse_window", "saved", "windows"]

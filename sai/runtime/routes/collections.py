@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote
 
@@ -186,12 +187,29 @@ def _upload_collection_file(h: Handler, core: Any) -> None:
 
 
 def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str, Any]:
-    """ADR-134 point 10: a Library import is active on arrival, through the release path and its holds."""
+    """ADR-134 point 10: a Library import is active on arrival, through the release path and its holds. The files are
+    stored by then, so an activation that fails is `activation_error` beside the collection, not a failed request;
+    the next inventory of the collection tries it again."""
+    from sai.knowledge.ingestion.collection import CollectionError
+
     if not core.collections.active_on_arrival(collection_id, core.workspace_id):
-        return view
-    with core.collections.release_lock(collection_id):
-        targets = core.collections.knowledge_targets(collection_id, core.workspace_id)
-        return _imported(core, collection_id, targets)["collection"] if targets else view
+        return {"collection": view}
+    try:
+        with core.collections.release_lock(collection_id):
+            targets = core.collections.knowledge_targets(collection_id, core.workspace_id)
+            if not targets:
+                return {"collection": view}
+            out = _imported(core, collection_id, targets)
+    except CollectionError:
+        raise
+    except Exception:
+        logging.getLogger("sai.runtime.server").exception("%s was stored but not activated", collection_id)
+        out = {"collection": core.collections.get(collection_id, core.workspace_id), "failed": []}
+    else:
+        if not out["failed"]:
+            return {"collection": out["collection"]}
+    error = {"error": "activation_failed", "failed": out["failed"]}
+    return {"collection": out["collection"], "activation_error": error}
 
 
 def _with_vision_routes(core: Any, view: dict[str, Any]) -> dict[str, Any]:
@@ -212,7 +230,8 @@ def _read_images(h: Handler, core: Any, collection_id: str, consent: Any) -> Non
         return
     with core.collections.release_lock(collection_id):
         view = core.collections.read_images(collection_id, core.workspace_id, vision.reader(approved))
-    h._json(200, {"ok": True, "collection": _with_vision_routes(core, _on_arrival(core, collection_id, view))})
+    body = _on_arrival(core, collection_id, view)
+    h._json(200, {"ok": True, **body, "collection": _with_vision_routes(core, body["collection"])})
 
 
 def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
@@ -239,8 +258,8 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                 },
             )
         elif len(parts) == 2 and parts[1] == "inventory":
-            view = _on_arrival(core, parts[0], core.collections.inventory(parts[0], core.workspace_id))
-            h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
+            body = _on_arrival(core, parts[0], core.collections.inventory(parts[0], core.workspace_id))
+            h._json(200, {"ok": True, **body, "collection": _with_vision_routes(core, body["collection"])})
         elif len(parts) == 2 and parts[1] == "read-images":
             _read_images(h, core, parts[0], data.get("vision_consent"))
         elif len(parts) == 2 and parts[1] == "confirm":
@@ -254,7 +273,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                     # Readers follow the mark. The folder copy is a file, so it needs a sync to leave.
                     core.library.archive_export.request_sync(library_changed=True)
                     if isinstance(exc, PermissionError):
-                        raise CollectionBusy from exc
+                        raise CollectionBusy(Path(exc.filename or f"{parts[0]}.json").name) from exc
                     raise
                 view = core.collections.get(parts[0], core.workspace_id)
             h._json(200, {"ok": True, "collection": view})

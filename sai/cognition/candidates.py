@@ -308,7 +308,8 @@ class KnowledgeCandidateStore:
                 logging.getLogger(__name__).exception("concept store listener")
 
     def _rejected_repeat(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
-        """A rejected concept of the same key, or a rejected link of the same ends and type."""
+        """A rejected concept of the same key, or a rejected link of the same type between the same two ends,
+        whichever end comes first."""
         with self._lock:
             rows = list(self._by_id.values())
         for other in rows:
@@ -320,17 +321,13 @@ class KnowledgeCandidateStore:
                 if key and any(concept_key(name) == key for name in names):
                     return other
             if candidate.kind is CandidateKind.RELATION and other.kind is CandidateKind.RELATION:
-                a, b = candidate.payload or {}, other.payload or {}
                 same = self._link_identity(candidate.owner)
-                if (
-                    same.get(str(a.get("source_ref") or ""), str(a.get("source_ref") or "")),
-                    same.get(str(a.get("target_ref") or ""), str(a.get("target_ref") or "")),
-                    str(a.get("relation_type") or ""),
-                ) == (
-                    same.get(str(b.get("source_ref") or ""), str(b.get("source_ref") or "")),
-                    same.get(str(b.get("target_ref") or ""), str(b.get("target_ref") or "")),
-                    str(b.get("relation_type") or ""),
-                ):
+
+                def link(payload: dict[str, Any], same: dict[str, str] = same) -> tuple[frozenset[str], str]:
+                    ends = (str(payload.get(key) or "") for key in ("source_ref", "target_ref"))
+                    return frozenset(same.get(end, end) for end in ends), str(payload.get("relation_type") or "")
+
+                if link(candidate.payload or {}) == link(other.payload or {}):
                     return other
         return None
 

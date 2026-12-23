@@ -16,10 +16,12 @@ from uuid import uuid4
 
 from sai.knowledge.auto_growth import (
     DONE,
+    ESSENCE,
     FAILED,
     ORGANIZE,
     PENDING,
     REFINE,
+    SENT,
     SKIPPED,
     SOURCE_GONE,
     UNCERTAIN,
@@ -31,7 +33,7 @@ from sai.knowledge.auto_growth import (
 from sai.knowledge.library_reorg import ReorgError
 from sai.models.provider_chain import NOT_JSON
 
-ESSENCE, HANDBOOK = "essence", "handbook"
+HANDBOOK = "handbook"
 #: Reasons that stop the grant until the person acts in Settings; Settings and Today show 「自動整理已暫停」.
 PAUSES = frozenset({"grant_expired", "token_budget", "cost_budget"})
 
@@ -162,7 +164,10 @@ def refine(auto: Any, source_id: str, *, force: bool = False, override: bool = F
 
 def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     """A region's essence under the grant. It follows the Settings order, whose first usable provider is the grant's;
-    the guard stops it before any other provider."""
+    the guard stops it before any other provider.
+
+    The region has one queue item. It is on disk before a request leaves, so an essence whose outcome is unknown, a
+    stop of Sai included, is in Settings until a later press is answered. Nothing sends it again but that press."""
     from sai.runtime import essence as essence_mod
 
     auto, library = core.auto_growth, core.library
@@ -178,16 +183,27 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     active = [sid for sid in wanted if check(sid) is None]
     if wanted and not active:
         return _uncovered("source_not_active")
-    item = {"id": f"{ESSENCE}:{uuid4().hex[:12]}", "step": ESSENCE, "source_id": "", "origin": "person"}
+    target = essence_mod.target_key(body) or uuid4().hex[:12]
+    item = {"id": f"{ESSENCE}:{target}", "step": ESSENCE, "source_id": "", "origin": "person"}
     guard = _Once(auto, {**item, "source_ids": active}, grant)
+    with auto._locked():
+        before = auto.queue().items.get(item["id"])
+        if before is None:
+            auto._set(item, SKIPPED, "not_sent")
     try:
         result = essence_mod.respond(core, body, router=guard, only=set(active))
     finally:
         guard.close()
-    if guard.lost:
-        # Counted against the cap and never sent again on its own; only the person's next press sends it.
         with auto._locked():
-            auto._set(item, UNCERTAIN, guard.lost)
+            if guard.lost:
+                auto._set(item, UNCERTAIN, guard.lost)
+            elif guard.answered:
+                auto._set(item, DONE)
+            elif before is not None and before["state"] == UNCERTAIN:
+                auto._set(item, UNCERTAIN, before.get("reason"))
+            elif before is None or before["state"] != SENT:  # SENT: another press is still waiting for its answer
+                auto._set(item, SKIPPED, guard.stopped or guard.refused or "not_sent")
+    if guard.lost:
         return {**result, "ok": False, "error": "uncertain"}
     if not result.get("ok") and (guard.stopped or guard.refused):
         return {**result, "error": "standing_stopped", "reason": guard.stopped or guard.refused, "until": None}

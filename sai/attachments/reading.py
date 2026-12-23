@@ -352,6 +352,15 @@ def repoint_page_citations(
     return text, moved
 
 
+def draft_cite_ids(catalog: list[dict[str, Any]]) -> list[str]:
+    """The markers a streamed draft may number. None when the answer can cite two pages of one file:
+    repoint_page_citations runs on the finished answer, and a moved marker renumbers those after it."""
+    paged = [e["attachment_id"] for e in catalog if e.get("attachment") and e.get("page")]
+    if len(set(paged)) < len(paged):
+        return []
+    return [str(e["cite_id"]) for e in catalog if e.get("cite_id")]
+
+
 def basis_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """knowledge_basis rows: enough for background growth to re-read the
     shown text from the snapshot, no text, no path."""
@@ -361,5 +370,18 @@ def basis_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
              "attachment": True, **{k: e[k] for k in keep}} for e in entries]
 
 
-__all__ = ["IMAGE", "READ", "UNREAD", "Excerpt", "FileRead", "basis_entries", "catalog_entries", "file_read",
-           "format_block", "select", "share_budget", "unavailable"]
+__all__ = [
+    "IMAGE",
+    "READ",
+    "UNREAD",
+    "Excerpt",
+    "FileRead",
+    "basis_entries",
+    "catalog_entries",
+    "draft_cite_ids",
+    "file_read",
+    "format_block",
+    "select",
+    "share_budget",
+    "unavailable",
+]

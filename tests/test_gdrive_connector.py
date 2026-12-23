@@ -454,3 +454,20 @@ def test_a_garbled_drive_file_is_held_like_a_garbled_local_file(served, monkeypa
     assert f"source.ingest.{body['run_id']}" not in {
         s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)
     }
+
+
+def test_a_file_can_be_turned_off_after_drive_is_disconnected(served, monkeypatch):
+    from sai.connectors.gdrive import DriveClient
+    from sai.runtime import server as srv
+
+    base, auth, oauth, core = served
+    _signed_in(base, auth)
+    run_id = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]["run_id"]
+    assert _req("DELETE", f"{base}/v1/connectors/gdrive/connection")[0] == 200 and not oauth.connected()
+    signed_out = srv._gdrive_adapter(core)
+    signed_out.client = DriveClient(oauth.access_token)
+    with pytest.raises(DriveError):
+        signed_out.fetch(DOC_ID)
+    assert _drive_states(base) == {run_id: "active"}
+    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": run_id})
+    assert status == 200 and body["state"] == "off", body

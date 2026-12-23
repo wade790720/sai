@@ -200,7 +200,7 @@ def _active(core: Any, data: bytes) -> tuple[str, str]:
     ws = core.workspace_id
     cid = str(core.collections.create(ws, "", loose_is_new=True)["id"])
     core.collections.add_file(cid, ws, "定價.txt", feed(data))
-    view = routes._on_arrival(core, cid, core.collections.inventory(cid, ws))
+    view = routes._on_arrival(core, cid, core.collections.inventory(cid, ws))["collection"]
     return cid, str(by_path(view)["定價.txt"]["run_id"])
 
 

@@ -1,0 +1,153 @@
+"""An import whose activation fails keeps its files and says so, and a busy collection file is named and stops only the
+imports it can matter to."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sai.knowledge.ingestion.collection import CollectionError
+from sai.knowledge.workspace_store import WorkspaceKnowledgeError
+from sai.runtime.routes import collections as routes
+from tests.knowledge.test_intake_collection import by_path, feed, post, put
+from tests.knowledge.test_sai_705_personal_reimport import GOAL, NOTE, OTHER
+from tests.knowledge.test_sai_712_personal_always_leaves import _active, _start
+from tests.test_audit_corr_001 import _serve
+
+
+def _held_by_another_program(patch: pytest.MonkeyPatch, held: Path) -> None:
+    real = Path.read_text
+
+    def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        if self == held:
+            raise PermissionError(13, "held by another program", str(self))
+        return real(self, *args, **kwargs)
+
+    patch.setattr(Path, "read_text", read_text)
+
+
+ELSEWHERE = "workspace.other"
+
+
+@pytest.fixture
+def server(tmp_path: Path) -> Any:
+    httpd, core, url = _serve(tmp_path)
+    yield core, url
+    httpd.shutdown()
+
+
+def _uploaded(base: str, files: dict[str, bytes]) -> str:
+    cid = str(post(base, "/v1/collections", {"name": "", "loose_is_new": True})[1]["collection"]["id"])
+    for path, data in files.items():
+        assert put(base, cid, path, data)[0] == 201
+    return cid
+
+
+def test_an_import_whose_activation_breaks_keeps_its_files_and_says_so(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _core, base = server
+    cid = _uploaded(base, {"定價.txt": NOTE})
+
+    def broken(*_args: Any) -> Any:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(routes, "_promote", broken)
+        status, body = post(base, f"/v1/collections/{cid}/inventory", {})
+    assert status == 200 and body["activation_error"] == {"error": "activation_failed", "failed": []}, body
+    item = by_path(body["collection"])["定價.txt"]
+    assert item["status"] == "STAGED" and not item.get("activated")
+
+    status, body = post(base, f"/v1/collections/{cid}/inventory", {})
+    assert status == 200 and "activation_error" not in body
+    assert by_path(body["collection"])["定價.txt"]["activated"] is True
+
+
+def test_an_import_names_each_file_it_could_not_activate(server: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _core, base = server
+    cid = _uploaded(base, {"定價.txt": NOTE, "其他.txt": OTHER})
+    real = routes._promote
+    refused: list[str] = []
+
+    def one_refused(core: Any, run_id: str, scope: Any) -> Any:
+        if not refused:
+            refused.append(run_id)
+            raise WorkspaceKnowledgeError("bundle_invalid")
+        return real(core, run_id, scope)
+
+    monkeypatch.setattr(routes, "_promote", one_refused)
+    status, body = post(base, f"/v1/collections/{cid}/inventory", {})
+    assert status == 200, body
+    items = body["collection"]["items"]
+    (path,) = [i["path"] for i in items if i["run_id"] == refused[0]]
+    assert body["activation_error"] == {
+        "error": "activation_failed",
+        "failed": [{"path": path, "error": "bundle_invalid"}],
+    }
+    assert [i["path"] for i in items if i.get("activated")] == [i["path"] for i in items if i["path"] != path]
+
+
+def test_a_busy_import_record_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    core = _start()
+    cid, _run = _active(core, NOTE)
+    with monkeypatch.context() as held:
+        _held_by_another_program(held, core.collections._state_path(cid))
+        core = _start()
+        with pytest.raises(CollectionError) as refused:
+            _active(core, GOAL)
+        with pytest.raises(CollectionError) as read:
+            core.collections.get(cid, core.workspace_id)
+    for busy in (refused.value, read.value):
+        assert busy.status == 503
+        assert busy.payload() == {
+            "ok": False,
+            "error": "collection_busy",
+            "file": f"{cid}.json",
+            "message": f"another program is using Sai's file {cid}.json; try again",
+        }
+
+
+def _brought(core: Any, workspace: str, path: str, data: bytes) -> str:
+    cid = str(core.collections.create(workspace, "", loose_is_new=True)["id"])
+    core.collections.add_file(cid, workspace, path, feed(data))
+    core.collections.inventory(cid, workspace)
+    return cid
+
+
+def test_a_busy_import_record_stops_no_other_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
+    core = _start()
+    cid = _brought(core, ELSEWHERE, "定價.txt", NOTE)
+    with monkeypatch.context() as held:
+        _held_by_another_program(held, core.collections._state_path(cid))
+        core = _start()
+        assert _active(core, GOAL)[1]
+        with pytest.raises(CollectionError) as refused:
+            _brought(core, ELSEWHERE, "目標.txt", GOAL)
+    assert refused.value.code == "collection_busy"
+
+
+def test_a_busy_record_that_staged_nothing_stops_every_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing on disk says whose it is, and a Personal choice in it would be missed."""
+    core = _start()
+    cid = _brought(core, ELSEWHERE, "表格.xyz", b"unknown type")
+    with monkeypatch.context() as held:
+        _held_by_another_program(held, core.collections._state_path(cid))
+        core = _start()
+        with pytest.raises(CollectionError) as refused:
+            _active(core, GOAL)
+    assert refused.value.code == "collection_busy"
+
+
+def test_only_a_file_held_before_adr_134_or_a_garbled_one_waits_for_a_decision(server: Any) -> None:
+    """The Library's `active` is what the screen counts as 「N 份新來源，等你決定要不要啟用」."""
+    core, base = server
+    arrived = _uploaded(base, {"定價.txt": NOTE, "我的計畫.txt": GOAL, "亂碼.txt": ("�" * 400 + "\n").encode()})
+    assert post(base, f"/v1/collections/{arrived}/inventory", {})[0] == 200
+    older = str(post(base, "/v1/collections", {"name": "c"})[1]["collection"]["id"])
+    assert put(base, older, "其他.txt", OTHER)[0] == 201
+    assert post(base, f"/v1/collections/{older}/inventory", {})[0] == 200
+    waits = {row["title"] for row in core.library.list_sources() if not row["active"]}
+    assert waits == {"亂碼", "其他"}

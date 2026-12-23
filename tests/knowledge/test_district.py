@@ -201,6 +201,9 @@ def test_http_districts_are_private_and_patch_rejects_automation(monkeypatch):
         auto_status, auto_body = _call("PATCH", patch, {"automation": "tell"})
         assert auto_status == 400
         assert auto_body["error"] == "expected {display_name: '...' | null}"
+        mixed = _call("PATCH", patch, {"display_name": "木作", "automation": "tell"})
+        assert mixed == (400, auto_body)
+        assert core.domain_candidates.get(dom.id, workspace_id=core.workspace_id).display_name is None
         name_status, name_body = _call("PATCH", patch, {"display_name": "木作"})
         assert name_status == 200 and name_body["domain"]["display_name"] == "木作"
         assert core.domain_candidates.get(dom.id, workspace_id=core.workspace_id).display_name == "木作"

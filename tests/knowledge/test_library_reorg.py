@@ -15,6 +15,7 @@ import pytest
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
+from sai.knowledge.library_jobs import LibraryJobs
 from sai.knowledge.library_reorg import (
     BATCH_SIZE,
     REGION_FULL,
@@ -50,7 +51,7 @@ class FakeRouter:
 
 
 def _ok(reorg) -> dict:
-    view = reorg.preview()
+    view = LibraryJobs(reorg).preview()
     return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
 
 

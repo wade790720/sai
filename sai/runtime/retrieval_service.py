@@ -125,6 +125,7 @@ def _loads_offline(snap: Path) -> bool:
         folders = [
             str(m["path"]) for m in modules if m.get("path") and not str(m.get("type", "")).endswith(".Normalize")
         ]
+        filled = all((snap / f).is_dir() and any(_real(x) for x in (snap / f).iterdir()) for f in folders)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return False
     whole = weights is not None or _real(snap / "model.safetensors") or _real(snap / "pytorch_model.bin")
@@ -134,7 +135,7 @@ def _loads_offline(snap: Path) -> bool:
         and any(_real(snap / name) for name in TOKENIZER_FILES)
         and whole
         and all(_real(snap / name) for name in weights or ())
-        and all((snap / f).is_dir() and any(_real(x) for x in (snap / f).iterdir()) for f in folders)
+        and filled
     )
 
 

@@ -64,6 +64,7 @@ def _router(script: dict[str, str] | None = None) -> ModelRouter:
     }
     r.model_sources = {"qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": "qwen-a"}}
     r.apply_settings()
+    r.health.record_success("local_openai_compatible", "other-1", 1.0)  # a local model counts once it has answered
     return r
 
 

@@ -99,7 +99,7 @@ class RouterStatus(RouterState):
 
         for name in self._drop_no_fallback(self._settings_order()):
             p = self.providers.get(name)
-            if name == "mock" or p is None:
+            if name == "mock" or p is None or self.hidden(name):
                 continue
             if not configured_now(p):
                 continue
@@ -117,13 +117,16 @@ class RouterStatus(RouterState):
         return None
 
     def _answering_providers(self, task_type: str | None) -> Iterator[str]:
-        """The providers a call of this task type may reach, in order: never mock, and none that is off or has no key."""
+        """The providers a call of this task type may reach, in order: never mock, and none that is off, has no key or
+        is hidden."""
         left_out = (
             (self.config.get("library_leaves_out", LIBRARY_LEAVES_OUT) or []) if task_type == LIBRARY_ROUTE else []
         )
+        if isinstance(left_out, str):
+            left_out = [left_out]
         for name in self._drop_no_fallback([n for n in self._settings_order() if n not in left_out]):
             p = self.providers.get(name)
-            if name == "mock" or p is None or not configured_now(p):
+            if name == "mock" or p is None or self.hidden(name) or not configured_now(p):
                 continue
             if not self.route_disabled(name):
                 yield name

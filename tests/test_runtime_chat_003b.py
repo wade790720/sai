@@ -22,6 +22,7 @@ from sai.attachments import LIMITS, AttachmentService, reading
 from sai.attachments import extract as ex
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest
+from sai.runtime.turn_stream import TurnStream, current_turn_stream
 from tests.growth_rows import candidate_rows
 from tests.test_living_003 import concept, proposal, service
 
@@ -470,6 +471,24 @@ def test_x3_runtime_turn_cites_the_page_the_figure_is_on(tmp_path: Path, monkeyp
     ]
     assert resp.text == "Headcount reached 85 people. [1] The budget is 7300 dollars. [2]"
     assert any("re-pointed page citation" in w for w in resp.warnings)
+
+
+def test_a_draft_gets_no_numbers_while_a_page_citation_can_still_move(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path)
+    many = up(core.attachments, make_pdf(PAGES_NUM), "numbers.pdf")
+    one = up(core.attachments, make_pdf(PAGES_NUM[:1]), "one.pdf")
+
+    def drafted(rec) -> tuple[str, ...]:
+        seen: list[object] = []
+        token = current_turn_stream.set(TurnStream(seen.append))
+        try:
+            _turn(core, "headcount budget revenue", [rec], monkeypatch)
+        finally:
+            current_turn_stream.reset(token)
+        return next(ids for e in seen if (ids := getattr(e, "cite_ids", None)) is not None)
+
+    assert drafted(many) == () and getattr(core.last_run, "citation_catalog", None)
+    assert drafted(one) == ("S1",)
 
 
 def test_x4_growth_never_grounds_a_page_2_quote_on_page_3(tmp_path: Path, monkeypatch) -> None:

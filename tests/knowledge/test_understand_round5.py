@@ -91,20 +91,6 @@ def test_long_numeral_runs_stay_fast():
 
 
 
-def test_a_consent_for_another_call_count_is_refused(tmp_path):
-    library, _s, sid = _long_source(tmp_path)
-    route = ("mock", None)
-    shown = understand.preview(library, route, sid)
-    consent = {"purpose": understand.PURPOSE, "provider": "mock", "scope": shown["scope"],
-               "windows": shown["windows"], "calls": shown["calls"] - 1}
-    router = Router()
-    refused = understand.respond(library, router, route, sid, {"consent": consent})
-    assert refused["error"] == "consent_mismatch" and refused["reason"] == "calls_changed" and router.calls == []
-    consent["calls"] = shown["calls"]
-    assert understand.respond(library, router, route, sid, {"consent": consent})["ok"]
-
-
-
 PARAPHRASES = [
     ("咖啡因通常在攝取後三十分鐘達到高峰。", "咖啡因一般在攝取後30分鐘達到高峰"),
     ("研究團隊共同完成了冷萃測試。", "研究團隊一起完成了冷萃測試"),

@@ -281,19 +281,10 @@ def test_pdf_claims_carry_their_page(tmp_path: Path):
     assert pages_seen == {1, 2}
 
 
-def test_route_needs_a_matching_consent(tmp_path: Path):
+def test_a_run_reaches_only_the_provider_it_is_given(tmp_path: Path):
     library, _service, sid = _long_source(tmp_path)
     router = Router()
-    route = ("groq", "openai/gpt-oss-120b")
-    assert understand.respond(library, router, route, sid, {})["error"] == "consent_required"
-    shown = understand.preview(library, route, sid)
-    assert shown["calls"] == shown["windows"] + 2
-    wrong = {"purpose": understand.PURPOSE, "provider": "qwen", "scope": shown["scope"]}
-    assert understand.respond(library, router, route, sid, {"consent": wrong})["error"] == "consent_mismatch"
-    assert router.calls == []
-    ok = {"purpose": understand.PURPOSE, "provider": "groq", "scope": shown["scope"], "model": route[1]}
-    result = understand.respond(library, router, route, sid, {"consent": ok})
+    result = understand.extract(library, router, sid, provider="groq", model="openai/gpt-oss-120b")
     assert result["ok"] and router.kw["only_providers"] == frozenset({"groq"}) and router.kw["allow_fallback"] is False
-    assert understand.respond(library, router, (None, None), sid, {"consent": ok})["error"] == "no_model"
 
 

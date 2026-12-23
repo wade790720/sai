@@ -4,8 +4,9 @@ LibraryJobs holds the state; each function here takes it as `jobs`.
 
 Text sent to a server on this computer stays on it, so its grant asks only before a download. Its grant follows an
 engine change whose weights are already on disk, and it renews once a period, after its expiry too, with that period's
-use back at 0. An engine whose weights must be downloaded waits for the person (problem `weights`). A host outside
-this computer keeps ADR-108.
+use back at 0. An engine whose weights must be downloaded waits for the person (problem `weights`). One consent covers
+one download: the grant is marked (`weights_seen`) once the weights are on disk, and if they are deleted after that it
+waits again. A host outside this computer keeps ADR-108.
 """
 
 from __future__ import annotations
@@ -38,10 +39,10 @@ def refresh(jobs: Any, grant: dict[str, Any] | None) -> dict[str, Any] | None:
     if grant is None or not loopback(jobs, grant):
         return grant
     embedder, now, added = jobs.retrieval.embedder, lj._now(), False
-    models = [embedder.embedding_model, embedder.rerank_model]
-    if (grant["provider"], grant["models"]) != (embedder.name, models) and jobs.retrieval.service.has_weights():
-        switched = {**grant, "provider": embedder.name, "models": models, "at": lj._iso(now)}
-        jobs._append(jobs.grants_file, lj._patch(grant, switched))
+    engine = {"provider": embedder.name, "models": [embedder.embedding_model, embedder.rerank_model]}
+    on_disk = {**grant, **engine, "weights_seen": True}
+    if on_disk != grant and jobs.retrieval.service.has_weights():
+        jobs._append(jobs.grants_file, lj._patch(grant, {**on_disk, "at": lj._iso(now)}))
         added = True
     # Renewed whatever the engine, so a grant whose engine still needs weights says weights, not grant_expired.
     expires = datetime.fromisoformat(grant["expires_at"])
@@ -137,6 +138,8 @@ def _usable(jobs: Any, grant: dict[str, Any]) -> str | None:
         or [embedder.embedding_model, embedder.rerank_model] != grant["models"]
     ):
         return "weights" if loopback(jobs, grant) else "engine_changed"
+    if grant.get("weights_seen") and loopback(jobs, grant) and not jobs.retrieval.service.has_weights():
+        return "weights"
     return None
 
 

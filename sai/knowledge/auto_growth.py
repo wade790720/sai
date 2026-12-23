@@ -13,6 +13,8 @@ The queue is append-only; the latest row per item wins:
 - item  {id: "growth:<source id>" | "refine:<source id>", step, source_id, state, reason, origin}
         or {id: "organize:<run>", step: organize, source_id: ""}: once the queue drains, one organise run for the
         未歸屬 sources no model was asked about yet (ADR-134 point 8). It sends on the refine models.
+        or {id: "essence:region:<region id>", step: essence, source_id: ""}: the last essence a person asked for of
+        that region. An older row has a random id instead, so it is counted but names no region.
 - send  {id, item, grant_id, tokens, source_ids?}: written before a request leaves. It counts the tokens and marks
         the item as sent. An organise send names its batch in `source_ids`, so a restart knows which sources a lost
         request asked about.
@@ -56,6 +58,9 @@ PROMPT_ALLOWANCE = 4000
 CODEX_OVERHEAD = 12_000
 
 GROWTH, REFINE, ORGANIZE = "growth", "refine", "organize"
+#: Started by a person only (standing_runs.essence). The queue never sends one.
+ESSENCE = "essence"
+REGION_ESSENCE = f"{ESSENCE}:region:"
 NEW, WAITING, ALL = "new", "waiting", "all"
 
 SOURCE_GONE = frozenset({"source_deleted", "source_replaced", "source_not_active", "same_content"})
@@ -370,11 +375,12 @@ class AutoGrowth:
         on = grant is not None and not grant.get("revoked_at")
         problem = self.problem()
         paused = on and is_paused(problem)
-        uncertain = [
-            {"source_id": i["source_id"], "step": i["step"], "reason": i.get("reason")}
-            for i in queue.items.values()
-            if i["state"] == UNCERTAIN and i["source_id"]
-        ]
+        names, uncertain = self.library.region_index().names, []
+        for item in queue.items.values():
+            region = item["id"].removeprefix(REGION_ESSENCE) if item["id"].startswith(REGION_ESSENCE) else None
+            if item["state"] == UNCERTAIN and (item["source_id"] or region in names):
+                row = {"source_id": item["source_id"], "step": item["step"], "reason": item.get("reason")}
+                uncertain.append({**row, "region_id": region, "region_name": names[region]} if region else row)
         return {
             "on": on,
             "problem": problem,
@@ -411,6 +417,8 @@ class AutoGrowth:
                 or consent.get("scope") != part["scope"]
             ):
                 raise ReorgError("consent_mismatch", 409)
+            if shown["pay_per_use"] and max_tokens is None:
+                raise ReorgError("max_tokens_required")
             if include == ALL:
                 for item in self._backfill():
                     if "origin" not in item:
@@ -668,6 +676,8 @@ class AutoGrowth:
                     if sends := queue.open.get(item["id"]):
                         self.core.library_reorg.mark_asked([sid for ids in sends.values() for sid in ids])
                         self._set(item, UNCERTAIN, "interrupted")
+                    elif item["step"] == ESSENCE:
+                        self._set(item, DONE)
                     else:
                         self._back_in_line(item["id"])
         return True
@@ -732,14 +742,16 @@ class AutoGrowth:
     def _organize_rows(self, grant: dict[str, Any]) -> list[dict[str, Any]]:
         """The unasked 未歸屬 sources this grant may send: each passes the refine and growth source check. Only a
         grant with include all takes the older backlog; under include new or waiting a source counts when this
-        grant sent one of its growth or refine items, or one was queued after the grant was given."""
+        grant sent one of its growth or refine items, or one was queued after the grant was given. A grant that
+        does not say when it was given counts only what it sent."""
         check = self._source_check()
         rows = [row for row in self.core.library_reorg.catalogue(unasked=True) if check(row["id"]) is None]
         if grant["include"] == ALL:
             return rows
         queue, given = self.queue(), str((grant.get("authorization") or {}).get("at") or grant.get("at") or "")
         mine = queue.sent_under.get(grant["id"], set())
-        ours = [queue.items[key] for key in queue.items if key in mine or queue.queued_at.get(key, "") >= given]
+        after = {key for key, at in queue.queued_at.items() if given and at >= given}
+        ours = [queue.items[key] for key in queue.items if key in mine | after]
         came = {item["source_id"] for item in ours if item["step"] != ORGANIZE}
         return [row for row in rows if row["id"] in came]
 
@@ -887,4 +899,4 @@ class AutoGrowth:
 
 
 # sai/runtime/standing_runs.py imports the states and the guard from here.
-__all__ = ["DONE", "FAILED", "PENDING", "SKIPPED", "UNCERTAIN", "AutoGrowth", "Stopped", "_Guard"]
+__all__ = ["DONE", "FAILED", "PENDING", "SENT", "SKIPPED", "UNCERTAIN", "AutoGrowth", "Stopped", "_Guard"]

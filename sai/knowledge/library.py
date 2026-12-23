@@ -710,7 +710,9 @@ class Library:
         keys = set(_refs(source_id, source))
         concepts: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
-        for candidate in self._linked_candidates(keys):
+        linked = self._linked_candidates(keys)
+        names = self._concept_names() if any(c.kind.value == "RELATION" for c in linked) else {}
+        for candidate in linked:
             item = {
                 "id": candidate.id,
                 "title": display_title(candidate),  # never the internal "reinforced: cand_…" label
@@ -721,8 +723,11 @@ class Library:
             if candidate.kind.value == "RELATION":
                 # Owner 2026-10-28: a relation shows as two names and a type, never "concept.x RELATED_TO concept.y".
                 pay = candidate.payload or {}
-                item["relation"] = {"from": self._ref_name(pay.get("source_ref")), "to": self._ref_name(pay.get("target_ref")),
-                                    "type": str(pay.get("relation_type") or "RELATED_TO")}
+                item["relation"] = {
+                    "from": self._ref_name(pay.get("source_ref"), names),
+                    "to": self._ref_name(pay.get("target_ref"), names),
+                    "type": str(pay.get("relation_type") or "RELATED_TO"),
+                }
             (concepts if candidate.kind.value == "CONCEPT" else candidates).append(item)
         if self.knowledge is not None:
             known = {item["id"] for item in concepts}
@@ -738,10 +743,21 @@ class Library:
                     })
         return concepts, candidates
 
-    def _ref_name(self, ref: Any) -> str:
+    def _concept_names(self) -> dict[str, str]:
+        """Each concept's name by its own id (`concept.<slug>`), which is what a stored link names."""
+        from sai.cognition.candidates import CandidateKind
+        from sai.cognition.universe import UniverseRef
+
+        bundles = self.knowledge.list_bundles(scope_id=self.workspace_id) if self.knowledge is not None else []
+        names = {concept.id: concept.canonical_name for bundle in bundles for concept in bundle.concepts}
+        owner = UniverseRef.for_workspace(self.workspace_id)
+        rows = self.candidates.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000)
+        return names | {str(row.payload["id"]): display_title(row) for row in rows if (row.payload or {}).get("id")}
+
+    def _ref_name(self, ref: Any, names: dict[str, str]) -> str:
         text = str(ref or "")
         if text.startswith("concept."):
-            return text[len("concept."):]
+            return names.get(text) or text[len("concept.") :]
         found = self.candidates.get(text) if self.candidates is not None and text else None
         return found.title if found is not None else text
 

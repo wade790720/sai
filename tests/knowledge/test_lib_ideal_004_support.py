@@ -267,15 +267,10 @@ class SupportRouter(Router):
         return super().generate_request(request, **kw)
 
 
-def _consent(library, sid, **extra):
-    shown = understand.preview(library, ("mock", None), sid)
-    return {"consent": {"purpose": understand.PURPOSE, "provider": "mock", "scope": shown["scope"], **extra}}
-
-
-def test_without_consent_every_label_is_local_and_none_is_entailed(tmp_path: Path):
+def test_without_the_support_check_every_label_is_local_and_none_is_entailed(tmp_path: Path):
     library, _service, sid = _long_source(tmp_path)
     router = SupportRouter()
-    result = understand.respond(library, router, ("mock", None), sid, _consent(library, sid))
+    result = understand.extract(library, router, sid, provider="mock")
     assert result["ok"] and not any(p.startswith("CLAIMS:") for p in router.calls)
     assert result["support_version"] == support.SUPPORT_VERSION
     for claim in result["claims"]:
@@ -287,11 +282,10 @@ def test_without_consent_every_label_is_local_and_none_is_entailed(tmp_path: Pat
     assert hedged["support_label"] == UNCHECKED
 
 
-def test_consented_support_call_walks_the_bound_provider_and_stores_no_text(tmp_path: Path):
+def test_the_support_call_walks_the_bound_provider_and_stores_no_text(tmp_path: Path):
     library, _service, sid = _long_source(tmp_path)
     router = SupportRouter(quote=lambda text: text.split(" at ")[0] if "fed every" in text else text[:80])
-    body = _consent(library, sid, support_check=True, support_calls=1)
-    result = understand.respond(library, router, ("mock", None), sid, body)
+    result = understand.extract(library, router, sid, provider="mock", support_check=True)
     assert len(router.support_kw) == 1
     kw = router.support_kw[0]
     assert kw["provider"] == "mock" and kw["allow_fallback"] is False and kw["only_providers"] == frozenset({"mock"})
@@ -305,15 +299,6 @@ def test_consented_support_call_walks_the_bound_provider_and_stores_no_text(tmp_
     assert record["labelled"] >= 1 and "text" not in record
     stored = understand.store_file(library).read_text(encoding="utf-8")
     assert "SECRET-FREE-TEXT" not in stored and '"phase": "support"' in stored
-
-
-def test_support_calls_must_match_the_preview(tmp_path: Path):
-    library, _service, sid = _long_source(tmp_path)
-    router = SupportRouter()
-    result = understand.respond(library, router, ("mock", None), sid, _consent(library, sid, support_check=True,
-                                                                              support_calls=2))
-    assert result["error"] == "consent_mismatch" and result["reason"] == "support_calls_changed"
-    assert router.calls == []
 
 
 def test_a_saved_result_from_before_gets_local_checks_on_read(tmp_path: Path):

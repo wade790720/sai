@@ -308,7 +308,8 @@ class RouterDispatch(RouterState):
                     attempted.append(name)
                 arrived = None
                 if missed:
-                    arrived = {**missed[0], "to": model_name, **({"skipped": list(missed)} if len(missed) > 1 else {})}
+                    skipped = {"skipped": list(missed)} if len(missed) > 1 else {}
+                    arrived = {**missed[0], "to": model_name, "to_provider": name, **skipped}
                     switches.append(arrived)
                 missed.clear()
                 if on_attempt is not None:

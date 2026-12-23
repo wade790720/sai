@@ -216,9 +216,20 @@ class LibraryReorg:
         } for item in items]
 
     def asked(self) -> set[str]:
-        """Sources a model was already asked about: any suggestion row, or a finished batch of an organise job
-        (jobs.jsonl, written by LibraryJobs next to proposals.jsonl). A patch row names only its job's id."""
-        out = {str(row.get("source_id")) for row in self._current().values() if row.get("source_id")}
+        """Sources a model was already asked about: any suggestion row, or `_sent`."""
+        return self._suggested() | self._sent()
+
+    def unanswered(self) -> set[str]:
+        """Sources a model was asked about that never got a suggestion. One the person asked for again has a row."""
+        return self._sent() - self._suggested()
+
+    def _suggested(self) -> set[str]:
+        return {str(row["source_id"]) for row in self._current().values() if row.get("source_id")}
+
+    def _sent(self) -> set[str]:
+        """Sources of an ASKED row or of a finished batch of an organise job (jobs.jsonl, written by LibraryJobs next
+        to proposals.jsonl). A patch row names only its job's id."""
+        out: set[str] = set()
         for row in self._current().values():
             if row.get("status") == ASKED:
                 out.update(str(sid) for sid in row.get("source_ids") or [])
