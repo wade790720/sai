@@ -2292,6 +2292,461 @@
   },
   {
    "body": {
+    "handbook": {
+     "answers": [
+      {
+       "question": "str",
+       "question_id": "str",
+       "text": "str",
+       "used": "number"
+      }
+     ],
+     "at": "str",
+     "body": "str",
+     "calls": "number",
+     "claims": "number",
+     "id": "str",
+     "job_id": "str",
+     "key": "str",
+     "language": "str",
+     "models": [
+      "str"
+     ],
+     "not_used": [
+      {
+       "detail": "null",
+       "id": "str",
+       "reason": "str",
+       "title": "str"
+      }
+     ],
+     "passages": [
+      {
+       "block": "number",
+       "citations": [
+        {
+         "by": "str",
+         "context": "str",
+         "lead_in": "str",
+         "page": "number",
+         "quote": "str",
+         "segment_id": "str",
+         "source_id": "str"
+        },
+        {
+         "by": "str",
+         "question_id": "str",
+         "quote": "str"
+        }
+       ],
+       "id": "str",
+       "kind": "str",
+       "marks": [
+        "str"
+       ],
+       "text": "str"
+      }
+     ],
+     "pipeline": "str",
+     "provider": "str",
+     "questions": [
+      {
+       "id": "str",
+       "text": "str"
+      }
+     ],
+     "quote_check": {
+      "rejected": [
+       {
+        "passage_id": "str",
+        "quote": "str",
+        "reason": "str",
+        "source_id": "str"
+       }
+      ],
+      "total": "number",
+      "verbatim": "number"
+     },
+     "reasons": [
+      {
+       "code": "str",
+       "reason": "str",
+       "step": "str"
+      }
+     ],
+     "replies": [],
+     "sources": [
+      {
+       "available": "bool",
+       "chars_read": "number",
+       "chars_total": "number",
+       "cited": "number",
+       "content_hash": "str",
+       "id": "str",
+       "shown": "str",
+       "title": "str"
+      }
+     ],
+     "stale": "bool",
+     "stale_reason": "str",
+     "status": "str",
+     "subject": "str",
+     "tokens": {
+      "input": "number",
+      "output": "number"
+     },
+     "v": "number",
+     "version": "number"
+    },
+    "job": {
+     "at": "str",
+     "calls": "number",
+     "created_at": "str",
+     "done": "number",
+     "error": "null",
+     "handbook_id": "str",
+     "id": "str",
+     "key": "str",
+     "language": "str",
+     "lost": [
+      {
+       "reason": "str",
+       "step": "str"
+      }
+     ],
+     "provider": "str",
+     "resumable": "bool",
+     "state": "str",
+     "status": "str",
+     "step": "null",
+     "subject": "str",
+     "tokens": {
+      "input": "number",
+      "output": "number"
+     },
+     "total": "number",
+     "uncertain": "bool"
+    },
+    "newer_partial": "null",
+    "ok": "bool",
+    "preview": {
+     "count": "number",
+     "error": "=too_few_sources",
+     "key": "str",
+     "min": "number",
+     "ok": "bool",
+     "subject": "str"
+    },
+    "versions": [
+     {
+      "at": "str",
+      "id": "str",
+      "reasons": [
+       {
+        "code": "str",
+        "reason": "str",
+        "step": "str"
+       }
+      ],
+      "status": "str",
+      "version": "number"
+     }
+    ]
+   },
+   "request": "GET /v1/library/handbook?source_ids=source.contract",
+   "status": 200
+  },
+  {
+   "body": {
+    "handbook": {
+     "answers": [
+      {
+       "question": "str",
+       "question_id": "str",
+       "text": "str",
+       "used": "number"
+      }
+     ],
+     "at": "str",
+     "body": "str",
+     "calls": "number",
+     "claims": "number",
+     "id": "str",
+     "job_id": "str",
+     "key": "str",
+     "language": "str",
+     "models": [
+      "str"
+     ],
+     "not_used": [
+      {
+       "detail": "null",
+       "id": "str",
+       "reason": "str",
+       "title": "str"
+      }
+     ],
+     "passages": [
+      {
+       "block": "number",
+       "citations": [
+        {
+         "by": "str",
+         "context": "str",
+         "lead_in": "str",
+         "page": "number",
+         "quote": "str",
+         "segment_id": "str",
+         "source_id": "str"
+        },
+        {
+         "by": "str",
+         "question_id": "str",
+         "quote": "str"
+        }
+       ],
+       "id": "str",
+       "kind": "str",
+       "marks": [
+        "str"
+       ],
+       "text": "str"
+      }
+     ],
+     "pipeline": "str",
+     "provider": "str",
+     "questions": [
+      {
+       "id": "str",
+       "text": "str"
+      }
+     ],
+     "quote_check": {
+      "rejected": [
+       {
+        "passage_id": "str",
+        "quote": "str",
+        "reason": "str",
+        "source_id": "str"
+       }
+      ],
+      "total": "number",
+      "verbatim": "number"
+     },
+     "reasons": [
+      {
+       "code": "str",
+       "reason": "str",
+       "step": "str"
+      }
+     ],
+     "replies": [],
+     "sources": [
+      {
+       "available": "bool",
+       "chars_read": "number",
+       "chars_total": "number",
+       "cited": "number",
+       "content_hash": "str",
+       "id": "str",
+       "shown": "str",
+       "title": "str"
+      }
+     ],
+     "stale": "bool",
+     "stale_reason": "str",
+     "status": "str",
+     "subject": "str",
+     "tokens": {
+      "input": "number",
+      "output": "number"
+     },
+     "v": "number",
+     "version": "number"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/library/handbook/hb_contract",
+   "status": 200
+  },
+  {
+   "body": {
+    "job": {
+     "at": "str",
+     "calls": "number",
+     "created_at": "str",
+     "done": "number",
+     "error": "null",
+     "handbook_id": "str",
+     "id": "str",
+     "key": "str",
+     "language": "str",
+     "lost": [
+      {
+       "reason": "str",
+       "step": "str"
+      }
+     ],
+     "provider": "str",
+     "resumable": "bool",
+     "state": "str",
+     "status": "str",
+     "step": "null",
+     "subject": "str",
+     "tokens": {
+      "input": "number",
+      "output": "number"
+     },
+     "total": "number",
+     "uncertain": "bool"
+    },
+    "ok": "bool"
+   },
+   "request": "GET /v1/library/handbook/jobs/hbj_contract",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=target_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/handbook",
+   "status": 400
+  },
+  {
+   "body": {
+    "count": "number",
+    "error": "=too_few_sources",
+    "key": "str",
+    "min": "number",
+    "ok": "bool",
+    "subject": "str"
+   },
+   "request": "POST /v1/library/handbook",
+   "status": 400
+  },
+  {
+   "body": {
+    "handbook": {
+     "answers": [
+      {
+       "question": "str",
+       "question_id": "str",
+       "text": "str",
+       "used": "number"
+      }
+     ],
+     "at": "str",
+     "body": "str",
+     "calls": "number",
+     "claims": "number",
+     "id": "str",
+     "job_id": "str",
+     "key": "str",
+     "language": "str",
+     "models": [
+      "str"
+     ],
+     "not_used": [
+      {
+       "detail": "null",
+       "id": "str",
+       "reason": "str",
+       "title": "str"
+      }
+     ],
+     "passages": [
+      {
+       "block": "number",
+       "citations": [
+        {
+         "by": "str",
+         "context": "str",
+         "lead_in": "str",
+         "page": "number",
+         "quote": "str",
+         "segment_id": "str",
+         "source_id": "str"
+        },
+        {
+         "by": "str",
+         "question_id": "str",
+         "quote": "str"
+        }
+       ],
+       "id": "str",
+       "kind": "str",
+       "marks": [
+        "str"
+       ],
+       "text": "str"
+      }
+     ],
+     "pipeline": "str",
+     "provider": "str",
+     "questions": [
+      {
+       "id": "str",
+       "text": "str"
+      }
+     ],
+     "quote_check": {
+      "rejected": [
+       {
+        "passage_id": "str",
+        "quote": "str",
+        "reason": "str",
+        "source_id": "str"
+       }
+      ],
+      "total": "number",
+      "verbatim": "number"
+     },
+     "reasons": [
+      {
+       "code": "str",
+       "reason": "str",
+       "step": "str"
+      }
+     ],
+     "replies": [
+      {
+       "in_handbook": "bool",
+       "question": "str",
+       "question_id": "str",
+       "text": "str"
+      }
+     ],
+     "sources": [
+      {
+       "available": "bool",
+       "chars_read": "number",
+       "chars_total": "number",
+       "cited": "number",
+       "content_hash": "str",
+       "id": "str",
+       "shown": "str",
+       "title": "str"
+      }
+     ],
+     "stale": "bool",
+     "stale_reason": "str",
+     "status": "str",
+     "subject": "str",
+     "tokens": {
+      "input": "number",
+      "output": "number"
+     },
+     "v": "number",
+     "version": "number"
+    },
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/handbook/hb_contract/answers",
+   "status": 200
+  },
+  {
+   "body": {
     "count": "number",
     "ok": "bool",
     "search": {

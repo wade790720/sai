@@ -47,15 +47,18 @@ JSON_ONLY_HINT = "只回 JSON"
 LIBRARY_ROUTE = "library"
 #: Used when config/models.yaml has no `library_leaves_out`; an empty list there leaves nothing out.
 LIBRARY_LEAVES_OUT = ("local_openai_compatible",)
-LIBRARY_USES = frozenset({
-    LIBRARY_ROUTE,
-    "library_reorg",
-    "library_reorg_names",
-    "library_refine",
-    "library_auto_growth",
-    "library_understand",
-    "essence",
-})
+LIBRARY_USES = frozenset(
+    {
+        LIBRARY_ROUTE,
+        "library_reorg",
+        "library_reorg_names",
+        "library_refine",
+        "library_handbook",
+        "library_auto_growth",
+        "library_understand",
+        "essence",
+    }
+)
 
 
 def routing_task_type(task_type: str) -> str:

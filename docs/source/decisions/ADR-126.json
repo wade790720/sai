@@ -54,6 +54,11 @@
       "on": "2026-12-19",
       "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
       "change": "Points (1) and (12), only for a 未歸屬 source and an existing region: the suggestion is applied as a Sai-origin placement; new regions keep the Owner's accept, now grouped (ADR-134 point 8)."
+    },
+    {
+      "on": "2026-12-23",
+      "by": "SAI-700 (ADR-135)",
+      "change": "Point 8: a handbook has the same two kinds of target as an essence, region:<dom_id> or sources:<ids>."
     }
   ],
   "acceptance_note": "SAI-393. Owner approved the ten decisions of docs/reports/2026-11-12-sai-391-single-classification.md section 8 on 2026-11-12. ADR-117 is retired in the same PR. ADR-112, ADR-115 and ADR-116 are amended in the same PR, each with an amended entry. ADR-035 gains point 12 (the primary region rule); its points 1 to 11 are unchanged. ADR-085 point 9, ADR-089 and ADR-096 mention the shelf or reorganize jobs as history or as file location only; they do not state a classification and are not changed. Point 12 was rewritten in the same PR after SAI-394 reported 0.0% against the 86.5% bar (PR #195): the flow is narrowed, not deleted."

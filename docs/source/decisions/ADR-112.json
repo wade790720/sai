@@ -37,6 +37,11 @@
       "on": "2026-11-12",
       "by": "SAI-393 (ADR-126)",
       "change": "Point 1: a claim stores no topic link; its regions are derived when read from the primary regions of its evidence sources. The topic registry sentence of point 6 is removed. Point 7: essence of a region or a chosen source set. Consequences: GET /v1/claims by region_id; the reorg rename carry is gone. Owner decision on SAI-391."
+    },
+    {
+      "on": "2026-12-23",
+      "by": "SAI-700 (ADR-135)",
+      "change": "Point 7: a handbook run also writes stated, SUPPORTED sentences of its sources as candidate claims, by the code and the checks of the essence. The handbook's own text writes no claim."
     }
   ]
 }

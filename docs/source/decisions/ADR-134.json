@@ -33,6 +33,11 @@
       "on": "2026-12-22",
       "by": "SAI-702",
       "change": "Point (9): the sensitive check has two parts. The model that writes the item says whether it is sensitive, and the word list is the second check. Before, the list was the only one, and three rounds of review each found plain sentences it missed. This is stricter. Read against ADR-107 point 9, amended the same day: an inference is refused when either part says sensitive."
+    },
+    {
+      "on": "2026-12-23",
+      "by": "SAI-700 (ADR-135)",
+      "change": "Point 2: a handbook the person starts runs under the standing grant, like the essence of a region. It is refused when one of its sources is outside the grant."
     }
   ],
   "checked_against": [

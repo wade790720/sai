@@ -81,6 +81,11 @@ _FRAMING = re.compile(
 _SENTENCE_END = re.compile(r"[.!?;。！？；\n]")
 
 
+def framing(text: str) -> bool:
+    """Whether a text reports a claim, a myth, a question or a condition, by the same cue list."""
+    return bool(_FRAMING.search(text) or "?" in text or "？" in text)
+
+
 def _framed(text: str, nq: str) -> bool:
     chars: list[str] = []
     raw_at: list[int] = []
@@ -208,6 +213,7 @@ __all__ = [
     "bounded_materials",
     "check_support",
     "figures",
+    "framing",
     "normalize",
     "quote_in_segment",
     "segment_id_for_quote",

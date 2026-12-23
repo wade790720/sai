@@ -70,14 +70,16 @@ class RouterConfig(RouterState):
 
         LIB-LIBRARY-TIMEOUT-001: library purposes use `library_call_timeout_seconds`,
         `library_reorg_names` uses `library_naming_call_timeout_seconds`,
-        `knowledge_extraction` uses `growth_call_timeout_seconds` and `library_refine`
-        uses `refine_call_timeout_seconds`. Chat and Settings「測試連線」keep each provider's own
+        `knowledge_extraction` uses `growth_call_timeout_seconds`, `library_refine` uses
+        `refine_call_timeout_seconds` and `library_handbook` uses `handbook_call_timeout_seconds`. Chat and Settings「測試連線」keep each provider's own
         timeout_seconds.
         """
         from sai.models.provider_chain import routing_task_type
 
         if task_type == "library_refine":
             raw = self.config.get("refine_call_timeout_seconds", 300)
+        elif task_type == "library_handbook":
+            raw = self.config.get("handbook_call_timeout_seconds", 900)
         elif task_type == "knowledge_extraction":
             raw = self.config.get("growth_call_timeout_seconds", 180)
         elif task_type == "library_reorg_names":

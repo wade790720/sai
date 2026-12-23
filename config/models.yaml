@@ -27,6 +27,8 @@ growth_call_timeout_seconds: 180
 # One refine call may write 8,000 tokens. GPT writes about 48 a second, and one real window took
 # 165 s for 7,936 tokens; 300 leaves about 80% headroom.
 refine_call_timeout_seconds: 300
+# One handbook call may write 32,000 tokens (SAI-700). One body took 422 s for nine sources.
+handbook_call_timeout_seconds: 900
 # RUNTIME-CHAT-LATENCY-001: a stuck model must not hold a turn for minutes.
 # A model that timed out is skipped for this many seconds (not retried in the same turn).
 timeout_cooldown_seconds: 300

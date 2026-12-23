@@ -65,6 +65,7 @@ EMPTY_LISTS = {
 
 SOURCE_ID = "source.contract"
 REFINED_ID = "refined.contract"
+HANDBOOK_ID, HANDBOOK_JOB = "hb_contract", "hbj_contract"
 # Not a request: _contract writes the seeds of _seed here.
 SEED: tuple[str, str, Any] = ("SEED", "", None)
 
@@ -136,6 +137,12 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/library/archive.zip", None),
     ("GET", f"/v1/library/refined/{REFINED_ID}", None),
     ("POST", "/v1/library/refined/as-is", {}),
+    ("GET", f"/v1/library/handbook?source_ids={SOURCE_ID}", None),
+    ("GET", f"/v1/library/handbook/{HANDBOOK_ID}", None),
+    ("GET", f"/v1/library/handbook/jobs/{HANDBOOK_JOB}", None),
+    ("POST", "/v1/library/handbook", {}),
+    ("POST", "/v1/library/handbook", {"source_ids": [SOURCE_ID]}),
+    ("POST", f"/v1/library/handbook/{HANDBOOK_ID}/answers", {"answers": [{"question_id": "q_contract", "text": "x"}]}),
     ("GET", "/v1/library/sources", None),
     ("GET", f"/v1/library/sources/{SOURCE_ID}", None),
     ("GET", f"/v1/library/sources/{SOURCE_ID}/delete", None),
@@ -328,6 +335,7 @@ def _seed(core: Any, folder: Path) -> dict[str, str]:
         "result": {"id": REFINED_ID, "source_id": SOURCE_ID, "body": {"paragraphs": [{"text": "x"}]}},
     }
     refined.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    _seed_handbook(core.library)
     ClaimStore.for_library(core.library).propose(
         "Cash flow comes first.",
         [
@@ -349,6 +357,40 @@ def _seed(core: Any, folder: Path) -> dict[str, str]:
         ),
     )
     return {"region": region.id}
+
+
+def _seed_handbook(library: Any) -> None:
+    from sai.runtime import handbook_store as store
+
+    target = {"key": f"sources:{SOURCE_ID}", "language": "zh-TW", "subject": "x"}
+    quote = {"by": "source", "source_id": SOURCE_ID, "segment_id": "segment.1", "page": 1, "quote": "x", "context": "x", "lead_in": "x"}  # fmt: skip
+    mine = {"by": "person", "question_id": "q_contract", "quote": "x"}
+    refused = {"passage_id": "p1", "source_id": SOURCE_ID, "quote": "x", "reason": "not_verbatim"}
+    source = {
+        "id": SOURCE_ID,
+        "title": "x",
+        "content_hash": "x",
+        "chars_total": 1,
+        "chars_read": 1,
+        "shown": "whole",
+        "cited": 1,
+    }
+    call = {"step": "write", "model": "x", "error": None, "input": 1, "output": 1, "ms": 1}
+    store.append(library, store.JOBS, {
+        **target, "id": HANDBOOK_JOB, "state": "DONE", "step": None, "done": 4, "total": 4, "error": None,
+        "handbook_id": HANDBOOK_ID, "status": "PARTIAL", "provider": "x", "created_at": "x", "sent": None,
+        "lost": {"review": "TIMEOUT"}, "calls": [call],
+    })  # fmt: skip
+    store.append(library, store.BOOKS, {
+        **target, "type": "handbook", "id": HANDBOOK_ID, "job_id": HANDBOOK_JOB, "version": 1, "pipeline": "handbook/1",
+        "status": "PARTIAL", "reasons": [{"code": "step_lost", "step": "review", "reason": "TIMEOUT"}], "body": "x",
+        "passages": [{"id": "p1", "block": 1, "kind": "text", "text": "x", "marks": ["quotes_source"], "citations": [quote, mine]}],
+        "sources": [source], "not_used": [{"id": SOURCE_ID, "title": "x", "reason": "no_passage", "detail": None}],
+        "questions": [{"id": "q_contract", "text": "x"}],
+        "answers": [{"question_id": "q_contract", "question": "x", "text": "x", "used": 1}],
+        "quote_check": {"total": 1, "verbatim": 0, "rejected": [refused]}, "claims": 0, "provider": "x", "models": ["x"],
+        "calls": 1, "tokens": {"input": 1, "output": 1},
+    })  # fmt: skip
 
 
 @pytest.fixture()

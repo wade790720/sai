@@ -44,6 +44,11 @@
       "on": "2026-12-19",
       "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
       "change": "Point (1): refine of a new source runs under the standing grant; the per-source consent is removed (ADR-134 point 2)."
+    },
+    {
+      "on": "2026-12-23",
+      "by": "SAI-700 (ADR-135)",
+      "change": "A document from several sources is a handbook (ADR-135), with its own store and rules. Points 1 to 5 still hold for a refined document, which has one source."
     }
   ]
 }

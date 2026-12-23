@@ -73,6 +73,7 @@ sections:
 - spec/claims.yaml
 - spec/library_jobs.yaml
 - spec/refined_documents.yaml
+- spec/handbook.yaml
 - spec/docs_layout.yaml
 - spec/about_you.yaml
 - spec/self_portrait.yaml

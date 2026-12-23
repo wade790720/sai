@@ -1,5 +1,5 @@
 """Runs a person starts under the standing Library grant (ADR-134 point 2): refine on the source page, organise on
-the organise screen, and a region's essence. None asks for a consent of its own. Each sends to the grant's provider
+the organise screen, a region's essence, and a handbook. None asks for a consent of its own. Each sends to the grant's provider
 only, every request is counted against the grant's cap before it leaves, and after a request whose outcome is unknown
 the run sends nothing more (ADR-085 point 6): only the person's retry sends it again.
 
@@ -31,7 +31,7 @@ from sai.knowledge.auto_growth import (
 from sai.knowledge.library_reorg import ReorgError
 from sai.models.provider_chain import NOT_JSON
 
-ESSENCE = "essence"
+ESSENCE, HANDBOOK = "essence", "handbook"
 #: Reasons that stop the grant until the person acts in Settings; Settings and Today show 「自動整理已暫停」.
 PAUSES = frozenset({"grant_expired", "token_budget", "cost_budget"})
 
@@ -192,6 +192,31 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     if not result.get("ok") and (guard.stopped or guard.refused):
         return {**result, "error": "standing_stopped", "reason": guard.stopped or guard.refused, "until": None}
     return result
+
+
+def handbook(core: Any, source_ids: list[str]) -> tuple[Any, str, list[str], dict[str, Any] | None]:
+    """(the router, its provider, its models, None) for one handbook under the grant, else a refusal in the last place.
+    A handbook is one document from all its sources, so one source outside the grant refuses the whole run."""
+    auto = core.auto_growth
+    grant, refused = _start(auto, HANDBOOK)
+    if grant is None:
+        return None, "", [], refused
+    gone = next((reason for reason in map(auto._source_check(), source_ids) if reason), None)
+    if gone:
+        return None, "", [], _uncovered(gone)
+    item = {"id": f"{HANDBOOK}:{uuid4().hex[:12]}", "step": HANDBOOK, "source_id": "", "origin": "person"}
+    guard = _Once(auto, {**item, "source_ids": source_ids}, grant)
+    return guard, str(grant["provider"]), _models(auto, grant), None
+
+
+def end(guard: Any) -> None:
+    """Closes a handbook's guard: the last answer is counted, and a request without one stays counted as uncertain."""
+    if not isinstance(guard, _Once):
+        return
+    guard.close()
+    if guard.lost:
+        with guard._auto._locked():
+            guard._auto._set(guard._item, UNCERTAIN, guard.lost)
 
 
 def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[str, Any]:

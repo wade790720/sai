@@ -10,6 +10,7 @@ from sai.errors import PersistenceError
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.routes._handler import Body, Handler, Qs
+from sai.runtime.routes.library_handbook import _library_handbook_route
 from sai.runtime.routes.library_jobs import _library_reorg_route
 
 _ORIGINAL_INLINE = {
@@ -181,6 +182,9 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         _library_reorg_route(h, core, method, path, data or {})
         return
     qs = parse_qs(urlparse(h.path).query)
+    if path == "/v1/library/handbook" or path.startswith("/v1/library/handbook/"):
+        _library_handbook_route(h, core, method, path, qs, data or {})
+        return
     if method == "GET" and path == "/v1/library/sources":
         # LIB-IDEAL-005: the Library's own search, cross-language through QueryRewriter, not Runtime retrieval.
         from sai.knowledge.library_search import search_sources
