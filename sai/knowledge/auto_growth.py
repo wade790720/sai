@@ -723,7 +723,9 @@ class AutoGrowth:
         if not self.file.exists() or not self._take_queue():
             return False
         grant = self.grant()
-        item = next(iter(self.queue().pending()), None)
+        # An item whose collection file cannot be read waits here, so it starts by itself once the file is readable.
+        unread = self.library.unread(self.library.workspace_id)
+        item = next((i for i in self.queue().pending() if not unread.hides(i["source_id"])), None)
         if item is None and grant is not None and self._organize_due and not self.jobs.job_sources():
             item = self._queue_organize()
         if grant is None or item is None or self.problem(item["step"]):

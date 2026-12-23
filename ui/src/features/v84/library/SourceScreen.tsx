@@ -277,22 +277,23 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   const [moving, setMoving] = useState(false)
   const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
-  const [deleteFailed, setDeleteFailed] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState<{ unreadFile: string | null } | null>(null)
   const deleteCancel = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
+  const showDeleteError = (err: unknown) => setDeleteFailed({ unreadFile: err instanceof RuntimeHttpError ? err.file : null })
   const askDelete = async () => {
-    setDeleteFailed(false); setDeleteBusy(true)
+    setDeleteFailed(null); setDeleteBusy(true)
     try {
       const impact = await runtimeLibraryDelete(page.id)
       if (impact.already_deleted) onDeleted(impact); else setDeleteImpact(impact)
-    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+    } catch (err) { showDeleteError(err) } finally { setDeleteBusy(false) }
   }
   const confirmDelete = async () => {
-    setDeleteFailed(false); setDeleteBusy(true)
+    setDeleteFailed(null); setDeleteBusy(true)
     try {
       const result = await runtimeLibraryDelete(page.id, true)
       setDeleteImpact(null); onDeleted({ ...result, title: page.title })
-    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+    } catch (err) { showDeleteError(err) } finally { setDeleteBusy(false) }
   }
   const items: MenuItem[] = []
   if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
@@ -304,7 +305,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
       <MoreHorizontal size={16} aria-hidden="true" />
     </Menu>
     {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
-    {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}</span>}
+    {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}{deleteFailed.unreadFile && <><br />{t('library.home.unreadFiles', { files: deleteFailed.unreadFile })}</>}</span>}
     <Dialog open={moving} onClose={() => setMoving(false)} title={t('library.move.label', { title: page.title })} closeLabel={t('library.cancel')}>
       <MoveToRegion source={page} regions={regions} onMoved={() => { setMoving(false); onChanged() }} />
     </Dialog>

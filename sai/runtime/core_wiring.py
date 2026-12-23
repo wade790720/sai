@@ -288,6 +288,7 @@ def wire(
     )
     cast(Any, core.collections).library = core.library
     core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
+    core.library.unread, core.library.held = core.collections.unread, core.collections.held
     core.library.aliases = core.source_aliases
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
         cast(Any, core.assembler.knowledge_retriever).withdrawn = core.library.withdrawn_refs

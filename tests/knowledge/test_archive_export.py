@@ -10,7 +10,6 @@ import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -20,6 +19,7 @@ from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
+from tests.knowledge.test_archive_export_ledger_read import shelf_only
 
 WS = "workspace.local-default"
 OTHER = "workspace.other"
@@ -539,11 +539,11 @@ class _Crash(BaseException):
 
 class _PlanExport(ArchiveExport):
     def __init__(self, base: Path) -> None:
-        super().__init__(SimpleNamespace(file=base / "lib" / "shelves.jsonl"), lambda _source: None)
+        super().__init__(shelf_only(base), lambda _source: None)
         self.plan: dict[str, str] = {}
         self.data: dict[str, bytes] = {}
 
-    def _planned(self, root_units: int = 0) -> list[tuple[str, str, archive_module._Original]]:
+    def _planned(self, root_units: int = 0, taken: object = ()) -> list[tuple[str, str, archive_module._Original]]:
         return [(sid, rel, archive_module._Original.of(self.data.get(sid, f"sai {sid}".encode())))
                 for sid, rel in sorted(self.plan.items())]
 

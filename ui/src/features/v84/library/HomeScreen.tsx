@@ -47,6 +47,11 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
       <Header />
       {sources.length > 0 && <div className="limport-bar"><ImportButton /><span className="lnone">{t('library.import.dropHint')}</span></div>}
       <ImportReport />
+      {tree.unreadFiles && (
+        <div className="libneed" role="status" data-testid="v85-lib-unread">
+          <div className="pin c-attn"><p>{t('library.home.unreadFiles', { files: tree.unreadFiles.join(t('library.listSep')) })}</p></div>
+        </div>
+      )}
       <div className="libstats" data-testid="v85-lib-stats">
         <span><b>{all.sources}</b> {t('library.home.stat.sources', { count: all.sources })}</span>
         <span><b>{all.regions}</b> {t('library.home.stat.regions', { count: all.regions })}</span>
@@ -54,7 +59,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
         <span><b>{all.cited.toLocaleString(i18n.language)}</b> {t('library.home.stat.cited', { count: all.cited })}</span>
       </div>
       {sources.length === 0
-        ? <Card data-testid="v85-lib-empty"><EmptyState title={t('library.home.emptyTitle')} action={<ImportButton />}>{t('library.home.empty')}</EmptyState></Card>
+        ? <Card data-testid="v85-lib-empty"><EmptyState title={t(tree.unreadFiles ? 'library.home.emptyWaiting' : 'library.home.emptyTitle')} action={<ImportButton />}>{t('library.home.empty')}</EmptyState></Card>
         : <LibrarySearch />}
       {need.length > 0 && <>
         <h3 className="sh">{t('library.home.needHeading')}</h3>

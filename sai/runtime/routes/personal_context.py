@@ -8,7 +8,8 @@ from typing import Any
 from urllib.parse import unquote
 
 from sai.errors import PersistenceError
-from sai.knowledge.ingestion.collection import IMAGE_EXT, CollectionError, clean_path
+from sai.knowledge.ingestion.collection import IMAGE_EXT, CollectionError
+from sai.knowledge.ingestion.collection_paths import clean_path
 from sai.runtime import about_you, self_document, self_portrait
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES

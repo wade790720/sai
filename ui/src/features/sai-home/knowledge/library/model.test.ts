@@ -36,6 +36,11 @@ describe('library tree (one classification)', () => {
     expect(parseLibraryTree({ groups: [] })).toEqual({ regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } })
   })
 
+  it('keeps the names of the import records Sai cannot read', () => {
+    expect(parseLibraryTree({ groups: [], unread_files: ['col_0123.json'] }).unreadFiles).toEqual(['col_0123.json'])
+    expect(parseLibraryTree({ groups: [], unread_files: [] }).unreadFiles).toBeUndefined()
+  })
+
   it('refuses a shape the screens cannot trust', () => {
     expect(() => parseLibraryTree({ domains: [] })).toThrow()
     expect(() => parseLibraryTree({ groups: [{ region_id: 7, sources: [] }] })).toThrow()

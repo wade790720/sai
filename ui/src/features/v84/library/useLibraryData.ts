@@ -31,6 +31,8 @@ export interface LibraryStore extends LibraryData {
 /** 「匯入檔案」: two different files that share a name are two originals. */
 export const LIBRARY_IMPORT = { looseIsNew: true } as const
 
+const UNREAD_RETRY_MS = 15_000
+
 /** The Library as the workspace shows it. Reads only: nothing here calls a model. */
 export function useLibraryData(language: string): LibraryStore {
   const [revision, setRevision] = useState(0)
@@ -79,6 +81,12 @@ export function useLibraryData(language: string): LibraryStore {
     window.addEventListener('sai:library', refresh)
     return () => window.removeEventListener('sai:library', refresh)
   }, [refresh])
+  const unread = !!tree?.unreadFiles
+  useEffect(() => {
+    if (!unread) return
+    const id = window.setInterval(refresh, UNREAD_RETRY_MS)
+    return () => window.clearInterval(id)
+  }, [unread, refresh])
   const setProposals = useCallback((rows: LibraryProposal[] | ((prev: LibraryProposal[]) => LibraryProposal[])) =>
     setData((prev) => ({ ...prev, proposals: typeof rows === 'function' ? rows(prev.proposals) : rows })), [])
   const setEssence = useCallback((regionId: string, essence: EssenceResult | null) => setData((prev) => {

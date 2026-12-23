@@ -90,7 +90,7 @@ def _withdraw_personal(core: Any, collection_id: str) -> None:
     """Takes every file this collection has marked as leaving out of the Library and out of retrieval."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     with _PROMOTE_LOCK:
-        taken = core.collections.take_out_personal(collection_id, core.workspace_id)
+        taken, done = core.collections.take_out_personal(collection_id, core.workspace_id)
         leaving = {run_id for runs in taken.values() for run_id in runs}
         # All leave the Library first, so an archive that fails leaves none of them in use.
         for run_id in leaving:
@@ -100,8 +100,8 @@ def _withdraw_personal(core: Any, collection_id: str) -> None:
             archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
         if leaving:
             core.knowledge.reload()
-        if taken:
-            core.collections.mark_left(collection_id, core.workspace_id, taken)
+        if done:
+            core.collections.mark_left(collection_id, core.workspace_id, done)
 
 
 def finish_withdrawals(core: Any) -> None:

@@ -21,6 +21,7 @@ from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
+from sai.knowledge.ingestion.stored import CollectionBusy, Unread
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source, SourceKind
@@ -139,6 +140,10 @@ class Library:
         self.aliases: Any = None
         #: The sources called Personal whose withdrawal has not finished. Every read takes them as withdrawn.
         self.leaving: Callable[[str], frozenset[str]] = lambda _workspace_id: frozenset()
+        #: The collection files that cannot be read. Their documents are in `leaving` too.
+        self.unread: Callable[[str], Unread] = lambda _workspace_id: Unread([], set())
+        #: The SHA-256 of the original of each run a collection staged, one whose file cannot be read included.
+        self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
         self.archive_export: Any = None
 
     def _publish_archive(self) -> None:
@@ -229,19 +234,47 @@ class Library:
         ids += [s.id for s in unshelved if s.id not in ids and root_of(s.id, s) == root]
         return ids if source_id in ids else [source_id, *ids]
 
+    def hidden_rows(self) -> dict[str, dict[str, Any]]:
+        """The shelf rows of the sources that only an unreadable collection file hides."""
+        unread = self.unread(self.workspace_id)
+        rows = self._current_map(self._stored_rows()) if unread.ids else {}
+        return {sid: row for sid, row in rows.items() if unread.hides(sid) and not row.get("withdrawn")}
+
+    def whole_document(self, source_id: str) -> list[str]:
+        """`document_ids` as it is with every collection file readable: also the versions and same-bytes copies in
+        `hidden_rows`, and a visible copy that only a hidden version links. What the person takes away asks this, so
+        nothing of it comes back when the file can be read."""
+        hidden = self.hidden_rows()  # first: a lock that ends after this only adds to document_ids
+        ids = self.document_ids(source_id)
+        if not hidden:
+            return ids
+        roots = build_lineage_index(self._current_map() | hidden, self._find_source)["roots"]
+        held = self.held(self.workspace_id)
+        mine = {roots.get(sid) for sid in ids} - {None}
+        shas = {held.get(sid.removeprefix("source.ingest.")) for sid in ids} - {None}
+        return ids + [
+            sid
+            for sid, root in roots.items()
+            if sid not in ids
+            and (root in mine or (sid in hidden and held.get(sid.removeprefix("source.ingest.")) in shas))
+        ]
+
     def delete_impact(self, source_id: str) -> dict[str, Any] | None:
         """What deleting this source's document would affect. Reads only.
 
-        None when the id is unknown here. `already_deleted` when the Owner deleted it before.
+        None when the id is unknown here. `already_deleted` when the Owner deleted it before. CollectionBusy when
+        only an unreadable collection file hides it: it is not deleted, and it comes back.
         Counts: refined documents of the document, claims whose evidence cites it, concepts grown from it.
         """
         with self._lock:
+            if source_id in self.hidden_rows():
+                raise CollectionBusy(f"{source_id.removeprefix('source.ingest.').partition('-')[0]}.json")
             current = self._current(source_id)
             if current is not None and current.get("withdrawn"):
                 return {"source_id": source_id, "already_deleted": True}
             if not self._visible(source_id):
                 return None
-            ids = self.document_ids(source_id)
+            ids = self.whole_document(source_id)
         from sai.knowledge.claims import ClaimStore
         from sai.runtime import refine as refine_mod
 
@@ -258,7 +291,8 @@ class Library:
         }
 
     def delete(self, source_id: str) -> dict[str, Any] | None:
-        """The Owner deletes a source: its whole document (every revision and same-bytes copy) is withdrawn.
+        """The Owner deletes a source: its whole document (every revision and same-bytes copy, also one that an
+        unreadable collection file hides) is withdrawn.
 
         One withdrawn row per id, appended. The original's bytes, segments, claims and concepts stay on
         disk. A restore would append an Owner row without `withdrawn` for the same ids.

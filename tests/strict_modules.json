@@ -42,6 +42,7 @@
   "sai/knowledge/concept_key.py",
   "sai/knowledge/independence.py",
   "sai/knowledge/ingestion/__init__.py",
+  "sai/knowledge/ingestion/collection_paths.py",
   "sai/knowledge/ingestion/collection_zip.py",
   "sai/knowledge/ingestion/intake.py",
   "sai/knowledge/ingestion/models.py",

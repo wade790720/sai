@@ -367,7 +367,7 @@
   "mypy:var-annotated sai/attachments/extract.py": 1,
   "mypy:var-annotated sai/knowledge/auto_growth.py": 1,
   "mypy:var-annotated sai/knowledge/claims.py": 9,
-  "mypy:var-annotated sai/knowledge/ingestion/collection.py": 3,
+  "mypy:var-annotated sai/knowledge/ingestion/collection.py": 1,
   "mypy:var-annotated sai/runtime/about_you.py": 1,
   "mypy:var-annotated sai/runtime/self_portrait/inputs.py": 1,
   "mypy:var-annotated scripts/build_docs_bundle.py": 1,

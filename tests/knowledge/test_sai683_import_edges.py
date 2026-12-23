@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from sai.knowledge.ingestion import stored
 from sai.knowledge.ingestion.collection import CollectionError
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.routes import collections as routes
@@ -129,15 +130,20 @@ def test_a_busy_import_record_stops_no_other_workspace(monkeypatch: pytest.Monke
     assert refused.value.code == "collection_busy"
 
 
-def test_a_busy_record_that_staged_nothing_stops_every_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_busy_record_that_no_read_got_through_since_the_upgrade_stops_every_workspace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Nothing on disk says whose it is, and a Personal choice in it would be missed."""
     core = _start()
+    monkeypatch.setattr(stored, "new_collection_id", lambda _ws: "col_0123456789abcdef0123")
     cid = _brought(core, ELSEWHERE, "表格.xyz", b"unknown type")
+    for name in core.collections._state_path(cid).parent.glob(f"{cid}.w*"):
+        name.unlink()
     with monkeypatch.context() as held:
         _held_by_another_program(held, core.collections._state_path(cid))
         core = _start()
         with pytest.raises(CollectionError) as refused:
-            _active(core, GOAL)
+            core.collections._kept.choices(core.workspace_id)
     assert refused.value.code == "collection_busy"
 
 

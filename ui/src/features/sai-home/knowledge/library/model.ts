@@ -18,6 +18,8 @@ export interface RegionGroup extends LibraryGroup {
 export interface LibraryTree {
   regions: RegionGroup[]
   unplaced: LibraryGroup
+  /** The import records Sai cannot read. Their documents are hidden until it can. */
+  unreadFiles?: string[]
 }
 
 export interface SourcePlace {
@@ -61,7 +63,8 @@ export function parseLibraryTree(body: unknown): LibraryTree {
     else if (typeof row.region_id === 'string' && row.region_id) regions.push({ ...group, region: { id: row.region_id, name: String(row.name ?? row.region_id) } })
     else throw new Error('library tree: bad region id')
   }
-  return { regions, unplaced }
+  const unread = Array.isArray(body.unread_files) ? body.unread_files.map(String) : []
+  return { regions, unplaced, ...(unread.length > 0 && { unreadFiles: unread }) }
 }
 
 export function withPlace<T extends object>(row: T): T & SourcePlace {

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import secrets
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +36,30 @@ class CollectionBusy(CollectionError):
 
     def payload(self) -> dict[str, Any]:
         return {**super().payload(), "file": self.file}
+
+
+def _workspace_part(workspace_id: str) -> str:
+    return "w" + hashlib.sha256(workspace_id.encode("utf-8")).hexdigest()[:7]
+
+
+def new_collection_id(workspace_id: str) -> str:
+    """The id is the file name, so it tells the Workspace of a file that nobody can read. An id from before this is
+    20 hex digits, so it never has the w."""
+    return f"col_{_workspace_part(workspace_id)}{secrets.token_hex(6)}"
+
+
+def new_collection(workspace_id: str, name: str, *, created_at: str, loose_is_new: bool) -> dict[str, Any]:
+    return {
+        "id": new_collection_id(workspace_id),
+        "workspace_id": workspace_id,
+        "name": str(name or "")[:120],
+        "created_at": created_at,
+        "status": OPEN,
+        "files": {},
+        "items": [],
+        "summary": None,
+        **({"loose_is_new": True} if loose_is_new else {}),
+    }
 
 
 def instant(stamp: Any) -> datetime:
@@ -128,12 +154,30 @@ def leaving_runs(kept: list[Kept]) -> set[str]:
     }
 
 
+class Unread(NamedTuple):
+    """The collection files of a Workspace that no read has got through since the start, whose documents are hidden."""
+
+    ids: list[str]
+    leaving: set[str]
+
+    def holds(self, run: str) -> bool:
+        return run.partition("-")[0] in self.ids
+
+    def hides(self, source_id: str) -> bool:
+        """Whether an unread file is all that hides this source: no file that was read says that it leaves."""
+        run = source_id.removeprefix("source.ingest.")
+        return self.holds(run) and run not in self.leaving
+
+
 class KeptFiles:
     """What every collection file says, in memory. Each file is read once, and after that `saved` keeps it current, so
     a file another program holds loses nothing. It takes no lock: the Library asks while it holds its own."""
 
-    def __init__(self, root: Path, staging_root: Callable[[], Path]) -> None:
-        self._folder, self._staging_root = root / "state", staging_root
+    def __init__(
+        self, root: Path, staging_root: Callable[[], Path], on_readable: Callable[[], object] = lambda: None
+    ) -> None:
+        """`on_readable` is called when a file that could not be read is read. Readers call it, so it must not wait."""
+        self._folder, self._staging_root, self._on_readable = root / "state", staging_root, on_readable
         self._ids: set[str] | None = None
         self._kept: dict[str, Kept] = {}
         self._saves = 0
@@ -142,7 +186,28 @@ class KeptFiles:
 
     def saved(self, state: dict[str, Any]) -> None:
         self._kept[state["id"]] = kept_of(state)
+        self._sign(state["id"], state["workspace_id"])
         self._saves += 1
+
+    def _learn(self, collection_id: str, state: Any) -> Kept:
+        one = kept_of(state if isinstance(state, dict) else {})
+        self._sign(collection_id, one.workspace_id)
+        if self._kept.setdefault(collection_id, one) is one and collection_id in self._warned:
+            self._on_readable()
+        return one
+
+    def _sign(self, collection_id: str, workspace_id: str) -> None:
+        """An older id does not tell the Workspace, and a lock hides what the file says. So the name of an empty file
+        beside it does: `<id>.<workspace part>`."""
+        mine = self._folder / f"{collection_id}.{_workspace_part(workspace_id)}"
+        if collection_id.startswith("col_w") or not workspace_id or mine.exists():
+            return
+        try:
+            for other in self._folder.glob(f"{collection_id}.w*"):
+                other.unlink(missing_ok=True)
+            mine.touch()
+        except OSError as exc:
+            _log.warning("the Workspace of %s.json was not noted; the next read tries again (%s)", collection_id, exc)
 
     def of(self, workspace_id: str) -> tuple[list[Kept], set[str]]:
         """What the collections of this Workspace say, and the ids of the files that no read has got through yet."""
@@ -165,8 +230,28 @@ class KeptFiles:
                         "collection file %s.json: its documents are hidden until it can be read (%s)", cid, exc
                     )
                 continue
-            self._kept.setdefault(cid, kept_of(state if isinstance(state, dict) else {}))
+            self._learn(cid, state)
         return [one for one in list(self._kept.values()) if one.workspace_id == workspace_id], unread
+
+    def unread(self, workspace_id: str) -> Unread:
+        kept, unread = self.of(workspace_id)
+        return Unread(
+            sorted(cid for cid in unread if not self.elsewhere(cid, workspace_id)),
+            leaving_runs(kept) if unread else set(),
+        )
+
+    def held(self, workspace_id: str) -> dict[str, str]:
+        """The SHA-256 of each stored run. For a file that cannot be read, the staged copy names the original."""
+        unread = self.unread(workspace_id).ids  # first: a file that becomes readable after this is in `of`
+        found = choices_in(self.of(workspace_id)[0]).held
+        for cid in unread:
+            for path in self._staging_root().glob(f"{cid}-*/manifest.json"):
+                try:
+                    source = json.loads(path.read_text(encoding="utf-8"))["source"]
+                    found[path.parent.name] = Path(source["original_path"]).name
+                except (OSError, ValueError, KeyError, TypeError):
+                    continue
+        return found
 
     def choices(self, workspace_id: str) -> Choices:
         """The choices on disk now. A file that cannot be read counts with what memory has of it. One that another
@@ -176,8 +261,6 @@ class KeptFiles:
         for path in sorted(self._folder.glob("*.json")):
             try:
                 state = json.loads(path.read_text(encoding="utf-8"))
-                one = kept_of(state if isinstance(state, dict) else {})
-                self._kept.setdefault(path.stem, one)
             except FileNotFoundError:
                 continue
             except (OSError, ValueError) as exc:
@@ -186,14 +269,21 @@ class KeptFiles:
                         raise CollectionBusy(path.name) from exc
                     continue
                 one = self._kept[path.stem]
+            else:
+                one = self._learn(path.stem, state)
             found.append(one)
         return choices_in(one for one in found if one.workspace_id == workspace_id)
 
     def elsewhere(self, collection_id: str, workspace_id: str) -> bool:
-        """Whether this collection is known to belong to another Workspace: from its file, else from a document it
-        staged. One that was never read and staged nothing could be anyone's."""
+        """Whether this collection is known to belong to another Workspace: from its file, else from its id, else
+        from the name `_sign` left, else from a document it staged. One with an older id that no read ever got
+        through and that staged nothing could be anyone's."""
         if collection_id in self._kept:
             return self._kept[collection_id].workspace_id != workspace_id
+        if collection_id.startswith("col_w"):
+            return not collection_id.startswith(f"col_{_workspace_part(workspace_id)}")
+        if signed := {path.suffix[1:] for path in self._folder.glob(f"{collection_id}.w*")}:
+            return _workspace_part(workspace_id) not in signed
         for path in self._staging_root().glob(f"{collection_id}-*/manifest.json"):
             try:
                 scope = json.loads(path.read_text(encoding="utf-8"))["requested_destination_scope"]

@@ -8,6 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from sai.knowledge.ingestion.collection_paths import clean_path
+
 _SKIP_NAMES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
 #: Feeds one file's bytes to the sink it is given and returns how many there were.
 Stream = Callable[[Callable[[bytes], None]], int]
@@ -23,7 +25,6 @@ def expand_zip(blob: Path, base: str, store: Callable[[Stream, int], tuple[str, 
         MAX_FILES,
         ZIP_EXPANDED_BYTES,
         CollectionError,
-        clean_path,
     )
 
     try:

@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from sai.errors import PersistenceError
+from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.routes._handler import Body, Handler, Qs
@@ -125,7 +126,8 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         from sai.runtime import refine as refine_mod
 
         refine_mod.add_region_counts(library, tree["groups"])
-        h._json(200, {"ok": True, **tree})
+        unread = library.unread(library.workspace_id).ids
+        h._json(200, {"ok": True, **tree, "unread_files": [f"{cid}.json" for cid in unread]})
         return
     if path == "/v1/library/refined/as-is":
         from sai.runtime import refine as refine_mod
@@ -233,6 +235,9 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             return
         try:
             result = library.delete(source_id) if method == "POST" else library.delete_impact(source_id)
+        except CollectionBusy as exc:
+            h._json(exc.status, exc.payload())
+            return
         except PersistenceError as exc:
             h._json(500, {"ok": False, "error": str(exc), "durable": False})
             return

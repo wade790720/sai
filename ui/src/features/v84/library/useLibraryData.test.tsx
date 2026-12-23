@@ -14,6 +14,7 @@ const REGION = { id: 'dom_a', name: '甲區' }
 const SOURCE = { id: 'a', title: '筆記甲', source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, primary_region: REGION, also_in: [], source_folder: '' }
 
 const down = new Set<string>()
+let unreadFiles: string[] = []
 let store: LibraryStore
 let root: Root
 function Probe({ language }: { language: string }) {
@@ -27,11 +28,12 @@ const changed = async () => { await act(async () => { window.dispatchEvent(new E
 
 beforeEach(() => {
   down.clear()
+  unreadFiles = []
   root = createRoot(document.createElement('div'))
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const { pathname } = new URL(String(input), 'http://sai.test')
     if ([...down].some((path) => pathname.endsWith(path))) throw new TypeError('Failed to fetch')
-    if (pathname.endsWith('/v1/library')) return json({ groups: [{ region_id: REGION.id, name: REGION.name, count: 1, sources: [{ id: 'a', title: '筆記甲' }] }] })
+    if (pathname.endsWith('/v1/library')) return json({ groups: [{ region_id: REGION.id, name: REGION.name, count: 1, sources: [{ id: 'a', title: '筆記甲' }] }], unread_files: unreadFiles })
     if (pathname.endsWith('/v1/library/sources')) return json({ sources: [SOURCE] })
     if (pathname.endsWith('/v1/library/proposals')) return json({ proposals: [{ id: 'p1' }] })
     if (pathname.endsWith('/v1/essence')) return json({ essence: { summary: '甲的摘要' } })
@@ -56,6 +58,23 @@ it('a refresh whose reads fail keeps the regions, sources and proposals on scree
   down.clear()
   await changed()
   expect(store.failed).toBe(false)
+})
+
+it('reads the Library again by itself until the unreadable import record is readable', async () => {
+  vi.useFakeTimers()
+  try {
+    unreadFiles = ['col_0123.json']
+    await act(async () => { root.render(<Probe language="zh-TW" />); await vi.advanceTimersByTimeAsync(20) })
+    expect(store.tree?.unreadFiles).toEqual(['col_0123.json'])
+    unreadFiles = []
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+    expect(store.tree?.unreadFiles).toBeUndefined()
+    const reads = vi.mocked(fetch).mock.calls.length
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    expect(vi.mocked(fetch).mock.calls.length).toBe(reads)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('a failed first read has no data to keep, so the screens can show the error', async () => {

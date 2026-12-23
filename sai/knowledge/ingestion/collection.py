@@ -35,16 +35,23 @@ import shutil
 import sys
 import tempfile
 import threading
-import unicodedata
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Iterable
-from urllib.parse import unquote, urlsplit
 
 from sai.attachments.store import AttachmentStore, replace_when_free
 from sai.knowledge.independence import is_folder_key
 from sai.knowledge.ingestion import instagram
+from sai.knowledge.ingestion.collection_paths import (
+    _ext,
+    _folder,
+    _identity_path,
+    _layout,
+    _resolve,
+    clean_path,
+    identity_key,
+)
 from sai.knowledge.ingestion.collection_zip import expand_zip
 from sai.knowledge.ingestion.intake import (
     IMAGE_NO_TEXT,
@@ -74,6 +81,7 @@ from sai.knowledge.ingestion.stored import (
     choices_in,
     instant,
     leaving_runs,
+    new_collection,
     personal_among,
     read_leaving,
     sha_of,
@@ -90,8 +98,6 @@ FILE_BYTES = 20 * MB
 ZIP_BYTES = 300 * MB
 ZIP_EXPANDED_BYTES = 600 * MB
 MAX_FILES = 5000
-MAX_PATH_CHARS = 400
-MAX_DEPTH = 16
 
 DOC_TYPES = {
     ".html": IngestionSourceType.HTML, ".htm": IngestionSourceType.HTML, ".pdf": IngestionSourceType.PDF,
@@ -101,7 +107,7 @@ IMAGE_EXT = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 ZIP_EXT = ".zip"
 
 
-_ID = re.compile(r"col_[0-9a-f]{20}")
+_ID = re.compile(r"col_(?:w[0-9a-f]{7}|[0-9a-f]{8})[0-9a-f]{12}")
 
 
 class _CalledPersonal(Exception):
@@ -110,29 +116,6 @@ class _CalledPersonal(Exception):
 
 def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def clean_path(raw: str) -> str:
-    """A relative path inside a collection. Never touches the filesystem:
-    it is a label kept with the bytes, so anything path-like that could
-    escape (absolute, drive, '..') is refused rather than resolved."""
-    text = unicodedata.normalize("NFC", (raw or "").replace("\\", "/")).strip()
-    if any(unicodedata.category(ch)[0] == "C" for ch in text):
-        raise CollectionError(400, "invalid_path", "the path contains control characters")
-    # Strip before the checks: " .." would pass them and then come out as "..".
-    parts = [p for p in (s.strip() for s in text.split("/")) if p not in ("", ".")]
-    if (not parts or text.startswith("/") or ":" in parts[0] or ".." in parts
-            or len(parts) > MAX_DEPTH or len(text) > MAX_PATH_CHARS):
-        raise CollectionError(400, "invalid_path", "not a relative path inside the collection")
-    return "/".join(parts)
-
-
-def _ext(path: str) -> str:
-    return posixpath.splitext(path)[1].lower()
-
-
-def _folder(path: str) -> str:
-    return path.split("/", 1)[0] if "/" in path else ""
 
 
 def _staged_metadata(art: Path) -> dict[str, Any] | None:
@@ -161,23 +144,6 @@ def _inherited_key(entry: dict[str, Any]) -> str:
     return str(entry.get("lineage") or key) if is_folder_key(key) else key
 
 
-def identity_key(uploaded_path: str) -> str:
-    """LIB-IDEAL-002: a source's identity across re-imports, as a prior-copies key.
-
-    lower(), not casefold(): Windows (the Owner's system) folds case per character, so
-    Report.pdf and report.pdf are one file, but Strasse.pdf and Straße.pdf are two;
-    casefold() would merge them.
-    """
-    return f"path:{uploaded_path.lower()}"
-
-
-def _identity_path(collection_id: str, uploaded: str, entry: dict[str, Any] | None) -> str:
-    """A loose file (no folder, not from a zip) in a `loose_is_new` collection is its own
-    original: its identity is scoped to its collection, so a later file with the same bare
-    name is a new original, not a revision. A folder or zip path keeps LIB-IDEAL-002."""
-    return f"{collection_id}/{uploaded}" if (entry or {}).get("loose") else uploaded
-
-
 class CollectionService:
     def __init__(self, *, persist: bool = False, root: Path | None = None, staging_root: Path | None = None) -> None:
         if root is None:
@@ -193,8 +159,13 @@ class CollectionService:
         self._lock = threading.RLock()
         self._releases: dict[str, threading.Lock] = {}
         self.library = None
-        self._kept = KeptFiles(self.root, lambda: self.staging_root)
+        self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
+        self.unread, self.held = self._kept.unread, self._kept.held
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
+
+    def _readable(self) -> None:
+        if self.library is not None:
+            self.library._publish_archive()
 
     @property
     def staging_root(self) -> Path:
@@ -276,9 +247,7 @@ class CollectionService:
         self._kept.saved(state)
 
     def create(self, workspace_id: str, name: str = "", *, loose_is_new: bool = False) -> dict[str, Any]:
-        state = {"id": f"col_{secrets.token_hex(10)}", "workspace_id": workspace_id,
-                 "name": str(name or "")[:120], "created_at": _now(), "status": OPEN,
-                 "files": {}, "items": [], "summary": None, **({"loose_is_new": True} if loose_is_new else {})}
+        state = new_collection(workspace_id, name, created_at=_now(), loose_is_new=loose_is_new)
         with self._lock:
             self._save(state)
         return self.view(state)
@@ -765,7 +734,7 @@ class CollectionService:
         """The collection's `leaving` mark with these paths added: for each file called Personal, every stored run with
         its bytes, and the Library's versions and copies of it. It only grows: a source that already left is no longer
         linked to its document, so a second look would miss it."""
-        held = choices_in(self._kept.of(state["workspace_id"])[0]).held
+        held = self._kept.held(state["workspace_id"])
         marks = {path: set(runs) for path, runs in (state.get("leaving") or {}).items()}
         for item in state["items"]:
             if item["path"] not in marks and item["path"] not in paths:
@@ -773,21 +742,25 @@ class CollectionService:
             sha, runs = sha_of(item, state["files"]), marks.setdefault(item["path"], set())
             runs.update(run for run, other in held.items() if other == sha)
             if self.library is not None and item.get("run_id"):
-                ids = self.library.document_ids(f"source.ingest.{item['run_id']}")
+                ids = self.library.whole_document(f"source.ingest.{item['run_id']}")
                 runs.update(sid.removeprefix("source.ingest.") for sid in ids)
         return {path: sorted(runs) for path, runs in marks.items()}
 
-    def take_out_personal(self, collection_id: str, workspace_id: str) -> dict[str, set[str]]:
-        """The runs that leave for each marked path of this collection, no longer `activated` in any collection file.
-        Bytes the person last called Knowledge stay. The route withdraws them and archives the promoted bundles."""
+    def take_out_personal(self, collection_id: str, workspace_id: str) -> tuple[dict[str, set[str]], list[str]]:
+        """The runs that leave for each marked path of this collection, no longer `activated` in any collection file,
+        and the paths whose mark ends once they left. Bytes the person last called Knowledge stay. The route withdraws
+        the runs and archives the promoted bundles. A run whose own collection file cannot be read waits, because a
+        Knowledge choice in it would be missed: its path keeps the mark, and the next start finishes it."""
         with self._lock:
             state = self._load(collection_id, workspace_id)
             if not state.get("leaving"):
-                return {}
+                return {}, []
             state["leaving"] = self._marks(state, ())
             self._save(state)
-            gone = leaving_runs(self._kept.of(workspace_id)[0])
+            unread = self.unread(workspace_id)
+            gone = {run for run in leaving_runs(self._kept.of(workspace_id)[0]) if not unread.holds(run)}
             taken = {path: gone.intersection(runs) for path, runs in state["leaving"].items()}
+            done = [path for path, runs in state["leaving"].items() if not any(map(unread.holds, runs))]
             for state in stored_collections(self.root, workspace_id):
                 left = [i for i in state["items"] if i.get("activated") and i.get("run_id") in gone]
                 for item in left:
@@ -795,7 +768,7 @@ class CollectionService:
                 if left:
                     state["summary"] = summarize(state["items"])
                     self._save(state)
-            return taken
+            return taken, done
 
     def leaving(self, workspace_id: str) -> dict[str, dict[str, list[str]]]:
         return read_leaving(self.root, workspace_id)
@@ -964,31 +937,6 @@ def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:
         and not entry.get("reason")
         and item["status"] in (IMAGE, UNSUPPORTED, UNREADABLE)
     )
-
-
-def _resolve(html_path: str, src: str) -> str | None:
-    parts = urlsplit(src)
-    if parts.scheme or parts.netloc or not parts.path:
-        return None
-    joined = posixpath.normpath(posixpath.join(posixpath.dirname(html_path), unquote(parts.path)))
-    try:
-        return clean_path(joined)
-    except CollectionError:
-        return None
-
-
-def _layout(state: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], str]:
-    """The files under their shown paths, and the shared folder that was cut from them ("" when none was)."""
-    files = _strip_common_root(state["files"])
-    first = next(iter(files.values()), {})
-    return files, str(first.get("original_path") or "").split("/", 1)[0]
-
-
-def _strip_common_root(files: dict[str, Any]) -> dict[str, Any]:
-    heads = {p.split("/", 1)[0] for p in files}
-    if len(heads) == 1 and all("/" in p for p in files):
-        return {p.split("/", 1)[1]: e | {"original_path": p} for p, e in files.items()}
-    return dict(files)
 
 
 __all__ = ["CollectionError", "CollectionService", "clean_path"]

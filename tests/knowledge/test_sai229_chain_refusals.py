@@ -22,6 +22,8 @@ from tests.knowledge import test_auto_growth as ag
 from tests.knowledge.test_lib_grant_chain_001 import CHAIN, _consent, _others_untouched, _router, _setup
 from tests.knowledge.test_library_reorg import _region
 from tests.knowledge.test_sai681_organize_places_unplaced import _answer_organize
+from tests.knowledge.test_sai683_import_edges import _held_by_another_program
+from tests.knowledge.test_sai_718_unreadable_collection_file import _forget, _path
 
 server = ag.server  # the runtime fixture of test_auto_growth
 
@@ -333,6 +335,35 @@ def test_the_standing_run_sends_nothing_a_pressed_job_holds(server: Any, monkeyp
 
     assert asked == [*first, *rest], "one press sends each of its sources once"
     assert done["state"] == SUCCEEDED and _unplaced(core) == first
+
+
+def test_a_source_a_pressed_job_holds_is_sent_once_when_the_lock_on_its_file_ends(
+    server: Any, monkeypatch: Any
+) -> None:
+    core, router, region = _standing(server, monkeypatch, "甲")
+    ag.import_files(server[1], {"b.html": "乙"})
+    job = _new_job(core)
+    shown, hidden = [sid for batch in job["batches"] for sid in batch["source_ids"]]
+    lock = pytest.MonkeyPatch()
+
+    def the_lock_ends() -> None:
+        lock.undo()
+        ag.drain(core)
+        assert ag.states(server[1], hidden) == ("done", "done"), "its waiting refine starts again by itself"
+
+    asked = _answer_organize(router, _placed_by(region, the_lock_ends))
+    try:
+        _forget(core)
+        _held_by_another_program(lock, _path(core, hidden.removeprefix("source.ingest.").partition("-")[0]))
+        ag.drain(core)
+        assert asked == [] and hidden not in _unplaced(core)
+        done = core.library_jobs.process(job["id"])
+    finally:
+        lock.undo()
+    ag.drain(core)
+
+    assert asked == [shown, hidden], "only the pressed job sends it"
+    assert done["state"] == SUCCEEDED and _unplaced(core) == []
 
 
 def test_a_press_during_a_standing_run_takes_only_what_is_not_out(server: Any, monkeypatch: Any) -> None:

@@ -2227,7 +2227,8 @@
       "sources": []
      }
     ],
-    "ok": "bool"
+    "ok": "bool",
+    "unread_files": []
    },
    "request": "GET /v1/library",
    "status": 200

@@ -152,7 +152,10 @@ def fits(root_units: int, rel: str) -> bool:
 
 
 def plan_paths(
-    entries: Iterable[tuple[str, str | None, str, str]], names: dict[str, str], root_units: int = 0
+    entries: Iterable[tuple[str, str | None, str, str]],
+    names: dict[str, str],
+    root_units: int = 0,
+    taken: Iterable[str] = (),
 ) -> dict[str, str]:
     """Source id -> relative posix path `<region>/<source folder levels>/<file>`.
 
@@ -161,6 +164,7 @@ def plan_paths(
     A path that does not `fit` under a root of `root_units` UTF-16 units drops its deepest
     source-folder levels; the caller refuses a path that still does not fit. Folders that differ only in
     case take the spelling of the smallest source id. Same file name in one folder: `assign_names`.
+    `taken`: relative paths that no source gets.
     """
     regions = region_folders(names)
     spelled: dict[str, str] = {}
@@ -177,6 +181,9 @@ def plan_paths(
         parts = directory.split("/")
         for index in range(1, len(parts)):
             subfolders.setdefault("/".join(parts[:index]), set()).add(parts[index])
+    for rel in taken:
+        directory, _, name = rel.rpartition("/")
+        subfolders.setdefault(directory, set()).add(name)
     paths: dict[str, str] = {}
     for directory, wanted in by_dir.items():
         for source_id, filename in assign_names(wanted, subfolders.get(directory, ())).items():
@@ -371,14 +378,18 @@ class ArchiveExport:
             return
         root_units = _root_units(root)
         try:
-            planned = {source_id: (rel, original) for source_id, rel, original in self._planned(root_units)}
+            stays = self._stays(state["entries"])
+            planned = {
+                source_id: (rel, original)
+                for source_id, rel, original in self._planned(root_units, [row["rel"] for row in stays.values()])
+            }
         except (OSError, UnsafePath) as exc:
             state["last_error"] = "路徑不能離開檔案庫根目錄" if isinstance(exc, UnsafePath) else str(exc)
             self._save(state)
             return
         sync = _Sync(root, root_units, state, lambda: self._save(state))
         try:
-            sync.run(planned)
+            sync.run(planned, stays)
         except OSError as exc:
             sync.errors.append(str(exc))
         errors = sync.errors
@@ -388,7 +399,12 @@ class ArchiveExport:
         state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
         self._save(state)
 
-    def _planned(self, root_units: int = 0) -> list[tuple[str, str, "_Original"]]:
+    def _stays(self, entries: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+        """The ledger rows of documents that are hidden only because their collection file cannot be read."""
+        hidden = self.library.hidden_rows()
+        return {sid: row for sid, row in entries.items() if sid in hidden}
+
+    def _planned(self, root_units: int = 0, taken: Iterable[str] = ()) -> list[tuple[str, str, "_Original"]]:
         from sai.knowledge.library import source_folder
 
         library = self.library
@@ -406,7 +422,7 @@ class ArchiveExport:
             original_of[source_id] = original
             entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
         planned: list[tuple[str, str, _Original]] = []
-        for source_id, rel in plan_paths(entries, regions.names, root_units).items():
+        for source_id, rel in plan_paths(entries, regions.names, root_units, taken).items():
             if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):
                 raise UnsafePath(rel)
             planned.append((source_id, rel, original_of[source_id]))
@@ -488,12 +504,13 @@ class _Sync:
         self.claimed_files: set[str] = set()
         self.claimed_folders: set[str] = set()
 
-    def run(self, planned: dict[str, tuple[str, "_Original"]]) -> None:
+    def run(self, planned: dict[str, tuple[str, "_Original"]], stays: Iterable[str] = ()) -> None:
+        """`stays`: sources outside the plan whose copies are neither removed nor written."""
         tracked = [row["rel"] for row in self.ledger.values()] + [row["rel"] for row in self.cleanup]
         _remove_temp_files(self.root, tracked + [rel for rel, _original in planned.values()])
         self.kept[:] = [rel for rel in self.kept if self._file(rel) is not None]
         for source_id in sorted(self.ledger):
-            if source_id not in planned:
+            if source_id not in planned and source_id not in stays:
                 self.cleanup.append(self.ledger.pop(source_id))
         self.save()
         self._clean()

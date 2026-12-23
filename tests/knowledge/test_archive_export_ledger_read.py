@@ -10,13 +10,18 @@ import pytest
 from sai.knowledge.archive_export import ArchiveExport
 
 
+def shelf_only(base: Path) -> SimpleNamespace:
+    """What a sync asks of a Library that a test plans itself."""
+    return SimpleNamespace(file=base / "lib" / "shelves.jsonl", workspace_id="ws", hidden_rows=dict)
+
+
 class _EmptyExport(ArchiveExport):
-    def _planned(self, root_units: int = 0) -> list:
+    def _planned(self, root_units: int = 0, taken: object = ()) -> list:
         return []
 
 
 def test_a_ledger_that_cannot_be_read_for_now_is_not_damage(tmp_path: Path, monkeypatch):
-    export = _EmptyExport(SimpleNamespace(file=tmp_path / "lib" / "shelves.jsonl"), lambda _source: None)
+    export = _EmptyExport(shelf_only(tmp_path), lambda _source: None)
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     before = export.ledger_path.read_bytes()
