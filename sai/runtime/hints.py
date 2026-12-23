@@ -38,9 +38,9 @@ _log = logging.getLogger(__name__)
 VERSION = 1
 MAX_HINTS = 2
 #: Measured on the tuning half of a set of 46 situations over 78 real sources, and on 16 more messages that need no hint
-#: (2026-12-23, Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B). 30 sections found more than 20. The section floor and
-#: the sentence floor gave the wanted source for 8 of 15 and no hint on the 24 that need none; a section floor of 0.7
-#: gave 10 of 15 and 3 of 24. Measure again before another reranker.
+#: (2026-12-24, Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B). 30 sections found more than 20 (2026-12-23). The section floor
+#: and the sentence floor gave the wanted source for 7 of 15 and no hint on the 24 that need none; a section floor
+#: of 0.9 gave 8 of 15 and 2 of 24, and one of 0.5 gave 10 of 15 and 4 of 24. Measure again before another reranker.
 SECTIONS = 30
 SECTION_MIN = 0.95
 #: A good section can hold a sentence about nothing.

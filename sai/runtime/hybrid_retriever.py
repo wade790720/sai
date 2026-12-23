@@ -42,8 +42,8 @@ RERANK_TOP_N = 20
 RRF_K = 60
 #: A passage enters the prompt only when the reranker scores it at least this. Measured with
 #: scripts/library_retrieval_eval.py on Qwen3-Reranker-0.6B (its logit through a sigmoid,
-#: 2026-11-14): support passages score near 0.99, others near 0.001, and floors from 0.1 to 0.7
-#: keep 33 of 34 questions; at 0.5 about 83% of the passages kept come from a support document.
+#: 2026-12-24): support passages score near 0.99, others near 0.001, and floors from 0.1 to 0.7
+#: keep 33 of 34 questions; at 0.5 about 80% of the passages kept come from a support document.
 #: The scale belongs to the model: measure again before configuring another reranker.
 RELEVANCE_MIN = 0.5
 PASSAGE_CHARS = 1200

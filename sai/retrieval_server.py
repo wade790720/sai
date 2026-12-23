@@ -19,7 +19,6 @@ or one of its large files is damaged. The weights never go in git. sai/runtime/r
 # No `from __future__ import annotations`: FastAPI must resolve the request models defined in main().
 import argparse
 import hashlib
-import math
 import os
 import socket
 import threading
@@ -39,13 +38,6 @@ CHECKSUMS = {
     "e61197ed45024b0ed8a2d74b80b4d909f1255473/model.safetensors": "27cd75a405b9c1b46b59abfd88aaa209e6fed2a1972cde9b70e7659537c5e65b",
     "e61197ed45024b0ed8a2d74b80b4d909f1255473/tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
 }
-
-
-def as_probability(score: float) -> float:
-    score = float(score)
-    if 0.0 <= score <= 1.0:
-        return score
-    return 1.0 / (1.0 + math.exp(-score))
 
 
 def fit_dim(vectors: list[list[float]], dim: int) -> list[list[float]]:
@@ -254,8 +246,11 @@ def main() -> None:
         reranker = models()["reranker"]
         if not req.documents:
             return {"results": [], "usage": {"total_tokens": 0}}
-        raw = reranker.predict([[req.query, d] for d in req.documents], batch_size=BATCH)
-        scored = sorted(((i, as_probability(s)) for i, s in enumerate(raw)), key=lambda x: -x[1])
+        from torch.nn import Sigmoid  # here, not at the top: the import takes seconds, and /health answers before it
+
+        # Named here, it replaces the activation in the model's files: Identity for Qwen3-Reranker, so its scores are logits.
+        scores = reranker.predict([[req.query, d] for d in req.documents], batch_size=BATCH, activation_fn=Sigmoid())
+        scored = sorted(((i, float(s)) for i, s in enumerate(scores)), key=lambda x: -x[1])
         top_n = req.top_n if req.top_n is not None else len(scored)
         results = [{"index": i, "relevance_score": s} for i, s in scored[:top_n]]
         tokens = max(1, len(req.query) // 2) + sum(max(1, len(d) // 2) for d in req.documents)

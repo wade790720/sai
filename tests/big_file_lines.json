@@ -2,6 +2,6 @@
   "big_file scripts/library_benchmark.py": 1390,
   "big_file tests/knowledge/test_archive_export.py": 1099,
   "big_file tests/test_living_002c.py": 1398,
-  "big_file tests/test_sai_435_retrieval_service.py": 1067,
+  "big_file tests/test_sai_435_retrieval_service.py": 1065,
   "big_file ui/src/features/v84/library/LibraryScreens.test.tsx": 1293
 }

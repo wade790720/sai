@@ -22,7 +22,7 @@ import pytest
 
 from sai import retrieval_server
 from sai.models.embedding import OpenAICompatibleEmbedding
-from sai.retrieval_server import as_probability, fit_dim, load_models, repair
+from sai.retrieval_server import fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid
@@ -386,9 +386,7 @@ def test_the_server_command_names_the_configured_models_and_loopback() -> None:
     assert command[3:] == ["--host", "127.0.0.1", "--port", "8091", "--embed-model", EMBED, "--rerank-model", RERANK]
 
 
-def test_the_server_scores_on_zero_to_one_and_fits_the_asked_dimension() -> None:
-    assert as_probability(0.3) == 0.3
-    assert as_probability(5.0) == pytest.approx(0.9933, abs=1e-4) and as_probability(-7.0) < 0.001
+def test_the_server_fits_the_asked_dimension() -> None:
     assert fit_dim([[1.0, 2.0, 3.0]], 2) == [[1.0, 2.0]] and fit_dim([[1.0]], 3) == [[1.0, 0.0, 0.0]]
 
 
