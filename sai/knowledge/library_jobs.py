@@ -318,6 +318,7 @@ class LibraryJobs:
                 waiting = [sid for sid in view["source_ids"] if sid in held]
             elif held:
                 skip = again
+            offers = {job_id: self.retry_offer(jobs[job_id]) for job_id in {held[sid] for sid in waiting}}
             return {
                 **(self.reorg.preview(skip=skip) if skip else view),
                 "held": [
@@ -325,7 +326,7 @@ class LibraryJobs:
                         "source_id": sid,
                         "job_id": held[sid],
                         "job_state": jobs[held[sid]]["state"],
-                        **self.retry_offer(jobs[held[sid]]),
+                        **offers[held[sid]],
                     }
                     for sid in waiting
                 ],

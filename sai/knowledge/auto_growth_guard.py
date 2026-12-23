@@ -19,6 +19,7 @@ class _Guard:
         self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
         self._settle: tuple[str, int] | None = None
         self.batch: list[str] = []
+        self.sends: set[str] = set()
         self.answered = False
         self.stopped: str | None = None
         self.refused: str | None = None
@@ -63,6 +64,7 @@ class _Guard:
             send_id, counted, self.stopped = None, 0, "queue_busy"
         if send_id is None:
             raise Stopped(self.stopped)
+        self.sends.add(send_id)
         try:
             response = self._router.generate_request(
                 request,

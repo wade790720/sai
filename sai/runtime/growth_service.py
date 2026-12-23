@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -30,6 +31,7 @@ from sai.cognition.growth_engine import (
     KnowledgeGrowthEngine,
 )
 from sai.cognition.projection import (
+    display_title,
     is_knowledge_node,
     project_knowledge_node,
     project_knowledge_nodes,
@@ -410,14 +412,10 @@ class GrowthService:
         candidate = self.candidates.resolve(candidate_id)
         if candidate is None or not candidate.owner.matches(self.ref):
             return None
-        peers = list(self.candidates.list(owner=self.ref, limit=2000))
         if is_knowledge_node(candidate):
-            node = project_knowledge_node(candidate, all_candidates=peers)
-            # LIB-IDEAL-004: versions of one document and an old folder ref count once.
-            node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
-            return node
+            return self._node(candidate)
         data = candidate.to_safe_dict()
-        data["title"] = project_knowledge_node(candidate, all_candidates=peers)["title"]
+        data["title"] = display_title(candidate)
         data["display_title"] = data["title"]
         data["governable"] = False
         data["growth_history"] = []
@@ -463,8 +461,9 @@ class GrowthService:
         return self._node(updated)
 
     def _node(self, candidate: KnowledgeCandidate) -> dict[str, Any]:
-        peers = list(self.candidates.list(owner=self.ref, limit=2000))
+        peers = list(self.candidates.list(owner=self.ref, limit=sys.maxsize))
         node = project_knowledge_node(candidate, all_candidates=peers)
+        # LIB-IDEAL-004: versions of one document and an old folder ref count once.
         node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
         return node
 

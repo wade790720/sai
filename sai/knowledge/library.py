@@ -686,7 +686,6 @@ class Library:
             meta = message.metadata or {}
             cited: set[str] = set()
             _mentioned(meta.get("citations"), cited)
-            _mentioned(meta.get("post_turn_basis"), cited)
             if cited:
                 out.append((message, cited))
         return out

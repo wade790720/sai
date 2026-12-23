@@ -286,10 +286,10 @@ def test_a_second_server_on_a_taken_port_exits_at_once_before_it_loads_any_model
     with socket.create_server(("127.0.0.1", 0)) as held:
         port = held.getsockname()[1]
         started = time.monotonic()
-        done = subprocess.run([sys.executable, "-I", str(ROOT / "sai" / "retrieval_server.py"), "--port", str(port),
-                               "--embed-model", EMBED, "--rerank-model", RERANK],
-                              capture_output=True, text=True, timeout=30)
-    assert done.returncode != 0 and "is taken" in done.stderr
+        models = ["--embed-model", EMBED, "--rerank-model", RERANK]
+        command = [sys.executable, "-I", str(ROOT / "sai" / "retrieval_server.py"), "--port", str(port), *models]
+        done = subprocess.run(command, capture_output=True, timeout=30)
+    assert done.returncode != 0 and b"is taken" in done.stderr  # the reason beside it is in the system code page
     assert time.monotonic() - started < 10
 
 

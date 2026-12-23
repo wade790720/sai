@@ -7,6 +7,7 @@ swaps ``core.search_adapter`` after start still takes effect.
 from __future__ import annotations
 
 import logging
+import sys
 from typing import Any, Callable
 
 from sai.cognition.universe import UniverseRef
@@ -369,7 +370,8 @@ class ResearchService:
             return None
         if self.core.growth is not None:
             try:
-                texts += [c.title for c in self.core.growth.candidates.list(owner=self.core.growth.ref, limit=2000)]
+                rows = self.core.growth.candidates.list(owner=self.core.growth.ref, limit=sys.maxsize)
+                texts += [c.title for c in rows]
             except Exception as exc:
                 _log.warning("knowledge candidates unreadable; no web search this run: %s", type(exc).__name__)
                 return None

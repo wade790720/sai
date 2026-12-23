@@ -10,11 +10,12 @@ nothing more.
 
 The queue is append-only; the latest row per item wins:
 
-- item  {id: "growth:<source id>" | "refine:<source id>", step, source_id, state, reason, origin}
+- item  {id: "growth:<source id>" | "refine:<source id>", step, source_id, state, reason, origin, waiting?}
         or {id: "organize:<run>", step: organize, source_id: ""}: once the queue drains, one organise run for the
         未歸屬 sources no model was asked about yet (ADR-134 point 8). It sends on the refine models.
         or {id: "essence:region:<region id>", step: essence, source_id: ""}: the last essence a person asked for of
         that region. An older row has a random id instead, so it is counted but names no region.
+        `waiting`: sends of other presses for the same region that had no answer yet when this row was written.
 - send  {id, item, grant_id, tokens, source_ids?}: written before a request leaves. It counts the tokens and marks
         the item as sent. An organise send names its batch in `source_ids`, so a restart knows which sources a lost
         request asked about.
@@ -157,7 +158,15 @@ class AutoGrowth:
             self.file, json.dumps({"v": VERSION, "type": kind, **row, "at": _now().isoformat()}, ensure_ascii=False)
         )
 
-    def _set(self, item: dict[str, Any], state: str, reason: str | None = None, *, origin: str | None = None) -> None:
+    def _set(
+        self,
+        item: dict[str, Any],
+        state: str,
+        reason: str | None = None,
+        *,
+        origin: str | None = None,
+        waiting: Sequence[str] = (),
+    ) -> None:
         self._write(
             "item",
             {
@@ -167,6 +176,7 @@ class AutoGrowth:
                 "state": state,
                 "reason": reason,
                 "origin": origin or item["origin"],
+                **({"waiting": list(waiting)} if waiting else {}),
             },
         )
 
@@ -672,7 +682,7 @@ class AutoGrowth:
                 return False
             with self._locked():
                 queue = self.queue()
-                for item in [i for i in queue.items.values() if i["state"] == SENT]:
+                for item in [i for i in queue.items.values() if i["state"] == SENT or queue.open.get(i["id"])]:
                     if sends := queue.open.get(item["id"]):
                         self.core.library_reorg.mark_asked([sid for ids in sends.values() for sid in ids])
                         self._set(item, UNCERTAIN, "interrupted")

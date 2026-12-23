@@ -46,8 +46,8 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-#: Link types that say the same thing with the ends swapped, and SUPPORTS, whose rejection counts both ways (SAI-683).
-EITHER_WAY = frozenset({"SUPPORTS", "CONTRADICTS", "ANALOGOUS_TO", "RELATED_TO"})
+#: Link types that say the same thing with the ends swapped.
+EITHER_WAY = frozenset({"CONTRADICTS", "ANALOGOUS_TO", "RELATED_TO"})
 
 
 def new_candidate_id() -> str:

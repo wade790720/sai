@@ -195,9 +195,9 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         guard.close()
         with auto._locked():
             if guard.lost:
-                auto._set(item, UNCERTAIN, guard.lost)
+                auto._set(item, UNCERTAIN, guard.lost, waiting=auto.queue().waiting(item["id"], guard))
             elif guard.answered:
-                auto._set(item, DONE)
+                auto._set(item, DONE, waiting=auto.queue().waiting(item["id"], guard))
             else:
                 # Another press may have written this item meanwhile. Only a refused send of this press is undone:
                 # the item is still sent, and no other press waits for an answer (an open send).

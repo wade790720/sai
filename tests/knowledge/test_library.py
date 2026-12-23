@@ -244,6 +244,27 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     assert library.page(via.id)["citation_count"] == 1
 
 
+def test_an_answer_counts_only_for_the_sources_it_cites_not_for_all_in_its_prompt(tmp_path: Path):
+    conversations = ConversationStore(persist=False)
+    library = Library(WS, root=tmp_path / "knowledge", conversations=conversations)
+    cited, only_read = _source("source.ingest.cited", "被引用"), _source("source.ingest.read", "只在提示裡")
+    for source in (cited, only_read):
+        library.add(source)
+    basis = [{"source_id": cited.id}, {"source_id": only_read.id}]
+    for citations in ([{"source_id": cited.id}], []):
+        conversations.append_message(
+            thread_id="t",
+            role="assistant",
+            content="答",
+            workspace_id=WS,
+            metadata={"citations": citations, "post_turn_basis": basis},
+        )
+
+    assert (library.citation_count(cited.id), library.citation_count(only_read.id)) == (1, 0)
+    shown = [len((library.page(source.id) or {})["cited_by"]) for source in (cited, only_read)]
+    assert shown == [1, 0]
+
+
 def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch):
     import sai.knowledge.library as library_module
     import sai.knowledge.library_reorg as reorg_module

@@ -165,6 +165,84 @@ def test_a_press_that_sends_nothing_keeps_the_outcome_another_press_wrote_meanwh
     assert ag.shown(base)["uncertain"] == ([_row(region, "TIMEOUT")] if listed else [])
 
 
+def _restart(core: Any, monkeypatch: Any, rows: bytes) -> AutoGrowth:
+    """Sai stopped when the queue file held `rows`, then started again."""
+    core.auto_growth.file.write_bytes(rows)
+    core.auto_growth.release()
+    core.auto_growth = again = AutoGrowth(core)
+    monkeypatch.setattr(again, "_queue_organize", lambda: None)
+    while again.run_next():
+        pass
+    return again
+
+
+@pytest.mark.parametrize("between", [[], ["TIMEOUT"]])
+def test_a_press_still_waiting_when_sai_stops_is_listed_although_another_press_was_answered(
+    server: Any, monkeypatch: Any, between: list[str]
+) -> None:
+    """`between`: how a press ended after the waiting one was sent and before the answered one."""
+    core, base, router = server
+    ag.turn_on(base)
+    region, _sid = _region(core, base)
+    ag.drain(core)
+    auto, qwen = core.auto_growth, router.providers["qwen"]
+    sent, go_on = threading.Event(), threading.Event()
+
+    def wait_for_the_answer() -> None:
+        qwen.before = None
+        sent.set()
+        assert go_on.wait(20)
+
+    qwen.before = wait_for_the_answer
+    waiting = threading.Thread(target=standing_runs.essence, args=(core, {"region_id": region}))
+    waiting.start()
+    try:
+        assert sent.wait(20)
+        if between:
+            qwen.errors = list(between)
+            _press(base, region)
+            router.health._routes.clear()
+        qwen.errors = []
+        _press(base, region)
+        at_the_stop = auto.file.read_bytes()
+        assert ag.shown(base)["uncertain"] == [], "while Sai runs the answered press is the outcome"
+    finally:
+        go_on.set()
+        waiting.join(20)
+    assert auto.queue().items[f"essence:region:{region}"]["state"] == "done"
+    after_both = auto.file.read_bytes()
+
+    calls = len(qwen.calls)
+    again = _restart(core, monkeypatch, at_the_stop)
+    try:
+        assert ag.shown(base)["uncertain"] == [_row(region, "interrupted")]
+        again = _restart(core, monkeypatch, after_both)
+        assert ag.shown(base)["uncertain"] == [], "both presses were answered"
+        assert len(qwen.calls) == calls, "nothing is sent again"
+    finally:
+        again.release()
+
+
+def test_an_answered_essence_stored_before_rows_named_the_waiting_sends_still_loads(
+    server: Any, monkeypatch: Any
+) -> None:
+    core, base, _router = server
+    grant = ag.turn_on(base)
+    region, _sid = _region(core, base)
+    ag.drain(core)
+    auto = core.auto_growth
+    item = {"id": f"essence:region:{region}", "step": "essence", "source_id": "", "origin": "person"}
+    auto._write("item", {**item, "state": "skipped", "reason": "not_sent"})
+    auto._write("send", {"id": "send_old", "item": item["id"], "grant_id": grant["id"], "tokens": 10})
+    auto._write("item", {**item, "state": "done", "reason": None})
+    again = _restart(core, monkeypatch, auto.file.read_bytes())
+    try:
+        assert again.queue().items[item["id"]]["state"] == "done"
+        assert ag.shown(base)["uncertain"] == []
+    finally:
+        again.release()
+
+
 def test_a_deleted_region_leaves_the_list(server: Any) -> None:
     core, base, router = server
     ag.turn_on(base)

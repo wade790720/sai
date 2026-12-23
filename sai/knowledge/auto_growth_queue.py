@@ -20,7 +20,8 @@ class _Queue:
             if kind == "item":
                 self.queued_at.setdefault(key, str(row.get("at") or ""))
                 self.items[key] = row
-                self.open.pop(key, None)
+                still_out = set(row.get("waiting") or [])
+                self.open[key] = {s: ids for s, ids in self.open.get(key, {}).items() if s in still_out}
             elif kind == "send":
                 sends[key] = row
                 self.sent_under.setdefault(row["grant_id"], set()).add(row["item"])
@@ -33,6 +34,10 @@ class _Queue:
             elif kind == "settle" and key in sends:
                 sent = sends.pop(key)
                 self.open.get(sent["item"], {}).pop(key, None)
+
+    def waiting(self, item_id: str, guard: Any) -> list[str]:
+        """The open sends of this item that other runs than `guard` made."""
+        return [s for s in self.open.get(item_id, {}) if s not in guard.sends]
 
     def pending(self) -> list[dict[str, Any]]:
         return sorted(

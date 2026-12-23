@@ -337,6 +337,7 @@ def _two_houses() -> ModelRouter:
             },
         },
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]}},
+        "library_leaves_out": [],  # library work may use the local model here
     }
     router = ModelRouter(config=cfg)
     router.providers = {
