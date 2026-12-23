@@ -46,7 +46,8 @@ if (env.E2E_RESET_PORT) {
 const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort', ...(env.E2E_VITE_MODE ? ['--mode', env.E2E_VITE_MODE] : [])], {
   cwd: ui,
   env,
-  stdio: 'inherit',
+  // The channel closes when this process ends in any way, and vite then ends as well (vite.e2e.config.mts).
+  stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
   windowsHide: true,
 })
 vite.on('exit', (code) => process.exit(code ?? 1))

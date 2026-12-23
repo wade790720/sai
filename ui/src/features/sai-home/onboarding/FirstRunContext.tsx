@@ -24,6 +24,8 @@ const OTHER = 'other'
 export type SavedContext = { id: string; content: string }
 type Props = {
   onNext: () => void
+  /** This step is the last one and first run cannot finish yet. Saving stays possible. */
+  held: boolean
   draft: ContextDraft
   setDraft: Dispatch<SetStateAction<ContextDraft>>
   saved: Record<string, SavedContext>
@@ -32,7 +34,7 @@ type Props = {
   setBusy: (busy: boolean) => void
 }
 
-export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, busy, setBusy }: Props) {
+export function FirstRunContext({ onNext, held, draft, setDraft, saved, setSaved, busy, setBusy }: Props) {
   const { t } = useTranslation('saiSetup')
   const [failed, setFailed] = useState(0)
 
@@ -139,8 +141,8 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, busy
       })}
       {failed > 0 && <p role="alert">{t('first.context.failed', { count: failed })}</p>}
       <div className="sn-set-actions">
-        <Button disabled={busy} onClick={onNext}>{t('first.skip')}</Button>
-        <Button type="submit" variant="primary" disabled={busy || (dirty.length === 0 && !hasSaved)}>{busy ? t('keys.saving') : t(dirty.length === 0 && hasSaved ? 'first.next' : 'first.context.save')}</Button>
+        <Button disabled={busy || held} onClick={onNext}>{t('first.skip')}</Button>
+        <Button type="submit" variant="primary" disabled={busy || (dirty.length === 0 && (!hasSaved || held))}>{busy ? t('keys.saving') : t(dirty.length === 0 && hasSaved ? 'first.next' : 'first.context.save')}</Button>
       </div>
     </form>
   )

@@ -60,7 +60,10 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   // The route line is the consent (ADR-134): with the switch on, nothing finishes until it is on screen.
   const noRoute = previewFailed || (preview !== null && !preview.provider)
   const waiting = autoOn && !noRoute && preview === null
-  const next = () => (step >= steps.length - 1 ? finish() : setStep((n) => n + 1))
+  const capMissing = autoOn && !!preview?.pay_per_use && !(Number(cap) > 0)
+  const held = waiting || capMissing
+  const last = step >= steps.length - 1
+  const next = () => (last ? finish() : setStep((n) => n + 1))
   const back = () => { setValue(''); setStep((n) => n - 1) }
 
   const applyPreview = (next: AutoGrowthPreview) => {
@@ -177,18 +180,18 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
               {TOUR_POINTS.map((id) => <li key={id}><b>{t(`first.tour.${id}`)}</b> {t(`first.tour.${id}Body`)}</li>)}
             </ul>
             <div className="sn-set-actions">
-              {!paidAsk && <Button disabled={waiting} onClick={() => void finish()}>{t('first.skipAll')}</Button>}
+              {!paidAsk && <Button disabled={held} onClick={() => void finish()}>{t('first.skipAll')}</Button>}
               <Button variant="primary" onClick={next}>{t('first.next')}</Button>
             </div>
           </form>
         )}
         {name === 'social' && <FirstRunSocial onNext={next} imp={social} imported={imported} busy={socialBusy} />}
-        {name === 'context' && <FirstRunContext onNext={next} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} busy={contextBusy} setBusy={setContextBusy} />}
+        {name === 'context' && <FirstRunContext onNext={next} held={last && held} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} busy={contextBusy} setBusy={setContextBusy} />}
         <div className="sn-set-row" data-testid="first-run-auto">
           <div>
             <b>{t('first.auto.title')}</b>
             {preview?.provider && <span data-testid="first-run-auto-route">{t('first.auto.route', {
-              provider: grantEngine(preview), host: preview.egress_host, cap: Number(cap || preview.default_tokens).toLocaleString(),
+              provider: grantEngine(preview), host: preview.egress_host, cap: capMissing ? '—' : Number(cap || preview.default_tokens).toLocaleString(),
             })}</span>}
             {waiting && <span role="status" data-testid="first-run-auto-loading">{t('common:app.loading')}</span>}
             {noRoute && <span className="sn-set-reason">{tShell(previewFailed ? 'autoGrowth.unread' : 'autoGrowth.reason.no_model')}</span>}
@@ -196,6 +199,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
               <label>{t('first.auto.cap')} <Input variant="number" min={1} data-testid="first-run-auto-cap" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
               <label>{t('first.auto.price')} <Input variant="number" min={0} step="any" data-testid="first-run-auto-price" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             </>}
+            {capMissing && <span className="sn-set-reason" role="status" data-testid="first-run-auto-cap-missing">{t('first.auto.capMissing')}</span>}
           </div>
           <Switch checked={autoOn && !noRoute} disabled={noRoute} label={t('first.auto.title')} onChange={(on) => { autoNow.current = on; setAutoOn(on) }} />
         </div>
@@ -218,10 +222,10 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
             )}
             {paidAsk ? (
               <div className="sn-set-actions">
-                <Button type="submit" variant="primary" disabled={busy || waiting || (autoOn && !(Number(cap) > 0))}>{t('first.auto.done')}</Button>
+                <Button type="submit" variant="primary" disabled={busy || held}>{t('first.auto.done')}</Button>
               </div>
             ) : subscription && viaChatgpt ? (
-              <FirstRunChatGPT card={subscription} onSignedIn={() => void afterKey()} onSkip={() => void finish()} />
+              <FirstRunChatGPT card={subscription} held={held} onSignedIn={() => void afterKey()} onSkip={() => void finish()} />
             ) : (
               <>
                 <div className="sn-set-first__key">
@@ -229,7 +233,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
                   <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
                 </div>
                 <div className="sn-set-actions">
-                  <Button disabled={waiting} onClick={() => { setValue(''); void finish() }}>{t('first.skip')}</Button>
+                  <Button disabled={held} onClick={() => { setValue(''); void finish() }}>{t('first.skip')}</Button>
                   <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
                 </div>
               </>

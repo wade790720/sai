@@ -17,7 +17,12 @@ const LAUNCHES = [
   { name: 'codex-fail', env: { VERIFY_CODEX: '1', VERIFY_CODEX_FAIL: '1' }, journeys: ['route-fallback', 'essence-fallback'] },
   { name: 'grow', env: { VERIFY_GROW: '1' }, journeys: ['grow-note'] },
 ]
-const reverse = process.argv.includes('--reverse')
+const args = process.argv.slice(2)
+if (args.some((a) => a !== '--reverse')) {
+  console.error(`Unknown argument: ${args.filter((a) => a !== '--reverse').join(' ')}\nUsage: node .claude/skills/verify/scripts/verify-all.mjs [--reverse]`)
+  process.exit(2)
+}
+const reverse = args.length > 0
 const base = process.env.VERIFY_RUN_ID || `all-${Date.now()}`
 const rows = []
 let defined = [], current = null, stopped = null

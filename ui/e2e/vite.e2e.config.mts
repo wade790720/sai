@@ -3,6 +3,9 @@
 // vite re-bundles and reloads the page, and a test in flight fails to load a module.
 import base from '../vite.config.ts'
 
+// serve.mjs holds the other end. A force-ended serve.mjs cannot stop vite itself, so vite would keep the port.
+process.once('disconnect', () => process.exit())
+
 export default async (env: unknown) => {
   const config = (await (base as (e: unknown) => Promise<Record<string, unknown>>)(env))
   return {

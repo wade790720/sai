@@ -7,7 +7,7 @@ import type { Server } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { judge } from '../../.claude/skills/verify/scripts/known-faults.mjs'
-import { processOf } from './isolated.mjs'
+import { pidAlive, processOf } from './isolated.mjs'
 import { startResetServer } from './resetServer.mjs'
 
 // Beside this run's own ports, so two e2e jobs on one host do not meet.
@@ -144,6 +144,44 @@ test('the second signal of cleanup does not reach a PID that changed owner durin
     expect(tree.alive()).toBe(true)
   } finally {
     tree.child.kill()
+  }
+})
+
+test('verify-all.mjs answers an argument it does not know with its usage, and launches nothing', async () => {
+  // Port 8787 is refused by launch.mjs, so a version that reads past the argument starts no server either.
+  const env = { ...process.env, VERIFY_RUN_ID: 'unknown-argument', VERIFY_PORT_BASE: '8787' }
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../../.claude/skills/verify/scripts/verify-all.mjs', import.meta.url)), '--reverse', '--revers'], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  let out = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => { out += d })
+  const [code] = await once(child, 'close')
+  expect(out).toBe('Unknown argument: --revers\nUsage: node .claude/skills/verify/scripts/verify-all.mjs [--reverse]\n')
+  expect(code).toBe(2)
+})
+
+test('vite ends when only serve.mjs is force-ended', async () => {
+  const [ui, model] = [5, 6].map((d) => String(Number(process.env.E2E_UI_PORT) + d))
+  const root = test.info().outputPath('root')
+  const viteFile = test.info().outputPath('vite.pid')
+  const preload = test.info().outputPath('preload.mjs')
+  // Node stands in for python and ends at once; the real vite writes down its PID.
+  fs.writeFileSync(preload, `import fs from 'node:fs'
+    if (process.argv[1]?.endsWith('.py')) process.exit(0)
+    if (process.argv[1]?.endsWith('vite.js')) fs.writeFileSync(${JSON.stringify(viteFile)}, String(process.pid))`)
+  const env = {
+    ...process.env, NODE_OPTIONS: `--import ${pathToFileURL(preload).href}`, E2E_PYTHON: process.execPath, E2E_UI_PORT: ui, E2E_MODEL_PORT: model, E2E_RESET_PORT: '',
+    SAI_ROOT: root, SAI_VITE_CACHE_DIR: test.info().outputPath('vite-cache'), SAI_AUTOSTART: '', VITE_SAI_API: '', SAI_RUNTIME_PORT: '',
+  }
+  const serve = spawn(process.execPath, [fileURLToPath(new URL('./serve.mjs', import.meta.url))], { env, stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true })
+  let vite: { pid: number, start: string } | undefined
+  try {
+    await expect.poll(() => fetch(`http://127.0.0.1:${ui}/`).then((r) => r.status, () => 0), { timeout: 50_000 }).toBe(200)
+    const pid = Number(fs.readFileSync(viteFile, 'utf8'))
+    vite = { pid, start: processOf(pid).start }
+    serve.kill('SIGKILL')
+    await expect.poll(() => pidAlive(pid), { timeout: 10_000, message: `vite ${pid} still runs` }).toBe(false)
+  } finally {
+    serve.kill('SIGKILL')
+    if (vite && pidAlive(vite.pid) && processOf(vite.pid).start === vite.start) process.kill(vite.pid)
   }
 })
 

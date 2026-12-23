@@ -64,6 +64,20 @@ const click = async (text: string) => {
 }
 const firstRunPost = (c: Call) => c.url.endsWith('/v1/first-run') && c.method === 'POST'
 
+const paidPreview = () => json({
+  on: false, problem: null, counts: { pending: 0, done: 0, skipped: 0, uncertain: 0, failed: 0 }, grant: null,
+  preview: { purpose: 'library_auto_growth', provider: 'anthropic', chains: { growth: ['m'], refine: ['m'] }, egress_host: 'api.anthropic.com', window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: true,
+    waiting: { sources: 0, calls: 0, tokens: 0, scope: 'none' }, backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' } },
+})
+const missing = '先填每 30 天上限，或關掉這個開關，才能完成或略過。'
+const typeCap = async (value: string) => {
+  const cap = document.querySelector<HTMLInputElement>('input[data-testid="first-run-auto-cap"], [data-testid="first-run-auto-cap"] input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(cap, value)
+    cap.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
 describe('first run: the route line is the consent (ADR-134)', () => {
   it('with the switch on, nothing finishes until the route line is on screen, then it sends that route', async () => {
     let release!: () => void
@@ -113,6 +127,75 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     await settle()
     expect(calls.filter(firstRunPost).map((c) => c.body)).toEqual([{ auto_organize: false }])
     expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('an emptied cap of a paid service says what is missing, and a cap or the switch lets the person go on', async () => {
+    stub((url) => url.endsWith('/v1/library/auto-growth') ? paidPreview() : undefined)
+    const done = vi.fn()
+    await draw(done)
+    await settle()
+    const row = document.querySelector('[data-testid="first-run-auto"]')!
+    expect(row.textContent).not.toContain(missing)
+    await typeCap('')
+    await act(async () => { document.querySelector('.sn-set-modal')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(row.querySelector('[role="status"]')?.textContent).toBe(missing)
+    expect(row.textContent).not.toContain('8,000,000')
+    expect(button('全部略過')?.disabled).toBe(true)
+    expect(calls.filter(firstRunPost)).toHaveLength(0)
+    await typeCap('500000')
+    expect(row.textContent).not.toContain(missing)
+    expect(button('全部略過')?.disabled).toBe(false)
+    await typeCap('')
+    await act(async () => { row.querySelector<HTMLButtonElement>('[role="switch"]')!.click() })
+    expect(row.textContent).not.toContain(missing)
+    await click('全部略過')
+    await settle()
+    expect(calls.filter(firstRunPost).map((c) => c.body)).toEqual([{ auto_organize: false }])
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  const paidWith = (card: object) => stub((url) => url.endsWith('/v1/library/auto-growth') ? paidPreview()
+    : url.endsWith('/v1/providers') ? json({ ok: true, providers: [card] })
+      : url.endsWith('/v1/context') ? json({ ok: true, item: { id: 'ctx_1' } }) : undefined)
+
+  it('with a saved key 個人脈絡 is the last step: without a cap it saves but cannot finish', async () => {
+    paidWith({ id: 'anthropic', label: 'Anthropic', enabled: true, credential: 'ANTHROPIC_API_KEY', configured: true })
+    const done = vi.fn()
+    await draw(done)
+    await settle()
+    await typeCap('')
+    await click('下一步')
+    expect(button('略過')?.disabled).toBe(false)
+    await click('略過')
+    expect(button('略過')?.disabled).toBe(true)
+    const goal = document.querySelector<HTMLInputElement>('.sn-set-first__field input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(goal, '寫完一本書')
+      goal.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click('寫入並繼續')
+    await settle()
+    expect(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/v1/context'))).toHaveLength(1)
+    expect(button('下一步')?.disabled).toBe(true)
+    expect(document.querySelector('[data-testid="first-run-auto"]')?.textContent).toContain(missing)
+    expect(calls.filter(firstRunPost)).toHaveLength(0)
+    await typeCap('500000')
+    await click('下一步')
+    await settle()
+    expect(calls.filter(firstRunPost).map((c) => c.body)).toEqual([{ auto_organize: true, max_tokens: 500000, provider: 'anthropic', egress_host: 'api.anthropic.com' }])
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('without a cap the ChatGPT step, when it is last, cannot be skipped', async () => {
+    paidWith({ id: 'codex_subscription', label: 'ChatGPT', enabled: false, configured: false, login: { state: 'SIGNED_OUT', in_progress: false } })
+    await draw()
+    await settle()
+    await typeCap('')
+    for (const name of ['下一步', '略過', '略過']) await click(name)
+    expect(button('用 ChatGPT 登入')).toBeTruthy()
+    expect(button('略過')?.disabled).toBe(true)
+    await typeCap('500000')
+    expect(button('略過')?.disabled).toBe(false)
   })
 
   it('a preview that never answers counts as failed after the timeout', async () => {

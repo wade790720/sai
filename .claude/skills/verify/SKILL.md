@@ -64,7 +64,7 @@ Every journey, on every kind of launch it needs (`1m`, `3m`, `empty`, Codex, fai
 VERIFY_RUN_ID=my-check node .claude/skills/verify/scripts/verify-all.mjs
 ```
 
-`--reverse` runs the same list backwards. The summary starts with the count, for example `46 passed, 4 passed with a known fault, 0 failed`, then lists every known fault and every failure, then the table. The exit code is 1 when a journey failed or the run was stopped. A journey no launch runs counts as failed.
+`--reverse` runs the same list backwards; any other argument prints the usage and exits 2. The summary starts with the count, for example `46 passed, 4 passed with a known fault, 0 failed`, then lists every known fault and every failure, then the table. The exit code is 1 when a journey failed or the run was stopped. A journey no launch runs counts as failed.
 
 Known faults. `scripts/known-faults.mjs` is the one list of product faults that have a ticket and are not fixed. An entry holds the journey, the data size, the ticket and the exact text of the fault. A label that is partly hidden is reported with the percent that is hidden, and its entry has a `max`; above it the fault counts as a new one. A journey whose faults are all in the list prints `KNOWN` and does not fail the run. Any other fault fails it. An entry whose fault is gone fails it as well, so the fix deletes the entry.
 

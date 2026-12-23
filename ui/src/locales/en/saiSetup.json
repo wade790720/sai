@@ -48,6 +48,7 @@
       "title": "Let Sai organize new material automatically",
       "route": "Sends to {{provider}} ({{host}}). Limit {{cap}} tokens per 30 days.",
       "cap": "Limit per 30 days (tokens)",
+      "capMissing": "To finish or skip, enter the limit per 30 days or turn this switch off.",
       "price": "Price per million tokens (USD, optional)",
       "done": "Done",
       "failed": "Automatic organizing was not saved. Try again.",

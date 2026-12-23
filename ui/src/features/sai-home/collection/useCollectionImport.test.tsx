@@ -82,3 +82,14 @@ it.each<[string, typeof answers]>([
   expect(text).toContain('另一個程式正在使用 Sai 的匯入紀錄檔 col_0123.json，所以這次匯入先停下。關掉那個程式，或等一下再匯入一次。')
   expect(text).not.toContain('collection_busy')
 })
+
+it('names every import record other programs hold, each once', async () => {
+  const other: [number, unknown] = [503, { ok: false, error: 'collection_busy', file: 'col_4567.json' }]
+  const some = await importOne({ '/v1/attachments': [[201, {}], busy, other, busy], '/v1/collections/col_1/inventory': [[200, { collection }]] }, ['a.md', 'b.md', 'c.md', 'd.md'])
+  expect(some.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent)
+    .toContain('沒有匯入的檔案：b.md、c.md、d.md。另一個程式正在使用 Sai 的匯入紀錄檔 col_0123.json、col_4567.json。')
+  act(() => root!.unmount())
+  const all = await importOne({ '/v1/attachments': [busy, other], '/v1/collections/col_1/inventory': [[409, { ok: false, error: 'collection_empty' }]] }, ['b.md', 'c.md'])
+  expect(all.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent)
+    .toContain('另一個程式正在使用 Sai 的匯入紀錄檔 col_0123.json、col_4567.json，所以這次匯入先停下。')
+})

@@ -7,7 +7,7 @@ import { Link } from '../../../components/Link'
 
 const INSTALL_URL = 'https://github.com/openai/codex'
 
-export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCard; onSignedIn: () => void; onSkip: () => void }) {
+export function FirstRunChatGPT({ card, held, onSignedIn, onSkip }: { card: ProviderCard; held: boolean; onSignedIn: () => void; onSkip: () => void }) {
   const { t } = useTranslation('saiSetup')
   const [login, setLogin] = useState(card.login)
   const [failed, setFailed] = useState<'login' | 'enable' | null>(null)
@@ -91,7 +91,7 @@ export function FirstRunChatGPT({ card, onSignedIn, onSkip }: { card: ProviderCa
       {failed && <p role="alert">{t(failed === 'login' ? 'first.chatgpt.failed' : 'first.chatgpt.enableFailed')}</p>}
       <p className="sn-set-first__note">{t('first.chatgpt.note')}</p>
       <div className="sn-set-actions">
-        <Button onClick={onSkip}>{t('first.skip')}</Button>
+        <Button disabled={held} onClick={onSkip}>{t('first.skip')}</Button>
         {state === 'NOT_FOUND' ? (
           <Button variant="primary" disabled={busy} onClick={() => void recheck()}>{t('first.chatgpt.recheck')}</Button>
         ) : signedIn ? (
