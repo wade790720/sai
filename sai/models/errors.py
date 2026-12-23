@@ -4,6 +4,9 @@ DashScope answers an exhausted free tier with HTTP 403 and
 `AllocationQuota.FreeTierOnly`, so a status-only mapping reported a good key
 as AUTH_FAILED. The native error code and type are read first, the message
 second, the status only when neither says anything.
+
+A 5xx is the exception: the request may have been served and paid for, whatever its
+message says. Only a native quota or rate-limit code still counts as a refusal there.
 """
 
 from __future__ import annotations
@@ -30,6 +33,9 @@ _NATIVE_RULES: tuple[tuple[tuple[str, ...], E], ...] = (
     (("overloaded", "server_error", "api_error", "internalerror"), E.PROVIDER_ERROR),
 )
 
+
+#: The native codes that still refuse a request at a 5xx status.
+_LIMIT_CODES = (E.QUOTA_EXHAUSTED, E.RATE_LIMITED)
 
 _EXHAUSTED_SUBJECT = (
     r"(?:credits?|resources?|token limit|(?:daily|monthly) (?:limit|allowance)"
@@ -95,9 +101,11 @@ def refuses_the_key(code: str | None, status: int | None, native_code: str | Non
 
 def classify(status: int, native_code: str = "", message: str = "") -> ProviderErrorCode:
     native = native_code.lower()
-    for needles, code in _NATIVE_RULES:
-        if native and any(n in native for n in needles):
-            return code
+    stated = next((code for needles, code in _NATIVE_RULES if any(n in native for n in needles)), None)
+    if status >= 500 and stated not in _LIMIT_CODES:
+        return E.PROVIDER_ERROR
+    if stated is not None:
+        return stated
     text = message.lower()
     for pattern, code in _MESSAGE_RULES:
         if pattern.search(text):

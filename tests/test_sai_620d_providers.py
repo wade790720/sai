@@ -65,13 +65,11 @@ def test_quota_and_billing_wordings_are_recognised(message: str, code: E) -> Non
     assert classify(0, "", message) == code
 
 
-# The wording is read before the status, so one wording is enough to show the status never wins.
-@pytest.mark.parametrize("status", [402, 500])
-def test_a_quota_wording_holds_at_any_status(status: int) -> None:
-    assert classify(status, "", "quota exceeded") == E.QUOTA_EXHAUSTED
+def test_a_quota_wording_wins_over_a_4xx_status() -> None:
+    assert classify(402, "", "quota exceeded") == E.QUOTA_EXHAUSTED
 
 
-@pytest.mark.parametrize("status", [0, 500])
+@pytest.mark.parametrize("status", [0, 409])
 @pytest.mark.parametrize(
     "message",
     [
@@ -102,7 +100,7 @@ def test_a_bare_402_is_billing() -> None:
     ],
 )
 def test_message_rules_match_whole_words(message: str, code: E) -> None:
-    assert classify(500, "", message) == code
+    assert classify(400, "", message) == code
 
 
 class Stub:

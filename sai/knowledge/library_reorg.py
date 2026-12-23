@@ -227,8 +227,8 @@ class LibraryReorg:
         return {str(row["source_id"]) for row in self._current().values() if row.get("source_id")}
 
     def _sent(self) -> set[str]:
-        """Sources of an ASKED row or of a finished batch of an organise job (jobs.jsonl, written by LibraryJobs next
-        to proposals.jsonl). A patch row names only its job's id."""
+        """Sources of an ASKED row or of a batch of an organise job that left, whatever came back (jobs.jsonl, written
+        by LibraryJobs next to proposals.jsonl). A patch row names only its job's id."""
         out: set[str] = set()
         for row in self._current().values():
             if row.get("status") == ASKED:
@@ -246,7 +246,7 @@ class LibraryReorg:
                 mine.add(job.get("id"))
             if job.get("id") in mine:
                 for batch in job.get("batches") or []:
-                    if batch.get("status") in ("done", "failed"):
+                    if batch.get("status") != "pending":
                         out.update(batch.get("source_ids") or [])
         return out
 

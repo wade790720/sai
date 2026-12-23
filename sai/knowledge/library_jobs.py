@@ -58,7 +58,15 @@ from sai.knowledge.library_reorg import (
     consented_models,
     parse,
 )
-from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, order_models_for_library_walk, used_up, walk, walk_json
+from sai.models.provider_chain import (
+    CHAIN_USED_UP,
+    NOT_JSON,
+    order_models_for_library_walk,
+    skipped_attempt,
+    used_up,
+    walk,
+    walk_json,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -306,7 +314,8 @@ class LibraryJobs:
         takes the sources never asked first, then a stopped holder, and only then those (`asked_before` counts
         them). So such a source is not paid for again on every press, and it never keeps a holder waiting."""
         with self._lock:
-            view = self.reorg.preview()
+            out = self._standing_out()
+            view = self.reorg.preview(skip=out)
             ids = set(view["source_ids"])
             held, holders = self._held(ids)
             again = (ids & self.reorg.unanswered()).difference(held)
@@ -320,7 +329,7 @@ class LibraryJobs:
                 skip = again
             offers = {job_id: self.retry_offer(jobs[job_id]) for job_id in {held[sid] for sid in waiting}}
             return {
-                **(self.reorg.preview(skip=skip) if skip else view),
+                **(self.reorg.preview(skip=skip | out) if skip else view),
                 "held": [
                     {
                         "source_id": sid,
@@ -396,7 +405,10 @@ class LibraryJobs:
         with self._lock:
             wanted = {s["id"] for s in grant["sources"]}
             held, holders = self._held(wanted)
-            sources = [s for s in grant["sources"] if s["id"] not in held]
+            busy = held.keys() | self.in_flight()
+            sources = [s for s in grant["sources"] if s["id"] not in busy]
+            if not sources and not holders:
+                raise ReorgError("nothing_to_organize", 409)
             if not sources:
                 job = self._press_joins(holders)
                 if job["state"] in (PENDING, RUNNING):
@@ -470,6 +482,18 @@ class LibraryJobs:
                 holders.append(job)
             held.update({sid: job["id"] for sid in mine if sid not in held})
         return held, holders
+
+    def _standing_out(self) -> set[str]:
+        return self.auto_growth.queue().out() if self.auto_growth is not None else set()
+
+    def job_sources(self) -> set[str]:
+        """The sources of every organise job that waits to run or runs."""
+        return {sid for job in self._jobs() if job["state"] in (PENDING, RUNNING) for sid in self._holds(job)}
+
+    def in_flight(self) -> set[str]:
+        """The sources nobody else may send now: a waiting or running job holds them, or a standing organise request
+        with them is out. A press and the standing run both ask here, under `_lock`, before they take a source."""
+        return self.job_sources() | self._standing_out()
 
     @staticmethod
     def _press_joins(holders: list[dict[str, Any]]) -> dict[str, Any]:
@@ -579,7 +603,9 @@ class LibraryJobs:
             b if b["status"] in (BATCH_DONE, ANSWERED) else {**b, "status": BATCH_PENDING, "reason": None}
             for b in job["batches"]
         ]
-        return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
+        busy = self.in_flight()
+        inputs = {**job["inputs"], "sources": [s for s in job["inputs"]["sources"] if s["id"] not in busy]}
+        return self._save(job, state=PENDING, reason=None, batches=batches, inputs=inputs, cancel_requested_at=None)
 
     def recover(self) -> list[str]:
         """After a restart: a RUNNING job resumes, unless its request was sent and has no answer."""
@@ -677,10 +703,11 @@ class LibraryJobs:
             return grant, "provider_unavailable"
         return grant, "egress_host_changed" if egress_host(router, provider) != grant["egress_host"] else None
 
-    def _all_refused(self, provider: str, models: list[str]) -> list[str]:
+    def _all_refused(self, provider: str, models: list[str]) -> list[dict[str, Any]]:
+        """The attempts row of each model when none may be called now, else []."""
         router = self.reorg.router
-        refused = [router.route_refusal(provider, m) for m in models] if hasattr(router, "route_refusal") else []
-        return refused if refused and all(refused) else []
+        refused = [(m, router.route_refusal(provider, m)) for m in models] if hasattr(router, "route_refusal") else []
+        return [skipped_attempt(router, provider, m, c) for m, c in refused] if all(c for _m, c in refused) else []
 
     def _name_regions(self, job: dict[str, Any]) -> dict[str, Any]:
         def end(**values: Any) -> dict[str, Any]:
@@ -743,10 +770,18 @@ class LibraryJobs:
             if problem:
                 return job, self._wait(job, problem)
             provider, models = grant["provider"], grant_models(grant)
-            if refused := self._all_refused(provider, models):
-                reason = TIMED_OUT if "TIMEOUT" in refused else \
-                    NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
-                job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0])
+            if skipped_models := self._all_refused(provider, models):
+                codes = [row["error_code"] for row in skipped_models]
+                reason = (
+                    TIMED_OUT
+                    if "TIMEOUT" in codes
+                    else NO_FREE_QUOTA
+                    if set(codes) == {"QUOTA_EXHAUSTED"}
+                    else "provider_unavailable"
+                )
+                job = self._batch(
+                    job, i, status=BATCH_FAILED, reason=reason, error_code=codes[0], attempts=skipped_models
+                )
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
             naming = job.get("naming") or {}
             if naming.get("names") and self.reorg.names_changed(naming["known"], naming["names"]):
@@ -803,8 +838,7 @@ class LibraryJobs:
             return job, self._wait(job, stop)
         code = str(getattr(response, "error_code", "") or "")
         if used_up(response, attempts) or code == "QUOTA_EXHAUSTED":
-            reason = NO_FREE_QUOTA if any(a.get("error_code") == "QUOTA_EXHAUSTED" for a in attempts) \
-                else CHAIN_USED_UP
+            reason = NO_FREE_QUOTA if all(a.get("error_code") == "QUOTA_EXHAUSTED" for a in attempts) else CHAIN_USED_UP
             job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=code, **seen)
             return job, self._wait(job, reason)
         if getattr(response, "status", "ok") != "ok":

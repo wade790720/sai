@@ -6,6 +6,7 @@ provider_control:
   error_classification:
     module: sai/models/errors.py
     order: [native code/type, message, HTTP status]
+    server_error: "SAI-229. A 5xx status is PROVIDER_ERROR whatever the message says: the request may have been served and billed (ADR-102 point 13). Only a native quota or rate-limit code at a 5xx is still QUOTA_EXHAUSTED or RATE_LIMITED. The Codex CLI reports text only: a 5xx its message states counts as the status."
     added_codes: [QUOTA_EXHAUSTED, BILLING_REQUIRED, INVALID_REQUEST]
     display_categories: "schema.error_category maps INVALID_MODEL->MODEL_UNAVAILABLE, NETWORK/TIMEOUT->NETWORK_ERROR, PROVIDER_ERROR->PROVIDER_UNAVAILABLE"
   attempt_chain:

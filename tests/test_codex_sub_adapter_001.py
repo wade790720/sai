@@ -349,3 +349,19 @@ def test_codex_messages_are_classified_by_whole_words(message, code):
     from sai.models.providers.codex_cli import _classify
 
     assert _classify(message).value == code
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "unexpected status 503 Service Unavailable: upstream rate limit",
+        "exceeded retry limit, last status: 500 Internal Server Error: Resource has been exhausted",
+        "unexpected status 502 Bad Gateway: usage limit service unreachable",
+        "stream error: 503 too many requests",
+    ],
+)
+def test_a_codex_failure_that_states_a_5xx_is_not_a_refusal(message):
+    failed = CodexCliProvider().parse(
+        json.dumps({"type": "turn.failed", "error": {"message": message}}), "", 1, "m", 0.0
+    )
+    assert failed.error_code == "PROVIDER_ERROR", "the request may have been served, so no other model gets it"

@@ -87,6 +87,7 @@ _DISABLED_FEATURES = (
 _TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
 
 _STATUS = r"(?<![a-z0-9])(?:status|http|code|error)\W{0,3}"
+_STATED_5XX = re.compile(_STATUS + r"(5\d\d)\b")
 _CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
     (re.compile(r"usage[ _]?limit"), E.QUOTA_EXHAUSTED),
     (
@@ -116,6 +117,8 @@ def _without_retirement_warnings(text: str) -> str:
 
 def _classify(message: str, calm: str = "") -> E:
     text = message.lower()
+    if stated := _STATED_5XX.search(text):
+        return classify(int(stated[1]))
     for pattern, code in _CODEX_RULES:
         if pattern.search(text):
             return code

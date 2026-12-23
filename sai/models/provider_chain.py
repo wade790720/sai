@@ -261,6 +261,15 @@ def _known_refusal(router: Any, provider: str, model: str | None) -> Any:
     )
 
 
+def skipped_attempt(router: Any, provider: str, model: str | None, code: str | None) -> dict[str, Any]:
+    """The attempts row of a model passed over with no request. `error_code` is its last failure; `outcome` says
+    whether it was cooling down or carries a lasting refusal, in the words of the router's own attempt list."""
+    health = getattr(router, "health", None)
+    cooling = health is not None and health.cooling(provider, model) is not None
+    outcome = "SKIPPED_COOLDOWN" if cooling else "SKIPPED_REFUSED"
+    return {"model": model, "ok": False, "error_code": code, "skipped_known": True, "outcome": outcome}
+
+
 def walk(
     router: Any,
     request: Any,
@@ -296,7 +305,7 @@ def walk(
         known = _known_refusal(router, provider, model)
         if known is not None:
             response = known
-            attempts.append({"model": model, "ok": False, "error_code": known.error_code, "skipped_known": True})
+            attempts.append(skipped_attempt(router, provider, model, known.error_code))
             if known.error_code in CHAIN_SWITCH:
                 continue
             return response, attempts, None
@@ -355,7 +364,7 @@ def walk_json(
         known = _known_refusal(router, provider, model)
         if known is not None:  # as in walk: no call and no charge for a model known to refuse
             response = known
-            attempts.append({"model": model, "ok": False, "error_code": known.error_code, "skipped_known": True})
+            attempts.append(skipped_attempt(router, provider, model, known.error_code))
             if known.error_code in CHAIN_SWITCH:
                 i += 1
                 continue
@@ -588,6 +597,7 @@ __all__ = [
     "provider_chain",
     "routing_task_type",
     "served_error_code",
+    "skipped_attempt",
     "stricter_json_request",
     "supports_json_mode",
     "switches",

@@ -41,8 +41,8 @@ def test_the_nvidia_410_body_is_invalid_model() -> None:
         "Model reached end-of-life",
     ],
 )
-def test_retired_model_wordings_are_invalid_model_at_any_status(message: str) -> None:
-    assert classify(500, "", message) == E.INVALID_MODEL
+def test_retired_model_wordings_are_invalid_model(message: str) -> None:
+    assert classify(400, "", message) == E.INVALID_MODEL
 
 
 @pytest.mark.parametrize(
@@ -54,7 +54,7 @@ def test_retired_model_wordings_are_invalid_model_at_any_status(message: str) ->
     ],
 )
 def test_retirement_words_without_a_model_are_not_invalid_model(message: str) -> None:
-    assert classify(500, "", message) == E.PROVIDER_ERROR
+    assert classify(0, "", message) == E.PROVIDER_ERROR
 
 
 def test_a_410_alone_is_invalid_model() -> None:
@@ -76,7 +76,7 @@ def test_a_deprecated_model_setting_in_codex_stderr_is_not_a_retired_model(stder
     assert codex_classify(stderr) == E.PROVIDER_ERROR
 
 
-@pytest.mark.parametrize("status", [400, 500])
+@pytest.mark.parametrize("status", [0, 400])
 def test_a_deprecated_model_is_still_served(status: int) -> None:
     assert classify(status, "", "The model gpt-x is deprecated") != E.INVALID_MODEL
 
@@ -105,11 +105,11 @@ def test_a_codex_error_line_naming_a_retired_model_is_invalid_model() -> None:
     ],
 )
 def test_a_retirement_after_a_sentence_end_is_not_about_the_model(message: str) -> None:
-    assert classify(503, "", message) == E.PROVIDER_ERROR
+    assert classify(0, "", message) == E.PROVIDER_ERROR
 
 
 def test_a_deprecation_in_the_next_sentence_is_not_about_the_model() -> None:
-    assert classify(503, "", "The model is loading. Note: the v1beta endpoint is deprecated.") == E.PROVIDER_ERROR
+    assert classify(0, "", "The model is loading. Note: the v1beta endpoint is deprecated.") == E.PROVIDER_ERROR
 
 
 def test_a_deprecated_parameter_is_a_bad_request() -> None:
@@ -172,4 +172,4 @@ def test_a_codex_warning_cut_by_the_stderr_tail_does_not_decide_the_failure() ->
 
 
 def test_a_hyphenated_model_word_is_not_the_word_model() -> None:
-    assert classify(500, "", "multi-model router is no longer supported") == E.PROVIDER_ERROR
+    assert classify(0, "", "multi-model router is no longer supported") == E.PROVIDER_ERROR

@@ -162,5 +162,11 @@ def test_a_model_known_to_refuse_gets_no_call_and_no_charge():
         charge=lambda: charged.append(1),
     )
     assert (called, charged, stop, parsed) == (["qwen-b"], [], None, {})
-    assert attempts[0] == {"model": "qwen-a", "ok": False, "error_code": "QUOTA_EXHAUSTED", "skipped_known": True}
+    assert attempts[0] == {
+        "model": "qwen-a",
+        "ok": False,
+        "error_code": "QUOTA_EXHAUSTED",
+        "skipped_known": True,
+        "outcome": "SKIPPED_REFUSED",
+    }
     assert response.model == "qwen-b"

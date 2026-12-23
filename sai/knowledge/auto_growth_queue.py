@@ -39,6 +39,13 @@ class _Queue:
         """The open sends of this item that other runs than `guard` made."""
         return [s for s in self.open.get(item_id, {}) if s not in guard.sends]
 
+    def out(self) -> set[str]:
+        """The sources of every organise request that left and whose item has not ended."""
+        return {sid for item_id in self.open for sid in self.out_of(item_id)}
+
+    def out_of(self, item_id: str) -> set[str]:
+        return {sid for ids in self.open.get(item_id, {}).values() for sid in ids}
+
     def pending(self) -> list[dict[str, Any]]:
         return sorted(
             (i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill"

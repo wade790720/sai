@@ -135,7 +135,7 @@ class AutoGrowth:
         self._hold: tuple[str, float | None, str] | None = None
         self._lost_in_a_row = 0
         self._grown: str | None = None
-        #: An organise run is due the next time the queue is empty: after start, and after each item.
+        #: An organise run is due the next time the queue is empty: after start, each other item and a lost organise run.
         self._organize_due = True
 
     def queue(self) -> _Queue:
@@ -610,10 +610,13 @@ class AutoGrowth:
 
         if self._stop.is_set():
             return None, 0, "stopping"
-        with self._locked():
+        # The jobs lock: no press may take a source of this batch between the check and the send row.
+        with self._locked(), self.jobs._lock:
             grant = self.grant()
             if grant is None or grant["id"] != grant_id:
                 return None, 0, "grant_changed"
+            if batch and self.jobs.in_flight().intersection(batch):
+                return None, 0, "already_running"
             reason = self._grant_problem(grant)
             live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
             chain = _chain_of(item["step"])
@@ -683,13 +686,27 @@ class AutoGrowth:
             with self._locked():
                 queue = self.queue()
                 for item in [i for i in queue.items.values() if i["state"] == SENT or queue.open.get(i["id"])]:
-                    if sends := queue.open.get(item["id"]):
-                        self.core.library_reorg.mark_asked([sid for ids in sends.values() for sid in ids])
-                        self._set(item, UNCERTAIN, "interrupted")
+                    if queue.open.get(item["id"]):
+                        self._end_sent(item, UNCERTAIN, "interrupted")
                     elif item["step"] == ESSENCE:
                         self._set(item, DONE)
                     else:
                         self._back_in_line(item["id"])
+        for item in [i for i in self.queue().items.values() if i["step"] == ORGANIZE and i["state"] == SENT]:
+            with self._locked():
+                self._end_sent(item, UNCERTAIN, "interrupted")
+        return True
+
+    def _end_sent(self, item: dict[str, Any], state: str, reason: str | None) -> bool:
+        """End an item whose last request left and has no stored answer. The sources of an organise request are marked
+        asked first. While that mark cannot be written the send stays open, so nobody sends them (in_flight), and
+        the next round tries again."""
+        try:
+            self.core.library_reorg.mark_asked(sorted(self.queue().out_of(item["id"])))
+        except OSError:
+            _log.exception("auto growth: the sources of %s are not marked asked yet", item["id"])
+            return False
+        self._set(item, state, reason)
         return True
 
     def _back_in_line(self, item_id: str) -> None:
@@ -707,13 +724,11 @@ class AutoGrowth:
             return False
         grant = self.grant()
         item = next(iter(self.queue().pending()), None)
-        if item is None and grant is not None and self._organize_due:
+        if item is None and grant is not None and self._organize_due and not self.jobs.job_sources():
             item = self._queue_organize()
         if grant is None or item is None or self.problem(item["step"]):
             self._flush_grown()
             return False
-        if item["step"] != ORGANIZE:
-            self._organize_due = True
         guard = _Guard(self, item, grant)
         gone = None if item["step"] == ORGANIZE else self._source_check()(item["source_id"])
         if gone:
@@ -727,12 +742,19 @@ class AutoGrowth:
                 state, reason = (UNCERTAIN if guard.lost else FAILED), type(exc).__name__
         if state == PENDING and reason in SOURCE_GONE:
             state = SKIPPED
+        ended = True
         with self._locked():
             if state == PENDING:
                 self._back_in_line(item["id"])
+            elif item["step"] == ORGANIZE and state != DONE and (guard.lost or guard.answered):
+                ended = self._end_sent(item, state, reason)
             else:
                 self._set(item, state, reason)
-        guard.close()
+        # A lost batch ends its organise run. The next run takes only the sources that were not sent.
+        if item["step"] != ORGANIZE or state == UNCERTAIN:
+            self._organize_due = True
+        if ended:
+            guard.close()
         self._pause(item, state, reason, guard)
         self._tell_grown(item, state)
         return True
@@ -754,8 +776,12 @@ class AutoGrowth:
         grant with include all takes the older backlog; under include new or waiting a source counts when this
         grant sent one of its growth or refine items, or one was queued after the grant was given. A grant that
         does not say when it was given counts only what it sent."""
-        check = self._source_check()
-        rows = [row for row in self.core.library_reorg.catalogue(unasked=True) if check(row["id"]) is None]
+        check, busy = self._source_check(), self.jobs.in_flight()
+        rows = [
+            row
+            for row in self.core.library_reorg.catalogue(unasked=True)
+            if row["id"] not in busy and check(row["id"]) is None
+        ]
         if grant["include"] == ALL:
             return rows
         queue, given = self.queue(), str((grant.get("authorization") or {}).get("at") or grant.get("at") or "")
@@ -768,8 +794,9 @@ class AutoGrowth:
     def _organize(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
         """One organise run under the standing grant, then Sai places what fits an existing region.
 
-        Each batch's sources are marked asked once its answer arrives or is lost, so none is sent again by
-        itself. A batch the grant or the provider stopped before it left goes back in line with the item.
+        Each batch's sources are marked asked once its answer arrives or is lost (_end_sent), so none is sent again
+        by itself. A batch the grant or the provider stopped before it left goes back in line with the item. A source
+        a pressed job took meanwhile is left to that job, and another run is due after it.
         """
         reorg = self.core.library_reorg
         try:
@@ -787,7 +814,13 @@ class AutoGrowth:
         by_id = {row["id"]: row for row in rows}
         provider = guard.grant["provider"]
         models = route(self.core.router, prefer_mock=self.core.prefer_mock)[1][REFINE] or guard.grant["chains"][REFINE]
-        for ids in reorg.batches(list(by_id)):
+        for planned in reorg.batches(list(by_id)):
+            taken = self.jobs.job_sources()
+            ids = [sid for sid in planned if sid not in taken]
+            if len(ids) < len(planned):
+                self._organize_due = True
+            if not ids:
+                continue
             batch = [by_id[sid] for sid in ids]
             guard.answered = False
             guard.batch = ids
@@ -804,11 +837,9 @@ class AutoGrowth:
                 return PENDING, guard.stopped
             except Exception:
                 if guard.lost:
-                    reorg.mark_asked(ids)
                     return UNCERTAIN, guard.lost
                 raise
             if guard.lost:
-                reorg.mark_asked(ids)
                 return UNCERTAIN, guard.lost
             if not guard.answered:
                 return PENDING, guard.stopped or guard.refused or "no_answer"
