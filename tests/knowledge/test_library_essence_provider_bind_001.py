@@ -74,8 +74,8 @@ def _router(*, qwen_script: dict[str, str] | None = None, qwen_chain: list[str] 
                 "model_chain": {"GENERAL": ["other-1"], "FAST": ["other-1"]},
             },
         },
-        "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]}},
+        "library_leaves_out": [],  # library work may use the local model here
     }
     r = ModelRouter(config=cfg)
     r.providers = {
@@ -284,7 +284,6 @@ def test_every_network_provider_failing_its_probe_never_reaches_mock():
 def test_a_refusing_mock_only_order_returns_after_one_attempt():
     cfg = {
         "providers": {"mock": {"enabled": True}},
-        "routing_rules": {"default": ["mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock"]}},
     }
     r = ModelRouter(config=cfg)

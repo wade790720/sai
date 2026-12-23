@@ -92,7 +92,6 @@ def _router(provider: SimQwen) -> ModelRouter:
     chain = list(provider.rates)
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": chain[0], "model_chain": {"GENERAL": chain}}},
-        "routing_rules": {"library": ["qwen", "mock"], "default": ["qwen", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
         "library_call_timeout_seconds": SHIPPED["library_call_timeout_seconds"],
     }

@@ -164,7 +164,6 @@ def _router(monkeypatch: pytest.MonkeyPatch, provider: str, case: str) -> tuple[
     router = ModelRouter(
         config={
             "providers": providers,
-            "routing_rules": {"default": [provider, "mock"]},
             "privacy_preference": {"balanced": {"allow": [provider, "mock"]}},
         }
     )

@@ -9,6 +9,8 @@ providers:
     enabled: true
     vision_models: ["qwen/qwen3.8-27b"]
     api_key_env: "GROQ_API_KEY"
+# The fake local model does the library work in these runs.
+library_leaves_out: []
 vision:
   enabled: true
   allow_fallback: true

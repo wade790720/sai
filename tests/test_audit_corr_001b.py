@@ -210,12 +210,5 @@ def test_f09_local_only_never_calls_cloud_and_mock_is_opt_in() -> None:
 
 def test_f09_balanced_routing_can_still_reach_cloud() -> None:
     router = ModelRouter()
-    chain = router._fallback_chain(
-        provider=None,
-        task_type="default",
-        capability=None,
-        latency_requirement="medium",
-        privacy_requirement="balanced",
-        complexity="low",
-    )
+    chain = router._fallback_chain(provider=None, privacy_requirement="balanced")
     assert set(chain) & CLOUD_PROVIDERS

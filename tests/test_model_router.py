@@ -4,8 +4,6 @@ from sai.models import MockProvider, ModelRouter
 def test_model_router_exhausted_chain_is_error_not_silent_mock():
     """MODEL-CHAIN-002: with no eligible real provider, return an error (not mock)."""
     router = ModelRouter()
-    provider = router.route_model(task_type="classification", privacy_requirement="local_only")
-    assert provider is not None
     result = router.generate("hello", task_type="classification", privacy_requirement="local_only")
     assert result.status == "error"
     assert result.mock is False

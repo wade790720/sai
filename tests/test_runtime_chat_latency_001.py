@@ -67,7 +67,6 @@ def make(tmp_path: Path, stuck: set[str], **cfg: Any) -> tuple[SaiCore, Stuck, C
     clock = Clock()
     config = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": CHAIN[0], "model_chain": {"GENERAL": CHAIN, "FAST": CHAIN}}},
-        "routing_rules": {"default": ["qwen", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
         **cfg,
     }

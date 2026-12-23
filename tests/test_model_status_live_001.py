@@ -201,9 +201,7 @@ def test_local_model_never_connected_is_hidden_and_not_routed(tmp_path):
     assert local.calls == []
     ids = [c["id"] for c in control_view(router)["providers"]]
     assert "local_openai_compatible" not in ids and "qwen" in ids
-    chain = router._fallback_chain(provider=None, task_type="default", capability=None,
-                                   latency_requirement="medium", privacy_requirement="balanced",
-                                   complexity="low")
+    chain = router._fallback_chain(provider=None, privacy_requirement="balanced")
     assert "local_openai_compatible" not in chain
 
     local.up = True

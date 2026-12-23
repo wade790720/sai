@@ -88,7 +88,6 @@ def build(tmp_path: Path, *providers: Provider, embedder: Any = None) -> SaiCore
     router = ModelRouter(
         config={
             "providers": {name: {"enabled": True} for name in names},
-            "routing_rules": {"default": names},
             "privacy_preference": {"balanced": {"allow": names}},
         },
         calls=CallLog(tmp_path / "usage" / "calls.jsonl"),

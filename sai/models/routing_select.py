@@ -15,58 +15,6 @@ from sai.models.schema import (
     ProviderErrorCode,
 )
 
-CAPABILITY_ROUTES: dict[str, list[str]] = {
-    Capability.GENERAL.value: [
-        "groq",
-        "cerebras",
-        "nvidia",
-        "kimi",
-        "anthropic",
-        "openai",
-        "qwen",
-        "local_openai_compatible",
-        "mock",
-    ],
-    Capability.REASONING.value: [
-        "anthropic",
-        "openai",
-        "kimi",
-        "groq",
-        "qwen",
-        "local_openai_compatible",
-        "mock",
-    ],
-    Capability.CODING.value: [
-        "openai",
-        "anthropic",
-        "kimi",
-        "groq",
-        "qwen",
-        "local_openai_compatible",
-        "mock",
-    ],
-    Capability.KNOWLEDGE_EXTRACTION.value: [
-        "groq",
-        "cerebras",
-        "nvidia",
-        "kimi",
-        "anthropic",
-        "openai",
-        "qwen",
-        "mock",
-    ],
-    Capability.VISUAL_DESIGN.value: ["anthropic", "openai", "mock"],
-    Capability.FAST.value: [
-        "groq",
-        "openai",
-        "kimi",
-        "qwen",
-        "local_openai_compatible",
-        "mock",
-        "anthropic",
-    ],
-}
-
 
 class RouterSelect(RouterState):
     def model_chain(self, name: str, capability: str | None = None) -> list[str]:
@@ -142,59 +90,6 @@ class RouterSelect(RouterState):
         lead = next((i for i, n in enumerate(names) if self._can_lead(n)), len(names))
         return [n for i, n in enumerate(names) if i <= lead or self.fallback_allowed(n)]
 
-    def route_model(
-        self,
-        task_type: str = "default",
-        latency_requirement: str = "medium",
-        privacy_requirement: str = "balanced",
-        complexity: str = "low",
-        *,
-        capability: str | None = None,
-        provider: str | None = None,
-    ) -> Any:
-        if provider:
-            p = self.providers.get(provider)
-            if p is not None:
-                return p
-        # AUDIT-CORR-001-D: the same availability check as the fallback chain. F09
-        # survived because one path checked it and the other did not.
-        for name in self._rule_order(task_type, latency_requirement, privacy_requirement, complexity, capability):
-            if self.provider_available(name):
-                return self.providers[name]
-        return self.providers["mock"]
-
-    def _rule_order(
-        self,
-        task_type: str,
-        latency_requirement: str,
-        privacy_requirement: str,
-        complexity: str,
-        capability: str | None,
-    ) -> list[str]:
-        """The providers the routing rules name for this call, in rule order. Asks no provider anything."""
-        rules = self.config.get("routing_rules", {})
-        order = list(rules.get(task_type) or rules.get("default") or ["mock"])
-
-        # LIB-ROUTING-RULE-001: the library order is final. Capability, latency and
-        # complex_reasoning ordering exist for chat; FAST would put openai ahead of the free tiers.
-        library = task_type == "library"
-        if capability and capability in CAPABILITY_ROUTES and not library:
-            order = list(CAPABILITY_ROUTES[capability]) + [p for p in order if p not in CAPABILITY_ROUTES[capability]]
-
-        if not library and complexity == "high" and "complex_reasoning" in rules:
-            order = list(rules["complex_reasoning"]) + [p for p in order if p not in rules["complex_reasoning"]]
-
-        privacy = self.config.get("privacy_preference", {}).get(privacy_requirement, {})
-        allow = set(privacy.get("allow") or order)
-
-        latency = self.config.get("latency_preference", {}).get(latency_requirement, {})
-        prefer = [] if library else list(latency.get("prefer") or [])
-
-        # AUDIT-CORR-001 F09: privacy is a hard constraint. Appending the unfiltered
-        # order back let local_only select a cloud provider.
-        candidates = [p for p in prefer + order if p in allow]
-        return list(dict.fromkeys(candidates))
-
     def privacy_allowed(self, privacy_requirement: str) -> set[str] | None:
         """Providers permitted under a privacy requirement, or None when the
         configuration declares no constraint for it."""
@@ -261,74 +156,39 @@ class RouterSelect(RouterState):
             return False
         return self.provider_available(name)
 
-    def _fallback_chain(
-        self,
-        *,
-        provider: str | None,
-        task_type: str,
-        capability: str | None,
-        latency_requirement: str,
-        privacy_requirement: str,
-        complexity: str,
-        fallback_rule: bool = True,
-    ) -> list[str]:
-        ruled = self._rule_order(task_type, latency_requirement, privacy_requirement, complexity, capability)
-        order = self.settings.get_chain()["order"] or _ORDER
-        # Providers with no place in the Settings order keep the order they are added in, so the first one matters.
-        loose = {
-            n for n in (*_ORDER, "mock", *ruled) if n in self.providers and n not in (*order, "codex_subscription")
-        }
-        chain: list[str] = []
-        if (provider and provider in self.providers) or len(loose) > 1:
-            primary = self.route_model(
-                task_type=task_type,
-                latency_requirement=latency_requirement,
-                privacy_requirement=privacy_requirement,
-                complexity=complexity,
-                capability=capability,
-                provider=provider,
-            )
-            chain = [primary.name]
-        # Otherwise the Settings order alone decides the chain: asking which provider is up (a network probe)
-        # would change nothing.
+    def _settings_order(self) -> list[str]:
+        """Every built-in provider this router has, and mock, in the Settings order (ADR-102). The subscription counts
+        only while it is on. A provider the saved order does not name comes last, in the built-in order. Asks no
+        provider anything."""
         subscription = self.subscription_on("codex_subscription")
-        for name in (*_ORDER, "mock"):
-            if name not in chain and name in self.providers and (subscription or name != "codex_subscription"):
-                chain.append(name)
-        chain = [n for n in self._owner_sorted(chain) if not self.hidden(n)]
+        return self._owner_sorted(
+            [n for n in (*_ORDER, "mock") if n in self.providers and (subscription or n != "codex_subscription")]
+        )
+
+    def _fallback_chain(
+        self, *, provider: str | None, privacy_requirement: str, fallback_rule: bool = True
+    ) -> list[str]:
+        """The providers one call may try, in order. Asks no provider anything: the execution loop checks
+        availability, so only providers it reaches pay for the live probe."""
+        chain = [n for n in self._settings_order() if not self.hidden(n)]
         if provider and provider in self.providers:
-            rest = [n for n in chain if n != provider]
-            chain = [provider] + rest
+            chain = [provider] + [n for n in chain if n != provider]
 
         # AUDIT-CORR-001 F09: a local_only request used to fall back to a cloud
         # provider. Nothing excluded here comes back, as fallback or as explicit
-        # preference. The execution loop checks availability, so only providers
-        # it reaches pay for the live probe.
+        # preference.
         allow = self.privacy_allowed(privacy_requirement)
         if allow is not None:
             chain = [name for name in chain if name in allow]
         return self._drop_no_fallback(chain) if fallback_rule else chain
 
-    def eligible_providers(
-        self,
-        *,
-        task_type: str = "default",
-        capability: str | None = None,
-        privacy_requirement: str = "balanced",
-    ) -> list[str]:
-        """The routing order of providers that could serve now (present, on, eligible). Calls nothing.
+    def eligible_providers(self, *, privacy_requirement: str = "balanced") -> list[str]:
+        """The Settings order of the providers that could serve now (present, on, eligible). Sends no request
+        to a model.
 
         Not the fallback rule: callers ask whether a provider the person named
         (a Library consent, a report's model pick) can still serve."""
-        chain = self._fallback_chain(
-            provider=None,
-            task_type=task_type,
-            capability=capability,
-            latency_requirement="medium",
-            privacy_requirement=privacy_requirement,
-            complexity="low",
-            fallback_rule=False,
-        )
+        chain = self._fallback_chain(provider=None, privacy_requirement=privacy_requirement, fallback_rule=False)
         return [
             name
             for name in chain
@@ -336,14 +196,6 @@ class RouterSelect(RouterState):
             and not self.route_disabled(name)
             and self.provider_eligible(name, privacy_requirement=privacy_requirement)
         ]
-
-    def _seed_with_subscription(self, names: list[str]) -> list[str]:
-        """CAPABILITY_ROUTES and routing_rules omit codex_subscription; adding it when on keeps the
-        predicted and active routes in step with generate_request."""
-        order = list(names)
-        if self.subscription_on("codex_subscription") and "codex_subscription" not in order:
-            order.append("codex_subscription")
-        return self._drop_no_fallback(self._owner_sorted(order))
 
     def route_refusal(self, name: str, model: str | None) -> str | None:
         """Error code when this (provider, model) must not be called now, else None (RouteHealth.refusal).

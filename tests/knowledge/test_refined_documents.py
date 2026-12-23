@@ -573,8 +573,9 @@ class LosesCalls(Router):
 def _lossy(tmp_path: Path, text: str = LONG, **kw):
     library, _service, sid = _source(tmp_path, text)
     spy = LosesCalls(**kw)
-    router = ModelRouter(config={"providers": {"qwen": {"model": "qwen-a"}}, "routing_rules": {"library": ["qwen"]},
-                                 "privacy_preference": {"balanced": {"allow": ["qwen"]}}})
+    router = ModelRouter(
+        config={"providers": {"qwen": {"model": "qwen-a"}}, "privacy_preference": {"balanced": {"allow": ["qwen"]}}}
+    )
     router.providers = {"qwen": spy}
     ceiling = refine.preview(library, router, ("qwen", "qwen-a"), sid)["calls"]
     got = refine.extract(library, router, sid, provider="qwen", models=["qwen-a"])

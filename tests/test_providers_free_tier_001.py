@@ -114,13 +114,13 @@ def _router(monkeypatch: pytest.MonkeyPatch) -> ModelRouter:
 def test_free_providers_are_library_routable_under_balanced(monkeypatch: pytest.MonkeyPatch) -> None:
     r = _router(monkeypatch)
     assert r.providers["nvidia"].key_count == 2
-    names = r.eligible_providers(task_type="library")
+    names = r.eligible_providers()
     assert "cerebras" in names and "nvidia" in names  # an ADR-087 grant may name either
 
 
 def test_free_providers_are_blocked_under_local_only(monkeypatch: pytest.MonkeyPatch) -> None:
     r = _router(monkeypatch)
-    names = r.eligible_providers(task_type="library", privacy_requirement="local_only")
+    names = r.eligible_providers(privacy_requirement="local_only")
     assert "nvidia" not in names and "cerebras" not in names
 
 

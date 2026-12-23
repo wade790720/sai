@@ -42,7 +42,6 @@ def _router(**cfg_extra: Any) -> tuple[ModelRouter, CaptureTimeout]:
             "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": ["qwen-a"], "FAST": ["qwen-a"]},
                      "timeout_seconds": 60},
         },
-        "routing_rules": {"library": ["qwen", "mock"], "default": ["qwen", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
         "library_call_timeout_seconds": 120,
         **cfg_extra,
@@ -110,8 +109,7 @@ class SlowThinker(CaptureTimeout):
 
 
 def _growth_router() -> tuple[ModelRouter, SlowThinker]:
-    r, _ = _router(routing_rules={"library": ["qwen", "mock"], "knowledge_extraction": ["qwen", "mock"],
-                                  "default": ["qwen", "mock"]})
+    r, _ = _router()
     slow = SlowThinker()
     r.providers["qwen"] = slow
     return r, slow

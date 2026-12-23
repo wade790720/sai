@@ -154,9 +154,7 @@ def test_a_failing_attempt_listener_is_logged_and_the_call_still_answers(caplog)
 
     router = ModelRouter(config={
         "providers": {"mock": {"enabled": True}},
-        "routing_rules": {"default": ["mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock"]}},
-        "latency_preference": {"medium": {"prefer": ["mock"]}},
     })
 
     def listener(_info):

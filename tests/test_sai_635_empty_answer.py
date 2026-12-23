@@ -239,6 +239,7 @@ def test_an_unbound_library_call_moves_past_a_blank_unless_the_output_limit_cut_
     blank: list[str], cut: bool, answer: str, calls: list[str]
 ) -> None:
     r = router()
+    r.config["library_leaves_out"] = []  # library work may use the local model here
     fake = _replies(r, "qwen", dict.fromkeys(blank, ""), truncated=cut)
     res = library_call(r, ModelRequest(prompt="x"), task_type="essence")
     assert (res.text, fake.calls) == (answer, calls)
@@ -323,7 +324,6 @@ def _hung_first(
     r.providers["local_openai_compatible"] = Timed("local_openai_compatible", "l1", 60.0, False)
     if blank_s is not None:
         r.providers["groq"] = Timed("groq", "g1", 60.0, False)
-        r.config["routing_rules"]["default"].insert(0, "groq")
         r.config["privacy_preference"]["balanced"]["allow"].append("groq")
     return r, now, asked
 

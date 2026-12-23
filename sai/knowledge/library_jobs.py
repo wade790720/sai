@@ -643,7 +643,7 @@ class LibraryJobs:
         if problem:
             return grant, problem
         router, provider = self.reorg.router, grant["provider"]
-        eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
+        eligible = router.eligible_providers() if router is not None else []
         if provider not in (eligible or []):
             return grant, "provider_unavailable"
         return grant, "egress_host_changed" if egress_host(router, provider) != grant["egress_host"] else None

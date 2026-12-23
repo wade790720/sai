@@ -151,9 +151,7 @@ def test_router_can_select_anthropic():
                 "openai": {"enabled": False},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["anthropic"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(
@@ -161,8 +159,6 @@ def test_router_can_select_anthropic():
         api_key="sk-ant-test-key-aaaaaaaa",
         transport=httpx.MockTransport(_anthropic_ok_handler),
     )
-    selected = router.route_model(provider="anthropic")
-    assert selected.name == "anthropic"
     result = router.generate("hi", provider="anthropic", allow_fallback=False)
     assert result.provider == "anthropic"
     assert result.status == "ok"
@@ -177,9 +173,7 @@ def test_router_can_select_openai():
                 "anthropic": {"enabled": False},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["openai", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["openai"]}},
         }
     )
     router.providers["openai"] = OpenAIProvider(
@@ -204,11 +198,9 @@ def test_fallback_records_final_provider():
                 "openai": {"enabled": True, "model": "gpt-test"},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {
                 "balanced": {"allow": ["anthropic", "openai", "mock"]}
             },
-            "latency_preference": {"medium": {"prefer": ["anthropic", "openai"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(
@@ -237,9 +229,7 @@ def test_provider_status_contains_no_credential_value():
                 "openai": {"enabled": True, "model": "gpt-test"},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["mock"]},
             "privacy_preference": {"balanced": {"allow": ["mock", "anthropic", "openai"]}},
-            "latency_preference": {"medium": {"prefer": ["mock"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(

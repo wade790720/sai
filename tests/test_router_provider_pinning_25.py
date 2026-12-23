@@ -34,7 +34,6 @@ class Adapter:
 
 def _router():
     cfg = {"providers": {name: {"enabled": False} for name in NAMES},
-           "routing_rules": {"default": list(NAMES)},
            "privacy_preference": {"balanced": {"allow": list(NAMES)},
                                   "local_only": {"allow": ["local_openai_compatible", "mock"]}}}
     cfg["providers"][PINNED]["model_chain"] = {"GENERAL": [f"{PINNED}-first", "second"]}

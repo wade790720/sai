@@ -244,31 +244,15 @@ def test_f09_local_only_never_reaches_a_cloud_provider() -> None:
     router = ModelRouter()
     allow = set(router.config["privacy_preference"]["local_only"]["allow"])
 
-    chain = router._fallback_chain(
-        provider=None,
-        task_type="default",
-        capability=None,
-        latency_requirement="medium",
-        privacy_requirement="local_only",
-        complexity="low",
-    )
+    chain = router._fallback_chain(provider=None, privacy_requirement="local_only")
     leaked = [name for name in chain if name not in allow]
     assert leaked == [], f"local_only leaked to {leaked}"
-
-    selected = router.route_model(task_type="default", privacy_requirement="local_only")
-    assert selected.name in allow
+    assert "mock" in chain
 
 
 def test_f09_balanced_routing_still_allows_cloud() -> None:
     router = ModelRouter()
-    chain = router._fallback_chain(
-        provider=None,
-        task_type="default",
-        capability=None,
-        latency_requirement="medium",
-        privacy_requirement="balanced",
-        complexity="low",
-    )
+    chain = router._fallback_chain(provider=None, privacy_requirement="balanced")
     assert any(name in {"anthropic", "openai", "qwen", "kimi"} for name in chain)
 
 

@@ -234,7 +234,6 @@ def _router(monkeypatch, flag):
         monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", flag)
     names = NAMES + ("codex_subscription",)
     cfg = {"providers": {n: {"enabled": False} for n in NAMES},
-           "routing_rules": {"default": list(NAMES)},
            "privacy_preference": {"balanced": {"allow": list(names)},
                                   "local_only": {"allow": ["local_openai_compatible", "mock"]}}}
     r = ModelRouter(config=cfg)
@@ -243,8 +242,7 @@ def _router(monkeypatch, flag):
 
 
 def _chain(router, privacy="balanced"):
-    return router._fallback_chain(provider=None, task_type="default", capability=None,
-                                  latency_requirement="medium", privacy_requirement=privacy, complexity="low")
+    return router._fallback_chain(provider=None, privacy_requirement=privacy)
 
 
 def test_flag_zero_leaves_the_gateway_as_it_was(monkeypatch):
@@ -272,11 +270,9 @@ def test_unset_flag_follows_the_settings_switch(monkeypatch):
 def test_flag_on_leads_the_chain_but_not_local_only(monkeypatch):
     router = _router(monkeypatch, "1")
     assert isinstance(router.providers["codex_subscription"], CodexCliProvider)
-    chain = router._fallback_chain(provider=None, task_type="default", capability=None,
-                                   latency_requirement="medium", privacy_requirement="balanced", complexity="low")
+    chain = router._fallback_chain(provider=None, privacy_requirement="balanced")
     assert chain[0] == "codex_subscription" and router.route_forced("codex_subscription")
-    local = router._fallback_chain(provider=None, task_type="default", capability=None,
-                                   latency_requirement="medium", privacy_requirement="local_only", complexity="low")
+    local = router._fallback_chain(provider=None, privacy_requirement="local_only")
     assert "codex_subscription" not in local
 
 

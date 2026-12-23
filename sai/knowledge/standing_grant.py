@@ -109,7 +109,7 @@ def first_standing_provider(router: Any, *, prefer_mock: bool = False) -> str | 
         return None
     names: list[str] = []
     if hasattr(router, "eligible_providers"):
-        found = router.eligible_providers(task_type=PURPOSE) or []
+        found = router.eligible_providers() or []
         names = [str(name) for name in found]
     elif hasattr(router, "providers"):
         names = [str(name) for name in router.providers]
@@ -146,7 +146,7 @@ def grant_ask(router: Any, grant: dict[str, Any], *, prefer_mock: bool = False) 
         return "provider_changed"
     eligible = None
     if hasattr(router, "eligible_providers"):
-        eligible = list(router.eligible_providers(task_type=PURPOSE) or [])
+        eligible = list(router.eligible_providers() or [])
     if eligible is not None and provider not in eligible:
         configured = getattr(engine, "configured", None)
         if callable(configured) and not configured():

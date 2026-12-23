@@ -153,7 +153,6 @@ def test_budget_route_is_the_route_that_answers(tmp_path):
     core = SaiCore(prefer_mock=False, development_mode=False, growth_enabled=False)
     core.router.providers["anthropic"] = _Answering("anthropic", 1_000_000)
     core.router.providers["openai"] = _Answering("openai", 32_000)
-    core.router.config.setdefault("routing_rules", {})["default"] = ["openai", "anthropic", "mock"]
     resp = core.handle(SaiRequest(input="hello"))
     trace = core.run_summary(resp.run_id)["retrieval"]
     assert resp.provider == trace["budget_provider"] == "anthropic"

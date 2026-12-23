@@ -57,7 +57,6 @@ def router(
     scripts = scripts or {}
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": CHAIN if chain is None else chain}},
-        "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},
         "privacy_preference": {
             "local_only": {"allow": ["local_openai_compatible"]},
             "balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]},

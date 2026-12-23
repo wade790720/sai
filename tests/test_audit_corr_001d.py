@@ -62,7 +62,6 @@ def _router_with(providers: dict[str, _FakeProvider], *, local_allow: list[str])
             "balanced": {"allow": sorted(providers)},
             "any": {"allow": sorted(providers)},
         },
-        "latency_preference": {},
         "routing": {},
     }
     return router
@@ -114,10 +113,7 @@ def test_f09_balanced_routing_still_reaches_an_available_cloud_provider() -> Non
     providers = {p.name: p for p in (cloud, mock)}
     router = _router_with(providers, local_allow=["mock"])
 
-    chain = router._fallback_chain(
-        provider=None, task_type="default", capability=None,
-        latency_requirement="medium", privacy_requirement="balanced", complexity="low",
-    )
+    chain = router._fallback_chain(provider=None, privacy_requirement="balanced")
     assert set(chain) & CLOUD, f"cloud unreachable under balanced: {chain}"
 
 

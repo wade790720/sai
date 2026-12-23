@@ -53,8 +53,8 @@ class Fake:
 def _router(script: dict[str, str] | None = None) -> ModelRouter:
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}}},
-        "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]}},
+        "library_leaves_out": [],  # library work may use the local model here
     }
     r = ModelRouter(config=cfg)
     r.providers = {
@@ -203,8 +203,6 @@ def test_chat_turn_growth_keeps_the_old_route_and_fallback(tmp_path):
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}},
                       "groq": {"model": "groq-a"}, "openai": {"model": "oa-a"}},
-        "routing_rules": {"knowledge_extraction": ["anthropic", "openai", "kimi", "qwen", "mock"],
-                          "default": ["groq", "qwen", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "groq", "openai"]}},
     }
     r = ModelRouter(config=cfg)

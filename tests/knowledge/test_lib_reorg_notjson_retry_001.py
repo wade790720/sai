@@ -55,7 +55,6 @@ class Fake:
 def _router(*, replies: list[str] | None = None, script: dict[str, str] | None = None) -> ModelRouter:
     cfg = {
         "providers": {"mock": {"enabled": True}, "qwen": {"model": "qwen-a", "model_chain": {"GENERAL": CHAIN}}},
-        "routing_rules": {"default": ["qwen", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
     }
     r = ModelRouter(config=cfg)

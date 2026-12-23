@@ -336,7 +336,6 @@ def _two_houses() -> ModelRouter:
                 "model_chain": {"GENERAL": ["other-1"], "FAST": ["other-1"]},
             },
         },
-        "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]}},
     }
     router = ModelRouter(config=cfg)

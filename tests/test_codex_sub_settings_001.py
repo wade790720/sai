@@ -84,9 +84,7 @@ def make_router(monkeypatch, flag=None):
         monkeypatch.delenv("SAI_CODEX_SUBSCRIPTION", raising=False)
     else:
         monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", flag)
-    return ModelRouter(config={"providers": {}, "routing_rules": {"default": ["mock"]}})
-
-
+    return ModelRouter(config={"providers": {}})
 
 
 def test_login_runs_once_and_the_result_shows_at_once(fake_cli):

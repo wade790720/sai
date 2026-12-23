@@ -39,7 +39,6 @@ def _router(store: ProviderSettingsStore | None = None, fail: tuple[str, ...] = 
     r.providers = {"mock": r.providers["mock"], **{n: _Fake(n, ok=n not in fail) for n in NAMES}}
     r.config = {
         **r.config,
-        "routing_rules": {"default": NAMES + ["mock"]},
         "privacy_preference": {"local_only": {"allow": ["local_openai_compatible"]},
                                "balanced": {"allow": NAMES + ["mock"]}},
     }
@@ -48,8 +47,7 @@ def _router(store: ProviderSettingsStore | None = None, fail: tuple[str, ...] = 
 
 
 def chain(r: ModelRouter, privacy: str = "balanced") -> list[str]:
-    return r._fallback_chain(provider=None, task_type="default", capability=None,
-                             latency_requirement="medium", privacy_requirement=privacy, complexity="low")
+    return r._fallback_chain(provider=None, privacy_requirement=privacy)
 
 
 def test_no_saved_order_keeps_the_built_in_order():

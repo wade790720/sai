@@ -11,13 +11,13 @@ from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.route_health import DEFAULT_TIMEOUT_COOLDOWN_S, RouteHealth
 from sai.models.routing_config import RouterConfig
 from sai.models.routing_dispatch import RouterDispatch
-from sai.models.routing_select import CAPABILITY_ROUTES, RouterSelect
+from sai.models.routing_select import RouterSelect
 from sai.models.routing_status import RouterStatus
 from sai.models.secrets import load_dotenv_once
 from sai.models.usage import UsageLedger
 from sai.paths import load_models_config
 
-__all__ = ["CAPABILITY_ROUTES", "ModelRouter"]
+__all__ = ["ModelRouter"]
 
 
 class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):

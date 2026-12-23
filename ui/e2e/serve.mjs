@@ -24,12 +24,12 @@ const fixtures = spawnSync(python, ['scripts/ui_fixtures.py', '--scenario', env.
   stdio: 'inherit',
 })
 if (fixtures.status !== 0) process.exit(fixtures.status ?? 1)
-if (env.E2E_MODELS_CONFIG) {
-  fs.mkdirSync(path.join(env.SAI_ROOT, 'config'), { recursive: true })
-  fs.copyFileSync(env.E2E_MODELS_CONFIG, path.join(env.SAI_ROOT, 'config', 'models.yaml'))
-}
+const models = path.join(env.SAI_ROOT, 'config', 'models.yaml')
+fs.mkdirSync(path.dirname(models), { recursive: true })
+if (env.E2E_MODELS_CONFIG) fs.copyFileSync(env.E2E_MODELS_CONFIG, models)
+// The fake model is the only provider here, so library work must be allowed to use it.
+else fs.writeFileSync(models, 'library_leaves_out: []\n')
 if (env.E2E_SAI_CONFIG) {
-  fs.mkdirSync(path.join(env.SAI_ROOT, 'config'), { recursive: true })
   fs.copyFileSync(env.E2E_SAI_CONFIG, path.join(env.SAI_ROOT, 'config', 'sai.yaml'))
 }
 

@@ -133,9 +133,7 @@ def test_degraded_metadata_survives_router_fallback():
                 "local_openai_compatible": {"enabled": False},
                 "hermes": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["anthropic", "openai"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(

@@ -6,12 +6,10 @@ from collections.abc import Iterator
 from typing import Any, cast
 
 from sai.models.base import configured_now
-from sai.models.provider_chain import ANSWERED_LAST
+from sai.models.provider_chain import ANSWERED_LAST, LIBRARY_LEAVES_OUT, LIBRARY_ROUTE
 from sai.models.route_health import check_reason
-from sai.models.routing_select import CAPABILITY_ROUTES
 from sai.models.routing_state import RouterState
 from sai.models.schema import (
-    Capability,
     ModelRequest,
     ModelResponse,
     ProviderErrorCode,
@@ -99,7 +97,7 @@ class RouterStatus(RouterState):
         itself send anything."""
         from urllib.parse import urlsplit
 
-        for name in self._seed_with_subscription(CAPABILITY_ROUTES[Capability.GENERAL.value]):
+        for name in self._drop_no_fallback(self._settings_order()):
             p = self.providers.get(name)
             if name == "mock" or p is None:
                 continue
@@ -120,9 +118,10 @@ class RouterStatus(RouterState):
 
     def _answering_providers(self, task_type: str | None) -> Iterator[str]:
         """The providers a call of this task type may reach, in order: never mock, and none that is off or has no key."""
-        rules = (self.config.get("routing_rules", {}) or {}) if task_type else {}
-        order = list(rules.get(task_type) or rules.get("default") or CAPABILITY_ROUTES[Capability.GENERAL.value])
-        for name in self._seed_with_subscription(order):
+        left_out = (
+            (self.config.get("library_leaves_out", LIBRARY_LEAVES_OUT) or []) if task_type == LIBRARY_ROUTE else []
+        )
+        for name in self._drop_no_fallback([n for n in self._settings_order() if n not in left_out]):
             p = self.providers.get(name)
             if name == "mock" or p is None or not configured_now(p):
                 continue
@@ -164,8 +163,8 @@ class RouterStatus(RouterState):
         Skips routes that route_refusal refuses, because a lasting failure comes back
         after its cooldown and fails again. Calls no provider.
 
-        Order: routing_rules[task_type] (else default) when task_type is given, else the
-        GENERAL capability order, then the Owner's Settings order (ADR-102).
+        Order: the Owner's Settings order (ADR-102). `task_type` "library" passes over the providers in
+        `library_leaves_out` (config/models.yaml).
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
         of its chain for `capability` is (model_chain, the list the call then walks), and the

@@ -42,9 +42,11 @@ _EMPTY = ProviderErrorCode.EMPTY_ANSWER.value
 #: Same-model not_json retry when the provider has no JSON-object mode.
 JSON_ONLY_HINT = "只回 JSON"
 
-#: Library purposes share routing_rules.library, then Owner Settings order
-#: (ADR-102) and the ChatGPT subscription when it is on (SAI-363).
+#: Library purposes share one route: the Owner's Settings order (ADR-102)
+#: without the providers in `library_leaves_out` (config/models.yaml).
 LIBRARY_ROUTE = "library"
+#: Used when config/models.yaml has no `library_leaves_out`; an empty list there leaves nothing out.
+LIBRARY_LEAVES_OUT = ("local_openai_compatible",)
 LIBRARY_USES = frozenset({
     LIBRARY_ROUTE,
     "library_reorg",
@@ -57,7 +59,7 @@ LIBRARY_USES = frozenset({
 
 
 def routing_task_type(task_type: str) -> str:
-    """Map a library purpose onto the shared `library` routing rule; leave others alone."""
+    """Map a library purpose onto the shared `library` route; leave others alone."""
     return LIBRARY_ROUTE if task_type in LIBRARY_USES else task_type
 
 #: The request may already have been served, stop; next round after cooldown, no model hop.
@@ -79,10 +81,9 @@ def answer_route(
 ) -> tuple[str | None, str | None]:
     """(provider, model) of the engine that is actually answering now.
 
-    Library uses resolve via routing_rules.library, then the Owner's Settings order
-    and the ChatGPT subscription when it is on (SAI-363 / ADR-102). Chat and other
-    task types keep the chat / capability order. Filters: configured, enabled,
-    not cooling down, and not stuck on a lasting failure (payment, key, quota, model).
+    The order is the Owner's Settings order (ADR-102); library uses pass over
+    `library_leaves_out`. Filters: configured, enabled, not cooling down, and not
+    stuck on a lasting failure (payment, key, quota, model).
     When network engines exist but none can answer, there is no engine: nothing is sent.
     Only when no network engine is set up at all (development) is the local
     mock used, and only by a call that has tried nothing yet. A router without these
@@ -92,13 +93,12 @@ def answer_route(
     if router is None:
         return None, None
     route_key = routing_task_type(task_type)
-    names = router.eligible_providers(task_type=route_key, capability=capability) \
-        if hasattr(router, "eligible_providers") else []
+    names = router.eligible_providers() if hasattr(router, "eligible_providers") else []
     for method in ("active_answer_route", "predicted_answer_route"):
         if not hasattr(router, method):
             continue
         # ADR-087: a provider whose first model is used up still answers from its chain.
-        # LIB-ROUTING-RULE-001: pass task_type so library order is used, not chat GENERAL.
+        # The task type tells a library route to pass over library_leaves_out.
         if method == "active_answer_route":
             found = router.active_answer_route(chain=True, task_type=route_key, capability=capability, exclude=exclude)
         else:

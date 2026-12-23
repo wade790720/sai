@@ -167,8 +167,7 @@ def test_a8_truncation_survives_into_the_runtime_response() -> None:
 
     router = ModelRouter()
     router.providers = {"mock": TruncatingProvider()}
-    router.config = {"privacy_preference": {"balanced": {"allow": ["mock"]}},
-                     "latency_preference": {}, "routing": {}}
+    router.config = {"privacy_preference": {"balanced": {"allow": ["mock"]}}}
     core = SaiCore(
         router=router, prefer_mock=True, development_mode=True,
         events=RuntimeEventPublisher(store=RuntimeEventStore(persist=False),

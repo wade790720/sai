@@ -245,7 +245,7 @@ class AutoGrowth:
         ask = grant_ask(router, grant, prefer_mock=self.core.prefer_mock)
         if ask:
             return ask
-        if provider not in (router.eligible_providers(task_type=PURPOSE) or []):
+        if provider not in (router.eligible_providers() or []):
             return "no_model"
         return None
 

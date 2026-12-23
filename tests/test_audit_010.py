@@ -25,9 +25,7 @@ def test_unknown_provider_name_is_not_answered_by_mock() -> None:
                 "mock": {"enabled": True},
                 "qwen": {"enabled": True, "model": "qwen-test"},
             },
-            "routing_rules": {"default": ["qwen", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["qwen", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["qwen"]}},
         }
     )
     router.providers["qwen"] = _Ready()

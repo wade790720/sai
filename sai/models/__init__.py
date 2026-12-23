@@ -9,7 +9,7 @@ from sai.models.providers import (
     OpenAICompatibleProvider,
     OpenAIProvider,
 )
-from sai.models.routing import CAPABILITY_ROUTES, ModelRouter
+from sai.models.routing import ModelRouter
 from sai.models.schema import (
     CONFIGURATION_ERRORS,
     NO_FALLBACK_ERRORS,
@@ -23,7 +23,6 @@ from sai.models.secrets import get_api_key, load_dotenv_once, redact, scrub_secr
 
 __all__ = [
     "AnthropicProvider",
-    "CAPABILITY_ROUTES",
     "CONFIGURATION_ERRORS",
     "Capability",
     "ModelProvider",

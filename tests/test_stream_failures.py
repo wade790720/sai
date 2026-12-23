@@ -101,7 +101,7 @@ def _router(monkeypatch: pytest.MonkeyPatch, groq: list[Any]) -> tuple[ModelRout
     for name in ("groq", "cerebras"):
         monkeypatch.setenv(f"{name.upper()}_API_KEY", "k-test")
         providers[name] = {"enabled": True, "api_key_env": f"{name.upper()}_API_KEY"}
-    return ModelRouter(config={"providers": providers, "routing_rules": {"default": ["groq", "cerebras"]}}), called
+    return ModelRouter(config={"providers": providers}), called
 
 
 def test_the_router_falls_back_when_the_stream_carries_an_error(monkeypatch: pytest.MonkeyPatch) -> None:

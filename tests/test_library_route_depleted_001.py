@@ -66,10 +66,6 @@ def _router(*, qwen_chain: list[str], groq_model: str = "groq-a") -> ModelRouter
                 "model_chain": {"GENERAL": [groq_model], "FAST": [groq_model]},
             },
         },
-        "routing_rules": {
-            "library": ["qwen", "groq", "mock"],
-            "default": ["qwen", "groq", "mock"],
-        },
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "groq"]}},
     }
     r = ModelRouter(config=cfg)

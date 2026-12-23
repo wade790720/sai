@@ -146,7 +146,6 @@ def _router(
                 },
                 "local_openai_compatible": {"enabled": True, "model": "qwen2.5:7b"},
             },
-            "routing_rules": {"default": ["anthropic", "openai", "kimi", "qwen", "mock"]},
         },
         settings=settings,
         usage=usage,

@@ -71,9 +71,7 @@ def test_failed_model_request_emits_failure_then_fallback():
                 "local_openai_compatible": {"enabled": False},
                 "hermes": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["anthropic", "mock"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(

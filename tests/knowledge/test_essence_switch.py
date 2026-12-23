@@ -225,7 +225,6 @@ def test_the_subscription_is_named_when_its_default_model_fails_under_another_na
     qwen = router.providers.pop("qwen")
     qwen.name, qwen.model, qwen.script = "codex_subscription", "", {"": "NOT_CONFIGURED"}
     router.providers["codex_subscription"] = qwen
-    router.config["routing_rules"]["default"] = ["codex_subscription", "local_openai_compatible"]
     router.config["privacy_preference"]["balanced"]["allow"].append("codex_subscription")
     router.settings.update("codex_subscription", enabled=True)
     answer = qwen.generate_request
@@ -248,7 +247,6 @@ def test_of_two_passed_over_models_the_one_with_the_most_room_is_named():
     # Settings puts openai before qwen; its window is too small to carry more of each source.
     router.providers["openai"] = Fake("openai", "small-1")
     router.providers["openai"].context_window = lambda _model: 40_000
-    router.config["routing_rules"]["default"] = ["openai", "qwen", "local_openai_compatible"]
     router.health.record_failure("openai", "small-1", code="RATE_LIMITED")
     router.health.record_failure("qwen", "qwen-a", code="QUOTA_EXHAUSTED")
     assert essence.synthesize(router, SOURCES)["model_switches"] == [_row("other-1", "QUOTA_EXHAUSTED", fewer=True)]

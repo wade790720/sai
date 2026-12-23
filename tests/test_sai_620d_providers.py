@@ -222,7 +222,6 @@ def test_the_provider_is_chosen_from_the_chain_the_call_walks() -> None:
             "qwen": {"model": "general-1", "model_chain": {"GENERAL": ["general-1"], "FAST": ["fast-1"]}},
             "groq": {"model": "groq-a", "model_chain": {"GENERAL": ["groq-a"]}},
         },
-        "routing_rules": {"library": ["qwen", "groq"], "default": ["qwen", "groq"]},
         "privacy_preference": {"balanced": {"allow": ["qwen", "groq"]}},
     }
     r = _router(cfg, qwen=Stub("qwen", "general-1"), groq=Stub("groq", "groq-a"))

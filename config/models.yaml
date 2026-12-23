@@ -196,82 +196,12 @@ retrieval:
       rerank_model: "Qwen/Qwen3-Reranker-0.6B"
       rerank_path: "reranks"
 
-routing_rules:
-  # task_type -> which providers may serve it. The chain built from a list is then sorted by the
-  # Settings order (provider_keys._ORDER, or the saved order; ADR-102), which alone decides who
-  # leads; no provider is fixed first.
-  # The ChatGPT subscription is not listed: when it is on it joins every chain in its Settings place.
-  classification:
-    - groq
-    - cerebras
-    - nvidia
-    - kimi
-    - openai
-    - anthropic
-    - qwen
-    - local_openai_compatible
-    - mock
-  vision_extraction:
-    - openai
-    - anthropic
-    - mock
-  simple_summary:
-    - groq
-    - cerebras
-    - nvidia
-    - kimi
-    - openai
-    - anthropic
-    - qwen
-    - local_openai_compatible
-    - mock
-  complex_reasoning:
-    - anthropic
-    - openai
-    - kimi
-    - groq
-    - qwen
-    - local_openai_compatible
-    - mock
-  knowledge_extraction:
-    - groq
-    - cerebras
-    - nvidia
-    - kimi
-    - anthropic
-    - openai
-    - qwen
-    - mock
-  # Library uses (reorg, refine, activate growth, understand, essence) seed here.
-  # Owner Settings order then applies (ADR-102). When the subscription is on,
-  # active_answer_route appends it before sorting (SAI-363), same as _fallback_chain.
-  # LIB-ROUTE-DEPLETED-001: a half-dead free-tier house yields to a later AVAILABLE one.
-  library:
-    - groq
-    - cerebras
-    - nvidia
-    - kimi
-    - openai
-    - anthropic
-    - qwen
-  default:
-    - groq
-    - cerebras
-    - nvidia
-    - kimi
-    - anthropic
-    - openai
-    - qwen
-    - local_openai_compatible
-    - mock
-
-latency_preference:
-  low:
-    prefer: [groq, openai, kimi, qwen, local_openai_compatible, mock]
-  medium:
-    prefer: [groq, cerebras, nvidia, kimi, anthropic, openai, qwen, local_openai_compatible, mock]
-  high:
-    prefer: [anthropic, openai, kimi, groq, qwen, local_openai_compatible, mock]
+# No routing rules here: the order of providers is the one in Settings, for every task
+# (provider_keys._ORDER until the person saves an order; ADR-102).
+# Library work (organise, refine, understand, essence, growth of imported files) never picks these on its own;
+# a grant that names one still runs on it. Chat uses them in their Settings place.
+# Without this line the same default applies. Set it to [] when the local model is the only one you have.
+library_leaves_out: [local_openai_compatible]
 
 privacy_preference:
   local_only:

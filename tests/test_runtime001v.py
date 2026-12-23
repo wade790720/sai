@@ -94,9 +94,7 @@ def test_not_configured_fallback_is_degraded_not_silent():
                 "openai": {"enabled": True, "model": "gpt-5.6-terra"},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["anthropic", "openai"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(
@@ -151,9 +149,7 @@ def test_invalid_model_fallback_is_degraded_not_silent():
                 "openai": {"enabled": True, "model": "gpt-5.6-terra"},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["anthropic", "openai"]}},
         }
     )
     router.providers["anthropic"] = AnthropicProvider(
@@ -201,9 +197,7 @@ def test_malformed_does_not_fallback():
                 "openai": {"enabled": True},
                 "local_openai_compatible": {"enabled": False},
             },
-            "routing_rules": {"default": ["anthropic", "openai", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["anthropic", "openai", "mock"]}},
-            "latency_preference": {"medium": {"prefer": ["anthropic"]}},
         }
     )
     router.providers["anthropic"] = Boom(api_key="sk-ant-test-key-aaaaaaaa")

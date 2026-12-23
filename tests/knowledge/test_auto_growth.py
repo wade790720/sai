@@ -69,7 +69,6 @@ def plan_router() -> ModelRouter:
     router = ModelRouter(
         config={
             "providers": {"mock": {"enabled": True}, "codex_subscription": {"enabled": True}},
-            "routing_rules": {"default": ["codex_subscription", "local_openai_compatible", "mock"]},
             "privacy_preference": {"balanced": {"allow": ["mock", "codex_subscription", "local_openai_compatible"]}},
         }
     )
@@ -773,7 +772,6 @@ def test_the_mock_answers_only_when_the_runtime_prefers_it(server) -> None:
     router = ModelRouter(
         config={
             "providers": {"mock": {"enabled": True}},
-            "routing_rules": {"default": ["mock"]},
             "privacy_preference": {"balanced": {"allow": ["mock"]}},
         }
     )

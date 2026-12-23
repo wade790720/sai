@@ -97,9 +97,7 @@ class RouterDispatch(RouterState):
         self,
         prompt: str,
         task_type: str = "default",
-        latency_requirement: str = "medium",
         privacy_requirement: str = "balanced",
-        complexity: str = "low",
         *,
         provider: str | None = None,
         capability: str | None = None,
@@ -120,9 +118,7 @@ class RouterDispatch(RouterState):
         return self.generate_request(
             request,
             task_type=task_type,
-            latency_requirement=latency_requirement,
             privacy_requirement=privacy_requirement,
-            complexity=complexity,
             provider=provider,
             allow_fallback=allow_fallback,
         )
@@ -132,9 +128,7 @@ class RouterDispatch(RouterState):
         request: ModelRequest,
         *,
         task_type: str = "default",
-        latency_requirement: str = "medium",
         privacy_requirement: str = "balanced",
-        complexity: str = "low",
         provider: str | None = None,
         allow_fallback: bool = True,
         model: str | None = None,
@@ -145,14 +139,7 @@ class RouterDispatch(RouterState):
         should_stop: Any | None = None,
     ) -> ModelResponse:
         started_at = self.clock()
-        chain = self._fallback_chain(
-            provider=provider,
-            task_type=task_type,
-            capability=request.capability,
-            latency_requirement=latency_requirement,
-            privacy_requirement=privacy_requirement,
-            complexity=complexity,
-        )
+        chain = self._fallback_chain(provider=provider, privacy_requirement=privacy_requirement)
         # #25: a pin with fallback off narrows the chain it intersects, so privacy
         # exclusions and unknown providers stay out.
         if provider is not None and not allow_fallback:
