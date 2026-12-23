@@ -1,20 +1,11 @@
 // Usage: node .claude/skills/verify/scripts/doctor.mjs   (env: VERIFY_RUN_ID; defaults to the last launch)
-import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
 import os from 'node:os'
 import { OWNER_PORTS, getJson, loadRun, pidAlive } from './_run.mjs'
+import { descendsFrom } from '../../../../ui/e2e/isolated.mjs'
 
 let failed = false
 const ok = (msg) => console.log(`OK   ${msg}`)
 const bad = (msg) => { console.log(`FAIL ${msg}`); failed = true }
-
-function parentOf(pid) {
-  if (process.platform === 'win32') {
-    const r = spawnSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`], { encoding: 'utf8' })
-    return Number(r.stdout.trim()) || 0
-  }
-  try { return Number(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' ')[1]) } catch { return 0 }
-}
 
 const run = loadRun()
 console.log(`run ${run.id}  scenario ${run.scenario}  ui :${run.ports.ui}  api :${run.ports.api}`)
@@ -29,12 +20,7 @@ if (!status.body?.ok) bad(`/v1/status not ok (${status.status} ${status.error ??
 else {
   ok(`/v1/status ok, sai_core ${status.body.sai_core}`)
   const pid = status.body.runtime_identity?.pid
-  let p = pid, ours = false
-  for (let i = 0; i < 6 && p; i++) {
-    if (p === run.pid) { ours = true; break }
-    p = parentOf(p)
-  }
-  ours ? ok(`runtime pid ${pid} is a child of this run`) : bad(`runtime pid ${pid} on :${run.ports.api} was not started by this run`)
+  descendsFrom(pid, run.pid) ? ok(`runtime pid ${pid} is a child of this run`) : bad(`runtime pid ${pid} on :${run.ports.api} was not started by this run`)
   const local = status.body.providers?.local_openai_compatible
   local?.available ? ok('fake model reachable as local_openai_compatible') : bad('local_openai_compatible provider unavailable; chat would fall back')
   const paid = Object.entries(status.body.providers ?? {}).filter(([k, v]) => !['mock', 'local_openai_compatible', ...(run.codex ? ['codex_subscription'] : [])].includes(k) && v.configured)

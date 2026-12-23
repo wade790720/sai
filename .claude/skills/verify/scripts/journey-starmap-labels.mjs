@@ -2,7 +2,7 @@
 import { expect } from './_page.mjs'
 
 export const STARMAP_LABELS = {
-  async 'starmap-labels'({ page, side, crumbs, goto, proof, meta, api, run }) {
+  async 'starmap-labels'({ page, side, crumbs, goto, proof, meta, api, run, faults: report }) {
     const measure = () => page.evaluate(() => {
       const terrain = document.querySelector('#terrain.on svg')
       const svg = terrain || document.querySelector('#map')
@@ -13,13 +13,17 @@ export const STARMAP_LABELS = {
         .filter((t) => t.textContent.trim() && t.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .map((t) => ({ t, text: `${t.textContent.trim()} (${t.getAttribute('class')})`, name: name(t), ...box(t.getBoundingClientRect()) }))
         .filter((x) => x.r > x.l && x.b > x.t && x.r > frame.left && x.l < frame.right && x.b > frame.top && x.t < frame.bottom)
-      const pairs = labels.flatMap((a, i) => labels.slice(i + 1).filter((c) => a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1).map((c) => `${a.text} × ${c.text}`))
+      // How much of the smaller of the two boxes the other one hides.
+      const pct = (a, c) => Math.round(100 * (Math.min(a.r, c.r) - Math.max(a.l, c.l)) * (Math.min(a.b, c.b) - Math.max(a.t, c.t)) / Math.min((a.r - a.l) * (a.b - a.t), (c.r - c.l) * (c.b - c.t)))
+      const pairs = labels.flatMap((a, i) => labels.slice(i + 1).filter((c) => a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1).map((c) => ({ fault: `${a.text} × ${c.text}`, pct: pct(a, c) })))
       const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
       const m = document.querySelector('#world').getScreenCTM()
       const glows = [...svg.querySelectorAll(terrain ? '.tfogglow, .tsai' : '.nglow')].filter(seen).map((c) => { const r = c.getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, r: r.width / 2, sai: c.matches('.tsai') } })
         .concat(terrain ? [] : [{ x: m.e, y: m.f, r: 80 * m.a, sai: true }])
-      const covered = labels.filter((a) => a.name).flatMap((a) => glows.filter((g) => Math.hypot(g.x - Math.max(a.l, Math.min(g.x, a.r)), g.y - Math.max(a.t, Math.min(g.y, a.b))) < g.r)
-        .map((g) => `${a.text} under ${g.sai ? 'Sai' : '?'}`))
+      // How far a name reaches into a glow: 100% is its centre.
+      const deep = (a, g) => 100 * (1 - Math.hypot(g.x - Math.max(a.l, Math.min(g.x, a.r)), g.y - Math.max(a.t, Math.min(g.y, a.b))) / g.r)
+      const covered = labels.filter((a) => a.name).flatMap((a) => glows.filter((g) => deep(a, g) > 0)
+        .map((g) => ({ fault: `${a.text} under ${g.sai ? 'Sai' : '?'}`, pct: Math.round(deep(a, g)) })))
       const unknowns = [...svg.querySelectorAll(terrain ? '.tfogg' : '.neb:not(.hidden)')]
       const inside = (x) => x.l >= frame.left && x.r <= frame.right && x.t >= frame.top && x.b <= frame.bottom
       const unknownsVisible = unknowns.map((g) => g.querySelector(terrain ? '.tfog' : '.nring')).filter((c) => seen(c) && inside(box(c.getBoundingClientRect()))).length
@@ -87,11 +91,23 @@ export const STARMAP_LABELS = {
       found[`${lang}1440-to-1024-graph`] = await measure()
       await proof(`${lang}1440-to-1024-graph`)
     }
-    meta({ found, renamed: target.id })
-    console.log(JSON.stringify(found, null, 1))
-    const bad = Object.entries(found).flatMap(([where, f]) => [
-      ...f.overlaps.map((x) => `${where} overlap ${x}`),
-      ...f.namesUnderGlow.map((x) => `${where} ${x}`),
+    // Questions with no source behind the answer fill the map with unknowns.
+    for (const about of ['火山', '潮汐', '陶藝', '極光', '茶葉', '風箏']) {
+      const res = await page.request.post(`http://127.0.0.1:${run.ports.api}/v1/chat`, {
+        data: { input: `${about}是怎麼來的？` }, headers: { Origin: `http://127.0.0.1:${run.ports.ui}` }, timeout: 60_000,
+      })
+      expect(res.ok(), await res.text()).toBeTruthy()
+    }
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await en()
+    await page.waitForTimeout(1_500)
+    const crowded = await measure()
+    await proof('en-1024-graph-crowded')
+    meta({ found, crowded, renamed: target.id })
+    console.log(JSON.stringify({ found, crowded }, null, 1))
+    const faults = (all) => Object.entries(all).flatMap(([where, f]) => [
+      ...f.overlaps.map((x) => ({ ...x, fault: `${where} overlap ${x.fault}` })),
+      ...f.namesUnderGlow.map((x) => ({ ...x, fault: `${where} ${x.fault}` })),
       ...(f.unknownsVisible < f.unknowns ? [`${where} ${f.unknowns - f.unknownsVisible} of ${f.unknowns} unknowns hidden or outside the map`] : []),
       ...(f.panel.scrollWidth > f.panel.clientWidth ? [`${where} panel scrollWidth ${f.panel.scrollWidth} > ${f.panel.clientWidth}`] : []),
       ...(f.panel.scrollLeft ? [`${where} panel scrollLeft ${f.panel.scrollLeft}`] : []),
@@ -100,6 +116,7 @@ export const STARMAP_LABELS = {
       ...f.clippedCaptions.map((x) => `${where} layer caption cut by the map edge ${x}`),
       ...(f.names.length ? [] : [`${where} no region name shown`]),
     ])
-    if (bad.length) throw new Error(bad.join('\n'))
+    if (crowded.unknowns < 6) throw new Error(`the questions left ${crowded.unknowns} unknowns on the map, expected at least 6`)
+    report.push(...faults({ ...found, crowded }))
   },
 }

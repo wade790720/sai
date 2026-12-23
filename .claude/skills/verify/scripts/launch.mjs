@@ -4,13 +4,14 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { ARTIFACTS, OWNER_PORTS, REPO, evidenceDir, getJson, pidAlive, runDir } from './_run.mjs'
+import { ARTIFACTS, OWNER_PORTS, REPO, SKILL, evidenceDir, isReady, pidAlive, runDir, saveRun } from './_run.mjs'
+import { processOf } from '../../../../ui/e2e/isolated.mjs'
 
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 const id = process.env.VERIFY_RUN_ID || `${stamp}-${process.pid}`
 const scenario = process.env.VERIFY_SCENARIO || '1m'
 const base = Number(process.env.VERIFY_PORT_BASE || 18850)
-const ports = { ui: base, api: base + 1, model: base + 2 }
+const ports = { ui: base, api: base + 1, model: base + 2, reset: base + 3 }
 
 for (const p of Object.values(ports)) {
   if (OWNER_PORTS.has(p)) throw new Error(`Refusing port ${p}: it belongs to the Owner's Sai.`)
@@ -18,7 +19,7 @@ for (const p of Object.values(ports)) {
     const s = net.connect(p, '127.0.0.1', () => { s.destroy(); resolve(true) })
     s.on('error', () => resolve(false))
   })
-  if (taken) throw new Error(`Port ${p} is already in use. Set VERIFY_PORT_BASE to a free range (three ports).`)
+  if (taken) throw new Error(`Port ${p} is already in use. Set VERIFY_PORT_BASE to a free range (four ports).`)
 }
 
 const dir = runDir(id)
@@ -34,6 +35,7 @@ const env = {
   E2E_UI_PORT: String(ports.ui),
   E2E_API_PORT: String(ports.api),
   E2E_MODEL_PORT: String(ports.model),
+  E2E_RESET_PORT: String(ports.reset),
   E2E_SCENARIO: scenario,
   SAI_AUTOSTART: 'isolated',
   SAI_ROOT: root,
@@ -50,7 +52,9 @@ const codex = process.env.VERIFY_CODEX === '1'
 if (codex) env.E2E_FAKE_CODEX = path.join(REPO, '.claude/skills/verify/scripts', process.platform === 'win32' ? 'fake-codex.cmd' : 'fake-codex.mjs')
 // Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
 os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
-const child = spawn(process.execPath, ['e2e/serve.mjs'], {
+// Ctrl+C must not end this process between a spawn and the run.json that names it.
+process.once('SIGINT', () => process.exit(130))
+const child = spawn(process.execPath, ['e2e/serve.mjs', `--run=${id}`], {
   cwd: path.join(REPO, 'ui'),
   env,
   detached: true,
@@ -59,8 +63,17 @@ const child = spawn(process.execPath, ['e2e/serve.mjs'], {
 })
 child.unref()
 
-const run = { id, scenario, codex, grow: process.env.VERIFY_GROW === '1', codexFails: codex && process.env.VERIFY_CODEX_FAIL === '1', ports, pid: child.pid, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
-fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2))
+const run = { id, scenario, codex, grow: process.env.VERIFY_GROW === '1', codexFails: codex && process.env.VERIFY_CODEX_FAIL === '1', ports, pid: child.pid, pid_start: processOf(child.pid).start, dir, root, log, evidence: evidenceDir(id), started_at: new Date().toISOString() }
+saveRun(run)
+// Started from here and not from verify-all: this process ends, so a kill of verify-all's tree does not reach the cleanup.
+if (process.env.VERIFY_OWNER_PID) {
+  run.owner = Number(process.env.VERIFY_OWNER_PID)
+  const watcher = spawn(process.execPath, [path.join(SKILL, 'scripts/cleanup.mjs'), '--after', String(run.owner), id], { detached: true, stdio: 'ignore', windowsHide: true })
+  watcher.unref()
+  run.watcher = watcher.pid
+  run.watcher_start = processOf(watcher.pid).start
+  saveRun(run)
+}
 fs.writeFileSync(path.join(ARTIFACTS, '.current'), id)
 console.log(`launching run ${id} (scenario ${scenario}, ui :${ports.ui}, api :${ports.api}, model :${ports.model})`)
 
@@ -68,15 +81,8 @@ const deadline = Date.now() + 240_000
 let ready = false
 while (Date.now() < deadline) {
   if (!pidAlive(child.pid)) break
-  const status = await getJson(`http://127.0.0.1:${ports.api}/v1/status`)
-  const library = status.body?.ok ? await getJson(`http://127.0.0.1:${ports.api}/v1/library`) : null
-  const page = await fetch(`http://127.0.0.1:${ports.ui}/`).then((r) => r.status).catch(() => 0)
-  const sources = (library?.body?.groups ?? []).reduce((n, g) => n + (g.count ?? 0), 0)
-  const seeded = scenario === 'empty' || sources > 0
-  if (status.body?.ok && library?.status === 200 && seeded && page === 200) {
+  if (await isReady(run)) {
     ready = true
-    run.runtime_pid = status.body.runtime_identity?.pid
-    fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2))
     break
   }
   await new Promise((r) => setTimeout(r, 1000))

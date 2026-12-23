@@ -15,7 +15,7 @@ This page lists the user-facing Sai journeys and how to prove each one. Read thi
 - Labels are zh-TW. With `locale: 'en'` the labels change; the selectors here assume zh-TW.
 - Prefer role + accessible name; use `data-testid` (`v85-*`) only where the file names one.
 - Each mutation is checked twice: once on screen, once through `api()` or after `page.reload()`.
-- Mutations stay in the scratch `SAI_ROOT`, which cleanup deletes. Evidence stays.
+- Mutations stay in the scratch `SAI_ROOT`. The next journey starts from the launch files again, and cleanup deletes the folder. Evidence stays.
 
 ## Proof and skip reporting
 
@@ -25,7 +25,7 @@ This page lists the user-facing Sai journeys and how to prove each one. Read thi
 
 ## Features
 
-The journey names in brackets are the arguments to `scripts/drive.mjs`; with no argument it runs all of them in the order of the journey list in `SKILL.md`.
+The journey names in brackets are the arguments to `scripts/drive.mjs`; with no argument it runs all of them that the launch can run. `scripts/verify-all.mjs` runs every one.
 
 - First run (`first-run`): the four-step tour on an empty first visit, walked with 下一步 and 略過. No feature file; the steps are in `drive.mjs`.
 - [Chat](./chat.md) (`chat`, `chat-stream`, `chat-image`, `route-fallback`, `grow-note`): ask Sai from 今天 or 對話, see the answer and the orb's 思考中 and 回答中, find the stored thread; a streamed reply shows 檢索中 or 整理來源中, then pieces, and 停止 keeps a partial answer; attach an image, approve its route, and see the answer quote the image text; with the subscription failing, see the line that names the model that answered instead; with conversation growth on, see the star map note once for two growing turns.
@@ -37,4 +37,4 @@ The journey names in brackets are the arguments to `scripts/drive.mjs`; with no 
 - [Star map labels](./starmap.md#star-map-labels) (`starmap-labels`): no map label on top of another and a side panel that never scrolls sideways, in both drawings at 1440 and 1024, in zh-TW and English.
 - [Region labels](./starmap.md#region-labels) (`region-labels`): in every region at 1440 and 1024, in zh-TW and English, no label on top of another, the side panel, the zoom buttons or the composer, and every concept and refined document keeps its name.
 - [Quick search](./quick-search.md) (`quick-search`): Ctrl+K, find a stored thread by its title, open it, and leave it with one Back.
-- [Screens](./screens.md) (`screens`, `no-clutter`, `type-scale`, `narrow-screens`): every sidebar screen and the index screens in the scenario the run was launched with; the removed help column, hint card, keyboard hint row and other no-value parts stay gone; no text under 12px and section headings larger or bolder than the body text; nothing past the right edge or under the composer at 1440, 1024 and on a 375 touch phone.
+- [Screens](./screens.md) (`screens`, `no-clutter`, `type-scale`, `narrow-screens`): every sidebar screen and the index screens in the scenario the run was launched with; the removed help column, hint card, keyboard hint row and other no-value parts stay gone; no text under 12px and section headings larger or bolder than the body text; nothing past the right edge or under the composer at 1440, 1024 and 768.

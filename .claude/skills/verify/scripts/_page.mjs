@@ -16,6 +16,12 @@ export const launchBrowser = () => chromium.launch({
   headless: !process.env.VERIFY_HEADED,
 })
 
+export async function importFile(page, file) {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
+  await (await chooser).setFiles(file)
+}
+
 export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = false } = {}) {
   const run = loadRun()
   const out = path.join(run.evidence, feature)
@@ -35,6 +41,7 @@ export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = 
     if (!firstRun) await expect(crumbs.getByRole('button')).toHaveText(['今天'], { timeout: 120_000 })
   }
 
+  const faults = []
   let step = 0
   const shot = async (base) => {
     fs.writeFileSync(`${base}.aria.txt`, await page.locator('body').ariaSnapshot(), 'utf8')
@@ -59,5 +66,5 @@ export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = 
     feature, run: run.id, scenario: run.scenario, ui_port: run.ports.ui, api_port: run.ports.api, sai_root: run.root, at: new Date().toISOString(), ...extra,
   }, null, 2))
   const api = (p) => getJson(`http://127.0.0.1:${run.ports.api}${p}`, { Origin: `http://127.0.0.1:${run.ports.ui}` })
-  return { run, page, context, side, crumbs, goto, proof, meta, api, out }
+  return { run, page, context, side, crumbs, goto, proof, meta, api, faults }
 }

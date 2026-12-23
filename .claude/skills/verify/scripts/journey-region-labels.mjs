@@ -2,13 +2,15 @@
 import { expect } from './_page.mjs'
 
 export const REGION_LABELS = {
-  async 'region-labels'({ page, proof, meta, api, run }) {
+  async 'region-labels'({ page, proof, meta, api, run, faults }) {
     const measure = () => page.evaluate(() => {
       const svg = document.querySelector('#map')
       const frame = svg.getBoundingClientRect()
       const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
       const box = (r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom })
       const hit = (a, c) => a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1
+      // How much of the smaller of the two boxes the other one hides.
+      const pct = (a, c) => Math.round(100 * (Math.min(a.r, c.r) - Math.max(a.l, c.l)) * (Math.min(a.b, c.b) - Math.max(a.t, c.t)) / Math.min((a.r - a.l) * (a.b - a.t), (c.r - c.l) * (c.b - c.t)))
       const labels = [...svg.querySelectorAll('text')]
         .filter((t) => t.textContent.trim() && seen(t))
         .map((t) => ({ text: `${t.textContent.trim()} (${t.getAttribute('class')})`, ...box(t.getBoundingClientRect()) }))
@@ -19,8 +21,8 @@ export const REGION_LABELS = {
       return {
         region: svg.querySelector('.dist.foc > .dl')?.textContent ?? null,
         labels: labels.length,
-        overlaps: labels.flatMap((a, i) => labels.slice(i + 1).filter((c) => hit(a, c)).map((c) => `${a.text} × ${c.text}`)),
-        covered: labels.flatMap((a) => blocks.filter((c) => hit(a, c)).map((c) => `${a.text} under ${c.name}`)),
+        overlaps: labels.flatMap((a, i) => labels.slice(i + 1).filter((c) => hit(a, c)).map((c) => ({ fault: `${a.text} × ${c.text}`, pct: pct(a, c) }))),
+        covered: labels.flatMap((a) => blocks.filter((c) => hit(a, c)).map((c) => ({ fault: `${a.text} under ${c.name}`, pct: pct(a, c) }))),
         cut: labels.filter((x) => x.l < frame.left || x.r > frame.right || x.t < frame.top || x.b > frame.bottom).map((x) => x.text),
         nodes: tops.length,
         shownNames: tops.filter((g) => seen(g.querySelector('.tlb'))).length,
@@ -31,7 +33,7 @@ export const REGION_LABELS = {
     })
     const graph = (await api('/v1/world/graph')).body.graph
     const regions = graph.domains.filter((d) => d.lifecycle !== 'REJECTED')
-    const found = {}
+    const found = {}, dragged = {}
     const ui = `http://127.0.0.1:${run.ports.ui}`
     // With no region (the empty scenario) there is no region view to open: the star map must offer none.
     if (!regions.length) {
@@ -58,25 +60,46 @@ export const REGION_LABELS = {
           const at = `${lang}-${w}-${r.id}`
           found[at] = await measure()
           await proof(at)
+          // Dragging the map puts a concept's name where the composer is. On 1m no name lies there by itself, so this is what shows that names keep off it.
+          if (at.startsWith('zh-TW-1440-')) {
+            const drag = await page.evaluate(() => {
+              const mid = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
+              const svg = document.querySelector('#map'), frame = svg.getBoundingClientRect(), to = mid(document.querySelector('#composer .cbox'))
+              const name = [...svg.querySelectorAll('.dist.foc .tlb')].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => ({ text: e.textContent, ...mid(e) })).sort((a, c) => a.y - c.y)[0]
+              for (let y = frame.top + 20; name && y < to.y; y += 20) for (let x = frame.left + 20; x < to.x; x += 20) if (document.elementFromPoint(x, y) === svg) return { text: name.text, x, y, dx: to.x - name.x, dy: to.y - name.y }
+              return null
+            })
+            if (!drag) throw new Error(`${at} has no name to drag, or no empty place on the map to drag it by`)
+            await page.mouse.move(drag.x, drag.y)
+            await page.mouse.down()
+            await page.mouse.move(drag.x + drag.dx, drag.y + drag.dy, { steps: 5 })
+            await page.mouse.up()
+            await page.waitForTimeout(600)
+            // The open region's own name never hides, so it is left out here.
+            const after = await measure()
+            const covered = after.covered.filter(({ fault: x }) => x.endsWith(' under composer') && !x.startsWith(after.region) && !x.includes('(dsub)'))
+            dragged[at] = { name: drag.text, covered }
+            await proof(`${at}-dragged`)
+          }
         }
       }
     }
-    meta({ scenario: run.scenario, regions: regions.map((r) => r.id), found })
-    console.log(JSON.stringify(found, null, 1))
-    const bad = Object.entries(found).flatMap(([where, f]) => [
-      ...f.overlaps.map((x) => `${where} overlap ${x}`),
-      ...f.covered.map((x) => `${where} ${x}`),
+    meta({ scenario: run.scenario, regions: regions.map((r) => r.id), found, dragged })
+    console.log(JSON.stringify({ found, dragged }, null, 1))
+    faults.push(...Object.entries(found).flatMap(([where, f]) => [
+      ...f.overlaps.map((x) => ({ ...x, fault: `${where} overlap ${x.fault}` })),
+      ...f.covered.map((x) => ({ ...x, fault: `${where} ${x.fault}` })),
       ...f.cut.map((x) => `${where} cut by the map edge ${x}`),
       ...(f.nameless ? [`${where} ${f.nameless} nodes without a name`] : []),
       ...(f.region ? [] : [`${where} no region name`]),
       // Hiding a label always avoids an overlap, so a floor on shown names keeps the view useful (truncated names count as shown).
       ...(where.includes('-1440-') && f.shownNames < 0.8 * f.nodes ? [`${where} shows ${f.shownNames} of ${f.nodes} names, under 80%`] : []),
-    ])
+    ]))
+    faults.push(...Object.entries(dragged).flatMap(([where, d]) => d.covered.map((x) => ({ ...x, fault: `${where} after a drag ${x.fault}` }))))
     for (const lang of ['zh-TW', 'en']) {
       const narrow = Object.entries(found).filter(([where]) => where.startsWith(`${lang}-1024-`)).map(([, f]) => f)
       const shown = narrow.reduce((n, f) => n + f.shownNames, 0), nodes = narrow.reduce((n, f) => n + f.nodes, 0)
-      if (shown < 0.6 * nodes) bad.push(`${lang}-1024 shows ${shown} of ${nodes} names, under 60%`)
+      if (shown < 0.6 * nodes) faults.push(`${lang}-1024 shows ${shown} of ${nodes} names, under 60%`)
     }
-    if (bad.length) throw new Error(bad.join('\n'))
   },
 }

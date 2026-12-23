@@ -1,0 +1,61 @@
+name: Weekly verify journeys
+
+# Every journey of the verify skill, on Linux with a MOCK model and no network. Weekly and not per push: a run takes
+# about 18 minutes of a runner the push checks need. A label or screen that moved shows up here within a week.
+
+on:
+  schedule:
+    # Tuesday 04:00 in Taipei. evals.yml and audit.yml use other hours of the same runner.
+    - cron: '0 20 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One group for every branch: two runs on this host would use the same ports.
+concurrency:
+  group: verify-journeys
+  cancel-in-progress: false
+
+jobs:
+  journeys:
+    name: Every verify journey
+    runs-on: [self-hosted, Linux, sai-wsl]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2
+      - name: Install Python dependencies (the runtime, the docs bundle and the test data)
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e .
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci --no-audit --no-fund
+      - name: Playwright Chromium
+        working-directory: ui
+        run: npx playwright install chromium
+      - name: Run every journey
+        # The scratch SAI_ROOT goes to the job's temp folder, since /tmp persists on this runner.
+        # Ports 18850 to 18853: the e2e jobs on this host use 18810 to 18832 and 18860 to 18882.
+        env:
+          TMPDIR: ${{ runner.temp }}
+          VERIFY_RUN_ID: weekly
+        run: node .claude/skills/verify/scripts/verify-all.mjs
+      - name: Keep the screenshots and server logs of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-artifacts
+          path: .claude/skills/verify/artifacts
+          include-hidden-files: true
+          retention-days: 7

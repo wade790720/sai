@@ -1,10 +1,12 @@
-// Usage: node .claude/skills/verify/scripts/drive.mjs [journey ...]   (no names = all, in the order below)
+// Usage: node .claude/skills/verify/scripts/drive.mjs [--reverse] [journey ...]   (no names = all, in the order below)
 //        env: VERIFY_RUN_ID, VERIFY_HEADED=1 to watch
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { loadRun } from './_run.mjs'
-import { expect, launchBrowser, openPage } from './_page.mjs'
+import { loadRun, resetRun } from './_run.mjs'
+import { KNOWN_FAULTS, judge } from './known-faults.mjs'
+import { expect, importFile, launchBrowser, openPage } from './_page.mjs'
+import { LIBRARY_PROPOSALS } from './journey-library-proposals.mjs'
 import { STARMAP_LABELS } from './journey-starmap-labels.mjs'
 import { REGION_LABELS } from './journey-region-labels.mjs'
 import { TYPE_SCALE } from './journey-type-scale.mjs'
@@ -87,7 +89,6 @@ const JOURNEYS = {
     const orb = page.locator('.v84r')
     // 今天 counts its letter and proposals seen after a second; read the orb once it has settled, as ui/e2e/orb.spec.ts does.
     await expect(orb).toHaveAttribute('data-orb', 'idle', { timeout: 30_000 })
-    const orbBefore = await orb.getAttribute('data-orb')
     await page.evaluate(() => {
       const el = document.querySelector('.v84r')
       window.orbSeen = []
@@ -100,7 +101,7 @@ const JOURNEYS = {
     await expect(thread.getByRole('heading', { name: question })).toBeVisible({ timeout: 30_000 })
     await expect(thread.getByText(MOCK_REPLY)).toBeVisible({ timeout: 60_000 })
     await expect(crumbs.getByRole('button', { name: '對話' })).toBeVisible()
-    await expect(orb).toHaveAttribute('data-orb', orbBefore, { timeout: 10_000 })
+    await expect(orb).toHaveAttribute('data-orb', 'idle', { timeout: 10_000 })
     const orbSeen = await page.evaluate(() => window.orbSeen)
     await proof('answered', { themes: true })
     const after = (await api('/v1/conversations?limit=500')).body
@@ -108,7 +109,7 @@ const JOURNEYS = {
     const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
     meta({ question, threads_before: before, threads_after: after.count, thread_id: mine?.id ?? null, orb: orbSeen })
     const think = orbSeen.indexOf('think'), answer = orbSeen.indexOf('answer')
-    if (think < 0 || answer < think || orbSeen.at(-1) !== orbBefore) throw new Error(`orb went ${orbBefore} -> ${orbSeen.join(' -> ')}, expected think, then answer, then ${orbBefore}`)
+    if (think < 0 || answer < think || orbSeen.at(-1) !== 'idle') throw new Error(`orb went idle -> ${orbSeen.join(' -> ')}, expected think, then answer, then idle`)
     if (!mine || !text.includes(question) || !text.includes(MOCK_REPLY)) throw new Error(`thread not stored (before ${before}, after ${after.count})`)
   },
 
@@ -244,8 +245,7 @@ const JOURNEYS = {
     await goto()
     const post = (p, body) => page.evaluate(async ([url, b]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status, [`http://127.0.0.1:${run.ports.api}${p}`, body])
     if (await post('/v1/providers/keys', { GROQ_API_KEY: 'verify-fake-groq-key' }) !== 200) throw new Error('saving the fake Groq key failed')
-    const builtIn = () => post('/v1/providers/chain', { order: ['groq', 'anthropic', 'openai', 'local_openai_compatible'], fallback: {} })
-    if (await builtIn() !== 200) throw new Error('resetting the order failed')
+    if (await post('/v1/providers/chain', { order: ['groq', 'anthropic', 'openai', 'local_openai_compatible'], fallback: {} }) !== 200) throw new Error('resetting the order failed')
     const before = await attach()
     if (before[0] !== GROQ || before[1] !== LOCAL) throw new Error(`built-in order: expected Groq then local, got ${before.join(' | ')}`)
     await proof('default-order')
@@ -287,7 +287,6 @@ const JOURNEYS = {
     const mine = threads.find((t) => t.title?.startsWith('圖上寫什麼'))
     const text = JSON.stringify(mine ? (await api(`/v1/conversations/${mine.id}/messages`)).body : {})
     meta({ routes_before: before, routes_after: after, thread_id: mine?.id ?? null })
-    if (await post('/v1/providers/keys', { remove: ['groq'] }) !== 200 || await builtIn() !== 200) throw new Error('could not remove the fake Groq key')
     if (!text.includes(MOCK_IMAGE_TEXT)) throw new Error('the stored answer does not quote the image text')
   },
 
@@ -297,9 +296,7 @@ const JOURNEYS = {
     const name = `verify 匯入 ${Date.now()}`
     const before = await libraryCount(api)
     const pickFile = async () => {
-      const chooser = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
-      await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`${name}：verify 匯入的一份原件。\n第二行。`) })
+      await importFile(page, { name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`${name}：verify 匯入的一份原件。\n第二行。`) })
     }
     const summary = page.getByTestId('v85-lib-import-report').getByTestId('v85-lib-import-summary')
     const unplaced = page.getByTestId('v85-lib-unplaced')
@@ -322,9 +319,7 @@ const JOURNEYS = {
     const tag = `verify-reimport-${Date.now()}`
     const before = await libraryCount(api)
     const pickZip = async (changed) => {
-      const chooser = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
-      await (await chooser).setFiles({ name: `${tag}.zip`, mimeType: 'application/zip', buffer: storedZip({
+      await importFile(page, { name: `${tag}.zip`, mimeType: 'application/zip', buffer: storedZip({
         [`${tag}/a.txt`]: `${tag} a：${changed ? '改過的內容。' : '第一版內容。'}\n第二行。`,
         [`${tag}/b.txt`]: `${tag} b：沒有改的內容。\n第二行。`,
       }) })
@@ -350,9 +345,7 @@ const JOURNEYS = {
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
     const name = `verify-image-${Date.now()}`
-    const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
-    await (await chooser).setFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.concat([PNG_8PX, Buffer.from(name)]) })
+    await importFile(page, { name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.concat([PNG_8PX, Buffer.from(name)]) })
     const report = page.getByTestId('v85-lib-import-report')
     const ask = report.getByRole('group', { name: '讀取圖片文字' })
     await expect(report.getByText('圖片還沒讀。在下面勾選服務，讀出圖片裡的文字，就會放進檔案庫。')).toBeVisible({ timeout: 30_000 })
@@ -369,12 +362,12 @@ const JOURNEYS = {
     await expect(ocr.getByText(/由 qwen2\.5:7b（本機） 從圖片辨識出來/)).toBeVisible()
     await expect(ocr.getByText(/MOCK 圖片描述/)).toBeVisible()
     await proof('source', { themes: true })
-    await page.getByTestId('v85-activate-open').click()
-    await expect(page.getByTestId('v85-activate-open')).toHaveCount(0, { timeout: 30_000 })
+    await expect(page.getByTestId('v85-activate-open'), 'an import is active at once').toHaveCount(0)
     await page.getByTestId('v85-ask').click()
-    const box = page.getByRole('textbox', { name: /問 Sai…|跟 Sai 說說…/ })
+    const box = page.getByRole('textbox', { name: '問 Sai…' })
+    await expect(box, '問這份 opens 對話 with the title in the composer').toHaveValue(name)
     await box.fill('這張圖的總額是多少？')
-    await page.getByRole('button', { name: /^(送出|↑)$/ }).click()
+    await page.getByRole('button', { name: '送出' }).click()
     const thread = page.getByRole('region', { name: '對話內容' })
     await expect(thread.getByText(`圖上寫「${MOCK_IMAGE_TEXT}」`, { exact: false })).toBeVisible({ timeout: 60_000 })
     await expect(thread.getByRole('button', { name: /^來源 \d+：verify-image-\d+$/ }).first()).toBeVisible()
@@ -391,9 +384,7 @@ const JOURNEYS = {
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
     const name = `verify-scan-${Date.now()}`
-    const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
-    await (await chooser).setFiles({ name: `${name}.pdf`, mimeType: 'application/pdf', buffer: scannedPdf(name, 3) })
+    await importFile(page, { name: `${name}.pdf`, mimeType: 'application/pdf', buffer: scannedPdf(name, 3) })
     const report = page.getByTestId('v85-lib-import-report')
     const ask = report.getByRole('group', { name: '讀取圖片文字' })
     await expect(report.getByText('掃描檔還沒讀。在下面勾選服務，逐頁讀出文字，就會放進檔案庫。')).toBeVisible({ timeout: 30_000 })
@@ -430,38 +421,7 @@ const JOURNEYS = {
     await proof('refined', { themes: true })
   },
 
-  async 'library-proposals'({ page, side, crumbs, goto, proof, meta, api }) {
-    // SAI-681: organise places 未歸屬 sources in existing regions; the weekly review lists them with 移出.
-    await goto()
-    await side.getByRole('button', { name: /^所有畫面/ }).click()
-    await page.locator('#v84index').getByRole('button', { name: /^整理提議/ }).click()
-    await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
-    await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
-    await proof('consent')
-    const done = page.waitForResponse(async (r) => /^\/v1\/library\/jobs\/[^/]+$/.test(new URL(r.url()).pathname) && (await r.json()).job?.state === 'SUCCEEDED', { timeout: 60_000 })
-    await page.getByRole('button', { name: '送出並取得提議' }).click()
-    await done
-    const [placed] = (await api('/v1/reviews/weekly')).body?.placed ?? []
-    if (!placed) throw new Error('the weekly review lists no source Sai placed')
-    await side.getByRole('button', { name: '檔案庫' }).click()
-    await page.getByRole('button', { name: placed.region_name, exact: true }).click()
-    await expect(crumbs.getByRole('button', { name: placed.region_name })).toBeVisible({ timeout: 30_000 })
-    const source = page.getByRole('main').getByRole('button', { name: new RegExp(`^${placed.title}`) })
-    await expect(source).toBeVisible({ timeout: 30_000 })
-    await source.scrollIntoViewIfNeeded()
-    await proof('library-region', { themes: true })
-    await side.getByRole('button', { name: '週回顧' }).click()
-    const row = page.locator(`[data-testid="wk-placed"][data-source-id="${placed.source_id}"]`)
-    await expect(row).toContainText(`：放進「${placed.region_name}」`, { timeout: 30_000 })
-    await proof('weekly-placed', { themes: true })
-    await row.getByRole('button', { name: '移出', exact: true }).click()
-    await expect(row).toHaveCount(0, { timeout: 30_000 })
-    await expect(page.getByText(/^正在讀/)).toHaveCount(0, { timeout: 30_000 })
-    const after = (await api('/v1/reviews/weekly')).body?.placed ?? []
-    if (after.some((p) => p.source_id === placed.source_id)) throw new Error('移出 left the placement active')
-    await proof('weekly-moved-out')
-    meta({ placed })
-  },
+  ...LIBRARY_PROPOSALS,
 
   async 'library-claims'({ page, side, goto, proof }) {
     await goto()
@@ -962,36 +922,47 @@ const JOURNEYS = {
 const NEEDS_CODEX_FAIL = ['route-fallback', 'essence-fallback']
 const NEEDS_CODEX = ['subscription-order', ...NEEDS_CODEX_FAIL]
 const NEEDS_GROW = ['grow-note']
-const NEEDS_DATA = ['essence-fallback', 'library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'starmap-labels', 'quick-search', 'search-proposals', 'type-scale', 'narrow-screens']
+const NEEDS_DATA = ['chat-stream', 'essence-fallback', 'library-refine', 'library-proposals', 'library-claims', 'starmap-concept', 'starmap-labels', 'quick-search', 'search-proposals', 'no-clutter', 'type-scale', 'narrow-screens']
 
-const { scenario, codex, codexFails, grow } = loadRun()
-const known = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : !NEEDS_CODEX_FAIL.includes(n)))
-const all = scenario === 'empty' ? ['screens', ...known.filter((n) => n !== 'screens' && !NEEDS_DATA.includes(n))] : known
-const names = process.argv.slice(2).length ? process.argv.slice(2) : all
+const run = loadRun()
+const { scenario, codex, codexFails, grow } = run
+const runnable = Object.keys(JOURNEYS).filter((n) => (codex || !NEEDS_CODEX.includes(n)) && (grow || !NEEDS_GROW.includes(n)) && (codexFails ? n !== 'subscription-order' : !NEEDS_CODEX_FAIL.includes(n)))
+const all = scenario === 'empty' ? runnable.filter((n) => !NEEDS_DATA.includes(n)) : runnable
+const asked = process.argv.slice(2).filter((a) => a !== '--reverse')
+const names = asked.length ? asked : all
+if (process.argv.includes('--reverse')) names.reverse()
 const unknown = names.filter((n) => !JOURNEYS[n])
 if (unknown.length) throw new Error(`Unknown journey: ${unknown.join(', ')}. Known: ${Object.keys(JOURNEYS).join(', ')}`)
 
-const run = loadRun()
 const browser = await launchBrowser()
 const results = []
+// Written after every journey, so a run that is stopped keeps what it has.
+const save = (finished) => fs.writeFileSync(path.join(run.evidence, 'summary.json'), JSON.stringify({ run: run.id, defined: Object.keys(JOURNEYS), planned: names.length, finished, results }, null, 2))
+save(false)
 for (const name of names) {
   const started = Date.now()
-  const ctx = await openPage(browser, name, { firstRun: name === 'first-run' })
-  let error = null
+  let ctx = null, known = [], error = null
   try {
+    await resetRun(run)
+    ctx = await openPage(browser, name, { firstRun: name === 'first-run' })
     await JOURNEYS[name](ctx)
+    const verdict = judge(ctx.faults, KNOWN_FAULTS.filter((k) => k.scenario === scenario && k.journey === name))
+    known = verdict.known
+    if (verdict.errors.length) throw new Error([`${verdict.errors.length} fault${verdict.errors.length > 1 ? 's' : ''}:`, ...verdict.errors].join('\n'))
   } catch (err) {
-    error = String(err.message ?? err).split('\n').slice(0, 6).join('\n')
-    await ctx.proof('FAILED').catch(() => {})
+    error = String(err.message ?? err).split('\n').slice(0, 60).join('\n')
+    await ctx?.proof('FAILED').catch(() => {})
   }
-  await ctx.context.close()
+  await ctx?.context.close()
   const seconds = Math.round((Date.now() - started) / 100) / 10
-  results.push({ journey: name, ok: !error, seconds, error })
-  console.log(`${error ? 'FAIL' : 'PASS'} ${name} (${seconds}s)${error ? `\n     ${error.replace(/\n/g, '\n     ')}` : ''}`)
+  results.push({ journey: name, ok: !error, seconds, error, known })
+  save(false)
+  console.log(`${error ? 'FAIL' : known.length ? 'KNOWN' : 'PASS'} ${name} (${seconds}s)${[...known.map((k) => `known fault: ${k}`), error].filter(Boolean).map((x) => `\n     ${x.replace(/\n/g, '\n     ')}`).join('')}`)
 }
 await browser.close()
 
-fs.writeFileSync(path.join(run.evidence, 'summary.json'), JSON.stringify({ run: run.id, results }, null, 2))
+save(true)
 const failed = results.filter((r) => !r.ok).length
-console.log(`${results.length - failed}/${results.length} passed. Evidence: ${run.evidence}`)
+const withKnown = results.filter((r) => r.ok && r.known.length).length
+console.log(`${results.length - failed - withKnown} passed, ${withKnown} passed with a known fault, ${failed} failed. Evidence: ${run.evidence}`)
 process.exit(failed ? 1 : 0)

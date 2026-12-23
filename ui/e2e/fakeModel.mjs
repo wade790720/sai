@@ -64,7 +64,8 @@ function answer(body) {
   }
   const grown = system.includes('worth remembering as durable knowledge') && /MOCK 長出 (\S+)/.exec(prompt)
   if (grown) return JSON.stringify({ no_change_reason: null, concepts: [{ canonical_name: grown[1], aliases: [], description: 'MOCK 概念', use_existing: null, origin: 'ASSISTANT_INFERENCE', rationale: 'MOCK 測試用', material: '', support: '' }] })
-  const at = prompt.indexOf(MOCK_IMAGE_TEXT)
+  // The last place it stands: on a question from a source page the page's summary, which has no [S#], comes first.
+  const at = prompt.lastIndexOf(MOCK_IMAGE_TEXT)
   if (at >= 0) {
     const cite = [...prompt.slice(0, at).matchAll(/^\[(S\d+)\]/gm)].at(-1)?.[1]
     return `${MOCK_REPLY}圖上寫「${MOCK_IMAGE_TEXT}」${cite ? `[${cite}]` : ''}。`
