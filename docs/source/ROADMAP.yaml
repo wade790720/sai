@@ -987,6 +987,7 @@ nodes:
       - {text: "隔離驗證流程每個都從乾淨資料開始，整份清單每週自動跑一次；清理只停自己啟動的行程，不開視窗", state: done, ticket: SAI-710, version: "v2.5"}
       - {text: "vite 自動啟動的測試改問 vite 啟動了哪些行程，平行執行時不再偶發失敗", state: done, ticket: SAI-714, version: "v2.5"}
       - {text: "七張小修單合併處理：重試可能再計費時先提醒、被拒絕的連結只擋被拒的方向、按量計費的同意要有上限", state: done, ticket: SAI-683, version: "v2.5"}
+      - {text: "星圖在 768 與 1024 寬都能看清區域名稱，也能直接打字；矮視窗不比原本差", state: done, ticket: SAI-716, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
