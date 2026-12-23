@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-24 (SAI-719)",
+  "what": "Every drag on the star map and on 地形 moves the view the full distance. Before, a drag could select the names on the map, and the next press on them made the browser drag that text, so the map stopped after one step. A selection that covers the map, such as after Ctrl+A, did the same. replica.css sets user-select: none on #map and #terrain, and engine.js cancels dragstart on both.",
+  "evidence": ".audit/sai-717-733/evidence/sai-719/ (mapLabels.spec.ts failing before and passing after; two drags in a row from a grid of start points at 768, 1024 and 1440 wide, before and after; the journeys starmap-labels, region-labels and narrow-screens)."
+}

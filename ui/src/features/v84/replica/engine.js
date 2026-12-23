@@ -424,7 +424,7 @@ SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-w
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);NAV.go('district')}
  else if(LV==='district'&&!onCentreName(e)){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
-SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
+SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});[SV,$('#terrain')].forEach(v=>v.addEventListener('dragstart',e=>e.preventDefault()));
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
 /* Region names ignore the pointer (replica.css). On the city map a click inside a shown name opens that region. In a region view a click inside the centre name stays, even when a document or concept hit circle sits on the name. */

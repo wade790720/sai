@@ -251,6 +251,8 @@
 .v84r #csend:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .v84r #map{--ik:1;width:100%;height:100%;display:block;cursor:grab;background:none}
 .v84r #map:active{cursor:grabbing}
+/* A drag moves the map. Without this it also selects the names and the text around the map. */
+.v84r :is(#map,#terrain){user-select:none}
 .v84r .orbit{fill:none;stroke:var(--accent);stroke-opacity:.16;stroke-width:1;vector-effect:non-scaling-stroke}
 .v84r .orbl{fill:var(--t4);font-family:var(--mono);font-size:calc(var(--sai-fs-meta)*var(--ik));letter-spacing:.18em}
 .v84r .cap{fill:var(--t4);font-family:var(--mono);font-size:calc(var(--sai-fs-meta)*var(--ik));letter-spacing:.4em;text-anchor:middle}

@@ -76,3 +76,44 @@ test('視窗 960×540 時，每個區域頁都至少看得到 4 個概念名稱'
       names.filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length), { message: id }).toBeGreaterThanOrEqual(4)
   }
 })
+
+// The browser drags selected text in place of the map. A drag that ended above the map left names selected, and Ctrl+A selects them too.
+for (const [view, root, layer, start] of [['star', '#map', '#world', 0.1], ['terrain', '#terrain', '#terrain .tin', 0.9]] as const) test(`連續拖曳兩次，第二次也完整移動（${view}）`, async ({ page }) => {
+  await skipFirstRun(page)
+  await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
+  await page.goto('/?view=knowledge')
+  await expect(page.locator('#map .dist .dl').first()).toBeAttached({ timeout: 30_000 })
+  await page.locator(`#mapside [data-vm="${view}"]`).click()
+  await expect(page.locator(`${root} text`).first()).toBeAttached()
+  await page.waitForTimeout(1_500)
+  const at = () => page.locator(layer).evaluate((e) => {
+    const m = e instanceof SVGGraphicsElement ? e.getScreenCTM()! : new DOMMatrix(getComputedStyle(e).transform)
+    return { x: m.e, y: m.f }
+  })
+  const drag = async (which: string, from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const before = await at()
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 10 })
+    await page.mouse.up()
+    const after = await at()
+    expect(Math.abs(after.x - before.x - (to.x - from.x)), `${which} drag, x`).toBeLessThan(2)
+    expect(Math.abs(after.y - before.y - (to.y - from.y)), `${which} drag, y`).toBeLessThan(2)
+  }
+  const map = (await page.locator(root).boundingBox())!, above = (await page.locator('#ladder').boundingBox())!
+  const top = (across: number) => ({ x: Math.round(map.x + map.width * across), y: Math.round(map.y + map.height * 0.1) })
+  const end = { x: Math.round(above.x + above.width / 2), y: Math.round(above.y + above.height / 2) }
+  await drag('first', top(start), end)
+  // The second press lands on a name, a selected one if there is any.
+  const name = await page.locator(root).evaluate((svg) => {
+    const sel = getSelection()!
+    const names = [...svg.querySelectorAll('text')].filter((t) => t.textContent!.trim()).map((t) => {
+      const r = t.getBoundingClientRect()
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), selected: !sel.isCollapsed && sel.containsNode(t, true) }
+    }).filter((p) => svg.contains(document.elementFromPoint(p.x, p.y)))
+    return names.find((p) => p.selected) ?? names[0]
+  })
+  await drag('second', name, { x: name.x + 100, y: name.y + 60 })
+  await page.keyboard.press('Control+a')
+  await drag('after Ctrl+A, the', top(0.5), { x: top(0.5).x + 100, y: top(0.5).y + 60 })
+})

@@ -170,6 +170,7 @@
       "chat_panel",
       "map_hints",
       "map_labels",
+      "map_drag",
       "map_zoom",
       "knowledge_used",
       "component_library",
