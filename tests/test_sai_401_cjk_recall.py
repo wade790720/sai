@@ -193,10 +193,11 @@ def _main_rule(question: str, shared: set[str]) -> int:
 def _scores(question: str, title: str, description: str) -> tuple[int, int]:
     from sai.runtime.candidate_recall import _shared_terms
     from sai.runtime.lexical_bridge import scoring_tokens
+    from sai.text_fold import fold_script
 
     body = f"{title} {description}"
     shared = scoring_tokens(question) & scoring_tokens(body)
-    new = _shared_terms(question, body, [title], shared)
+    new = _shared_terms(fold_script(question), fold_script(body), [title], shared)
     old = min(_main_rule(question, shared), _main_rule(body, shared))
     assert new <= len(shared)
     return new, old

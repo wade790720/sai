@@ -101,6 +101,9 @@ def tokenize(text: str) -> set[str]:
     """
     out: set[str] = set()
     for word in words(fold_script(text)):
+        if word.isascii():  # the common case, without the slower split
+            out.add(word.lower())
+            continue
         for run, spaceless in _split_runs(word):
             if not spaceless:
                 out.add(run.lower())

@@ -106,6 +106,10 @@ knowledge_growth:
       A candidate silently mixed into imported material becomes something Sai
       cites with the confidence of a document the person chose. It would be
       quoting itself back and calling it a source.
+    coverage: >
+      Recall reads every candidate of the universe, however many rows are newer.
+      It skips a row whose text cannot reach the score before it splits the text
+      into terms.
     rejected: never recalled, and never shown in the universe. A later append of the same concept key, or of a link with the same ends and type, is refused so the rejected label is not formed again (SAI-676). A link end is the same concept whether the stored ref is that candidate's store id or its concept.* payload id. A same-run retry after a reject is refused the same way; it does not return the rejected row.
     citation: >
       Recalling a candidate does NOT set has_retrieved_sources, so it cannot

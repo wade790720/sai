@@ -11,7 +11,10 @@ back as support for the idea they rejected.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, field
+from itertools import islice
+from math import ceil
 
 from sai.cognition.candidates import (
     CandidateKind,
@@ -82,7 +85,8 @@ def retrieve_candidates(
         return []
 
     picked: list[RecalledCandidate] = []
-    rows = store.list(owner=owner, limit=2000)
+    question = fold_script(request_text)
+    rows = store.list(owner=owner, limit=sys.maxsize)
     challenges = _challenges_by_target(rows)
 
     for candidate in rows:
@@ -105,9 +109,14 @@ def retrieve_candidates(
             )
             if v
         )
+        folded = fold_script(body)
+        lowered = folded.lower()
+        # A shared term is always a substring too, and it scores at most 1. This skips most rows before the slow split.
+        if sum(1 for _ in islice((t for t in query if t in lowered), ceil(min_score))) < min_score:
+            continue
         shared = query & scoring_tokens(body)
         names = (candidate.title, payload.get("canonical_name"), *(payload.get("aliases") or []))
-        relevance = float(_shared_terms(request_text, body, [n for n in names if isinstance(n, str)], shared))
+        relevance = float(_shared_terms(question, folded, [n for n in names if isinstance(n, str)], shared))
         if relevance < min_score:
             continue
         score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
@@ -140,7 +149,13 @@ def retrieve_candidates(
 
 
 def _shared_terms(question: str, body: str, names: list[str], shared: set[str]) -> int:
+    """`question` and `body` are already folded."""
     bigrams = {t for t in shared if len(t) == 2 and all(is_spaceless(c) for c in t)}
+    if not bigrams:
+        return len(shared)
+    starting: dict[str, list[str]] = {}
+    for g in bigrams:
+        starting.setdefault(g[0], []).append(g)
     parent = {g: g for g in bigrams}
 
     def root(g: str) -> str:
@@ -148,27 +163,24 @@ def _shared_terms(question: str, body: str, names: list[str], shared: set[str]) 
             g = parent[g]
         return g
 
-    folded_question = fold_script(question)
-    for text in (folded_question, fold_script(body)):
-        for run in spaceless_runs(text):
-            for i in range(len(run) - 2):
-                left, right = run[i : i + 2], run[i + 1 : i + 3]
-                if left in bigrams and right in bigrams:
-                    parent[root(left)] = root(right)
+    for left in bigrams:
+        for right in starting.get(left[1], ()):
+            joined = left + right[1]
+            if joined in body or joined in question:
+                parent[root(left)] = root(right)
 
     whole_names = [
-        n
-        for n in (fold_script(name) for name in names)
-        if len(n) >= 4 and spaceless_runs(n) == [n] and n in folded_question
+        n for n in (fold_script(name) for name in names) if len(n) >= 4 and spaceless_runs(n) == [n] and n in question
     ]
-    chained = [_chain_bigrams(t, bigrams) for t in (folded_question, fold_script(body))]
     words: dict[str, int] = {}
     for g in bigrams:
         words.setdefault(root(g), 1)
-    for name in whole_names:
-        r = root(name[:2])
-        old = min(sum(root(g) == r for g in side) for side in chained)
-        words[r] = max(words[r], min(len(name) // 2, old))
+    if whole_names:
+        chained = [_chain_bigrams(t, bigrams) for t in (question, body)]
+        for name in whole_names:
+            r = root(name[:2])
+            old = min(sum(root(g) == r for g in side) for side in chained)
+            words[r] = max(words[r], min(len(name) // 2, old))
     return len(shared - bigrams) + sum(words.values())
 
 
