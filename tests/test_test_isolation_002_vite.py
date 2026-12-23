@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -26,16 +27,25 @@ from tests.test_test_isolation_002 import REPO, UI, _env, _free_port, _listening
 VITE = UI / "node_modules" / "vite" / "bin" / "vite.js"
 
 
-def _children(pid: int) -> list[str]:
-    if os.name != "nt":
-        return []
-    out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={pid}' | ForEach-Object {{ $_.CommandLine }}"],
-        capture_output=True, text=True, timeout=60,
-    )
-    return [ln for ln in out.stdout.splitlines() if ln.strip()]
+def _started_by(pid: int, since: float) -> list[str]:
+    """The command lines of the running processes that `pid`, started at `since`, started itself.
 
+    Windows keeps the parent number of a process whose parent is gone and gives that number out again, so an older
+    process is not a child. On POSIX the test starts `pid` as the leader of its own process group.
+    """
+    if os.name == "nt":
+        query = (
+            f"$since = [DateTimeOffset]::FromUnixTimeMilliseconds({int(since * 1000)}).LocalDateTime; "
+            f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={pid}' "
+            "| Where-Object { $_.CreationDate -ge $since } | ForEach-Object { $_.CommandLine }"
+        )
+        cmd = ["powershell", "-NoProfile", "-Command", query]
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True).stdout
+        return [ln for ln in out.splitlines() if ln.strip()]
+    cmd = ["ps", "-A", "-o", "pid=,ppid=,pgid=,args="]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True).stdout
+    rows = [ln.split(None, 3) for ln in out.splitlines()]
+    return [args for own, parent, group, args in rows if str(pid) in (parent, group) and own != str(pid)]
 
 
 needs_vite = pytest.mark.skipif(shutil.which("node") is None or not VITE.is_file(), reason="node/vite not installed")
@@ -52,8 +62,9 @@ def _ask(url: str, method: str = "GET", headers: dict[str, str] | None = None) -
 
 class Vite:
     def __init__(self, log: Path, **env: str) -> None:
-        self.port = _free_port()
+        self.port = 0  # the system picks it when vite listens, so no other test can take it first
         self.log = log
+        self.started = time.time()
         with log.open("wb") as out:
             self.proc = subprocess.Popen(
                 [
@@ -64,11 +75,11 @@ class Vite:
                     "--host",
                     "127.0.0.1",
                     "--port",
-                    str(self.port),
+                    "0",
                     "--strictPort",
                 ],
                 cwd=UI,
-                env=_env(SAI_VITE_CACHE_DIR=str(log.parent / "vite-cache"), **env),
+                env=_env(SAI_VITE_CACHE_DIR=str(log.parent / "vite-cache"), NO_COLOR="1", **env),
                 stdout=out,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.PIPE,
@@ -78,12 +89,15 @@ class Vite:
         deadline = time.time() + 60
         while time.time() < deadline:
             try:
-                urllib.request.urlopen(self.url("/"), timeout=2).read()
-                return
+                if at := re.search(r"Local: +http://127\.0\.0\.1:(\d+)/", self.output()):
+                    self.port = int(at[1])
+                    urllib.request.urlopen(self.url("/"), timeout=2).read()
+                    return
             except OSError:
-                if self.proc.poll() is not None:
-                    break
-                time.sleep(0.3)
+                pass
+            if self.proc.poll() is not None:
+                break
+            time.sleep(0.3)
         self.close()
         raise RuntimeError("vite did not start")
 
@@ -92,6 +106,9 @@ class Vite:
 
     def output(self) -> str:
         return self.log.read_text(encoding="utf-8", errors="replace")
+
+    def children(self) -> list[str]:
+        return _started_by(self.proc.pid, self.started)
 
     def close(self) -> None:
         # The whole tree this test started: `node` on PATH can be a launcher
@@ -102,9 +119,9 @@ class Vite:
             self.proc.terminate()
         self.proc.wait(timeout=30)
         deadline = time.time() + 20
-        while _listening(self.port) and time.time() < deadline:
+        while (left := self.children()) and time.time() < deadline:
             time.sleep(0.3)
-        assert not _listening(self.port), "vite still listening after teardown"
+        assert not left, "a process of this vite still runs after teardown"
 
 
 @needs_vite
@@ -121,8 +138,7 @@ class Vite:
     ],
 )
 def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> None:
-    port = _free_port()
-    subs = {"__scratch__": str(tmp_path / "iso"), "__repo__": str(REPO), "__port__": str(port)}
+    subs = {"__scratch__": str(tmp_path / "iso"), "__repo__": str(REPO), "__port__": str(_free_port())}
     env = {k: subs.get(v, v) for k, v in env.items()}
     if "SAI_ROOT" not in env:
         env["SAI_ROOT"] = ""
@@ -130,8 +146,8 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
     try:
         time.sleep(1.0)
         assert "[sai-auto-start] off:" in vite.output() and reason in vite.output(), vite.output()
-        assert _children(vite.proc.pid) == []
-        assert not _listening(port)
+        # Not "nobody listens on a free port": another test can take that port within the second above.
+        assert vite.children() == []
     finally:
         vite.close()
 
@@ -194,10 +210,9 @@ def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None
         while not _listening(port) and time.time() < deadline:
             time.sleep(0.3)
         assert _listening(port)
-        kids = _children(vite.proc.pid)
-        if os.name == "nt":
-            assert len(kids) == 1 and "sai.runtime.server" in kids[0] and f"--port {port}" in kids[0]
-            assert not any("--loop" in k for k in kids)
+        kids = vite.children()
+        assert len(kids) == 1 and "sai.runtime.server" in kids[0] and f"--port {port}" in kids[0]
+        assert not any("--loop" in k for k in kids)
         assert (root / "data").is_dir()
         assert _ask(f"http://127.0.0.1:{port}/v1/status")[0] == 200
         if os.name != "nt":

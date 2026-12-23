@@ -603,7 +603,7 @@
   "ruff:PLW1510 tests/test_sec_http_oversize_delivery_001.py": 1,
   "ruff:PLW1510 tests/test_slop_ratchet.py": 1,
   "ruff:PLW1510 tests/test_test_isolation_002.py": 3,
-  "ruff:PLW1510 tests/test_test_isolation_002_vite.py": 2,
+  "ruff:PLW1510 tests/test_test_isolation_002_vite.py": 1,
   "ruff:PLW1510 tests/test_world_001e2.py": 1,
   "ruff:PLW1510 tests/ui/test_attachment_composer_003d.py": 1,
   "ruff:PYI034 tests/test_core_append_integrity_001.py": 1,
