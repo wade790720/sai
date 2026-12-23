@@ -311,18 +311,9 @@ class TurnFinalize:
             warnings.append("回答因長度限制中止 — the model reached its output budget before finishing.")
 
         status_label = "degraded" if degraded else "ok"
-        from sai.runtime.discovery import safe_collect
-
-        matched = (run.metadata.get("retrieval") or {}).get("matched_sources")
-        _discovery = (
-            []
-            if stopped
-            else safe_collect(
-                self.core,
-                request.input or "",
-                [{"source_id": s} for s in matched] if matched else list(getattr(run, "knowledge_basis", None) or []),
-            )
-        )
+        if not stopped:
+            named = [*citations, *((relate or {}).get("related") or [])]
+            self.core.hints.expect(run.run_id, request.input or "", {str(c.get("source_id")) for c in named})
         return SaiResponse(
             run_id=run.run_id,
             text=text,
@@ -360,8 +351,6 @@ class TurnFinalize:
                             "follow_ups": None if development_fallback else follow_ups,
                             # RUNTIME-ANSWER-THEN-RELATE-001: kept apart from `citations`, the model's own [S#].
                             "relate": relate,
-                            # TRIGGERED-DISCOVERY-001: at most two cross-domain hints. No model call.
-                            "discovery": _discovery,
                             "model_switches": run.metadata.get("model_switches"),
                             "retrieval": run.metadata.get("retrieval"),
                         }

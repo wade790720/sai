@@ -123,6 +123,9 @@
 .sn-chat-related-head i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 .sn-chat-related-list { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
 .sn-chat-related-why { color: var(--sai-muted); }
+.sn-chat-hints { gap: var(--sai-space-14); }
+.sn-chat-hints li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sai-space-4); }
+.sn-chat-hints q { color: var(--sai-text); }
 .sn-chat-used-foot {
   flex-basis: 100%;
   display: flex;
@@ -134,7 +137,7 @@
   border-top: 1px solid var(--sai-hairline);
 }
 .sn-chat-fb { display: inline-flex; align-items: center; gap: var(--sai-space-6); font-size: var(--sai-fs-12-5); }
-.sn-chat-fb > span { margin-right: var(--sai-space-4); color: var(--sai-muted); }
+.sn-chat-fb > [aria-hidden] { margin-right: var(--sai-space-4); color: var(--sai-muted); }
 
 .sn-chat-phase { display: flex; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-13); color: var(--sai-muted); }
 .sn-chat-phase-dot {

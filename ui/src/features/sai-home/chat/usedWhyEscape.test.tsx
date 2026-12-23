@@ -18,6 +18,7 @@ vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: ()
 vi.mock('../../../lib/runtimeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/runtimeApi')>()),
   runtimeRunOutcome: vi.fn(() => new Promise(() => undefined)),
+  runtimeRunHints: vi.fn(() => new Promise(() => undefined)),
   runtimeRunSummary: vi.fn(() => new Promise(() => undefined)),
 }))
 

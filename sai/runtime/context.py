@@ -565,9 +565,7 @@ class ContextAssembler:
                 kn_items[:] = self.knowledge_retriever.with_subject(
                     kn_items, self.workspace_id, next(iter(lead)), char_budget=budget["char_budget"]
                 )
-            matched = getattr(kn_items, "matched_sources", None)
             retrieval = {**(getattr(kn_items, "trace", None) or {}), **budget,
-                         **({"matched_sources": matched} if matched else {}),
                          "chars_used": sum(len(i.title) + len(i.excerpt) for i in kn_items)}
         # RUNTIME-CHAT-002, RUNTIME-CHAT-003B: links the user asked Sai to read
         # take [S1] first, then attached files, then Workspace Knowledge. Links

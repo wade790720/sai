@@ -29,8 +29,17 @@ from tests.test_reset_context_workspace import _serve
 
 FIXTURES = Path(__file__).parent / "fixtures" / "data_compat"
 LOCALES = Path(__file__).parent.parent / "ui" / "src" / "locales"
-KEEPS_ONLY = {"about_you_settings.jsonl": ("tenant_id", "key", "value")}
+KEEPS_ONLY = {
+    "about_you_settings.jsonl": ("tenant_id", "key", "value"),
+    "hints.jsonl": ("run_id", "hint_id", "hints", "useful"),
+}
 WS, SECOND = "workspace.local-default", "workspace.fixture-second"
+
+
+def _hint_rows(store) -> list[dict[str, Any]]:
+    """What the store holds, in the shape of its rows. The version and time of a click are not kept in memory."""
+    choices = [{"hint_id": h, "useful": u, "run_id": store._hint[h][0]} for h, u in store._useful.items()]
+    return [*store._shown.values(), *choices]
 
 
 def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any]], Any]]]:
@@ -92,6 +101,7 @@ def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
 
 def round_trip_mismatches(core, only: set[str] | None = None) -> list[str]:
     disk, kept, fresh = _on_disk(core), _kept(core), _fresh(core) if only is None else {}
+    kept["hints.jsonl"] = (_hint_rows(core.hints), lambda r: (r.get("run_id"), r.get("hint_id")))
     problems = []
     for name, rows in disk.items():
         if only is not None and name not in only:

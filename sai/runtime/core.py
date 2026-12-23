@@ -27,6 +27,7 @@ from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.growth_service import GrowthService
+from sai.runtime.hints import HintStore
 from sai.runtime.outcome import OutcomeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.post_turn import PostTurn
@@ -124,6 +125,7 @@ class SaiCore:
     _on_state_change: StateCallback | None
     events: RuntimeEventPublisher
     outcomes: OutcomeStore
+    hints: HintStore
     conversations: ConversationStore
     library: Library
     library_reorg: LibraryReorg

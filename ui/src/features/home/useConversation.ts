@@ -85,7 +85,6 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
     portrait_used: meta?.portrait_used,
     relate: meta?.relate,
     model_switches: meta?.model_switches,
-    discovery: Array.isArray(meta?.discovery) ? meta.discovery : [],
     source_mix: meta?.source_mix,
     ...(retrieval ? { retrieval } : {}),
     follow_ups: Array.isArray(meta?.follow_ups) ? meta.follow_ups : [],

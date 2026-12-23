@@ -228,6 +228,7 @@ _ROUTES: dict[str, RouteFn] = {
     "events": chat.handle,
     "runs": chat.handle,
     "turns": chat.handle,
+    "hints": chat.handle,
     "claims": claims.handle,
     "essence": claims.handle,
     "collections": collections.handle,

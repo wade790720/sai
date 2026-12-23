@@ -10,7 +10,6 @@ from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.runtime.citations import build_citation_catalog
-from sai.runtime.discovery import _keys_by_source
 from sai.runtime.domain_candidate import DomainCandidateStore
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_signal import DomainSignalStore
@@ -240,12 +239,3 @@ def test_an_old_folder_key_does_not_show_a_on_bs_source_page(tmp_path: Path):
     library, _store, a, b = _old_folder(tmp_path)
     assert [c["title"] for c in library.page(a)["concepts"]] == ["招募"]
     assert library.page(b)["concepts"] == []
-
-
-def test_an_old_folder_key_does_not_link_b_in_discovery(tmp_path: Path):
-    library, store, a, b = _old_folder(tmp_path)
-    bundle = SimpleNamespace(concepts=[], sources=[library._find_source(a), library._find_source(b)])
-    core = SimpleNamespace(workspace_id=WS, growth=SimpleNamespace(candidates=store),
-                           knowledge=SimpleNamespace(list_bundles=lambda scope_id=None: [bundle]))
-    keys = _keys_by_source(core)
-    assert a in keys and b not in keys

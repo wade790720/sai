@@ -1,0 +1,37 @@
+# SAI-701: situations a person describes to Sai without naming a source, over the made-up library of
+# tests/fixtures/library_benchmark. `want` lists every document that can help; [] means that no hint may appear.
+# Tune on `tune` only. Read `accept` once, after the thresholds are fixed.
+questions:
+  - {id: S01, part: tune, want: [D006, D003, D005, D082], text: 我烤出來的麵包每次都扁扁的，裡面也沒什麼洞。}
+  - {id: S02, part: tune, want: [D009, D011, D008, D007, D010, D095], text: 早上做的牛角一進發酵箱就滿盤是油。}
+  - {id: S03, part: tune, want: [D016, D015], text: 陽台結的小果子一個一個裂開，看了好心疼。}
+  - {id: S04, part: tune, want: [D019, D023, D020, D092], text: 後院那堆廚餘臭到鄰居來敲門。}
+  - {id: S05, part: tune, want: [D027, D028], text: 我是接案的，最怕哪天突然兩三個月沒收入。}
+  - {id: S06, part: tune, want: [D029, D030, D025, D026, D083], text: 每個月薪水進來，月底就不知道花去哪了。}
+  - {id: S07, part: tune, want: [D040], text: 同一段程式昨天過今天不過，大家乾脆一直按重跑。}
+  - {id: S08, part: tune, want: [D047], text: 完蛋，我把做了三天還沒推上去的東西刪掉了。}
+  - {id: S09, part: tune, want: [D051, D049, D050], text: 我每次出門跑步都喘到講不出話，跑兩週就不想動了。}
+  - {id: S10, part: tune, want: [D056, D055, D060, D094, D057, D059], text: 晚上躺著滑手機滑到一點，隔天整個人是廢的。}
+  - {id: S11, part: tune, want: [D061, D062], text: 我的課程有兩個價位，幾乎所有人都挑便宜的那個。}
+  - {id: S12, part: accept, want: [D066], text: 成本漲了，不調漲撐不下去，可是我怕老客人生氣跑掉。}
+  - {id: S13, part: accept, want: [D068, D067], text: 寄出去的信只有一成的人打開。}
+  - {id: S14, part: accept, want: [D071, D098, D069, D070], text: 很多人留了信箱，收了兩封就取消。}
+  - {id: S15, part: accept, want: [D076, D074, D073], text: 對著夕陽拍人，臉都是黑的。}
+  - {id: S16, part: accept, want: [D078, D080, D077, D079], text: 出去玩拍的風景看起來都很平，不知道眼睛該看哪裡。}
+  - {id: S17, part: accept, want: [D032, D033, D096, D034, D031], text: 市場一直跌，我想把每個月固定買的先停下來。}
+  - {id: S18, part: accept, want: [D041, D039], text: 我們的自動檢查要跑四十分鐘，還常常因為連不到別人的服務就掛掉。}
+  - {id: S19, part: accept, want: [D052, D097], text: 週末跑了兩個小時，後半段頭暈腿軟。}
+  - {id: S20, part: accept, want: [D058, D055], text: 中午睡了一個半小時，起來反而更昏。}
+  - {id: S21, part: accept, want: [D065, D064], text: 免費用的人很多，願意付錢的沒幾個。}
+  - {id: S22, part: accept, want: [D044, D046, D043], text: 回頭看上個月的修改紀錄，沒有人看得懂當初在改什麼。}
+  - {id: N01, part: tune, want: [], text: 今天會下雨嗎？}
+  - {id: N02, part: tune, want: [], text: 幫我把「很高興認識你」翻成法文。}
+  - {id: N03, part: tune, want: [], text: 我家冷氣一直滴水。}
+  - {id: N05, part: tune, want: [], text: 日本的首都人口有多少？}
+  - {id: N06, part: tune, want: [], text: 手機螢幕摔裂了，保固有包含嗎？}
+  - {id: N07, part: accept, want: [], text: 謝謝，今天先到這裡。}
+  - {id: N08, part: accept, want: [], text: 三角形內角和是幾度？}
+  - {id: N09, part: accept, want: [], text: 推薦幾部適合下雨天看的電影。}
+  - {id: N10, part: accept, want: [], text: 護照過期了要去哪裡辦？}
+  - {id: N11, part: accept, want: [], text: 貓咪不肯進外出籠，等一下要去打針。}
+  - {id: N12, part: accept, want: [], text: 96 除以 12 是多少？}

@@ -44,6 +44,22 @@ def _use(core) -> None:
     core.record_outcome(runs[0], outcome_type="SUCCESS", feedback="有幫助", user_confirmed=True)
     for run_id in runs[1:]:
         core.record_outcome(run_id, outcome_type="FAILURE", feedback="不是我要的")
+    core.hints._append(
+        core.workspace_id,
+        runs[0],
+        hints=[
+            {
+                "id": f"hint_{runs[0]}",
+                "source_id": "source.fixture",
+                "segment_id": "segment.0001",
+                "title": "回顧筆記",
+                "heading": "每週回顧",
+                "quote": "每週日寫下這週做完的三件事。",
+                "shared": "每週回顧",
+            }
+        ],
+    )
+    core.hints.choose(core.workspace_id, f"hint_{runs[0]}", True)
     self_document.owner_update_narrative(core, "GOAL", {"text": "今年想把每週回顧變成習慣。"})
     core.world.domain_signals.record(workspace_id=core.workspace_id, label="個人效率", reason="每週回顧")
     core.growth.candidates.append(KnowledgeCandidate(

@@ -229,27 +229,6 @@ def test_a_verified_quote_is_kept_on_the_candidate(world):
     assert price["provenance"]["support"]
 
 
-def test_a_personal_question_hints_at_the_other_domain(world):
-    from sai.runtime.domain_candidate import DomainObservation, SupportKind
-
-    base, ids, core = world["base"], world["ids"], world["core"]
-    regions = {label: core.domain_candidates.form_or_reinforce(
-        workspace_id=WS, label=label, observation=DomainObservation(
-            support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True)).id
-        for label in ("定價", "行銷")}
-    for title, region in (("定價筆記", "定價"), ("Pricing memo", "定價"), ("行銷筆記", "行銷")):
-        status, _moved = _call(f"{base}/v1/library/sources/{ids[title]}/region", {"region_id": regions[region]})
-        assert status == 200
-    for concept in _concepts(core):
-        core.growth.confirm(concept["id"])
-    status, chat = _call(f"{base}/v1/chat", {"input": "我的定價該怎麼看"})
-    assert status == 200, chat
-    metadata = chat["response"]["metadata"]
-    used = {item["source_id"] for item in metadata["knowledge_basis"]}
-    assert ids["定價筆記"] in used and ids["行銷筆記"] not in used
-    assert [item["source_id"] for item in metadata.get("discovery", [])] == [ids["行銷筆記"]]
-
-
 def _raw(url: str, origin: str | None = ORIGIN) -> tuple[int, dict, bytes]:
     req = urllib.request.Request(url, headers={"Origin": origin} if origin else {})
     try:

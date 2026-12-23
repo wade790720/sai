@@ -1,0 +1,4 @@
+{"v": 1, "workspace_id": "workspace.local-default", "run_id": "run_07277a0329b5", "at": "2026-12-23T05:02:19+00:00", "hints": [{"id": "hint_run_07277a0329b5", "source_id": "source.fixture", "segment_id": "segment.0001", "title": "回顧筆記", "heading": "每週回顧", "quote": "每週日寫下這週做完的三件事。", "shared": "每週回顧"}]}
+{"v": 1, "workspace_id": "workspace.local-default", "run_id": "run_07277a0329b5", "at": "2026-12-23T05:02:19+00:00", "hint_id": "hint_run_07277a0329b5", "useful": true}
+{"v": 1, "workspace_id": "workspace.fixture-second", "run_id": "run_7108498f7377", "at": "2026-12-23T05:02:21+00:00", "hints": [{"id": "hint_run_7108498f7377", "source_id": "source.fixture", "segment_id": "segment.0001", "title": "回顧筆記", "heading": "每週回顧", "quote": "每週日寫下這週做完的三件事。", "shared": "每週回顧"}]}
+{"v": 1, "workspace_id": "workspace.fixture-second", "run_id": "run_7108498f7377", "at": "2026-12-23T05:02:21+00:00", "hint_id": "hint_run_7108498f7377", "useful": true}

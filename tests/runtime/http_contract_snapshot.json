@@ -4,6 +4,7 @@
   "GET /v1/library/jobs": "a library job needs a grant",
   "GET /v1/library/proposals": "a proposal comes only from a reorganize job under a grant",
   "GET /v1/research": "a research run calls a model and searches the web",
+  "GET /v1/runs/{run}/hints": "a hint needs semantic search or the same clause in the Library",
   "GET /v1/world/links": "a link joins two regions through shared Knowledge; not seeded"
  },
  "falls_through": {
@@ -1717,6 +1718,33 @@
    },
    "request": "GET /v1/runs/{run}/outcome",
    "status": 200
+  },
+  {
+   "body": {
+    "hints": [],
+    "ok": "bool"
+   },
+   "request": "GET /v1/runs/{run}/hints",
+   "status": 200
+  },
+  {
+   "body": {
+    "not_useful": "number",
+    "ok": "bool",
+    "shown": "number",
+    "useful": "number",
+    "week_start": "str"
+   },
+   "request": "GET /v1/hints/weekly",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=useful_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/hints/h-missing/feedback",
+   "status": 400
   },
   {
    "body": {

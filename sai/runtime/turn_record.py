@@ -30,7 +30,6 @@ _WHEN_SET = (
     "source_mix",
     "follow_ups",
     "relate",
-    "discovery",
     "model_switches",
     "research",
     "error_code",

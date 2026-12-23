@@ -83,15 +83,11 @@ def retrieval_notice(trace: Any) -> dict[str, str] | None:
 
 
 class Retrieved(list):
-    """The retrieved items, with how they were found: {mode, reason?, ...}.
-    `matched_sources` is the Source of each best segment before any were joined."""
+    """The retrieved items, with how they were found: {mode, reason?, ...}."""
 
-    def __init__(
-        self, items: list[RetrievedKnowledgeItem], trace: dict[str, Any], matched_sources: list[str] | None = None
-    ) -> None:
+    def __init__(self, items: list[RetrievedKnowledgeItem], trace: dict[str, Any]) -> None:
         super().__init__(items)
         self.trace = trace
-        self.matched_sources = matched_sources
 
 
 def passage(candidate: Any) -> str:
@@ -203,11 +199,7 @@ class HybridRetriever:
             trace: dict[str, Any] = {"mode": "lexical", "reason": reason}
             if reason == "provider_resting" and self._fallback_reason:
                 trace["cause"] = self._fallback_reason
-            return Retrieved(
-                self.lexical.select(passages(ranked), **limits),
-                trace,
-                [i.source_id for i in self.lexical.select(ranked, **limits, join=False) if i.source_id],
-            )
+            return Retrieved(self.lexical.select(passages(ranked), **limits), trace)
 
         if time.monotonic() < self._resting_until:
             return lexical("provider_resting")
@@ -228,7 +220,6 @@ class HybridRetriever:
         scored, pending = reranked
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
         self._fallback_reason = None
-        matched = [i.source_id for i in self.lexical.select(kept, **limits, join=False) if i.source_id]
         return Retrieved(
             self.lexical.select(passages(kept), **limits),
             {
@@ -238,7 +229,6 @@ class HybridRetriever:
                 "top_score": round(scored[0].score, 3) if scored else None,
                 "pending": pending,
             },
-            matched,
         )
 
     def reranked(self, request_text: str, workspace_id: str, ranked: list[Ranked]) -> tuple[list[Ranked], int] | str:

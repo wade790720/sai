@@ -59,6 +59,7 @@ STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]]
     "provider_settings": (lambda c: {"provider_settings.json": c.router.settings.path},
                           lambda c: int(c.router.settings.skipped_files)),
 }
+STORES["hints"] = (lambda c: {"hints.jsonl": c.hints._file()}, lambda c: _loaded(c.hints))
 
 
 def skipped(core: Any) -> dict[str, int]:

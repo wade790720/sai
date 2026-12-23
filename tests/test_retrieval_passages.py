@@ -373,11 +373,3 @@ def test_research_rejects_a_quote_across_two_joined_segments() -> None:
     service._research_ledger(coord, SimpleNamespace(run_id="run", citation_catalog=build_citation_catalog(items)),
                              SimpleNamespace(prompt="", system=""), [])
     assert [row["quote_found"] for row in coord.run["ledger"]] == [False, True]
-
-
-def test_discovery_still_sees_each_matched_segment(tmp_path) -> None:
-    lexical = _retriever([("傾聽的要點", t) for t in ("專注對方", "不要打斷", "簡要重述")], [("傾聽", "先聽再說。")])
-    found = HybridRetriever(lexical, embedder=None, index_root=tmp_path, permit=lambda _n: None).retrieve(
-        request_text="傾聽的要點", workspace_id=WS)
-    assert sorted(found.matched_sources) == ["source.0"] * 3 + ["source.1"]
-    assert sorted(i.source_id for i in found) == ["source.0", "source.1"]

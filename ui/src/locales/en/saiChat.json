@@ -71,7 +71,6 @@
     "hideDetail": "Hide details",
     "aboutYou": "Read your own note (As you know yourself)",
     "aboutYouHeadings": "Read your own note (As you know yourself): {{headings}}",
-    "maybe": "Maybe related",
     "portrait": "Used \"As Sai knows you\""
   },
   "retrievalFallback": {
@@ -109,6 +108,14 @@
     "title": "Related to you",
     "titleCount_one": "Related to you ({{count}})",
     "titleCount_other": "Related to you ({{count}})"
+  },
+  "hints": {
+    "title": "Maybe related",
+    "section": "the section \"{{heading}}\"",
+    "passage": "this passage",
+    "shared": "You said \"{{shared}}\", and so does {{where}}.",
+    "near": "Close in meaning to what you described: {{where}}.",
+    "rate": "Is \"{{title}}\" useful?"
   },
   "feedback": {
     "label": "Was this answer useful?",

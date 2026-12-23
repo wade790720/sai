@@ -272,6 +272,27 @@ export async function runtimeRunOutcome(runId: string): Promise<GrowthOutcome | 
   }
 }
 
+/** SAI-701: a passage of the person's own Library that can help with what they just asked. `useful` is their choice on it. */
+export type Hint = {
+  id: string
+  source_id: string
+  segment_id: string
+  title: string
+  heading: string
+  quote: string
+  /** Wording the question and the passage share, or empty. */
+  shared: string
+  useful: boolean | null
+}
+
+export async function runtimeRunHints(runId: string): Promise<Hint[]> {
+  return (await fetchJson<{ ok: boolean; hints: Hint[] }>(`/v1/runs/${encodeURIComponent(runId)}/hints`)).hints
+}
+
+export async function runtimeRateHint(id: string, useful: boolean): Promise<void> {
+  await fetchJson(`/v1/hints/${encodeURIComponent(id)}/feedback`, { method: 'POST', body: JSON.stringify({ useful }) })
+}
+
 /** N2: "Useful" / "Not useful" on an answer, confirmed by the person. */
 export async function runtimeRecordFeedback(runId: string, useful: boolean): Promise<GrowthOutcome> {
   const data = await fetchJson<{ ok: boolean; outcome: GrowthOutcome }>(`/v1/runs/${encodeURIComponent(runId)}/outcome`, {

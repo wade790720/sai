@@ -58,6 +58,7 @@ EMPTY_LISTS = {
     "GET /v1/library/proposals": "a proposal comes only from a reorganize job under a grant",
     "GET /v1/library/jobs": "a library job needs a grant",
     "GET /v1/research": "a research run calls a model and searches the web",
+    "GET /v1/runs/{run}/hints": "a hint needs semantic search or the same clause in the Library",
     "GET /v1/world/links": "a link joins two regions through shared Knowledge; not seeded",
     "GET /v1/connectors/gdrive/status": "an import downloads from Google Drive",
 }
@@ -110,6 +111,9 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/runs/{run}/summary", None),
     ("POST", "/v1/runs/{run}/outcome", {"outcome_type": "SUCCESS"}),
     ("GET", "/v1/runs/{run}/outcome", None),
+    ("GET", "/v1/runs/{run}/hints", None),
+    ("GET", "/v1/hints/weekly", None),
+    ("POST", "/v1/hints/h-missing/feedback", {}),
     ("GET", "/v1/cognition/jobs", None),
     ("GET", "/v1/cognition/jobs/{cognition_job}", None),
     ("POST", "/v1/chat", {}),

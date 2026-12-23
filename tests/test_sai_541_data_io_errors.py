@@ -212,18 +212,6 @@ def test_a_failing_snapshot_protector_is_logged_and_keeps_every_snapshot(caplog)
     assert any("OSError" in r.getMessage() for r in caplog.records), caplog.text
 
 
-def test_discovery_logs_shelves_it_could_not_read(monkeypatch, caplog):
-    from sai.runtime import discovery
-
-    def collect(*args):
-        raise PermissionError(13, "Permission denied")
-
-    monkeypatch.setattr(discovery, "collect", collect)
-    with caplog.at_level(logging.WARNING, logger="sai.runtime.discovery"):
-        assert discovery.safe_collect(object(), "q", []) == []
-    assert any("PermissionError" in r.getMessage() for r in caplog.records), caplog.text
-
-
 @pytest.mark.parametrize(("module", "converter", "record", "row"), CONVERTERS, ids=lambda v: v if isinstance(v, str) else "")
 def test_a_bug_in_a_row_converter_is_raised_not_read_as_a_missing_row(monkeypatch, module, converter, record, row):
     mod = importlib.import_module(module)

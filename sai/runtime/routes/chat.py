@@ -1,4 +1,4 @@
-"""Chat and its records: /v1/chat, /v1/conversations, /v1/turns, /v1/runs, /v1/events, /v1/cognition."""
+"""Chat and its records: /v1/chat, /v1/conversations, /v1/turns, /v1/runs, /v1/hints, /v1/events, /v1/cognition."""
 
 from __future__ import annotations
 
@@ -12,10 +12,12 @@ from sai.attachments import AttachmentError
 from sai.errors import PersistenceError
 from sai.runtime import http_input, turns
 from sai.runtime.core import SaiCore
+from sai.runtime.local_dates import LocalDateError
 from sai.runtime.outward_json import encode_json
 from sai.runtime.routes._handler import Body, Handler, Qs
 from sai.runtime.schema import SaiRequest, SaiResponse, SelectedContext
 from sai.runtime.turn_stream import PING, TurnEvent, TurnPhase, TurnStream, current_turn_stream, encode_event
+from sai.runtime.weekly import monday_of
 
 JOB_STREAM_PING_S = 15.0
 #: (workspace, client_turn_id, stream) of each turn being streamed, for the stop request.
@@ -95,6 +97,27 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
     if path.startswith("/v1/runs/") and path.endswith("/summary"):
         run_id = path[len("/v1/runs/") : -len("/summary")]
         h._json(200, {"ok": True, "summary": core.run_summary(run_id)})
+        return
+
+    if path.startswith("/v1/runs/") and path.endswith("/hints"):
+        if not h._ui_request_allowed():
+            h._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        run_id = path[len("/v1/runs/") : -len("/hints")]
+        h._json(200, {"ok": True, "hints": core.hints.for_run(core, run_id)})
+        return
+
+    if path == "/v1/hints/weekly":
+        offset = h._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+        if offset is None:
+            h._json(400, {"ok": False, "error": "invalid_tz_offset"})
+            return
+        try:
+            monday = monday_of((qs.get("week") or [""])[0] or None, offset)
+        except LocalDateError as err:
+            h._json(err.status, {"ok": False, "error": err.code})
+            return
+        h._json(200, {"ok": True, **core.hints.week(core.workspace_id, monday, offset)})
         return
 
     if path.startswith("/v1/runs/") and path.endswith("/outcome"):
@@ -453,6 +476,19 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             _chat_stream(h, core, req, thread_id=thread_id, client_turn_id=client_turn_id, attachments=attachments)
         else:
             h._json(*_run_chat(core, req, thread_id=thread_id, client_turn_id=client_turn_id, attachments=attachments))
+        return
+
+    if path.startswith("/v1/hints/") and path.endswith("/feedback"):
+        useful = data.get("useful")
+        if not isinstance(useful, bool):
+            h._json(400, {"ok": False, "error": "useful_required"})
+            return
+        try:
+            known = core.hints.choose(core.workspace_id, path[len("/v1/hints/") : -len("/feedback")], useful)
+        except PersistenceError as exc:
+            h._json(500, {"ok": False, "error": str(exc), "durable": False})
+            return
+        h._json(*(200, {"ok": True, "useful": useful}) if known else (404, {"ok": False, "error": "not_found"}))
         return
 
     if path.startswith("/v1/runs/") and path.endswith("/outcome"):

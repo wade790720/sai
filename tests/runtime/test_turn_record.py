@@ -24,7 +24,6 @@ _SET = {
     "source_mix": {"total": 1},
     "follow_ups": ["next?"],
     "relate": {"ran": True},
-    "discovery": [{"id": "d1"}],
     "model_switches": [{"from": "a"}],
     "research": {"id": "r1"},
     "error_code": "TIMEOUT",
@@ -60,7 +59,7 @@ def test_an_empty_answer_replays_with_empty_receipts_and_nothing_else() -> None:
 
 
 def test_a_full_retrieval_trace_is_kept_as_the_notice_a_person_sees() -> None:
-    trace = {"mode": "lexical", "reason": "timeout", "char_budget": 4000, "matched_sources": ["s1"]}
+    trace = {"mode": "lexical", "reason": "timeout", "char_budget": 4000}
     assert turn_record.kept_when_set({"retrieval": trace}) == {"retrieval": _NOTICE}
     assert turn_record.kept_when_set({"retrieval": {"mode": "hybrid"}}) == {}
 

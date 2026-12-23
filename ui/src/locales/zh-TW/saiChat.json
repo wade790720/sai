@@ -71,7 +71,6 @@
     "hideDetail": "收起詳細",
     "aboutYou": "參考了你寫的「你認識的你」",
     "aboutYouHeadings": "參考了你寫的「你認識的你」：{{headings}}",
-    "maybe": "也許有關",
     "portrait": "參考了「Sai 認識的你」"
   },
   "retrievalFallback": {
@@ -109,6 +108,14 @@
     "title": "跟你有關",
     "titleCount_one": "跟你有關（{{count}}）",
     "titleCount_other": "跟你有關（{{count}}）"
+  },
+  "hints": {
+    "title": "也許有關",
+    "section": "「{{heading}}」這一節",
+    "passage": "這段話",
+    "shared": "你提到「{{shared}}」，{{where}}也提到。",
+    "near": "{{where}}和你說的情況意思相近。",
+    "rate": "「{{title}}」這則有用嗎？"
   },
   "feedback": {
     "label": "這個回答有用嗎？",

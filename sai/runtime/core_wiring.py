@@ -26,6 +26,7 @@ from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.growth_service import GrowthService
+from sai.runtime.hints import HintStore
 from sai.runtime.hybrid_retriever import HybridRetriever
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.outcome import OutcomeStore
@@ -268,6 +269,7 @@ def wire(
     core._on_state_change = on_state_change
     core.events = events if events is not None else RuntimeEventPublisher(persist=persist_events)
     core.outcomes = outcomes if outcomes is not None else OutcomeStore(persist=persist_outcomes)
+    core.hints = HintStore(persist=persist_outcomes)
     core.conversations = (
         conversations if conversations is not None else ConversationStore(persist=persist_conversations)
     )

@@ -61,6 +61,11 @@
       "on": "2026-12-21",
       "by": "SAI-696 (Owner decision)",
       "change": "Highlights are deleted, so they are no longer one of the inputs of a chat turn, and the query rewrite has none to leave out."
+    },
+    {
+      "on": "2026-12-23",
+      "by": "SAI-701",
+      "change": "Point (7): the hint no longer follows a concept shared across domains. It is a passage that helps with what the person described, and it shows after the answer. It is found by meaning, under the retrieval grant with the server on this computer. Else there is no hint: with semantic search off the old concept hint is gone and nothing replaces it, so SAI-701's third Done condition (more wanted sources hinted than before) does not hold there. The domain of a source plays no part. Point (8): a retrieval host on this computer also receives, for the hints of an answer, the question once more with at most 30 Library sections, and with the sentences of at most 2 of them (ADR-108 point 8 as amended). Any other retrieval host still receives at most 20 candidate passages with each question and nothing for hints. Read against ADR-015 and ADR-108."
     }
   ]
 }

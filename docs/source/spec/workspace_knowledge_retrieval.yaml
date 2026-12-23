@@ -92,8 +92,7 @@ workspace_knowledge_retrieval:
     segments (on the [S#] catalog entry and in knowledge_basis, only when joined) gives each segment in the
     sent text as {id, start}. check_support accepts a quote only inside one segment, for chat growth and Research;
     a quote that spans two list lines is refused, as before the join. knowledge_used and
-    /v1/knowledge/search keep the first id, because their readers use the Source or open a Concept. Triggered
-    Discovery counts the segments matched before the join (retrieval.matched_sources).
+    /v1/knowledge/search keep the first id, because their readers use the Source or open a Concept.
   page_layout: >
     SAI-610. Imported web pages of one kind carry the same page labels (a quiz block "自我測驗", "點選答案，立即看解析。", "得分
     0 / 10") under a heading that names the page's subject, so the labels scored on the heading alone and came

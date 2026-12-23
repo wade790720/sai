@@ -8,9 +8,11 @@ import { WhyPanel } from '../../home/WhyPanel'
 import type { StreamMessage } from '../../home/types'
 import { Feedback } from './Feedback'
 import { useCitationTitle } from '../../home/citationTitle'
+import { Hints } from './Hints'
 import { RelatedBlock } from './RelatedBlock'
 import { retrievalFallback } from '../../../lib/retrievalFallback'
 import { relateOf } from './relate'
+import { useHints } from './useHints'
 
 function knowledgeNotes(citations: readonly Citation[]): Citation[] {
   const seen = new Set<string>()
@@ -36,11 +38,9 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const aboutYou = message.metadata?.about_you_used as { headings?: string[] } | undefined
   const portrait = Boolean(message.metadata?.portrait_used)
   const aboutYouHeadings = Array.isArray(aboutYou?.headings) ? aboutYou.headings.filter((h) => typeof h === 'string' && h) : []
-  const discovery = Array.isArray(message.metadata?.discovery)
-    ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
-    : []
+  const [hints, rate] = useHints(message.metadata?.status === 'error' ? null : message.run_id)
   const fallback = retrievalFallback(message.metadata?.retrieval)
-  if (!notes.length && !reads.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate && !fallback) return null
+  if (!notes.length && !reads.length && !aboutYou && !portrait && !message.run_id && !relate && !fallback) return null
   const toggle = (which: 'notes' | 'web') => setOpen((v) => (v === which ? null : which))
 
   return (
@@ -56,16 +56,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
         </p>
       )}
       {relate && <RelatedBlock raw={message.metadata?.relate} citations={citations} />}
-      {discovery.length > 0 && (
-        <div className="sn-chat-used-row" data-testid="discovery">
-          <span>{t('used.maybe')}</span>
-          <ul>
-            {discovery.map((item) => (
-              <li key={item.source_id}>{item.title}{item.domain ? ` · ${item.domain}` : ''}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Hints hints={hints} rate={rate} />
       {notes.length > 0 && (
         <div className="sn-chat-used-row">
           <Button variant="text" aria-expanded={open === 'notes'} onClick={() => toggle('notes')}>

@@ -94,6 +94,7 @@
   "sai/runtime/epistemics.py",
   "sai/runtime/essence_batches.py",
   "sai/runtime/fence.py",
+  "sai/runtime/hints.py",
   "sai/runtime/history.py",
   "sai/runtime/http_input.py",
   "sai/runtime/http_transport.py",
