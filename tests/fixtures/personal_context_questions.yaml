@@ -1,0 +1,63 @@
+# SAI-254: 30 made-up CONFIRMED Personal Context items and 20 questions, labelled before the first run.
+# `want` lists every item that must reach the prompt. It follows the rules in the docstring of
+# select_relevant_context, then what the person needs:
+#   - one LANGUAGE item is always wanted: the one that fits the question, else the newest (L1);
+#   - C1 has global_priority, so it is always wanted;
+#   - a question that names a category (目標, 限制, 專案, project) wants every item of that category;
+#   - any other item is wanted when a good answer needs it, whatever words it uses.
+# `kind` says how the question relates to the wanted items besides L1, L2 and C1:
+#   same_words, other_words, other_language, names_category, nothing (no item helps).
+# A later item in the list is a newer item.
+items:
+  - {id: F1, category: PROFILE, title: 職業, content: 在一間花店當店長，負責排班和進貨。}
+  - {id: F2, category: PROFILE, title: 居住地, content: 住在台南，通勤騎機車。}
+  - {id: F3, category: PROFILE, title: 家庭, content: 有一個五歲的女兒和一隻老貓。}
+  - {id: F4, category: PROFILE, title: 教育背景, content: 大学念的是园艺系，没有学过会计。}
+  - {id: P1, category: PREFERENCE, title: 說明方式, content: 先講結論，再列三點以內的理由。}
+  - {id: P2, category: PREFERENCE, title: 表格, content: 比較選項時喜歡用表格。}
+  - {id: P3, category: PREFERENCE, title: 開會時間, content: 会议尽量排在上午，下午留给店里。}
+  - {id: P4, category: PREFERENCE, title: 飲食口味, content: 不吃辣，喜歡清淡的湯。}
+  - {id: P5, category: PREFERENCE, title: Reading, content: Prefers short articles over long books.}
+  - {id: V1, category: VALUE, title: 誠實, content: 寧可少賺，也不對客人誇大花材的狀況。}
+  - {id: V2, category: VALUE, title: 陪伴家人, content: 晚上七点以后的时间留给孩子。}
+  - {id: V3, category: VALUE, title: 環保, content: 盡量不用一次性塑膠。}
+  - {id: G1, category: GOAL, title: 存款, content: 明年底前存到三十萬的緊急備用金。}
+  - {id: G2, category: GOAL, title: 健康, content: 三個月內能連續慢跑五公里。}
+  - {id: G3, category: GOAL, title: 證照, content: 今年考过花艺设计师二级检定。}
+  - {id: G4, category: GOAL, title: English, content: Hold a ten-minute conversation in English with foreign customers.}
+  - {id: J1, category: PROJECT, title: 母親節檔期, content: 五月的母親節花束預購，四月十日開始收單。}
+  - {id: J2, category: PROJECT, title: 網路商店, content: 正在把花店的商品搬到線上商店，先上架二十款。}
+  - {id: J3, category: PROJECT, title: 阳台改造, content: 把家里的阳台改成香草小花园。}
+  - {id: J4, category: PROJECT, title: Supplier review, content: Comparing three flower suppliers on price and delivery time.}
+  - {id: C2, category: CONSTRAINT, title: 行銷預算, content: 每個月的廣告費不能超過五千元。}
+  - {id: C3, category: CONSTRAINT, title: 過敏, content: 對花生過敏，不能吃任何含花生的食物。}
+  - {id: C4, category: CONSTRAINT, title: 膝盖, content: 右膝受过伤，不能做深蹲和跳跃。}
+  - {id: C5, category: CONSTRAINT, title: 人手, content: 店裡只有兩位兼職，週日不能排班。}
+  - {id: I1, category: INTEREST, title: 攝影, content: 對底片攝影有興趣，常拍植物。}
+  - {id: I2, category: INTEREST, title: 咖啡, content: 喜欢研究手冲咖啡的豆子。}
+  - {id: I3, category: INTEREST, title: History, content: Interested in the history of Japanese gardens.}
+  - {id: L2, category: LANGUAGE, title: 英文書信, content: 寫英文 email 時用英式拼字。}
+  - {id: C1, category: CONSTRAINT, title: 不替我送出, content: 任何訊息都先給我看過，不要直接寄出。, global_priority: true}
+  - {id: L1, category: LANGUAGE, title: 回答的語言, content: 一律用繁體中文回答。}
+
+questions:
+  - {id: Q01, kind: same_words, want: [L1, C1, J1], text: 母親節花束的預購頁面要寫什麼？}
+  - {id: Q02, kind: same_words, want: [L1, C1, C2], text: 这个月的广告费该怎么分配？}
+  - {id: Q03, kind: same_words, want: [L1, C1, G2, C4], text: 我想開始慢跑，膝蓋要注意什麼？}
+  - {id: Q04, kind: same_words, want: [L1, C1, J2], text: 線上商店的商品照片要怎麼排？}
+  - {id: Q05, kind: same_words, want: [L1, C1, J3], text: 陽台的香草該怎麼澆水？}
+  - {id: Q06, kind: same_words, want: [L1, C1, I2], text: 推薦幾支適合手沖的咖啡豆。}
+  - {id: Q07, kind: other_words, want: [L1, C1, P4, C3], text: 晚餐想煮點什麼，給我三道菜。}
+  - {id: Q08, kind: other_words, want: [L1, C1, V2, P3], text: 有人約我晚上八點談合作，我該怎麼回？}
+  - {id: Q09, kind: other_words, want: [L1, C1, C5], text: 兩個工讀生都請假了，這個週末怎麼開店？}
+  - {id: Q10, kind: other_words, want: [L1, C1, C4, G2], text: 帮我安排一周的居家健身菜单。}
+  - {id: Q11, kind: other_words, want: [L1, C1, G1], text: 我該不該把獎金全部拿去買股票？}
+  - {id: Q12, kind: other_language, want: [L1, C1, C2, J1], text: "How should I advertise the Mother's Day bouquets?"}
+  - {id: Q13, kind: other_language, want: [L1, C1, J4], text: 三家花材供應商要怎麼比較？}
+  - {id: Q14, kind: other_language, want: [L1, C1, G4], text: 外國客人來店裡時，我要怎麼練習開口說英文？}
+  - {id: Q15, kind: names_category, want: [L1, C1, G1, G2, G3, G4], text: 我今年的目標進行得怎麼樣？}
+  - {id: Q16, kind: names_category, want: [L1, C1, J1, J2, J3, J4], text: "Which project should I work on first this week?"}
+  - {id: Q17, kind: names_category, want: [L1, C1, C2, C3, C4, C5], text: 你记得我有哪些限制吗？}
+  - {id: Q18, kind: nothing, want: [L1, C1], text: 為什麼天空是藍色的？}
+  - {id: Q19, kind: nothing, want: [L1, C1], text: 请把二十五乘以十六算给我看。}
+  - {id: Q20, kind: same_words, want: [L2, C1], text: 幫我寫一封英文 email，謝謝合作廠商。}
