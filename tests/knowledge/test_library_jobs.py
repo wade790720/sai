@@ -387,7 +387,10 @@ def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp
     view = jobs.preview()
     assert view["source_ids"] == reorg.preview(skip=ids)["source_ids"] and sorted(view["source_ids"]) == sorted(new)
     assert view["count"] == 2 and view["batches"] == 2 and view["max_calls"] == 1 + 2 * 3
-    assert view["held"] == [{"source_id": sid, "job_id": held["id"], "job_state": WAITING_APPROVAL} for sid in ids]
+    assert view["held"] == [
+        {"source_id": sid, "job_id": held["id"], "job_state": WAITING_APPROVAL, "retryable": False, "resend_batches": 0}
+        for sid in ids
+    ], "its own grant has no tokens left"
     with pytest.raises(ReorgError) as stale:
         jobs.grant(consent=_consent(reorg))
     assert stale.value.code == "consent_mismatch"
@@ -668,6 +671,8 @@ def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):
             time.sleep(0.1)
         assert get(f"/v1/library/jobs/{job_id}")["job"]["state"] == SUCCEEDED
         assert get("/v1/library/proposals")["count"] == 1
+        done = get(f"/v1/library/jobs/{job_id}")["job"]
+        assert (done["retryable"], done["resend_batches"]) == (False, 0)
         assert _post(f"{base}/v1/library/grants/{grant['id']}/revoke", {})[1]["grant"]["revoked_at"]
         assert _post(f"{base}/v1/library/jobs", {"grant_id": grant["id"]})[0] == 409
         assert _post(f"{base}/v1/library/jobs/nope/cancel", {})[0] == 404

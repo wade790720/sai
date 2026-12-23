@@ -7,7 +7,10 @@ Synthetic providers on a real router and a real HTTP server. No network, no keys
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
+
+import pytest
 
 from sai.knowledge.auto_growth import AutoGrowth
 from sai.runtime import essence, standing_runs
@@ -97,6 +100,69 @@ def test_a_second_press_that_sends_nothing_keeps_the_mark_of_the_one_still_waiti
     router.providers["qwen"].before = second_press
     _press(base, region)
     assert during and set(during) == {"sent"}
+
+
+def _press_that_sends_nothing(core: Any, region: str, monkeypatch: Any, meanwhile: Any) -> None:
+    """One press whose guard lets nothing out, while `meanwhile` runs between its start and its end."""
+
+    def respond(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        patch.undo()
+        meanwhile()
+        return {"ok": False, "error": "not_sent"}
+
+    with monkeypatch.context() as patch:
+        patch.setattr(essence, "respond", respond)
+        standing_runs.essence(core, {"region_id": region})
+
+
+def test_a_press_that_sends_nothing_keeps_the_mark_of_one_that_sent_after_it_began(
+    server: Any, monkeypatch: Any
+) -> None:
+    core, base, router = server
+    ag.turn_on(base)
+    region, _sid = _region(core, base)
+    ag.drain(core)
+    sent, go_on = threading.Event(), threading.Event()
+
+    def wait_for_the_answer() -> None:
+        sent.set()
+        assert go_on.wait(20)
+
+    router.providers["qwen"].before = wait_for_the_answer
+    other = threading.Thread(target=standing_runs.essence, args=(core, {"region_id": region}))
+
+    def the_other_press_sends() -> None:
+        other.start()
+        assert sent.wait(20)
+
+    try:
+        _press_that_sends_nothing(core, region, monkeypatch, the_other_press_sends)
+        state = core.auto_growth.queue().items[f"essence:region:{region}"]["state"]
+    finally:
+        go_on.set()
+        other.join(20)
+    assert state == "sent"
+
+
+@pytest.mark.parametrize(("errors", "listed"), [(["TIMEOUT"], True), ([], False)])
+def test_a_press_that_sends_nothing_keeps_the_outcome_another_press_wrote_meanwhile(
+    server: Any, monkeypatch: Any, errors: list[str], listed: bool
+) -> None:
+    core, base, router = server
+    ag.turn_on(base)
+    region, _sid = _region(core, base)
+    qwen = router.providers["qwen"]
+    if not listed:
+        qwen.errors = ["TIMEOUT"]
+        _press(base, region)
+        router.health._routes.clear()
+
+    def the_other_press_ends() -> None:
+        qwen.errors = list(errors)
+        standing_runs.essence(core, {"region_id": region})
+
+    _press_that_sends_nothing(core, region, monkeypatch, the_other_press_ends)
+    assert ag.shown(base)["uncertain"] == ([_row(region, "TIMEOUT")] if listed else [])
 
 
 def test_a_deleted_region_leaves_the_list(server: Any) -> None:

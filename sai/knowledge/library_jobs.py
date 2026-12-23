@@ -310,7 +310,7 @@ class LibraryJobs:
             ids = set(view["source_ids"])
             held, holders = self._held(ids)
             again = (ids & self.reorg.unanswered()).difference(held)
-            state = {job["id"]: job["state"] for job in holders}
+            jobs = {job["id"]: job for job in holders}
             waiting: list[str] = []
             skip: set[str] = set()
             if ids - again - held.keys():
@@ -320,7 +320,15 @@ class LibraryJobs:
                 skip = again
             return {
                 **(self.reorg.preview(skip=skip) if skip else view),
-                "held": [{"source_id": sid, "job_id": held[sid], "job_state": state[held[sid]]} for sid in waiting],
+                "held": [
+                    {
+                        "source_id": sid,
+                        "job_id": held[sid],
+                        "job_state": jobs[held[sid]]["state"],
+                        **self.retry_offer(jobs[held[sid]]),
+                    }
+                    for sid in waiting
+                ],
                 "asked_before": len(again - skip),
             }
 
@@ -478,11 +486,25 @@ class LibraryJobs:
         job = self._press_joins(holders)
         if job["state"] in (PENDING, RUNNING):
             return 0
-        return sum(
-            1
-            for b in job["batches"]
-            if b["status"] not in (BATCH_DONE, ANSWERED) and b.get("calls") and wanted & set(b["source_ids"])
+        return sum(1 for b in self._unanswered(job) if wanted & set(b["source_ids"]))
+
+    @staticmethod
+    def _unanswered(job: dict[str, Any]) -> list[dict[str, Any]]:
+        """The batches that were charged a call and have had no result since."""
+        return [b for b in job.get("batches") or [] if b["status"] not in (BATCH_DONE, ANSWERED) and b.get("calls")]
+
+    def retry_offer(self, job: dict[str, Any]) -> dict[str, Any]:
+        """retryable: a retry of this stopped job can still be paid by its own grant. resend_batches: how many
+        batches that retry sends again although their request may already be paid for."""
+        grant = self.get_grant(str(job.get("grant_id") or ""))
+        spent = str(job.get("reason") or "").split(":")[0] in ("token_budget", "cost_budget", "egress_host_changed")
+        retryable = (
+            job.get("v") == REORG_JOB_VERSION
+            and job["state"] in (FAILED, PARTIAL, WAITING_APPROVAL)
+            and not spent
+            and self.grant_problem(grant) is None
         )
+        return {"retryable": retryable, "resend_batches": len(self._unanswered(job)) if retryable else 0}
 
     def get(self, job_id: str) -> dict[str, Any] | None:
         return copy.deepcopy(self._mine(self._latest(self.jobs_file).get(job_id)))

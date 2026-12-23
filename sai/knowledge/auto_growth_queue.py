@@ -27,7 +27,9 @@ class _Queue:
                 if row["item"] not in self.items:
                     continue
                 self.open.setdefault(row["item"], {})[key] = list(row.get("source_ids") or [])
-                self.items[row["item"]] = {**self.items[row["item"]], "state": SENT, "grant_id": row["grant_id"]}
+                item = self.items[row["item"]]
+                before = item["before"] if item["state"] == SENT else item["state"]
+                self.items[row["item"]] = {**item, "state": SENT, "before": before, "grant_id": row["grant_id"]}
             elif kind == "settle" and key in sends:
                 sent = sends.pop(key)
                 self.open.get(sent["item"], {}).pop(key, None)

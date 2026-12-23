@@ -436,7 +436,8 @@ def switch_rows(
     # The last attempt holds the model's name in the chain; a service may report another one.
     hop = ((getattr(response, "metadata", None) or {}).get("attempts") or [{}])[-1]
     model = str(hop.get("model", response.model) or "")
-    missed = passed_over(refusals, str(response.provider), model)
+    answered = {"to": model, "to_provider": str(response.provider)}
+    missed = passed_over(refusals, answered["to_provider"], model)
     if not missed:
         return []
 
@@ -447,8 +448,8 @@ def switch_rows(
     widest = max(missed, key=room)
     cut = len(rows or []) < offered or any(row["shown"] != "whole" for row in rows or [])
     if cut and room(widest) > limit:
-        return [{**widest, "to": model, "fewer_sources": True}]
-    return [{**missed[0], "to": model}]
+        return [{**widest, **answered, "fewer_sources": True}]
+    return [{**missed[0], **answered}]
 
 
 def synthesize(

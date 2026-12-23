@@ -46,6 +46,10 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+#: Link types that say the same thing with the ends swapped, and SUPPORTS, whose rejection counts both ways (SAI-683).
+EITHER_WAY = frozenset({"SUPPORTS", "CONTRADICTS", "ANALOGOUS_TO", "RELATED_TO"})
+
+
 def new_candidate_id() -> str:
     return f"cand_{uuid4().hex[:12]}"
 
@@ -308,8 +312,8 @@ class KnowledgeCandidateStore:
                 logging.getLogger(__name__).exception("concept store listener")
 
     def _rejected_repeat(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate | None:
-        """A rejected concept of the same key, or a rejected link of the same type between the same two ends,
-        whichever end comes first."""
+        """A rejected concept of the same key, or a rejected link of the same type between the same two ends.
+        The order of the ends counts, except for EITHER_WAY."""
         with self._lock:
             rows = list(self._by_id.values())
         for other in rows:
@@ -323,9 +327,10 @@ class KnowledgeCandidateStore:
             if candidate.kind is CandidateKind.RELATION and other.kind is CandidateKind.RELATION:
                 same = self._link_identity(candidate.owner)
 
-                def link(payload: dict[str, Any], same: dict[str, str] = same) -> tuple[frozenset[str], str]:
-                    ends = (str(payload.get(key) or "") for key in ("source_ref", "target_ref"))
-                    return frozenset(same.get(end, end) for end in ends), str(payload.get("relation_type") or "")
+                def link(payload: dict[str, Any], same: dict[str, str] = same) -> tuple[list[str], str]:
+                    refs = (str(payload.get(key) or "") for key in ("source_ref", "target_ref"))
+                    ends, relation = [same.get(ref, ref) for ref in refs], str(payload.get("relation_type") or "")
+                    return sorted(ends) if relation in EITHER_WAY else ends, relation
 
                 if link(candidate.payload or {}) == link(other.payload or {}):
                     return other

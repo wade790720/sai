@@ -29,6 +29,7 @@ def _row(to: str, reason: str, *, fewer: bool = False) -> dict:
         "provider": "qwen",
         "from": "qwen-a",
         "to": to,
+        "to_provider": "qwen" if to.startswith("qwen") else "local_openai_compatible",
         "reason": reason,
         **({"fewer_sources": True} if fewer else {}),
     }
@@ -238,7 +239,7 @@ def test_the_subscription_is_named_when_its_default_model_fails_under_another_na
     result = essence.synthesize(router, SOURCES)
     assert qwen.calls == [""]
     assert result["model_switches"] == [
-        {"provider": "codex_subscription", "from": "", "to": "other-1", "reason": "NOT_CONFIGURED"}
+        {**_row("other-1", "NOT_CONFIGURED"), "provider": "codex_subscription", "from": ""}
     ]
 
 

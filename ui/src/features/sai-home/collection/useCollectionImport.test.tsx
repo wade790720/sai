@@ -21,7 +21,7 @@ let sent: string[]
 const Screen = () => <ImportZone imp={useCollectionImport()}><ImportReport /></ImportZone>
 
 /** Each request takes the next answer of its path; the last one repeats. */
-async function importOne(replies: typeof answers) {
+async function importOne(replies: typeof answers, names = ['a.md']) {
   answers = { '/v1/collections': [[201, { collection }]], '/v1/attachments': [[201, {}]], ...replies }
   sent = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -35,7 +35,7 @@ async function importOne(replies: typeof answers) {
   root = createRoot(host)
   await act(async () => { root!.render(<Screen />) })
   const input = host.querySelector('input[type="file"]')!
-  Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.md')], configurable: true })
+  Object.defineProperty(input, 'files', { value: names.map((name) => new File(['x'], name)), configurable: true })
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 20)) })
   return host
 }
@@ -56,6 +56,20 @@ it('says when the files are stored but not active, and tries the activation agai
   await act(async () => { line()!.querySelector('button')!.click(); await new Promise((r) => setTimeout(r, 20)) })
   expect(sent.filter((p) => p.endsWith('/inventory'))).toHaveLength(2)
   expect(line()).toBeNull()
+})
+
+it('a held file is named, and the files that were stored are not called stopped', async () => {
+  const items = ['a.md', 'b.md'].map((path) => ({ ...collection.items[0], path, run_id: `run_${path}` }))
+  const host = await importOne({
+    '/v1/attachments': [[201, {}], busy, [201, {}]],
+    '/v1/collections/col_1/inventory': [[200, { collection: { ...collection, items } }]],
+  }, ['a.md', 'c.md', 'b.md'])
+  const summary = host.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent ?? ''
+  expect(summary).toContain('匯入完成：新增 2 份原件，0 份已在檔案庫，1 份沒有匯入。')
+  expect(summary).toContain('沒有匯入的檔案：c.md。另一個程式正在使用 Sai 的匯入紀錄檔 col_0123.json。')
+  expect(summary).not.toContain('這次匯入先停下')
+  const rows = [...host.querySelectorAll('[data-testid="v85-lib-import-rows"] li')].map((li) => [li.querySelector('b')?.textContent, li.getAttribute('data-outcome')])
+  expect(rows).toEqual([['c.md', 'busy'], ['a.md', 'added'], ['b.md', 'added']])
 })
 
 const busy: [number, unknown] = [503, { ok: false, error: 'collection_busy', file: 'col_0123.json' }]

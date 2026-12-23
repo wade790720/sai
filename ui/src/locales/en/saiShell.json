@@ -676,6 +676,7 @@
       "progress": "Import progress",
       "summary": "Import finished: {{added}} new originals, {{already}} already in the archive, {{failed}} not imported.",
       "summaryRevised": "Import finished: {{added}} new originals, {{revised}} originals updated, {{already}} already in the archive, {{failed}} not imported.",
+      "held": "Not imported: {{files}}. Another program is using Sai's import record {{record}}. Close that program, then import these files again. The other files are listed below and do not need another import.",
       "batchFailed": "The import did not finish ({{code}}). Import again.",
       "busy": "The last batch is still importing. Wait until it finishes, then drop the files again.",
       "inactive": "The files are stored, but some are not active yet. Try again, or activate them on the import screen.",

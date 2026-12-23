@@ -30,9 +30,8 @@ def test_empty_workspace_needs_first_run_until_marked_done(server):
     assert body["tenant_id"] == core.workspace_id
 
     preview = http("GET", f"{base}/v1/library/auto-growth")[1]["preview"]
-    payload = json.dumps(
-        {"auto_organize": True, "provider": preview["provider"], "egress_host": preview["egress_host"]}
-    ).encode()
+    consent = {"provider": preview["provider"], "egress_host": preview["egress_host"], "max_tokens": 50_000}
+    payload = json.dumps({"auto_organize": True, **consent}).encode()
     status, body = http("POST", f"{base}/v1/first-run", payload, JSON_HEADERS)
     assert status == 200 and body["done"] is True and body["needed"] is False
     status, body = http("GET", f"{base}/v1/first-run")

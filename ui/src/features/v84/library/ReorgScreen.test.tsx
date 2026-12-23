@@ -152,7 +152,8 @@ const click = (node: Element | null) => act(async () => { (node as HTMLElement).
 const retryButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-retry"]')
 
 it.each([['PARTIAL', 'request_sent_no_answer: it may have been charged; not resent'], ['FAILED', 'batches_failed'], ['WAITING_APPROVAL', 'provider_unavailable']])('a job that stopped as %s (%s) can be retried', async (state, reason) => {
-  const el = await draw(0, {}, [{ ...stopped, state, reason }])
+  const el = await draw(0, {}, [{ ...stopped, state, reason, retryable: true, resend_batches: 1 }])
+  expect(retryButton(el)?.previousElementSibling?.textContent).toContain('有 1 批可能已付費，會再送一次')
   const sent = answerPosts({ '/v1/library/jobs/ljob_old/retry': [200, { job: { ...stopped, state: 'PENDING', reason: null } }] })
   await click(retryButton(el))
   expect(sent).toEqual([{ path: '/v1/library/jobs/ljob_old/retry', body: {} }])
@@ -160,25 +161,47 @@ it.each([['PARTIAL', 'request_sent_no_answer: it may have been charged; not rese
   expect(retryButton(el)).toBeNull()
 })
 
-it.each(['calls_used_up', 'grant_expired', 'token_budget'])('a job whose authorization is spent (%s) has no retry, because only a new consent can pay for it', async (reason) => {
-  const el = await draw(0, { held: [] }, [{ ...stopped, reason }])
+it.each(['calls_used_up', 'batches_failed'])('a job the runtime calls not retryable (%s) has no retry, because only a new consent can pay for it', async (reason) => {
+  const el = await draw(0, { held: [] }, [{ ...stopped, reason, retryable: false, resend_batches: 0 }])
   expect(retryButton(el)).toBeNull()
   expect(el.querySelector('[data-testid="v85-reorg-go"]')?.textContent).toBe('整理剩下的來源')
 })
 
 it('an older stopped job in the held list is retried from there, once per job', async () => {
-  const held = ['h1', 'h2'].map((source_id) => ({ source_id, job_id: 'ljob_old', job_state: 'PARTIAL' }))
+  const held = ['h1', 'h2'].map((source_id) => ({ source_id, job_id: 'ljob_old', job_state: 'PARTIAL', retryable: true, resend_batches: 2 }))
   const el = await draw(0, { held: [...held, { source_id: 'h3', job_id: 'ljob_run', job_state: 'RUNNING' }] })
   const buttons = el.querySelectorAll('[data-testid="v85-reorg-held-retry"]')
   expect(buttons).toHaveLength(1)
+  expect(buttons[0].previousElementSibling?.textContent, 'the person reads it before the press').toBe('有 2 批可能已付費，會再送一次。之前已送出並計入呼叫次數，但沒有留下結果。')
   const sent = answerPosts({ '/v1/library/jobs/ljob_old/retry': [200, { job: { ...stopped, state: 'RUNNING', reason: null } }] })
   await click(buttons[0])
   expect(sent.map((s) => s.path)).toEqual(['/v1/library/jobs/ljob_old/retry'])
   expect(jobState(el)).toBe('RUNNING')
 })
 
+it('a held job whose authorization is spent or revoked has no retry button', async () => {
+  const el = await draw(0, { held: [{ source_id: 'h1', job_id: 'ljob_old', job_state: 'PARTIAL', retryable: false, resend_batches: 0 }] })
+  expect(el.querySelector('[data-testid="v85-reorg-held"]')).toBeTruthy()
+  expect(el.querySelector('[data-testid="v85-reorg-held-retry"]')).toBeNull()
+})
+
+it('a retry that sends nothing again has no warning', async () => {
+  const el = await draw(0, {}, [{ ...stopped, state: 'FAILED', reason: 'provider_unavailable', retryable: true, resend_batches: 0 }])
+  expect(retryButton(el)).toBeTruthy()
+  expect(el.querySelector('[data-testid="v85-reorg-retry-resend"]')).toBeNull()
+})
+
+it.each([
+  [{ provider: 'local_openai_compatible', chain: ['qwen2.5:7b'] }, '送給 qwen2.5:7b（本機）。'],
+  [{ provider: 'local_openai_compatible', chain: ['a', 'b'] }, '送給 a（本機）（這個服務模型鏈裡的任一模型：a → b）。'],
+  [{ provider: 'local_openai_compatible', chain: [], model: 'a' }, '送給 a（本機）。'],
+  [{ provider: 'qwen', chain: ['qwen-a'] }, '（這個服務模型鏈裡的任一模型：qwen-a）。'],
+])('the consent names the engine as the other screens do: %j', async (extra, words) => {
+  expect((await draw(0, extra)).querySelector('[data-testid="v85-reorg-disclosure"]')?.textContent).toContain(words)
+})
+
 it('a retry refused because another job has the sources says so', async () => {
-  const el = await draw(0, {}, [{ ...stopped, state: 'FAILED', reason: 'batches_failed' }])
+  const el = await draw(0, {}, [{ ...stopped, state: 'FAILED', reason: 'batches_failed', retryable: true }])
   answerPosts({ '/retry': [409, { ok: false, error: 'sources_held' }] })
   await click(retryButton(el))
   expect(el.querySelector('[role="alert"]')?.textContent).toBe('另一個整理工作正在處理這些來源，所以沒有重試。')

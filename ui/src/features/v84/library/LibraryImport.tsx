@@ -112,6 +112,7 @@ export function ImportReport() {
   const finished = imp.phase === 'ready' || imp.phase === 'failed'
   const rows = finished ? importOutcomes(imp.collection?.items ?? [], imp.failedUploads) : []
   const batchError = imp.error && !(imp.error === 'collection_empty' && imp.failedUploads.length) ? imp.error : null
+  const held = imp.busyFile === null ? imp.failedUploads.filter((f) => f.record !== undefined) : []
   const count = (o: string) => rows.filter((r) => r.outcome === o).length
   const added = count('added')
   const revised = count('revised')
@@ -133,6 +134,7 @@ export function ImportReport() {
             {finished && (imp.busyFile !== null ? t('common:errors.collectionBusy', { file: imp.busyFile }) : batchError
               ? t(batchError === 'network' ? 'library.import.outcome.offline' : 'library.import.batchFailed', { code: batchError })
               : t(revised ? 'library.import.summaryRevised' : 'library.import.summary', { added, revised, already, failed }))}
+            {finished && held.length > 0 && ` ${t('library.import.held', { files: held.map((f) => f.path).join(t('library.listSep')), record: held[0].record })}`}
           </p>
         )}
         {dropNote && (dropNote !== 'busy' || busy) && <p className="lerr" data-testid="v85-lib-import-drop-note">{t(`library.import.${dropNote}`)}</p>}

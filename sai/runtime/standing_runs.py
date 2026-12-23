@@ -187,8 +187,7 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     item = {"id": f"{ESSENCE}:{target}", "step": ESSENCE, "source_id": "", "origin": "person"}
     guard = _Once(auto, {**item, "source_ids": active}, grant)
     with auto._locked():
-        before = auto.queue().items.get(item["id"])
-        if before is None:
+        if item["id"] not in auto.queue().items:
             auto._set(item, SKIPPED, "not_sent")
     try:
         result = essence_mod.respond(core, body, router=guard, only=set(active))
@@ -199,10 +198,16 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
                 auto._set(item, UNCERTAIN, guard.lost)
             elif guard.answered:
                 auto._set(item, DONE)
-            elif before is not None and before["state"] == UNCERTAIN:
-                auto._set(item, UNCERTAIN, before.get("reason"))
-            elif before is None or before["state"] != SENT:  # SENT: another press is still waiting for its answer
-                auto._set(item, SKIPPED, guard.stopped or guard.refused or "not_sent")
+            else:
+                # Another press may have written this item meanwhile. Only a refused send of this press is undone:
+                # the item is still sent, and no other press waits for an answer (an open send).
+                queue = auto.queue()
+                now = queue.items[item["id"]]
+                if now["state"] == SENT and not queue.open.get(item["id"]):
+                    if now["before"] == UNCERTAIN:
+                        auto._set(item, UNCERTAIN, now.get("reason"))
+                    else:
+                        auto._set(item, SKIPPED, guard.stopped or guard.refused or "not_sent")
     if guard.lost:
         return {**result, "ok": False, "error": "uncertain"}
     if not result.get("ok") and (guard.stopped or guard.refused):

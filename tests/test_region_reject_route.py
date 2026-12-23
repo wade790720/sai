@@ -9,6 +9,7 @@ import pytest
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
 from sai.cognition.capabilities import CognitivePlane
 from sai.cognition.universe import UniverseRef
+from sai.knowledge.models import RelationType
 from sai.knowledge.primary_region import is_owner_placement, region_one_tap_rejectable
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
@@ -135,23 +136,38 @@ def test_a_rejected_link_is_not_formed_again_for_the_same_ends(served):
         )
 
 
+def _link(source: str, target: str, relation: str) -> KnowledgeCandidate:
+    return KnowledgeCandidate(
+        kind=CandidateKind.RELATION,
+        owner=UniverseRef.for_workspace(WS),
+        title=f"{source} {relation} {target}",
+        payload={"source_ref": source, "target_ref": target, "relation_type": relation},
+    )
+
+
 def test_a_rejected_link_is_not_formed_again_the_other_way_round(served):
     core, _base = served
-
-    def link(source: str, target: str, relation: str) -> KnowledgeCandidate:
-        return KnowledgeCandidate(
-            kind=CandidateKind.RELATION,
-            owner=UniverseRef.for_workspace(WS),
-            title=f"{source} {relation} {target}",
-            payload={"source_ref": source, "target_ref": target, "relation_type": relation},
-        )
-
+    link = _link
     rows = core.growth.candidates
     core.growth.reject(rows.append(link("a", "b", "SUPPORTS")).id, reason="not mine")
     with pytest.raises(CandidateError, match="rejected label"):
         rows.append(link("b", "a", "SUPPORTS"))
     assert rows.append(link("b", "a", "CONTRADICTS")).status == "CANDIDATE", "another type is another link"
     assert rows.append(link("b", "c", "SUPPORTS")).status == "CANDIDATE", "other ends are another link"
+
+
+@pytest.mark.parametrize("relation", [t.value for t in RelationType])
+def test_only_a_link_that_reads_the_same_both_ways_stays_out_in_both_directions(served, relation):
+    core, _base = served
+    rows = core.growth.candidates
+    core.growth.reject(rows.append(_link("cat", "animal", relation)).id, reason="wrong way round")
+    with pytest.raises(CandidateError, match="rejected label"):
+        rows.append(_link("cat", "animal", relation))
+    if relation in {"SUPPORTS", "CONTRADICTS", "ANALOGOUS_TO", "RELATED_TO"}:
+        with pytest.raises(CandidateError, match="rejected label"):
+            rows.append(_link("animal", "cat", relation))
+    else:
+        assert rows.append(_link("animal", "cat", relation)).status == "CANDIDATE"
 
 
 def _plane(core: SaiCore, run_id: str) -> CognitivePlane:

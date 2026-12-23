@@ -202,6 +202,10 @@ export interface LibraryJob {
   provider_call?: { status: string; provider: string; model: string }
   v?: number
   batches?: ReorgBatch[]
+  /** A retry can still be paid by the job's own grant; without it only a new consent goes on with the job. */
+  retryable?: boolean
+  /** Batches a retry sends again although their request may already be charged. */
+  resend_batches?: number
   result: { proposals: number; counts?: Record<string, number>; batches_done?: number; batches_failed?: number } | null
 }
 
@@ -223,13 +227,6 @@ export function jobReasonKey(reason: string | null | undefined): string {
   const text = reason ?? ''
   if (text.startsWith('request_sent_no_answer') || text.startsWith('request_outcome_unknown') || text === 'ambiguous') return 'ambiguous'
   return JOB_REASONS.find((key) => text === key || text.startsWith(`${key}:`)) ?? 'other'
-}
-
-/** Reasons for which the job's own grant cannot pay for a call any more: only a new consent goes on with it. */
-const GRANT_SPENT = ['grant_revoked', 'grant_expired', 'calls_used_up', 'token_budget', 'cost_budget', 'egress_host_changed', 'outdated_job']
-
-export function jobRetryable(job: Pick<LibraryJob, 'state' | 'reason'>): boolean {
-  return ['FAILED', 'PARTIAL', 'WAITING_APPROVAL'].includes(job.state) && !GRANT_SPENT.includes(jobReasonKey(job.reason))
 }
 
 export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string; code?: string }[] {

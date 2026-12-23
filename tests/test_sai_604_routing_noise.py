@@ -65,7 +65,13 @@ def test_a_refused_provider_appears_once_in_the_attempts_of_a_turn():
         assert [a["provider"] for a in res.metadata["attempts"]] == ["qwen", "local_openai_compatible"]
         assert [a["outcome"] for a in res.metadata["attempts"]][1] == "SUCCESS"
         assert res.metadata["model_switches"] == [
-            {"provider": "qwen", "from": "qwen-a", "to": "l1", "reason": "AUTH_FAILED"}
+            {
+                "provider": "qwen",
+                "from": "qwen-a",
+                "to": "l1",
+                "to_provider": "local_openai_compatible",
+                "reason": "AUTH_FAILED",
+            }
         ]
     assert r.providers["qwen"].calls == ["qwen-a"]
 
@@ -76,7 +82,13 @@ def test_an_answer_past_a_cooling_main_route_says_which_model_answered():
     second = ask(r)
     assert r.providers["qwen"].calls == ["qwen-a"]
     assert second.metadata["attempts"][0]["outcome"] == "SKIPPED_COOLDOWN"
-    row = {"provider": "qwen", "from": "qwen-a", "to": "l1", "reason": "PROVIDER_ERROR"}
+    row = {
+        "provider": "qwen",
+        "from": "qwen-a",
+        "to": "l1",
+        "to_provider": "local_openai_compatible",
+        "reason": "PROVIDER_ERROR",
+    }
     assert first.metadata["model_switches"] == second.metadata["model_switches"] == [row]
 
 
@@ -87,7 +99,7 @@ def test_a_skipped_run_of_models_is_one_switch_to_the_model_that_answered():
     res = ask(r)
     assert r.providers["qwen"].calls == ["qwen-c"]
     skipped = [{"provider": "qwen", "from": m, "reason": "QUOTA_EXHAUSTED"} for m in ("qwen-a", "qwen-b")]
-    assert res.metadata["model_switches"] == [{**skipped[0], "to": "qwen-c", "skipped": skipped}]
+    assert res.metadata["model_switches"] == [{**skipped[0], "to": "qwen-c", "to_provider": "qwen", "skipped": skipped}]
 
 
 class _Windowed:
@@ -158,7 +170,13 @@ def test_the_switch_reaches_the_stored_answer():
     core = SaiCore(router=r, prefer_mock=False, development_mode=True, growth_enabled=False)
     core.chat(SaiRequest(input="hello"))
     response, thread = core.chat(SaiRequest(input="hello again"))
-    row = {"provider": "qwen", "from": "qwen-a", "to": "l1", "reason": "PROVIDER_ERROR"}
+    row = {
+        "provider": "qwen",
+        "from": "qwen-a",
+        "to": "l1",
+        "to_provider": "local_openai_compatible",
+        "reason": "PROVIDER_ERROR",
+    }
     assert response.model == "l1" and response.metadata["model_switches"] == [row]
     assert core.run_summary(response.run_id)["model_switches"] == [row]
     assistant = [m for m in core.get_thread(thread["id"])["messages"] if m["role"] == "ASSISTANT"][-1]

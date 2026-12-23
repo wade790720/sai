@@ -221,7 +221,7 @@ def test_three_adapters_leave_prototype_together(monkeypatch: pytest.MonkeyPatch
     assert calls == [first, second]
     assert (result.status, result.provider, result.model) == ("ok", provider, second)
     assert result.metadata["model_switches"] == [
-        {"provider": provider, "from": first, "to": second, "reason": expected}
+        {"provider": provider, "from": first, "to": second, "to_provider": provider, "reason": expected}
     ]
     assert [(a["model"], a["outcome"]) for a in result.metadata["attempts"]] == [
         (first, "FAILED"),

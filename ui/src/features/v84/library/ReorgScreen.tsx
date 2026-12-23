@@ -9,7 +9,7 @@ import {
   runtimeLibraryProposals, runtimeLibraryReorgPreview, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import {
-  batchProgress, jobActive, jobReasonKey, jobRetryable, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
+  batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
@@ -116,10 +116,11 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       setNote(err instanceof RuntimeHttpError && err.code === 'sources_held' ? 'held' : 'failed')
     } finally { setBusy(false) }
   }
-  const engine = preview?.provider
-    ? preview.chain?.length ? t('library.reorgChain', { provider: providerName(preview.provider), chain: preview.chain.map(modelName).filter(Boolean).join(' → ') })
-      : engineName(preview.provider, preview.model)
-    : ''
+  const models = (preview?.chain ?? []).map(modelName).filter(Boolean)
+  const lead = providerName(preview?.provider, undefined, models[0])
+  const engine = models.length > 1 || (models.length === 1 && !lead.includes(models[0]))
+    ? t('library.reorgChain', { provider: lead, chain: models.join(' → ') })
+    : engineName(preview?.provider, models[0] ?? preview?.model)
   const disclosure = preview && preview.provider && preview.count > 0
     ? t(covered ? 'library.reorgStanding' : 'library.reorgDisclosure', { count: preview.count, provider: engine })
     : null
@@ -131,9 +132,15 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const without = job && !active ? sourcesWithoutSuggestion(job) : []
   const excluded = preview?.excluded_ids ?? []
   const held = preview?.held ?? []
-  const heldStopped = [...new Set(held.filter((h) => !jobActive({ state: h.job_state }) && h.job_id !== job?.id).map((h) => h.job_id))]
+  const heldRetryable = [...new Map(held.filter((h) => h.retryable && h.job_id !== job?.id).map((h) => [h.job_id, h])).values()]
   const callsValid = Number.isInteger(Number(calls)) && Number(calls) >= 1 && Number(calls) <= (preview?.max_calls ?? 0)
   const waits = job !== null && held.some((h) => h.job_id === job.id)
+  const retryOffer = (id: string, resend: number | undefined, testId: string, label: string) => (
+    <div key={id} className="opts opts--before">
+      {(resend ?? 0) > 0 && <p className="why" data-testid={`${testId}-resend`} data-count={resend}>{t('library.reorgResend', { count: resend })}</p>}
+      <Button data-testid={testId} disabled={busy || active} onClick={() => void retry(id)}>{label}</Button>
+    </div>
+  )
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
       <small>{t('library.consentLeaves')}</small>
@@ -151,9 +158,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
             ))}
           </ul>
           {held.some((h) => !jobActive({ state: h.job_state })) && <p>{t('library.reorgHeldLater')}</p>}
-          {heldStopped.map((id) => (
-            <Button key={id} data-testid="v85-reorg-held-retry" disabled={busy || active} onClick={() => void retry(id)}>{t('library.job.retryHeld', { job: id })}</Button>
-          ))}
+          {heldRetryable.map((h) => retryOffer(h.job_id, h.resend_batches, 'v85-reorg-held-retry', t('library.job.retryHeld', { job: h.job_id })))}
         </div>
       )}
       {plan && (preview?.resend_batches ?? 0) > 0 && <p data-testid="v85-reorg-resend" data-count={preview?.resend_batches}>{t('library.reorgResend', { count: preview?.resend_batches })}</p>}
@@ -187,7 +192,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {job && !active && job.state !== 'SUCCEEDED' && (
         <p className={job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
       )}
-      {job && jobRetryable(job) && <div className="opts opts--before"><Button data-testid="v85-reorg-retry" disabled={busy} onClick={() => void retry(job.id)}>{t('library.job.retry')}</Button></div>}
+      {job?.retryable && retryOffer(job.id, job.resend_batches, 'v85-reorg-retry', t('library.job.retry'))}
       {without.length > 0 && (
         <div className="lerr" data-testid="v85-reorg-without">
           <p>{t(waits ? 'library.job.withoutHeld' : 'library.job.without', { count: without.length })}</p>

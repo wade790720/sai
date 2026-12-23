@@ -15,15 +15,18 @@ import { pickedPath, type Collection, type Phase, type Picked, type Route } from
 
 const PARALLEL = 3
 
+/** `record`: the import record another program held, on `collection_busy`. */
+type FailedUpload = { path: string; code: string; record?: string }
+
 export type CollectionImport = {
   phase: Phase
   done: number
   total: number
-  failedUploads: { path: string; code: string }[]
+  failedUploads: FailedUpload[]
   activateFailures: { path: string; error: string }[]
   collection: Collection | null
   error: string | null
-  /** The import record another program holds (`collection_busy`), or null. */
+  /** The import record another program holds (`collection_busy`) when it stopped the whole import, or null. */
   busyFile: string | null
   /** The files are stored, and some or all are not active. */
   inactive: boolean
@@ -38,6 +41,9 @@ export type CollectionImport = {
   close: () => void
 }
 
+const codeOf = (err: unknown) => err instanceof RuntimeHttpError ? err.code || `http_${err.status}` : 'network'
+const heldRecord = (err: unknown) => err instanceof RuntimeHttpError && err.code === 'collection_busy' ? err.file ?? '' : undefined
+
 /**
  * Upload one collection, inventory it; Knowledge shelves on confirm.
  * `looseIsNew`: a loose file in a batch is a new original even when an earlier file had its name.
@@ -46,7 +52,7 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   const [phase, setPhase] = useState<Phase>('idle')
   const [done, setDone] = useState(0)
   const [total, setTotal] = useState(0)
-  const [failedUploads, setFailed] = useState<{ path: string; code: string }[]>([])
+  const [failedUploads, setFailed] = useState<FailedUpload[]>([])
   const [activateFailures, setActivateFailures] = useState<{ path: string; error: string }[]>([])
   const [collection, setCollection] = useState<Collection | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -54,10 +60,9 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   const [inactive, setInactive] = useState(false)
   const abort = useRef<AbortController | null>(null)
 
-  const codeOf = useCallback((err: unknown) => {
-    if (!(err instanceof RuntimeHttpError)) return 'network'
-    if (err.code === 'collection_busy') setBusyFile(err.file ?? '')
-    return err.code || `http_${err.status}`
+  const stop = useCallback((err: unknown) => {
+    setError(codeOf(err))
+    if (heldRecord(err) !== undefined) setBusyFile(heldRecord(err)!)
   }, [])
   const take = useCallback((read: CollectionRead) => { setCollection(read.collection); setInactive(Boolean(read.activation_error)) }, [])
 
@@ -72,6 +77,7 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
       try {
         const created = await runtimeCreateCollection(name, looseIsNew)
         let next = 0
+        const refused: unknown[] = []
         const worker = async () => {
           while (next < files.length && !ctl.signal.aborted) {
             const f = files[next++]
@@ -79,29 +85,32 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
               await runtimeUploadCollectionFile(created.id, f.path, f.file, ctl.signal, source)
             } catch (err) {
               if ((err as Error)?.name === 'AbortError') return
-              setFailed((p) => [...p, { path: f.path, code: codeOf(err) }])
+              refused.push(err)
+              setFailed((p) => [...p, { path: f.path, code: codeOf(err), record: heldRecord(err) }])
             }
             setDone((n) => n + 1)
           }
         }
         await Promise.all(Array.from({ length: PARALLEL }, worker))
         if (ctl.signal.aborted) return
+        // Nothing is stored, so a held record stopped the whole import and not one file of it.
+        if (refused.length === files.length) setBusyFile(refused.map(heldRecord).find((r) => r !== undefined) ?? null)
         setPhase('inventory')
         take(await runtimeCollectionInventory(created.id))
         setPhase('ready')
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return
-        setError(codeOf(err))
+        stop(err)
         setPhase('failed')
       }
     })()
-  }, [looseIsNew, codeOf, take])
+  }, [looseIsNew, stop, take])
 
   const run = useCallback((busy: Phase, fn: () => Promise<CollectionRead>) => {
     setPhase(busy)
     setError(null); setBusyFile(null)
-    fn().then((read) => { take(read); setPhase('ready') }).catch((err: unknown) => { setError(codeOf(err)); setPhase('ready') })
-  }, [codeOf, take])
+    fn().then((read) => { take(read); setPhase('ready') }).catch((err: unknown) => { stop(err); setPhase('ready') })
+  }, [stop, take])
 
   const confirm = useCallback((routes: Record<string, Route>) => {
     if (!collection) return
