@@ -141,7 +141,6 @@ describe('SaiWorkspace on a language switch', () => {
     const app = host.querySelector('#app')
     const docView = host.querySelector('#doc')
     expect(app?.textContent).toContain('今天')
-    expect(host.querySelector('.youl')?.textContent).toBe('你')
     const before = calls.length
 
     await switchTo('en')

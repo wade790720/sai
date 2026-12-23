@@ -1,21 +1,18 @@
 /** @vitest-environment happy-dom */
-import i18n from '../../../i18n'
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { YouClaim } from '../../sai-home/self/claims'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
-const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = [], text = zhText): ReplicaAdapter => ({
-  dev: true, text, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+const adapter = (domains: ReplicaAdapter['domains'], unknowns: ReplicaAdapter['unknowns'] = [], staged = () => 0): ReplicaAdapter => ({
+  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [], unknowns, districts: null,
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
+  library: { mount: () => undefined, crumbs: () => [], staged, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
-  you,
   timeline: { resolve: () => [] },
   together: null,
 })
@@ -27,6 +24,7 @@ const domains = (n: number): ReplicaAdapter['domains'] =>
 // 0x0, as in Chrome. happy-dom's ResizeObserver never fires, so the test fires it when the map becomes visible.
 let visible = true
 let width = 1440
+let height = 0
 let resized: (() => void)[] = []
 
 // happy-dom has no text layout.
@@ -52,6 +50,7 @@ let realBBox: unknown
 beforeEach(() => {
   visible = true
   width = 1440
+  height = 0
   resized = []
   vi.stubGlobal('ResizeObserver', class {
     constructor(cb: () => void) { resized.push(cb) }
@@ -73,12 +72,13 @@ afterEach(() => {
   root?.remove()
 })
 
-async function start(n: number, you: YouClaim[] = [], unknowns: ReplicaAdapter['unknowns'] = [], text = zhText) {
+async function start(n: number, unknowns: ReplicaAdapter['unknowns'] = [], staged?: () => number) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
   Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? width : 0) })
+  Object.defineProperty(root.querySelector('#map')!, 'clientHeight', { configurable: true, get: () => height })
   document.body.append(root)
-  handle = startReplica(root, adapter(domains(n), you, unknowns, text))
+  handle = startReplica(root, adapter(domains(n), unknowns, staged))
   await new Promise((r) => setTimeout(r, 30))
 }
 
@@ -90,7 +90,7 @@ function regions() {
     const b = label.getBBox()
     const x = (+m[1] + b.x) * k
     // replica.css draws a region name 8px above its y, at every zoom. happy-dom applies no CSS, so the lift is added here.
-    const y = (+m[2] + b.y) * k + (g.matches('.you') ? 0 : 4 * k - 8)
+    const y = (+m[2] + b.y) * k + 4 * k - 8
     const body = { x: +m[1] * k, y: +m[2] * k, r: +g.querySelector('.body')!.getAttribute('r')! * k }
     return { g, name: label.textContent, shown: !g.classList.contains('lhide'), body, l: x, t: y, r: x + b.width * k, b: y + b.height * k }
   })
@@ -121,7 +121,7 @@ function camera() {
 
 function unknowns() {
   const { half, halfY, k, camX, camY } = camera()
-  const names = regions().filter((x) => x.shown && !x.g.matches('.you'))
+  const names = regions().filter((x) => x.shown)
   return Array.from(root.querySelectorAll<SVGGElement>('#map .neb')).map((g) => {
     const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform')!)!.map(Number)
     const reach = (r: number) => names.some((a) => Math.hypot(x * k - Math.max(a.l, Math.min(x * k, a.r)), y * k - Math.max(a.t, Math.min(y * k, a.b))) < r * k)
@@ -156,29 +156,23 @@ describe('星圖區域名稱', () => {
     expect(regions().filter((x) => x.shown).length).toBeGreaterThan(0)
   })
 
-  it('shows no region name on top of a 你 node or its name with 100 claims present', async () => {
-    const layers: YouClaim['layer'][] = ['self', 'goal', 'other']
-    const you = Array.from({ length: 100 }, (_, i): YouClaim => ({ id: `ctx_${i}`, layer: layers[i % 3], text: `個人脈絡${i}`, status: i % 4 ? 'confirmed' : 'candidate', at: '2026-11-01T00:00:00Z' }))
-    await start(25, you)
-    expect(root.querySelectorAll('#map .dist.you')).toHaveLength(100)
-    expect(overlaps()).toEqual([])
-    expect(regions().filter((x) => x.shown && x.g.matches(':not(.you)')).length).toBeGreaterThan(0)
+  it.each([[1, 700], [8, 700], [8, 1440], [25, 1440]])('centres Sai and its %i regions in a %ipx map, with no empty half', async (n, w) => {
+    width = w
+    await start(n)
+    await handle!.go('city')
+    const { half, k, camX } = camera()
+    const right = Math.max(...regions().map((x) => Math.max(x.body.x + x.body.r, x.r)))
+    // The orbit captions stand left of Sai.
+    const left = Math.min(...Array.from(root.querySelectorAll<SVGGraphicsElement>('#map .orbl')).map((t) => t.getBBox().x * k))
+    expect(Math.abs((left + right) / 2 - camX * k)).toBeLessThan(half * .16)
   })
 
-  it('keeps the English 你 layer captions apart', async () => {
-    // One claim each for goal and other gives those layers the narrowest arcs, so their captions sit closest.
-    const layers: YouClaim['layer'][] = ['goal', 'other', ...Array<YouClaim['layer']>(10).fill('self')]
-    const you = layers.map((layer, i): YouClaim => ({ id: `ctx_${i}`, layer, text: `context ${i}`, status: 'confirmed', at: '2026-11-01T00:00:00Z' }))
-    await i18n.loadLanguages('en')
-    await start(25, you, [], i18n.getFixedT('en', 'saiWorkspace') as typeof zhText)
-    const caps = Array.from(root.querySelectorAll<SVGGraphicsElement>('#map .ycap')).map((t) => {
-      const b = t.getBBox()
-      return { text: t.textContent, l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height }
-    })
-    expect(caps.map((c) => c.text)).toEqual(['Self', 'Goals', 'Other context'])
-    const pairs = caps.flatMap((a, i) => caps.slice(i + 1).filter((c) => hits(new DOMRect(a.l, a.t, a.r - a.l, a.b - a.t), c)).map((c) => `${a.text} × ${c.text}`))
-    expect(pairs).toEqual([])
-    expect(overlaps()).toEqual([])
+  it.each([700, 1440])('shows the outer orbit whole in a %ipx map with no region yet', async (w) => {
+    width = w
+    await start(0)
+    await handle!.go('city')
+    const { half, k, camX } = camera()
+    expect((565 - camX) * k).toBeLessThanOrEqual(half)
   })
 
   it.each([3, 5])('keeps every name when %i regions have room', async (n) => {
@@ -188,7 +182,7 @@ describe('星圖區域名稱', () => {
 
   it.each([[8, 12, 416], [8, 8, 416], [3, 7, 416], [8, 12, 500]])('shows the name of each of %i regions among %i unknowns in a %ipx map, clear of every ? and its glow', async (n, u, w) => {
     width = w
-    await start(n, [], ask(u).map((x, i) => ({ ...x, near: `d${i % n}` })))
+    await start(n, ask(u).map((x, i) => ({ ...x, near: `d${i % n}` })))
     expect(regions().filter((x) => !x.shown).map((x) => x.name)).toEqual([])
     expect(overlaps()).toEqual([])
     const nebs = unknowns()
@@ -262,12 +256,12 @@ describe('星圖區域名稱', () => {
     expect(overlaps()).toEqual([])
   })
 
-  it.each([3, 25])('keeps unknowns on the map with %i regions, dropping only a glow that reaches a name, and hides orbit labels that would cover one', async (n) => {
-    await start(n, [], ask(3).map((u) => ({ ...u, near: `d${+u.near.slice(1) % n}` })))
+  it.each([[3, 3], [25, 3], [8, 12]])('keeps unknowns on the map with %i regions and %i unknowns, dropping only a glow that reaches a name, and hides orbit labels that would cover one', async (n, u) => {
+    await start(n, ask(u).map((u) => ({ ...u, near: `d${+u.near.slice(1) % n}` })))
     const { k } = camera()
-    const names = regions().filter((x) => x.shown && !x.g.matches('.you'))
+    const names = regions().filter((x) => x.shown)
     const nebs = unknowns()
-    expect(nebs).toHaveLength(3)
+    expect(nebs).toHaveLength(u)
     // Hiding an unknown would clear the names too, so every one must stay on the map.
     expect(nebs.filter((x) => x.hidden || x.ring || !x.inFrame)).toEqual([])
     expect(nebs.map((x) => x.quiet)).toEqual(nebs.map((x) => x.glow))
@@ -279,9 +273,55 @@ describe('星圖區域名稱', () => {
     expect(covering.map((t) => t.textContent)).toEqual([])
   })
 
+  // A 960x540 window leaves the map 293px high, and an unknown then reaches 知識.
+  it('hides a caption that an unknown would cover in a low map', async () => {
+    width = 500
+    height = 293
+    await start(1, ask(3).map((x) => ({ ...x, near: 'd0' })))
+    // The browser measures the captions again on document.fonts.ready, which happy-dom lacks.
+    handle!.relabel()
+    const { k } = camera()
+    const labels = Array.from(root.querySelectorAll<SVGGraphicsElement>('#map .orbl, #map .cap')).filter((t) => !t.classList.contains('lhide'))
+    expect(labels.length).toBeGreaterThan(0)
+    const under = labels.filter((t) => {
+      const b = t.getBBox()
+      return Array.from(root.querySelectorAll('#map .neb')).some((g) => {
+        const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform')!)!.map(Number)
+        return Math.hypot(x - Math.max(b.x, Math.min(x, b.x + b.width)), y - Math.max(b.y, Math.min(y, b.y + b.height))) < Math.max(28, 14 / k)
+      })
+    })
+    expect(under.map((t) => t.textContent)).toEqual([])
+  })
+
+  it.each(['is there from the start', 'arrives later'])('shows no name or caption on 新進來源 when it %s', async (when) => {
+    width = 500
+    height = 583
+    const later = when === 'arrives later'
+    let staged = later ? 0 : 12
+    await start(25, ask(3), () => staged)
+    if (later) {
+      expect(root.querySelector('#map .intake')).toBeNull()
+      staged = 12
+      handle!.redrawTimeline()
+    }
+    const { k } = camera()
+    const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(root.querySelector('#map .intake')!.getAttribute('transform')!)!.map(Number)
+    const hit = root.querySelector('#map .intake .ihit')!
+    const [dx, dy, w, h] = ['x', 'y', 'width', 'height'].map((name) => +hit.getAttribute(name)!)
+    const mark = new DOMRect(x * k + dx, y * k + dy, w, h)
+    const names = regions().filter((a) => a.shown)
+    const captions = Array.from(root.querySelectorAll<SVGGraphicsElement>('#map .orbl, #map .cap')).filter((t) => !t.classList.contains('lhide')).map((t) => {
+      const b = t.getBBox()
+      return { name: t.textContent, l: b.left * k, t: b.top * k, r: b.right * k, b: b.bottom * k }
+    })
+    expect(names.length).toBeGreaterThan(0)
+    expect(captions.length).toBeGreaterThan(0)
+    expect([...names, ...captions].filter((a) => hits(mark, a)).map((a) => a.name)).toEqual([])
+  })
+
   it.each([[25, 1], [25, 3], [60, 3]])('keeps every unknown whole inside a 420px map with %i regions and %i unknowns', async (n, u) => {
     width = 420
-    await start(n, [], ask(u).map((x) => ({ ...x, near: `d${+x.near.slice(1) % n}` })))
+    await start(n, ask(u).map((x) => ({ ...x, near: `d${+x.near.slice(1) % n}` })))
     const nebs = unknowns()
     expect(nebs).toHaveLength(u)
     expect(nebs.filter((x) => x.hidden || x.ring || !x.inFrame)).toEqual([])
@@ -330,7 +370,7 @@ describe('星圖區域名稱', () => {
   })
 
   it('shows no terrain label on top of another, and no fog glow on a region name', async () => {
-    await start(25, [], ask(3))
+    await start(25, ask(3))
     await handle!.go('city')
     const terrain = root.querySelector<HTMLElement>('#terrain')!
     Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 1100 })

@@ -89,7 +89,6 @@ const adapter = (): ReplicaAdapter => ({
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('no model')) },
   library,
   self: { mount: () => undefined },
-  you: [],
   timeline: { resolve: () => [] },
   together: null,
 })

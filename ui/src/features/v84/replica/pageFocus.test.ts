@@ -35,7 +35,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
   library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
-  you: [],
   timeline: { resolve: () => [] },
   together: null,
   ...over,

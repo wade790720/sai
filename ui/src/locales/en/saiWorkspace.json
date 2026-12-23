@@ -10,7 +10,7 @@
     "orbitNear": "Near · deep tie",
     "orbitMid": "Mid · some tie",
     "orbitFar": "Far · thin tie",
-    "lead": "Direction is what it is; nearer Sai means a deeper relationship. Larger circles hold more knowledge stock. On the left is how Sai knows you: confirmed is solid, candidate is hollow; nearer you is more recent.",
+    "lead": "Direction is what it is; nearer Sai means a deeper relationship. Larger circles hold more knowledge stock.",
     "style": "View",
     "starExpl": "Star map: direction is kind, distance is relationship depth, size is knowledge stock.",
     "terrainExpl": "Terrain: mountain area is stock, peak height is maturity (small samples say insufficient data), valleys are empty, fog is not yet reached.",
@@ -26,22 +26,6 @@
     "claimsTotal_other": "{{count}} claims",
     "terrainFog": "Unknown",
     "terrainHint": "Terrain · area = stock · height = maturity · fog = not reached · drag · scroll to zoom · click a peak, double-click to enter",
-    "youLeft": "← you are this way",
-    "youBand": {
-      "recent": "You lately",
-      "year": "You this year",
-      "past": "You before"
-    },
-    "you": "You",
-    "youLayer": {
-      "self": "Self",
-      "goal": "Goals",
-      "other": "Other context"
-    },
-    "youCandidate": "waiting for you to confirm",
-    "youEmpty": "Sai does not know you yet.",
-    "youStart": "Write your first personal context →",
-    "youFailed": "Could not read what Sai knows about you. Refresh and try again.",
     "concepts_one": "{{count}} concept",
     "concepts_other": "{{count}} concepts",
     "terrain": "Terrain",

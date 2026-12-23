@@ -7,7 +7,7 @@ export const STARMAP_LABELS = {
       const terrain = document.querySelector('#terrain.on svg')
       const svg = terrain || document.querySelector('#map')
       const frame = svg.getBoundingClientRect()
-      const name = (t) => t.matches(terrain ? '.tpk' : '.dist:not(.you) > .dl')
+      const name = (t) => t.matches(terrain ? '.tpk' : '.dist > .dl')
       const box = (r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom })
       const labels = [...svg.querySelectorAll('text')]
         .filter((t) => t.textContent.trim() && t.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -35,9 +35,8 @@ export const STARMAP_LABELS = {
       const wide = [...panel.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > edge + 1)
         .map((e) => `${e.tagName}.${e.className}`)
       return {
-        hiddenNames: terrain ? [] : [...svg.querySelectorAll('.dist.lhide:not(.you) > .dl')].map((t) => t.textContent),
+        hiddenNames: terrain ? [] : [...svg.querySelectorAll('.dist.lhide > .dl')].map((t) => t.textContent),
         clippedNames: labels.filter((x) => x.name && !inside(x)).map((x) => x.text),
-        clippedCaptions: terrain ? [] : [...svg.querySelectorAll('.ycap')].filter((t) => !inside(box(t.getBoundingClientRect()))).map((t) => t.textContent),
         mode: terrain ? 'terrain' : 'graph', labels: labels.length, names: labels.filter((x) => x.name).map((x) => x.text),
         overlaps: pairs, namesUnderGlow: covered, underComposer, unknowns: unknowns.length, unknownsVisible,
         panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, scrollLeft: panel.scrollLeft, wide: [...new Set(wide)] },
@@ -59,11 +58,10 @@ export const STARMAP_LABELS = {
       await side.getByRole('button', { name: /^星圖/ }).click()
       await expect(crumbs.getByRole('button')).toHaveText(['星圖'], { timeout: 20_000 })
     }
-    // The 你 label is one character in zh-TW and a word in en, so en draws it differently.
     const en = async () => {
       await page.goto(`http://127.0.0.1:${run.ports.ui}/`)
       await side.getByRole('button', { name: /^Star map/ }).click({ timeout: 60_000 })
-      await expect(page.locator('#map .youl')).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('#map .orb')).toBeVisible({ timeout: 20_000 })
     }
     for (const [lang, openMap] of [['', zh], ['en-', en]]) {
       if (lang) await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'en'))
@@ -115,7 +113,7 @@ export const STARMAP_LABELS = {
     const drag = await page.evaluate(() => {
       const mid = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
       const svg = document.querySelector('#map'), frame = svg.getBoundingClientRect(), to = mid(document.querySelector('#composer .cbox'))
-      const name = [...svg.querySelectorAll('.dist:not(.you):not(.lhide) > .dl')].map(mid).sort((a, c) => c.y - a.y)[0]
+      const name = [...svg.querySelectorAll('.dist:not(.lhide) > .dl')].map(mid).sort((a, c) => c.y - a.y)[0]
       for (let y = frame.top + 20; y < to.y; y += 20) for (let x = frame.left + 20; x < frame.right; x += 20) if (document.elementFromPoint(x, y) === svg) return { x, y, dx: to.x - name.x, dy: to.y - name.y }
     })
     await page.mouse.move(drag.x, drag.y)
@@ -137,7 +135,6 @@ export const STARMAP_LABELS = {
       ...(f.panel.scrollLeft ? [`${where} panel scrollLeft ${f.panel.scrollLeft}`] : []),
       ...f.hiddenNames.map((x) => `${where} region name hidden ${x}`),
       ...f.clippedNames.map((x) => `${where} region name cut by the map edge ${x}`),
-      ...f.clippedCaptions.map((x) => `${where} layer caption cut by the map edge ${x}`),
       ...(f.names.length ? [] : [`${where} no region name shown`]),
     ])
     if (crowded.unknowns < 6) throw new Error(`the questions left ${crowded.unknowns} unknowns on the map, expected at least 6`)

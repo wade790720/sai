@@ -7,7 +7,7 @@ export type Snapshot =
   | { kind: 'topic'; t: string; mode?: undefined }
   | { kind: 'doc'; doc: string; lt?: string | null; ls?: string | null; lr?: string | null; mode?: undefined }
 
-/** A region or a 你-side node of the map, as far as routing reads it. */
+/** A region of the map, as far as routing reads it. */
 export interface MapNode { id: string; l: string; rid?: string; lkey?: string; topics: [string, ...unknown[]][] }
 /** A concept or refined document drawn on the map: its name, its region's map id and, for a refined document, the document id. */
 export interface MapTopic { l: string; d: string; rf: string }

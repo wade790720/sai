@@ -39,7 +39,7 @@ export const REGION_LABELS = {
     if (!regions.length) {
       await page.goto(ui)
       await expect(page.locator('#map')).toBeAttached({ timeout: 120_000 })
-      expect(await page.locator('#map .dist:not(.you)').count()).toBe(0)
+      expect(await page.locator('#map .dist').count()).toBe(0)
     }
     for (const lang of ['zh-TW', 'en']) {
       await page.evaluate((l) => localStorage.setItem('sai.ui.locale', l), lang).catch(() => {})

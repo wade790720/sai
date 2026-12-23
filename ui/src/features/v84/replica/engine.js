@@ -54,32 +54,16 @@ const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)]
 const sleep=ms=>new Promise(r=>setTimeout(()=>{if(!__dead)r()},ms));
 function rng(s){s=s%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
 
-const SAI={x:0,y:0},YOU={x:-440,y:0};
-const mk=o=>{const d=Object.assign({auto:1,conf:.7,q:3,side:'k',topics:[]},o);if(!d.r)d.r=16+Math.sqrt(d.src)*1.9;return d};
+const SAI={x:0,y:0};
+const mk=o=>{const d=Object.assign({auto:1,conf:.7,q:3,topics:[]},o);if(!d.r)d.r=16+Math.sqrt(d.src)*1.9;return d};
 const DIST=[];
 __applyReal(DIST,mk);
-const YOU_LAYERS=['self','goal','other'],YOU_SPAN=[165,285],YOU_R0=170,YOU_GAP=46,YOU_BAND_GAP=110,YOU_BAND_DAYS=[30,365],YOU_RINGS=[];
-function youBand(at){const t=Date.parse(at),age=isNaN(t)?0:(Date.now()-t)/864e5;return age<=YOU_BAND_DAYS[0]?0:age<=YOU_BAND_DAYS[1]?1:2}
-function youNodes(claims){const groups=YOU_LAYERS.map(l=>claims.filter(c=>c.layer===l)).filter(g=>g.length);
- const N=claims.length,w=groups.map(g=>Math.max(g.length,N/6)),W=w.reduce((x,y)=>x+y,0),mine=groups.map(()=>[]);let R0=YOU_R0,outer=YOU_R0;
- YOU_RINGS.length=0;
- for(let band=0;band<3;band++){YOU_RINGS.push(R0);let used=0,a0=YOU_SPAN[0];
-  groups.forEach((g,gi)=>{const span=(YOU_SPAN[1]-YOU_SPAN[0])*w[gi]/W,list=g.filter(c=>youBand(c.at)===band).sort((x,y)=>(x.status==='confirmed'?0:1)-(y.status==='confirmed'?0:1)||String(y.at).localeCompare(String(x.at)));
-   let i=0,ring=0;while(i<list.length){const R=R0+ring*YOU_GAP,slots=Math.max(1,Math.floor(span*Math.PI/180*R/YOU_GAP)),m=Math.min(slots,list.length-i);
-    for(let j=0;j<m;j++,i++){const c=list[i],t=[...c.text],tip=c.tip||c.text;mine[gi].push(mk({id:'y_'+c.id,claim:c.id,side:'you',layer:g[0].layer,st:c.status,ang:a0+span*(j+.5)/m,orb:R,r:c.status==='confirmed'?10:9,src:c.status==='confirmed'?1:0,q:0,
-     l:t.length>12?t.slice(0,11).join('')+'…':c.text,tip}))}outer=Math.max(outer,R);ring++}
-   for(const d of mine[gi]){d.capA=a0+span/2}used=Math.max(used,ring);a0+=span});
-  R0+=Math.max(YOU_BAND_GAP,used*YOU_GAP+18)}
- const capR=Math.max(outer,YOU_RINGS[2])+YOU_GAP+20,out=mine.flat();for(const d of out)d.capR=capR;
- return out}
-const YOU_SIDE=youNodes(ADAPT.you||[]),YCAPS=[];
 const SINCE=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')};
 const bridgeLabel=b=>b.w>1?T('map.bridgeMore',{name:b.concepts0,count:b.w}):b.concepts0;
 const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.count-x.count).slice(0,200).map((l,i)=>({id:'b'+i,a:RID[l.a],b:RID[l.b],w:l.count,when:SINCE(l.since),names:l.concepts.map(c=>c.label),
   concepts0:l.concepts[0]?l.concepts[0].label:'',l:''})).map(b=>{b.l=bridgeLabel(b);return b});
-const ALL=DIST.concat(YOU_SIDE);
-const D=id=>ALL.find(d=>d.id===id);
-const TOP={};for(const d of ALL){for(const t of d.topics.concat(d.more||[]))TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||'',lx:0,ly:0}}
+const D=id=>DIST.find(d=>d.id===id);
+const TOP={};for(const d of DIST){for(const t of d.topics.concat(d.more||[]))TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||'',lx:0,ly:0}}
 function topicSat(t){return [t[1],t[3]?T('map.refinedNode'):t[2],t[5]].filter(x=>x!=='').join(' · ')}
 function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.rf)return libOpen('refined',top.rf);return enter?enter():NAV.go('topic')}
 const LINK_CAP=150,NODE={};for(const d of DIST)for(const t of d.topics)if(t[4]){NODE[d.rid+'|'+t[4]]=t[0];if(!NODE['*|'+t[4]])NODE['*|'+t[4]]=t[0]}
@@ -170,16 +154,17 @@ function topicHTML(){const t=TOP[FT],d=D(t.d);if(t.cid){const c=ADAPT.concept(t.
 function renderTopic(){$('#tdoc').innerHTML=topicHTML();const m=$('#v84concept');ADAPT.mountConcept?.(m,m?TOP[FT].cid:null);markTL()}
 
 const SV=$('#map'),WORLD=$('#world');
-let INTAKE=null;
+/* 新進來源 stands under Sai, left of the regions; its box runs 170px left and 52px down from this point. */
+const INTAKE_AT={x:24,y:120};let INTAKE=null;
 const ORBITS=[[300,'近 · 關係深'],[430,'中 · 有往來'],[565,'遠 · 關係淺']];
 let ORBL=[];
 function arcPath(r,a0,a1){const p=a=>[(Math.cos(a*Math.PI/180)*r).toFixed(1),(Math.sin(a*Math.PI/180)*r*.92).toFixed(1)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${(r*.92).toFixed(1)} 0 0 1 ${x1} ${y1}`}
-function pos(d){const o=d.orb,a=d.ang*Math.PI/180,h=d.side==='you'?YOU:SAI;d.o=o;d.x=h.x+Math.cos(a)*o;d.y=h.y+Math.sin(a)*o*(d.side==='you'?1:.92)}
-function att(d){if(d.side==='you')return 1;return Math.max(.26,Math.min(1,1.3-(d.o-300)/480))}
+function pos(d){const o=d.orb,a=d.ang*Math.PI/180;d.o=o;d.x=SAI.x+Math.cos(a)*o;d.y=SAI.y+Math.sin(a)*o*.92}
+function att(d){return Math.max(.26,Math.min(1,1.3-(d.o-300)/480))}
 function drawIntake(){
  const n=ADAPT.library.staged();if(INTAKE){INTAKE.remove();INTAKE=null}
  if(!n)return;
- const g=INTAKE=el('g',{class:'intake',transform:'translate(-250 190)'}),s=el('g',{},g);$('#gdist').prepend(g);
+ const g=INTAKE=el('g',{class:'intake',transform:`translate(${INTAKE_AT.x} ${INTAKE_AT.y})`}),s=el('g',{},g);$('#gdist').prepend(g);
  el('rect',{x:-170,y:0,width:170,height:52,class:'ihit'},s);el('circle',{cx:-24,cy:26,r:19,class:'ibody'},s);
  el('text',{x:-24,y:26,class:'inum'},s).textContent=n>99?'99+':n;el('text',{x:-53,y:18,class:'dl','text-anchor':'end'},s).textContent=T('map.intake');el('text',{x:-53,y:38,class:'dsub','text-anchor':'end'},s).textContent=T('map.intakeCount',{count:n});
  s.setAttribute('transform',`scale(${1/cam.k})`)}
@@ -190,19 +175,17 @@ function buildMap(){
  const gO=el('g',{},WORLD),gS=el('g',{},WORLD),gB=el('g',{},WORLD),gK=el('g',{id:'gk'},WORLD),gD=el('g',{id:'gdist'},WORLD),gH=el('g',{},WORLD);el('g',{id:'fx'},WORLD);
  ORBL=[];ORBITS.forEach(([r],i)=>{el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;const x=Math.cos(a)*r-8,y=Math.sin(a)*r*.92-10,t=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl','text-anchor':'end'},gO);t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i]);ORBL.push(t);SECS.push({lab:t,la:[+x.toFixed(1),+y.toFixed(1)],lb:null})})
  SECS.push({lab:el('text',{x:330,y:-360,class:'cap','data-i18n':'map.knowledge'},gO),la:[330,-360],lb:null});
- el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
- for(const d of ALL)d.sp=el('line',{class:'spoke'+(d.side==='you'?' you':'')},gS);
+ for(const d of DIST)d.sp=el('line',{class:'spoke'},gS);
  for(const b of BRIDGES){const bw=edgeStrength(b.w||0);b.p=el('path',{class:'bridge','data-b':b.id,style:`--bw:${bw.toFixed(1)}px`},gB);b.t=el('text',{class:'blab','data-b':b.id},gB);b.t.textContent=b.l}
- for(const d of ALL){
-  const g=el('g',{class:'dist'+(d.side==='you'?' you'+(d.st==='candidate'?' cand':''):''),'data-id':d.id},gD);d.g=g;
-  d.tt=el('title',{},g);d.tt.textContent=d.tip?d.tip+(d.st==='candidate'?' · '+T('map.youCandidate'):''):d.l;
+ for(const d of DIST){
+  const g=el('g',{class:'dist','data-id':d.id},gD);d.g=g;
+  d.tt=el('title',{},g);d.tt.textContent=d.l;
   const halo=el('circle',{r:(d.r+16).toFixed(1),class:'halo'},g);if(d.glow!=null)halo.style.setProperty('--act',String(d.glow));
   el('circle',{r:d.r.toFixed(1),class:'body'},g);
   for(let i=0;i<Math.min(4,d.q);i++)el('circle',{r:(d.r*(.3+.17*i)).toFixed(1),class:'grow'},g);
-  if(d.side==='k'&&d.conf!=null){const R=d.r+5,C=2*Math.PI*R;el('circle',{r:R.toFixed(1),class:'ptrack'},g);d.pc=el('circle',{r:R.toFixed(1),class:'prog','stroke-dasharray':`${(C*d.conf).toFixed(1)} ${C.toFixed(1)}`,transform:'rotate(-90)'},g)}
-  const yo=d.side==='you',L=yo?0:d.side==='you'?-(d.r+10):d.r+12,an=yo?'middle':d.side==='you'?'end':'start';
-  d.la=[L,yo?d.r+13:-4];d.lab=el('text',{x:L.toFixed(1),y:d.la[1].toFixed(1),class:'dl','text-anchor':an},g);d.lab.textContent=d.l;
-  if(!yo){d.sub=el('text',{x:L.toFixed(1),y:13,class:'dsub','text-anchor':an},g);d.sl={lab:d.sub,la:[L,13],lb:null}}
+  if(d.conf!=null){const R=d.r+5,C=2*Math.PI*R;el('circle',{r:R.toFixed(1),class:'ptrack'},g);d.pc=el('circle',{r:R.toFixed(1),class:'prog','stroke-dasharray':`${(C*d.conf).toFixed(1)} ${C.toFixed(1)}`,transform:'rotate(-90)'},g)}
+  const L=d.r+12;d.la=[L,-4];d.lab=el('text',{x:L.toFixed(1),y:'-4.0',class:'dl','text-anchor':'start'},g);d.lab.textContent=d.l;
+  d.sub=el('text',{x:L.toFixed(1),y:13,class:'dsub','text-anchor':'start'},g);d.sl={lab:d.sub,la:[L,13],lb:null};
   const sg=el('g',{class:'sats'},g),n=d.topics.length,spread=Math.min(150,40*(n-1));
   d.topics.forEach((t,i)=>{const a=(d.ang+(n===1?0:-spread/2+i*spread/(n-1)))*Math.PI/180,dist=d.r+(n>6?48+(i%2)*34:60),lx=Math.cos(a)*dist,ly=Math.sin(a)*dist,tr=4+Math.sqrt(t[2])*1.1;
    TOP[t[0]].lx=lx;TOP[t[0]].ly=ly;
@@ -212,12 +195,11 @@ function buildMap(){
  for(const k of KLINKS){k.g=el('g',{class:'clink'+(k.cross?' x':'')+(k.confirmed?'':' hyp'),'data-k':k.id},gK);el('path',{class:'khit'},k.g);k.p=el('path',{class:'kl'},k.g);
   el('title',{},k.g).textContent=`${k.fromLabel} → ${k.toLabel} · ${linkType(k)} · ${linkStatus(k)}`}
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
- el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl','data-i18n':'map.you'},gH);
  layout();drawIntake()}
 function layout(){
- for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
+ for(const d of DIST){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics.concat(d.more||[])){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
-  if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
+  if(d.sp){d.sp.setAttribute('x1',SAI.x);d.sp.setAttribute('y1',SAI.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
   if(d.sub){const sub=d.nsrc!=null?T('district.sources',{count:d.nsrc}):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub){d.sub.textContent=sub;d.sl.lb=null}}}
  for(const k of KLINKS){if(!k.g)continue;const a=TOP[k.a],b=TOP[k.b],p=`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;k.g.firstChild.setAttribute('d',p);k.p.setAttribute('d',p)}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
@@ -226,12 +208,10 @@ function layout(){
  declutter(true)}
 let __size='';
 const CAMERA=createCamera({reducedMotion:()=>RM,frame:f=>__raf(f),dead:()=>__dead,apply:()=>applyCam(),settled:()=>{refit();declutter(true)}}),cam=CAMERA.at;
-/* The 你 label keeps its 13px on screen at every zoom; a word wider than the orb (You) moves under it instead of shrinking. */
-function fitYou(){const y=$('.youl');if(y)y.classList.toggle('out',y.getComputedTextLength()>48-4/cam.k)}
-function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);fitYou();declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
+function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
 /* getBBox measures 0x0 or throws on a hidden map, so nothing is measured until the ResizeObserver runs the pass again. */
 let DCK=0;
-/* The orbit labels and 知識 rank below the region names: each one hides while it would cover a shown name or a region. */
+/* The orbit labels and 知識 rank below the region names: each one hides while it would cover a shown name, a region or an unknown. */
 const SECS=[];
 function measureLabel(d){if(!d.lab.textContent){d.lb=[0,0,0,0];return true}
  let b;try{b=d.lab.getBBox()}catch{return false}
@@ -245,70 +225,62 @@ function fitName(d,l,r,side){if(!d.l)return;const k=cam.k,w=d.fw,cap=w*(d.max||N
  flipLabel(d,at===1)}
 function flipLabel(d,left){if(!!d.flip===left)return;d.flip=left;const x=(d.cx||0)+(left?-1:1)*(d.gap??d.r+12),an=left?'end':'start',mirror=o=>{if(!o||!o.lb)return;const w=o.lb[2]-o.lb[0];o.la[0]=x;o.lb=left?[-w,o.lb[1],0,o.lb[3]]:[0,o.lb[1],w,o.lb[3]]};
  mirror(d);mirror(d.sl);if(d.sl)d.sl.la[0]=x;for(const t of [d.lab,d.sub])if(t){t.setAttribute('x',x.toFixed(1));t.setAttribute('text-anchor',an)}}
-/* Layer captions keep their screen size, so at a small zoom they meet: each moves out from 你 along its angle until it clears the ones before it. */
-function placeCaps(at,k){const boxes=[];
- for(const c of YCAPS){let b=at(c,c.la[0],c.la[1]);
-  if(c.ang!=null){const u=[Math.cos(rad(c.ang)),Math.sin(rad(c.ang))];
-   for(let i=0,r=c.r0;i<60;i++,r+=8/k){c.la=[YOU.x+u[0]*r,u[1]*r];b=at(c,...c.la);if(!boxes.some(s=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3]))break}
-   c.lab.setAttribute('x',c.la[0].toFixed(1));c.lab.setAttribute('y',c.la[1].toFixed(1))}
-  boxes.push(b)}
- return boxes}
 /* The zoom buttons and the composer lie over the map: labels stay off them. They are read against #stage, because a level change scales the map view and never the stage. */
 function mapRoom(k){const f=$('#stage').getBoundingClientRect(),W=SV.clientWidth,H=SV.clientHeight,x=cam.x*k-W/2,y=cam.y*k-H/2;if(!f.width||!W)return null;
  return{box:[x+6,y+6,x+W-6,y+H-6],blocks:$$('#zoom button,#composer .cbox').map(e=>{const r=e.getBoundingClientRect();return[r.left-f.left+x,r.top-f.top+y,r.right-f.left+x,r.bottom-f.top+y]}).filter(b=>b[2]>b[0])}}
 function declutter(force){const key=`${cam.k} ${LV} ${FD}`;if(!force&&key===DCK)return;
- const on=ALL.filter(d=>d.g.style.display!=='none'),dv=LV==='district',
+ const on=DIST.filter(d=>d.g.style.display!=='none'),dv=LV==='district',
   tops=dv?Object.values(TOP).filter(t=>t.tl&&(t.d===FD||t.el.classList.contains('far'))&&D(t.d).g.style.display!=='none').sort((a,b)=>(b.d===FD)-(a.d===FD)||b.n-a.n):[];
- for(const d of on.concat(YCAPS,SECS,tops.map(t=>t.tl),dv?on.filter(d=>d.sl).map(d=>d.sl):[]))if(!d.lb){if(d.cut){d.lab.textContent=d.l;d.cut=false}if(!(SV.clientWidth&&measureLabel(d))){DCK=0;return}d.fw=d.lb[2]-d.lb[0]}
+ for(const d of on.concat(SECS,tops.map(t=>t.tl),dv?on.filter(d=>d.sl).map(d=>d.sl):[]))if(!d.lb){if(d.cut){d.lab.textContent=d.l;d.cut=false}if(!(SV.clientWidth&&measureLabel(d))){DCK=0;return}d.fw=d.lb[2]-d.lb[0]}
  const k=cam.k,at=(c,x,y)=>[x*k+c.lb[0],y*k+c.lb[1],x*k+c.lb[2],y*k+c.lb[3]],room=mapRoom(k),shown=room?room.blocks:[],hide=new Set(),sel=d=>d.id===FD&&(LV!=='city'||!!CSEL),
-  circ=on.concat([{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}]),edge=(SV.clientWidth/2-6)/k,right=cam.x+edge,names=[],
+  circ=on.concat([{...SAI,r:SAI_R}]),edge=(SV.clientWidth/2-6)/k,right=cam.x+edge,names=[],
   near=(b,c,r)=>Math.hypot(c.x*k-Math.max(b[0],Math.min(c.x*k,b[2])),c.y*k-Math.max(b[1],Math.min(c.y*k,b[3])))<r*k,
   /* replica.css lifts a region name to 8px above its dot, so its box follows. */
   ny=4-8/k,out=b=>dv&&!!room&&(b[0]<room.box[0]||b[1]<room.box[1]||b[2]>room.box[2]||b[3]>room.box[3]),
   over=b=>out(b)||shown.some(s=>b[0]<s[2]&&s[0]<b[2]&&b[1]<s[3]&&s[1]<b[3]);
- {const y=$('.youl.out');if(y){const w=y.getComputedTextLength()*k/2;shown.push([YOU.x*k-w,YOU.y*k+24*k+4,YOU.x*k+w,YOU.y*k+24*k+21])}}
- placeCaps(at,k).forEach((b,i)=>{const off=over(b);YCAPS[i].lab.classList.toggle('lhide',off);if(!off)shown.push(b)});
  /* A name flipped left of a region right of Sai stops short of the orb when it shares a row with it. */
  const left=(d,y)=>d.x>SAI.x&&y+d.lb[1]/k<SAI.y+SAI_R&&y+d.lb[3]/k>SAI.y-SAI_R?Math.max(cam.x-edge,SAI.x+SAI_R+12):cam.x-edge,
   bare=(d,b)=>!over(b)&&!circ.some(c=>c!==d&&near(b,c,c.r)),
   lift=(d,s)=>{for(const[o,y]of[[d,s/k-4],[d.sl,s/k+13]])if(o&&o.la[1]!==y){o.la[1]=y;o.lab.setAttribute('y',y.toFixed(1))}},
-  fit=(d,s,side)=>{const you=d.side==='you';if(!you){lift(d,s);fitName(d,left(d,d.y+d.la[1]+ny),right,side)}
-   const b=at(d,d.x+d.la[0],d.y+d.la[1]+(you?0:ny));return sel(d)||bare(d,b)?b:null},
+  fit=(d,s,side)=>{lift(d,s);fitName(d,left(d,d.y+d.la[1]+ny),right,side);
+   const b=at(d,d.x+d.la[0],d.y+d.la[1]+ny);return sel(d)||bare(d,b)?b:null},
   /* The first of NAME_PLACES where a name w px wide lies clear, worked out without touching the drawing. */
   place=(d,w)=>NAME_PLACES.find(([side,s])=>{const y=d.y+ny-4+s/k,x=(d.x+(side?-1:1)*(d.r+12))*k,b=[side?x-w:x,y*k+d.lb[1],side?x:x+w,y*k+d.lb[3]];return b[0]>=left(d,y)*k&&b[2]<=right*k&&bare(d,b)});
  /* On the star map a name takes the first clear place beside its dot. With no clear place it is cut to fit at its own place, and it hides when that is taken too. */
- const put=d=>{const free=!dv&&d.side!=='you'&&!sel(d);let p=free&&nameW(d.l)<=NAME_MAX&&place(d,d.fw),b=p?null:fit(d,0);
+ const put=d=>{const free=!dv&&!sel(d);let p=free&&nameW(d.l)<=NAME_MAX&&place(d,d.fw),b=p?null:fit(d,0);
   if(!b&&!p&&free)p=place(d,d.lb[2]-d.lb[0]);
   if(p)b=fit(d,p[1],p[0])||fit(d,0);
-  if(!b)hide.add(d);else{shown.push(b);if(d.side!=='you')names.push(b)}};
+  if(!b)hide.add(d);else{shown.push(b);names.push(b)}};
+ if(INTAKE&&!dv){const x=INTAKE_AT.x*k,y=INTAKE_AT.y*k;shown.push([x-170,y,x,y+52])}
  const list=on.sort((a,b)=>sel(b)-sel(a)||(b.src||0)-(a.src||0));list.filter(sel).forEach(put);
  /* In a region its concept and refined-document names come next, the larger first, then the names of the other regions. A name that lands on another one tries the other side of its dot and hides if that is taken too; its <title> and the side panel keep it. */
- const dots=[D(FD),{x:YOU.x,y:YOU.y,r:24},{...SAI,r:SAI_R}].filter(Boolean).concat(tops.map(t=>({x:t.x,y:t.y,r:t.tl.tr,t})));
+ const dots=[D(FD),{...SAI,r:SAI_R}].filter(Boolean).concat(tops.map(t=>({x:t.x,y:t.y,r:t.tl.tr,t})));
  for(const t of tops){const o=t.tl,h=D(t.d),pos=()=>at(o,h.x+o.la[0],h.y+o.la[1]),bad=b=>over(b)||dots.some(c=>c.t!==t&&near(b,c,c.r));o.ox=t.x;
   fitName(o,cam.x-edge,right);let b=pos();if(bad(b)){fitName(o,cam.x-edge,right,+!o.flip);b=pos();if(bad(b)){fitName(o,cam.x-edge,right);b=null}}
   o.lab.classList.toggle('lhide',!b);if(b)shown.push(b)}
  list.filter(d=>!sel(d)).forEach(put);
- for(const d of ALL)d.g.classList.toggle('lhide',hide.has(d));
+ for(const d of DIST)d.g.classList.toggle('lhide',hide.has(d));
  /* A region's counts sit under its name (replica.css moves them to 11px below the dot), and they go with the name or when they land on a label. */
  for(const d of on)if(d.sl){const o=d.sl,b=dv&&!hide.has(d)&&at(o,d.x+o.la[0],d.y+11/k),off=dv&&(!b||over(b)||circ.some(c=>c!==d&&near(b,c,c.r)));o.lab.classList.toggle('lhide',off);if(dv&&!off)shown.push(b)}
- for(const c of SECS){const b=at(c,c.la[0],c.la[1]),off=over(b)||circ.concat(dots.filter(d=>d.t)).some(d=>near(b,d,d.r));c.lab.classList.toggle('lhide',off);if(!off)shown.push(b)}
  /* Names keep their screen size, so at a small zoom they reach far: an unknown moves out along its angle until its ring and ? clear every shown name and region.
     It stays inside the frame: where its ring would leave it, the unknown tries steps up and down instead. With no clear spot it stays at the edge.
     Its glow (pulsing to 1.12x) and label go while they still reach a name. The selected one stays where the camera went. */
  const ring=Math.max(FRONTIER_RING,14/k),fx=edge-ring,fy=((SV.clientHeight||700)/2-6)/k-ring,inside=(x,y)=>Math.abs(x-cam.x)<=fx&&Math.abs(y-cam.y)<=fy,taken=[],
-  clear=(x,y)=>inside(x,y)&&!names.some(b=>near(b,{x,y},ring))&&!on.some(d=>d.side!=='you'&&Math.hypot(d.x-x,d.y-y)<d.r+ring)&&!taken.some(t=>Math.hypot(t[0]-x,t[1]-y)<2*ring);
+  clear=(x,y)=>inside(x,y)&&!names.some(b=>near(b,{x,y},ring))&&!on.some(d=>Math.hypot(d.x-x,d.y-y)<d.r+ring)&&!taken.some(t=>Math.hypot(t[0]-x,t[1]-y)<2*ring);
  for(const f of FRONTIER)if(f.g){const sel=f.id===FSEL,a=f.ang*Math.PI/180,c=Math.cos(a),s=Math.sin(a)*.92;
   if(!sel){let o=f.orb,p=null;while(!p&&o<f.orb+3000&&inside(c*o,s*o))if(clear(c*o,s*o))p=[c*o,s*o];else o+=20;
    o=Math.max(f.orb,o-20);for(let j=1;!p&&j<=12;j++)p=[1,-1].map(u=>[c*o,s*o+u*j*ring]).find(q=>clear(...q));
    placeFrontier(f,...(p||[c*o,s*o]))}
   taken.push([f.x,f.y]);f.g.classList.toggle('quiet',!sel&&names.some(b=>near(b,f,FRONTIER_GLOW*1.12)))}
+ for(const c of SECS){const b=at(c,c.la[0],c.la[1]),off=over(b)||circ.concat(dots.filter(d=>d.t)).some(d=>near(b,d,d.r))||FRONTIER.some(f=>f.g&&f.state!=='hidden'&&near(b,f,ring));c.lab.classList.toggle('lhide',off);if(!off)shown.push(b)}
  DCK=key}
 /* What the margins leave of a map side, and never under a quarter of it: a scale of zero or less draws the map as a dot or mirrored. */
 const fitRoom=(side,margin)=>Math.max(side-margin,side/4);
-function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=ALL;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
- for(const d of list){const lw=d.side==='you'?40:24+Math.min(9,nameW(d.l))*15;x0=Math.min(x0,d.x-d.r-(d.side==='you'?lw:0));x1=Math.max(x1,d.x+d.r+(d.side==='you'?0:lw));y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
+/* The city view centres Sai and every region together. Left of Sai it keeps 170px, 45 of them from the margin: the orbit captions and 新進來源 stand there at the same screen size at every zoom. With no region yet it frames the orbits. */
+function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;const left=125,far=ORBITS[2][0];let [y0,x1,y1]=DIST.length?[-470,200,300]:[-far*.92,far,far*.92];
+ for(const d of DIST){const lw=24+Math.min(9,nameW(d.l))*15;x1=Math.max(x1,d.x+d.r+lw);y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
- const k=Math.min(fitRoom(W,90)/(x1-x0),fitRoom(H,210)/(y1-y0));return{x:(x0+x1)/2,y:(y0+y1)/2+40/k,k}}
+ const k=Math.min(fitRoom(W,90+left)/x1,fitRoom(H,210)/(y1-y0));return{x:(x1-left/k)/2,y:(y0+y1)/2+40/k,k}}
 function camDist(d){const W=SV.clientWidth||1000,H=SV.clientHeight||700,R=d.r+82+90,k=Math.min(2.6,Math.min(fitRoom(W,100),fitRoom(H,210))/(R*2.1)),a=d.ang*Math.PI/180;
  return{x:d.x+Math.cos(a)*R*.3,y:d.y+Math.sin(a)*R*.3+30/k,k}}
 function camTopic(t){return{x:t.x,y:t.y,k:9}}
@@ -383,7 +355,7 @@ $('#mapside').addEventListener('click',e=>{
 
 let DERR=false;
 function setFD(id){if(FD!==id)DERR=false;FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
-function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
+function setFocusClasses(){if(LV!=='city'){CSEL=null}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of DIST){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  for(const t of Object.values(TOP))if(t.el)t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}declutter(true)}
 function ctxName(){const h=here(),p=parentOf(h);return ROUTES.label(part(h)[0]==='refined'&&p?.startsWith('src:')?p:h)}
@@ -421,25 +393,23 @@ $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;
 let wheelT=0,drag=null,dragMoved=false;
 SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||NAV.busy())return;wheelT=now;
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
- if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);NAV.go('district')}
+ if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd){setFD(hd.dataset.id);NAV.go('district')}
  else if(LV==='district'&&!onCentreName(e)){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});[SV,$('#terrain')].forEach(v=>v.addEventListener('dragstart',e=>e.preventDefault()));
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
 /* Region names ignore the pointer (replica.css). On the city map a click inside a shown name opens that region. In a region view a click inside the centre name stays, even when a document or concept hit circle sits on the name. */
-const labelAt=e=>ALL.find(d=>{if(!d.lab.textContent||d.g.matches('.lhide:not(.foc)'))return false;const r=d.lab.getBoundingClientRect();return r.width>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+const labelAt=e=>DIST.find(d=>{if(!d.lab.textContent||d.g.matches('.lhide:not(.foc)'))return false;const r=d.lab.getBoundingClientRect();return r.width>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
 /* The name's outline is in map units; the pointer and the box are in screen pixels. */
 function onCentreName(e){const lab=LV==='district'&&D(FD)?.lab;if(!lab||!lab.textContent)return false;const r=lab.getBoundingClientRect(),pad=(parseFloat(getComputedStyle(lab).strokeWidth)||0)*(lab.getScreenCTM?.()?.a??1)+1;return r.width>0&&e.clientX>=r.left-pad&&e.clientX<=r.right+pad&&e.clientY>=r.top-pad&&e.clientY<=r.bottom+pad}
 SV.addEventListener('click',e=>{if(dragMoved||NAV.busy())return;if(e.target.closest('.intake')){v84Go('doc:intake');return}if(onCentreName(e))return;const hit=LV==='city'&&!e.target.closest('.top,.dist,.neb')?labelAt(e):null,kl=!hit&&e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=hit?null:e.target.closest('.top'),d=hit?hit.g:e.target.closest('.dist');
  if(LSEL){LSEL=null;if(!t&&!d){updateUI();return}}
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
- if(e.target.closest('[data-ystart]')){ADAPT.startTour();return}
- if(d&&D(d.dataset.id).side==='you'){openYou(D(d.dataset.id));return}
  if(d&&LV==='district'&&d.dataset.id===FD&&D(FD).lkey){v84Go('shelf:'+D(FD).lkey);return}
  if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();return}setFD(d.dataset.id);updateUI();CAMERA.tween(camDist(D(FD)),800);return}
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
-SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||NAV.busy())return;const dd=D(d.dataset.id);if(dd.side==='you')return;CSEL=null;setFD(dd.id);if(LV==='city')NAV.go('district');else{updateUI();CAMERA.tween(camDist(dd),800)}});
+SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||NAV.busy())return;const dd=D(d.dataset.id);CSEL=null;setFD(dd.id);if(LV==='city')NAV.go('district');else{updateUI();CAMERA.tween(camDist(dd),800)}});
 
 let FSEL=null;
 const NEAR=f=>D(f.near)||{x:0,y:0,l:'Sai'};
@@ -500,26 +470,9 @@ $('#mapside').addEventListener('click',e=>{
  const fr=e.target.closest('[data-fr]');if(fr){selFrontier(fr.dataset.fr);return}
  const fx=e.target.closest('[data-fx]');if(fx)frAct(fx.dataset.fx)});
 
-const rad=a=>a*Math.PI/180;
 const orb=createOrb({root:ROOT,stateText:s=>T('orb.'+s),reducedMotion:()=>RM,mapShown:()=>LV==='city'||LV==='district',frame:f=>__raf(f)});
 
 
-
-function drawYou(){const g=el('g',{class:'yside'},$('#gdist')),at=(a,r)=>({x:(YOU.x+Math.cos(rad(a))*r).toFixed(1),y:(Math.sin(rad(a))*r).toFixed(1)});
- const seen=new Set();for(const d of YOU_SIDE){if(seen.has(d.layer))continue;seen.add(d.layer);const p=at(d.capA,d.capR);const lab=el('text',{...p,class:'cap ycap','data-i18n':'map.youLayer.'+d.layer},g);lab.textContent=T('map.youLayer.'+d.layer);YCAPS.push({lab,la:[+p.x,+p.y],lb:null,ang:d.capA,r0:d.capR})}
- if(YOU_SIDE.length){const arc=r=>{const p=a=>[(YOU.x+Math.cos(rad(a))*r).toFixed(1),(Math.sin(rad(a))*r).toFixed(1)],[x0,y0]=p(YOU_SPAN[0]-5),[x1,y1]=p(YOU_SPAN[1]+5);return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`};
-  YOU_RINGS.forEach((r,i)=>{const key='map.youBand.'+['recent','year','past'][i],x=YOU.x+Math.cos(rad(YOU_SPAN[1]+7))*r+8,y=Math.sin(rad(YOU_SPAN[1]+7))*r-8;el('path',{d:arc(r),class:'yring'},g);
-   const lab=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl yl','data-i18n':key},g);lab.textContent=T(key);YCAPS.push({lab,la:[x,y],lb:null})});
-  return}
- el('text',{x:YOU.x,y:-36,class:'yempty','data-i18n':ADAPT.you?'map.youEmpty':'map.youFailed'},g);
- if(ADAPT.you)el('text',{x:YOU.x,y:-36,class:'ystart','data-ystart':'','data-i18n':'map.youStart'},g)}
-function openYou(d){openClaim(d.claim)}
-let CLAIMSEQ=0;
-async function openClaim(id){const seq=++CLAIMSEQ;await openDoc('self');const t0=performance.now(),grid=$('#docView .grid');if(grid)grid.scrollTop=0;let tabbed=false;
- const find=()=>{if(__dead||seq!==CLAIMSEQ||DOC!=='self'||LV!=='doc')return;const tab=$('#about-tab-sai');if(tab&&!tabbed){tabbed=true;if(tab.getAttribute('aria-selected')!=='true')tab.click();$('#v84self [data-pending-only][aria-checked="true"]')?.click()}
-  const row=$$('#v84self [data-claim-id]').find(x=>x.dataset.claimId===id);
-  if(row){row.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});row.classList.add('v84r-claimfocus');setTimeout(()=>row.classList.remove('v84r-claimfocus'),3200);return}
-  if(performance.now()-t0<5000)setTimeout(find,100)};find()}
 
 let VIEWMODE='star';
 function starMode(){if(VIEWMODE!=='star'){VIEWMODE='star';syncTerrain()}}
@@ -528,19 +481,18 @@ function setMode(m){if(m===VIEWMODE)return;if(m==='terrain'){if(FSEL){FSEL=null;
 function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMODE==='terrain'&&LV==='city';t.classList.toggle('on',on);SV.classList.toggle('dimmed',on);
  if(on){Object.assign(cam,camCity());applyCam();if(redraw||!t.dataset.ok)drawTerrainV8()}}
 function drawTerrainV8(){const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
- const light=ROOT.dataset.theme==='light',list=DIST.filter(d=>d.side==='k');
+ const light=ROOT.dataset.theme==='light',list=DIST;
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50}))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
  const kk=Math.min(.8,(W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
  const pts=list.map(d=>{const known=typeof d.stock==='number'?d.stock:null;const area=Math.max(1,known==null?1:known);const th=d.mat||{peak:0,maturity:null,insufficient:true};const amp=th.maturity==null&&th.peak===0?0:(.35+th.peak)/1.35;return{d,x:tx(d.x),y:ty(d.y),A:amp,sig:(28+Math.sqrt(area)*3.2)*c.k,mat:th,peak:th.peak,stock:known,glow:d.glow??0.25}});
  const field=terrainField(pts,W,H),cv=terrainCanvas(field,W,H,light);
  let s=`<svg width="${W}" height="${H}"${pts.length>12?' class="dense"':''}>`;CONTOUR_LEVELS.forEach((L,i)=>{s+=`<path class="tctr${i%2?' major':''}" style="--i:${i}" d="${contourPath(field,L)}"/>`});
- for(const b of BRIDGES){const a=D(b.a),bb=D(b.b);if(!a||!bb||a.side!=='k'||bb.side!=='k')continue;const x0=tx(a.x),y0=ty(a.y),x1=tx(bb.x),y1=ty(bb.y);s+=`<path class="tridge" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" style="stroke-width:${Math.max(1,edgeStrength(b.w||0)*.6).toFixed(1)}px"/>`}
+ for(const b of BRIDGES){const a=D(b.a),bb=D(b.b);if(!a||!bb)continue;const x0=tx(a.x),y0=ty(a.y),x1=tx(bb.x),y1=ty(bb.y);s+=`<path class="tridge" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" style="stroke-width:${Math.max(1,edgeStrength(b.w||0)*.6).toFixed(1)}px"/>`}
  for(const p of pts){
   s+=`<g data-dist="${p.d.id}" class="tpeak" style="--tg:${p.glow};--i:${pts.indexOf(p)}"><title>${esc(p.d.l)}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(10,8+p.glow*10).toFixed(1)}" class="tglow"/><text x="${p.x.toFixed(1)}" y="${(p.y-7).toFixed(1)}" class="tpk" text-anchor="middle">▲ ${esc(cutName(p.d.l,9))}</text><text x="${p.x.toFixed(1)}" y="${(p.y+10).toFixed(1)}" class="tps" text-anchor="middle">${esc(__stockText(p.d))}</text></g>`}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const q=fpos(f),x=tx(q.x),y=ty(q.y),r=Math.max(22,38*c.k);
   s+=`<g data-fr="${f.id}" class="tfogg"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r*2.1).toFixed(1)}" class="tfogglow"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" class="tfog"/><text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" class="tfl" text-anchor="middle">${T('map.terrainFog')} · ${esc(f.l)}</text></g>`}
- s+=`<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="10" class="tsai"/><text x="${tx(0).toFixed(1)}" y="${(ty(0)+26).toFixed(1)}" class="tps" text-anchor="middle">Sai</text>`;
- s+=tx(YOU.x)>20?`<circle cx="${tx(YOU.x).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="9" class="tyou"/><text x="${tx(YOU.x).toFixed(1)}" y="${(ty(0)+25).toFixed(1)}" class="tps" text-anchor="middle">${T('map.you')}</text></svg>`:`<text x="24" y="${(ty(0)+4).toFixed(1)}" class="tps" style="font-size:12px">${T('map.youLeft')}</text></svg>`;
+ s+=`<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="10" class="tsai"/><text x="${tx(0).toFixed(1)}" y="${(ty(0)+26).toFixed(1)}" class="tps" text-anchor="middle">Sai</text></svg>`;
  box.innerHTML='';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';const tin=document.createElement('div');tin.className='tin';box.appendChild(tin);tin.appendChild(cv);tin.insertAdjacentHTML('beforeend',s);declutterTerrain(tin.querySelector('svg'));TZ={x:0,y:0,k:1};applyTZ();box.insertAdjacentHTML('beforeend',`<div class="tcorner">${T('map.terrainHint')}</div>`)}
 $('#terrain').addEventListener('click',e=>{if(tMoved)return;const p=e.target.closest('[data-dist]');if(p){CSEL=p.dataset.dist;setFD(CSEL);updateUI();return}
  const f=e.target.closest('[data-fr]');if(f){starMode();selFrontier(f.dataset.fr)}});
@@ -720,13 +672,13 @@ __on(window,'popstate',e=>{returnFrom(ROUTES.url(v84Snapshot()));const s=TR.popp
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
- ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));fitYou()}
-function relabel(){applyText();for(const c of YCAPS.concat(SECS))c.lb=null;for(const t of Object.values(TOP))if(t.tl)t.tl.lb=null;orb.redraw();drawSince();
+ ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')))}
+function relabel(){applyText();for(const c of SECS)c.lb=null;for(const t of Object.values(TOP))if(t.tl)t.tl.lb=null;orb.redraw();drawSince();
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics){const o=TOP[t[0]].tl;if(o){o.l=o.lab.textContent=topicSat(t);o.cut=false}}
- for(const d of ALL)d.lb=null;
+ for(const d of DIST)d.lb=null;
  layout();drawIntake();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
  if(!LIBDOCS.has(DOC)&&DOC!=='self')renderDoc();
@@ -734,7 +686,7 @@ function relabel(){applyText();for(const c of YCAPS.concat(SECS))c.lb=null;for(c
 setTheme(storedTheme());
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
-applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildFrontier();drawYou();applyText();
+applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildFrontier();applyText();
 const __first=ROUTES.fromUrl(location.hash);
 if(__first?.kind==='doc'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
 else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}
@@ -755,7 +707,7 @@ function refit(){if(__dead||!SV.clientWidth)return;const size=`${SV.clientWidth}
  __size=size;Object.assign(cam,LV==='city'?camCity():camDist(D(FD)));applyCam()}
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(__dead||!SV.clientWidth)return;refit();declutter(true)}):null;
 if(__ro)for(const e of [SV,$('#composer .cbox')])if(e)__ro.observe(e);
-document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS,SECS,Object.values(TOP).map(t=>t.tl),ALL.map(d=>d.sl)))if(d)d.lb=null;declutter(true)});
+document.fonts?.ready.then(()=>{if(__dead)return;for(const d of DIST.concat(SECS,Object.values(TOP).map(t=>t.tl),DIST.map(d=>d.sl)))if(d)d.lb=null;declutter(true)});
 
-return { go: v84Go, idle: NAV.idle, setOrb(s,text,go) { if (!__dead && !orb.shows(s,text,go)) orb.set(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.cut=false; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"]`); if (peak) { peak.querySelector('title').textContent=label; peak.querySelector('.tpk').textContent='▲ '+cutName(label,9); declutterTerrain(peak.closest('svg')) } if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !NAV.busy()) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
+return { go: v84Go, idle: NAV.idle, setOrb(s,text,go) { if (!__dead && !orb.shows(s,text,go)) orb.set(s,text,go) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.cut=false; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"]`); if (peak) { peak.querySelector('title').textContent=label; peak.querySelector('.tpk').textContent='▲ '+cutName(label,9); declutterTerrain(peak.closest('svg')) } if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); $('#ctx').textContent=ctxText() }, redrawTimeline() { if (!__dead) { drawIntake(); declutter(true); if (LV==='city'||LV==='district') renderSide() } }, destroy() { clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !NAV.busy()) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect(); return v84Trail() } }
 }

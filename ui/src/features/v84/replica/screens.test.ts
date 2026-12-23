@@ -42,7 +42,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
   library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
-  you: [],
   timeline: { resolve: () => [] },
   together: null,
   ...over,
@@ -176,11 +175,12 @@ describe('empty SAI_ROOT', () => {
     expect(root.querySelector('#bMap')?.classList.contains('on')).toBe(true)
   })
 
-  it('星圖 has no districts, only 「你」 and the empty-state step', async () => {
+  it('星圖 has no districts, only Sai and the empty-state step', async () => {
     const h = start()
     await h.go('city')
     await settle()
     expect(root.querySelectorAll('#map .dist')).toHaveLength(0)
+    expect(root.querySelector('#map')?.textContent).not.toContain('你')
     expect(root.querySelector('#mapside')?.textContent).toContain('星圖上還沒有區域')
     expect(root.querySelector('#mapside [data-go="doc:lib"]')?.textContent).toContain('到檔案庫匯入第一份來源')
   })
@@ -398,7 +398,7 @@ describe('real data on every screen', () => {
     await settle()
     await h.go('city')
     await settle()
-    expect(Array.from(root.querySelectorAll('#map .dist:not(.you)')).map((d) => d.querySelector('.dl')?.textContent)).toEqual(['我的領域', '另一個領域'])
+    expect(Array.from(root.querySelectorAll('#map .dist')).map((d) => d.querySelector('.dl')?.textContent)).toEqual(['我的領域', '另一個領域'])
     expect(root.querySelectorAll('#map .bridge')).toHaveLength(1)
     expect(root.querySelectorAll('#map .neb')).toHaveLength(1)
     expect(root.querySelectorAll('#map .serve')).toHaveLength(0)

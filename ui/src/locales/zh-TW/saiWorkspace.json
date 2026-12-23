@@ -10,7 +10,7 @@
     "orbitNear": "近 · 關係深",
     "orbitMid": "中 · 有往來",
     "orbitFar": "遠 · 關係淺",
-    "lead": "方向代表它是什麼；離 Sai 越近，代表關係越深。圓越大，知識存量越多。左邊是 Sai 認識的你：已確認的是實心，待確認的是空心；越靠近你，越是這陣子的你。",
+    "lead": "方向代表它是什麼；離 Sai 越近，代表關係越深。圓越大，知識存量越多。",
     "style": "畫法",
     "starExpl": "星圖：方向是它是什麼，距離是關係深度，大小是知識存量。",
     "terrainExpl": "地形：山體面積是知識存量，山峰高度是成熟度（樣本太少會標資料不足），山谷是空白，霧是還沒走到的地方。",
@@ -26,22 +26,6 @@
     "claimsTotal_other": "主張 {{count}}",
     "terrainFog": "未知",
     "terrainHint": "地形 · 面積=存量 · 高度=成熟度 · 霧=還沒走到 · 拖曳移動 · 滾輪縮放 · 點山頂選取，按兩下走進去",
-    "youLeft": "← 你在這邊",
-    "youBand": {
-      "recent": "這陣子的你",
-      "year": "今年的你",
-      "past": "以前的你"
-    },
-    "you": "你",
-    "youLayer": {
-      "self": "自我",
-      "goal": "目標",
-      "other": "其他"
-    },
-    "youCandidate": "待確認",
-    "youEmpty": "Sai 還不認識你。",
-    "youStart": "寫下第一則個人脈絡 →",
-    "youFailed": "讀不到 Sai 認識的你，重新整理再試一次。",
     "concepts_one": "{{count}} 個概念",
     "concepts_other": "{{count}} 個概念",
     "terrain": "地形",

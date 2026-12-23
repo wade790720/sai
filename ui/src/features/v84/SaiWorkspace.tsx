@@ -13,7 +13,6 @@ import { OpenAnswerProvider } from '../sai-home/chat/OpenAnswerProvider'
 import { useOpenAnswer } from '../sai-home/chat/openAnswer'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
-import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { Button } from '../../components/Button'
@@ -59,7 +58,6 @@ type Loaded = {
   unknowns: WorldUnknown[]
   districts: Record<string, WorldDistrict> | null
   together: Together | null
-  you: YouClaim[] | null
   claims: TopicClaim[] | null
   graphNodes: StockGraphNode[] | null
   refs: Map<string, string>
@@ -73,8 +71,8 @@ type Reads = {
   universe: PersonalUniverseView | null
   graph: PersonalWorldGraph | null
   sources: LibrarySource[] | null
-} & Pick<Loaded, 'links' | 'unknowns' | 'districts' | 'together' | 'you' | 'claims'>
-const NO_READS: Reads = { universe: null, graph: null, sources: null, links: [], unknowns: [], districts: null, together: null, you: null, claims: null }
+} & Pick<Loaded, 'links' | 'unknowns' | 'districts' | 'together' | 'claims'>
+const NO_READS: Reads = { universe: null, graph: null, sources: null, links: [], unknowns: [], districts: null, together: null, claims: null }
 
 function settled<T, U>(read: PromiseSettledResult<T>, before: U): T | U {
   return read.status === 'fulfilled' ? read.value : before
@@ -293,14 +291,14 @@ function Frame() {
 
   useEffect(() => {
     let alive = true
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, k, q, z, o, y, cl]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeTogether(), runtimeLibraryClaims(true)]).then(([u, g, s, k, q, z, o, cl]) => {
       if (!alive) return
       const last = reads.current
       const got: Reads = {
         universe: settled(u, last.universe), graph: settled(g, last.graph),
         sources: s.status === 'fulfilled' ? s.value.sources : last.sources,
         links: settled(k, last.links), unknowns: settled(q, last.unknowns), districts: settled(z, last.districts),
-        together: settled(o, last.together), you: settled(y, last.you),
+        together: settled(o, last.together),
         claims: cl.status === 'rejected' ? last.claims : Array.isArray(cl.value.claims) ? cl.value.claims : null,
       }
       reads.current = got
@@ -319,7 +317,6 @@ function Frame() {
         unknowns: got.unknowns,
         districts: got.districts,
         together: got.together,
-        you: got.you,
         claims: got.claims,
         refs: refIndex(libSources),
         graphNodes: graph && Array.isArray(graph.knowledge_nodes) ? graph.knowledge_nodes : null,
@@ -543,7 +540,6 @@ function Frame() {
         reorgLabel: () => shellT('library.reorg'),
       },
       self: { mount: setSelfHost },
-      you: data.you,
       // Weekly review lists openable change rows through the same resolve path.
       timeline: {
         resolve: (rows) => resolveChanges(rows, moveLookup(data, topics, libRef.current)),

@@ -221,7 +221,7 @@ export const NARROW_SCREENS = {
         await expect(list).toBeVisible()
       }
       await open('星圖')
-      await expect(page.locator('#map .youl')).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('#map .orb')).toBeVisible({ timeout: 20_000 })
       await page.waitForTimeout(1_500)
       await look('星圖')
       if (size.name === '1440') {

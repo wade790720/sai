@@ -78,14 +78,3 @@ export function styleHeading(t: Copy, folder: string): string {
 export function styleSourceLine(t: Copy, folder: string): string {
   return folder ? t('item.styleSource', { folder }) : t('item.styleSourceBare')
 }
-
-/**
- * Star-map 「你」 wording for an unedited style import: the same title and source line
- * the preference card shows. Returns null when the stored sentence is not that import.
- */
-export function styleYouDisplay(item: Pick<SelfDocItem, 'content' | 'metadata'>, t: Copy): { text: string; tip: string } | null {
-  const style = styleReference(item)
-  if (!style?.generated) return null
-  const text = styleHeading(t, style.folder)
-  return { text, tip: `${text} · ${styleSourceLine(t, style.folder)}` }
-}

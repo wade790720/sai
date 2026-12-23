@@ -32,8 +32,8 @@ const measure = (page) => page.evaluate(() => {
     bodyBy[s] = { ...bodyBy[s], [kind]: (bodyBy[s]?.[kind] ?? 0) + 1 }
   }
   const body = Number(Object.entries(bodyCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0)
-  const tin = document.querySelector('#terrain.on .tin'), you = document.querySelector('#map .youl')
-  const zoom = tin ? new DOMMatrix(getComputedStyle(tin).transform).a : you && seen(you) ? document.querySelector('#world').getScreenCTM().a : null
+  const tin = document.querySelector('#terrain.on .tin'), orb = document.querySelector('#map .orb')
+  const zoom = tin ? new DOMMatrix(getComputedStyle(tin).transform).a : orb && seen(orb) ? document.querySelector('#world').getScreenCTM().a : null
   return {
     zoom: zoom === null ? null : Math.round(zoom * 1000) / 1000,
     styles: Object.keys(groups).length,
@@ -59,7 +59,7 @@ export const TYPE_SCALE = {
     }
     const openMap = async (name) => {
       await side.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-      await expect(page.locator('#map .youl')).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('#map .orb')).toBeVisible({ timeout: 20_000 })
       await page.waitForTimeout(1_500)
     }
     const wheel = async (target, dy, times = 1) => {
@@ -72,7 +72,7 @@ export const TYPE_SCALE = {
     const starMap = async (p, mapName, themes) => {
       await openMap(mapName)
       await look(`${p}星圖`, themes)
-      await wheel(page.locator('#map .dist:not(.you) circle').first(), -200)
+      await wheel(page.locator('#map .dist circle').first(), -200)
       await look(`${p}星圖-放大`, themes)
       await wheel(page.locator('#map'), 200)
       await look(`${p}星圖-縮回`, themes)

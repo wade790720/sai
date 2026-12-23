@@ -56,7 +56,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
     reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }),
   },
   self: { mount: () => undefined },
-  you: [],
   timeline: { resolve: () => [] },
   together: null,
   ...over,

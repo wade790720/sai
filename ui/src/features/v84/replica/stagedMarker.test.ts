@@ -13,7 +13,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
-  you: [],
   timeline: { resolve: () => [] },
   together: null,
   ...over,
@@ -27,9 +26,10 @@ let handle: ReplicaHandle | null = null
 const library = (staged: () => number, mount: ReplicaAdapter['library']['mount'] = () => undefined) =>
   ({ mount, crumbs: () => [], staged, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) })
 
-function start(over: Partial<ReplicaAdapter> = {}) {
+function start(over: Partial<ReplicaAdapter> = {}, width = 0) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
+  Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { value: width })
   document.body.append(root)
   handle = startReplica(root, adapter(over))
   return handle
@@ -89,6 +89,14 @@ describe('星圖的新進來源', () => {
     n = 0
     h.redrawTimeline()
     expect(marker()).toBeNull()
+  })
+
+  it.each([416, 500, 832])('stands inside a %ipx star map', async (w) => {
+    await start({ domains: domains(8), library: library(() => 3) }, w).go('city')
+    const world = root.querySelector('#world')!.getAttribute('transform')!
+    const [, k, shift] = /scale\(([-\d.e]+)\) translate\(([-\d.e]+)/.exec(world)!.map(Number)
+    const x = +/translate\(([-\d.]+)/.exec(marker()!.getAttribute('transform')!)![1]
+    expect(w / 2 + (x + shift) * k - 170).toBeGreaterThanOrEqual(0)
   })
 
   it.each([0.1, 0.18, 0.27, 0.5, 1, 2.6])('stays clear of 40 real domains at zoom %s', async (k) => {

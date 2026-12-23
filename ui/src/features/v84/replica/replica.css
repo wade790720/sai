@@ -257,8 +257,6 @@
 .v84r .orbl{fill:var(--t4);font-family:var(--mono);font-size:calc(var(--sai-fs-meta)*var(--ik));letter-spacing:.18em}
 .v84r .cap{fill:var(--t4);font-family:var(--mono);font-size:calc(var(--sai-fs-meta)*var(--ik));letter-spacing:.4em;text-anchor:middle}
 .v84r .spoke{stroke:var(--accent);stroke-opacity:.13;stroke-width:1;vector-effect:non-scaling-stroke}
-.v84r .spoke.you{stroke:var(--t3);stroke-opacity:.18}
-.v84r .spoke.main{stroke:var(--accent);stroke-opacity:.28}
 .v84r .bridge{fill:none;stroke:var(--teal);stroke-opacity:.38;stroke-width:var(--bw,1.2px);stroke-dasharray:2 5;vector-effect:non-scaling-stroke;transition:stroke-opacity .3s,stroke-width .3s}
 .v84r .bridge.new{stroke-opacity:.7;stroke-dasharray:6 6;animation:v84r-flow 2.4s linear infinite}
 @keyframes v84r-flow{to{stroke-dashoffset:-24}}
@@ -291,7 +289,7 @@
 .v84r .dist .dsub{fill:var(--t3);font-family:var(--mono);font-size:calc(var(--sai-fs-meta)*var(--ik));letter-spacing:.04em;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik));pointer-events:none}
 .v84r .dist.forming .dsub{fill:var(--attn)}
 .v84r #map.lv-district .dist:not(.foc){opacity:calc(var(--att,1) * .28)}
-.v84r #map.lv-district .intake{opacity:.25}
+.v84r #map.lv-district .intake{display:none}
 .v84r .sats .top{opacity:0;pointer-events:none;transition:opacity .35s}
 .v84r #map.lv-district .dist.foc .sats .top,.v84r #map.lv-district .sats .top.far{opacity:1;pointer-events:auto}
 .v84r #map.lv-city .sats .top.lk{opacity:1}
@@ -326,9 +324,6 @@
 .v84r.busy .ocore{animation-duration:1.5s}
 @keyframes v84r-breathe2{50%{transform:scale(1.04)}}
 .v84r .oring{fill:none;stroke:var(--accent);stroke-opacity:.45;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.v84r .youhub{fill:var(--t1)}
-.v84r .youl{fill:var(--bg);font-size:calc(var(--sai-fs-13)*var(--ik));font-weight:600;text-anchor:middle;dominant-baseline:central}
-.v84r .youl.out{fill:var(--t1);dominant-baseline:hanging;translate:0 calc(24px + 4px*var(--ik));paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik))}
 .v84r .ripple{fill:none;stroke:var(--teal);stroke-width:1.6;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;animation:v84r-rip 1.9s ease-out forwards}
 @keyframes v84r-rip{from{transform:scale(1);opacity:.95}to{transform:scale(2.6);opacity:0}}
 .v84r .side{padding:var(--sai-space-28) var(--sai-space-26) var(--sai-space-140)}
@@ -406,16 +401,6 @@
 .v84r .bl i.nb{background:none;height:9px;width:9px;border-radius:var(--sai-radius-round);border:1px dashed var(--teal);opacity:1;box-shadow:none}
 .v84r a.tl2{color:var(--teal);text-decoration:none;cursor:pointer;font-weight:500;margin:0 var(--sai-space-1)}
 .v84r a.tl2:hover{text-decoration:underline;text-underline-offset:3px}
-.v84r .ycap{fill:var(--t3);letter-spacing:.3em}
-.v84r .dist.you .body{fill:var(--t2);stroke:var(--t2);stroke-opacity:.55}
-.v84r .dist.you.cand .body{fill:none;stroke:var(--t3);stroke-opacity:.9}
-.v84r .dist.you.cand .dl{fill:var(--t3)}
-.v84r .dist.you{cursor:pointer}
-.v84r .yempty{fill:var(--t2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle;transform:translateY(calc(-22px*var(--ik)))}
-.v84r .ystart{fill:var(--accent-2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle;cursor:pointer;text-decoration:underline}
-.v84r .v84r-claimfocus{outline:2px solid var(--accent);outline-offset:4px;border-radius:var(--sai-radius-10)}
-.v84r .dist.you .dl{font-size:calc(var(--sai-fs-13)*var(--ik))}
-.v84r .key .k-yr{border-style:dashed;border-color:var(--t3);background:none;width:14px;height:14px;border-radius:var(--sai-radius-round)}
 .v84r .rec li[data-lk]{cursor:pointer}
 .v84r .rec li[data-lk]:hover{background:var(--hover)}
 .v84r #map{transition:opacity .5s}
@@ -437,7 +422,6 @@
 .v84r .tfog{fill:none;stroke:var(--teal);stroke-opacity:.6;stroke-dasharray:2 5}
 .v84r .tfl{fill:var(--teal);font-size:var(--sai-fs-12);paint-order:stroke;stroke:var(--tstroke);stroke-width:4px}
 .v84r .tsai{fill:var(--v84r-c13);filter:drop-shadow(0 0 8px var(--v84r-c14))}
-.v84r .tyou{fill:var(--t1)}
 .v84r .tcorner{position:absolute;left:22px;top:18px;font-size:var(--sai-fs-12);color:var(--t3);font-family:var(--mono);letter-spacing:.06em}
 .v84r{transition:--o1 .9s,--o2 .9s,--o3 .9s,--o4 .9s,--og .9s}
 .v84r .orbx{position:relative;display:inline-block;flex:none;width:30px;height:30px;font-size:var(--sai-orb-em-sm)}
@@ -534,7 +518,7 @@
 .v84r #map.lv-city .dist:not(:hover):not(.foc):not(.forming) .dsub{opacity:0}
 .v84r .dist.lhide:not(:hover):not(.foc) .dl{opacity:0}
 .v84r .dist .dsub{transition:opacity .25s}
-.v84r #map.csel .dist:not(.foc):not(.you){opacity:calc(var(--att,1) * .45)}
+.v84r #map.csel .dist:not(.foc){opacity:calc(var(--att,1) * .45)}
 .v84r .dist .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .orbl{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .cap{font-size:calc(var(--sai-fs-12)*var(--ik))}
@@ -575,7 +559,7 @@
 .v84r .tcorner{z-index:2;pointer-events:none}
 .v84r .side .zrow{display:flex;gap:var(--sai-space-6);margin:var(--sai-space-14) 0 var(--sai-space-4)}
 .v84r .tin svg text{transform-box:fill-box;transform-origin:center;scale:var(--tki,1)}
-.v84r .tin svg circle.tfog,.v84r .tin svg .tsai,.v84r .tin svg .tyou{vector-effect:non-scaling-stroke}
+.v84r .tin svg circle.tfog,.v84r .tin svg .tsai{vector-effect:non-scaling-stroke}
 .v84r .tcorner{background:var(--bg);padding:var(--sai-space-3) var(--sai-space-9);border-radius:var(--sai-radius-7);left:14px!important;top:12px!important}
 .v84r #v84history{display:flex;align-items:center;gap:var(--sai-space-3);padding-right:var(--sai-space-10);border-right:1px solid var(--line)}
 .v84r .v84h{border:1px solid transparent;background:transparent;color:var(--t2);border-radius:var(--sai-radius-7);width:29px;height:30px;cursor:pointer;font-size:var(--sai-fs-17);line-height:1}
@@ -624,8 +608,8 @@
 /* The phone breadcrumb has about 130px: drop the page icon so a name like 檔案庫 shows in full. */
 @media(max-width:760px){.v84r #ladder .v84crumb svg{display:none}}
 @media(hover:none){.v84r kbd,.v84r #help h3:has(+.keys),.v84r #help .keys{display:none}}
-.v84r .dist:not(.you) .dl{transform:translateY(calc(4px - 8px*var(--ik)))}
-.v84r .dist:not(.you) .dsub{transform:translateY(calc(11px*var(--ik) - 13px))}
+.v84r .dist .dl{transform:translateY(calc(4px - 8px*var(--ik)))}
+.v84r .dist .dsub{transform:translateY(calc(11px*var(--ik) - 13px))}
 .v84r em{font-style:normal}
 .v84r .rec li .rf{margin-left:auto}
 .v84r .tpk,.v84r .tps,.v84r .tfl{stroke-linejoin:round}
@@ -653,8 +637,6 @@
 .v84r #terrain svg.dense .tpeak .tps{opacity:0;transition:opacity .2s}
 .v84r #terrain svg.dense .tpeak:hover .tps{opacity:1}
 
-.v84r .yring{fill:none;stroke:var(--t3);stroke-opacity:.2;stroke-width:1;stroke-dasharray:2 6;vector-effect:non-scaling-stroke;pointer-events:none}
-.v84r .orbl.yl{fill:var(--t3)}
 .v84r .v84r-crow{list-style:none;margin:0 0 var(--sai-space-12);padding:0}
 .v84r .v84r-crow li{display:flex;justify-content:space-between;align-items:center;gap:var(--sai-space-12);min-height:36px;padding:0 var(--sai-space-4);border-bottom:1px solid var(--line);font-size:var(--sai-fs-13)}
 .v84r .v84r-crow b{font-weight:500}

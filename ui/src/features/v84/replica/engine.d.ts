@@ -1,5 +1,4 @@
 import type { ChangeRow, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
-import type { YouClaim } from '../../sai-home/self/claims'
 import type { MapLink } from './conceptLinks'
 import type { TimelineItem } from '../timeline'
 import type { OrbState } from '../orbState'
@@ -110,8 +109,6 @@ export interface ReplicaAdapter {
   }
   /** 「關於你」: the engine routes to it; React draws it into the element it is given. */
   self: { mount(el: HTMLElement): void }
-  /** The star map's 你 side: candidate and confirmed Personal Context claims. null when they could not be read. */
-  you: YouClaim[] | null
 }
 
 /** 最近造訪 and the ← → history, handed from one engine to the next when the map is drawn again. */

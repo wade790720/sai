@@ -14,7 +14,6 @@ const adapter: ReplicaAdapter = {
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
-  you: [],
   timeline: { resolve: () => [] },
   together: null,
 }
@@ -71,7 +70,17 @@ it('fits the star map again when the window gets narrower', async () => {
   resize(310)
   const narrow = camera()
   expect(narrow.half).toBe(155)
-  expect(narrow.k).toBeLessThan(wide.k / 3)
+  expect(narrow.k).toBeLessThan(wide.k)
+  const shift = +/translate\(([-\d.e]+)[ ,]+[-\d.e]+\)$/.exec(transform()!)![1]
+  const discs = Array.from(root.querySelectorAll('#map .dist')).map((g) => ({
+    x: +/translate\(([-\d.]+)/.exec(g.getAttribute('transform')!)![1], r: +g.querySelector('.body')!.getAttribute('r')!,
+  }))
+  expect(discs).toHaveLength(6)
+  const sai = { x: 0, r: +root.querySelector('#map .oring')!.getAttribute('r')! }
+  for (const { x, r } of [sai, ...discs]) {
+    expect(155 + (x + shift - r) * narrow.k).toBeGreaterThanOrEqual(0)
+    expect(155 + (x + shift + r) * narrow.k).toBeLessThanOrEqual(310)
+  }
 
   resize(1440)
   expect(camera()).toEqual(wide)
