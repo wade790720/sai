@@ -17,7 +17,7 @@
 | **HOW** | [how-sai-works.md](how-sai-works.md) | 概念性的知識使用與演化循環，以及各種責任如何協作 |
 | **WHERE** | [trust-and-boundaries.md](trust-and-boundaries.md) | 知識、證據、權限、外部資訊的可用範圍與邊界 |
 | **WHAT** | [glossary.md](glossary.md) | 穩定術語與不得混淆的概念 |
-| **WHEN** | `usage-scenarios.md` 的「觸發條件／前提」 | 何時喚回、探索、提煉、遷移、驗證或更新，**不另造重複文件** |
+| **WHEN** | `usage-scenarios.md` 的「觸發條件／前提」 | 何時喚回、探索、整理成筆記、遷移、驗證或更新，**不另造重複文件** |
 
 **建議閱讀順序。**`core-charter` → `what-is-sai` → `who-sai-serves` → `usage-scenarios` → `trust-and-boundaries` → `how-sai-works`，遇到詞義歧義再查 `glossary`。
 
@@ -71,7 +71,7 @@ Handbook 有需要時，Owner 裁決後可以用新的 ADR 取代舊的 ADR。�
 - 全部文件的主標題明確標示主要 **5W1H** 分類，並新增簡短的 **WHO** 定義文件。
 - **S01** 正式涵蓋：依情境喚回既有來源、以來源為根據回答、適時拓展使用者尚未接觸的高價值新觀點。
 - **S05** 保留知識關係、缺口與證據的核心成果，移出視覺化參數的設計規定。
-- **S02** 保留提煉的忠實性及結構性，不在此定義排版美學。
+- **S02** 保留筆記的忠實性及結構性，不在此定義排版美學。
 - **多入口匯入**定位為基礎接入能力，不依每一種格式新增產品情境。
 - 情境案例簡化為與領域無關的驗收模式，防止案例反過來主導產品需求。
 

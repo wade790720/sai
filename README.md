@@ -1,6 +1,6 @@
 # Sai
 
-Sai 是以使用者的知識為主體的個人智慧系統。它讓你累積的知識被喚回、理解、提煉、萃取、連結、遷移與驗證，並以它為起點探索新知。模型可以替換，知識屬於你。產品說明在 [docs/handbook/what-is-sai.md](docs/handbook/what-is-sai.md)。
+Sai 是以使用者的知識為主體的個人智慧系統。它讓你累積的知識被喚回、理解、整理成筆記、跨書整理、連結、遷移與驗證，並以它為起點探索新知。模型可以替換，知識屬於你。產品說明在 [docs/handbook/what-is-sai.md](docs/handbook/what-is-sai.md)。
 
 ## 先讀什麼
 

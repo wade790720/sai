@@ -25,7 +25,7 @@ set SAI_REQUIRE_ISOLATED_ROOT=1
 python -m sai.runtime.server --port 8797 --mock
 ```
 
-`--mock` 的假模型只會回固定的話，不會產生整理提議或本質萃取。要測那兩項又不想花錢，改用 `--sandbox`（腳本化回覆，不用金鑰、不連網）：
+`--mock` 的假模型只會回固定的話，不會產生整理提議或跨書整理。要測那兩項又不想花錢，改用 `--sandbox`（腳本化回覆，不用金鑰、不連網）：
 
 ```bat
 set SAI_ROOT=C:\Temp\sai-test-1
